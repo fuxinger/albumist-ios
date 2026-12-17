@@ -13,10 +13,10 @@ struct ChangeNote: Identifiable, Equatable {
     enum Undo: Equatable {
         /// "Nicht jetzt": the suggestion's decision before it (nil: none).
         case notNow(AlbumProposal, before: ProposalDecision?)
-        /// "Namen vorschlagen": the name before it ("" for none: the suggestion's own).
-        case name(AlbumProposal, before: String)
-        /// "Keine Reise, hier bin ich öfter": the place's answer, taken back as "Als Reisen zeigen" in "Dein Zuhause" does.
-        case notATrip(PlaceAnswer)
+        /// "Namen vorschlagen": the name before it ("" for none: the suggestion's own) and the name it gave, as stored.
+        case name(AlbumProposal, before: String, given: String?)
+        /// "Keine Reise, hier bin ich öfter": the answer it gave and the place's answer before it (nil: none).
+        case notATrip(PlaceAnswer, before: PlaceAnswer?)
         /// "Aus Vorschlag entfernen": the photos go back into the suggestion.
         case takenOut(Set<AssetID>, from: AlbumProposal)
     }
@@ -29,8 +29,11 @@ struct ChangeNote: Identifiable, Equatable {
 
 extension AppModel {
     /// The notes with "Rückgängig" on the screen now, as `NextTapRecognizer` keeps them at a finger down: the banner after
-    /// "Anlegen" (not while it is taken back), the note after "Ignorieren", the note after another choice.
+    /// "Anlegen" (not while it is taken back), the note after "Ignorieren", the note after another choice. None while the
+    /// app's alert shows: its "OK", after a "Rückgängig" that could not run, is no tap elsewhere, and the note stays for
+    /// another try (second review of A159 D1, M4).
     var undoNotesShown: Set<String> {
+        guard message == nil else { return [] }
         var shown: Set<String> = []
         if let banner = quickCreateBanner, banner.canUndo { shown.insert("quickCreate:" + banner.id.rawValue) }
         if let ignored = lastIgnored { shown.insert("ignore:" + ignored.id.uuidString) }
@@ -77,7 +80,7 @@ extension AppModel {
         let before = userTitles[proposal.id] ?? ""
         setUserTitle(title, for: proposal)
         changeNote = ChangeNote(text: String(localized: "Neuer Name: „\(title)“"), symbol: "apple.intelligence",
-                                undo: .name(proposal, before: before))
+                                undo: .name(proposal, before: before, given: userTitles[proposal.id]))
         announce(changeNote)
     }
 
@@ -85,12 +88,15 @@ extension AppModel {
     /// note that says the place is a frequent place now, with "Rückgängig" (A159 point 13: before, the way back was only in
     /// "Dein Zuhause › Andere Orte", which a sentence named). False: not stored.
     func notATrip(_ proposal: AlbumProposal) async -> Bool {
+        let before = recurringPlaces
         guard await answerRecurringPlace(true, for: proposal) else { return false }
-        // The answer just given: the newest "Ja" (an earlier answer for the place keeps its id, `answering`).
-        guard let answer = recurringPlaces.oftenHere.max(by: { $0.answeredAt < $1.answeredAt }) else { return true }
-        let text = answer.name.map { String(localized: "„\($0)“ ist jetzt ein häufiger Ort") }
+        // The answer this tap gave, found by what changed: an earlier answer for the place keeps its id (`answering`), and
+        // a clock set back cannot make another place's answer the newest (second review of A159 D1, K2).
+        guard let given = recurringPlaces.places.first(where: { $0.oftenHere && !before.places.contains($0) }) else { return true }
+        let text = given.name.map { String(localized: "„\($0)“ ist jetzt ein häufiger Ort") }
             ?? String(localized: "Jetzt ein häufiger Ort")
-        changeNote = ChangeNote(text: text, symbol: "mappin.and.ellipse", undo: .notATrip(answer))
+        changeNote = ChangeNote(text: text, symbol: "mappin.and.ellipse",
+                                undo: .notATrip(given, before: before.places.first { $0.id == given.id }))
         announce(changeNote)
         return true
     }
@@ -98,8 +104,8 @@ extension AppModel {
     /// "Aus Vorschlag entfernen": the photos leave the suggestion (they stay in the library and in other suggestions), not
     /// red and without a question, with the note that puts them back in (A159 point 7).
     func takeOut(_ assets: Set<AssetID>, of proposal: AlbumProposal) async {
-        guard !assets.isEmpty else { return }
-        await removeFromProposal(assets, proposal: proposal)
+        // Not stored: nothing changed, no note (the app says why).
+        guard !assets.isEmpty, await removeFromProposal(assets, proposal: proposal) else { return }
         let title = userTitles[proposal.id] ?? proposal.title
         let count = assets.count
         let text = String(localized: "\(count) \(count.formatted()) Fotos aus „\(title)“ entfernt")
@@ -107,23 +113,29 @@ extension AppModel {
         announce(changeNote)
     }
 
-    /// "Rückgängig" in the note: exactly the choice it names, taken back. Once.
-    func undoChangeNote() async {
+    /// "Rückgängig" in the note: exactly the choice it names, taken back, once. `note` is the note its button showed, so the
+    /// tap undoes it even when that same tap ended the note (second review of A159 D1, S1: it read the note from the model
+    /// afterwards, found none, and did nothing). What changed since stays: a name given by hand, an answer changed in
+    /// "Dein Zuhause", a suggestion chosen. When it cannot run, the note stays for another try and the app says why.
+    func undoChangeNote(_ note: ChangeNote) async {
         let state = ChangeNoteState.shared
-        guard let note = changeNote, !state.undoing else { return }
+        guard !state.undoing, state.undone != note.id else { return }
         state.undoing = true
         defer { state.undoing = false }
+        let done: Bool
         switch note.undo {
         case .notNow(let proposal, let before):
-            await reopenAfterNotNow(proposal, before: before)
-        case .name(let proposal, let before):
-            setUserTitle(before, for: proposal)
-        case .notATrip(let answer):
-            // As "Als Reisen zeigen" in "Dein Zuhause": the stays there are trips again; it says why when it cannot now.
-            guard await withdrawRecurringPlace(answer) else { return }
+            done = await reopenAfterNotNow(proposal, before: before)
+        case .name(let proposal, let before, let given):
+            if userTitles[proposal.id] == given { setUserTitle(before, for: proposal) }
+            done = true
+        case .notATrip(let given, let before):
+            done = await restoreRecurringPlace(given, to: before)
         case .takenOut(let assets, let proposal):
-            await putBack(assets, into: proposal)
+            done = await putBack(assets, into: proposal)
         }
+        guard done else { return }
+        state.undone = note.id
         if changeNote?.id == note.id { changeNote = nil }
     }
 
@@ -140,4 +152,6 @@ extension AppModel {
 final class ChangeNoteState {
     static let shared = ChangeNoteState()
     var undoing = false
+    /// The last note taken back: a second tap on a copy still on the screen does nothing.
+    @ObservationIgnored var undone: UUID?
 }

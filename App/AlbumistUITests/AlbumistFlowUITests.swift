@@ -2867,7 +2867,8 @@ final class AlbumistFlowUITests: XCTestCase {
         XCTAssertTrue(pageBarCameBack(after: remove), "After taking a photo out, the page's bar (\"Nicht jetzt\" and the filled button) did not come back")
         XCTAssertFalse(tabBarHittable(), "The tab bar shows on the suggestion's page after taking a photo out (it is hidden there for good)")
         shot("08f-photo-taken-out")
-        // "Rückgängig" in its note puts exactly that photo back.
+        // "Rückgängig" in its note puts the photo back: the count is as before (which photos come back: Linux
+        // `TakenOutUndoTests`, through the model `AppModelUndoNoteTests`).
         if tap(app.buttons["changeNote.undo"], "Rückgängig after taking the photo out", timeout: 5) {
             let again = UITestWait.until("suggestion has its photos again", timeout: 15) {
                 UITestScreens.SuggestionPage.photoCount(app) == before

@@ -23,7 +23,7 @@ import XCTest
 /// - After "Anlegen" on a card (`QuickCreate`): the banner "„Name“ angelegt" with "Rückgängig".
 /// - The purchase sheet (`Purchase`): "Albumist freischalten" with the price, "Kauf
 ///   wiederherstellen", "Code einlösen" and "Schließen".
-/// - The tab "Unsortiert" (`Unsorted`): its filters `library.filter.<area>`, and "Anlegen …" in
+/// - The tab "Unsortiert" (`Unsorted`): its filters `library.filter.<area>`, and "Ansehen" in
 ///   its sheet "Zu Album hinzufügen" (`addToAlbum.create`).
 /// - The tab "Alben" (`Albums`): "Verlauf und Rückgängig" (`albums.history`), the only way to
 ///   the history since 5C, and the album tiles (`album.tile`) with "…" and "Rückgängig machen".

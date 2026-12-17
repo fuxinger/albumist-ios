@@ -146,7 +146,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Undo Album"
+            "value" : "Undo This Album"
           }
         }
       }
@@ -1701,16 +1701,6 @@
         }
       }
     },
-    "Anlegen …" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create…"
-          }
-        }
-      }
-    },
     "%lld Weltgegenden" : {
       "localizations" : {
         "en" : {
@@ -2537,6 +2527,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "View Preview"
+          }
+        }
+      }
+    },
+    "Vorschau des neuen Albums ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview the New Album"
           }
         }
       }

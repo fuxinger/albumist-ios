@@ -7,12 +7,15 @@ extension FrameUITests {
     /// and main button wait. BEFUNDE Z236 (Fuchs 16.12.2026): it asked "Nicht jetzt" / "Album so
     /// lassen" for the album just made. Test gap closed: no test opened that page after "Anlegen"
     /// on a card. The tap on the card is the next tap elsewhere, which ends the banner (A159
-    /// point 20). A card made in a list opens nothing, on purpose: there the tab change to the
-    /// history ends the banner.
+    /// point 20). A card made in a list opens nothing, on purpose; the tap on it ends the banner
+    /// there too (second review of A159 D1, C-M2: only the tab change to the history ended it).
     func checkTheMadePage(banner: XCUIElement) {
         let card = app.descendants(matching: .any)["suggestion.card.made"]
         guard card.exists else {
-            print("UI_FACT the card made at once is in a list, which opens nothing: its page is not opened")
+            print("UI_FACT the card made at once is in a list, which opens nothing: a tap on it ends the banner")
+            let inList = UITestScreens.SuggestionList.cards(app).containing(UITestScreens.Cards.saying("angelegt")).firstMatch
+            guard tap(inList, "the card Angelegt in its list", timeout: 5) else { return }
+            UITestWait.disappears(banner, "banner gone after the next tap elsewhere", timeout: 5)
             return
         }
         guard tap(card.buttons["photoCard.body"], "open the page of the card Angelegt", timeout: 5),

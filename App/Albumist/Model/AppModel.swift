@@ -512,30 +512,44 @@ final class AppModel {
         return !members.isEmpty && !members.contains { ranks[$0] != .sensitive }
     }
 
-    /// Takes photos out of one suggestion only; they stay in the library and in other suggestions.
-    func removeFromProposal(_ assets: Set<AssetID>, proposal: AlbumProposal) async {
-        guard let store, !assets.isEmpty else { return }
-        removedFromProposals[proposal.id, default: []].formUnion(assets)
-        for asset in assets {
-            try? await store.addOverride(UserOverride(scope: .assetInSource(asset, proposal.id), decision: .neverAdd))
+    /// Takes photos out of one suggestion only; they stay in the library and in other suggestions. All of them in one
+    /// write (`changeOverrides`); the suggestion shows them gone once it is stored. False: the store failed, nothing
+    /// changed, and the app says so (second review of A159 D1, M3: each failure was swallowed, and the note said
+    /// "entfernt" while the album would still take the photo).
+    func removeFromProposal(_ assets: Set<AssetID>, proposal: AlbumProposal) async -> Bool {
+        guard let store, !assets.isEmpty else { return false }
+        let overrides = assets.map { UserOverride(scope: .assetInSource($0, proposal.id), decision: .neverAdd) }
+        do {
+            try await store.changeOverrides(adding: overrides)
+        } catch {
+            message = .failure(error.localizedDescription)
+            return false
         }
+        removedFromProposals[proposal.id, default: []].formUnion(assets)
         saveSafetyBackup()
         if let rematched = try? await pipeline?.rematch() { snapshot = rematched }
         choicesMade += 1
+        return true
     }
 
-    /// "Rückgängig" after "Aus Vorschlag nehmen" (A159 point 7): exactly these photos are in the suggestion again; every
-    /// other photo taken out before stays out, and nothing else changes.
-    func putBack(_ assets: Set<AssetID>, into proposal: AlbumProposal) async {
-        guard let store, !assets.isEmpty else { return }
-        if let all = try? await store.overrides() {
-            for id in DerivedLibrary.takenOut(assets, of: proposal.id, in: all) { try? await store.removeOverride(id) }
+    /// "Rückgängig" after "Aus Vorschlag entfernen" (A159 point 7): exactly these photos are in the suggestion again;
+    /// every other photo taken out before stays out, and nothing else changes. In one write, like taking them out. False:
+    /// the store failed, nothing changed, and the app says so.
+    func putBack(_ assets: Set<AssetID>, into proposal: AlbumProposal) async -> Bool {
+        guard let store, !assets.isEmpty else { return false }
+        do {
+            let taken = DerivedLibrary.takenOut(assets, of: proposal.id, in: try await store.overrides())
+            try await store.changeOverrides(removing: taken)
+        } catch {
+            message = .failure(error.localizedDescription)
+            return false
         }
         removedFromProposals[proposal.id]?.subtract(assets)
         if removedFromProposals[proposal.id]?.isEmpty == true { removedFromProposals[proposal.id] = nil }
         saveSafetyBackup()
         if let rematched = try? await pipeline?.rematch() { snapshot = rematched }
         choicesMade += 1
+        return true
     }
 
     /// The photos of one atlas country (all years or one year), newest first.
@@ -2695,11 +2709,17 @@ final class AppModel {
 
     /// Removes stored "Nicht jetzt" rejections, so the suggestions can be offered and applied again.
     func removeRejection(of sources: Set<AlbumistID>?) async {
-        guard let store, let all = try? await store.overrides() else { return }
-        for o in all where o.decision == .rejectProposal {
-            guard case .source(let s) = o.scope, sources?.contains(s) ?? true else { continue }
-            try? await store.removeOverride(o.id)
+        try? await liftRejection(of: sources)
+    }
+
+    /// The same in one write (`changeOverrides`): throws when the store failed, and then every rejection stays.
+    func liftRejection(of sources: Set<AlbumistID>?) async throws {
+        guard let store else { return }
+        let lifted = try await store.overrides().compactMap { o -> AlbumistID? in
+            guard o.decision == .rejectProposal, case .source(let s) = o.scope, sources?.contains(s) ?? true else { return nil }
+            return o.id
         }
+        try await store.changeOverrides(removing: lifted)
         saveSafetyBackup()
     }
 
@@ -2713,16 +2733,25 @@ final class AppModel {
     }
 
     /// "Rückgängig" after "Nicht jetzt" (A159 point 15): the suggestion is open again as it was before, its stored
-    /// rejection lifted. Nothing to do when it was set aside already before.
-    func reopenAfterNotNow(_ proposal: AlbumProposal, before: ProposalDecision?) async {
-        guard decisions[proposal.id] == .reject, before != .reject else { return }
+    /// rejection lifted first. Nothing to do when it was set aside already before, or chosen otherwise since. False: the
+    /// store failed, the suggestion stays set aside, and the app says so.
+    func reopenAfterNotNow(_ proposal: AlbumProposal, before: ProposalDecision?) async -> Bool {
+        guard decisions[proposal.id] == .reject, before != .reject else { return true }
+        do {
+            try await liftRejection(of: [proposal.id])
+        } catch {
+            message = .failure(error.localizedDescription)
+            return false
+        }
         decisions[proposal.id] = before
         previewPicks.unmark(proposal.id)
         choicesMade += 1
         persistDecisions()
-        await removeRejection(of: [proposal.id])
-        // An analysis since "Nicht jetzt" counted it among the set-aside ones: the next one shows it again.
-        if !proposals.contains(where: { $0.id == proposal.id }) { startAnalysis(cause: .tap) }
+        // An analysis since "Nicht jetzt" set it aside (it read the stored rejection): the next one shows it again. One
+        // running now may have read it too, so it asks for one more after it (`AnalysisStartCause.userChange`; second
+        // review of A159 D1, M1: a tap's start was dropped while a run went, and the suggestion stayed away).
+        if analysis.isRunning || !proposals.contains(where: { $0.id == proposal.id }) { startAnalysis(cause: .userChange) }
+        return true
     }
 
     /// "Abgelehnte Vorschläge wieder zeigen": every rejection is lifted and the suggestions
@@ -2902,6 +2931,14 @@ final class AppModel {
     /// suggestions are made again.
     func withdrawRecurringPlace(_ answer: PlaceAnswer) async -> Bool {
         await changeHome(places: { $0.withdrawing(answer.id, date: .now) })
+    }
+
+    /// "Rückgängig" after "Keine Reise, hier bin ich öfter" (A159 point 13): the place as before the tap, with its earlier
+    /// answer or none (`RecurringPlaceAnswers.restoring`), applied like every change in "Dein Zuhause". Nothing to do
+    /// when the answer was changed there since. False: not now (it says why).
+    func restoreRecurringPlace(_ given: PlaceAnswer, to previous: PlaceAnswer?) async -> Bool {
+        guard recurringPlaces.places.contains(given) else { return true }
+        return await changeHome(places: { $0.restoring(given, to: previous) })
     }
 
     /// Like `changeTrips`: an answer that changes the trips is not stored while an analysis

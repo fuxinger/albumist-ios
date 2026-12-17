@@ -48,10 +48,11 @@ struct QuickCreateBar: View {
         .floatingPanel(cornerRadius: 22)
         .padding(.horizontal, Theme.Spacing.l)
         .padding(.bottom, Theme.Spacing.s)
-        .undoNoteFrame("quickCreate")
+        .undoNoteFrame()
         // A container of its own: the button inside keeps "quickCreate.undo".
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("quickCreate.banner")
+        .endsTheNotesOnEscape(model)
         .motionAwareTransition(.move(edge: .bottom).combined(with: .opacity))
     }
 }

@@ -37,6 +37,33 @@ struct UndoNoteTests {
     @Test func aLongPressCountsAsATap() {
         #expect(UndoNote.gone(after: Touch(shownAtDown: ["ignore:b"], moved: 0)) == ["ignore:b"])
     }
+
+    /// A finger that came down on "Rückgängig" and lifted a little beside the note still taps the button: the note must
+    /// stay until its button ran (second review of A159 D1, B-M2: only the lift counted, and the note went first).
+    @Test func aTapThatCameDownOnANoteKeepsEveryNote() {
+        #expect(UndoNote.gone(after: Touch(shownAtDown: ["change:x"], moved: 6, downOnNote: true)).isEmpty)
+        #expect(UndoNote.gone(after: Touch(shownAtDown: ["change:x"], moved: 6, downOnNote: false)) == ["change:x"])
+    }
+
+    /// The same note on several screens at once (a tab and the photo viewer, a sheet's stack): each copy keeps its own
+    /// frame, so the copy that goes takes only its own along (second review of A159 D1, S1: one frame per kind of note,
+    /// and a sheet that went took the viewer's frame along; "Rückgängig" there then did nothing).
+    @Test func eachCopyOfANoteKeepsItsOwnFrame() {
+        var frames = UndoNote.Frames<String>()
+        frames.set(CGRect(x: 16, y: 700, width: 360, height: 56), for: "viewer")
+        frames.set(CGRect(x: 16, y: 600, width: 360, height: 56), for: "sheet")
+        frames.set(nil, for: "sheet")
+        #expect(frames.contains(CGPoint(x: 300, y: 720)), "the viewer's copy lost its frame when the sheet's went")
+        #expect(!frames.contains(CGPoint(x: 300, y: 620)))
+        // A copy that moves (the keyboard, a bar) replaces only its own frame.
+        frames.set(CGRect(x: 16, y: 650, width: 360, height: 56), for: "tab")
+        frames.set(CGRect(x: 16, y: 400, width: 360, height: 56), for: "tab")
+        #expect(frames.contains(CGPoint(x: 300, y: 720)) && frames.contains(CGPoint(x: 300, y: 420)))
+        #expect(!frames.contains(CGPoint(x: 300, y: 670)))
+        frames.set(nil, for: "viewer")
+        frames.set(nil, for: "tab")
+        #expect(!frames.contains(CGPoint(x: 300, y: 720)))
+    }
 }
 
 /// "Anlegen" only where it makes the album at once (A159 point 20): on a stack without the note after "Anlegen" (a sheet's

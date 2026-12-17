@@ -17,14 +17,22 @@ public enum UndoNote {
         public var shownAtDown: Set<ID>
         /// The farthest any finger moved from where it came down, in points.
         public var moved: Double
-        /// Whether the last finger lifted on one of the notes (its "Rückgängig" or its text).
+        /// Whether the first finger came down on one of the notes (its "Rückgängig" or its text).
+        public var downOnNote: Bool
+        /// Whether the last finger lifted on one of the notes.
         public var liftedOnNote: Bool
 
-        public init(shownAtDown: Set<ID>, moved: Double = 0, liftedOnNote: Bool = false) {
+        public init(shownAtDown: Set<ID>, moved: Double = 0, downOnNote: Bool = false, liftedOnNote: Bool = false) {
             self.shownAtDown = shownAtDown
             self.moved = moved
+            self.downOnNote = downOnNote
             self.liftedOnNote = liftedOnNote
         }
+
+        /// Whether the touch was on a note: it came down or lifted there. A button takes a tap that lifts a little beside
+        /// it, so a finger that came down on "Rückgängig" and lifted just above the note still undoes; the note must not
+        /// go before its button runs (second review of A159 D1, B-M2).
+        public var onNote: Bool { downOnNote || liftedOnNote }
 
         /// Whether the touch was a tap: it lifted where it came down (a long press counts, it opens something too).
         public var isTap: Bool { moved <= UndoNote.tapSlop }
@@ -35,7 +43,28 @@ public enum UndoNote {
     /// "angelegt" after "Anlegen") stays: the tap that brought it is not "the next tap". A tap on a note keeps every note;
     /// its "Rückgängig" ends its own note.
     public static func gone<ID: Hashable & Sendable>(after touch: Touch<ID>) -> Set<ID> {
-        guard touch.isTap, !touch.liftedOnNote else { return [] }
+        guard touch.isTap, !touch.onNote else { return [] }
         return touch.shownAtDown
+    }
+
+    /// Where the notes are on the screen, one frame for each copy shown. The same note stands on several screens at once
+    /// (every tab, the stack of a sheet, the photo viewer): a copy that goes takes only its own frame along, and a copy
+    /// that moves replaces only its own, so a tap on any copy still on the screen counts as a tap on the note (second
+    /// review of A159 D1, S1: one frame per kind of note let a sheet that went take the frame of the viewer's note
+    /// along, and "Rückgängig" there then counted as a tap elsewhere and did nothing).
+    public struct Frames<Copy: Hashable & Sendable>: Sendable {
+        private var frames: [Copy: CGRect] = [:]
+
+        public init() {}
+
+        /// The copy's frame now; nil when it left the screen.
+        public mutating func set(_ frame: CGRect?, for copy: Copy) {
+            frames[copy] = frame
+        }
+
+        /// Whether `point` is on one of the copies.
+        public func contains(_ point: CGPoint) -> Bool {
+            frames.values.contains { $0.contains(point) }
+        }
     }
 }

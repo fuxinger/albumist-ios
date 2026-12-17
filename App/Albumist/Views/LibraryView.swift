@@ -426,8 +426,9 @@ struct IgnoreUndoBar: View {
             .floatingPanel(cornerRadius: 22)
             .padding(.horizontal, Theme.Spacing.l)
             .padding(.bottom, Theme.Spacing.s)
-            .undoNoteFrame("ignore")
+            .undoNoteFrame()
             .accessibilityElement(children: .contain)
+            .endsTheNotesOnEscape(model)
             .motionAwareTransition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
@@ -636,10 +637,19 @@ struct AddToAlbumSheet: View {
                             .focused($naming)
                             .submitLabel(.done)
                             .onSubmit { Task { await prepare(target: nil) } }
-                        // "…": the preview opens first (design W1, Punkt 2).
-                        Button("Anlegen …") { Task { await prepare(target: nil) } }
-                            .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
-                            .accessibilityIdentifier("addToAlbum.create")
+                        // "Ansehen" with its arrow: the preview opens first, as on every button that shows one before
+                        // anything is made (A159 point 20; before "Anlegen …", design W1 point 2).
+                        Button { Task { await prepare(target: nil) } } label: {
+                            HStack(spacing: Theme.Spacing.xs) {
+                                Text("Ansehen")
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityLabel(Text("Vorschau des neuen Albums ansehen"))
+                        .accessibilityIdentifier("addToAlbum.create")
                     }
                 } header: {
                     Text("Neues Album")

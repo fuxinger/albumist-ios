@@ -153,9 +153,10 @@ struct OnboardingView: View {
             switch model.access {
             case .denied, .restricted:
                 Card {
-                    // The path of iOS 18 and later, like the other access screens (design review W14).
+                    // Where to tap in the Settings app as a picture instead of a path to learn, like `NoPhotoAccessView`
+                    // (A159 point 19; before, the path of iOS 18 and later in words, design review W14).
                     Label("Kein Zugriff auf deine Fotos", systemImage: "exclamationmark.triangle").font(.headline)
-                    Text("Erlaube ihn unter Einstellungen › Apps › Albumist › Fotos › Voller Zugriff.")
+                    PhotoAccessSettingsPicture()
                 }
             case .limited:
                 Card {

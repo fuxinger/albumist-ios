@@ -52,7 +52,8 @@ struct NoPhotoAccessView: View {
         ContentUnavailableView {
             Label("Kein Zugriff auf deine Fotos", systemImage: "photo.on.rectangle.angled")
         } description: {
-            Text("Albumist darf deine Fotos gerade nicht lesen. Sobald du den Zugriff wieder erlaubst, geht es dort weiter, wo du warst. Deine Auswahl und deine Alben bleiben, wie sie sind.")
+            // One short sentence (A159 point 8, E30-88): the picture below shows the way.
+            Text("Mit Zugriff geht es dort weiter, wo du warst.")
         } actions: {
             if model.access == .notDetermined {
                 // "Weiter", not "Zugriff erlauben": the iOS question comes next (plugin review K5).
@@ -67,16 +68,17 @@ struct NoPhotoAccessView: View {
                 Text("Danach fragt iOS, ob Albumist deine Fotos lesen darf.")
                     .font(.footnote).foregroundStyle(.noteText)
             } else {
-                // iOS does not ask a second time: the way back is the Settings app.
+                // iOS does not ask a second time: the way back is the Settings app. As big as "Weiter" (A159 point 19:
+                // the small button was about 28 pt high), and the way there as a picture instead of a path to learn.
                 Button {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 } label: {
-                    Text("Einstellungen öffnen").onAccentLabel()
+                    Text("Einstellungen öffnen").onAccentLabel().frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.large)
                 .accessibilityIdentifier("access.settings")
-                Text("Einstellungen › Apps › Albumist › Fotos › Voller Zugriff")
-                    .font(.footnote).foregroundStyle(.noteText)
+                PhotoAccessSettingsPicture()
             }
         }
     }

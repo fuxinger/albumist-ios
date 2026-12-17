@@ -297,13 +297,13 @@ struct TravelHeroCard: View {
         }
     }
 
-    /// "Film abspielen": white on the photo, tinted under it; with the lock when the film waits for the full version.
+    /// "Film abspielen": white on the photo, tinted under it; with the small lock at the play symbol when the film waits for
+    /// the full version (`FilmPlayGlyph`).
     @ViewBuilder
     private func playButton(onPhoto: Bool, locked: Bool) -> some View {
-        let playSymbol = locked ? "lock.fill" : "play.fill"
         if onPhoto {
             Button(action: onPlay) {
-                Label("Film abspielen", systemImage: playSymbol)
+                Label { Text("Film abspielen") } icon: { FilmPlayGlyph(locked: locked) }
                     .font(.headline)
                     .foregroundStyle(Color.black)
                     .padding(.horizontal, Theme.Spacing.l)
@@ -318,7 +318,7 @@ struct TravelHeroCard: View {
             // user first keeps it.
             Button(action: onPlay) {
                 // The symbol above the words at these sizes: beside it "abspielen" broke inside (A144, D-68).
-                Label("Film abspielen", systemImage: playSymbol).labelStyle(WholeWordsLabelStyle())
+                Label { Text("Film abspielen") } icon: { FilmPlayGlyph(locked: locked) }.labelStyle(WholeWordsLabelStyle())
             }
             .buttonStyle(CardActionButtonStyle())
             .environment(\.cardActionFillsWidth, true)
@@ -355,12 +355,14 @@ struct TripPlayButton: View {
     var body: some View {
         let locked = purchases.filmBadge(free).isLocked
         Button(action: action) {
-            Image(systemName: locked ? "lock.fill" : "play.fill")
+            Image(systemName: "play.fill")
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(Color.white)
                 .frame(width: min(side, 48), height: min(side, 48))
                 .background(Color.black.opacity(0.62), in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+                // The lock at the play symbol's edge, not in its place (A159 point 10).
+                .overlay(alignment: .bottomTrailing) { if locked { FilmLockBadge() } }
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Circle())
         }

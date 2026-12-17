@@ -51,20 +51,18 @@ struct StartWorldTile: View {
                     .frame(maxWidth: .infinity)
                     .background(Theme.accent.opacity(0.06))
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: Theme.Spacing.xs) {
-                        (opensMap ? Text("Karte") : Text("Reise-Atlas"))
-                            .font(.headline)
-                            .foregroundStyle(Color.primary)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
-                    }
+                // The numbers alone, no second name: the heading above says "Deine Welt", and the tile said "Karte" (A159
+                // point 9: the map had three names).
+                HStack(spacing: Theme.Spacing.xs) {
                     Text(verbatim: numbers)
-                        .font(.subheadline)
-                        .foregroundStyle(.noteText)
+                        .font(.headline)
+                        .foregroundStyle(Color.primary)
                         .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: Theme.Spacing.s)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
                 .padding(Theme.Spacing.l)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,7 +79,7 @@ struct StartWorldTile: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(opensMap ? Text("Karte, \(numbers)") : Text("Reise-Atlas, \(numbers)"))
+        .accessibilityLabel(Text("Deine Welt, \(numbers)"))
         .accessibilityHint(opensMap ? Text("Öffnet die Karte") : Text("Öffnet den Reise-Atlas"))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("startPage.atlas")

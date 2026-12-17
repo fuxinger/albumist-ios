@@ -1441,12 +1441,12 @@
         }
       }
     },
-    "Albumist braucht Fotos mit Datum und Ort, zum Beispiel von Reisen. Daraus schlägt es Alben für Reisen und Städte vor." : {
+    "Albumist braucht Fotos mit Datum und Ort." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist needs photos with a date and a place, from trips for example. From those it suggests albums for trips and cities."
+            "value" : "Albumist needs photos with a date and a place."
           }
         }
       }
@@ -1521,7 +1521,7 @@
         }
       }
     },
-    "%lld Weltgegenden" : {
+    "%lld Regionen" : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -1529,13 +1529,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld world region"
+                  "value" : "%lld region"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld world regions"
+                  "value" : "%lld regions"
                 }
               }
             }
@@ -1547,13 +1547,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Weltgegend"
+                  "value" : "%lld Region"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Weltgegenden"
+                  "value" : "%lld Regionen"
                 }
               }
             }
@@ -4927,6 +4927,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Photo"
+          }
+        }
+      }
+    },
+    "Datum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date"
           }
         }
       }
@@ -8861,6 +8871,26 @@
         }
       }
     },
+    "In den Einstellungen: Fotos, dann Voller Zugriff" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Settings: Photos, then Full Access"
+          }
+        }
+      }
+    },
+    "Voller Zugriff" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full Access"
+          }
+        }
+      }
+    },
     "Alle %lld %@ Fotos ansehen" : {
       "localizations" : {
         "en" : {
@@ -9127,6 +9157,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The other suggestions stay open and won’t go anywhere."
+          }
+        }
+      }
+    },
+    "Die Vorschläge bleiben offen und laufen dir nicht weg." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your suggestions stay open and won’t go anywhere."
           }
         }
       }
@@ -9707,16 +9747,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Personal content: never selected automatically."
-          }
-        }
-      }
-    },
-    "Tipp: Du kannst auch weniger Vorschläge auf einmal auswählen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tip: You can also select fewer suggestions at once."
           }
         }
       }
@@ -11201,12 +11231,12 @@
         }
       }
     },
-    "Albumist darf deine Fotos gerade nicht lesen. Sobald du den Zugriff wieder erlaubst, geht es dort weiter, wo du warst. Deine Auswahl und deine Alben bleiben, wie sie sind." : {
+    "Mit Zugriff geht es dort weiter, wo du warst." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist can’t read your photos right now. As soon as you allow access again, it continues where you left off. Your choices and your albums stay as they are."
+            "value" : "With access, you’ll pick up right where you left off."
           }
         }
       }
@@ -11437,16 +11467,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose which areas count under “Counts as Sorted” in Settings."
-          }
-        }
-      }
-    },
-    "Erlaube ihn unter Einstellungen › Apps › Albumist › Fotos › Voller Zugriff." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allow it in Settings › Apps › Albumist › Photos › Full Access."
           }
         }
       }
@@ -14621,12 +14641,12 @@
         }
       }
     },
-    "Albumist arbeitet nur mit Fotos aus %@. Nimm die ganze Mediathek dazu." : {
+    "Albumist arbeitet nur mit Fotos aus %@." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist only works with photos from %@. Add the whole library."
+            "value" : "Albumist only works with photos from %@."
           }
         }
       }
@@ -14641,12 +14661,12 @@
         }
       }
     },
-    "Albumist hat noch keinen Ort und keine Reise mit genug Fotos für ein eigenes Album gefunden. Neue Fotos prüft es von selbst." : {
+    "Noch kein Ort und keine Reise hat genug Fotos für ein Album." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist has not found a place or a trip with enough photos for an album of its own yet. It checks new photos by itself."
+            "value" : "No place or trip has enough photos for an album yet."
           }
         }
       }
@@ -16931,12 +16951,12 @@
         }
       }
     },
-    "Weltgegend" : {
+    "Region" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "World region"
+            "value" : "Region"
           }
         }
       }
@@ -17381,7 +17401,7 @@
         }
       }
     },
-    "Deine %lld kostenlosen Alben sind angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an und spielst jede Reise als Film ab, ohne Abo." : {
+    "Deine %lld kostenlosen Alben sind angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an und spielst deine Reisen als Film ab, ohne Abo." : {
       "localizations" : {
         "de" : {
           "variations" : {
@@ -17389,13 +17409,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Dein kostenloses Album ist angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an und spielst jede Reise als Film ab, ohne Abo."
+                  "value" : "Dein kostenloses Album ist angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an und spielst deine Reisen als Film ab, ohne Abo."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Deine %lld kostenlosen Alben sind angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an und spielst jede Reise als Film ab, ohne Abo."
+                  "value" : "Deine %lld kostenlosen Alben sind angelegt. Mit einem einmaligen Kauf legst du unbegrenzt Alben an und spielst deine Reisen als Film ab, ohne Abo."
                 }
               }
             }
@@ -17407,13 +17427,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "You’ve created your free album. A one-time purchase lets you create unlimited albums and play every trip as a movie, no subscription."
+                  "value" : "You’ve created your free album. A one-time purchase lets you create unlimited albums and play your trips as movies, no subscription."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "You’ve created your %lld free albums. A one-time purchase lets you create unlimited albums and play every trip as a movie, no subscription."
+                  "value" : "You’ve created your %lld free albums. A one-time purchase lets you create unlimited albums and play your trips as movies, no subscription."
                 }
               }
             }
@@ -17421,12 +17441,12 @@
         }
       }
     },
-    "Für diese Auswahl brauchst du %lld Alben. Kostenlos sind noch %lld. Mit einem einmaligen Kauf sortierst du unbegrenzt und spielst jede Reise als Film ab, ohne Abo." : {
+    "Für diese Auswahl brauchst du %lld Alben. Kostenlos sind noch %lld. Mit einem einmaligen Kauf sortierst du unbegrenzt und spielst deine Reisen als Film ab, ohne Abo." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Auswahl brauchst du %#@albums@. Kostenlos %#@free@. Mit einem einmaligen Kauf sortierst du unbegrenzt und spielst jede Reise als Film ab, ohne Abo."
+            "value" : "Für diese Auswahl brauchst du %#@albums@. Kostenlos %#@free@. Mit einem einmaligen Kauf sortierst du unbegrenzt und spielst deine Reisen als Film ab, ohne Abo."
           },
           "substitutions" : {
             "albums" : {
@@ -17474,7 +17494,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This selection needs %#@albums@. You have %#@free@ left. A one-time purchase lets you sort without limits and play every trip as a movie, no subscription."
+            "value" : "This selection needs %#@albums@. You have %#@free@ left. A one-time purchase lets you sort without limits and play your trips as movies, no subscription."
           },
           "substitutions" : {
             "albums" : {
@@ -17521,7 +17541,7 @@
         }
       }
     },
-    "Deine %lld kostenlosen Reise-Filme sind abgespielt. Mit einem einmaligen Kauf spielst du jede Reise als Film ab und legst unbegrenzt Alben an, ohne Abo." : {
+    "Deine %lld kostenlosen Reise-Filme sind abgespielt. Mit einem einmaligen Kauf spielst du deine Reisen als Film ab und legst unbegrenzt Alben an, ohne Abo." : {
       "localizations" : {
         "de" : {
           "variations" : {
@@ -17529,13 +17549,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Dein kostenloser Reise-Film ist abgespielt. Mit einem einmaligen Kauf spielst du jede Reise als Film ab und legst unbegrenzt Alben an, ohne Abo."
+                  "value" : "Dein kostenloser Reise-Film ist abgespielt. Mit einem einmaligen Kauf spielst du deine Reisen als Film ab und legst unbegrenzt Alben an, ohne Abo."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Deine %lld kostenlosen Reise-Filme sind abgespielt. Mit einem einmaligen Kauf spielst du jede Reise als Film ab und legst unbegrenzt Alben an, ohne Abo."
+                  "value" : "Deine %lld kostenlosen Reise-Filme sind abgespielt. Mit einem einmaligen Kauf spielst du deine Reisen als Film ab und legst unbegrenzt Alben an, ohne Abo."
                 }
               }
             }
@@ -17547,13 +17567,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "You’ve played your free trip movie. A one-time purchase lets you play every trip as a movie and create unlimited albums, no subscription."
+                  "value" : "You’ve played your free trip movie. A one-time purchase lets you play your trips as movies and create unlimited albums, no subscription."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "You’ve played your %lld free trip movies. A one-time purchase lets you play every trip as a movie and create unlimited albums, no subscription."
+                  "value" : "You’ve played your %lld free trip movies. A one-time purchase lets you play your trips as movies and create unlimited albums, no subscription."
                 }
               }
             }

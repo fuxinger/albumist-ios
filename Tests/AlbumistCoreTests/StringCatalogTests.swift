@@ -57,9 +57,9 @@ struct StringCatalogTests {
         "Vorschlag mit %lld %@ Fotos",
         "%lld %@ Fotos kommen dazu",
         "Für diese Auswahl brauchst du %lld Alben. Kostenlos sind noch %lld. Mit einem einmaligen Kauf sortierst du unbegrenzt "
-            + "und spielst jede Reise als Film ab, ohne Abo.",
+            + "und spielst deine Reisen als Film ab, ohne Abo.",
         // The free films (E30-21): the purchase sheet and the start page's line under the big trip.
-        "Deine %lld kostenlosen Reise-Filme sind abgespielt. Mit einem einmaligen Kauf spielst du jede Reise als Film ab und "
+        "Deine %lld kostenlosen Reise-Filme sind abgespielt. Mit einem einmaligen Kauf spielst du deine Reisen als Film ab und "
             + "legst unbegrenzt Alben an, ohne Abo.",
         "Kostenlos: noch %lld Reisen als Film",
         "Die ersten %lld Filme sind kostenlos.",

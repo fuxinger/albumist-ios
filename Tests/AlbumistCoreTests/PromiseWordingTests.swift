@@ -185,11 +185,10 @@ struct PromiseWordingTests {
         ("website/pages/en/support.html", ["No, no photo is ever uploaded.", "Only f\(placeNamesEN.dropFirst()); you can turn this off in the app under"]),
         ("docs/launch/APP_STORE_DE.md", ["Kein Foto wird hochgeladen", "\(placeNamesDE) – das kannst du in den Einstellungen ausschalten"]),
         ("docs/launch/APP_STORE_EN.md", ["No photo is ever uploaded", "\(placeNamesEN); you can turn this off in Settings."]),
-        // The system's question for photo access (review of bundle-i, 19.11.).
-        ("App/project.yml", ["Kein Foto wird hochgeladen, Originale bleiben unverändert.",
-                             "Auf Wunsch legt es Beispielfotos an und löscht nur diese wieder."]),
-        ("App/Albumist/Resources/InfoPlist.xcstrings", ["No photo is ever uploaded, and your originals are never changed.",
-                                                 "it adds sample photos and deletes only those again."]),
+        // The system's question for photo access (review of bundle-i, 19.11.): one sentence of about two lines since
+        // A159 point 19 (17.12.2026), reading and writing ("Alben") and that no photo is uploaded.
+        ("App/project.yml", ["NSPhotoLibraryUsageDescription: \"Albumist macht aus deinen Fotos Reisen und Alben, ohne sie hochzuladen.\""]),
+        ("App/Albumist/Resources/InfoPlist.xcstrings", ["Albumist turns your photos into trips and albums without uploading them."]),
     ]
 
     @Test(arguments: sentences)

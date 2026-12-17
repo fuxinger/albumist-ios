@@ -47,7 +47,7 @@ struct SheetSizeSourceTests {
         let modifier = try #require(AppSource.body(of: ["private struct SheetSizeModifier"], in: rule))
         #expect(modifier.contains("@Environment(\\.dynamicTypeSize) private var typeSize"), "\(modifier)")
         let body = Self.squeezed(try #require(AppSource.body(of: ["private struct SheetSizeModifier", "func body(content: Content)"], in: rule)))
-        #expect(body == "{content.presentationDetents(size.detents(at:typeSize))}", "\(body)")
+        #expect(body == "{content.presentationDetents(size.detents(at:typeSize)).presentationBackground(Theme.background)}", "\(body)")
         let entry = Self.squeezed(try #require(AppSource.body(of: ["func sheetSize(_ size: SheetSize) -> some View"], in: rule)))
         #expect(entry == "{modifier(SheetSizeModifier(size:size))}", "\(entry)")
     }
@@ -93,10 +93,10 @@ struct SheetSizeSourceTests {
 
     /// Heights only through the rule: `.presentationDetents` in `SheetSize` alone, and in the
     /// map's two sheets (`mapsOwn`). No drag indicator of the App's own: the system shows one
-    /// where a sheet has two heights. No ground of a sheet's own, as a sheet at half height is
-    /// glass in iOS 26; only the photo view keeps its two solid ones (over the black viewer the
-    /// glass lost the text's contrast, UI run 43773339053), and the map's sheet its one (over the
-    /// blue sea its grey text fell below 4.5:1, senior check S-37, 1.12.2026).
+    /// where a sheet has two heights. The ground is the rule's, solid for every sheet (A159 point 8, 17.12.2026: as glass
+    /// at half height the grey lines of "Analyse" and "Anpassen" read 2.7 to 3.9:1 over photos); the photo view keeps its
+    /// two of its own (over the black viewer the glass lost the text's contrast first, UI run 43773339053), and the map's
+    /// sheet its one (over the blue sea its grey text fell below 4.5:1, senior check S-37, 1.12.2026).
     @Test func heightsIndicatorAndGroundAreTheRulesOrTheSystems() throws {
         var mapsHeights: [String] = []
         for path in Self.files {
@@ -110,7 +110,7 @@ struct SheetSizeSourceTests {
             let grounds = AppSource.calls(of: "presentationBackground(", in: code)
             let solid = switch path {
             case "App/Albumist/Views/PhotoViewer.swift": ["Theme.background", "Theme.background"]
-            case "App/Albumist/Map/World/WorldMapSheet.swift": ["Theme.background"]
+            case "App/Albumist/Map/World/WorldMapSheet.swift", Self.rule: ["Theme.background"]
             default: [String]()
             }
             #expect(grounds == solid, "\(path): \(grounds)")

@@ -40,11 +40,13 @@ extension ContrastAndAccessibilitySourceTests {
         #expect(label.contains("Label(configuration)"), "\(label)")
         let travel = try Self.code("App/Albumist/Views/Start/StartTravel.swift", keepStrings: true)
         let play = try Self.body(["struct TravelHeroCard", "private func playButton("], in: travel)
-        #expect(play.contains("Label(\"Film abspielen\", systemImage: playSymbol).labelStyle(WholeWordsLabelStyle())"), "\(play)")
+        #expect(play.contains("Label { Text(\"Film abspielen\") } icon: { FilmPlayGlyph(locked: locked) }.labelStyle(WholeWordsLabelStyle())"),
+                "\(play)")
         let sheet = try Self.code("App/Albumist/Map/World/WorldMapSheet.swift", keepStrings: true)
         let list = try #require(sheet.firstRange(of: "Label(\"Alle Länder als Liste\""))
         #expect(Self.chain(at: list.lowerBound, in: sheet).contains(".labelStyle(WholeWordsLabelStyle())"))
-        let main = try Self.body(["func mainButton("], in: try Self.code("App/Albumist/Map/World/WorldMapSheet+Play.swift"))
+        // The main button with a symbol of its own (`FilmPlayGlyph`, A159 point 10); the one with a symbol's name hands on to it.
+        let main = try Self.body(["func mainButton<Icon: View>("], in: try Self.code("App/Albumist/Map/World/WorldMapSheet+Play.swift"))
         #expect(main.contains(".labelStyle(WholeWordsLabelStyle())"), "\(main)")
         let atlas = try Self.code("App/Albumist/Views/Atlas.swift", keepStrings: true)
         let content = try Self.body(["struct AtlasContent", "var body: some View"], in: atlas)

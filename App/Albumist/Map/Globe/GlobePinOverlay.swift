@@ -150,7 +150,7 @@ enum GlobePinLabel {
         if let title = pin.title, !title.isEmpty { return title }
         switch pin.level {
         case .worldRegion:
-            return pin.region.map(regionName) ?? "Weltgegend"
+            return pin.region.map(regionName) ?? "Region"
         case .country:
             return pin.countryKey.map(countryName) ?? "Land"
         case .trip:

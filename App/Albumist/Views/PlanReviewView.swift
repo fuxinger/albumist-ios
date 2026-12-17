@@ -1285,7 +1285,9 @@ struct UnlockCard: View {
                 Text("Die übrigen Vorschläge bleiben offen und laufen dir nicht weg.")
                     .font(.footnote).foregroundStyle(.noteText)
             } else {
-                Text("Tipp: Du kannst auch weniger Vorschläge auf einmal auswählen.")
+                // Not "weniger auswählen" (A159 point 10): without the shortcut above no free album is left, or the plan is
+                // one suggestion's own, so fewer picks would not help. What stays is what the user needs to know.
+                Text("Die Vorschläge bleiben offen und laufen dir nicht weg.")
                     .font(.footnote).foregroundStyle(.noteText)
             }
         }

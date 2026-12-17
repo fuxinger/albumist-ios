@@ -47,10 +47,11 @@ struct DesignDraftSourceTests {
         let bar = try AppSource.read("App/Albumist/Views/Drafts/PosterTripBar.swift")
         #expect(AppSource.code(bar).contains("film(locked: purchases.filmBadge(free).isLocked)"))
         let film = try #require(AppSource.body(of: "private func film(locked: Bool) -> some View", in: bar))
-        #expect(film.contains("systemImage: locked ? \"lock.fill\" : \"play.fill\""))
+        #expect(film.contains("icon: { FilmPlayGlyph(locked: locked) }"))
         #expect(film.contains("locked ? Text(\"\\(title) als Film abspielen, mit der Vollversion\") : Text(\"\\(title) als Film abspielen\")"))
         let cover = try #require(AppSource.body(of: "struct PosterCoverPlay: View", in: bar))
-        #expect(cover.contains("Image(systemName: purchases.filmBadge(free).isLocked ? \"lock.fill\" : \"play.fill\")"))
+        // The lock at the play symbol's edge, not in its place (A159 point 10).
+        #expect(cover.contains(".overlay(alignment: .bottomTrailing) { if purchases.filmBadge(free).isLocked { FilmLockBadge() } }"))
         let page = AppSource.code(try AppSource.read("App/Albumist/Views/ProposalViews.swift"))
         #expect(page.contains("free: StartTravel.freeFilm(proposal.id), title: card.title"))
         #expect(page.contains("PosterCoverPlay(free: StartTravel.freeFilm(proposal.id)) { playing = proposal.id }"))

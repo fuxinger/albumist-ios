@@ -63,7 +63,7 @@ struct PosterTripBar: View {
     /// "Film abspielen", as on the start page (version 2, K1), with the lock where a tap shows the purchase sheet.
     private func film(locked: Bool) -> some View {
         Button(action: onPlay) {
-            Label("Film abspielen", systemImage: locked ? "lock.fill" : "play.fill")
+            Label { Text("Film abspielen") } icon: { FilmPlayGlyph(locked: locked) }
                 .lineLimit(lines)
                 .multilineTextAlignment(.center)
         }
@@ -88,12 +88,13 @@ struct PosterCoverPlay: View {
 
     var body: some View {
         Button(action: onPlay) {
-            Image(systemName: purchases.filmBadge(free).isLocked ? "lock.fill" : "play.fill")
+            Image(systemName: "play.fill")
                 .font(.title2.weight(.bold))
                 .foregroundStyle(Color.white)
                 .frame(width: side, height: side)
                 .background(Color.black.opacity(0.55), in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
+                .overlay(alignment: .bottomTrailing) { if purchases.filmBadge(free).isLocked { FilmLockBadge() } }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

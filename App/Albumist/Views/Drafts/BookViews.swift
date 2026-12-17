@@ -203,7 +203,7 @@ struct TripFilmButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label("Film abspielen", systemImage: locked ? "lock.fill" : "play.fill")
+            Label { Text("Film abspielen") } icon: { FilmPlayGlyph(locked: locked) }
                 .font(.body.weight(.semibold))
                 .foregroundStyle(colors.band)
                 .multilineTextAlignment(.center)

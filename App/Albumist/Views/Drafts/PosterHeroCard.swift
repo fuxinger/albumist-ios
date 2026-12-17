@@ -166,11 +166,10 @@ struct PosterHeroCard: View {
     /// "Film abspielen": white on the photo, tinted under it; with the lock when the film waits for the full version.
     @ViewBuilder
     private func playButton(onPhoto: Bool, locked: Bool) -> some View {
-        let symbol = locked ? "lock.fill" : "play.fill"
         let spoken = locked ? Text("\(card.title) als Film abspielen, mit der Vollversion") : Text("\(card.title) als Film abspielen")
         if onPhoto {
             Button(action: card.onPlay) {
-                Label("Film abspielen", systemImage: symbol)
+                Label { Text("Film abspielen") } icon: { FilmPlayGlyph(locked: locked) }
                     .font(.headline)
                     .foregroundStyle(Color.black)
                     .padding(.horizontal, Theme.Spacing.l)
@@ -184,7 +183,7 @@ struct PosterHeroCard: View {
             .accessibilityIdentifier("startPage.hero.play")
         } else {
             Button(action: card.onPlay) {
-                Label("Film abspielen", systemImage: symbol).labelStyle(WholeWordsLabelStyle())
+                Label { Text("Film abspielen") } icon: { FilmPlayGlyph(locked: locked) }.labelStyle(WholeWordsLabelStyle())
             }
             .buttonStyle(CardActionButtonStyle())
             .environment(\.cardActionFillsWidth, true)

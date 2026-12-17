@@ -54,6 +54,18 @@
           "\"Vollversion (Test)\""
         ]
       }
+    },
+    {
+      "name": "Entwurf (Test)",
+      "decision": "E30-84",
+      "date": "2026-12-17",
+      "what": "Settings, shown with „Reisefilm (Test)“ (row „Version“ tapped five times or held 3 s): the section „Entwurf (Test)“ with its picker „Design“ (Heute, Entwurf A, Entwurf B) shows the start page „Reisen“ and a trip's page as draft A „Plakat“ or draft B „Reisebuch“.",
+      "remove": "Remove it once Fuchs has chosen draft A or B (card „Entwurf A oder B“): DesignDraftSection.swift, DesignDraftStore.swift, its line in SettingsView.swift, the other draft's views, DesignDraft in the core and their tests; the chosen draft stays as the only design.",
+      "marks": {
+        "App/Albumist/Views/SettingsView.swift": ["DesignDraftSection()"],
+        "App/Albumist/Views/DesignDraftSection.swift": ["Text(\"Entwurf (Test)\")"],
+        "App/Albumist/Model/DesignDraftStore.swift": ["final class DesignDraftStore"]
+      }
     }
   ]
 }

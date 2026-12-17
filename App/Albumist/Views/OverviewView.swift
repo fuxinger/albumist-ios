@@ -91,7 +91,12 @@ struct OverviewView: View {
                 }
                 .padding(.horizontal, Theme.Spacing.l)
                 // The cards read plain values from here: the analysis' many changes redraw the
-                // ring card, not every suggestion.
+                // ring card, not every suggestion. Draft B „Reisebuch“ behind „Entwurf (Test)“ draws its own (E30-84).
+                if DesignDraftStore.shared.current == .b {
+                    BookSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
+                                 rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
+                                 travel: travel, openMap: openMap)
+                } else {
                 StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
                               rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
                               travel: travel, openMap: openMap, playFilm: { film = $0 }, suggestionsFocus: $suggestionsFocused, ring: {
@@ -102,6 +107,7 @@ struct OverviewView: View {
                     }
                 })
                 .accessibilityElement(children: .contain)
+                }
                 #if targetEnvironment(simulator)
                 // A tool of the simulator, never on an iPhone: the UI runs seed their library with it. Not in the screen
                 // images (the unit tests' host), which show the start page as an iPhone has it; a review of them took

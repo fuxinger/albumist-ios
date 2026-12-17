@@ -247,9 +247,12 @@ extension StartPageSourceTests {
         #expect(body.contains(".onChange(of: page.hero) { seen() }"), "a big trip that changes is not seen")
         #expect(body.contains(".onChange(of: onTop) { seen() }"), "the page back on top or its tab chosen again is not seen")
         #expect(body.contains(".onChange(of: model.isOnScreen) { seen() }"), "Albumist back on screen is not seen")
+        #expect(body.contains(".onChange(of: shown) { seen() }"), "a big trip that comes on screen is not seen")
         #expect(seen.contains("private var onTop: Bool { navigator.map { $0.showing && $0.path.isEmpty } ?? true }"))
         let check = try #require(AppSource.body(of: "private func seen()", in: seen))
-        #expect(check.contains("guard model.isOnScreen, onTop else { return }"), "the offer begins in the background")
+        // `shown`: draft B's bookmark waits beside an interrupted plan (E30-84); today's page always shows its big trip.
+        #expect(check.contains("guard model.isOnScreen, onTop, shown else { return }"), "the offer begins in the background")
+        #expect(seen.contains("var shown = true"), "today's page has to tell what it shows")
         #expect(AppSource.calls(of: "FilmOfferStore.shared.saw(", in: check) == ["page"])
         let store = AppSource.code(try AppSource.read("App/Albumist/Model/FilmOfferStore.swift"))
         #expect(store.contains("func saw(_ page: StartPage) { change { $0.saw(page) } }"))

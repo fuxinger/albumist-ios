@@ -2,6 +2,14 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 17.12. Nur für Fuchs: Hinter dem versteckten Schalter „Entwurf (Test)“ (Einstellungen, die Zeile „Version“ fünfmal
+  tippen oder halten, wie für „Reisefilm (Test)“) zeigen die Startseite „Reisen“ und die Seite einer Reise Entwurf A
+  „Plakat“ oder Entwurf B „Reisebuch“ mit den eigenen Reisen, umschaltbar am iPhone (Fuchs 17.12.: „Ja nur Reisen und
+  Reise seiten von beiden“; ohne Filmanfang und Filmende). A zeigt die große Reise als Plakat und auf der Reiseseite
+  zuerst „Film abspielen“, das Album daneben; B zeigt die Reisen als Buch Jahr für Jahr in den Farben ihrer Fotos und
+  auf der Reiseseite die Tage als Kapitel bis „Ende der Reise“. Ohne den Schalter bleibt alles wie heute; Tester sehen
+  ihn nie (ein Build für Tester bricht ab, solange er in der App steckt). Nach Fuchs' Wahl gehen der andere Entwurf und
+  der Schalter.
 - 17.12. Test-Freischaltung nur in Fuchs' eigenen Builds (E30-86, Fuchs 17.12.: „Brauchs sofort“, „Ist halt meine App“):
   In den Einstellungen steht der Abschnitt „Kauf (Test)“ mit dem Schalter „Vollversion (Test)“, von Anfang an an. Er
   öffnet alle Filme und Alben wie der Kauf, kauft aber nichts; Filme nehmen dabei keinen Gratis-Film, Alben, die er

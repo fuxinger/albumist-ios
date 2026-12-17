@@ -4,8 +4,10 @@
 ### Hinzugefügt
 - 17.12. Test-Freischaltung nur in Fuchs' eigenen Builds (E30-86, Fuchs 17.12.: „Brauchs sofort“, „Ist halt meine App“):
   In den Einstellungen steht der Abschnitt „Kauf (Test)“ mit dem Schalter „Vollversion (Test)“, von Anfang an an. Er
-  öffnet alle Filme und Alben wie der Kauf, kauft aber nichts und lässt die Gratis-Zähler, wie sie sind; ausgeschaltet
-  ist alles wie vorher (fünfmal auf „Version“ tippen zeigt ihn wieder). Ein Build für Tester oder den App Store kann ihn
+  öffnet alle Filme und Alben wie der Kauf, kauft aber nichts; Filme nehmen dabei keinen Gratis-Film, Alben, die er
+  anlegt, zählen wie nach dem Kauf. Ausgeschaltet gelten die Tore sofort wieder wie ohne Kauf; der Abschnitt bleibt bis
+  zum Beenden der App stehen, danach zeigt ihn fünfmal Tippen auf „Version“ wieder. Der Diagnosebericht nennt den echten
+  Kaufzustand und dazu den Schalter (Fable-Prüfung 17.12., M2, M3, K1). Ein Build für Tester oder den App Store kann ihn
   nicht enthalten: `.github/hidden-switches.json` nennt ihn, das große Tor lehnt jeden Build mit ihm ab. Er geht raus,
   sobald ein Kauf in TestFlight geht (Vertrag für kostenpflichtige Apps und In-App-Kauf in App Store Connect, A86).
 - 17.12. Die Frage nach dem Zuhause heißt „Dein Zuhause?“, mit dem Haus in einer Kachel, nennt nur die Stadt

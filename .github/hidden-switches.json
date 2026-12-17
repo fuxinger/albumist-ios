@@ -35,8 +35,8 @@
       "name": "Vollversion (Test)",
       "decision": "E30-86",
       "date": "2026-12-17",
-      "what": "Settings, section „Kauf (Test)“, on from the start (it shows while on, or after five taps on the row „Version“): its switch „Vollversion (Test)“ opens every gate of the films and albums as after the purchase (Purchases.purchaseState), without buying anything.",
-      "remove": "Remove it once a purchase works in Fuchs' builds (paid-apps agreement A86 and the in-app purchase in App Store Connect) or Fuchs says so, at the latest before the first build for testers: TestUnlockStore.swift, TestUnlockSection.swift, its lines in FilmSwitchSection.swift and Purchases.swift, its tests.",
+      "what": "Settings, section „Kauf (Test)“, on from the start (it shows from the moment it is on until the app ends, or after five taps on the row „Version“): its switch „Vollversion (Test)“ opens every gate of the films and albums as after the purchase (Purchases.purchaseState), without buying anything.",
+      "remove": "Remove it once a purchase works in Fuchs' builds (paid-apps agreement A86 and the in-app purchase in App Store Connect) or Fuchs says so, at the latest before the first build for testers: TestUnlockStore.swift, TestUnlockSection.swift, its lines in FilmSwitchSection.swift and Purchases.swift, its three texts in Localizable.xcstrings („Vollversion (Test)“, „Kauf (Test)“ and the footer), its tests, the rows G43 in docs/TEST_PLAN.md and docs/TEST_COVERAGE_MAP.txt, and the sentence about it in the film's entry.",
       "marks": {
         "App/Albumist/Views/FilmSwitchSection.swift": [
           "TestUnlockSection()"
@@ -49,6 +49,9 @@
         ],
         "App/Albumist/Platform/Purchases.swift": [
           "testUnlock: { TestUnlockStore.shared.isOn }"
+        ],
+        "App/Albumist/Resources/Localizable.xcstrings": [
+          "\"Vollversion (Test)\""
         ]
       }
     }

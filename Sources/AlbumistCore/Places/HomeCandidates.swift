@@ -69,55 +69,29 @@ public enum HomeCandidates {
         .sorted { ($0.photoDays, $0.photoCount, $1.id) > ($1.photoDays, $1.photoCount, $0.id) }
     }
 
-    /// A stay ends at a stretch of this many photo days (days without photos are not counted)…
+    /// A time away is a stretch of this many days…
     public static let moveStretchDays = 28
-    /// …of which more than this share are elsewhere: more than half (round 4). Visits before a
-    /// move, even every weekend (two days in seven), do not pull the date back; a week elsewhere
-    /// each month (a quarter) does not end the stay. A holiday of three weeks or more may end it:
-    /// the date is then later than the move, which changes nothing, since before it the
-    /// detection decides as before.
+    /// …of which more than this share are days elsewhere: with photos only elsewhere, or between two such days at one
+    /// place at most three weeks apart (`HabitualArea.stayGap`). Days without photos say nothing, so a holiday of
+    /// three weeks with photos every day is a time away and a week elsewhere each month is not; photos at home on
+    /// only a few days (Z223) leave the holidays between them short times away.
     public static let moveShareElsewhere = 0.5
+    /// A time away of up to this many days never ends the stay before it; after a longer one (up to a year), the user
+    /// lived at the place before it only if they were there at least this long. A busy month of trips right after the
+    /// first photos at home does not move the date (ChatGPT's reference A154, world h5-four-close).
+    public static let shortTimeAwayDays = 90
 
-    /// When the user's current stay at `center` began, for "Seit wann wohnst du dort?" under
-    /// "Ändern". Each day with photos counts near the place (within `radius`) or elsewhere, by
-    /// where most of its photos are; days without photos say nothing. Going back from the newest
-    /// day near the place, the stay ends at the first stretch of `moveStretchDays` photo days of
-    /// which more than `moveShareElsewhere` are elsewhere. It starts on the day near the place from
-    /// which on the days near it lead the most over the days elsewhere, one elsewhere counting as
-    /// two (the newest on a tie). Without such a stretch: the first day near the place. Too late a date does little harm (before it the detection decides, and
-    /// the user can change it), too early would make the time in the old town a trip.
+    /// When the user moved to `center`, for "Seit wann wohnst du dort?" (the home question after the first analysis,
+    /// "Ändern"): the first day of their first stay near the place (within `radius`), also after a time elsewhere and
+    /// back (Fuchs 16.12.2026, E30-77). Each day with photos counts near the place or elsewhere, by where most of its
+    /// photos are. Holidays and up to a year away (as the analysis counts time away, `HabitualArea.maximumSojourn`) do
+    /// not end the stay; living elsewhere for longer does, and visits before a move do not start it
+    /// (`HomeStayHistory`). Too late a date does little harm (before it the detection decides, and the user can change
+    /// it); too early would make the time in the old town a trip.
     public static func stayStart(near center: GeoCoordinate, assets: some Sequence<AssetSnapshot>,
                                  radius: Double = TripDetector.Configuration().homeRadiusMeters,
                                  calendar: Calendar = .albumistDefault) -> Date? {
-        var photos: [Date: (near: Int, elsewhere: Int)] = [:]
-        for asset in assets {
-            guard let c = asset.usableLocation, let date = asset.creationDate, !asset.isScreenshotLike else { continue }
-            let day = calendar.startOfDay(for: date)
-            if GeoMath.distance(c, center) <= radius { photos[day, default: (0, 0)].near += 1 } else { photos[day, default: (0, 0)].elsewhere += 1 }
-        }
-        let byDay = photos.mapValues { $0.near >= $0.elsewhere }
-        guard let newest = byDay.filter(\.value).keys.max() else { return nil }
-        // Newest first, from the newest day near the place.
-        let days = byDay.keys.filter { $0 <= newest }.sorted(by: >)
-        let isNear = days.map { byDay[$0]! }
-        let window = moveStretchDays
-        var nearInWindow = 0
-        for i in days.indices {
-            if isNear[i] { nearInWindow += 1 }
-            if i >= window, isNear[i - window] { nearInWindow -= 1 }
-            guard i + 1 >= window, Double(window - nearInWindow) > Double(window) * moveShareElsewhere else { continue }
-            // The stretch ends at days[i]. The stay starts on the day near the place from which
-            // on (to the newest) the days near it lead the most, a day elsewhere counting as two:
-            // a short trip in the first weeks after a move does not push the date past it, a
-            // visit just before the move does not pull it back. The newest such day on a tie.
-            var lead = 0, best = Int.min, start = 0
-            for k in 0...i {
-                lead += isNear[k] ? 1 : -2
-                if isNear[k], lead > best { best = lead; start = k }
-            }
-            return days[start]
-        }
-        return isNear.lastIndex(of: true).map { days[$0] }
+        HomeStayHistory(near: center, assets: assets, radius: radius, calendar: calendar)?.firstMoveIn()
     }
 
     /// Where the photos of a place are densest: the median of the photos within

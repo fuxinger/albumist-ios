@@ -465,7 +465,7 @@ struct HomePlacePicker: View {
         }
     }
 
-    /// "Seit wann wohnst du dort?" with the start of the latest stay there proposed.
+    /// "Seit wann wohnst du dort?" with the first move there proposed (E30-77, `HomeCandidates.stayStart`).
     private func askSince(_ candidate: HomeCandidate) {
         guard proposing == nil else { return }
         proposing = candidate.id
@@ -506,7 +506,7 @@ struct HomePlacePicker: View {
 }
 
 /// "Seit wann wohnst du dort?" after picking the current home under "Ändern": proposed from the
-/// photos (the start of the latest stay there), changeable. Before that day nothing changes.
+/// photos (the first move there, E30-77), changeable. Before that day nothing changes.
 struct HomeSinceSheet: View {
     @Environment(\.dismiss) private var dismiss
     var candidate: HomeCandidate

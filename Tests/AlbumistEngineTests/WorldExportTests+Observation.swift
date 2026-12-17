@@ -6,6 +6,12 @@ import AlbumistTestSupport
 /// What one analysis left, written as `a148-world-observation/1`: `base` is `a137-result/1` as the A137 export of the
 /// research repo writes it (`kampagnen/referenz-v1-swift`), the rest what the app decided on the way.
 extension WorldExportTests {
+    /// What the night's refinement reported and the facts it left (`Observed.night`).
+    struct Night {
+        var report: AnalysisPipeline.Report
+        var facts: [AssetFacts]
+    }
+
     struct Observed {
         var settings: OrganizationSettings
         var report: AnalysisPipeline.Report
@@ -22,6 +28,8 @@ extension WorldExportTests {
         var clock: Date
         /// What the library is (`Manifest.dataClass`); written into the file and into `base`.
         var dataClass = "synthetic"
+        /// The night's refinement after the first analysis (`WorldExportTests.night`), or nil.
+        var night: Night?
 
         var proposals: [AlbumProposal] { snapshot?.proposals ?? [] }
 
@@ -40,7 +48,7 @@ extension WorldExportTests {
                 "run": run(), "home": homeJSON(), "core_trips": coreTrips(), "home_ids": ids(facts.filter(\.atHome).map(\.id)),
                 "proposals": proposals.map(proposal), "lookups": lookups.map(lookup), "local_days": localDays(),
                 "all_ids": ids(inventory), "questions": questionsJSON(), "evaluation_clock": Self.instant(clock),
-                "bursts_sha256": row.burstsSha256 ?? NSNull(),
+                "bursts_sha256": row.burstsSha256 ?? NSNull(), "night": nightJSON(),
             ]
             return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         }
@@ -54,11 +62,22 @@ extension WorldExportTests {
         func ids<S: Sequence>(_ values: S) -> [String] where S.Element == AssetID { values.map(\.rawValue).sorted() }
 
         func run() -> [String: Any] {
+            run(report, facts: facts).merging(["proposals": proposals.count, "snapshot": snapshot != nil]) { first, _ in first }
+        }
+
+        func run(_ report: AnalysisPipeline.Report, facts: [AssetFacts]) -> [String: Any] {
             [
                 "paused_because": report.pausedBecause.map { "\($0)" } ?? NSNull(),
                 "online_requests": report.onlineRequests, "places_pending_online": report.placesPendingOnline,
-                "facts": facts.count, "proposals": proposals.count, "snapshot": snapshot != nil,
+                "facts": facts.count,
             ]
+        }
+
+        /// The night's run as `run`, with the days and trips it left (`local_days`, `core_trips`); null without one.
+        func nightJSON() -> Any {
+            guard let night else { return NSNull() }
+            return ["run": run(night.report, facts: night.facts), "local_days": localDays(night.facts),
+                    "core_trips": coreTrips(night.facts)] as [String: Any]
         }
 
         func homeJSON() -> [String: Any] {
@@ -70,7 +89,9 @@ extension WorldExportTests {
         }
 
         /// The trips of the detection (before any suggestion), each as its photos.
-        func coreTrips() -> [[String]] {
+        func coreTrips() -> [[String]] { coreTrips(facts) }
+
+        func coreTrips(_ facts: [AssetFacts]) -> [[String]] {
             let groups = Dictionary(grouping: facts.filter { $0.tripID != nil }, by: { $0.tripID! })
             return groups.values.map { ids($0.map(\.id)) }.sorted { $0.lexicographicallyPrecedes($1) }
         }
@@ -90,7 +111,9 @@ extension WorldExportTests {
             ]
         }
 
-        func localDays() -> [String: String] {
+        func localDays() -> [String: String] { localDays(facts) }
+
+        func localDays(_ facts: [AssetFacts]) -> [String: String] {
             Dictionary(facts.compactMap { f in day(f).map { (f.id.rawValue, $0) } }, uniquingKeysWith: { first, _ in first })
         }
 

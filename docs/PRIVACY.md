@@ -77,8 +77,9 @@ Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen 
 MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, Art eines Absturzes als Ausnahmetyp und Signal,
 keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet, und auf der
-Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei) und ob der Hinweis zur
-Karte ohne Ortsnamen ausgeblendet ist, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
+Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), der Stand der Frage nach dem
+Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen) und
+ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
 Film und welche Karte, nur zwei Wörter, E30-42).
 Die verbrauchten Gratis-Alben (je Album seine Kennung in Fotos und die Kennungen der Pläne, die es angelegt
 oder ergänzt haben; aus älteren Versionen je Plan eine Kennung und eine Zahl) und die gespielten Gratis-Filme
@@ -221,7 +222,6 @@ selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gib
   weitergegeben. Es enthält Länder, Zahlen, den Namen des Lieblingsziels und optional ein Foto
   davon (das Foto ist vor dem Teilen sichtbar und abschaltbar). Das gerenderte Bild hat keine EXIF-
   oder GPS-Daten.
-- **„Text teilen“** („Deine Foto-Geschichte“ im Reise-Atlas): der gezeigte Text mit Ländern, Orten, Motiven und Zahlen.
 - **„Liste teilen“** (Beleg einer Änderung): Zahlen und die Namen der angelegten oder ergänzten Alben, keine Fotos.
 - **Ein Foto** in der Fotoansicht: Albumist gibt die Datei weiter, wie Fotos sie teilt (die
   bearbeitete Fassung, sonst das Original), mit ihren Aufnahmedaten (EXIF), auch dem Aufnahmeort,

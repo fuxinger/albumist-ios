@@ -8,7 +8,7 @@
 | 4 | Freischaltung, Datenschutz-Manifest, Kurzbefehl, Bewertungsbitte | fertig |
 | 4a | Siri, Kurzbefehle und Spotlight (Länder, Vorschläge), Glasknöpfe, Haptik | fertig |
 | 5 | Englische Übersetzung, App-Store-Texte, Featuring-Check (`launch/FEATURING_AUDIT.md`) | fertig |
-| 6 | Apple Intelligence (wenn verfügbar): Suche in Sätzen, Namensvorschläge, Foto-Geschichte | fertig (nur Simulator geprüft) |
+| 6 | Apple Intelligence (wenn verfügbar): Suche in Sätzen, Namensvorschläge | fertig (nur Simulator geprüft); die Foto-Geschichte ist für 1.0 herausgenommen und wird in 1.1 neu bewertet (Fuchs 16.12.2026, E30-70) |
 | 6a | App-Icon im Icon-Composer-Format (Glas-Ebenen) | braucht einen Mac |
 | 7 | TestFlight mit echten Nutzern | eingerichtet: CI baut, signiert und lädt hoch (`TESTFLIGHT.md`) |
 | 8 | Update 1.1: Personen und Haustiere (Opt-in), Widget, Belege verstehen | geplant |

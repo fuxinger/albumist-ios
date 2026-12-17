@@ -476,8 +476,7 @@ struct DerivedRefreshAppTests {
     /// thread. Known and accepted (second review of P4-09, NIT-2), each made once and kept:
     /// `CountryPhotos.collect` (`AppModel.countryPhotos`, a country opened in the atlas), the
     /// capture dates made again after a memory warning (`AppModel.creationDates`), the preview
-    /// ranks when they did not come with the facts (`AppModel.previewRanks`, a fallback); and,
-    /// at each draw of the atlas with Apple Intelligence, `PhotoStory.availableYears` (`Atlas.swift`).
+    /// ranks when they did not come with the facts (`AppModel.previewRanks`, a fallback).
     static let passesOverAllPhotos = ["HomeCandidates.make(", "HomeCandidates.stayStart(", "HomeName.components(", "TravelAtlas.compute(",
                                       "TravelAtlas.years(", "DerivedLibrary.yearAtlases(", "DerivedLibrary.namedHome(", "LibraryStatus.searchStatuses(",
                                       "LibraryBuckets.make(", "FactsByID(", "Dictionary(", ".mapValues("]

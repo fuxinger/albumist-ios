@@ -2,6 +2,15 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 16.12. Nach der ersten Analyse fragt die Startseite ganz oben „Ist das dein Zuhause?“ (A154, Fuchs 16.12.: „gleich am
+  Anfang bei der Analyse … das zu Hause vorschlagen und abfragen ob das zuhause stimmt“, ohne Entwurf auf sein Wort):
+  den erkannten Ort mit „Seit März 2019“, aus den Fotos vorgeschlagen und mit einem Tipp änderbar. „Stimmt“ legt das
+  Zuhause ab diesem Tag fest, wie in „Dein Zuhause“; für Fotos von davor erkennt Albumist es weiter selbst. „Ändern“
+  öffnet die Ortswahl der Einstellungen. Die Frage bleibt oben, bis sie beantwortet ist, und hält nichts auf; was man
+  in „Dein Zuhause“ einstellt, zählt als Antwort. Danach fragt sie einzeln nach Orten, an denen man öfter ist („Bist du
+  öfter in Augsburg?“, etwa bei den Eltern), mit den Antworten der Reisekarten; „Überspringen“ lässt einen Ort aus,
+  er fragt dann nur noch auf seinen Reisen. Jede Karte sagt, dass es jederzeit in den Einstellungen unter „Dein
+  Zuhause“ geht.
 - 12.12. Neuer Reise-Film hinter einem versteckten Schalter, nur für Fuchs (E30-42): Hält man in den Einstellungen die
   Zeile „Version“ 3 Sekunden, erscheint „Reisefilm (Test)“ mit „Neuer Film“ und der Karte (gezeichnet oder Satellit);
   gespeichert nur auf dem iPhone. Der neue Film ist der Gesamtfilm der Filmprüfung vom 4.12., aus den Daten der eigenen
@@ -380,6 +389,15 @@
   mit 5 bis 9 Fotos ohne Ort hört „Keines deiner Fotos hat einen Aufnahmeort“ statt „Noch zu wenige Fotos“. Wer zu
   Hause nur selten fotografiert, sieht dafür auch mehr kleine „Reisen“ in die eigene Stadt, fast immer mit der
   Rückfrage zum Zuhause (Befund Z272).
+- 16.12. Was „sortiert“ heißt, sagen der Ring und die Einstellungen jetzt so, wie die App zählt (Fuchs am iPhone,
+  Z265: „Sortiert heißt in einem Album für Reise oder Land. Stimmt das?“; Worte von einem Deutschlehrer geprüft):
+  „Sortiert heißt: in allen Reisealben, in die das Foto gehört.“ Vorher stand dort „oder“, obwohl ein Foto in alle
+  seine Alben gehört, und „Land“, obwohl Länder ab Werk Ordner sind. Die Zeile über Reisealben erscheint nur, solange
+  „Reisen“ und „Länder und Orte“ zählen.
+- 16.12. „Deine Foto-Geschichte“ im Reise-Atlas ist für 1.0 herausgenommen (Fuchs am iPhone, Z240: „diese Geschichte ist
+  komplett schlecht“; Entscheidung E30-70). Sie überzeugte nicht, fehlte auf iPhones ohne Apple Intelligence und ließ
+  sich im Simulator nicht prüfen; in 1.1 wird sie neu bewertet. Apples Sprachmodell auf dem Gerät hilft weiter bei
+  Albumnamen und bei der Suche in Sätzen. Mit ihr ist auch „Text teilen“ weg (docs/PRIVACY.md).
 - 14.12. Routine-Besuche nur binnen eines Jahres (Fuchs 14.12., E30-50, Befund Z193): Drei kurze Reisen an denselben
   Ort kommen nur dann als Routine-Besuche in das Album des Ortes, wenn sie binnen 365 Tagen beginnen (gezählt wie bei
   der Frage „Bist du hier öfter?“); seltenere bleiben eigene Reisen. Drei Wochenenden in einer Stadt 2016, 2020 und
@@ -625,6 +643,62 @@
   Aufnahmeort, wenn Albumist ihn aus dem Standort des Fotos oder deiner Wahl kennt (vorher nur die Uhrzeit).
   Was etwas kostet und was sicher bleibt (Gratis-Alben, Gratis-Filme, „Kein Original wird gelöscht oder kopiert“, die
   Frage von iOS beim Löschen, die zwei Wahlen der Ortsnamen) steht in normaler Größe und dunkler Schrift.
+- 16.12. Tab-Leiste (Fuchs am iPhone, Z238; Entscheidung E30-70): Sie bleibt beim Scrollen ganz. Geschrumpft schwebte der
+  runde Such-Knopf allein über den Fotos, und es war nicht klar, wozu er da ist. Jetzt steht er immer am Ende der Leiste,
+  neben den anderen Tabs.
+- 16.12. Reise aufteilen (Design-Prüfung A144, D-12): Der Hinweis „Tippe auf den Tag, an dem die zweite Reise beginnt.“
+  steht jetzt über den Tagen, unter „Ab einem Tag aufteilen“. Bei einer langen Reise stand er erst unter allen Tagen und
+  war beim Wählen nicht zu sehen.
+- 16.12. Analyse-Karte nach einem Abbruch (Design-Prüfung A144, D-25): Die Überschrift sagt jetzt, wer weitermacht:
+  „Die Analyse macht da weiter, wo sie aufgehört hat“ statt „Macht da weiter, wo sie aufgehört hat“. Der runde
+  Pause-Knopf bleibt oben rechts neben der Überschrift, die daneben umbricht; auf dem kleinen iPhone rutschte er unter
+  die lange Überschrift nach links, auf dem großen stand er daneben.
+- 16.12. Rückgängig nennt, was es mitnimmt (Design-Prüfung A144, D-47; „Jede Änderung sieht der Nutzer vorher“): Unter
+  „Rückgängig machen“ stand „Entfernt die 2 neuen Alben. Deine Fotos bleiben.“, obwohl das Rückgängig auch die neuen
+  Ordner entfernt, die die Änderung angelegt hat. Jetzt heißt es „… und den neuen Ordner“ oder „… und die neuen Ordner“,
+  und die Frage davor sagt dasselbe wie der Beleg: „Alben, Zuordnungen und leere Ordner von Albumist werden entfernt.“ Der
+  Beleg eines Rückgängig, das ein Album zum Schutz deiner Fotos behalten hat, trägt nicht mehr das Siegel von „Vollständig
+  angelegt“, sondern einen Schild, und sagt gleich darunter, was bleibt und warum; die Zeile „Fotos einsortiert 0“ ist weg.
+- 16.12. Sortier-Show: Der Knopf unter den Alben heißt „Zum Ergebnis“ statt „Animation überspringen“ (Design-Prüfung
+  A144, D-43). Das alte Wort kam aus der Technik und stand auch dann noch da, wenn das letzte Album schon gelandet war
+  („1 von 1 Album fertig“), wo es nichts mehr zu überspringen gab. „Zum Ergebnis“ stimmt vorher wie nachher und klingt
+  nicht nach „Arbeit abbrechen“ wie ein bloßes „Überspringen“: Die Alben entstehen so oder so. Englisch „Show Result“.
+- 16.12. Sperrbildschirm: Die Zeile unter „Albumist analysiert deine Fotos“ sagt jetzt denselben Anteil wie der Kreis
+  um den Stopp-Knopf, „97 % · gleich fertig“ statt „1.208 von 1.341 Screenshots · gleich fertig“ (Fuchs' iPhone, Z244:
+  „Wieso ist der Ladekreis schon voll“). Der Kreis zeigt die ganze Analyse, die Zeile zeigte nur den laufenden Schritt:
+  Bei 90 % der Texte war die ganze Analyse schon fast am Ende, der Kreis sah voll aus und die Zeile sagte etwas
+  anderes. Auch ein Schritt ohne Zahl („Schritt 6 von 6“) und ein Lauf, der aufholt („Macht da weiter, wo sie
+  aufgehört hat“), zeigen jetzt den Anteil; ohne verlässliche Uhrzeit steht „Analyse zu 97 % fertig“. Testlücke
+  geschlossen: Kein Test legte Kreis und Zeile nebeneinander; `LockScreenRingAndLineTests` prüft auf Linux, dass beide
+  denselben Wert lesen und höchstens einen Punkt auseinanderliegen.
+- 16.12. Startseite: Die Zeile der Analyse sagt nur noch etwas, wenn sie etwas Eigenes zu sagen hat (Design-Prüfung
+  A144, D-19). Drei Prüfer sahen auf der Startseite „Noch nicht gezählt · Die Zahl kommt, sobald die Analyse
+  weiterläuft.“ direkt über „Analyse aktuell“ mit Häkchen: zwei Antworten auf eine Frage. Jetzt sagt die Zeile „fertig“
+  nur, wenn die Analyse durch ist, dieselbe Tatsache, die auch die Zahl darüber liest; ohne Foto gibt es keine Zeile.
+  Unter der Karte einer leeren Mediathek („Noch keine Fotos … Neue Fotos erkennt Albumist von selbst.“) steht deshalb
+  nicht mehr „Analyse aktuell · Gerade eben geprüft“, das dasselbe noch einmal sagte. Eine Analyse, die mittendrin
+  aufgehört hat („58 von 246 Fotos analysiert · Den Rest holt Albumist später nach“), zeigt die Sanduhr statt des
+  Häkchens. Die Bildtests der Bildschirme zeigen die Startseite jetzt so, wie ein iPhone sie nach der ersten Analyse hat,
+  und ohne die Karte „Demo“, die es nur im Simulator gibt. Testlücke geschlossen: Kein Test legte die Zahl und die
+  Zeile der Analyse nebeneinander; `CountAndAnalysisLineTests` prüft beide über alle Zustände der Analyse auf Linux.
+- 16.12. „Deine Reisen“ und die anderen Vorschlagslisten im Auswahlmodus: Unter jedem Bild stand ein leerer Streifen,
+  wo der Knopf der Karte unsichtbar seinen Platz behielt (Fuchs' iPhone, Z237: „die grauen Abstände unter den Bildern
+  sind zu groß wenn ich rechts oben auf auswählen klicke“). Jetzt sagt dieser Platz „Auswählen“ oder „✓ Ausgewählt“;
+  die Karten behalten ihre Größe, nichts springt, auch wenn die Liste weiter unten steht. Eine Karte, die sich nicht
+  ankreuzen lässt, zeigt abgeblendet ihr Wort („Ansehen …“). Während des Auswählens
+  hat die Liste keinen Titel mehr: Zwischen „Auswahl aufheben“ und „Fertig“ war er auf „Deine Rei…“ gekürzt, auch auf
+  dem iPhone 18 Pro (Design-Prüfung A144, D-11); „N Alben anlegen“ sagt, wie viele angekreuzt sind. Testlücke
+  geschlossen: Kein Test sah die Karten im Auswahlmodus an; `SuggestionPageWordsTests` prüft den Platz des Knopfs, der
+  Bedienungstest, dass eine Karte beim Ankreuzen ihre Größe behält (Bildschirmfoto 09-accepted).
+- 16.12. Karte: Der Knopf oben heißt „Alle Reisen“ statt „Deine Welt“, steht rechts statt in der Mitte und erscheint
+  nur, wenn er etwas tut (Fuchs' iPhone, Z246: „Was genau macht der Button deine Welt? Der führt zu nichts“): wenn das
+  Blatt eine Reise, ein Land oder einen Ort zeigt, die Karte dafür oder für eine Gruppe gezoomt hat oder von Hand
+  verschoben wurde. Sein Tipp zeigt wieder alle Reisen, dann geht er. Bisher stand er immer da, sah aus wie der Titel der
+  Karte und tat bei allen Reisen nichts Sichtbares. Beide Knöpfe der Leiste sind auch bei kleiner Schrift mindestens 44
+  Punkte hoch und gleich hoch, damit die Karte nicht springt, wenn der Knopf kommt oder geht. Testlücke geschlossen: Kein
+  Test sah nach, ob der Knopf etwas tut; `WorldMapUITests` prüft jetzt, dass er bei allen Reisen fehlt, mit einer
+  gewählten Reise und nach dem Verschieben von Hand da ist und nach dem Tipp wieder geht; `WorldMapBarSourceTests`
+  prüft die Verdrahtung auf Linux.
 - 16.12. Der versteckte Schalter „Reisefilm (Test)“ (E30-42, nur in Builds für Fuchs) öffnet sich auch durch fünfmal
   Tippen auf die Zeile „Version“ in den Einstellungen, je höchstens eine Sekunde nach dem Tipp davor (Z233): Auf Fuchs'
   iPhone öffnete das Halten allein den Abschnitt nicht. Halten (3 Sekunden) geht weiter; sobald der Abschnitt da ist,

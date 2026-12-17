@@ -258,7 +258,7 @@ public enum ScreenChecks {
         width + 3 >= neededAtHalfSize
     }
 
-    /// A button in reach without scrolling ("Animation überspringen" during the sorting show,
+    /// A button in reach without scrolling ("Zum Ergebnis" during the sorting show,
     /// P3-18): wholly on screen, below the navigation bar and above the tab bar (a point of
     /// rounding each).
     public static func inReach(_ button: CGRect, screen: CGRect, topBar: CGRect? = nil, bottomBar: CGRect? = nil) -> Bool {

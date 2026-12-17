@@ -86,13 +86,20 @@ public struct ResultHeadline: Hashable, Sendable {
     public var showsWhereNewAlbumsAre: Bool
     /// What "Rückgängig machen" would do; nil for an undo, which is not taken back itself.
     public var undoNote: UndoNote?
+    /// The folders the change made (`PlanReceipt.createdFolders`), which "Rückgängig machen"
+    /// takes away with the albums once nothing else lies in them: its note names them ("… und den
+    /// neuen Ordner"; design panel A144, D-47: the note said "Entfernt die 2 neuen Alben" while the
+    /// receipt counted "Neue Ordner 1"). Empty for a removal and an undo, which make no folder.
+    public var newFolders: [String]
 
-    public init(kind: PlanReceipt.Kind, lead: Lead, detail: Detail?, showsWhereNewAlbumsAre: Bool, undoNote: UndoNote?) {
+    public init(kind: PlanReceipt.Kind, lead: Lead, detail: Detail?, showsWhereNewAlbumsAre: Bool, undoNote: UndoNote?,
+                newFolders: [String] = []) {
         self.kind = kind
         self.lead = lead
         self.detail = detail
         self.showsWhereNewAlbumsAre = showsWhereNewAlbumsAre
         self.undoNote = undoNote
+        self.newFolders = newFolders
     }
 
     /// The words for a plan that ran, from its receipt (built with the same plan). `albumistAlbums`:
@@ -152,6 +159,7 @@ public struct ResultHeadline: Hashable, Sendable {
             let detail: Detail? = removed ? .undoRemoved : restored ? .undoRestored : nil
             self.init(kind: kind, lead: .undone, detail: detail, showsWhereNewAlbumsAre: false, undoNote: nil)
         }
+        if kind == .created { newFolders = receipt.createdFolders }
     }
 
     /// The words for a plan that ran. `inventory` only names albums, the counts come from the

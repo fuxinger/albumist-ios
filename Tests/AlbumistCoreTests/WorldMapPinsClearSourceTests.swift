@@ -39,7 +39,7 @@ struct WorldMapPinsClearSourceTests {
         #expect(all.contains("summary.pins.filter { $0.level != .place }"), "\(all)")
     }
 
-    /// A pin at the sheet's edge brings the sheet up to show what it chose; "Deine Welt" leaves it where it is.
+    /// A pin at the sheet's edge brings the sheet up to show what it chose; "Alle Reisen" leaves it where it is.
     @Test func aChosenPinBringsTheSheetUpFromItsEdge() throws {
         let view = try Self.code("App/Albumist/Map/World/WorldMapView.swift")
         let perform = try #require(AppSource.body(of: "private func perform", in: view))

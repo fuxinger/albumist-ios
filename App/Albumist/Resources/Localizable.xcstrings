@@ -1861,6 +1861,106 @@
         }
       }
     },
+    "Entfernt die %lld neuen Alben und den neuen Ordner. Deine Fotos bleiben." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Entfernt das neue Album und den neuen Ordner. Deine Fotos bleiben."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Entfernt die %lld neuen Alben und den neuen Ordner. Deine Fotos bleiben."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removes the new album and the new folder. Your photos stay."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removes the %lld new albums and the new folder. Your photos stay."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Entfernt die %lld neuen Alben und die neuen Ordner. Deine Fotos bleiben." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Entfernt das neue Album und die neuen Ordner. Deine Fotos bleiben."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Entfernt die %lld neuen Alben und die neuen Ordner. Deine Fotos bleiben."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removes the new album and the new folders. Your photos stay."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removes the %lld new albums and the new folders. Your photos stay."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Entfernt die neuen Alben und Ordner und nimmt die hinzugefügten Fotos wieder aus deinen Alben. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes the new albums and folders and takes the added photos out of your albums again. Your photos stay."
+          }
+        }
+      }
+    },
+    "Entfernt nur die neuen Alben, Ordner und Zuordnungen dieser Änderungen. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes only the new albums, folders, and assignments of these changes. Your photos stay."
+          }
+        }
+      }
+    },
     "Entfernt die neuen Alben und nimmt die hinzugefügten Fotos wieder aus deinen Alben. Deine Fotos bleiben." : {
       "localizations" : {
         "en" : {
@@ -2517,6 +2617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All Countries as a List"
+          }
+        }
+      }
+    },
+    "Alle Reisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Trips"
           }
         }
       }
@@ -3561,16 +3671,6 @@
         }
       }
     },
-    "Alles" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Everything"
-          }
-        }
-      }
-    },
     "Alles sortiert" : {
       "localizations" : {
         "en" : {
@@ -4271,16 +4371,6 @@
         }
       }
     },
-    "Deine Foto-Geschichte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your photo story"
-          }
-        }
-      }
-    },
     "Deine Fotos sind analysiert." : {
       "localizations" : {
         "en" : {
@@ -4497,16 +4587,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The first analysis can take a while for large libraries. It keeps running even when you leave the app and shows its progress on the Lock Screen. If you like, Albumist lets you know as soon as it’s done."
-          }
-        }
-      }
-    },
-    "Die Geschichte konnte gerade nicht geschrieben werden. Versuch es gleich noch einmal." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The story couldn’t be written right now. Please try again in a moment."
           }
         }
       }
@@ -4761,16 +4841,6 @@
         }
       }
     },
-    "Erzähl meine Geschichte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tell my story"
-          }
-        }
-      }
-    },
     "Es gibt noch kein passendes Album." : {
       "localizations" : {
         "en" : {
@@ -4957,16 +5027,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not possible right now"
-          }
-        }
-      }
-    },
-    "Geschichte über" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Story about"
           }
         }
       }
@@ -5447,16 +5507,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rebuild"
-          }
-        }
-      }
-    },
-    "Neu erzählen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retell"
           }
         }
       }
@@ -6637,16 +6687,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reading text in screenshots"
-          }
-        }
-      }
-    },
-    "Text teilen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share text"
           }
         }
       }
@@ -8761,16 +8801,6 @@
         }
       }
     },
-    "Geschrieben von Apple Intelligence auf deinem Gerät, nur aus Zahlen, Orten und Themen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Written by Apple Intelligence on your device, using only numbers, places and topics."
-          }
-        }
-      }
-    },
     "Pausiert, weil das Gerät warm ist" : {
       "localizations" : {
         "en" : {
@@ -9251,12 +9281,12 @@
         }
       }
     },
-    "Animation überspringen" : {
+    "Zum Ergebnis" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skip Animation"
+            "value" : "Show Result"
           }
         }
       }
@@ -10031,12 +10061,12 @@
         }
       }
     },
-    "Macht da weiter, wo sie aufgehört hat" : {
+    "Die Analyse macht da weiter, wo sie aufgehört hat" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Picking up where it left off"
+            "value" : "The analysis picks up where it left off"
           }
         }
       }
@@ -13261,12 +13291,12 @@
         }
       }
     },
-    "Ein Foto gilt als sortiert, wenn es in einem dieser Bereiche in einem Album liegt." : {
+    "Sortiert heißt: in allen Alben, in die das Foto gehört. Nur eingeschaltete Bereiche zählen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A photo counts as sorted when it is in an album in one of these areas."
+            "value" : "Sorted means the photo is in every album it belongs in. Only areas that are turned on count."
           }
         }
       }
@@ -14801,16 +14831,6 @@
         }
       }
     },
-    "Geschichte wird erzählt" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Writing your story"
-          }
-        }
-      }
-    },
     "Suche läuft" : {
       "localizations" : {
         "en" : {
@@ -15951,16 +15971,6 @@
         }
       }
     },
-    "Albumist entfernt die angelegten Alben und Zuordnungen wieder." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albumist removes the albums and assignments it created."
-          }
-        }
-      }
-    },
     "Albumist entfernt, was sicher von Albumist ist, und sagt dir, falls etwas bleibt." : {
       "localizations" : {
         "en" : {
@@ -16071,32 +16081,32 @@
         }
       }
     },
-    "Sortiert heißt: in einem Album für Reise oder Land." : {
+    "Sortiert heißt: in allen Alben, in die das Foto gehört und die zählen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sorted means: in an album for its trip or country."
+            "value" : "Sorted means the photo is in every matching album that counts."
           }
         }
       }
     },
-    "Sortiert heißt: in einem passenden Album für jeden Bereich, der zählt." : {
+    "Sortiert heißt: in allen Reisealben, in die das Foto gehört." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sorted means: in a matching album for each area that counts."
+            "value" : "Sorted means the photo is in every travel album it belongs in."
           }
         }
       }
     },
-    "Ein Foto gilt als sortiert, wenn es in einem passenden Album liegt, zum Beispiel ein Reisefoto im Album seiner Reise oder ein Foto aus Italien im Album „Italien“. Welche Bereiche zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die zu keinem dieser Bereiche passen, zählen nicht mit." : {
+    "Ein Foto ist sortiert, wenn es in allen Alben liegt, in die es gehört. Ein Foto deiner Romreise 2024 gehört zum Beispiel in die Alben „Rom 2024“ und „Rom“. Liegt es erst in einem davon, ist es teilweise sortiert. Welche Alben zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die in keines dieser Alben gehören, zählen gar nicht mit." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A photo counts as sorted when it is in a matching album, for example a travel photo in the album of its trip or a photo from Italy in the album “Italy”. Choose which areas count under “Counts as Sorted” in Settings. Photos that fit none of these areas are not counted."
+            "value" : "A photo is sorted when it’s in every album it belongs in. For example, a photo from your 2024 trip to Rome belongs in the “Rome 2024” and “Rome” albums. If it’s only in one of them so far, it’s partly sorted. Choose which albums count under “Counts as Sorted” in Settings. Photos that don’t belong in any of these albums aren’t counted at all."
           }
         }
       }
@@ -17947,6 +17957,136 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Ist das dein Zuhause?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is this your home?"
+          }
+        }
+      }
+    },
+    "Seit %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since %@"
+          }
+        }
+      }
+    },
+    "Ändert, seit wann du dort wohnst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes when you moved there."
+          }
+        }
+      }
+    },
+    "Fotos von zu Hause sind keine Reisen. Für Fotos von davor bleibt alles wie bisher." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos taken at home aren’t trips. Nothing changes for photos from before then."
+          }
+        }
+      }
+    },
+    "Bestätigt Zuhause und Datum." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirms your home and the date."
+          }
+        }
+      }
+    },
+    "Du kannst es jederzeit in den Einstellungen unter „Dein Zuhause“ ändern." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change this anytime in Settings under “Your home”."
+          }
+        }
+      }
+    },
+    "Das geht, sobald die Analyse neu aufgebaut ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available once the analysis has been rebuilt."
+          }
+        }
+      }
+    },
+    "Das geht, sobald das Anlegen fertig ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available once creating is finished."
+          }
+        }
+      }
+    },
+    "Das geht, sobald die Analyse fertig ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available once the analysis is finished."
+          }
+        }
+      }
+    },
+    "Bist du öfter in %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Are you in %@ often?"
+          }
+        }
+      }
+    },
+    "Du warst %lld-mal dort, zuletzt im %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve been there %lld times, most recently in %@."
+          }
+        }
+      }
+    },
+    "Etwa bei deinen Eltern, in einer Zweitwohnung oder bei der Arbeit? Dann sind das keine Reisen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maybe your parents’ place, a second home or work? Then these aren’t trips."
+          }
+        }
+      }
+    },
+    "Ja, da bin ich öfter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes, I’m There Often"
           }
         }
       }

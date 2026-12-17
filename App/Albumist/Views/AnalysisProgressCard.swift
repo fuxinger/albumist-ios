@@ -79,7 +79,8 @@ struct AnalysisProgressCard: View {
             // A phase of its own after a stop, or many new photos seen by the library read:
             // why the number starts again or is held longer (reviews of 83db832 and 11ef3e1).
             if let newWork = model.analysis.newWork { return AnalysisText.newWork(newWork) }
-            if catchingUp != nil { return String(localized: "Macht da weiter, wo sie aufgehört hat") }
+            // With its subject (design review A144, D-25: "Macht da weiter" left open who goes on).
+            if catchingUp != nil { return String(localized: "Die Analyse macht da weiter, wo sie aufgehört hat") }
             return p?.step.labelText ?? String(localized: "Analyse läuft")
         case .waiting(.cooling, _): return String(localized: "Wartet, bis dein iPhone abkühlt")
         case .waiting(.charging, _): return String(localized: "Wartet aufs Laden")
@@ -140,19 +141,41 @@ struct AnalysisProgressCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Heading and Pause (or Fortsetzen); the button moves under the heading when the text is
-    /// large or long (B5). Pause is the round button of draft B (E6), centred beside the heading.
+    /// Heading and Pause (or Fortsetzen). Pause is the round button of draft B (E6), centred
+    /// beside the heading, and keeps that place: the heading wraps beside it (design review A144,
+    /// D-25: on the 375 pt screen a long heading pushed it under the heading to the left, on the
+    /// larger one it stood beside it). A text button and the largest text sizes move under the
+    /// heading when the line has no room for both (B5).
+    @ViewBuilder
     private var header: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center) {
+        if controlIsRound, !typeSize.isAccessibilitySize {
+            HStack(alignment: .center, spacing: Theme.Spacing.s) {
                 heading
-                Spacer(minLength: Theme.Spacing.s)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 control
             }
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                heading
-                control
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center) {
+                    heading
+                    Spacer(minLength: Theme.Spacing.s)
+                    control
+                }
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    heading
+                    control
+                }
             }
+        }
+    }
+
+    /// The header's button is the round Pause, or none while it pauses (`control`): it keeps its
+    /// place beside the heading. "Fortsetzen" and "Jetzt versuchen" are text.
+    private var controlIsRound: Bool {
+        switch state {
+        case .paused: false
+        case .waiting(.photos, _) where !model.analysis.isRunning, .waiting(.busy, _) where !model.analysis.isRunning: false
+        default: true
         }
     }
 

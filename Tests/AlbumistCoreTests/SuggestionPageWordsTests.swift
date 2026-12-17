@@ -145,11 +145,20 @@ struct SuggestionPageWordsTests {
         #expect(page.contains("if showsDirect, let finished, finished.id == directPlan?.plan.id { applied = true }"))
     }
 
-    /// While the list selects, a tap ticks the card and its button is hidden; it is disabled
-    /// too, so nothing reaches it (review B, smaller notes).
+    /// While the list selects, a tap ticks the card and its button waits: disabled, so nothing reaches it (review B,
+    /// smaller notes). A card the list can tick shows in the button's place whether it is ticked, a sign that takes no
+    /// touch and that VoiceOver skips (the tick on the photo ticks); before, the button stood there unseen and left an
+    /// empty band under every card (Fuchs' iPhone, 16.12.2026, Z237). The card keeps its size: nothing moves.
     @Test func aCardsButtonWaitsWhileTheListSelects() throws {
         let card = try Self.body(["private struct ProposalListCard", "private var cardAction: some View"], in: Self.views)
-        #expect(card.contains(".accessibilityHidden(selecting)"))
-        #expect(card.contains(".disabled(selecting)"))
+        #expect(card.contains("if selectable {"), "\(card)")
+        #expect(card.contains("selectionState"), "\(card)")
+        #expect(card.contains(".disabled(selecting)"), "\(card)")
+        #expect(!card.contains(".opacity("), "the button's place stood empty: \(card)")
+        let state = try Self.body(["private struct ProposalListCard", "private var selectionState: some View"], in: Self.views)
+        #expect(state.contains(#"Label(isSelected ? "Ausgewählt" : "Auswählen", systemImage: isSelected ? "checkmark.circle.fill" : "circle")"#),
+                "\(state)")
+        #expect(state.contains(".buttonStyle(CardActionButtonStyle())"), "\(state)")
+        #expect(state.contains(".allowsHitTesting(false)") && state.contains(".accessibilityHidden(true)"), "\(state)")
     }
 }

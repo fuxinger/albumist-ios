@@ -141,8 +141,8 @@
 - „Nur 2026“ sieht sich die Fotos an, die nach ihrer Uhr in 2026 liegen, so weit ihre Orte bei
   der Analyse bekannt sind. Bekommt ein Foto erst später einen Ort mit einer anderen Zone (online,
   nahe einer Zonengrenze) und rückt dadurch ins Jahr, kommt es mit der nächsten Analyse dazu.
-- Weiter in der Zeitzone des iPhones: Reise-Atlas, Länderseiten und Foto-Geschichte (ihre Jahre
-  und Tage), der Vorschlag für „Seit wann wohnst du dort?“ und die Tage in der Reise-Werkstatt.
+- Weiter in der Zeitzone des iPhones: Reise-Atlas und Länderseiten (ihre Jahre und Tage), der
+  Vorschlag für „Seit wann wohnst du dort?“ und die Tage in der Reise-Werkstatt.
   Ein Foto der Silvesternacht in New York steht also im Album „Dezember 2026“, im Reise-Atlas
   eines iPhones mit deutscher Zeit aber unter 2027. Eigene Zeiträume und Regeln „von–bis“ sind
   feste Zeitpunkte und bleiben es.

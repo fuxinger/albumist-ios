@@ -11,7 +11,8 @@ struct SuggestionsReadySourceTests {
 
     @Test func theCardGetsTheOpenSuggestions() throws {
         let code = AppSource.code(try AppSource.read(Self.file))
-        let make = try #require(AppSource.calls(of: "SortedCountCard.make(", in: code).first)
+        // The card's facts, in one place for the card and the analysis line below it (D-19).
+        let make = try #require(AppSource.calls(of: "SortedCountCard.Input(", in: code).first)
         #expect(make.contains("openSuggestions: model.startOpenCount"), "\(make)")
         #expect(make.contains("recounted: model.recountNote != nil"), "\(make)")
         // The start page's count, from the same open suggestions and areas as its cards.

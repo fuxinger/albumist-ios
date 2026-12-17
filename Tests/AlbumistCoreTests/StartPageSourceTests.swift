@@ -132,7 +132,9 @@ struct StartPageSourceTests {
     @Test func anEmptyTrialYearSaysItOnce() throws {
         let overview = AppSource.code(try AppSource.read("App/Albumist/Views/OverviewView.swift"))
         let rows = try #require(AppSource.body(of: "private func analysisRows(", in: overview), "the analysis rows do not know the card")
-        #expect(rows.contains("if case .year(let year) = model.analysisScope, empty?.offersAllYears != true {"))
+        #expect(rows.contains("if case .year(let year) = model.analysisScope, trialNoteShows(empty: empty) {"))
+        let note = try #require(AppSource.body(of: "private func trialNoteShows(", in: overview))
+        #expect(note.contains("return empty?.offersAllYears != true"), "\(note)")
         #expect(overview.contains("analysisRows(empty: empty)"))
         let screens = try UITestScreensSource.read()
         let trialYear = try #require(AppSource.body(of: "enum TrialYear", in: screens))

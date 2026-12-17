@@ -248,8 +248,8 @@ struct TripWorkshopView: View {
     /// photos, and the days without photos between them. A tap on a day after the first chooses
     /// it as the start of the second trip (the bar below says what the split makes, "Reise aufteilen"
     /// does it); the line breaks there, with scissors. The heading and the hint belong to the days
-    /// (review G3); a trip of one day cannot be split and stands under "Diese Reise", between
-    /// "Reise davor" and "Reise danach".
+    /// (review G3), both over them (D-12); a trip of one day cannot be split and stands under
+    /// "Diese Reise", between "Reise davor" and "Reise danach".
     @ViewBuilder
     private func daysSection(_ timeline: TripTimeline.Content) -> some View {
         let entries = timeline.days
@@ -265,13 +265,14 @@ struct TripWorkshopView: View {
             }
         } header: {
             if timeline.days.count > 1 {
-                Text("Ab einem Tag aufteilen")
+                // The hint stands over the days, where it is read before the choice (design review
+                // A144, D-12: under a trip of many days it was off the screen until after them).
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ab einem Tag aufteilen")
+                    Text("Tippe auf den Tag, an dem die zweite Reise beginnt.")
+                }
             } else {
                 Text("Diese Reise")
-            }
-        } footer: {
-            if timeline.days.count > 1 {
-                Text("Tippe auf den Tag, an dem die zweite Reise beginnt.")
             }
         }
     }

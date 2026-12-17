@@ -8,8 +8,8 @@ import AlbumistCore
 /// The show follows the real work and never runs ahead of it: an album only fills once its
 /// step has really finished. With fast work it lasts about 2 s for one album and about 5–7 s
 /// for many; when the work is slower, it waits on the next album and photos fly for nearly
-/// every one. A backlog of finished albums is riffled through. "Animation überspringen" ends the show
-/// at once and stays on screen at every text size: the scene gives way to it (`sceneScale`).
+/// every one. A backlog of finished albums is riffled through. "Zum Ergebnis" ends the show at once
+/// and stays on screen at every text size: the scene gives way to it (`sceneScale`).
 /// With Reduce Motion only the current album is shown and cross-fades; nothing flies.
 ///
 /// Design wave 3 (DS-17, "Show und Handschrift"): the photos are bigger (in the scene 101 pt on
@@ -99,7 +99,7 @@ struct SortingShow: View {
     private static let topPadding = Theme.Spacing.m
     private var sideBySide: Bool { verticalSizeClass == .compact }
     /// What the screen leaves for the scene: its visible height without the padding, the counts
-    /// and the button, which keep their text size, so "Animation überspringen" stays on screen at
+    /// and the button, which keep their text size, so "Zum Ergebnis" stays on screen at
     /// every size (review P3-18: at the largest text it lay below the tab bar on the small
     /// iPhone, and there even at the default size). Nil until measured.
     private var sceneRoom: CGFloat? {
@@ -239,10 +239,13 @@ struct SortingShow: View {
 
     /// Ends only the animation; the albums keep being created in the background. A plain
     /// secondary button: glass belongs to the bars above the content (Theme.swift, design
-    /// review N3). Its text stops growing at AX2, where "überspringen" still fits one line on
-    /// the small iPhone (at AX5 the word broke in the middle); the scene makes room for it.
+    /// review N3). Its text stops growing at AX2 (at AX5 "Animation überspringen" broke inside
+    /// "überspringen" on the small iPhone); the scene makes room for it. Its words say where it
+    /// leads, "Zum Ergebnis", true while photos fly and once the last album has landed alike
+    /// (design panel A144, D-43: "Animation überspringen", a word of the trade, still stood under
+    /// "1 von 1 Album fertig"; a plain "Überspringen" had sounded like stopping the work).
     private var skip: some View {
-        Button("Animation überspringen", action: onFinish)
+        Button("Zum Ergebnis", action: onFinish)
             .buttonStyle(SecondaryButtonStyle())
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .accessibilityIdentifier("show.skip")

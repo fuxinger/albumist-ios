@@ -196,6 +196,11 @@ public enum SortedCountCard: Equatable, Sendable {
             self.analysisCard = analysisCard
         }
 
+        /// The analysis went through: it neither runs nor is paused and went through the library
+        /// once. The analysis line below reads the same fact (`AnalysisDoneLine.make`), so the
+        /// card never says "Noch nicht gezählt" above a line that says done (D-19).
+        public var wentThrough: Bool { !analysisRunning && !analysisPaused && analysedOnce }
+
         /// The analysis works right now: it runs, and its card neither waits (for the device to
         /// cool or charge, for Photos) nor pauses. Only then does the first card show a spinner
         /// ("Wird gezählt", "Wird neu gezählt").
@@ -217,10 +222,9 @@ public enum SortedCountCard: Equatable, Sendable {
         // A held 0 (stored by an earlier version, U-01) keeps nothing from falling: no hold.
         if let held = input.recount, held.fully > 0 { return input.analysisWorks ? .recounting(held) : .recountWaiting(held) }
         let p = input.progress
-        let wentThrough = !input.analysisRunning && !input.analysisPaused && input.analysedOnce
         // Once the analysis went through, a library without photos or suggestions has the card
         // of `EmptyLibraryState` instead; what is left here is a real count (or none to make).
-        if !wentThrough && (!input.hasSuggestions || p.allPhotos == 0) {
+        if !input.wentThrough && (!input.hasSuggestions || p.allPhotos == 0) {
             return input.analysisWorks ? .counting : .notCountedYet
         }
         let notCounted = NotCounted(progress: p, leftOut: input.leftOut, countedAreas: counted)
@@ -290,11 +294,18 @@ extension SortedCountCard {
         case travelPhotos(year: Int?)
         case photos(year: Int?)
 
-        /// The small "i" at the ring says what "sortiert" means for travel photos: "Sortiert
-        /// heißt: in einem Album für Reise oder Land." (decision 8A).
+        /// The ring counts travel photos ("Reisefotos sortiert").
         public var isTravel: Bool {
             if case .travelPhotos = self { true } else { false }
         }
+    }
+
+    /// The small "i" at the ring names travel albums ("Sortiert heißt: in allen Reisealben, in die das Foto gehört.")
+    /// only while both "Reisen" and "Länder und Orte" count; with one of them alone it says the general line, because a
+    /// trip photo then needs no town album (Z265, Fuchs 16.12.2026: the old line "in einem Album für Reise oder Land"
+    /// was not what the count does; the words were checked by a German teacher, `z265-sortiert/DEUTSCHLEHRER.md`).
+    public static func namesTravelAlbums(settings: OrganizationSettings) -> Bool {
+        countedAreas(settings) == [.trips, .places]
     }
 
     public static func subject(settings: OrganizationSettings, scope: OrganizationScope) -> Subject {

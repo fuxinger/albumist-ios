@@ -283,13 +283,19 @@
   Besuch am neuen Ort vor dem Umzug als Beginn vorgeschlagen (in der Testwelt März statt Juli; in Zufallswelten mit
   Fotos an 5 % der Tage 6 von 80). Der Monat steht in der Frage und lässt sich ändern. Ebenfalls offen (Befund Z283,
   Analyse): Besuche von ein paar Tagen am künftigen Wohnort vor dem Umzug sind oft keine Reise, mit und ohne Datum; bei
-  Fotos zu Hause jede Woche oder seltener meist keiner. Ebenso offen (Befund Z286): Zwei Tage am alten Wohnort zu
-  Beginn einer Reise in den ersten Wochen nach dem Umzug oder mehr als zwei Wochen dort im ersten Jahr danach machen
-  das Ende dieses Besuchs zum Vorschlag, einen späteren Monat; die Reisen bleiben dieselben (Tests
-  `aTripThroughTheOldTownSoonAfterTheMove`, `weeksInTheOldTownWithinAYearOfTheMove`). Jahre an einem anderen Wohnort
-  enden mit der Rückkehr, auch mit ein paar Tagen hier jedes Jahr; in Zufallswelten mit Fotos an nur 3 % der Tage
-  liegt der Vorschlag noch in 1 bis 2 von 40 davor, mit höchstens 5 Fotos vom alten Ort auf Reisen statt rund 100
-  (Fable Runde 2, Q1d).
+  Fotos zu Hause jede Woche oder seltener meist keiner. Ebenso offen (Befund Z286): Zwei Wochen oder mehr am alten
+  Wohnort im ersten Jahr nach dem Umzug machen das Ende dieses Besuchs zum Vorschlag, einen späteren Monat; die Reisen
+  bleiben dieselben (Test `weeksInTheOldTownWithinAYearOfTheMove`). Jahre an einem anderen Wohnort enden mit der
+  Rückkehr, auch mit Besuchen hier mehrmals im Jahr; der erste Tag hier danach kann ein Besuch kurz vor der Rückkehr
+  sein (ein paar Tage früher, dieselben Reisen). Noch offen bei sehr wenigen Fotos (Fable Runde 3, je 40
+  Zufallswelten): Mit Fotos an 3 % der Tage, also an rund elf Tagen im Jahr, die Hälfte davon in der Stadt, und
+  Besuchen hier zu Weihnachten, im April und im August oder jedes Quartal liegt der Vorschlag in 14 und 18 von 40 mehr
+  als ein Jahr vor der Rückkehr, und mit „Stimmt“ kommen 69 und 164 von rund 3.400 Alltagsfotos vom anderen Ort
+  zusätzlich auf Reisen (vorher 327 und 1.045); mit Fotos an 5 % der Tage in höchstens 1 von 40 mit höchstens 28
+  Fotos, an 10 % in keiner. Im Zweifel gilt das spätere Datum (Befund Z289): Wer zu Hause selten fotografiert und an
+  einem anderen Ort in mehr Monaten, etwa an neun Urlauben im Jahr am selben Ort bei einem Foto zu Hause im Monat,
+  bekommt das Ende der letzten Zeit dort vorgeschlagen, einen späten Monat wie vor E30-77; die Urlaube dort werden
+  erst Reisen, wenn er das Jahr zurückdreht (Test `manyHolidaysAtOnePlaceAndAPhotoAtHomeEachMonth`).
 
 ## Reisefilm
 

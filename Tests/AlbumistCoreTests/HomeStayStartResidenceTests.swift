@@ -199,31 +199,35 @@ struct HomeStayStartResidenceTests {
         #expect(start(lib.assets, Self.berlin) == Fixture.date("2019-07-01"))
     }
 
-    // MARK: Known issue Z286: a later month after a visit to the old town soon after the move
+    // MARK: Z286: a visit to the old town soon after the move
 
-    /// Two days in the old town at the start of a trip in the first two months after the move, or two weeks and more in
-    /// the old home town within a year of it: the proposal is the end of that visit, a later month (Z286). „Stimmt“
-    /// makes the analysis' own trips there, and the month stays visible and changeable.
+    /// Two days in the old town at the start of a trip in the first two months after the move: the stay starts at the
+    /// move (Fable round 3: a month with photos here and there does not carry the time in the old town on; before, the
+    /// end of that visit, a later month, Z286), and „Stimmt“ makes the whole trip a trip and none of the years before.
     @Test(arguments: [(20, 35), (60, 35), (20, 20)])
     func aTripThroughTheOldTownSoonAfterTheMove(home: Int, trip: Int) throws {
         var lib = LibraryBuilder()
-        lib.daily(from: "2022-01-01", to: "2024-06-30", at: Self.munich, perDay: 2, hour: 19)
+        let everyday = lib.daily(from: "2022-01-01", to: "2024-06-30", at: Self.munich, perDay: 2, hour: 19)
         lib.daily(from: "2024-07-01", to: day("2024-07-01", plus: home - 1), at: Self.berlin, perDay: 2, hour: 19)
         let t0 = day("2024-07-01", plus: home)
         let italy = [Fixture.Places.rome, Fixture.Places.florence, Fixture.Places.naples, Fixture.Places.gardaLake]
+        var away: [AssetID] = []
         for n in 0..<trip {
             let place = n < 2 ? Self.munich : italy[(n / 7) % 4]
-            for p in 0..<4 { _ = lib.photo(at: Fixture.date(t0).addingTimeInterval(Double(n * 86_400 + 10 * 3_600 + p * 900)), place) }
+            for p in 0..<4 { away.append(lib.photo(at: Fixture.date(t0).addingTimeInterval(Double(n * 86_400 + 10 * 3_600 + p * 900)), place)) }
         }
         lib.daily(from: day(t0, plus: trip), to: "2025-06-30", at: Self.berlin, perDay: 2, hour: 19)
         let since = try #require(start(lib.assets, Self.berlin))
-        withKnownIssue("Z286: a visit to the old town soon after the move ends the time living there") {
-            #expect(since == Fixture.date("2024-07-01"))
-        }
-        #expect(since > Fixture.date("2024-07-01"))
-        #expect(trips(lib.assets, Self.berlin, from: since) == trips(lib.assets, Self.berlin))
+        #expect(since == Fixture.date("2024-07-01"))
+        let picked = trips(lib.assets, Self.berlin, from: since)
+        #expect(onTrips(away, picked) == away.count)
+        #expect(onTrips(everyday, picked) == 0)
     }
 
+    // MARK: Known issue Z286: weeks in the old home town within a year of the move
+
+    /// Two weeks and more in the old home town within a year of the move: the proposal is the end of those weeks, a later
+    /// month (Z286). „Stimmt“ makes the analysis' own trips, and the month stays visible and changeable.
     @Test(arguments: [(21, 60), (15, 170), (21, 240), (16, 340)])
     func weeksInTheOldTownWithinAYearOfTheMove(holiday: Int, after: Int) throws {
         var lib = LibraryBuilder()

@@ -231,20 +231,26 @@ Regeln, wann ein gewähltes Zuhause gilt:
   Rückkehr der Vorschlag: Mit dem ersten Einzug würden die Jahre woanders nach „Stimmt“ eine
   einzige Reise (getestet). Außerdem liegt der Vorschlag nie an oder vor dem letzten Tag an einem
   Ort, an dem der Nutzer mehr als ein Jahr gewohnt hat, sondern dann am ersten Tag im Umkreis danach
-  (`HomeStayHistory.residenceEnd`): Tage an einem Ort woanders (gruppiert wie in der Analyse, 15 km),
-  höchstens ein halbes Jahr auseinander und ohne einen Aufenthalt im Umkreis von 90 Tagen oder mehr
-  dazwischen, über mehr als ein Jahr, mit Fotos dort in mindestens doppelt so vielen Monaten wie im
-  Umkreis. So enden Jahre in einer anderen Stadt auch dann, wenn der Nutzer jedes Jahr ein paar Tage
-  im Umkreis war, etwa an Weihnachten (Fable Runde 2, S1); ein Urlaubsort, an dem der Nutzer in
-  weniger als doppelt so vielen Monaten ist wie zu Hause, zählt nicht, ein Auslandsjahr auch nicht.
+  (`HomeStayHistory.residenceEnd`). Gewohnt hat er an einem Ort woanders (gruppiert wie in der
+  Analyse, 15 km; Tage dort mehr als ein halbes Jahr auseinander sind getrennte Zeiten), wenn dieser
+  Ort in einem Abschnitt von Kalendermonaten in mindestens drei Monaten mehr Fotos hat als der Umkreis
+  (ein Monat mit Fotos an beiden zählt für keinen) und zwischen seinem ersten und letzten Tag dort in
+  diesem Abschnitt mehr als ein Jahr liegt. Die Wohnzeit endet am letzten Tag dort vor dem nächsten
+  Tag im Umkreis und geht über spätere Zeiten dort von zwei Wochen oder mehr weiter, bis der Nutzer 90
+  Tage oder länger im Umkreis war. So enden Jahre in einer anderen Stadt auch dann, wenn der Nutzer
+  dort selten fotografiert hat und mehrmals im Jahr im Umkreis war (Fable Runden 2 und 3, S1);
+  Besuche von hier am alten Wohnort oder an einem dritten Ort und zwei Tage am Ort eines
+  Auslandsjahres kurz davor oder danach verlängern sie nicht (Runde 3, M1, M3), ein Auslandsjahr
+  selbst zählt nicht. Im Zweifel gilt das spätere Datum: Wer zu Hause selten fotografiert und an einem
+  anderen Ort in mehr Monaten, etwa an einem Urlaubsort, bekommt das Ende der letzten Zeit dort
+  vorgeschlagen (Befund Z289).
   Ein zu spätes Datum ist harmlos, denn davor entscheidet die Erkennung,
   und die Reisen bleiben, wie sie waren; zu früh wäre die Zeit am alten Ort eine Reise. Der Nutzer
   sieht den Monat und kann ihn ändern (E30-77). Noch nicht erfüllt (Befund Z281): Wird der alte
   Wohnort seltener als alle drei Wochen oder nur an wenigen Tagen fotografiert, wird ein Besuch am
-  neuen Ort vor dem Umzug als Beginn vorgeschlagen. Ebenso offen (Befund Z286): Zwei Tage am alten
-  Wohnort zu Beginn einer Reise in den ersten Wochen nach dem Umzug oder mehr als zwei Wochen dort im
-  ersten Jahr danach machen das Ende dieses Besuchs zum Vorschlag, einen späteren Monat; die Reisen
-  bleiben dieselben.
+  neuen Ort vor dem Umzug als Beginn vorgeschlagen. Ebenso offen (Befund Z286): Zwei Wochen oder mehr
+  am alten Wohnort im ersten Jahr nach dem Umzug machen das Ende dieses Besuchs zum Vorschlag, einen
+  späteren Monat; die Reisen bleiben dieselben.
   Davor entscheidet die Erkennung wie nach „Stimmt“ (derselbe `confirmedFrom`). So werden die
   Jahre am alten Wohnort keine Reise, auch nicht, wenn dort vorher ein Zuhause bestätigt war.
 - **Frühere Zuhause** gelten bis zu ihrem Datum (Kette, siehe `HomeSettings.home(at:)`).

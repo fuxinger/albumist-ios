@@ -11,6 +11,8 @@ struct HomeStayHistory {
         let day: Date
         /// Calendar days since the first photo day, on the wall clock (`LocalTime.days`, Z191).
         let index: Int
+        /// The calendar month of the day, counted from year 0 (`residenceEnd(of:)`).
+        let month: Int
         let near: Bool
         /// Where the day's first photo elsewhere was taken.
         let elsewhere: GeoCoordinate?
@@ -52,6 +54,9 @@ struct HomeStayHistory {
     private static let year = Int(HabitualArea.maximumSojourn / 86_400)
     /// Days at a place elsewhere at most this far apart belong to one time living there (`residenceEnd(of:)`).
     private static let residenceGap = 182
+    /// In a time living elsewhere the place there has photos in at least this many more months than this place
+    /// (`residenceEnd(of:)`): three, so that a holiday or two there in months without a photo here do not make one.
+    private static let residenceLead = 3
 
     /// The photos of one day: how many near the place and elsewhere, and the first one elsewhere.
     private struct Tally {
@@ -79,9 +84,9 @@ struct HomeStayHistory {
         guard let newest = tallies.filter({ $0.value.near >= $0.value.elsewhere }).keys.max(),
               let oldest = tallies.keys.min() else { return nil }
         let days = tallies.filter { $0.key <= newest }.sorted { $0.key < $1.key }.map { day, tally in
-            let near = tally.near >= tally.elsewhere
-            return PhotoDay(day: day, index: LocalTime.days(from: oldest, to: day, in: calendar.timeZone), near: near,
-                            elsewhere: near ? nil : tally.first?.point)
+            let near = tally.near >= tally.elsewhere, month = calendar.dateComponents([.year, .month], from: day)
+            return PhotoDay(day: day, index: LocalTime.days(from: oldest, to: day, in: calendar.timeZone),
+                            month: (month.year ?? 0) * 12 + (month.month ?? 1) - 1, near: near, elsewhere: near ? nil : tally.first?.point)
         }
         var weeksAway: [Int: Int] = [:], k = 0
         while k < days.count {
@@ -99,44 +104,101 @@ struct HomeStayHistory {
         residenceEnd = Self.residenceEnd(of: days)
     }
 
-    /// The last photo day at a place elsewhere the user lived at for more than a year, from the photo days alone: the
-    /// days at that place (grouped like the analysis groups places, `GeoClusterer` with 15 km) that lie at most half a
-    /// year apart, with no stay near this place of `HomeCandidates.shortTimeAwayDays` or more between them, span more
-    /// than `HabitualArea.maximumSojourn`, and in that time the place has photos in at least twice as many months
-    /// (blocks of 30 days) as this place. However rarely the user photographed there and however often they came here
-    /// for a day or two (Fable round 2, S1: six years in Hamburg photographed every 22 to 60 days, a day in Munich every
-    /// Christmas), they lived there, not here. A holiday place does not count (the user is here in at least half as
-    /// many months), nor does a year abroad (a year at most, as the analysis counts time away).
+    /// The last photo day at a place elsewhere the user lived at for more than a year, from the photo days alone. The days
+    /// at a place elsewhere (grouped like the analysis groups places, `GeoClusterer` with 15 km; days there more than
+    /// `residenceGap` apart are separate times) are a time living there if, in some stretch of calendar months, the place
+    /// has photos in at least `residenceLead` more months than this place, and its first and last day there in that
+    /// stretch lie more than `HabitualArea.maximumSojourn` apart (`residence(in:nearMonths:)`). However rarely the user
+    /// photographed there and however often they came here: six years in Hamburg photographed every 60 days with four
+    /// visits here a year, or a quarter of the photo days in the town and the rest on outings (Fable rounds 2 and 3, S1).
+    /// In doubt the later date (Fable round 3): too early makes the everyday photos of the years elsewhere trips, too late
+    /// is like no answer, and the user sees the date and can change it. A month with photos here and there counts for
+    /// neither, so visits from here to the old town or a third place do not carry the time living there on (round 3, M1),
+    /// nor do days there just before or after a year abroad (M3).
     static func residenceEnd(of days: [PhotoDay]) -> Int? {
-        let near = days.filter(\.near).map(\.index)
-        let elsewhere = days.compactMap { day in day.elsewhere.map { (index: day.index, point: $0) } }
-        /// The positions in `near` of the days near the place after `a` and before `b`.
-        func nearBetween(_ a: Int, _ b: Int) -> Range<Int> {
-            func firstAfter(_ x: Int) -> Int {
-                var lo = 0, hi = near.count
-                while lo < hi { let mid = (lo + hi) / 2; if near[mid] <= x { lo = mid + 1 } else { hi = mid } }
-                return lo
-            }
-            return firstAfter(a)..<max(firstAfter(a), firstAfter(b - 1))
-        }
+        let near = days.filter(\.near)
+        let nearMonths = Set(near.map(\.month))
+        let elsewhere = days.filter { $0.elsewhere != nil }
         var end: Int?
-        for cluster in GeoClusterer(epsilonMeters: 15_000, minPoints: 3).cluster(elsewhere.map(\.point)).clusters {
-            let there = cluster.memberIndices.map { elsewhere[$0].index }.sorted()
+        for cluster in GeoClusterer(epsilonMeters: 15_000, minPoints: 3).cluster(elsewhere.compactMap(\.elsewhere)).clusters {
+            let there = cluster.memberIndices.map { elsewhere[$0] }.sorted { $0.index < $1.index }
             var first = 0
-            for k in there.indices {
-                if k + 1 < there.count, there[k + 1] - there[k] <= residenceGap {
-                    let between = nearBetween(there[k], there[k + 1])
-                    if between.isEmpty || near[between.upperBound - 1] - near[between.lowerBound] < HomeCandidates.shortTimeAwayDays { continue }
-                }
-                let stay = there[first...k]
+            for k in there.indices where k + 1 == there.count || there[k + 1].index - there[k].index > residenceGap {
+                let time = Array(there[first...k])
                 first = k + 1
-                guard let a = stay.first, let b = stay.last, b - a > year else { continue }
-                let monthsThere = Set(stay.map { $0 / 30 }).count
-                let monthsHere = Set(near[nearBetween(a / 30 * 30 - 1, b / 30 * 30 + 30)].map { $0 / 30 }).count
-                if monthsThere >= 2 * monthsHere { end = max(end ?? b, b) }
+                guard let core = residence(in: time, nearMonths: nearMonths), var k = time.firstIndex(where: { $0.index == core }) else {
+                    continue
+                }
+                /// The position in `near` of the first day near this place after day `x`.
+                func nextNear(after x: Int) -> Int {
+                    var lo = 0, hi = near.count
+                    while lo < hi { let mid = (lo + hi) / 2; if near[mid].index <= x { lo = mid + 1 } else { hi = mid } }
+                    return lo
+                }
+                /// The last position in `time` from `k` on before the next day near this place.
+                func runEnd(from k: Int) -> Int {
+                    let next = nextNear(after: time[k].index), limit = next < near.count ? near[next].index : Int.max
+                    var e = k
+                    while e + 1 < time.count, time[e + 1].index < limit { e += 1 }
+                    return e
+                }
+                // Up to the last day there before the next day near this place (the month the user moved back in counts
+                // for neither), then on over each later time there of two weeks or more with no day here between its days,
+                // until a stay here of `HomeCandidates.shortTimeAwayDays` or more: weeks in the new town, back in the old
+                // town for two weeks, a holiday, then the move (Fable round 2, M3). Shorter visits there do not carry it on.
+                k = runEnd(from: k)
+                var last = time[k].index, j = k + 1
+                while j < time.count {
+                    let e = runEnd(from: j), from = nextNear(after: last), to = nextNear(after: time[j].index) - 1
+                    if from <= to, near[to].index - near[from].index >= HomeCandidates.shortTimeAwayDays { break }
+                    if time[e].index - time[j].index >= 13 { last = time[e].index }
+                    j = e + 1
+                }
+                end = max(end ?? last, last)
             }
         }
         return end
+    }
+
+    /// The last day of the newest stretch of months in which the days `there` (one time at a place elsewhere, oldest
+    /// first) were a time living there (`residenceEnd(of:)`), or nil. Each month counts one for the place if it has
+    /// photos only there, one against it if it has photos only near this place, nothing with both or neither; of the
+    /// stretches leading the most (the newest end and the oldest start on a tie, so that months with photos here and
+    /// there after the move do not carry it on), one leading by `residenceLead` or more, from the oldest start that
+    /// still leads by that much, that spans more than `HabitualArea.maximumSojourn` from its first to its last day
+    /// there; otherwise the same in the months before and after it.
+    private static func residence(in there: [PhotoDay], nearMonths: Set<Int>) -> Int? {
+        guard let firstMonth = there.first?.month, let lastMonth = there.last?.month, lastMonth > firstMonth else { return nil }
+        let thereMonths = Set(there.map(\.month))
+        let score = (firstMonth...lastMonth).map { (thereMonths.contains($0) ? 1 : 0) - (nearMonths.contains($0) ? 1 : 0) }
+        var result: Int?, ranges = [(score.startIndex, score.endIndex - 1)]
+        while let (lo, hi) = ranges.popLast() {
+            guard lo <= hi else { continue }
+            // The stretch leading the most: it starts and ends in a month with photos only there.
+            var prefix = 0, minimum: (sum: Int, at: Int)?, best: (lead: Int, from: Int, to: Int)?
+            for m in lo...hi {
+                if score[m] == 1, minimum.map({ prefix < $0.sum }) ?? true { minimum = (prefix, m) }
+                prefix += score[m]
+                if score[m] == 1, let minimum, best.map({ prefix - minimum.sum >= $0.lead }) ?? true {
+                    best = (prefix - minimum.sum, minimum.at, m)
+                }
+            }
+            guard let best, best.lead >= residenceLead else { continue }
+            var from = best.from, sum = best.lead
+            for m in stride(from: best.from - 1, through: lo, by: -1) {
+                sum += score[m]
+                if score[m] == 1, sum >= residenceLead { from = m }
+            }
+            let firstDay = there.first { $0.month == firstMonth + from }?.index ?? 0
+            let lastDay = there.last { $0.month == firstMonth + best.to }?.index ?? 0
+            if lastDay - firstDay > year {
+                result = max(result ?? lastDay, lastDay)
+            } else {
+                ranges.append((lo, best.from - 1))
+            }
+            ranges.append((best.to + 1, hi))
+        }
+        return result
     }
 
     /// Each calendar day: photos elsewhere that day, or between two days elsewhere at most `HabitualArea.stayGap`

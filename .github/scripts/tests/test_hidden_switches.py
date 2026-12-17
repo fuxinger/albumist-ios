@@ -38,6 +38,8 @@ SETTINGS = "App/Albumist/Views/SettingsView.swift"
 SECTION = "App/Albumist/Views/FilmSwitchSection.swift"
 STORE = "App/Albumist/Model/FilmSwitchStore.swift"
 SCRIPTS = (".github/scripts/hidden_switches.py", ".github/scripts/earlier_attempts.py")
+FILM = "Reisefilm (Test)"
+UNLOCK = "Vollversion (Test)"
 
 
 def real(path):
@@ -46,10 +48,15 @@ def real(path):
     return tw.read(full) if os.path.isfile(full) else None
 
 
-def the_list(switches=None):
-    """The real list, or one with these switches (raw entries)."""
+def the_list(switches=None, only=None):
+    """The real list, or one with these switches (raw entries); `only`: the real list with the entry of that name alone."""
     if switches is None:
-        return real(hs.LIST)
+        text = real(hs.LIST)
+        if only is None:
+            return text
+        data = json.loads(text)
+        data["switches"] = [entry for entry in data["switches"] if entry["name"] == only]
+        return json.dumps(data, ensure_ascii=False, indent=2)
     return json.dumps({"_comment": "test", "switches": switches}, ensure_ascii=False, indent=2)
 
 
@@ -74,9 +81,11 @@ def renamed(text):
     return text.replace("FilmSwitchHold", "FilmSwitchPress")
 
 
-def app_as_it_stands():
-    """The real list and the real files it names, as {path: text}."""
-    files = {hs.LIST: the_list()}
+def app_as_it_stands(only=FILM):
+    """The real list and the real files it names, as {path: text}. The judge's cases below were written on the film switch
+    alone: by default the list holds only its entry, so a second switch in the app (E30-86) changes none of them;
+    `only=None` keeps every entry (`test_every_switch_in_the_app_is_named`)."""
+    files = {hs.LIST: the_list(only=only)}
     for switch in hs.load(files[hs.LIST])[0]:
         files.update({path: real(path) for path in switch.files()})
     return files
@@ -176,6 +185,31 @@ class JudgeTests(unittest.TestCase):
         code, out, _ = run_check("small", read)
         self.assertIn("This build holds the hidden switch „Reisefilm (Test)“ (E30-42, 2026-12-04), only for the owner: "
                       "the gate small builds for him alone", notes(out, "notice")[0])
+
+    def test_every_switch_in_the_app_is_named(self):
+        # The real list with every entry (E30-42 film, E30-86 test unlock): the gate big refuses with one error per switch,
+        # the owner's gates go on with one notice each; the test unlock's error says what it is and what to do.
+        if real("App/Albumist/Model/TestUnlockStore.swift") is None and "TestUnlockSection" not in (real(SETTINGS) or ""):
+            self.skipTest("the test unlock of E30-86 is out of the app")
+        files = app_as_it_stands(only=None)
+        names = [switch.name for switch in hs.load(files[hs.LIST])[0]]
+        # Deleting its entry instead of the switch turns this red (as the film's in RepositoryTests).
+        self.assertIn(UNLOCK, names)
+        read = dict_reader(files)
+        for gate in GATES:
+            with self.subTest(gate=gate):
+                code, out, summary = run_check(gate, read)
+                owner = gate in hs.OWNER_GATES
+                self.assertEqual(code, 0 if owner else 1, out)
+                self.assertEqual(len(notes(out, "notice" if owner else "error")), len(names), out)
+                self.assertIn("| Vollversion (Test) | E30-86 (2026-12-17) | yes | 4 of 4 |", summary)
+        code, out, _ = run_check("big", read)
+        error, = [note for note in notes(out, "error") if f"holds the hidden switch „{UNLOCK}“ (E30-86" in note]
+        for words in ("No build for testers and the App Store (gate big) while the app holds the hidden switch "
+                      "„Vollversion (Test)“ (E30-86, 2026-12-17): Settings, section „Kauf (Test)“, on from the start",
+                      "To do: Remove it once a purchase works in Fuchs' builds",
+                      "Found: App/Albumist/Views/FilmSwitchSection.swift: TestUnlockSection();"):
+            self.assertIn(words, error)
 
     def test_a_switch_taken_out_of_the_app_passes_by_itself(self):
         # The real settings without its two lines, the section and the store deleted; the list as it is.

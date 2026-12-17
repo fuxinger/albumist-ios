@@ -18050,6 +18050,36 @@
           }
         }
       }
+    },
+    "Vollversion (Test)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full Version (Test)"
+          }
+        }
+      }
+    },
+    "Kauf (Test)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchase (Test)"
+          }
+        }
+      }
+    },
+    "Alle Filme und Alben ohne Kauf, nur zum Testen in deinen eigenen Builds." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All movies and albums without a purchase, only for testing in your own builds."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

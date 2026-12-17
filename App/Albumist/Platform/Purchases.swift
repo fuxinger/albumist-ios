@@ -34,7 +34,9 @@ final class Purchases {
             purchases.hasReadEntitlements = true
             return purchases
         }
-        let purchases = Purchases(keychain: .device, filmKeychain: .films, deviceMark: { DeviceMark.loadOrMake() })
+        // E30-86: the switch „Vollversion (Test)“ of Fuchs' own builds (`TestUnlockStore`, on from the start); UI runs have none.
+        let purchases = Purchases(keychain: .device, filmKeychain: .films, deviceMark: { DeviceMark.loadOrMake() },
+                                  testUnlock: { TestUnlockStore.shared.isOn })
         // The unit tests' host never asks StoreKit (`start()`): its purchase counts as read, as before.
         if hostsUnitTests { purchases.hasReadEntitlements = true }
         return purchases
@@ -97,6 +99,9 @@ final class Purchases {
     /// False when the stored film count could not be read: it is never written over (B10).
     @ObservationIgnored private var filmsDefaultsWritable = true
     @ObservationIgnored private let filmKeychain: FilmKeychain.Copy?
+    /// The test unlock of Fuchs' own builds (E30-86, `TestUnlockStore`), asked by the gates only (`purchaseState`): nil in
+    /// UI runs and unit tests unless a test hands one in. It buys nothing and leaves `isUnlocked` and the free counts alone.
+    @ObservationIgnored private let testUnlock: (@MainActor () -> Bool)?
     /// This iPhone's mark (`DeviceMark`): nil until it is read, or when it cannot be read (then every slot counts).
     private(set) var device: String?
     /// Reads this iPhone's mark and the films' keychain copy and merges it in; `ready()` waits for it.
@@ -108,13 +113,16 @@ final class Purchases {
     @ObservationIgnored private var albumCopies = StoredCopies(settings: .missing, keychain: .noCopy)
     @ObservationIgnored private var filmCopies = StoredCopies(settings: .missing, keychain: .noCopy)
 
-    /// `defaults`, `productID`, the keychain copies and `deviceMark` are for tests; the app uses the standard ones.
+    /// `defaults`, `productID`, the keychain copies, `deviceMark` and `testUnlock` are for tests; the app uses the standard
+    /// ones.
     init(defaults: UserDefaults = .standard, productID: String = Purchases.unlockProductID, keychain: LedgerKeychain.Copy? = nil,
-         filmKeychain: FilmKeychain.Copy? = nil, deviceMark: (@Sendable () -> String?)? = nil) {
+         filmKeychain: FilmKeychain.Copy? = nil, deviceMark: (@Sendable () -> String?)? = nil,
+         testUnlock: (@MainActor () -> Bool)? = nil) {
         self.defaults = defaults
         self.productID = productID
         self.keychain = keychain
         self.filmKeychain = filmKeychain
+        self.testUnlock = testUnlock
         let albums = Self.loadLedger(from: defaults)
         ledger = albums.ledger
         ledgerDefaultsWritable = albums.writable
@@ -176,11 +184,14 @@ final class Purchases {
     }
 
     /// What the App Store says about the unlock as the gates see it (`PurchaseState`): unknown until StoreKit's list
-    /// was read once, unless the unlock was bought or approved meanwhile.
+    /// was read once, unless the unlock was bought or approved meanwhile. Unlocked while the test unlock is on (E30-86).
     var purchaseState: PurchaseState {
-        if Self.unlockedForUITests { return .unlocked }
+        if Self.unlockedForUITests || testUnlocked { return .unlocked }
         return PurchaseState(isUnlocked: isUnlocked, hasRead: hasReadEntitlements)
     }
+
+    /// The switch „Vollversion (Test)“ is on (E30-86, `TestUnlockStore`): the gates open as after the purchase.
+    var testUnlocked: Bool { testUnlock?() ?? false }
 
     private func merge(keychainCopy saved: StoredCopy<FreeAlbumLedger>) {
         albumCopies.keychain = saved.state { $0.looksDamaged }
@@ -197,7 +208,8 @@ final class Purchases {
     /// True if a plan touching `albums` albums may run without the unlock, counted per plan as versions before the
     /// count per album did (the unit tests' older cases; the app's gates use `decide(_:)`).
     func allows(albums: Int) -> Bool {
-        ledger.allows(albums: albums, limit: Self.freeAlbumLimit, unlocked: isUnlocked || Self.unlockedForUITests, reserved: reserved)
+        ledger.allows(albums: albums, limit: Self.freeAlbumLimit, unlocked: isUnlocked || Self.unlockedForUITests || testUnlocked,
+                      reserved: reserved)
     }
 
     /// Free albums a plan would use now (`FreeAlbumLedger.cost(of:)`): its new albums and the albums it adds to that
@@ -338,12 +350,13 @@ final class Purchases {
     /// The diagnosis report's line (E30-21): whether the purchase is read and bought, the free films used on this iPhone
     /// and in all, whether this iPhone's mark was read, the free albums used, each count with a word when it or one of
     /// its copies is damaged or a copy could not be read (BEFUNDE Z198, Z210, Z212, `StoredCopies.words`), and how each
-    /// stored copy looked when it was read (`StoredCopyState`). Numbers and states only: no trip, album or mark.
+    /// stored copy looked when it was read (`StoredCopyState`). Numbers and states only: no trip, album or mark. The test
+    /// unlock says so (E30-86).
     var diagnosticLine: String {
         let state = switch purchaseState {
         case .unknown: "not read"
         case .locked: "not bought"
-        case .unlocked: "unlocked"
+        case .unlocked: testUnlocked ? "unlocked (test switch on)" : "unlocked"
         }
         return "purchase \(state), free films used here \(films.used(on: device)) of \(FreeFilmLedger.limit)\(filmCopies.words()) "
             + "(slots \(films.slots.count), device mark \(device != nil ? "read" : "none")), "

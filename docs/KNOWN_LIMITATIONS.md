@@ -579,7 +579,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   Ergänzen noch einmal (Z143, nur Tester).
 - Kommt nach 8 Sekunden kein Preis vom App Store, sagt der Kauf-Knopf „Gerade nicht verfügbar – nochmal
   versuchen“, ein Tipp lädt neu (A101 I-13). In TestFlight geht der Kauf erst mit dem Vertrag für kostenpflichtige
-  Apps (A86).
+  Apps (A86). Bis dahin schaltet in Fuchs' eigenen Builds der Schalter „Vollversion (Test)“ alles ohne Kauf frei
+  (E30-86); Builds für Tester haben ihn nicht.
 - Der Diagnosebericht nennt die gespeicherte Zählung der Gratis-Alben „stored count damaged“, wenn eine Zahl unter 0
   liegt oder eine Zahl oder die Summe die größte mögliche Zahl (`Int.max`) erreicht (Z198). Die Regel dazu (Z213):
   Albumist zählt nur Alben, die es selbst angelegt hat, und keine Mediathek hält auch nur annähernd so viele. Eine

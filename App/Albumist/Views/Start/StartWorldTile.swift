@@ -9,12 +9,16 @@ struct StartWorldTile: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var outlines: [AtlasOutlines.Country] = []
+    /// Draft B „Reisebuch“ (E30-84) sets its own heading in the book's form above the tile.
+    var showsHeader = true
     var onOpen: () -> Void
 
     var body: some View {
         let atlas = model.travelAtlas()
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            StartSectionHeader(title: Text("Deine Welt"))
+            if showsHeader {
+                StartSectionHeader(title: Text("Deine Welt"))
+            }
             if atlas.countryCodes.isEmpty {
                 Label {
                     Text("Die Karte füllt sich mit deiner ersten Reise.")

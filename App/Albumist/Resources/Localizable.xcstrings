@@ -18050,6 +18050,226 @@
           }
         }
       }
+    },
+    "Vollversion ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Full Version"
+          }
+        }
+      }
+    },
+    "Alle %lld Reisen von %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All %1$lld Trips from %2$@"
+          }
+        }
+      }
+    },
+    "Frühere Jahre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier Years"
+          }
+        }
+      }
+    },
+    "Alben in Fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albums in Photos"
+          }
+        }
+      }
+    },
+    "Du siehst vorher jedes Album und kannst alles rückgängig machen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You see every album first and can undo everything."
+          }
+        }
+      }
+    },
+    "Deine ersten Alben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your First Albums"
+          }
+        }
+      }
+    },
+    "Album-Vorschläge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album Suggestions"
+          }
+        }
+      }
+    },
+    "Als Album in Fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An album in Photos"
+          }
+        }
+      }
+    },
+    "Alle %lld Fotos ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View All %lld Photos"
+          }
+        }
+      }
+    },
+    "Tag %lld, %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day %lld, %@, %@"
+          }
+        }
+      }
+    },
+    "Ende der Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End of the trip"
+          }
+        }
+      }
+    },
+    "Noch kein Album in Fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No album in Photos yet"
+          }
+        }
+      }
+    },
+    "Aus deinen besten Reisen und Orten werden %lld Alben in Fotos. Du siehst vorher jedes Album und kannst alles rückgängig machen." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your best trip becomes an album in Photos. You’ll see it before anything changes, and you can undo it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your best trips and places become %lld albums in Photos. You’ll see every album before anything changes, and you can undo it all."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Aus deiner besten Reise wird ein Album in Fotos. Du siehst es vorher und kannst es rückgängig machen."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Aus deinen besten Reisen und Orten werden %lld Alben in Fotos. Du siehst vorher jedes Album und kannst alles rückgängig machen."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Design" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Design"
+          }
+        }
+      }
+    },
+    "Heute" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        }
+      }
+    },
+    "Entwurf A" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft A"
+          }
+        }
+      }
+    },
+    "Entwurf B" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft B"
+          }
+        }
+      }
+    },
+    "Entwurf (Test)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft (Test)"
+          }
+        }
+      }
+    },
+    "Nur für die Startseite „Reisen“ und die Seite einer Reise." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only for the “Trips” start page and a trip’s page."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

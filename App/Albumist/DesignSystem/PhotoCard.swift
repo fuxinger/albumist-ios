@@ -60,6 +60,9 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
     private var isSelected = false
     /// A small button on the cover's lower corner (`coverAccessory(_:)`).
     private var coverAccessory: AnyView?
+    /// Its corner: the lower one; draft A „Plakat“ (E30-84, critique 1, K6) the upper one, so the tab bar's glass never
+    /// lies over it on the iPhone SE.
+    private var coverAccessoryCorner: Alignment = .bottomTrailing
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
@@ -152,7 +155,7 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
         return VStack(alignment: .leading, spacing: 0) {
             face(cover)
                 // In front of the cover, outside `face`: a real button that takes its own touches.
-                .overlay(alignment: .bottomTrailing) {
+                .overlay(alignment: coverAccessoryCorner) {
                     if let coverAccessory {
                         coverAccessory.padding(Theme.Spacing.xs)
                     }
@@ -352,9 +355,10 @@ extension PhotoCard {
     /// A small button on the cover's lower trailing corner, such as "▶" on a trip of the start page that plays its
     /// film: a button of its own, after the card's body for assistive technologies. Cards of the `.tile` style have
     /// none.
-    func coverAccessory(_ accessory: AnyView?) -> Self {
+    func coverAccessory(_ accessory: AnyView?, corner: Alignment = .bottomTrailing) -> Self {
         var card = self
         card.coverAccessory = accessory
+        card.coverAccessoryCorner = corner
         return card
     }
 }

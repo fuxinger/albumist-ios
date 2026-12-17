@@ -2,6 +2,14 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 17.12. Nur für Fuchs: Hinter dem versteckten Schalter „Entwurf (Test)“ (Einstellungen, die Zeile „Version“ fünfmal
+  tippen oder halten, wie für „Reisefilm (Test)“) zeigen die Startseite „Reisen“ und die Seite einer Reise Entwurf A
+  „Plakat“ oder Entwurf B „Reisebuch“ mit den eigenen Reisen, umschaltbar am iPhone (Fuchs 17.12.: „Ja nur Reisen und
+  Reise seiten von beiden“; ohne Filmanfang und Filmende). A zeigt die große Reise als Plakat und auf der Reiseseite
+  zuerst „Film abspielen“, das Album daneben; B zeigt die Reisen als Buch Jahr für Jahr in den Farben ihrer Fotos und
+  auf der Reiseseite die Tage als Kapitel bis „Ende der Reise“. Ohne den Schalter bleibt alles wie heute; Tester sehen
+  ihn nie (ein Build für Tester bricht ab, solange er in der App steckt). Nach Fuchs' Wahl gehen der andere Entwurf und
+  der Schalter.
 - 17.12. Die Frage nach dem Zuhause heißt „Dein Zuhause?“, mit dem Haus in einer Kachel, nennt nur die Stadt
   („München“, obwohl die Umgebung dazugehört; den Umkreis nennt „Dein Zuhause“: „Fotos im Umkreis von 30 km …“) und zeigt
   „Seit September“ mit dem Jahr auf einem Rad, das man direkt auf der Karte dreht; darunter steht nur noch „Fotos von

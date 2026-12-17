@@ -192,13 +192,16 @@ public struct StartPage: Equatable, Sendable {
         /// It begins the first time the user sees the page show it (`FilmOffer.saw`).
         public var offering: Bool
         public var visit: StartVisit
+        /// Which design the page shows (Fuchs' hidden switch „Entwurf (Test)“, `DesignDraft`): today's order, draft A
+        /// (the big trip, the other trips, then "Deine Welt") or draft B (every trip for the book's chapters, `everyTrip`).
+        public var draft: DesignDraft
 
         public init(proposals: [AlbumProposal], open: Set<AlbumistID>, complete: Set<AlbumistID> = [], areas: [OrganizationArea],
                     analysedOnce: Bool, showsMosaic: Bool = false, starterSet: [AlbumistID] = [],
                     starterSetLimit: Int = StartPage.starterSetMaximum, nothingMadeYet: Bool = true,
                     libraryHint: Bool = false, rebuilding: Bool = false, analysing: Bool = false,
                     interruptedPlan: Bool = false, inYourAlbums: Int = 0, tripFacts: [AlbumistID: TripFacts]? = nil,
-                    offering: Bool = false, visit: StartVisit = StartVisit()) {
+                    offering: Bool = false, visit: StartVisit = StartVisit(), draft: DesignDraft = .today) {
             self.proposals = proposals
             self.open = open
             self.complete = complete
@@ -216,6 +219,7 @@ public struct StartPage: Equatable, Sendable {
             self.tripFacts = tripFacts
             self.offering = offering
             self.visit = visit
+            self.draft = draft
         }
     }
 
@@ -225,11 +229,15 @@ public struct StartPage: Equatable, Sendable {
     /// Cards made in this visit that the page now sees done (no longer open): `StartVisit.saw`
     /// lets go of them, so "Widerrufen" brings "Anlegen" back.
     public var seenDone: Set<AlbumistID>
+    /// Draft B only (`DesignDraft.keepsEveryTrip`): every trip the shelf would hold, without its limit, newest first, for
+    /// the book's chapters (`TripBook`); empty otherwise.
+    public var everyTrip: [AlbumistID]
 
-    public init(sections: [Section], made: Set<AlbumistID> = [], seenDone: Set<AlbumistID> = []) {
+    public init(sections: [Section], made: Set<AlbumistID> = [], seenDone: Set<AlbumistID> = [], everyTrip: [AlbumistID] = []) {
         self.sections = sections
         self.made = made
         self.seenDone = seenDone
+        self.everyTrip = everyTrip
     }
 
     /// Whether a suggestion is open on the start page: it has no decision, or one the user or a
@@ -301,13 +309,8 @@ public struct StartPage: Equatable, Sendable {
 
         // Trips: "Deine Welt", the big trip and the shelf.
         let tripsShown = areas.contains(.trips) ? trips(input, made: made) : []
-        // The card for an empty library says it all: no "Deine Welt" beside it.
-        if input.analysedOnce && !input.libraryHint {
-            sections.append(.world)
-            if let hero = hero(input, trips: tripsShown) { sections.append(.hero(hero)) }
-        }
-        let shelf = self.shelf(input, trips: tripsShown, made: made)
-        if let shelf { sections.append(.shelf(shelf)) }
+        let (tripParts, shelf) = tripSections(input, trips: tripsShown, made: made)
+        sections += tripParts
 
         // "Vorschläge": albums for everything else.
         if !input.libraryHint { sections.append(.suggestions) }
@@ -327,7 +330,8 @@ public struct StartPage: Equatable, Sendable {
                                                            rebuilding: input.rebuilding)))
         }
         let onPage = Set(shown.map(\.id)).union(shelf?.trips ?? [])
-        return StartPage(sections: sections, made: made.intersection(onPage),
-                         seenDone: visit.awaitingDone.subtracting(input.open))
+        let every = everyTrip(input, trips: tripsShown)
+        return StartPage(sections: sections, made: made.intersection(onPage.union(every)),
+                         seenDone: visit.awaitingDone.subtracting(input.open), everyTrip: every)
     }
 }

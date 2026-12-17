@@ -25,8 +25,11 @@ final class StartTravel {
     /// The page's taps on a film, through the gate of the free films (`FilmStarter`).
     let films = FilmStarter()
     @ObservationIgnored private var loadedFor: Key?
+    /// The start page's own, for the trip's page of drafts A and B behind „Entwurf (Test)“ (E30-84): its words and films.
+    static weak var shown: StartTravel?
 
     func load(_ model: AppModel, for key: Key) async {
+        Self.shown = self
         // No big trip and no film before the first analysis went through (draft 1: "noch ohne Film").
         guard key.analysedOnce, key != loadedFor else { return }
         let trips = model.proposals.filter { $0.kind.area == .trips }.map(\.id)
@@ -178,6 +181,16 @@ struct TravelHeroCard: View {
     @State private var wordsHeight: CGFloat = 0
 
     var body: some View {
+        // Draft A „Plakat“ behind Fuchs' hidden switch „Entwurf (Test)“ (E30-84): the film's title card (`PosterHeroCard`).
+        if DesignDraftStore.shared.current == .a {
+            PosterHeroCard(card: self)
+        } else {
+            todayBody
+        }
+    }
+
+    @ViewBuilder
+    private var todayBody: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous)
         let badge = purchases.filmBadge(free, offer: hero.reason.isOffer)
         Group {
@@ -366,34 +379,5 @@ struct TripPlayButton: View {
         .accessibilityLabel(locked ? Text("\(title) als Film abspielen, mit der Vollversion") : Text("\(title) als Film abspielen"))
         .accessibilityInputLabels([Text("Abspielen"), Text("\(title) als Film abspielen")])
         .accessibilityIdentifier("startPage.trip.play")
-    }
-}
-
-/// Under the shelf with the map off: where the map and the films are (draft 1), until it is hidden.
-struct StartOfflineNote: View {
-    var onHide: () -> Void
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Theme.Spacing.m) {
-            Text("Karte und Reise-Filme gibt es mit „Orte online genauer bestimmen“ (Einstellungen › Datenschutz).")
-                .font(.footnote)
-                .foregroundStyle(.noteText)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            Button(action: onHide) {
-                Image(systemName: "xmark")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.noteText)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Hinweis ausblenden"))
-            .accessibilityIdentifier("startPage.offlineNote.hide")
-        }
-        .padding(.leading, Theme.Spacing.l)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("startPage.offlineNote")
     }
 }

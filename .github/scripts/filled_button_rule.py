@@ -96,6 +96,8 @@ TAKE_TURNS = {
          ("App/Albumist/Views/PlanReviewView.swift", r"guard show == nil, !model\.execution\.isRunning, "
                                                      r"model\.execution\.finished == nil")],
     )],
+    # The entries naming draft A or B go with Fuchs' hidden switch „Entwurf (Test)“ (E30-84), which shows one draft at a
+    # time (`ProposalDetailView.draft`).
     "ProposalDetailView": [(
         {"ProposalDetailView.primaryButton", "FullAccessCard.body"},
         "without full access the bar keeps only \"Nicht jetzt\" (`actionBar`), and the page's filled "
@@ -103,7 +105,31 @@ TAKE_TURNS = {
         [("App/Albumist/Views/ProposalViews.swift", r"if needsFullAccess \{\s*FullAccessCard\(\)"),
          ("App/Albumist/Views/ProposalViews.swift", r"if needsFullAccess \{\s*notNowButton\(card, beside: false\)"
                                                     r"\s*\} else if")],
-    )],
+    ),
+        ({"TripFilmButton.body", "FullAccessCard.body"},
+         "draft B's \"Film abspielen\" on a trip's page (E30-84) stands only with full access; without it the page's "
+         "filled button is the card's \"Einstellungen öffnen\"",
+         [("App/Albumist/Views/ProposalViews.swift", r"plays: StartTravel\.plays\(proposal\.id\) && !needsFullAccess"),
+          ("App/Albumist/Views/ProposalViews.swift", r"if needsFullAccess \{\s*FullAccessCard\(\)")]),
+        ({"PosterTripBar.film", "PosterTripBar.body", "FullAccessCard.body"},
+         "draft A's trip bar (E30-84) stands only with full access: without it the bar keeps only \"Nicht jetzt\", and "
+         "the page's filled button is the card's \"Einstellungen öffnen\"; in the bar the album's button is filled only "
+         "where no film plays (`PosterTripBar`)",
+         [("App/Albumist/Views/ProposalViews.swift", r"if needsFullAccess \{\s*FullAccessCard\(\)"),
+          ("App/Albumist/Views/ProposalViews.swift", r"if needsFullAccess \{\s*notNowButton\(card, beside: false\)"
+                                                     r"\s*\} else if draft == \.a \{\s*tripBar\(card\)")]),
+        ({"TripFilmButton.body", "ProposalDetailView.primaryButton"},
+         "draft B's page (E30-84) has its buttons in the page and no bar: the bar with the filled button stands only "
+         "where the trip's page is not draft B's",
+         [("App/Albumist/Views/ProposalViews.swift", r"if draft == \.b \{\s*bookTop\("),
+          ("App/Albumist/Views/ProposalViews.swift", r"if draft != \.b \{\s*actionBar\(card\)")]),
+        ({"TripFilmButton.body", "PosterTripBar.film", "PosterTripBar.body"},
+         "draft A's and draft B's \"Film abspielen\" (E30-84) are on pages of their own drafts: draft A's in the bar, "
+         "which draft B's page does not have",
+         [("App/Albumist/Views/ProposalViews.swift", r"if draft == \.b \{\s*bookTop\("),
+          ("App/Albumist/Views/ProposalViews.swift", r"if draft != \.b \{\s*actionBar\(card\)"),
+          ("App/Albumist/Views/ProposalViews.swift", r"\} else if draft == \.a \{\s*tripBar\(card\)")]),
+    ],
     "TripWorkshopView": [(
         {"TripWorkshopView.splitBar", "TripWorkshopView.finished"},
         "the bar with \"Reise aufteilen\" stands only while nothing is done; \"Zu den Reisen\" only once a "
@@ -141,6 +167,17 @@ TAKE_TURNS = {
            r"\.accessibilityHidden\(true\)")]),
     ],
     "OverviewView": [
+        ({"TripFilmButton.body", "EmptyLibraryCard.body"},
+         "draft B's film bookmark (E30-84) never stands beside the empty library's card (`libraryHint` is "
+         "`empty != nil`), whose \"Mit Beispielfotos ausprobieren\" is the page's filled button then",
+         [("App/Albumist/Views/OverviewView.swift", r"if let empty \{\s*EmptyLibraryCard\(state: empty\)"),
+          ("App/Albumist/Views/OverviewView.swift", r"BookSections\(libraryHint: empty != nil"),
+          ("App/Albumist/Views/Drafts/BookSections.swift", r"if !libraryHint && model\.interruptedPlan == nil \{\s*bookmark\(")]),
+        ({"TripFilmButton.body", "InterruptedPlanCard.body"},
+         "draft B's film bookmark (E30-84) never stands beside an interrupted plan: its way out is the page's filled "
+         "button then, and nothing new runs before it is settled (PlanGate)",
+         [("App/Albumist/Views/OverviewView.swift", r"if let interrupted = model\.interruptedPlan \{\s*InterruptedPlanCard\("),
+          ("App/Albumist/Views/Drafts/BookSections.swift", r"if !libraryHint && model\.interruptedPlan == nil \{\s*bookmark\(")]),
         ({"InterruptedPlanCard.body", "EmptyLibraryCard.body"},
          "\"Mit Beispielfotos ausprobieren\" is not offered beside an interrupted plan: its way out is "
          "the page's filled button then, and nothing new runs before it is settled (PlanGate)",

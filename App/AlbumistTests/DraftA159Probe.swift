@@ -13,9 +13,9 @@ import AlbumistCore
 ///
 /// A probe, not a gate: it prints what the checks find (`DRAFT_FAIL`) and fails nothing. Pictures only in the German
 /// pass (`PREVIEW_JPEG a159-…`): the drafts' words are German only. One test per point, each its own Mac proof
-/// (`only_testing` …/DraftA159Probe/placesAtTheFirstTrip() or …/filmByDays()): the proof keeps 400 lines of its log, and
+/// (`only_testing` AlbumistTests/DraftA159Probe, AlbumistTests/DraftA159FilmProbe): the proof keeps 400 lines of its log, and
 /// a photo takes about 20 of them. Only in the Mac proof (`FilmProofGate`); it goes with the drafts.
-@Suite("Drafts of A159 points 3 and 10", .serialized)
+@Suite("Draft of A159 point 3", .serialized)
 @MainActor
 struct DraftA159Probe {
     @Test(.enabled(if: FilmProofGate.isOn))
@@ -51,36 +51,6 @@ struct DraftA159Probe {
             AnyView(ScreenTabs(selected: 0) { OverviewView() })
         }
         print("DRAFT_SUMMARY a159 point 3: \(findings) findings")
-    }
-
-    @Test(.enabled(if: FilmProofGate.isOn))
-    func filmByDays() async throws {
-        guard ScreenVariant.runLanguage == "de" else { return }
-        let host = DraftScreenProbe.hostSize()
-        var images: [Int: UIImage] = [:]
-        for (number, name) in FilmProofTests.lisbonPhotos.enumerated() {
-            images[number] = FilmProofTests.photo(named: name)
-        }
-        print("DRAFT_PHOTOS a159 film: \(images.count) of \(FilmProofTests.lisbonPhotos.count)")
-        let film = DaysFilmDraft.lisbon
-        // The moments: the opening, day 1's chapter, a time of day, the last day's chapter, the closing page.
-        let moments: [(String, Double)] = [("1-anfang", 2.2), ("2-tag1", 5.2), ("3-mittags", 12.8), ("4-tag4", 20.0),
-                                           ("5-ende", film.end + 3)]
-        let looks: [(ScreenVariant, [String])] = [
-            (Self.variant("pro", host, dark: true), moments.map { $0.0 }),
-            (Self.variant("se", host, dark: true), ["1-anfang", "2-tag1", "5-ende"]),
-            (Self.variant("pro-xxxl", host, dark: true, largest: true), ["2-tag1", "5-ende"]),
-        ]
-        for (variant, names) in looks {
-            for (name, time) in moments where names.contains(name) {
-                let model = ScreenFixture.model()
-                let shown = try await ScreenRendering.render(DaysFilmDraftView(film: film, time: time, images: images), variant, model: model,
-                                                             expecting: [])
-                ScreenRendering.emit("a159-p10-film-\(name)-\(variant.name)", shown)
-                shown.close()
-            }
-        }
-        print("DRAFT_SUMMARY a159 point 10: \(looks.reduce(0) { $0 + $1.1.count }) pictures")
     }
 
     /// The card is drawn: its answer „Mit Städten“, or after it the search for the towns (`ScreenTree.shows`: any of them).
@@ -138,5 +108,40 @@ struct DraftA159Probe {
             print("DRAFT_FAIL \(label) | \(finding)")
         }
         return found.count
+    }
+}
+
+/// Point 10 of `DraftA159Probe` in its own suite: a Mac proof of its own (`only_testing` AlbumistTests/DraftA159FilmProbe).
+@Suite("Draft of A159 point 10", .serialized)
+@MainActor
+struct DraftA159FilmProbe {
+    @Test(.enabled(if: FilmProofGate.isOn))
+    func filmByDays() async throws {
+        guard ScreenVariant.runLanguage == "de" else { return }
+        let host = DraftScreenProbe.hostSize()
+        var images: [Int: UIImage] = [:]
+        for (number, name) in FilmProofTests.lisbonPhotos.enumerated() {
+            images[number] = FilmProofTests.photo(named: name)
+        }
+        print("DRAFT_PHOTOS a159 film: \(images.count) of \(FilmProofTests.lisbonPhotos.count)")
+        let film = DaysFilmDraft.lisbon
+        // The moments: the opening, day 1's chapter, a time of day, the last day's chapter, the closing page.
+        let moments: [(String, Double)] = [("1-anfang", 2.2), ("2-tag1", 5.2), ("3-mittags", 12.8), ("4-tag4", 20.0),
+                                           ("5-ende", film.end + 3)]
+        let looks: [(ScreenVariant, [String])] = [
+            (DraftA159Probe.variant("pro", host, dark: true), moments.map { $0.0 }),
+            (DraftA159Probe.variant("se", host, dark: true), ["1-anfang", "2-tag1", "5-ende"]),
+            (DraftA159Probe.variant("pro-xxxl", host, dark: true, largest: true), ["2-tag1", "5-ende"]),
+        ]
+        for (variant, names) in looks {
+            for (name, time) in moments where names.contains(name) {
+                let model = ScreenFixture.model()
+                let shown = try await ScreenRendering.render(DaysFilmDraftView(film: film, time: time, images: images), variant, model: model,
+                                                             expecting: [])
+                ScreenRendering.emit("a159-p10-film-\(name)-\(variant.name)", shown)
+                shown.close()
+            }
+        }
+        print("DRAFT_SUMMARY a159 point 10: \(looks.reduce(0) { $0 + $1.1.count }) pictures")
     }
 }

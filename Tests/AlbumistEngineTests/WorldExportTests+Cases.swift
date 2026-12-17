@@ -91,7 +91,9 @@ extension WorldExportTests {
         let data = try observed.json(row: row, commit: String(repeating: "a", count: 40))
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(Set(object.keys) == ["schema", "data_class", "app_commit", "case", "fixture_sha256", "base", "run", "home", "core_trips",
-                                     "home_ids", "proposals", "lookups", "local_days", "all_ids", "questions", "evaluation_clock"])
+                                     "home_ids", "proposals", "lookups", "local_days", "all_ids", "questions", "evaluation_clock",
+                                     "bursts_sha256"])
+        #expect(object["bursts_sha256"] is NSNull)
         #expect(object["evaluation_clock"] as? String == "2026-12-17T00:00:00Z")
         let base = try #require(object["base"] as? [String: Any])
         #expect(base["schema"] as? String == "a137-result/1" && base["producer"] as? String == "swift")
@@ -99,6 +101,51 @@ extension WorldExportTests {
         #expect(trips.count == 1 && trips[0]["start"] as? String == "2024-06-04" && trips[0]["end"] as? String == "2024-06-05")
         let counts = try #require(base["counts"] as? [String: Any])
         #expect(counts["ring_total"] is NSNull && counts["excluded"] as? Int == 1 && counts["ignored"] as? Int == 1)
+    }
+}
+
+extension WorldExportTests {
+    /// Five shots away are a trip of their own (R2, E30-58), but a burst counts once: with three of them one burst, as
+    /// the bursts file says, they are three shots and no trip album (the app trusts the burst as Photos tells it).
+    @Test func aBurstFromTheBurstsFileCountsOnce() async throws {
+        let library = try Self.library(away: 5)
+        let ids = (0..<5).map { String(format: "s-t%02d", $0) }
+        let bursts = Dictionary(uniqueKeysWithValues: library.assets.map { ($0.id, ids.prefix(3).contains($0.id) ? "s-b0" : nil) })
+        let row = Row(case: "c", fixture: "f", fixtureSha256: String(repeating: "c", count: 64), confirmedHome: nil,
+                      bursts: "f.bursts", burstsSha256: String(repeating: "d", count: 64))
+        let file = try JSONSerialization.data(withJSONObject: [
+            "schema": "a141-burst-observations/1", "library_sha256": row.fixtureSha256,
+            "burst_ids": bursts.mapValues { $0 ?? NSNull() as Any },
+        ])
+        let read = try Self.bursts(file, row: row, library: library)
+        #expect(read == Dictionary(uniqueKeysWithValues: ids.prefix(3).map { ($0, "s-b0") }))
+        let single = try await Self.observe(library, home: nil)
+        let burst = try await Self.observe(library, home: nil, bursts: read)
+        #expect(single.proposals.filter { $0.kind == .trip }.map { single.ids($0.assetIDs) } == [ids])
+        #expect(burst.proposals.filter { $0.kind == .trip }.isEmpty)
+        #expect(burst.coreTrips() == single.coreTrips())
+        let written = try JSONSerialization.jsonObject(with: try burst.json(row: row, commit: String(repeating: "a", count: 40)))
+        #expect((written as? [String: Any])?["bursts_sha256"] as? String == row.burstsSha256)
+    }
+
+    /// A bursts file only ever meets its own library: another library's, or one that leaves out a photo or names an
+    /// unknown one, is refused.
+    @Test func aBurstsFileMustFitItsLibrary() throws {
+        let library = try Self.library(away: 5)
+        let row = Row(case: "c", fixture: "f", fixtureSha256: String(repeating: "c", count: 64), confirmedHome: nil,
+                      bursts: "f.bursts", burstsSha256: String(repeating: "d", count: 64))
+        func file(_ sha: String = String(repeating: "c", count: 64), schema: String = "a141-burst-observations/1",
+                  ids: [String]) throws -> Data {
+            try JSONSerialization.data(withJSONObject: [
+                "schema": schema, "library_sha256": sha, "burst_ids": Dictionary(uniqueKeysWithValues: ids.map { ($0, NSNull()) }),
+            ])
+        }
+        let all = library.assets.map(\.id)
+        #expect(try Self.bursts(try file(ids: all), row: row, library: library).isEmpty)
+        for refused in [try file(String(repeating: "e", count: 64), ids: all), try file(schema: "a141-burst-observations/2", ids: all),
+                        try file(ids: Array(all.dropLast())), try file(ids: all + ["s-unknown"])] {
+            #expect(throws: WorldError.self) { _ = try Self.bursts(refused, row: row, library: library) }
+        }
     }
 }
 

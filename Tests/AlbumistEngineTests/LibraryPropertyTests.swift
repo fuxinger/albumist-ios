@@ -59,12 +59,21 @@ struct LibraryPropertyTests {
 
         /// `calendar`: the iPhone's calendar and time zone. The outcome export of A148 moves it (F10): the app reads each
         /// photo on the clock of its place, its trip or home (`PhotoClocks`), so the iPhone's zone should not matter.
+        /// `storeURL`: a database file instead of one in memory, for a start of the app on it again (`restarted`).
         init(_ assets: [AssetSnapshot], albums: [CollectionSnapshot], pauseAfterChecks: Int? = nil, days: Int = 0,
-             calendar: Calendar = Fixture.calendar) throws {
-            reader = InMemoryLibraryReader(assets: assets, inventory: CollectionInventory(albums))
-            store = try AlbumistStore(url: nil)
-            conditions = FakeConditions(pauseAfterChecks: pauseAfterChecks)
-            let time = ManualTime(), clock = Clock(Date().addingTimeInterval(TimeInterval(days) * 86_400))
+             calendar: Calendar = Fixture.calendar, storeURL: URL? = nil) throws {
+            try self.init(reader: InMemoryLibraryReader(assets: assets, inventory: CollectionInventory(albums)),
+                          store: AlbumistStore(url: storeURL), conditions: FakeConditions(pauseAfterChecks: pauseAfterChecks),
+                          time: ManualTime(), clock: Clock(Date().addingTimeInterval(TimeInterval(days) * 86_400)), calendar: calendar)
+        }
+
+        /// A run from its parts: a start of the app again keeps the photos, the clock and the throttle's time and
+        /// opens the database anew (`restarted`).
+        init(reader: InMemoryLibraryReader, store: AlbumistStore, conditions: FakeConditions, time: ManualTime, clock: Clock,
+             calendar: Calendar) {
+            self.reader = reader
+            self.store = store
+            self.conditions = conditions
             self.time = time
             self.clock = clock
             pipeline = AnalysisPipeline(
@@ -225,7 +234,11 @@ struct LibraryPropertyTests {
         return differences.isEmpty ? nil : "photos until \(day) first, the rest later: " + differences.joined(separator: "; ")
     }
 
-    @Test(arguments: seeds)
+    /// The libraries where two stages once differed (Z273, A137 Linux runs 23 to 25: the cover the app draws by the id), in
+    /// every run besides the seeds (Fable test plan B14).
+    static let stageSeeds = seeds + [690_164, 750_062, 750_275, 760_189, 770_399, 830_285, 860_363, 870_201, 870_361].filter { !seeds.contains($0) }
+
+    @Test(arguments: stageSeeds)
     func twoStagesGiveWhatOneGives(seed: Int) async throws {
         guard let cut = Self.cut(RandomLibraryTests.library(seed: seed), seed: seed) else { return }
         try await Self.expect(seed: seed, "Two stages give what one gives (R-M3)") { try await Self.stagesMatter($0, cut: cut) }

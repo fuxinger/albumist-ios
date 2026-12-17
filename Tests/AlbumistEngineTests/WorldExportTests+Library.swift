@@ -5,7 +5,8 @@ import AlbumistTestSupport
 /// How a library of the exchange format becomes what the app reads. Every field the format sets is used or refused,
 /// never dropped quietly.
 extension WorldExportTests {
-    static func assets(_ library: Library) throws -> [AssetSnapshot] {
+    /// `bursts`: the burst of each photo that has one (`Bursts`), as `PHAsset.burstIdentifier`.
+    static func assets(_ library: Library, bursts: [String: String] = [:]) throws -> [AssetSnapshot] {
         let instants = ISO8601DateFormatter()
         var seen: Set<String> = []
         return try library.assets.map { asset in
@@ -29,9 +30,21 @@ extension WorldExportTests {
             return AssetSnapshot(
                 id: AssetID(asset.id), kind: kind, subtypes: subtypes, creationDate: date,
                 location: asset.location.map { GeoCoordinate(latitude: $0.lat, longitude: $0.lon) },
-                pixelWidth: 4_032, pixelHeight: 3_024, burstIdentifier: nil
+                pixelWidth: 4_032, pixelHeight: 3_024, burstIdentifier: bursts[asset.id]
             )
         }
+    }
+
+    /// The bursts of `row`'s library, by photo (`WorldBursts`): refused unless the file names exactly that library (its
+    /// SHA-256 is the manifest's `fixture_sha256`) and every one of its photos, no other.
+    static func bursts(_ data: Data, row: Row, library: Library) throws -> [String: String] {
+        let file = try JSONDecoder().decode(WorldBursts.self, from: data)
+        guard file.schema == "a141-burst-observations/1" else { throw WorldError.unsupported("bursts \(file.schema)") }
+        guard file.librarySha256 == row.fixtureSha256 else { throw WorldError.unsupported("bursts of another library") }
+        guard Set(file.burstIds.keys) == Set(library.assets.map(\.id)) else {
+            throw WorldError.unsupported("bursts that do not name every photo of the library, or name others")
+        }
+        return file.burstIds.compactMapValues { $0 }
     }
 
     /// The user's own albums, named by their ID (the format has no titles), each in no folder.
@@ -75,6 +88,21 @@ extension WorldExportTests {
             return area
         })
         return settings
+    }
+}
+
+/// The bursts of one library as Photos tells them (`a141-burst-observations/1`, written by the A141 generator next to
+/// the library): for every photo its burst or null. Only what the iPhone shows, never the generator's truth. The keys
+/// are read as written (no snake case conversion), so a photo's ID stays exactly as in the library.
+struct WorldBursts: Decodable {
+    var schema: String
+    var librarySha256: String
+    var burstIds: [String: String?]
+
+    enum CodingKeys: String, CodingKey {
+        case schema
+        case librarySha256 = "library_sha256"
+        case burstIds = "burst_ids"
     }
 }
 

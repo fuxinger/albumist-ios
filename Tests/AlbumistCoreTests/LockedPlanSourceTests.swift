@@ -69,7 +69,8 @@ struct LockedPlanSourceTests {
 
     /// While the purchase is not read (KAUF-02) nothing says what is left or free, so a buyer never reads "noch 0 von 3"
     /// (Fable 9.12.2026 F3): Settings › Vollversion says it asks the App Store, "Dein Startpaket" is not cut to the free
-    /// albums and its button does not say "kostenlos". The gates themselves wait (`FilmGateSourceTests`).
+    /// albums and its button never says "kostenlos": it opens the preview ("N Alben ansehen", A159 point 20), whose button
+    /// says what is free. The gates themselves wait (`FilmGateSourceTests`).
     @Test func whileThePurchaseIsNotReadNothingSaysFreeOrUsedUp() throws {
         let settings = AppSource.code(try AppSource.read("App/Albumist/Views/SettingsView.swift"), keepStrings: true)
         let unread = try #require(settings.components(separatedBy: "} else if !purchases.hasReadEntitlements {").dropFirst().first)
@@ -80,9 +81,8 @@ struct LockedPlanSourceTests {
         let sections = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSections.swift"))
         #expect(sections.contains("StartPage.starterSetLimit(unlocked: purchases.purchaseState != .locked,"))
         let cards = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartPageCards.swift"), keepStrings: true)
-        let locked = try #require(cards.components(separatedBy: "if purchases.purchaseState == .locked {").dropFirst().first)
-        let free = try #require(locked.components(separatedBy: "} else {").first)
-        #expect(free.contains("Alben kostenlos anlegen"), "\(free)")
+        let starter = try #require(AppSource.body(of: "struct StarterSetCard", in: cards))
+        #expect(starter.contains("Alben ansehen") && !starter.contains("kostenlos") && !starter.contains("purchases."), "\(starter)")
         for file in ["SettingsView.swift", "PlanReviewView.swift", "Start/StartSections.swift", "Start/StartPageCards.swift"] {
             let code = AppSource.code(try AppSource.read("App/Albumist/Views/\(file)"))
             #expect(!code.contains("Purchases.unlockedForUITests"), "\(file): the purchase state says it (`purchaseState`)")

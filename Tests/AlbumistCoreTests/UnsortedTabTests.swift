@@ -99,4 +99,37 @@ struct UnsortedTabTests {
         #expect(!code.contains("Tab(\"Übersicht\"") && !code.contains("Tab(\"Mediathek\""))
         #expect(!code.contains("sparkles"), "no sparkles in the tab bar")
     }
+
+    /// The selection's bar keeps both buttons with their words (A159 point 15). With the count
+    /// between them, "Nicht mehr ignorieren" found no room and went into the system's "…" menu
+    /// (UI run 50128151629, flow-full); the count stands at the top now, opposite "Abbrechen", and
+    /// the area's own button leads, so a bar short of room moves only the other one into "…".
+    @Test func theSelectionBarKeepsBothWords() throws {
+        let file = try AppSource.read("App/Albumist/Views/LibraryView.swift")
+        let bar = try #require(AppSource.body(of: ["extension LibraryView", "private var selectionActions"], in: file))
+        let count = try #require(bar.range(of: "Text(\"\\(selection.count.formatted()) ausgewählt\")"), "\(bar)")
+        let top = try #require(bar.range(of: "ToolbarItem(placement: .topBarLeading)"), "the count stands at the top")
+        let bottom = try #require(bar.range(of: ".bottomBar"))
+        #expect(top.upperBound <= count.lowerBound && count.upperBound <= bottom.lowerBound, "the count is not in the bottom bar")
+        #expect(bar.components(separatedBy: "ToolbarItem(placement: .bottomBar)").count - 1 == 4, "two buttons in each area")
+        let ignored = try #require(bar.range(of: "if bucket == .ignored {"))
+        let other = try #require(bar.range(of: "if bucket != .ignored {"))
+        let ignoredArea = String(bar[ignored.upperBound..<other.lowerBound])
+        let otherArea = String(bar[other.upperBound...])
+        for (area, first, second) in [(ignoredArea, "ignoreButton", "addButton"), (otherArea, "addButton", "ignoreButton")] {
+            let lead = try #require(area.range(of: first)), follow = try #require(area.range(of: second))
+            #expect(lead.upperBound <= follow.lowerBound, "\(first) leads: \(area)")
+        }
+        let add = try #require(AppSource.body(of: ["extension LibraryView", "private var addButton"], in: file))
+        #expect(add.contains("Text(\"Zu Album\")") && add.contains(".accessibilityLabel(Text(\"Zu Album hinzufügen\"))"), "\(add)")
+        let ignore = try #require(AppSource.body(of: ["extension LibraryView", "private var ignoreButton"], in: file))
+        for part in ["Text(\"Nicht mehr ignorieren\")", "Text(\"Ignorieren\")",
+                     ".accessibilityIdentifier(bucket == .ignored ? \"selection.unignore\" : \"selection.ignore\")"] {
+            #expect(ignore.contains(part), "\(part)")
+        }
+        for button in [add, ignore] {
+            let label = button.range(of: "(^|[^A-Za-z])Label\\(", options: .regularExpression)
+            #expect(label == nil && !button.contains("systemImage"), "a word, not only a symbol: \(button)")
+        }
+    }
 }

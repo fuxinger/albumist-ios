@@ -305,7 +305,7 @@ final class AppModel {
     @ObservationIgnored private var ignoreWrites: Task<Void, Never>?
     @ObservationIgnored private var ignoreWritesLeft = 0
     /// A count was assigned in this launch: `ignoredIDs` holds the photos ignored before. Until
-    /// then "Widerrufen" waits for the store's answer (`ignore`).
+    /// then "Rückgängig" waits for the store's answer (`ignore`).
     @ObservationIgnored private var ignoredKnown = false
     /// The library tab's areas, made off the main thread (`LibraryBuckets`): `nil` until the
     /// first pass is done, then kept while a newer pass runs, so the grid never empties.
@@ -512,16 +512,45 @@ final class AppModel {
         return !members.isEmpty && !members.contains { ranks[$0] != .sensitive }
     }
 
-    /// Takes photos out of one suggestion only; they stay in the library and in other suggestions.
-    func removeFromProposal(_ assets: Set<AssetID>, proposal: AlbumProposal) async {
-        guard let store, !assets.isEmpty else { return }
-        removedFromProposals[proposal.id, default: []].formUnion(assets)
-        for asset in assets {
-            try? await store.addOverride(UserOverride(scope: .assetInSource(asset, proposal.id), decision: .neverAdd))
+    /// Takes photos out of one suggestion only; they stay in the library and in other suggestions. All of them in one
+    /// write (`changeOverrides`); the suggestion shows them gone once it is stored. False: the store failed, nothing
+    /// changed, and the app says so (second review of A159 D1, M3: each failure was swallowed, and the note said
+    /// "entfernt" while the album would still take the photo).
+    func removeFromProposal(_ assets: Set<AssetID>, proposal: AlbumProposal) async -> Bool {
+        guard let store, !assets.isEmpty else { return false }
+        let overrides = assets.map { UserOverride(scope: .assetInSource($0, proposal.id), decision: .neverAdd) }
+        do {
+            try await store.changeOverrides(adding: overrides)
+        } catch {
+            message = .failure(error.localizedDescription)
+            return false
         }
+        removedFromProposals[proposal.id, default: []].formUnion(assets)
         saveSafetyBackup()
         if let rematched = try? await pipeline?.rematch() { snapshot = rematched }
         choicesMade += 1
+        return true
+    }
+
+    /// "Rückgängig" after "Aus Vorschlag entfernen" (A159 point 7): exactly these photos are in the suggestion again;
+    /// every other photo taken out before stays out, and nothing else changes. In one write, like taking them out. False:
+    /// the store failed, nothing changed, and the app says so.
+    func putBack(_ assets: Set<AssetID>, into proposal: AlbumProposal) async -> Bool {
+        guard !assets.isEmpty else { return true }
+        guard let store else { return false }
+        do {
+            let taken = DerivedLibrary.takenOut(assets, of: proposal.id, in: try await store.overrides())
+            try await store.changeOverrides(removing: taken)
+        } catch {
+            message = .failure(error.localizedDescription)
+            return false
+        }
+        removedFromProposals[proposal.id]?.subtract(assets)
+        if removedFromProposals[proposal.id]?.isEmpty == true { removedFromProposals[proposal.id] = nil }
+        saveSafetyBackup()
+        if let rematched = try? await pipeline?.rematch() { snapshot = rematched }
+        choicesMade += 1
+        return true
     }
 
     /// The photos of one atlas country (all years or one year), newest first.
@@ -709,7 +738,7 @@ final class AppModel {
     /// so a Pause during the start of a run is not lost and a late one stops no later run).
     @ObservationIgnored private var analysisControl: AnalysisRunControl?
     /// Counts runs: progress that arrives late from an earlier run is dropped.
-    @ObservationIgnored private var analysisGeneration = 0
+    @ObservationIgnored private(set) var analysisGeneration = 0
     /// Runs in a row that ended early by themselves (an error, Vision failing, Photos not
     /// answering): tried again a little later instead of only at the next start of the app, and
     /// the end of a plan keeps that wait (`UnattendedRetry`, open point D of the labels fix).
@@ -2681,11 +2710,17 @@ final class AppModel {
 
     /// Removes stored "Nicht jetzt" rejections, so the suggestions can be offered and applied again.
     func removeRejection(of sources: Set<AlbumistID>?) async {
-        guard let store, let all = try? await store.overrides() else { return }
-        for o in all where o.decision == .rejectProposal {
-            guard case .source(let s) = o.scope, sources?.contains(s) ?? true else { continue }
-            try? await store.removeOverride(o.id)
+        try? await liftRejection(of: sources)
+    }
+
+    /// The same in one write (`changeOverrides`): throws when the store failed, and then every rejection stays.
+    func liftRejection(of sources: Set<AlbumistID>?) async throws {
+        guard let store else { return }
+        let lifted = try await store.overrides().compactMap { o -> AlbumistID? in
+            guard o.decision == .rejectProposal, case .source(let s) = o.scope, sources?.contains(s) ?? true else { return nil }
+            return o.id
         }
+        try await store.changeOverrides(removing: lifted)
         saveSafetyBackup()
     }
 
@@ -2698,10 +2733,51 @@ final class AppModel {
         }.count
     }
 
+    /// "Rückgängig" after "Nicht jetzt" (A159 point 15): the suggestion is open again as it was stored before, its stored
+    /// rejection lifted first. Nothing to do when it was set aside already before, or chosen otherwise since. False: not
+    /// now (a plan writes albums) or the store failed; the suggestion stays set aside, and the app says why.
+    func reopenAfterNotNow(_ proposal: AlbumProposal, before: ProposalDecision?, runs: UndoNote.NotNowRuns) async -> Bool {
+        guard decisions[proposal.id] == .reject, before != .reject else { return true }
+        // Brought back by an analysis, and none starts next to a plan that writes albums (`runMayStartNow`): not now, said,
+        // and the note stays for another try (Fable review of A159 D1, M2: it started one while a plan ran).
+        guard !runNeeded(toShow: proposal, runs: runs) || (!executionClaimed && !execution.isRunning) else {
+            message = .busy
+            return false
+        }
+        do {
+            try await liftRejection(of: [proposal.id])
+        } catch {
+            message = .failure(error.localizedDescription)
+            return false
+        }
+        // Chosen otherwise while the rejection was lifted: that choice stays (Fable review of A159 D1, K1).
+        guard decisions[proposal.id] == .reject else { return true }
+        decisions[proposal.id] = before
+        previewPicks.unmark(proposal.id)
+        choicesMade += 1
+        persistDecisions()
+        // An analysis that read the stored rejection left the suggestion out: one more shows it again. One running now asks
+        // for one more after it (`AnalysisStartCause.userChange`; second review of A159 D1, M1). A plan that began during
+        // the lift ends with a run of its own.
+        if runNeeded(toShow: proposal, runs: runs), !executionClaimed, !execution.isRunning { startAnalysis(cause: .userChange) }
+        return true
+    }
+
+    /// Whether `proposal`, set aside with "Nicht jetzt", needs an analysis to show again (`UndoNote.NotNowRuns`).
+    private func runNeeded(toShow proposal: AlbumProposal, runs: UndoNote.NotNowRuns) -> Bool {
+        runs.runNeeded(started: analysisGeneration, running: analysis.isRunning, listed: proposals.contains { $0.id == proposal.id })
+    }
+
     /// "Abgelehnte Vorschläge wieder zeigen": every rejection is lifted and the suggestions
-    /// are built again.
+    /// are built again. When the store fails, every rejection and every "Nicht jetzt" stays, and the app says so (Fable
+    /// review of A159 D1, K8: the failure was swallowed, the choices cleared, and the suggestions then stood nowhere).
     func restoreRejectedProposals() async {
-        await removeRejection(of: nil)
+        do {
+            try await liftRejection(of: nil)
+        } catch {
+            message = .failure(error.localizedDescription)
+            return
+        }
         for (id, decision) in decisions where decision == .reject { decisions[id] = nil }
         persistDecisions()
         startAnalysis(cause: .tap)
@@ -2875,6 +2951,14 @@ final class AppModel {
     /// suggestions are made again.
     func withdrawRecurringPlace(_ answer: PlaceAnswer) async -> Bool {
         await changeHome(places: { $0.withdrawing(answer.id, date: .now) })
+    }
+
+    /// "Rückgängig" after "Keine Reise, hier bin ich öfter" (A159 point 13): the place as before the tap, with its earlier
+    /// answer or none (`RecurringPlaceAnswers.restoring`), applied like every change in "Dein Zuhause". Nothing to do
+    /// when the answer was changed there since. False: not now (it says why).
+    func restoreRecurringPlace(_ given: PlaceAnswer, to previous: PlaceAnswer?) async -> Bool {
+        guard recurringPlaces.places.contains(given) else { return true }
+        return await changeHome(places: { $0.restoring(given, to: previous) })
     }
 
     /// Like `changeTrips`: an answer that changes the trips is not stored while an analysis
@@ -3152,6 +3236,13 @@ final class AppModel {
     /// What may be written to disk: preview-only selections are replaced by what was there before.
     private func storedDecisions(_ current: [AlbumistID: ProposalDecision]) -> [AlbumistID: ProposalDecision] {
         previewPicks.stored(current)
+    }
+
+    /// What `proposal` holds as stored: a pick only an open preview shows counts as what was there before it
+    /// (`PreviewPicks`), so "Rückgängig" after "Nicht jetzt" never turns such a pick into a choice (Fable review of A159
+    /// D1, M1: the pick came back as a stored choice and stayed after the preview ended).
+    func storedDecision(of proposal: AlbumProposal) -> ProposalDecision? {
+        storedDecisions(decisions)[proposal.id]
     }
 
     // MARK: Plan and execution
@@ -4130,9 +4221,9 @@ final class AppModel {
         }
     }
 
-    /// The photos the last "Ignorieren" newly ignored, for "Widerrufen" right after it
+    /// The photos the last "Ignorieren" newly ignored, for "Rückgängig" right after it
     /// (design review D4: ignoring could not be taken back). A new id per action, so the
-    /// note shows again and its timer starts over.
+    /// note shows again; it stays until the next tap elsewhere (`UndoNote`).
     struct IgnoreUndo: Identifiable, Equatable {
         let id: UUID
         let assets: [AssetID]
@@ -4145,7 +4236,11 @@ final class AppModel {
 
     var lastIgnored: IgnoreUndo?
 
-    /// "Ignorieren": no confirmation, because it can be taken back right away ("Widerrufen")
+    /// The note with "Rückgängig" after a choice that changes no photo: "Nicht jetzt", "Namen vorschlagen", "Keine Reise,
+    /// hier bin ich öfter", "Aus Vorschlag entfernen" (A159 points 7, 13, 15; `ChangeNote`). One at a time, the newest.
+    var changeNote: ChangeNote?
+
+    /// "Ignorieren": no confirmation, because it can be taken back right away ("Rückgängig")
     /// and later in the "Ignoriert" area ("Nicht mehr ignorieren").
     ///
     /// Shown at once (app-speed, 18.11.2026: UI runs measured 1.2 to 1.3 s to the note, the
@@ -4157,17 +4252,17 @@ final class AppModel {
     func ignore(_ assets: [AssetID]) {
         guard store != nil else { return }
         // Before the first count of this launch the photos ignored earlier are not known here:
-        // "Widerrufen" then waits for the store's answer, so it never brings back photos that
+        // "Rückgängig" then waits for the store's answer, so it never brings back photos that
         // were ignored before (second review of the app-speed branch, 8).
         let known = ignoredKnown
         let added = IgnoreChange.newlyIgnored(assets, ignored: ignoredIDs)
         let step = showIgnore(assets, ignore: true)
         let undo = added.isEmpty || !known ? nil : IgnoreUndo(assets: added)
         lastIgnored = undo
-        if let undo { announceAndExpire(undo) }
+        if let undo { announce(undo) }
         writeIgnore(step, undo: undo?.id) { store in
             let stored = try await store.ignoreAssets(assets)
-            // The store decides what was new; "Widerrufen" takes back exactly that. Differs
+            // The store decides what was new; "Rückgängig" takes back exactly that. Differs
             // only if the shown set was behind the store (then the note says the store's count).
             if let undo {
                 if stored != added, self.lastIgnored?.id == undo.id {
@@ -4178,12 +4273,12 @@ final class AppModel {
                 // fix, c).
                 let later = IgnoreUndo(assets: stored)
                 self.lastIgnored = later
-                self.announceAndExpire(later)
+                self.announce(later)
             }
         }
     }
 
-    /// "Nicht mehr ignorieren" and "Widerrufen": Albumist counts and suggests these photos
+    /// "Nicht mehr ignorieren" and "Rückgängig": Albumist counts and suggests these photos
     /// again. Shown at once like `ignore`.
     func unignore(_ assets: [AssetID]) {
         guard store != nil else { return }
@@ -4213,9 +4308,9 @@ final class AppModel {
     /// Writes one tap to the store after the taps before it; once no write is left, counts
     /// again in the background, outside the chain (second review of the app-speed branch, 1:
     /// with the count inside, each write waited for the full count of the one before, so a
-    /// "Widerrufen" within a second reached the store seconds later, and N taps were N counts).
+    /// "Rückgängig" within a second reached the store seconds later, and N taps were N counts).
     /// Counts that begin after a write read it (`IgnoreChange.stored`). A write that fails, or
-    /// finds no store, is no longer laid over the counts, and its "Widerrufen" note ends.
+    /// finds no store, is no longer laid over the counts, and its "Rückgängig" note ends.
     private func writeIgnore(_ step: Int, undo: UUID? = nil,
                              _ write: @escaping @Sendable @MainActor (AlbumistStore) async throws -> Void) {
         let previous = ignoreWrites
@@ -4247,22 +4342,13 @@ final class AppModel {
         }
     }
 
-    /// Said once by VoiceOver, and the offer ends here, not in the note: a note in a viewer
-    /// that closed within seconds kept it alive, and it came back much later on another
-    /// screen; every reappearance also announced it again (review of the design branch).
-    /// Longer with VoiceOver (time to reach the button), and in UI tests, whose audit of the
-    /// note takes a few seconds itself.
-    private func announceAndExpire(_ undo: IgnoreUndo) {
+    /// Said once by VoiceOver. The note stays until the next tap elsewhere (A159 point 20, `UndoNote`), which also ends
+    /// it when the viewer it showed in closes: before, a timer ended it (6 s, 20 s with VoiceOver and in UI tests), and a
+    /// note in a viewer that closed within seconds came back later on another screen (review of the design branch).
+    private func announce(_ undo: IgnoreUndo) {
         #if canImport(UIKit)
-        let voiceOver = UIAccessibility.isVoiceOverRunning
         UIAccessibility.post(notification: .announcement, argument: String(localized: "\(undo.assets.count) Fotos ignoriert"))
-        #else
-        let voiceOver = false
         #endif
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(voiceOver || UITestSupport.isRunning ? 20 : 6))
-            if self?.lastIgnored?.id == undo.id { self?.lastIgnored = nil }
-        }
     }
 
     /// Search index over the current facts, album names and the names the user gave places,

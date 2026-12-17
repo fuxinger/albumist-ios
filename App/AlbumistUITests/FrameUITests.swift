@@ -2,8 +2,8 @@ import XCTest
 import UIKit
 
 /// The frame of design wave 1: the tabs by their new names in both languages (decision 6B),
-/// the three filters of "Unsortiert", and "Anlegen" on a card with its banner and "Widerrufen"
-/// (decision 7B). Each test brings the app to an onboarded demo library by itself
+/// the three filters of "Unsortiert", and "Anlegen" on a card with its banner and "Rückgängig"
+/// (decision 7B, A159 points 7 and 20). Each test brings the app to an onboarded demo library by itself
 /// (`UITestOnboarding`); in CI the class runs in the group flow-other (.github/ui-groups.json),
 /// first of its classes (XCTest runs them in alphabetical order), so its first test usually
 /// onboards. Log conventions as in AlbumistFlowUITests: `UI_STEP_OK` / `UI_STEP_MISSING`,
@@ -192,46 +192,20 @@ final class FrameUITests: XCTestCase {
     }
 
     /// "Anlegen" on a card makes the album at once (decision 7B): the banner "„Name“ angelegt"
-    /// with "Widerrufen" shows, and the card says "Angelegt" meanwhile. "Widerrufen" takes the
-    /// album back: iOS asks before Albumist deletes the album it made (answered "Löschen"), the
-    /// banner goes, nothing is left to report, and the suggestion offers "Anlegen" again. A
+    /// with "Rückgängig" shows, and the card says "Angelegt" meanwhile. The banner stays until
+    /// the next tap elsewhere (A159 point 20, Fuchs 17.12.2026, E30-90): a tap on its own text
+    /// keeps it. "Rückgängig" takes the album back: iOS asks before Albumist deletes the album it
+    /// made (answered "Löschen"), the banner goes, nothing is left to report, and the suggestion
+    /// offers "Anlegen" again. Made once more, the tap on the card "✓ Angelegt" is the next tap
+    /// elsewhere: it ends the banner and opens the made suggestion's page (`checkTheMadePage`);
+    /// the history then takes that album back, so later tests find the suggestion open. A
     /// suggestion that has to be looked at first opens its page or its preview instead; then
     /// the next card is tried (at most three).
     func test3_CreateFromCardThenUndo() {
         continueAfterFailure = true
         prepare("FrameUITests.test3")
         let banner = UITestScreens.QuickCreate.banner(app)
-        var made: MadeCard?
-        for attempt in 0..<3 {
-            guard let card = cardThatCreates(skipping: attempt) else { break }
-            let identifier = card.identifier
-            let name = card.buttons["photoCard.body"].label
-            // The album's name as its button says it; the card is found by it afterwards.
-            let title = UITestScreens.Cards.albumName(of: card) ?? name
-            print("UI_FACT quick create: card '\(name)' (\(identifier))")
-            shot("card-\(attempt + 1)")
-            guard UITestScreens.Cards.tapAction(of: card, in: app, "Anlegen on '\(name)'") else { return }
-            let preview = app.navigationBars["Vorschau"]
-            _ = UITestWait.holds(timeout: 30) {
-                banner.exists || UITestScreens.SuggestionPage.isShown(app) || preview.exists || app.alerts.firstMatch.exists
-            }
-            if banner.exists {
-                made = MadeCard(identifier: identifier, name: name, title: title)
-                break
-            }
-            // Looked at first (its page or its preview opened), or a message: said, and the
-            // next card.
-            if app.alerts.firstMatch.exists {
-                print("UI_FACT quick create: a message instead of the banner: \(app.alerts.firstMatch.label)")
-                app.alerts.firstMatch.buttons.firstMatch.tap()
-            }
-            if preview.exists || UITestScreens.SuggestionPage.isShown(app) {
-                print("UI_FACT quick create: '\(name)' opened \(preview.exists ? "its preview" : "its page") instead (it is looked at first)")
-                app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap()
-                _ = UITestWait.holds(timeout: 5) { !preview.exists && !UITestScreens.SuggestionPage.isShown(app) }
-            }
-        }
-        guard let made else {
+        guard let made = makeFromACard(banner: banner) else {
             print("UI_STEP_MISSING a card made at once")
             shot("x-no-card-made")
             XCTFail("No card on the start page or in a list made its album at once with \"Anlegen\" (three tried)")
@@ -249,9 +223,59 @@ final class FrameUITests: XCTestCase {
         }
         print(saysMade ? "UI_STEP_OK the card says Angelegt" : "UI_STEP_MISSING the card says Angelegt")
         XCTAssertTrue(saysMade, "While the banner shows, the card '\(made.name)' does not say \"Angelegt\"")
-        checkTheMadePage()
+        // A tap on the banner's own text is no "next tap": the banner stays (`UndoNote.gone`).
+        if named.exists {
+            named.tap()
+            let stays = UITestWait.never("the banner goes after a tap on its own text", for: 2) { !banner.exists }
+            XCTAssertTrue(stays, "A tap on the banner's text took the banner away")
+        }
+        guard undoTheMadeAlbum(made, banner: banner), makeAgain(made, banner: banner) else { return }
+        checkTheMadePage(banner: banner)
+        let back = UITestScreens.Albums.takeBackNewestPlans(app, limit: 1, "test3")
+        XCTAssertEqual(back, 1, "The history did not take back the album made a second time")
+    }
 
-        undoTheMadeAlbum(made, banner: banner)
+    /// `test3`: "Anlegen" on a card that makes its album at once, until the banner shows; nil
+    /// when none of three cards did. A card looked at first opens its page or its preview, which
+    /// is closed again, and the next card is tried.
+    private func makeFromACard(banner: XCUIElement) -> MadeCard? {
+        for attempt in 0..<3 {
+            guard let card = cardThatCreates(skipping: attempt) else { break }
+            let identifier = card.identifier
+            let name = card.buttons["photoCard.body"].label
+            // The album's name as its button says it; the card is found by it afterwards.
+            let title = UITestScreens.Cards.albumName(of: card) ?? name
+            print("UI_FACT quick create: card '\(name)' (\(identifier))")
+            shot("card-\(attempt + 1)")
+            guard UITestScreens.Cards.tapAction(of: card, in: app, "Anlegen on '\(name)'") else { return nil }
+            let preview = app.navigationBars["Vorschau"]
+            _ = UITestWait.holds(timeout: 30) {
+                banner.exists || UITestScreens.SuggestionPage.isShown(app) || preview.exists || app.alerts.firstMatch.exists
+            }
+            if banner.exists { return MadeCard(identifier: identifier, name: name, title: title) }
+            // Looked at first (its page or its preview opened), or a message: said, and the
+            // next card.
+            if app.alerts.firstMatch.exists {
+                print("UI_FACT quick create: a message instead of the banner: \(app.alerts.firstMatch.label)")
+                app.alerts.firstMatch.buttons.firstMatch.tap()
+            }
+            if preview.exists || UITestScreens.SuggestionPage.isShown(app) {
+                print("UI_FACT quick create: '\(name)' opened \(preview.exists ? "its preview" : "its page") instead (it is looked at first)")
+                app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap()
+                _ = UITestWait.holds(timeout: 5) { !preview.exists && !UITestScreens.SuggestionPage.isShown(app) }
+            }
+        }
+        return nil
+    }
+
+    /// `test3`, after "Rückgängig": "Anlegen" once more on the same card makes the album again,
+    /// with its banner.
+    private func makeAgain(_ made: MadeCard, banner: XCUIElement) -> Bool {
+        let again = UITestScreens.Cards.card(app, identifier: made.identifier, titled: made.title)
+        guard UITestScreens.Cards.tapAction(of: again, in: app, "Anlegen once more on '\(made.name)'") else { return false }
+        let shown = UITestWait.appears(banner, "banner after Anlegen once more", timeout: 30)
+        if shown { shot("banner-again") }
+        return shown
     }
 
     /// The card `test3` made its album from: its identifier, its name and the album's name its
@@ -262,38 +286,41 @@ final class FrameUITests: XCTestCase {
         let title: String
     }
 
-    /// `test3`, once the banner shows for `made`: "Widerrufen" (44 pt to tap) takes the album
-    /// back, iOS asks first, the banner goes and the suggestion offers "Anlegen" again.
-    private func undoTheMadeAlbum(_ made: MadeCard, banner: XCUIElement) {
+    /// `test3`, once the banner shows for `made`: "Rückgängig" (44 pt to tap) takes the album
+    /// back, iOS asks first, the banner goes and the suggestion offers "Anlegen" again. True when
+    /// the card offers it again.
+    private func undoTheMadeAlbum(_ made: MadeCard, banner: XCUIElement) -> Bool {
         // Its 44 pt sit on the button's label, where the tap lands (H14): before, the button was
         // only as large as its word, and the space around it took no tap.
         let undo = UITestScreens.QuickCreate.undo(app)
         if undo.waitUntilExists(timeout: 5) {
             let size = undo.frame.size
-            print("UI_FACT Widerrufen in the banner: \(Int(size.width)) x \(Int(size.height)) pt")
-            XCTAssertTrue(size.width >= 43.5 && size.height >= 43.5, "\"Widerrufen\" in the banner is less than 44 x 44 pt to tap: \(size)")
+            print("UI_FACT Rückgängig in the banner: \(Int(size.width)) x \(Int(size.height)) pt")
+            XCTAssertTrue(size.width >= 43.5 && size.height >= 43.5, "\"Rückgängig\" in the banner is less than 44 x 44 pt to tap: \(size)")
         }
-        guard tap(undo, "Widerrufen in the banner", timeout: 5) else { return }
+        guard tap(undo, "Rückgängig in the banner", timeout: 5) else { return false }
         // Albumist made the album and nothing else is in it: it is deleted, and iOS asks first.
         let asked = UITestScreens.QuickCreate.answerDeleteQuestion(app, timeout: 30) { !banner.exists }
         print("UI_FACT quick create undo asked by iOS: \(asked)")
-        guard UITestWait.disappears(banner, "banner gone after Widerrufen", timeout: 60) else { return }
+        guard UITestWait.disappears(banner, "banner gone after Rückgängig", timeout: 60) else { return false }
         // A message of the app comes when Photos has answered, up to a second after the banner went: watched for a
         // second, as XCTest's own wait gave it before A100 1c (second review of 1a-1c, M1). iOS's question, which
         // may still fade out then, is let go first; a message of the app stays until it is answered.
         _ = UITestWait.gone(app.alerts.firstMatch, timeout: 2)
-        let quiet = UITestWait.never("no message after \"Widerrufen\"", for: 1) { app.alerts.firstMatch.exists }
-        if !quiet { print("UI_FACT the message after Widerrufen: \(app.alerts.firstMatch.label)") }
+        let quiet = UITestWait.never("no message after \"Rückgängig\"", for: 1) { app.alerts.firstMatch.exists }
+        if !quiet { print("UI_FACT the message after Rückgängig: \(app.alerts.firstMatch.label)") }
         let again = UITestScreens.Cards.card(app, identifier: made.identifier, titled: made.title)
         let back = again.waitUntilExists(timeout: 30)
         print(back ? "UI_STEP_OK the suggestion is open again" : "UI_STEP_MISSING the suggestion is open again")
-        XCTAssertTrue(back, "After \"Widerrufen\" the card '\(made.name)' is not back")
+        XCTAssertTrue(back, "After \"Rückgängig\" the card '\(made.name)' is not back")
+        var offers = false
         if back {
             let cardButton = UITestScreens.Cards.action(of: again)
-            XCTAssertTrue(UITestScreens.Cards.button(cardButton, says: "anlegen"),
-                          "After \"Widerrufen\" the card '\(made.name)' does not offer \"Anlegen\" again ('\(cardButton.label)')")
+            offers = UITestScreens.Cards.button(cardButton, says: "anlegen")
+            XCTAssertTrue(offers, "After \"Rückgängig\" the card '\(made.name)' does not offer \"Anlegen\" again ('\(cardButton.label)')")
         }
         shot("after-undo")
+        return offers
     }
 
     // MARK: 4 Long press

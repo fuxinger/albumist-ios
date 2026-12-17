@@ -15,7 +15,7 @@ Punkt gehöre zum Knopf.
 Plugin-Prüfung 15.11.2026, K6: Prüfgeräte haben oft nur wenige Fotos ohne Ort, dann gibt es nichts
 vorzuschlagen. Seit 16.11. erklärt die Startseite „Vorschläge“ das und bietet Beispielfotos an.
 Stand Design-Welle 1 (20.11.): Einführung ohne Bereiche und ohne Jahreswahl, Startseite mit Fotokarten,
-„Anlegen“ auf einer Karte legt ein neues Album sofort an (mit „Widerrufen“), der Knopf der Vorschau heißt
+„Anlegen“ auf einer Karte legt ein neues Album sofort an (mit „Rückgängig“), der Knopf der Vorschau heißt
 „Jetzt anlegen“. Inzwischen steht „Verlauf und Rückgängig“ unter „Alben“, nicht mehr in den
 Einstellungen; die Einstellungen öffnet das Zahnrad oben rechts auf der Startseite.
 
@@ -40,7 +40,7 @@ Albumist finds the trips, places, and other themes in the user’s own photo lib
 See everything in about one minute:
 1. Launch the app, tap “Let’s Go”, choose “With Cities, Map and Trip Movies” (the map and trip movies need it), then tap “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
 2. If the analysis finds nothing to suggest (for example, too few photos or none with location data), the start page (“Suggestions”) says so (for example “Not Enough Photos Yet” or “Photos Without a Place”) and offers “Try It with Sample Photos”. First, the app explains that the sample photos are really added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
-3. After a few seconds, the start page shows suggestions as photo cards. Tap the starter set “Create N Albums for Free”, review the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a single card creates that one new album right away, with “Undo”; changes to the user’s own albums always show the preview first.
+3. After a few seconds, the start page shows suggestions as photo cards. Tap the starter set “View N Albums”, review the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a single card creates that one new album right away, with “Undo”; changes to the user’s own albums always show the preview first.
 4. “Undo” on the result card takes back what was created and added; Albums › “History and Undo” lists every change.
 5. Settings (the gear on the start page) › “Remove Sample Photos” deletes only the app’s own sample photos (found by their stored identifiers, including edited ones and ones added to other albums) and the albums made only from them. iOS asks for confirmation; the photos then stay in Recently Deleted for 30 days. This needs full photo access and isn’t possible while albums are being created.
 
@@ -76,9 +76,9 @@ Entwicklers.
    die App selbst: 78 Bilder aus dem Alltag zu Hause und von vier Reisen (Rom, Dolomiten,
    Lissabon, Kopenhagen), jedes mit Datum und Ort.
 3. Nach wenigen Sekunden zeigt die Startseite Vorschläge als Fotokarten. Auf das Startpaket
-   „… Alben kostenlos anlegen“ tippen, die Vorschau ansehen (vor dem Bestätigen ändert sich nichts)
+   „… Alben ansehen“ tippen, die Vorschau ansehen (vor dem Bestätigen ändert sich nichts)
    und auf „Jetzt anlegen“ tippen. Die Alben stehen in Fotos unter Sammlungen › Alben. „Anlegen“
-   auf einer einzelnen Karte legt dieses eine neue Album sofort an, mit „Widerrufen“; Änderungen an
+   auf einer einzelnen Karte legt dieses eine neue Album sofort an, mit „Rückgängig“; Änderungen an
    eigenen Alben des Nutzers zeigen immer zuerst die Vorschau.
 4. „Rückgängig machen“ auf der Ergebniskarte nimmt zurück, was angelegt und ergänzt wurde; Alben ›
    „Verlauf und Rückgängig“ zeigt jede Änderung.
@@ -131,7 +131,7 @@ Nach dem Abgleich mit der Wortlaut-Prüfung im Code (26.11.): Kartenbilder komme
 
 Abgleich mit der App in `main` (29.11.): Der Ablauf folgt der Design-Welle (ohne Bereiche und
 Probelauf, Startseite „Vorschläge“ mit Fotokarten, „Jetzt anlegen“ / “Create Now”, „Anlegen“ mit
-„Widerrufen“ / “Create” with “Undo”). „History and Undo“ steht unter „Alben“, nicht mehr in den
+„Rückgängig“ / “Create” with “Undo”). „History and Undo“ steht unter „Alben“, nicht mehr in den
 Einstellungen (Schritt 4); die Einstellungen öffnet das Zahnrad oben rechts auf der Startseite
 (Schritt 5). Alle Knopfnamen gegen `Localizable.xcstrings` in `main` geprüft. Schritt 5 und der
 Datenschutz-Absatz sind kürzer (der Absatz verweist auf Schritt 5), damit mit Karte und Video-Link

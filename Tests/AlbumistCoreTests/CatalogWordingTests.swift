@@ -164,8 +164,8 @@ struct CatalogWordingTests {
         ("Nicht alles ließ sich rückgängig machen. Der unterbrochene Vorgang steht jetzt unter Alben › Verlauf und Rückgängig. Dort kannst du den "
          + "Rest rückgängig machen.",
          "Not everything could be undone. The interrupted run is now in Albums › History and Undo, where you can undo the rest."),
-        // Right after „Ignorieren“, as in iOS.
-        ("Widerrufen", "Undo"),
+        // Right after „Ignorieren“, „Anlegen“, „Nicht jetzt“ (A159 point 7: one word for undoing everywhere).
+        ("Rückgängig", "Undo"),
         // The receipt.
         ("Vollständig angelegt", "Fully Created"),
         ("Angelegt am %@", "Created on %@"),

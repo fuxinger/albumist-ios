@@ -613,7 +613,7 @@ final class AlbumistFlowUITests: XCTestCase {
     }
 
     /// Opens the plan of several suggestions as the start page offers them ("Dein Startpaket",
-    /// or the ticks of an area's list: "Alle auswählen", "N Alben anlegen"); a new album of two
+    /// or the ticks of an area's list: "Alle auswählen", "N Alben ansehen"); a new album of two
     /// photos when nothing is left to tick.
     private func openRecommendedPlan(_ what: String) -> Bool {
         backToStartPage()
@@ -897,7 +897,7 @@ final class AlbumistFlowUITests: XCTestCase {
                 shot("08b-back-to-list")
             }
             // "Auswählen" as in Photos (decision 9 of 18.11., in place of the basket): ticks,
-            // "Alle auswählen", then "N Alben anlegen" opens the preview of the ticked ones.
+            // "Alle auswählen", then "N Alben ansehen" opens the preview of the ticked ones.
             let card = suggestionRow()
             let cardHeight = card.exists ? card.frame.height : 0
             let selecting = UITestScreens.SuggestionList.select(app, "select suggestions")
@@ -905,7 +905,7 @@ final class AlbumistFlowUITests: XCTestCase {
             XCTAssertTrue(selecting, "The list of trips offers no \"Auswählen\" with \"Alle auswählen\"")
             if selecting, tap(app.buttons["suggestions.selectAll"], "accept all trips") {
                 let create = UITestScreens.SuggestionList.createSelected(app)
-                UITestWait.until("\"N Alben anlegen\" offered for the ticked trips", timeout: 5) { create.exists && create.isEnabled }
+                UITestWait.until("\"N Alben ansehen\" offered for the ticked trips", timeout: 5) { create.exists && create.isEnabled }
                 // Ticking, a card keeps its size: its button's place says "Ausgewählt" (Fuchs' iPhone, 16.12.2026, Z237:
                 // an empty band stood there; the screenshot below shows it).
                 if cardHeight > 0, card.exists {
@@ -1650,7 +1650,8 @@ final class AlbumistFlowUITests: XCTestCase {
     }
 
     /// Design review D4 (15.11.): "Ignorieren" can be taken back, right after the action
-    /// ("Widerrufen") and later in "Ignoriert" ("Nicht mehr ignorieren"). Runs in the library.
+    /// ("Rückgängig") and later in "Ignoriert" ("Nicht mehr ignorieren"). The note stays until
+    /// the next tap elsewhere (A159 point 20). Runs in the library.
     private func ignoreAndUndo() {
         let photos = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*"))
         // The filter the photos come from ("Unsortiert", or "Unsicher" once everything is
@@ -1664,25 +1665,22 @@ final class AlbumistFlowUITests: XCTestCase {
             photos.element(boundBy: 0).tap(); photos.element(boundBy: 1).tap()
             return tap(app.buttons["selection.ignore"], "ignore two photos (\(step))")
         }
-        // 1. Ignore, then "Widerrufen" in the note right after. The note is tapped first and
-        // audited in 2.: it goes away by itself (20 s in UI runs, as with VoiceOver), and an
-        // audit that took 16 s left too little of that for the tap (UI run 44012530107).
+        // 1. Ignore, then "Rückgängig" in the note right after. The note is tapped first and
+        // audited in 2.
         let note = anything("2 Fotos ignoriert")
         if ignoreTwo("undo") {
             // The note comes once the app has counted again (`ignore` waits for
             // `refreshDerived`): UI run 44178558165 had none within 5 s, and it was there for
-            // "Widerrufen" later. Up to 20 s, and the time it took is said; anything over a
+            // "Rückgängig" later. Up to 20 s, and the time it took is said; anything over a
             // second is a finding about the app, listed for after the build (owner rule 17.11.).
             let asked = Date()
             let shown = note.waitUntilExists(timeout: 20)
             print("UI_TIMING ignore note \(Int(Date().timeIntervalSince(asked) * 1000)) ms, shown \(shown)")
             print(shown ? "UI_STEP_OK ignore note" : "UI_STEP_MISSING ignore note")
             XCTAssertTrue(shown, "No \"2 Fotos ignoriert\" note after ignoring")
-            // "Widerrufen" right away; the picture of the note is taken in 2. On a slow Mac the
-            // picture before the tap took so long that the note had gone by itself (UI run
-            // 44592357899: "Missing: undo ignore", the same test green an hour earlier).
+            // "Rückgängig" right away; the picture of the note is taken in 2.
             if tap(app.buttons["ignore.undo"], "undo ignore") {
-                XCTAssertTrue(waitGone(note, timeout: 5), "The ignore note stayed after Widerrufen")
+                XCTAssertTrue(waitGone(note, timeout: 5), "The ignore note stayed after Rückgängig")
                 tap(ignoredFilter, "ignored area after undo")
                 // "Keine Fotos" shows only in an empty area other than "Unsortiert": up to the
                 // two seconds of the old pause, then the five below, as before.
@@ -1690,15 +1688,16 @@ final class AlbumistFlowUITests: XCTestCase {
                 _ = UITestWait.holds(timeout: 2) { noPhotos.exists }
                 let empty = noPhotos.waitUntilExists(timeout: 5)
                 print(empty ? "UI_STEP_OK undo restored the photos" : "UI_STEP_MISSING undo restored the photos")
-                XCTAssertTrue(empty, "Widerrufen left photos in Ignoriert")
+                XCTAssertTrue(empty, "Rückgängig left photos in Ignoriert")
                 tap(fromFilter, "photos of \(from) again")
                 // The photos again ("Ignoriert" was empty), two of them selected next (not
                 // asserted: `ignoreTwo` checks the count).
                 _ = UITestWait.holds(timeout: 5) { photos.count >= 2 }
             }
         }
-        // 2. Ignore again: the note is audited and must then go away by itself. Then one
-        // photo is brought back from "Ignoriert".
+        // 2. Ignore again: the note is audited and is still there afterwards; it no longer goes
+        // by itself (before: 20 s in UI runs). The tap on "Ignoriert" is the next tap elsewhere
+        // and ends it. Then one photo is brought back from "Ignoriert".
         if ignoreTwo("unignore") {
             let asked = Date()
             let shown = note.waitUntilExists(timeout: 20)
@@ -1708,13 +1707,18 @@ final class AlbumistFlowUITests: XCTestCase {
             if shown {
                 shot("16a-ignore-note")
                 audit("ignore note")
-                let expired = waitGone(note, timeout: 30)
-                print(expired ? "UI_STEP_OK ignore note went away by itself" : "UI_STEP_MISSING ignore note went away by itself")
-                XCTAssertTrue(expired, "The ignore note did not go away by itself")
+                let stays = note.exists
+                print(stays ? "UI_STEP_OK ignore note stays after the audit" : "UI_STEP_MISSING ignore note stays after the audit")
+                XCTAssertTrue(stays, "The ignore note went away by itself")
             }
-            // pacing: kept, the library counts again after the note has ended
+            // pacing: kept, the library counts again after the ignore
             sleep(2)
             tap(ignoredFilter, "ignored area")
+            if shown {
+                let ended = waitGone(note, timeout: 5)
+                print(ended ? "UI_STEP_OK ignore note ends with the next tap" : "UI_STEP_MISSING ignore note ends with the next tap")
+                XCTAssertTrue(ended, "The ignore note stayed after the next tap elsewhere")
+            }
             // pacing: kept, the area's photos: the grid and its count show in every area, so no
             // element says it is "Ignoriert" that shows; the count below is asserted after the
             // old time.
@@ -2150,7 +2154,7 @@ final class AlbumistFlowUITests: XCTestCase {
 
     /// Labels the sweep never taps: anything that changes the library or the analysis.
     private let sweepSkip = ["Pause", "Neu prüfen", "jetzt anlegen", "jetzt einsortieren", "jetzt ausführen", "zurücknehmen", "Rest anlegen",
-                             "Erledigtes behalten", "ignorieren", "Widerrufen", "Rückgängig", "Fotos-App öffnen", "Alle Jahre", "Ganze Mediathek dazunehmen", "arbeitet mit", "Nur 20", "Löschen", "Entfernen", "Anlegen",
+                             "Erledigtes behalten", "ignorieren", "Rückgängig", "Fotos-App öffnen", "Alle Jahre", "Ganze Mediathek dazunehmen", "arbeitet mit", "Nur 20", "Löschen", "Entfernen", "Anlegen",
                              "Übernehmen", "Nicht jetzt", "ergänzen", "so lassen", "Fortsetzen", "Beispiel", "Ignorieren", "Auswählen",
                              "aufheben", "gleichen Fotos",
                              // Design wave 1: "Bescheid sagen, wenn fertig" asks iOS about
@@ -2801,12 +2805,13 @@ final class AlbumistFlowUITests: XCTestCase {
 
     /// Review P3-01 = G3-04 (18.11.): "N aus Vorschlag entfernen" sat in the bottom bar behind
     /// the tab bar (screenshot ui-08a-suggestion-photos), and test1 only selected a photo and
-    /// never tapped the button. Here a photo is selected, the button is tapped and confirmed,
-    /// and the suggestion has one photo less in the facts line under its name ("16 Fotos ·
-    /// 12. bis 16. Oktober"). Since wave 1 the photos are on the suggestion's page, whose tab
-    /// bar is hidden for good: while selecting, the system's bottom bar holds the button;
-    /// afterwards the page's own bar ("Nicht jetzt" and the filled button) is back, and still
-    /// no tab bar.
+    /// never tapped the button. Here a photo is selected, the button is tapped, and the
+    /// suggestion has one photo less in the facts line under its name ("16 Fotos · 12. bis 16.
+    /// Oktober"). Since A159 point 7 (Fuchs 17.12.2026, E30-90) nothing asks first: a note "1 Foto
+    /// aus „…“ entfernt" with "Rückgängig" shows, and "Rückgängig" puts the photo back. Since
+    /// wave 1 the photos are on the suggestion's page, whose tab bar is hidden for good: while
+    /// selecting, the system's bottom bar holds the button; afterwards the page's own bar ("Nicht
+    /// jetzt" and the filled button) is back, and still no tab bar.
     func testRemovePhotoFromSuggestion() {
         continueAfterFailure = true
         prepare("testRemovePhotoFromSuggestion")
@@ -2862,6 +2867,15 @@ final class AlbumistFlowUITests: XCTestCase {
         XCTAssertTrue(pageBarCameBack(after: remove), "After taking a photo out, the page's bar (\"Nicht jetzt\" and the filled button) did not come back")
         XCTAssertFalse(tabBarHittable(), "The tab bar shows on the suggestion's page after taking a photo out (it is hidden there for good)")
         shot("08f-photo-taken-out")
+        // "Rückgängig" in its note puts the photo back: the count is as before (which photos come back: Linux
+        // `TakenOutUndoTests`, through the model `AppModelUndoNoteTests`).
+        if tap(app.buttons["changeNote.undo"], "Rückgängig after taking the photo out", timeout: 5) {
+            let again = UITestWait.until("suggestion has its photos again", timeout: 15) {
+                UITestScreens.SuggestionPage.photoCount(app) == before
+            }
+            XCTAssertTrue(again, "\"Rückgängig\" did not put the photo back into the suggestion")
+            UITestWait.disappears(app.descendants(matching: .any)["changeNote.banner"], "note gone after Rückgängig", timeout: 5)
+        }
         // In reach: a tap on "Nicht jetzt" sets the suggestion aside and leaves its page.
         app.buttons["proposal.notNow"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let left = UITestWait.until("the suggestion's page left by \"Nicht jetzt\"", timeout: 5) { !UITestScreens.SuggestionPage.isShown(app) }
@@ -2901,7 +2915,8 @@ final class AlbumistFlowUITests: XCTestCase {
     }
 
     /// `testRemovePhotoFromSuggestion`: selects one photo of the suggestion in reach, taps
-    /// "1 aus Vorschlag entfernen" once it is free to tap and confirms. False when a step failed.
+    /// "1 aus Vorschlag entfernen" once it is free to tap, and its note with "Rückgängig" shows
+    /// (no question before: A159 point 7). False when a step failed.
     private func takeOnePhotoOut() -> Bool {
         // Before anything was picked: whether "Nicht jetzt" is in reach already, and the bars
         // XCTest sees, to compare with after (UI run 45640160193).
@@ -2922,6 +2937,9 @@ final class AlbumistFlowUITests: XCTestCase {
         shot("08e-remove-from-suggestion")
         guard free else { return false }
         remove.tap()
-        return tap(app.buttons["Entfernen"], "confirm taking the photo out", timeout: 5)
+        let note = app.descendants(matching: .any)["changeNote.banner"]
+        guard UITestWait.appears(note, "note with Rückgängig after taking the photo out", timeout: 10) else { return false }
+        shot("08e2-taken-out-note")
+        return true
     }
 }

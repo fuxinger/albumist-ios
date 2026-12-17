@@ -37,7 +37,12 @@ struct SuggestionPageWordsTests {
     /// eingeben" names the field it acts on and keeps its words.
     @Test func theBarSaysWhatItActsOn() throws {
         let main = try Self.body(["private func primaryButton("], in: Self.views)
-        #expect(main.contains("let named = card.spokenMainAction ?? Text(word)"))
+        // Where the preview comes first, it says so with the album's name (A159 point 20), in both bars.
+        #expect(main.contains("let named = spokenMain(card)"))
+        let spoken = try Self.body(["private func spokenMain("], in: Self.views)
+        #expect(spoken.contains(#"previewFirst(card) ? Text("Vorschau für „\(card.title)“ ansehen") : card.spokenMainAction ?? Text(primaryTitle(card))"#))
+        let tripBar = try Self.body(["private func tripBar("], in: Self.views)
+        #expect(tripBar.contains("spokenAlbum: creating || preparing ? albumWord(card) : spokenMain(card)"))
         #expect(main.contains(".accessibilityLabel(spoken)"))
         #expect(main.contains(".accessibilityInputLabels([Text(word), named])"))
         let notNow = try Self.body(["private func notNowButton("], in: Self.views)

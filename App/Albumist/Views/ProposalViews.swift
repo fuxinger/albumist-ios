@@ -19,7 +19,7 @@ struct ProposalListView: View {
     @State private var selected: Set<AlbumistID> = []
     /// Suggestions made from a card here ("Anlegen"): kept in place with "Angelegt" while their
     /// banner shows (draft E6 "nach dem Anlegen"), so the cards do not move under the finger and
-    /// "Widerrufen" brings the suggestion back where it was.
+    /// "Rückgängig" brings the suggestion back where it was.
     @State private var made: [AlbumistID: AlbumProposal] = [:]
     /// The cards zoom into the suggestion they open and back (`ProposalDetailView.zoom`).
     @Namespace private var zoom
@@ -59,7 +59,7 @@ struct ProposalListView: View {
 
     private func sections(of all: [AlbumProposal]) -> [CardSection] {
         // Set aside, or made from "Nicht jetzt" while its banner shows: its pick, then its album,
-        // would move the card to its area under the finger, and "Widerrufen" sets it aside again
+        // would move the card to its area under the finger, and "Rückgängig" sets it aside again
         // (`AppModel.quickCreateKeepsNotNow`).
         let isNotNow = { (proposal: AlbumProposal) in
             model.decisions[proposal.id] == .reject || model.quickCreateKeepsNotNow(proposal.id)
@@ -153,19 +153,29 @@ struct ProposalListView: View {
                     .accessibilityIdentifier("suggestions.selectAll")
                 }
                 ToolbarItem(placement: .bottomBar) {
-                    // The ticked suggestions that are still there.
+                    // The ticked suggestions that are still there: the one thing to do here, strong (A159 point 6), "ansehen"
+                    // with its arrow, because their preview comes first (point 20). The system bar keeps it as wide as its
+                    // words, not across the bar (UI run 50128151629), so the full width point 6 asks for is still open.
                     let count = shown.filter { selected.contains($0.id) }.count
                     Button {
                         createTicked(from: shown)
                     } label: {
-                        Text("\(count) \(count.formatted()) Alben anlegen")
+                        HStack(spacing: Theme.Spacing.xs) {
+                            Text("\(count) \(count.formatted()) Alben ansehen")
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
+                        .onAccentLabel()
+                        .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.glassProminent)
                     .disabled(count == 0)
                     .accessibilityIdentifier("suggestions.createSelected")
                 }
             }
         }
-        // While ticking, the tab bar goes, as in Photos: the bottom bar with "N Alben anlegen"
+        // While ticking, the tab bar goes, as in Photos: the bottom bar with "N Alben ansehen"
         // takes its place (review P3-01).
         .toolbarVisibility(selecting ? .hidden : .automatic, for: .tabBar)
         // Leaving the list drops the ticks (decision 9): the preview has its own pick.
@@ -192,7 +202,9 @@ struct ProposalListView: View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Spacing.m) {
             ForEach(items) { proposal in
                 let card = cards[proposal.id] ?? model.proposalCard(for: proposal)
-                ProposalListCard(proposal: proposal, card: card,
+                // Where "Anlegen" would not make the album at once, the card says "Ansehen …" (A159 point 20); a tick
+                // still takes it, its preview comes first anyway.
+                ProposalListCard(proposal: proposal, card: card.onStack(createsAtOnce: quickCreateAtOnce),
                                  made: made[proposal.id] != nil && model.quickCreateBanner?.proposalID == proposal.id,
                                  selecting: selecting, selectable: selecting && isSelectable(proposal, card),
                                  isSelected: selected.contains(proposal.id)) {
@@ -248,7 +260,7 @@ struct ProposalListView: View {
         }
     }
 
-    /// "N Alben anlegen": the preview of the ticked suggestions that are still there, in the
+    /// "N Alben ansehen": the preview of the ticked suggestions that are still there, in the
     /// list's order; the ticks go with the list.
     private func createTicked(from shown: [AlbumProposal]) {
         let items = shown.filter { selected.contains($0.id) }
@@ -464,7 +476,7 @@ struct ProposalRow: View {
                 // "Name fehlt · 38 Fotos", "Kommt in dein Album „Toskana“ · +12 Fotos" (Punkt 3).
                 card.styledSubtitle.font(.footnote).foregroundStyle(.noteText)
                 if model.decisions[proposal.id] == .reject {
-                    Label("Nicht jetzt", systemImage: "xmark.circle")
+                    Label("Nicht jetzt", systemImage: "clock")
                         .labelStyle(CompactLabelStyle())
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.noteText)
@@ -522,9 +534,6 @@ struct ProposalDetailView: View {
     /// Photos are being picked to take them out of the suggestion ("Auswählen", as in Photos).
     @State private var selecting = false
     @State private var selected: Set<AssetID> = []
-    @State private var confirmRemove = false
-    /// The photo whose long press chose "Aus Vorschlag entfernen", being asked about.
-    @State private var removingPhoto: AssetID?
     /// "Fotos anzeigen": the photos of a suggestion of sensitive documents only, shown on purpose.
     @State private var revealed = false
     /// "Vielleicht passend" tapped: those photos large (A160 F9).
@@ -574,7 +583,8 @@ struct ProposalDetailView: View {
         let others = model.proposals.filter { $0.id != proposal.id }.map { model.userTitles[$0.id] ?? $0.title }
         let taken = Set((others + model.inventory.albums.map(\.title)).map(AlbumTitle.normalized))
         let formatter = DateRangeFormatter(language: model.settings.titleLanguage)
-        model.setUserTitle(UserTitle.suggestedTrip(title, range: proposal.dateRange, formatter: formatter, taken: taken), for: proposal)
+        // Said in a note with "Rückgängig", which gives the name before back (A159 point 15).
+        model.suggestedName(UserTitle.suggestedTrip(title, range: proposal.dateRange, formatter: formatter, taken: taken), for: proposal)
     }
 
     private var match: MatchResult? { model.match(for: proposal) }
@@ -625,6 +635,19 @@ struct ProposalDetailView: View {
     /// The page's ground: the cover's calm colour, else the grouped background; Increase Contrast
     /// always gets the grouped background (`PhotoTintGround`).
     private var ground: Color { PhotoTintGround.color(tint) } // Design W3 H13: photo tint
+
+    /// "N aus Vorschlag entfernen": the selection ends as the photos leave the page, at once, as in Photos, and the
+    /// suggestion is matched again behind it (UI run 45567033486: the selection's bar stayed over 5 s while that ran). Its
+    /// note puts them back (A159 point 7). Nothing for a suggestion that went meanwhile (review C2 of design wave 2, N4).
+    private func takeOutSelected() {
+        guard isCurrent else { return }
+        let chosen = selected
+        withAnimation(.snappy) {
+            selected = []
+            selecting = false
+        }
+        Task { await model.takeOut(chosen, of: proposal) }
+    }
 
     /// Back to where the page was opened from, once.
     private func leave() {
@@ -690,8 +713,10 @@ struct ProposalDetailView: View {
                     ProposalPhotosView(days: days, selecting: selecting, selected: $selected, hidden: photosHidden,
                                        disabled: busy, isCurrent: isCurrent) {
                         revealed = true
-                    } askToRemove: { id in
-                        removingPhoto = id
+                    } takeOut: { id in
+                        // The question can stay open while the suggestion goes: nothing for one no one has (C2, N4).
+                        guard isCurrent else { return }
+                        Task { await model.takeOut([id], of: proposal) }
                     }
                     // With the space above a day's title (`PhotoGridHeader`), 24 pt below the cards.
                     .padding(.top, Theme.Spacing.m)
@@ -767,8 +792,10 @@ struct ProposalDetailView: View {
             }
             if selecting {
                 ToolbarItem(placement: .bottomBar) {
-                    Button(role: .destructive) {
-                        confirmRemove = true
+                    // Not red and not asked (A159 point 7): the photos stay in the library and in other suggestions, and
+                    // the note after it puts them back in.
+                    Button {
+                        takeOutSelected()
                     } label: {
                         Text("\(selected.count.formatted()) aus Vorschlag entfernen")
                     }
@@ -778,35 +805,13 @@ struct ProposalDetailView: View {
                 }
             }
         }
-        .confirmationDialog("Fotos aus diesem Vorschlag entfernen?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Entfernen", role: .destructive) {
-                // The question can stay open while the suggestion goes: nothing is kept for one
-                // that no one has any more (review C2 of design wave 2, N4).
-                guard isCurrent else { return }
-                let chosen = selected
-                // The selection ends as the photos leave the page, at once, as in Photos; the
-                // suggestion is matched again behind it (UI run 45567033486: the selection's bar
-                // stayed over 5 s while that ran).
-                withAnimation(.snappy) {
-                    selected = []
-                    selecting = false
-                }
-                Task { await model.removeFromProposal(chosen, proposal: proposal) }
-            }
-        } message: {
-            Text("Sie kommen nicht in dieses Album. In deiner Mediathek und in anderen Vorschlägen bleiben sie.")
-        }
-        // One photo from its long press, asked the same way here, not from the middle of its days.
-        .photoRemovalQuestion($removingPhoto) { id in
-            guard isCurrent else { return }
-            Task { await model.removeFromProposal([id], proposal: proposal) }
-        }
         // Asked for by "Keine Reise, hier bin ich öfter" in the menu; on the screen, because the
         // menu is gone once its item is tapped.
         .confirmationDialog("Keine Reise?", isPresented: $confirmOftenHere, titleVisibility: .visible) {
             Button("Keine Reise, hier bin ich öfter") { answerOftenHere(true) }
         } message: {
-            Text("Aufenthalte an diesem Ort werden keine Reisen mehr, auch bei jeder neuen Analyse. Albumist schlägt stattdessen ein Album für den Ort vor. Rückgängig machen kannst du das in den Einstellungen.")
+            // The way back is the note with "Rückgängig" right after it (A159 point 13), and "Dein Zuhause" later.
+            Text("Aufenthalte an diesem Ort werden keine Reisen mehr, auch bei jeder neuen Analyse. Albumist schlägt stattdessen ein Album für den Ort vor.")
         }
         .onAppear {
             // A name given before is where the field starts. A name typed here stays while
@@ -1142,10 +1147,14 @@ struct ProposalDetailView: View {
     }
 
     /// A "Ja" makes this suggestion go away when the suggestions are made again (like every
-    /// change in "Dein Zuhause"): back to the list.
+    /// change in "Dein Zuhause"): back to the list, where its note with "Rückgängig" shows (A159 point 13).
     private func answerOftenHere(_ oftenHere: Bool) {
         Task {
-            if await model.answerRecurringPlace(oftenHere, for: proposal), oftenHere { leave() }
+            if oftenHere {
+                if await model.notATrip(proposal) { leave() }
+            } else {
+                _ = await model.answerRecurringPlace(false, for: proposal)
+            }
         }
     }
 
@@ -1351,7 +1360,8 @@ struct ProposalDetailView: View {
     /// B, 6). `beside`: next to the main button, as tall as it (`barWords`).
     private func notNowButton(_ card: ProposalCardText, beside: Bool) -> some View {
         Button {
-            model.setDecision(.reject, for: proposal)
+            // Said in a note with "Rückgängig" where the page goes back to (A159 point 15).
+            model.notNow(proposal)
             leave()
         } label: {
             Text("Nicht jetzt")
@@ -1375,7 +1385,7 @@ struct ProposalDetailView: View {
     /// "Nicht jetzt", as tall as it (`barWords`).
     private func primaryButton(_ card: ProposalCardText, beside: Bool) -> some View {
         let word = primaryTitle(card)
-        let named = card.spokenMainAction ?? Text(word)
+        let named = spokenMain(card)
         let status: Text? = creating ? Text("Album wird angelegt") : preparing ? Text("Wird vorbereitet") : nil
         let spoken = status ?? named
         return Button {
@@ -1386,11 +1396,19 @@ struct ProposalDetailView: View {
                     .frame(maxWidth: .infinity, minHeight: beside ? barWords.tallest : nil)
                     .accessibilityHidden(true) // the button's label says what runs
             } else {
-                Text(word)
-                    .onGeometryChange(for: CGFloat.self) { proxy in
-                        GeometryCycleWatch.noteTransform("ProposalViews.barWordsMain", proxy.size.height)
-                    } action: { barWords.main = $0 }
-                    .frame(minHeight: beside ? barWords.tallest : nil)
+                // The preview comes first: its arrow says so (A159 point 20).
+                HStack(spacing: Theme.Spacing.xs) {
+                    Text(word)
+                    if previewFirst(card) {
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                }
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    GeometryCycleWatch.noteTransform("ProposalViews.barWordsMain", proxy.size.height)
+                } action: { barWords.main = $0 }
+                .frame(minHeight: beside ? barWords.tallest : nil)
             }
         }
         .buttonStyle(PrimaryButtonStyle())
@@ -1407,12 +1425,31 @@ struct ProposalDetailView: View {
         switch card.outcome {
         case .needsName: "Namen eingeben"
         case .chooseAlbum: "Album auswählen"
-        case .newAlbum: "Album anlegen"
+        case .newAlbum: createsAtOnce(card) ? "Album anlegen" : "Vorschau ansehen"
         case .addsTo(_, _, let missing): "\(missing) \(missing.formatted()) Fotos ergänzen"
         case .alreadyIn: "Album so lassen"
         case .renames: "Album umbenennen"
         case .moves: "Album verschieben"
         }
+    }
+
+    /// Whether "Album anlegen" makes the album at once here (`create`): on a tab's stack, where its note with "Rückgängig"
+    /// shows, and only what may skip the preview (not personal content, not a plan with something to point out).
+    private func createsAtOnce(_ card: ProposalCardText) -> Bool {
+        quickCreateAtOnce && !card.isPersonal
+            && QuickCreate.mayCreateAtOnce(proposal, decision: recommended, hidesPreview: card.hidesPreview)
+    }
+
+    /// VoiceOver's name of the main button: the album it acts on with its word, or the preview it opens first.
+    private func spokenMain(_ card: ProposalCardText) -> Text {
+        previewFirst(card) ? Text("Vorschau für „\(card.title)“ ansehen") : card.spokenMainAction ?? Text(primaryTitle(card))
+    }
+
+    /// The main button opens the preview of a new album first: it says "Vorschau ansehen" with an arrow, not "Album
+    /// anlegen" (A159 point 20, Fuchs 17.12.2026, E30-90: „ein Wort, eine Wirkung“).
+    private func previewFirst(_ card: ProposalCardText) -> Bool {
+        if case .newAlbum = card.outcome { return !createsAtOnce(card) }
+        return false
     }
 
     /// An album without photos is no album: nothing to make once every photo was taken out.
@@ -1451,8 +1488,7 @@ struct ProposalDetailView: View {
     private func create(_ card: ProposalCardText) async {
         guard isCurrent else { return }
         storeTypedName()
-        guard quickCreateAtOnce, !card.isPersonal,
-              QuickCreate.mayCreateAtOnce(proposal, decision: recommended, hidesPreview: card.hidesPreview) else {
+        guard createsAtOnce(card) else {
             await applyNow()
             return
         }
@@ -1464,7 +1500,7 @@ struct ProposalDetailView: View {
         if outcome != .created, model.route == .suggestion(proposal.id) { model.route = nil }
         switch outcome {
         case .created:
-            // Done: the banner "„Name“ angelegt · Widerrufen" shows where the user goes back to.
+            // Done: the banner "„Name“ angelegt · Rückgängig" shows where the user goes back to.
             leave()
         case .needsLook:
             // Its plan has something to point out: the preview says it.
@@ -1530,7 +1566,7 @@ struct ProposalDetailView: View {
             if draft == .b || (draft == .a && !needsFullAccess) {
                 Section {
                     Button {
-                        model.setDecision(.reject, for: proposal)
+                        model.notNow(proposal)
                         leave()
                     } label: {
                         Label("Nicht jetzt", systemImage: "clock")
@@ -1989,9 +2025,9 @@ struct ProposalPhotosView: View {
     /// (review C2 of design wave 2, N4).
     var isCurrent: Bool
     var reveal: () -> Void
-    /// A photo's long press chose "Aus Vorschlag entfernen": the suggestion asks first, on its
-    /// scroll view (`photoRemovalQuestion`), and takes it out as "Auswählen" takes several out.
-    var askToRemove: (AssetID) -> Void
+    /// A photo's long press chose "Aus Vorschlag entfernen": out at once, as "Auswählen" takes several out, with the note
+    /// that puts it back (A159 point 7).
+    var takeOut: (AssetID) -> Void
     @State private var viewing: PhotoViewer.Start?
     @Namespace private var zoom
     /// The days as the grid's sections, made again only when the page hands over other days.
@@ -2042,12 +2078,11 @@ struct ProposalPhotosView: View {
         viewing = PhotoViewer.Start(id: id, ids: days.flatMap(\.ids))
     }
 
-    /// An item of the photo's long press: "Ansehen" as a tap, "Aus Vorschlag entfernen" asked
-    /// first.
+    /// An item of the photo's long press: "Ansehen" as a tap, "Aus Vorschlag entfernen" at once, with its note.
     private func perform(_ item: PhotoMenu.Item, on id: AssetID) {
         switch item {
         case .view: open(id)
-        case .removeFromSuggestion: askToRemove(id)
+        case .removeFromSuggestion: takeOut(id)
         // Not offered for a suggestion's photos (`PhotoMenu`): they stay behind "Ansehen" › "Info".
         case .addToAlbum, .ignore, .stopIgnoring: break
         }
@@ -2095,7 +2130,7 @@ extension ProposalDetailView {
     private func tripBar(_ card: ProposalCardText) -> some View {
         let inPhotos: Bool = { if case .alreadyIn = card.outcome { true } else { false } }()
         return PosterTripBar(albumWord: albumWord(card),
-                             spokenAlbum: creating || preparing ? albumWord(card) : card.spokenMainAction ?? Text(primaryTitle(card)),
+                             spokenAlbum: creating || preparing ? albumWord(card) : spokenMain(card),
                              albumEnabled: albumEnabled(card), inPhotos: inPhotos, plays: StartTravel.plays(proposal.id),
                              free: StartTravel.freeFilm(proposal.id), title: card.title, onAlbum: { primaryAction(card) },
                              onPlay: { playing = proposal.id })

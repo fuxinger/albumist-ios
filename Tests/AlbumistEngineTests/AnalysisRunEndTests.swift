@@ -440,6 +440,9 @@ struct AnalysisStartCauseTests {
         let allowed: [String: [[String]]] = [
             "App/Albumist/Model/AppModel.swift": [["func finishOnboarding("], ["func changeScope("], ["func runAfterSettingsChange("],
                                                 ["func restoreRejectedProposals("], ["func changeTrips("], ["func changeRecurringPlaces("],
+                                                // "Rückgängig" after "Nicht jetzt" brings back a suggestion an analysis set
+                                                // aside meanwhile, as "Abgelehnte Vorschläge wieder zeigen" (A159 point 15).
+                                                ["func reopenAfterNotNow("],
                                                 ["func startAnalysis("], ["func changeHome("],
                                                 ["private func startAnalysisAfterHomeChange("],
                                                 // The run held until the copy of the decisions came back starts with
@@ -480,9 +483,9 @@ struct AnalysisStartCauseTests {
                 #expect(allowedHere, "\(path):\(line): a start the user did not ask for passes \"\(call.arguments)\"")
             }
         }
-        // Today: 12 automatic starts and 20 the user asks for.
+        // Today: 12 automatic starts and 21 the user asks for.
         #expect(automatic == 12, "an automatic start was added or removed: check that it may not end a Pause, then update the count")
-        #expect(asked == 20, "a start the user asks for was added or removed: check that it may end a Pause, then update the count")
+        #expect(asked == 21, "a start the user asks for was added or removed: check that it may end a Pause, then update the count")
     }
 
     /// A run slipped in between storing the user's change and its start (a change in Photos, a

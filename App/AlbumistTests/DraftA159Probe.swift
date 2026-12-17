@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 import UIKit
+import XCTest
 import AlbumistCore
 import AlbumistTestSupport
 @testable import Albumist
@@ -159,7 +160,11 @@ struct DraftA159Probe {
     }
 }
 
-/// Point 10 of `DraftA159Probe` in its own suite: a Mac proof of its own (`only_testing` AlbumistTests/DraftA159FilmProbe).
+/// Point 10 of `DraftA159Probe` in its own suite, second version after the blind critique (d2/kritik-p10.md): the film
+/// by days at moments of its time for three trips (`DaysFilmDraft.lisbon`, `.valDOrcia`, `.weekend`), the rules on 1 to
+/// 30 days (`DRAFT_NOTE`), the screen checks on every picture (`DRAFT_FAIL`) and the words' contrast measured on the
+/// picture without them (`DRAFT_CONTRAST`). Run in the Mac proof's mode film together with `FilmProofTests.testTageFilm`
+/// (the recording): there its marks keep every picture (the log keeps 400 lines).
 @Suite("Draft of A159 point 10", .serialized)
 @MainActor
 struct DraftA159FilmProbe {
@@ -167,29 +172,183 @@ struct DraftA159FilmProbe {
     func filmByDays() async throws {
         guard ScreenVariant.runLanguage == "de" else { return }
         let host = DraftScreenProbe.hostSize()
-        var images: [Int: UIImage] = [:]
-        for (number, name) in FilmProofTests.lisbonPhotos.enumerated() {
-            images[number] = FilmProofTests.photo(named: name)
+        _ = await AtlasOutlines.shared.load(from: nil)
+        let images = Self.images()
+        print("DRAFT_PHOTOS a159 film v2: \(images.count) of \(DaysFilmDraft.photoNames.count), countries \(AtlasOutlines.shared.countries.count)")
+        for line in DaysFilmDraft.rulesTable() { print("DRAFT_NOTE a159 p10 \(line)") }
+        let lisbon = DaysFilmDraft.lisbon, long = DaysFilmDraft.valDOrcia, weekend = DaysFilmDraft.weekend
+        for (name, film) in [("lisbon", lisbon), ("valdorcia", long), ("weekend", weekend)] {
+            print("DRAFT_NOTE a159 p10 plan \(name): \(String(format: "%.1f", film.end)) s, level \(film.level), shots "
+                  + film.shots.map { "\($0.kind)@\(String(format: "%.1f", $0.start))d\($0.day)\($0.opensDay ? "+" : "")" }.joined(separator: " "))
         }
-        print("DRAFT_PHOTOS a159 film: \(images.count) of \(FilmProofTests.lisbonPhotos.count)")
-        let film = DaysFilmDraft.lisbon
-        // The moments: the opening, day 1's chapter, a time of day, the last day's chapter, the closing page.
-        let moments: [(String, Double)] = [("1-anfang", 2.2), ("2-tag1", 5.2), ("3-mittags", 12.8), ("4-tag4", 20.0),
-                                           ("5-ende", film.end + 3)]
-        let looks: [(ScreenVariant, [String])] = [
-            (DraftA159Probe.variant("pro", host, dark: true), moments.map { $0.0 }),
-            (DraftA159Probe.variant("se", host, dark: true), ["1-anfang", "2-tag1", "5-ende"]),
-            (DraftA159Probe.variant("pro-xxxl", host, dark: true, largest: true), ["2-tag1", "5-ende"]),
+        let pro = DraftA159Probe.variant("pro", host, dark: true), se = DraftA159Probe.variant("se", host, dark: true)
+        let seLargest = DraftA159Probe.variant("se-xxxl", host, dark: true, largest: true)
+        let seContrast = DraftA159Probe.variant("se-kontrast", host, dark: true, contrast: true)
+        // The moments (seconds of each film's clock, from the plans above).
+        let frames: [(name: String, film: DaysFilmDraft, time: Double, calm: Bool, looks: [ScreenVariant])] = [
+            ("lissabon-1-vorspann", lisbon, 3.0, false, [pro, se]),
+            ("lissabon-2-wo", lisbon, 6.2, false, [pro]),
+            ("lissabon-3-paar", lisbon, 9.6, false, [pro]),
+            ("lissabon-4-kapitel", lisbon, 12.6, false, [pro]),
+            ("lissabon-5-quer", lisbon, 15.5, false, [pro]),
+            ("lissabon-6-hochkant", lisbon, 18.5, false, [pro, se, seLargest]),
+            ("lissabon-7-finale", lisbon, lisbon.finale + 1.3, false, [pro]),
+            ("lissabon-8-ende", lisbon, lisbon.end + 2, false, [pro, se, seLargest]),
+            ("lissabon-ruhig-3-paar", lisbon, 9.6, true, [pro]),
+            ("lissabon-ruhig-4-kapitel", lisbon, 12.6, true, [pro]),
+            ("pienza-1-vorspann-hell", long, 3.0, false, [pro, seContrast]),
+            ("pienza-2-hoehepunkt", long, 16.5, false, [pro]),
+            ("pienza-3-streiflicht", long, 20.6, false, [pro]),
+            ("pienza-4-kapitel-paar", long, 22.8, false, [pro]),
+            ("pienza-5-finale", long, long.finale + 1.5, false, [pro]),
+            ("pienza-6-ende", long, long.end + 2, false, [pro, se]),
+            ("wochenende-ende", weekend, weekend.end + 2, false, [pro]),
         ]
-        for (variant, names) in looks {
-            for (name, time) in moments where names.contains(name) {
-                let model = ScreenFixture.model()
-                let shown = try await ScreenRendering.render(DaysFilmDraftView(film: film, time: time, images: images), variant, model: model,
-                                                             expecting: [])
-                ScreenRendering.emit("a159-p10-film-\(name)-\(variant.name)", shown)
-                shown.close()
+        var findings = 0, pictures = 0
+        for frame in frames {
+            for variant in frame.looks {
+                findings += try await picture("a159-p10b-\(frame.name)-\(variant.name)", frame.film, at: frame.time, calm: frame.calm,
+                                              variant, images: images)
+                pictures += 1
             }
         }
-        print("DRAFT_SUMMARY a159 point 10: \(looks.reduce(0) { $0 + $1.1.count }) pictures")
+        print("DRAFT_SUMMARY a159 point 10 v2: \(pictures) pictures, \(findings) findings")
+    }
+
+    static func images() -> [String: UIImage] {
+        var images: [String: UIImage] = [:]
+        for name in DaysFilmDraft.photoNames {
+            images[name] = FilmProofTests.photo(named: name)
+        }
+        return images
+    }
+
+    /// One moment's picture, its screen checks and the contrast of its words against the same moment without them.
+    private func picture(_ name: String, _ film: DaysFilmDraft, at time: Double, calm: Bool, _ variant: ScreenVariant,
+                         images: [String: UIImage]) async throws -> Int {
+        let shown = try await ScreenRendering.render(DaysFilmDraftView(film: film, time: time, images: images, calm: calm), variant,
+                                                     model: ScreenFixture.model(), expecting: ["daysFilm.stage"])
+        ScreenRendering.emit(name, shown)
+        let elements = shown.elements()
+        let bounds = shown.bounds
+        shown.close()
+        var count = 0
+        for finding in ScreenChecks.findings(in: elements, screen: bounds, english: false, fonts: ScreenRendering.lineFonts(variant),
+                                             pinnedFonts: ScreenRendering.lineFonts(variant, upTo: .accessibilityMedium)) {
+            print("DRAFT_FAIL \(name) | \(finding)")
+            count += 1
+        }
+        if name.hasSuffix("-pro") && name.contains("lissabon-8-ende") {
+            print("DRAFT_TREE \(name): \(elements.prefix(20).map { "\($0.kind.rawValue) '\($0.label.prefix(50))' #\($0.identifier)" })")
+        }
+        // The words' ground: the same moment without them, its brightest twentieth under each block of words.
+        var blocks = elements.filter { ["daysFilm.title", "daysFilm.end"].contains($0.identifier) }.map { ($0.identifier, $0.frame) }
+        if film.shots[film.current(at: time)].opensDay, time < film.finale {
+            blocks.append(("chapter", CGRect(x: 20, y: bounds.height * 0.46 - 60, width: bounds.width - 40, height: 160)))
+        }
+        guard !blocks.isEmpty else { return count }
+        let bare = try await ScreenRendering.render(DaysFilmDraftView(film: film, time: time, images: images, hidesWords: true, calm: calm),
+                                                    variant, model: ScreenFixture.model(), expecting: ["daysFilm.stage"])
+        let picture = bare.image()
+        bare.close()
+        for (block, frame) in blocks {
+            guard let ground = Self.brightGround(picture, in: frame) else { continue }
+            let warm = Self.ratio(0.662, ground), white = Self.ratio(0.903, ground)
+            print("DRAFT_CONTRAST \(name) \(block): ground \(String(format: "%.3f", ground)), warm \(String(format: "%.1f", warm)):1, "
+                  + "warm white \(String(format: "%.1f", white)):1")
+            if warm < 4.5 {
+                print("DRAFT_FAIL \(name) | the small warm line under 4.5:1 on its ground (\(block), \(String(format: "%.1f", warm)):1)")
+                count += 1
+            }
+        }
+        return count
+    }
+
+    /// The brightest twentieth of the pixels under `rect` (points), as relative luminance (WCAG).
+    static func brightGround(_ image: UIImage, in rect: CGRect) -> Double? {
+        guard let whole = image.cgImage else { return nil }
+        let scale = image.scale
+        let box = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale).integral
+            .intersection(CGRect(x: 0, y: 0, width: whole.width, height: whole.height))
+        guard box.width >= 1, box.height >= 1, let part = whole.cropping(to: box) else { return nil }
+        let width = part.width, height = part.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+                return false
+            }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        var lights: [Double] = []
+        lights.reserveCapacity(width * height)
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            lights.append(luminance(pixels[index], pixels[index + 1], pixels[index + 2]))
+        }
+        lights.sort()
+        return lights[min(lights.count - 1, Int(Double(lights.count) * 0.95))]
+    }
+
+    static func luminance(_ red: UInt8, _ green: UInt8, _ blue: UInt8) -> Double {
+        func linear(_ value: UInt8) -> Double {
+            let share = Double(value) / 255
+            return share <= 0.04045 ? share / 12.92 : pow((share + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
+    static func ratio(_ text: Double, _ ground: Double) -> Double {
+        (max(text, ground) + 0.05) / (min(text, ground) + 0.05)
+    }
+}
+
+/// The recording of point 10's second version (Mac proof, mode film, role pro): the three trips' films one after the
+/// other at the proof's pace, each between two slates, with the film's clock at the top edge (`retime.py` sets it back
+/// to the film's own pace). Only in the Mac proof (`FilmProofGate`).
+extension FilmProofTests {
+    func testTageFilm() async throws {
+        try FilmProofGate.require()
+        _ = await AtlasOutlines.shared.load(from: nil)
+        let images = DraftA159FilmProbe.images()
+        XCTAssertEqual(images.count, DaysFilmDraft.photoNames.count, "The photos next to the film probes could not be read")
+        FilmPlayer.proofSpeed = Self.slowly
+        defer { FilmPlayer.proofSpeed = 1 }
+        for (film, label) in [(DaysFilmDraft.lisbon, "tage-lissabon"), (DaysFilmDraft.valDOrcia, "tage-pienza-14"),
+                              (DaysFilmDraft.weekend, "tage-wochenende")] {
+            try await playDays(film, images: images, label: label)
+        }
+    }
+
+    private func playDays(_ film: DaysFilmDraft, images: [String: UIImage], label: String) async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.windowLevel = .alert + 1
+        window.rootViewController = UIHostingController(rootView: AnyView(FilmProofSlate(label: "start \(label)")))
+        window.makeKeyAndVisible()
+        Self.mark("slate start \(label)")
+        try await Task.sleep(for: .seconds(1.5))
+        var latest = -Double.infinity
+        let strip = FilmClockStrip()
+        let view = DaysFilmPlayer(film: film, images: images, onFrame: { time in
+            strip.show(time)
+            latest = time
+        })
+        window.rootViewController = UIHostingController(rootView: view)
+        window.addSubview(strip)
+        window.bringSubviewToFront(strip)
+        Self.mark("film start \(label) language=\(Locale.current.identifier) clock=true speed=\(FilmPlayer.proofSpeed) type=system")
+        Self.mark("FILM_DAYS \(label) end=\(film.end) finale=\(film.finale) shots=\(film.shots.count)")
+        let started = Date()
+        while Date().timeIntervalSince(started) < 200 / Self.slowly, latest < film.end + 3 {
+            try await Task.sleep(for: .seconds(1))
+        }
+        Self.mark("film end \(label)")
+        strip.removeFromSuperview()
+        window.rootViewController = UIHostingController(rootView: AnyView(FilmProofSlate(label: "end \(label)")))
+        try await Task.sleep(for: .seconds(1.5))
+        Self.mark("slate end \(label)")
+        window.isHidden = true
     }
 }

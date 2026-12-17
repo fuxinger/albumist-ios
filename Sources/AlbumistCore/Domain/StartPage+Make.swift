@@ -15,6 +15,29 @@ extension StartPage {
         .inDisplayOrder()
     }
 
+    /// "Deine Welt", the big trip and the shelf in the order of the design (`DesignDraft`): today "Deine Welt" first; in
+    /// both drafts under the trips (E30-71), and in draft A the shelf without the big trip, so the same trip never stands
+    /// twice under each other (M2), while its "Alle anzeigen" still counts every trip. The card for an empty library says
+    /// it all: no "Deine Welt" beside it.
+    static func tripSections(_ input: Input, trips: [AlbumProposal], made: Set<AlbumistID>) -> (sections: [Section], shelf: Shelf?) {
+        var sections: [Section] = []
+        let showsWorld = input.analysedOnce && !input.libraryHint
+        let hero = showsWorld ? self.hero(input, trips: trips) : nil
+        if showsWorld && !input.draft.worldBelowTrips { sections.append(.world) }
+        if let hero { sections.append(.hero(hero)) }
+        let shelfTrips = input.draft == .a ? trips.filter { $0.id != hero?.trip } : trips
+        var shelf = self.shelf(input, trips: shelfTrips, made: made)
+        if input.draft == .a { shelf?.showsAll = input.analysedOnce && trips.count > 1 }
+        if let shelf { sections.append(.shelf(shelf)) }
+        if showsWorld && input.draft.worldBelowTrips { sections.append(.world) }
+        return (sections, shelf)
+    }
+
+    /// Draft B (`DesignDraft.keepsEveryTrip`): every trip of the page for the book's chapters, after the first analysis.
+    static func everyTrip(_ input: Input, trips: [AlbumProposal]) -> [AlbumistID] {
+        input.draft.keepsEveryTrip && input.analysedOnce ? trips.map(\.id) : []
+    }
+
     /// The shelf: its trips in the order shown before in this visit (nothing moves under the finger, a trip found
     /// meanwhile comes at the end), then the newest others, up to `rowLimit`.
     static func shelf(_ input: Input, trips: [AlbumProposal], made: Set<AlbumistID>) -> Shelf? {
@@ -96,5 +119,13 @@ extension StartPage {
             taken.insert(id)
         }
         return picked
+    }
+}
+
+extension StartPage.Section {
+    /// The big trip's id, in the section of the big trip.
+    var heroTrip: AlbumistID? {
+        guard case .hero(let hero) = self else { return nil }
+        return hero.trip
     }
 }

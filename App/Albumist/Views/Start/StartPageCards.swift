@@ -10,11 +10,16 @@ import AlbumistEngine
 struct StartSuggestionsHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            StartSectionHeader(title: Text("Vorschläge"))
-            Text("Alben für alles andere: Orte, Monate, Screenshots und mehr")
-                .font(.subheadline)
-                .foregroundStyle(.noteText)
-                .fixedSize(horizontal: false, vertical: true)
+            // Draft A „Plakat“ (E30-84, critique 1, D-17): the albums as one block "Alben in Fotos" under the trips.
+            if DesignDraftStore.shared.current == .a {
+                StartSectionHeader(title: Text("Alben in Fotos"))
+            } else {
+                StartSectionHeader(title: Text("Vorschläge"))
+                Text("Alben für alles andere: Orte, Monate, Screenshots und mehr")
+                    .font(.subheadline)
+                    .foregroundStyle(.noteText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -123,11 +128,13 @@ struct StarterSetCard: View {
                 .padding(.horizontal, Theme.Spacing.m)
                 .padding(.top, Theme.Spacing.m)
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                Text("Dein Startpaket")
+                // Draft A „Plakat“ (E30-84, critique 1, K8): what the albums are made of, and that each shows first.
+                let poster = DesignDraftStore.shared.current == .a
+                (poster ? Text("Deine ersten Alben") : Text("Dein Startpaket"))
                     .font(.title3.weight(.bold))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("Die \(set.count) besten Alben aus deiner Mediathek. Du siehst vorher genau, was passiert.")
+                (poster ? posterSentence : Text("Die \(set.count) besten Alben aus deiner Mediathek. Du siehst vorher genau, was passiert."))
                     .font(.subheadline)
                     .foregroundStyle(.noteText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -157,6 +164,15 @@ struct StarterSetCard: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("startPage.starterSet")
+    }
+
+    /// Draft A „Plakat“ (E30-84, critique 1, K8): what the albums are made of where the set holds only trips and places,
+    /// else today's words (`AppModel.starterSet` fills up with the other areas).
+    private var posterSentence: Text {
+        guard set.allSatisfy({ $0.kind.area == .trips || $0.kind.area == .places }) else {
+            return Text("Die \(set.count) besten Alben aus deiner Mediathek. Du siehst vorher genau, was passiert.")
+        }
+        return Text("Aus deinen besten Reisen und Orten werden \(set.count) Alben in Fotos. Du siehst vorher jedes Album und kannst alles rückgängig machen.")
     }
 }
 

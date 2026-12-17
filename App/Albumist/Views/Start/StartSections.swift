@@ -317,7 +317,6 @@ struct StartSections<Ring: View>: View {
             open(proposal)
         }
     }
-
 }
 
 // MARK: - The trips
@@ -333,6 +332,7 @@ extension StartSections {
             TravelHeroCard(hero: hero, proposal: proposal, title: text.title, line: travel.line(for: proposal, title: text.title),
                            covers: covers, hidesPreview: text.hidesPreview, plays: travel.plays(hero.trip), free: travel.freeFilm(hero.trip),
                            onOpen: { open(proposal) }, onPlay: { play(hero.trip) })
+                .drafted
                 .padding(.horizontal, Theme.Spacing.l)
         }
     }

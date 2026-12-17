@@ -246,18 +246,23 @@ extension View {
 /// the button's whole width and break only between words, never inside one (design review A144, D-68: "Film abspie-len"
 /// beside its symbol, "Alle Län-der als Liste" at the largest size). Below them the system's label, as before.
 struct WholeWordsLabelStyle: LabelStyle {
+    /// Where symbol and words line up: in the middle of a button, at the leading edge in a card's title (the home
+    /// question, Fuchs 17.12.2026: the house beside „Ist das dein Zuhause?“ took a column of its own at the largest size).
+    var alignment: HorizontalAlignment = .center
+
     func makeBody(configuration: Configuration) -> some View {
-        WholeWordsLabel(configuration: configuration)
+        WholeWordsLabel(configuration: configuration, alignment: alignment)
     }
 }
 
 private struct WholeWordsLabel: View {
     let configuration: LabelStyleConfiguration
+    let alignment: HorizontalAlignment
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if typeSize.isAccessibilitySize {
-            VStack(spacing: Theme.Spacing.xs) {
+            VStack(alignment: alignment, spacing: Theme.Spacing.xs) {
                 configuration.icon
                 configuration.title
             }

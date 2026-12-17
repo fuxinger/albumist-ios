@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import AlbumistCore
 
-/// The question after the first analysis (A154, Fuchs 16.12.2026): "Ist das dein Zuhause?" with since when, asked until
+/// The question after the first analysis (A154, Fuchs 16.12.2026): "Dein Zuhause?" with since when, asked until
 /// it is answered, then the places the user keeps coming back to, which can be skipped. When the start page asks it and
 /// what an answer leaves behind; how the app wires it (the card, `choosing` instead of `confirming`, places only with a
 /// town's name, UI runs only on a switch) is `HomeQuestionSourceTests`.
@@ -163,6 +163,33 @@ struct HomeQuestionTests {
         var settled = question
         settled.settle(settings: Self.stimmt, candidates: [], answers: RecurringPlaceAnswers())
         #expect(HomeQuestion.decode(try #require(settled.encoded())) == settled)
+    }
+
+    /// "Seit September 2023", the year turnable on the card (Fuchs 17.12.2026: „Seit September 2023 aber man kann die Jahre
+    /// direkt dort scrollen“): "Stimmt" stores the day proposed from the photos in its own year, also when the wheel was
+    /// turned away and back; in another year the first of the same month at midnight, in the calendar of the iPhone.
+    @Test func theTurnedYearHoldsFromTheFirstOfTheProposedMonth() {
+        let proposed = Self.day(2023, 9, 14, hour: 9)
+        #expect(HomeQuestion.sinceDay(proposed: proposed, year: nil, calendar: Self.calendar) == proposed)
+        #expect(HomeQuestion.sinceDay(proposed: proposed, year: 2023, calendar: Self.calendar) == proposed)
+        #expect(HomeQuestion.sinceDay(proposed: proposed, year: 2019, calendar: Self.calendar) == Self.day(2019, 9, 1, hour: 0))
+        #expect(HomeQuestion.sinceDay(proposed: proposed, year: 2025, calendar: Self.calendar) == Self.day(2025, 9, 1, hour: 0))
+        let newYearsEve = Self.day(2020, 12, 31, hour: 23)
+        #expect(HomeQuestion.sinceDay(proposed: newYearsEve, year: 2016, calendar: Self.calendar) == Self.day(2016, 12, 1, hour: 0))
+    }
+
+    /// The wheel ends at the last year whose proposed month has begun: September 2026 can be chosen on 16 December 2026,
+    /// December 2026 too, but not a month still ahead (a home from the future would plan the trips wrongly). It starts
+    /// in 1900, or at a proposal before it.
+    @Test func theWheelOffersNoMonthAhead() {
+        #expect(HomeQuestion.sinceYears(proposed: Self.day(2023, 9, 14), now: Self.now, calendar: Self.calendar) == 1900...2026)
+        #expect(HomeQuestion.sinceYears(proposed: Self.day(2025, 12, 20), now: Self.now, calendar: Self.calendar) == 1900...2026)
+        let march = Self.day(2026, 3, 2)
+        #expect(HomeQuestion.sinceYears(proposed: Self.day(2021, 9, 14), now: march, calendar: Self.calendar) == 1900...2025)
+        #expect(HomeQuestion.sinceYears(proposed: Self.day(2026, 3, 1), now: march, calendar: Self.calendar) == 1900...2026)
+        #expect(HomeQuestion.sinceYears(proposed: Self.day(1890, 2, 1), now: march, calendar: Self.calendar) == 1890...2026)
+        // A proposal ahead of today (a clock set back) is read as today: its own year stays on the wheel.
+        #expect(HomeQuestion.sinceYears(proposed: Self.day(2026, 11, 1), now: march, calendar: Self.calendar) == 1900...2026)
     }
 
     /// A later version's value and a damaged one are not read (the store counts the question as over and leaves the

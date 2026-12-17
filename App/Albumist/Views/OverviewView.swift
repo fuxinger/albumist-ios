@@ -65,7 +65,7 @@ struct OverviewView: View {
                     if let restore = model.restoredFromBackup {
                         RestoredFromBackupCard(restore: restore)
                     }
-                    // After the first analysis: "Ist das dein Zuhause?", then the places the user keeps coming back
+                    // After the first analysis: "Dein Zuhause?", then the places the user keeps coming back
                     // to (A154). Its own view: it reads the facts to name the home.
                     HomeQuestionSlot()
                     if model.recheckedSuggestions > 0 {

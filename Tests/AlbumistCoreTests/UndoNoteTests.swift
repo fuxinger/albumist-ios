@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Testing
 @testable import AlbumistCore
 
@@ -63,6 +66,20 @@ struct UndoNoteTests {
         frames.set(nil, for: "viewer")
         frames.set(nil, for: "tab")
         #expect(!frames.contains(CGPoint(x: 300, y: 720)))
+    }
+
+    /// "Rückgängig" after "Nicht jetzt" starts an analysis only where one may have set the suggestion aside: one that ran
+    /// at the tap or started after it, also while its list is not shown yet (Fable review of A159 D1, K7), one running
+    /// now, or a suggestion no longer listed. Otherwise it is still in the list, and nothing needs to run.
+    @Test func undoAfterNichtJetztRunsWhereAnAnalysisMayHaveSetItAside() {
+        let idle = UndoNote.NotNowRuns(started: 4, running: false)
+        #expect(!idle.runNeeded(started: 4, running: false, listed: true), "no analysis since the tap")
+        #expect(idle.runNeeded(started: 5, running: false, listed: true), "one started and ended, its list not shown yet")
+        #expect(idle.runNeeded(started: 5, running: true, listed: true), "one runs now")
+        #expect(idle.runNeeded(started: 4, running: false, listed: false), "gone from the list")
+        let atTheTap = UndoNote.NotNowRuns(started: 4, running: true)
+        #expect(atTheTap.runNeeded(started: 4, running: false, listed: true), "the run at the tap ended, its list not shown yet")
+        #expect(atTheTap.runNeeded(started: 4, running: true, listed: true))
     }
 }
 

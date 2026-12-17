@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import AlbumistCore
 #if canImport(UIKit)
 import UIKit
@@ -11,8 +12,8 @@ import UIKit
 /// symbol, and takes back exactly that choice; it stays until the next tap elsewhere (`UndoNote`).
 struct ChangeNote: Identifiable, Equatable {
     enum Undo: Equatable {
-        /// "Nicht jetzt": the suggestion's decision before it (nil: none).
-        case notNow(AlbumProposal, before: ProposalDecision?)
+        /// "Nicht jetzt": the suggestion's decision before it as stored (nil: none), and which analyses may set it aside.
+        case notNow(AlbumProposal, before: ProposalDecision?, runs: UndoNote.NotNowRuns)
         /// "Namen vorschlagen": the name before it ("" for none: the suggestion's own) and the name it gave, as stored.
         case name(AlbumProposal, before: String, given: String?)
         /// "Keine Reise, hier bin ich öfter": the answer it gave and the place's answer before it (nil: none).
@@ -67,11 +68,12 @@ extension AppModel {
     /// note that says so. Everywhere the same: the card's menu, the suggestion's page, its menu. `says`: VoiceOver hears
     /// the note (the card's menu says it in its own words instead, `SuggestionMenuItems.setAside`).
     func notNow(_ proposal: AlbumProposal, says: Bool = true) {
-        let before = decisions[proposal.id]
+        let before = storedDecision(of: proposal)
+        let runs = UndoNote.NotNowRuns(started: analysisGeneration, running: analysis.isRunning)
         setDecision(.reject, for: proposal)
         let title = userTitles[proposal.id] ?? proposal.title
         changeNote = ChangeNote(text: String(localized: "„\(title)“ liegt jetzt unter „Nicht jetzt“"), symbol: "clock",
-                                undo: .notNow(proposal, before: before))
+                                undo: .notNow(proposal, before: before, runs: runs))
         if says { announce(changeNote) }
     }
 
@@ -89,16 +91,18 @@ extension AppModel {
     /// "Dein Zuhause › Andere Orte", which a sentence named). False: not stored.
     func notATrip(_ proposal: AlbumProposal) async -> Bool {
         let before = recurringPlaces
-        guard await answerRecurringPlace(true, for: proposal) else { return false }
+        let answered = await answerRecurringPlace(true, for: proposal)
         // The answer this tap gave, found by what changed: an earlier answer for the place keeps its id (`answering`), and
-        // a clock set back cannot make another place's answer the newest (second review of A159 D1, K2).
-        guard let given = recurringPlaces.places.first(where: { $0.oftenHere && !before.places.contains($0) }) else { return true }
+        // a clock set back cannot make another place's answer the newest (second review of A159 D1, K2). Stored but the
+        // suggestions not made again (`changeHome` false): the answer stands, and so does its way back (Fable review of
+        // A159 D1, K9).
+        guard let given = recurringPlaces.places.first(where: { $0.oftenHere && !before.places.contains($0) }) else { return answered }
         let text = given.name.map { String(localized: "„\($0)“ ist jetzt ein häufiger Ort") }
             ?? String(localized: "Jetzt ein häufiger Ort")
         changeNote = ChangeNote(text: text, symbol: "mappin.and.ellipse",
                                 undo: .notATrip(given, before: before.places.first { $0.id == given.id }))
         announce(changeNote)
-        return true
+        return answered
     }
 
     /// "Aus Vorschlag entfernen": the photos leave the suggestion (they stay in the library and in other suggestions), not
@@ -124,8 +128,8 @@ extension AppModel {
         defer { state.undoing = false }
         let done: Bool
         switch note.undo {
-        case .notNow(let proposal, let before):
-            done = await reopenAfterNotNow(proposal, before: before)
+        case .notNow(let proposal, let before, let runs):
+            done = await reopenAfterNotNow(proposal, before: before, runs: runs)
         case .name(let proposal, let before, let given):
             if userTitles[proposal.id] == given { setUserTitle(before, for: proposal) }
             done = true

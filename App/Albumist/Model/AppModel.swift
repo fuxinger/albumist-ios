@@ -536,7 +536,8 @@ final class AppModel {
     /// every other photo taken out before stays out, and nothing else changes. In one write, like taking them out. False:
     /// the store failed, nothing changed, and the app says so.
     func putBack(_ assets: Set<AssetID>, into proposal: AlbumProposal) async -> Bool {
-        guard let store, !assets.isEmpty else { return false }
+        guard !assets.isEmpty else { return true }
+        guard let store else { return false }
         do {
             let taken = DerivedLibrary.takenOut(assets, of: proposal.id, in: try await store.overrides())
             try await store.changeOverrides(removing: taken)
@@ -737,7 +738,7 @@ final class AppModel {
     /// so a Pause during the start of a run is not lost and a late one stops no later run).
     @ObservationIgnored private var analysisControl: AnalysisRunControl?
     /// Counts runs: progress that arrives late from an earlier run is dropped.
-    @ObservationIgnored private var analysisGeneration = 0
+    @ObservationIgnored private(set) var analysisGeneration = 0
     /// Runs in a row that ended early by themselves (an error, Vision failing, Photos not
     /// answering): tried again a little later instead of only at the next start of the app, and
     /// the end of a plan keeps that wait (`UnattendedRetry`, open point D of the labels fix).
@@ -2732,32 +2733,51 @@ final class AppModel {
         }.count
     }
 
-    /// "Rückgängig" after "Nicht jetzt" (A159 point 15): the suggestion is open again as it was before, its stored
-    /// rejection lifted first. Nothing to do when it was set aside already before, or chosen otherwise since. False: the
-    /// store failed, the suggestion stays set aside, and the app says so.
-    func reopenAfterNotNow(_ proposal: AlbumProposal, before: ProposalDecision?) async -> Bool {
+    /// "Rückgängig" after "Nicht jetzt" (A159 point 15): the suggestion is open again as it was stored before, its stored
+    /// rejection lifted first. Nothing to do when it was set aside already before, or chosen otherwise since. False: not
+    /// now (a plan writes albums) or the store failed; the suggestion stays set aside, and the app says why.
+    func reopenAfterNotNow(_ proposal: AlbumProposal, before: ProposalDecision?, runs: UndoNote.NotNowRuns) async -> Bool {
         guard decisions[proposal.id] == .reject, before != .reject else { return true }
+        // Brought back by an analysis, and none starts next to a plan that writes albums (`runMayStartNow`): not now, said,
+        // and the note stays for another try (Fable review of A159 D1, M2: it started one while a plan ran).
+        guard !runNeeded(toShow: proposal, runs: runs) || (!executionClaimed && !execution.isRunning) else {
+            message = .busy
+            return false
+        }
         do {
             try await liftRejection(of: [proposal.id])
         } catch {
             message = .failure(error.localizedDescription)
             return false
         }
+        // Chosen otherwise while the rejection was lifted: that choice stays (Fable review of A159 D1, K1).
+        guard decisions[proposal.id] == .reject else { return true }
         decisions[proposal.id] = before
         previewPicks.unmark(proposal.id)
         choicesMade += 1
         persistDecisions()
-        // An analysis since "Nicht jetzt" set it aside (it read the stored rejection): the next one shows it again. One
-        // running now may have read it too, so it asks for one more after it (`AnalysisStartCause.userChange`; second
-        // review of A159 D1, M1: a tap's start was dropped while a run went, and the suggestion stayed away).
-        if analysis.isRunning || !proposals.contains(where: { $0.id == proposal.id }) { startAnalysis(cause: .userChange) }
+        // An analysis that read the stored rejection left the suggestion out: one more shows it again. One running now asks
+        // for one more after it (`AnalysisStartCause.userChange`; second review of A159 D1, M1). A plan that began during
+        // the lift ends with a run of its own.
+        if runNeeded(toShow: proposal, runs: runs), !executionClaimed, !execution.isRunning { startAnalysis(cause: .userChange) }
         return true
     }
 
+    /// Whether `proposal`, set aside with "Nicht jetzt", needs an analysis to show again (`UndoNote.NotNowRuns`).
+    private func runNeeded(toShow proposal: AlbumProposal, runs: UndoNote.NotNowRuns) -> Bool {
+        runs.runNeeded(started: analysisGeneration, running: analysis.isRunning, listed: proposals.contains { $0.id == proposal.id })
+    }
+
     /// "Abgelehnte Vorschläge wieder zeigen": every rejection is lifted and the suggestions
-    /// are built again.
+    /// are built again. When the store fails, every rejection and every "Nicht jetzt" stays, and the app says so (Fable
+    /// review of A159 D1, K8: the failure was swallowed, the choices cleared, and the suggestions then stood nowhere).
     func restoreRejectedProposals() async {
-        await removeRejection(of: nil)
+        do {
+            try await liftRejection(of: nil)
+        } catch {
+            message = .failure(error.localizedDescription)
+            return
+        }
         for (id, decision) in decisions where decision == .reject { decisions[id] = nil }
         persistDecisions()
         startAnalysis(cause: .tap)
@@ -3216,6 +3236,13 @@ final class AppModel {
     /// What may be written to disk: preview-only selections are replaced by what was there before.
     private func storedDecisions(_ current: [AlbumistID: ProposalDecision]) -> [AlbumistID: ProposalDecision] {
         previewPicks.stored(current)
+    }
+
+    /// What `proposal` holds as stored: a pick only an open preview shows counts as what was there before it
+    /// (`PreviewPicks`), so "Rückgängig" after "Nicht jetzt" never turns such a pick into a choice (Fable review of A159
+    /// D1, M1: the pick came back as a stored choice and stayed after the preview ended).
+    func storedDecision(of proposal: AlbumProposal) -> ProposalDecision? {
+        storedDecisions(decisions)[proposal.id]
     }
 
     // MARK: Plan and execution

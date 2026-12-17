@@ -399,7 +399,10 @@
   Pfeil („10 Alben ansehen“ in voller Breite unten, „Vorschau ansehen“, „Dein Startpaket“, „Ansehen“ in „Zu Album
   hinzufügen“). „Ignorieren“ hat ein eigenes Zeichen statt des durchgestrichenen Auges, und die Auswahl in „Unsortiert“
   sagt ihre Knöpfe mit Worten. Mit VoiceOver beendet die Escape-Geste die Meldung. Klappt das Speichern beim Entfernen
-  oder Zurückholen nicht, sagt die App es, und die Meldung bleibt für einen neuen Versuch.
+  oder Zurückholen nicht, sagt die App es, und die Meldung bleibt für einen neuen Versuch. „Rückgängig“ nach „Nicht
+  jetzt“ bringt den gespeicherten Stand zurück (was nur eine offene Vorschau ausgewählt hatte, wird dabei keine Wahl);
+  muss dafür eine Analyse laufen, während Albumist gerade Alben anlegt, sagt die App „gleich noch einmal“, und die
+  Meldung bleibt. „Abgelehnte Vorschläge wieder zeigen“ ändert nichts, wenn das Speichern nicht klappt, und sagt es.
 - 17.12. Bedienung nach Fuchs' Funden am iPhone (A160, Fuchs 17.12.: „Aber checkt keiner“): Der Knopf, der eine Auswahl
   beendet, heißt „Abbrechen“ statt „Fertig“ (in „Alle Vorschläge“, bei den Fotos eines Vorschlags und in „Fotos“), denn er
   legt nichts an. „Dein Zuhause“ hat „Bearbeiten“: Frühere Zuhause und andere Orte lassen sich auch ohne Wischen

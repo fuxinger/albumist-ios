@@ -82,10 +82,14 @@ struct UndoNotesSourceTests {
             #expect(body.contains("store.changeOverrides("), "\(function) writes in more than one step")
             #expect(!body.contains("try? await store"), "\(function) swallows a store error")
         }
-        for function in ["func removeFromProposal(", "func putBack(", "func reopenAfterNotNow("] {
+        for function in ["func removeFromProposal(", "func putBack(", "func reopenAfterNotNow(", "func restoreRejectedProposals("] {
             let body = try #require(AppSource.body(of: function, in: model), "\(function)")
             #expect(body.contains("message = .failure(error.localizedDescription)"), "\(function) does not say a failure")
         }
+        // "Abgelehnte Vorschläge wieder zeigen" clears the choices only once every rejection is lifted (Fable review of
+        // A159 D1, K8).
+        let restore = Self.squeezed(try #require(AppSource.body(of: "func restoreRejectedProposals(", in: model)))
+        #expect(restore.hasPrefix("{do{tryawaitliftRejection(of:nil)}catch{message=.failure(error.localizedDescription)return}"), "\(restore)")
         let takeOut = Self.squeezed(try #require(AppSource.body(of: "func takeOut(", in: try Self.code(Self.changes))))
         #expect(takeOut.hasPrefix("{guard!assets.isEmpty,awaitremoveFromProposal(assets,proposal:proposal)else{return}"), "\(takeOut)")
         let store = try Self.code("Sources/AlbumistStore/AlbumistStore.swift")
@@ -95,14 +99,39 @@ struct UndoNotesSourceTests {
 
     /// "Rückgängig" after "Nicht jetzt" lifts the stored rejection first, and while an analysis runs it asks for one more
     /// run after it, which reads the lifted rejection (second review of A159 D1, M1: a tap's start was dropped, and the
-    /// suggestion stayed away). The cause itself: `AnalysisStartCause.asksForARunAfter`.
+    /// suggestion stayed away). The cause itself: `AnalysisStartCause.asksForARunAfter`; which runs count:
+    /// `UndoNoteTests.undoAfterNichtJetztRunsWhereAnAnalysisMayHaveSetItAside`. No run starts next to a plan that writes
+    /// albums: the undo waits, says so, and keeps its note (Fable review of A159 D1, M2); a choice made during the lift
+    /// stays (K1); the decision that comes back is the stored one, never a pick only a preview showed (M1).
     @Test func undoAfterNichtJetztWaitsForTheRunningAnalysis() throws {
-        let reopen = Self.squeezed(try #require(AppSource.body(of: "func reopenAfterNotNow(", in: try Self.code(Self.model))))
+        let model = try Self.code(Self.model)
+        let reopen = Self.squeezed(try #require(AppSource.body(of: "func reopenAfterNotNow(", in: model)))
+        let waits = "guard!runNeeded(toShow:proposal,runs:runs)||(!executionClaimed&&!execution.isRunning)else{message=.busyreturnfalse}"
+        let plan = try #require(reopen.range(of: waits), "\(reopen)")
         let lift = try #require(reopen.range(of: "tryawaitliftRejection(of:[proposal.id])"))
-        let restore = try #require(reopen.range(of: "decisions[proposal.id]=before"))
-        #expect(lift.lowerBound < restore.lowerBound, "the decision comes back before the rejection is lifted")
-        #expect(reopen.contains("ifanalysis.isRunning||!proposals.contains(where:{$0.id==proposal.id}){startAnalysis(cause:.userChange)}"),
+        let chosen = try #require(reopen.range(of: "guarddecisions[proposal.id]==.rejectelse{returntrue}decisions[proposal.id]=before"),
+                                  "a choice made during the lift is overwritten: \(reopen)")
+        #expect(plan.lowerBound < lift.lowerBound && lift.lowerBound < chosen.lowerBound, "\(reopen)")
+        #expect(reopen.contains("ifrunNeeded(toShow:proposal,runs:runs),!executionClaimed,!execution.isRunning{startAnalysis(cause:.userChange)}"),
                 "\(reopen)")
+        let needed = Self.squeezed(try #require(AppSource.body(of: "private func runNeeded(toShow proposal:", in: model)))
+        #expect(needed.contains("runs.runNeeded(started:analysisGeneration,running:analysis.isRunning,listed:proposals.contains{$0.id==proposal.id})"),
+                "\(needed)")
+        let notNow = Self.squeezed(try #require(AppSource.body(of: "func notNow(", in: try Self.code(Self.changes))))
+        let runs = "letruns=UndoNote.NotNowRuns(started:analysisGeneration,running:analysis.isRunning)"
+        #expect(notNow.hasPrefix("{letbefore=storedDecision(of:proposal)" + runs + "setDecision(.reject,for:proposal)"), "\(notNow)")
+    }
+
+    /// "Keine Reise" stored but its suggestions not made again still shows its note with "Rückgängig" (Fable review of
+    /// A159 D1, K9), and the note after "Anlegen" sets a suggestion aside again only when its own undo ran (K6: a plan taken
+    /// back in the history meanwhile left the choice made since overwritten).
+    @Test func theWayBackFollowsWhatWasStored() throws {
+        let notATrip = Self.squeezed(try #require(AppSource.body(of: "func notATrip(", in: try Self.code(Self.changes))))
+        #expect(notATrip.hasPrefix("{letbefore=recurringPlacesletanswered=awaitanswerRecurringPlace(true,for:proposal)"), "\(notATrip)")
+        #expect(!notATrip.contains("guardawaitanswerRecurringPlace"), "\(notATrip)")
+        let undo = Self.squeezed(try #require(AppSource.body(of: "func undoQuickCreate(", in: try Self.code(Self.quickCreate))))
+        #expect(undo.contains("letsetAside=state.setAside.undone(banner.proposalID)ifundoRan,letsetAside{setDecision(.reject,for:setAside)}"),
+                "\(undo)")
     }
 
     /// "Widerrufen" is gone from the screen: one word, "Rückgängig" (the history says "Rückgängig machen").

@@ -203,8 +203,10 @@ extension AppModel {
         await undo(banner.plan)
         let undoRan = execution.planID != before.planID
         if undonePlans.contains(banner.plan.id) {
-            // Made from "Nicht jetzt": set aside there again, as before "Anlegen".
-            if let setAside = state.setAside.undone(banner.proposalID) { setDecision(.reject, for: setAside) }
+            // Made from "Nicht jetzt": set aside there again, as before "Anlegen", only by this undo. A plan taken back in
+            // the history meanwhile keeps the choices made since (Fable review of A159 D1, K6).
+            let setAside = state.setAside.undone(banner.proposalID)
+            if undoRan, let setAside { setDecision(.reject, for: setAside) }
             if state.banner?.id == banner.id { state.banner = nil }
             #if canImport(UIKit)
             UIAccessibility.post(notification: .announcement, argument: String(localized: "„\(banner.title)“ rückgängig gemacht"))

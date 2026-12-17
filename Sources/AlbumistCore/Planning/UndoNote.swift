@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(CoreGraphics)
+// `CGRect.contains` comes only with CoreGraphics' own module on Apple platforms; Foundation alone does not make it
+// visible there (CI 50101441683, as in ScreenChecks).
+import CoreGraphics
+#endif
 
 /// The notes with "Rückgängig" at the bottom of the screen right after a change that can be taken back: "„Rom, Mai 2024“
 /// angelegt" (decision 7B), "12 Fotos ignoriert", "„Kyoto“ auf später gelegt" (A159 points 7, 13, 15 and 20, Fuchs
@@ -65,6 +70,28 @@ public enum UndoNote {
         /// Whether `point` is on one of the copies.
         public func contains(_ point: CGPoint) -> Bool {
             frames.values.contains { $0.contains(point) }
+        }
+    }
+}
+
+extension UndoNote {
+    /// "Rückgängig" after "Nicht jetzt" (A159 point 15): whether the suggestion needs an analysis to come back. An analysis
+    /// that ran while "Nicht jetzt" was tapped, or started after it, may have read the stored rejection and left the
+    /// suggestion out of its list, also while that list is not shown yet (Fable review of A159 D1, K7: an undo between the
+    /// end of a run and its new list started none, and the suggestion stayed away until some later run).
+    public struct NotNowRuns: Hashable, Sendable {
+        /// The first analysis that may have read the rejection: the one running at the tap, or the next one.
+        public let firstThatMayRead: Int
+
+        /// `started`: the analyses started so far, the running one counted; `running`: whether one runs.
+        public init(started: Int, running: Bool) {
+            firstThatMayRead = running ? started : started + 1
+        }
+
+        /// Whether an analysis must run to show the suggestion again: one runs now, one that may have read the rejection
+        /// started, or the suggestion is not in the list.
+        public func runNeeded(started: Int, running: Bool, listed: Bool) -> Bool {
+            running || started >= firstThatMayRead || !listed
         }
     }
 }

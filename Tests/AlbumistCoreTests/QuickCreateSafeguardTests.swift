@@ -196,7 +196,8 @@ struct QuickCreateSafeguardTests {
 
     /// The banner keeps the memory: a newer banner ends the older ones', a banner the next tap
     /// takes away (A159 point 20, `UndoNote`) ends its own, and a completed "Rückgängig" sets the
-    /// suggestion aside again.
+    /// suggestion aside again, only when its own undo ran (Fable review of A159 D1, K6: a plan
+    /// taken back in the history meanwhile left the choice made since overwritten).
     @Test func widerrufenSetsItAsideAgain() throws {
         let shown = try Self.body("private func showQuickCreateBanner(", in: Self.model)
         #expect(shown.contains("setAside.bannerShown(for: banner.proposalID)"))
@@ -204,8 +205,8 @@ struct QuickCreateSafeguardTests {
         #expect(gone.contains("setAside.bannerGone(for:"))
         let undo = try Self.body("func undoQuickCreate(", in: Self.model)
         let completed = try Self.between("if undonePlans.contains(banner.plan.id)", "} else {", in: undo)
-        #expect(completed.contains("if let setAside = state.setAside.undone(banner.proposalID)"))
-        #expect(completed.contains("setDecision(.reject, for: setAside)"))
+        #expect(completed.contains("let setAside = state.setAside.undone(banner.proposalID)"))
+        #expect(completed.contains("if undoRan, let setAside { setDecision(.reject, for: setAside) }"))
     }
 
     /// The list keeps such a card in "Nicht jetzt" while its album is made and while its banner

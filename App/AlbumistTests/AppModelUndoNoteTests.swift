@@ -81,6 +81,28 @@ struct AppModelUndoNoteTests {
         try await eventually("the analysis the undo may start") { !model.analysis.isRunning }
     }
 
+    /// A pick only an open preview shows, then "Nicht jetzt" and "Rückgängig": the suggestion comes back as stored, never
+    /// as a choice the user did not make (Fable review of A159 D1, M1: the preview's pick came back as a stored choice, and
+    /// it stayed after the preview ended and after a restart).
+    @Test func undoAfterNichtJetztStoresNoPickOfAPreview() async throws {
+        let dir = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (model, store) = try makeModel(in: dir)
+        let rom = suggestion("rom")
+        let preview = model.selectForPreview([(rom, .createNew(title: nil, folderPath: nil))])
+        #expect(model.decisions[rom.id]?.isAccepted == true, "the preview shows its pick")
+        model.notNow(rom, says: false)
+        try await eventually("the stored rejection") { try await rejections(store).contains(rom.id) }
+        let note = try #require(model.changeNote)
+        await model.undoChangeNote(note)
+        #expect(model.decisions[rom.id] == nil, "the preview's pick became a choice")
+        #expect(model.storedDecision(of: rom) == nil)
+        model.endPreview(preview)
+        #expect(model.decisions[rom.id] == nil)
+        #expect(try await rejections(store).isEmpty)
+        try await eventually("the analysis the undo may start") { !model.analysis.isRunning }
+    }
+
     /// "Aus Vorschlag entfernen" twice, then "Rückgängig" in the last note: only its photos come back, once.
     @Test func undoAfterTakingPhotosOutPutsBackExactlyThose() async throws {
         let dir = temporaryDirectory()

@@ -298,15 +298,15 @@ struct HomeSettingsView: View {
         Section {
             ForEach(model.personalPlaces) { answer in
                 let placeName = model.recurringPlaceProposal(for: answer)?.title ?? answer.name
-                Label {
+                // The place on a small map, not by its name only (A159 point 13): drawn from the offline map.
+                HStack(spacing: Theme.Spacing.m) {
+                    PlaceLocatorMap(center: answer.center)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(HomeText.title(answer, placeName: placeName))
                         if answer.kind != nil || answer.label != nil, let placeName {
                             Text(placeName).font(.subheadline).foregroundStyle(.noteText)
                         }
                     }
-                } icon: {
-                    Image(systemName: HomeText.symbol(answer.kind)).foregroundStyle(Theme.accent)
                 }
                 .accessibilityElement(children: .combine)
                 .swipeActions {

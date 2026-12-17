@@ -604,6 +604,12 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 17.12. Zwei Reiseziele ohne Foto von zu Hause dazwischen bleiben eine Reise, solange höchstens drei Tage ohne
+  Foto dazwischen liegen (Z290, Fuchs 16.12.2026, E30-69 (2)). Bisher zählten 72 Stunden vom letzten Foto am einen Ort
+  bis zum ersten am nächsten: Zwei Tage ohne Foto wurden zwei Reisen, wenn das letzte Foto davor früh am Morgen entstand,
+  drei Tage ohne Foto fast immer (Test-Strang, sechs Fälle mit WorldExportTests). Jetzt zählen zwischen zwei Orten die
+  Kalendertage ohne Foto, ein Tag mit Zeitumstellung als ein Tag. Dieselbe Stelle nach drei Tagen ohne Foto bleibt eine
+  eigene Reise wie bisher (eine Woche Arbeit dort, am nächsten Montag wieder; Referenzfall „Wochenpendeln 9×“).
 - 16.12. Mehrere Reisen zum selben fernen Ort kurz hintereinander bleiben Reisen (Z255, Z231): Lagen zwei Reisen
   dorthin weniger als drei Wochen auseinander, mit Tagen zu Hause dazwischen, galten sie als ein langer Aufenthalt
   dort. Mit den Tagen zu Hause darin war das kein Aufenthalt in der Ferne, für eine kurze Reise war er zu lang, und

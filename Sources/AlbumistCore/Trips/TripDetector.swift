@@ -44,8 +44,15 @@ public struct TripDetector: Sendable {
     public struct Configuration: Sendable, Hashable, Codable {
         /// Photos closer than this to the habitual area count as "at home".
         public var homeRadiusMeters: Double = 30_000
-        /// Split when there are no away-photos for longer than this.
+        /// Split when there are no away-photos for longer than this at the same place. Between two places (farther
+        /// apart than `homeRadiusMeters`) it counts in whole calendar days without a photo, not in hours
+        /// (`maxPhotoFreeDays`): two places far apart stay one trip „solange höchstens drei Tage ohne Foto dazwischen
+        /// liegen und nichts zeigt, dass man zu Hause war“ (Fuchs 16.12.2026, E30-69 (2)); 72 hours split two days
+        /// without a photo when the last photo before them was taken early in the morning (Z290). The same place again
+        /// after three days without a photo stays a trip of its own (a week of work there, back the next Monday).
         public var maxGap: TimeInterval = 3 * 86_400
+        /// `maxGap` in whole days (settings of earlier builds store it in seconds).
+        public var maxPhotoFreeDays: Int { Int((maxGap / 86_400).rounded(.down)) }
         /// Longer allowed gap when both sides are far away and close to each other
         /// (long vacation with photo-less days).
         public var maxGapFarAway: TimeInterval = 7 * 86_400
@@ -177,13 +184,16 @@ public struct TripDetector: Sendable {
                     let bothFar = distanceHome > configuration.farAwayMeters
                         && home.distanceToHome(seg.lastCoordinate, at: seg.lastAway) > configuration.farAwayMeters
                         && GeoMath.distance(coordinate, seg.lastCoordinate) < configuration.farAwayMeters / 2
-                    let allowedGap = bothFar ? configuration.maxGapFarAway : configuration.maxGap
+                    let otherPlace = GeoMath.distance(coordinate, seg.lastCoordinate) > configuration.homeRadiusMeters
+                    let tooLong = bothFar ? gap > configuration.maxGapFarAway
+                        : otherPlace ? photoFreeDays(from: seg.lastAway, to: date) > configuration.maxPhotoFreeDays
+                        : gap > configuration.maxGap
                     let cameHome = cameHome(after: seg.lastAway, from: seg.lastCoordinate, photos: seg.home, before: date, at: coordinate,
                                             resuming: bothFar)
                         || wentHomeUnseen(from: seg.lastCoordinate, at: seg.lastAway, to: coordinate, at: date, home: home)
                     let protected = joinProtects(seg.lastAway, date)
                     let mustBreak = forcedBreakBetween(seg.lastAway, date)
-                    let naturalBreak = !protected && (gap > allowedGap || cameHome || movedOnBetween(seg.lastAway, date))
+                    let naturalBreak = !protected && (tooLong || cameHome || movedOnBetween(seg.lastAway, date))
                     if mustBreak || naturalBreak {
                         segments.append(seg.members)
                         splitBefore.append(currentSplit)
@@ -361,6 +371,13 @@ public struct TripDetector: Sendable {
     static let dayTripReachMeters: Double = 150_000
     /// A whole day without a single photo.
     static let silentDay: TimeInterval = 24 * 3_600
+
+    /// The calendar days between the day of `last` and the day of `next` on the clock of `calendar`, both not counted:
+    /// 0 on the same or the next day, 2 from Monday to Thursday, whatever the hours. A day the clock changes on is one
+    /// day (`LocalTime.days`, Z191).
+    func photoFreeDays(from last: Date, to next: Date) -> Int {
+        max(0, LocalTime.days(from: last, to: next, in: calendar.timeZone) - 1)
+    }
 
     /// Most people take no photo at home on the evening they come back. Two stays at different
     /// places with no photo in between are still two outings when the user most likely slept

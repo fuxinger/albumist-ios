@@ -22,6 +22,17 @@
       "finding": "Z179 (Flick in der Foto-Ansicht ohne Seitenwechsel, zweimal seit dem Fix von Z38 am 2.12.: 9.12. Flick 1, 12.12. Flick 2; beide Male kam der Wisch in der App an (Marke „viewer gesture pull asked to begin“ bei -93,0 bzw. -3,0, abgelehnt, weil seitwärts), die Seite wechselte nicht; Mac-Last hoch, kein Stau des Hauptthreads der App; die Foto-Ansicht ist in #120 nicht geändert; der Bau-Strang forscht weiter)",
       "evidence": "PR #102 Lauf 48223517959 Job 148030138477 (9.12.2026, Flick 1: XCTests Wisch kehrte nach 2,86 s zurück, die App sah ihn erst bei +2,48 s mit -93,0) und PR #120 Lauf 49021404304 Versuch 2 Job 150786918969 (12.12.2026, Flick 2: XCTests Wisch nach 0,80 s zurück, die App sah ihn bei +0,37 s mit -3,0, kein Seitenwechsel; Flick 1, 3 und 4 je nach 1,1 bis 1,3 s; Mac-Last Median 320, höchstens 569)",
       "since": "2026-12-12 Film (Regel 29.11., Bau-Strang informiert)"
+    },
+    {
+      "test": "AlbumistFlowUITests/test6_AnalysisKeepsGoingThroughBackgroundAndTabs",
+      "failure": "check again: no \"Neu prüfen\" in the sheet \"Analyse\"",
+      "jobs": [
+        150560017042,
+        154437053804
+      ],
+      "finding": "Z305 (Blatt „Analyse“ ohne „Neu prüfen“ nach dem Tipp auf „Analyse fertig“, zum zweiten Mal an dieser Stelle: 12.12. vor dem Fix von Z172, 17.12. obwohl die Zeile vor dem Tipp 24 s unverändert stand; beide Male lief die Analyse ganz durch (alle 247 Fotos), Mac-Last sehr hoch; #178 ändert weder das Blatt noch die Nachprüfung der App; der Bau-Strang forscht weiter)",
+      "evidence": "PR #118 Lauf 48951481847 Job 150560017042 (12.12.2026, Z172: die Nachprüfung der App begann genau beim Tipp) und PR #178 Lauf 50087889153 Job 154437053804 (17.12.2026: „Analyse fertig, 13 Vorschläge warten auf dich.“ stand 24 s, Tipp gegen 16:10:29 UTC, Fehler 16:10:44 UTC; Mac-Last load(1m) 277 eine halbe Minute vor dem Tipp)",
+      "since": "2026-12-17 Bau (Regel 29.11., zweites Mal an derselben Stelle)"
     }
   ]
 }

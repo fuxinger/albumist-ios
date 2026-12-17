@@ -1740,7 +1740,10 @@ halten, dann erscheint „Reisefilm (Test)“). Nur für Fuchs bauen das kleine,
 `fast`, `owner`; App Store Connect hält ihre Builds bei den internen Testern, `testFlightInternalTestingOnly`). Das große
 Tor baut für Tester und den App Store; dort widerspräche ein versteckter Schalter auch Apples Prüfregel 2.5.19
 (versteckte, ruhende oder nicht dokumentierte Funktionen; seit 16.10.2026, vorher Teil von 2.3.1). Gefunden in der
-Zweitprüfung von #120 (S1): Bis dahin hielt nichts den Schalter aus dem großen Tor.
+Zweitprüfung von #120 (S1): Bis dahin hielt nichts den Schalter aus dem großen Tor. Seit 17.12.2026 steht dort ein
+zweiter: die Test-Freischaltung „Vollversion (Test)“ (E30-86, Abschnitt „Kauf (Test)“ der Einstellungen, in Fuchs'
+Builds von Anfang an an), damit Fuchs nach den Gratis-Alben weitertesten kann, solange ein Kauf in TestFlight den
+Vertrag für kostenpflichtige Apps braucht (A86).
 
 - **Die Liste**: `.github/hidden-switches.json` nennt jeden versteckten Schalter nur für Fuchs einmal: Name,
   Entscheidung, Datum, was er tut, wann und wie er geht, und seine Merkmale im Quelltext (je Datei die Texte, an denen

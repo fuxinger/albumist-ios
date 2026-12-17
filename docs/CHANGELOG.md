@@ -2,6 +2,12 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 17.12. Test-Freischaltung nur in Fuchs' eigenen Builds (E30-86, Fuchs 17.12.: „Brauchs sofort“, „Ist halt meine App“):
+  In den Einstellungen steht der Abschnitt „Kauf (Test)“ mit dem Schalter „Vollversion (Test)“, von Anfang an an. Er
+  öffnet alle Filme und Alben wie der Kauf, kauft aber nichts und lässt die Gratis-Zähler, wie sie sind; ausgeschaltet
+  ist alles wie vorher (fünfmal auf „Version“ tippen zeigt ihn wieder). Ein Build für Tester oder den App Store kann ihn
+  nicht enthalten: `.github/hidden-switches.json` nennt ihn, das große Tor lehnt jeden Build mit ihm ab. Er geht raus,
+  sobald ein Kauf in TestFlight geht (Vertrag für kostenpflichtige Apps und In-App-Kauf in App Store Connect, A86).
 - 17.12. Die Frage nach dem Zuhause heißt „Dein Zuhause?“, mit dem Haus in einer Kachel, nennt nur die Stadt
   („München“, obwohl die Umgebung dazugehört; den Umkreis nennt „Dein Zuhause“: „Fotos im Umkreis von 30 km …“) und zeigt
   „Seit September“ mit dem Jahr auf einem Rad, das man direkt auf der Karte dreht; darunter steht nur noch „Fotos von

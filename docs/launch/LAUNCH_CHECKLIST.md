@@ -31,7 +31,8 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 - [ ] **Kein versteckter Schalter nur für Fuchs** im Stand, der eingereicht wird (`.github/hidden-switches.json` leer;
       E30-42, Apples Prüfregel 2.5.19: keine versteckten, ruhenden oder nicht dokumentierten Funktionen; seit 16.10.2026,
       vorher Teil von 2.3.1). Solange einer in der App steckt, lehnt das große Tor jeden Build ab (`hidden_switches.py`);
-      heute „Reisefilm (Test)“, er geht, sobald Fuchs über den Film entschieden hat.
+      heute „Reisefilm (Test)“, er geht, sobald Fuchs über den Film entschieden hat, und „Vollversion (Test)“ (E30-86), sie
+      geht, sobald ein Kauf in Fuchs' Builds geht, spätestens vor dem ersten Build für Tester.
 
 ## Marke und Recht
 - [ ] Markenprüfung „Albumist“ (EUIPO, DPMA, USPTO) und Domain.

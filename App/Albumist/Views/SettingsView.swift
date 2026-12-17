@@ -244,6 +244,8 @@ struct SettingsView: View {
 
             // Hidden (E30-42): shows only after the version row was held, or while the new film is on.
             FilmSwitchSection()
+            // Hidden too (Fuchs 17.12.2026): draft A or B of "Reisen" and a trip's page, shown with the section above.
+            DesignDraftSection()
         }
         // The trip reset greys and its note comes and goes with the run, without a jump.
         .animation(reduceMotion ? nil : .smooth, value: model.tripChangeWait)
@@ -267,7 +269,10 @@ struct SettingsView: View {
             Text("Die Analyse läuft danach noch einmal über alle Fotos, mit denen Albumist arbeitet.")
         }
     }
+}
 
+// The settings' bindings, outside the view's body.
+extension SettingsView {
     /// The trial year (kept for every run) or the whole library.
     private var scopeYear: Binding<Int?> {
         Binding(

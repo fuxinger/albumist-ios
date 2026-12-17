@@ -83,7 +83,7 @@ def renamed(text):
 
 def app_as_it_stands(only=FILM):
     """The real list and the real files it names, as {path: text}. The judge's cases below were written on the film switch
-    alone: by default the list holds only its entry, so a second switch in the app (E30-86) changes none of them;
+    alone: by default the list holds only its entry, so another switch in the app (E30-84, E30-86) changes none of them;
     `only=None` keeps every entry (`test_every_switch_in_the_app_is_named`)."""
     files = {hs.LIST: the_list(only=only)}
     for switch in hs.load(files[hs.LIST])[0]:
@@ -508,6 +508,25 @@ class RepositoryTests(unittest.TestCase):
             with self.subTest(gate=gate):
                 code, notes_, _ = hs.judge(gate, read)
                 self.assertEqual(code, 0 if gate in hs.OWNER_GATES else 1, notes_)
+
+    def test_the_design_draft_switch_stops_the_gate_big_while_it_is_in_the_app(self):
+        # E30-84 (17.12.2026): draft A or B of "Reisen" and a trip's page behind „Entwurf (Test)“, only in the owner's builds.
+        # While its section or store is in the app the list names it: the gate big refuses with both switches named, the
+        # owner's gates go on. Deleting its entry instead of the switch turns this red.
+        section, store = "App/Albumist/Views/DesignDraftSection.swift", "App/Albumist/Model/DesignDraftStore.swift"
+        if not any(real(path) for path in (section, store)) and "DesignDraft" not in (real(SETTINGS) or ""):
+            self.skipTest("the design draft switch of E30-84 is out of the app")
+        switches = hs.load(the_list())[0]
+        self.assertEqual([s.decision for s in switches if s.name == "Entwurf (Test)"], ["E30-84"])
+        read = hs.reader(None, ROOT)
+        for gate in GATES:
+            with self.subTest(gate=gate):
+                code, notes_, _ = hs.judge(gate, read)
+                self.assertEqual(code, 0 if gate in hs.OWNER_GATES else 1, notes_)
+                if gate == "big":
+                    said = " ".join(str(note) for note in notes_)
+                    self.assertIn("Entwurf (Test)", said)
+                    self.assertIn("Reisefilm (Test)", said)
 
 
 if __name__ == "__main__":

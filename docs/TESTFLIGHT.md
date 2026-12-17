@@ -1748,6 +1748,9 @@ Vertrag für kostenpflichtige Apps braucht (A86).
 - **Die Liste**: `.github/hidden-switches.json` nennt jeden versteckten Schalter nur für Fuchs einmal: Name,
   Entscheidung, Datum, was er tut, wann und wie er geht, und seine Merkmale im Quelltext (je Datei die Texte, an denen
   die Prüfung ihn erkennt). Ein späterer Schalter braucht nur einen Eintrag; ohne Schalter steht dort `"switches": []`.
+  Am selben 17.12.2026 kam ein dritter dazu: „Entwurf (Test)“ (Fuchs, E30-84: „Ja nur Reisen und Reise seiten von
+  beiden“), im selben versteckten Teil der Einstellungen; er zeigt die Startseite „Reisen“ und die Seite einer Reise als
+  Entwurf A oder B und geht, sobald Fuchs gewählt hat.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,
@@ -1771,10 +1774,11 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   Nachtläufe, den Tagesbuild und die Kennzahl, und `ui-requeue.yml` startet nur Jobs ohne Mac neu (ein Abbruch hier lief
   auf Linux). Wer TestFlight von Hand ohne Wahl des Tors startet, bekommt `big` (Vorgabe) und den Abbruch, solange der
   Schalter in der App steckt.
-- Tests: `test_hidden_switches.py` (17 Tests): grüner und roter Fall je Tor an den echten Dateien der App, der Schalter
-  entfernt, ein Merkmal umbenannt, fehlende und kaputte Liste, git ohne Antwort; die Zeilen des Schritts in einem
-  Repository aus den echten Dateien; kein Mac nach einem Abbruch; die drei Tore nur für Fuchs sind genau die, deren Export
-  `testFlightInternalTestingOnly` setzt; der Stand des Repos.
+- Tests: `test_hidden_switches.py` (19 Tests, seit dem zweiten und dritten Schalter auch deren Abbruch im großen Tor):
+  grüner und roter Fall je Tor an den echten Dateien der App, der Schalter entfernt, ein Merkmal umbenannt, fehlende und
+  kaputte Liste, git ohne Antwort; die Zeilen des Schritts in einem Repository aus den echten Dateien; kein Mac nach
+  einem Abbruch; die drei Tore nur für Fuchs sind genau die, deren Export `testFlightInternalTestingOnly` setzt; der
+  Stand des Repos.
 
 ## Kandidaten-Stopp: nach dem Release-Kandidaten nur Fehlerkorrekturen (Fuchs 1.12.2026, E30-15)
 

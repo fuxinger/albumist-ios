@@ -36,21 +36,48 @@ struct StartProposalCard: View {
             .accessibilityIdentifier(identifier)
     }
 
-    /// The card with its one button and the long press's menu, which lifts the card itself: the
-    /// photo it shows, what it hides hidden, in its shape (review C of design wave 2, M2). No
-    /// menu once it is made or while it works; for VoiceOver its items but the card's word, its
-    /// own button.
-    private var photoCard: some View {
-        PhotoCard(coverIDs: covers, title: Text(verbatim: text.title), subtitle: text.styledSubtitle,
-                  hidesPreview: text.hidesPreview, aspectRatio: aspectRatio, style: style,
-                  placeholderSymbol: proposal.kind.area.symbol, onOpen: onOpen) {
-            button
+    /// Draft A „Plakat“ behind Fuchs' hidden switch „Entwurf (Test)“ (E30-84; E1 of A144, D-2): a trip of the shelf shows
+    /// the trip, not an album's order. Its one line of facts ("Juli 2025 · 12 Tage · 9 Orte · 214 Fotos") instead of "16
+    /// Fotos · Neues Album", no button and no empty row for one (version 2, K5), "▶" on the photo's upper corner (K6); the
+    /// album is on the trip's page.
+    private var posterTrip: Bool {
+        DesignDraftStore.shared.current == .a && proposal.kind.area == .trips && aspect != nil
+    }
+
+    private var tripCard: some View {
+        let line = StartTravel.words(for: proposal, title: text.title).line
+        return PhotoCard(coverIDs: covers, title: Text(verbatim: text.title), subtitle: Text(verbatim: line),
+                         hidesPreview: text.hidesPreview, aspectRatio: aspectRatio, style: style,
+                         placeholderSymbol: proposal.kind.area.symbol, onOpen: onOpen) {
+            EmptyView()
         } menu: {
             menuItems
         }
         .menuOffered(SuggestionMenu.isOffered(made: made, working: working, selecting: false))
         .menuAccessibilityActions(voiceOverItems)
-        .coverAccessory(accessory)
+        .coverAccessory(accessory, corner: .topTrailing)
+    }
+
+    /// The card with its one button and the long press's menu, which lifts the card itself: the
+    /// photo it shows, what it hides hidden, in its shape (review C of design wave 2, M2). No
+    /// menu once it is made or while it works; for VoiceOver its items but the card's word, its
+    /// own button. Draft A's trip instead behind the hidden switch (`tripCard`).
+    @ViewBuilder
+    private var photoCard: some View {
+        if posterTrip {
+            tripCard
+        } else {
+            PhotoCard(coverIDs: covers, title: Text(verbatim: text.title), subtitle: text.styledSubtitle,
+                      hidesPreview: text.hidesPreview, aspectRatio: aspectRatio, style: style,
+                      placeholderSymbol: proposal.kind.area.symbol, onOpen: onOpen) {
+                button
+            } menu: {
+                menuItems
+            }
+            .menuOffered(SuggestionMenu.isOffered(made: made, working: working, selecting: false))
+            .menuAccessibilityActions(voiceOverItems)
+            .coverAccessory(accessory)
+        }
     }
 
     /// Wide on a large card, 3:2 in a row, or as given.

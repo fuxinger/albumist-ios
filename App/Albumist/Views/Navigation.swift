@@ -49,6 +49,8 @@ enum AppScreen: Hashable {
     case folder(CollectionID) // Design W1 H5
     /// The suggestions to merge albums that hold mostly the same photos (row "Ähnliche Alben").
     case similarAlbums // Design W1 H5
+    /// One year of the trips as a page of draft B „Reisebuch“ (behind „Entwurf (Test)“, E30-84; `BookYearView`).
+    case tripYear(Int)
 
     /// The same screen as `other`: equal, the same suggestion opened from a list and from
     /// Siri, Shortcuts or Spotlight, or a second preview of picks over one (each tap picks
@@ -88,6 +90,7 @@ enum AppScreen: Hashable {
         case .album(let id): AlbumScreen(id: id) // Design W1 H5
         case .folder(let id): FolderScreen(id: id) // Design W1 H5
         case .similarAlbums: SimilarAlbumsView() // Design W1 H5
+        case .tripYear(let year): BookYearView(year: year)
         }
     }
 }

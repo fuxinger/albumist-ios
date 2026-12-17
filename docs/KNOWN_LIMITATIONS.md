@@ -269,11 +269,21 @@
 - „Seit wann wohnst du dort?“ schlägt den ersten Einzug vor, auch nach einer Zeit woanders und zurück (E30-77), aber
   nur nach höchstens einem Jahr woanders, an derselben Grenze, an der die Analyse eine Zeit weg von einem Umzug
   unterscheidet. Nach mehr als einem Jahr ist die Rückkehr der Vorschlag, sonst würden die Jahre woanders nach „Stimmt“
-  eine einzige Reise (Test `backAfterYearsElsewhereStartsTheStayAtTheReturn`). Noch nicht erfüllt (Befund Z281): Wer
-  am alten Wohnort seltener als alle drei Wochen fotografiert, bekommt nach einem Umzug einen Besuch am neuen Ort vor
-  dem Umzug als Beginn vorgeschlagen (in der Testwelt März statt Juli). Der Monat steht in der Frage und lässt sich
-  ändern. Ebenfalls offen (Befund Z283, Analyse): Besuche von ein paar Tagen am künftigen Wohnort vor dem Umzug sind
-  oft keine Reise, mit und ohne Datum; bei Fotos zu Hause jede Woche oder seltener meist keiner.
+  eine einzige Reise (Test `backAfterYearsElsewhereStartsTheStayAtTheReturn`). Gezählt wird vom ersten bis zum letzten
+  Tag woanders, wo auch immer: 350 Tage im Ausland und drei Wochen Reise danach sind mehr als ein Jahr, die Rückkehr
+  wird vorgeschlagen, die Reisen bleiben dieselben (die Analyse zählt das Jahr an einem Ort). Bleibt ohne Folgen für die
+  Reisen, aber mit einem anderen Monat: Sind die ersten Fotos ein Semester am neuen Ort, dann Monate am alten, wird der
+  Beginn des Semesters vorgeschlagen (wie bei einem Jahr weg von zu Hause und zurück, Welt G4 `temporary-364`), ebenso
+  der erste Tag, wenn die ersten Fotos ein Besuch und danach bis zu 90 Tage am alten Ort sind; die Analyse macht die
+  Zeit am alten Ort in beiden Fällen auch ohne Datum zu einer Reise. Ein Urlaub von zwei oder drei Wochen in den ersten
+  drei Wochen nach dem Umzug verschiebt den Tag hinter den Urlaub, im selben Monat. Wer nur am Wochenende am gewählten
+  Ort fotografiert und unter der Woche woanders, oder zu Hause alle vier Wochen und jedes zweite Wochenende am selben Ort
+  woanders, bekommt wie bisher einen späten Tag (Fable Runde 1, P6, P19). Noch nicht erfüllt (Befund Z281): Wer am
+  alten Wohnort seltener als alle drei Wochen oder nur an wenigen Tagen fotografiert, bekommt nach einem Umzug einen
+  Besuch am neuen Ort vor dem Umzug als Beginn vorgeschlagen (in der Testwelt März statt Juli; in Zufallswelten mit
+  Fotos an 5 % der Tage 6 von 80). Der Monat steht in der Frage und lässt sich ändern. Ebenfalls offen (Befund Z283,
+  Analyse): Besuche von ein paar Tagen am künftigen Wohnort vor dem Umzug sind oft keine Reise, mit und ohne Datum; bei
+  Fotos zu Hause jede Woche oder seltener meist keiner.
 
 ## Reisefilm
 

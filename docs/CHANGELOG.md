@@ -370,8 +370,12 @@
   und mit „Stimmt“ wird jeder Urlaub dort eine Reise und kein Foto zu Hause. Ein Umzug bleibt der Beginn; Besuche am
   neuen Ort vor dem Umzug, ein Semester oder ein Sommer dort ziehen ihn nicht zurück, eine Reise kurz nach dem Umzug
   schiebt ihn nicht dahinter. Nach mehr als einem Jahr woanders ist die Rückkehr der Vorschlag (dieselbe Grenze wie in
-  der Analyse); mit dem ersten Einzug würden diese Jahre eine einzige Reise. Noch offen: Wer am alten Ort seltener
-  als alle drei Wochen fotografiert, bekommt einen Besuch vor dem Umzug vorgeschlagen (Befund Z281).
+  der Analyse); mit dem ersten Einzug würden diese Jahre eine einzige Reise. Nach Fables erster Prüfung auch, wenn die
+  Jahre woanders nur selten oder zwischen Ausflügen fotografiert sind (vorher wurden sie mit „Stimmt“ bis zu 100
+  Reisen), und Wochen am neuen Ort vor dem Umzug, ein Semester kurz nach den ersten Fotos, Weihnachten zu Hause in
+  einem Auslandsjahr, zwei Urlaube kurz hintereinander und ein Urlaub im ersten Jahr nach dem Umzug verschieben den
+  Vorschlag nicht mehr. Noch offen: Wer am alten Ort seltener als alle drei Wochen oder nur an wenigen Tagen
+  fotografiert, bekommt einen Besuch vor dem Umzug vorgeschlagen (Befund Z281).
 - 16.12. Urlaube bei seltenen Fotos zu Hause (Befunde Z223, Z228): Ein Urlaub ist jetzt auch dann eine Reise, wenn man
   zu Hause so selten oder nur in wenigen Abschnitten fotografiert, dass das Zuhause rund um den Urlaub kein gewohnter
   Ort mehr ist. Es reicht, dass man im Jahr davor und im Jahr danach am meisten am selben anderen Ort war und dort je

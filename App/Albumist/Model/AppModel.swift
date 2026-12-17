@@ -2987,8 +2987,8 @@ final class AppModel {
         return await changeHome(home: { $0.choosing(candidate.homePlace, from: from, date: .now) })
     }
 
-    /// The proposed answer to "Seit wann wohnst du dort?": the first day of the latest stay near
-    /// the place in the user's photos (`HomeCandidates.stayStart`); today without one. It goes
+    /// The proposed answer to "Seit wann wohnst du dort?": the first move to the place in the
+    /// user's photos (E30-77, `HomeCandidates.stayStart`); today without one. It goes
     /// over every photo: worked out off the main thread (review P4-09).
     func homeStayStart(_ candidate: HomeCandidate) async -> Date {
         let facts = facts, center = candidate.center

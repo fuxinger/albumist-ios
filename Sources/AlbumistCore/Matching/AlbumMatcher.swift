@@ -3,6 +3,9 @@ import Foundation
 /// Set-overlap metrics between a proposal P and an existing album A (prompt §5.2).
 public struct OverlapMetrics: Hashable, Sendable, Codable {
     public var proposalCount: Int
+    /// The album's photos the suggestion is judged against: not always the album's size. Left out are the suggestion's
+    /// own maybe photos in a user's album, at most as many as it holds of the suggestion (A160 F13), and in a place's
+    /// album of its name the photos without a place.
     public var albumCount: Int
     public var intersection: Int
 
@@ -145,9 +148,11 @@ public struct AlbumMatcher: Sendable {
     /// 6: another album that holds the whole suggestion stays its album over the album of the
     ///    name, and photos without a location are left out only for the album of the name
     ///    (third review 19.11., M3 and S6): saved matches of version 5 are matched again.
-    /// 7: a trip's maybe photos in an album are not other photos (A160 F13), and a suggestion is complete in the album
-    ///    of its name that Albumist made for another one when that album holds all its photos (A160 F16): saved
-    ///    matches that offered a second album of the trip, or „anderer Inhalt“ with every photo shared, are matched again.
+    /// 7: a trip's maybe photos in a user's album are not other photos, up to the number of its photos there (A160 F13),
+    ///    a suggestion is complete in the album of its name that Albumist made for another one when that album holds all
+    ///    its photos (A160 F16), and in any album of the user that holds it whole, also next to a fuller match (Fable M2):
+    ///    saved matches that offered a second album of the trip, „anderer Inhalt“ with every photo shared, or several
+    ///    albums with one of them complete, are matched again.
     public static let version = 7
 
     /// The version since which the album named exactly like a suggestion is its album whatever it
@@ -376,7 +381,7 @@ public struct AlbumMatcher: Sendable {
         // album: neither its photos nor photos of something else. The user's album of the trip with them is the trip, not
         // an album with other photos too (A160 F13: 83 of 83 and „37 weitere“, 34 of them these, made a second album).
         var maybeIn: [CollectionID: Int] = [:]
-        for asset in proposal.optionalAssetIDs {
+        for asset in proposal.optionalAssetIDs where !proposal.assetIDs.contains(asset) {
             let albums = membership[asset] ?? []
             stats.membershipReads += albums.count
             for album in albums { maybeIn[album, default: 0] += 1 }
@@ -388,7 +393,8 @@ public struct AlbumMatcher: Sendable {
         // stays its album: a plan stopped after creating it and before adding the photos, the
         // next plan fills it (instead of a second album of the same name).
         let assigned = assigned.flatMap { album -> CollectionID? in
-            Self.isStillAlbum(album, of: proposal, shared: intersections[album] ?? 0, inventory: inventory, overrides: overrides) ? album : nil
+            Self.isStillAlbum(album, of: proposal, shared: (intersections[album] ?? 0) + (maybeIn[album] ?? 0), inventory: inventory,
+                              overrides: overrides) ? album : nil
         }
         let tracksTrips: Bool
         if case .placeCollection = proposal.kind { tracksTrips = !tripOf.isEmpty } else { tracksTrips = false }
@@ -439,12 +445,19 @@ public struct AlbumMatcher: Sendable {
         default: placeOnly = false
         }
         let ownName = AlbumTitle.normalized(proposal.title)
-        // Only trips have maybe photos, and a trip is never `placeOnly`: no photo is left out twice.
-        func overlap(_ album: CollectionSnapshot, shared: Int) -> OverlapMetrics {
-            var count = album.assetIDs.count - (maybeIn[album.id] ?? 0)
+        // The maybe photos count neither way only up to the number of the suggestion's photos in the album: an album that
+        // is mostly photos without a place from the trip's days („Feier“, a chat) is about something else and is not
+        // filled with the trip (Fable review of A160 F13, M1). Not in an album Albumist made for another suggestion: that
+        // one counts only when it is exactly this set (a period of the same days stays its own album, the trip gets one).
+        // Only trips have maybe photos, and a trip is never `placeOnly`; the photos without a place of a place's album
+        // leave the maybe photos out anyway, so no photo is left out twice.
+        func overlap(_ album: CollectionSnapshot, shared: Int, maybeLeftOut: Bool = true) -> OverlapMetrics {
+            var count = album.assetIDs.count - (maybeLeftOut ? min(maybeIn[album.id] ?? 0, shared) : 0)
             if placeOnly, AlbumTitle.normalized(album.title) == ownName {
                 if albumUnlocated[album.id] == nil {
-                    albumUnlocated[album.id] = album.assetIDs.reduce(0) { $0 + (unlocated.contains($1) && !proposal.assetIDs.contains($1) ? 1 : 0) }
+                    albumUnlocated[album.id] = album.assetIDs.reduce(0) {
+                        $0 + (unlocated.contains($1) && !proposal.assetIDs.contains($1) && !proposal.optionalAssetIDs.contains($1) ? 1 : 0)
+                    }
                 }
                 count -= albumUnlocated[album.id] ?? 0
             }
@@ -454,7 +467,7 @@ public struct AlbumMatcher: Sendable {
         for (albumID, shared) in intersections {
             guard let album = inventory[albumID], shared >= min(thresholds.minimumSharedItems, proposal.assetIDs.count),
                   !overrides.isRejectedMatch(albumID, for: proposal.id) else { continue }
-            let metrics = overlap(album, shared: shared)
+            let metrics = overlap(album, shared: shared, maybeLeftOut: !claimedByOthers.contains(albumID))
 
             // Broader collection: a substantial part of the album belongs to other siblings
             // (only asked for event-like suggestions).
@@ -673,6 +686,20 @@ public struct AlbumMatcher: Sendable {
         // albums hold the same photos (a country with one city, a trip that is the whole visit).
         let bestIsComplete = best.isEditable && addable == 0
             && (best.relation == .equivalent || best.relation == .partOfProposal)
+        // Another album of the user holds the whole suggestion while the best one misses some of it: it is complete there,
+        // as next to an album of its name (`wholeElsewhere`). Nothing to choose, its photos stay sorted, and no album is
+        // filled by default (Fable review of A160 F13, M2: an album with most of a trip and its maybe photos outscored the
+        // one with all of it, and a complete trip became „Mehrere passende Alben“ at launch, with no step of the user).
+        // Not once Albumist made or extended an album for it (`assigned`): that one stays its album.
+        if !bestIsComplete, assigned == nil, let whole = editable.dropFirst().first(where: {
+            ($0.relation == .equivalent || $0.relation == .partOfProposal) && missesNothing($0.albumID)
+        }) {
+            reasons.append(.albumContains(album: whole.albumTitle, contained: whole.metrics.intersection, total: whole.metrics.proposalCount))
+            if whole.metrics.extra > 0 { reasons.append(.albumHasOtherItems(album: whole.albumTitle, count: whole.metrics.extra)) }
+            return MatchResult(proposalID: proposal.id, status: .alreadyComplete, best: whole,
+                               alternatives: (candidates + weak + parts).filter { $0.albumID != whole.albumID },
+                               sameNameAlbums: sameName, reasons: reasons)
+        }
         if !bestIsComplete, let complete = completeInNamesake() { return complete }
         if !best.isEditable {
             reasons.append(.albumContains(album: best.albumTitle, contained: best.metrics.intersection, total: best.metrics.proposalCount))

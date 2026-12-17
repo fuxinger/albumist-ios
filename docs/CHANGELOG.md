@@ -617,7 +617,11 @@
   Wochenende ohne Foto (Referenzfall „Wochenpendeln 9×“).
 - 17.12. Ein eigenes Album mit einer ganzen Reise und ihren Fotos ohne Ort („Vielleicht passend“) ist das Album dieser
   Reise (A160 F13, Fuchs' iPhone): Die Fotos ohne Ort zählten als fremde Fotos; die Reise hieß „Ähnliches Album gefunden“
-  bei 83 von 83 Fotos, und Albumist bot ein zweites Album derselben Reise an.
+  bei 83 von 83 Fotos, und Albumist bot ein zweites Album derselben Reise an. Sie zählen höchstens so viele, wie das Album
+  Fotos der Reise hält: Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort (eine Feier, ein Chat) wird nicht
+  mit der Reise gefüllt, und ein Album, das Albumist für einen anderen Vorschlag derselben Tage gemacht hat, ersetzt das
+  Album der Reise nicht (Fable-Prüfung, M1). Hält ein Album des Nutzers die ganze Reise, bleibt sie dort vollständig, auch
+  neben einem Album mit ihrem größten Teil; bisher hieß das „Mehrere passende Alben“ (Fable-Prüfung, M2).
 - 17.12. Hält das Album mit dem Namen eines Vorschlags schon alle seine Fotos, ist der Vorschlag dort vollständig, auch
   wenn Albumist das Album für einen anderen Vorschlag angelegt hat (A160 F16, Fuchs' iPhone): Bisher stand dort „Gleicher
   Name, anderer Inhalt“ bei 74 von 74 gemeinsamen Fotos, und „Album anlegen“ hätte ein zweites Album dieses Namens gemacht.

@@ -1,6 +1,8 @@
 import Foundation
 
 // Fälle C1–C26 aus REGEL.md Abschnitt 4 als Daten mit ihren Sollwerten; wo eine offene Frage hineinspielt, je Antwort.
+// C4, C5 und C8 hat P4-R5-NEU.md neu gerechnet (Orte mit Koordinaten, Sollwerte unverändert): sie stehen mit den neuen
+// Fällen C4c, C27–C51 in `TravelReference+CasesUmstieg.swift` und `TravelReference+CasesUmstiegGrenzen.swift`.
 // Gemeinsam (REGEL.md Abschnitt 4): Zuhause München, DE, Europe/Berlin, seit 2010-01-01, ohne Ende; iPhone-Zone
 // Europe/Berlin; alle Fotos am Boden, nicht am Flughafen, mit Zone und Land; jede Reise in „Deine Reisen“, „Warst du
 // dabei?“ nicht gefragt; MIN = 3; Antworten nach Empfehlung. „n Fotos von … bis …“ liegen in gleichen Abständen; dann
@@ -29,11 +31,14 @@ extension TravelReference {
     static let faelle: [Fall] = [
         c1(), c2(), c3(), c4(), c5(), c6(), c7(), c8(), c9(), c10(), c11(), c12(), c13(),
         c14(), c15(), c16(), c17(), c18(), c19(), c20(), c21(), c22(), c23(), c24(), c25(), c26(),
+        c4c(), c27(), c27b(), c28(), c29(), c30(), c31(), c32(), c33(), c34(), c35(), c36(),
+        c37(), c38(), c39(), c40(), c41(), c42(), c43(), c44(), c45(), c46(), c47(), c48(), c48b(), c49(), c50(), c51(),
     ]
 
     // MARK: - Tabellen (REGEL.md Abschnitt 5)
 
-    /// 193 UN-Mitglieder, Vatikanstadt, Palästina. Kontinente nur für die Codes der Fälle.
+    /// 193 UN-Mitglieder, Vatikanstadt, Palästina. Kontinente nur für die Codes der Fälle. GI→GB und GI, GB, KE nach
+    /// P4-R5-NEU.md Abschnitt 6.
     static let standardTabellen = Tabellen(
         staaten: Set("""
             AF AL DZ AD AO AG AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF BI CV KH CM CA CF TD CL CN CO KM CG CD
@@ -42,12 +47,12 @@ extension TravelReference {
             NA NR NP NL NZ NI NE NG MK NO OM PK PW PA PG PY PE PH PL PT QA RO RU RW KN LC VC WS SM ST SA SN RS SC SL SG SK SI SB SO
             ZA SS ES LK SD SR SE CH SY TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VE VN YE ZM ZW VA PS
             """.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init)),
-        gebietZuStaat: ["HK": "CN", "MO": "CN", "PR": "US", "GL": "DK"],
+        gebietZuStaat: ["HK": "CN", "MO": "CN", "PR": "US", "GL": "DK", "GI": "GB"],
         kontinent: [
             "DE": "Europa", "IT": "Europa", "AT": "Europa", "PT": "Europa", "ES": "Europa", "FR": "Europa", "GR": "Europa",
-            "HR": "Europa", "CH": "Europa", "NL": "Europa", "BE": "Europa", "DK": "Europa", "TH": "Asien", "QA": "Asien",
-            "JP": "Asien", "CN": "Asien", "HK": "Asien", "MO": "Asien", "IR": "Asien", "US": "Nordamerika",
-            "PR": "Nordamerika", "GL": "Nordamerika",
+            "HR": "Europa", "CH": "Europa", "NL": "Europa", "BE": "Europa", "DK": "Europa", "GB": "Europa", "GI": "Europa",
+            "TH": "Asien", "QA": "Asien", "JP": "Asien", "CN": "Asien", "HK": "Asien", "MO": "Asien", "IR": "Asien",
+            "US": "Nordamerika", "PR": "Nordamerika", "GL": "Nordamerika", "KE": "Afrika",
         ])
 
     // MARK: - Bausteine
@@ -57,11 +62,13 @@ extension TravelReference {
         var fotos: [Foto]
     }
 
-    /// Zone, Land und Ort einer Reihe von Fotos (`reihe`).
+    /// Zone, Land und Ort einer Reihe von Fotos (`reihe`); Koordinaten und „Flughafen“ nur an einem Ort der Tabelle „Orte“.
     struct Stelle {
         var zone: String?
         var land: String?
         var ort: String?
+        var punkt: Punkt?
+        var flughafen = false
 
         init(_ zone: String?, _ land: String?, _ ort: String?) {
             self.zone = zone
@@ -85,7 +92,8 @@ extension TravelReference {
         }
     }
 
-    static let muenchen = Zuhause(land: "DE", ort: "München", zone: "Europe/Berlin", von: Ortsdatum("2010-01-01"))
+    /// Zuhause München (Ort MUC der Tabelle „Orte“), seit 2010-01-01, ohne Ende.
+    static let muenchen = zuhauseAm("MUC")
     static let ny = "America/New_York"
 
     static func foto(_ id: String, _ zeit: String, _ zone: String?, _ land: String?, _ ort: String?,
@@ -101,8 +109,8 @@ extension TravelReference {
         let schritt = anzahl > 1 ? ende.timeIntervalSince(start) / Double(anzahl - 1) : 0
         return (0..<anzahl).map { index in
             Foto(id: "\(praefix)\(zweistellig(index + 1))", zeitUTC: start.addingTimeInterval(schritt * Double(index)),
-                 zone: stelle.zone, land: stelle.land, gebiet: gebiet, ort: stelle.ort, flughafen: flughafen, imFlugzeug: flugzeug,
-                 zuHause: zuHause)
+                 zone: stelle.zone, land: stelle.land, gebiet: gebiet, ort: stelle.ort, breite: stelle.punkt?.breite,
+                 laenge: stelle.punkt?.laenge, flughafen: flughafen || stelle.flughafen, imFlugzeug: flugzeug, zuHause: zuHause)
         }
     }
 
@@ -128,9 +136,9 @@ extension TravelReference {
         reise("R1", reihe("R", 20, "2014-06-10T08:00Z", "2014-06-14T16:00Z", Stelle("Europe/Rome", "IT", "Rom")))
     }
 
-    /// C4: 30 Fotos Bangkok.
+    /// C4 (auch C5, C6): 30 Fotos Bangkok, am Ort BKK.
     static func bangkok() -> [Foto] {
-        reihe("B", 30, "2026-02-11T06:00Z", "2026-02-20T12:00Z", Stelle("Asia/Bangkok", "TH", "Bangkok"))
+        reiheAm("BKK", "B", 30, "2026-02-11T06:00Z", "2026-02-20T12:00Z")
     }
 
     /// C17: New York (EDT, −4).
@@ -183,34 +191,6 @@ extension TravelReference {
         ])
     }
 
-    /// P4-R5, R7, R13 (C4b: nach Tipp auf QA)
-    static func c4() -> Fall {
-        let doha = ["2026-02-10T18:00Z", "2026-02-10T18:40Z", "2026-02-10T19:30Z"].enumerated().map {
-            foto("D\($0.offset + 1)", $0.element, "Asia/Qatar", "QA", "Doha", flughafen: true)
-        }
-        let teile = [reise("R1", doha + bangkok())]
-        return Fall(name: "C4", regeln: "P4-R5, R7, R13", eingabe: eingabe(teile), pruefungen: [
-            Pruefung(name: "Empfehlung", soll: [
-                "laender": "TH", "umstieg": "QA", "staedte": "TH/Bangkok", "anteil": "1/195", "R1.filmEnde": "1",
-                "R1.vonBis": "2026-02-10…2026-02-20", "R1.dauer": "11"]),
-            Pruefung(name: "C4b Tipp QA", eingabe: eingabe(teile, umstiege: ["QA"]), soll: [
-                "laender": "QA,TH", "umstieg": "", "staedte": "QA/Doha,TH/Bangkok", "anteil": "2/195", "R1.filmEnde": "2"]),
-        ])
-    }
-
-    /// P4-R5 (U2); F8 „keine Nacht“ gleich
-    static func c5() -> Fall {
-        let doha = ["2026-02-09T17:00Z", "2026-02-10T08:00Z", "2026-02-10T18:00Z"].enumerated().map {
-            foto("D\($0.offset + 1)", $0.element, "Asia/Qatar", "QA", "Doha", flughafen: true)
-        }
-        let soll = ["laender": "QA,TH", "umstieg": "", "staedte": "QA/Doha,TH/Bangkok", "anteil": "2/195",
-                    "R1.vonBis": "2026-02-09…2026-02-20", "R1.dauer": "12"]
-        return Fall(name: "C5", regeln: "P4-R5 (U2)", eingabe: eingabe([reise("R1", doha + bangkok())]), pruefungen: [
-            Pruefung(name: "F8 a", soll: soll),
-            Pruefung(name: "F8 c keine Nacht", antworten: mit(\.f8, .c), soll: soll),
-        ])
-    }
-
     /// P4-R6, R13; F10 a und b gleich
     static func c6() -> Fall {
         let flug = reihe("F", 4, "2026-02-10T22:00Z", "2026-02-10T22:30Z", Stelle("Asia/Tehran", "IR", "Isfahan"), flugzeug: true)
@@ -235,25 +215,14 @@ extension TravelReference {
         ])
     }
 
-    /// P4-R5, R14; F9
-    static func c8() -> Fall {
-        let fotos = reihe("A", 4, "2026-08-01T08:00Z", "2026-08-01T08:20Z", Stelle("Europe/Vienna", "AT", "Innsbruck"))
-            + reihe("G", 60, "2026-08-01T13:00Z", "2026-08-08T17:00Z", Stelle("Europe/Rome", "IT", "Riva del Garda"))
-        return Fall(name: "C8", regeln: "P4-R5, R14", eingabe: eingabe([reise("R1", fotos)]), pruefungen: [
-            Pruefung(name: "F9 a", soll: [
-                "laender": "AT,IT", "staedte": "AT/Innsbruck,IT/Riva del Garda", "R1.filmEnde": "2", "anteil": "2/195",
-                "R1.vonBis": "2026-08-01…2026-08-08", "R1.dauer": "8"]),
-            Pruefung(name: "F9 b", antworten: mit(\.f9, .b), soll: [
-                "laender": "IT", "staedte": "IT/Riva del Garda", "R1.filmEnde": "1", "anteil": "1/195",
-                "R1.vonBis": "2026-08-01…2026-08-08", "R1.dauer": "8"]),
-        ])
-    }
-
     /// P4-R4, R7, R10; F2
     static func c9() -> Fall {
+        // Koordinaten (für P4-R5 neu nötig, ohne Einfluss: kein Foto hat Koordinaten): Wien Stephansplatz, München wie MUC.
         let zuhause = [
-            Zuhause(land: "AT", ort: "Wien", zone: "Europe/Vienna", von: Ortsdatum("2012-01-01"), bis: Ortsdatum("2019-12-31")),
-            Zuhause(land: "DE", ort: "München", zone: "Europe/Berlin", von: Ortsdatum("2020-01-01")),
+            Zuhause(land: "AT", ort: "Wien", zone: "Europe/Vienna", von: Ortsdatum("2012-01-01"), bis: Ortsdatum("2019-12-31"),
+                    breite: 48.2085, laenge: 16.3721),
+            Zuhause(land: "DE", ort: "München", zone: "Europe/Berlin", von: Ortsdatum("2020-01-01"), breite: muenchen.breite,
+                    laenge: muenchen.laenge),
         ]
         let teile = [
             reise("R1", reihe("B", 10, "2016-04-01T08:00Z", "2016-04-03T15:00Z", Stelle("Europe/Berlin", "DE", "Berlin"))),

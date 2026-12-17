@@ -1,10 +1,12 @@
 import Foundation
 
 // Sollwert-Referenz zu A159 Punkt 4 (welche Reisen, Länder und Städte zählen) und Punkt 17 (Tage einer Reise nach
-// Ortszeit), allein aus REGEL.md (Teil 1, Stand 17.12.2026) umgesetzt, ohne App-Code. Kein Tor (E30-51): Jede Abweichung
-// der App wird ein Befund mit Test. Nur Foundation; alle Typen liegen im Namensraum `TravelReference`.
-// Offene Fragen F1–F10: `rechne(_:_:)` nimmt die Antworten als Parameter; `rechneAlle(_:)` rechnet alle Antworten durch,
-// ein Wert, der von einer Antwort abhängt, heißt dort „ungemessen“. Gewählte Lesarten: NOTIZEN.md („bitte prüfen“).
+// Ortszeit), allein aus REGEL.md (Teil 1, Stand 17.12.2026) und P4-R5-NEU.md (P4-R5 „Reiner Umstieg“ neu gefasst, mit
+// F8, F9, F11) umgesetzt, ohne App-Code. Kein Tor (E30-51): Jede Abweichung der App wird ein Befund mit Test. Nur
+// Foundation; alle Typen liegen im Namensraum `TravelReference`.
+// Offene Fragen F1–F11: `rechne(_:_:)` nimmt die Antworten als Parameter; `rechneAlle(_:)` rechnet alle Antworten durch,
+// ein Wert, der von einer Antwort abhängt, heißt dort „ungemessen“. Gewählte Lesarten: NOTIZEN.md („bitte prüfen“), zu
+// P4-R5 (neu) der Kopf von `TravelReference+Umstieg.swift`.
 // Die Reisen sind gegeben; erkannt werden sie hier nicht (REGEL.md Abschnitt 5).
 
 enum TravelReference {
@@ -61,6 +63,11 @@ enum TravelReference {
         var von: Ortsdatum
         /// leer = bis heute
         var bis: Ortsdatum?
+        /// Breite und Länge in Grad (P4-R5-NEU.md Abschnitt 6, A16)
+        var breite: Double
+        var laenge: Double
+
+        var punkt: Punkt { Punkt(breite: breite, laenge: laenge) }
     }
 
     struct Foto: Sendable {
@@ -74,14 +81,21 @@ enum TravelReference {
         var gebiet: String?
         /// Stadt oder leer
         var ort: String?
+        /// Breite und Länge in Grad oder leer (P4-R5-NEU.md Abschnitt 6, A16)
+        var breite: Double?
+        var laenge: Double?
         var flughafen = false
-        /// Ergänzt für F8 („auch Bahnhöfe“); REGEL.md Abschnitt 5 hat dafür kein Feld.
-        var bahnhof = false
         var imFlugzeug = false
         var zuHause = false
 
-        /// „Foto ohne Ort“ (P17-R3): weder Land noch Gebiet noch Stadt.
-        var hatOrt: Bool { land != nil || gebiet != nil || ort != nil }
+        /// „Foto ohne Ort“ (P17-R3): weder Land noch Gebiet noch Stadt noch Koordinaten.
+        var hatOrt: Bool { land != nil || gebiet != nil || ort != nil || punkt != nil }
+
+        /// Koordinaten, wenn Breite und Länge bekannt sind.
+        var punkt: Punkt? {
+            guard let breite, let laenge else { return nil }
+            return Punkt(breite: breite, laenge: laenge)
+        }
     }
 
     enum WarstDuDabei: String, Sendable { case ja, nein, nichtGefragt }
@@ -124,7 +138,7 @@ enum TravelReference {
         var tabellen: Tabellen
     }
 
-    // MARK: - Antworten auf F1–F10 (REGEL.md Abschnitt 3)
+    // MARK: - Antworten auf F1–F11 (REGEL.md Abschnitt 3; F8, F9 und F11 nach P4-R5-NEU.md Abschnitt 4)
 
     /// F1: (a) jede erkannte Reise; (b) genau die Reisen in „Deine Reisen“ (Empfehlung).
     enum FrageF1: String, CaseIterable, Sendable { case a, b }
@@ -142,19 +156,19 @@ enum TravelReference {
     enum FrageF6: String, CaseIterable, Sendable { case a, b, c }
     /// F7: Schnitt bei rückwärts laufenden Ortsdaten: (a) ein Zeitpunkt (Empfehlung); (b) je Foto nach Ortsdatum.
     enum FrageF7: String, CaseIterable, Sendable { case a, b }
-    /// F8 (Buchstaben hier vergeben, REGEL.md nennt keine): (a) unter 24 Stunden, nur Flughäfen (Empfehlung);
-    /// (b) unter 24 Stunden, auch Bahnhöfe; (c) keine Nacht, nur Flughäfen; (d) keine Nacht, auch Bahnhöfe.
-    enum FrageF8: String, CaseIterable, Sendable {
-        case a, b, c, d
-        var keineNacht: Bool { self == .c || self == .d }
-        var auchBahnhof: Bool { self == .b || self == .d }
-    }
-    /// F9: Durchreise auf dem Landweg: (a) zählt als besucht (Empfehlung); (b) zählt nicht, wenn ohne Nacht und an einem Ort.
+    /// F8 (neu), „ohne Übernachtung“ (U3): (a) vom ersten bis zum letzten Foto des Aufenthalts weniger als 24 Stunden
+    /// (Empfehlung); (b) alle Fotos des Aufenthalts an einem Ortsdatum.
+    enum FrageF8: String, CaseIterable, Sendable { case a, b }
+    /// F9 (neu), Durchreise auf dem Landweg (P4-R14): (a) zählt als besucht (Empfehlung); (b) erscheint wie ein Umstieg
+    /// schraffiert, ein Tipp zählt sie.
     enum FrageF9: String, CaseIterable, Sendable { case a, b }
     /// F10: Fotos aus dem Flugzeug: (a) zählen für die Tage nach der Ortszeit unter dem Flugzeug (Empfehlung); (b) nicht.
     enum FrageF10: String, CaseIterable, Sendable { case a, b }
+    /// F11 (neu), „zwischen zwei Flügen“ (U4): (a) beide Seiten des Aufenthalts sind Flug-Seiten (Empfehlung); (b) eine
+    /// Flug-Seite genügt.
+    enum FrageF11: String, CaseIterable, Sendable { case a, b }
 
-    struct Antworten: Sendable {
+    struct Antworten: Equatable, Sendable {
         var f1 = FrageF1.b
         var f2 = FrageF2.b
         var f3 = FrageF3.b
@@ -165,6 +179,7 @@ enum TravelReference {
         var f8 = FrageF8.a
         var f9 = FrageF9.a
         var f10 = FrageF10.a
+        var f11 = FrageF11.a
         /// MIN (Standard 3); F3 legt fest, wo er gilt.
         var min = 3
 
@@ -179,17 +194,25 @@ enum TravelReference {
             return kopie
         }
 
-        /// Alle Antworten, die Länder, Städte, Reisen, Film-Ende, Ordner und „Tage längste Reise“ ändern (alles außer F7).
+        /// Alle Antworten, die Länder, Städte, Reisen, Film-Ende, Ordner und „Tage längste Reise“ ändern (alles außer F7):
+        /// 2 · 3 · 3 · 2 · 3 · 3 · 2 · 2 · 2 · 2 = 5184.
         static func alleFuerKern(min: Int) -> [Antworten] {
-            var liste: [Antworten] = []
-            for f1 in FrageF1.allCases { for f2 in FrageF2.allCases { for f3 in FrageF3.allCases { for f4 in FrageF4.allCases {
-                for f5 in FrageF5.allCases { for f6 in FrageF6.allCases { for f8 in FrageF8.allCases { for f9 in FrageF9.allCases {
-                    for f10 in FrageF10.allCases {
-                        liste.append(Antworten(f1: f1, f2: f2, f3: f3, f4: f4, f5: f5, f6: f6, f8: f8, f9: f9, f10: f10, min: min))
-                    }
-                } } } }
-            } } } }
-            return liste
+            var liste = [Antworten(min: min)]
+            liste = jede(liste, \.f1)
+            liste = jede(liste, \.f2)
+            liste = jede(liste, \.f3)
+            liste = jede(liste, \.f4)
+            liste = jede(liste, \.f5)
+            liste = jede(liste, \.f6)
+            liste = jede(liste, \.f8)
+            liste = jede(liste, \.f9)
+            liste = jede(liste, \.f10)
+            return jede(liste, \.f11)
+        }
+
+        /// Jede Antwort der Liste mit jedem Buchstaben einer Frage.
+        static func jede<Frage: CaseIterable>(_ liste: [Antworten], _ pfad: WritableKeyPath<Antworten, Frage>) -> [Antworten] {
+            liste.flatMap { antworten in Frage.allCases.map { antworten.mit(pfad, $0) } }
         }
 
         /// Alle Antworten, die Tage und Schnitte ändern (F7, F10).
@@ -220,6 +243,8 @@ enum TravelReference {
         /// Heimatland-Codes unter den Fotos am Boden (für F6 c)
         var heimat: Set<String>
         var ordner: String?
+        /// Kontrolle zu P4-R5 (neu): Aufenthalte dieser Reise als Text
+        var aufenthalte: [String: String]
     }
 
     struct KernTeil: Sendable {
@@ -234,6 +259,9 @@ enum TravelReference {
         /// nil: ein bereistes Land fehlt in der Kontinent-Tabelle (ungemessen)
         var kontinente: Int?
         var tageLaengsteReise: Int?
+        /// zur Kontrolle (P4-R5-NEU.md Abschnitt 6, „aufenthalte“): je Reise und Aufenthalt Fotos, U1–U5, Nachbarn, d, Δt
+        /// und S1–S4 als Text (`UmstiegsLage.texte`, `Laenderregel.art`)
+        var aufenthalte: [String: String]
         /// je Reise: Länder am Film-Ende (P4-R13), Anzeige am Film-Ende (F6), Ordner (F4)
         var filmLaender: [String: [String]]
         var filmEnde: [String: String]

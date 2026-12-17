@@ -1,6 +1,7 @@
 import Foundation
 
-// A159 T1, Sollwert-Referenz `TravelReference` (nur wegen der Dateilänge aufgeteilt): die Länder-, Heimatland- und Städte-Regeln (Punkt 4).
+// A159 T1, Sollwert-Referenz `TravelReference` (nur wegen der Dateilänge aufgeteilt): die Länder-, Heimatland- und Städte-Regeln
+// (Punkt 4); P4-R5 „Reiner Umstieg“ nach P4-R5-NEU.md, die Aufenthalte dazu in `TravelReference+Umstieg.swift`.
 
 extension TravelReference {
     /// Länder-, Heimatland- und Städte-Regeln unter einer Antwort (P4-R3 bis R9, R11, R13, R14).
@@ -27,8 +28,7 @@ extension TravelReference {
 
         /// Das Zuhause, dessen Zeitraum das Ortsdatum enthält.
         func zuhause(am datum: Ortsdatum?) -> Zuhause? {
-            guard let datum else { return nil }
-            return vorbereitung.eingabe.zuhause.first { $0.von <= datum && ($0.bis.map { datum <= $0 } ?? true) }
+            geltendesZuhause(vorbereitung.eingabe.zuhause, am: datum)
         }
 
         /// P4-R4 mit F2; ohne bekanntes Zuhause kein Heimatland (A2).
@@ -50,39 +50,51 @@ extension TravelReference {
                 guard let land = code(foto.land) else { continue }
                 if imHeimatland(foto, land) { heimat.insert(land) } else { kandidaten[land, default: []].append(foto) }
             }
-            // P4-R5: Ein Tipp auf ein Umstiegsland zählt es doch; seine Fotos zählen dann wie gewöhnliche (A4).
-            let umstieg = Set(kandidaten.filter { !angetippt.contains($0.key) && reinerUmstieg($0.key, $0.value, boden) }.keys)
+            // P4-R5 (neu): Die Fotos der Aufenthalte eines reinen Umstiegs zählen nicht; schraffiert erscheint das Land, wenn es
+            // ohne die Regel besucht wäre (alle Fotos in C zusammen, C31). Ein Tipp zählt es doch, seine Fotos dann wie
+            // gewöhnliche (A4). Fotos in C ohne Koordinaten gehören zu keinem Aufenthalt und zählen immer.
+            let umstieg = umstiege(reise, Set(kandidaten.keys))
             let genug = Set(kandidaten.filter { $0.value.count >= antworten.minLand }.keys)
-            // P4-R7: Städte aus denselben Fotos (ohne Umstieg), Heimatland eingeschlossen, der Ort des Zuhauses nie.
+            let besucht = Set(kandidaten.filter { _, fotos in
+                fotos.filter { !umstieg.fotoIds.contains($0.id) }.count >= antworten.minLand
+            }.keys)
+            // P4-R7: Städte aus denselben Fotos (ohne reinen Umstieg), Heimatland eingeschlossen, der Ort des Zuhauses nie.
             var jeStadt: [String: Int] = [:]
-            for foto in boden {
+            for foto in boden where !umstieg.fotoIds.contains(foto.id) {
                 guard let ort = foto.ort, !ort.isEmpty else { continue }
-                if let land = code(foto.land), umstieg.contains(land) { continue }
                 if let damals = zuhause(am: vorbereitung.datum[foto.id]), damals.land == foto.land, damals.ort == ort { continue }
                 jeStadt["\(foto.land ?? foto.gebiet ?? "?")/\(ort)", default: 0] += 1
             }
             let staedte = Set(jeStadt.filter { $0.value >= antworten.minStadt }.keys)
-            let besucht = genug.subtracting(umstieg)
-            return ReiseLaender(besucht: besucht, waereBesucht: genug.intersection(umstieg), staedte: staedte, heimat: heimat,
-                                ordner: ordner(boden, besucht))
+            return ReiseLaender(besucht: besucht, waereBesucht: genug.intersection(umstieg.laender).subtracting(besucht),
+                                staedte: staedte, heimat: heimat, ordner: ordner(boden, besucht), aufenthalte: umstieg.texte)
         }
 
-        /// P4-R5 (A3, U1–U3, Zahlen nach F8) und F9 b: Ist `land` in dieser Reise ein reiner Umstieg?
-        func reinerUmstieg(_ land: String, _ imLand: [Foto], _ boden: [Foto]) -> Bool {
-            // U3: Die Reise hat außerdem Fotos am Boden außerhalb des Landes (sonst war es das Ziel).
-            let draussen = boden.contains { foto in code(foto.land).map { $0 != land } ?? (foto.gebiet != nil) }
-            // U1 (Teil): alle am selben Ort.
-            guard draussen, let ort = imLand.first?.ort, imLand.allSatisfy({ $0.ort == ort }) else { return false }
-            let ortsdaten = Set(imLand.map { vorbereitung.datum[$0.id] })
-            let ohneNacht = ortsdaten.count == 1 && !ortsdaten.contains(nil)
-            let zeiten = imLand.map(\.zeitUTC)
-            let spanne = (zeiten.max() ?? .distantPast).timeIntervalSince(zeiten.min() ?? .distantPast)
-            // U1: am Flughafen (F8 b, d: auch Bahnhof); U2: unter 24 Stunden (F8 a, b) oder keine Nacht (F8 c, d).
-            let amFlughafen = imLand.allSatisfy { $0.flughafen || (antworten.f8.auchBahnhof && $0.bahnhof) }
-            let kurz = antworten.f8.keineNacht ? ohneNacht : spanne < 24 * 3600
-            if amFlughafen && kurz { return true }
-            // F9 b: Durchreise auf dem Landweg zählt nicht, wenn ohne Nacht und nur an einem Ort.
-            return antworten.f9 == .b && ohneNacht
+        /// P4-R5 (neu) für die Länder `kandidaten` (nicht Heimatland) einer Reise: reine Umstiege (nicht angetippt), ihre
+        /// Fotos und die Kontrolltexte der Aufenthalte (`UmstiegsLage.texte`, dazu je Kandidat und Aufenthalt „….art“).
+        func umstiege(_ reise: Reise, _ kandidaten: Set<String>) -> Umstiege {
+            let lage = (antworten.f5 == .b ? vorbereitung.lageGebiet : vorbereitung.lage)[reise.id] ?? UmstiegsLage()
+            var ergebnis = Umstiege(texte: lage.texte)
+            for land in kandidaten {
+                guard let aufenthalte = lage.jeLand[land] else { continue }
+                // U5: Die Reise hat Bodenfotos außerhalb von C (sonst war C das Ziel).
+                let u5 = lage.bodenZahl > aufenthalte.reduce(0) { $0 + $1.fotoIds.count }
+                for (index, aufenthalt) in aufenthalte.enumerated() {
+                    ergebnis.texte["\(reise.id).\(land)#\(index + 1).art"] = aufenthalt.art(antworten, u5: u5)
+                }
+                guard !angetippt.contains(land), reinerUmstieg(aufenthalte, u5: u5) else { continue }
+                ergebnis.laender.insert(land)
+                ergebnis.fotoIds.formUnion(aufenthalte.flatMap(\.fotoIds))
+            }
+            return ergebnis
+        }
+
+        /// P4-R5 (neu): C ist in der Reise ein reiner Umstieg, wenn U5 gilt und jeder Aufenthalt in C ein Umstieg ist
+        /// (U1–U4; F9 b: oder eine Durchreise, P4-R14).
+        func reinerUmstieg(_ aufenthalte: [Aufenthalt], u5: Bool) -> Bool {
+            u5 && !aufenthalte.isEmpty && aufenthalte.allSatisfy { aufenthalt in
+                aufenthalt.istUmstieg(antworten) || (antworten.f9 == .b && aufenthalt.istDurchreise(antworten.f8))
+            }
         }
 
         /// F4: (a) Land mit den meisten Fotos am Boden, Heimatland eingeschlossen (Gleichstand: früheres erstes Foto, dann
@@ -112,5 +124,13 @@ extension TravelReference {
             case .c: return laender.heimat.isEmpty ? "keine Zahl" : "Heimatland " + laender.heimat.sorted().joined(separator: ",")
             }
         }
+    }
+
+    /// Reine Umstiege einer Reise unter einer Antwort (P4-R5 neu).
+    struct Umstiege {
+        var laender: Set<String> = []
+        /// Fotos ihrer Aufenthalte: zählen nicht für Länder und Städte (P4-R3, P4-R7)
+        var fotoIds: Set<String> = []
+        var texte: [String: String]
     }
 }

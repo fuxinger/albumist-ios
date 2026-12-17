@@ -11,7 +11,7 @@ extension TravelReference {
         return Ergebnis(kern: kern(vorbereitung, antworten), tage: tage(vorbereitung, antworten))
     }
 
-    /// Rechnet alle Antworten auf F1–F10 durch (mit festem `min`). Hängt ein Wert von der Antwort ab, ist er „ungemessen“.
+    /// Rechnet alle Antworten auf F1–F11 durch (mit festem `min`). Hängt ein Wert von der Antwort ab, ist er „ungemessen“.
     static func rechneAlle(_ eingabe: Eingabe, min: Int = 3) -> [String: String] {
         let vorbereitung = Vorbereitung(eingabe)
         var werte: [String: Set<String>] = [:]
@@ -44,7 +44,8 @@ extension TravelReference {
         return werte
     }
 
-    /// Antwort-unabhängig: Zone des Reiseziels (P17-R3), Zone und Ortsdatum je Foto einer Reise (P17-R1).
+    /// Antwort-unabhängig: Zone des Reiseziels (P17-R3), Zone und Ortsdatum je Foto einer Reise (P17-R1), die Aufenthalte je
+    /// Reise (P4-R5 neu).
     struct Vorbereitung {
         let eingabe: Eingabe
         let fotos: [String: Foto]
@@ -52,6 +53,9 @@ extension TravelReference {
         let zoneJeFoto: [String: String]
         let datum: [String: Ortsdatum]
         let kalender: [String: Calendar]
+        /// je Reise (P4-R5 neu); `lageGebiet` mit dem Staat jedes Gebiets (F5 b)
+        let lage: [String: UmstiegsLage]
+        let lageGebiet: [String: UmstiegsLage]
 
         init(_ eingabe: Eingabe, nachIPhoneZeit: Bool = false) {
             self.eingabe = eingabe
@@ -74,11 +78,19 @@ extension TravelReference {
                 if kalender[zone] == nil { kalender[zone] = TravelReference.kalender(zone) }
                 if let foto = fotos[id], let kal = kalender[zone] { datum[id] = ortsdatum(foto.zeitUTC, kal) }
             }
+            var lage: [String: UmstiegsLage] = [:], lageGebiet: [String: UmstiegsLage] = [:]
+            for reise in eingabe.reisen {
+                lage[reise.id] = UmstiegsLage(reise, fotos: fotos, datum: datum, zuhause: eingabe.zuhause, karte: [:])
+                lageGebiet[reise.id] = UmstiegsLage(reise, fotos: fotos, datum: datum, zuhause: eingabe.zuhause,
+                                                    karte: eingabe.tabellen.gebietZuStaat)
+            }
             self.fotos = fotos
             self.reiseZone = reiseZone
             self.zoneJeFoto = zoneJeFoto
             self.datum = datum
             self.kalender = kalender
+            self.lage = lage
+            self.lageGebiet = lageGebiet
         }
 
         /// P17-R3: häufigste Zone unter den Fotos der Reise mit Zone; Gleichstand: Zone des zeitlich ersten (A6).
@@ -127,17 +139,20 @@ extension TravelReference {
         let kontinentZahl: Int? = kontinente.contains(nil) ? nil : Set(kontinente.compactMap { $0 }).count
         let laengste = laengsteReise(vorbereitung, zaehlend, antworten.f10, &ungemessen)
         var filmLaender: [String: [String]] = [:], filmEnde: [String: String] = [:], ordner: [String: String] = [:]
+        var aufenthalte: [String: String] = [:]
         for reise in eingabe.reisen {
             guard let laender = jeReise[reise.id] else { continue }
             filmLaender[reise.id] = laender.besucht.sorted()
             filmEnde[reise.id] = regel.filmEnde(laender)
             ordner[reise.id] = laender.ordner ?? keinWert
+            aufenthalte.merge(laender.aufenthalte) { erster, _ in erster }
         }
         return KernTeil(
             bereisteLaender: bereist.sorted(), umstiegsLaender: waere.subtracting(bereist).sorted(),
             heimatlandDatenseite: jetzigesZuhause(eingabe.zuhause)?.land, reisenZahl: zaehlend.count, reisenJeLand: jeLand,
             staedte: staedte.sorted(), unterwegsSeit: seit, anteil: anteil, kontinente: kontinentZahl,
-            tageLaengsteReise: laengste, filmLaender: filmLaender, filmEnde: filmEnde, ordnerLand: ordner, ungemessen: ungemessen)
+            tageLaengsteReise: laengste, aufenthalte: aufenthalte, filmLaender: filmLaender, filmEnde: filmEnde, ordnerLand: ordner,
+            ungemessen: ungemessen)
     }
 
     /// P4-R10: Jahr (Ortsdatum) des frühesten Reisefotos einer zählenden Reise, nie ein Foto von zu Hause.

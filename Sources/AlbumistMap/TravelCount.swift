@@ -14,7 +14,8 @@ import AlbumistCore
 ///   home those near it (`Homes.isFromToday`).
 /// - A country is visited on a trip with `Rules.minimumPhotos` of its photos on the ground (none taken in flight,
 ///   `FlightJudgement`), unless it is the home country (today's, or the one of the home the user had then, T1-F2 b) or
-///   the trip only changed planes there (`TripReading.isTransfer`: every stay there at one airport for less than a day):
+///   the trip only changed planes there (`TripReading.isTransfer`: every stay there at one airport for less than a day,
+///   between two flights):
 ///   such a country is hatched, and a tap counts it (`countedTransfers`). The visited countries
 ///   are those of the trips, together.
 /// - A town counts with as many photos on one trip, from the same photos (in the home country too); a disputed area is
@@ -27,12 +28,35 @@ public struct TravelCount: Sendable, Equatable {
     public struct Rules: Sendable, Equatable {
         /// T1-F3 b: the photos on one trip a country and a town need.
         public var minimumPhotos = 3
-        /// T1-F8: at one airport for less than this, a country is a change of planes.
+        /// T1-F8 a (P4-R5 U3, „ohne Übernachtung“): a stay at an airport shorter than this can be a change of planes.
         public var transferSeconds: TimeInterval = 24 * 3_600
-        /// How near an airport a photo is taken there (`Airports.radiusMeters`).
+        /// How near an airport a photo is taken there (`Airports.radiusMeters`; P4-R5 U1).
         public var airportMeters = Airports.radiusMeters
+        /// P4-R5 U2 (A15; DEC Z167, E30-50: „an denselben Ort (5 km)“): no two photos of a change of planes farther apart.
+        public var onePlaceMeters = 5_000.0
+        /// P4-R5 S2 (A11; DEC Z67: „über Land 250 km/h“): the fastest way by land. Quicker than that between a stay and the
+        /// photo next to it, the way was flown.
+        public var landMetersPerSecond = 250_000.0 / 3_600
+        /// P4-R5 S3 (A12; DEC Z67: „Flugzeug 900 km/h plus 30 Minuten, über Land 250 km/h“): from this far from home on, a
+        /// flight is quicker than the fastest way by land (2250/13 km), so the way from or to home was flown.
+        public var homeFlightMeters = 2_250_000.0 / 13
+        /// P4-R5 S4 (A13; DEC Z67 „über 300 km“): farther than this from the photo next to a stay, the way was flown, even
+        /// with a night between them.
+        public var flightMeters = 300_000.0
+        /// T1-F11 (P4-R5 U4, „zwischen zwei Flügen“): both ways to and from a change of planes were flown (a: the reading
+        /// of Fuchs' „reines Umsteigen“, E30-92 note of 17.12.2026); false: one is enough (b).
+        public var flightOnBothSides = true
+        /// Where the airports are: those of `Airports` when nil. Tests that say of each photo whether it was taken at an
+        /// airport (the reference's „Flughafen ja“) give the places of those photos.
+        public var airports: [GeoCoordinate]?
 
         public init() {}
+
+        /// Whether a photo at `coordinate` was taken at an airport (P4-R5 U1): within `airportMeters` of one.
+        func isAtAirport(_ coordinate: GeoCoordinate) -> Bool {
+            guard let airports else { return Airports.airport(at: coordinate, within: airportMeters) != nil }
+            return airports.contains { GeoMath.distance(coordinate, $0) <= airportMeters }
+        }
     }
 
     /// A town: its country's code (or "disputed-<id>" in a disputed area) and its name.

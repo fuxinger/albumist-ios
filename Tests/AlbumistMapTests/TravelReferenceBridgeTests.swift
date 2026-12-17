@@ -5,14 +5,17 @@ import Testing
 import AlbumistTestSupport
 
 /// A159 point 4: the one count (`TravelCount`) against the Test strand's reference (`TravelReference`, made from Fuchs'
-/// rules alone, without the app's code; E30-51, no gate): each case of REGEL.md section 4 put into the app's inputs (the
-/// photos with their place and a spot on the map, the trips, the home), counted, and compared key by key
-/// (`TravelReference.flachKern`) with the reference for the recommended answers (`Antworten.empfehlung`). Left out: keys
-/// that hang on an open question („ungemessen“), the film's end text and the folder (unchanged, F4 a), the days of a
-/// trip (point 17, `TravelReference.flachTage`).
+/// rules alone, without the app's code; E30-51, no gate): each case of REGEL.md section 4 and P4-R5-NEU.md section 5 put
+/// into the app's inputs (the photos with their place and their spot on the map, the trips, the home), counted, and
+/// compared key by key (`TravelReference.flachKern`) with the reference for the recommended answers
+/// (`Antworten.empfehlung`), and once more with T1-F11 b (`Rules.flightOnBothSides`). Left out: keys that hang on an open
+/// question („ungemessen“), the film's end text and the folder (unchanged, F4 a), the days of a trip (point 17,
+/// `TravelReference.flachTage`). „Am Flughafen“ is the reference's word for each photo: the app judges it by the airports
+/// it is given (`Rules.airports`), here the spots of those photos, and the cases are checked to need no other.
 @Suite("One count against the reference (A159 point 4)")
 struct TravelReferenceBridgeTests {
-    /// Where the towns of the cases are (rounded, from public maps), and Doha's airport for photos taken there.
+    /// Where the towns of the cases without a spot of their own are (rounded, from public maps), and Doha's airport for
+    /// photos taken there.
     static let spots: [String: GeoCoordinate] = [
         "DE/München": at(48.137, 11.575), "DE/Berlin": at(52.520, 13.405), "DE/Hamburg": at(53.551, 9.993),
         "DE/Herrsching": at(47.999, 11.171), "DE/Rosenheim": at(47.856, 12.128), "PT/Lissabon": at(38.722, -9.139),
@@ -37,15 +40,17 @@ struct TravelReferenceBridgeTests {
     /// (none without a place), photos from a plane high up, the photos of a trip with its id; the trips in „Deine
     /// Reisen“ that were not answered „Nein“ nor marked „Keine Reise“ are the ones Albumist suggests (T1-F1); the
     /// homes the user set with their dates.
-    static func input(_ eingabe: TravelReference.Eingabe) throws -> TravelCountInput {
+    static func input(_ eingabe: TravelReference.Eingabe, flightOnBothSides: Bool = true) throws -> TravelCountInput {
         var tripOf: [String: AlbumistID] = [:]
         for reise in eingabe.reisen { for id in reise.fotoIds { tripOf[id] = AlbumistID(reise.id) } }
         var facts: [AssetFacts] = []
         var altitudes: [AssetID: Double] = [:]
+        var airportSpots: [GeoCoordinate] = []
         for foto in eingabe.fotos {
             let key = "\(foto.land ?? foto.gebiet ?? "?")/\(foto.ort ?? "?")"
-            let spot = foto.flughafen ? airports[key] : spots[key]
+            let spot = foto.punkt.map { at($0.breite, $0.laenge) } ?? (foto.flughafen ? airports[key] : spots[key])
             if foto.hatOrt { try #require(spot != nil, "no spot for \(key)") }
+            if foto.flughafen, let spot { airportSpots.append(spot) }
             let place = foto.hatOrt
                 ? PlaceComponents(isoCountryCode: foto.land, country: foto.land ?? foto.gebiet, locality: foto.ort,
                                   timeZoneIdentifier: foto.zone, disputedArea: foto.land == nil ? foto.gebiet : nil)
@@ -62,17 +67,24 @@ struct TravelReferenceBridgeTests {
             MapFixture.trip(AlbumistID(reise.id), facts.filter { tripOf[$0.id.rawValue] == AlbumistID(reise.id) })
         }
         let suggested = Set(eingabe.reisen.filter { $0.inDeineReisen && $0.warstDuDabei != .nein && !$0.keineReise }.map { AlbumistID($0.id) })
+        var rules = TravelCount.Rules()
+        rules.airports = airportSpots
+        rules.flightOnBothSides = flightOnBothSides
+        for (foto, fact) in zip(eingabe.fotos, facts) where !foto.imFlugzeug {
+            guard let spot = fact.asset.location else { continue }
+            try #require(rules.isAtAirport(spot) == foto.flughafen, "\(foto.id): „am Flughafen“ \(foto.flughafen) needs other spots")
+        }
         return TravelCountInput(facts: facts, trips: trips, countedTrips: suggested, homeSettings: try homeSettings(eingabe.zuhause),
                                 countedTransfers: eingabe.angetippteUmstiege, altitudes: altitudes,
-                                deviceTimeZone: TimeZone(identifier: eingabe.iPhoneZone) ?? .current, now: now)
+                                deviceTimeZone: TimeZone(identifier: eingabe.iPhoneZone) ?? .current, now: now, rules: rules)
     }
 
-    /// The homes as the user set them under „Dein Zuhause“: the one without an end today's, from its first day, the
-    /// others former homes.
+    /// The homes as the user set them under „Dein Zuhause“, where the reference has them: the one without an end today's,
+    /// from its first day, the others former homes. None: the user said nothing and Albumist found no home (A2).
     static func homeSettings(_ homes: [TravelReference.Zuhause]) throws -> HomeSettings {
+        guard !homes.isEmpty else { return HomeSettings() }
         func place(_ home: TravelReference.Zuhause) throws -> HomePlace {
-            let spot = try #require(spots["\(home.land)/\(home.ort)"], "no spot for the home \(home.ort)")
-            return HomePlace(id: AlbumistID("home-\(home.ort)"), center: spot,
+            HomePlace(id: AlbumistID("home-\(home.ort)-\(home.breite)"), center: at(home.breite, home.laenge),
                              components: PlaceComponents(isoCountryCode: home.land, country: home.land, locality: home.ort,
                                                          timeZoneIdentifier: home.zone))
         }
@@ -121,18 +133,20 @@ struct TravelReferenceBridgeTests {
         }
     }
 
-    @Test(arguments: TravelReference.faelle.map(\.name))
-    func theCountIsTheReferences(_ name: String) throws {
+    @Test(arguments: TravelReference.faelle.map(\.name), [TravelReference.FrageF11.a, .b])
+    func theCountIsTheReferences(_ name: String, f11: TravelReference.FrageF11) throws {
         let fall = try #require(TravelReference.faelle.first { $0.name == name })
         let checks = [TravelReference.Pruefung(name: "Fall", soll: [:])] + fall.pruefungen.filter { $0.eingabe != nil }
+        var antworten = TravelReference.Antworten.empfehlung
+        antworten.f11 = f11
         for check in checks {
             let eingabe = check.eingabe ?? fall.eingabe
-            let reference = TravelReference.flachKern(TravelReference.rechne(eingabe, .empfehlung).kern)
-            let app = Self.keys(TravelCount.make(try Self.input(eingabe)))
+            let reference = TravelReference.flachKern(TravelReference.rechne(eingabe, antworten).kern)
+            let app = Self.keys(TravelCount.make(try Self.input(eingabe, flightOnBothSides: f11 == .a)))
             let compared = Self.compared(reference, app: app)
             #expect(compared.count >= 8, "\(name), \(check.name): only \(compared.keys.sorted()) compared")
             for (key, value) in compared.sorted(by: { $0.key < $1.key }) {
-                #expect(app[key] == value, "\(name), \(check.name), \(key): app \(app[key] ?? "–"), reference \(value)")
+                #expect(app[key] == value, "\(name), F11 \(f11), \(check.name), \(key): app \(app[key] ?? "–"), reference \(value)")
             }
         }
     }

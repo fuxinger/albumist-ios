@@ -6,8 +6,8 @@ import AlbumistTestSupport
 
 /// A159 point 4: the one count of trips, countries and towns (`TravelCount`) where it goes beyond the reference's cases
 /// (`TravelReferenceBridgeTests`): only the trips Albumist suggests count, the atlas of a year, the same count for the
-/// same photos in any order and with photos twice, the map shows the count the app gave it, and a short stop next to an
-/// airport is hatched as a change of planes (rule P4-R5), until a tap counts it.
+/// same photos in any order and with photos twice, the map shows the count the app gave it, and a change of planes is
+/// hatched (rule P4-R5), until a tap counts it.
 @Suite("One count of trips, countries and towns")
 struct TravelCountTests {
     typealias Places = MapFixture.Places
@@ -91,15 +91,16 @@ struct TravelCountTests {
         #expect(MapSummary.build(own).countries.map(\.code) == ["PT", "IT"])
     }
 
-    /// Rule P4-R5 (U1 to U3): a day trip by land from Andalusia to Gibraltar, its photos all next to Gibraltar's airport
-    /// and within hours, is hatched like a change of planes; a tap counts it (`countedTransfers`), with its town.
-    @Test func aShortStopNextToAnAirportIsHatchedUntilTapped() throws {
-        let gibraltar = MapFixture.at(36.1408, -5.3536)
-        try #require(Airports.airport(at: gibraltar) != nil, "Gibraltar's airport is not in the table")
-        let id = AlbumistID("andalusia")
-        var photos = MapFixture.burst("malaga-1", count: 8, at: MapFixture.at(36.7213, -4.4214), day: "2024-04-02", country: "ES", town: "Málaga")
-        photos += MapFixture.burst("gib", count: 6, at: gibraltar, day: "2024-04-03", hour: 11, minutes: 20, country: "GI", town: "Gibraltar")
-        photos += MapFixture.burst("malaga-2", count: 8, at: MapFixture.at(36.5101, -4.8825), day: "2024-04-04", country: "ES", town: "Marbella")
+    /// Rule P4-R5: three photos at Doha's airport within an hour on the way from home to Bangkok, flown to and from (home
+    /// is 4,300 km away, Bangkok 5,250 km), are a change of planes: Qatar is hatched, and a tap counts it
+    /// (`countedTransfers`), with its town.
+    @Test func aChangeOfPlanesIsHatchedUntilTapped() throws {
+        let doha = MapFixture.at(25.2731, 51.6081), bangkok = MapFixture.at(13.7563, 100.5018)
+        try #require(Airports.airport(at: doha) != nil, "Doha's airport is not in the table")
+        let id = AlbumistID("bangkok")
+        var photos = MapFixture.burst("doh", count: 3, at: doha, day: "2024-02-10", hour: 18, minutes: 30, country: "QA", town: "Doha")
+        photos += MapFixture.burst("bkk-1", count: 8, at: bangkok, day: "2024-02-12", country: "TH", town: "Bangkok")
+        photos += MapFixture.burst("bkk-2", count: 8, at: bangkok, day: "2024-02-18", country: "TH", town: "Bangkok")
         let members = MapFixture.members(photos, of: id)
         func count(tapped: Set<String>) -> TravelCount {
             TravelCount.make(TravelCountInput(facts: Self.everyday + members, trips: [MapFixture.trip(id, members)], detectedHome: Self.home,
@@ -107,10 +108,10 @@ struct TravelCountTests {
                                               now: MapFixture.date("2024-12-31")))
         }
         let hatched = count(tapped: [])
-        #expect(hatched.countryCodes == ["ES"] && hatched.transferCountries == ["GI"])
-        #expect(hatched.towns.map(\.name).sorted() == ["Marbella", "Málaga"])
-        let tapped = count(tapped: ["GI"])
-        #expect(tapped.countryCodes == ["ES", "GI"] && tapped.transferCountries.isEmpty)
-        #expect(tapped.towns.map(\.name).sorted() == ["Gibraltar", "Marbella", "Málaga"])
+        #expect(hatched.countryCodes == ["TH"] && hatched.transferCountries == ["QA"])
+        #expect(hatched.towns.map(\.name) == ["Bangkok"])
+        let tapped = count(tapped: ["QA"])
+        #expect(tapped.countryCodes == ["QA", "TH"] && tapped.transferCountries.isEmpty)
+        #expect(tapped.towns.map(\.name).sorted() == ["Bangkok", "Doha"])
     }
 }

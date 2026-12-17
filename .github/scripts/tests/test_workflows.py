@@ -940,7 +940,7 @@ class HangLimitTests(unittest.TestCase):
         steps = job_steps(text, "linux")
         names = [name for name, _, _ in steps]
         runs = dict((name, run) for name, _, run in steps)
-        build, tests = "Build the core and its tests with Thread Sanitizer", "Core tests with Thread Sanitizer"
+        build, tests = "Build the core and its tests with Thread Sanitizer", "Tests with Thread Sanitizer"
         self.assertIn("swift build --build-tests --sanitize=thread", runs[build])
         self.assertLess(names.index(build), names.index(tests))
         self.assertIn("swift test --sanitize=thread --skip-build --parallel", runs[tests])
@@ -983,7 +983,7 @@ class HangLimitTests(unittest.TestCase):
         core = next(part for part in parts if part["part"] == "core")
         self.assertEqual((core["log"], core["artifact"], core["kurzbefund"]), ("tsan-core.log", "tsan-core-log", "tsan-linux"))
         steps = {step.get("name"): step for step in job["steps"]}
-        tests = steps["Core tests with Thread Sanitizer"]
+        tests = steps["Tests with Thread Sanitizer"]
         self.assertEqual(tests["env"], {"SELECT": "${{ matrix.select }}", "LOG": "${{ matrix.log }}"})
         self.assertIn('--log "$LOG" --', tests["run"])
         self.assertIn("swift test --sanitize=thread --skip-build --parallel $SELECT\n", tests["run"])

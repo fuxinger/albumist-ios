@@ -187,6 +187,8 @@ struct StartSections<Ring: View>: View {
                 .padding(.horizontal, Theme.Spacing.l)
         case .hero(let hero):
             heroCard(hero, proposal: proposals[hero.trip])
+            // Draft of A159 point 3 (E30-90): only in the draft's pictures.
+            PlacesQuestionDraftSlot()
         case .shelf(let shelf):
             self.shelf(shelf, page: page, proposals: proposals)
         case .suggestions:

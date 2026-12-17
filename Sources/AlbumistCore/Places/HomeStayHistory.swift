@@ -175,28 +175,28 @@ struct HomeStayHistory {
         while let (lo, hi) = ranges.popLast() {
             guard lo <= hi else { continue }
             // The stretch leading the most: it starts and ends in a month with photos only there.
-            var prefix = 0, minimum: (sum: Int, at: Int)?, best: (lead: Int, from: Int, to: Int)?
+            var prefix = 0, minimum: (sum: Int, at: Int)?, best: (lead: Int, months: ClosedRange<Int>)?
             for m in lo...hi {
                 if score[m] == 1, minimum.map({ prefix < $0.sum }) ?? true { minimum = (prefix, m) }
                 prefix += score[m]
                 if score[m] == 1, let minimum, best.map({ prefix - minimum.sum >= $0.lead }) ?? true {
-                    best = (prefix - minimum.sum, minimum.at, m)
+                    best = (prefix - minimum.sum, minimum.at...m)
                 }
             }
             guard let best, best.lead >= residenceLead else { continue }
-            var from = best.from, sum = best.lead
-            for m in stride(from: best.from - 1, through: lo, by: -1) {
+            var from = best.months.lowerBound, sum = best.lead
+            for m in stride(from: best.months.lowerBound - 1, through: lo, by: -1) {
                 sum += score[m]
                 if score[m] == 1, sum >= residenceLead { from = m }
             }
             let firstDay = there.first { $0.month == firstMonth + from }?.index ?? 0
-            let lastDay = there.last { $0.month == firstMonth + best.to }?.index ?? 0
+            let lastDay = there.last { $0.month == firstMonth + best.months.upperBound }?.index ?? 0
             if lastDay - firstDay > year {
                 result = max(result ?? lastDay, lastDay)
             } else {
-                ranges.append((lo, best.from - 1))
+                ranges.append((lo, best.months.lowerBound - 1))
             }
-            ranges.append((best.to + 1, hi))
+            ranges.append((best.months.upperBound + 1, hi))
         }
         return result
     }

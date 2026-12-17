@@ -75,20 +75,30 @@ struct TripPhotoFreeDaysTests {
     /// makes two trips, however soon after it the first photo at the second place comes, where only the days keep the
     /// places together (more than 72 hours). B with a photo at home on the second day without one, nine hours before
     /// the second place (on the morning of leaving), and D six hours before it (Fable review of Z290, S1: one trip).
+    /// Also soon after the first place (the flight from 1,500 km takes 2.2 hours), after a photo the user cannot have
+    /// taken, and just over 72 hours (Fable review of Z290 round 2, K3).
     @Test(arguments: [
-        ("2025-01-01 00:04", "2025-01-04 23:00", "2025-01-03 12:00"),
-        ("2025-01-01 00:04", "2025-01-04 23:00", "2025-01-04 14:00"),
-        ("2025-01-01 23:04", "2025-01-05 23:00", "2025-01-05 17:00"),
+        ("2025-01-01 00:04", "2025-01-04 23:00", ["2025-01-03 12:00"]),
+        ("2025-01-01 00:04", "2025-01-04 23:00", ["2025-01-04 14:00"]),
+        ("2025-01-01 23:04", "2025-01-05 23:00", ["2025-01-05 17:00"]),
+        ("2025-01-01 00:04", "2025-01-04 23:00", ["2025-01-01 03:00"]),                       // 2.9 hours after the first place
+        ("2025-01-01 00:04", "2025-01-04 23:00", ["2025-01-01 01:00", "2025-01-02 12:00"]),   // first one too soon to be theirs
+        ("2025-01-01 23:04", "2025-01-04 23:10", ["2025-01-04 18:10"]),                       // 72 h 6 min, at home 5 h before
     ])
-    func aPhotoAtHomeBetweenStillMakesTwoTrips(last: String, next: String, atHome: String) {
-        let world = Self.library(last: last, next: next, atHome: [atHome])
+    func aPhotoAtHomeBetweenStillMakesTwoTrips(last: String, next: String, atHome: [String]) {
+        let world = Self.library(last: last, next: next, atHome: atHome)
         #expect(Self.trips(world.assets, touching: world.first + world.second) == [Set(world.first), Set(world.second)])
     }
 
     /// A photo at home three hours before the second place, 2,900 km from home, is none the user can have taken: the
-    /// flight takes 3.7 hours (`minimumTravelTime`). It is someone else's, and the trip goes on.
-    @Test func aPhotoAtHomeTheUserCannotHaveTakenSplitsNothing() {
-        let world = Self.library(last: "2025-01-01 23:04", next: "2025-01-05 23:00", atHome: ["2025-01-05 20:00"])
+    /// flight takes 3.7 hours (`minimumTravelTime`); nor is one an hour after the first place, 1,500 km from home (2.2
+    /// hours). It is someone else's, and the trip goes on.
+    @Test(arguments: [
+        ("2025-01-01 23:04", "2025-01-05 23:00", "2025-01-05 20:00"),
+        ("2025-01-01 00:04", "2025-01-04 23:00", "2025-01-01 01:00"),
+    ])
+    func aPhotoAtHomeTheUserCannotHaveTakenSplitsNothing(last: String, next: String, atHome: String) {
+        let world = Self.library(last: last, next: next, atHome: [atHome])
         #expect(Self.trips(world.assets, touching: world.first + world.second) == [Set(world.first + world.second)])
     }
 
@@ -132,30 +142,67 @@ struct TripPhotoFreeDaysTests {
     }
 
     /// Weeks at work 200 km from home stay a trip each when the week's last photo is 35 km from the workplace, and
-    /// when the workplace changes every week between two towns 100 km apart: days count only between places far
-    /// apart, here 72 hours split (Fable review of Z290, M2: one trip of nine weeks).
-    @Test func weeksAtWorkNearbyStayTripsOfTheirOwn() {
+    /// when the workplace changes every week between two towns 100 or 160 km apart: days count only between places far
+    /// from home and far apart, here 72 hours split (Fable review of Z290, M2, and round 2, M5: one trip of nine weeks).
+    @Test(arguments: [10.95, 11.6])
+    func weeksAtWorkNearbyStayTripsOfTheirOwn(otherLongitude: Double) {
         let work = GeoCoordinate(latitude: 21.8, longitude: 10), nearby = GeoCoordinate(latitude: 21.8, longitude: 10.34)
-        let other = GeoCoordinate(latitude: 21.8, longitude: 10.95)
+        let other = GeoCoordinate(latitude: 21.8, longitude: otherLongitude)
         let sideways = Self.weeks(place: { _ in work }, lastOfTheWeek: { _ in nearby })
         #expect(TripDetector(calendar: Fixture.calendar).detect(in: sideways.assets).map { Set($0.geotaggedAssetIDs) } == sideways.weeks)
         let alternating = Self.weeks(place: { $0.isMultiple(of: 2) ? work : other }, lastOfTheWeek: { $0.isMultiple(of: 2) ? work : other })
         #expect(TripDetector(calendar: Fixture.calendar).detect(in: alternating.assets).map { Set($0.geotaggedAssetIDs) } == alternating.weeks)
     }
 
-    /// Two places 250 km from home, the last photo at the one on Thursday evening, the next at the other on Monday
-    /// morning (Friday to Sunday without a photo, 87 hours): from 150 km apart (`farApartMeters`) the days keep them one
-    /// trip, below it the 72 hours split them.
-    @Test(arguments: [(140_000.0, false), (149_000.0, false), (151_000.0, true), (160_000.0, true)])
-    func daysCountBetweenPlacesFrom150KilometresApart(apart: Double, oneTrip: Bool) {
-        let a = GeoCoordinate(latitude: 22.25, longitude: 10)
-        let b = GeoCoordinate(latitude: 22.25, longitude: 10 + apart / (GeoMath.metersPerDegreeLatitude * cos(22.25 * .pi / 180)))
+    /// Long weekends 160 km from home, one in the north and the next in the east (226 km apart), with Monday to
+    /// Wednesday at home without a photo between them: six trips. Only places farther from home than `farAwayMeters`
+    /// count the days (Fable review of Z290 round 2, M5: one trip of six weekends).
+    @Test func longWeekendsNearerHomeStayTripsOfTheirOwn() {
+        let north = GeoCoordinate(latitude: 21.44, longitude: 10), east = GeoCoordinate(latitude: 20, longitude: 11.53)
+        var lib = LibraryBuilder()
+        _ = lib.daily(from: "2024-10-01", to: "2025-03-31", at: Self.home, perDay: 1, skipping: [("2025-01-02", "2025-02-08")])
+        var weekends: [Set<AssetID>] = []
+        for weekend in 0..<6 {
+            let friday = Fixture.date("2025-01-03 09:00").addingTimeInterval(Double(weekend) * 6 * 86_400)
+            let place = weekend.isMultiple(of: 2) ? north : east
+            weekends.append(Set((0..<12).map { lib.photo(at: friday.addingTimeInterval(Double($0 / 4) * 86_400 + Double($0 % 4) * 7_200), place) }))
+        }
+        #expect(GeoMath.distance(north, east) > 220_000)
+        #expect(TripDetector(calendar: Fixture.calendar).detect(in: lib.assets).map { Set($0.geotaggedAssetIDs) } == weekends)
+    }
+
+    /// A photo 160 km from home on the way between two places far away, then three days without a photo: two trips, as
+    /// before E30-69. The stop is no place far away, so the hours count from it (Fable review of Z290 round 2, K6: one
+    /// trip with the stop).
+    @Test(arguments: [("2025-01-11 12:00", "2025-01-15"), ("2025-01-14 12:00", "2025-01-18")])
+    func aStopNearerHomeKeepsTwoPlacesFarAwayApart(stop: String, secondFrom: String) {
+        var lib = LibraryBuilder()
+        _ = lib.daily(from: "2024-10-01", to: "2025-03-31", at: Self.home, perDay: 1, skipping: [("2025-01-07", "2025-01-25")])
+        let first = lib.daily(from: "2025-01-08", to: "2025-01-10", at: Self.first, perDay: 4, hour: 10)
+        let halt = lib.photo(at: Fixture.date(stop), GeoCoordinate(latitude: 21.44, longitude: 10))
+        let second = Set(lib.daily(from: secondFrom, to: "2025-01-22", at: Self.second, perDay: 4, hour: 10))
+        let trips = Self.trips(lib.assets, touching: first + Array(second) + [halt])
+        #expect(trips.contains(second))
+        #expect(!trips.contains { !$0.isDisjoint(with: first) && !$0.isDisjoint(with: second) })
+    }
+
+    /// Two places 550 km from home, the last photo at the one on Thursday evening, the next at the other on Tuesday
+    /// morning (Friday to Monday without a photo, 111 hours): below 150 km apart (`farApartMeters`) they are one stay far
+    /// away (`maxGapFarAway`, 7 days), from 150 km apart the days count, and four split them; three (Friday to Sunday)
+    /// do not.
+    @Test(arguments: [
+        (140_000.0, "2025-01-14 09:00", true), (149_000.0, "2025-01-14 09:00", true), (151_000.0, "2025-01-14 09:00", false),
+        (160_000.0, "2025-01-14 09:00", false), (151_000.0, "2025-01-13 09:00", true),
+    ])
+    func daysCountBetweenPlacesFrom150KilometresApart(apart: Double, next: String, oneTrip: Bool) {
+        let a = GeoCoordinate(latitude: 25, longitude: 10)
+        let b = GeoCoordinate(latitude: 25, longitude: 10 + apart / (GeoMath.metersPerDegreeLatitude * cos(25 * .pi / 180)))
         var lib = LibraryBuilder()
         _ = lib.daily(from: "2024-10-01", to: "2025-02-28", at: Self.home, perDay: 1, skipping: [("2025-01-06", "2025-01-20")])
         var first = lib.daily(from: "2025-01-06", to: "2025-01-08", at: a, perDay: 4, hour: 9)
         first.append(lib.photo(at: Fixture.date("2025-01-09 18:00"), a, jitterMeters: 0))
-        let second = [lib.photo(at: Fixture.date("2025-01-13 09:00"), b, jitterMeters: 0)]
-            + lib.daily(from: "2025-01-14", to: "2025-01-16", at: b, perDay: 4, hour: 9)
+        let second = [lib.photo(at: Fixture.date(next), b, jitterMeters: 0)]
+            + lib.daily(from: "2025-01-15", to: "2025-01-17", at: b, perDay: 4, hour: 9)
         #expect(GeoMath.distance(a, b) > apart - 1_000 && GeoMath.distance(a, b) < apart + 1_000)
         #expect(Self.trips(lib.assets, touching: first + second) == (oneTrip ? [Set(first + second)] : [Set(first), Set(second)]))
     }

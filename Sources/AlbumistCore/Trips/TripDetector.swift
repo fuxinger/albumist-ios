@@ -44,12 +44,14 @@ public struct TripDetector: Sendable {
     public struct Configuration: Sendable, Hashable, Codable {
         /// Photos closer than this to the habitual area count as "at home".
         public var homeRadiusMeters: Double = 30_000
-        /// Split when there are no away-photos for longer than this. Between two places far apart (`farApartMeters`)
-        /// it counts in whole calendar days without a photo, not in hours (`maxPhotoFreeDays`): two places far apart
-        /// stay one trip „solange höchstens drei Tage ohne Foto dazwischen liegen und nichts zeigt, dass man zu Hause
-        /// war“ (Fuchs 16.12.2026, E30-69 (2)); 72 hours split two days without a photo when the last photo before them
-        /// was taken early in the morning (Z290). Nearer places keep the hours: weeks at work 200 km from home, the
-        /// last photo of each week 35 km from the workplace, stay a trip each (Fable review of Z290, M2).
+        /// Split when there are no away-photos for longer than this. Between two places far from home
+        /// (`farAwayMeters`) and far apart (`farApartMeters`) it counts in whole calendar days without a photo, not in
+        /// hours (`maxPhotoFreeDays`): „zwei weit entfernte Ziele“ stay one trip „solange höchstens drei Tage ohne Foto
+        /// dazwischen liegen und nichts zeigt, dass man zu Hause war“ (Fuchs 16.12.2026, E30-69 (2)); 72 hours split two
+        /// days without a photo when the last photo before them was taken early in the morning (Z290). Places nearer to
+        /// home or to each other keep the hours: weeks at work 200 km from home stay a trip each when the last photo of
+        /// a week is 35 km from the workplace, and so do long weekends 160 km from home with three days at home without
+        /// a photo between them (Fable review of Z290, M2, and round 2, M5).
         public var maxGap: TimeInterval = 3 * 86_400
         /// `maxGap` in whole days (settings of earlier builds store it in seconds); a value no day count can reach
         /// never splits by days, and nothing below 0.
@@ -57,8 +59,9 @@ public struct TripDetector: Sendable {
             guard maxGap.isFinite else { return maxGap > 0 ? .max : 0 }
             return Int(min(max(maxGap / 86_400, 0), Double(Int32.max)).rounded(.down))
         }
-        /// Two places at least this far apart count the pause between them in days (`maxGap`): „zwei weit entfernte
-        /// Ziele“ (E30-69 (2)), as far apart as two places of one stay far away may be at most (`maxGapFarAway`).
+        /// Two places far from home (`farAwayMeters`) at least this far apart count the pause between them in days
+        /// (`maxGap`): „zwei weit entfernte Ziele“ (E30-69 (2)), as far apart as two places of one stay far away may be
+        /// at most (`maxGapFarAway`).
         public var farApartMeters: Double { farAwayMeters / 2 }
         /// Longer allowed gap when both sides are far away and close to each other
         /// (long vacation with photo-less days).
@@ -189,16 +192,19 @@ public struct TripDetector: Sendable {
                 if var seg = current {
                     let gap = date.timeIntervalSince(seg.lastAway)
                     let farApart = GeoMath.distance(coordinate, seg.lastCoordinate) >= configuration.farApartMeters
-                    let bothFar = !farApart && distanceHome > configuration.farAwayMeters
+                    let bothFarFromHome = distanceHome > configuration.farAwayMeters
                         && home.distanceToHome(seg.lastCoordinate, at: seg.lastAway) > configuration.farAwayMeters
+                    // One stay far away (7 days), or „zwei weit entfernte Ziele“ (days without a photo, E30-69 (2)).
+                    let bothFar = bothFarFromHome && !farApart
+                    let twoFarPlaces = bothFarFromHome && farApart
                     let tooLong = bothFar ? gap > configuration.maxGapFarAway
-                        : farApart ? Self.photoFreeDays(from: seg.lastAway, at: seg.lastCoordinate, to: date, at: coordinate)
+                        : twoFarPlaces ? Self.photoFreeDays(from: seg.lastAway, at: seg.lastCoordinate, to: date, at: coordinate)
                             > configuration.maxPhotoFreeDays
                         : gap > configuration.maxGap
                     // Kept together by the days alone (longer than `maxGap`): any photo at home the user can have taken
                     // in between shows they were home (Fable review of Z290, S1).
                     let cameHome = cameHome(after: seg.lastAway, from: seg.lastCoordinate, photos: seg.home, before: date, at: coordinate,
-                                            resuming: bothFar, anyPhotoEndsIt: farApart && gap > configuration.maxGap)
+                                            resuming: bothFar, anyPhotoEndsIt: twoFarPlaces && gap > configuration.maxGap)
                         || wentHomeUnseen(from: seg.lastCoordinate, at: seg.lastAway, to: coordinate, at: date, home: home)
                     let protected = joinProtects(seg.lastAway, date)
                     let mustBreak = forcedBreakBetween(seg.lastAway, date)
@@ -396,13 +402,25 @@ public struct TripDetector: Sendable {
         max(0, solarDay(next, at: to) - solarDay(last, at: from) - 1)
     }
 
-    /// The calendar day of `date` (days since 1 January 2001, `LocalTime.day`) on the solar clock of `place`: UTC and a
-    /// whole hour for every 15 degrees of longitude. It needs nothing but the photo, so it is the same offline, in every
-    /// analysis and before the places know their time zones (they come later in the analysis and would make a second
-    /// analysis differ from the first). Legal clocks are mostly ahead of it (summer time; Spain and France on Central
-    /// European Time): a photo taken shortly after midnight there can count for the evening before.
+    /// The calendar day of `date` (days since 1 January 2001, `LocalTime.day`) on the solar clock of `place`
+    /// (`solarHours`). It needs nothing but the photo, so it is the same offline, in every analysis and before the places
+    /// know their time zones (they come later in the analysis and would make a second analysis differ from the first).
+    /// Legal clocks are mostly ahead of it, up to three hours (summer time; Spain and France on Central European Time;
+    /// western China on Beijing time): a photo taken up to three hours after midnight there can count for the day before.
     static func solarDay(_ date: Date, at place: GeoCoordinate) -> Int {
-        LocalTime.day(date.addingTimeInterval((place.longitude / 15).rounded() * 3_600))
+        LocalTime.day(date.addingTimeInterval(solarHours(at: place) * 3_600))
+    }
+
+    /// Hours ahead of UTC on the solar clock of `place`: a whole hour for every 15 degrees of longitude, on the side of
+    /// the date line the place counts its days with (`DateLine`): Samoa at 172° west is 13 hours ahead, not 11 behind,
+    /// like Fiji next to it (Fable review of Z290 round 2, M4).
+    static func solarHours(at place: GeoCoordinate) -> Double {
+        let hours = (place.longitude / 15).rounded()
+        switch DateLine.side(of: place) {
+        case .asia where hours < 0: return hours + 24
+        case .americas where hours > 0: return hours - 24
+        default: return hours
+        }
     }
 
     /// Most people take no photo at home on the evening they come back. Two stays at different

@@ -604,16 +604,17 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
-- 17.12. Zwei weit entfernte Reiseziele (ab 150 km auseinander) ohne Foto von zu Hause dazwischen bleiben eine Reise,
-  solange höchstens drei Tage ohne Foto dazwischen liegen (Z290, Fuchs 16.12.2026, E30-69 (2)). Bisher zählten 72 Stunden
-  vom letzten Foto am einen Ort bis zum ersten am nächsten: Zwei Tage ohne Foto wurden zwei Reisen, wenn das letzte Foto
-  davor früh am Morgen entstand, drei Tage ohne Foto fast immer (Test-Strang, sechs Fälle mit WorldExportTests). Jetzt
-  zählen die Kalendertage ohne Foto, der Tag jedes Fotos auf der Uhr seines Ortes (eine Stunde je 15 Grad Länge, ohne Netz
-  und bei jeder Analyse gleich; auf der Uhr des Zuhauses fiel ein Abendfoto in Amerika auf den nächsten Tag). Ein Foto zu
-  Hause dazwischen, das man auf dem Weg machen konnte, trennt dort immer, auch am Morgen der Abreise (Fable-Prüfung, S1).
-  Näher beieinander bleiben die 72 Stunden: Arbeitswochen 200 km von zu Hause mit dem letzten Foto der Woche 35 km weiter
-  bleiben je eine Reise (Fable-Prüfung, M2), ebenso dieselbe Stelle nach einem Wochenende ohne Foto (Referenzfall
-  „Wochenpendeln 9×“).
+- 17.12. Zwei weit entfernte Reiseziele (beide über 300 km von zu Hause und ab 150 km auseinander) ohne Foto von zu Hause
+  dazwischen bleiben eine Reise, solange höchstens drei Tage ohne Foto dazwischen liegen (Z290, Fuchs 16.12.2026, E30-69
+  (2)). Bisher zählten 72 Stunden vom letzten Foto am einen Ort bis zum ersten am nächsten: Zwei Tage ohne Foto wurden zwei
+  Reisen, wenn das letzte Foto davor früh am Morgen entstand, drei Tage ohne Foto fast immer (Test-Strang, sechs Fälle mit
+  WorldExportTests). Jetzt zählen die Kalendertage ohne Foto, der Tag jedes Fotos auf der Uhr seines Ortes (eine Stunde je
+  15 Grad Länge, an der Datumsgrenze auf der richtigen Seite, ohne Netz und bei jeder Analyse gleich; auf der Uhr des
+  Zuhauses fiel ein Abendfoto in Amerika auf den nächsten Tag). Ein Foto zu Hause dazwischen, das man auf dem Weg machen
+  konnte, trennt dort immer, auch am Morgen der Abreise (Fable-Prüfung, S1). Näher an zu Hause oder näher beieinander
+  bleiben die 72 Stunden: Arbeitswochen 200 km von zu Hause mit dem letzten Foto der Woche 35 km weiter und lange
+  Wochenenden 200 km von zu Hause bleiben je eine Reise (Fable-Prüfung, M2 und M5), ebenso dieselbe Stelle nach einem
+  Wochenende ohne Foto (Referenzfall „Wochenpendeln 9×“).
 - 17.12. Ein eigenes Album mit einer ganzen Reise und ihren Fotos ohne Ort („Vielleicht passend“) ist das Album dieser
   Reise (A160 F13, Fuchs' iPhone): Die Fotos ohne Ort zählten als fremde Fotos; die Reise hieß „Ähnliches Album gefunden“
   bei 83 von 83 Fotos, und Albumist bot ein zweites Album derselben Reise an.

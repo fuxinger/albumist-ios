@@ -232,13 +232,6 @@ public struct RecurringPlaceReport: Hashable, Sendable, Codable {
         return asked.first { isMainPlace($0, ofTrip: id) } ?? asked.first
     }
 
-    /// Whether the question is about the place the trip mostly was at („Bist du hier öfter?“); otherwise about another
-    /// of its destinations, at least `TripDetector.Configuration.farApartMeters` away, which the card names (Z266).
-    /// The center of a place moves a little with each stay there, hence twice its radius.
-    public func isMainPlace(_ candidate: RecurringPlaceCandidate, ofTrip id: AlbumistID) -> Bool {
-        tripPlaces[id].map { GeoMath.distance($0, candidate.center) <= 2 * RecurringPlaceAnswers.matchRadiusMeters } ?? true
-    }
-
     /// The open question to show on a suggestion: a trip, or the album that gathers the trips
     /// to one place (the suggestions fold routine visits into one album), whose photos are
     /// mostly on trips to a place visited again and again. `tripOf` gives a photo's trip.

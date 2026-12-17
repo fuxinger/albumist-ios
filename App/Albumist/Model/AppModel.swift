@@ -2823,6 +2823,15 @@ final class AppModel {
         return recurringPlaces.answer(near: question.center) == nil ? question : nil
     }
 
+    /// The open question about the place the suggestion mostly was at („hier“), like `recurringPlaceQuestion(for:)`;
+    /// nil while the card asks about another destination of the trip (Z266).
+    func recurringPlaceQuestionHere(for proposal: AlbumProposal) -> RecurringPlaceCandidate? {
+        guard isTripLike(proposal), let report = recurringPlaceReport else { return nil }
+        let facts = factsByID
+        guard let question = report.questionHere(for: proposal, tripOf: { facts[$0]?.tripID }) else { return nil }
+        return recurringPlaces.answer(near: question.center) == nil ? question : nil
+    }
+
     /// How the question on this suggestion names its place: nil for „hier“, the place the trip mostly was at; else the
     /// town of another of its destinations („Bist du öfter in Barcelona?“ on „Japan & Spanien“, Z266); "" (no card) while
     /// the name is worked out, and for a place without a town's name, left out as on the start page.
@@ -2846,12 +2855,14 @@ final class AppModel {
     /// "Ja" changes the trips, so the analysis runs again. A "Nein" keeps the place's stays trips,
     /// which they are when Albumist asks: only the question goes now, and later analyses keep them
     /// trips (Z219, with the limits in docs/KNOWN_LIMITATIONS.md).
-    /// `named`: the place's name on the card, where it asks about another destination of the trip (Z266).
-    func answerRecurringPlace(_ oftenHere: Bool, for proposal: AlbumProposal, named: String? = nil) async -> Bool {
+    /// `question`: the question the card asks, which can be about another destination of the trip, with its `named`
+    /// place (Z266); without it, the place the suggestion mostly was at (`RecurringPlaceReport.placeToMark`, never
+    /// another destination: Fable review of Z266, S1).
+    func answerRecurringPlace(_ oftenHere: Bool, for proposal: AlbumProposal, about question: RecurringPlaceCandidate? = nil,
+                              named: String? = nil) async -> Bool {
         guard let report = recurringPlaceReport else { return false }
         let facts = factsByID
-        let tripOf: (AssetID) -> AlbumistID? = { facts[$0]?.tripID }
-        guard let center = report.question(for: proposal, tripOf: tripOf)?.center ?? report.place(for: proposal, tripOf: tripOf) else { return false }
+        guard let center = question?.center ?? report.placeToMark(for: proposal, tripOf: { facts[$0]?.tripID }) else { return false }
         // The place's name as the suggestion shows it, for the settings only; never what the
         // place is to the user.
         let name: String? = named ?? proposal.reasons.lazy.compactMap { reason -> String? in

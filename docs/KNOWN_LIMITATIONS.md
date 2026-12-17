@@ -207,7 +207,11 @@
   Namen des Orts („Bist du öfter in Barcelona?“), denn „hier“ wäre dort ihr Hauptort; einen Ort ohne Stadtnamen
   fragt sie wie die Startseite nicht. Ein Ort, an dem man nie vor allem war, nur als Nebenziel von Reisen wie der Abend
   beim Umsteigen vor jedem Urlaub, wird nicht gefragt (Test `anEveningOnTheWayIsNotAskedAbout`); man kann ihn unter
-  „Dein Zuhause“ als Ort hinzufügen. Eine Reise, die man in der Reise-Werkstatt teilt, ist dabei eine
+  „Dein Zuhause“ als Ort hinzufügen. „Keine Reise, hier bin ich öfter“ meint auf jeder Reise ihren Hauptort, auch wenn ihre
+  Karte nach dem anderen Ziel fragt (Test `notATripOnATripToTwoPlacesMarksItsOwnPlace`). Fragt eine Reise nach beiden
+  Zielen, kommt nach „Nein“ zum Hauptort die Frage zum anderen Ziel auf dieser Reise erst mit der nächsten Analyse (auf
+  dessen eigenen Reisen und der Startseite steht sie gleich); ein Album, das Reisen sammelt, fragt nur nach dem Ort, an dem
+  seine Reisen vor allem waren (Befund Z299). Eine Reise, die man in der Reise-Werkstatt teilt, ist dabei eine
   Ankunft (Test `aHolidaySplitByHandIsOneStay`). „Ja“ nimmt die Aufenthalte dort aus den
   Reisen, „Nein, das sind Reisen“ hält sie als Reisen, auch wenn man
   im Jahr darum mehr dort ist als zu Hause (Z219), nur nie am Ort, an dem man über die ganze Mediathek am meisten ist:

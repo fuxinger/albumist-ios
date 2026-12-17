@@ -62,3 +62,27 @@ extension RecurringPlaces {
         return places
     }
 }
+
+extension RecurringPlaceReport {
+    /// Whether the question is about the place the trip mostly was at („Bist du hier öfter?“); otherwise about another
+    /// of its destinations, at least `TripDetector.Configuration.farApartMeters` away, which the card names (Z266).
+    /// The center of a place moves a little with each stay there, hence twice its radius.
+    public func isMainPlace(_ candidate: RecurringPlaceCandidate, ofTrip id: AlbumistID) -> Bool {
+        tripPlaces[id].map { GeoMath.distance($0, candidate.center) <= 2 * RecurringPlaceAnswers.matchRadiusMeters } ?? true
+    }
+
+    /// The question about the place a suggestion mostly was at („hier“): on a trip only the one about its main place,
+    /// never one about another of its destinations (Z266); on an album of several trips `question(for:tripOf:)`.
+    public func questionHere(for proposal: AlbumProposal, tripOf: (AssetID) -> AlbumistID?) -> RecurringPlaceCandidate? {
+        guard proposal.kind == .trip else { return question(for: proposal, tripOf: tripOf) }
+        return candidates.first { $0.tripIDs.contains(proposal.id) && isMainPlace($0, ofTrip: proposal.id) }
+    }
+
+    /// The place „Keine Reise, hier bin ich öfter“ marks: the place of the question about where the suggestion mostly
+    /// was, else that place itself (`place(for:tripOf:)`). Never another destination of the trip, whatever its card asks
+    /// or was answered (Fable review of Z266, S1: after „Nein“ to Barcelona on a trip mostly in New York, „Keine Reise“
+    /// marked Barcelona).
+    public func placeToMark(for proposal: AlbumProposal, tripOf: (AssetID) -> AlbumistID?) -> GeoCoordinate? {
+        questionHere(for: proposal, tripOf: tripOf)?.center ?? place(for: proposal, tripOf: tripOf)
+    }
+}

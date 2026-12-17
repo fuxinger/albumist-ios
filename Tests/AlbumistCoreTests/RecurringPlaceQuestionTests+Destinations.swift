@@ -162,6 +162,37 @@ extension RecurringPlaceQuestionTests {
         #expect(start.step(settings: HomeSettings(), homeNamed: true, candidates: report.candidates, answers: .init()) == .place(question))
     }
 
+    /// „Keine Reise, hier bin ich öfter“ on the trip „USA & Spanien“ marks New York, where it mostly was, also while its
+    /// card asks about Barcelona and after „Nein“ there (Fable review of Z266, S1: it marked Barcelona, and the holidays
+    /// there were trips no more); on a holiday in Barcelona and on the album of Barcelona it marks Barcelona.
+    @Test func notATripOnATripToTwoPlacesMarksItsOwnPlace() throws {
+        let world = Self.world(Self.newYorkThenBarcelona(homeDays: 2), noPhotoAtHome: [306, 307])
+        let (analysis, report) = analysed(world.assets)
+        var tripOf: [AssetID: AlbumistID] = [:]
+        for trip in analysis.trips { for id in trip.geotaggedAssetIDs { tripOf[id] = trip.id } }
+        func suggestion(_ trip: Trip) -> AlbumProposal { AlbumProposal(id: trip.id, kind: .trip, title: "", assetIDs: Set(trip.geotaggedAssetIDs)) }
+        let question = try #require(report.candidates.first)
+        let both = try #require(analysis.trips.first { Set(world.stays[3]).isSubset(of: Set($0.geotaggedAssetIDs)) })
+        #expect(report.question(forTrip: both.id) == question, "its card asks about Barcelona")
+        #expect(report.questionHere(for: suggestion(both)) { tripOf[$0] } == nil)
+        let mark = try #require(report.placeToMark(for: suggestion(both)) { tripOf[$0] })
+        #expect(GeoMath.distance(mark, Self.newYork) < 1_000)
+        for stay in world.stays.prefix(3) {
+            let holiday = try #require(analysis.trips.first { Set($0.geotaggedAssetIDs) == Set(stay) })
+            #expect(report.questionHere(for: suggestion(holiday)) { tripOf[$0] } == question)
+            #expect(report.placeToMark(for: suggestion(holiday)) { tripOf[$0] } == question.center)
+        }
+        let album = AlbumProposal(id: AlbumistID("place-barcelona"), kind: .placeCollection(.locality), title: "Barcelona",
+                                  assetIDs: Set(world.stays.prefix(3).joined()))
+        #expect(report.placeToMark(for: album) { tripOf[$0] } == question.center)
+        // „Nein“ to Barcelona, then „Keine Reise“ on the trip: New York is no trip, the holidays in Barcelona stay trips.
+        let answers = RecurringPlaceAnswers().answering(false, at: question.center, name: nil, date: Fixture.date("2026-07-01"))
+            .answering(true, at: mark, name: nil, date: Fixture.date("2026-07-02"))
+        let inTrips = Set(analysed(world.assets, answers: answers).analysis.trips.flatMap(\.geotaggedAssetIDs))
+        #expect(Set(world.stays[3]).isDisjoint(with: inTrips), "New York")
+        for stay in world.stays.prefix(3) { #expect(Set(stay).isSubset(of: inTrips), "a holiday in Barcelona") }
+    }
+
     /// A trip mostly in Barcelona that ends in Lisbon, when both places are asked about: its card asks about Barcelona,
     /// „hier“, though Lisbon has more stays and comes first; Lisbon counts the trip all the same.
     @Test func aTripAsksAboutTheMainPlaceFirst() throws {

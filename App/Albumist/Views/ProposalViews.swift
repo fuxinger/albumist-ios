@@ -1110,12 +1110,12 @@ struct ProposalDetailView: View {
                 }
             }
             Button(name == nil ? LocalizedStringKey("Ja, hier bin ich öfter") : LocalizedStringKey("Ja, da bin ich öfter")) {
-                answerOftenHere(true, named: name)
+                answerOftenHere(true, about: question, named: name)
             }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(!model.canChangeHome || busy)
             .accessibilityIdentifier("proposal.oftenHere.yes")
-            Button("Nein, das sind Reisen") { answerOftenHere(false, named: name) }
+            Button("Nein, das sind Reisen") { answerOftenHere(false, about: question, named: name) }
                 .buttonStyle(SecondaryButtonStyle())
                 // While a change in "Dein Zuhause" is applied, like "Ja": the answer would be
                 // stored beside it and the question come back until the suggestions are new.
@@ -1158,9 +1158,11 @@ struct ProposalDetailView: View {
 
     /// A "Ja" makes this suggestion go away when the suggestions are made again (like every
     /// change in "Dein Zuhause"): back to the list.
-    private func answerOftenHere(_ oftenHere: Bool, named name: String? = nil) {
+    /// `question`: the one the card asks, answered for its place; without it ("Keine Reise, hier bin ich öfter") the
+    /// place the suggestion mostly was at.
+    private func answerOftenHere(_ oftenHere: Bool, about question: RecurringPlaceCandidate? = nil, named name: String? = nil) {
         Task {
-            if await model.answerRecurringPlace(oftenHere, for: proposal, named: name), oftenHere { leave() }
+            if await model.answerRecurringPlace(oftenHere, for: proposal, about: question, named: name), oftenHere { leave() }
         }
     }
 

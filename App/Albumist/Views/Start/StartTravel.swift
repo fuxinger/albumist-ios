@@ -155,8 +155,8 @@ struct StartFilm: View {
 
 /// The big trip (draft 1): its photo across the page with its name, its time and "Film abspielen" on a dark veil, the
 /// only place of the page with words on a photo (a moment to show, CLAUDE.md, "Maßstab"); at the accessibility text
-/// sizes the words go under a wide strip of the photo. Above the name why it is here: the film offer ("Deine Reise mit
-/// den meisten Lieblingsfotos") or "Neueste Reise". The photo opens the trip, "Film abspielen" plays today's film;
+/// sizes the words go under a wide strip of the photo. Above the name "Neueste Reise" when it is the newest trip; the
+/// film offer says nothing of why (`reasonLine`). The photo opens the trip, "Film abspielen" plays today's film;
 /// without a film (the map off, or all at one place) there is no button, the album is on the shelf below.
 struct TravelHeroCard: View {
     var hero: TravelHero
@@ -185,7 +185,7 @@ struct TravelHeroCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     photo(aspectRatio: 2)
                     VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                        badgeLabel(onPhoto: false)
+                        if let reasonLine { badgeLabel(reasonLine, onPhoto: false) }
                         texts(onPhoto: false)
                         if plays {
                             playButton(onPhoto: false, locked: badge.isLocked)
@@ -199,7 +199,7 @@ struct TravelHeroCard: View {
                 photo(aspectRatio: 1.05)
                     .overlay { TravelHeroVeil(wordsHeight: wordsHeight) }
                     .overlay(alignment: .topLeading) {
-                        badgeLabel(onPhoto: true).padding(Theme.Spacing.m)
+                        if let reasonLine { badgeLabel(reasonLine, onPhoto: true).padding(Theme.Spacing.m) }
                     }
                     .overlay(alignment: .bottomLeading) {
                         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
@@ -236,24 +236,24 @@ struct TravelHeroCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: Counted.join([title, line], separator: ", ")))
-        .accessibilityValue(badge)
+        .accessibilityValue(reasonLine ?? Text(verbatim: ""))
         .accessibilityHint(Text("Öffnet die Reise"))
         .accessibilityIdentifier("startPage.hero.open")
     }
 
-    private var badge: Text {
-        switch hero.reason {
-        case .mostFavorites: Text("Deine Reise mit den meisten Lieblingsfotos")
-        case .mostPhotos: Text("Deine Reise mit den meisten Fotos")
-        case .newest: Text("Neueste Reise")
-        }
+    /// "Neueste Reise" over the newest trip. The film offer has no line: why its trip was chosen (the most favourites,
+    /// else the most photos) is the app's sum, which nobody needs to know (Fuchs 17.12.2026: „Warum eigentlich deine
+    /// Reisen mit den meisten Lieblingsfotos? Wer soll das wissen?“; until then "Deine Reise mit den meisten
+    /// Lieblingsfotos", the strip over the film that the tab bar's glass bent in the screenshots).
+    private var reasonLine: Text? {
+        hero.reason.isOffer ? nil : Text("Neueste Reise")
     }
 
     /// On the photo black on solid white (Apple's audit failed the black words through 10 % of the photo once, PR #102);
     /// under it the card's own colours, no white patch on the dark card. A rounded rectangle, not a capsule, capped at
     /// AX1 as the cards' badges: at AX5 four lines stood out of a capsule's round ends, "D" at 1.3:1 (A144, D-22).
-    private func badgeLabel(onPhoto: Bool) -> some View {
-        badge
+    private func badgeLabel(_ text: Text, onPhoto: Bool) -> some View {
+        text
             .font(.footnote.weight(.semibold))
             .foregroundStyle(onPhoto ? Color.black : Color.primary)
             .padding(.horizontal, 10)

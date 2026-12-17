@@ -35,7 +35,7 @@ extension ContrastAndAccessibilitySourceTests {
     @Test func wordsAreNotBrokenInsideAtTheLargestSizes() throws {
         let theme = try Self.code("App/Albumist/DesignSystem/Theme.swift")
         let label = try Self.body(["private struct WholeWordsLabel", "var body: some View"], in: theme)
-        let stacked = /if\s+typeSize\.isAccessibilitySize\s*\{\s*VStack\(spacing: Theme\.Spacing\.xs\)\s*\{/
+        let stacked = /if\s+typeSize\.isAccessibilitySize\s*\{\s*VStack\(alignment: alignment, spacing: Theme\.Spacing\.xs\)\s*\{/
         #expect(label.contains(stacked) && label.contains(/configuration\.icon\s+configuration\.title\s*\}/), "\(label)")
         #expect(label.contains("Label(configuration)"), "\(label)")
         let travel = try Self.code("App/Albumist/Views/Start/StartTravel.swift", keepStrings: true)

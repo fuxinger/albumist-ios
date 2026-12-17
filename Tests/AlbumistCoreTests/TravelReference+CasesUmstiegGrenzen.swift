@@ -18,22 +18,24 @@ extension TravelReference {
                     pruefungen: jeAntwort(und(dohaBereist, reisetage("2026-02-10", "2026-02-20", 11)), herleitung: weg))
     }
 
-    /// C38, C39: zwei Fotos am Flughafen Doha, das dritte am Prüfpunkt `dritter`.
+    /// C38, C39: das erste Foto am Prüfpunkt `dritter`, dann zwei Fotos am Flughafen Doha. X1 steht vor D1, damit der Fall
+    /// nur U2 prüft: Ein Foto 30 Minuten nach dem Gate vor dem Langstreckenflug nimmt die App als mögliches Fensterfoto
+    /// (eigene Erkennung von Fotos aus dem Flugzeug, P4-R6), die Referenz bekommt „Flugzeug nein“ als Eingabe (Bau 17.12.).
     static func zweiPunkte(_ dritter: String) -> [Foto] {
-        [fotoAm("HIA", "D1", "2026-02-10T18:00Z"), fotoAm("HIA", "D2", "2026-02-10T18:30Z"), fotoAm(dritter, "X1", "2026-02-10T19:00Z")]
+        [fotoAm(dritter, "X1", "2026-02-10T17:30Z"), fotoAm("HIA", "D1", "2026-02-10T18:00Z"), fotoAm("HIA", "D2", "2026-02-10T18:30Z")]
             + bangkok()
     }
 
     /// P4-R5 (U2, A15): 4,9 km sind ein Ort.
     static func c38() -> Fall {
-        let weg = herleitung("QA#1", "D1–X1 (3): Flughafen ja, 4,9 km, 1 h, 1 Ortsdatum", davor: dohaZuhause)
+        let weg = herleitung("QA#1", "X1–D2 (3): Flughafen ja, 4,9 km, 1 h, 1 Ortsdatum", davor: "Zuhause, 4304,0 km: Flug S3")
         return Fall(name: "C38", regeln: "P4-R5 (U2, A15)", eingabe: eingabe([reise("R1", zweiPunkte("X49"))]),
                     pruefungen: jeAntwort(und(dohaUmstieg, reisetage("2026-02-10", "2026-02-20", 11)), herleitung: weg))
     }
 
     /// P4-R5 (U2, A15): 5,1 km sind zwei Orte.
     static func c39() -> Fall {
-        let weg = herleitung("QA#1", "D1–X1 (3): Flughafen ja, 5,1 km, 1 h, 1 Ortsdatum", davor: dohaZuhause)
+        let weg = herleitung("QA#1", "X1–D2 (3): Flughafen ja, 5,1 km, 1 h, 1 Ortsdatum", davor: "Zuhause, 4303,9 km: Flug S3")
         return Fall(name: "C39", regeln: "P4-R5 (U2, A15)", eingabe: eingabe([reise("R1", zweiPunkte("X51"))]),
                     pruefungen: jeAntwort(und(dohaBereist, reisetage("2026-02-10", "2026-02-20", 11)), herleitung: weg))
     }

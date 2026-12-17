@@ -843,7 +843,9 @@ class HangLimitTests(unittest.TestCase):
             with self.subTest(job=job):
                 run = dict((name, run) for name, _, run in job_steps(text, job))["Load tests"]
                 self.assertIn("ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes", run)
-                self.assertIn('swift test --skip-build --filter "LoadTests|JournalLoadTests"', run)
+                # One test at a time (BEFUNDE Z287): their wall-clock limits assume an otherwise idle machine, and
+                # side by side the catch-up was measured next to the journal's 100,000 photos every night.
+                self.assertIn('swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests"', run)
                 self.assertIn('grep -E "LOAD_|TIMING_|passed|failed|error"', run)
                 self.assertIn("exit $status", run)
                 minutes = float(re.search(r"--minutes (\d+(?:\.\d+)?)", run).group(1))
@@ -851,6 +853,31 @@ class HangLimitTests(unittest.TestCase):
                 limit = re.search(r"\n        timeout-minutes: (\d+)", block)
                 self.assertIsNotNone(limit, "the step has its own timeout-minutes")
                 self.assertLessEqual(minutes + 2, int(limit.group(1)))
+
+    def test_a_red_test_step_skips_nothing_of_the_nightly_mac_job(self):
+        # BEFUNDE Z288 (nightly 49946572929, 17.12.2026): two broken load-test limits skipped the app's clean build
+        # and tests (the step had no condition, so it ran only after green steps) and the upload of the logs (only
+        # with build-log.txt, which that step writes): no clean app build for the night's commit, load.log lost.
+        # Every test step runs after a red one (not when the run is cancelled, nor without a built core), and the
+        # logs go up whatever ran.
+        text = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
+        conditions = dict((name, condition) for name, condition, _ in job_steps(text, "macos"))
+        built = "${{ !cancelled() && steps.corebuild.outcome == 'success' }}"
+        self.assertEqual(conditions["Load tests"], built)
+        self.assertEqual(conditions["Build (no cache) and test app"], "${{ !cancelled() }}")
+        self.assertEqual(conditions["Upload logs"], "always()")
+        upload = "\n" + job_blocks(text)["macos"].split("- name: Upload logs\n", 1)[1].split("\n      - ", 1)[0]
+        self.assertNotIn("hashFiles", upload)
+        self.assertIn("\n          if-no-files-found: ignore\n", upload)
+        for log in ("build-log.txt", "build/core.log", "build/stress.log", "build/load.log"):
+            self.assertIn(f"\n            {log}", upload)
+        # Only the core build may stop the core's test steps; nothing else gates them on green steps before.
+        tests = [(name, condition, run) for name, condition, run in job_steps(text, "macos")
+                 if "swift test" in run or "xcodebuild test" in run]
+        self.assertEqual(len(tests), 4)
+        for name, condition, run in tests:
+            with self.subTest(step=name):
+                self.assertEqual(condition, "${{ !cancelled() }}" if "xcodebuild" in run else built)
 
     def test_the_nightly_stress_test_runs_alone_on_the_mac(self):
         # BEFUNDE Z148 (nightly 47958745539 on 8.12.2026, 48909784802 on 12.12.): the wall-clock limit "labels later"

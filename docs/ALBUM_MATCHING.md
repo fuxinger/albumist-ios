@@ -202,18 +202,55 @@ Regeln, wann ein gewähltes Zuhause gilt:
   nur für spätere Fotos fest. Ohne Namen (noch kein Ort bekannt) wird „Stimmt“ nicht angeboten.
 - **Ein Ort unter „Ändern“** gilt ab dem Tag, seit dem der Nutzer dort wohnt, nie für alle Zeit
   (Produktregel, Re-Review 16.11.). Nach der Wahl fragt die App „Seit wann wohnst du dort?“,
-  vorgeschlagen ist der Beginn des letzten Aufenthalts dort (`HomeCandidates.stayStart`, Runde 4).
-  Gezählt werden nur Tage mit Fotos, jeder im Umkreis (30 km) oder woanders, je nachdem, wo die
-  meisten seiner Fotos liegen; Tage ohne Fotos sagen nichts. Vom neuesten Tag im Umkreis zurück
-  endet der Aufenthalt an der ersten Strecke von 28 Fototagen, von denen mehr als die Hälfte
-  woanders sind (`moveStretchDays`, `moveShareElsewhere`). Er beginnt an dem Tag im Umkreis, ab
-  dem (bis heute) die Tage im Umkreis am weitesten vor den Tagen woanders liegen, ein Tag woanders
-  zählt doppelt; bei Gleichstand der neuere. So ziehen Besuche vor einem Umzug, auch jedes
-  Wochenende (2 von 7 Tagen), das Datum nicht zurück, eine kurze Reise in den Wochen nach dem
-  Umzug schiebt es nicht dahinter, und eine Woche woanders jeden Monat (ein Viertel) beendet
-  keinen Aufenthalt. Ab etwa zwei Wochen Urlaub mit Fotos jeden Tag (oder seltenen Fotos zu Hause)
-  liegt das Datum nach dem Urlaub: das ist harmlos, denn davor entscheidet die Erkennung, und die
-  Reisen bleiben, wie sie waren (getestet). Der Nutzer kann das Datum ändern.
+  vorgeschlagen ist der erste Einzug dort, auch nach einer Zeit woanders und zurück (Fuchs 16.12.,
+  E30-77; `HomeCandidates.stayStart`, `HomeStayHistory`). Gezählt werden die Tage mit Fotos, jeder
+  im Umkreis (30 km) oder woanders, je nachdem, wo die meisten seiner Fotos liegen; Tage ohne Fotos
+  sagen nichts, außer zwischen zwei Tagen woanders am selben Ort, die höchstens drei Wochen
+  auseinanderliegen (`HabitualArea.stayGap`, wie in der Analyse), und in mehr als einem Jahr mit
+  Fotos nur woanders: Jahre in einer anderen Stadt, auch selten oder zwischen Ausflügen fotografiert
+  (Fable Runde 1, S1). Eine Zeit woanders ist eine Strecke von 28 Tagen, von denen mehr als die
+  Hälfte woanders sind (`moveStretchDays`, `moveShareElsewhere`); Strecken ohne einen Tag im Umkreis
+  dazwischen sind eine Zeit woanders, ebenso Strecken mit nur einem Besuch im Umkreis dazwischen:
+  wenn der Nutzer danach an den Ort zurückging, an dem die Zeit davor endete, und dort länger war
+  als im Umkreis, vor dem Besuch oder, wenn die Mediathek dort beginnt, vor und nach ihm (Wochen am
+  neuen Ort vor dem Umzug, ein Semester dort, Weihnachten zu Hause in einem Auslandsjahr, zwei
+  Wochen zu Hause zwischen zwei Urlauben am selben Ort). Der Ort einer Zeit woanders ist der mit
+  Fotos in den meisten Monaten ihres letzten Jahres, dann an den meisten Tagen: die Stadt, in der
+  der Nutzer wohnte, nicht der Urlaubsort mit Fotos an jedem Tag. Der neueste Aufenthalt beginnt
+  nach der letzten Zeit woanders an dem Tag im Umkreis, ab dem (bis heute) die Tage im Umkreis am
+  weitesten vor den Tagen an diesem Ort und vor Wochen woanders liegen, die ihn einschließen (vier
+  Wochen und mehr mit Fotos nur woanders); ein solcher Tag zählt doppelt, bei Gleichstand der
+  neuere. So ziehen Besuche vor einem Umzug, auch jedes Wochenende, das Datum nicht zurück, und eine
+  kurze Reise in den Wochen nach dem Umzug schiebt es nicht dahinter. Von dort geht der Vorschlag
+  über jede Zeit woanders zurück zum Aufenthalt davor, solange (1) sie höchstens ein Jahr dauerte
+  (`HabitualArea.maximumSojourn`: so zählt auch die Analyse eine Zeit weg, länger ist ein Umzug)
+  und (2) der Aufenthalt davor mindestens 90 Tage dauerte, wenn sie oder die Zeit ohne Foto im
+  Umkreis um sie herum länger als 90 Tage war (`shortTimeAwayDays`). Urlaube, auch zwei kurz
+  hintereinander, ein Auslandsjahr, ein Urlaub im ersten Jahr nach dem Umzug und seltene Fotos zu
+  Hause beenden den Aufenthalt also nicht. Nach mehr als einem Jahr woanders, wo auch immer, ist die
+  Rückkehr der Vorschlag: Mit dem ersten Einzug würden die Jahre woanders nach „Stimmt“ eine
+  einzige Reise (getestet). Außerdem liegt der Vorschlag nie an oder vor dem letzten Tag an einem
+  Ort, an dem der Nutzer mehr als ein Jahr gewohnt hat, sondern dann am ersten Tag im Umkreis danach
+  (`HomeStayHistory.residenceEnd`). Gewohnt hat er an einem Ort woanders (gruppiert wie in der
+  Analyse, 15 km; Tage dort mehr als ein halbes Jahr auseinander sind getrennte Zeiten), wenn dieser
+  Ort in einem Abschnitt von Kalendermonaten in mindestens drei Monaten mehr Fotos hat als der Umkreis
+  (ein Monat mit Fotos an beiden zählt für keinen) und zwischen seinem ersten und letzten Tag dort in
+  diesem Abschnitt mehr als ein Jahr liegt. Die Wohnzeit endet am letzten Tag dort vor dem nächsten
+  Tag im Umkreis und geht über spätere Zeiten dort von zwei Wochen oder mehr weiter, bis der Nutzer 90
+  Tage oder länger im Umkreis war. So enden Jahre in einer anderen Stadt auch dann, wenn der Nutzer
+  dort selten fotografiert hat und mehrmals im Jahr im Umkreis war (Fable Runden 2 und 3, S1);
+  Besuche von hier am alten Wohnort oder an einem dritten Ort und zwei Tage am Ort eines
+  Auslandsjahres kurz davor oder danach verlängern sie nicht (Runde 3, M1, M3), ein Auslandsjahr
+  selbst zählt nicht. Im Zweifel gilt das spätere Datum: Wer zu Hause selten fotografiert und an einem
+  anderen Ort in mehr Monaten, etwa an einem Urlaubsort, bekommt das Ende der letzten Zeit dort
+  vorgeschlagen (Befund Z289; so entschieden von Fuchs am 17.12.2026, E30-89).
+  Ein zu spätes Datum ist harmlos, denn davor entscheidet die Erkennung,
+  und die Reisen bleiben, wie sie waren; zu früh wäre die Zeit am alten Ort eine Reise. Der Nutzer
+  sieht den Monat und kann ihn ändern (E30-77). Noch nicht erfüllt (Befund Z281): Wird der alte
+  Wohnort seltener als alle drei Wochen oder nur an wenigen Tagen fotografiert, wird ein Besuch am
+  neuen Ort vor dem Umzug als Beginn vorgeschlagen. Ebenso offen (Befund Z286): Zwei Wochen oder mehr
+  am alten Wohnort im ersten Jahr nach dem Umzug machen das Ende dieses Besuchs zum Vorschlag, einen
+  späteren Monat; die Reisen bleiben dieselben.
   Davor entscheidet die Erkennung wie nach „Stimmt“ (derselbe `confirmedFrom`). So werden die
   Jahre am alten Wohnort keine Reise, auch nicht, wenn dort vorher ein Zuhause bestätigt war.
 - **Frühere Zuhause** gelten bis zu ihrem Datum (Kette, siehe `HomeSettings.home(at:)`).

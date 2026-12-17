@@ -395,6 +395,27 @@
   („Toskana, Italien“ statt nur „Italien“), und unter „Nicht mitgezählt“ steht der Grund. „Vielleicht passend“ im
   Vorschlag lässt sich antippen und zeigt diese Fotos. „Namen vorschlagen“ behält den Monat der Reise und nennt die
   Tage, wenn es den Namen schon gibt.
+- 16.12. „Seit wann wohnst du dort?“ schlägt den ersten Einzug vor (Fuchs 16.12., E30-77, Sollwerte A154): Urlaube,
+  ein Auslandsjahr und seltene Fotos zu Hause beenden den Aufenthalt nicht mehr. Vorher lag der Vorschlag nach drei
+  Wochen Urlaub oder bei seltenen Fotos zu Hause nach dem letzten Urlaub, in 24 der 28 Testwelten mit seltenen Fotos
+  zu Hause im Februar, März, August, Oktober oder November statt am ersten Tag zu Hause; jetzt stimmt er in allen 28,
+  und mit „Stimmt“ wird jeder Urlaub dort eine Reise und kein Foto zu Hause. Ein Umzug bleibt der Beginn; Besuche am
+  neuen Ort vor dem Umzug, ein Semester oder ein Sommer dort ziehen ihn nicht zurück, eine Reise kurz nach dem Umzug
+  schiebt ihn nicht dahinter. Nach mehr als einem Jahr woanders ist die Rückkehr der Vorschlag (dieselbe Grenze wie in
+  der Analyse); mit dem ersten Einzug würden diese Jahre eine einzige Reise. Nach Fables erster Prüfung auch, wenn die
+  Jahre woanders nur selten oder zwischen Ausflügen fotografiert sind (vorher wurden sie mit „Stimmt“ bis zu 100
+  Reisen), und Wochen am neuen Ort vor dem Umzug, ein Semester kurz nach den ersten Fotos, Weihnachten zu Hause in
+  einem Auslandsjahr, zwei Urlaube kurz hintereinander und ein Urlaub im ersten Jahr nach dem Umzug verschieben den
+  Vorschlag nicht mehr. Nach Fables zweiter Prüfung liegt er außerdem nie vor dem Ende von mehr als einem Jahr an
+  einem anderen Wohnort, auch wenn der Nutzer in diesen Jahren jedes Jahr ein paar Tage zu Hause war (vorher wurden
+  diese Jahre mit „Stimmt“ wieder rund 100 Reisen). Noch offen: Wer am alten Ort seltener als alle drei Wochen oder
+  nur an wenigen Tagen fotografiert, bekommt einen Besuch vor dem Umzug vorgeschlagen (Befund Z281); zwei Wochen am
+  alten Wohnort im ersten Jahr nach dem Umzug machen den Monat später, ohne eine Reise zu ändern (Befund Z286). Nach
+  Fables dritter Prüfung ist die Wohnzeit woanders der Abschnitt von Kalendermonaten, in dem der andere Ort in mehr
+  Monaten Fotos hat als das Zuhause: So enden auch selten fotografierte Jahre woanders mit mehreren Besuchen zu Hause
+  im Jahr mit der Rückkehr (vorher kamen mit „Stimmt“ bis zu alle Alltagsfotos dieser Jahre auf Reisen), und Besuche
+  am alten Wohnort nach einem Umzug machen den Monat nicht mehr später. Im Zweifel ist der Vorschlag später, etwa bei
+  seltenen Fotos zu Hause und vielen Urlauben am selben Ort (Befund Z289).
 - 16.12. Urlaube bei seltenen Fotos zu Hause (Befunde Z223, Z228): Ein Urlaub ist jetzt auch dann eine Reise, wenn man
   zu Hause so selten oder nur in wenigen Abschnitten fotografiert, dass das Zuhause rund um den Urlaub kein gewohnter
   Ort mehr ist. Es reicht, dass man im Jahr davor und im Jahr danach am meisten am selben anderen Ort war und dort je

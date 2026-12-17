@@ -123,10 +123,12 @@ struct ReReviewChangeAfterAMoveTests {
     }
 }
 
-/// The stay starts after the latest stretch of 28 photo days of which more than half are
-/// elsewhere (`HomeCandidates.moveStretchDays`, `moveShareElsewhere`, round 4); days without
-/// photos are not counted. A later date than the move is harmless: before it the detection
-/// decides, so the trips stay as they were.
+/// The stay starts at the first move to the place (Fuchs 16.12.2026, E30-77): holidays and up to
+/// a year away (`HabitualArea.maximumSojourn`) do not end it, living elsewhere for longer does
+/// (`HomeStayHistory`). A time away is a stretch of 28 days of which more than half are days
+/// elsewhere (`HomeCandidates.moveStretchDays`, `moveShareElsewhere`); days without photos say
+/// nothing. A later date than the move is harmless: before it the detection decides, so the
+/// trips stay as they were.
 @Suite("Stay start: visits before a move, holidays, sparse photos")
 struct StayStartTests {
     static let berlin = GeoCoordinate(latitude: 52.5200, longitude: 13.4050)
@@ -210,16 +212,17 @@ struct StayStartTests {
         #expect(start(lib, Fixture.Places.munichHome) == Fixture.date("2019-01-01"))
     }
 
-    /// A holiday of three or six weeks with photos every day ends the proposed stay: the date is
-    /// after it, and the trips are the same as without a choice.
-    @Test(arguments: [("2025-07-01", "2025-07-21", "2025-07-22"), ("2025-07-01", "2025-08-15", "2025-08-16")])
-    func aLongHolidayEndsTheProposedStayButChangesNoTrip(holiday: (String, String, String)) throws {
+    /// A holiday of three or six weeks with photos every day does not end the stay (E30-77; before
+    /// it ended the proposed stay, the date was after it): the date is the move in 2019, and the
+    /// trips are the same as without a choice.
+    @Test(arguments: [("2025-07-01", "2025-07-21"), ("2025-07-01", "2025-08-15")])
+    func aLongHolidayKeepsTheFirstMoveAndChangesNoTrip(holiday: (String, String)) throws {
         var lib = LibraryBuilder()
         let home = lib.daily(from: "2019-01-01", to: "2026-11-10", at: Fixture.Places.munichHome, perDay: 2, hour: 19,
                              skipping: [(holiday.0, holiday.1)])
         lib.daily(from: holiday.0, to: holiday.1, at: Fixture.Places.sydney, perDay: 5, hour: 10)
         let since = try #require(start(lib, Fixture.Places.munichHome))
-        #expect(since == Fixture.date(holiday.2))
+        #expect(since == Fixture.date("2019-01-01"))
         let picked = detector.analyse(in: lib.assets, home: picking(Fixture.Places.munichHome, from: since))
         let automatic = detector.analyse(in: lib.assets)
         #expect(onTrips(picked, home) == 0)
@@ -227,7 +230,8 @@ struct StayStartTests {
     }
 
     /// Photos at home once a week, none for seven weeks in the summer around two trips (15 photo
-    /// days elsewhere in a row): the proposed date is after the trips, and nothing changes.
+    /// days elsewhere in a row): the proposed date is the move in 2019 (E30-77; before it was
+    /// after the trips), and nothing changes.
     @Test func sparsePhotosAtHomeWithTripsChangeNoTrip() throws {
         var lib = LibraryBuilder()
         let home = lib.daily(from: "2019-01-01", to: "2026-11-10", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 7, hour: 19,
@@ -235,7 +239,7 @@ struct StayStartTests {
         lib.daily(from: "2025-07-01", to: "2025-07-12", at: Fixture.Places.rome, perDay: 10, hour: 10)
         lib.daily(from: "2025-08-02", to: "2025-08-04", at: Fixture.Places.gardaLake, perDay: 10, hour: 10)
         let since = try #require(start(lib, Fixture.Places.munichHome))
-        #expect(since > Fixture.date("2025-08-04"))
+        #expect(since == Fixture.date("2019-01-01"))
         let picked = detector.analyse(in: lib.assets, home: picking(Fixture.Places.munichHome, from: since))
         let automatic = detector.analyse(in: lib.assets)
         #expect(onTrips(picked, home) == 0)
@@ -260,7 +264,8 @@ struct StayStartTests {
     }
 
     /// Moved twice (Cologne, Hamburg, Munich since 2025), or back to Munich after years in
-    /// Hamburg: the stay starts at the last move.
+    /// Hamburg: the stay starts at the last move (more than a year elsewhere ends a stay,
+    /// `HabitualArea.maximumSojourn`).
     @Test func movingTwiceOrBackStartsTheStayAtTheLastMove() {
         var twice = LibraryBuilder()
         twice.daily(from: "2015-01-01", to: "2018-12-31", at: Self.cologne, perDay: 2, hour: 19)
@@ -274,8 +279,8 @@ struct StayStartTests {
         #expect(start(back, Fixture.Places.munichHome) == Fixture.date("2025-01-01"))
     }
 
-    /// Fewer than 28 photo days in all: no stretch can be found, the stay starts on the first
-    /// day near the place.
+    /// Ten days elsewhere and months without photos: no time away (more than 14 days elsewhere in
+    /// 28), the stay starts on the first day near the place.
     @Test func withFewerThan28PhotoDaysTheStayStartsOnTheFirstDayThere() {
         var lib = LibraryBuilder()
         lib.daily(from: "2026-01-01", to: "2026-01-10", at: Self.hamburg, perDay: 1, hour: 19)

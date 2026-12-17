@@ -33,6 +33,29 @@ extension FrameUITests {
         print("UI_STEP_OK long press: \(step)")
     }
 
+    /// `pressLong` on a card of the sideways shelf, whose frame (`frame`, read before the press) can stand partly beyond
+    /// the screen's side: then on the middle of its part on the screen, as `UITestScreens.Cards.tapAction` taps since
+    /// PR #103. A press on the middle of such a card lands beside the screen and no menu comes (Z295: PR #171, runs
+    /// 49984242243 and 50002752018, the shelf's second card from x 294 on a screen 402 pt wide, twice no menu).
+    private func pressLongOnScreen(_ element: XCUIElement, frame: CGRect, _ step: String) {
+        let screen = app.frame
+        print("UI_FACT \(step) at \(frame.integral) on a screen of \(screen.integral)")
+        guard frame.minX < screen.minX || frame.maxX > screen.maxX else {
+            pressLong(element, step)
+            return
+        }
+        let band = UITestScreens.Cards.visibleBand(app)
+        guard let point = ReachPlan.tapPoint(for: frame, top: band.top, bottom: band.bottom, left: screen.minX,
+                                             right: screen.maxX) else {
+            print("UI_FACT \(step): no part of it on the screen, pressed at its middle")
+            pressLong(element, step)
+            return
+        }
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).press(forDuration: 1.2)
+        print("UI_FACT \(step) stood beyond the screen's side, pressed at \(Int(point.x)),\(Int(point.y))")
+        print("UI_STEP_OK long press: \(step)")
+    }
+
     /// The places a tap beside an open menu may go: not on the lifted view (`pressed`, its frame
     /// before the press, as a band across the screen, since the lift may move it a little) and
     /// not in the column of the menu's items (`items`).
@@ -92,7 +115,7 @@ extension FrameUITests {
         let identifier = card.identifier
         let name = body.label
         let pressed = body.frame
-        pressLong(body, "card '\(name)'")
+        pressLongOnScreen(body, frame: pressed, "card '\(name)'")
         let notNow = menuItem("suggestionMenu.notNow", "Nicht jetzt")
         guard UITestWait.appears(notNow, "the card's menu with \"Nicht jetzt\"", timeout: 5) else {
             shot("x-card-without-menu")

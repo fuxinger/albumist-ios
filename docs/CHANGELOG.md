@@ -2,6 +2,11 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 17.12. Die Frage „Ist das dein Zuhause?“ und „Dein Zuhause“ nennen nur die Stadt, „München“, und darunter den Umkreis,
+  in dem Fotos als zu Hause zählen: „Umkreis 30 km“ (Fuchs 17.12. zur Karte: „wenn dann nur München als Vorschlag mit
+  einem bestimmten Radius“; vorher „München und Umgebung“ und in den Einstellungen „etwa 30 km“). Bei größter Schrift
+  steht das Symbol über dem Titel der Karte statt in einer eigenen Spalte daneben, und „Seit September 2023“ beginnt
+  links wie die Zeilen darüber statt mittig.
 - 16.12. Nach der ersten Analyse fragt die Startseite ganz oben „Ist das dein Zuhause?“ (A154, Fuchs 16.12.: „gleich am
   Anfang bei der Analyse … das zu Hause vorschlagen und abfragen ob das zuhause stimmt“, ohne Entwurf auf sein Wort):
   den erkannten Ort mit „Seit März 2019“, aus den Fotos vorgeschlagen und mit einem Tipp änderbar. „Stimmt“ legt das

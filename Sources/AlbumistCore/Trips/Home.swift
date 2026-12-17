@@ -368,7 +368,7 @@ public struct Lenient<T: Decodable & Sendable>: Decodable, Sendable {
     public init(from decoder: any Decoder) throws { value = try? T(from: decoder) }
 }
 
-/// How a home is called in the settings: the town ("München und Umgebung"), or where only
+/// How a home is called in the settings: the town ("München", with "Umkreis 30 km" under it), or where only
 /// country and region are known (offline), the region.
 public struct HomeName: Hashable, Sendable {
     public var town: String?

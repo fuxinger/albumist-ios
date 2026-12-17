@@ -79,12 +79,21 @@ private struct HomeQuestionHomeCard: View {
             Card {
                 Label("Ist das dein Zuhause?", systemImage: "house")
                     .font(.headline)
+                    .labelStyle(WholeWordsLabelStyle(alignment: .leading))
                     .accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(HomeText.area(candidate.components))
-                        .font(.title3.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("homeQuestion.place")
+                    // "München", under it "Umkreis 30 km" (Fuchs 17.12.2026: „wenn dann nur München als Vorschlag mit
+                    // einem bestimmten Radius“); VoiceOver reads both as one: "München, Umkreis 30 km".
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                        Text(HomeText.area(candidate.components))
+                            .font(.title2.weight(.bold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(HomeText.radius)
+                            .font(.subheadline)
+                            .foregroundStyle(.noteText)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("homeQuestion.place")
                     sinceRow(since, of: candidate)
                 }
                 Text("Fotos von zu Hause sind keine Reisen. Für Fotos von davor bleibt alles wie bisher.")
@@ -143,8 +152,11 @@ private struct HomeQuestionHomeCard: View {
             Button {
                 askingSince = SinceQuestion(candidate: candidate, proposed: since)
             } label: {
-                HStack(spacing: Theme.Spacing.xs) {
+                // From the leading edge like the lines above it: a borderless button's label is centred, and at the
+                // largest size "Seit / September / 2023" stood in the middle of the card (UI run 49932779919).
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
                     Text("Seit \(since.formatted(.dateTime.month(.wide).year()))")
+                        .multilineTextAlignment(.leading)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
                         .accessibilityHidden(true)
@@ -213,6 +225,7 @@ private struct HomeQuestionPlaceCard: View {
         Card {
             Label("Bist du öfter in \(name)?", systemImage: "mappin.and.ellipse")
                 .font(.headline)
+                .labelStyle(WholeWordsLabelStyle(alignment: .leading))
                 .accessibilityAddTraits(.isHeader)
             Text("Du warst \(candidate.stayCount)-mal dort, zuletzt im \(candidate.lastVisit.formatted(.dateTime.month(.wide).year())).")
                 .font(.subheadline)

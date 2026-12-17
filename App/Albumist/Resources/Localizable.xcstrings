@@ -14861,12 +14861,12 @@
         }
       }
     },
-    "%@ und Umgebung" : {
+    "Umkreis %lld km" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ and surroundings"
+            "value" : "%lld km radius"
           }
         }
       }
@@ -15071,12 +15071,12 @@
         }
       }
     },
-    "Fotos aus deinem Zuhause und der Umgebung (etwa 30 km) sind keine Reise und brauchen kein eigenes Orte-Album." : {
+    "Fotos im Umkreis von %lld km um dein Zuhause sind keine Reise und brauchen kein eigenes Orte-Album." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photos from your home and its surroundings (about 30 km) are not a trip and need no place album of their own."
+            "value" : "Photos within %lld km of your home are not a trip and need no place album of their own."
           }
         }
       }

@@ -46,6 +46,33 @@ struct HomeQuestionSourceTests {
         #expect(card.contains("HomeSinceSheet(candidate:question.candidate,proposed:question.proposed)"))
     }
 
+    /// The home by its town alone, the radius under it (Fuchs 17.12.2026 on the card: „wenn dann nur München als Vorschlag
+    /// mit einem bestimmten Radius“; before "München und Umgebung"), read by VoiceOver as one ("München, Umkreis 30 km").
+    /// The radius is the trip detection's, also in the footer of "Dein Zuhause" (before "etwa 30 km" as a fixed text).
+    @Test func theHomeIsItsTownWithTheRadius() throws {
+        let texts = Self.squeezed(try Self.code("App/Albumist/Views/HomeSettingsView.swift", keepStrings: true))
+        #expect(texts.contains("iflettown=name.town{returntown}"))
+        #expect(texts.contains("staticletradiusMeters=TripDetector.Configuration().homeRadiusMeters"))
+        #expect(texts.contains("staticvarradius:String{String(localized:\"Umkreis\\(radiusKilometers)km\")}"))
+        #expect(texts.contains("Text(\"FotosimUmkreisvon\\(HomeText.radiusKilometers)kmumdeinZuhause"))
+        #expect(!texts.contains("undUmgebung") && !texts.contains("etwa30km"))
+        let card = Self.squeezed(try Self.code(Self.card, keepStrings: true))
+        let place = try #require(card.range(of: "Text(HomeText.area(candidate.components))"))
+        let radius = try #require(card.range(of: "Text(HomeText.radius)"))
+        let one = try #require(card.range(of: ".accessibilityElement(children:.combine).accessibilityIdentifier(\"homeQuestion.place\")"))
+        #expect(place.upperBound < radius.lowerBound && radius.upperBound < one.lowerBound)
+    }
+
+    /// At the largest text both cards' titles put their symbol above the words at the leading edge, and "Seit …" reads
+    /// from the leading edge (UI run 49932779919: the house took a column of its own beside „Ist das dein Zuhause?“,
+    /// "Seit / September / 2023" stood in the middle of the card).
+    @Test func theLargestTextStaysAtTheLeadingEdge() throws {
+        let card = Self.squeezed(try Self.code(Self.card, keepStrings: true))
+        #expect(card.components(separatedBy: ".labelStyle(WholeWordsLabelStyle(alignment:.leading))").count == 3)
+        #expect(card.contains("Text(\"Seit\\(since.formatted(.dateTime.month(.wide).year()))\").multilineTextAlignment(.leading)"))
+        #expect(card.contains("HStack(alignment:.firstTextBaseline,spacing:Theme.Spacing.xs){Text(\"Seit"))
+    }
+
     /// The day the answer holds from is on the card before "Stimmt" ("Seit März 2019"), proposed from the photos and
     /// changeable; "Stimmt" waits for it.
     @Test func theDayIsShownBeforeStimmt() throws {

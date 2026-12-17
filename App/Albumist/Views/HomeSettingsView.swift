@@ -36,14 +36,21 @@ struct HomeSettingsRow: View {
 enum HomeText {
     /// The surroundings that count as home (the trip detection's home radius).
     static let radiusMeters = TripDetector.Configuration().homeRadiusMeters
+    /// The same in whole kilometres, as the texts name it: 30.
+    static var radiusKilometers: Int { Int((radiusMeters / 1_000).rounded()) }
 
-    /// "München und Umgebung"; offline, where only the region is known, "Gegend in Bayern".
+    /// "München": the home by its town alone, the surroundings that count with it are named as a radius (`radius`;
+    /// Fuchs 17.12.2026 on the home question: „wenn dann nur München als Vorschlag mit einem bestimmten Radius“, before
+    /// "München und Umgebung"). Offline, where only the region is known, "Gegend in Bayern".
     static func area(_ components: PlaceComponents?) -> String {
         let name = HomeName(components)
-        if let town = name.town { return String(localized: "\(town) und Umgebung") }
+        if let town = name.town { return town }
         if let region = name.region ?? name.country { return String(localized: "Gegend in \(region)") }
         return String(localized: "Ort ohne Namen")
     }
+
+    /// "Umkreis 30 km": how far around the home photos count as home (the trip detection's radius).
+    static var radius: String { String(localized: "Umkreis \(radiusKilometers) km") }
 
     /// The town (or region) alone: "München".
     static func short(_ components: PlaceComponents?) -> String {
@@ -192,7 +199,7 @@ struct HomeSettingsView: View {
             Text("Zuhause")
         } footer: {
             VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                Text("Fotos aus deinem Zuhause und der Umgebung (etwa 30 km) sind keine Reise und brauchen kein eigenes Orte-Album.")
+                Text("Fotos im Umkreis von \(HomeText.radiusKilometers) km um dein Zuhause sind keine Reise und brauchen kein eigenes Orte-Album.")
                 Text("Änderungen passen nur die Vorschläge an. Deine Alben in Fotos und Vorschläge, die du schon ausgewählt hast, bleiben, wie sie sind.")
                 if !model.canChangeHome && !model.homeChangeRunning {
                     Text("Während die Analyse oder das Anlegen läuft, kannst du hier nichts ändern.")

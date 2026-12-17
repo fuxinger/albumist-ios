@@ -53,7 +53,10 @@ extension WorldMapUITests {
         // After the launch the demo library is checked against its fixed results first (`analysedLibrary`).
         guard UITestWait.appears(card, "home question (\(look))", timeout: 90) else { return nil }
         let place = page("homeQuestion.place")
-        XCTAssertTrue(place.label.contains("München"), "The home question names \(place.label), not the demo library's home")
+        // The town and its radius, read as one (Fuchs 17.12.2026: „wenn dann nur München als Vorschlag mit einem bestimmten
+        // Radius“).
+        XCTAssertTrue(place.label.contains("München") && place.label.contains("Umkreis 30 km"),
+                      "The home question names \(place.label), not the demo library's home with its radius")
         let since = page("homeQuestion.since")
         if UITestWait.appears(since, "home question since when (\(look))", timeout: 30) {
             XCTAssertTrue(since.label.hasPrefix("Seit "), "The day on the home question reads \(since.label)")

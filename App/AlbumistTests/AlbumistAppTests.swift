@@ -308,9 +308,12 @@ struct HomeTextTests {
     static let munich = PlaceComponents(isoCountryCode: "DE", country: "Deutschland", administrativeArea: "Bayern", locality: "München")
     static let offline = PlaceComponents(isoCountryCode: "DE", country: "Deutschland", administrativeArea: "Bayern")
 
+    /// The town alone, the radius under it (Fuchs 17.12.2026: „wenn dann nur München als Vorschlag mit einem bestimmten
+    /// Radius“); offline the region.
     @Test func areaNamesTheTownOrOfflineTheRegion() {
-        #expect(HomeText.area(Self.munich).contains("München"))
-        #expect(!HomeText.area(Self.munich).contains("Bayern"))
+        #expect(HomeText.area(Self.munich) == "München")
+        #expect(HomeText.radiusKilometers == 30)
+        #expect(HomeText.radius.contains("30 km")) // "Umkreis 30 km", in English "30 km radius" (`englishTexts`)
         #expect(HomeText.area(Self.offline).contains("Bayern"))
         #expect(!HomeText.area(nil).isEmpty)
         #expect(HomeText.short(Self.munich) == "München")
@@ -356,8 +359,8 @@ struct HomeTextTests {
         let bundle = try #require(Bundle(path: path))
         #expect(bundle.localizedString(forKey: "Dein Zuhause", value: nil, table: nil) == "Your home")
         #expect(bundle.localizedString(forKey: "Kein Zuhause festlegen", value: nil, table: nil) == "Don't set a home")
-        let area = bundle.localizedString(forKey: "%@ und Umgebung", value: nil, table: nil)
-        #expect(String(format: area, "Munich") == "Munich and surroundings")
+        let radius = bundle.localizedString(forKey: "Umkreis %lld km", value: nil, table: nil)
+        #expect(String(format: radius, 30) == "30 km radius")
         // The card after a change of the home (I-10): one short line, no counts.
         #expect(bundle.localizedString(forKey: "Dein Zuhause wurde geändert", value: nil, table: nil) == "Your home was updated")
         #expect(bundle.localizedString(forKey: "Deine Auswahl und deine Alben bleiben, wie sie sind.", value: nil, table: nil)

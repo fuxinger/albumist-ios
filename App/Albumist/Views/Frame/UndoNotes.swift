@@ -169,11 +169,14 @@ private final class NextTapRecognizer: UIGestureRecognizer, UIGestureRecognizerD
     }
 
     private func note(_ touches: Set<UITouch>) {
+        // A copy, written back once: `touch?.moved = max(touch?.moved …)` reads `touch` while it is being written
+        // (Swift's exclusive access, CI 50111550770).
+        guard var current = touch else { return }
         for finger in touches {
             let point = finger.location(in: view)
-            let moved = hypot(point.x - start.x, point.y - start.y)
-            touch?.moved = max(touch?.moved ?? 0, Double(moved))
+            current.moved = max(current.moved, Double(hypot(point.x - start.x, point.y - start.y)))
         }
+        touch = current
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,

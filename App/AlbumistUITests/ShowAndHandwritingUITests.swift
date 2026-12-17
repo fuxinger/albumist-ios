@@ -245,7 +245,7 @@ final class ShowAndHandwritingUITests: XCTestCase {
 
     /// What the sorting show says, from one snapshot of the screen (an element that goes between
     /// asking for it and reading it fails the test, and the show ends on its own): whether its
-    /// "Animation überspringen" (`show.skip`) is there, and the value of its one VoiceOver
+    /// "Zum Ergebnis" (`show.skip`) is there, and the value of its one VoiceOver
     /// element "Fotos werden einsortiert". Nil when the snapshot cannot be read.
     private func showState() -> (skip: Bool, value: String?)? {
         guard let root = try? app.snapshot() else { return nil }
@@ -260,7 +260,7 @@ final class ShowAndHandwritingUITests: XCTestCase {
         return (skip, value)
     }
 
-    /// DS-17: while a plan's sorting show runs, "Animation überspringen" (`show.skip`) is there
+    /// DS-17: while a plan's sorting show runs, "Zum Ergebnis" (`show.skip`) is there
     /// and the show's one VoiceOver element ("Fotos werden einsortiert") says how far it is, its
     /// photos at the end: "…, 0 Fotos einsortiert" while its album waits, "…, 2 Fotos
     /// einsortiert" once it landed with its two photos (verification review V8; the grouping of
@@ -281,7 +281,7 @@ final class ShowAndHandwritingUITests: XCTestCase {
         }
         guard tap(app.buttons["plan.apply"], "show: apply the plan", timeout: 30) else { return }
         var state: (skip: Bool, value: String?)?
-        let running = UITestWait.until("show: on screen with \"Animation überspringen\" and its count", timeout: 20) {
+        let running = UITestWait.until("show: on screen with \"Zum Ergebnis\" and its count", timeout: 20) {
             state = showState()
             return state?.skip == true && state?.value != nil
         }

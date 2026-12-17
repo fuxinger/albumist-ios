@@ -497,23 +497,34 @@ struct AnalysisTextTests {
         return state
     }
 
-    @Test func lockScreenNumberFirstThenFinishTime() {
+    /// Fuchs' iPhone 16.12. (Z244, "Wieso ist der Ladekreis schon voll"): the ring shows the whole analysis
+    /// (`publish` hands the task `shownOverall`), so the line says the same share first, then the finish time; never
+    /// the running step's count, which stood at 90 % beside a ring that looked full.
+    @Test func lockScreenSaysTheShareTheRingShows() {
         let today = Calendar.current.date(bySettingHour: 23, minute: 40, second: 0, of: Date()) ?? Date()
-        let count = AnalysisText.count(.init(step: .content, completed: 2_431, total: 5_683))
-        #expect(count.hasPrefix(2_431.formatted()))
-        #expect(count.contains(5_683.formatted()))
-        let withTime = ContinuedAnalysis.subtitle(running(), finish: .at(today))
-        #expect(withTime.hasPrefix(count))
+        let state = running()
+        let percent = AnalysisPercent.percent(state.shownOverall, isComplete: false)
+        #expect(percent > 0 && percent < 100, "\(percent)")
+        let share = (Double(percent) / 100).formatted(.percent.precision(.fractionLength(0)))
+        let withTime = ContinuedAnalysis.subtitle(state, finish: .at(today))
+        #expect(withTime.hasPrefix(share), "\(withTime)")
         #expect(withTime.contains(AnalysisText.time(today)))
-        // Without a time to trust: the count only.
-        #expect(ContinuedAnalysis.subtitle(running(), finish: nil) == count)
+        #expect(!withTime.contains(2_431.formatted()), "the running step's count beside the ring: \(withTime)")
+        #expect(ContinuedAnalysis.subtitle(state, finish: .soon) == String(localized: "\(share) · gleich fertig"))
+        // Without a time to trust: the share only.
+        #expect(ContinuedAnalysis.subtitle(state, finish: nil) == String(localized: "Analyse zu \(percent) % fertig"))
         // Waiting: no time, the reason.
         var waiting = running()
         waiting.waiting = .batteryLow
         #expect(ContinuedAnalysis.subtitle(waiting, finish: .at(today)) == String(localized: "Wartet aufs Laden"))
-        // A step without a count says the step.
-        #expect(ContinuedAnalysis.subtitle(running(.groups, completed: 0, total: 0), finish: nil)
-                == String(localized: "Schritt \(6) von \(6)"))
+        // A step without a count: the share too, not "Schritt 6 von 6" beside a ring that is nearly full.
+        let groups = running(.groups, completed: 0, total: 0)
+        let late = AnalysisPercent.percent(groups.shownOverall, isComplete: false)
+        #expect(ContinuedAnalysis.subtitle(groups, finish: nil) == String(localized: "Analyse zu \(late) % fertig"))
+        // A first run still reading the library: its first step.
+        var reading = AppModel.AnalysisState()
+        reading.isRunning = true
+        #expect(ContinuedAnalysis.subtitle(reading, finish: nil) == String(localized: "Schritt \(1) von \(6)"))
     }
 
     @Test func unitsFollowTheStepWithSingular() {

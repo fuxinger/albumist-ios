@@ -2849,6 +2849,13 @@ final class AppModel {
             default: nil
             }
         }.first ?? (proposal.kind == .trip ? nil : proposal.title)
+        return await answerRecurringPlace(oftenHere, at: center, name: name)
+    }
+
+    /// The answer for the place at `center`, from a suggestion or from the question after the
+    /// first analysis (A154, `HomeQuestion`, which asks about the open candidates of the report).
+    /// `name` is the place's name for the settings only. False: not stored.
+    func answerRecurringPlace(_ oftenHere: Bool, at center: GeoCoordinate, name: String?) async -> Bool {
         // "Ja" changes the trips: applied like every change in "Dein Zuhause" (only the
         // suggestions are made again, what the user chose stays, the overview is told).
         if oftenHere {
@@ -2970,10 +2977,14 @@ final class AppModel {
 
     /// A place the user chose under "Ändern", their home since `since` ("Seit wann wohnst du
     /// dort?"). Before that day the detection decides, as after "Stimmt", so the years in the old
-    /// town never become a trip; former homes the user entered win for their periods.
-    func chooseHome(_ candidate: HomeCandidate, since: Date) async {
+    /// town never become a trip; former homes the user entered win for their periods. Also the
+    /// answer "Stimmt" to the question after the first analysis (A154, `HomeQuestion`), which
+    /// asks with the home Albumist found and its proposed day. False: not stored (busy, an error;
+    /// the user was told).
+    @discardableResult
+    func chooseHome(_ candidate: HomeCandidate, since: Date) async -> Bool {
         let from = Calendar.current.startOfDay(for: since)
-        _ = await changeHome(home: { $0.choosing(candidate.homePlace, from: from, date: .now) })
+        return await changeHome(home: { $0.choosing(candidate.homePlace, from: from, date: .now) })
     }
 
     /// The proposed answer to "Seit wann wohnst du dort?": the first day of the latest stay near
@@ -2987,9 +2998,10 @@ final class AppModel {
         return start ?? Calendar.current.startOfDay(for: .now)
     }
 
-    /// "Kein Zuhause festlegen".
-    func chooseNoHome() async {
-        _ = await changeHome(home: { $0.withoutHome(date: .now) })
+    /// "Kein Zuhause festlegen". False: not stored.
+    @discardableResult
+    func chooseNoHome() async -> Bool {
+        await changeHome(home: { $0.withoutHome(date: .now) })
     }
 
     /// "Automatisch erkennen": Albumist's detection decides again (former homes stay).
@@ -3817,6 +3829,8 @@ final class AppModel {
         let placeAlbums = settings.places
         let levels = placeAlbums.albumLevels.map { String(describing: $0) }.joined(separator: " ")
         lines.append("place albums towns \(placeAlbums.includesCities), countries \(placeAlbums.includesCountries), levels \(levels)")
+        // Where the question after the first analysis stands (A154), no places, no names.
+        lines.append(HomeQuestionStore.shared.diagnosticLine)
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
         // Where the sorted count comes from, per main area (device test 15.11.: 811 sorted before
         // "Analyse neu aufbauen", 141 after it).

@@ -31,6 +31,8 @@ struct WorldMapView: View {
     @State private var position: MapCameraPosition = .automatic
     @State private var groups: [MapPinGroup] = []
     @State private var selection: WorldMapSelection = .home
+    /// Whether the map was last framed for all trips by the app (`showAll`), not for a trip, a country, a place or a zoom.
+    @State private var framedAll = true
     /// The film being played, with a new identity for each start.
     @State private var playing: FilmRequest?
     /// The free films' gate (`FilmStarter`) of the sheet's "Reise abspielen" and of the film's "Nochmal", each over its own.
@@ -76,7 +78,7 @@ struct WorldMapView: View {
         }
         .overlay(alignment: .top) {
             if playing == nil {
-                WorldMapTopBar(onClose: { dismiss() }, onAll: {
+                WorldMapTopBar(showsAll: showsAllTrips, onClose: { dismiss() }, onAll: {
                     selection = .home
                     showAll(animated: true)
                 })
@@ -107,6 +109,13 @@ struct WorldMapView: View {
             // A trip that is gone since (a new run) opens all trips.
             if case .trip(let id) = start, data.trip(id) != nil { perform(.showTrip(id)) }
         }
+    }
+
+    /// "Alle Reisen" in the bar has something to do: the sheet shows a trip, a country or a place, the map was framed for
+    /// one of them or a zoom, or the person moved it by hand (MapKit then marks the position `positionedByUser`). At all
+    /// trips as the app framed them it would do nothing one sees (Fuchs' iPhone, 16.12.2026, Z246).
+    private var showsAllTrips: Bool {
+        selection != .home || !framedAll || position.positionedByUser
     }
 
     private var sheetShown: Binding<Bool> {
@@ -190,19 +199,23 @@ struct WorldMapView: View {
     private var resting: WorldMapSheet.Stand { stand == .full ? .low : stand }
 
     /// Shows `coordinates` whole between the bar and the sheet as it will stand, at least `minimumWidthMeters` wide.
+    /// Whether the map moved (not with nothing to show or before the map has its size).
+    @discardableResult
     private func show(_ coordinates: [GeoCoordinate], minimumWidthMeters: Double, sheet target: WorldMapSheet.Stand,
-                      seconds: Double = 1.1, animated: Bool = true) {
+                      seconds: Double = 1.1, animated: Bool = true) -> Bool {
         guard let rect = MapScreen.rect(showing: coordinates, in: screen(sheet: target), margin: WorldMapCamera.pinMargin,
-                                        minimumWidthMeters: minimumWidthMeters) else { return }
+                                        minimumWidthMeters: minimumWidthMeters) else { return false }
         // MapKit frames the rect above the logo's padding: the part of it that shows there (`MapScreen.safeAreaRect`).
         let framed = MapScreen.safeAreaRect(for: rect, frame: screen(sheet: target), padding: legalPadding)
         let camera = MapCameraPosition.rect(WorldMapCamera.mapRect(framed))
+        framedAll = false
         if animated && !reduceMotion {
             withAnimation(.easeInOut(duration: seconds)) { position = camera }
         } else {
             position = camera
         }
         regroup(rect, sheet: target)
+        return true
     }
 
     /// All trips: every pin of the levels above the places stands between the bar and the sheet, whichever level the
@@ -210,8 +223,10 @@ struct WorldMapView: View {
     private func showAll(animated: Bool) {
         guard let summary = data.summary else { return }
         let pins = summary.pins.filter { $0.level != .place }.map(\.coordinate)
-        show(pins.isEmpty ? summary.trips.map(\.geometry.destination) : pins, minimumWidthMeters: WorldMapCamera.allMinimumWidthMeters,
-             sheet: resting, animated: animated)
+        if show(pins.isEmpty ? summary.trips.map(\.geometry.destination) : pins, minimumWidthMeters: WorldMapCamera.allMinimumWidthMeters,
+                sheet: resting, animated: animated) {
+            framedAll = true
+        }
     }
 
     /// A pin or a row chose something the sheet shows: a sheet at its edge comes up to show it. Its top measured at the

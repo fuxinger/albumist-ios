@@ -74,7 +74,7 @@ struct SettingsView: View {
             } header: {
                 Text("Zählt als sortiert")
             } footer: {
-                Text("Ein Foto gilt als sortiert, wenn es in einem dieser Bereiche in einem Album liegt.")
+                Text("Sortiert heißt: in allen Alben, in die das Foto gehört. Nur eingeschaltete Bereiche zählen.")
             }
 
             Section("Alben") {

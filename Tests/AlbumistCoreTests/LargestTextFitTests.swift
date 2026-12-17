@@ -117,7 +117,7 @@ struct LargestTextFitTests {
         let code = try code(show)
         let body = try #require(AppSource.body(of: ["struct SortingShow", "var skip: some View"], in: code),
                                 "the button is not a part of its own that every layout of the show places")
-        return try #require(chain(from: /Button\("Animation überspringen"/, in: body))
+        return try #require(chain(from: /Button\("Zum Ergebnis"/, in: body))
     }
 
     /// The show's own scale for its decorative scene, with what the screen leaves for the scene
@@ -204,8 +204,8 @@ struct LargestTextFitTests {
     }
 
     /// The button keeps what it did: it ends only the animation (`onFinish`), and the walk finds
-    /// it by an identifier. Its text stops growing at AX2, where "überspringen" still fits one
-    /// line of the small iPhone (at AX5 it broke inside the word).
+    /// it by an identifier. Its text stops growing at AX2 (at AX5 "Animation überspringen" broke
+    /// inside the word on the small iPhone).
     @Test func theButtonKeepsItsActionAndIsFoundByTheWalk() throws {
         let skip = try Self.skip()
         #expect(skip.contains(/action:\s*onFinish\b/), "\(skip)")

@@ -67,6 +67,13 @@ enum ScreenFixture {
             ($0.id, AssetOrganizationState(assetID: $0.id, areas: [.places: .unorganized, .trips: .proposed]))
         })
         model.snapshot = ProposalSnapshot(generatedAt: .now, scope: .all, proposals: proposals, matches: [:])
+        // Analysed as the doc says, as an iPhone has it after its first analysis: every photo counted and analysed, the
+        // run went through. Before, the start page drew a state no iPhone comes to ("Noch nicht gezählt" above
+        // "Analyse aktuell", design panel A144, D-19), and every review of these pictures judged it.
+        model.analysisCounts = AppModel.AnalysisCounts(photos: facts.count, analyzed: facts.count)
+        var report = AnalysisPipeline.Report()
+        report.completedStages = AnalysisPipeline.Stage.allCases
+        model.analysis.lastReport = report
         model.phase = .ready
         return model
     }

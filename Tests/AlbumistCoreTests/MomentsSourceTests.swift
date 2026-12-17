@@ -269,13 +269,13 @@ struct MomentsSourceTests {
         #expect(settle.contains("guard settledFor != plan.id else { return }"), "\(settle)")
     }
 
-    /// "Animation überspringen" and the show's own end hand over to the same result: one
-    /// `onFinish`, which ends the show; the result depends only on the plan. The show's counter
-    /// ends on the receipt's count (`confirmedAddedMedia`).
+    /// "Zum Ergebnis" and the show's own end hand over to the same result: one `onFinish`, which
+    /// ends the show; the result depends only on the plan. The show's counter ends on the
+    /// receipt's count (`confirmedAddedMedia`).
     @Test func skippingTheShowEndsOnTheSameResult() throws {
         let show = try Self.code(Self.show)
         let skip = try Self.body(["struct SortingShow", "var skip: some View"], in: show)
-        #expect(skip.contains("Button(\"Animation überspringen\", action: onFinish)"), "\(skip)")
+        #expect(skip.contains("Button(\"Zum Ergebnis\", action: onFinish)"), "\(skip)")
         #expect(show.contains("let applied = finished.confirmedAddedMedia"))
         #expect(!show.contains("appliedAssets"), "the show still counts what the receipt does not")
         let review = try Self.code(Self.review)
@@ -286,5 +286,22 @@ struct MomentsSourceTests {
         for call in AppSource.calls(of: "ResultCard(", in: review) {
             #expect(!call.contains("show"), "the result depends on the show: \(call)")
         }
+    }
+
+    /// The button says where it leads, true while photos fly and after the last landing alike
+    /// (design panel A144, D-43): it said "Animation überspringen", a word of the trade, also under
+    /// "1 von 1 Album fertig" while the end was held. A plain "Überspringen" had sounded like
+    /// stopping the work (IMPROVEMENTS, design review B): the albums are made either way.
+    @Test func theButtonSaysWhereItLeads() throws {
+        let show = try Self.code(Self.show)
+        let skip = try Self.body(["struct SortingShow", "var skip: some View"], in: show)
+        #expect(skip.contains("Button(\"Zum Ergebnis\", action: onFinish)"), "\(skip)")
+        for word in ["\"Animation überspringen\"", "\"Überspringen\"", "\"Weiter\""] {
+            #expect(!show.contains(word), "\(word) is back in the show")
+        }
+        // The screen it leads to is the result, under that title.
+        let review = try Self.code(Self.review)
+        let titles = try Self.body(["extension PlanReviewPhase", "var title: LocalizedStringKey"], in: review)
+        #expect(titles.contains("case .result: LocalizedStringKey(\"Ergebnis\")"), "\(titles)")
     }
 }

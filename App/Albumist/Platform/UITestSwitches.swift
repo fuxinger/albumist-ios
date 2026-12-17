@@ -91,6 +91,12 @@ extension UITestSupport {
     /// that changed during its audit).
     static let showsFirstFinishMoment = flag("-AlbumistUITestFirstFinishMoment")
 
+    /// `-AlbumistUITestHomeQuestion`: the question after the first analysis (A154, `HomeQuestion`) may show in this
+    /// UI run (`WorldMapUITests.testWorldMapStartPageAsksForTheHome`), asked afresh at every launch
+    /// (`HomeQuestionStore.forgetForUITests`). Other UI runs never show it: the start page would change under their
+    /// steps, screenshots and audits.
+    static let asksHomeQuestion = flag("-AlbumistUITestHomeQuestion")
+
     /// `-AlbumistUITestFirstFinishOwed`: this launch starts as a fresh installation does for the
     /// first 100 %: owed, whatever an earlier test left in the defaults and whether an analysis
     /// was completed before. The simulators of the UI groups are not fresh; with
@@ -272,6 +278,7 @@ extension UITestSupport {
         #if DEBUG
         if fastStart { AppModel.shared.onboardingDone = true }
         FilmOfferStore.forgetForUITests()
+        HomeQuestionStore.forgetForUITests()
         // A database set aside without the analysed library: whatever was fixed is gone with it.
         if rebuildsDatabase, !analysedLibrary { UserDefaults.standard.removeObject(forKey: DemoAnalysis.stampKey) }
         if watchesMain || watchMainLog != nil {

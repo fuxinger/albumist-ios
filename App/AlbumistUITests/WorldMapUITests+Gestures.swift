@@ -80,8 +80,9 @@ extension WorldMapUITests {
 
     /// Pulled down from low, the sheet keeps only its edge: the grabber and the title, the world above it almost whole
     /// (Fuchs' iPhone, 4.12.2026: "Deine Reisen sollte sich auch ganz runterziehen lassen, so dass man nur noch den
-    /// oberen Rand zum hochziehen hat und die Welt fast ganz sieht"). "Deine Welt" then shows all trips above the edge,
-    /// no pin under the bar or another; pulled up by its title the sheet is low again.
+    /// oberen Rand zum hochziehen hat und die Welt fast ganz sieht"). The map moved by hand there offers "Alle Reisen",
+    /// which shows all trips above the edge, no pin under the bar or another (Z246); pulled up by its title the sheet is
+    /// low again.
     private func sheetKeepsItsEdge(_ title: XCUIElement, height: CGFloat, top: () -> CGFloat,
                                    drag: (XCUIElement, String, CGFloat) -> Void) {
         drag(title, "the sheet to its edge", height * 0.3)
@@ -91,10 +92,16 @@ extension WorldMapUITests {
         // With nothing near Apple's link: does XCTest call it hittable here (A106, `mapLegalLink`)? Only for the log.
         mapLegalLinkFact("sheet at its edge")
         XCTAssertTrue(edge, "Pulled down from low, the sheet did not keep its edge with the title in sight")
-        if page("worldmap.all").exists { page("worldmap.all").tap() }
+        // At all trips the bar has no "Alle Reisen"; moved by hand, the map offers it (MapKit marks the position
+        // `positionedByUser`), and it frames all trips for the sheet at its edge (Z246).
+        let all = page("worldmap.all")
+        if dragMapByHand("the map by hand at the sheet's edge"),
+           UITestWait.appears(all, "\"Alle Reisen\" after moving the map by hand", timeout: 3) {
+            all.tap()
+        }
         pinsStayClear("all trips over the sheet's edge")
         shot("w1d-sheet-edge-all")
-        XCTAssertTrue(top() > height * 0.8, "\"Deine Welt\" moved the sheet up from its edge")
+        XCTAssertTrue(top() > height * 0.8, "\"Alle Reisen\" moved the sheet up from its edge")
         drag(title, "the sheet up from its edge", -height * 0.3)
         let low = UITestWait.holds(timeout: 3) { top() > height * 0.4 && top() < height * 0.8 }
         print("SHEET_TITLE back from the edge y \(Int(top()))")
@@ -117,5 +124,45 @@ extension WorldMapUITests {
         pinsStayClear("a pin chosen at the sheet's edge")
         shot("w1e-pin-from-the-edge")
         if page("worldmap.sheet.close").exists { page("worldmap.sheet.close").tap() }
+    }
+
+    /// Moves the map a little to the side by hand, from a point between the bar and the sheet away from every pin (a drag
+    /// that starts on a pin may press it). Whether the pins moved: only then did the drag reach Apple's map.
+    func dragMapByHand(_ step: String) -> Bool {
+        let before = pinFrames()
+        guard let bar = (try? page("worldmap.close").snapshot())?.frame, let sheetTop = mapSheetTop(), sheetTop > bar.maxY + 60 else {
+            print("UI_STEP_MISSING \(step) (no room between the bar and the sheet)")
+            return false
+        }
+        let window = app.windows.firstMatch
+        let width = window.frame.width
+        let line = (bar.maxY + sheetTop) / 2
+        let points = [0.5, 0.25, 0.75, 0.12, 0.88].map { CGPoint(x: width * $0, y: line) }
+        guard let start = points.first(where: { point in !before.contains { $0.insetBy(dx: -24, dy: -24).contains(point) } }) else {
+            print("UI_STEP_MISSING \(step) (pins all along the line between the bar and the sheet)")
+            return false
+        }
+        let from = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: start.x, dy: start.y))
+        UITestOnboarding.clock("drag \(step)")
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: width * 0.2, dy: 0)), withVelocity: .slow,
+                   thenHoldForDuration: 0.2)
+        let moved = UITestWait.holds(timeout: 3) {
+            self.pinFrames().contains { pin in !before.contains { abs($0.minX - pin.minX) < 2 && abs($0.minY - pin.minY) < 2 } }
+        }
+        print((moved ? "UI_STEP_OK " : "UI_STEP_MISSING ") + "\(step) (from \(Int(start.x)),\(Int(start.y)); pins "
+              + (moved ? "moved)" : "did not move)"))
+        return moved
+    }
+
+    /// Where the map's pins stand, from one snapshot of the app.
+    private func pinFrames() -> [CGRect] {
+        guard let root = try? app.snapshot() else { return [] }
+        var frames: [CGRect] = []
+        var stack = [root]
+        while let node = stack.popLast() {
+            if node.identifier.hasPrefix("worldmap.pin.") { frames.append(node.frame) }
+            stack.append(contentsOf: node.children)
+        }
+        return frames
     }
 }

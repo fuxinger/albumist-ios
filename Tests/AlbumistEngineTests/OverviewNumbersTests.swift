@@ -627,9 +627,11 @@ struct OverviewNumbersTests {
     @Test func theOverviewShowsTheCardDecidedHere() throws {
         let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
         let emptyCard = try AppSource.read("App/Albumist/Views/EmptyLibraryCard.swift")
-        let made = AppSource.calls(of: "SortedCountCard.make(", in: overview)
+        // The card's facts, in one place for the card and the analysis line below it (D-19).
+        let made = AppSource.calls(of: "SortedCountCard.Input(", in: overview)
         let evaluated = AppSource.calls(of: "EmptyLibraryState.evaluate(", in: emptyCard)
         #expect(made.count == 1, "\(made)")
+        #expect(AppSource.calls(of: "SortedCountCard.make(", in: overview) == ["countInput"])
         #expect(evaluated.count == 1, "\(evaluated)")
         let card = Self.labelled(made.first ?? ""), empty = Self.labelled(evaluated.first ?? "")
         for label in ["analysisRunning", "analysisPaused", "analysedOnce"] {

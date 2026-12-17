@@ -200,9 +200,6 @@ struct AtlasView: View {
     @Environment(AppModel.self) private var model
     @State private var outlines: [AtlasOutlines.Country] = []
     @State private var revealed = 0
-    @State private var story: String?
-    @State private var storyScope: PhotoStory.Scope = .trips
-    @State private var writing = false
     /// The atlas shared, captured when "Teilen" is tapped: a refresh meanwhile (it empties the
     /// atlas of each year for a moment) does not change the card that is shared.
     @State private var sharing: SharedAtlas?
@@ -235,9 +232,6 @@ struct AtlasView: View {
                 if let atlas {
                     AtlasContent(atlas: atlas, outlines: outlines, revealed: min(revealed, order.count),
                                  openMap: model.settings.privacy.allowOnlineGeocoding ? { mapOpening = MapOpening(start: $0) } : nil)
-                    if SmartAssistant.isAvailable && !model.facts.isEmpty {
-                        storySection(atlas)
-                    }
                 } else {
                     // Not "0 Länder" for a year still being made.
                     ProgressView()
@@ -340,60 +334,6 @@ extension AtlasView {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    @ViewBuilder
-    func storySection(_ atlas: TravelAtlas) -> some View {
-        let years = PhotoStory.availableYears(model.facts)
-        Card {
-            HStack {
-                Text("Deine Foto-Geschichte").font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Picker("Geschichte über", selection: $storyScope) {
-                    Text("Reisen").tag(PhotoStory.Scope.trips)
-                    Text("Alles").tag(PhotoStory.Scope.all)
-                    ForEach(years.prefix(10), id: \.self) { year in
-                        Text(verbatim: String(year)).tag(PhotoStory.Scope.year(year))
-                    }
-                }
-                .pickerStyle(.menu)
-                .onChange(of: storyScope) { story = nil }
-            }
-            if let story {
-                Text(story)
-                    .font(.body)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .transition(.opacity)
-                ShareLink(item: story) { Label("Text teilen", systemImage: "square.and.arrow.up") }
-                    .font(.subheadline)
-            }
-            Button {
-                Task { await tell() }
-            } label: {
-                if writing {
-                    ProgressView().frame(maxWidth: .infinity)
-                        .accessibilityLabel(Text("Geschichte wird erzählt"))
-                } else {
-                    Label(story == nil ? "Erzähl meine Geschichte" : "Neu erzählen", systemImage: "apple.intelligence")
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .disabled(writing)
-            Text("Geschrieben von Apple Intelligence auf deinem Gerät, nur aus Zahlen, Orten und Themen.")
-                .font(.footnote).foregroundStyle(.noteText)
-        }
-    }
-
-    func tell() async {
-        writing = true
-        defer { writing = false }
-        let facts = model.facts, scope = storyScope
-        let lines = await Task.detached(priority: .userInitiated) { PhotoStory.facts(scope, facts: facts) }.value
-        let text = await SmartAssistant.travelStory(facts: lines)
-        withAnimation { story = text ?? String(localized: "Die Geschichte konnte gerade nicht geschrieben werden. Versuch es gleich noch einmal.") }
     }
 }
 

@@ -14,7 +14,7 @@ import Foundation
 /// - Where the screen is too low for the whole scene (`room`), the pile gives way first: its loose
 ///   photos lie closer together up and down, and the gap the photos fly through narrows to
 ///   `minimumFlightGap` (second review, K6). Only what is still missing is scaled away with the
-///   whole scene (`SortingShow.sceneScale`), so the counts and "Animation überspringen" stay on
+///   whole scene (`SortingShow.sceneScale`), so the counts and "Zum Ergebnis" stay on
 ///   screen at every text size. On the 4.7" iPhone (about 313 pt for a scene of 431) the photos
 ///   show at about 82 pt instead of 73 with the whole scene scaled (76 pt in a scene of 360 pt
 ///   before DS-17, about 66 pt on that screen).

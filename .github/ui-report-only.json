@@ -44,6 +44,17 @@
       "finding": "Z308 (Entwurf A „Plakat“, größte Schrift: der Tipp auf das Foto der großen Reise öffnet die Reise nicht; beide Male war das Titelbild ein Hochformat, im grünen Lauf ein Querformat; vermutlich liegt der Tipp-Punkt von XCTest wegen des über den Streifen hinausragenden Fotos auf dem Namen darunter; App-Schuld nicht belegt, Mac-Beweis und Korrektur beim Design-Strang; #178 ändert weder die Startseite noch das Titelbild)",
       "evidence": "PR #178 Lauf 50030528168 Job 154263213043 (cfa1700, 17.12.2026, Tipp 12:54:54 UTC) und Lauf 50106653127 Job 154515009727 (de23ed7, 17.12.2026, Tipp 18:26:49 UTC, Bild vor und 30 s nach dem Tipp gleich); grün mit derselben App in Lauf 50087889153 (44fd73b, Querformat, Reise nach 0,6 s offen)",
       "since": "2026-12-17 Bau (Regel 29.11., zweites Mal an derselben Stelle)"
+    },
+    {
+      "test": "AlbumistFlowUITests/test1d_TripWorkshop",
+      "failure": "Not within 5 s: Keine Reise? closed without an answer",
+      "jobs": [
+        141112874677,
+        154614431187
+      ],
+      "finding": "Z314 (die Frage „Keine Reise?“ schließt nach dem Tipp neben das Popover nicht binnen 5 s; beide Male unter sehr hoher Mac-Last (load 360–625, Test 467 und 688 s), mit derselben App heute zweimal grün bei Last 55–98, geschlossen nach 0,2 s; Bild nach 5 s: Popover offen an seinem Platz, die Mitte des Bildschirms frei; App-Schuld nicht belegt; #178 ändert die Frage und ihr Schließen nicht)",
+      "evidence": "PR #39 Lauf 46187668736 Job 141112874677 (28.11.2026, Befund Z11, damals Tipp auf die Statusleiste, danach geändert) und PR #178 Lauf 50136168250 Job 154614431187 (de945fc, 17.12.2026, Tipp auf die Fläche um das Popover 19:56:5x UTC); grün mit derselben App (f286ddeb12bc) in den Läufen 50087889153 und 50106653127",
+      "since": "2026-12-17 Bau (Regel 29.11., zweites Mal an derselben Stelle)"
     }
   ]
 }

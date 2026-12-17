@@ -68,6 +68,7 @@ extension LibraryRuleTests {
                 return "\(name): \(failure.text)"
             }
             if let wrong = try await countsAgree(run, step: name) { return wrong }
+            if let wrong = try await referenceAgrees(run, step: name) { return wrong }
         }
         return nil
     }

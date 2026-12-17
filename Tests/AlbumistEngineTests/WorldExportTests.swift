@@ -28,6 +28,10 @@ struct WorldExportTests {
     /// The parts of the manifest that run side by side (`ALBUMIST_WORLDS_SHARDS`, at most 64): case `i` is in part
     /// `i % shards`. Swift Testing runs the parts in parallel up to `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH`.
     static let shards = Array(0..<min(64, max(1, Int(environment["ALBUMIST_WORLDS_SHARDS"] ?? "") ?? 1)))
+    /// `ALBUMIST_WORLDS_NIGHT=1`: after the first analysis also the night's refinement as the iPhone runs it while it
+    /// charges (`Mode.refinement`: it waits for Apple's limit of place lookups instead of leaving the rest for later), and
+    /// what it left (`night`). Everything else in the file stays the first analysis, as the user sees it first.
+    static let night = environment["ALBUMIST_WORLDS_NIGHT"] == "1"
 
     enum WorldError: Error, CustomStringConvertible {
         case unsupported(String)
@@ -133,7 +137,7 @@ struct WorldExportTests {
                     try Self.bursts(Data(contentsOf: root.appendingPathComponent("fixtures/\(name).json")), row: row, library: library)
                 } ?? [:]
                 guard (row.bursts == nil) == (row.burstsSha256 == nil) else { throw WorldError.unsupported("bursts without their hash") }
-                var observed = try await Self.observe(library, home: row.confirmedHome, bursts: bursts, clock: clock)
+                var observed = try await Self.observe(library, home: row.confirmedHome, bursts: bursts, clock: clock, night: Self.night)
                 observed.dataClass = dataClass
                 let file = out.appendingPathComponent("\(row.name).json")
                 try observed.json(row: row, commit: commit).write(to: file, options: .withoutOverwriting)
@@ -144,9 +148,10 @@ struct WorldExportTests {
         #expect(refused.isEmpty, "cases without an export: \(refused.joined(separator: "; "))")
     }
 
-    /// One full analysis in a fresh store, as the app runs it the first time, and what it left.
+    /// One full analysis in a fresh store, as the app runs it the first time, and what it left; with `night` then the
+    /// night's refinement too (`Observed.night`).
     static func observe(_ library: Library, home: Location?, bursts: [String: String] = [:],
-                        clock: Date = Self.defaultClock) async throws -> Observed {
+                        clock: Date = Self.defaultClock, night: Bool = false) async throws -> Observed {
         guard library.schema == "a137-library/1" else { throw WorldError.unsupported("library \(library.schema)") }
         let assets = try assets(library, bursts: bursts)
         let settings = try settings(library.settings)
@@ -161,14 +166,20 @@ struct WorldExportTests {
         )
         let homeSettings = Self.home(home, assets: assets)
         if let homeSettings { try await pipeline.setHomeSettings(homeSettings) }
-        let report = try await pipeline.run(scope: library.settings.scopeYear.map(OrganizationScope.year))
-        return Observed(
+        let scope = library.settings.scopeYear.map(OrganizationScope.year)
+        let report = try await pipeline.run(scope: scope)
+        var observed = Observed(
             settings: settings, report: report, snapshot: try await pipeline.latestProposals(),
             facts: try await pipeline.currentFacts(), recurring: try await pipeline.recurringPlaceReport(),
             overrides: try await store.overrides(), detectedHome: try await pipeline.detectedHome(),
             home: try await pipeline.homeSettings(), lookups: geocoder.calls,
             inventory: await reader.assets.map(\.id), library: library, clock: clock
         )
+        if night {
+            let refined = try await pipeline.run(mode: .refinement, scope: scope)
+            observed.night = Night(report: refined, facts: try await pipeline.currentFacts())
+        }
+        return observed
     }
 
     /// The clock of the cases written here: the day ChatGPT's worlds were planned for.

@@ -92,8 +92,8 @@ extension WorldExportTests {
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(Set(object.keys) == ["schema", "data_class", "app_commit", "case", "fixture_sha256", "base", "run", "home", "core_trips",
                                      "home_ids", "proposals", "lookups", "local_days", "all_ids", "questions", "evaluation_clock",
-                                     "bursts_sha256"])
-        #expect(object["bursts_sha256"] is NSNull)
+                                     "bursts_sha256", "night"])
+        #expect(object["bursts_sha256"] is NSNull && object["night"] is NSNull)
         #expect(object["evaluation_clock"] as? String == "2026-12-17T00:00:00Z")
         let base = try #require(object["base"] as? [String: Any])
         #expect(base["schema"] as? String == "a137-result/1" && base["producer"] as? String == "swift")
@@ -154,5 +154,32 @@ extension WorldExportTests.Library {
         var copy = self
         change(&copy)
         return copy
+    }
+}
+
+extension WorldExportTests {
+    /// The app asks for at most 40 places a minute (`RequestThrottle.apple`), and the first analysis does not wait for
+    /// more while the user watches: the rest stay open (and their photos on the country's clock) until the night's
+    /// refinement, which waits for the limit. YFCC run app-1b (17.12.2026): every one of the 196 real timelines with
+    /// photos the check missed had places still open after the first analysis; `night` shows what the night leaves.
+    @Test func placesBeyondTheLimitWaitForTheNight() async throws {
+        let library = try Self.library(away: 60).with { library in
+            for index in library.assets.indices where library.assets[index].id.hasPrefix("s-t") {
+                let number = Int(library.assets[index].id.dropFirst(3)) ?? 0
+                library.assets[index].location = Location(lat: 40 + Double(number) / 10, lon: 12,
+                                                          city: String(format: "s-ort%02d", number), country: "s-land2")
+            }
+        }
+        let observed = try await Self.observe(library, home: nil, night: true)
+        #expect(observed.report.onlineRequests == RequestThrottle.apple.maxRequests)
+        #expect(observed.report.placesPendingOnline > 0)
+        let night = try #require(observed.night)
+        #expect(night.report.placesPendingOnline == 0 && night.report.onlineRequests > 0)
+        let row = Row(case: "c", fixture: "f", fixtureSha256: String(repeating: "b", count: 64), confirmedHome: nil)
+        let object = try JSONSerialization.jsonObject(with: try observed.json(row: row, commit: String(repeating: "a", count: 40)))
+        let written = try #require((object as? [String: Any])?["night"] as? [String: Any])
+        #expect(Set(written.keys) == ["run", "local_days", "core_trips"])
+        #expect((written["run"] as? [String: Any])?["places_pending_online"] as? Int == 0)
+        #expect((written["local_days"] as? [String: String])?.count == observed.localDays().count)
     }
 }

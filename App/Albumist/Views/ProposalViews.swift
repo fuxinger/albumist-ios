@@ -124,14 +124,15 @@ struct ProposalListView: View {
         }
         .quickCreateMomentScrollTrail() // Design W2 H6: scroll trail
         .background(Theme.background)
-        // While ticking, no title: between "Auswahl aufheben" and "Fertig" it was cut to "Deine Rei…", even on the iPhone
+        // While ticking, no title: between "Auswahl aufheben" and "Abbrechen" it was cut to "Deine Rei…", even on the iPhone
         // 18 Pro (design review A144, D-11); "N Alben anlegen" below says how many are ticked.
         .navigationTitle(selecting ? Text(verbatim: "") : Text(listTitle))
         // While ticking, "Alle auswählen" takes the place of Back, as in Photos and Files.
         .navigationBarBackButtonHidden(selecting)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(selecting ? "Fertig" : "Auswählen") {
+                // "Abbrechen", not "Fertig": it drops the ticks and makes nothing ("Fertig" read as "make them", Fuchs 17.12.2026, A160 F2).
+                Button(selecting ? "Abbrechen" : "Auswählen") {
                     withAnimation(.snappy) {
                         selecting.toggle()
                         selected = []
@@ -526,6 +527,8 @@ struct ProposalDetailView: View {
     @State private var removingPhoto: AssetID?
     /// "Fotos anzeigen": the photos of a suggestion of sensitive documents only, shown on purpose.
     @State private var revealed = false
+    /// "Vielleicht passend" tapped: those photos large (A160 F9).
+    @State private var viewingMaybe: PhotoViewer.Start?
     /// The cover shows a sharp photo, not the calm placeholder: the status bar and the bar's
     /// buttons are light on it until it has scrolled away.
     @State private var coverIsPhoto = false
@@ -564,8 +567,12 @@ struct ProposalDetailView: View {
         defer { suggesting = false }
         let details = proposal.reasons.map { ReasonText.text($0) }
         guard let title = await SmartAssistant.tripTitle(currentTitle: proposal.title, details: details, language: model.settings.titleLanguage) else { return }
-        let year = proposal.dateRange.map { String(Calendar.current.component(.year, from: $0.start)) }
-        model.setUserTitle([title, year].compactMap { $0 }.joined(separator: " "), for: proposal)
+        // The trip's time as its own name says it, its days too when another name would be the same: with the year
+        // alone three trips to one place had one name (Fuchs 17.12.2026, A160 F4: „Dreimal das gleiche“).
+        let others = model.proposals.filter { $0.id != proposal.id }.map { model.userTitles[$0.id] ?? $0.title }
+        let taken = Set((others + model.inventory.albums.map(\.title)).map(AlbumTitle.normalized))
+        let formatter = DateRangeFormatter(language: model.settings.titleLanguage)
+        model.setUserTitle(UserTitle.suggestedTrip(title, range: proposal.dateRange, formatter: formatter, taken: taken), for: proposal)
     }
 
     private var match: MatchResult? { model.match(for: proposal) }
@@ -721,7 +728,8 @@ struct ProposalDetailView: View {
                     .accessibilityHidden(!pastTitle)
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button(selecting ? "Fertig" : "Auswählen") {
+                // "Abbrechen", not "Fertig": it drops the ticks and makes nothing ("Fertig" read as "make them", Fuchs 17.12.2026, A160 F2).
+                Button(selecting ? "Abbrechen" : "Auswählen") {
                     withAnimation(.snappy) {
                         selecting.toggle()
                         selected = []
@@ -1123,10 +1131,39 @@ struct ProposalDetailView: View {
             if !proposal.optionalAssetIDs.isEmpty {
                 let count = proposal.optionalAssetIDs.count
                 if match != nil { Divider() }
-                // Says what the number is (design review N5: "Nur vorgeschlagen: 12").
-                LabeledContent("Vielleicht passend") { Text("\(count) \(count.formatted()) Fotos") }
+                // Says what the number is (design review N5: "Nur vorgeschlagen: 12"), and a tap shows the photos: the
+                // number alone left "Welche denn? Kanns nicht sehen oder klicke." (Fuchs 17.12.2026, A160 F9). They
+                // stay hidden like the page's own photos while every photo is a sensitive document.
+                Button(action: showMaybePhotos) {
+                    LabeledContent("Vielleicht passend") {
+                        HStack(spacing: Theme.Spacing.xs) {
+                            Text("\(count) \(count.formatted()) Fotos")
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.previewHidden(for: proposal) && !revealed)
+                .accessibilityIdentifier("proposal.maybePhotos")
             }
         }
+        .fullScreenCover(item: $viewingMaybe) { start in
+            PhotoViewer(ids: start.ids, current: start.id, showsInfo: true)
+        }
+    }
+
+    /// The photos that may belong to the trip (no place, taken in its days), oldest first, to swipe through.
+    private func showMaybePhotos() {
+        let facts = model.factsByID
+        let ids = proposal.optionalAssetIDs.sorted {
+            (facts[$0]?.asset.creationDate ?? .distantPast, $0.rawValue) < (facts[$1]?.asset.creationDate ?? .distantPast, $1.rawValue)
+        }
+        guard let first = ids.first else { return }
+        viewingMaybe = PhotoViewer.Start(id: first, ids: ids)
     }
 
     @ViewBuilder

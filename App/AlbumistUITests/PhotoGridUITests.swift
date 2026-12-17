@@ -228,7 +228,7 @@ final class PhotoGridUITests: XCTestCase {
         // Away and back first (`leaveTabAndComeBack`).
         leaveTabAndComeBack(test, waitingFor: app.buttons.matching(identifier: "library.photo").firstMatch)
         guard tap(app.buttons["Auswählen"], "\(test): Auswählen") else { return }
-        UITestWait.appears(app.buttons["Fertig"], "\(test): selecting", timeout: 5)
+        UITestWait.appears(app.buttons["Abbrechen"], "\(test): selecting", timeout: 5)
         UITestWait.appears(selectedCount(0), "\(test): 0 ausgewählt", timeout: 5)
         guard let span = dragRange(test) else { return }
         let ticked = dragOverTheRange(span, test)
@@ -238,7 +238,7 @@ final class PhotoGridUITests: XCTestCase {
         app.swipeUp(velocity: .slow)
         UITestWait.never("\(test): the count stays at \(ticked - 3) after a vertical swipe", for: 1) { !selectedCount(ticked - 3).exists }
         app.swipeDown(velocity: .slow)
-        tap(app.buttons["Fertig"], "\(test): Fertig")
+        tap(app.buttons["Abbrechen"], "\(test): Abbrechen")
     }
 
     // MARK: 2 Pinch to zoom

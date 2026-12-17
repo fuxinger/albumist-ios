@@ -192,7 +192,7 @@ struct PhotoGrid: View {
         // not move, so what it reported stays true while it is away (scrolled off, the page left
         // for another tab or page) until the grid lays its photos out anew. Whether it is on
         // screen is read from that frame, never from SwiftUI's word that its cell appeared or
-        // went: "Auswählen" and "Fertig" give it a new cell, and SwiftUI promises no order of
+        // went: "Auswählen" and "Abbrechen" give it a new cell, and SwiftUI promises no order of
         // the two words (review L1, W1).
         .onGeometryChange(for: PhotoGridPlace.self) { proxy in
             GeometryCycleWatch.noteTransform("PhotoGrid.cellPlace", of: id,

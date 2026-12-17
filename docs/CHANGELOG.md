@@ -380,6 +380,13 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 17.12. Bedienung nach Fuchs' Funden am iPhone (A160, Fuchs 17.12.: „Aber checkt keiner“): Der Knopf, der eine Auswahl
+  beendet, heißt „Abbrechen“ statt „Fertig“ (in „Alle Vorschläge“, bei den Fotos eines Vorschlags und in „Fotos“), denn er
+  legt nichts an. „Dein Zuhause“ hat „Bearbeiten“: Frühere Zuhause und andere Orte lassen sich auch ohne Wischen
+  entfernen, mit derselben Rückfrage. Die Info eines Fotos nennt den Ort wie die Kopfzeile, mit dem Land dahinter
+  („Toskana, Italien“ statt nur „Italien“), und unter „Nicht mitgezählt“ steht der Grund. „Vielleicht passend“ im
+  Vorschlag lässt sich antippen und zeigt diese Fotos. „Namen vorschlagen“ behält den Monat der Reise und nennt die
+  Tage, wenn es den Namen schon gibt.
 - 16.12. Urlaube bei seltenen Fotos zu Hause (Befunde Z223, Z228): Ein Urlaub ist jetzt auch dann eine Reise, wenn man
   zu Hause so selten oder nur in wenigen Abschnitten fotografiert, dass das Zuhause rund um den Urlaub kein gewohnter
   Ort mehr ist. Es reicht, dass man im Jahr davor und im Jahr danach am meisten am selben anderen Ort war und dort je

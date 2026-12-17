@@ -101,6 +101,12 @@ enum HomeText {
 struct HomeSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var removingPlace: PlaceAnswer?
+    /// "Bearbeiten": taking a former home or a place out is not only a swipe, which no one finds („Früheres Zuhause lässt
+    /// sich mit wischen löschen, muss man aber erstmal drauf kommen“, Fuchs 17.12.2026, A160 F3), as in Apple's own lists.
+    @State private var editing: EditMode = .inactive
+
+    /// Something here can be taken out: a former home or a place.
+    private var hasRemovable: Bool { !model.homeSettings.former.isEmpty || !model.personalPlaces.isEmpty }
 
     var body: some View {
         Form {
@@ -111,6 +117,20 @@ struct HomeSettingsView: View {
         }
         .navigationTitle("Dein Zuhause")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Stays while editing, so editing can always end; never the only way out of a list with nothing left in it.
+            if hasRemovable || editing.isEditing {
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditButton()
+                        .disabled(!model.canChangeHome && !editing.isEditing)
+                        .accessibilityIdentifier("home.edit")
+                }
+            }
+        }
+        .environment(\.editMode, $editing)
+        .onChange(of: hasRemovable) { _, removable in
+            if !removable { editing = .inactive }
+        }
         .confirmationDialog("Wieder als Reisen zeigen?", isPresented: Binding(get: { removingPlace != nil }, set: { if !$0 { removingPlace = nil } }),
                             titleVisibility: .visible, presenting: removingPlace) { answer in
             Button("Als Reisen zeigen") { Task { _ = await model.withdrawRecurringPlace(answer) } }
@@ -295,6 +315,11 @@ struct HomeSettingsView: View {
                 }
                 .accessibilityAction(named: Text("Entfernen")) { if model.canChangeHome { removingPlace = answer } }
             }
+            // "Bearbeiten" offers the same as the swipe, with the same question first.
+            .onDelete { offsets in
+                if let index = offsets.first, model.personalPlaces.indices.contains(index) { removingPlace = model.personalPlaces[index] }
+            }
+            .deleteDisabled(!model.canChangeHome)
             NavigationLink {
                 PersonalPlaceEditor()
             } label: {

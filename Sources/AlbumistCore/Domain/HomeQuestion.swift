@@ -33,7 +33,7 @@ public struct HomeQuestion: Codable, Hashable, Sendable {
 
     /// What the card asks.
     public enum Step: Hashable, Sendable {
-        /// "Ist das dein Zuhause?" about the home Albumist found.
+        /// "Dein Zuhause?" about the home Albumist found.
         case home
         /// "Bist du öfter in …?" about this place.
         case place(RecurringPlaceCandidate)
@@ -144,5 +144,26 @@ public struct HomeQuestion: Codable, Hashable, Sendable {
         var question = HomeQuestion()
         question.phase = .over
         return question
+    }
+
+    /// The years the card's wheel offers for "Seit September 2023" (Fuchs 17.12.2026: „Seit September 2023 aber man kann
+    /// die Jahre direkt dort scrollen“): the month stays the one proposed from the photos, the year turns, from 1900 (or
+    /// the proposed year, were it earlier) to the last year in which that month has begun, so no day lies ahead.
+    public static func sinceYears(proposed: Date, now: Date, calendar: Calendar) -> ClosedRange<Int> {
+        let month: Set<Calendar.Component> = [.year, .month]
+        let photos = calendar.dateComponents(month, from: min(proposed, now))
+        let today = calendar.dateComponents(month, from: now)
+        let proposedYear = photos.year ?? 2000
+        var latest = today.year ?? proposedYear
+        if (photos.month ?? 1) > (today.month ?? 12) { latest -= 1 }
+        return min(1900, proposedYear)...max(latest, proposedYear)
+    }
+
+    /// The day "Stimmt" stores as the start of the home with the year on the card's wheel: the day proposed from the
+    /// photos in its own year (`proposed`, worked out to the day), in another year the first day of the same month there.
+    public static func sinceDay(proposed: Date, year: Int?, calendar: Calendar) -> Date {
+        let photos = calendar.dateComponents([.year, .month], from: proposed)
+        guard let year, year != photos.year else { return proposed }
+        return calendar.date(from: DateComponents(year: year, month: photos.month, day: 1)) ?? proposed
     }
 }

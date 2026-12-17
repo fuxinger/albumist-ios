@@ -171,6 +171,20 @@ struct StartPageSourceTests {
 
 // MARK: - The film offer in the app
 
+    /// The big trip says "Neueste Reise" over the newest trip and nothing over the film offer (Fuchs 17.12.2026: „Warum
+    /// eigentlich deine Reisen mit den meisten Lieblingsfotos? Wer soll das wissen?“): why its trip was chosen is the
+    /// app's sum. Neither the photo nor VoiceOver says it; which trip is offered is `FilmOfferTests`.
+    @Test func theFilmOfferSaysNothingOfWhy() throws {
+        let card = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
+        let code = AppSource.code(card, keepStrings: true)
+        #expect(!code.contains("meisten Lieblingsfotos") && !code.contains("meisten Fotos"))
+        let line = try #require(AppSource.body(of: "private var reasonLine: Text?", in: card))
+        #expect(AppSource.code(line, keepStrings: true).contains("hero.reason.isOffer ? nil : Text(\"Neueste Reise\")"))
+        #expect(code.contains("if let reasonLine { badgeLabel(reasonLine, onPhoto: true)"))
+        #expect(code.contains("if let reasonLine { badgeLabel(reasonLine, onPhoto: false) }"))
+        #expect(code.contains(".accessibilityValue(reasonLine ?? Text(verbatim: \"\"))"))
+    }
+
 extension StartPageSourceTests {
     /// The film offer (A92 in draft 1 of A95) ends as `FilmOffer` decides only when the app tells it what happens: the
     /// first film played, wherever it plays (the start page and the map show the same `TripFlightView`), and every

@@ -3,6 +3,7 @@ import Synchronization
 import Testing
 @testable import AlbumistEngine
 import AlbumistCore
+import AlbumistMap
 import AlbumistStore
 import AlbumistWorldMap
 import AlbumistTestSupport
@@ -151,8 +152,13 @@ struct LoadTests {
                                                   contents: contents, managed: [], inventory: CollectionInventory(albums), scope: .all)
         }
         #expect(derived.analyzed == assets.count)
+        // The one count (A159 point 4) and the atlas made from it, as every refresh makes them off the main actor
+        // (`DerivedLibrary`).
+        let countInput = TravelCountInput(facts: facts, trips: try await AnalysisPipeline.storedTrips(in: store),
+                                          countedTrips: MapInput.countedTrips(shown: snapshot?.proposals ?? [], dismissed: snapshot?.dismissed ?? []),
+                                          homeSettings: try await pipeline.homeSettings(), detectedHome: try await pipeline.detectedHome())
         var atlas = TravelAtlas()
-        let atlasTime = clock.measure { atlas = TravelAtlas.compute(facts: facts) }
+        let atlasTime = clock.measure { atlas = TravelAtlas(count: TravelCount.make(countInput)) }
         let overlapTime = clock.measure { _ = AlbumOverlapAnalyzer().suggestions(in: CollectionInventory(albums)) }
         let searchTime = clock.measure {
             _ = SearchIndex(facts: facts, inventory: CollectionInventory(albums)).search("Rom 2023")

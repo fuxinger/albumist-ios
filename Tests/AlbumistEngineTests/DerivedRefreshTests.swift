@@ -2,6 +2,7 @@ import Foundation
 import Synchronization
 import Testing
 @testable import AlbumistEngine
+import AlbumistMap
 import AlbumistCore
 import AlbumistStore
 import AlbumistWorldMap
@@ -63,6 +64,15 @@ struct DerivedRefreshTests {
         try await store.saveResult(LabelAttempts(failedAttempts: 1, lastAttempt: Fixture.date("2026-06-30")), kind: "labels", asset: rome[3],
                                    version: AnalysisPipeline.contentVersion)
         return library
+    }
+
+    /// The one count (A159 point 4) as a refresh makes it: of the facts, the stored trips, the trips Albumist suggests
+    /// as trips (shown or set aside, `MapInput.countedTrips`) and the home.
+    static func count(_ facts: [AssetFacts], _ snapshot: ProposalSnapshot?, _ pipeline: AnalysisPipeline,
+                      _ store: AlbumistStore) async throws -> TravelCount {
+        let suggested = MapInput.countedTrips(shown: snapshot?.proposals ?? [], dismissed: snapshot?.dismissed ?? [])
+        return TravelCount.make(TravelCountInput(facts: facts, trips: try await AnalysisPipeline.storedTrips(in: store), countedTrips: suggested,
+                                                 homeSettings: try await pipeline.homeSettings(), detectedHome: try await pipeline.detectedHome()))
     }
 
     static func managed(_ snapshot: ProposalSnapshot?) -> [ManagedAlbumState] {
@@ -176,9 +186,11 @@ struct DerivedRefreshTests {
         // (the app's former inline code for the capture dates).
         let dates = Dictionary(facts.compactMap { f in f.asset.creationDate.map { (f.id, $0) } }, uniquingKeysWith: { first, _ in first })
         #expect(!dates.isEmpty && derived.creationDates == dates)
-        #expect(derived.atlas == TravelAtlas.compute(facts: facts, year: nil))
-        #expect(derived.atlas.countryCodes.contains("IT"))
-        #expect(derived.atlasYears == TravelAtlas.years(facts: facts))
+        // A159 point 4 (rule P4-R1): the one count of the facts, the stored trips, the trips Albumist suggests (shown or
+        // set aside, T1-F1) and the home, and the atlas of all years made from it.
+        let count = try await Self.count(facts, snapshot, pipeline, store)
+        #expect(!count.trips.isEmpty && derived.travelCount == count && derived.atlas == TravelAtlas(count: count))
+        #expect(derived.atlas.countryCodes.contains("IT") && derived.atlasYears == count.years && !count.years.isEmpty)
         // P4-09, the rest: the facts by id (a dictionary made on the main thread at the first
         // lookup).
         let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -239,7 +251,8 @@ struct DerivedRefreshTests {
     /// refresh, although only the atlas's year picker and "Dein Zuhause" or the settings need
     /// them: battery for nothing at every early look of an analysis. A refresh makes neither: no
     /// pass of its own for the name, the first draw makes only what the first screens show, and
-    /// the package carries nothing of either.
+    /// the package carries nothing of either. Since A159 point 4 the atlas of a year is a filter of
+    /// the one count (`TravelAtlas(count:year:)`), which comes with every refresh (`travelCount`).
     @Test func aRefreshMakesNeitherTheAtlasOfEachYearNorTheHomeName() async throws {
         let library = try await analysed()
         let started = Locked<Set<String>>([])
@@ -250,7 +263,8 @@ struct DerivedRefreshTests {
                                                                   once: .nothing, probe: probe)
         #expect(refreshed.detectedHome != nil, "the library has no detected home to name")
         let passes = started.withLock { $0 }
-        #expect(passes == ["status", "previewRanks", "firstDraw", "factsByID", "merges"], "a refresh runs the passes \(passes.sorted())")
+        #expect(passes == ["status", "previewRanks", "firstDraw", "factsByID", "merges", "travelCount"],
+                "a refresh runs the passes \(passes.sorted())")
         // What the package holds, by name: a field for either means the refresh made it.
         let fields = Set(Mirror(reflecting: refreshed).children.compactMap(\.label))
             .union(Mirror(reflecting: refreshed.library).children.compactMap(\.label))
@@ -263,6 +277,8 @@ struct DerivedRefreshTests {
     /// year, the name of the home: no spinner, no lost VoiceOver focus at every early look).
     /// Follow-up review, NIT1: what only the facts make (preview ranks, first draw, facts by id)
     /// is then not made at all; the app keeps its own. Facts that changed come anew, with all.
+    /// The one count (A159 point 4) always comes: the trips, the suggestions or the home may have
+    /// changed while the facts did not.
     @Test func aRefreshWithUnchangedFactsHandsBackTheFactsOnScreen() async throws {
         let library = try await analysed()
         let pipeline = library.launch()
@@ -276,8 +292,9 @@ struct DerivedRefreshTests {
         let passes = started.withLock { $0 }
         #expect(passes.contains("sameFacts"), "the facts were not compared off the main thread")
         #expect(DerivedLibrary.sameFacts(again.library.facts, shown), "unchanged facts come as a new copy")
-        #expect(passes == ["sameFacts", "status", "merges"], "unchanged facts still run \(passes.sorted())")
+        #expect(passes == ["sameFacts", "status", "merges", "travelCount"], "unchanged facts still run \(passes.sorted())")
         #expect(again.library.status.states == first.library.status.states)
+        #expect(again.library.travelCount == first.library.travelCount && again.library.atlas == first.library.atlas)
         // Without the facts on screen (the first refresh), or with others: new ones, and all passes.
         let fresh = try await pipeline.derivedRefresh(settings: settings, managed: [], scope: .all, historyLimit: 50, once: .nothing)
         #expect(fresh.library.facts == shown && !DerivedLibrary.sameFacts(fresh.library.facts, shown))
@@ -289,7 +306,8 @@ struct DerivedRefreshTests {
         #expect(changed.library.facts.contains { $0.id == OverlappingRefreshTests.late.id })
         #expect(DerivedLibrary.sameFacts(changed.library.factsByID.facts, changed.library.facts))
         let all = started.withLock { $0 }
-        #expect(all.isSuperset(of: ["status", "previewRanks", "firstDraw", "factsByID", "merges"]), "changed facts run only \(all.sorted())")
+        #expect(all.isSuperset(of: ["status", "previewRanks", "firstDraw", "factsByID", "merges", "travelCount"]),
+                "changed facts run only \(all.sorted())")
     }
 
     /// Delta review, N3: new facts cancel what is being made for the old ones; the making then
@@ -298,42 +316,42 @@ struct DerivedRefreshTests {
         let library = try await analysed()
         let refreshed = try await library.launch().derivedRefresh(settings: library.settings, managed: [], scope: .all, historyLimit: 50,
                                                                   once: .nothing)
-        let facts = refreshed.library.facts, allYears = refreshed.library.atlas
+        let facts = refreshed.library.facts
         let center = try #require(refreshed.detectedHome?.center)
         let started = Locked(false)
-        let making = Task.detached { () -> ([Int: TravelAtlas]?, HomePlace?) in
+        let making = Task.detached { () -> HomePlace? in
             started.withLock { $0 = true }
             while !Task.isCancelled { await Task.yield() }
-            let atlases: [Int: TravelAtlas]? = DerivedLibrary.yearAtlases(of: facts, allYears: allYears)
-            let home: HomePlace? = DerivedLibrary.namedHome(at: center, facts: facts)
-            return (atlases, home)
+            return DerivedLibrary.namedHome(at: center, facts: facts)
         }
         while !started.withLock({ $0 }) { await Task.yield() }
         making.cancel()
-        let (atlases, home) = await making.value
-        #expect(atlases == nil, "a cancelled atlas of each year is handed out: \(atlases?.count ?? 0) years")
+        let home = await making.value
         #expect(home == nil, "a cancelled name of the home is handed out")
     }
 
     /// ...and what the screens get when they ask (`AppModel.travelAtlas(year:)` and
-    /// `AppModel.detectedHomePlace`), made from what the refresh handed over (its facts, its atlas
-    /// of all years, its detected home): each year's atlas as `TravelAtlas.compute(facts:year:)`
-    /// makes it, a year without photos empty, and the home with its town.
+    /// `AppModel.detectedHomePlace`), made from what the refresh handed over (its count, its facts,
+    /// its detected home): each year's atlas holds the counted trips that began in that year
+    /// (A159 point 4, `TravelAtlas(count:year:)`), a year without trips is empty, and the home has
+    /// its town.
     @Test func whatTheScreensAskForIsRightWhenTheyAsk() async throws {
         let library = try await analysed()
         let refreshed = try await library.launch().derivedRefresh(settings: library.settings, managed: [], scope: .all, historyLimit: 50,
                                                                   once: .nothing)
         let facts = refreshed.library.facts
         #expect(facts == (try await library.launch().currentFacts()))
-        let atlases = try #require(DerivedLibrary.yearAtlases(of: facts, allYears: refreshed.library.atlas))
-        let years = Set(facts.compactMap { f in f.asset.creationDate.map { Calendar.current.component(.year, from: $0) } })
-        #expect(years.count >= 2)
-        #expect(Set(atlases.keys) == years)
-        for year in years.sorted() {
-            #expect(atlases[year] == TravelAtlas.compute(facts: facts, year: year), "the atlas of \(year)")
+        let count = refreshed.library.travelCount
+        #expect(refreshed.library.atlasYears == count.years && !count.years.isEmpty)
+        for year in count.years {
+            let atlas = TravelAtlas(count: count, year: year)
+            let began = count.trips.filter { $0.firstPhoto.year == year }
+            #expect(atlas.year == year && atlas.tripCount == began.count && !began.isEmpty, "the atlas of \(year)")
+            #expect(atlas.countryCodes == Set(began.flatMap(\.countries.keys)), "the countries of \(year)")
         }
-        #expect(atlases.values.contains { $0.newCountryCodes.contains("IT") })
-        #expect(DerivedLibrary.emptyYearAtlas(1999) == TravelAtlas.compute(facts: facts, year: 1999))
+        #expect(count.years.contains { TravelAtlas(count: count, year: $0).newCountryCodes.contains("IT") })
+        let empty = TravelAtlas(count: count, year: 1999)
+        #expect(empty.year == 1999 && empty.tripCount == 0 && empty.countryCodes.isEmpty && empty.newCountryCodes.isEmpty)
         let home = try #require(refreshed.detectedHome, "the library has no detected home")
         let named = try #require(DerivedLibrary.namedHome(at: home.center, facts: facts))
         #expect(named == HomePlace(center: home.center, components: HomeName.components(near: home.center, facts: facts)))
@@ -383,6 +401,30 @@ struct DerivedRefreshAppTests {
         }
     }
 
+    /// A159 point 4 (rule P4-R1, one source): the app counts trips, countries and towns only with the one count the
+    /// refresh hands over (`DerivedLibrary.travelCount`). No screen counts photos itself, the atlas of a year is made
+    /// from the count, the map gets the same count, and a count is assigned only when it changed (no new draw of the
+    /// atlas, no lost VoiceOver focus).
+    @Test func theAppCountsWithTheOneCount() throws {
+        let files = AppSource.swiftFiles(under: "App/Albumist")
+        #expect(files.count > 50, "the app's files were not found: \(files.count)")
+        for path in files {
+            let code = AppSource.code(try AppSource.read(path))
+            for counting in ["TravelAtlas.compute(", "TravelAtlas.years(", "MapCountries.cityCount(", "TravelCount.make("] {
+                #expect(AppSource.calls(of: counting, in: code).isEmpty, "\(path) counts by itself with \(counting)…)")
+            }
+        }
+        let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel.swift"))
+        let year = AppSource.code(AppSource.body(of: "func travelAtlas(year: Int) -> TravelAtlas?", in: model) ?? "")
+        #expect(year.contains("TravelAtlas(count: travelCount, year: year)"), "the atlas of a year is not made from the count")
+        let body = try Self.refreshBody()
+        #expect(body.contains("if derived.travelCount != travelCount || atlasCache == nil {"), "every refresh assigns the count anew")
+        let map = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Map.swift"))
+        #expect(map.contains("countedTrips: counted, count: travelCount)"), "the map counts by itself")
+        let country = AppSource.code(AppSource.body(of: "func countryPhotos(_ code: String, year: Int? = nil) -> CountryPhotos", in: model) ?? "")
+        #expect(country.contains("photos.tripCount = ") && country.contains("photos.firstVisit = "), "a country page counts its trips itself")
+    }
+
     /// What only one screen needs from all photos, and how the app makes it: the getter the
     /// screen reads, the function that starts making it, the pass, the cache and the task.
     struct OnDemand: Sendable, CustomTestStringConvertible {
@@ -396,8 +438,6 @@ struct DerivedRefreshAppTests {
     static let onDemand = [
         OnDemand(getter: "var homeCandidates: [HomeCandidate]?", make: "private func makeHomeCandidates(", pass: "HomeCandidates.make(",
                  cache: "homeCandidatesCache", task: "homeCandidatesTask"),
-        OnDemand(getter: "func travelAtlas(year: Int) -> TravelAtlas?", make: "private func makeYearAtlases(", pass: "DerivedLibrary.yearAtlases(",
-                 cache: "yearAtlasesCache", task: "yearAtlasesTask"),
         OnDemand(getter: "var detectedHomePlace: HomePlace?", make: "private func nameDetectedHome(", pass: "DerivedLibrary.namedHome(",
                  cache: "detectedHomePlaceCache", task: "detectedHomeNameTask"),
     ]
@@ -408,7 +448,7 @@ struct DerivedRefreshAppTests {
     @Test func theRefreshCodeCallsNoneOfWhatOnlyOneScreenNeeds() throws {
         let engine = try AppSource.read("Sources/AlbumistEngine/DerivedLibrary.swift")
         let code = Array(AppSource.code(engine).unicodeScalars)
-        let passes = ["HomeCandidates.make(", "HomeName.components(", "namedHome(", "yearAtlases("]
+        let passes = ["HomeCandidates.make(", "HomeName.components(", "namedHome("]
         for function in ["func derivedLibrary(", "func derivedRefresh("] {
             var bodies: [String] = []
             var from = 0
@@ -478,7 +518,7 @@ struct DerivedRefreshAppTests {
     /// capture dates made again after a memory warning (`AppModel.creationDates`), the preview
     /// ranks when they did not come with the facts (`AppModel.previewRanks`, a fallback).
     static let passesOverAllPhotos = ["HomeCandidates.make(", "HomeCandidates.stayStart(", "HomeName.components(", "TravelAtlas.compute(",
-                                      "TravelAtlas.years(", "DerivedLibrary.yearAtlases(", "DerivedLibrary.namedHome(", "LibraryStatus.searchStatuses(",
+                                      "TravelAtlas.years(", "TravelCount.make(", "DerivedLibrary.namedHome(", "LibraryStatus.searchStatuses(",
                                       "LibraryBuckets.make(", "FactsByID(", "Dictionary(", ".mapValues("]
 
     /// `AppModel.setFactsForTesting` (DEBUG only): the image tests' fixture sets facts and their
@@ -517,9 +557,10 @@ struct DerivedRefreshAppTests {
                 }
             }
         }
-        // The ones still made in the app: the home places, the atlas of each year, the name of the
-        // detected home, the start of a stay, the library tab's areas and the statuses of a search.
-        #expect(found >= 6, "the scan found only \(found) passes")
+        // The ones still made in the app: the home places, the name of the detected home, the start
+        // of a stay, the library tab's areas and the statuses of a search (the atlas of each year is
+        // made from the one count since A159 point 4, no pass over the photos).
+        #expect(found >= 5, "the scan found only \(found) passes")
     }
 
     /// Second review of P4-09, NIT-5: the facts by id are handed over apart from the facts; debug

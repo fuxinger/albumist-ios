@@ -11,7 +11,8 @@ public struct FilmFacts: Hashable, Sendable {
     public var photos: Int
     /// The highest place of the trip in metres (its photos' altitude, `TripPlace.altitude`), from `highestFrom` up.
     public var highest: Int?
-    /// The countries of the trip's photos, from two up.
+    /// The countries visited on the trip (`MapTrip.countries`, A159 point 4: no home country, no pure change of planes),
+    /// from two up.
     public var countries: Int?
     /// The most photos of one day (`TripGeometry.dayCounts`), for beginning A's personal line (Fable: „Dein längster
     /// Tag: 87 Fotos“): only on a trip of more than one day with `busiestFrom` photos that day, since the line comes only
@@ -49,7 +50,7 @@ public struct FilmFacts: Hashable, Sendable {
     public init(trip: MapTrip, places: Int, busiestDay: Int? = nil) {
         let geometry = trip.geometry
         let top = geometry.places.compactMap(\.altitude).filter(\.isFinite).max()
-        let countries = geometry.countryPhotos.keys.count
+        let countries = trip.countries?.count ?? geometry.countryPhotos.keys.count
         self.init(days: geometry.days, places: places, photos: geometry.photoCount,
                   highest: top.flatMap { $0 >= Self.highestFrom ? Int($0.rounded()) : nil },
                   countries: countries >= 2 ? countries : nil, busiestDay: busiestDay)

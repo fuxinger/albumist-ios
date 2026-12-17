@@ -139,12 +139,17 @@ public struct MapTrip: Hashable, Sendable, Codable, Identifiable {
     /// tells "abroad" for the favourite country. `nil` when none is known or "Kein Zuhause".
     /// Never goes into share data.
     public var home: RoundedHome?
+    /// The countries visited on the trip by the one count (`TravelCount`, rule P4-R13 of A159 point 4: no home country, no
+    /// pure change of planes, no photo from the plane), sorted: its film's end counts them (`FilmFacts`). Nil for a trip
+    /// made without the count.
+    public var countries: [String]?
 
-    public init(geometry: TripGeometry, title: String, stats: TripStats, home: RoundedHome?) {
+    public init(geometry: TripGeometry, title: String, stats: TripStats, home: RoundedHome?, countries: [String]? = nil) {
         self.geometry = geometry
         self.title = title
         self.stats = stats
         self.home = home
+        self.countries = countries
     }
 
     public var id: AlbumistID { geometry.id }
@@ -177,9 +182,12 @@ public struct MapSummary: Hashable, Sendable, Codable {
     /// Oldest first, every year from the first trip to `numbers.year` (years without a trip too).
     public var years: [MapYear]
     public var focus: MapFocus?
+    /// Countries a trip only changed planes in, visited on none (rule P4-R5 of A159 point 4): drawn hatched, a tap counts
+    /// one (`MapInput.countedTransfers`).
+    public var transferCountries: [String]
 
     public init(formatVersion: Int = MapSummary.formatVersion, computedAt: Date, home: RoundedHome?, trips: [MapTrip], countries: [MapCountry],
-                arcs: [MapArc], pins: [MapPin], numbers: WorldNumbers, years: [MapYear], focus: MapFocus?) {
+                arcs: [MapArc], pins: [MapPin], numbers: WorldNumbers, years: [MapYear], focus: MapFocus?, transferCountries: [String] = []) {
         self.formatVersion = formatVersion
         self.computedAt = computedAt
         self.home = home
@@ -190,6 +198,7 @@ public struct MapSummary: Hashable, Sendable, Codable {
         self.numbers = numbers
         self.years = years
         self.focus = focus
+        self.transferCountries = transferCountries
     }
 
     public func trip(_ id: AlbumistID) -> MapTrip? { trips.first { $0.id == id } }

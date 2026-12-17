@@ -24,6 +24,28 @@ struct UsabilityRestSourceTests {
         #expect(view.contains("Text(\"Danach fragt iOS, ob Albumist deine Fotos lesen darf.\")"))
     }
 
+    /// A159 point 19 (Fuchs 17.12.2026, E30-90): without access the way to the Settings app is as big as "Weiter" (it was
+    /// about 28 pt high), and where to tap there is a picture (`PhotoAccessSettingsPicture`), here and on the onboarding's
+    /// access page; the path in words is gone from both.
+    @Test func noAccessShowsTheWayAsAPicture() throws {
+        let view = AppSource.code(try #require(AppSource.body(of: "struct NoPhotoAccessView",
+                                                              in: try AppSource.read("App/Albumist/Views/RootView.swift"))),
+                                  keepStrings: true)
+        let words = try #require(view.range(of: "Text(\"Einstellungen öffnen\")"), "\(view)")
+        let button = try #require(view.range(of: ".accessibilityIdentifier(\"access.settings\")"), "\(view)")
+        let chain = String(view[words.lowerBound..<button.lowerBound])
+        #expect(chain.contains("Text(\"Einstellungen öffnen\").onAccentLabel().frame(maxWidth: .infinity)"), "\(chain)")
+        #expect(chain.contains(".controlSize(.large)"), "\(chain)")
+        #expect(view[button.upperBound...].contains("PhotoAccessSettingsPicture()"), "\(view)")
+        let onboarding = AppSource.code(try AppSource.read("App/Albumist/Views/OnboardingView.swift"), keepStrings: true)
+        #expect(onboarding.contains("PhotoAccessSettingsPicture()"))
+        for code in [view, onboarding] { #expect(!code.contains("Apps › Albumist › Fotos"), "\(code)") }
+        let picture = AppSource.code(try AppSource.read("App/Albumist/Views/PhotoAccessSettingsPicture.swift"), keepStrings: true)
+        #expect(picture.contains("Text(\"Fotos\")") && picture.contains("Text(\"Voller Zugriff\")"), "\(picture)")
+        #expect(picture.contains(".accessibilityElement(children: .ignore)"), "\(picture)")
+        #expect(picture.contains(".accessibilityLabel(Text(\"In den Einstellungen: Fotos, dann Voller Zugriff\"))"), "\(picture)")
+    }
+
     /// U-12: a history row offers "Rückgängig machen" by swipe and long press, by the receipt's
     /// rule and with the receipt's question; the receipt's button asks the same rule. One row at a
     /// time, the question on the row it is about, and the swiped row stays (second check, M1, M2).

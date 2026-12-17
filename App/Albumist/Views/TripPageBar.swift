@@ -44,7 +44,7 @@ struct TripPageBar: View {
     private var film: some View {
         let locked = purchases.filmBadge(free).isLocked
         return Button(action: onPlay) {
-            Label("Film abspielen", systemImage: locked ? "lock.fill" : "play.fill")
+            Label { Text("Film abspielen") } icon: { FilmPlayGlyph(locked: locked) }
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .multilineTextAlignment(.center)
         }
@@ -137,12 +137,14 @@ struct TripCoverPlay: View {
 
     var body: some View {
         Button(action: onPlay) {
-            Image(systemName: purchases.filmBadge(free).isLocked ? "lock.fill" : "play.fill")
+            Image(systemName: "play.fill")
                 .font(.title2.weight(.bold))
                 .foregroundStyle(Color.white)
                 .frame(width: min(side, 96), height: min(side, 96))
                 .background(Color.black.opacity(0.55), in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
+                // The lock at the play symbol's edge, not in its place (A159 point 10).
+                .overlay(alignment: .bottomTrailing) { if purchases.filmBadge(free).isLocked { FilmLockBadge() } }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

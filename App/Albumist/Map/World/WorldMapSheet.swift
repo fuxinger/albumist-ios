@@ -248,7 +248,9 @@ extension WorldMapSheet {
         // come from one state (Fable B1-W1).
         let countries = data.summary?.countries.count ?? 0
         let subtitle = [String(localized: "\(countries) Länder"), String(localized: "\(trips.count) Reisen")].joined(separator: ", ")
-        header(String(localized: "Deine Reisen"), trips.isEmpty ? nil : subtitle, closable: false)
+        // The map's one name, as the start page's heading above it (A159 point 9: the sheet said "Deine Reisen", the title of
+        // the trips' own page too).
+        header(String(localized: "Deine Welt"), trips.isEmpty ? nil : subtitle, closable: false)
         // Under the title, not after the trips: with twenty trips the end of the list is far
         // below the sheet's 42 %, and the list is how people found their countries before.
         if let onCountryList {

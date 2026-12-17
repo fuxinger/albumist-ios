@@ -189,11 +189,36 @@ struct FilmGateSourceTests {
         #expect(AppSource.calls(of: "onPlay(", in: sheet).isEmpty, "a play button without the lock")
         let source = try AppSource.read("App/Albumist/Map/World/WorldMapSheet+Play.swift")
         let main = try #require(AppSource.body(of: "func playButton(_ trip: MapTrip, locked: Bool)", in: source))
-        #expect(main.contains("systemImage: locked ? \"lock.fill\" : \"play.fill\""))
+        // The lock at the play symbol, not in its place (A159 point 10, `FilmPlayGlyph`).
+        #expect(main.contains("icon: { FilmPlayGlyph(locked: locked) }"))
         #expect(main.contains("locked ? Text(\"Reise abspielen, mit der Vollversion\") : Text(\"Reise abspielen\")"))
         let row = try #require(AppSource.body(of: "func rowPlayButton(_ trip: MapTrip, locked: Bool)", in: source))
-        #expect(row.contains("systemImage: locked ? \"lock.fill\" : \"play.fill\""))
+        #expect(row.contains("icon: { FilmPlayGlyph(locked: locked) }"))
         #expect(row.contains("locked ? Text(\"\\(trip.title) abspielen, mit der Vollversion\") : Text(\"\\(trip.title) abspielen\")"))
+    }
+
+    /// A159 point 10 (Fuchs 17.12.2026, E30-90): a lock in place of the play symbol read as if the whole trip were locked.
+    /// Every film button keeps "▶" and gets the lock at its corner (`FilmPlayGlyph`, `FilmLockBadge`); the purchase sheet
+    /// says "deine Reisen als Film", not "jede Reise" (a trip at one place has no film yet), and the limit card gives no
+    /// tip "weniger auswählen" where fewer picks would not help.
+    @Test func theLockSitsAtThePlaySymbol() throws {
+        let views = ["App/Albumist/Views/Start/StartTravel.swift", "App/Albumist/Map/World/WorldMapSheet+Play.swift",
+                     "App/Albumist/Views/Drafts/PosterTripBar.swift", "App/Albumist/Views/Drafts/PosterHeroCard.swift",
+                     "App/Albumist/Views/Drafts/BookViews.swift"]
+        for path in views {
+            let code = AppSource.code(try AppSource.read(path), keepStrings: true)
+            #expect(!code.contains("? \"lock.fill\" : \"play.fill\""), "\(path): the lock in place of the play symbol")
+        }
+        let travel = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTravel.swift"), keepStrings: true)
+        let round = try #require(AppSource.body(of: "struct TripPlayButton: View", in: travel))
+        #expect(round.contains("Image(systemName: \"play.fill\")"), "\(round)")
+        #expect(round.contains(".overlay(alignment: .bottomTrailing) { if locked { FilmLockBadge() } }"), "\(round)")
+        let sheet = AppSource.code(try AppSource.read("App/Albumist/Views/Frame/UnlockSheet.swift"), keepStrings: true)
+        #expect(!sheet.contains("jede Reise als Film"), "\(sheet)")
+        let plan = try AppSource.read("App/Albumist/Views/PlanReviewView.swift")
+        let card = AppSource.code(try #require(AppSource.body(of: "struct UnlockCard: View", in: plan)), keepStrings: true)
+        #expect(!card.contains("weniger Vorschläge"), "\(card)")
+        #expect(card.contains("Text(\"Die Vorschläge bleiben offen und laufen dir nicht weg.\")"), "\(card)")
     }
 
     /// The free film is taken by the film itself after its ten seconds of playing (`TripFlightView.watch`), never at the

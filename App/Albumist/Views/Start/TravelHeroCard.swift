@@ -213,12 +213,12 @@ struct TravelHeroCard: View {
     @ViewBuilder
     private func mainButton(onPhoto: Bool, locked: Bool) -> some View {
         if plays {
-            button("Film abspielen", symbol: locked ? "lock.fill" : "play.fill", onPhoto: onPhoto, action: onPlay)
+            button("Film abspielen", filmLocked: locked, onPhoto: onPhoto, action: onPlay)
                 .accessibilityLabel(locked ? Text("\(title) als Film abspielen, mit der Vollversion") : Text("\(title) als Film abspielen"))
                 .accessibilityInputLabels([Text("Film abspielen"), Text("\(title) als Film abspielen")])
                 .accessibilityIdentifier("startPage.hero.play")
         } else {
-            button("Reise ansehen", symbol: nil, onPhoto: onPhoto, action: onOpen)
+            button("Reise ansehen", filmLocked: nil, onPhoto: onPhoto, action: onOpen)
                 .accessibilityLabel(Text("„\(title)“ ansehen"))
                 .accessibilityInputLabels([Text("Reise ansehen"), Text("„\(title)“ ansehen")])
                 .accessibilityIdentifier("startPage.hero.look")
@@ -226,12 +226,13 @@ struct TravelHeroCard: View {
     }
 
     /// White on the photo; under it tinted as the cards' buttons: at most one filled button per page (design rule 3), and
-    /// what needs the user first keeps it.
+    /// what needs the user first keeps it. `filmLocked`: the play symbol before the words, with the small lock while the film
+    /// waits for the full version (`FilmPlayGlyph`); nil without a film.
     @ViewBuilder
-    private func button(_ words: LocalizedStringKey, symbol: String?, onPhoto: Bool, action: @escaping () -> Void) -> some View {
+    private func button(_ words: LocalizedStringKey, filmLocked: Bool?, onPhoto: Bool, action: @escaping () -> Void) -> some View {
         if onPhoto {
             Button(action: action) {
-                buttonLabel(words, symbol: symbol)
+                buttonLabel(words, filmLocked: filmLocked)
                     .font(.headline)
                     .foregroundStyle(Color.black)
                     .padding(.horizontal, Theme.Spacing.l)
@@ -243,7 +244,7 @@ struct TravelHeroCard: View {
         } else {
             Button(action: action) {
                 // The symbol above the words at these sizes: beside it "abspielen" broke inside (A144, D-68).
-                buttonLabel(words, symbol: symbol).labelStyle(WholeWordsLabelStyle())
+                buttonLabel(words, filmLocked: filmLocked).labelStyle(WholeWordsLabelStyle())
             }
             .buttonStyle(CardActionButtonStyle())
             .environment(\.cardActionFillsWidth, true)
@@ -251,9 +252,9 @@ struct TravelHeroCard: View {
     }
 
     @ViewBuilder
-    private func buttonLabel(_ words: LocalizedStringKey, symbol: String?) -> some View {
-        if let symbol {
-            Label(words, systemImage: symbol)
+    private func buttonLabel(_ words: LocalizedStringKey, filmLocked: Bool?) -> some View {
+        if let filmLocked {
+            Label { Text(words) } icon: { FilmPlayGlyph(locked: filmLocked) }
         } else {
             Text(words)
         }

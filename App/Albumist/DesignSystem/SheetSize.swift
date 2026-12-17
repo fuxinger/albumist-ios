@@ -9,8 +9,9 @@ import SwiftUI
 ///   trip workshop) opens at full height.
 /// At the accessibility text sizes every sheet opens at full height only: half a screen shows
 /// two lines there. The drag indicator is the system's, which shows it where a sheet has two
-/// heights. No ground of the sheet's own: at half height a sheet is glass in iOS 26 (the photo
-/// view's two solid sheets over the black viewer are the exception, see `PhotoViewer`).
+/// heights. Every sheet stands on the app's own calm ground (A159 point 8, Fuchs 17.12.2026, E30-90): at half height
+/// iOS 26 drew it as glass, and over photos its grey lines read 2.7 to 3.9:1 ("Analyse", "Anpassen"; 4.5:1 is needed),
+/// as the photo view's sheets over the black viewer had shown first (`PhotoViewer`).
 enum SheetSize {
     case short
     case page
@@ -38,5 +39,6 @@ private struct SheetSizeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content.presentationDetents(size.detents(at: typeSize))
+            .presentationBackground(Theme.background)
     }
 }

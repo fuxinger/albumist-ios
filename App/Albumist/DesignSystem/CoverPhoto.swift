@@ -185,7 +185,7 @@ struct CoverOutcomeLatch {
 /// The image filling `size`, cropped around `focus` (a share of the image) as far as the
 /// image reaches: the focus sits in the middle of the cover unless that would leave an edge
 /// of the cover empty (`CoverLoader.placement`).
-private struct CroppedCover: View {
+struct CroppedCover: View {
     let image: UIImage
     let focus: UnitPoint
     let size: CGSize
@@ -197,6 +197,12 @@ private struct CroppedCover: View {
             .accessibilityIgnoresInvertColors()
             .frame(width: drawn.width, height: drawn.height)
             .offset(x: drawn.minX, y: drawn.minY)
+            // Only the part that is seen (Z308): the photo cut off above and below a strip (a portrait in the big trip's
+            // 4:1 strip at the largest text) made the button around it reach over the name under it, where a tap
+            // landed without an action (`CoverFrameTests`).
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .clipped()
+            .contentShape(Rectangle())
     }
 }
 

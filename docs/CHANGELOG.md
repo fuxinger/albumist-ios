@@ -604,12 +604,22 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
-- 17.12. Zwei Reiseziele ohne Foto von zu Hause dazwischen bleiben eine Reise, solange höchstens drei Tage ohne
-  Foto dazwischen liegen (Z290, Fuchs 16.12.2026, E30-69 (2)). Bisher zählten 72 Stunden vom letzten Foto am einen Ort
-  bis zum ersten am nächsten: Zwei Tage ohne Foto wurden zwei Reisen, wenn das letzte Foto davor früh am Morgen entstand,
-  drei Tage ohne Foto fast immer (Test-Strang, sechs Fälle mit WorldExportTests). Jetzt zählen zwischen zwei Orten die
-  Kalendertage ohne Foto, ein Tag mit Zeitumstellung als ein Tag. Dieselbe Stelle nach drei Tagen ohne Foto bleibt eine
-  eigene Reise wie bisher (eine Woche Arbeit dort, am nächsten Montag wieder; Referenzfall „Wochenpendeln 9×“).
+- 17.12. Zwei weit entfernte Reiseziele (ab 150 km auseinander) ohne Foto von zu Hause dazwischen bleiben eine Reise,
+  solange höchstens drei Tage ohne Foto dazwischen liegen (Z290, Fuchs 16.12.2026, E30-69 (2)). Bisher zählten 72 Stunden
+  vom letzten Foto am einen Ort bis zum ersten am nächsten: Zwei Tage ohne Foto wurden zwei Reisen, wenn das letzte Foto
+  davor früh am Morgen entstand, drei Tage ohne Foto fast immer (Test-Strang, sechs Fälle mit WorldExportTests). Jetzt
+  zählen die Kalendertage ohne Foto, der Tag jedes Fotos auf der Uhr seines Ortes (eine Stunde je 15 Grad Länge, ohne Netz
+  und bei jeder Analyse gleich; auf der Uhr des Zuhauses fiel ein Abendfoto in Amerika auf den nächsten Tag). Ein Foto zu
+  Hause dazwischen, das man auf dem Weg machen konnte, trennt dort immer, auch am Morgen der Abreise (Fable-Prüfung, S1).
+  Näher beieinander bleiben die 72 Stunden: Arbeitswochen 200 km von zu Hause mit dem letzten Foto der Woche 35 km weiter
+  bleiben je eine Reise (Fable-Prüfung, M2), ebenso dieselbe Stelle nach einem Wochenende ohne Foto (Referenzfall
+  „Wochenpendeln 9×“).
+- 17.12. Ein eigenes Album mit einer ganzen Reise und ihren Fotos ohne Ort („Vielleicht passend“) ist das Album dieser
+  Reise (A160 F13, Fuchs' iPhone): Die Fotos ohne Ort zählten als fremde Fotos; die Reise hieß „Ähnliches Album gefunden“
+  bei 83 von 83 Fotos, und Albumist bot ein zweites Album derselben Reise an.
+- 17.12. Hält das Album mit dem Namen eines Vorschlags schon alle seine Fotos, ist der Vorschlag dort vollständig, auch
+  wenn Albumist das Album für einen anderen Vorschlag angelegt hat (A160 F16, Fuchs' iPhone): Bisher stand dort „Gleicher
+  Name, anderer Inhalt“ bei 74 von 74 gemeinsamen Fotos, und „Album anlegen“ hätte ein zweites Album dieses Namens gemacht.
 - 16.12. Mehrere Reisen zum selben fernen Ort kurz hintereinander bleiben Reisen (Z255, Z231): Lagen zwei Reisen
   dorthin weniger als drei Wochen auseinander, mit Tagen zu Hause dazwischen, galten sie als ein langer Aufenthalt
   dort. Mit den Tagen zu Hause darin war das kein Aufenthalt in der Ferne, für eine kurze Reise war er zu lang, und

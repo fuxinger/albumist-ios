@@ -8,7 +8,8 @@ import AlbumistCore
 struct PlaceLocatorMap: View {
     let center: GeoCoordinate
     @Environment(AppModel.self) private var model
-    @State private var outlines: [AtlasOutlines.Country] = []
+    /// Drawn at once when the atlas already loaded them (no frame of water alone), else as soon as they are loaded.
+    @State private var outlines: [AtlasOutlines.Country] = AtlasOutlines.shared.countries
     /// As large as a list row's picture, growing a little with the text, never past two rows of text.
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 48
 

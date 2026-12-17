@@ -144,6 +144,15 @@ public struct RecurringPlaceCandidate: Hashable, Sendable, Codable, Identifiable
     public var lastVisit: Date
     /// The trips to this place; the question is shown on them.
     public var tripIDs: [AlbumistID]
+
+    public init(id: AlbumistID, center: GeoCoordinate, stayCount: Int, firstVisit: Date, lastVisit: Date, tripIDs: [AlbumistID]) {
+        self.id = id
+        self.center = center
+        self.stayCount = stayCount
+        self.firstVisit = firstVisit
+        self.lastVisit = lastVisit
+        self.tripIDs = tripIDs
+    }
 }
 
 /// A place the user said they are often at, with the photos taken there: one album

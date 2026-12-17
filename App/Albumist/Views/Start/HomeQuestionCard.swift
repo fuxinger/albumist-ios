@@ -220,7 +220,6 @@ private struct HomeQuestionHomeCard: View {
 /// its trip card.
 private struct HomeQuestionPlaceCard: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
     var candidate: RecurringPlaceCandidate
 
     private var answering: Bool { HomeQuestionStore.shared.answering != nil }
@@ -264,12 +263,12 @@ private struct HomeQuestionPlaceCard: View {
         .accessibilityIdentifier("homeQuestion.placeQuestion")
     }
 
+    /// The two answers under each other, each as wide as the card, as on the trip card: side by side neither fits on one
+    /// line, not even at the standard text size (Fuchs 17.12.2026 on his iPhone: „Beim rechten Button ist der Text
+    /// abgeschnitten“, it read „Nein, das sind Reis…“).
     private func answers(_ name: String) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.s))
-            : AnyLayout(HStackLayout(spacing: Theme.Spacing.m))
-        return VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-            layout {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            VStack(spacing: Theme.Spacing.s) {
                 Button("Ja, da bin ich öfter") {
                     Task { await model.answerPlaceQuestion(true, about: candidate, name: name) }
                 }

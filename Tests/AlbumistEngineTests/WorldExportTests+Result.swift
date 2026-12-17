@@ -19,7 +19,7 @@ extension WorldExportTests.Observed {
         let albums = townAlbums(), towns = albums.towns
         let months = monthAlbums(byID)
         return [
-            "schema": "a137-result/1", "data_class": "synthetic", "producer": "swift", "fixture_sha256": fixture,
+            "schema": "a137-result/1", "data_class": dataClass, "producer": "swift", "fixture_sha256": fixture,
             "trips": trips,
             "city_albums": towns.keys.sorted().map { ["key": $0, "members": ids(towns[$0]!)] },
             "month_albums": months.keys.sorted().map { ["key": $0, "members": ids(months[$0]!)] },

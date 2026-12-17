@@ -20,6 +20,8 @@ extension WorldExportTests {
         var inventory: [AssetID]
         var library: Library
         var clock: Date
+        /// What the library is (`Manifest.dataClass`); written into the file and into `base`.
+        var dataClass = "synthetic"
 
         var proposals: [AlbumProposal] { snapshot?.proposals ?? [] }
 
@@ -33,7 +35,7 @@ extension WorldExportTests {
 
         func json(row: Row, commit: String) throws -> Data {
             let object: [String: Any] = [
-                "schema": "a148-world-observation/1", "data_class": "synthetic", "app_commit": commit, "case": row.name,
+                "schema": "a148-world-observation/1", "data_class": dataClass, "app_commit": commit, "case": row.name,
                 "fixture_sha256": row.fixtureSha256, "base": base(fixture: row.fixtureSha256),
                 "run": run(), "home": homeJSON(), "core_trips": coreTrips(), "home_ids": ids(facts.filter(\.atHome).map(\.id)),
                 "proposals": proposals.map(proposal), "lookups": lookups.map(lookup), "local_days": localDays(),

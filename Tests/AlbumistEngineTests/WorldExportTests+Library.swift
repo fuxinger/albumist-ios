@@ -119,9 +119,10 @@ final class WorldGeocoder: ReverseGeocoding, @unchecked Sendable {
     }
 
     static func components(_ location: WorldExportTests.Location) -> PlaceComponents? {
-        guard location.city != nil || location.country != nil else { return nil }
+        guard location.city != nil || location.country != nil || location.timezone != nil else { return nil }
         let iso = location.country.flatMap { $0.count == 2 && $0.allSatisfy(\.isUppercase) ? $0 : nil }
-        return PlaceComponents(isoCountryCode: iso, country: iso == nil ? location.country : nil, locality: location.city)
+        return PlaceComponents(isoCountryCode: iso, country: iso == nil ? location.country : nil, locality: location.city,
+                               timeZoneIdentifier: location.timezone)
     }
 
     var calls: [Call] { log.withLock { $0 } }

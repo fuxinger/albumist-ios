@@ -25,6 +25,9 @@ struct WorldExportTests {
     static let environment = ProcessInfo.processInfo.environment
     static let input = environment["ALBUMIST_WORLDS_IN"].map { URL(fileURLWithPath: $0) }
     static let output = environment["ALBUMIST_WORLDS_OUT"].map { URL(fileURLWithPath: $0) }
+    /// The parts of the manifest that run side by side (`ALBUMIST_WORLDS_SHARDS`, at most 64): case `i` is in part
+    /// `i % shards`. Swift Testing runs the parts in parallel up to `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH`.
+    static let shards = Array(0..<min(64, max(1, Int(environment["ALBUMIST_WORLDS_SHARDS"] ?? "") ?? 1)))
 
     enum WorldError: Error, CustomStringConvertible {
         case unsupported(String)
@@ -46,17 +49,23 @@ struct WorldExportTests {
     }
 
     /// `clock`: the app's "now" for every case (an instant), so a run does not depend on the day it runs.
+    /// `data_class`: `synthetic` (default) or `public_metadata_private` (real public timelines that stay on a private
+    /// machine, A140).
     struct Manifest: Decodable {
         var schema: String
         var clock: String
         var cases: [Row]
+        var dataClass: String?
     }
 
+    /// `timezone`: the place's own zone (IANA), as the iPhone's online place lookup tells it; without it the app takes
+    /// its country's zone, as offline.
     struct Location: Decodable, Hashable {
         var lat: Double
         var lon: Double
         var city: String?
         var country: String?
+        var timezone: String?
     }
 
     struct Asset: Decodable {
@@ -98,21 +107,24 @@ struct WorldExportTests {
         return try decoder.decode(type, from: data)
     }
 
-    @Test(.enabled(if: input != nil && output != nil))
-    func exportWorlds() async throws {
+    @Test(.enabled(if: input != nil && output != nil), arguments: shards)
+    func exportWorlds(shard: Int) async throws {
         let root = try #require(Self.input), out = try #require(Self.output)
         let commit = try #require(Self.environment["ALBUMIST_WORLDS_APP_COMMIT"])
         try #require(commit.count == 40 && commit.allSatisfy(\.isHexDigit), "ALBUMIST_WORLDS_APP_COMMIT: a full commit")
         let manifest = try Self.decode(Manifest.self, Data(contentsOf: root.appendingPathComponent("manifest.json")))
         try #require(manifest.schema == "a148-world-manifest/1")
+        let dataClass = manifest.dataClass ?? "synthetic"
+        try #require(["synthetic", "public_metadata_private"].contains(dataClass), "data_class: \(dataClass)")
         let clock = try #require(ISO8601DateFormatter().date(from: manifest.clock), "clock: an instant like 2026-12-17T00:00:00Z")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         // A case the export cannot give the app gets no file (the harness counts it as missing); the others still do.
         var refused: [String] = []
-        for row in manifest.cases {
+        for (index, row) in manifest.cases.enumerated() where index % Self.shards.count == shard {
             let data = try Data(contentsOf: root.appendingPathComponent("fixtures/\(row.fixture).json"))
             do {
-                let observed = try await Self.observe(try Self.decode(Library.self, data), home: row.confirmedHome, clock: clock)
+                var observed = try await Self.observe(try Self.decode(Library.self, data), home: row.confirmedHome, clock: clock)
+                observed.dataClass = dataClass
                 let file = out.appendingPathComponent("\(row.name).json")
                 try observed.json(row: row, commit: commit).write(to: file, options: .withoutOverwriting)
             } catch let error as WorldError {

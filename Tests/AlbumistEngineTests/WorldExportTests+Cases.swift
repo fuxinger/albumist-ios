@@ -8,8 +8,10 @@ import AlbumistTestSupport
 /// writes (the worlds themselves live in the research repo and run only with their folder).
 extension WorldExportTests {
     /// Home at 48° N 11° E (named), one photo a day from 1 to 20 June but for the trip; `away` photos on 4 and 5 June at
-    /// 41° N 12° E, with a name or without one; one photo ignored and one left out of the analysis, both at home.
-    static func library(away: Int = 10, named: Bool = false, extra: String = "", settings: String? = nil) throws -> Library {
+    /// 41° N 12° E, with a name or without one (and the zone the place lookup tells, if `zone`); one photo ignored and one
+    /// left out of the analysis, both at home.
+    static func library(away: Int = 10, named: Bool = false, zone: String? = nil, extra: String = "",
+                        settings: String? = nil) throws -> Library {
         func photo(_ id: String, _ time: String, _ place: String, ignored: Bool = false, excluded: Bool = false) -> String {
             """
             {"captured_at": "\(time)", "excluded": \(excluded), "id": "\(id)", "ignored": \(ignored), "kind": "photo", \
@@ -17,8 +19,9 @@ extension WorldExportTests {
             """
         }
         let home = #"{"city": "s-home", "country": "s-land1", "lat": 48.0, "lon": 11.0}"#
-        let awayPlace = named ? #"{"city": "s-away", "country": "s-land2", "lat": 41.0, "lon": 12.0}"#
-            : #"{"city": null, "country": null, "lat": 41.0, "lon": 12.0}"#
+        let told = zone.map { #", "timezone": "\#($0)""# } ?? ""
+        let awayPlace = named ? #"{"city": "s-away", "country": "s-land2", "lat": 41.0, "lon": 12.0\#(told)}"#
+            : #"{"city": null, "country": null, "lat": 41.0, "lon": 12.0\#(told)}"#
         let photos = homeDays.map { photo(String(format: "s-h%02d", $0), String(format: "2024-06-%02dT09:00:00Z", $0), home) }
             + [photo("s-i0", "2024-06-01T10:00:00Z", home, ignored: true), photo("s-x0", "2024-06-01T11:00:00Z", home, excluded: true)]
             + (0..<away).map { photo(String(format: "s-t%02d", $0), String(format: "2024-06-%02dT%02d:00:00Z", 4 + $0 / 5, 8 + $0 % 5), awayPlace) }
@@ -45,6 +48,16 @@ extension WorldExportTests {
         #expect(observed.overridden(.excludeFromAnalysis) == [AssetID("s-x0")])
         let homeIDs = Self.homeDays.map { String(format: "s-h%02d", $0) }
         #expect(observed.ids(observed.inventory) == (homeIDs + ["s-i0", "s-x0"] + Self.tripIDs).sorted())
+    }
+
+    /// A place whose lookup tells its zone is read on that zone's clock, as on the iPhone: 12:00 UTC on 4 June is already
+    /// 5 June at UTC+14 (Kiritimati), but still 4 June on the country's clock the app takes without it.
+    @Test func aPlaceThatTellsItsZoneSetsTheDay() async throws {
+        let told = try await Self.observe(try Self.library(named: true, zone: "Pacific/Kiritimati"), home: nil)
+        let untold = try await Self.observe(try Self.library(named: true), home: nil)
+        #expect(told.localDays()["s-t04"] == "2024-06-05")
+        #expect(untold.localDays()["s-t04"] == "2024-06-04")
+        #expect(told.lookups.contains { $0.answer?.timeZoneIdentifier == "Pacific/Kiritimati" })
     }
 
     @Test func aConfirmedHomeIsTheUsersHome() async throws {

@@ -155,9 +155,10 @@ public enum MapScreen {
 }
 
 extension MapPins {
-    /// The size of a pin's mark on screen in points, for the pin shown and how many pins it stands for (1: itself; a
-    /// group of countries says "3 Länder", which is wider than a name).
-    public typealias MarkSize = (_ pin: MapPin, _ members: Int) -> (width: Double, height: Double)
+    /// The size of a pin's mark on screen in points, for the pin shown, how many pins it stands for (1: itself) and their
+    /// `count`s added up: a group of countries says "3 Länder", a group of world regions the countries of all of them,
+    /// "5 Länder" (A159 point 9: "2 Weltgegenden" was a word nobody uses).
+    public typealias MarkSize = (_ pin: MapPin, _ members: Int, _ total: Int) -> (width: Double, height: Double)
 
     /// The pins Apple's map shows in `rect` on `frame`: those of the level its width calls for (`level(forWidth:)`),
     /// each where MapKit draws it (`MapScreen.point`), grouped where their marks would touch: no two marks cover each
@@ -183,7 +184,7 @@ extension MapPins {
             let point = MapScreen.point(of: c, in: rect, frame: frame)
             // Far off the screen it is not measured: a level can have tens of thousands of places.
             guard point.x >= -frame.width, point.x <= 2 * frame.width, point.y >= -frame.height, point.y <= 2 * frame.height else { continue }
-            let mark = size(pin, 1)
+            let mark = size(pin, 1, pin.count)
             // Across, half the mark may be off the screen; up and down the whole mark stands between the bar and the
             // sheet: a pin under the bar or the sheet cannot be seen or tapped (K-MAP1).
             guard point.x >= -mark.width / 2, point.x <= frame.width + mark.width / 2,
@@ -200,8 +201,8 @@ extension MapPins {
         placed = placed.filter { seen.insert(pins[$0.index].id).inserted }
         guard !placed.isEmpty else { return [] }
         func grouped(_ grow: Double) -> [[Int]] {
-            ScreenGrouping.group(placed, pins: pins, gap: gap, stopAbove: limit * 4) { pin, members in
-                let mark = size(pin, members)
+            ScreenGrouping.group(placed, pins: pins, gap: gap, stopAbove: limit * 4) { pin, members, total in
+                let mark = size(pin, members, total)
                 return (mark.width * grow, mark.height * grow)
             }
         }
@@ -230,35 +231,42 @@ enum ScreenGrouping {
     /// `stopAbove` groups on the way: stops early, the caller groups again with larger marks.
     static func group(_ placed: [ScreenMark], pins: [MapPin], gap: Double, stopAbove: Int, size: MapPins.MarkSize) -> [[Int]] {
         var members: [[Int]] = []
+        // Each group's members' counts added up, for its mark ("5 Länder").
+        var totals: [Int] = []
         var marks: [(width: Double, height: Double)] = []
-        func mark(_ shown: Int, _ count: Int) -> (width: Double, height: Double) {
-            size(pins[placed[shown].index], count)
+        func count(_ position: Int) -> Int { pins[placed[position].index].count }
+        func mark(_ group: Int) -> (width: Double, height: Double) {
+            size(pins[placed[members[group][0]].index], members[group].count, totals[group])
         }
         func touch(_ a: Int, _ b: Int, _ sizeA: (width: Double, height: Double), _ sizeB: (width: Double, height: Double)) -> Bool {
             abs(placed[a].x - placed[b].x) < (sizeA.width + sizeB.width) / 2 + gap
                 && abs(placed[a].y - placed[b].y) < (sizeA.height + sizeB.height) / 2 + gap
         }
         for position in placed.indices {
-            let own = mark(position, 1)
+            let own = size(pins[placed[position].index], 1, count(position))
             if let g = members.indices.first(where: { touch(members[$0][0], position, marks[$0], own) }) {
                 members[g].append(position)
-                marks[g] = mark(members[g][0], members[g].count)
+                totals[g] += count(position)
+                marks[g] = mark(g)
             } else {
                 members.append([position])
+                totals.append(count(position))
                 marks.append(own)
                 if members.count > stopAbove { return members }
             }
         }
-        // A mark that grew ("2 Weltgegenden" is wider than "Südeuropa") may touch another group's now: one group.
+        // A mark that grew (a group's "12 Länder" is wider than its "Ost") may touch another group's now: one group.
         var merged = true
         while merged {
             merged = false
             search: for a in members.indices {
                 for b in members.indices where b > a && touch(members[a][0], members[b][0], marks[a], marks[b]) {
                     members[a] += members[b]
+                    totals[a] += totals[b]
                     members.remove(at: b)
+                    totals.remove(at: b)
                     marks.remove(at: b)
-                    marks[a] = mark(members[a][0], members[a].count)
+                    marks[a] = mark(a)
                     merged = true
                     break search
                 }

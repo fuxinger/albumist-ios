@@ -1521,46 +1521,6 @@
         }
       }
     },
-    "%lld Regionen" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld region"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld regions"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Region"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Regionen"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "1 Foto bleibt im Album „%@“." : {
       "localizations" : {
         "en" : {
@@ -17261,22 +17221,12 @@
         }
       }
     },
-    "Karte, %@" : {
+    "Deine Welt, %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Map, %@"
-          }
-        }
-      }
-    },
-    "Reise-Atlas, %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Travel Atlas, %@"
+            "value" : "Your World, %@"
           }
         }
       }

@@ -346,8 +346,10 @@ public struct TripDetector: Sendable {
     /// P1-14). The trip ends when the next photo comes more than `homeInterludeTolerance` after
     /// the first of them. When the trip goes on where it stopped, far from home (`resuming`),
     /// that is not enough: photos from home in the afternoon and evening with Rome again the next
-    /// morning cut it 16 + 16 (second review). There the stay at home must show a night (photos
-    /// at home on two days, or on a day between two days of the trip) or last `longStayAtHome`.
+    /// morning cut it 16 + 16 (second review). There a whole day must lie between the trip's two
+    /// photos (`dayBetweenTripPhotos`): it held a night, at home, wherever midnight falls. Calendar
+    /// days of the detection's clock decided that before, so the same photos some hours later made
+    /// one trip of two (A148 F2, Z296).
     /// Where only the days keep two places far apart together (`anyPhotoEndsIt`, more than `maxGap` between them), any
     /// such photo ends the trip, however soon the next one comes: „… und nichts zeigt, dass man zu Hause war“ (E30-69
     /// (2)); a photo at home on the morning of leaving, hours before the first photo at the second place, kept two trips
@@ -361,19 +363,16 @@ public struct TripDetector: Sendable {
         guard let first = possible.first else { return false }
         if anyPhotoEndsIt { return true }
         guard next.timeIntervalSince(first.date) > configuration.homeInterludeTolerance else { return false }
-        guard resuming else { return true }
-        // A whole day with photos only at home, between a day on the trip and the next one,
-        // shows a night at home too, whenever on that day they were taken (third review: Rome
-        // on Friday and Sunday, home on Saturday 10:00-19:00 made one trip).
-        let lastDay = calendar.startOfDay(for: lastAway), nextDay = calendar.startOfDay(for: next)
-        return possible.contains { !calendar.isDate($0.date, inSameDayAs: first.date) }
-            || possible.contains { let day = calendar.startOfDay(for: $0.date); return day > lastDay && day < nextDay }
-            || next.timeIntervalSince(first.date) >= Self.longStayAtHome
+        // Rome on Friday and Sunday with photos at home only on the Saturday is two trips (third
+        // review), whenever on that day they were taken; a weekend at home with one photo on the
+        // Friday evening too.
+        return !resuming || next.timeIntervalSince(lastAway) >= Self.dayBetweenTripPhotos
     }
 
-    /// A stay at home this long ends a trip far away even when no photo shows the night there
-    /// (a weekend at home with one photo on Friday evening).
-    static let longStayAtHome: TimeInterval = 36 * 3_600
+    /// The time between two photos of a trip going on where it stopped that holds a night,
+    /// whatever the clock: a photo at home ends the trip there only then (Z296). It takes in
+    /// the 36 hours at home that counted before, from the first photo there to the next one.
+    static let dayBetweenTripPhotos: TimeInterval = 24 * 3_600
 
     /// The fastest anyone gets from a trip back home: by plane at 900 km/h with half an hour on
     /// the ground, or over land at 250 km/h, whichever is quicker (Rome to Munich, 700 km:

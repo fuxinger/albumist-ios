@@ -612,6 +612,16 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 17.12. Zweimal derselbe ferne Ort mit einem Aufenthalt zu Hause dazwischen bleibt zwei Reisen, egal wo Mitternacht
+  liegt (Z296, Zufallstests K7 des Test-Strangs, Regel F2): Ob der Aufenthalt zu Hause zählt, entschieden Kalendertage auf
+  der Uhr der Analyse, und dieselben Fotos ein paar Stunden später wurden eine Reise (Lissabon zweimal, dazwischen
+  127 Stunden mit einem Foto zu Hause 23,5 Stunden vor dem Rückflug). Jetzt zählt die Zeit: Zwischen dem letzten Foto
+  am Ort und dem nächsten dort liegt mindestens ein ganzer Tag (24 Stunden, darin lag eine Nacht). Die Beispiele der
+  Prüfungen bleiben: Fotos zu Hause am Nachmittag und Abend mit Rom am nächsten Morgen sind eine Reise, ein Tag nur zu
+  Hause zwischen zwei Tagen in Rom und ein Wochenende zu Hause sind zwei. Neu ist: Wer abends heimfliegt und keine
+  24 Stunden nach dem letzten Foto wieder am selben Ort fotografiert, bekommt eine Reise, auch mit Fotos am Abend und am
+  Morgen zu Hause (vorher je nach Uhrzeit eine oder zwei). Zufallstest K7, Seeds 1 bis 200: vorher 9-mal F2 und 23-mal
+  F4, jetzt 0 und 16 (alle 16 die offene 10-Stunden-Frage Z294).
 - 17.12. Zwei weit entfernte Reiseziele (beide über 300 km von zu Hause und ab 150 km auseinander) ohne Foto von zu Hause
   dazwischen bleiben eine Reise, solange höchstens drei Tage ohne Foto dazwischen liegen (Z290, Fuchs 16.12.2026, E30-69
   (2)). Bisher zählten 72 Stunden vom letzten Foto am einen Ort bis zum ersten am nächsten: Zwei Tage ohne Foto wurden zwei

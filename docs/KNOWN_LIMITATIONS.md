@@ -165,13 +165,14 @@
 - Fotos mit dem Ort des Zuhauses mitten in einer Reise (Prüfbefund P1-14, zweite Prüfung):
   ob der Nutzer wirklich zu Hause war oder ein Foto von dort geschickt bekam, zeigt das Foto
   nicht. Geht die Reise weit weg dort weiter, wo sie aufhörte, gilt ein Aufenthalt zu Hause
-  nur, wenn die Fotos eine Nacht zu Hause zeigen (Fotos zu Hause an zwei Tagen oder an einem
-  ganzen Tag zwischen zwei Reisetagen) oder er 36 Stunden dauern konnte. Offen bleiben seltene
-  Fälle: wer abends nach Hause fliegt, nur am Abend dort fotografiert und am nächsten Morgen an
-  denselben Ort zurückfliegt, bekommt eine Reise statt zwei; und ein geschicktes Foto von zu
-  Hause an einem Reisetag ohne eigene Fotos (auch nur eines, dritte Prüfung) oder vor einem
-  solchen Tag (nächstes Reisefoto 36 Stunden später) teilt die Reise. Die Reise-Werkstatt
-  (Teilen/Zusammenführen) korrigiert beides.
+  nur, wenn zwischen dem letzten Reisefoto davor und dem nächsten mindestens ein ganzer Tag
+  (24 Stunden) liegt: Darin lag eine Nacht, egal wo Mitternacht fällt (Befund Z296, Regel F2;
+  vorher entschieden Kalendertage, und dieselben Fotos ein paar Stunden später wurden eine
+  Reise). Offen bleiben seltene Fälle: Wer abends nach Hause fliegt, dort übernachtet und keine
+  24 Stunden nach dem letzten Reisefoto wieder am selben Ort fotografiert, bekommt eine Reise
+  statt zwei, auch mit Fotos am Abend und am Morgen zu Hause; und ein geschicktes Foto von zu
+  Hause in einer Pause von mindestens einem Tag ohne eigene Reisefotos teilt die Reise (dritte
+  Prüfung). Die Reise-Werkstatt (Teilen/Zusammenführen) korrigiert beides.
 - Zwei weit entfernte Reiseziele ohne Foto dazwischen (Fuchs 16.12.2026, E30-69 (2), Befund Z290): Liegen beide Orte
   mehr als 300 km von zu Hause und mindestens 150 km auseinander, bleiben sie eine Reise, solange höchstens drei
   Kalendertage ohne Foto dazwischen liegen. Der Tag jedes Fotos gilt auf der Uhr seines Ortes, aus der Länge gerechnet

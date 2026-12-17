@@ -169,6 +169,54 @@ struct TripHomeInterludeTests {
         }
     }
 
+    // MARK: Z296: where midnight falls does not decide (A148 F2)
+
+    /// A stay at home between two stays in Rome: the photos at home, the first photo in Rome again
+    /// and the day from which Rome has four a day until 23 May; one trip or two.
+    struct StayAtHome {
+        let home: [String]
+        let back: String
+        let then: String
+        let trips: Int
+    }
+
+    /// Rome from 12 to 15 May (last photo 11:51), `stay` and Rome again, every photo of the library
+    /// `hours` later; the trips that touch the photos in Rome and what they should be.
+    func romeTwice(_ stay: StayAtHome, hours: Int) -> (found: [Set<AssetID>], expected: [Set<AssetID>]) {
+        var lib = LibraryBuilder()
+        _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: [("2026-05-12", "2026-05-23")])
+        let first = lib.daily(from: "2026-05-12", to: "2026-05-15", at: Fixture.Places.rome, perDay: 4, hour: 10)
+        for time in stay.home { _ = lib.photo(at: Fixture.date(time), Fixture.Places.munichHome) }
+        let second = [lib.photo(at: Fixture.date(stay.back), Fixture.Places.rome)]
+            + lib.daily(from: stay.then, to: "2026-05-23", at: Fixture.Places.rome, perDay: 4, hour: 10)
+        let assets = lib.assets.map { asset in
+            var asset = asset
+            asset.creationDate = asset.creationDate?.addingTimeInterval(TimeInterval(hours) * 3_600)
+            return asset
+        }
+        return (tripsTouching(first + second, in: assets), stay.trips == 2 ? [Set(first), Set(second)] : [Set(first + second)])
+    }
+
+    /// The test thread's trip pairs (K7, seeds 12 and 20, Z296): the same photos some hours later give the same trips.
+    /// Days of the clock decided before: a single photo at home 23.5 hours before Rome again made two trips at most hours
+    /// and one where the next photo came at 23:45 (the photo at home then on its day); photos at home in the evening and
+    /// the next morning made two trips or one by the hour. Now a day between the trip's photos decides: four days and
+    /// more at home are two trips at every hour; flying home in the evening and back the next morning (22 hours between
+    /// the photos in Rome) is one trip at every hour, also with photos at home in the evening and in the morning.
+    @Test func whereMidnightFallsDoesNotDecideAStayAtHome() {
+        let stays = [
+            StayAtHome(home: ["2026-05-19 10:15"], back: "2026-05-20 09:45", then: "2026-05-21", trips: 2),
+            StayAtHome(home: ["2026-05-15 13:20", "2026-05-15 21:00"], back: "2026-05-16 10:00", then: "2026-05-17", trips: 1),
+            StayAtHome(home: ["2026-05-15 20:00", "2026-05-16 08:00"], back: "2026-05-16 10:00", then: "2026-05-17", trips: 1),
+        ]
+        for stay in stays {
+            for hours in 0..<24 {
+                let (found, expected) = romeTwice(stay, hours: hours)
+                #expect(found == expected, "home at \(stay.home), Rome again \(stay.back), \(hours) hours later: \(found.map(\.count))")
+            }
+        }
+    }
+
     @Test func theFastestWayHome() {
         // 700 km: not in 40 minutes, but in an hour and a half by plane.
         #expect(TripDetector.minimumTravelTime(meters: 700_000) > 40 * 60)

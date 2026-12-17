@@ -46,6 +46,31 @@ struct MatchingSameNameOtherSuggestionTests {
         #expect(r.reasons.contains(.sameNameDifferentContent(album: "Ort", sharedItems: 50)))
     }
 
+    /// Fable review of F16 (M-B2-1): both suggestions grow by new photos before the album of the first is extended. The
+    /// second's new photos are not in the album yet, so it is a conflict again until then, and it is never accepted unseen
+    /// („Empfohlene auswählen“, Startpaket): that made a second „Ort“ with them. Once the album holds them it is complete;
+    /// a conflict with an album of the name that shares nothing stays acceptable unseen, as before.
+    @Test func aConflictWithAnAlbumOfTheNameThatHoldsSomeOfItsPhotosIsNeverAcceptedUnseen() throws {
+        let owner = place("place-a", "Ort", ids("p", 0..<125))
+        let second = place("place-b", "Ort", ids("p", 0..<74).union(ids("p", 120..<125)))
+        let results = matcher.match([owner, second], against: CollectionInventory([Self.made]), assignments: [owner.id: "made"])
+        let r = try #require(results[second.id])
+        #expect(r.status == .nameConflict)
+        #expect(r.reasons.contains(.sameNameDifferentContent(album: "Ort", sharedItems: 74)))
+        #expect(!ProposalDecision.isSafeToAcceptUnseen(second, match: r))
+        #expect(ProposalDecision.isSafeToAcceptUnseen(owner, match: results[owner.id]))
+
+        let extended = CollectionSnapshot(id: "made", title: "Ort", assetIDs: ids("p", 0..<125))
+        let later = matcher.match([owner, second], against: CollectionInventory([extended]), assignments: [owner.id: "made"])
+        #expect(later[second.id]?.status == .alreadyComplete)
+
+        let other = place("place-c", "Ort", ids("q", 0..<30))
+        let apart = try #require(matcher.match([owner, other], against: CollectionInventory([Self.made]), assignments: [owner.id: "made"])[other.id])
+        #expect(apart.status == .nameConflict)
+        #expect(apart.reasons.contains(.sameNameDifferentContent(album: "Ort", sharedItems: 0)))
+        #expect(ProposalDecision.isSafeToAcceptUnseen(other, match: apart))
+    }
+
     /// An album of the user's own that holds the suggestion exactly stays its album; the album of the name gets nothing.
     @Test func theUsersOwnCompleteAlbumComesFirst() throws {
         let owner = place("place-a", "Ort", ids("p", 0..<120))

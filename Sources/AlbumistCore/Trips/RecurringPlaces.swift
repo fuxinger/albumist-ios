@@ -154,6 +154,15 @@ public struct RecurringPlaceCandidate: Hashable, Sendable, Codable, Identifiable
     /// The trips with a stay here, also those that were here for one of their destinations (Z266); the question is
     /// shown on them, on such a trip by the place's name (`RecurringPlaceReport.isMainPlace`).
     public var tripIDs: [AlbumistID]
+
+    public init(id: AlbumistID, center: GeoCoordinate, stayCount: Int, firstVisit: Date, lastVisit: Date, tripIDs: [AlbumistID]) {
+        self.id = id
+        self.center = center
+        self.stayCount = stayCount
+        self.firstVisit = firstVisit
+        self.lastVisit = lastVisit
+        self.tripIDs = tripIDs
+    }
 }
 
 /// A place the user said they are often at, with the photos taken there: one album

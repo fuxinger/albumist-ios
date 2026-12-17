@@ -16,14 +16,40 @@
       "decision": "E30-42",
       "date": "2026-12-04",
       "what": "Settings, row „Version“ held 3 s or tapped five times in a row (Z233): the section „Reisefilm (Test)“ shows; its switch „Neuer Film“ plays the new film on every trip.",
-      "remove": "Remove it once Fuchs has decided on the new film: FilmSwitchSection.swift, FilmSwitchStore.swift, its lines in SettingsView.swift, its tests.",
+      "remove": "Remove it once Fuchs has decided on the new film: FilmSwitchSection.swift, FilmSwitchStore.swift, its lines in SettingsView.swift, its tests. While „Vollversion (Test)“ (E30-86) is in the app, keep its TestUnlockSection() in the settings.",
       "marks": {
-        "App/Albumist/Views/SettingsView.swift": [".modifier(FilmSwitchHold())", "FilmSwitchSection()"],
+        "App/Albumist/Views/SettingsView.swift": [
+          ".modifier(FilmSwitchHold())",
+          "FilmSwitchSection()"
+        ],
         "App/Albumist/Views/FilmSwitchSection.swift": [
           "Section(\"Reisefilm (Test)\")",
           ".onLongPressGesture(minimumDuration: FilmSwitchSection.holdSeconds)"
         ],
-        "App/Albumist/Model/FilmSwitchStore.swift": ["final class FilmSwitchStore"]
+        "App/Albumist/Model/FilmSwitchStore.swift": [
+          "final class FilmSwitchStore"
+        ]
+      }
+    },
+    {
+      "name": "Vollversion (Test)",
+      "decision": "E30-86",
+      "date": "2026-12-17",
+      "what": "Settings, section „Kauf (Test)“, on from the start (it shows while on, or after five taps on the row „Version“): its switch „Vollversion (Test)“ opens every gate of the films and albums as after the purchase (Purchases.purchaseState), without buying anything.",
+      "remove": "Remove it once a purchase works in Fuchs' builds (paid-apps agreement A86 and the in-app purchase in App Store Connect) or Fuchs says so, at the latest before the first build for testers: TestUnlockStore.swift, TestUnlockSection.swift, its lines in FilmSwitchSection.swift and Purchases.swift, its tests.",
+      "marks": {
+        "App/Albumist/Views/FilmSwitchSection.swift": [
+          "TestUnlockSection()"
+        ],
+        "App/Albumist/Views/TestUnlockSection.swift": [
+          "Toggle(\"Vollversion (Test)\", isOn: $store.isOn)"
+        ],
+        "App/Albumist/Model/TestUnlockStore.swift": [
+          "final class TestUnlockStore"
+        ],
+        "App/Albumist/Platform/Purchases.swift": [
+          "testUnlock: { TestUnlockStore.shared.isOn }"
+        ]
       }
     },
     {

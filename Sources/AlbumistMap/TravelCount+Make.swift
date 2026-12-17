@@ -185,12 +185,13 @@ struct TripReading {
             mainCountry: main.country, mainPlace: main.place, areaName: main.area, photoCount: photoCount)
     }
 
-    /// A pure change of planes (P4-R5; Fuchs' finding F-27: „Länder ohne Übernachtung und nur mit Fotos an einem Ort
-    /// zwischen zwei Flügen“). The caller asks only when the trip has photos on the ground in another country or area too
-    /// (U3). Each stay in the country (its photos one after the other, with none on the ground elsewhere between them) is
-    /// one at an airport: all its photos at one airport (U1), within `Rules.transferSeconds` (U2, T1-F8), and not a day
-    /// trip by land in the middle of the trip (U4, `isChangeOfPlanes`). How many photos does not matter. Two such stays
-    /// (out and back) are still only changes of planes.
+    /// A pure change of planes (P4-R5, U1 to U3; Fuchs' finding F-27: „Länder ohne Übernachtung und nur mit Fotos an einem
+    /// Ort zwischen zwei Flügen“). The caller asks only when the trip has photos on the ground in another country or area
+    /// too (U3). Each stay in the country (its photos one after the other, with none on the ground elsewhere between them)
+    /// has all its photos at one airport (U1) within `Rules.transferSeconds` (U2, T1-F8): two such stays (out and back)
+    /// are still only changes of planes. How many photos does not matter. A short stop by land next to an airport (a day
+    /// in Gibraltar, Salzburg's old town) is hatched too, as the rule has it, and a tap counts it (`countedTransfers`):
+    /// telling it from a change of planes by the photos around it failed both ways (second review, rounds 1 and 2).
     func isTransfer(_ key: String, rules: TravelCount.Rules) -> Bool {
         let order = ground.indices.sorted { (ground[$0].date, $0) < (ground[$1].date, $1) }
         var position = 0
@@ -201,40 +202,22 @@ struct TripReading {
             }
             var end = position
             while end + 1 < order.count, ground[order[end + 1]].key == key { end += 1 }
-            guard isChangeOfPlanes(Array(order[position...end]), before: neighbour(order, from: position - 1, step: -1),
-                                   after: neighbour(order, from: end + 1, step: 1), rules: rules) else { return false }
+            guard isChangeOfPlanes(Array(order[position...end]), rules: rules) else { return false }
             position = end + 1
         }
         return true
     }
 
-    /// One stay (`stay`: its photos in time order) at one airport, the photos on the ground before and after it `before`
-    /// and `after`. A day trip by land in the middle of the trip is a visit (U4: Gibraltar from Málaga, Macau from Hong
-    /// Kong): the photos right before and right after it both less than `Rules.flightMeters` away. Any other stay at an
-    /// airport is a change of planes: one side far, or no photo on one side. The home never stands in for a missing side
-    /// (Fable B1-F1: people drive to an airport abroad, Prague from Regensburg, or take a short flight to a hub, Munich to
-    /// Zurich, before flying on).
-    private func isChangeOfPlanes(_ stay: [Int], before: GeoCoordinate?, after: GeoCoordinate?, rules: TravelCount.Rules) -> Bool {
+    /// One stay (`stay`: its photos in time order) all at one airport, within `Rules.transferSeconds`.
+    private func isChangeOfPlanes(_ stay: [Int], rules: TravelCount.Rules) -> Bool {
         var airport: Int?
         for index in stay {
             guard let coordinate = ground[index].coordinate, let at = Airports.airport(at: coordinate, within: rules.airportMeters),
                   airport.map({ $0 == at }) ?? true else { return false }
             airport = at
         }
-        guard let first = stay.first, let last = stay.last, let here = ground[first].coordinate,
-              ground[last].date.timeIntervalSince(ground[first].date) < rules.transferSeconds else { return false }
-        guard let before, let after else { return true }
-        return [before, after].contains { GeoMath.distance($0, here) >= rules.flightMeters }
-    }
-
-    /// The nearest photo on the ground with a location from `position` on in time order (`step` -1: back), if any.
-    private func neighbour(_ order: [Int], from position: Int, step: Int) -> GeoCoordinate? {
-        var position = position
-        while order.indices.contains(position) {
-            if let coordinate = ground[order[position]].coordinate { return coordinate }
-            position += step
-        }
-        return nil
+        guard let first = stay.first, let last = stay.last else { return false }
+        return ground[last].date.timeIntervalSince(ground[first].date) < rules.transferSeconds
     }
 
     /// The towns with at least `minimum` of the trip's photos on the ground, not in a country it only changed planes in.

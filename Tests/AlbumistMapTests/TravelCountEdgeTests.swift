@@ -24,12 +24,12 @@ struct TravelCountEdgeTests {
                                                  deviceTimeZone: MapFixture.calendar.timeZone, now: MapFixture.date("2024-12-31")))
     }
 
-    /// B1-F1: a drive or a short flight to a hub less than `Rules.flightMeters` from home (Prague, about 200 km from
-    /// Regensburg), then on to New York: Prague is a change of planes, though home is near it.
+    /// B1-F1: a drive or a short flight to a hub less than 300 km from home (Prague, about 200 km from Regensburg), then
+    /// on to New York: Prague is a change of planes, though home is near it.
     @Test func aHubNearHomeIsAChangeOfPlanes() throws {
         let prague = MapFixture.at(50.1008, 14.2600)
         try #require(Airports.airport(at: prague) != nil, "Prague's airport is not in the table")
-        try #require(GeoMath.distance(Places.regensburg, prague) < TravelCount.Rules().flightMeters)
+        try #require(GeoMath.distance(Places.regensburg, prague) < 300_000)
         var photos = MapFixture.burst("prg", count: 4, at: prague, day: "2024-03-01", hour: 7, minutes: 10, country: "CZ", town: "Prag")
         photos += MapFixture.burst("nyc-1", count: 8, at: Self.newYork, day: "2024-03-03", country: "US", town: "New York")
         photos += MapFixture.burst("nyc-2", count: 8, at: Self.newYork, day: "2024-03-04", country: "US", town: "New York")
@@ -53,21 +53,45 @@ struct TravelCountEdgeTests {
         #expect(Self.count(Array(photos.reversed())) == count)
     }
 
-    /// U4 needs a photo on both sides: a day trip by land to a place next to an airport at the end of the trip (no photo
-    /// after it) is hatched, as an airport it flew home from would be. A tap counts it (`countedTransfers`).
-    @Test func aDayTripByLandAtTheEndOfTheTripIsHatched() throws {
-        let gibraltar = MapFixture.at(36.1408, -5.3536)
-        try #require(Airports.airport(at: gibraltar) != nil, "Gibraltar's airport is not in the table")
-        var photos = MapFixture.burst("malaga", count: 8, at: MapFixture.at(36.7213, -4.4214), day: "2024-04-02", country: "ES", town: "Málaga")
-        photos += MapFixture.burst("gib", count: 6, at: gibraltar, day: "2024-04-03", hour: 11, minutes: 20, country: "GI", town: "Gibraltar")
+    /// Fable round 2, R2-1: a stop by land in Salzburg's old town, within the airport's radius, on the first day, then
+    /// Ljubljana: rule P4-R5 (U1 to U3) hatches Austria, as it would a change of planes there; a tap counts it, with its
+    /// town. Gibraltar as the last place of a trip is hatched the same way.
+    @Test func aShortStopByLandNextToAnAirportIsHatched() throws {
+        let salzburg = MapFixture.at(47.8000, 13.0440), ljubljana = MapFixture.at(46.0569, 14.5058)
+        try #require(Airports.airport(at: salzburg) != nil, "Salzburg's airport is not in the table")
+        var photos = MapFixture.burst("sbg", count: 6, at: salzburg, day: "2024-07-01", hour: 10, minutes: 20, country: "AT", town: "Salzburg")
+        photos += MapFixture.burst("lju-1", count: 8, at: ljubljana, day: "2024-07-02", country: "SI", town: "Ljubljana")
+        photos += MapFixture.burst("lju-2", count: 8, at: ljubljana, day: "2024-07-03", country: "SI", town: "Ljubljana")
         let count = Self.count(photos)
-        #expect(count.countryCodes == ["ES"] && count.transferCountries == ["GI"])
+        #expect(count.countryCodes == ["SI"] && count.transferCountries == ["AT"])
+        #expect(count.towns.map(\.name) == ["Ljubljana"])
         let id = AlbumistID("trip")
         let members = MapFixture.members(photos, of: id)
         let tapped = TravelCount.make(TravelCountInput(facts: Self.everyday + members, trips: [MapFixture.trip(id, members)],
-                                                       detectedHome: Self.home, countedTransfers: ["GI"],
+                                                       detectedHome: Self.home, countedTransfers: ["AT"],
                                                        deviceTimeZone: MapFixture.calendar.timeZone, now: MapFixture.date("2024-12-31")))
-        #expect(tapped.countryCodes == ["ES", "GI"] && tapped.transferCountries.isEmpty)
+        #expect(tapped.countryCodes == ["AT", "SI"] && tapped.transferCountries.isEmpty)
+        #expect(tapped.towns.map(\.name).sorted() == ["Ljubljana", "Salzburg"])
+        let gibraltar = MapFixture.at(36.1408, -5.3536)
+        try #require(Airports.airport(at: gibraltar) != nil, "Gibraltar's airport is not in the table")
+        var andalusia = MapFixture.burst("malaga", count: 8, at: MapFixture.at(36.7213, -4.4214), day: "2024-04-02", country: "ES", town: "Málaga")
+        andalusia += MapFixture.burst("gib", count: 6, at: gibraltar, day: "2024-04-03", hour: 11, minutes: 20, country: "GI", town: "Gibraltar")
+        let end = Self.count(andalusia)
+        #expect(end.countryCodes == ["ES"] && end.transferCountries == ["GI"])
+    }
+
+    /// Fable round 2, R2-2: two photos at Munich's airport (home country), a change of planes in Zurich, then Bregenz,
+    /// near both: Zurich is still only a change of planes.
+    @Test func aChangeOfPlanesBetweenNearPlacesIsHatched() throws {
+        let munichAirport = MapFixture.at(48.3538, 11.7861), zurich = MapFixture.at(47.4582, 8.5555), bregenz = MapFixture.at(47.5031, 9.7471)
+        try #require(Airports.airport(at: zurich) != nil, "Zurich's airport is not in the table")
+        var photos = MapFixture.burst("muc", count: 2, at: munichAirport, day: "2024-05-01", hour: 6, minutes: 10, country: "DE", town: "Freising")
+        photos += MapFixture.burst("zrh", count: 3, at: zurich, day: "2024-05-01", hour: 9, minutes: 30, country: "CH", town: "Kloten")
+        photos += MapFixture.burst("bre-1", count: 8, at: bregenz, day: "2024-05-02", country: "AT", town: "Bregenz")
+        photos += MapFixture.burst("bre-2", count: 8, at: bregenz, day: "2024-05-03", country: "AT", town: "Bregenz")
+        let count = Self.count(photos)
+        #expect(count.countryCodes == ["AT"] && count.transferCountries == ["CH"])
+        #expect(count.towns.map(\.name) == ["Bregenz"])
     }
 
     /// B1-F2: out and back through Doha, ten days apart, an evening at the airport each way: two changes of planes, not a

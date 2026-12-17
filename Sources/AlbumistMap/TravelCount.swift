@@ -14,8 +14,8 @@ import AlbumistCore
 ///   home those near it (`Homes.isFromToday`).
 /// - A country is visited on a trip with `Rules.minimumPhotos` of its photos on the ground (none taken in flight,
 ///   `FlightJudgement`), unless it is the home country (today's, or the one of the home the user had then, T1-F2 b) or
-///   the trip only changed planes there (`TripReading.isTransfer`: every stay there at one airport for less than a day,
-///   none a day trip by land): such a country is hatched, and a tap counts it (`countedTransfers`). The visited countries
+///   the trip only changed planes there (`TripReading.isTransfer`: every stay there at one airport for less than a day):
+///   such a country is hatched, and a tap counts it (`countedTransfers`). The visited countries
 ///   are those of the trips, together.
 /// - A town counts with as many photos on one trip, from the same photos (in the home country too); a disputed area is
 ///   no country, its towns count.
@@ -29,9 +29,6 @@ public struct TravelCount: Sendable, Equatable {
         public var minimumPhotos = 3
         /// T1-F8: at one airport for less than this, a country is a change of planes.
         public var transferSeconds: TimeInterval = 24 * 3_600
-        /// A day trip by land or boat to a place next to an airport (Gibraltar from Málaga, Macau from Hong Kong) is a
-        /// visit, not a change of planes: the trip's photos right before and right after it are both nearer than this.
-        public var flightMeters = 300_000.0
         /// How near an airport a photo is taken there (`Airports.radiusMeters`).
         public var airportMeters = Airports.radiusMeters
 

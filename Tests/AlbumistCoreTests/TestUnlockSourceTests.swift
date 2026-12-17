@@ -22,8 +22,9 @@ struct TestUnlockSourceTests {
         let store = try Self.code("App/Albumist/Model/TestUnlockStore.swift")
         #expect(store.contains("static let key = \"purchases.testUnlock\""))
         let made = Self.squeezed(try #require(AppSource.body(of: "private init()", in: store)))
-        #expect(made == "{ifUITestSupport.isRunning||Purchases.hostsUnitTests{unlocked=falsekeeps=false}else{"
-                + "unlocked=UserDefaults.standard.object(forKey:Self.key)as?Bool??truekeeps=true}shown=unlocked}", "\(made)")
+        // The value goes through a local: the Mac refuses to read an observed property before `shown` is set.
+        #expect(made == "{letvalue:BoolifUITestSupport.isRunning||Purchases.hostsUnitTests{value=falsekeeps=false}else{"
+                + "value=UserDefaults.standard.object(forKey:Self.key)as?Bool??truekeeps=true}unlocked=valueshown=value}", "\(made)")
         let isOn = Self.squeezed(try #require(AppSource.body(of: "var isOn: Bool", in: store)))
         #expect(isOn == "{get{unlocked}set{guardnewValue!=unlockedelse{return}unlocked=newValueifnewValue{shown=true}"
                 + "guardkeepselse{return}"

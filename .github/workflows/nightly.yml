@@ -63,14 +63,17 @@ jobs:
           set -o pipefail
           swift test --parallel 2>&1 | tee core.log
       - name: Load tests
-        # Separately and after the other tests: their time limits assume an otherwise idle machine.
+        # Separately and after the other tests: their time limits assume an otherwise idle machine. One test at a time
+        # (--no-parallel, BEFUNDE Z287): before, the suites "Journal load" and "Load test" ran side by side, and the
+        # catch-up's limit was measured next to the journal's 100,000 photos every night (container, 3 cores: longest
+        # still 6.0 s side by side, 5.6 s alone, twice each; the step 264-277 s before, 285-294 s after).
         # Watched (swift_test_watch.py, BEFUNDE Z72): 2.7-4.3 min in the nightly runs of 25.11.-1.12.; a hang is
         # named before the step's limit instead of holding the job until its own.
         timeout-minutes: 11
         run: |
           set +e
           ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 9 --quiet --log load.log -- \
-            swift test --skip-build --filter "LoadTests|JournalLoadTests"
+            swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests"
           status=$?
           grep -E "LOAD_|TIMING_|passed|failed|error" load.log
           exit $status
@@ -126,6 +129,8 @@ jobs:
         # 12.12.), each time while the 300-seed stress test ran in the same test process: the test took 200 s there,
         # 100 s in the merge gate's hard job with 16 seeds (never red there), 78 s here without it (proof 48943420363).
         # The time limits stay hard; none is measured next to the stress test any more (as the load tests below).
+        # Like every test step after it, also after a red step before it, but only with a built core (BEFUNDE Z288).
+        if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         run: |
           set -o pipefail
           mkdir -p build
@@ -142,20 +147,26 @@ jobs:
           python3 .github/scripts/swift_test_watch.py --minutes 15 --log build/stress.log -- \
             swift test --skip-build --parallel --filter RandomLibraryTests
       - name: Load tests
-        # Separately and after the other tests: their time limits assume an otherwise idle machine.
+        # Separately and after the other tests: their time limits assume an otherwise idle machine, so one test at a
+        # time (--no-parallel, as on Linux, BEFUNDE Z287). Its wall-clock limits set at Linux speed get the same room
+        # here (`LoadTests.machinePace`: GitHub's Macs take about 1.5 times as long). Also after a red core or stress
+        # test (BEFUNDE Z288), as the stress test runs after a red core test.
         # Since A100 1e (2.12.2026) the only load test on a Mac. Watched (swift_test_watch.py, BEFUNDE Z72): 4.7-6.2
         # min in the nightly runs of 25.11.-1.12.; a hang is named before the step's limit, not at the job's 75 min.
+        if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         timeout-minutes: 15
         run: |
           set +e
           ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 13 --quiet --log build/load.log -- \
-            swift test --skip-build --filter "LoadTests|JournalLoadTests"
+            swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests"
           status=$?
           grep -E "LOAD_|TIMING_|passed|failed|error" build/load.log
           exit $status
       - name: Build (no cache) and test app
         # Deliberately without ci.yml's "Fresh simulator" step (18.11.): the nightly run is the
-        # unchanged control for the StoreKit "no product" case.
+        # unchanged control for the StoreKit "no product" case. Also after a red step before it (BEFUNDE Z288: on
+        # 17.12.2026 two broken load-test limits skipped the app's clean build and tests and the upload of the logs).
+        if: ${{ !cancelled() }}
         run: |
           set +e
           cd App
@@ -189,10 +200,13 @@ jobs:
           status: ${{ job.status }}
           steps: ${{ toJSON(steps) }}
       - name: Upload logs
-        if: always() && hashFiles('build-log.txt') != ''
+        # Whatever ran (BEFUNDE Z288): before, only with build-log.txt, which the app step writes, so a red step before
+        # it lost load.log as well.
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-ios-log
+          if-no-files-found: ignore
           path: |
             build-log.txt
             build/core.log

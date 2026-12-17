@@ -191,16 +191,24 @@ struct PurchaseStoreKitTests {
         var products: [String] = []
         var whilePurchasing: [Bool] = []
         var answer: () throws -> Product.PurchaseResult = { .userCancelled }
-        /// Set when the session made the purchase but StoreKit never listed it: the test
-        /// environment did not deliver it, the app's code had no part in that.
+        /// Set when the test session's purchase threw or never answered: the test environment,
+        /// the app's code had no part in that.
         var environment: String?
     }
 
-    /// Buys the way StoreKitTest documents it for unit tests: through the test session, in
-    /// place of Apple's purchase sheet (`Purchases.confirmPurchase`), which never appears in
-    /// the test host. What the app gets back is StoreKit's own answer: the verified
-    /// transaction, `.pending` while an Ask to Buy request waits, or the error the session
-    /// throws. Everything around it (product loading, the answer's handling) is the app's code.
+    /// Buys the way StoreKitTest offers it for unit tests: through the test session, in place of
+    /// Apple's purchase sheet (`Purchases.confirmPurchase`), which never appears in the test host.
+    /// The session's purchase call answers with StoreKit's transaction, as `Product.purchase()`
+    /// answers the app, and the test hands it back as verified: StoreKit's signature check is not
+    /// the app's code (the app only tells verified from unverified, both tested in
+    /// `purchaseCallTurnsEveryAnswerIntoTheRightState`). Everything around this one call (product
+    /// loading, the answer's handling, finishing, the listener) is the app's code.
+    ///
+    /// It no longer waits for StoreKit's list of entitlements to show the purchase (Z284): in the
+    /// test environment `storekitd` sometimes held the session's purchase back until its next
+    /// update, 43 s later, with the refund (TestFlight run 49922758670, PR run 49984242243), so
+    /// refundLocksAgain failed without the app taking part. Reads of the list after a purchase
+    /// wait for it themselves (`readEntitlements`, `lockedAfterRefund`).
     func buyThroughSession(_ purchases: Purchases, _ store: PurchaseTestStore) -> Seen {
         let seen = Seen()
         purchases.confirmPurchase = { product in
@@ -208,53 +216,27 @@ struct PurchaseStoreKitTests {
             seen.whilePurchasing.append(purchases.isPurchasing)
             let id = product.id
             storeKitTrace("session buy \(id): start")
-            let heardBefore = StoreKitRunListener.shared.count
-            let boughtAt: Date
+            let started = Date()
+            let transaction: Transaction
             do {
-                boughtAt = try await onSessionQueue("buy in the test session", seconds: 20) { () throws -> Date in
-                    try store.session.buyProduct(productIdentifier: id)
-                    return Date()
+                transaction = try await within("buy in the test session", seconds: 20) {
+                    try await store.session.buyProduct(identifier: id, options: [])
                 }
             } catch {
+                seen.environment = "the test session's purchase did not complete: \(error) (test environment, not app code; "
+                    + "ready after \(StoreKitEnvironment.roundTrips) round trips)"
                 storeKitTrace("session buy \(id): threw \(error)")
                 throw error
             }
+            let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
             let held = try await onSessionQueue("read the session's transactions") {
                 store.session.allTransactions().map { "#\($0.identifier) \($0.productIdentifier) askToBuy \($0.pendingAskToBuyConfirmation)" }
             }
-            storeKitTrace("session buy \(id): done, session holds \(held)")
-            // StoreKit answers with the purchase as the app's own entitlement (a verified
-            // transaction), the same value `Product.purchase()` hands back.
-            let listing = await Self.entitlement(for: id)
-            guard let result = listing.entry else {
-                let heard = StoreKitRunListener.shared.heard(since: heardBefore, afterBuyAt: boughtAt)
-                seen.environment = "StoreKit did not list the session's purchase within \(listing.milliseconds) ms (test environment, not app code; ready after \(StoreKitEnvironment.roundTrips) round trips); the session holds \(held), the run listener heard \(heard)"
-                storeKitTrace("session buy \(id): not in StoreKit's list, \(listing); run listener heard \(heard)")
-                throw StoreKitError.unknown
-            }
-            storeKitTrace("session buy \(id): entitlement found \(listing), verified \(Self.isVerified(result))")
-            return .success(result)
+            storeKitTrace("session buy \(id): transaction \(transaction.id) after \(milliseconds) ms, "
+                + "revoked \(transaction.revocationDate != nil), session holds \(held)")
+            return .success(.verified(transaction))
         }
         return seen
-    }
-
-    /// Right after a session purchase StoreKit may not list it yet (CI run 43772050228: missing
-    /// once, present once), so the list is read again for up to 10 s (50 reads, 200 ms apart).
-    /// Timed here, where the reads run (off the main actor).
-    nonisolated static func entitlement(for id: String) async -> ListWait {
-        let start = Date()
-        for read in 1...50 {
-            if let entry = await StoreKitEnvironment.entry(for: id) {
-                return ListWait(reached: true, entry: entry, reads: read, seconds: Date().timeIntervalSince(start))
-            }
-            try? await Task.sleep(for: .milliseconds(200))
-        }
-        return ListWait(reached: false, entry: nil, reads: 50, seconds: Date().timeIntervalSince(start))
-    }
-
-    nonisolated static func isVerified(_ result: VerificationResult<Transaction>) -> Bool {
-        if case .verified = result { return true }
-        return false
     }
 
     /// A start reads StoreKit's list of entitlements. Right after a purchase or refund made in
@@ -285,13 +267,10 @@ struct PurchaseStoreKitTests {
     }
 
     /// `purchaseStep` with the purchase made in the test session (`buyThroughSession`), for the
-    /// two tests that expect the purchase call itself to unlock (buyingUnlocks…, failedPurchase…).
-    /// When StoreKit never listed the session's purchase, the test's first issue names that
-    /// cause, at the test's own line (CI run 44130064334 reported only "purchases.isUnlocked").
-    /// The app's code has no part in that wait, so this only names the cause: every expectation
-    /// after it still runs, and the app's error message fails `lastError == nil` in these tests
-    /// either way. refundLocksAgain buys through the session without it: the app's listener runs
-    /// there and may unlock all the same, and that test checks the unlock only.
+    /// tests that expect the purchase call itself to unlock. When the session's purchase did not
+    /// complete, the test's first issue names that cause, at the test's own line (CI run
+    /// 44130064334 reported only "purchases.isUnlocked"). The app's code has no part in it, so
+    /// this only names the cause: every expectation after it still runs and fails either way.
     func purchaseInSession(_ purchases: Purchases, _ store: PurchaseTestStore, _ step: String,
                            sourceLocation: SourceLocation = #_sourceLocation) async throws -> Seen {
         let seen = buyThroughSession(purchases, store)
@@ -357,10 +336,15 @@ struct PurchaseStoreKitTests {
         let bought = try await transactions(store)
         #expect(bought.count == 1)
 
-        // Next launch: StoreKit still knows the purchase.
+        // Next launch: StoreKit still knows the purchase. Its list may show it a moment after the
+        // purchase call answered, so the launch read is repeated until it does (Z284).
         let relaunched = Purchases(defaults: defaults)
         #expect(!relaunched.isUnlocked)
-        try await within("read the entitlements after a restart") { await relaunched.refreshEntitlements() }
+        try await readEntitlements(relaunched, until: true, "read the entitlements after a restart")
+        if !relaunched.isUnlocked, await StoreKitEnvironment.entry(for: Purchases.unlockProductID) == nil {
+            let cause = "StoreKit's list never showed the session's purchase within 10 s (test environment, not app code)"
+            Issue.record(StoreKitEnvironmentFailure(description: cause))
+        }
         #expect(relaunched.isUnlocked)
     }
 
@@ -746,8 +730,7 @@ struct PurchaseStoreKitTests {
         purchases.start()
         defer { purchases.stop() }
         purchases.recordUsage(plan: AlbumistID("before"), albums: 4)
-        _ = buyThroughSession(purchases, store)
-        try await purchaseStep(purchases, "purchase")
+        _ = try await purchaseInSession(purchases, store, "purchase")
         #expect(purchases.isUnlocked, "message: \(purchases.lastError ?? "none")")
         purchases.recordUsage(plan: AlbumistID("after"), albums: 20)
         try await refund(store)
@@ -774,8 +757,7 @@ struct PurchaseStoreKitTests {
         defer { clearAfterwards(store) }
         try await requireTestEnvironment()
         let (purchases, _) = freshInstall()
-        _ = buyThroughSession(purchases, store)
-        try await purchaseStep(purchases, "purchase")
+        _ = try await purchaseInSession(purchases, store, "purchase")
         #expect(purchases.isUnlocked, "message: \(purchases.lastError ?? "none")")
         try await refund(store)
         #expect(purchases.isUnlocked, "without a listener nothing may have changed yet")
@@ -791,8 +773,7 @@ struct PurchaseStoreKitTests {
         defer { clearAfterwards(store) }
         try await requireTestEnvironment()
         let (purchases, _) = freshInstall()
-        _ = buyThroughSession(purchases, store)
-        try await purchaseStep(purchases, "purchase")
+        _ = try await purchaseInSession(purchases, store, "purchase")
         #expect(purchases.isUnlocked, "message: \(purchases.lastError ?? "none")")
         try await refund(store)
         var reads = 0
@@ -1396,7 +1377,7 @@ struct ListWait: Sendable, CustomStringConvertible {
 /// What one round trip of the bring-up measured (seconds), each step timed where it ran.
 private struct RoundTrip: Sendable, CustomStringConvertible {
     /// A fifth of what a test allows for the same step: set-up 30 s, no unlock in StoreKit's
-    /// list 15 s (`session()`), buy 20 s, the purchase in the list 10 s (`entitlement(for:)`),
+    /// list 15 s (`session()`), buy 20 s, the purchase in the list 10 s (`readEntitlements`),
     /// clear 60 s (the next test waits that long for it). The finish is not part of it: it runs
     /// on its own, as the app's does, and prints its time when it ends.
     static let setUpLimit: Double = 6

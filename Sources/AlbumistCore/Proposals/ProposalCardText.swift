@@ -35,7 +35,7 @@ public struct ProposalCardText: Equatable, Sendable {
     public let title: String
     /// The status line, its parts joined with " · ".
     public let subtitle: String?
-    public let action: ProposalCardAction
+    public private(set) var action: ProposalCardAction
     /// The user should look at the suggestion before anything is created ("Bitte kurz ansehen").
     public let needsLook: Bool
 
@@ -160,6 +160,19 @@ public struct ProposalCardText: Equatable, Sendable {
 
 /// The one action a suggestion's card offers (decision "Punkt 2" of 16.11.2026): "Anlegen"
 /// creates the album at once (7B), the others open a page first, which their "…" says.
+extension ProposalCardText {
+    /// The card on a stack where "Anlegen" would not make the album at once (a sheet's own stack: no note with
+    /// "Rückgängig" shows there): its button opens the suggestion first, so it says so, "Ansehen …" (A159 point 20, Fuchs
+    /// 17.12.2026, E30-90: „„Anlegen“ nur dort, wo sofort angelegt wird … Wo erst eine Vorschau kommt, heißt der Knopf
+    /// „Ansehen““). Every other action already opens a page first and keeps its word.
+    public func onStack(createsAtOnce: Bool) -> ProposalCardText {
+        guard action == .create, !createsAtOnce else { return self }
+        var shown = self
+        shown.action = .look
+        return shown
+    }
+}
+
 public enum ProposalCardAction: Equatable, Sendable {
     /// "Anlegen": a new album, created at once.
     case create

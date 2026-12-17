@@ -1,6 +1,156 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "„%@“ ist jetzt ein häufiger Ort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is now a frequent place"
+          }
+        }
+      }
+    },
+    "„%@“ liegt jetzt unter „Nicht jetzt“" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is now under “Not Now”"
+          }
+        }
+      }
+    },
+    "%lld %@ Alben ansehen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@albums@"
+          },
+          "substitutions" : {
+            "albums" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Album ansehen"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Alben ansehen"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@albums@"
+          },
+          "substitutions" : {
+            "albums" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "View %2$@ Album"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "View %2$@ Albums"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld %@ Fotos aus „%@“ entfernt" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@ aus „%3$@“ entfernt"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Foto"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Fotos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed %#@photos@ from “%3$@”"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photo"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Album rückgängig machen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo Album"
+          }
+        }
+      }
+    },
     "Albumist holt zuerst zurück, was noch in der Sicherung liegt, damit nichts davon verloren geht. Versuch es gleich noch einmal." : {
       "localizations" : {
         "en" : {
@@ -47,6 +197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Albumist is starting without the backup. It is kept unchanged."
+          }
+        }
+      }
+    },
+    "Aufenthalte an diesem Ort werden keine Reisen mehr, auch bei jeder neuen Analyse. Albumist schlägt stattdessen ein Album für den Ort vor." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stays at this place will no longer be trips, in every new analysis too. Instead Albumist suggests one album for the place."
           }
         }
       }
@@ -201,6 +361,26 @@
         }
       }
     },
+    "Jetzt ein häufiger Ort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now a frequent place"
+          }
+        }
+      }
+    },
+    "Neuer Name: „%@“" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New name: “%@”"
+          }
+        }
+      }
+    },
     "Nicht alles lesbar" : {
       "localizations" : {
         "en" : {
@@ -227,6 +407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not Possible Yet"
+          }
+        }
+      }
+    },
+    "Rückgängig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
           }
         }
       }
@@ -2341,6 +2531,36 @@
         }
       }
     },
+    "Vorschau ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Preview"
+          }
+        }
+      }
+    },
+    "Vorschau für „%@“ ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Preview of “%@”"
+          }
+        }
+      }
+    },
+    "Vorschlag „%@“ ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Suggestion “%@”"
+          }
+        }
+      }
+    },
     "Zählen nicht mit. Du kannst sie jederzeit zurückholen." : {
       "localizations" : {
         "en" : {
@@ -3857,66 +4077,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select All"
-          }
-        }
-      }
-    },
-    "%lld %@ Alben anlegen" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@albums@"
-          },
-          "substitutions" : {
-            "albums" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ Album anlegen"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ Alben anlegen"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@albums@"
-          },
-          "substitutions" : {
-            "albums" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Create %2$@ Album"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Create %2$@ Albums"
-                    }
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -6881,6 +7041,16 @@
         }
       }
     },
+    "Zu Album" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to Album"
+          }
+        }
+      }
+    },
     "Zu den Reisen" : {
       "localizations" : {
         "en" : {
@@ -7897,26 +8067,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tap an album to undo Albumist's changes to it. Photos you added yourself stay in it. Your originals always stay in your library."
-          }
-        }
-      }
-    },
-    "Halte ein Album gedrückt oder tippe im Album auf „…“, um Albumists Änderungen daran rückgängig zu machen. Fotos, die du selbst hinzugefügt hast, bleiben drin." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touch and hold an album, or tap “…” in the album, to undo Albumist’s changes to it. Photos you added yourself stay in it."
-          }
-        }
-      }
-    },
-    "Halte ein Album gedrückt oder tippe im Album auf „…“, um es rückgängig zu machen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touch and hold an album, or tap “…” in the album, to undo it."
           }
         }
       }
@@ -8941,26 +9091,6 @@
         }
       }
     },
-    "Foto aus diesem Vorschlag entfernen?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove Photo from This Suggestion?"
-          }
-        }
-      }
-    },
-    "Fotos aus diesem Vorschlag entfernen?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove Photos from This Suggestion?"
-          }
-        }
-      }
-    },
     "Entfernen" : {
       "localizations" : {
         "en" : {
@@ -8971,112 +9101,12 @@
         }
       }
     },
-    "Sie kommen nicht in dieses Album. In deiner Mediathek und in anderen Vorschlägen bleiben sie." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "They won’t go into this album. They stay in your library and in other suggestions."
-          }
-        }
-      }
-    },
-    "Es kommt nicht in dieses Album. In deiner Mediathek und in anderen Vorschlägen bleibt es." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It won’t go into this album. It stays in your library and in other suggestions."
-          }
-        }
-      }
-    },
     "Dein Startpaket" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your Starter Set"
-          }
-        }
-      }
-    },
-    "%lld Alben anlegen" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Create %lld Album"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Create %lld Albums"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Album anlegen"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Alben anlegen"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld Alben kostenlos anlegen" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Create %lld Album for Free"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Create %lld Albums for Free"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Album kostenlos anlegen"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Alben kostenlos anlegen"
-                }
-              }
-            }
           }
         }
       }
@@ -9177,16 +9207,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Already Found"
-          }
-        }
-      }
-    },
-    "Als Album anlegen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save as Album"
           }
         }
       }
@@ -10841,16 +10861,6 @@
         }
       }
     },
-    "Aufenthalte an diesem Ort werden keine Reisen mehr, auch bei jeder neuen Analyse. Albumist schlägt stattdessen ein Album für den Ort vor. Rückgängig machen kannst du das in den Einstellungen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stays at this place will no longer be trips, in every new analysis too. Instead Albumist suggests one album for the place. You can undo this in Settings."
-          }
-        }
-      }
-    },
     "Bist du hier öfter, etwa Zweitwohnsitz, Arbeit oder Familie?" : {
       "localizations" : {
         "en" : {
@@ -11377,16 +11387,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "Widerrufen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Undo"
           }
         }
       }

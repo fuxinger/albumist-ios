@@ -65,7 +65,7 @@ struct CountryPhotosView: View {
             PhotoViewer(ids: start.ids, current: start.id, showsInfo: true)
                 .navigationTransition(.zoom(sourceID: start.id, in: zoom))
         }
-        // "Widerrufen" stays in reach after the viewer closed (design review D4).
+        // "Rückgängig" stays in reach after the viewer closed (design review D4).
         .safeAreaInset(edge: .bottom) { IgnoreUndoBar() }
         .animation(.snappy, value: model.lastIgnored)
     }
@@ -99,7 +99,8 @@ struct CountryPhotosView: View {
         HStack(spacing: Theme.Spacing.m) {
             IconTile(systemName: "rectangle.stack.badge.plus", tint: Theme.accent)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Album „\(model.userTitles[proposal.id] ?? proposal.title)“ anlegen").font(.body.weight(.medium))
+                // It opens the suggestion first: "ansehen" (A159 point 20).
+                Text("Vorschlag „\(model.userTitles[proposal.id] ?? proposal.title)“ ansehen").font(.body.weight(.medium))
                 Text("Vorschlag mit \(proposal.assetIDs.count) \(proposal.assetIDs.count.formatted()) Fotos").font(.footnote).foregroundStyle(.noteText)
             }
             Spacer(minLength: 0)

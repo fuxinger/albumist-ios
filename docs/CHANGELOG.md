@@ -388,6 +388,16 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 17.12. Rückgängig und „Anlegen“ nach der App-Prüfung (A159, Punkte 6, 7, 13, 15 und 20; Fuchs 17.12.: „Ja“ zu allen 20
+  Punkten, E30-90): Überall heißt es „Rückgängig“ mit dem Pfeil, nicht mehr „Widerrufen“. Die Meldung mit „Rückgängig“
+  bleibt stehen, bis man woanders tippt, statt nach ein paar Sekunden zu verschwinden; ein Tipp auf die Meldung selbst
+  lässt sie stehen, ein Tab-Wechsel beendet sie. Eine solche Meldung kommt jetzt auch nach „Nicht jetzt“ („„Kyoto“ liegt
+  jetzt unter „Nicht jetzt““), nach „Namen vorschlagen“, nach „Keine Reise, hier bin ich öfter“ und nach „Aus Vorschlag
+  entfernen“, das nicht mehr rot ist und nicht mehr fragt; sein „Rückgängig“ holt genau diese Fotos zurück in den
+  Vorschlag. Jedes Album von Albumist zeigt oben „Rückgängig“ statt „…“, und der Satz darüber unter den Alben entfällt.
+  „Anlegen“ steht nur noch, wo ein Tipp das Album sofort anlegt; wo erst die Vorschau kommt, heißt es „Ansehen“ mit
+  Pfeil („10 Alben ansehen“ in voller Breite unten, „Vorschau ansehen“, „Dein Startpaket“). „Ignorieren“ hat ein eigenes
+  Zeichen statt des durchgestrichenen Auges, und die Auswahl in „Unsortiert“ sagt ihre Knöpfe mit Worten.
 - 17.12. Bedienung nach Fuchs' Funden am iPhone (A160, Fuchs 17.12.: „Aber checkt keiner“): Der Knopf, der eine Auswahl
   beendet, heißt „Abbrechen“ statt „Fertig“ (in „Alle Vorschläge“, bei den Fotos eines Vorschlags und in „Fotos“), denn er
   legt nichts an. „Dein Zuhause“ hat „Bearbeiten“: Frühere Zuhause und andere Orte lassen sich auch ohne Wischen

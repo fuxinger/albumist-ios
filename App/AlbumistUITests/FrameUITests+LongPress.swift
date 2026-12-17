@@ -232,8 +232,8 @@ extension FrameUITests {
         closeMenu(view, pressed: pressed, items: [view.frame], "close the photo's menu after Fertig")
     }
 
-    /// A photo of a suggestion: "Aus Vorschlag entfernen" asks first, then the suggestion has one
-    /// photo less.
+    /// A photo of a suggestion: "Aus Vorschlag entfernen" takes it out without a question, its
+    /// note with "Rückgängig" shows (A159 point 7), and the suggestion has one photo less.
     func longPressASuggestionsPhoto() {
         let title = UITestScreens.Tabs.german.suggestions
         guard tap(tabButton(title), "tab \(title) for a suggestion's photo") else { return }
@@ -265,10 +265,9 @@ extension FrameUITests {
         expectWholeMenu([menuItem("photoMenu.view", "Ansehen"), remove], "a photo of the suggestion")
         shot("longpress-suggestion-photo")
         guard tap(remove, "Aus Vorschlag entfernen in the photo's menu") else { return }
-        let confirm = app.buttons["Entfernen"]
-        guard UITestWait.appears(confirm, "the question before the photo is taken out", timeout: 5) else { return }
-        shot("longpress-remove-question")
-        confirm.tap()
+        let note = app.descendants(matching: .any)["changeNote.banner"]
+        guard UITestWait.appears(note, "the note with Rückgängig after the photo is taken out", timeout: 10) else { return }
+        XCTAssertFalse(app.buttons["Entfernen"].exists, "A question came before the photo was taken out")
         var after: Int?
         let fewer = UITestWait.until("the suggestion has one photo less", timeout: 15) {
             after = UITestScreens.SuggestionPage.photoCount(app)

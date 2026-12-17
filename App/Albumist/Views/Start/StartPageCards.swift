@@ -115,7 +115,6 @@ struct StartAreaLines: View {
 /// preview shows every album before anything is made.
 struct StarterSetCard: View {
     @Environment(AppModel.self) private var model
-    @Environment(Purchases.self) private var purchases
     @Environment(\.colorSchemeContrast) private var contrast
     var set: [AlbumProposal]
     var onStart: () -> Void
@@ -138,11 +137,14 @@ struct StarterSetCard: View {
                     .font(.subheadline)
                     .foregroundStyle(.noteText)
                     .fixedSize(horizontal: false, vertical: true)
+                // The preview comes first: "ansehen" with its arrow (A159 point 20); its button says what is free
+                // ("Die ersten 3 jetzt kostenlos anlegen").
                 Button(action: onStart) {
-                    if purchases.purchaseState == .locked {
-                        Text("\(set.count) Alben kostenlos anlegen")
-                    } else {
-                        Text("\(set.count) Alben anlegen")
+                    HStack(spacing: Theme.Spacing.xs) {
+                        Text("\(set.count) \(set.count.formatted()) Alben ansehen")
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .accessibilityHidden(true)
                     }
                 }
                 .buttonStyle(CardActionButtonStyle())

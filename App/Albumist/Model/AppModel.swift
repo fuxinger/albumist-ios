@@ -305,7 +305,7 @@ final class AppModel {
     @ObservationIgnored private var ignoreWrites: Task<Void, Never>?
     @ObservationIgnored private var ignoreWritesLeft = 0
     /// A count was assigned in this launch: `ignoredIDs` holds the photos ignored before. Until
-    /// then "Widerrufen" waits for the store's answer (`ignore`).
+    /// then "Rückgängig" waits for the store's answer (`ignore`).
     @ObservationIgnored private var ignoredKnown = false
     /// The library tab's areas, made off the main thread (`LibraryBuckets`): `nil` until the
     /// first pass is done, then kept while a newer pass runs, so the grid never empties.
@@ -519,6 +519,20 @@ final class AppModel {
         for asset in assets {
             try? await store.addOverride(UserOverride(scope: .assetInSource(asset, proposal.id), decision: .neverAdd))
         }
+        saveSafetyBackup()
+        if let rematched = try? await pipeline?.rematch() { snapshot = rematched }
+        choicesMade += 1
+    }
+
+    /// "Rückgängig" after "Aus Vorschlag nehmen" (A159 point 7): exactly these photos are in the suggestion again; every
+    /// other photo taken out before stays out, and nothing else changes.
+    func putBack(_ assets: Set<AssetID>, into proposal: AlbumProposal) async {
+        guard let store, !assets.isEmpty else { return }
+        if let all = try? await store.overrides() {
+            for id in DerivedLibrary.takenOut(assets, of: proposal.id, in: all) { try? await store.removeOverride(id) }
+        }
+        removedFromProposals[proposal.id]?.subtract(assets)
+        if removedFromProposals[proposal.id]?.isEmpty == true { removedFromProposals[proposal.id] = nil }
         saveSafetyBackup()
         if let rematched = try? await pipeline?.rematch() { snapshot = rematched }
         choicesMade += 1
@@ -2698,6 +2712,19 @@ final class AppModel {
         }.count
     }
 
+    /// "Rückgängig" after "Nicht jetzt" (A159 point 15): the suggestion is open again as it was before, its stored
+    /// rejection lifted. Nothing to do when it was set aside already before.
+    func reopenAfterNotNow(_ proposal: AlbumProposal, before: ProposalDecision?) async {
+        guard decisions[proposal.id] == .reject, before != .reject else { return }
+        decisions[proposal.id] = before
+        previewPicks.unmark(proposal.id)
+        choicesMade += 1
+        persistDecisions()
+        await removeRejection(of: [proposal.id])
+        // An analysis since "Nicht jetzt" counted it among the set-aside ones: the next one shows it again.
+        if !proposals.contains(where: { $0.id == proposal.id }) { startAnalysis(cause: .tap) }
+    }
+
     /// "Abgelehnte Vorschläge wieder zeigen": every rejection is lifted and the suggestions
     /// are built again.
     func restoreRejectedProposals() async {
@@ -4130,9 +4157,9 @@ final class AppModel {
         }
     }
 
-    /// The photos the last "Ignorieren" newly ignored, for "Widerrufen" right after it
+    /// The photos the last "Ignorieren" newly ignored, for "Rückgängig" right after it
     /// (design review D4: ignoring could not be taken back). A new id per action, so the
-    /// note shows again and its timer starts over.
+    /// note shows again; it stays until the next tap elsewhere (`UndoNote`).
     struct IgnoreUndo: Identifiable, Equatable {
         let id: UUID
         let assets: [AssetID]
@@ -4145,7 +4172,11 @@ final class AppModel {
 
     var lastIgnored: IgnoreUndo?
 
-    /// "Ignorieren": no confirmation, because it can be taken back right away ("Widerrufen")
+    /// The note with "Rückgängig" after a choice that changes no photo: "Nicht jetzt", "Namen vorschlagen", "Keine Reise,
+    /// hier bin ich öfter", "Aus Vorschlag entfernen" (A159 points 7, 13, 15; `ChangeNote`). One at a time, the newest.
+    var changeNote: ChangeNote?
+
+    /// "Ignorieren": no confirmation, because it can be taken back right away ("Rückgängig")
     /// and later in the "Ignoriert" area ("Nicht mehr ignorieren").
     ///
     /// Shown at once (app-speed, 18.11.2026: UI runs measured 1.2 to 1.3 s to the note, the
@@ -4157,17 +4188,17 @@ final class AppModel {
     func ignore(_ assets: [AssetID]) {
         guard store != nil else { return }
         // Before the first count of this launch the photos ignored earlier are not known here:
-        // "Widerrufen" then waits for the store's answer, so it never brings back photos that
+        // "Rückgängig" then waits for the store's answer, so it never brings back photos that
         // were ignored before (second review of the app-speed branch, 8).
         let known = ignoredKnown
         let added = IgnoreChange.newlyIgnored(assets, ignored: ignoredIDs)
         let step = showIgnore(assets, ignore: true)
         let undo = added.isEmpty || !known ? nil : IgnoreUndo(assets: added)
         lastIgnored = undo
-        if let undo { announceAndExpire(undo) }
+        if let undo { announce(undo) }
         writeIgnore(step, undo: undo?.id) { store in
             let stored = try await store.ignoreAssets(assets)
-            // The store decides what was new; "Widerrufen" takes back exactly that. Differs
+            // The store decides what was new; "Rückgängig" takes back exactly that. Differs
             // only if the shown set was behind the store (then the note says the store's count).
             if let undo {
                 if stored != added, self.lastIgnored?.id == undo.id {
@@ -4178,12 +4209,12 @@ final class AppModel {
                 // fix, c).
                 let later = IgnoreUndo(assets: stored)
                 self.lastIgnored = later
-                self.announceAndExpire(later)
+                self.announce(later)
             }
         }
     }
 
-    /// "Nicht mehr ignorieren" and "Widerrufen": Albumist counts and suggests these photos
+    /// "Nicht mehr ignorieren" and "Rückgängig": Albumist counts and suggests these photos
     /// again. Shown at once like `ignore`.
     func unignore(_ assets: [AssetID]) {
         guard store != nil else { return }
@@ -4213,9 +4244,9 @@ final class AppModel {
     /// Writes one tap to the store after the taps before it; once no write is left, counts
     /// again in the background, outside the chain (second review of the app-speed branch, 1:
     /// with the count inside, each write waited for the full count of the one before, so a
-    /// "Widerrufen" within a second reached the store seconds later, and N taps were N counts).
+    /// "Rückgängig" within a second reached the store seconds later, and N taps were N counts).
     /// Counts that begin after a write read it (`IgnoreChange.stored`). A write that fails, or
-    /// finds no store, is no longer laid over the counts, and its "Widerrufen" note ends.
+    /// finds no store, is no longer laid over the counts, and its "Rückgängig" note ends.
     private func writeIgnore(_ step: Int, undo: UUID? = nil,
                              _ write: @escaping @Sendable @MainActor (AlbumistStore) async throws -> Void) {
         let previous = ignoreWrites
@@ -4247,22 +4278,13 @@ final class AppModel {
         }
     }
 
-    /// Said once by VoiceOver, and the offer ends here, not in the note: a note in a viewer
-    /// that closed within seconds kept it alive, and it came back much later on another
-    /// screen; every reappearance also announced it again (review of the design branch).
-    /// Longer with VoiceOver (time to reach the button), and in UI tests, whose audit of the
-    /// note takes a few seconds itself.
-    private func announceAndExpire(_ undo: IgnoreUndo) {
+    /// Said once by VoiceOver. The note stays until the next tap elsewhere (A159 point 20, `UndoNote`), which also ends
+    /// it when the viewer it showed in closes: before, a timer ended it (6 s, 20 s with VoiceOver and in UI tests), and a
+    /// note in a viewer that closed within seconds came back later on another screen (review of the design branch).
+    private func announce(_ undo: IgnoreUndo) {
         #if canImport(UIKit)
-        let voiceOver = UIAccessibility.isVoiceOverRunning
         UIAccessibility.post(notification: .announcement, argument: String(localized: "\(undo.assets.count) Fotos ignoriert"))
-        #else
-        let voiceOver = false
         #endif
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(voiceOver || UITestSupport.isRunning ? 20 : 6))
-            if self?.lastIgnored?.id == undo.id { self?.lastIgnored = nil }
-        }
     }
 
     /// Search index over the current facts, album names and the names the user gave places,

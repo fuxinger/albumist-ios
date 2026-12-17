@@ -17,10 +17,10 @@ import XCTest
 /// - The start page's ways to several suggestions at once (`StartPage`): "Dein Startpaket"
 ///   (`starterSet.create`) and "Alle N" of an area (`startPage.all.<area>`).
 /// - The list of suggestions (`SuggestionList`): cards two in a row (`suggestion.row`), and
-///   "Auswählen" as in Photos: "Alle auswählen", then "N Alben anlegen" opens the preview.
+///   "Auswählen" as in Photos: "Alle auswählen", then "N Alben ansehen" opens the preview.
 /// - One suggestion (`SuggestionPage`): the facts line "16 Fotos · 12. bis 16. Oktober", the
 ///   photos by day (`proposalPhotos.photo`) and the page's own bar (`proposal.bar`).
-/// - After "Anlegen" on a card (`QuickCreate`): the banner "„Name“ angelegt" with "Widerrufen".
+/// - After "Anlegen" on a card (`QuickCreate`): the banner "„Name“ angelegt" with "Rückgängig".
 /// - The purchase sheet (`Purchase`): "Albumist freischalten" with the price, "Kauf
 ///   wiederherstellen", "Code einlösen" and "Schließen".
 /// - The tab "Unsortiert" (`Unsorted`): its filters `library.filter.<area>`, and "Anlegen …" in

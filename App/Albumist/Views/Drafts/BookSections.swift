@@ -225,7 +225,6 @@ struct BookAlbums: View {
     var page: StartPage
     var onStarter: ([AlbumistID]) -> Void
     @Environment(AppModel.self) private var model
-    @Environment(Purchases.self) private var purchases
     @Environment(Navigator.self) private var navigator: Navigator?
 
     var body: some View {
@@ -253,8 +252,9 @@ struct BookAlbums: View {
         }
     }
 
+    /// The preview comes first: "ansehen" (A159 point 20).
     private func starterWords(_ count: Int) -> Text {
-        purchases.purchaseState == .locked ? Text("\(count) Alben kostenlos anlegen") : Text("\(count) Alben anlegen")
+        Text("\(count) \(count.formatted()) Alben ansehen")
     }
 
     /// How many suggestions are open (as "N Vorschläge bereit"), none when nothing is.

@@ -26,7 +26,7 @@ struct SearchView: View {
     /// The tapped thumbnail (a photo can be in the best hits and in the grid).
     @State private var zoomSource = ""
     @State private var addingToAlbum: [AssetID]?
-    /// Thumbnails shown so far; the count and "Als Album anlegen" always cover every hit.
+    /// Thumbnails shown so far; the count and "Zu Album hinzufügen …" always cover every hit.
     @State private var shown = Self.page
     private static let page = 2_000
     /// The side a photo's thumbnail is asked for, and its long press lifts that image.
@@ -101,7 +101,7 @@ struct SearchView: View {
             AddToAlbumSheet(assets: addingToAlbum ?? []) {}
                 .sheetSize(.page)
         }
-        // "Widerrufen" after ignoring a photo from its detail (design review D4).
+        // "Rückgängig" after ignoring a photo from its detail (design review D4).
         .safeAreaInset(edge: .bottom) { IgnoreUndoBar() }
         .animation(.snappy, value: model.lastIgnored)
         // The field here, under the page's title, on iOS 27 (`MainTabs.searchField`); on iOS 26
@@ -252,7 +252,7 @@ struct SearchView: View {
     }
 
     /// An item of a hit's long press, the search's way: "Ansehen" as a tap, "Zu Album
-    /// hinzufügen …" the sheet "Als Album anlegen" opens (then the preview).
+    /// hinzufügen …" the sheet the hits' "Zu Album hinzufügen …" opens (then the preview).
     private func perform(_ action: PhotoMenu.Item, on id: AssetID, from key: String) {
         switch action {
         case .view: open(id, from: key)
@@ -349,9 +349,10 @@ extension SearchView {
             Text("\(result.ids.count) \(result.ids.count.formatted()) Treffer").font(.footnote).foregroundStyle(.noteText).monospacedDigit()
                 .accessibilityIdentifier("search.count")
             Spacer()
-            // The search becomes an album in Photos (through the normal preview).
+            // The search becomes an album in Photos (through the normal preview): the sheet every "Zu Album hinzufügen …"
+            // opens, so it has their words (A159 point 20: "anlegen" only where it makes the album at once).
             Button { addingToAlbum = result.ids } label: {
-                Text("Als Album anlegen")
+                Text("Zu Album hinzufügen …")
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())

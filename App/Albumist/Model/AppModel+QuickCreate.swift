@@ -7,7 +7,7 @@ import UIKit
 
 /// What "Anlegen" on a card did, for the card that asked.
 enum QuickCreateOutcome: Equatable {
-    /// The album is in Photos; the banner "„Name“ angelegt · Widerrufen" shows.
+    /// The album is in Photos; the banner "„Name“ angelegt · Rückgängig" shows.
     case created
     /// The suggestion is looked at first (it adds to an album of the user's, needs a name, is
     /// personal, or its plan has something to point out): its page opens (`AppModel.route`).
@@ -40,17 +40,15 @@ final class QuickCreateState {
     var creating: AlbumistID?
     var purchase: QuickCreatePurchase?
     /// Made, or being made, from "Nicht jetzt" while its banner shows: the list keeps its card
-    /// there, and "Widerrufen" sets it aside again.
+    /// there, and "Rückgängig" sets it aside again.
     var setAside = QuickCreateSetAside()
-    /// Ends the banner after its time; a newer banner or "Widerrufen" ends the older timer.
-    @ObservationIgnored var expiry: Task<Void, Never>?
 }
 
 /// "Anlegen" on a suggestion's card makes its album at once, then a banner "„Name“ angelegt ·
-/// Widerrufen" (design decision 7B). It is the preview's own way, never a second one: the
+/// Rückgängig" (design decision 7B). It is the preview's own way, never a second one: the
 /// suggestion's plan (`singlePlan`), the preview's run (`execute`: full access, one plan at a
 /// time, the interrupted plan first, the free albums, the journal, the history), and for
-/// "Widerrufen" the history's undo of exactly that plan (`undo`). Which suggestions and plans
+/// "Rückgängig" the history's undo of exactly that plan (`undo`). Which suggestions and plans
 /// may skip the preview is decided in the core (`QuickCreate`, tested on Linux); a card that
 /// adds to an album of the user's goes through the preview (Punkt 5).
 extension AppModel {
@@ -85,7 +83,7 @@ extension AppModel {
         let state = QuickCreateState.shared
         // One at a time: a second tap meanwhile is no second album.
         guard state.creating == nil else { return .notNow }
-        // "Widerrufen" is finding out whether the album is deleted, or taking it back: it holds
+        // "Rückgängig" is finding out whether the album is deleted, or taking it back: it holds
         // the turn, and its banner, until it is done (review B of design wave 1).
         if let banner = state.banner, !banner.canUndo {
             message = .busy
@@ -181,7 +179,7 @@ extension AppModel {
         await createNow(current)
     }
 
-    /// "Widerrufen" in the banner: takes back exactly the plan that made the album, through the
+    /// "Rückgängig" in the banner: takes back exactly the plan that made the album, through the
     /// history's undo (free album, suggestion and album records come back with it). It finds
     /// out first whether the album is deleted, so the banner can say that iOS asks once more
     /// (P3-07). Something left or refused is said, and the banner stays for another try.
@@ -192,7 +190,6 @@ extension AppModel {
             message = .busy
             return
         }
-        state.expiry?.cancel()
         state.banner?.phase = .checking
         let deletes = await undoDeletesCollections(banner.plan)
         // Gone meanwhile (no "Anlegen" replaces a banner while it is checked: `createNow` says
@@ -214,16 +211,14 @@ extension AppModel {
             #endif
         } else {
             if message == nil { message = quickCreateUndoMessage(banner, undoRan: undoRan) }
-            if state.banner?.id == banner.id {
-                state.banner?.phase = .shown
-                expireQuickCreateBanner(banner.id)
-            }
+            // It stays for another try until the next tap elsewhere (`UndoNote`).
+            if state.banner?.id == banner.id { state.banner?.phase = .shown }
         }
         // The undo's result belongs to the banner, not to a preview opened later.
         if undoRan, !execution.isRunning { execution = ExecutionState() }
     }
 
-    /// What is said when "Widerrufen" did not take the album back: which steps failed, why it
+    /// What is said when "Rückgängig" did not take the album back: which steps failed, why it
     /// failed, or, when nothing ran, that another plan took the turn first.
     private func quickCreateUndoMessage(_ banner: QuickCreateBanner, undoRan: Bool) -> AppMessage {
         if undoRan, let finished = execution.finished, finished.reverts == banner.plan.id {
@@ -272,7 +267,7 @@ extension AppModel {
             break
         }
         // Made from "Nicht jetzt": its stored rejection goes, as for a suggestion accepted there
-        // (`setDecision`), and before the banner shows, so "Widerrufen", which sets it aside
+        // (`setDecision`), and before the banner shows, so "Rückgängig", which sets it aside
         // again, never runs ahead of it.
         if setAside { await removeRejection(of: [proposal.id]) }
         if let banner = QuickCreateBanner(plan: finished, proposalID: proposal.id) {
@@ -289,29 +284,15 @@ extension AppModel {
         #if canImport(UIKit)
         UIAccessibility.post(notification: .announcement, argument: String(localized: "„\(banner.title)“ angelegt"))
         #endif
-        expireQuickCreateBanner(banner.id)
     }
 
-    /// The banner goes after `QuickCreate.bannerDuration`, unless it is being taken back or a
-    /// newer one replaced it.
-    private func expireQuickCreateBanner(_ id: AlbumistID) {
+    /// The next tap elsewhere took the banner away (A159 point 20, `UndoNote`): the album stays, and so does the lifted
+    /// rejection: its card follows its decision. Not while it is being taken back, and not a newer banner.
+    func quickCreateBannerGone(_ id: AlbumistID) {
         let state = QuickCreateState.shared
-        state.expiry?.cancel()
-        #if canImport(UIKit)
-        let assistive = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
-        #else
-        let assistive = false
-        #endif
-        let duration = QuickCreate.bannerDuration(assistive: assistive || UITestSupport.isRunning)
-        state.expiry = Task { @MainActor in
-            try? await Task.sleep(for: duration)
-            guard !Task.isCancelled else { return }
-            if let banner = state.banner, banner.id == id, banner.canUndo {
-                state.banner = nil
-                // The album stays, and so does the lifted rejection: its card follows its decision.
-                state.setAside.bannerGone(for: banner.proposalID)
-            }
-        }
+        guard let banner = state.banner, banner.id == id, banner.canUndo else { return }
+        state.banner = nil
+        state.setAside.bannerGone(for: banner.proposalID)
     }
 
     /// Why "Anlegen" waits while a plan that was cut off is open, and where to settle it.

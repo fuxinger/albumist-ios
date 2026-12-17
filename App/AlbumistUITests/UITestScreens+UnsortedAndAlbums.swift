@@ -309,16 +309,13 @@ extension UITestScreens {
             return preview
         }
 
-        /// "…" in an album of Albumist's with something to undo (`album.more`); by its name where
+        /// "Rückgängig" in the bar of an album of Albumist's with something to undo (`album.undo`,
+        /// for VoiceOver "Album rückgängig machen"; A159 point 7), or "Rückgängig machen" in the
+        /// long press on its tile, whose second line may be part of its name. By its name where
         /// the bar does not pass the identifier on.
-        static func more(_ app: XCUIApplication) -> XCUIElement {
-            app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "album.more", "Weitere Aktionen")).firstMatch
-        }
-
-        /// "Rückgängig machen" in that menu or in the long press on the tile (`album.undo`); its
-        /// second line may be part of its name.
         static func undo(_ app: XCUIApplication) -> XCUIElement {
-            app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", "album.undo", "Rückgängig machen")).firstMatch
+            app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@ OR label == %@",
+                                             "album.undo", "Rückgängig machen", "Album rückgängig machen")).firstMatch
         }
     }
 }

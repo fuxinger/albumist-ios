@@ -295,7 +295,7 @@ struct PlanRequest {
 /// the overview tab passes its own, which Siri, Shortcuts and Spotlight push onto.
 ///
 /// `quickCreate`: "Anlegen" makes the album at once on this stack (`quickCreateAtOnce`). Only
-/// the tabs pass true, which show the banner with "Widerrufen"; every other stack (a sheet's, a
+/// the tabs pass true, which show the banner with "Rückgängig"; every other stack (a sheet's, a
 /// cover's) says false for itself instead of inheriting the yes of the tab under it.
 struct NavigationRoot<Root: View>: View {
     @State private var navigator: Navigator
@@ -314,6 +314,11 @@ struct NavigationRoot<Root: View>: View {
         }
         .environment(navigator)
         .environment(\.quickCreateAtOnce, quickCreate)
+        // A sheet's own stack shows the note after a choice made in it ("Nicht jetzt" on a suggestion opened there, A159
+        // point 15); a tab's shows it with the banner (`showsQuickCreateBanner`).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !quickCreate { ChangeNoteBar() }
+        }
         // The stack as a whole: another tab chosen, the sheet closed (`Navigator.showing`).
         .onAppear { navigator.appeared() }
         .onDisappear { navigator.disappeared() }

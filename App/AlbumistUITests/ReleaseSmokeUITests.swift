@@ -55,7 +55,7 @@ final class ReleaseSmokeUITests: XCTestCase {
 
         // Several suggestions as one plan, as a new user makes it: "Dein Startpaket" (a new
         // install has made nothing yet), else the ticks of an area's list ("Alle auswählen",
-        // "N Alben anlegen").
+        // "N Alben ansehen").
         let planned = UITestScreens.StartPage.openPlan(app, "release smoke open the plan", timeout: 60)
         print(planned ? "UI_STEP_OK release smoke plan screen" : "UI_STEP_MISSING release smoke plan screen")
         guard planned else {

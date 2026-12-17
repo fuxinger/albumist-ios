@@ -175,6 +175,10 @@ struct MainTabs: View {
         .overlay {
             QuickCreateMomentLayer(showsAlbumsTab: tab != .search || MainTabs.searchField == .page)
         }
+        // The notes with "Rückgängig" stay until the next tap elsewhere (A159 point 20, `UndoNote`), and no note follows
+        // to another tab (with VoiceOver a tab is chosen without a touch the watcher sees).
+        .watchesTheNextTap()
+        .onChange(of: tab) { model.undoNotesLeft() }
         // Siri, Shortcuts, Spotlight and the analysis card's buttons open their target from
         // the tab "Reisen": pushed onto its path, and the route is taken.
         .onChange(of: model.route, initial: true) { _, target in
@@ -225,7 +229,7 @@ struct MainTabs: View {
 
     /// Waits until the screen after the result has settled, and briefly for the check for new
     /// photos that follows every plan and for the banner after "Anlegen" (the question would
-    /// cover its "Widerrufen"); then asks if `ReviewPromptPolicy` still allows it. A newer
+    /// cover its "Rückgängig"); then asks if `ReviewPromptPolicy` still allows it. A newer
     /// moment, Albumist leaving the screen, or the tabs going away cancels the wait; a wait that
     /// ran long (`ReviewPromptPolicy.momentLasts`), or a banner still there, asks nothing. iOS
     /// decides whether the question appears (at most three times a year); Albumist never shows a

@@ -2,12 +2,14 @@ import XCTest
 
 /// The page of the card "✓ Angelegt" in test3 (BEFUNDE Z236; a file of its own for SwiftLint's type body length).
 extension FrameUITests {
-    /// `test3`, while the banner shows (20 s in UI tests): the card "✓ Angelegt" on the start page
-    /// still opens its suggestion's page, which says it is done (`proposal.notCurrent`) and whose
-    /// "Nicht jetzt" and main button wait. BEFUNDE Z236 (Fuchs 16.12.2026): it asked "Nicht jetzt"
-    /// / "Album so lassen" for the album just made. Test gap closed: no test opened that page
-    /// after "Anlegen" on a card. A card made in a list opens nothing, on purpose.
-    func checkTheMadePage() {
+    /// `test3`, while the banner shows: the card "✓ Angelegt" on the start page still opens its
+    /// suggestion's page, which says it is done (`proposal.notCurrent`) and whose "Nicht jetzt"
+    /// and main button wait. BEFUNDE Z236 (Fuchs 16.12.2026): it asked "Nicht jetzt" / "Album so
+    /// lassen" for the album just made. Test gap closed: no test opened that page after "Anlegen"
+    /// on a card. The tap on the card is the next tap elsewhere, which ends the banner (A159
+    /// point 20). A card made in a list opens nothing, on purpose: there the tab change to the
+    /// history ends the banner.
+    func checkTheMadePage(banner: XCUIElement) {
         let card = app.descendants(matching: .any)["suggestion.card.made"]
         guard card.exists else {
             print("UI_FACT the card made at once is in a list, which opens nothing: its page is not opened")
@@ -16,6 +18,7 @@ extension FrameUITests {
         guard tap(card.buttons["photoCard.body"], "open the page of the card Angelegt", timeout: 5),
               UITestWait.until("page of the made suggestion", timeout: 5, { UITestScreens.SuggestionPage.isShown(app) })
         else { return }
+        UITestWait.disappears(banner, "banner gone after the next tap elsewhere", timeout: 5)
         let done = app.element(id: "proposal.notCurrent").waitUntilExists(timeout: 5)
         let create = app.buttons["proposal.create"], notNow = app.buttons["proposal.notNow"]
         let waits = !(create.exists && create.isEnabled) && !(notNow.exists && notNow.isEnabled)

@@ -48,7 +48,7 @@ struct AlbumsView: View {
                         }
                     }
                     .padding(.top, Theme.Spacing.m)
-                    undoNote
+                    placeNote
                         .padding(.top, Theme.Spacing.s)
                 }
 
@@ -109,13 +109,14 @@ struct AlbumsView: View {
         .accessibilityIdentifier("albums.managed")
     }
 
-    /// Under the shelf, how to undo one of the albums, and in "Mehr erfahren" where they are in
-    /// Photos: "Alle N" leads to the same words only from three albums on (second review of
-    /// wave 1).
-    private var undoNote: some View {
-        LearnMore(short: Text("Halte ein Album gedrückt oder tippe im Album auf „…“, um es rückgängig zu machen."),
-                  full: Text("\(ManagedAlbumsView.howToUndo) \(ManagedAlbumsView.place(root: model.settings.rootFolderTitle))"),
-                  title: Text("Alben von Albumist"))
+    /// Under the shelf, where the albums are in Photos. How to undo one needs no sentence any more: each album shows
+    /// "Rückgängig" (A159 point 7).
+    private var placeNote: some View {
+        ManagedAlbumsView.place(root: model.settings.rootFolderTitle)
+            .font(.footnote)
+            .foregroundStyle(.noteText)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Spacing.l)
     }
 
@@ -192,9 +193,9 @@ struct FolderScreen: View {
 
 /// Every photo of an album, oldest first like an album in Photos; a tap opens it large (design
 /// review W12: only 200 photos with "+N" and taps did nothing). Under the title the number of
-/// photos and, for an album of Albumist's, what Albumist did with it; at the top right "…" with
-/// "Rückgängig machen" (decision 17.11.: the main way; the long press on the tile is the
-/// shortcut). Shown as the album is now: after an undo deleted it, the screen says so.
+/// photos and, for an album of Albumist's, what Albumist did with it; at the top right "Rückgängig"
+/// (decision 17.11.: the main way; the long press on the tile is the shortcut; in sight since A159
+/// point 7). Shown as the album is now: after an undo deleted it, the screen says so.
 struct AlbumScreen: View {
     @Environment(AppModel.self) private var model
     var id: CollectionID
@@ -218,14 +219,19 @@ struct AlbumScreen: View {
         .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // "Rückgängig" in sight, with its word (A159 point 7: before, it was behind "…" and a sentence explained it). It
+            // asks once more before anything changes (`albumUndo`).
             if let state = undoable {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        AlbumUndoMenuItem(state: state, album: model.inventory[id]) { undoing = state }
+                    Button {
+                        undoing = state
                     } label: {
-                        Label("Weitere Aktionen", systemImage: "ellipsis")
+                        Label("Rückgängig", systemImage: "arrow.uturn.backward")
+                            .labelStyle(.titleAndIcon)
                     }
-                    .accessibilityIdentifier("album.more")
+                    .accessibilityLabel(Text("Album rückgängig machen"))
+                    .accessibilityInputLabels([Text("Rückgängig"), Text("Album rückgängig machen")])
+                    .accessibilityIdentifier("album.undo")
                 }
             }
         }
@@ -241,7 +247,7 @@ struct AlbumScreen: View {
             AddToAlbumSheet(assets: addingToAlbum ?? []) {}
                 .sheetSize(.page)
         }
-        // "Widerrufen" after "Ignorieren" from a photo's long press, as in "Unsortiert".
+        // "Rückgängig" after "Ignorieren" from a photo's long press, as in "Unsortiert".
         .safeAreaInset(edge: .bottom) { IgnoreUndoBar() }
         .animation(.snappy, value: model.lastIgnored)
     }

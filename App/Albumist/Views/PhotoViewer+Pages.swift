@@ -190,7 +190,7 @@ extension PhotoViewer {
 
     /// Under the photo, on a solid ground: why it cannot be shared, which goes with the bars, a
     /// video's controls or why it does not play, which go with the bars too (DS-16), and
-    /// "Widerrufen" after ignoring the photo from its details (design review D4), which stays for
+    /// "Rückgängig" after ignoring the photo from its details (design review D4), which stays for
     /// its time even when a tap hides the bars (review D, L7).
     private var notes: some View {
         VStack(spacing: 0) {
@@ -203,6 +203,8 @@ extension PhotoViewer {
                     .transition(.opacity)
             }
             IgnoreUndoBar()
+            // "Aus Vorschlag entfernen" from the photo's menu: its note shows over the photo (A159 point 7).
+            ChangeNoteBar()
         }
     }
 

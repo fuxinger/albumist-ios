@@ -327,9 +327,12 @@ extension LibraryView {
             Button {
                 addingToAlbum = Array(selection)
             } label: {
-                Label("Zu Album hinzufügen", systemImage: "rectangle.stack.badge.plus")
+                // Short enough for the small iPhone beside the count and "Ignorieren"; VoiceOver hears it whole.
+                Text("Zu Album")
             }
             .disabled(selection.isEmpty)
+            .accessibilityLabel(Text("Zu Album hinzufügen"))
+            .accessibilityShowsLargeContentViewer { Text("Zu Album hinzufügen") }
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
@@ -354,10 +357,11 @@ extension LibraryView {
                     selecting = false
                 }
             } label: {
+                // Words, not only symbols (A159 point 15): what the bar does, read at a glance.
                 if bucket == .ignored {
-                    Label("Nicht mehr ignorieren", systemImage: "eye")
+                    Text("Nicht mehr ignorieren")
                 } else {
-                    Label("Ignorieren", systemImage: "eye.slash")
+                    Text("Ignorieren")
                 }
             }
             .disabled(selection.isEmpty)
@@ -398,9 +402,9 @@ extension LibraryView {
     }
 }
 
-/// Right after "Ignorieren": "12 Fotos ignoriert" with "Widerrufen" (design review D4), like
-/// the undo note Mail shows after moving a message. It goes away by itself after a few
-/// seconds (later with VoiceOver), and the photos can still be brought back from "Ignoriert".
+/// Right after "Ignorieren": "12 Fotos ignoriert" with "Rückgängig" (design review D4), like
+/// the undo note Mail shows after moving a message. It stays until the next tap elsewhere (A159
+/// point 20, `UndoNote`), and the photos can still be brought back from "Ignoriert".
 struct IgnoreUndoBar: View {
     @Environment(AppModel.self) private var model
 
@@ -410,22 +414,19 @@ struct IgnoreUndoBar: View {
                 Label {
                     Text("\(undo.assets.count) \(undo.assets.count.formatted()) Fotos ignoriert")
                 } icon: {
-                    Image(systemName: "eye.slash")
+                    Image(systemName: IgnoreSymbol.name)
                 }
                 .font(.subheadline.weight(.medium))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // The 44 pt tap area on the label, where the button takes the tap.
-                Button { model.unignore(undo.assets) } label: {
-                    Text("Widerrufen").minimumHitTarget()
-                }
-                .font(.subheadline.weight(.semibold))
-                .accessibilityIdentifier("ignore.undo")
+                UndoNoteButton { model.unignore(undo.assets) }
+                    .accessibilityIdentifier("ignore.undo")
             }
             .padding(.horizontal, Theme.Spacing.l)
             .padding(.vertical, Theme.Spacing.xs)
             .floatingPanel(cornerRadius: 22)
             .padding(.horizontal, Theme.Spacing.l)
             .padding(.bottom, Theme.Spacing.s)
+            .undoNoteFrame("ignore")
             .accessibilityElement(children: .contain)
             .motionAwareTransition(.move(edge: .bottom).combined(with: .opacity))
         }
@@ -502,7 +503,7 @@ struct AssetDetailView: View {
                             model.unignore([facts.id])
                             dismiss()
                         } label: {
-                            Label("Nicht mehr ignorieren", systemImage: "eye")
+                            Label("Nicht mehr ignorieren", systemImage: "arrow.uturn.backward")
                         }
                         .accessibilityIdentifier("detail.unignore")
                     } else {
@@ -510,7 +511,7 @@ struct AssetDetailView: View {
                             model.ignore([facts.id])
                             dismiss()
                         } label: {
-                            Label("Ignorieren", systemImage: "eye.slash")
+                            Label("Ignorieren", systemImage: IgnoreSymbol.name)
                         }
                         .accessibilityIdentifier("detail.ignore")
                     }

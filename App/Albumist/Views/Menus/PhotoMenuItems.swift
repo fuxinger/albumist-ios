@@ -11,7 +11,7 @@ extension View {
     /// sharpest image kept of it (review L9 of design wave 3); nil elsewhere. `perform` runs
     /// "Ansehen", "Zu Album hinzufügen …" and "Aus Vorschlag entfernen" the place's way;
     /// "Ignorieren" and "Nicht mehr ignorieren" are the model's, the same everywhere, with
-    /// "Widerrufen" on the screen (`IgnoreUndoBar`).
+    /// "Rückgängig" on the screen (`IgnoreUndoBar`).
     func photoMenu(_ id: AssetID, place: PhotoMenu.Place, side: CGFloat, gridWidth: CGFloat? = nil, selecting: Bool = false,
                    available: Bool = true, perform: @escaping @MainActor (PhotoMenu.Item) -> Void) -> some View {
         modifier(PhotoLongPress(id: id, place: place, side: side, gridWidth: gridWidth, selecting: selecting,
@@ -117,15 +117,15 @@ struct PhotoMenuItems: View {
             Button { perform(.addToAlbum) } label: { Label("Zu Album hinzufügen …", systemImage: "rectangle.stack.badge.plus") }
                 .accessibilityIdentifier("photoMenu.addToAlbum")
         case .ignore:
-            // Not red: nothing is deleted, and "Widerrufen" takes it back (design review D4).
-            Button { model.ignore([id]) } label: { Label("Ignorieren", systemImage: "eye.slash") }
+            // Not red: nothing is deleted, and "Rückgängig" takes it back (design review D4).
+            Button { model.ignore([id]) } label: { Label("Ignorieren", systemImage: IgnoreSymbol.name) }
                 .accessibilityIdentifier("photoMenu.ignore")
         case .stopIgnoring:
-            Button { model.unignore([id]) } label: { Label("Nicht mehr ignorieren", systemImage: "eye") }
+            Button { model.unignore([id]) } label: { Label("Nicht mehr ignorieren", systemImage: "arrow.uturn.backward") }
                 .accessibilityIdentifier("photoMenu.unignore")
         case .removeFromSuggestion:
-            // Asked first by the suggestion's photos (`ProposalPhotosView`), as "Auswählen" asks.
-            Button(role: .destructive) { perform(.removeFromSuggestion) } label: {
+            // Not red: the photo stays in the library, and the note after it takes it back (A159 point 7).
+            Button { perform(.removeFromSuggestion) } label: {
                 Label("Aus Vorschlag entfernen", systemImage: "minus.circle")
             }
             .accessibilityIdentifier("photoMenu.removeFromSuggestion")

@@ -1,0 +1,24 @@
+◇ Test run started.
+✔ Test run with 56 tests in 7 suites passed after 0.020 seconds.
+◇ Test run started.
+✔ Test run with 130 tests in 17 suites passed after 22.778 seconds.
+◇ Test run started.
+✘ Test buildsTheWholeMapWellUnderASecond() failed after 197.164 seconds with 1 issue.
+✘ Test run with 754 tests in 73 suites failed after 225.216 seconds with 1 issue.
+◇ Test run started.
+✘ Test placeHeavyLibraryMatchesQuickly() failed after 382.967 seconds with 1 issue.
+✘ Test runKilledMidwayGoesOnWithAReopenedDatabase() failed after 809.471 seconds with 1 issue.
+✘ Test tripsStepGapsAtFiftyThousand() failed after 872.681 seconds with 1 issue.
+✘ Test pausedWhileAddingLabelsGoesOnWhereItStopped() failed after 930.589 seconds with 1 issue.
+✘ Test photosAreCountedWhileTheEarlySuggestionsAreMade() failed after 982.790 seconds with 2 issues.
+✘ Test run with 766 tests in 125 suites failed after 1475.188 seconds with 10 issues (including 4 known issues).
+◇ Test run started.
+✔ Test run with 4 tests in 1 suite passed after 0.036 seconds.
+◇ Test run started.
+✘ Test aBigLibraryDecidesWithoutAWait(photos:) with 3 test cases failed after 535.294 seconds with 1 issue.
+✔ Suite "Search performance" passed after 699.736 seconds.
+✘ Test run with 2439 tests in 295 suites failed after 699.755 seconds with 45 issues (including 44 known issues).
+Note: Some test targets reported failures:
+  - AlbumistMapTests (Swift Testing)
+  - AlbumistEngineTests (Swift Testing)
+  - AlbumistCoreTests (Swift Testing)

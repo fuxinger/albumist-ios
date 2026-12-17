@@ -5,15 +5,16 @@ name: Thread Sanitizer
 # on a push or a pull request; CI, the UI flow and the uploaded build stay as they are.
 #
 #   linux: the core package (AlbumistCore, AlbumistEngine, AlbumistStore: the analysis pipeline,
-#          its actors, the database) with `swift test --sanitize=thread` on Linux. No Mac time,
-#          about 25 min, up to 50 on a slow runner. Called by testflight.yml before every upload and by nightly.yml.
+#          its actors, the database) with `swift test --sanitize=thread` on Linux, in two jobs side by side: the
+#          engine's tests, and all others. No Mac time. Called by testflight.yml before every upload and by nightly.yml.
 #   mac:   the app's unit tests (scheme Albumist, hosted in the app) with xcodebuild
 #          -enableThreadSanitizer YES on the pinned Xcode and simulator. Mac time, so only in
 #          the nightly run (input mac: true) or by hand.
 #
 # Red: any "ThreadSanitizer:" line (a data race, a Swift access race, a lock-order inversion;
 # nothing is suppressed, every report with both stacks in the job summary,
-# .github/scripts/sanitizer_report.py) and a test process that crashed. A test that fails only
+# .github/scripts/sanitizer_report.py), a test process that crashed, tests stopped at the watchdog's
+# deadline and a test program that never reported its end (BEFUNDE Z302). A test that fails only
 # because TSan made it slow (the wall-clock limits, e.g. DecisionLifecycleTests
 # placeHeavyLibraryMatchesQuickly: 13.9 s instead of under 5 s) is listed as a warning, not red:
 # the same tests run unslowed in CI, where their limits hold.
@@ -42,12 +43,34 @@ env:
 
 jobs:
   linux:
-    name: Thread Sanitizer, core (Linux)
+    name: Thread Sanitizer, ${{ matrix.part }} (Linux)
     runs-on: ubuntu-24.04
     # Measured on a 4-core container (21.11.): build about 6 min, tests about 20-24 min. A slow
     # runner takes about twice as long: TestFlight run 46262181663 (29.11.), the same 2830 tests
     # 1.86 times slower (median) than on 28.11., the build 8 instead of 4.5 min (A39).
     timeout-minutes: 95
+    strategy:
+      # Both parts always run to their end: each one's finding counts on its own.
+      fail-fast: false
+      matrix:
+        # Two jobs side by side since BEFUNDE Z302 (17.12.2026): swift test runs its six test programs one after
+        # the other, and in one job they needed 36-59 min in the nights of 13.-17.12. and more than the watchdog's
+        # 60 on a slow runner (nightly 50073367979: the engine's 791 tests 41 min, then the core's 2,439 stopped
+        # after 13). The engine's tests are the longest program (25 min on a normal runner, 41 on a slow one); the
+        # other part runs every test of the package but the engine's (core, map, store, demo plan, UI test logic;
+        # about 16 min normal, 26 slow). The filter and the skip are the same pattern, so the two parts are all
+        # tests (test_workflows.py checks it).
+        include:
+          - part: engine
+            select: --filter ^AlbumistEngineTests\.
+            log: tsan-engine.log
+            artifact: tsan-engine-log
+            kurzbefund: tsan-linux-engine
+          - part: core
+            select: --skip ^AlbumistEngineTests\.
+            log: tsan-core.log
+            artifact: tsan-core-log
+            kurzbefund: tsan-linux
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,38 +95,49 @@ jobs:
       - name: Core tests with Thread Sanitizer
         id: tests
         continue-on-error: true
-        # About twice the slow runner's need (about 40 min there, 19-24 min on a normal one).
+        # About one and a half times a part's need on a slow runner (above).
         timeout-minutes: 62
+        env:
+          SELECT: ${{ matrix.select }}
+          LOG: ${{ matrix.log }}
+        # The watchdog's exit status goes to the report (124: stopped at its deadline, BEFUNDE Z302); the step
+        # still fails with it.
         run: |
-          docker exec swift python3 .github/scripts/swift_test_watch.py --minutes 60 --log tsan-core.log -- \
-            swift test --sanitize=thread --skip-build --parallel
+          set +e
+          docker exec swift python3 .github/scripts/swift_test_watch.py --minutes 60 --log "$LOG" -- \
+            swift test --sanitize=thread --skip-build --parallel $SELECT
+          status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit $status
       - name: Thread Sanitizer reports
         # Not when the tests never started (a cancelled job, a failed step before): no log, and
         # no finding to report; that failure shows in its own step.
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         env:
           TESTS: ${{ steps.tests.outcome }}
-        run: python3 .github/scripts/sanitizer_report.py --tests "$TESTS" tsan-core.log >> "$GITHUB_STEP_SUMMARY"
+          STATUS: ${{ steps.tests.outputs.status }}
+          LOG: ${{ matrix.log }}
+        run: python3 .github/scripts/sanitizer_report.py --tests "$TESTS" --status "$STATUS" "$LOG" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload Kurzbefund (only when red)
         # BAU-LISTE B2 #10: what failed (the sanitizer's SUMMARY lines, failed tests), as an annotation (one REST
-        # call: check-runs/{job id}/annotations) and the artifact kurzbefund-tsan-linux. Only in a red job, never
-        # changes its result ("Upload ": machinery).
+        # call: check-runs/{job id}/annotations) and the artifact kurzbefund-tsan-linux (the engine's:
+        # kurzbefund-tsan-linux-engine). Only in a red job, never changes its result ("Upload ": machinery).
         if: failure() || cancelled()
         continue-on-error: true
         timeout-minutes: 3
         uses: ./.github/actions/kurzbefund
         with:
-          title: Thread Sanitizer, core (Linux)
-          name: tsan-linux
-          logs: tsan-core.log
+          title: Thread Sanitizer, ${{ matrix.part }} (Linux)
+          name: ${{ matrix.kurzbefund }}
+          logs: ${{ matrix.log }}
           status: ${{ job.status }}
           steps: ${{ toJSON(steps) }}
       - name: Upload log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tsan-core-log
-          path: tsan-core.log
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.log }}
           retention-days: 14
           if-no-files-found: ignore
 

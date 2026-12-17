@@ -957,6 +957,46 @@ class HangLimitTests(unittest.TestCase):
                                     "\n" + text.split(f"- name: {build}\n", 1)[1].split("\n      - ", 1)[0]).group(1))
         self.assertLessEqual(build_limit + limit + 5, job, "setup, build and tests fit into the job's limit")
 
+    @unittest.skipIf(yaml is None, "needs PyYAML")
+    def test_the_thread_sanitizer_parts_are_every_test(self):
+        # BEFUNDE Z302 (17.12.2026): in one job the six test programs needed more than the watchdog's 60 min on a slow
+        # runner, and the core's tests were cut off. Two jobs side by side: the engine's tests (--filter) and all
+        # others (--skip the same pattern), so together they are every test. Each part reports its own log, with the
+        # watchdog's exit status, and keeps its own artifacts.
+        text = read(os.path.join(ROOT, ".github", "workflows", "sanitize.yml"))
+        job = yaml.safe_load(text)["jobs"]["linux"]
+        self.assertEqual(job["name"], "Thread Sanitizer, ${{ matrix.part }} (Linux)")
+        self.assertIs(job["strategy"]["fail-fast"], False)
+        parts = job["strategy"]["matrix"]["include"]
+        self.assertEqual(sorted(part["part"] for part in parts), ["core", "engine"])
+        selects = {part["part"]: part["select"].split(" ") for part in parts}
+        self.assertEqual((selects["engine"][0], selects["core"][0]), ("--filter", "--skip"))
+        self.assertEqual(len(selects["engine"]), 2)
+        self.assertEqual(selects["engine"][1:], selects["core"][1:])
+        # The pattern names one test target of the package, as Swift Testing names its tests ("Module.Suite/test()").
+        targets = re.findall(r'testTarget\(\s*name: "(\w+)"', read(os.path.join(ROOT, "Package.swift")))
+        self.assertIn("AlbumistCoreTests", targets)
+        self.assertEqual([t for t in targets if re.match(selects["engine"][1], t + ".Suite/test()")], ["AlbumistEngineTests"])
+        for key in ("log", "artifact", "kurzbefund"):
+            self.assertEqual(len({part[key] for part in parts}), len(parts), key)
+        # The core part keeps the names from before the split (its log, artifact and job name).
+        core = next(part for part in parts if part["part"] == "core")
+        self.assertEqual((core["log"], core["artifact"], core["kurzbefund"]), ("tsan-core.log", "tsan-core-log", "tsan-linux"))
+        steps = {step.get("name"): step for step in job["steps"]}
+        tests = steps["Core tests with Thread Sanitizer"]
+        self.assertEqual(tests["env"], {"SELECT": "${{ matrix.select }}", "LOG": "${{ matrix.log }}"})
+        self.assertIn('--log "$LOG" --', tests["run"])
+        self.assertIn("swift test --sanitize=thread --skip-build --parallel $SELECT\n", tests["run"])
+        self.assertTrue(tests["run"].startswith("set +e\n"))
+        self.assertIn('status=$?\necho "status=$status" >> "$GITHUB_OUTPUT"\nexit $status', tests["run"])
+        report = steps["Thread Sanitizer reports"]
+        self.assertEqual(report["env"], {"TESTS": "${{ steps.tests.outcome }}", "STATUS": "${{ steps.tests.outputs.status }}",
+                                         "LOG": "${{ matrix.log }}"})
+        self.assertIn('sanitizer_report.py --tests "$TESTS" --status "$STATUS" "$LOG"', report["run"])
+        upload = steps["Upload log"]["with"]
+        self.assertEqual((upload["name"], upload["path"]), ("${{ matrix.artifact }}", "${{ matrix.log }}"))
+        self.assertEqual(steps["Upload Kurzbefund (only when red)"]["with"]["logs"], "${{ matrix.log }}")
+
 
 class DraftAndReadyTests(unittest.TestCase):
     """Stage 1 (26.11.2026), evaluated: which verdict, mode and hard core tests each kind of run

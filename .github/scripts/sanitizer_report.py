@@ -2,12 +2,16 @@
 
 Used by .github/workflows/sanitize.yml (the Thread Sanitizer run, nightly and before an upload):
 
-  python3 .github/scripts/sanitizer_report.py [--tests success|failure|...] LOG... >> "$GITHUB_STEP_SUMMARY"
+  python3 .github/scripts/sanitizer_report.py [--tests success|failure|...] [--status N] LOG... >> "$GITHUB_STEP_SUMMARY"
 
---tests is the outcome of the test step. A failed step is red only when a test process crashed
-(CRASH lines: a signal, a fatal error, a test that hung); failed expectations alone are listed as
-a warning, because TSan makes the wall-clock tests several times slower and they run unslowed in
-CI anyway.
+--tests is the outcome of the test step, --status the exit status of its command (empty: not known, e.g. the step's
+own time limit stopped it). A failed step is red when a test process crashed (CRASH lines: a signal, a fatal error, a
+test that hung), when the watchdog stopped the tests at its deadline (status 124, swift_test_watch.py) or when a test
+run that started never reported its end; failed expectations alone are listed as a warning, because TSan makes the
+wall-clock tests several times slower and they run unslowed in CI anyway. A run's end counts only for its own start:
+`swift test` runs one program per test target, one after the other, and on 17.12.2026 (BEFUNDE Z302, nightly
+50073367979) the last of six (the core's 2,439 tests) hung until the deadline while the five before it had ended, and
+the job was green.
 
 Every line that contains "ThreadSanitizer:" counts: a data race, a race on a Swift access
 ("Swift access race"), a lock-order inversion, a use of a destroyed mutex, a FATAL or CHECK
@@ -116,9 +120,21 @@ def escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-CRASH = re.compile(r"Exited with (?:unexpected )?signal|Fatal error|error: Exited with|TEST_HANG |"
+CRASH = re.compile(r"Exited with (?:unexpected )?signal|Fatal error|error: Exited with|TEST_HANG |TEST_DEADLINE |"
                    r"Test crashed with signal|Restarting after unexpected exit|\bSIGSEGV\b|\bSIGABRT\b|\bSIGILL\b")
-FAILED_TEST = re.compile(r"(?:✘ Test (?!run with )(.+?) (?:recorded an issue|failed)|Test Case '(.+?)' failed)")
+# The start and the end of one test run, per kind: Swift Testing prints both once per test program ("◇ Test run
+# started." … "✘ Test run with 2439 tests in 295 suites failed after 699.8 seconds with 45 issues."), XCTest brackets
+# its run in the suite "All tests" ("Selected tests" with a filter). "Executed N tests" ends every suite of XCTest, so
+# it is an end only in a log without any start.
+RUNS = (
+    (re.compile(r"\bTest run started\."), re.compile(r"\bTest run with \d+ tests?\b.*\b(?:passed|failed)\b")),
+    (re.compile(r"\bTest Suite '(?:All|Selected) tests' started\b"),
+     re.compile(r"\bTest Suite '(?:All|Selected) tests' (?:passed|failed)\b")),
+)
+EXECUTED = re.compile(r"\bExecuted \d+ tests?\b")
+WATCHDOG_DEADLINE = "124"
+# A parameterized test ends "✘ Test f(photos:) with 3 test cases failed …": named without its count of cases.
+FAILED_TEST = re.compile(r"(?:✘ Test (?!run with )(.+?)(?: with \d+ test cases?)? (?:recorded an issue|failed)|Test Case '(.+?)' failed)")
 
 
 def test_findings(logs: dict[str, str]) -> tuple[list[str], list[str]]:
@@ -137,10 +153,37 @@ def test_findings(logs: dict[str, str]) -> tuple[list[str], list[str]]:
     return crashes, failed
 
 
+def unfinished_runs(logs: dict[str, str]) -> tuple[bool, list[str]]:
+    """(whether any test run reported its end, what did not end): per log and kind, every run that started must
+    have ended. A log without any start or end (an empty console log beside xcodebuild's) says nothing."""
+    ended_any, missing = False, []
+    for name, text in logs.items():
+        starts_without_kind = True
+        for started, ended in RUNS:
+            begun, done = len(started.findall(text)), len(ended.findall(text))
+            ended_any = ended_any or done > 0
+            starts_without_kind = starts_without_kind and begun == 0
+            if done < begun:
+                missing.append(f"{name}: {begun} test run(s) started, {done} reported their end")
+        if starts_without_kind and EXECUTED.search(text):
+            ended_any = True
+    return ended_any, missing
+
+
+def arguments(argv: list[str]) -> tuple[str, str, list[str]]:
+    """(--tests, --status, the logs); both options in any order, before the logs."""
+    tests, status = "success", ""
+    while len(argv) >= 2 and argv[0] in ("--tests", "--status"):
+        if argv[0] == "--tests":
+            tests = argv[1]
+        else:
+            status = argv[1].strip()
+        argv = argv[2:]
+    return tests, status, argv
+
+
 def main(argv: list[str]) -> int:
-    tests = "success"
-    if len(argv) >= 2 and argv[0] == "--tests":
-        tests, argv = argv[1], argv[2:]
+    tests, status, argv = arguments(argv)
     logs: dict[str, str] = {}
     for path in argv:
         try:
@@ -156,9 +199,12 @@ def main(argv: list[str]) -> int:
               file=sys.stderr)
     if tests != "success":
         crashes, failed = test_findings(logs)
-        finished = any(re.search(r"Test run with \d+ tests?.* (?:passed|failed)|Executed \d+ tests?", t) for t in logs.values())
-        if not finished:
+        ended_any, missing = unfinished_runs(logs)
+        if status == WATCHDOG_DEADLINE:
+            crashes.append("the watchdog stopped the tests at its deadline (exit 124, swift_test_watch.py)")
+        if not ended_any:
             crashes.append("the test run never reported its end (stopped at the step's time limit?)")
+        crashes += [f"a test run never reported its end: {line}" for line in missing]
         if crashes or not logs or not failed:
             # A crash, no log, or a failed step without a failed test (the build, a hang): red.
             red = True

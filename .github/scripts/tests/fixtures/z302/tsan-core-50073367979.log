@@ -1,0 +1,75 @@
+◇ Test run started.
+✔ Test run with 56 tests in 7 suites passed after 0.033 seconds.
+◇ Test run started.
+✔ Test run with 130 tests in 17 suites passed after 32.845 seconds.
+◇ Test run started.
+✘ Test manyPinsAreGroupedQuickly() failed after 318.799 seconds with 1 issue.
+✘ Test buildsTheWholeMapWellUnderASecond() failed after 318.805 seconds with 1 issue.
+✘ Test aTripOfFiftyThousandPhotosBuildsQuickly() failed after 318.813 seconds with 1 issue.
+✘ Test aBusyLibraryIsQuick() failed after 318.813 seconds with 1 issue.
+✘ Test twoThousandTripsOfTwentyPlacesAreFast() failed after 318.815 seconds with 1 issue.
+✘ Test fiftyThousandPhotos() failed after 318.830 seconds with 1 issue.
+✘ Test run with 754 tests in 73 suites failed after 320.063 seconds with 6 issues.
+◇ Test run started.
+✘ Test placeHeavyLibraryMatchesQuickly() failed after 1343.868 seconds with 1 issue.
+✘ Test runKilledMidwayGoesOnWithAReopenedDatabase() failed after 1428.977 seconds with 1 issue.
+✘ Test pauseInTheTripsStepBeginsNoLaterStep() failed after 1425.217 seconds with 1 issue.
+✘ Test pauseRacingTheEndOfThePhotos(_:) with 12 test cases failed after 1426.111 seconds with 12 issues.
+✘ Test pauseCancelsThePhotosInWork() failed after 1426.112 seconds with 1 issue.
+✘ Test pauseCancelsTheTextReadsInWork() failed after 1426.112 seconds with 1 issue.
+✘ Test pauseRacingTheEndOfThePhotosOnABusyMachine(_:) with 2 test cases failed after 1426.112 seconds with 2 issues.
+✘ Test textCancelledForThePauseIsReadByFortsetzen() failed after 1428.608 seconds with 1 issue.
+✘ Test firstRunPausedInTheTripsStepStoresNoHomeZone(_:) with 3 test cases failed after 1429.902 seconds with 6 issues.
+✘ Test pauseInTheTripsStepStoresAllOrNothing(_:) with 4 test cases failed after 1429.924 seconds with 21 issues.
+✘ Test fortsetzenWaitsForTheWorkGivenUpAtThePause() failed after 1430.459 seconds with 3 issues.
+✘ Test pauseWhileTheSuggestionsAreMadeBeginsNoMoreOfTheirWork() failed after 1453.744 seconds with 3 issues.
+✘ Test pauseRightBeforeTheSuggestionsAreSavedSavesNothing() failed after 1453.824 seconds with 4 issues.
+✘ Test workGivenUpEndsEarly() failed after 1453.959 seconds with 3 issues.
+✘ Test tripsStepGapsAtFiftyThousand() failed after 1485.500 seconds with 1 issue.
+✘ Test resumeAfterCancelledPhotosCountsOnExactly() failed after 1533.130 seconds with 5 issues.
+✘ Test pausedWhileAddingLabelsGoesOnWhereItStopped() failed after 1582.716 seconds with 1 issue.
+✘ Test photosAreCountedWhileTheEarlySuggestionsAreMade() failed after 1626.390 seconds with 2 issues.
+✘ Test run with 791 tests in 129 suites failed after 2479.111 seconds with 73 issues (including 4 known issues).
+◇ Test run started.
+✔ Test run with 4 tests in 1 suite passed after 0.045 seconds.
+◇ Test run started.
+✔ Test anAtlasRowBrokenMidWordIsTooTall() passed after 749.092 seconds.
+✔ Test theOneLineCheckFollowsTheTextSize() passed after 749.092 seconds.
+◇ Test case passing 1 argument afterApplying → false to interruptionAtEveryWriteResumesAndUndoesCleanly(afterApplying:) started.
+◇ Test case passing 1 argument afterApplying → true to interruptionAtEveryWriteResumesAndUndoesCleanly(afterApplying:) started.
+✔ Test aSymbolNameAsLabelFails() passed after 750.194 seconds.
+✔ Test aPinnedBarTextIsMeasuredAtItsOwnSize() passed after 750.194 seconds.
+✔ Test anEnglishWordFailsOnlyInGerman() passed after 750.315 seconds.
+✔ Test coverIsAlwaysShown() passed after 750.756 seconds.
+✔ Test theAppIsPortraitOnlyOnIPhone() passed after 750.880 seconds.
+✔ Test spreadsOverTheWholeTimeSpanOldestFirst() passed after 750.882 seconds.
+✔ Test aSectionHeaderIsNotJudgedByItsRowHeight() passed after 750.883 seconds.
+✔ Test theMosaicsCountIsShownInFull() passed after 750.886 seconds.
+✔ Test smallSetsAndUndatedPhotos() passed after 750.886 seconds.
+✔ Test albumsMadeWhileUnlockedCountAndStayFreeToExtend() passed after 750.886 seconds.
+✔ Test aGermanWordFailsOnlyInEnglish() passed after 750.887 seconds.
+✔ Test textOffTheSideFailsUnlessInAShelf() passed after 750.893 seconds.
+✔ Test aButtonWithoutALabelFails() passed after 750.940 seconds.
+✔ Test aFormatPlaceholderFailsInEveryLanguage() passed after 750.951 seconds.
+✔ Test theSkipButtonIsInReach() passed after 750.951 seconds.
+✔ Test anAlbumDeletedWhileAddingClaimsNothing() passed after 751.861 seconds.
+✔ Test anInterruptedAddWithOnlySomePhotosInTheUsersAlbumStaysUnclear() passed after 751.930 seconds.
+✔ Test anInterruptedRemovalIsSettledByWhatLeftTheAlbum() passed after 751.930 seconds.
+✔ Test textCutOnOneLineFails() passed after 751.984 seconds.
+✔ Test roundTrip() passed after 751.992 seconds.
+✔ Test anAlbumDeletedWhileRemovingClaimsNothing() passed after 752.327 seconds.
+✔ Test personalPlaceKeepsItsIdAndTakesTheUsersName() passed after 752.459 seconds.
+✔ Test olderAndNewerValuesStayReadable() passed after 752.499 seconds.
+◇ Test case passing 2 arguments home → 20, trip → 35 to aTripThroughTheOldTownSoonAfterTheMove(home:trip:) started.
+◇ Test case passing 2 arguments home → 60, trip → 35 to aTripThroughTheOldTownSoonAfterTheMove(home:trip:) started.
+◇ Test case passing 2 arguments home → 20, trip → 20 to aTripThroughTheOldTownSoonAfterTheMove(home:trip:) started.
+swift-runtime: failed to suspend thread 2206 retrying...
+swift-runtime: failed to suspend thread 2206 retrying...
+swift-runtime: failed to suspend thread 2206 retrying...
+swift-runtime: failed to suspend thread 2206 retrying...
+swift-runtime: failed to suspend thread 2206 retrying...
+swift-runtime: failed to suspend thread 2206 retrying...
+swift-runtime: failed to suspend thread 2206 retrying...
+swift-runtime: failed to suspend thread 2206 retrying...
+swift-runtime: failed to suspend thread 2206 retrying...
+swift-runtime: f

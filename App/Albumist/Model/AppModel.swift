@@ -332,6 +332,9 @@ final class AppModel {
     /// it changed: it follows the stored trips, the suggestions and the home as well as the facts.
     /// Observed: the atlas draws again with it.
     private(set) var travelCount = TravelCount()
+    /// The stored trips `travelCount` was made from (`DerivedLibrary.trips`): the map draws them with it, so its trips
+    /// and countries come from one state (Fable B1-W1). Nil until the first refresh.
+    @ObservationIgnored private(set) var tripsOfCount: [Trip]?
     /// The atlas is shown on the overview, which redraws often during an analysis.
     @ObservationIgnored private var atlasCache: TravelAtlas?
     @ObservationIgnored private var atlasYearsCache: [Int]?
@@ -538,16 +541,23 @@ final class AppModel {
         return true
     }
 
-    /// The photos of one atlas country (all years or one year), newest first. Its trips and its
-    /// first visit are those of the one count (A159 point 4), as the atlas shows them.
+    /// The photos of one atlas country (all years, or those of the trips that began in one year), newest first. Its
+    /// trips and its first visit are those of the one count (A159 point 4), as the atlas shows them.
     func countryPhotos(_ code: String, year: Int? = nil) -> CountryPhotos {
         let key = "\(code)|\(year ?? 0)"
         access(keyPath: \.facts)
         access(keyPath: \.travelCount)
         if let cached = countryCache[key] { return cached }
-        var photos = MainThreadWatch.shared.section("country photos") { CountryPhotos.collect(countryCode: code, facts: facts, year: year) }
-        let counted = travelCount.countries.first { $0.code == code.uppercased() }
-        let inYear = year.map { travelCount.only(year: $0).countries.first { $0.code == code.uppercased() } } ?? counted
+        // The atlas of a year holds the trips that began in it (A159 point 4): their photos in the country, of any year.
+        let upper = code.uppercased()
+        let yearCount = year.map { travelCount.only(year: $0) }
+        let yearTrips = yearCount.map { Set($0.trips.map(\.id)) }
+        var photos = MainThreadWatch.shared.section("country photos") {
+            CountryPhotos.collect(countryCode: code, facts: facts, trips: yearTrips)
+        }
+        let counted = travelCount.countries.first { $0.code == upper }
+        var inYear = counted
+        if let yearCount { inYear = yearCount.countries.first { $0.code == upper } }
         photos.tripCount = inYear?.tripIDs.count ?? 0
         photos.firstVisit = counted?.firstVisit.date ?? photos.firstVisit
         countryCache[key] = photos
@@ -2524,6 +2534,7 @@ final class AppModel {
                 yearAtlasCache = [:]
                 countryCache = [:]
             }
+            tripsOfCount = derived.trips
             self.inventory = derived.inventory
             mergeSuggestions = derived.merges
             historyHasMore = refreshed.historyHasMore

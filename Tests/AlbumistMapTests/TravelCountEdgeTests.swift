@@ -84,6 +84,19 @@ struct TravelCountEdgeTests {
         #expect(count.towns.map(\.name) == ["Bangkok"])
     }
 
+    /// Fable B1-W2: a trip over New Year (Rome on 28 December, Paris on 2 January) is in the atlas of the year it began,
+    /// with both countries new there; the next year has no atlas of its own.
+    @Test func aTripOverNewYearIsInTheAtlasOfTheYearItBegan() {
+        var photos = MapFixture.burst("rome", count: 8, at: Places.rome, day: "2023-12-28", country: "IT", town: "Rom")
+        photos += MapFixture.burst("paris", count: 8, at: MapFixture.at(48.8566, 2.3522), day: "2024-01-02", country: "FR", town: "Paris")
+        let count = Self.count(photos)
+        #expect(count.years == [2023] && count.countryCodes == ["IT", "FR"])
+        let year = TravelAtlas(count: count, year: 2023)
+        #expect(year.tripCount == 1 && year.countryCodes == ["IT", "FR"] && year.newCountryCodes == ["IT", "FR"])
+        let next = TravelAtlas(count: count, year: 2024)
+        #expect(next.tripCount == 0 && next.countryCodes.isEmpty && next.newCountryCodes.isEmpty)
+    }
+
     /// B1-F3: Vienna until 2019, Munich since 2020. A trip to Munich in 2015 is a trip there, near today's flat or not
     /// (rule P4-R7 and the reference's case C9 go by the home of the time); the map draws none of its photos near today's
     /// home (it stays private). On a trip made from today's home, photos near it are taken at home.

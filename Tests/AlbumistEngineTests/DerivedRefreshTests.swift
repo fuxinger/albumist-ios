@@ -277,8 +277,8 @@ struct DerivedRefreshTests {
     /// year, the name of the home: no spinner, no lost VoiceOver focus at every early look).
     /// Follow-up review, NIT1: what only the facts make (preview ranks, first draw, facts by id)
     /// is then not made at all; the app keeps its own. Facts that changed come anew, with all.
-    /// The one count (A159 point 4) always comes: the trips, the suggestions or the home may have
-    /// changed while the facts did not.
+    /// The one count (A159 point 4) comes made again only when the trips, the suggestions or the
+    /// home changed while the facts did not (Fable B1-W3); else the last one comes back.
     @Test func aRefreshWithUnchangedFactsHandsBackTheFactsOnScreen() async throws {
         let library = try await analysed()
         let pipeline = library.launch()
@@ -292,7 +292,7 @@ struct DerivedRefreshTests {
         let passes = started.withLock { $0 }
         #expect(passes.contains("sameFacts"), "the facts were not compared off the main thread")
         #expect(DerivedLibrary.sameFacts(again.library.facts, shown), "unchanged facts come as a new copy")
-        #expect(passes == ["sameFacts", "status", "merges", "travelCount"], "unchanged facts still run \(passes.sorted())")
+        #expect(passes == ["sameFacts", "status", "merges"], "unchanged facts still run \(passes.sorted())")
         #expect(again.library.status.states == first.library.status.states)
         #expect(again.library.travelCount == first.library.travelCount && again.library.atlas == first.library.atlas)
         // Without the facts on screen (the first refresh), or with others: new ones, and all passes.
@@ -308,6 +308,29 @@ struct DerivedRefreshTests {
         let all = started.withLock { $0 }
         #expect(all.isSuperset(of: ["status", "previewRanks", "firstDraw", "factsByID", "merges", "travelCount"]),
                 "changed facts run only \(all.sorted())")
+    }
+
+    /// Fable B1-W3: with the facts unchanged, a new home makes the count again (and so would other trips or suggestions);
+    /// the same input again hands back the count just made.
+    @Test func theCountIsMadeAgainWhenTheHomeChanged() async throws {
+        let library = try await analysed()
+        let pipeline = library.launch()
+        let settings = library.settings
+        let first = try await pipeline.derivedRefresh(settings: settings, managed: [], scope: .all, historyLimit: 50, once: .nothing)
+        let shown = first.library.facts
+        let started = Locked<Set<String>>([])
+        let probe: DerivedLibrary.Probe = { piece, ended in if !ended { _ = started.withLock { $0.insert(piece.rawValue) } } }
+        try await pipeline.setHomeSettings(HomeSettings(mode: .none))
+        let moved = try await pipeline.derivedRefresh(settings: settings, managed: [], scope: .all, historyLimit: 50, once: .nothing,
+                                                      shown: shown, probe: probe)
+        #expect(started.withLock { $0.contains("travelCount") }, "a new home did not count again")
+        #expect(DerivedLibrary.sameFacts(moved.library.facts, shown))
+        #expect(moved.library.travelCount.homeCountry == nil && first.library.travelCount.homeCountry != nil)
+        started.withLock { $0 = [] }
+        let again = try await pipeline.derivedRefresh(settings: settings, managed: [], scope: .all, historyLimit: 50, once: .nothing,
+                                                      shown: shown, probe: probe)
+        #expect(!started.withLock { $0.contains("travelCount") }, "nothing changed and it counted again")
+        #expect(again.library.travelCount == moved.library.travelCount)
     }
 
     /// Delta review, N3: new facts cancel what is being made for the old ones; the making then
@@ -420,9 +443,13 @@ struct DerivedRefreshAppTests {
         let body = try Self.refreshBody()
         #expect(body.contains("if derived.travelCount != travelCount || atlasCache == nil {"), "every refresh assigns the count anew")
         let map = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Map.swift"))
-        #expect(map.contains("countedTrips: counted, count: travelCount)"), "the map counts by itself")
+        #expect(map.contains("let given = tripsOfCount.map { (trips: $0, count: travelCount) }"), "the map reads other trips than the count's")
+        #expect(map.contains("countedTrips: counted, count: given?.count)"), "the map counts by itself")
+        #expect(body.contains("tripsOfCount = derived.trips"), "the trips of the count are not kept with it")
         let country = AppSource.code(AppSource.body(of: "func countryPhotos(_ code: String, year: Int? = nil) -> CountryPhotos", in: model) ?? "")
         #expect(country.contains("photos.tripCount = ") && country.contains("photos.firstVisit = "), "a country page counts its trips itself")
+        #expect(country.contains("CountryPhotos.collect(countryCode: code, facts: facts, trips: yearTrips)"),
+                "the country page of a year shows other photos than the trips of its atlas")
     }
 
     /// What only one screen needs from all photos, and how the app makes it: the getter the

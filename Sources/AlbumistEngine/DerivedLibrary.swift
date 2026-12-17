@@ -48,6 +48,8 @@ public struct DerivedLibrary: Sendable {
     /// (`TravelCount.years`). Made at every refresh, for facts on screen too: the count follows the
     /// stored trips, the suggestions and the home as well as the facts.
     public var travelCount = TravelCount()
+    /// The stored trips `travelCount` was made from: the map draws them with it (Fable B1-W1).
+    public var trips: [Trip] = []
     public var atlas = TravelAtlas()
     public var atlasYears: [Int] = []
     /// The facts by photo id (`FactsByID`).
@@ -161,8 +163,10 @@ extension AnalysisPipeline {
         // Not for the facts on screen: the app has them made already.
         let ranks = onScreen ? nil : Self.pass(.previewRanks, .userInitiated, probe) { PreviewRank.ranks(of: facts) }
         let firstDraw = onScreen ? nil : Self.pass(.firstDraw, .userInitiated, probe) { DerivedLibrary.creationDates(of: facts) }
-        // For the facts on screen too: the trips, the suggestions or the home may have changed.
-        let travel = Self.pass(.travelCount, .userInitiated, probe) { TravelCount.make(countInput) }
+        // For the facts on screen too, when the trips, the suggestions or the home changed; with nothing changed the last
+        // count comes back (Fable B1-W3: about 0.6 s for 50,000 photos in a debug build, at every refresh after an undo).
+        let kept = await countMadeBefore(from: countInput)
+        let travel = kept.map { count in Task { count } } ?? Self.pass(.travelCount, .userInitiated, probe) { TravelCount.make(countInput) }
         let byID = onScreen ? nil : Self.pass(.factsByID, .userInitiated, probe) { FactsByID(facts) }
         let merges = Self.pass(.merges, .utility, probe) { AlbumOverlapAnalyzer().suggestions(in: inventory, excluding: ownAlbums) }
         var result = DerivedLibrary()
@@ -175,6 +179,8 @@ extension AnalysisPipeline {
         if let ranks { result.previewRanks = await ranks.value }
         if let firstDraw { result.creationDates = await firstDraw.value }
         result.travelCount = await travel.value
+        result.trips = trips
+        if kept == nil { await keep(result.travelCount, madeFrom: countInput) }
         // From the counted trips only (a few KB), not from the photos.
         result.atlas = TravelAtlas(count: result.travelCount)
         result.atlasYears = result.travelCount.years
@@ -182,6 +188,16 @@ extension AnalysisPipeline {
         result.merges = await merges.value
         return result
     }
+
+    /// The last count (`lastCount`), when `input` has the same facts (the same storage, `DerivedLibrary.sameFacts`) and
+    /// counts alike otherwise (`TravelCountInput.countsAlike`).
+    func countMadeBefore(from input: TravelCountInput) -> TravelCount? {
+        guard let last = lastCount, DerivedLibrary.sameFacts(last.input.facts, input.facts), last.input.countsAlike(input) else { return nil }
+        return last.count
+    }
+
+    /// Keeps `count` and its input as the last count.
+    func keep(_ count: TravelCount, madeFrom input: TravelCountInput) { lastCount = (input, count) }
 
     /// One pass over the whole library, started off any actor with its own priority (`derivedLibrary`
     /// awaits each one).

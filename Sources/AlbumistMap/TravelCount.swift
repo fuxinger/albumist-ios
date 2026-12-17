@@ -191,6 +191,14 @@ public struct TravelCountInput: Sendable {
     public var now: Date
     public var rules: TravelCount.Rules
 
+    /// Whether `other` counts as this input does with the same facts (the caller compares those): the same trips, trips
+    /// counted, homes (and home today), tapped changes of planes, altitudes, clock and rules.
+    public func countsAlike(_ other: TravelCountInput) -> Bool {
+        trips == other.trips && countedTrips == other.countedTrips && homeSettings == other.homeSettings && detectedHome == other.detectedHome
+            && countedTransfers == other.countedTransfers && altitudes == other.altitudes && deviceTimeZone == other.deviceTimeZone
+            && rules == other.rules && homeSettings.home(at: now) == other.homeSettings.home(at: other.now)
+    }
+
     public init(facts: [AssetFacts], trips: [Trip], countedTrips: Set<AlbumistID>? = nil, homeSettings: HomeSettings = HomeSettings(),
                 detectedHome: DetectedHome? = nil, countedTransfers: Set<String> = [], altitudes: [AssetID: Double] = [:],
                 deviceTimeZone: TimeZone = .current, now: Date = Date(), rules: TravelCount.Rules = .init()) {

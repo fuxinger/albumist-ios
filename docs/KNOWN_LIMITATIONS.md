@@ -199,9 +199,14 @@
   15.12.2026, E30-53 „Nie ausblenden, nachfragen“): Jeder Urlaub an einem Ort, an den man immer wieder fährt, ist eine
   Reise, auch der vierte und jeder weitere im Jahr; ab der vierten Ankunft binnen eines Jahres fragt „Bist du hier
   öfter?“, auch wenn die Ankünfte nur Tage auseinanderliegen (Befund Z232, Fuchs 15.12.2026, E30-58: „28-Tage-Grenze
-  streichen“; Test `fourStaysCloseTogetherAreFourTripsAndAskedAbout`). Noch nicht erfüllt (Befund Z266): Hängt eine
-  Reise ohne Foto zu Hause dazwischen an eine andere an („Japan & Spanien“), zählt sie für die Rückfrage nur am Ort
-  mit den meisten Tagen, die Ankunft am anderen nicht. Eine Reise, die man in der Reise-Werkstatt teilt, ist dabei eine
+  streichen“; Test `fourStaysCloseTogetherAreFourTripsAndAskedAbout`). Hängt eine Reise ohne Foto zu Hause
+  dazwischen an eine andere an („Japan & Spanien“), zählt jedes ihrer Ziele als eigene Ankunft (E30-73, Befund Z266,
+  Test `theFourthArrivalCountsAlsoAsPartOfATripToTwoPlaces`): ein Ort mit mindestens einem Tag (dort die meisten Fotos
+  des Tages), ab 150 km von den anderen Zielen; ein Ausflug näher am Urlaubsort und ein Umstieg ohne eigenen Tag zählen
+  nicht eigens. Gefragt wird dann auf den Reisen, die vor allem dort waren, und auf der Startseite, nicht auf der
+  gemeinsamen Reise (dort hieße „hier“ ihr Hauptort). Liegt ein solcher Ort nur auf gemeinsamen Reisen, weil seine
+  anderen Aufenthalte für eine Reise zu klein sind, fragt nur die Startseite nach dem Zuhause nach ihm; später kann man
+  ihn unter „Dein Zuhause“ als Ort hinzufügen. Eine Reise, die man in der Reise-Werkstatt teilt, ist dabei eine
   Ankunft (Test `aHolidaySplitByHandIsOneStay`). „Ja“ nimmt die Aufenthalte dort aus den
   Reisen, „Nein, das sind Reisen“ hält sie als Reisen, auch wenn man
   im Jahr darum mehr dort ist als zu Hause (Z219), nur nie am Ort, an dem man über die ganze Mediathek am meisten ist:

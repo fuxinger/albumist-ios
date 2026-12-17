@@ -642,6 +642,15 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 17.12. „Bist du hier öfter?“ zählt jedes Ziel einer Reise mit zwei Zielen (Z266, Fuchs 16.12., E30-73: „Jeder
+  eigenständige Zielaufenthalt zählt … einmal, auch wenn er Teil einer gemeinsamen Reise ist“): Fünf Tage in Tokio und
+  fünf in Barcelona ohne Foto zu Hause dazwischen sind eine Reise, und für die Frage zählte nur ihr Hauptort, der Ort mit
+  den meisten Tagen. Die vierte Ankunft in Barcelona binnen eines Jahres fehlte so, und die Frage kam nicht. Jetzt zählt
+  jeder Ort einer Reise, an dem man mindestens einen Tag war (dort die meisten Fotos des Tages) und der von den anderen
+  Zielen so weit weg ist wie zwei weit entfernte Ziele (ab 150 km, E30-69), als eigene Ankunft, einmal je Reise, auch
+  wenn die Reise zweimal hinkommt. Ein Ausflug unter 150 km vom Urlaubsort ist kein eigenes Ziel. Reisen, Alben und Fotos
+  bleiben gleich. Gefragt wird auf den Reisen, die vor allem an diesem Ort waren, und auf der Startseite nach dem
+  Zuhause, nicht auf der gemeinsamen Reise: Dort hieße „hier“ ihr Hauptort.
 - 17.12. Zweimal derselbe ferne Ort mit einem Aufenthalt zu Hause dazwischen bleibt zwei Reisen, egal wo Mitternacht
   liegt (Z296, Zufallstests K7 des Test-Strangs, Regel F2): Ob der Aufenthalt zu Hause zählt, entschieden Kalendertage auf
   der Uhr der Analyse, und dieselben Fotos ein paar Stunden später wurden eine Reise (Lissabon zweimal, dazwischen

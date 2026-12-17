@@ -266,9 +266,10 @@ public struct TripDetector: Sendable {
             // Only the user's split separates this part from the one before: the same visit (`AwayStay.visit`).
             if !splitBefore[index] { visit = index }
             let photos = members.map { (date: $0.creationDate!, coordinate: $0.usableLocation!) }
-            var stay = AwayStay(start: photos.first!.date, end: photos.last!.date,
-                                mainPlace: RecurringPlaces.mainPlace(of: photos, calendar: calendar) ?? photos[0].coordinate,
-                                photoCount: members.count, tripIndex: nil, visit: visit)
+            // Its destinations: as far apart as „zwei weit entfernte Ziele“ (E30-69), each counts for the question (E30-73).
+            let places = RecurringPlaces.places(of: photos, calendar: calendar, apart: configuration.farApartMeters)
+            var stay = AwayStay(start: photos.first!.date, end: photos.last!.date, mainPlace: places.first?.center ?? photos[0].coordinate,
+                                photoCount: members.count, tripIndex: nil, visit: visit, otherPlaces: Array(places.dropFirst()))
             if keep[index] {
                 stay.tripIndex = trips.count
                 trips.append(makeTrip(members, home: home, nonGeo: nonGeo, breaks: breaks))

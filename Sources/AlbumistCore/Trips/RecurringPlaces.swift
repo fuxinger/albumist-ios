@@ -142,7 +142,8 @@ public struct RecurringPlaceCandidate: Hashable, Sendable, Codable, Identifiable
     public var stayCount: Int
     public var firstVisit: Date
     public var lastVisit: Date
-    /// The trips to this place; the question is shown on them.
+    /// The trips that mostly were here; the question is shown on them. A trip that was here only for one of its
+    /// destinations counts among the stays but does not ask: on its card „hier“ would be its main place (Z266).
     public var tripIDs: [AlbumistID]
 }
 
@@ -175,7 +176,12 @@ public struct AwayStay: Hashable, Sendable, Codable {
     /// their first part; every other stay has its own index. For the question they are one stay (E30-58, R1 Sollwerte:
     /// one stay in parts is not counted up).
     public var visit: Int
+    /// The stay's other destinations (`RecurringPlaces.places`): for "Bist du hier öfter?" each is a stay of its own
+    /// there, with the same `visit` (Fuchs 16.12.2026, E30-73, Z266: the fourth arrival in Barcelona counts, though it
+    /// is part of the trip „Japan & Spanien“).
+    public var otherPlaces: [StayPlace] = []
 }
+
 
 /// Everything the trip detection found: the trips, every stay away, and the photos at the
 /// places the user is often at.
@@ -271,32 +277,40 @@ public enum RecurringPlaces {
     public static let window: TimeInterval = 365 * 86_400
 
     /// Places with at least `minimumStays` separate stays within a year and at least one trip,
-    /// that the user has not answered for yet. Most visited first.
+    /// that the user has not answered for yet. Most visited first. Every destination of a stay counts as a stay there
+    /// (`AwayStay.otherPlaces`, E30-73).
     public static func candidates(stays: [AwayStay], tripIDs: [AlbumistID], answers: RecurringPlaceAnswers) -> [RecurringPlaceCandidate] {
-        struct Group { var center: GeoCoordinate; var members: [AwayStay] }
+        /// One stay at one place: a stay's main place, or one of its other destinations.
+        struct Visit { var place: GeoCoordinate; var start: Date; var end: Date; var visit: Int; var trip: Int?; var isMain: Bool }
+        struct Group { var center: GeoCoordinate; var members: [Visit] }
+        let visits = stays.flatMap { stay in
+            [Visit(place: stay.mainPlace, start: stay.start, end: stay.end, visit: stay.visit, trip: stay.tripIndex, isMain: true)]
+                + stay.otherPlaces.map { Visit(place: $0.center, start: $0.start, end: $0.end, visit: stay.visit, trip: stay.tripIndex, isMain: false) }
+        }
         var groups: [Group] = []
         // Oldest first and a running center: the same stays always make the same groups.
-        for stay in stays.sorted(by: { ($0.start, $0.end) < ($1.start, $1.end) }) {
-            if let index = groups.indices.min(by: { GeoMath.distance(groups[$0].center, stay.mainPlace) < GeoMath.distance(groups[$1].center, stay.mainPlace) }),
-               GeoMath.distance(groups[index].center, stay.mainPlace) <= RecurringPlaceAnswers.matchRadiusMeters {
-                groups[index].members.append(stay)
-                groups[index].center = GeoMath.centroid(groups[index].members.map(\.mainPlace)) ?? groups[index].center
+        for visit in visits.sorted(by: { ($0.start, $0.end) < ($1.start, $1.end) }) {
+            if let index = groups.indices.min(by: { GeoMath.distance(groups[$0].center, visit.place) < GeoMath.distance(groups[$1].center, visit.place) }),
+               GeoMath.distance(groups[index].center, visit.place) <= RecurringPlaceAnswers.matchRadiusMeters {
+                groups[index].members.append(visit)
+                groups[index].center = GeoMath.centroid(groups[index].members.map(\.place)) ?? groups[index].center
             } else {
-                groups.append(Group(center: stay.mainPlace, members: [stay]))
+                groups.append(Group(center: visit.place, members: [visit]))
             }
         }
         let result = groups.compactMap { group -> RecurringPlaceCandidate? in
-            let trips = group.members.compactMap(\.tripIndex).map { tripIDs[$0] }
             // The parts of one trip the user split are one stay: a holiday in three parts is no three arrivals.
             let arrivals = Dictionary(grouping: group.members, by: \.visit).values.map { $0.map(\.start).min()! }
-            guard !trips.isEmpty, answers.answer(near: group.center) == nil, isRecurring(arrivals) else { return nil }
+            guard group.members.contains(where: { $0.trip != nil }), answers.answer(near: group.center) == nil, isRecurring(arrivals) else {
+                return nil
+            }
             return RecurringPlaceCandidate(
                 id: .stable("recurring-place", String(format: "%.3f,%.3f", group.center.latitude, group.center.longitude)),
                 center: group.center,
                 stayCount: arrivals.count,
                 firstVisit: group.members.map(\.start).min()!,
                 lastVisit: group.members.map(\.end).max()!,
-                tripIDs: trips
+                tripIDs: group.members.filter(\.isMain).compactMap(\.trip).map { tripIDs[$0] }
             )
         }
         return result.sorted { ($0.stayCount, $1.firstVisit) > ($1.stayCount, $0.firstVisit) }
@@ -312,32 +326,6 @@ public enum RecurringPlaces {
             if hi - lo + 1 >= minimumStays { return true }
         }
         return false
-    }
-
-    /// Where a stay mostly was: one point per day (`GeoMath.dayPoint`: where most of the day's
-    /// photos were), then the centre of the day points that have the most other days within
-    /// `radius`. A day trip from the holiday flat does not move the place; a road trip gets its
-    /// longest stop.
-    public static func mainPlace(of photos: [(date: Date, coordinate: GeoCoordinate)], calendar: Calendar,
-                                 radius: Double = RecurringPlaceAnswers.matchRadiusMeters) -> GeoCoordinate? {
-        guard !photos.isEmpty else { return nil }
-        var perDay: [Date: [(date: Date, coordinate: GeoCoordinate)]] = [:]
-        for photo in photos { perDay[calendar.startOfDay(for: photo.date), default: []].append(photo) }
-        // The day's point as in the home detection (`GeoMath.dayPoint`): a sample over the whole
-        // day in time order, not its first 15 photos (review 18.11.2026, G1-02).
-        let points = perDay.keys.sorted().map { day -> GeoCoordinate in
-            let inTimeOrder = perDay[day]!.sorted {
-                ($0.date, $0.coordinate.latitude, $0.coordinate.longitude) < ($1.date, $1.coordinate.latitude, $1.coordinate.longitude)
-            }.map(\.coordinate)
-            return GeoMath.dayPoint(inTimeOrder) ?? inTimeOrder[0]
-        }
-        // Long journeys have a few hundred days at most: the square is cheap.
-        var best: [GeoCoordinate] = []
-        for point in points {
-            let near = points.filter { GeoMath.distance($0, point) <= radius }
-            if near.count > best.count { best = near }
-        }
-        return GeoMath.centroid(best) ?? points[0]
     }
 }
 

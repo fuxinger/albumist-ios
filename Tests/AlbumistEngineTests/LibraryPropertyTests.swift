@@ -234,7 +234,11 @@ struct LibraryPropertyTests {
         return differences.isEmpty ? nil : "photos until \(day) first, the rest later: " + differences.joined(separator: "; ")
     }
 
-    @Test(arguments: seeds)
+    /// The libraries where two stages once differed (Z273, A137 Linux runs 23 to 25: the cover the app draws by the id), in
+    /// every run besides the seeds (Fable test plan B14).
+    static let stageSeeds = seeds + [690_164, 750_062, 750_275, 760_189, 770_399, 830_285, 860_363, 870_201, 870_361].filter { !seeds.contains($0) }
+
+    @Test(arguments: stageSeeds)
     func twoStagesGiveWhatOneGives(seed: Int) async throws {
         guard let cut = Self.cut(RandomLibraryTests.library(seed: seed), seed: seed) else { return }
         try await Self.expect(seed: seed, "Two stages give what one gives (R-M3)") { try await Self.stagesMatter($0, cut: cut) }

@@ -3,6 +3,7 @@ import SwiftUI
 import Testing
 import UIKit
 import AlbumistCore
+import AlbumistTestSupport
 @testable import Albumist
 
 /// The drafts of points 3 and 10 of the app review A159 (Fuchs 17.12.2026, E30-90) for Fuchs, before anything is built.

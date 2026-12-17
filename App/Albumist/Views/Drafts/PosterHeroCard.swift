@@ -194,3 +194,14 @@ struct PosterHeroCard: View {
         }
     }
 }
+
+extension TravelHeroCard {
+    /// Today's big trip, or draft A's title card behind Fuchs' hidden switch „Entwurf (Test)“ (E30-84), with the same values.
+    @ViewBuilder var drafted: some View {
+        if DesignDraftStore.shared.current == .a {
+            PosterHeroCard(card: self)
+        } else {
+            self
+        }
+    }
+}

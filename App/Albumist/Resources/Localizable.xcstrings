@@ -18131,16 +18131,6 @@
         }
       }
     },
-    "Alle %lld Fotos ansehen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View All %lld Photos"
-          }
-        }
-      }
-    },
     "Tag %lld, %@, %@" : {
       "localizations" : {
         "en" : {

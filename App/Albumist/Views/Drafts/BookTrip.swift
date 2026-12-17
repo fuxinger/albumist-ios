@@ -84,7 +84,9 @@ struct BookTripTop: View {
 }
 
 /// The album's button of a trip's page in the trip's colour: the words of today's filled button ("Album anlegen", "12 Fotos
-/// ergänzen", "Namen eingeben"), what runs while it works, "Album ansehen" once Albumist made it.
+/// ergänzen", "Namen eingeben"), what runs while it works, "Album ansehen" once Albumist made it. Main actor: its button
+/// hands the action to a view.
+@MainActor
 struct BookAlbumButton {
     var word: Text
     var enabled: Bool
@@ -217,7 +219,7 @@ private struct BookDay: View {
                 }
             }
             if layout.offersAll {
-                TripTintedButton(word: Text("Alle \(layout.total) Fotos ansehen"), colors: colors, action: showAll)
+                TripTintedButton(word: Text("Alle \(layout.total) \(layout.total.formatted()) Fotos ansehen"), colors: colors, action: showAll)
                     .accessibilityIdentifier("book.day.all")
             }
         }

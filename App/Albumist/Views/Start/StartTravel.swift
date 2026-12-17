@@ -181,16 +181,6 @@ struct TravelHeroCard: View {
     @State private var wordsHeight: CGFloat = 0
 
     var body: some View {
-        // Draft A „Plakat“ behind Fuchs' hidden switch „Entwurf (Test)“ (E30-84): the film's title card (`PosterHeroCard`).
-        if DesignDraftStore.shared.current == .a {
-            PosterHeroCard(card: self)
-        } else {
-            todayBody
-        }
-    }
-
-    @ViewBuilder
-    private var todayBody: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous)
         let badge = purchases.filmBadge(free, offer: hero.reason.isOffer)
         Group {

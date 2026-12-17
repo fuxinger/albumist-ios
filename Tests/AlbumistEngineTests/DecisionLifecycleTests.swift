@@ -509,6 +509,49 @@ struct DecisionLifecycleTests {
         #expect(try await store.value([AlbumistID: ProposalDecision].self, forKey: AnalysisPipeline.Key.decisions) == named)
     }
 
+    /// Fable review of A160 (M-B3-1): „Album anlegen“ chosen under the old rules for a trip whose own album of the user
+    /// held it with its photos without a place (then only „Ähnliches Album“, A160 F13). After the launch re-match the trip
+    /// is complete in that album, and the new album would be a second album of the trip: the decision goes back to open,
+    /// without the notice of stricter rules. Chosen under these rules, or with a name of the user's, it stays.
+    @Test func aNewAlbumForATripNowCompleteInTheUsersAlbumIsReopenedOnce() async throws {
+        var lib = LibraryBuilder()
+        lib.daily(from: "2025-01-01", to: "2025-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: [("2025-05-10", "2025-05-17")])
+        let located = lib.daily(from: "2025-05-10", to: "2025-05-17", at: Fixture.Places.rome, perDay: 4, hour: 10)
+        let maybe = lib.daily(from: "2025-05-10", to: "2025-05-17", at: nil, perDay: 2, hour: 11)
+        let mine = CollectionSnapshot(id: "own", title: "Rom mit allen", assetIDs: Set(located + maybe))
+        let store = try AlbumistStore(url: nil)
+        let pipeline = AnalysisPipeline(
+            store: store, reader: InMemoryLibraryReader(assets: lib.assets, inventory: CollectionInventory([mine])),
+            analyzer: FakeContentAnalyzer(), geocoder: FakeGeocoder(), map: Self.map,
+            conditions: FakeConditions(pauseAfterChecks: nil), settings: Self.germanWithCountries, calendar: Fixture.calendar,
+            time: ManualTime().source, batchSize: 50)
+        _ = try await pipeline.run()
+        var stored = try #require(try await pipeline.latestProposals())
+        let trip = try #require(stored.proposals.first { $0.kind == .trip && $0.assetIDs == Set(located) })
+        #expect(trip.optionalAssetIDs == Set(maybe))
+        #expect(stored.matches[trip.id]?.status == .alreadyComplete)
+
+        let old: [AlbumistID: ProposalDecision] = [trip.id: .createNew(title: nil, folderPath: nil)]
+        try await store.setValue(old, forKey: AnalysisPipeline.Key.decisions)
+        stored.matcherVersion = AlbumMatcher.completeElsewhereVersion - 1
+        try await store.setValue(stored, forKey: AnalysisPipeline.Key.proposals)
+        #expect(try await pipeline.refreshMatchesIfOutdated().reopened == [trip.id])
+        #expect(try await store.value([AlbumistID: ProposalDecision].self, forKey: AnalysisPipeline.Key.decisions) == [:])
+        #expect((try await store.value(Int.self, forKey: AnalysisPipeline.recheckedSuggestionsKey) ?? 0) == 0)
+
+        // Chosen under these rules: the user's own choice, it stays.
+        try await store.setValue(old, forKey: AnalysisPipeline.Key.decisions)
+        #expect(try await pipeline.refreshMatchesIfOutdated().reopened.isEmpty)
+        #expect(try await store.value([AlbumistID: ProposalDecision].self, forKey: AnalysisPipeline.Key.decisions) == old)
+
+        // A new album the user named: it stays as well.
+        let named: [AlbumistID: ProposalDecision] = [trip.id: .createNew(title: "Rom für Oma", folderPath: nil)]
+        try await store.setValue(named, forKey: AnalysisPipeline.Key.decisions)
+        try await store.setValue(stored, forKey: AnalysisPipeline.Key.proposals)
+        #expect(try await pipeline.refreshMatchesIfOutdated().reopened.isEmpty)
+        #expect(try await store.value([AlbumistID: ProposalDecision].self, forKey: AnalysisPipeline.Key.decisions) == named)
+    }
+
     /// Final check 19.11. (S8): "ergänzen Urlaub in Italien", chosen before the name rule, for an
     /// album that fits the country by its content. After the launch re-match the country's
     /// recommendation is the user's "Italien" (name rule), but "Urlaub in Italien" still fits

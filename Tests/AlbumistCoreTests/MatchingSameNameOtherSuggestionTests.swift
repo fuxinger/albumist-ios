@@ -71,6 +71,28 @@ struct MatchingSameNameOtherSuggestionTests {
         #expect(ProposalDecision.isSafeToAcceptUnseen(other, match: apart))
     }
 
+    /// Fable review of A160 (M-B3-1): „Album anlegen“ chosen for the second under the old rules („Gleicher Name, anderer
+    /// Inhalt“ then) goes back to open now that it is complete in the album of its name, as it would make a second „Ort“;
+    /// also with the name written otherwise or another folder. Not a new album the user named otherwise, not one of a plan
+    /// already started, not while it is still a conflict.
+    @Test func aNewAlbumChosenBeforeForASuggestionNowCompleteGoesBackToOpen() throws {
+        let owner = place("place-a", "Ort", ids("p", 0..<120))
+        let second = place("place-b", "Ort", ids("p", 0..<74))
+        let matches = matcher.match([owner, second], against: CollectionInventory([Self.made]), assignments: [owner.id: "made"])
+        let chosen: [AlbumistID: ProposalDecision] = [second.id: .createNew(title: nil, folderPath: nil)]
+        func reopened(_ decisions: [AlbumistID: ProposalDecision], _ proposals: [AlbumProposal], _ matches: [AlbumistID: MatchResult],
+                      protected: Set<AlbumistID> = []) -> Set<AlbumistID> {
+            ProposalDecision.newAlbumsOfCompleteSuggestions(decisions, proposals: proposals, matches: matches, protected: protected)
+        }
+        #expect(reopened(chosen, [owner, second], matches) == [second.id])
+        #expect(reopened([second.id: .createNew(title: "ORT", folderPath: ["Orte"])], [owner, second], matches) == [second.id])
+        #expect(reopened([second.id: .createNew(title: "Mein Ort", folderPath: nil)], [owner, second], matches).isEmpty)
+        #expect(reopened(chosen, [owner, second], matches, protected: [second.id]).isEmpty)
+        let partial = place("place-b", "Ort", ids("p", 70..<120).union(ids("q", 0..<24)))
+        let conflict = matcher.match([owner, partial], against: CollectionInventory([Self.made]), assignments: [owner.id: "made"])
+        #expect(reopened(chosen, [owner, partial], conflict).isEmpty)
+    }
+
     /// An album of the user's own that holds the suggestion exactly stays its album; the album of the name gets nothing.
     @Test func theUsersOwnCompleteAlbumComesFirst() throws {
         let owner = place("place-a", "Ort", ids("p", 0..<120))

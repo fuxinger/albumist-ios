@@ -160,6 +160,12 @@ public struct AlbumMatcher: Sendable {
     /// (`ProposalDecision.sameNameConflicts`); never a choice the user made under these rules.
     public static let sameNameWhateverItHoldsVersion = 5
 
+    /// The version since which a trip is complete in an album with its maybe photos (A160 F13) and a suggestion in the
+    /// album of its name that another one owns or in an album that holds it whole (A160 F16, Fable M2). A new album
+    /// chosen under older rules for a suggestion now complete is reopened once
+    /// (`ProposalDecision.newAlbumsOfCompleteSuggestions`); never a choice the user made under these rules.
+    public static let completeElsewhereVersion = 7
+
     /// Matches all proposals in one pass using an inverted membership index.
     /// - Parameters:
     ///   - overrides: albums the user marked as "passt nicht" for a suggestion are never offered

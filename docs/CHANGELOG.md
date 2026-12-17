@@ -627,7 +627,9 @@
   Name, anderer Inhalt“ bei 74 von 74 gemeinsamen Fotos, und „Album anlegen“ hätte ein zweites Album dieses Namens gemacht.
   Ein Vorschlag, dessen Fotos zum Teil schon in einem Album seines Namens liegen, wird nie ungesehen ausgewählt
   („Empfohlene auswählen“, Startpaket): Kamen neue Fotos für beide Vorschläge dazu, bevor das Album ergänzt war, entstand
-  so ein zweites Album des Namens (Fable-Prüfung).
+  so ein zweites Album des Namens (Fable-Prüfung). Ein noch nicht ausgeführtes „Album anlegen“ von vor diesem Update für
+  einen Vorschlag, der jetzt schon vollständig in einem Album liegt, ist wieder offen; mit eigenem Namen des Nutzers bleibt
+  es (Fable-Prüfung).
 - 16.12. Mehrere Reisen zum selben fernen Ort kurz hintereinander bleiben Reisen (Z255, Z231): Lagen zwei Reisen
   dorthin weniger als drei Wochen auseinander, mit Tagen zu Hause dazwischen, galten sie als ein langer Aufenthalt
   dort. Mit den Tagen zu Hause darin war das kein Aufenthalt in der Ferne, für eine kurze Reise war er zu lang, und

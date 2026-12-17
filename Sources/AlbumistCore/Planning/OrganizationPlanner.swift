@@ -451,6 +451,24 @@ extension ProposalDecision {
         return result
     }
 
+    /// After matching again under the rules of `AlbumMatcher.completeElsewhereVersion` (A160 F13 and F16, Fable review
+    /// M-B3-1): accepted, not yet applied „Album anlegen“ for a suggestion that is now complete in an album. It would make
+    /// the second album of the same photos that these rules prevent: a trip whose album was only „Ähnliches Album“
+    /// because of its maybe photos, or „Gleicher Name, anderer Inhalt“ with every photo in the album of the name. They go
+    /// back to open, so the user decides again with what the suggestion now says. Not a new album the user gave another
+    /// name; `protected` as in `uncertainExtensions`.
+    public static func newAlbumsOfCompleteSuggestions(_ decisions: [AlbumistID: ProposalDecision], proposals: [AlbumProposal],
+                                                      matches: [AlbumistID: MatchResult],
+                                                      protected: Set<AlbumistID> = []) -> Set<AlbumistID> {
+        var result = Set<AlbumistID>()
+        for proposal in proposals where !protected.contains(proposal.id) {
+            guard case .createNew(let title, _)? = decisions[proposal.id], let match = matches[proposal.id],
+                  match.status == .alreadyComplete, match.best?.isEditable == true else { continue }
+            if title.map({ AlbumTitle.normalized($0) == AlbumTitle.normalized(proposal.title) }) ?? true { result.insert(proposal.id) }
+        }
+        return result
+    }
+
     /// The user's album a decision keeps, extends, renames or moves.
     public var existingAlbum: CollectionID? {
         switch self {

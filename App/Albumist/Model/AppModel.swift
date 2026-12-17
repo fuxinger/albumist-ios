@@ -2823,15 +2823,6 @@ final class AppModel {
         return recurringPlaces.answer(near: question.center) == nil ? question : nil
     }
 
-    /// The open question about the place the suggestion mostly was at („hier“), like `recurringPlaceQuestion(for:)`;
-    /// nil while the card asks about another destination of the trip (Z266).
-    func recurringPlaceQuestionHere(for proposal: AlbumProposal) -> RecurringPlaceCandidate? {
-        guard isTripLike(proposal), let report = recurringPlaceReport else { return nil }
-        let facts = factsByID
-        guard let question = report.questionHere(for: proposal, tripOf: { facts[$0]?.tripID }) else { return nil }
-        return recurringPlaces.answer(near: question.center) == nil ? question : nil
-    }
-
     /// How the question on this suggestion names its place: nil for „hier“, the place the trip mostly was at; else the
     /// town of another of its destinations („Bist du öfter in Barcelona?“ on „Japan & Spanien“, Z266); "" (no card) while
     /// the name is worked out, and for a place without a town's name, left out as on the start page.

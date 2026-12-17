@@ -3,9 +3,10 @@ import Testing
 
 /// A159 T1 (Fuchs 17.12.2026, E30-90, Punkte 4 und 17): die Sollwerte zu Reisen, Ländern, Städten und Reisetagen halten
 /// ihre eigene Referenz. Regel und Referenz schrieben zwei frische Agenten, die die App nicht bauen und keinen zählenden Code
-/// gelesen haben (E30-51; Regel mit Belegen, offenen Fragen F1–F10 und Fällen: `sortly-review/a159-sollwerte/t1/REGEL.md`,
-/// Lesarten: `NOTIZEN.md`). Kein Tor für die App: Die Tests des Baus vergleichen die App mit `TravelReference`; jede
-/// Abweichung wird ein Befund mit Test.
+/// gelesen haben (E30-51; Regel mit Belegen, Fragen F1–F11 und Fällen: `sortly-review/a159-sollwerte/t1/REGEL.md`, der
+/// Umstieg „zwischen zwei Flügen“ in `P4-R5-NEU.md`, Lesarten: `NOTIZEN.md`). Fuchs nahm die Empfehlungen an (E30-92).
+/// Kein Tor für die App: Die Tests des Baus vergleichen die App mit `TravelReference`; jede Abweichung wird ein Befund
+/// mit Test.
 @Suite("A159 T1: Sollwerte zu Reisen, Ländern und Reisetagen")
 struct TravelReferenceTests {
     static let names = TravelReference.faelle.map(\.name)
@@ -20,7 +21,7 @@ struct TravelReferenceTests {
     }
 
     /// Je Fall: Wo die Tabelle für dieselbe Eingabe je Antwort andere Werte nennt, ist der Wert über alle Antworten
-    /// „ungemessen“. Rechnet alle 10.368 Antworten je Fall (12 s im Container), darum nur auf Wunsch:
+    /// „ungemessen“. Rechnet alle 5.188 Antworten je Fall (rund 20 s im Container), darum nur auf Wunsch:
     /// `ALBUMIST_REFERENCE_ALL_ANSWERS=1 swift test --filter TravelReferenceTests`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["ALBUMIST_REFERENCE_ALL_ANSWERS"] != nil), arguments: names)
     func aValueThatDependsOnAnAnswerIsUnmeasured(_ name: String) throws {

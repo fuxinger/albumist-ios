@@ -87,6 +87,7 @@ extension TravelReference {
         for (id, laender) in kern.filmLaender { werte["\(id).filmLaender"] = laender.joined(separator: ",") }
         for (id, text) in kern.filmEnde { werte["\(id).filmEnde"] = text }
         for (id, land) in kern.ordnerLand { werte["\(id).ordner"] = land }
+        for (schluessel, text) in kern.aufenthalte { werte[schluessel] = text }
         for schluessel in kern.ungemessen { werte[schluessel] = ungemessen }
         return werte
     }
@@ -121,6 +122,12 @@ extension TravelReference {
     /// Das jetzige Zuhause: das ohne Ende, sonst das mit dem spätesten Beginn (Datenseite, P4-R4).
     static func jetzigesZuhause(_ liste: [Zuhause]) -> Zuhause? {
         liste.filter { $0.bis == nil }.max { $0.von < $1.von } ?? liste.max { $0.von < $1.von }
+    }
+
+    /// Das Zuhause, dessen Zeitraum das Ortsdatum enthält (das erste der Liste); ohne Ortsdatum keins.
+    static func geltendesZuhause(_ liste: [Zuhause], am datum: Ortsdatum?) -> Zuhause? {
+        guard let datum else { return nil }
+        return liste.first { $0.von <= datum && ($0.bis.map { datum <= $0 } ?? true) }
     }
 
     static func frueher(_ links: Foto, _ rechts: Foto) -> Bool {

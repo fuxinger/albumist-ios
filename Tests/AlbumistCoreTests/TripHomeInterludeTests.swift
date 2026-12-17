@@ -172,20 +172,22 @@ struct TripHomeInterludeTests {
     // MARK: Z296: where midnight falls does not decide (A148 F2)
 
     /// A stay at home between two stays in Rome: the photos at home, the first photo in Rome again
-    /// and the day from which Rome has four a day until 23 May; one trip or two.
+    /// and the day from which Rome has four a day until 23 May; one trip or two. `hour`: Rome has
+    /// four photos a day from then on until 15 May (10:00 to 11:51; from 8, the last at 09:51).
     struct StayAtHome {
         let home: [String]
         let back: String
         let then: String
         let trips: Int
+        var hour = 10
     }
 
-    /// Rome from 12 to 15 May (last photo 11:51), `stay` and Rome again, every photo of the library
-    /// `hours` later; the trips that touch the photos in Rome and what they should be.
+    /// Rome from 12 to 15 May, `stay` and Rome again, every photo of the library `hours` later; the
+    /// trips that touch the photos in Rome and what they should be.
     func romeTwice(_ stay: StayAtHome, hours: Int) -> (found: [Set<AssetID>], expected: [Set<AssetID>]) {
         var lib = LibraryBuilder()
         _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: [("2026-05-12", "2026-05-23")])
-        let first = lib.daily(from: "2026-05-12", to: "2026-05-15", at: Fixture.Places.rome, perDay: 4, hour: 10)
+        let first = lib.daily(from: "2026-05-12", to: "2026-05-15", at: Fixture.Places.rome, perDay: 4, hour: stay.hour)
         for time in stay.home { _ = lib.photo(at: Fixture.date(time), Fixture.Places.munichHome) }
         let second = [lib.photo(at: Fixture.date(stay.back), Fixture.Places.rome)]
             + lib.daily(from: stay.then, to: "2026-05-23", at: Fixture.Places.rome, perDay: 4, hour: 10)
@@ -200,14 +202,20 @@ struct TripHomeInterludeTests {
     /// The test thread's trip pairs (K7, seeds 12 and 20, Z296): the same photos some hours later give the same trips.
     /// Days of the clock decided before: a single photo at home 23.5 hours before Rome again made two trips at most hours
     /// and one where the next photo came at 23:45 (the photo at home then on its day); photos at home in the evening and
-    /// the next morning made two trips or one by the hour. Now a day between the trip's photos decides: four days and
-    /// more at home are two trips at every hour; flying home in the evening and back the next morning (22 hours between
-    /// the photos in Rome) is one trip at every hour, also with photos at home in the evening and in the morning.
+    /// the next morning made two trips or one by the hour. Now the time the user can have been at home decides: four
+    /// days and more are two trips at every hour; flying home in the evening and back the next morning is one trip at
+    /// every hour, also with photos at home in the evening and in the morning. Photos from home on the afternoon of the
+    /// trip's last photo stay one trip with Rome again a little more than a day later (Fable review of Z296, S1: C1 the
+    /// photos of the second review with Rome until 09:51 and again at 10:00, C2 Rome again at noon, C3 one photo).
     @Test func whereMidnightFallsDoesNotDecideAStayAtHome() {
         let stays = [
             StayAtHome(home: ["2026-05-19 10:15"], back: "2026-05-20 09:45", then: "2026-05-21", trips: 2),
             StayAtHome(home: ["2026-05-15 13:20", "2026-05-15 21:00"], back: "2026-05-16 10:00", then: "2026-05-17", trips: 1),
             StayAtHome(home: ["2026-05-15 20:00", "2026-05-16 08:00"], back: "2026-05-16 10:00", then: "2026-05-17", trips: 1),
+            StayAtHome(home: ["2026-05-15 13:20", "2026-05-15 14:00", "2026-05-15 18:00", "2026-05-15 21:00"], back: "2026-05-16 10:00",
+                       then: "2026-05-17", trips: 1, hour: 8),
+            StayAtHome(home: ["2026-05-15 13:20", "2026-05-15 21:00"], back: "2026-05-16 12:00", then: "2026-05-17", trips: 1),
+            StayAtHome(home: ["2026-05-15 18:00"], back: "2026-05-16 12:30", then: "2026-05-17", trips: 1),
         ]
         for stay in stays {
             for hours in 0..<24 {
@@ -215,6 +223,25 @@ struct TripHomeInterludeTests {
                 #expect(found == expected, "home at \(stay.home), Rome again \(stay.back), \(hours) hours later: \(found.map(\.count))")
             }
         }
+    }
+
+    /// The day at home counts from coming home to leaving again, each way as fast as it goes (Fable review of Z296, S1
+    /// and C4): Rome 1 h 17 min from home, New York 7 h 43 min, a photo at home 12 hours after the trip's last one. The
+    /// trip ends only where the user can have stayed at home 24 hours; 25 hours between two photos in New York leave
+    /// fewer than 10 at home.
+    @Test func aDayAtHomeCountsTheWayThereAndBack() {
+        let last = Fixture.date("2026-05-15 15:00")
+        let home = [(date: last.addingTimeInterval(12 * 3_600), coordinate: Fixture.Places.munichHome)]
+        for place in [Fixture.Places.rome, Self.newYork] {
+            let way = TripDetector.minimumTravelTime(meters: GeoMath.distance(place, Fixture.Places.munichHome))
+            for (minutes, ends) in [(-5, false), (5, true)] {
+                let next = last.addingTimeInterval(TripDetector.dayAtHome + 2 * way + TimeInterval(minutes * 60))
+                #expect(detector.cameHome(after: last, from: place, photos: home, before: next, at: place, resuming: true) == ends,
+                        "\(place), \(minutes) minutes off the day at home")
+            }
+        }
+        let next = last.addingTimeInterval(25 * 3_600)
+        #expect(!detector.cameHome(after: last, from: Self.newYork, photos: home, before: next, at: Self.newYork, resuming: true))
     }
 
     @Test func theFastestWayHome() {

@@ -1261,7 +1261,7 @@ final class AlbumistFlowUITests: XCTestCase {
                     shot("17-add-to-album"); audit("add to album")
                     tap(button("Schließen"), "close add")
                 }
-                tap(button("Fertig"), "end selection")
+                tap(button("Abbrechen"), "end selection")
             }
             ignoreAndUndo()
         }

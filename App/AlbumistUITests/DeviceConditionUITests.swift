@@ -835,9 +835,9 @@ final class DeviceConditionUITests: XCTestCase {
             _ = UITestWait.holds(timeout: 5) { libraryPhotos.firstMatch.exists }
         }
         guard tap(app.buttons["Auswählen"], "select photos for \(title)") else { return false }
-        // Selecting: "Auswählen" turns into "Fertig" and the tab bar goes. The photos are the
+        // Selecting: "Auswählen" turns into "Abbrechen" and the tab bar goes. The photos are the
         // ones counted below.
-        _ = UITestWait.holds(timeout: 5) { app.buttons["Fertig"].exists && libraryPhotos.count >= 2 }
+        _ = UITestWait.holds(timeout: 5) { app.buttons["Abbrechen"].exists && libraryPhotos.count >= 2 }
         guard libraryPhotos.count >= 2 else {
             print("UI_STEP_MISSING two photos for \(title)")
             XCTFail("The library shows fewer than two photos")

@@ -39,11 +39,16 @@ struct WorldExportTests {
     }
 
     /// One case of the manifest. Several cases may read the same fixture (with and without a confirmed home).
+    /// `bursts`: the fixture's bursts as Photos tells them (`fixtures/<bursts>.json`, `a141-burst-observations/1`, see
+    /// `Bursts`); without it no photo belongs to a burst. `bursts_sha256` is the harness's hash of that file, written back
+    /// into the observation.
     struct Row: Decodable {
         var `case`: String
         var fixture: String
         var fixtureSha256: String
         var confirmedHome: Location?
+        var bursts: String?
+        var burstsSha256: String?
 
         var name: String { `case` }
     }
@@ -123,7 +128,12 @@ struct WorldExportTests {
         for (index, row) in manifest.cases.enumerated() where index % Self.shards.count == shard {
             let data = try Data(contentsOf: root.appendingPathComponent("fixtures/\(row.fixture).json"))
             do {
-                var observed = try await Self.observe(try Self.decode(Library.self, data), home: row.confirmedHome, clock: clock)
+                let library = try Self.decode(Library.self, data)
+                let bursts = try row.bursts.map { name in
+                    try Self.bursts(Data(contentsOf: root.appendingPathComponent("fixtures/\(name).json")), row: row, library: library)
+                } ?? [:]
+                guard (row.bursts == nil) == (row.burstsSha256 == nil) else { throw WorldError.unsupported("bursts without their hash") }
+                var observed = try await Self.observe(library, home: row.confirmedHome, bursts: bursts, clock: clock)
                 observed.dataClass = dataClass
                 let file = out.appendingPathComponent("\(row.name).json")
                 try observed.json(row: row, commit: commit).write(to: file, options: .withoutOverwriting)
@@ -135,9 +145,10 @@ struct WorldExportTests {
     }
 
     /// One full analysis in a fresh store, as the app runs it the first time, and what it left.
-    static func observe(_ library: Library, home: Location?, clock: Date = Self.defaultClock) async throws -> Observed {
+    static func observe(_ library: Library, home: Location?, bursts: [String: String] = [:],
+                        clock: Date = Self.defaultClock) async throws -> Observed {
         guard library.schema == "a137-library/1" else { throw WorldError.unsupported("library \(library.schema)") }
-        let assets = try assets(library)
+        let assets = try assets(library, bursts: bursts)
         let settings = try settings(library.settings)
         let store = try AlbumistStore(url: nil)
         for override in overrides(library) { try await store.addOverride(override) }

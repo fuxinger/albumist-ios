@@ -40,6 +40,7 @@ extension WorldExportTests {
                 "run": run(), "home": homeJSON(), "core_trips": coreTrips(), "home_ids": ids(facts.filter(\.atHome).map(\.id)),
                 "proposals": proposals.map(proposal), "lookups": lookups.map(lookup), "local_days": localDays(),
                 "all_ids": ids(inventory), "questions": questionsJSON(), "evaluation_clock": Self.instant(clock),
+                "bursts_sha256": row.burstsSha256 ?? NSNull(),
             ]
             return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         }

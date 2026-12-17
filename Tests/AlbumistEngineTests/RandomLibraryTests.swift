@@ -165,7 +165,14 @@ struct RandomLibraryTests {
 
     @Test(arguments: seeds)
     func everyRuleHoldsForARandomLibrary(seed: Int) async throws {
-        let library = Self.library(seed: seed)
+        try await everyRuleHolds(Self.library(seed: seed))
+    }
+
+    /// The seven rules for one library; also for the shapes of G8 (`RandomLibraryTests+Shapes`), where rule 3 is left
+    /// out when the app cannot know home without the user's answer (`findsEveryTrip`). Returns the suggestions of the
+    /// first analysis.
+    @discardableResult
+    func everyRuleHolds(_ library: Library, findsEveryTrip: Bool = true) async throws -> ProposalSnapshot {
         let note = Comment(rawValue: library.description)
         let all = Set(library.assets.map(\.id))
         let initial = CollectionInventory(library.albums)
@@ -209,7 +216,7 @@ struct RandomLibraryTests {
                     && starts.filter { $0 >= first && $0.timeIntervalSince(first) <= year }.count >= 3
             }
         }
-        for trip in library.trips where trip.photos.count >= minimum {
+        for trip in library.trips where findsEveryTrip && trip.photos.count >= minimum {
             let photos = Set(trip.photos)
             let holders = tripProposals.map(\.assetIDs) + (isRoutineVisit(trip) ? routineAlbums : [])
             let best = holders.map { $0.intersection(photos).count }.max() ?? 0
@@ -252,5 +259,6 @@ struct RandomLibraryTests {
         let restored = try await photoLibrary.currentInventory()
         #expect(Set(restored.albums.map(\.id)) == Set(initial.albums.map(\.id)), note)
         for album in initial.albums { #expect(restored[album.id] == album, note) }
+        return snapshot
     }
 }

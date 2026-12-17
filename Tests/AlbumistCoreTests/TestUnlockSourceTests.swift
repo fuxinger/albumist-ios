@@ -22,10 +22,12 @@ struct TestUnlockSourceTests {
         let store = try Self.code("App/Albumist/Model/TestUnlockStore.swift")
         #expect(store.contains("static let key = \"purchases.testUnlock\""))
         let made = Self.squeezed(try #require(AppSource.body(of: "private init()", in: store)))
-        #expect(made == "{ifUITestSupport.isRunning||Purchases.hostsUnitTests{unlocked=falsekeeps=false}else{"
-                + "unlocked=UserDefaults.standard.object(forKey:Self.key)as?Bool??truekeeps=true}}", "\(made)")
+        // The value goes through a local: the Mac refuses to read an observed property before `shown` is set.
+        #expect(made == "{letvalue:BoolifUITestSupport.isRunning||Purchases.hostsUnitTests{value=falsekeeps=false}else{"
+                + "value=UserDefaults.standard.object(forKey:Self.key)as?Bool??truekeeps=true}unlocked=valueshown=value}", "\(made)")
         let isOn = Self.squeezed(try #require(AppSource.body(of: "var isOn: Bool", in: store)))
-        #expect(isOn == "{get{unlocked}set{guardnewValue!=unlockedelse{return}unlocked=newValueguardkeepselse{return}"
+        #expect(isOn == "{get{unlocked}set{guardnewValue!=unlockedelse{return}unlocked=newValueifnewValue{shown=true}"
+                + "guardkeepselse{return}"
                 + "UserDefaults.standard.set(newValue,forKey:Self.key)}}", "\(isOn)")
         // Only the switch is kept.
         #expect(store.components(separatedBy: "forKey:").count == 3)
@@ -59,7 +61,8 @@ struct TestUnlockSourceTests {
     }
 
     /// Where Fuchs finds it: the settings' section „Kauf (Test)“ below „Reisefilm (Test)“ (`FilmSwitchSection` places it),
-    /// shown while the switch is on or after the version row opened the hidden sections; no other text speaks of it.
+    /// shown from the moment the switch is on until the app ends (Fable 17.12.2026, K1) or after the version row opened the
+    /// hidden sections; no other text speaks of it.
     @Test func itShowsOnlyInItsSection() throws {
         let settings = Self.squeezed(try Self.code("App/Albumist/Views/SettingsView.swift"))
         #expect(settings.contains("FilmSwitchSection()"))
@@ -68,7 +71,7 @@ struct TestUnlockSourceTests {
         #expect(hidden.hasSuffix("}}TestUnlockSection()}"), "\(hidden)")
         let section = try Self.code("App/Albumist/Views/TestUnlockSection.swift")
         let body = Self.squeezed(try #require(AppSource.body(of: "var body: some View", in: section)))
-        #expect(body.hasPrefix("{@Bindablevarstore=storeiffilm.revealed||store.isOn{Section{"
+        #expect(body.hasPrefix("{@Bindablevarstore=storeiffilm.revealed||store.shown{Section{"
                                + "Toggle(\"Vollversion(Test)\",isOn:$store.isOn)"), "\(body)")
         for file in AppSource.swiftFiles(under: "App/Albumist") where !file.hasSuffix("/TestUnlockSection.swift") {
             let source = try Self.code(file)

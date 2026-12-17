@@ -87,7 +87,9 @@ struct QuickCreateSafeguardTests {
                 // The function the call is in, up to the call.
                 let function = try #require(before.range(of: "func ", options: .backwards), "\(path): a call outside a function")
                 let upToCall = before[function.lowerBound...]
-                guard let asks = upToCall.range(of: "guard quickCreateAtOnce", options: .backwards) else {
+                // The page asks through `createsAtOnce`, whose first word is the stack's (checked below).
+                guard let asks = upToCall.range(of: "guard quickCreateAtOnce", options: .backwards)
+                    ?? upToCall.range(of: "guard createsAtOnce(", options: .backwards) else {
                     Issue.record("\(path): createNow without asking whether the banner shows on this stack")
                     continue
                 }
@@ -97,6 +99,8 @@ struct QuickCreateSafeguardTests {
             }
         }
         #expect(calls == 3, "the start page, the list and the suggestion's page")
+        let page = try Self.body("private func createsAtOnce(", in: Self.list)
+        #expect(page.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("{\n        quickCreateAtOnce && "), "\(page)")
     }
 
     // MARK: Findings 4 and 9: a card under "Nicht jetzt"
@@ -190,17 +194,19 @@ struct QuickCreateSafeguardTests {
         #expect(lifted.lowerBound < shown.lowerBound, "lifted after the banner shows: \"Widerrufen\" can run ahead of it")
     }
 
-    /// The banner keeps the memory: a newer banner ends the older ones', a banner that goes by
-    /// itself ends its own, and a completed "Widerrufen" sets the suggestion aside again.
+    /// The banner keeps the memory: a newer banner ends the older ones', a banner the next tap
+    /// takes away (A159 point 20, `UndoNote`) ends its own, and a completed "Rückgängig" sets the
+    /// suggestion aside again, only when its own undo ran (Fable review of A159 D1, K6: a plan
+    /// taken back in the history meanwhile left the choice made since overwritten).
     @Test func widerrufenSetsItAsideAgain() throws {
         let shown = try Self.body("private func showQuickCreateBanner(", in: Self.model)
         #expect(shown.contains("setAside.bannerShown(for: banner.proposalID)"))
-        let expiry = try Self.body("private func expireQuickCreateBanner(", in: Self.model)
-        #expect(expiry.contains("setAside.bannerGone(for:"))
+        let gone = try Self.body("func quickCreateBannerGone(", in: Self.model)
+        #expect(gone.contains("setAside.bannerGone(for:"))
         let undo = try Self.body("func undoQuickCreate(", in: Self.model)
         let completed = try Self.between("if undonePlans.contains(banner.plan.id)", "} else {", in: undo)
-        #expect(completed.contains("if let setAside = state.setAside.undone(banner.proposalID)"))
-        #expect(completed.contains("setDecision(.reject, for: setAside)"))
+        #expect(completed.contains("let setAside = state.setAside.undone(banner.proposalID)"))
+        #expect(completed.contains("if undoRan, let setAside { setDecision(.reject, for: setAside) }"))
     }
 
     /// The list keeps such a card in "Nicht jetzt" while its album is made and while its banner

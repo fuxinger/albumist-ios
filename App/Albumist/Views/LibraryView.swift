@@ -318,21 +318,16 @@ struct LibraryView: View {
 // MARK: Selection and an empty area
 
 extension LibraryView {
-    /// The actions for the selected photos, in the system bottom bar: add to an album on the
-    /// left, how many are selected in the middle, ignore on the right, like the selection in
-    /// Photos. Each button keeps its name for VoiceOver and the large content viewer.
+    /// The actions for the selected photos, each with its word (A159 point 15), in the system
+    /// bottom bar: in "Unsortiert" "Zu Album" leads and "Ignorieren" follows, in "Ignoriert" the
+    /// way back leads, because that is what the area is for. How many are selected stands at the
+    /// top, opposite "Abbrechen": between the two buttons it left no room for "Nicht mehr
+    /// ignorieren", which went into the system's "…" menu (UI run 50128151629), and was cut short
+    /// itself beside "Ignorieren". Should a small iPhone still lack the room, the system moves the
+    /// trailing button into "…", never the area's own one.
     @ToolbarContentBuilder
     private var selectionActions: some ToolbarContent {
-        ToolbarItem(placement: .bottomBar) {
-            Button {
-                addingToAlbum = Array(selection)
-            } label: {
-                Label("Zu Album hinzufügen", systemImage: "rectangle.stack.badge.plus")
-            }
-            .disabled(selection.isEmpty)
-        }
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) {
+        ToolbarItem(placement: .topBarLeading) {
             // The bar keeps its height, so the count stays on one line and stops growing at the
             // first accessibility size; the large content viewer shows it in full.
             Text("\(selection.count.formatted()) ausgewählt")
@@ -343,26 +338,50 @@ extension LibraryView {
                 .accessibilityShowsLargeContentViewer()
         }
         .sharedBackgroundVisibility(.hidden)
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) {
-            // Not red: nothing is deleted, and it can be taken back. In "Ignoriert" the way back
-            // instead of ignoring again (design review D4).
-            Button {
-                if bucket == .ignored { model.unignore(Array(selection)) } else { model.ignore(Array(selection)) }
-                withAnimation {
-                    selection = []
-                    selecting = false
-                }
-            } label: {
-                if bucket == .ignored {
-                    Label("Nicht mehr ignorieren", systemImage: "eye")
-                } else {
-                    Label("Ignorieren", systemImage: "eye.slash")
-                }
-            }
-            .disabled(selection.isEmpty)
-            .accessibilityIdentifier(bucket == .ignored ? "selection.unignore" : "selection.ignore")
+        if bucket == .ignored {
+            ToolbarItem(placement: .bottomBar) { ignoreButton }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) { addButton }
         }
+        if bucket != .ignored {
+            ToolbarItem(placement: .bottomBar) { addButton }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) { ignoreButton }
+        }
+    }
+
+    /// "Zu Album hinzufügen" for the selected photos.
+    private var addButton: some View {
+        Button {
+            addingToAlbum = Array(selection)
+        } label: {
+            // Short enough for the small iPhone beside "Nicht mehr ignorieren"; VoiceOver hears it whole.
+            Text("Zu Album")
+        }
+        .disabled(selection.isEmpty)
+        .accessibilityLabel(Text("Zu Album hinzufügen"))
+        .accessibilityShowsLargeContentViewer { Text("Zu Album hinzufügen") }
+    }
+
+    /// Not red: nothing is deleted, and it can be taken back. In "Ignoriert" the way back
+    /// instead of ignoring again (design review D4).
+    private var ignoreButton: some View {
+        Button {
+            if bucket == .ignored { model.unignore(Array(selection)) } else { model.ignore(Array(selection)) }
+            withAnimation {
+                selection = []
+                selecting = false
+            }
+        } label: {
+            // Words, not only symbols (A159 point 15): what the bar does, read at a glance.
+            if bucket == .ignored {
+                Text("Nicht mehr ignorieren")
+            } else {
+                Text("Ignorieren")
+            }
+        }
+        .disabled(selection.isEmpty)
+        .accessibilityIdentifier(bucket == .ignored ? "selection.unignore" : "selection.ignore")
     }
 
     private func select(_ b: InboxBucket) {
@@ -398,9 +417,9 @@ extension LibraryView {
     }
 }
 
-/// Right after "Ignorieren": "12 Fotos ignoriert" with "Widerrufen" (design review D4), like
-/// the undo note Mail shows after moving a message. It goes away by itself after a few
-/// seconds (later with VoiceOver), and the photos can still be brought back from "Ignoriert".
+/// Right after "Ignorieren": "12 Fotos ignoriert" with "Rückgängig" (design review D4), like
+/// the undo note Mail shows after moving a message. It stays until the next tap elsewhere (A159
+/// point 20, `UndoNote`), and the photos can still be brought back from "Ignoriert".
 struct IgnoreUndoBar: View {
     @Environment(AppModel.self) private var model
 
@@ -410,23 +429,21 @@ struct IgnoreUndoBar: View {
                 Label {
                     Text("\(undo.assets.count) \(undo.assets.count.formatted()) Fotos ignoriert")
                 } icon: {
-                    Image(systemName: "eye.slash")
+                    Image(systemName: IgnoreSymbol.name)
                 }
                 .font(.subheadline.weight(.medium))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // The 44 pt tap area on the label, where the button takes the tap.
-                Button { model.unignore(undo.assets) } label: {
-                    Text("Widerrufen").minimumHitTarget()
-                }
-                .font(.subheadline.weight(.semibold))
-                .accessibilityIdentifier("ignore.undo")
+                UndoNoteButton { model.unignore(undo.assets) }
+                    .accessibilityIdentifier("ignore.undo")
             }
             .padding(.horizontal, Theme.Spacing.l)
             .padding(.vertical, Theme.Spacing.xs)
             .floatingPanel(cornerRadius: 22)
             .padding(.horizontal, Theme.Spacing.l)
             .padding(.bottom, Theme.Spacing.s)
+            .undoNoteFrame()
             .accessibilityElement(children: .contain)
+            .endsTheNotesOnEscape(model)
             .motionAwareTransition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
@@ -502,7 +519,7 @@ struct AssetDetailView: View {
                             model.unignore([facts.id])
                             dismiss()
                         } label: {
-                            Label("Nicht mehr ignorieren", systemImage: "eye")
+                            Label("Nicht mehr ignorieren", systemImage: "arrow.uturn.backward")
                         }
                         .accessibilityIdentifier("detail.unignore")
                     } else {
@@ -510,7 +527,7 @@ struct AssetDetailView: View {
                             model.ignore([facts.id])
                             dismiss()
                         } label: {
-                            Label("Ignorieren", systemImage: "eye.slash")
+                            Label("Ignorieren", systemImage: IgnoreSymbol.name)
                         }
                         .accessibilityIdentifier("detail.ignore")
                     }
@@ -635,10 +652,19 @@ struct AddToAlbumSheet: View {
                             .focused($naming)
                             .submitLabel(.done)
                             .onSubmit { Task { await prepare(target: nil) } }
-                        // "…": the preview opens first (design W1, Punkt 2).
-                        Button("Anlegen …") { Task { await prepare(target: nil) } }
-                            .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
-                            .accessibilityIdentifier("addToAlbum.create")
+                        // "Ansehen" with its arrow: the preview opens first, as on every button that shows one before
+                        // anything is made (A159 point 20; before "Anlegen …", design W1 point 2).
+                        Button { Task { await prepare(target: nil) } } label: {
+                            HStack(spacing: Theme.Spacing.xs) {
+                                Text("Ansehen")
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityLabel(Text("Vorschau des neuen Albums ansehen"))
+                        .accessibilityIdentifier("addToAlbum.create")
                     }
                 } header: {
                     Text("Neues Album")

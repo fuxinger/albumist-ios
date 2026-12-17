@@ -237,7 +237,7 @@ struct PlanReviewView: View {
 
     /// The preview opened while a run was on and has made no plan yet; the run's end makes it
     /// (`makePlanIfNeeded`). Review B of design wave 1, finding 3: opened while a quick create
-    /// or its "Widerrufen" still ran, it stayed on "Nichts zu tun".
+    /// or its "Rückgängig" still ran, it stayed on "Nichts zu tun".
     private var needsFirstPlan: Bool {
         didLoad && !freshness.wasMade && dropped == nil
     }

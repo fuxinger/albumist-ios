@@ -1188,9 +1188,9 @@ final class DeviceConditionUITests: XCTestCase {
         }
     }
 
-    /// C9: an album Albumist made is removed through Albumist ("…" in the album, "Rückgängig
-    /// machen": design 5C, the main way since 17.11.; the settings' "Alben von Albumist" is
-    /// gone), and that removal is undone: the album is back.
+    /// C9: an album Albumist made is removed through Albumist ("Rückgängig" in the album: design
+    /// 5C, the main way since 17.11., in sight since A159 point 7; the settings' "Alben von
+    /// Albumist" is gone), and that removal is undone: the album is back.
     func test08_RemoveManagedAlbumAndUndo() {
         continueAfterFailure = true
         let title = "Testalbum Wiederhergestellt" // no sweep-skip word in it (see test07)
@@ -1207,8 +1207,7 @@ final class DeviceConditionUITests: XCTestCase {
         }
         shot("14-managed-albums")
         guard UITestScreens.Cards.open(tile, in: app, "open the managed album"),
-              tap(UITestScreens.Albums.more(app), "the album's more actions"),
-              tap(UITestScreens.Albums.undo(app), "undo the album"),
+              tap(UITestScreens.Albums.undo(app), "Rückgängig in the album"),
               confirm("Album entfernen", "remove managed album") else { return }
         guard app.navigationBars["Vorschau"].waitUntilExists(timeout: 20), tap(app.buttons["plan.apply"], "apply removal", timeout: 30) else {
             print("UI_STEP_MISSING removal plan")

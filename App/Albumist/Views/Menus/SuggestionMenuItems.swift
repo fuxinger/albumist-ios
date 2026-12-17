@@ -126,13 +126,13 @@ struct SuggestionMenuItems: View {
         .accessibilityIdentifier("suggestionMenu.notATrip")
     }
 
-    /// Takes only the suggestion away, as its "Nicht jetzt" does (no question: it can be made
-    /// from "Nicht jetzt" any time).
+    /// Takes only the suggestion away, as its "Nicht jetzt" does (no question: its note has "Rückgängig", and it can be
+    /// made from "Nicht jetzt" any time). The clock, as everywhere "Nicht jetzt" stands (A159 point 15).
     private var notNowItem: some View {
         Button {
             setAside()
         } label: {
-            Label("Nicht jetzt", systemImage: "xmark.circle")
+            Label("Nicht jetzt", systemImage: "clock")
         }
         .accessibilityIdentifier("suggestionMenu.notNow")
     }
@@ -151,7 +151,8 @@ struct SuggestionMenuItems: View {
     /// cannot be posted, so the words are written twice, and a test holds them together.
     private func setAside() {
         guard let current = model.currentSuggestion(proposal) else { return }
-        model.setDecision(.reject, for: current)
+        // With its note and "Rückgängig" (A159 point 15); VoiceOver hears these words instead of the note's.
+        model.notNow(current, says: false)
         var spoken = AttributedString(String(localized: "Nicht jetzt: „\(card.title)“"))
         spoken.accessibilitySpeechAnnouncementPriority = .high
         AccessibilityNotification.Announcement(spoken).post()

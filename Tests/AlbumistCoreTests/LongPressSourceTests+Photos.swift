@@ -238,12 +238,14 @@ extension LongPressSourceTests {
 
     /// Each photo item goes the place's way: "Ansehen" as the tap opens it, "Zu Album
     /// hinzufügen …" the sheet that leads to the preview, ignoring as everywhere (with
-    /// "Widerrufen" on the screen), taking a photo out of a suggestion asked first.
+    /// "Rückgängig" on the screen), taking a photo out of a suggestion at once, not red, with the
+    /// note that puts it back (A159 point 7).
     @Test func thePhotosMenuGoesTheWaysThatExist() throws {
         let items = try Self.code(Self.photoMenu)
         #expect(items.contains("model.ignore([id])") && items.contains("model.unignore([id])"))
         #expect(items.contains("Label(\"Zu Album hinzufügen …\""))
-        #expect(items.contains("Button(role: .destructive) { perform(.removeFromSuggestion) }"))
+        #expect(items.contains("Button { perform(.removeFromSuggestion) }"))
+        #expect(!items.contains("role: .destructive"), "red like deleting, though nothing is deleted")
         for bypass in ["removeFromProposal(", "manualPlan(", "execute(", "ShareLink", "Teilen"] {
             #expect(!items.contains(bypass), "\(bypass) in the photo's menu")
         }
@@ -261,31 +263,24 @@ extension LongPressSourceTests {
                     || perform.contains("case .addToAlbum: addingToAlbum = [photo]"), "\(place.path): \(perform)")
             #expect(type.components(separatedBy: place.tap).count - 1 >= 2, "\(place.path): the tap opens it the same way")
             #expect(type.contains("AddToAlbumSheet(assets: addingToAlbum ?? [])"), "\(place.path)")
-            #expect(type.contains("IgnoreUndoBar()"), "\(place.path): „Widerrufen“ after „Ignorieren“")
+            #expect(type.contains("IgnoreUndoBar()"), "\(place.path): „Rückgängig“ after „Ignorieren“")
         }
-        // A suggestion's photo: asked first, on the suggestion's scroll view beside the question
-        // for several (not from the middle of all its days; review C of design wave 2, M1), then
-        // taken out as "Auswählen" takes several out.
+        // A suggestion's photo: out at once, not asked, as "Auswählen" takes several out, with the
+        // note that puts it back (A159 point 7; before, a red question and no way back).
         let photos = try Self.body(["struct ProposalPhotosView"], in: Self.suggestions)
-        #expect(!photos.contains(".confirmationDialog("), "asked from the middle of all its days")
-        #expect(photos.contains("case .removeFromSuggestion: askToRemove(id)"))
+        #expect(!photos.contains(".confirmationDialog("))
+        #expect(photos.contains("case .removeFromSuggestion: takeOut(id)"))
         #expect(photos.contains("case .view: open(id)"))
         let detail = Self.squeezed(try Self.body(["struct ProposalDetailView", "var body: some View"], in: Self.suggestions))
-        #expect(detail.contains("}askToRemove:{idinremovingPhoto=id}"), "\(detail)")
-        let several = try #require(detail.range(of: ".confirmationDialog(\"FotosausdiesemVorschlagentfernen?\""))
-        let one = try #require(detail.range(of: ".photoRemovalQuestion($removingPhoto){idinguardisCurrentelse{return}"
-                                                + "Task{awaitmodel.removeFromProposal([id],proposal:proposal)}}"), "\(detail)")
-        #expect(several.lowerBound < one.lowerBound)
-        let question = try Self.code(Self.photoQuestion)
-        #expect(question.contains(".confirmationDialog(\"Foto aus diesem Vorschlag entfernen?\""))
-        #expect(question.contains("Button(\"Entfernen\", role: .destructive) { remove(id) }"))
-        #expect(question.contains("Text(\"Es kommt nicht in dieses Album. In deiner Mediathek und in anderen Vorschlägen bleibt es.\")"))
+        #expect(detail.contains("}takeOut:{idinguardisCurrentelse{return}Task{awaitmodel.takeOut([id],of:proposal)}}"), "\(detail)")
+        #expect(!detail.contains(".confirmationDialog(\"FotosausdiesemVorschlagentfernen?\""), "\(detail)")
+        #expect(!detail.contains("photoRemovalQuestion") && !detail.contains("removeFromProposal("), "without its note: \(detail)")
     }
 
     /// A suggestion that went while its page is open (made from its card, split, merged, made
     /// anew) still shows its photos as it was opened, but none can be taken out of it any more:
     /// its photos' long press offers nothing, "Auswählen" and "N aus Vorschlag entfernen" wait
-    /// as the page's other buttons do, and both questions take nothing out once answered, as
+    /// as the page's other buttons do, and both ways take nothing out of one that went, as
     /// the override would be kept for a suggestion no one has (review C2 of design wave 2, N4).
     @Test func nothingIsTakenOutOfASuggestionThatWent() throws {
         let photos = try Self.body(["struct ProposalPhotosView"], in: Self.suggestions)
@@ -297,15 +292,15 @@ extension LongPressSourceTests {
         let detail = Self.squeezed(try Self.body(["struct ProposalDetailView", "var body: some View"], in: Self.suggestions))
         #expect(detail.contains("ProposalPhotosView(days:days,selecting:selecting,selected:$selected,hidden:photosHidden,"
                                 + "disabled:busy,isCurrent:isCurrent)"), "\(detail)")
-        // Both questions: for the photos ticked with "Auswählen", and for one photo's long press.
-        let several = try #require(detail.range(of: "Button(\"Entfernen\",role:.destructive){"), "\(detail)")
-        #expect(detail[several.upperBound...].hasPrefix("guardisCurrentelse{return}letchosen=selected"), "\(detail)")
+        // Both ways: the photos ticked with "Auswählen" (`takeOutSelected`), and one photo's long press.
+        let several = Self.squeezed(try Self.body(["struct ProposalDetailView", "private func takeOutSelected("], in: Self.suggestions))
         // The selection ends as the photos leave the page, before the suggestion is matched
         // again: the selection's bar stayed over 5 s while that ran (UI run 45567033486).
-        #expect(detail[several.upperBound...].hasPrefix("guardisCurrentelse{return}letchosen=selected"
-                                                        + "withAnimation(.snappy){selected=[]selecting=false}"
-                                                        + "Task{awaitmodel.removeFromProposal(chosen,proposal:proposal)}}"), "\(detail)")
-        let one = try #require(detail.range(of: ".photoRemovalQuestion($removingPhoto){idin"), "\(detail)")
+        #expect(several == "{guardisCurrentelse{return}letchosen=selected"
+                + "withAnimation(.snappy){selected=[]selecting=false}"
+                + "Task{awaitmodel.takeOut(chosen,of:proposal)}}", "\(several)")
+        #expect(detail.contains("Button{takeOutSelected()}label:{"), "\(detail)")
+        let one = try #require(detail.range(of: "}takeOut:{idin"), "\(detail)")
         #expect(detail[one.upperBound...].hasPrefix("guardisCurrentelse{return}Task{"), "\(detail)")
         // Their buttons wait, as "Nicht jetzt" and the main button do (only "Fertig" stays).
         #expect(detail.contains(".disabled(!selecting&&(busy||!isCurrent||days.isEmpty||photosHidden))"), "\(detail)")

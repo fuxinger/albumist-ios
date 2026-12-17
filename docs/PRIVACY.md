@@ -7,7 +7,7 @@ Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendie
 geschieht, wählt der Nutzer beim ersten Start, und es ist in den Einstellungen änderbar (siehe „Externe Dienste“).
 
 Albumist liest die Mediathek, um Alben vorzuschlagen, und schreibt erst, wenn der Nutzer es antippt:
-Ein neues Album legt „Anlegen“ auf einem Vorschlag sofort an, mit „Widerrufen“ gleich danach
+Ein neues Album legt „Anlegen“ auf einem Vorschlag sofort an, mit „Rückgängig“ gleich danach
 (Entscheidung 7B); alles andere, auch jede Änderung an einem eigenen Album, zeigt vorher eine
 Vorschau, die der Nutzer bestätigt. Es legt Alben und Ordner in Fotos an, benennt und verschiebt sie,
 fügt Fotos zu Alben hinzu oder nimmt sie aus Alben heraus; „Rückgängig machen“ entfernt die Alben wieder, die

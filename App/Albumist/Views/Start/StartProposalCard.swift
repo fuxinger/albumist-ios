@@ -107,7 +107,7 @@ struct StartProposalCard: View {
     @ViewBuilder
     private var button: some View {
         if made {
-            // Made from this card in this visit (7B): it keeps its place; "Widerrufen" is on
+            // Made from this card in this visit (7B): it keeps its place; "Rückgängig" is on
             // the banner. A button that cannot be tapped, so VoiceOver says what happened
             // („Kyoto, Oktober 2024“ angelegt, dimmed) where the word was.
             Button {} label: { StartMadeLabel() }

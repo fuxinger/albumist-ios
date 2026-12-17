@@ -15,15 +15,16 @@ extension UITestScreens {
             app.buttons["library.filter.\(area)"]
         }
 
-        /// "Anlegen …" next to "Name des neuen Albums" in the sheet "Zu Album hinzufügen"
-        /// (`addToAlbum.create`; the "…" since wave 1: the preview opens first). By its name
-        /// too, for a build without the identifier.
+        /// "Ansehen" with its arrow next to "Name des neuen Albums" in the sheet "Zu Album hinzufügen"
+        /// (`addToAlbum.create`; the preview opens first, A159 point 20, before "Anlegen …"). By its
+        /// VoiceOver name too, for a build without the identifier.
         static func createAlbum(_ app: XCUIApplication) -> XCUIElement {
-            app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "addToAlbum.create", "Anlegen …")).firstMatch
+            app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "addToAlbum.create",
+                                             "Vorschau des neuen Albums ansehen")).firstMatch
         }
 
         /// A plan of one new album with the tab's first two photos, made as a user makes one by
-        /// hand: "Auswählen", two photos, "Zu Album hinzufügen", its name `title`, "Anlegen …".
+        /// hand: "Auswählen", two photos, "Zu Album hinzufügen", its name `title`, "Ansehen".
         /// The caller has the tab open; where it has no photos left (everything sorted), the
         /// uncertain ones. True once the preview ("Vorschau") shows; else false with a
         /// `UI_STEP_MISSING` line for the step that did not come, which the caller judges.
@@ -270,7 +271,7 @@ extension UITestScreens {
 
         /// A plan of one new album with one photo of the first album on the shelf, made as a user
         /// makes one: the photo's long press, "Zu Album hinzufügen …", its name `title`,
-        /// "Anlegen …" (creating the album and adding the photo: two changes in Photos). For when
+        /// "Ansehen" (creating the album and adding the photo: two changes in Photos). For when
         /// "Unsortiert" and "Unsicher" have nothing left: since the wave-1 tab has no "Alle", the
         /// photos of albums are the only ones left after the full flow sorted the demo library
         /// (UI run 46063808963, flow-full: flow test5 after test1, 1b and 4 found 0 to pick).
@@ -309,16 +310,13 @@ extension UITestScreens {
             return preview
         }
 
-        /// "…" in an album of Albumist's with something to undo (`album.more`); by its name where
+        /// "Rückgängig" in the bar of an album of Albumist's with something to undo (`album.undo`,
+        /// for VoiceOver "Album rückgängig machen"; A159 point 7), or "Rückgängig machen" in the
+        /// long press on its tile, whose second line may be part of its name. By its name where
         /// the bar does not pass the identifier on.
-        static func more(_ app: XCUIApplication) -> XCUIElement {
-            app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "album.more", "Weitere Aktionen")).firstMatch
-        }
-
-        /// "Rückgängig machen" in that menu or in the long press on the tile (`album.undo`); its
-        /// second line may be part of its name.
         static func undo(_ app: XCUIApplication) -> XCUIElement {
-            app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", "album.undo", "Rückgängig machen")).firstMatch
+            app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@ OR label == %@",
+                                             "album.undo", "Rückgängig machen", "Album rückgängig machen")).firstMatch
         }
     }
 }

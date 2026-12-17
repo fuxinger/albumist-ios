@@ -48,9 +48,10 @@ def catalog_texts():
 
 
 def pattern(name):
-    """A quoted name as a pattern: "…" or "N" for a number placeholder, any whitespace for a line break."""
+    """A quoted name as a pattern: "…" or "N" for a number placeholder, any whitespace for a line break. A placeholder
+    may name its argument ("%2$@": the grouped number of a plural, CatalogWordingTests.largeCountsAreGrouped)."""
     parts = [re.escape(part) for part in re.split(r"\s*(?:…|\bN\b)\s*", " ".join(name.split()))]
-    return re.compile(r"^" + r"\s*%(?:lld|d|@)\s*".join(parts) + r"$" if len(parts) > 1 else r"^" + parts[0] + r"$")
+    return re.compile(r"^" + r"\s*%(?:\d+\$)?(?:lld|d|@)\s*".join(parts) + r"$" if len(parts) > 1 else r"^" + parts[0] + r"$")
 
 
 def quoted_names(text):
@@ -68,6 +69,9 @@ class ReviewNotesNamesTests(unittest.TestCase):
     def test_a_number_and_a_line_break_are_read_as_such(self):
         self.assertTrue(pattern("Create … Albums for Free").match("Create %lld Albums for Free"))
         self.assertTrue(pattern("Create N Albums for Free").match("Create %lld Albums for Free"))
+        self.assertTrue(pattern("View N Albums").match("View %2$@ Albums"))
+        self.assertTrue(pattern("… Alben ansehen").match("%2$@ Alben ansehen"))
+        self.assertFalse(pattern("View N Albums").match("View Albums"))
         self.assertTrue(pattern("Mit Beispielfotos\n   ausprobieren").match("Mit Beispielfotos ausprobieren"))
         self.assertFalse(pattern("Alben jetzt anlegen").match("Jetzt anlegen"))
 

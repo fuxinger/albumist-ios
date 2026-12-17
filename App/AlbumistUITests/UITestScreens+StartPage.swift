@@ -77,7 +77,7 @@ extension UITestScreens {
 
         /// The preview of several suggestions, as a new user makes it: "Dein Startpaket" while
         /// the page offers it, else an area's list ("Alle N") with "Auswählen", "Alle auswählen"
-        /// and "N Alben anlegen". True once the preview ("Vorschau") shows; false (with a log
+        /// and "N Alben ansehen". True once the preview ("Vorschau") shows; false (with a log
         /// line) when the page offers neither, which the caller judges.
         @discardableResult
         static func openPlan(_ app: XCUIApplication, _ what: String, timeout: TimeInterval = 30) -> Bool {
@@ -139,12 +139,12 @@ extension UITestScreens {
             return app.buttons["suggestions.selectAll"].waitUntilExists(timeout: 5)
         }
 
-        /// "N Alben anlegen" (`suggestions.createSelected`) while the list ticks.
+        /// "N Alben ansehen" (`suggestions.createSelected`) while the list ticks.
         static func createSelected(_ app: XCUIApplication) -> XCUIElement {
             app.buttons["suggestions.createSelected"]
         }
 
-        /// "Auswählen", "Alle auswählen", "N Alben anlegen": the preview of every suggestion of
+        /// "Auswählen", "Alle auswählen", "N Alben ansehen": the preview of every suggestion of
         /// the list a tick can take. True once the preview ("Vorschau") shows.
         @discardableResult
         static func createAll(_ app: XCUIApplication, _ what: String) -> Bool {
@@ -238,12 +238,12 @@ extension UITestScreens {
 
     @MainActor
     enum QuickCreate {
-        /// "„Name“ angelegt" with "Widerrufen" (`quickCreate.banner`).
+        /// "„Name“ angelegt" with "Rückgängig" (`quickCreate.banner`), until the next tap elsewhere.
         static func banner(_ app: XCUIApplication) -> XCUIElement {
             app.descendants(matching: .any)["quickCreate.banner"]
         }
 
-        /// "Widerrufen" in the banner.
+        /// "Rückgängig" in the banner.
         static func undo(_ app: XCUIApplication) -> XCUIElement {
             app.buttons["quickCreate.undo"]
         }

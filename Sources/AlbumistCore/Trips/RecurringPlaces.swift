@@ -131,6 +131,15 @@ public struct RecurringPlaceAnswers: Hashable, Sendable, Codable {
         }
         return copy
     }
+
+    /// "Rückgängig" right after an answer (A159 point 13): the place exactly as before it, with its earlier answer or none,
+    /// never a "Nein" the user did not give (second review of A159 D1, M2). An answer changed since stays.
+    public func restoring(_ given: PlaceAnswer, to previous: PlaceAnswer?) -> RecurringPlaceAnswers {
+        var copy = self
+        guard let index = copy.places.firstIndex(of: given) else { return copy }
+        if let previous { copy.places[index] = previous } else { copy.places.remove(at: index) }
+        return copy
+    }
 }
 
 /// A place with several separate stays away and no answer yet: the app asks about it once,

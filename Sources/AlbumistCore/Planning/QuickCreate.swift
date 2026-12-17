@@ -1,7 +1,7 @@
 import Foundation
 
 /// "Anlegen" on a suggestion's card makes its album at once, without the preview, and a banner
-/// "„Name“ angelegt · Widerrufen" can take it back (design decision 7B). It is the preview's own
+/// "„Name“ angelegt · Rückgängig" can take it back (design decision 7B). It is the preview's own
 /// plan and run: the planner, the executor with its journal, the free albums, the history and
 /// its undo. These rules say which suggestions and plans may skip the preview, which name the
 /// banner says, how a run ended for the banner, and how long the banner stays.
@@ -70,23 +70,15 @@ public enum QuickCreate {
         guard receipt.albumsCreated == 1 else { return .notCreated }
         return receipt.failedSteps > 0 ? .createdWithGaps(failedSteps: receipt.failedSteps) : .created
     }
-
-    /// How long the banner stays: long enough to read the album's name and reach "Widerrufen"
-    /// (longer than the 6 s of "Fotos ignoriert": a name takes longer to read than a number).
-    /// With VoiceOver or Switch Control, and in a UI test, 20 s, as for "Fotos ignoriert". Later
-    /// the album is taken back from the history like any change.
-    public static func bannerDuration(assistive: Bool) -> Duration {
-        assistive ? .seconds(20) : .seconds(8)
-    }
 }
 
-/// The banner after "Anlegen" (decision 7B): "„Name“ angelegt · Widerrufen". "Widerrufen" takes
+/// The banner after "Anlegen" (decision 7B): "„Name“ angelegt · Rückgängig". "Rückgängig" takes
 /// back exactly `plan`, through the undo of the history.
 public struct QuickCreateBanner: Identifiable, Hashable, Sendable {
     public enum Phase: Hashable, Sendable {
-        /// "„Name“ angelegt" with "Widerrufen".
+        /// "„Name“ angelegt" with "Rückgängig".
         case shown
-        /// "Widerrufen" was tapped: Albumist checks whether taking it back deletes the album
+        /// "Rückgängig" was tapped: Albumist checks whether taking it back deletes the album
         /// (iOS then asks once more, and the banner says so first).
         case checking
         /// Being taken back. `deletesAlbum`: iOS asks once more before the album goes.
@@ -112,14 +104,14 @@ public struct QuickCreateBanner: Identifiable, Hashable, Sendable {
         phase = .shown
     }
 
-    /// "Widerrufen" can be tapped (not while it is being taken back).
+    /// "Rückgängig" can be tapped (not while it is being taken back).
     public var canUndo: Bool { phase == .shown }
 }
 
 /// The suggestions made with "Anlegen" while "Nicht jetzt" had set them aside, as long as their
 /// banner shows (review B of design wave 1, findings 4 and 9). Their pick, and then their album,
 /// would move their card to its area under the finger: the suggestion list keeps it under "Nicht
-/// jetzt" instead, from the tap until the banner ends. A completed "Widerrufen" sets the
+/// jetzt" instead, from the tap until the banner ends. A completed "Rückgängig" sets the
 /// suggestion aside again, as it was before the tap; a banner that goes by itself leaves the
 /// album, and the lifted rejection, as they are. One memory for both, kept by the app with the
 /// banner.
@@ -155,7 +147,7 @@ public struct QuickCreateSetAside: Hashable, Sendable {
         proposals[id] = nil
     }
 
-    /// "Widerrufen" took the album of the suggestion `id` back: the suggestion to set aside
+    /// "Rückgängig" took the album of the suggestion `id` back: the suggestion to set aside
     /// again, nil if "Nicht jetzt" had not set it aside. Once.
     public mutating func undone(_ id: AlbumistID) -> AlbumProposal? {
         proposals.removeValue(forKey: id)

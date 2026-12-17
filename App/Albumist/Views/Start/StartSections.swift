@@ -129,7 +129,7 @@ struct StartSections<Ring: View>: View {
             }
         }
         .onChange(of: page) { _, shown in visit.saw(shown) }
-        // "Widerrufen" on the banner, or the history, took back a plan a card made here: the
+        // "Rückgängig" on the banner, or the history, took back a plan a card made here: the
         // card says "Anlegen" again.
         .onChange(of: model.undonePlans) { _, plans in visit.undone(plans) }
         // The banner "„Name“ angelegt" for a card tapped here says "Angelegt" on it, also when
@@ -288,7 +288,7 @@ struct StartSections<Ring: View>: View {
         guard let proposal = model.currentSuggestion(proposal) else { return }
         switch action {
         case .create:
-            // 7B: made at once, then the banner "„Name“ angelegt · Widerrufen" (`createNow`).
+            // 7B: made at once, then the banner "„Name“ angelegt · Rückgängig" (`createNow`).
             // The card keeps its place from the tap on; while the album is made it shows its
             // work, then "Angelegt", which it keeps until the plan is taken back
             // (`StartVisit.made`). What cannot be made at once opens its page, the purchase

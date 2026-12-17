@@ -148,7 +148,7 @@ struct QuickCreateTests {
         #expect(QuickCreateBanner(plan: none, proposalID: Self.kyoto.id) == nil)
     }
 
-    /// While it is taken back, „Widerrufen“ cannot be tapped again.
+    /// While it is taken back, „Rückgängig“ cannot be tapped again.
     @Test func widerrufenOnlyOnce() throws {
         var banner = try #require(QuickCreateBanner(plan: Self.plan(Self.kyoto, .createNew(title: nil, folderPath: nil)), proposalID: Self.kyoto.id))
         banner.phase = .checking
@@ -157,14 +157,6 @@ struct QuickCreateTests {
         #expect(!banner.canUndo)
         banner.phase = .shown
         #expect(banner.canUndo)
-    }
-
-    /// Long enough to read the name and reach „Widerrufen“, and much longer with VoiceOver.
-    @Test func theBannerStaysLongEnough() {
-        #expect(QuickCreate.bannerDuration(assistive: false) == .seconds(8))
-        #expect(QuickCreate.bannerDuration(assistive: true) == .seconds(20))
-        // Longer than the note after "Ignorieren" (6 s): a name takes longer to read than a number.
-        #expect(QuickCreate.bannerDuration(assistive: false) > .seconds(6))
     }
 
     // MARK: How the run ended
@@ -299,11 +291,11 @@ struct QuickCreateTests {
                 "the banner does not announce the iOS question while the album is taken back")
     }
 
-    /// The banner's button says „Widerrufen“ (the word for the short note right after an action,
-    /// P3-09) and has a fixed identifier for the UI tests.
+    /// The banner's button says „Rückgängig“ like every note and the history (A159 point 7; before
+    /// „Widerrufen“, P3-09) and has a fixed identifier for the UI tests.
     @Test func theBannerHasOneButtonWithAFixedName() throws {
         let view = try Self.code(Self.banner)
-        #expect(view.contains("Text(\"Widerrufen\")"))
+        #expect(view.contains("UndoNoteButton(busy: !banner.canUndo)"))
         #expect(view.contains(".accessibilityIdentifier(\"quickCreate.undo\")"))
         #expect(view.contains(".accessibilityIdentifier(\"quickCreate.banner\")"))
         #expect(AppSource.calls(of: "undoQuickCreate(", in: AppSource.code(view)).count == 1)

@@ -184,6 +184,11 @@
   wo sonst lange Wochenenden mit Tagen zu Hause ohne Foto dazwischen eine einzige Reise würden (Leseart des Bau-Strangs
   nach der Fable-Prüfung, M5, bis Fuchs anders entscheidet). Noch offen (Befund Z294): Bis 72 Stunden trennt ein Foto zu
   Hause nur, wenn das nächste Reisefoto mehr als 10 Stunden danach kommt. Die Reise-Werkstatt korrigiert beides.
+- Fotos ohne Ort einer Reise („Vielleicht passend“) in eigenen Alben (A160 F13, Befund Z297): Sie zählen in einem Album
+  nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
+  (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die
+  Reise schon ganz, legt Albumist dort keine angenommenen Fotos ohne Ort nach, die dem Album fehlen; das geht von Hand in
+  Fotos.
 - Reisen als Alben (A102): Fotos hängt neue Alben hinten an einen Ordner; die neueste Reise steht im
   Ordner ihres Landes also unten, nicht oben (Befunde-Liste S-41, Kandidat für 1.0.1).
 - Urlaube am selben Ort bei wenigen Fotos zu Hause (Befunde Z193, Z207, Z218, Z219, Z223, Z231, Z255; Entscheidung Fuchs

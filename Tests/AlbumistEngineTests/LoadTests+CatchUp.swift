@@ -34,7 +34,9 @@ extension LoadTests {
         for report in timeline[...backAt] {
             print("CATCHUP +\(String(format: "%.2f", report.at.seconds)) s: \(Run.line(report, stop: stop, recheck: true))")
         }
-        #expect(TimingLimit.holds(.seconds(now.seconds), under: .seconds(10), orEqual: true, "longest still while catching up (device)"),
+        // 10 s on the device, at Linux speed: on a slower runner the same room (`machinePace`, BEFUNDE Z287).
+        #expect(TimingLimit.holds(.seconds(now.seconds), under: .seconds(10 * Self.machinePace), orEqual: true,
+                                  "longest still while catching up (device)"),
                 "the card stood still \(String(format: "%.1f", now.seconds)) s at '\(now.line)'")
         // The step it re-reads was named, unless the whole catch-up was shorter than the wait for it.
         let named = timeline[..<backAt].contains { Run.line($0, stop: stop, recheck: true).contains("Vorher noch") }

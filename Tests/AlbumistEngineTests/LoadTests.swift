@@ -185,6 +185,22 @@ struct LoadTests {
         return albums
     }
 
+    /// How many times as long this machine takes for the load tests' work as GitHub's Linux runners, for which the
+    /// wall-clock limits of `stressLibraryTheLineMovesWhileItCatchesUp` and of the early suggestions were set with room
+    /// to spare (BEFUNDE Z287). GitHub's Mac runners took 1.2 to 1.9 times as long in the nightly runs of 9.–17.12.2026
+    /// (median 1.5 for the longest still while catching up, 1.44 for the early suggestions), which left these limits
+    /// 16–45 % room there against nights up to half again as slow: on 17.12. both broke without any change in speed
+    /// (nightly 49946572929; base and head measured alternately on one machine: +0.4 to +1.5 %). Scaled by this, the
+    /// limits keep on a Mac the room they have on Linux. Only for limits set at Linux speed; the app's own promises on a
+    /// simulated clock and pause within a second never use it.
+    static let machinePace: Double = {
+        #if os(macOS)
+        return 1.5
+        #else
+        return 1.0
+        #endif
+    }()
+
     // MARK: The image step's first count (stress run 44116350940)
 
     /// The stress run's library (`UITestLargeLibrary.item`): 25 photos per trip over five days
@@ -278,7 +294,7 @@ struct LoadTests {
         print("LOAD_IMAGE_STEP " + seen.map { "\(ms($0.at - start.at)) ms \($0.progress.completed)\($0.progress.earlyProposals ? " early" : "")" }.joined(separator: " | "))
         let firstCount = try #require(seen.first { $0.progress.completed > start.progress.completed })
         let early = try #require(seen.first { $0.progress.earlyProposals })
-        #expect(TimingLimit.holds(early.at - start.at, under: .seconds(5), "early suggestions after the step began"),
+        #expect(TimingLimit.holds(early.at - start.at, under: .seconds(5 * Self.machinePace), "early suggestions after the step began"),
                 "early suggestions \(ms(early.at - start.at)) ms after the step began")
         #expect(TimingLimit.holds(firstCount.at - start.at, under: .seconds(2), "first count after the step began"),
                 "first count \(ms(firstCount.at - start.at)) ms after the step began")

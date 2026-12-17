@@ -1,0 +1,28 @@
+Command line invocation:
+    /Applications/Xcode_27.2.app/Contents/Developer/usr/bin/xcodebuild test -project Albumist.xcodeproj -scheme Albumist -destination id=E0512A00-C77B-4564-9BF2-EE24E6EBFC23 -enableThreadSanitizer YES -derivedDataPath ../build/tsan-dd -resultBundlePath ../build/tsan-app.xcresult COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
+
+Test Suite 'All tests' started at 2026-12-17 01:10:15.077.
+Test Suite 'AlbumistTests.xctest' started at 2026-12-17 01:10:15.079.
+	 Executed 30 tests, with 30 tests skipped and 0 failures (0 unexpected) in 2.914 (3.349) seconds
+Test Suite 'AlbumistTests.xctest' passed at 2026-12-17 01:10:18.430.
+	 Executed 30 tests, with 30 tests skipped and 0 failures (0 unexpected) in 2.914 (3.350) seconds
+Test Suite 'All tests' passed at 2026-12-17 01:10:18.430.
+	 Executed 30 tests, with 30 tests skipped and 0 failures (0 unexpected) in 2.914 (3.353) seconds
+◇ Test run started.
+✔ Test run with 180 tests in 42 suites passed after 319.953 seconds.
+Resolve Package Graph
+
+2026-12-17 01:15:43.181 xcodebuild[1672:8623] [MT] IDETestOperationsObserverDebug: 664.180 elapsed -- Testing started completed.
+2026-12-17 01:15:43.182 xcodebuild[1672:8623] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-17 01:15:43.182 xcodebuild[1672:8623] [MT] IDETestOperationsObserverDebug: 664.180 sec, +664.180 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/albumist-ios/albumist-ios/build/tsan-app.xcresult
+
+** TEST SUCCEEDED **
+
+Resolve Package Graph
+
+Resolve Package Graph
+
+Testing started

@@ -4,10 +4,11 @@ Used by .github/workflows/sanitize.yml (the Thread Sanitizer run, nightly and be
 
   python3 .github/scripts/sanitizer_report.py [--tests success|failure|...] [--status N] LOG... >> "$GITHUB_STEP_SUMMARY"
 
---tests is the outcome of the test step, --status the exit status of its command (empty: not known, e.g. the step's
-own time limit stopped it). A failed step is red when a test process crashed (CRASH lines: a signal, a fatal error, a
-test that hung), when the watchdog stopped the tests at its deadline (status 124, swift_test_watch.py) or when a test
-run that started never reported its end; failed expectations alone are listed as a warning, because TSan makes the
+--tests is the outcome of the test step, --status the exit status of its command (given but empty: not known, e.g.
+the step's own time limit stopped it). A failed step is red when a test process crashed (CRASH lines: a signal, a fatal
+error, a test that hung), when the watchdog stopped the tests at its deadline (status 124, swift_test_watch.py), when
+the status is given and not that of a test run (0, 1), when a test run that started never reported its end, and when
+xcodebuild never wrote the end of its test action; failed expectations alone are listed as a warning, because TSan makes the
 wall-clock tests several times slower and they run unslowed in CI anyway. A run's end counts only for its own start:
 `swift test` runs one program per test target, one after the other, and on 17.12.2026 (BEFUNDE Z302, nightly
 50073367979) the last of six (the core's 2,439 tests) hung until the deadline while the five before it had ended, and
@@ -120,7 +121,7 @@ def escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-CRASH = re.compile(r"Exited with (?:unexpected )?signal|Fatal error|error: Exited with|TEST_HANG |TEST_DEADLINE |"
+CRASH = re.compile(r"Exited with (?:unexpected )?signal|Fatal error|error: Exited with|TEST_HANG |"
                    r"Test crashed with signal|Restarting after unexpected exit|\bSIGSEGV\b|\bSIGABRT\b|\bSIGILL\b")
 # The start and the end of one test run, per kind: Swift Testing prints both once per test program ("◇ Test run
 # started." … "✘ Test run with 2439 tests in 295 suites failed after 699.8 seconds with 45 issues."), XCTest brackets
@@ -132,7 +133,15 @@ RUNS = (
      re.compile(r"\bTest Suite '(?:All|Selected) tests' (?:passed|failed)\b")),
 )
 EXECUTED = re.compile(r"\bExecuted \d+ tests?\b")
+# xcodebuild (the macOS job) names itself in the log's first lines and ends a whole test action with one of these;
+# a log of it without either line was cut off (the step's time limit, a hang before Swift Testing's run began: second
+# review of Z302, M1).
+XCODEBUILD_TEST = re.compile(r"/xcodebuild test\b")
+XCODEBUILD_END = re.compile(r"^\*\* TEST (?:SUCCEEDED|FAILED) \*\*\s*$", re.MULTILINE)
 WATCHDOG_DEADLINE = "124"
+# The exit statuses of swift test (0 green, 1 a failed test) and of the watchdog (124); any other, or none, means
+# the command did not end as a test run does (the step's own time limit leaves none).
+KNOWN_STATUSES = ("0", "1", WATCHDOG_DEADLINE)
 # A parameterized test ends "✘ Test f(photos:) with 3 test cases failed …": named without its count of cases.
 FAILED_TEST = re.compile(r"(?:✘ Test (?!run with )(.+?)(?: with \d+ test cases?)? (?:recorded an issue|failed)|Test Case '(.+?)' failed)")
 
@@ -167,12 +176,14 @@ def unfinished_runs(logs: dict[str, str]) -> tuple[bool, list[str]]:
                 missing.append(f"{name}: {begun} test run(s) started, {done} reported their end")
         if starts_without_kind and EXECUTED.search(text):
             ended_any = True
+        if XCODEBUILD_TEST.search(text[:4000]) and not XCODEBUILD_END.search(text):
+            missing.append(f"{name}: xcodebuild never reported the end of its tests (no ** TEST SUCCEEDED/FAILED **)")
     return ended_any, missing
 
 
-def arguments(argv: list[str]) -> tuple[str, str, list[str]]:
-    """(--tests, --status, the logs); both options in any order, before the logs."""
-    tests, status = "success", ""
+def arguments(argv: list[str]) -> tuple[str, str | None, list[str]]:
+    """(--tests, --status or None when not given, the logs); both options in any order, before the logs."""
+    tests, status = "success", None
     while len(argv) >= 2 and argv[0] in ("--tests", "--status"):
         if argv[0] == "--tests":
             tests = argv[1]
@@ -202,6 +213,10 @@ def main(argv: list[str]) -> int:
         ended_any, missing = unfinished_runs(logs)
         if status == WATCHDOG_DEADLINE:
             crashes.append("the watchdog stopped the tests at its deadline (exit 124, swift_test_watch.py)")
+        elif status is not None and status not in KNOWN_STATUSES:
+            # Given but empty: the step's own time limit stopped it before it could write the status (second review
+            # of Z302, K2); any other status is no end of a test run either.
+            crashes.append(f"the tests ended with exit status {status or 'unknown'} (a test run ends with 0 or 1)")
         if not ended_any:
             crashes.append("the test run never reported its end (stopped at the step's time limit?)")
         crashes += [f"a test run never reported its end: {line}" for line in missing]

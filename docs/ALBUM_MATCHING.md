@@ -243,7 +243,7 @@ Regeln, wann ein gewähltes Zuhause gilt:
   Auslandsjahres kurz davor oder danach verlängern sie nicht (Runde 3, M1, M3), ein Auslandsjahr
   selbst zählt nicht. Im Zweifel gilt das spätere Datum: Wer zu Hause selten fotografiert und an einem
   anderen Ort in mehr Monaten, etwa an einem Urlaubsort, bekommt das Ende der letzten Zeit dort
-  vorgeschlagen (Befund Z289).
+  vorgeschlagen (Befund Z289; so entschieden von Fuchs am 17.12.2026, E30-89).
   Ein zu spätes Datum ist harmlos, denn davor entscheidet die Erkennung,
   und die Reisen bleiben, wie sie waren; zu früh wäre die Zeit am alten Ort eine Reise. Der Nutzer
   sieht den Monat und kann ihn ändern (E30-77). Noch nicht erfüllt (Befund Z281): Wird der alte

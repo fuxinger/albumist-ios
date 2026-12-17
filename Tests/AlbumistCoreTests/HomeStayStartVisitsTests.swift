@@ -9,7 +9,7 @@ import AlbumistTestSupport
 /// „Stimmt“ made the everyday photos of those years trips); visits to the old town or a third place after a move, and
 /// days at the place of a year abroad just before or after it (M1, M3: a later month, up to the day after the last
 /// visit). The time living elsewhere is now the stretch of calendar months in which the place there has photos in more
-/// months than this one (`HomeStayHistory.residenceEnd`); in doubt the later date (M2, Z289).
+/// months than this one (`HomeStayHistory.residenceEnd`); in doubt the later date (M2, Z289; Fuchs 17.12.2026, E30-89).
 @Suite("Seit wann: visits here and there (Fable round 3)")
 struct HomeStayStartVisitsTests {
     static let munich = Fixture.Places.munichHome
@@ -131,15 +131,17 @@ struct HomeStayStartVisitsTests {
         #expect(r.start(months.assets, Self.munich) == Fixture.date("2015-01-01"))
     }
 
-    // MARK: Known issue Z289: in doubt the later date
+    // MARK: Z289: in doubt the later date (Fuchs 17.12.2026, E30-89)
 
     /// Home photographed every 30 days, nine holidays of eight days a year in Paris, 2019 to 2025: Paris has photos in more
-    /// months than home, so the proposal is after the last holiday (Z289, as on main; on a39ac1c the first move-in).
-    /// Never earlier: too early would make the everyday photos of years elsewhere trips (S1), too late is like no answer,
-    /// and the user sees the month and can change it. „Stimmt“ puts no holiday photo on a trip the analysis does not.
+    /// months than home, so the proposal is after the last holiday (Z289, as on main before E30-77; on a39ac1c the first
+    /// move-in). So decided by Fuchs on 17.12.2026 (E30-89, „Ja, im Zweifel später“): too early would make the everyday
+    /// photos of years elsewhere trips (S1), too late is like no answer, and the user sees the month and can change it.
+    /// „Stimmt“ puts no holiday photo on a trip the analysis does not.
     @Test func manyHolidaysAtOnePlaceAndAPhotoAtHomeEachMonth() throws {
         var lib = LibraryBuilder()
         var holiday: [AssetID] = []
+        var lastHoliday = Date.distantPast
         for year in 2019...2025 {
             let first = Fixture.date("\(year)-01-01")
             let away = Set([10, 50, 90, 130, 170, 210, 250, 290, 330].flatMap { $0..<($0 + 8) })
@@ -147,14 +149,15 @@ struct HomeStayStartVisitsTests {
                 for p in 0..<6 { _ = lib.photo(at: first.addingTimeInterval(Double(d * 86_400 + 10 * 3_600 + p * 600)), Self.munich) }
             }
             for d in away.sorted() {
-                for h in 10..<18 { holiday.append(lib.photo(at: first.addingTimeInterval(Double(d * 86_400 + h * 3_600)), Self.paris)) }
+                for h in 10..<18 {
+                    let at = first.addingTimeInterval(Double(d * 86_400 + h * 3_600))
+                    holiday.append(lib.photo(at: at, Self.paris))
+                    lastHoliday = max(lastHoliday, at)
+                }
             }
         }
         let since = try #require(r.start(lib.assets, Self.munich))
-        withKnownIssue("Z289: a place elsewhere with photos in more months than home makes the proposal later") {
-            #expect(since == Fixture.date("2019-01-01"))
-        }
-        #expect(since > Fixture.date("2019-01-01"))
+        #expect(since > lastHoliday, "in doubt the later date (E30-89): \(since), last holiday \(lastHoliday)")
         #expect(r.onTrips(holiday, r.trips(lib.assets, Self.munich, from: since)) <= r.onTrips(holiday, r.trips(lib.assets, Self.munich)))
     }
 }

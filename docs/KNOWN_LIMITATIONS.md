@@ -292,10 +292,11 @@
   Besuchen hier zu Weihnachten, im April und im August oder jedes Quartal liegt der Vorschlag in 14 und 18 von 40 mehr
   als ein Jahr vor der Rückkehr, und mit „Stimmt“ kommen 69 und 164 von rund 3.400 Alltagsfotos vom anderen Ort
   zusätzlich auf Reisen (vorher 327 und 1.045); mit Fotos an 5 % der Tage in höchstens 1 von 40 mit höchstens 28
-  Fotos, an 10 % in keiner. Im Zweifel gilt das spätere Datum (Befund Z289): Wer zu Hause selten fotografiert und an
-  einem anderen Ort in mehr Monaten, etwa an neun Urlauben im Jahr am selben Ort bei einem Foto zu Hause im Monat,
-  bekommt das Ende der letzten Zeit dort vorgeschlagen, einen späten Monat wie vor E30-77; die Urlaube dort werden
-  erst Reisen, wenn er das Jahr zurückdreht (Test `manyHolidaysAtOnePlaceAndAPhotoAtHomeEachMonth`).
+  Fotos, an 10 % in keiner. Im Zweifel gilt das spätere Datum (Befund Z289, so entschieden von Fuchs am 17.12.2026,
+  E30-89): Wer zu Hause selten fotografiert und an einem anderen Ort in mehr Monaten, etwa an neun Urlauben im Jahr am
+  selben Ort bei einem Foto zu Hause im Monat, bekommt das Ende der letzten Zeit dort vorgeschlagen, einen späten Monat
+  wie vor E30-77; die Urlaube dort werden erst Reisen, wenn er das Jahr zurückdreht (Test
+  `manyHolidaysAtOnePlaceAndAPhotoAtHomeEachMonth`).
 
 ## Reisefilm
 

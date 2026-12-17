@@ -172,6 +172,14 @@
   Hause an einem Reisetag ohne eigene Fotos (auch nur eines, dritte Prüfung) oder vor einem
   solchen Tag (nächstes Reisefoto 36 Stunden später) teilt die Reise. Die Reise-Werkstatt
   (Teilen/Zusammenführen) korrigiert beides.
+- Zwei weit entfernte Reiseziele ohne Foto dazwischen (Fuchs 16.12.2026, E30-69 (2), Befund Z290): Ab 150 km Abstand
+  der beiden Orte bleiben sie eine Reise, solange höchstens drei Kalendertage ohne Foto dazwischen liegen. Der Tag jedes
+  Fotos gilt auf der Uhr seines Ortes, aus der Länge gerechnet (eine Stunde je 15 Grad), ohne Netz und bei jeder Analyse
+  gleich. Die gesetzliche Uhr geht meist vor (Sommerzeit; Spanien und Frankreich auf mitteleuropäischer Zeit): Ein Foto
+  kurz nach Mitternacht zählt dann für den Abend davor. An der Grenze von drei zu vier Tagen entscheidet die Uhrzeit, so
+  will es die Regel (die Regel F2 der Zufallstests hat dort eine Ausnahme). Unter 150 km bleiben 72 Stunden. Noch offen
+  (Befund Z294): Bis 72 Stunden trennt ein Foto zu Hause nur, wenn das nächste Reisefoto mehr als 10 Stunden danach
+  kommt. Die Reise-Werkstatt korrigiert beides.
 - Reisen als Alben (A102): Fotos hängt neue Alben hinten an einen Ordner; die neueste Reise steht im
   Ordner ihres Landes also unten, nicht oben (Befunde-Liste S-41, Kandidat für 1.0.1).
 - Urlaube am selben Ort bei wenigen Fotos zu Hause (Befunde Z193, Z207, Z218, Z219, Z223, Z231, Z255; Entscheidung Fuchs

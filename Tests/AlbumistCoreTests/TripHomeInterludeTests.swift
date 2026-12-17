@@ -206,7 +206,9 @@ struct TripHomeInterludeTests {
     /// days and more are two trips at every hour; flying home in the evening and back the next morning is one trip at
     /// every hour, also with photos at home in the evening and in the morning. Photos from home on the afternoon of the
     /// trip's last photo stay one trip with Rome again a little more than a day later (Fable review of Z296, S1: C1 the
-    /// photos of the second review with Rome until 09:51 and again at 10:00, C2 Rome again at noon, C3 one photo).
+    /// photos of the second review with Rome until 09:51 and again at 10:00, C2 Rome again at noon, C3 one photo). The
+    /// limit stays where a whole day at home was possible (round 2, M1): the photos of the second review with Rome until
+    /// 08:51 and again 26 h 39 min later are two trips, one photo at home with Rome again 26 h 29 min later one.
     @Test func whereMidnightFallsDoesNotDecideAStayAtHome() {
         let stays = [
             StayAtHome(home: ["2026-05-19 10:15"], back: "2026-05-20 09:45", then: "2026-05-21", trips: 2),
@@ -216,6 +218,9 @@ struct TripHomeInterludeTests {
                        then: "2026-05-17", trips: 1, hour: 8),
             StayAtHome(home: ["2026-05-15 13:20", "2026-05-15 21:00"], back: "2026-05-16 12:00", then: "2026-05-17", trips: 1),
             StayAtHome(home: ["2026-05-15 18:00"], back: "2026-05-16 12:30", then: "2026-05-17", trips: 1),
+            StayAtHome(home: ["2026-05-15 13:20", "2026-05-15 14:00", "2026-05-15 18:00", "2026-05-15 21:00"], back: "2026-05-16 11:30",
+                       then: "2026-05-17", trips: 2, hour: 7),
+            StayAtHome(home: ["2026-05-15 13:20"], back: "2026-05-16 14:20", then: "2026-05-17", trips: 1),
         ]
         for stay in stays {
             for hours in 0..<24 {
@@ -242,6 +247,21 @@ struct TripHomeInterludeTests {
         }
         let next = last.addingTimeInterval(25 * 3_600)
         #expect(!detector.cameHome(after: last, from: Self.newYork, photos: home, before: next, at: Self.newYork, resuming: true))
+    }
+
+    /// The 36 hours from the first photo at home still end a trip far away where no whole day at home fits between
+    /// the ways (DECISIONS, second review; Fable review of Z296, round 2, K1): Sydney is 18 h 36 min from home, a photo
+    /// at home 10 minutes after the earliest arrival, Rome-like resuming 55 hours after the trip's last photo ends the
+    /// trip, 54 hours does not.
+    @Test func thirtySixHoursAfterTheFirstPhotoAtHomeEndATripFarAway() {
+        let last = Fixture.date("2026-05-15 15:00"), sydney = Fixture.Places.sydney
+        let way = TripDetector.minimumTravelTime(meters: GeoMath.distance(sydney, Fixture.Places.munichHome))
+        let home = [(date: last.addingTimeInterval(way + 600), coordinate: Fixture.Places.munichHome)]
+        for (hours, ends) in [(54.0, false), (55.0, true)] {
+            let next = last.addingTimeInterval(hours * 3_600)
+            #expect(next.timeIntervalSince(last) - 2 * way < TripDetector.dayAtHome)
+            #expect(detector.cameHome(after: last, from: sydney, photos: home, before: next, at: sydney, resuming: true) == ends, "\(hours) hours")
+        }
     }
 
     @Test func theFastestWayHome() {

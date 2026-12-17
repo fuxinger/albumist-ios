@@ -619,11 +619,14 @@
   konnte: vom Ankommen nach dem letzten Foto am Ort bis zum Aufbruch zum nächsten, je auf dem schnellsten Weg. Ab einem
   ganzen Tag (24 Stunden, darin lag eine Nacht) endet die Reise dort; von Rom nach München liegen dann 26 Stunden
   34 Minuten zwischen den Reisefotos. Die 36 Stunden ab dem ersten Foto zu Hause gelten weiter. Die Beispiele der
-  Prüfungen bleiben: Fotos zu Hause am Nachmittag und Abend mit Rom am nächsten Tag sind eine Reise (auch mit Rom erst
-  mittags, Fable-Prüfung, S1), ein Tag nur zu Hause zwischen zwei Tagen in Rom und ein Wochenende zu Hause sind zwei.
-  Neu ist: Wer abends heimfliegt, dort übernachtet und nach weniger als einem Tag zu Hause wieder am selben Ort
-  fotografiert, bekommt eine Reise, auch mit Fotos am Abend und am Morgen zu Hause (vorher je nach Uhrzeit eine oder
-  zwei).
+  Prüfungen bleiben: Fotos zu Hause am Nachmittag und Abend mit Rom am nächsten Morgen oder Mittag sind eine Reise,
+  solange dazwischen kein ganzer Tag zu Hause möglich war (Fable-Prüfung, S1); ein Tag nur zu Hause zwischen zwei Tagen
+  in Rom und ein Wochenende zu Hause sind zwei. Neu ist: Wer abends heimfliegt, dort übernachtet und nach weniger als
+  einem Tag zu Hause wieder am selben Ort fotografiert, bekommt eine Reise, auch mit Fotos am Abend und am Morgen zu
+  Hause; und Fotos von zu Hause nur am Nachmittag teilen die Reise, sobald ein ganzer Tag zu Hause möglich war (vorher
+  beides je nach Uhrzeit). Zufallstest K7 (Reisepaare), Seeds 1 bis 200: vorher 9-mal F2 und 23-mal F4, jetzt 0 und 27;
+  16 davon sind die offene 10-Stunden-Frage Z294, 11 zweimal derselbe ferne Ort mit weniger als einem Tag zu Hause, wo
+  F4 noch zwei Reisen verlangt.
 - 17.12. Zwei weit entfernte Reiseziele (beide über 300 km von zu Hause und ab 150 km auseinander) ohne Foto von zu Hause
   dazwischen bleiben eine Reise, solange höchstens drei Tage ohne Foto dazwischen liegen (Z290, Fuchs 16.12.2026, E30-69
   (2)). Bisher zählten 72 Stunden vom letzten Foto am einen Ort bis zum ersten am nächsten: Zwei Tage ohne Foto wurden zwei

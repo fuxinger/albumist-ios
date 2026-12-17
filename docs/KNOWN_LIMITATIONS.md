@@ -283,7 +283,13 @@
   Besuch am neuen Ort vor dem Umzug als Beginn vorgeschlagen (in der Testwelt März statt Juli; in Zufallswelten mit
   Fotos an 5 % der Tage 6 von 80). Der Monat steht in der Frage und lässt sich ändern. Ebenfalls offen (Befund Z283,
   Analyse): Besuche von ein paar Tagen am künftigen Wohnort vor dem Umzug sind oft keine Reise, mit und ohne Datum; bei
-  Fotos zu Hause jede Woche oder seltener meist keiner.
+  Fotos zu Hause jede Woche oder seltener meist keiner. Ebenso offen (Befund Z286): Zwei Tage am alten Wohnort zu
+  Beginn einer Reise in den ersten Wochen nach dem Umzug oder mehr als zwei Wochen dort im ersten Jahr danach machen
+  das Ende dieses Besuchs zum Vorschlag, einen späteren Monat; die Reisen bleiben dieselben (Tests
+  `aTripThroughTheOldTownSoonAfterTheMove`, `weeksInTheOldTownWithinAYearOfTheMove`). Jahre an einem anderen Wohnort
+  enden mit der Rückkehr, auch mit ein paar Tagen hier jedes Jahr; in Zufallswelten mit Fotos an nur 3 % der Tage
+  liegt der Vorschlag noch in 1 bis 2 von 40 davor, mit höchstens 5 Fotos vom alten Ort auf Reisen statt rund 100
+  (Fable Runde 2, Q1d).
 
 ## Reisefilm
 

@@ -374,8 +374,11 @@
   Jahre woanders nur selten oder zwischen Ausflügen fotografiert sind (vorher wurden sie mit „Stimmt“ bis zu 100
   Reisen), und Wochen am neuen Ort vor dem Umzug, ein Semester kurz nach den ersten Fotos, Weihnachten zu Hause in
   einem Auslandsjahr, zwei Urlaube kurz hintereinander und ein Urlaub im ersten Jahr nach dem Umzug verschieben den
-  Vorschlag nicht mehr. Noch offen: Wer am alten Ort seltener als alle drei Wochen oder nur an wenigen Tagen
-  fotografiert, bekommt einen Besuch vor dem Umzug vorgeschlagen (Befund Z281).
+  Vorschlag nicht mehr. Nach Fables zweiter Prüfung liegt er außerdem nie vor dem Ende von mehr als einem Jahr an
+  einem anderen Wohnort, auch wenn der Nutzer in diesen Jahren jedes Jahr ein paar Tage zu Hause war (vorher wurden
+  diese Jahre mit „Stimmt“ wieder rund 100 Reisen). Noch offen: Wer am alten Ort seltener als alle drei Wochen oder
+  nur an wenigen Tagen fotografiert, bekommt einen Besuch vor dem Umzug vorgeschlagen (Befund Z281); ein Besuch am
+  alten Wohnort kurz nach dem Umzug macht den Monat später, ohne eine Reise zu ändern (Befund Z286).
 - 16.12. Urlaube bei seltenen Fotos zu Hause (Befunde Z223, Z228): Ein Urlaub ist jetzt auch dann eine Reise, wenn man
   zu Hause so selten oder nur in wenigen Abschnitten fotografiert, dass das Zuhause rund um den Urlaub kein gewohnter
   Ort mehr ist. Es reicht, dass man im Jahr davor und im Jahr danach am meisten am selben anderen Ort war und dort je

@@ -318,24 +318,16 @@ struct LibraryView: View {
 // MARK: Selection and an empty area
 
 extension LibraryView {
-    /// The actions for the selected photos, in the system bottom bar: add to an album on the
-    /// left, how many are selected in the middle, ignore on the right, like the selection in
-    /// Photos. Each button keeps its name for VoiceOver and the large content viewer.
+    /// The actions for the selected photos, each with its word (A159 point 15), in the system
+    /// bottom bar: in "Unsortiert" "Zu Album" leads and "Ignorieren" follows, in "Ignoriert" the
+    /// way back leads, because that is what the area is for. How many are selected stands at the
+    /// top, opposite "Abbrechen": between the two buttons it left no room for "Nicht mehr
+    /// ignorieren", which went into the system's "…" menu (UI run 50128151629), and was cut short
+    /// itself beside "Ignorieren". Should a small iPhone still lack the room, the system moves the
+    /// trailing button into "…", never the area's own one.
     @ToolbarContentBuilder
     private var selectionActions: some ToolbarContent {
-        ToolbarItem(placement: .bottomBar) {
-            Button {
-                addingToAlbum = Array(selection)
-            } label: {
-                // Short enough for the small iPhone beside the count and "Ignorieren"; VoiceOver hears it whole.
-                Text("Zu Album")
-            }
-            .disabled(selection.isEmpty)
-            .accessibilityLabel(Text("Zu Album hinzufügen"))
-            .accessibilityShowsLargeContentViewer { Text("Zu Album hinzufügen") }
-        }
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) {
+        ToolbarItem(placement: .topBarLeading) {
             // The bar keeps its height, so the count stays on one line and stops growing at the
             // first accessibility size; the large content viewer shows it in full.
             Text("\(selection.count.formatted()) ausgewählt")
@@ -346,27 +338,50 @@ extension LibraryView {
                 .accessibilityShowsLargeContentViewer()
         }
         .sharedBackgroundVisibility(.hidden)
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) {
-            // Not red: nothing is deleted, and it can be taken back. In "Ignoriert" the way back
-            // instead of ignoring again (design review D4).
-            Button {
-                if bucket == .ignored { model.unignore(Array(selection)) } else { model.ignore(Array(selection)) }
-                withAnimation {
-                    selection = []
-                    selecting = false
-                }
-            } label: {
-                // Words, not only symbols (A159 point 15): what the bar does, read at a glance.
-                if bucket == .ignored {
-                    Text("Nicht mehr ignorieren")
-                } else {
-                    Text("Ignorieren")
-                }
-            }
-            .disabled(selection.isEmpty)
-            .accessibilityIdentifier(bucket == .ignored ? "selection.unignore" : "selection.ignore")
+        if bucket == .ignored {
+            ToolbarItem(placement: .bottomBar) { ignoreButton }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) { addButton }
         }
+        if bucket != .ignored {
+            ToolbarItem(placement: .bottomBar) { addButton }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) { ignoreButton }
+        }
+    }
+
+    /// "Zu Album hinzufügen" for the selected photos.
+    private var addButton: some View {
+        Button {
+            addingToAlbum = Array(selection)
+        } label: {
+            // Short enough for the small iPhone beside "Nicht mehr ignorieren"; VoiceOver hears it whole.
+            Text("Zu Album")
+        }
+        .disabled(selection.isEmpty)
+        .accessibilityLabel(Text("Zu Album hinzufügen"))
+        .accessibilityShowsLargeContentViewer { Text("Zu Album hinzufügen") }
+    }
+
+    /// Not red: nothing is deleted, and it can be taken back. In "Ignoriert" the way back
+    /// instead of ignoring again (design review D4).
+    private var ignoreButton: some View {
+        Button {
+            if bucket == .ignored { model.unignore(Array(selection)) } else { model.ignore(Array(selection)) }
+            withAnimation {
+                selection = []
+                selecting = false
+            }
+        } label: {
+            // Words, not only symbols (A159 point 15): what the bar does, read at a glance.
+            if bucket == .ignored {
+                Text("Nicht mehr ignorieren")
+            } else {
+                Text("Ignorieren")
+            }
+        }
+        .disabled(selection.isEmpty)
+        .accessibilityIdentifier(bucket == .ignored ? "selection.unignore" : "selection.ignore")
     }
 
     private func select(_ b: InboxBucket) {

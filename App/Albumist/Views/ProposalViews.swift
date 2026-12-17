@@ -153,8 +153,9 @@ struct ProposalListView: View {
                     .accessibilityIdentifier("suggestions.selectAll")
                 }
                 ToolbarItem(placement: .bottomBar) {
-                    // The ticked suggestions that are still there: the one thing to do here, strong and across the bar
-                    // (A159 point 6), "ansehen" with its arrow, because their preview comes first (point 20).
+                    // The ticked suggestions that are still there: the one thing to do here, strong (A159 point 6), "ansehen"
+                    // with its arrow, because their preview comes first (point 20). The system bar keeps it as wide as its
+                    // words, not across the bar (UI run 50128151629), so the full width point 6 asks for is still open.
                     let count = shown.filter { selected.contains($0.id) }.count
                     Button {
                         createTicked(from: shown)

@@ -396,9 +396,11 @@
   entfernen“, das nicht mehr rot ist und nicht mehr fragt; sein „Rückgängig“ holt genau diese Fotos zurück in den
   Vorschlag. Jedes Album von Albumist zeigt oben „Rückgängig“ statt „…“, und der Satz darüber unter den Alben entfällt.
   „Anlegen“ steht nur noch, wo ein Tipp das Album sofort anlegt; wo erst die Vorschau kommt, heißt es „Ansehen“ mit
-  Pfeil („10 Alben ansehen“ in voller Breite unten, „Vorschau ansehen“, „Dein Startpaket“, „Ansehen“ in „Zu Album
+  Pfeil („10 Alben ansehen“ als kräftiger Knopf unten, „Vorschau ansehen“, „Dein Startpaket“, „Ansehen“ in „Zu Album
   hinzufügen“). „Ignorieren“ hat ein eigenes Zeichen statt des durchgestrichenen Auges, und die Auswahl in „Unsortiert“
-  sagt ihre Knöpfe mit Worten. Mit VoiceOver beendet die Escape-Geste die Meldung. Klappt das Speichern beim Entfernen
+  sagt ihre Knöpfe mit Worten; wie viele ausgewählt sind, steht oben gegenüber „Abbrechen“, damit unten beide Knöpfe
+  Platz haben, und in „Ignoriert“ steht „Nicht mehr ignorieren“ vorn. Mit VoiceOver beendet die Escape-Geste die Meldung.
+  Klappt das Speichern beim Entfernen
   oder Zurückholen nicht, sagt die App es, und die Meldung bleibt für einen neuen Versuch. „Rückgängig“ nach „Nicht
   jetzt“ bringt den gespeicherten Stand zurück (was nur eine offene Vorschau ausgewählt hatte, wird dabei keine Wahl);
   muss dafür eine Analyse laufen, während Albumist gerade Alben anlegt, sagt die App „gleich noch einmal“, und die

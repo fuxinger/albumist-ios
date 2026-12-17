@@ -24,14 +24,17 @@ final class TestUnlockStore {
     @ObservationIgnored private let keeps: Bool
 
     private init() {
+        // The value goes through a local first: an observed property can't be read before every stored property is set.
+        let value: Bool
         if UITestSupport.isRunning || Purchases.hostsUnitTests {
-            unlocked = false
+            value = false
             keeps = false
         } else {
-            unlocked = UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true
+            value = UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true
             keeps = true
         }
-        shown = unlocked
+        unlocked = value
+        shown = value
     }
 
     /// The switch „Vollversion (Test)“.

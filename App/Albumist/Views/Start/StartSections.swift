@@ -359,7 +359,7 @@ extension StartSections {
                     }
                 }
             }
-            if offline && !shelf.finding && !offlineNoteHidden {
+            if offline && !shelf.finding && !offlineNoteHidden && PlacesQuestionDraft.shown == nil {
                 StartOfflineNote { offlineNoteHidden = true }
                     .padding(.horizontal, Theme.Spacing.l)
             }

@@ -68,6 +68,8 @@ struct OverviewView: View {
                     // After the first analysis: "Dein Zuhause?", then the places the user keeps coming back
                     // to (A154). Its own view: it reads the facts to name the home.
                     HomeQuestionSlot()
+                    // Draft of A159 point 3 (E30-90): only in the draft's pictures.
+                    PlacesQuestionDraftSlot()
                     if model.recheckedSuggestions > 0 {
                         RecheckedSuggestionsCard(count: model.recheckedSuggestions)
                     }

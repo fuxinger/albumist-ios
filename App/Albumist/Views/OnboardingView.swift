@@ -35,6 +35,16 @@ struct OnboardingView: View {
     init(path: [Step] = []) {
         _path = State(initialValue: path)
     }
+
+    /// Draft of point 3 of the app review A159 (E30-90; `PlacesQuestionDraft`): without the question, on the safe way
+    /// (countries and regions); the question comes with the first trip. Only the draft's pictures pass `true`.
+    init(path: [Step] = [], placesLater: Bool) {
+        _path = State(initialValue: path)
+        self.placesLater = placesLater
+        _placeNames = State(initialValue: placesLater ? false : nil)
+    }
+
+    private var placesLater = false
     /// The iOS question is open (a second tap on "Weiter" does not ask twice).
     @State private var asking = false
     /// The analysis is started (a second tap does not start it twice).
@@ -117,9 +127,11 @@ struct OnboardingView: View {
             // Place names from Apple are chosen here, with no choice made for the user (decision
             // Fuchs 1.12.2026, E30-20, replaces "on by default" of 18.11.): first on the page, so
             // at the largest text the choice is seen before the button that waits for it.
-            PlaceNamesChoice(choice: $placeNames)
-                // Fixed while the choice is stored: the rows show what is saved.
-                .disabled(starting)
+            if !placesLater {
+                PlaceNamesChoice(choice: $placeNames)
+                    // Fixed while the choice is stored: the rows show what is saved.
+                    .disabled(starting)
+            }
             // The promises, one per line with its symbol, as on the welcome (usability review
             // U-08). The words are checked word for word (`PromiseWordingTests`).
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {

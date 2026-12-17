@@ -100,7 +100,8 @@ final class Purchases {
     @ObservationIgnored private var filmsDefaultsWritable = true
     @ObservationIgnored private let filmKeychain: FilmKeychain.Copy?
     /// The test unlock of Fuchs' own builds (E30-86, `TestUnlockStore`), asked by the gates only (`purchaseState`): nil in
-    /// UI runs and unit tests unless a test hands one in. It buys nothing and leaves `isUnlocked` and the free counts alone.
+    /// UI runs and unit tests unless a test hands one in. It buys nothing and leaves `isUnlocked` alone; a finished plan
+    /// still counts its albums (`recordUsage`), as after the purchase, and films take no free film.
     @ObservationIgnored private let testUnlock: (@MainActor () -> Bool)?
     /// This iPhone's mark (`DeviceMark`): nil until it is read, or when it cannot be read (then every slot counts).
     private(set) var device: String?
@@ -351,14 +352,17 @@ final class Purchases {
     /// and in all, whether this iPhone's mark was read, the free albums used, each count with a word when it or one of
     /// its copies is damaged or a copy could not be read (BEFUNDE Z198, Z210, Z212, `StoredCopies.words`), and how each
     /// stored copy looked when it was read (`StoredCopyState`). Numbers and states only: no trip, album or mark. The test
-    /// unlock says so (E30-86).
+    /// unlock (E30-86) adds its words to the real state: it is on from the start in Fuchs' builds, so the line still says
+    /// whether the purchase was read and bought (Fable 17.12.2026, M3).
     var diagnosticLine: String {
-        let state = switch purchaseState {
+        let real = Self.unlockedForUITests ? PurchaseState.unlocked : PurchaseState(isUnlocked: isUnlocked, hasRead: hasReadEntitlements)
+        let state = switch real {
         case .unknown: "not read"
         case .locked: "not bought"
-        case .unlocked: testUnlocked ? "unlocked (test switch on)" : "unlocked"
+        case .unlocked: "unlocked"
         }
-        return "purchase \(state), free films used here \(films.used(on: device)) of \(FreeFilmLedger.limit)\(filmCopies.words()) "
+        let test = testUnlocked ? ", test switch on (gates open)" : ""
+        return "purchase \(state)\(test), free films used here \(films.used(on: device)) of \(FreeFilmLedger.limit)\(filmCopies.words()) "
             + "(slots \(films.slots.count), device mark \(device != nil ? "read" : "none")), "
             + ledger.diagnosticText(limit: Self.freeAlbumLimit, copies: albumCopies)
             + ", stored copies as read: albums \(albumCopies.description); films \(filmCopies.description)"

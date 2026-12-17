@@ -73,7 +73,8 @@ struct LibraryView: View {
         .navigationTitle("Unsortiert")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(selecting ? "Fertig" : "Auswählen") {
+                // "Abbrechen", not "Fertig": it drops the ticks and makes nothing ("Fertig" read as "make them", Fuchs 17.12.2026, A160 F2).
+                Button(selecting ? "Abbrechen" : "Auswählen") {
                     withAnimation {
                         selecting.toggle()
                         selection = []
@@ -455,6 +456,9 @@ struct AssetDetailView: View {
                     if let state = model.states[facts.id] {
                         LabeledContent("Status") { Text(statusLabel(state)) }
                     }
+                } footer: {
+                    // Right under "Nicht mitgezählt": why (A160 F11, Fuchs 17.12.2026: „Was soll nicht mitgezählt sein?“).
+                    if let reason = leftOutText { Text(reason) }
                 }
                 Section {
                     if albums.isEmpty {
@@ -479,7 +483,7 @@ struct AssetDetailView: View {
                     } footer: {
                         Text("Tippe auf einen Vorschlag, um ihn anzusehen und auszuwählen.")
                     }
-                } else if let reason = reasonText {
+                } else if leftOut == nil, let reason = reasonText {
                     Section("Warum unsortiert?") {
                         Text(reason).foregroundStyle(.secondary)
                     }
@@ -555,34 +559,45 @@ struct AssetDetailView: View {
         model.states[facts.id].map { model.resolver.overall($0) == .ignored } ?? false
     }
 
+    /// The name the photo's title shows, with the country (A160 F10: the title said the region, this line only the
+    /// country).
     private var placeText: String? {
-        guard let place = facts.place else { return nil }
-        let parts = [place.locality, place.country].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+        PhotoTitle.placeLine(facts.place)
     }
 
     private var albums: [String] {
         facts.albumIDs.compactMap { model.inventory[$0]?.title }.sorted()
     }
 
+    /// Why the ring leaves the photo out (`SortedCountCard.leftOut`), nil for a photo it counts: said under the status,
+    /// and then no "Warum unsortiert?" below, because the status is not "Unsortiert" (A160 F11).
+    private var leftOut: SortedCountCard.LeftOut? {
+        guard let state = model.states[facts.id] else { return nil }
+        let inScope = model.analysisScope.includes(facts, calendar: .albumistDefault)
+        return SortedCountCard.leftOut(model.resolver.ringPart(state, inScope: inScope), settings: model.settings,
+                                       scope: model.analysisScope)
+    }
+
+    /// No main area counts: the overview's words (finding N-01).
+    private var leftOutText: LocalizedStringKey? {
+        switch leftOut {
+        case .noAreaCounts: "Wähle in den Einstellungen unter „Zählt als sortiert“, welche Bereiche zählen."
+        case .notATravelPhoto: "Der Kreis zählt nur Reisefotos. Dieses Foto gehört zu keiner Reise."
+        case .noCountedAreaApplies: "Es passt zu keinem Bereich, der als sortiert zählt."
+        case .otherYear(let year): "Albumist zählt gerade nur Fotos aus \(String(year))."
+        case .otherAlbum: "Albumist zählt gerade nur die Fotos eines Albums."
+        case nil: nil
+        }
+    }
+
+    /// For a photo the ring counts (a left-out one is explained under its status, `leftOutText`).
     private var reasonText: LocalizedStringKey? {
         guard let state = model.states[facts.id] else { return "Die Analyse ist für dieses Foto noch nicht fertig." }
-        // No main area counts: the ring counts no photo ("Nicht mitgezählt" above), as the
-        // overview says (finding N-01). Ignored and excluded photos say so below.
-        if SortedCountCard.photoInfoNamesNoMainArea(state, settings: model.settings) {
-            return "Wähle in den Einstellungen unter „Zählt als sortiert“, welche Bereiche zählen."
-        }
         switch model.resolver.overall(state) {
         case .fullyOrganized: return nil
         case .ignored: return "Du hast dieses Foto ignoriert."
         case .excluded: return "Dieses Foto ist von der Analyse ausgeschlossen, zum Beispiel weil es ausgeblendet ist."
         default:
-            // Outside the chosen year the ring does not count the photo ("Nicht mitgezählt" above).
-            // Only for photos that are not sorted: a sorted photo needs no "Warum unsortiert?" (review 18.11.).
-            if case .year(let year) = model.analysisScope,
-               model.resolver.ringPart(state, inScope: model.analysisScope.includes(facts, calendar: .albumistDefault)) == .outsideScope {
-                return "Albumist zählt gerade nur Fotos aus \(String(year))."
-            }
             let statuses = Set(state.areas.values)
             if statuses.contains(.proposed) || statuses.contains(.pendingConfirmation) {
                 return "Es gibt schon einen Vorschlag dafür. Du findest ihn auf der Seite „Reisen“."

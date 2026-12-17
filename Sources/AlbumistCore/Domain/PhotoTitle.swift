@@ -142,6 +142,17 @@ public struct PhotoTitle: Equatable, Sendable {
             ?? named(place.country)
     }
 
+    /// The place as the photo's details say it (Info, "Ort"): the name the title shows
+    /// (`placeName`) and the country after it when that is another name ("Toskana, Italien",
+    /// "Gardasee, Italien", "Island"). The details said only town and country, so a photo whose
+    /// title said the region said only the country below it: two names for one place (Fuchs
+    /// 17.12.2026, A160 F10: „Außerdem ist das Feld anders als im vor Menü“).
+    public static func placeLine(_ place: PlaceComponents?) -> String? {
+        guard let name = placeName(place) else { return nil }
+        guard let country = named(place?.country), country != name else { return name }
+        return name + ", " + country
+    }
+
     /// `name` without blanks at its ends; nil when nothing else is left. A name that begins and
     /// ends with a letter or a digit has none to lose and is given as it is, without the copy
     /// trimming makes: VoiceOver's place is named for every photo of "Unsortiert" when its days

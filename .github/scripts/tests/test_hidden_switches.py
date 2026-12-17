@@ -48,6 +48,19 @@ def real(path):
     return tw.read(full) if os.path.isfile(full) else None
 
 
+def app_mentions(*words, root=ROOT):
+    """Whether any Swift file of the app (App/Albumist under `root`) still holds one of these words. A switch counts as out
+    of the app only when none does, wherever its files went (Fable 17.12.2026, M1: one moved file was enough before)."""
+    for folder, _, names in os.walk(os.path.join(root, "App", "Albumist")):
+        for name in names:
+            if name.endswith(".swift") and any(word in tw.read(os.path.join(folder, name)) for word in words):
+                return True
+    return False
+
+
+UNLOCK_WORDS = ("TestUnlock", "testUnlock")
+
+
 def the_list(switches=None, only=None):
     """The real list, or one with these switches (raw entries); `only`: the real list with the entry of that name alone."""
     if switches is None:
@@ -186,10 +199,25 @@ class JudgeTests(unittest.TestCase):
         self.assertIn("This build holds the hidden switch „Reisefilm (Test)“ (E30-42, 2026-12-04), only for the owner: "
                       "the gate small builds for him alone", notes(out, "notice")[0])
 
+    def test_the_unlock_check_skips_only_without_it_in_the_app(self):
+        # Red case of Fable's M1 (17.12.2026): the entry deleted and the store only moved to another folder (the app still
+        # builds and asks it) must not let the check above skip; it skips only once no app file names the switch.
+        with tempfile.TemporaryDirectory() as root:
+            moved = os.path.join(root, "App", "Albumist", "Platform")
+            os.makedirs(moved)
+            with open(os.path.join(moved, "TestUnlockStore.swift"), "w", encoding="utf-8") as out:
+                out.write("final class TestUnlockStore {}\n")
+            self.assertTrue(app_mentions(*UNLOCK_WORDS, root=root))
+            os.remove(os.path.join(moved, "TestUnlockStore.swift"))
+            with open(os.path.join(moved, "Purchases.swift"), "w", encoding="utf-8") as out:
+                out.write("let purchases = Purchases()\n")
+            self.assertFalse(app_mentions(*UNLOCK_WORDS, root=root))
+        self.assertTrue(app_mentions(*UNLOCK_WORDS), "the app as it stands holds the switch")
+
     def test_every_switch_in_the_app_is_named(self):
         # The real list with every entry (E30-42 film, E30-86 test unlock): the gate big refuses with one error per switch,
         # the owner's gates go on with one notice each; the test unlock's error says what it is and what to do.
-        if real("App/Albumist/Model/TestUnlockStore.swift") is None and "TestUnlockSection" not in (real(SETTINGS) or ""):
+        if not app_mentions(*UNLOCK_WORDS):
             self.skipTest("the test unlock of E30-86 is out of the app")
         files = app_as_it_stands(only=None)
         names = [switch.name for switch in hs.load(files[hs.LIST])[0]]
@@ -202,7 +230,7 @@ class JudgeTests(unittest.TestCase):
                 owner = gate in hs.OWNER_GATES
                 self.assertEqual(code, 0 if owner else 1, out)
                 self.assertEqual(len(notes(out, "notice" if owner else "error")), len(names), out)
-                self.assertIn("| Vollversion (Test) | E30-86 (2026-12-17) | yes | 4 of 4 |", summary)
+                self.assertIn("| Vollversion (Test) | E30-86 (2026-12-17) | yes | 5 of 5 |", summary)
         code, out, _ = run_check("big", read)
         error, = [note for note in notes(out, "error") if f"holds the hidden switch „{UNLOCK}“ (E30-86" in note]
         for words in ("No build for testers and the App Store (gate big) while the app holds the hidden switch "

@@ -1591,6 +1591,16 @@
         }
       }
     },
+    "Albumist zählt gerade nur die Fotos eines Albums." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist is currently counting only the photos of one album."
+          }
+        }
+      }
+    },
     "Alle Fotos ansehen" : {
       "localizations" : {
         "en" : {
@@ -1667,6 +1677,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Undo the rest?"
+          }
+        }
+      }
+    },
+    "Der Kreis zählt nur Reisefotos. Dieses Foto gehört zu keiner Reise." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ring counts only travel photos. This photo is not part of a trip."
           }
         }
       }
@@ -6507,6 +6527,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Albumist is looking for new photos. You’ll find new suggestions on the Trips page."
+          }
+        }
+      }
+    },
+    "Es passt zu keinem Bereich, der als sortiert zählt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It fits none of the areas that count as sorted."
           }
         }
       }

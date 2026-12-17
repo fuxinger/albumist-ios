@@ -371,12 +371,12 @@ extension PhotoGridSourceTests {
         #expect(more.contains(".accessibilityIdentifier(\"library.loadingMore\")"))
     }
 
-    /// What worked in the tab stays: the count, the filters, "Auswählen" and "Fertig" with the
-    /// bottom bar and no tab bar while selecting, "Widerrufen", the photo view zooming out of its
-    /// photo, adding to an album, pull to refresh.
+    /// What worked in the tab stays: the count, the filters, "Auswählen" and "Abbrechen" (was "Fertig", A160 F2,
+    /// `SelectionAndRemovalSourceTests`) with the bottom bar and no tab bar while selecting, "Widerrufen", the photo view
+    /// zooming out of its photo, adding to an album, pull to refresh.
     @Test func whatWorkedStays() throws {
         let view = try Self.body(["struct LibraryView", "var body: some View"], in: Self.library)
-        for part in ["Button(selecting ? \"Fertig\" : \"Auswählen\")", "selectionActions", "bucketPicker",
+        for part in ["Button(selecting ? \"Abbrechen\" : \"Auswählen\")", "selectionActions", "bucketPicker",
                      ".toolbarVisibility(selecting ? .hidden : .automatic, for: .tabBar)",
                      ".safeAreaInset(edge: .bottom) { IgnoreUndoBar() }",
                      ".navigationTransition(.zoom(sourceID: start.id, in: zoom))",

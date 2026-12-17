@@ -265,15 +265,15 @@ extension FrameUITests {
         expectWholeMenu([menuItem("photoMenu.view", "Ansehen"), remove], "a photo of the suggestion")
         shot("longpress-suggestion-photo")
         guard tap(remove, "Aus Vorschlag entfernen in the photo's menu") else { return }
-        let note = app.descendants(matching: .any)["changeNote.banner"]
-        guard UITestWait.appears(note, "the note with Rückgängig after the photo is taken out", timeout: 10) else { return }
-        XCTAssertFalse(app.buttons["Entfernen"].exists, "A question came before the photo was taken out")
         var after: Int?
         let fewer = UITestWait.until("the suggestion has one photo less", timeout: 15) {
             after = UITestScreens.SuggestionPage.photoCount(app)
             return after == before - 1
         }
         print("UI_FACT suggestion photos \(before) -> \(after.map { String($0) } ?? "-")")
+        XCTAssertFalse(app.buttons["Entfernen"].exists, "A question came before the photo was taken out")
+        let note = app.descendants(matching: .any)["changeNote.banner"]
+        guard UITestWait.appears(note, "the note with Rückgängig after the photo is taken out", timeout: 5) else { return }
         if fewer { shot("longpress-photo-taken-out") }
     }
 }

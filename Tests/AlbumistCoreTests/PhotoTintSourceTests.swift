@@ -257,9 +257,9 @@ struct PhotoTintSourceTests {
         #expect(cover.contains(".coverTint(of: ids, aspectRatio: ratio, sharp: coverIsPhoto, hidden: card.hidesPreview, into: $tint)"), "\(cover)")
         #expect(cover.contains("aspectRatio: ratio, cornerRadius: 0, hidesPreview: card.hidesPreview"), "\(cover)")
         // Nowhere else: not on a card, a list or another page. Draft B „Reisebuch“ colours its trips from their photos on
-        // purpose, only behind Fuchs' hidden switch „Entwurf (Test)“ (E30-84); its folder goes with the switch.
+        // purpose, only behind Fuchs' hidden switch „Entwurf (Test)“ (E30-84), in its collage alone; it goes with the switch.
         for path in AppSource.swiftFiles(under: "App/Albumist") where !path.hasSuffix("ProposalViews.swift")
-            && !path.hasSuffix("PhotoTintGround.swift") && !path.contains("/Views/Drafts/") {
+            && !path.hasSuffix("PhotoTintGround.swift") && !path.hasSuffix("Views/Drafts/BookViews.swift") {
             let code = try Self.code(path)
             #expect(!code.contains("PhotoTintGround") && !code.contains(".coverTint("), "\(path) takes the photo's colour")
         }

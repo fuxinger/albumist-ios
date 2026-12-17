@@ -5,7 +5,8 @@ import SwiftUI
 /// its way ("Album anlegen" makes it at once with its banner, an album of the user's changes only through the preview), calm
 /// beside it, both as wide as each other while their words fit, else one above the other, the film first (`TripBarLayout`).
 /// Above them where the album stands. A trip without a film has the album's button alone, filled. "Nicht jetzt" is in the
-/// page's menu.
+/// page's menu. The film's button shows the lock where a tap shows the purchase sheet, as everywhere (BEFUNDE Z150); at the
+/// accessibility sizes the words wrap instead of being cut.
 struct PosterTripBar: View {
     var albumWord: Text
     /// What VoiceOver hears: the album the button acts on with its words, or what runs.
@@ -14,9 +15,12 @@ struct PosterTripBar: View {
     /// The trip is an album in Photos already.
     var inPhotos: Bool
     var plays: Bool
+    /// The trip as the free films count it (`StartTravel.freeFilm`).
+    var free: FreeFilm?
     var title: String
     var onAlbum: () -> Void
     var onPlay: () -> Void
+    @Environment(Purchases.self) private var purchases
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -32,7 +36,7 @@ struct PosterTripBar: View {
                 TripBarLayout(spacing: Theme.Spacing.s, stacks: typeSize.isAccessibilitySize) {
                     album
                         .buttonStyle(SecondaryButtonStyle())
-                    film
+                    film(locked: purchases.filmBadge(free).isLocked)
                 }
             } else {
                 album
@@ -43,7 +47,9 @@ struct PosterTripBar: View {
 
     private var album: some View {
         Button(action: onAlbum) {
-            albumWord.lineLimit(1)
+            albumWord
+                .lineLimit(lines)
+                .multilineTextAlignment(.center)
         }
         .disabled(!albumEnabled)
         .accessibilityLabel(spokenAlbum)
@@ -51,13 +57,18 @@ struct PosterTripBar: View {
         .accessibilityIdentifier("proposal.create")
     }
 
-    /// "Film abspielen", as on the start page (version 2, K1).
-    private var film: some View {
+    /// One line beside each other; at the accessibility sizes, one above the other, as many as the words need.
+    private var lines: Int? { typeSize.isAccessibilitySize ? nil : 1 }
+
+    /// "Film abspielen", as on the start page (version 2, K1), with the lock where a tap shows the purchase sheet.
+    private func film(locked: Bool) -> some View {
         Button(action: onPlay) {
-            Label("Film abspielen", systemImage: "play.fill").lineLimit(1)
+            Label("Film abspielen", systemImage: locked ? "lock.fill" : "play.fill")
+                .lineLimit(lines)
+                .multilineTextAlignment(.center)
         }
         .buttonStyle(PrimaryButtonStyle())
-        .accessibilityLabel(Text("\(title) als Film abspielen"))
+        .accessibilityLabel(locked ? Text("\(title) als Film abspielen, mit der Vollversion") : Text("\(title) als Film abspielen"))
         .accessibilityInputLabels([Text("Film abspielen")])
         .accessibilityShowsLargeContentViewer { Text("Film abspielen") }
         .accessibilitySortPriority(1)
@@ -66,14 +77,18 @@ struct PosterTripBar: View {
 }
 
 /// Draft A (version 2, M1): "▶" in the middle of a trip's photo plays its film, as the bar's "Film abspielen" (VoiceOver has
-/// that one; the photo is hidden from it). It grows with the text (64 pt at the default size).
+/// that one; the photo is hidden from it), with the lock where a tap shows the purchase sheet. It grows with the text (64 pt
+/// at the default size).
 struct PosterCoverPlay: View {
+    /// The trip as the free films count it (`StartTravel.freeFilm`).
+    var free: FreeFilm?
     var onPlay: () -> Void
+    @Environment(Purchases.self) private var purchases
     @ScaledMetric(relativeTo: .title2) private var side: CGFloat = 64
 
     var body: some View {
         Button(action: onPlay) {
-            Image(systemName: "play.fill")
+            Image(systemName: purchases.filmBadge(free).isLocked ? "lock.fill" : "play.fill")
                 .font(.title2.weight(.bold))
                 .foregroundStyle(Color.white)
                 .frame(width: side, height: side)

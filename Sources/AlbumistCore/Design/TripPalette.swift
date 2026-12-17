@@ -73,8 +73,8 @@ public struct TripPalette: Hashable, Sendable {
         return palette.passes ? palette : neutral
     }
 
-    /// Every pair of text and ground the draft shows keeps `minimumContrast`; the band stays lighter than the page in
-    /// light mode and lighter than black in dark mode, so the card stands out.
+    /// Every pair of text and ground the draft shows keeps 4.5:1 (Apple's and WCAG's line for text; `minimumContrast` less
+    /// its margin of 0.3, which the colours are made for), the grey notes on the band in light mode too.
     public var passes: Bool {
         let white = SRGB(red: 1, green: 1, blue: 1)
         let pairs: [(SRGB, SRGB)] = [

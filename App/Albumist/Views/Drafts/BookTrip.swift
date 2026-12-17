@@ -17,7 +17,8 @@ struct BookTripTop: View {
     /// The trip plays as a film (`StartTravel.plays`), and how the free films count it.
     var plays: Bool
     var free: FreeFilm?
-    var album: BookAlbumButton
+    /// None without full access (`ProposalDetailView.bookAlbum`).
+    var album: BookAlbumButton?
     var state: BookAlbumState
     /// Where the bar ends: the name scrolled under it goes into the bar (`onPastTitle`).
     var barBottom: CGFloat
@@ -58,17 +59,17 @@ struct BookTripTop: View {
         if large {
             VStack(spacing: Theme.Spacing.s) {
                 film(colors, locked: locked, full: true)
-                album.button(colors, full: true)
+                album?.button(colors, full: true)
             }
         } else {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Theme.Spacing.s) {
                     film(colors, locked: locked, full: false)
-                    album.button(colors, full: false)
+                    album?.button(colors, full: false)
                 }
                 VStack(spacing: Theme.Spacing.s) {
                     film(colors, locked: locked, full: true)
-                    album.button(colors, full: true)
+                    album?.button(colors, full: true)
                 }
             }
         }
@@ -288,7 +289,8 @@ private struct BookDay: View {
 struct BookTripEnd: View {
     var colors: TripColors
     var made: Bool
-    var album: BookAlbumButton
+    /// None without full access (`ProposalDetailView.bookAlbum`).
+    var album: BookAlbumButton?
     var state: BookAlbumState
 
     var body: some View {
@@ -309,7 +311,7 @@ struct BookTripEnd: View {
                     .font(.subheadline)
                     .foregroundStyle(Color.noteText)
                     .multilineTextAlignment(.center)
-                album.button(colors, full: false, identifier: "book.trip.create")
+                album?.button(colors, full: false, identifier: "book.trip.create")
             }
         }
         .frame(maxWidth: .infinity)

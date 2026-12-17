@@ -58,6 +58,22 @@ struct DesignDraftTests {
         #expect(one.everyTrip.isEmpty)
     }
 
+    /// Draft A takes the big trip off the shelf, yet while it is open the page never says "Alles erledigt" beside it, as
+    /// today's never does (second check of 97ee23f, M1); with every trip made both say it.
+    @Test func draftANeverSaysAllDoneBesideAnOpenBigTrip() {
+        let trips = [Page.kyoto, Page.rome]
+        for draft in [DesignDraft.today, .a] {
+            let one = Self.page([Page.kyoto], draft: draft, facts: Page.facts([Page.kyoto]))
+            #expect(one.hero?.trip == Page.kyoto.id)
+            #expect(!Page.names(one).contains("caughtUp"), "\(draft): \(Page.names(one))")
+            let newestOpen = Self.page(trips, draft: draft, facts: Page.facts(trips), complete: [Page.rome])
+            #expect(newestOpen.hero?.trip == Page.kyoto.id)
+            #expect(!Page.names(newestOpen).contains("caughtUp"), "\(draft): \(Page.names(newestOpen))")
+            let allMade = Self.page(trips, draft: draft, facts: Page.facts(trips), complete: trips)
+            #expect(Page.names(allMade).contains("caughtUp"), "\(draft): \(Page.names(allMade))")
+        }
+    }
+
     /// Draft B: every trip of the page for the book, past the shelf's limit of ten, made ones too; the order as draft A.
     /// While the first analysis runs no book yet ("Schon gefunden" stays).
     @Test func draftBKeepsEveryTripForTheBook() {

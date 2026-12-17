@@ -121,3 +121,11 @@ extension StartPage {
         return picked
     }
 }
+
+extension StartPage.Section {
+    /// The big trip's id, in the section of the big trip.
+    var heroTrip: AlbumistID? {
+        guard case .hero(let hero) = self else { return nil }
+        return hero.trip
+    }
+}

@@ -321,8 +321,9 @@ public struct StartPage: Equatable, Sendable {
         let lines = areaLines(input, made: made)
         if !lines.isEmpty { sections.append(.areaLines(lines)) }
 
-        // Nothing open: why, in one calm card.
-        let openTrip = shelf.map { $0.trips.contains { input.open.contains($0) } } ?? false
+        // Nothing open: why, in one calm card. In draft A the big trip left the shelf (`tripSections`): it counts too.
+        let bigTrip = input.draft == .a ? tripParts.lazy.compactMap(\.heroTrip).first : nil
+        let openTrip = ((shelf?.trips ?? []) + (bigTrip.map { [$0] } ?? [])).contains { input.open.contains($0) }
         let nothingOpen = !openTrip && starter.isEmpty && places == nil && lines.isEmpty
         if nothingOpen, let why = nothingOpenCard(input) { sections.append(why) }
         if !input.proposals.isEmpty {

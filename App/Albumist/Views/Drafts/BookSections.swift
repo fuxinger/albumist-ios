@@ -14,6 +14,7 @@ struct BookSections: View {
     @Environment(Purchases.self) private var purchases
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     var libraryHint: Bool
     var analysedOnce: Bool
     var showsMosaic: Bool
@@ -22,13 +23,18 @@ struct BookSections: View {
     var travel: StartTravel
     var openMap: () -> Void
     @State private var visit = StartVisit()
+    @State private var wasInBackground = false
     /// The film the gate let play: the book shows it itself, the start page's own stays today's (`OverviewView`).
     @State private var film: FilmRequest?
     /// The large photos' calm colours, by trip (`TripCollage`), for the book's palettes.
     @State private var tints: [AlbumistID: PhotoTint] = [:]
 
     var body: some View {
-        let page = makePage()
+        let page = makePage(for: visit)
+        // The bookmark never beside the empty library's card or an interrupted plan: the page's one filled button is
+        // theirs then (design rule 3, `filled_button_rule.py`), and nothing new runs before a plan is settled
+        // (`PlanGate`). The film offer begins only where its bookmark shows (`FilmOfferSeen`, BEFUNDE Z130).
+        let bookmarked = !libraryHint && model.interruptedPlan == nil
         let byID = Dictionary(model.proposals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let book = TripBook.make(page.everyTrip.compactMap { byID[$0] }.compactMap(Self.bookTrip), calendar: .current)
         let large = book.largeTrips.compactMap { byID[$0] }.map { BookTrip($0, model: model) }
@@ -40,9 +46,7 @@ struct BookSections: View {
             if let shelf = page.shelf, shelf.finding {
                 found(shelf, byID: byID)
             }
-            // Never beside the empty library's card or an interrupted plan: the page's one filled button is theirs then
-            // (design rule 3, `filled_button_rule.py`), and nothing new runs before a plan is settled (`PlanGate`).
-            if !libraryHint && model.interruptedPlan == nil {
+            if bookmarked {
                 bookmark(page, byID: byID)
             }
             if let newest = book.chapters.first {
@@ -85,9 +89,21 @@ struct BookSections: View {
         .onChange(of: navigator?.path.isEmpty ?? true) { _, onTop in
             if onTop { beginVisit() }
         }
+        // The app opened again from the background is a new visit too (as `StartSections`).
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background:
+                wasInBackground = true
+            case .active where wasInBackground:
+                wasInBackground = false
+                if navigator?.path.isEmpty != false { beginVisit() }
+            default:
+                break
+            }
+        }
         .onChange(of: page) { _, shown in visit.saw(shown) }
         .filmGate(travel.films, play: playFilm)
-        .modifier(FilmOfferSeen(page: page))
+        .modifier(FilmOfferSeen(page: page, shown: bookmarked))
         .fullScreenCover(item: $film) { request in
             StartFilm(request: request, again: { travel.film($0) }, onClose: { film = nil })
         }
@@ -121,7 +137,7 @@ struct BookSections: View {
         Binding(get: { tints[id] }, set: { tints[id] = $0 })
     }
 
-    private func makePage() -> StartPage {
+    private func makePage(for visit: StartVisit) -> StartPage {
         let limit = StartPage.starterSetLimit(unlocked: purchases.purchaseState != .locked, freeAlbumsLeft: purchases.remainingFreeAlbums)
         return model.startPage(StartPageState(visit: visit, libraryHint: libraryHint, starterSet: model.starterSet(limit: limit),
                                               starterSetLimit: limit, analysedOnce: analysedOnce, showsMosaic: showsMosaic,
@@ -131,14 +147,15 @@ struct BookSections: View {
 
     private func beginVisit() {
         var fresh = StartVisit()
-        fresh.saw(makePage())
+        fresh.saw(makePage(for: fresh))
         visit = fresh
     }
 
     /// The film offer as the bookmark; with the free films played the note about the full version instead.
     @ViewBuilder
     private func bookmark(_ page: StartPage, byID: [AlbumistID: AlbumProposal]) -> some View {
-        if !purchases.mayOfferFilm && analysedOnce && !page.everyTrip.isEmpty {
+        // Only once read as not bought: a buyer whose purchase is not read yet never sees it.
+        if purchases.purchaseState == .locked && !purchases.mayOfferFilm && analysedOnce && !page.everyTrip.isEmpty {
             LockedFilmsNote()
         } else if let hero = page.hero, hero.reason.isOffer, let proposal = byID[hero.trip] {
             let trip = BookTrip(proposal, model: model)
@@ -296,7 +313,9 @@ struct BookYearView: View {
     @State private var playing: AlbumistID?
 
     var body: some View {
-        let trips = model.proposals.filter { $0.kind.area == .trips && Self.year(of: $0) == year && StartPage.isOpenOrMade(model, $0) }
+        // Open or made as on the start page (`StartPage.trips`), read once per drawing.
+        let open = model.startOpenIDs.union(model.startCompleteTrips)
+        let trips = model.proposals.filter { $0.kind.area == .trips && Self.year(of: $0) == year && open.contains($0.id) }
         let book = TripBook.make(trips.compactMap { proposal in
             proposal.dateRange.map { TripBook.Trip(id: proposal.id, start: $0.start, end: $0.end) }
         }, calendar: .current)
@@ -339,13 +358,5 @@ struct BookYearView: View {
 
     private func tintBinding(_ id: AlbumistID) -> Binding<PhotoTint?> {
         Binding(get: { tints[id] }, set: { tints[id] = $0 })
-    }
-}
-
-extension StartPage {
-    /// A trip the book shows on its year's page as the start page does (`StartPage.trips`): open, or with its album.
-    @MainActor
-    static func isOpenOrMade(_ model: AppModel, _ proposal: AlbumProposal) -> Bool {
-        model.startOpenIDs.contains(proposal.id) || model.startCompleteTrips.contains(proposal.id)
     }
 }

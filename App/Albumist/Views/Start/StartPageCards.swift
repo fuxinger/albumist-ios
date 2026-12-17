@@ -166,9 +166,13 @@ struct StarterSetCard: View {
         .accessibilityIdentifier("startPage.starterSet")
     }
 
-    /// Draft A „Plakat“ (E30-84, critique 1, K8).
+    /// Draft A „Plakat“ (E30-84, critique 1, K8): what the albums are made of where the set holds only trips and places,
+    /// else today's words (`AppModel.starterSet` fills up with the other areas).
     private var posterSentence: Text {
-        Text("Aus deinen besten Reisen und Orten werden \(set.count) Alben in Fotos. Du siehst vorher jedes Album und kannst alles rückgängig machen.")
+        guard set.allSatisfy({ $0.kind.area == .trips || $0.kind.area == .places }) else {
+            return Text("Die \(set.count) besten Alben aus deiner Mediathek. Du siehst vorher genau, was passiert.")
+        }
+        return Text("Aus deinen besten Reisen und Orten werden \(set.count) Alben in Fotos. Du siehst vorher jedes Album und kannst alles rückgängig machen.")
     }
 }
 

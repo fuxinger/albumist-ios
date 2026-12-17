@@ -172,12 +172,14 @@ TAKE_TURNS = {
          "`empty != nil`), whose \"Mit Beispielfotos ausprobieren\" is the page's filled button then",
          [("App/Albumist/Views/OverviewView.swift", r"if let empty \{\s*EmptyLibraryCard\(state: empty\)"),
           ("App/Albumist/Views/OverviewView.swift", r"BookSections\(libraryHint: empty != nil"),
-          ("App/Albumist/Views/Drafts/BookSections.swift", r"if !libraryHint && model\.interruptedPlan == nil \{\s*bookmark\(")]),
+          ("App/Albumist/Views/Drafts/BookSections.swift", r"let bookmarked = !libraryHint && model\.interruptedPlan == nil\n"),
+          ("App/Albumist/Views/Drafts/BookSections.swift", r"if bookmarked \{\s*bookmark\(")]),
         ({"TripFilmButton.body", "InterruptedPlanCard.body"},
          "draft B's film bookmark (E30-84) never stands beside an interrupted plan: its way out is the page's filled "
          "button then, and nothing new runs before it is settled (PlanGate)",
          [("App/Albumist/Views/OverviewView.swift", r"if let interrupted = model\.interruptedPlan \{\s*InterruptedPlanCard\("),
-          ("App/Albumist/Views/Drafts/BookSections.swift", r"if !libraryHint && model\.interruptedPlan == nil \{\s*bookmark\(")]),
+          ("App/Albumist/Views/Drafts/BookSections.swift", r"let bookmarked = !libraryHint && model\.interruptedPlan == nil\n"),
+          ("App/Albumist/Views/Drafts/BookSections.swift", r"if bookmarked \{\s*bookmark\(")]),
         ({"InterruptedPlanCard.body", "EmptyLibraryCard.body"},
          "\"Mit Beispielfotos ausprobieren\" is not offered beside an interrupted plan: its way out is "
          "the page's filled button then, and nothing new runs before it is settled (PlanGate)",

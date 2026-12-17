@@ -62,8 +62,10 @@ extension RecurringPlaceQuestionTests {
     /// The six neighbour cases of the Sollwerte: zero, one or two days at home between New York and Barcelona, with no
     /// photo at home (one trip „USA & Spanien“, red before Z266: three stays, no question) or with one the user can have
     /// taken (two trips, and the same two joined by hand into one). Every time Barcelona has four stays within a year and
-    /// is asked about, New York is not; the question shows on the three holidays in Barcelona, not on the trip whose main
-    /// place is New York.
+    /// is asked about, New York is not; the question shows on the three holidays in Barcelona and on the trip with the
+    /// fourth arrival, there by Barcelona's name where the trip was mostly in New York (Fable review of Z266, M2: else it
+    /// is asked nowhere once the holidays' albums are made). An album of the photos in New York does not ask about
+    /// Barcelona.
     @Test(arguments: [0, 1, 2], [false, true])
     func theFourthArrivalCountsAlsoAsPartOfATripToTwoPlaces(homeDays: Int, photoAtHome: Bool) throws {
         let between = Array((308 - homeDays)..<308)
@@ -77,21 +79,30 @@ extension RecurringPlaceQuestionTests {
             let (analysis, report) = analysed(world.assets, joins: joins)
             let label = "\(homeDays) days at home, photo \(photoAtHome), joined \(!joins.isEmpty)"
             let together = !photoAtHome || !joins.isEmpty
-            let usaAndSpain = analysis.trips.first { newYork.isSubset(of: Set($0.geotaggedAssetIDs)) }
-            #expect(usaAndSpain.map { barcelona.isSubset(of: Set($0.geotaggedAssetIDs)) } == together, "\(label)")
-            if together, let trip = usaAndSpain {
-                #expect(report.tripPlaces[trip.id].map { GeoMath.distance($0, Self.newYork) < 1_000 } == true, "\(label): its main place")
-                #expect(report.question(forTrip: trip.id) == nil, "\(label): „hier“ on that card is New York")
-            }
+            let usaAndSpain = try #require(analysis.trips.first { newYork.isSubset(of: Set($0.geotaggedAssetIDs)) }, "\(label)")
+            #expect(barcelona.isSubset(of: Set(usaAndSpain.geotaggedAssetIDs)) == together, "\(label)")
+            #expect(report.tripPlaces[usaAndSpain.id].map { GeoMath.distance($0, Self.newYork) < 1_000 } == true, "\(label): its main place")
             let question = try #require(report.candidates.first, "\(label)")
             #expect(report.candidates.count == 1, "\(label): New York once is not asked about")
             #expect(GeoMath.distance(question.center, Self.barcelona) < 1_000, "\(label)")
             #expect(question.stayCount == 4, "\(label)")
-            #expect(question.tripIDs.count == (together ? 3 : 4), "\(label)")
+            #expect(question.tripIDs.count == 4, "\(label)")
             for stay in world.stays.prefix(3) {
                 let trip = try #require(analysis.trips.first { Set($0.geotaggedAssetIDs) == Set(stay) }, "\(label)")
                 #expect(report.question(forTrip: trip.id) == question, "\(label)")
+                #expect(report.isMainPlace(question, ofTrip: trip.id), "\(label): „hier“")
             }
+            let fourth = try #require(analysis.trips.first { barcelona.isSubset(of: Set($0.geotaggedAssetIDs)) }, "\(label)")
+            #expect(report.question(forTrip: fourth.id) == question, "\(label): asked on the trip with the fourth arrival")
+            #expect(report.isMainPlace(question, ofTrip: fourth.id) == !together, "\(label): „hier“ would be New York")
+            if !together { #expect(report.question(forTrip: usaAndSpain.id) == nil, "\(label): New York alone") }
+            var tripOf: [AssetID: AlbumistID] = [:]
+            for trip in analysis.trips { for id in trip.geotaggedAssetIDs { tripOf[id] = trip.id } }
+            let inNewYork = AlbumProposal(id: AlbumistID("place-new-york"), kind: .placeCollection(.locality), title: "New York", assetIDs: newYork)
+            #expect(report.question(for: inNewYork) { tripOf[$0] } == nil, "\(label): the album of New York")
+            let inBarcelona = AlbumProposal(id: AlbumistID("place-barcelona"), kind: .placeCollection(.locality), title: "Barcelona",
+                                            assetIDs: Set(world.stays.prefix(3).joined()).union(barcelona))
+            #expect(report.question(for: inBarcelona) { tripOf[$0] } == question, "\(label): the album of Barcelona")
         }
     }
 
@@ -132,20 +143,67 @@ extension RecurringPlaceQuestionTests {
         #expect(four.first.map { GeoMath.distance($0.center, Self.barcelona) < 1_000 } == true)
     }
 
-    /// Three short stays in Barcelona, too small for a trip each, and its days on the trip with New York: four stays and a
-    /// trip there, asked about on the start page once the home is answered (A154), on no trip card, since that trip was
-    /// mostly in New York.
-    @Test func aPlaceOnlyPartOfATripIsAskedAboutOnTheStartPage() throws {
+    /// Three short stays in Barcelona, too small for a trip each, and its days on the trip with New York: four stays, a
+    /// trip there and stays mostly there. Asked about on that trip by Barcelona's name and on the start page once the home
+    /// is answered (A154).
+    @Test func aPlaceOnlyPartOfATripIsAskedAboutOnThatTripAndTheStartPage() throws {
         let short = [0, 100, 200].map { Away(place: Self.barcelona, start: $0, days: 1, perDay: 2) }
         let world = Self.world(short + Self.newYorkThenBarcelona(homeDays: 2, earlier: []), noPhotoAtHome: [306, 307])
         let (analysis, report) = analysed(world.assets)
+        let trip = try #require(analysis.trips.first)
         #expect(analysis.trips.count == 1)
         let question = try #require(report.candidates.first)
         #expect(question.stayCount == 4)
-        #expect(question.tripIDs.isEmpty)
+        #expect(question.tripIDs == [trip.id])
+        #expect(report.question(forTrip: trip.id) == question)
+        #expect(!report.isMainPlace(question, ofTrip: trip.id))
         var start = HomeQuestion()
         start.answeredHome()
         #expect(start.step(settings: HomeSettings(), homeNamed: true, candidates: report.candidates, answers: .init()) == .place(question))
+    }
+
+    /// A trip mostly in Barcelona that ends in Lisbon, when both places are asked about: its card asks about Barcelona,
+    /// „hier“, though Lisbon has more stays and comes first; Lisbon counts the trip all the same.
+    @Test func aTripAsksAboutTheMainPlaceFirst() throws {
+        let lisbonHolidays = [0, 60, 120, 180].map { Away(place: Self.lisbon, start: $0, days: 5) }
+        let barcelonaHolidays = [30, 90, 150].map { Away(place: Self.barcelona, start: $0, days: 5) }
+        let both = [Away(place: Self.barcelona, start: 240, days: 5), Away(place: Self.lisbon, start: 245, days: 3)]
+        let world = Self.world(lisbonHolidays + barcelonaHolidays + both)
+        let (analysis, report) = analysed(world.assets)
+        let trip = try #require(analysis.trips.first { Set(world.stays[7] + world.stays[8]).isSubset(of: Set($0.geotaggedAssetIDs)) })
+        #expect(report.candidates.map(\.stayCount) == [5, 4])
+        let lisbon = try #require(report.candidates.first), barcelona = try #require(report.candidates.last)
+        #expect(GeoMath.distance(barcelona.center, Self.barcelona) < 1_000)
+        #expect(lisbon.tripIDs.contains(trip.id))
+        #expect(report.question(forTrip: trip.id) == barcelona)
+        #expect(report.isMainPlace(barcelona, ofTrip: trip.id))
+        #expect(!report.isMainPlace(lisbon, ofTrip: trip.id))
+    }
+
+    /// A place that is only ever on the way, an evening at the same hub before each of four holidays at four places, is
+    /// not asked about: no stay was mostly there (Fable review of Z266, M1: „4 stays, 0 trips“ on the start page).
+    @Test func anEveningOnTheWayIsNotAskedAbout() {
+        let madrid = GeoCoordinate(latitude: 40.4168, longitude: -3.7038)
+        let valencia = GeoCoordinate(latitude: 39.4699, longitude: -0.3763)
+        let seville = GeoCoordinate(latitude: 37.3891, longitude: -5.9845)
+        let away = [Self.barcelona, madrid, valencia, seville].enumerated().flatMap { index, place in
+            [Away(place: Self.lisbon, start: index * 80, days: 1, hour: 20, perDay: 2), Away(place: place, start: index * 80 + 1, days: 5)]
+        }
+        let (analysis, report) = analysed(Self.world(away).assets)
+        #expect(analysis.trips.count == 4)
+        #expect(analysis.stays.map(\.otherPlaces.count) == [1, 1, 1, 1], "the evening at the hub is a destination of each trip")
+        #expect(report.candidates.isEmpty)
+    }
+
+    /// The fourth arrival in Barcelona at 20:00 on day 364, on a day mostly in New York, counts from that evening: 364 days
+    /// and 11 hours after the first, within a year (Fable review of Z266, K1: counted from the next day, it was not).
+    @Test func anArrivalInTheEveningCountsFromThatEvening() {
+        let holidays = [0, 100, 200].map { Away(place: Self.barcelona, start: $0, days: 5) }
+        let late = Away(place: Self.barcelona, start: 364, days: 5, hour: 20, perDay: 2)
+        let both = analysed(Self.world(holidays + [Away(place: Self.newYork, start: 360, days: 5, hour: 0), late]).assets)
+        #expect(both.analysis.stays.last?.otherPlaces.count == 1)
+        #expect(both.report.candidates.map(\.stayCount) == [4])
+        #expect(analysed(Self.world(holidays + [late]).assets).report.candidates.map(\.stayCount) == [4], "the same holiday alone")
     }
 
     /// The destinations of a stay (`RecurringPlaces.places`): the main place as before, then each place of a day or more
@@ -172,5 +230,50 @@ extension RecurringPlaceQuestionTests {
             let main = try #require(RecurringPlaces.mainPlace(of: photos, calendar: Fixture.calendar))
             #expect(places(photos).first?.center == main)
         }
+    }
+
+    /// On random stays the main place is what it was before Z266 (`before`: the place of the most days, the earliest of
+    /// equals), the destinations lie `farApartMeters` apart, and the order of the photos does not matter.
+    @Test func theMainPlaceIsWhatItWas() {
+        func before(_ photos: [(date: Date, coordinate: GeoCoordinate)]) -> GeoCoordinate? {
+            let days = Dictionary(grouping: photos) { Fixture.calendar.startOfDay(for: $0.date) }
+            let points = days.keys.sorted().map { day in
+                let inOrder = days[day]!.sorted {
+                    ($0.date, $0.coordinate.latitude, $0.coordinate.longitude) < ($1.date, $1.coordinate.latitude, $1.coordinate.longitude)
+                }
+                return GeoMath.dayPoint(inOrder.map(\.coordinate)) ?? inOrder[0].coordinate
+            }
+            var best: [GeoCoordinate] = []
+            for point in points {
+                let near = points.filter { GeoMath.distance($0, point) <= RecurringPlaceAnswers.matchRadiusMeters }
+                if near.count > best.count { best = near }
+            }
+            return points.isEmpty ? nil : GeoMath.centroid(best) ?? points[0]
+        }
+        var seed: UInt64 = 42
+        func next() -> Double {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Double(seed >> 11) / Double(UInt64(1) << 53)
+        }
+        let base = Fixture.date("2025-01-10"), apart = TripDetector.Configuration().farApartMeters
+        var withDestinations = 0
+        for round in 0..<400 {
+            let spots = (0..<(1 + Int(next() * 5))).map { _ in GeoCoordinate(latitude: 30 + next() * 20, longitude: -10 + next() * 30) }
+            let photos = (0..<Int(next() * 120)).map { _ -> (date: Date, coordinate: GeoCoordinate) in
+                let spot = spots[min(spots.count - 1, Int(next() * Double(spots.count)))]
+                let date = base.addingTimeInterval(next() * 20 * 86_400)
+                return (date, GeoCoordinate(latitude: spot.latitude + (next() - 0.5) * 0.3, longitude: spot.longitude + (next() - 0.5) * 0.3))
+            }
+            let places = RecurringPlaces.places(of: photos, calendar: Fixture.calendar, apart: apart)
+            #expect(places.first?.center == before(photos), "round \(round)")
+            #expect(RecurringPlaces.mainPlace(of: photos, calendar: Fixture.calendar) == before(photos), "round \(round)")
+            #expect(RecurringPlaces.places(of: photos.reversed(), calendar: Fixture.calendar, apart: apart) == places, "round \(round)")
+            for (index, place) in places.enumerated() {
+                #expect(place.start <= place.end, "round \(round)")
+                for other in places[(index + 1)...] { #expect(GeoMath.distance(place.center, other.center) >= apart, "round \(round)") }
+            }
+            if places.count > 1 { withDestinations += 1 }
+        }
+        #expect(withDestinations > 100, "the random stays have destinations")
     }
 }

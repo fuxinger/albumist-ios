@@ -2823,6 +2823,16 @@ final class AppModel {
         return recurringPlaces.answer(near: question.center) == nil ? question : nil
     }
 
+    /// How the question on this suggestion names its place: nil for „hier“, the place the trip mostly was at; else the
+    /// town of another of its destinations („Bist du öfter in Barcelona?“ on „Japan & Spanien“, Z266); "" (no card) while
+    /// the name is worked out, and for a place without a town's name, left out as on the start page.
+    func recurringPlaceName(_ question: RecurringPlaceCandidate, for proposal: AlbumProposal) -> String? {
+        guard proposal.kind == .trip, let report = recurringPlaceReport, !report.isMainPlace(question, ofTrip: proposal.id) else {
+            return nil
+        }
+        return homeQuestionPlaceName(question) ?? ""
+    }
+
     /// Whether "Keine Reise, hier bin ich öfter" can be offered: the place of the trip is known.
     func canMarkRecurringPlace(_ proposal: AlbumProposal) -> Bool {
         guard isTripLike(proposal), let report = recurringPlaceReport else { return false }
@@ -2836,14 +2846,15 @@ final class AppModel {
     /// "Ja" changes the trips, so the analysis runs again. A "Nein" keeps the place's stays trips,
     /// which they are when Albumist asks: only the question goes now, and later analyses keep them
     /// trips (Z219, with the limits in docs/KNOWN_LIMITATIONS.md).
-    func answerRecurringPlace(_ oftenHere: Bool, for proposal: AlbumProposal) async -> Bool {
+    /// `named`: the place's name on the card, where it asks about another destination of the trip (Z266).
+    func answerRecurringPlace(_ oftenHere: Bool, for proposal: AlbumProposal, named: String? = nil) async -> Bool {
         guard let report = recurringPlaceReport else { return false }
         let facts = factsByID
         let tripOf: (AssetID) -> AlbumistID? = { facts[$0]?.tripID }
         guard let center = report.question(for: proposal, tripOf: tripOf)?.center ?? report.place(for: proposal, tripOf: tripOf) else { return false }
         // The place's name as the suggestion shows it, for the settings only; never what the
         // place is to the user.
-        let name: String? = proposal.reasons.lazy.compactMap { reason -> String? in
+        let name: String? = named ?? proposal.reasons.lazy.compactMap { reason -> String? in
             switch reason {
             case .photosInPlaceDuringPeriod(_, let place, _, _), .photosInPlace(_, let place): place
             default: nil

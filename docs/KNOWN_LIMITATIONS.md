@@ -203,10 +203,11 @@
   dazwischen an eine andere an („Japan & Spanien“), zählt jedes ihrer Ziele als eigene Ankunft (E30-73, Befund Z266,
   Test `theFourthArrivalCountsAlsoAsPartOfATripToTwoPlaces`): ein Ort mit mindestens einem Tag (dort die meisten Fotos
   des Tages), ab 150 km von den anderen Zielen; ein Ausflug näher am Urlaubsort und ein Umstieg ohne eigenen Tag zählen
-  nicht eigens. Gefragt wird dann auf den Reisen, die vor allem dort waren, und auf der Startseite, nicht auf der
-  gemeinsamen Reise (dort hieße „hier“ ihr Hauptort). Liegt ein solcher Ort nur auf gemeinsamen Reisen, weil seine
-  anderen Aufenthalte für eine Reise zu klein sind, fragt nur die Startseite nach dem Zuhause nach ihm; später kann man
-  ihn unter „Dein Zuhause“ als Ort hinzufügen. Eine Reise, die man in der Reise-Werkstatt teilt, ist dabei eine
+  nicht eigens. Gefragt wird dann auf den Reisen dorthin und auf der Startseite, auf der gemeinsamen Reise mit dem
+  Namen des Orts („Bist du öfter in Barcelona?“), denn „hier“ wäre dort ihr Hauptort; einen Ort ohne Stadtnamen
+  fragt sie wie die Startseite nicht. Ein Ort, an dem man nie vor allem war, nur als Nebenziel von Reisen wie der Abend
+  beim Umsteigen vor jedem Urlaub, wird nicht gefragt (Test `anEveningOnTheWayIsNotAskedAbout`); man kann ihn unter
+  „Dein Zuhause“ als Ort hinzufügen. Eine Reise, die man in der Reise-Werkstatt teilt, ist dabei eine
   Ankunft (Test `aHolidaySplitByHandIsOneStay`). „Ja“ nimmt die Aufenthalte dort aus den
   Reisen, „Nein, das sind Reisen“ hält sie als Reisen, auch wenn man
   im Jahr darum mehr dort ist als zu Hause (Z219), nur nie am Ort, an dem man über die ganze Mediathek am meisten ist:

@@ -666,7 +666,8 @@ struct ProposalDetailView: View {
                     // Asked once per place, before the user decides on the album: the answer may
                     // turn the trips there into one album of the place.
                     if let question = model.recurringPlaceQuestion(for: proposal) {
-                        recurringPlaceCard(question)
+                        let name = model.recurringPlaceName(question, for: proposal)
+                        if name != "" { recurringPlaceCard(question, name: name) }
                     }
                     if showsAlbumCard {
                         albumCard
@@ -1089,18 +1090,32 @@ struct ProposalDetailView: View {
 
     /// "Bist du hier öfter?": the user's answer is the only thing that says what a place is
     /// to them, and it is never shown as a title.
-    private func recurringPlaceCard(_ question: RecurringPlaceCandidate) -> some View {
+    /// `name`: the place, where it is another destination of the trip than the one it mostly was at (Z266); then the
+    /// card asks with the words of the question on the start page, since „hier“ would be the trip's main place.
+    private func recurringPlaceCard(_ question: RecurringPlaceCandidate, name: String?) -> some View {
         Card {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                Text("Bist du hier öfter, etwa Zweitwohnsitz, Arbeit oder Familie?").font(.headline)
-                Text("Du warst \(question.stayCount)-mal hier, zuletzt \(question.lastVisit.formatted(.dateTime.month(.wide).year())).")
-                    .font(.subheadline).foregroundStyle(.noteText)
+                if let name {
+                    Text("Bist du öfter in \(name)?").font(.headline)
+                    Text("Du warst \(question.stayCount)-mal dort, zuletzt im \(question.lastVisit.formatted(.dateTime.month(.wide).year())).")
+                        .font(.subheadline).foregroundStyle(.noteText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Etwa bei deinen Eltern, in einer Zweitwohnung oder bei der Arbeit? Dann sind das keine Reisen.")
+                        .font(.subheadline).foregroundStyle(.noteText)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Bist du hier öfter, etwa Zweitwohnsitz, Arbeit oder Familie?").font(.headline)
+                    Text("Du warst \(question.stayCount)-mal hier, zuletzt \(question.lastVisit.formatted(.dateTime.month(.wide).year())).")
+                        .font(.subheadline).foregroundStyle(.noteText)
+                }
             }
-            Button("Ja, hier bin ich öfter") { answerOftenHere(true) }
-                .buttonStyle(SecondaryButtonStyle())
-                .disabled(!model.canChangeHome || busy)
-                .accessibilityIdentifier("proposal.oftenHere.yes")
-            Button("Nein, das sind Reisen") { answerOftenHere(false) }
+            Button(name == nil ? LocalizedStringKey("Ja, hier bin ich öfter") : LocalizedStringKey("Ja, da bin ich öfter")) {
+                answerOftenHere(true, named: name)
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(!model.canChangeHome || busy)
+            .accessibilityIdentifier("proposal.oftenHere.yes")
+            Button("Nein, das sind Reisen") { answerOftenHere(false, named: name) }
                 .buttonStyle(SecondaryButtonStyle())
                 // While a change in "Dein Zuhause" is applied, like "Ja": the answer would be
                 // stored beside it and the question come back until the suggestions are new.
@@ -1143,9 +1158,9 @@ struct ProposalDetailView: View {
 
     /// A "Ja" makes this suggestion go away when the suggestions are made again (like every
     /// change in "Dein Zuhause"): back to the list.
-    private func answerOftenHere(_ oftenHere: Bool) {
+    private func answerOftenHere(_ oftenHere: Bool, named name: String? = nil) {
         Task {
-            if await model.answerRecurringPlace(oftenHere, for: proposal), oftenHere { leave() }
+            if await model.answerRecurringPlace(oftenHere, for: proposal, named: name), oftenHere { leave() }
         }
     }
 

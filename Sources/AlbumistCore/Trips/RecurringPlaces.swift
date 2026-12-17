@@ -142,8 +142,8 @@ public struct RecurringPlaceCandidate: Hashable, Sendable, Codable, Identifiable
     public var stayCount: Int
     public var firstVisit: Date
     public var lastVisit: Date
-    /// The trips that mostly were here; the question is shown on them. A trip that was here only for one of its
-    /// destinations counts among the stays but does not ask: on its card „hier“ would be its main place (Z266).
+    /// The trips with a stay here, also those that were here for one of their destinations (Z266); the question is
+    /// shown on them, on such a trip by the place's name (`RecurringPlaceReport.isMainPlace`).
     public var tripIDs: [AlbumistID]
 }
 
@@ -181,7 +181,6 @@ public struct AwayStay: Hashable, Sendable, Codable {
     /// is part of the trip „Japan & Spanien“).
     public var otherPlaces: [StayPlace] = []
 }
-
 
 /// Everything the trip detection found: the trips, every stay away, and the photos at the
 /// places the user is often at.
@@ -226,9 +225,18 @@ public struct RecurringPlaceReport: Hashable, Sendable, Codable {
         )
     }
 
-    /// The open question to show on a trip, if its place is visited again and again.
+    /// The open question to show on a trip, if a place it was at is visited again and again: about the place it mostly
+    /// was at first, else about another of its destinations (Z266), which the card names.
     public func question(forTrip id: AlbumistID) -> RecurringPlaceCandidate? {
-        candidates.first { $0.tripIDs.contains(id) }
+        let asked = candidates.filter { $0.tripIDs.contains(id) }
+        return asked.first { isMainPlace($0, ofTrip: id) } ?? asked.first
+    }
+
+    /// Whether the question is about the place the trip mostly was at („Bist du hier öfter?“); otherwise about another
+    /// of its destinations, at least `TripDetector.Configuration.farApartMeters` away, which the card names (Z266).
+    /// The center of a place moves a little with each stay there, hence twice its radius.
+    public func isMainPlace(_ candidate: RecurringPlaceCandidate, ofTrip id: AlbumistID) -> Bool {
+        tripPlaces[id].map { GeoMath.distance($0, candidate.center) <= 2 * RecurringPlaceAnswers.matchRadiusMeters } ?? true
     }
 
     /// The open question to show on a suggestion: a trip, or the album that gathers the trips
@@ -239,8 +247,11 @@ public struct RecurringPlaceReport: Hashable, Sendable, Codable {
         guard !candidates.isEmpty, !proposal.assetIDs.isEmpty else { return nil }
         var perTrip: [AlbumistID: Int] = [:]
         for id in proposal.assetIDs { if let trip = tripOf(id) { perTrip[trip, default: 0] += 1 } }
+        // Only the trips that mostly were at the place: the photos of a trip to two places can be all at the other.
         return candidates
-            .map { candidate in (candidate, candidate.tripIDs.reduce(0) { $0 + (perTrip[$1] ?? 0) }) }
+            .map { candidate in
+                (candidate, candidate.tripIDs.filter { isMainPlace(candidate, ofTrip: $0) }.reduce(0) { $0 + (perTrip[$1] ?? 0) })
+            }
             .filter { $0.1 * 2 > proposal.assetIDs.count }
             .max { $0.1 < $1.1 }?.0
     }
@@ -276,7 +287,7 @@ public enum RecurringPlaces {
     public static let minimumStays = 4
     public static let window: TimeInterval = 365 * 86_400
 
-    /// Places with at least `minimumStays` separate stays within a year and at least one trip,
+    /// Places with at least `minimumStays` separate stays within a year, at least one trip and one stay mostly there,
     /// that the user has not answered for yet. Most visited first. Every destination of a stay counts as a stay there
     /// (`AwayStay.otherPlaces`, E30-73).
     public static func candidates(stays: [AwayStay], tripIDs: [AlbumistID], answers: RecurringPlaceAnswers) -> [RecurringPlaceCandidate] {
@@ -301,16 +312,17 @@ public enum RecurringPlaces {
         let result = groups.compactMap { group -> RecurringPlaceCandidate? in
             // The parts of one trip the user split are one stay: a holiday in three parts is no three arrivals.
             let arrivals = Dictionary(grouping: group.members, by: \.visit).values.map { $0.map(\.start).min()! }
-            guard group.members.contains(where: { $0.trip != nil }), answers.answer(near: group.center) == nil, isRecurring(arrivals) else {
-                return nil
-            }
+            // A trip with a stay here, and a stay mostly here: a place that is only one destination of others, like the
+            // evening at a stopover on the way to each holiday, is not asked about (Fable review of Z266, M1).
+            guard group.members.contains(where: \.isMain), group.members.contains(where: { $0.trip != nil }),
+                  answers.answer(near: group.center) == nil, isRecurring(arrivals) else { return nil }
             return RecurringPlaceCandidate(
                 id: .stable("recurring-place", String(format: "%.3f,%.3f", group.center.latitude, group.center.longitude)),
                 center: group.center,
                 stayCount: arrivals.count,
                 firstVisit: group.members.map(\.start).min()!,
                 lastVisit: group.members.map(\.end).max()!,
-                tripIDs: group.members.filter(\.isMain).compactMap(\.trip).map { tripIDs[$0] }
+                tripIDs: group.members.compactMap(\.trip).map { tripIDs[$0] }
             )
         }
         return result.sorted { ($0.stayCount, $1.firstVisit) > ($1.stayCount, $0.firstVisit) }

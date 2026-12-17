@@ -649,8 +649,9 @@
   jeder Ort einer Reise, an dem man mindestens einen Tag war (dort die meisten Fotos des Tages) und der von den anderen
   Zielen so weit weg ist wie zwei weit entfernte Ziele (ab 150 km, E30-69), als eigene Ankunft, einmal je Reise, auch
   wenn die Reise zweimal hinkommt. Ein Ausflug unter 150 km vom Urlaubsort ist kein eigenes Ziel. Reisen, Alben und Fotos
-  bleiben gleich. Gefragt wird auf den Reisen, die vor allem an diesem Ort waren, und auf der Startseite nach dem
-  Zuhause, nicht auf der gemeinsamen Reise: Dort hieße „hier“ ihr Hauptort.
+  bleiben gleich. Gefragt wird auf den Reisen dorthin und auf der Startseite nach dem Zuhause, auf der gemeinsamen Reise
+  mit dem Namen des Orts („Bist du öfter in Barcelona?“), weil „hier“ dort ihr Hauptort wäre. Ein Ort, an dem man nur
+  auf dem Weg war, etwa ein Abend beim Umsteigen vor jedem Urlaub, wird nicht gefragt.
 - 17.12. Zweimal derselbe ferne Ort mit einem Aufenthalt zu Hause dazwischen bleibt zwei Reisen, egal wo Mitternacht
   liegt (Z296, Zufallstests K7 des Test-Strangs, Regel F2): Ob der Aufenthalt zu Hause zählt, entschieden Kalendertage auf
   der Uhr der Analyse, und dieselben Fotos ein paar Stunden später wurden eine Reise (Lissabon zweimal, dazwischen

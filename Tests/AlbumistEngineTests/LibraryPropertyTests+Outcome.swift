@@ -1,12 +1,13 @@
 import Foundation
 @testable import AlbumistEngine
-import AlbumistCore
+@testable import AlbumistCore
 
 /// A148: the result of an analysis in a form in which two runs can be compared.
 extension LibraryPropertyTests {
     /// What a suggestion holds: its kind and its photos. Two runs are compared by this, never by the ids: a trip
     /// keeps an earlier id when photos come later (`TripIdentity`), so the same trip can have another id in two runs
-    /// on purpose (Fable round 1 of A148, F9 and F14: 22 of 40 libraries whose photos came in another order).
+    /// on purpose (Fable round 1 of A148, F9 and F14: 22 of 40 libraries whose photos came in another order). Nor by
+    /// the cover the app draws by the id (Z273, `Outcome.init`).
     struct Content: Hashable {
         var kind: String
         var members: [String]
@@ -35,8 +36,15 @@ extension LibraryPropertyTests {
             func keyed(_ list: [AlbumProposal]) -> [Content: AlbumProposal] {
                 Dictionary(list.map { proposal in
                     var proposal = proposal
-                    proposal.id = Content(proposal).id
-                    return (Content(proposal), proposal)
+                    let content = Content(proposal)
+                    // The cover the app picks by itself is drawn by the id (`AlbumProposal.cover(for:from:)`), so it
+                    // differs with the id on purpose (Z273: in two stages the trip keeps the id of the first one). Such
+                    // a cover counts as the pick for the id the comparison gives; a cover set otherwise counts as it is.
+                    if proposal.coverAssetID == AlbumProposal.cover(for: proposal.id, from: proposal.assetIDs) {
+                        proposal.coverAssetID = AlbumProposal.cover(for: content.id, from: proposal.assetIDs)
+                    }
+                    proposal.id = content.id
+                    return (content, proposal)
                 }, uniquingKeysWith: { first, _ in first })
             }
             proposals = keyed(snapshot.proposals)

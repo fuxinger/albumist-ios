@@ -59,12 +59,21 @@ struct LibraryPropertyTests {
 
         /// `calendar`: the iPhone's calendar and time zone. The outcome export of A148 moves it (F10): the app reads each
         /// photo on the clock of its place, its trip or home (`PhotoClocks`), so the iPhone's zone should not matter.
+        /// `storeURL`: a database file instead of one in memory, for a start of the app on it again (`restarted`).
         init(_ assets: [AssetSnapshot], albums: [CollectionSnapshot], pauseAfterChecks: Int? = nil, days: Int = 0,
-             calendar: Calendar = Fixture.calendar) throws {
-            reader = InMemoryLibraryReader(assets: assets, inventory: CollectionInventory(albums))
-            store = try AlbumistStore(url: nil)
-            conditions = FakeConditions(pauseAfterChecks: pauseAfterChecks)
-            let time = ManualTime(), clock = Clock(Date().addingTimeInterval(TimeInterval(days) * 86_400))
+             calendar: Calendar = Fixture.calendar, storeURL: URL? = nil) throws {
+            try self.init(reader: InMemoryLibraryReader(assets: assets, inventory: CollectionInventory(albums)),
+                          store: AlbumistStore(url: storeURL), conditions: FakeConditions(pauseAfterChecks: pauseAfterChecks),
+                          time: ManualTime(), clock: Clock(Date().addingTimeInterval(TimeInterval(days) * 86_400)), calendar: calendar)
+        }
+
+        /// A run from its parts: a start of the app again keeps the photos, the clock and the throttle's time and
+        /// opens the database anew (`restarted`).
+        init(reader: InMemoryLibraryReader, store: AlbumistStore, conditions: FakeConditions, time: ManualTime, clock: Clock,
+             calendar: Calendar) {
+            self.reader = reader
+            self.store = store
+            self.conditions = conditions
             self.time = time
             self.clock = clock
             pipeline = AnalysisPipeline(

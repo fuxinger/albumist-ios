@@ -232,7 +232,14 @@ extension LibraryPropertyTests {
         return steps
     }
 
-    @Test(arguments: seeds)
+    /// Libraries where a row of disturbances once differed only by the ids of Albumist's own albums (Z301: the planner makes
+    /// them in the order of the proposal ids, and after a disturbance a trip keeps its earlier id), in every run besides the
+    /// seeds: Bau's seed 90 and the two quickest of the ten in the A137 Linux run 27 (1 010 144, 1 020 104, 1 020 292,
+    /// 1 030 208, 1 030 304, 1 050 016, 1 050 018, 1 050 028, 1 050 046, 1 050 052; all ten green with the comparison by
+    /// what the albums are, all ten together would add about 24 s to every Linux run).
+    static let sequenceSeeds = seeds + [90, 1_050_016, 1_050_046].filter { !seeds.contains($0) }
+
+    @Test(arguments: sequenceSeeds)
     func disturbancesInARowGiveTheResultWithoutThem(seed: Int) async throws {
         let library = RandomLibraryTests.library(seed: seed)
         let steps = Self.sequence(seed: seed)

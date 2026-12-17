@@ -295,4 +295,16 @@ public enum UserTitle {
         let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
+
+    /// The name "Namen vorschlagen" gives a trip: the suggested name with the trip's time as a trip's own name says it
+    /// ("Mustersee, Juli 2025", `NamingTemplate.tripDefault`), with its days when a name in `taken` is already the same.
+    /// The suggested name and the year alone gave three trips to one place one name (Fuchs 17.12.2026, A160 F4:
+    /// „Dreimal das gleiche“).
+    /// - Parameter taken: The names of the other suggestions and of the albums, as `AlbumTitle.normalized` gives them.
+    public static func suggestedTrip(_ name: String, range: DateInterval?, formatter: DateRangeFormatter, taken: Set<String>) -> String {
+        guard let range else { return name }
+        let plain = name + ", " + formatter.period(start: range.start, end: range.end)
+        guard taken.contains(AlbumTitle.normalized(plain)) else { return plain }
+        return name + ", " + formatter.period(start: range.start, end: range.end, precise: true)
+    }
 }

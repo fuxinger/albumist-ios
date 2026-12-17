@@ -38,6 +38,8 @@ SETTINGS = "App/Albumist/Views/SettingsView.swift"
 SECTION = "App/Albumist/Views/FilmSwitchSection.swift"
 STORE = "App/Albumist/Model/FilmSwitchStore.swift"
 SCRIPTS = (".github/scripts/hidden_switches.py", ".github/scripts/earlier_attempts.py")
+FILM = "Reisefilm (Test)"
+UNLOCK = "Vollversion (Test)"
 
 
 def real(path):
@@ -46,10 +48,28 @@ def real(path):
     return tw.read(full) if os.path.isfile(full) else None
 
 
-def the_list(switches=None):
-    """The real list, or one with these switches (raw entries)."""
+def app_mentions(*words, root=ROOT):
+    """Whether any Swift file of the app (App/Albumist under `root`) still holds one of these words. A switch counts as out
+    of the app only when none does, wherever its files went (Fable 17.12.2026, M1: one moved file was enough before)."""
+    for folder, _, names in os.walk(os.path.join(root, "App", "Albumist")):
+        for name in names:
+            if name.endswith(".swift") and any(word in tw.read(os.path.join(folder, name)) for word in words):
+                return True
+    return False
+
+
+UNLOCK_WORDS = ("TestUnlock", "testUnlock")
+
+
+def the_list(switches=None, only=None):
+    """The real list, or one with these switches (raw entries); `only`: the real list with the entry of that name alone."""
     if switches is None:
-        return real(hs.LIST)
+        text = real(hs.LIST)
+        if only is None:
+            return text
+        data = json.loads(text)
+        data["switches"] = [entry for entry in data["switches"] if entry["name"] == only]
+        return json.dumps(data, ensure_ascii=False, indent=2)
     return json.dumps({"_comment": "test", "switches": switches}, ensure_ascii=False, indent=2)
 
 
@@ -74,9 +94,11 @@ def renamed(text):
     return text.replace("FilmSwitchHold", "FilmSwitchPress")
 
 
-def app_as_it_stands():
-    """The real list and the real files it names, as {path: text}."""
-    files = {hs.LIST: the_list()}
+def app_as_it_stands(only=FILM):
+    """The real list and the real files it names, as {path: text}. The judge's cases below were written on the film switch
+    alone: by default the list holds only its entry, so another switch in the app (E30-84, E30-86) changes none of them;
+    `only=None` keeps every entry (`test_every_switch_in_the_app_is_named`)."""
+    files = {hs.LIST: the_list(only=only)}
     for switch in hs.load(files[hs.LIST])[0]:
         files.update({path: real(path) for path in switch.files()})
     return files
@@ -176,6 +198,46 @@ class JudgeTests(unittest.TestCase):
         code, out, _ = run_check("small", read)
         self.assertIn("This build holds the hidden switch „Reisefilm (Test)“ (E30-42, 2026-12-04), only for the owner: "
                       "the gate small builds for him alone", notes(out, "notice")[0])
+
+    def test_the_unlock_check_skips_only_without_it_in_the_app(self):
+        # Red case of Fable's M1 (17.12.2026): the entry deleted and the store only moved to another folder (the app still
+        # builds and asks it) must not let the check above skip; it skips only once no app file names the switch.
+        with tempfile.TemporaryDirectory() as root:
+            moved = os.path.join(root, "App", "Albumist", "Platform")
+            os.makedirs(moved)
+            with open(os.path.join(moved, "TestUnlockStore.swift"), "w", encoding="utf-8") as out:
+                out.write("final class TestUnlockStore {}\n")
+            self.assertTrue(app_mentions(*UNLOCK_WORDS, root=root))
+            os.remove(os.path.join(moved, "TestUnlockStore.swift"))
+            with open(os.path.join(moved, "Purchases.swift"), "w", encoding="utf-8") as out:
+                out.write("let purchases = Purchases()\n")
+            self.assertFalse(app_mentions(*UNLOCK_WORDS, root=root))
+        self.assertTrue(app_mentions(*UNLOCK_WORDS), "the app as it stands holds the switch")
+
+    def test_every_switch_in_the_app_is_named(self):
+        # The real list with every entry (E30-42 film, E30-86 test unlock): the gate big refuses with one error per switch,
+        # the owner's gates go on with one notice each; the test unlock's error says what it is and what to do.
+        if not app_mentions(*UNLOCK_WORDS):
+            self.skipTest("the test unlock of E30-86 is out of the app")
+        files = app_as_it_stands(only=None)
+        names = [switch.name for switch in hs.load(files[hs.LIST])[0]]
+        # Deleting its entry instead of the switch turns this red (as the film's in RepositoryTests).
+        self.assertIn(UNLOCK, names)
+        read = dict_reader(files)
+        for gate in GATES:
+            with self.subTest(gate=gate):
+                code, out, summary = run_check(gate, read)
+                owner = gate in hs.OWNER_GATES
+                self.assertEqual(code, 0 if owner else 1, out)
+                self.assertEqual(len(notes(out, "notice" if owner else "error")), len(names), out)
+                self.assertIn("| Vollversion (Test) | E30-86 (2026-12-17) | yes | 5 of 5 |", summary)
+        code, out, _ = run_check("big", read)
+        error, = [note for note in notes(out, "error") if f"holds the hidden switch „{UNLOCK}“ (E30-86" in note]
+        for words in ("No build for testers and the App Store (gate big) while the app holds the hidden switch "
+                      "„Vollversion (Test)“ (E30-86, 2026-12-17): Settings, section „Kauf (Test)“, on from the start",
+                      "To do: Remove it once a purchase works in Fuchs' builds",
+                      "Found: App/Albumist/Views/FilmSwitchSection.swift: TestUnlockSection();"):
+            self.assertIn(words, error)
 
     def test_a_switch_taken_out_of_the_app_passes_by_itself(self):
         # The real settings without its two lines, the section and the store deleted; the list as it is.
@@ -474,6 +536,25 @@ class RepositoryTests(unittest.TestCase):
             with self.subTest(gate=gate):
                 code, notes_, _ = hs.judge(gate, read)
                 self.assertEqual(code, 0 if gate in hs.OWNER_GATES else 1, notes_)
+
+    def test_the_design_draft_switch_stops_the_gate_big_while_it_is_in_the_app(self):
+        # E30-84 (17.12.2026): draft A or B of "Reisen" and a trip's page behind „Entwurf (Test)“, only in the owner's builds.
+        # While its section or store is in the app the list names it: the gate big refuses with both switches named, the
+        # owner's gates go on. Deleting its entry instead of the switch turns this red.
+        section, store = "App/Albumist/Views/DesignDraftSection.swift", "App/Albumist/Model/DesignDraftStore.swift"
+        if not any(real(path) for path in (section, store)) and "DesignDraft" not in (real(SETTINGS) or ""):
+            self.skipTest("the design draft switch of E30-84 is out of the app")
+        switches = hs.load(the_list())[0]
+        self.assertEqual([s.decision for s in switches if s.name == "Entwurf (Test)"], ["E30-84"])
+        read = hs.reader(None, ROOT)
+        for gate in GATES:
+            with self.subTest(gate=gate):
+                code, notes_, _ = hs.judge(gate, read)
+                self.assertEqual(code, 0 if gate in hs.OWNER_GATES else 1, notes_)
+                if gate == "big":
+                    said = " ".join(str(note) for note in notes_)
+                    self.assertIn("Entwurf (Test)", said)
+                    self.assertIn("Reisefilm (Test)", said)
 
 
 if __name__ == "__main__":

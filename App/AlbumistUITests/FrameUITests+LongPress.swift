@@ -168,7 +168,7 @@ extension FrameUITests {
 
     /// While "Auswählen" a long press is a tap: it ticks the photo, and no menu opens and
     /// nothing lifts (a lifted photo would take the touch, so the tick is the proof). After
-    /// "Fertig" the same photo's long press shows its menu again.
+    /// "Abbrechen" the same photo's long press shows its menu again.
     func longPressWhileSelecting() {
         guard tap(app.buttons["Auswählen"], "Auswählen for the long press") else { return }
         let photo = unsortedPhotos().element(boundBy: 1)
@@ -183,11 +183,11 @@ extension FrameUITests {
         UITestWait.until("a long press while selecting ticks the photo", timeout: 5) { photo.isSelected != ticked }
         UITestWait.never("a menu while selecting", for: 2) { view.exists }
         shot("longpress-selecting")
-        let done = app.buttons["Fertig"]
+        let done = app.buttons["Abbrechen"]
         guard tap(done, "end the selection after the long press") else { return }
         // A lifted photo would have taken that tap: then once more, so the next step starts clean.
         if UITestWait.holds(timeout: 2, { done.exists }) {
-            print("UI_FACT the selection was still on after one tap on Fertig")
+            print("UI_FACT the selection was still on after one tap on Abbrechen")
             done.tap()
         }
         // After "Fertig" the photo has its menu again: its cell is built anew with the long press

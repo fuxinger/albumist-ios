@@ -23,7 +23,9 @@ struct LibraryRuleTests {
     typealias Analysis = LibraryPropertyTests.Analysis
     typealias Outcome = LibraryPropertyTests.Outcome
 
-    static let seeds = LibraryPropertyTests.seeds
+    /// The seeds of `LibraryPropertyTests` and the libraries of earlier findings (`RandomLibraryTests.regressions`: Z229,
+    /// Z231, Z255 and others), which the sharper rules here (F2, F3, F5) show more clearly (Fable test plan B14).
+    static let seeds = LibraryPropertyTests.seeds + RandomLibraryTests.regressions.filter { !LibraryPropertyTests.seeds.contains($0) }
 
     /// A broken rule: its name (F1, F3 …) and what broke it.
     struct Violation {

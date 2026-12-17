@@ -273,14 +273,6 @@ extension SortedCountCard {
         }
     }
 
-    /// The photo info gives the hint to the settings as its "why" ("Wähle in den Einstellungen
-    /// unter „Zählt als sortiert“, welche Bereiche zählen."): no main area counts, so the ring
-    /// does not count the photo ("Nicht mitgezählt"), and the user did not ignore or exclude it
-    /// (those say so themselves). Finding N-01.
-    public static func photoInfoNamesNoMainArea(_ state: AssetOrganizationState, settings: OrganizationSettings) -> Bool {
-        countedAreas(settings).isEmpty && !OrganizationStatusResolver.isIgnored(state)
-            && !OrganizationStatusResolver.isExcluded(state)
-    }
 }
 
 // MARK: The ring's second line (overview draft B, start page "Vorschläge")
@@ -311,5 +303,44 @@ extension SortedCountCard {
     public static func subject(settings: OrganizationSettings, scope: OrganizationScope) -> Subject {
         let year: Int? = if case .year(let year) = scope { year } else { nil }
         return countedAreas(settings).isSubset(of: [.trips, .places]) ? .travelPhotos(year: year) : .photos(year: year)
+    }
+}
+
+// MARK: Why the photo info says "Nicht mitgezählt"
+
+extension SortedCountCard {
+    /// Why the ring leaves a photo out, said right under its status "Nicht mitgezählt" in the photo's details: the
+    /// status alone named neither the ring nor a reason (A160 F11, Fuchs 17.12.2026: „Was soll nicht mitgezählt sein?“).
+    public enum LeftOut: Equatable, Sendable {
+        /// No area counts as sorted at all: the details give the overview's hint how to choose one (finding N-01).
+        case noAreaCounts
+        /// Only travel photos count ("Reisen", "Länder und Orte", the standard), and the photo is in none of them.
+        case notATravelPhoto
+        /// Other areas count too, and none of them applies to the photo.
+        case noCountedAreaApplies
+        /// Only the photos of one year count ("Nur 2026").
+        case otherYear(Int)
+        /// Only the photos of one album count.
+        case otherAlbum
+    }
+
+    /// Nil for a photo the ring counts, and for one the user ignored or excluded: the details say that themselves.
+    public static func leftOut(_ part: OrganizationStatusResolver.RingPart, settings: OrganizationSettings,
+                               scope: OrganizationScope) -> LeftOut? {
+        switch part {
+        case .outsideScope:
+            switch scope {
+            case .year(let year): return .otherYear(year)
+            case .album: return .otherAlbum
+            // The whole library holds every photo: never outside it.
+            case .all: return nil
+            }
+        case .outsideMainAreas:
+            let counted = countedAreas(settings)
+            if counted.isEmpty { return .noAreaCounts }
+            return counted.isSubset(of: [.trips, .places]) ? .notATravelPhoto : .noCountedAreaApplies
+        case .sorted, .partlySorted, .unsorted, .pending, .ignored, .excluded:
+            return nil
+        }
     }
 }

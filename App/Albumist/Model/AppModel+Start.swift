@@ -67,7 +67,9 @@ extension AppModel {
             starterSetLimit: page.starterSetLimit,
             nothingMadeYet: history.isEmpty && acceptedProposals.isEmpty, libraryHint: page.libraryHint,
             rebuilding: page.rebuilding, analysing: page.analysing, interruptedPlan: interruptedPlan != nil,
-            inYourAlbums: suggestionsInYourAlbums, tripFacts: page.tripFacts, offering: page.offering, visit: page.visit))
+            inYourAlbums: suggestionsInYourAlbums, tripFacts: page.tripFacts, offering: page.offering, visit: page.visit,
+            // Fuchs' hidden switch „Entwurf (Test)“ (E30-84): today's order, draft A or draft B.
+            draft: DesignDraftStore.shared.current))
     }
 
     /// Suggestions whose album is one of the user's already: the same albums as the ring

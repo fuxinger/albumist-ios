@@ -567,16 +567,46 @@ struct OverviewNumbersTests {
         let plain = resolver.state(for: "p", facts: [.places: AreaFacts(proposed: true)])
         let ignored = resolver.state(for: "i", facts: [.places: AreaFacts()], ignored: true)
         let excluded = resolver.state(for: "e", facts: [:], excluded: true)
-        #expect(SortedCountCard.photoInfoNamesNoMainArea(plain, settings: noneChosen))
-        #expect(SortedCountCard.photoInfoNamesNoMainArea(plain, settings: noneOn))
-        #expect(!SortedCountCard.photoInfoNamesNoMainArea(ignored, settings: noneChosen))
-        #expect(!SortedCountCard.photoInfoNamesNoMainArea(excluded, settings: noneChosen))
-        #expect(!SortedCountCard.photoInfoNamesNoMainArea(plain, settings: counted))
+        // Said under "Nicht mitgezählt" (`SortedCountCard.leftOut`, A160 F11).
+        for settings in [noneChosen, noneOn] {
+            #expect(SortedCountCard.leftOut(resolver.ringPart(plain), settings: settings, scope: .all) == .noAreaCounts)
+        }
+        #expect(SortedCountCard.leftOut(resolver.ringPart(ignored), settings: noneChosen, scope: .all) == nil)
+        #expect(SortedCountCard.leftOut(resolver.ringPart(excluded), settings: noneChosen, scope: .all) == nil)
+        #expect(SortedCountCard.leftOut(resolver.ringPart(plain), settings: counted, scope: .all) == .notATravelPhoto)
     }
 
-    /// The library tab shows `SortedCountCard.EmptyList` and the photo info asks
-    /// `photoInfoNamesNoMainArea` first, with the overview's words (the app does not build on
-    /// Linux, so this reads its code).
+    /// Why the photo info says "Nicht mitgezählt", for every part of the ring and every scope (A160 F11, Fuchs
+    /// 17.12.2026: „Was soll nicht mitgezählt sein?“): the status named neither the ring nor a reason.
+    @Test func thePhotoInfoSaysWhyThePhotoIsLeftOut() {
+        let travel = Self.germanSettings()
+        #expect(SortedCountCard.countedAreas(travel) == [.trips, .places])
+        var more = travel
+        more.primaryAreas.insert(.screenshots)
+        more.enabledAreas.insert(.screenshots)
+        var none = travel
+        none.primaryAreas = []
+        let scopes: [OrganizationScope] = [.all, .year(2026), .album("a")]
+        for part in OrganizationStatusResolver.RingPart.allCases where part != .outsideScope && part != .outsideMainAreas {
+            for settings in [travel, more, none] {
+                for scope in scopes { #expect(SortedCountCard.leftOut(part, settings: settings, scope: scope) == nil, "\(part)") }
+            }
+        }
+        for scope in scopes {
+            #expect(SortedCountCard.leftOut(.outsideMainAreas, settings: travel, scope: scope) == .notATravelPhoto)
+            #expect(SortedCountCard.leftOut(.outsideMainAreas, settings: more, scope: scope) == .noCountedAreaApplies)
+            #expect(SortedCountCard.leftOut(.outsideMainAreas, settings: none, scope: scope) == .noAreaCounts)
+        }
+        for settings in [travel, more, none] {
+            #expect(SortedCountCard.leftOut(.outsideScope, settings: settings, scope: .year(2026)) == .otherYear(2026))
+            #expect(SortedCountCard.leftOut(.outsideScope, settings: settings, scope: .album("a")) == .otherAlbum)
+            #expect(SortedCountCard.leftOut(.outsideScope, settings: settings, scope: .all) == nil)
+        }
+    }
+
+    /// The library tab shows `SortedCountCard.EmptyList`, and the photo info says under "Nicht mitgezählt" why
+    /// (`SortedCountCard.leftOut`), with the overview's words when no area counts (the app does not build on Linux, so
+    /// this reads its code).
     @Test func theLibraryShowsTheWordsDecidedHere() throws {
         let library = try AppSource.read("App/Albumist/Views/LibraryView.swift")
         let hint = "Wähle in den Einstellungen unter „Zählt als sortiert“, welche Bereiche zählen."
@@ -586,14 +616,14 @@ struct OverviewNumbersTests {
                 "the empty lists decide themselves")
         #expect(title.contains("\"Kein Bereich zählt als sortiert\""), "\(title)")
         #expect(description.contains("\"\(hint)\""), "\(description)")
-        let reason = try #require(AppSource.body(of: "private var reasonText", in: library))
-        let reasonCode = AppSource.code(reason)
-        let asks = try #require(reasonCode.range(of: "SortedCountCard.photoInfoNamesNoMainArea("),
-                                "the photo info does not name the missing main area")
-        // Asked before the switch that returns nothing for a photo that counts as done.
-        let done = try #require(reasonCode.range(of: "case .fullyOrganized"))
-        #expect(asks.lowerBound < done.lowerBound)
-        #expect(reason.contains("\"\(hint)\""), "\(reason)")
+        // Asked of every photo, also one that counts as done (no main area applies), and said under the status, so a
+        // left-out photo shows no "Warum unsortiert?" (A160 F11).
+        let leftOut = try #require(AppSource.body(of: "private var leftOut:", in: library))
+        #expect(AppSource.code(leftOut).contains("SortedCountCard.leftOut("), "the photo info does not ask why it is left out")
+        let leftOutText = try #require(AppSource.body(of: "private var leftOutText", in: library))
+        #expect(leftOutText.contains("case .noAreaCounts: \"\(hint)\""), "\(leftOutText)")
+        #expect(AppSource.code(library).contains("if let reason = leftOutText { Text(reason) }"))
+        #expect(AppSource.code(library).contains("} else if leftOut == nil, let reason = reasonText {"))
         // The empty list offers the way out the overview's card offers ("Einstellungen öffnen",
         // `OverviewView` `.noMainAreaChosen`), and opens the settings with it.
         let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")

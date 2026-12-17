@@ -27,6 +27,8 @@ struct FilmSwitchSection: View {
                 .accessibilityIdentifier("settings.filmSwitch.map")
             }
         }
+        // E30-86: the test unlock's own section follows here, below the film's (the settings' body is at its length limit).
+        TestUnlockSection()
     }
 }
 

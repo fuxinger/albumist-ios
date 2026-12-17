@@ -781,6 +781,12 @@ final class AppModel {
         self.facts = facts
         factsIndex = FactsByID(facts)
     }
+
+    /// AlbumistTests only: the answers about places the user is often at, as the store reads them back, for the pictures
+    /// of „Dein Zuhause“ (A159 point 13: each place on a small map).
+    func setRecurringPlacesForTesting(_ answers: RecurringPlaceAnswers) {
+        recurringPlaces = answers
+    }
     #endif
 
     private func load() async {

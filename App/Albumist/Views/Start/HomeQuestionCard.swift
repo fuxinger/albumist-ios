@@ -44,19 +44,23 @@ struct HomeQuestionCard: View {
     }
 }
 
-/// "Ist das dein Zuhause?": the home Albumist found, since when (since the first move there, E30-77; proposed from the
-/// photos, `AppModel.homeStayStart`, changeable: too early a month would make the time in an old town a trip),
-/// "Stimmt", "Ändern".
+/// "Dein Zuhause?" (Fuchs 17.12.2026: „Es reicht aber: Dein Zuhause? Mit einem schöneren Haus Icon. Nur München obwohl es
+/// München und Umgebung ist / Seit September 2023 aber man kann die Jahre direkt dort scrollen / Das reicht : Fotos von
+/// deinem Zuhause werden nicht als Reise abgelegt.“): the home Albumist found by its town, since when (the first move
+/// there, E30-77, proposed from the photos, `AppModel.homeStayStart`) with the year turnable on the card, "Stimmt",
+/// "Ändern".
 private struct HomeQuestionHomeCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// One year of the wheel: as tall as the words beside it need, growing with them.
+    @ScaledMetric(relativeTo: .title3) private var yearRow: CGFloat = 36
     /// The proposed day the user moved there, for the home it was worked out for (once per home, off the main thread).
     @State private var proposed: Proposed?
-    /// "Seit wann wohnst du dort?" open, with the home and day it was opened for.
-    @State private var askingSince: SinceQuestion?
+    /// The year turned to on the wheel, for the home it was turned for; until then the proposed year.
+    @State private var turned: Turned?
     @State private var changing = false
     /// The home last shown: while the found home is named anew (new photos, or the suggestions made anew after an
-    /// answer), the card keeps it instead of going blank and closing its sheets.
+    /// answer), the card keeps it instead of going blank and closing its sheet.
     @State private var shown: HomeCandidate?
 
     struct Proposed: Equatable {
@@ -64,10 +68,9 @@ private struct HomeQuestionHomeCard: View {
         var day: Date
     }
 
-    struct SinceQuestion: Identifiable {
-        var candidate: HomeCandidate
-        var proposed: Date
-        var id: String { candidate.id }
+    struct Turned: Equatable {
+        var center: GeoCoordinate
+        var year: Int
     }
 
     private var answering: Bool { HomeQuestionStore.shared.answering != nil }
@@ -75,28 +78,27 @@ private struct HomeQuestionHomeCard: View {
 
     var body: some View {
         if let candidate = model.detectedHomeCandidate ?? shown {
-            let since = proposed?.center == candidate.center ? proposed?.day : nil
+            let proposedDay = proposedDay(for: candidate)
+            let since = proposedDay.map { HomeQuestion.sinceDay(proposed: $0, year: turnedYear(for: candidate), calendar: .current) }
             Card {
-                Label("Ist das dein Zuhause?", systemImage: "house")
-                    .font(.headline)
-                    .labelStyle(WholeWordsLabelStyle(alignment: .leading))
-                    .accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: 0) {
-                    // "München", under it "Umkreis 30 km" (Fuchs 17.12.2026: „wenn dann nur München als Vorschlag mit
-                    // einem bestimmten Radius“); VoiceOver reads both as one: "München, Umkreis 30 km".
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                        Text(HomeText.area(candidate.components))
-                            .font(.title2.weight(.bold))
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(HomeText.radius)
-                            .font(.subheadline)
-                            .foregroundStyle(.noteText)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("homeQuestion.place")
-                    sinceRow(since, of: candidate)
+                Label {
+                    Text("Dein Zuhause?")
+                } icon: {
+                    IconTile(systemName: "house.fill", tint: Theme.accent)
                 }
-                Text("Fotos von zu Hause sind keine Reisen. Für Fotos von davor bleibt alles wie bisher.")
+                .font(.headline)
+                .labelStyle(WholeWordsLabelStyle(alignment: .leading))
+                .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    // The town alone, though the home is the town and around it („Nur München obwohl es München und
+                    // Umgebung ist“): how far around, the footer of "Dein Zuhause" says (30 km).
+                    Text(HomeText.area(candidate.components))
+                        .font(.title2.weight(.bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("homeQuestion.place")
+                    sinceRow(proposedDay, of: candidate)
+                }
+                Text("Fotos von deinem Zuhause werden nicht als Reise abgelegt.")
                     .font(.subheadline)
                     .foregroundStyle(.noteText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -114,12 +116,6 @@ private struct HomeQuestionHomeCard: View {
                 shown = candidate
                 let day = await model.homeStayStart(candidate)
                 proposed = Proposed(center: candidate.center, day: day)
-            }
-            .sheet(item: $askingSince) { question in
-                HomeSinceSheet(candidate: question.candidate, proposed: question.proposed) { day in
-                    askingSince = nil
-                    Task { await model.answerHomeQuestion(question.candidate, since: day) }
-                }
             }
             .sheet(isPresented: $changing) {
                 NavigationRoot {
@@ -144,38 +140,47 @@ private struct HomeQuestionHomeCard: View {
         }
     }
 
-    /// "Seit März 2019": the day the answer holds from, on the card before "Stimmt"; a tap changes it
-    /// (`HomeSinceSheet`, which stores the home with the chosen day). Month and year are enough to recognise it.
+    /// The day proposed for `candidate`, never after today; nil while it is worked out.
+    private func proposedDay(for candidate: HomeCandidate) -> Date? {
+        guard let proposed, proposed.center == candidate.center else { return nil }
+        return min(proposed.day, .now)
+    }
+
+    /// The year turned to for `candidate`; nil while the wheel stands on the proposed year.
+    private func turnedYear(for candidate: HomeCandidate) -> Int? {
+        guard let turned, turned.center == candidate.center else { return nil }
+        return turned.year
+    }
+
+    /// "Seit September 2023": the month proposed from the photos, the year on a wheel beside it, turned right there
+    /// (`HomeQuestion.sinceYears`, no month ahead). Another month comes through "Ändern", like another place.
     @ViewBuilder
-    private func sinceRow(_ since: Date?, of candidate: HomeCandidate) -> some View {
-        if let since {
-            Button {
-                askingSince = SinceQuestion(candidate: candidate, proposed: since)
-            } label: {
-                // From the leading edge like the lines above it: a borderless button's label is centred, and at the
-                // largest size "Seit / September / 2023" stood in the middle of the card (UI run 49932779919).
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
-                    Text("Seit \(since.formatted(.dateTime.month(.wide).year()))")
-                        .multilineTextAlignment(.leading)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .accessibilityHidden(true)
-                }
-                .frame(minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+    private func sinceRow(_ proposedDay: Date?, of candidate: HomeCandidate) -> some View {
+        if let proposedDay {
+            let month = proposedDay.formatted(.dateTime.month(.wide))
+            let year = turnedYear(for: candidate) ?? Calendar.current.component(.year, from: proposedDay)
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Spacing.s))
+            layout {
+                Text("Seit \(month)")
+                    .font(.title3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true) // the wheel says it before its year
+                YearWheel(year: Binding(get: { year }, set: { turned = Turned(center: candidate.center, year: $0) }),
+                          years: HomeQuestion.sinceYears(proposed: proposedDay, now: .now, calendar: .current),
+                          rowHeight: yearRow, label: String(localized: "Seit \(month)"), identifier: "homeQuestion.since")
+                    .disabled(!canAnswer)
             }
-            .buttonStyle(.borderless)
-            .disabled(!canAnswer)
-            .accessibilityHint(Text("Ändert, seit wann du dort wohnst."))
-            .accessibilityIdentifier("homeQuestion.since")
         } else {
-            // A fraction of a second: the day is worked out from the photos.
+            // A fraction of a second: the day is worked out from the photos. As tall as the wheel, so nothing under it
+            // moves when the wheel comes.
             HStack(spacing: Theme.Spacing.s) {
                 ProgressView()
                     .accessibilityHidden(true) // the text beside it says what runs
                 Text("Datum wird vorgeschlagen").foregroundStyle(.secondary)
             }
-            .frame(minHeight: 44, alignment: .leading)
+            .frame(minHeight: max(44, yearRow * 3), alignment: .leading)
             .accessibilityElement(children: .combine)
         }
     }
@@ -223,10 +228,14 @@ private struct HomeQuestionPlaceCard: View {
     var body: some View {
         let name = model.homeQuestionPlaceName(candidate) ?? ""
         Card {
-            Label("Bist du öfter in \(name)?", systemImage: "mappin.and.ellipse")
-                .font(.headline)
-                .labelStyle(WholeWordsLabelStyle(alignment: .leading))
-                .accessibilityAddTraits(.isHeader)
+            Label {
+                Text("Bist du öfter in \(name)?")
+            } icon: {
+                IconTile(systemName: "mappin.and.ellipse", tint: Theme.accent)
+            }
+            .font(.headline)
+            .labelStyle(WholeWordsLabelStyle(alignment: .leading))
+            .accessibilityAddTraits(.isHeader)
             Text("Du warst \(candidate.stayCount)-mal dort, zuletzt im \(candidate.lastVisit.formatted(.dateTime.month(.wide).year())).")
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)

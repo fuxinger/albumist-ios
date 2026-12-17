@@ -137,14 +137,14 @@ struct ContrastAndAccessibilitySourceTests {
     /// no bigger than AX1 as the cards' badges, and under the photo (on the card) in the card's own colours.
     @Test func theBigTripsBadgeStaysInsideItsGround() throws {
         let travel = try Self.code("App/Albumist/Views/Start/StartTravel.swift")
-        let badge = try Self.body(["struct TravelHeroCard", "private func badgeLabel(onPhoto: Bool)"], in: travel)
+        let badge = try Self.body(["struct TravelHeroCard", "private func badgeLabel(_ text: Text, onPhoto: Bool)"], in: travel)
         #expect(!badge.contains("Capsule()"), "\(badge)")
         #expect(badge.contains("in: RoundedRectangle(cornerRadius:"), "\(badge)")
         #expect(badge.contains(".dynamicTypeSize(...DynamicTypeSize.accessibility1)"), "\(badge)")
         #expect(badge.contains(".foregroundStyle(onPhoto ? Color.black : Color.primary)"), "\(badge)")
         #expect(badge.contains(".background(onPhoto ? Color.white : Color(uiColor: .tertiarySystemFill),"), "\(badge)")
         let card = try Self.body(["struct TravelHeroCard", "var body: some View"], in: travel)
-        #expect(card.contains("badgeLabel(onPhoto: false)") && card.contains("badgeLabel(onPhoto: true)"), "\(card)")
+        #expect(card.contains("badgeLabel(reasonLine, onPhoto: false)") && card.contains("badgeLabel(reasonLine, onPhoto: true)"), "\(card)")
     }
 
     // MARK: D-42 The sorting show on the small iPhone

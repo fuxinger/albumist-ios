@@ -137,7 +137,6 @@ extension SheetSizeSourceTests {
         "Atlas.swift: ShareCardSheet (the map's own)",
         "FilmStart.swift: UnlockSheet .short",
         "HomeQuestionCard.swift: HomePlacePicker .page",
-        "HomeQuestionCard.swift: HomeSinceSheet (the map's own)",
         "HomeSettingsView.swift: HomeSinceSheet (the map's own)",
         "LearnMore.swift: LearnMoreSheet .short",
         "LibraryView.swift: AddToAlbumSheet .page",

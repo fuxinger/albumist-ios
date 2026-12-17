@@ -39,18 +39,15 @@ enum HomeText {
     /// The same in whole kilometres, as the texts name it: 30.
     static var radiusKilometers: Int { Int((radiusMeters / 1_000).rounded()) }
 
-    /// "München": the home by its town alone, the surroundings that count with it are named as a radius (`radius`;
-    /// Fuchs 17.12.2026 on the home question: „wenn dann nur München als Vorschlag mit einem bestimmten Radius“, before
-    /// "München und Umgebung"). Offline, where only the region is known, "Gegend in Bayern".
+    /// "München": the home by its town alone, though the surroundings count with it (Fuchs 17.12.2026 on the home
+    /// question: „Nur München obwohl es München und Umgebung ist“, before "München und Umgebung"); how far around, the
+    /// footer of "Dein Zuhause" says (`radiusKilometers`). Offline, where only the region is known, "Gegend in Bayern".
     static func area(_ components: PlaceComponents?) -> String {
         let name = HomeName(components)
         if let town = name.town { return town }
         if let region = name.region ?? name.country { return String(localized: "Gegend in \(region)") }
         return String(localized: "Ort ohne Namen")
     }
-
-    /// "Umkreis 30 km": how far around the home photos count as home (the trip detection's radius).
-    static var radius: String { String(localized: "Umkreis \(radiusKilometers) km") }
 
     /// The town (or region) alone: "München".
     static func short(_ components: PlaceComponents?) -> String {

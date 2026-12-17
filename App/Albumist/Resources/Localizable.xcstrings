@@ -14861,16 +14861,6 @@
         }
       }
     },
-    "Umkreis %lld km" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld km radius"
-          }
-        }
-      }
-    },
     "Gegend in %@" : {
       "localizations" : {
         "en" : {
@@ -17251,26 +17241,6 @@
         }
       }
     },
-    "Deine Reise mit den meisten Lieblingsfotos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your trip with the most favorites"
-          }
-        }
-      }
-    },
-    "Deine Reise mit den meisten Fotos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your trip with the most photos"
-          }
-        }
-      }
-    },
     "Neueste Reise" : {
       "localizations" : {
         "en" : {
@@ -17961,12 +17931,12 @@
         }
       }
     },
-    "Ist das dein Zuhause?" : {
+    "Dein Zuhause?" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Is this your home?"
+            "value" : "Your home?"
           }
         }
       }
@@ -17981,22 +17951,12 @@
         }
       }
     },
-    "Ändert, seit wann du dort wohnst." : {
+    "Fotos von deinem Zuhause werden nicht als Reise abgelegt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Changes when you moved there."
-          }
-        }
-      }
-    },
-    "Fotos von zu Hause sind keine Reisen. Für Fotos von davor bleibt alles wie bisher." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photos taken at home aren’t trips. Nothing changes for photos from before then."
+            "value" : "Photos from your home aren’t filed as trips."
           }
         }
       }

@@ -2,11 +2,15 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
-- 17.12. Die Frage „Ist das dein Zuhause?“ und „Dein Zuhause“ nennen nur die Stadt, „München“, und darunter den Umkreis,
-  in dem Fotos als zu Hause zählen: „Umkreis 30 km“ (Fuchs 17.12. zur Karte: „wenn dann nur München als Vorschlag mit
-  einem bestimmten Radius“; vorher „München und Umgebung“ und in den Einstellungen „etwa 30 km“). Bei größter Schrift
-  steht das Symbol über dem Titel der Karte statt in einer eigenen Spalte daneben, und „Seit September 2023“ beginnt
-  links wie die Zeilen darüber statt mittig.
+- 17.12. Die Frage nach dem Zuhause heißt „Dein Zuhause?“, mit dem Haus in einer Kachel, nennt nur die Stadt
+  („München“, obwohl die Umgebung dazugehört; den Umkreis nennt „Dein Zuhause“: „Fotos im Umkreis von 30 km …“) und zeigt
+  „Seit September“ mit dem Jahr auf einem Rad, das man direkt auf der Karte dreht; darunter steht nur noch „Fotos von
+  deinem Zuhause werden nicht als Reise abgelegt.“ (Fuchs 17.12.: „Es reicht aber: Dein Zuhause? Mit einem schöneren
+  Haus Icon. Nur München obwohl es München und Umgebung ist / Seit September 2023 aber man kann die Jahre direkt dort
+  scrollen / Das reicht : Fotos von deinem Zuhause werden nicht als Reise abgelegt.“; vorher „Ist das dein Zuhause?“,
+  „München und Umgebung“ und „Seit …“ als Knopf zu einem Blatt). Bei größter Schrift steht die Kachel über dem Titel und
+  „Seit September“ über dem Rad. Die große Reise sagt beim Film-Angebot nicht mehr, warum sie gewählt ist (vorher „Deine
+  Reise mit den meisten Lieblingsfotos“; Fuchs: „Wer soll das wissen?“); „Neueste Reise“ bleibt.
 - 16.12. Nach der ersten Analyse fragt die Startseite ganz oben „Ist das dein Zuhause?“ (A154, Fuchs 16.12.: „gleich am
   Anfang bei der Analyse … das zu Hause vorschlagen und abfragen ob das zuhause stimmt“, ohne Entwurf auf sein Wort):
   den erkannten Ort mit „Seit März 2019“, aus den Fotos vorgeschlagen und mit einem Tipp änderbar. „Stimmt“ legt das

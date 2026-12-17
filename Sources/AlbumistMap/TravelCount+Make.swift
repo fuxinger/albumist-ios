@@ -21,8 +21,9 @@ extension TravelCount {
         var seen = Set<AlbumistID>()
         for trip in input.trips.sorted(by: { ($0.start, $0.id.rawValue, $0.end) < ($1.start, $1.id.rawValue, $1.end) }) {
             guard seen.insert(trip.id).inserted, let list = members[trip.id] else { continue }
-            let reading = TripReading(list, homes: homes, flights: flights, deviceTimeZone: input.deviceTimeZone)
-            if let counted = reading.counted(trip, home: homes.countries(of: trip.id), from: homes.places[trip.id], input: input) {
+            let reading = TripReading(list, homes: homes, fromToday: homes.isFromToday(trip.id), flights: flights,
+                                      deviceTimeZone: input.deviceTimeZone)
+            if let counted = reading.counted(trip, home: homes.countries(of: trip.id), input: input) {
                 count.trips.append(counted)
             }
         }
@@ -78,11 +79,21 @@ extension TravelCount {
             places = homes.mapValues(\.coordinate)
         }
 
-        /// Taken at home: so the analysis says, or within the rounding of today's home.
-        func atHome(_ fact: AssetFacts) -> Bool {
+        /// Taken at home: so the analysis says, or, on a trip made from today's home (`fromToday`, `isFromToday`), within
+        /// the rounding of today's home.
+        func atHome(_ fact: AssetFacts, fromToday: Bool) -> Bool {
             if fact.atHome { return true }
-            guard let exactToday, let location = fact.asset.usableLocation else { return false }
+            guard fromToday, let exactToday, let location = fact.asset.usableLocation else { return false }
             return GeoMath.distance(location, exactToday) <= MapHome.maximumRoundingMeters
+        }
+
+        /// Whether `trip` was made from today's home: its home (rounded) no farther from today's than the trip detection's
+        /// home radius and the rounding, or none known. A trip from a former home to the town that is home today is a trip
+        /// there, its photos travel photos (Fable B1-F3; P4-R7 and the reference's case C9 go by the home of the time).
+        /// The map still draws none of them (`MapSummary.isDrawn`: today's home stays private).
+        func isFromToday(_ trip: AlbumistID) -> Bool {
+            guard let exactToday, let home = places[trip] else { return true }
+            return GeoMath.distance(home, exactToday) <= MapHome.countryRadiusMeters + MapHome.maximumRoundingMeters
         }
 
         /// The countries that never count on the trip: today's home country and the one of the home it was made from.
@@ -103,8 +114,9 @@ struct GroundPhoto {
     /// The photo for a share picture, when it can be one (`TravelCount.Cover`) and has a town.
     var cover: TravelCount.Cover?
 
-    static func isOnTheGround(_ fact: AssetFacts, homes: TravelCount.Homes, flights: FlightJudgement) -> Bool {
-        fact.asset.creationDate != nil && !fact.asset.isScreenshotLike && flights.isOnTheGround(fact.id) && !homes.atHome(fact)
+    static func isOnTheGround(_ fact: AssetFacts, homes: TravelCount.Homes, fromToday: Bool, flights: FlightJudgement) -> Bool {
+        fact.asset.creationDate != nil && !fact.asset.isScreenshotLike && flights.isOnTheGround(fact.id)
+            && !homes.atHome(fact, fromToday: fromToday)
     }
 }
 
@@ -118,7 +130,8 @@ struct TripReading {
     var drawn = false
     var photoCount: Int
 
-    init(_ list: [AssetFacts], homes: TravelCount.Homes, flights: FlightJudgement, deviceTimeZone: TimeZone) {
+    /// `fromToday`: the trip was made from today's home (`TravelCount.Homes.isFromToday`).
+    init(_ list: [AssetFacts], homes: TravelCount.Homes, fromToday: Bool, flights: FlightJudgement, deviceTimeZone: TimeZone) {
         photoCount = list.count
         let clock = TripClock(list, homes: homes, flights: flights, deviceTimeZone: deviceTimeZone)
         for (index, fact) in list.enumerated() {
@@ -126,9 +139,9 @@ struct TripReading {
             let day = clock.day(of: index, date)
             if firstDay.map({ day < $0 }) ?? true { firstDay = day }
             if lastDay.map({ day > $0 }) ?? true { lastDay = day }
-            guard !homes.atHome(fact) else { continue }
+            guard !homes.atHome(fact, fromToday: fromToday) else { continue }
             if firstPhoto.map({ date < $0.date }) ?? true { firstPhoto = (date, day) }
-            guard GroundPhoto.isOnTheGround(fact, homes: homes, flights: flights) else { continue }
+            guard GroundPhoto.isOnTheGround(fact, homes: homes, fromToday: fromToday, flights: flights) else { continue }
             if fact.asset.usableLocation != nil { drawn = true }
             guard let place = fact.gpsPlace, let key = MapCountries.countryKey(of: place) else { continue }
             let town = place.locality.flatMap { $0.isEmpty ? nil : $0 }
@@ -140,9 +153,9 @@ struct TripReading {
         }
     }
 
-    /// The trip as counted, or nil when it has no photo the map draws (none on the ground away from home). `home`: the
-    /// countries that never count on it; `from`: its home, where it came from and went back to.
-    func counted(_ trip: Trip, home: Set<String>, from: GeoCoordinate?, input: TravelCountInput) -> TravelCount.CountedTrip? {
+    /// The trip as counted, or nil when it has no photo on the ground away from home with a location. `home`: the countries
+    /// that never count on it.
+    func counted(_ trip: Trip, home: Set<String>, input: TravelCountInput) -> TravelCount.CountedTrip? {
         guard drawn, let firstDay, let lastDay, let firstPhoto else { return nil }
         let rules = input.rules
         var byKey: [String: [Int]] = [:]
@@ -151,7 +164,7 @@ struct TripReading {
         var transfers: [String] = []
         for (key, indices) in byKey where !key.hasPrefix(MapCountries.disputedPrefix) && !home.contains(key) {
             guard indices.count >= rules.minimumPhotos else { continue }
-            if !input.countedTransfers.contains(key) && byKey.count > 1 && isTransfer(key, home: from, rules: rules) {
+            if !input.countedTransfers.contains(key) && byKey.count > 1 && isTransfer(key, rules: rules) {
                 transfers.append(key)
                 continue
             }
@@ -175,11 +188,10 @@ struct TripReading {
     /// A pure change of planes (P4-R5; Fuchs' finding F-27: „Länder ohne Übernachtung und nur mit Fotos an einem Ort
     /// zwischen zwei Flügen“). The caller asks only when the trip has photos on the ground in another country or area too
     /// (U3). Each stay in the country (its photos one after the other, with none on the ground elsewhere between them) is
-    /// one between two flights: all its photos at one airport (U1), within `Rules.transferSeconds` (U2, T1-F8), and the
-    /// photo on the ground before it and the one after it at least `Rules.flightMeters` away (U4), where the trip has none
-    /// its home (none known: as far). How many photos does not matter. Two such stays (out and back) are still only changes
-    /// of planes.
-    func isTransfer(_ key: String, home: GeoCoordinate?, rules: TravelCount.Rules) -> Bool {
+    /// one at an airport: all its photos at one airport (U1), within `Rules.transferSeconds` (U2, T1-F8), and not a day
+    /// trip by land in the middle of the trip (U4, `isChangeOfPlanes`). How many photos does not matter. Two such stays
+    /// (out and back) are still only changes of planes.
+    func isTransfer(_ key: String, rules: TravelCount.Rules) -> Bool {
         let order = ground.indices.sorted { (ground[$0].date, $0) < (ground[$1].date, $1) }
         var position = 0
         while position < order.count {
@@ -190,15 +202,19 @@ struct TripReading {
             var end = position
             while end + 1 < order.count, ground[order[end + 1]].key == key { end += 1 }
             guard isChangeOfPlanes(Array(order[position...end]), before: neighbour(order, from: position - 1, step: -1),
-                                   after: neighbour(order, from: end + 1, step: 1), home: home, rules: rules) else { return false }
+                                   after: neighbour(order, from: end + 1, step: 1), rules: rules) else { return false }
             position = end + 1
         }
         return true
     }
 
-    /// One stay (`stay`: its photos in time order) between two flights, the ones before and after it `before` and `after`.
-    private func isChangeOfPlanes(_ stay: [Int], before: GeoCoordinate?, after: GeoCoordinate?, home: GeoCoordinate?,
-                                  rules: TravelCount.Rules) -> Bool {
+    /// One stay (`stay`: its photos in time order) at one airport, the photos on the ground before and after it `before`
+    /// and `after`. A day trip by land in the middle of the trip is a visit (U4: Gibraltar from Málaga, Macau from Hong
+    /// Kong): the photos right before and right after it both less than `Rules.flightMeters` away. Any other stay at an
+    /// airport is a change of planes: one side far, or no photo on one side. The home never stands in for a missing side
+    /// (Fable B1-F1: people drive to an airport abroad, Prague from Regensburg, or take a short flight to a hub, Munich to
+    /// Zurich, before flying on).
+    private func isChangeOfPlanes(_ stay: [Int], before: GeoCoordinate?, after: GeoCoordinate?, rules: TravelCount.Rules) -> Bool {
         var airport: Int?
         for index in stay {
             guard let coordinate = ground[index].coordinate, let at = Airports.airport(at: coordinate, within: rules.airportMeters),
@@ -207,7 +223,8 @@ struct TripReading {
         }
         guard let first = stay.first, let last = stay.last, let here = ground[first].coordinate,
               ground[last].date.timeIntervalSince(ground[first].date) < rules.transferSeconds else { return false }
-        return [before ?? home, after ?? home].allSatisfy { place in place.map { GeoMath.distance($0, here) >= rules.flightMeters } ?? true }
+        guard let before, let after else { return true }
+        return [before, after].contains { GeoMath.distance($0, here) >= rules.flightMeters }
     }
 
     /// The nearest photo on the ground with a location from `position` on in time order (`step` -1: back), if any.
@@ -272,8 +289,8 @@ struct TripClock {
     /// The local day of the trip's photo number `index`, taken at `date`.
     func day(of index: Int, _ date: Date) -> LocalDay { LocalDay(date, timeZone: zones[index] ?? fallback) }
 
-    /// A photo the map draws (`MapSummary.isDrawn`): its votes make the trip's zone.
+    /// A photo the map draws (`MapSummary.isDrawn`, none near today's home on any trip): its votes make the trip's zone.
     static func isOnTheMap(_ fact: AssetFacts, homes: TravelCount.Homes, flights: FlightJudgement) -> Bool {
-        fact.asset.usableLocation != nil && GroundPhoto.isOnTheGround(fact, homes: homes, flights: flights)
+        fact.asset.usableLocation != nil && GroundPhoto.isOnTheGround(fact, homes: homes, fromToday: true, flights: flights)
     }
 }

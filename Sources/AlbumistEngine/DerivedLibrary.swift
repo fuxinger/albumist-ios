@@ -118,6 +118,16 @@ public struct DerivedLibrary: Sendable {
         return removed
     }
 
+    /// The overrides that took exactly `assets` out of the suggestion `source`: removed by "Rückgängig" after "Aus
+    /// Vorschlag nehmen" (A159 point 7), so these photos are in it again; photos taken out of it before, the same photos
+    /// in other suggestions and every other choice stay.
+    public static func takenOut(_ assets: Set<AssetID>, of source: AlbumistID, in overrides: [UserOverride]) -> [AlbumistID] {
+        overrides.compactMap { o in
+            guard o.decision == .neverAdd, case .assetInSource(let asset, let s) = o.scope, s == source, assets.contains(asset) else { return nil }
+            return o.id
+        }
+    }
+
     /// A pass over the whole library, for tests (`probe`: called as each starts and ends).
     enum Piece: String, Sendable { case previewRanks, merges, status, firstDraw, factsByID, sameFacts }
     typealias Probe = @Sendable (Piece, _ ended: Bool) async -> Void

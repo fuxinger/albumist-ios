@@ -42,7 +42,7 @@ extension LongPressSourceTests {
         ]
         for (name, body) in lookedUp {
             #expect(Self.actsOnTheLookedUp(body), "\(name): \(body)")
-            let stale = body.replacingOccurrences(of: "current)", with: "proposal)")
+            let stale = body.replacingOccurrences(of: "current)", with: "proposal)").replacingOccurrences(of: "current,", with: "proposal,")
             #expect(stale != body && !Self.actsOnTheLookedUp(stale), "\(name): the check misses the drawn copy acted on")
         }
         // Nothing in the menu or its ways acts on the drawn copy any more.
@@ -67,7 +67,8 @@ extension LongPressSourceTests {
     @Test func nichtJetztIsSaidToVoiceOver() throws {
         let notNow = try Self.body(["struct SuggestionMenuItems", "private func setAside("], in: Self.suggestionItems)
         let steps = Self.squeezed(notNow)
-        let set = try #require(steps.range(of: "model.setDecision(.reject,for:current)"), "\(steps)")
+        // With its note and "Rückgängig" (A159 point 15), which VoiceOver does not say over these words.
+        let set = try #require(steps.range(of: "model.notNow(current,says:false)"), "\(steps)")
         let words = try #require(steps.range(of: "varspoken=AttributedString(String(localized:\"Nichtjetzt:„\\(card.title)“\"))"), "\(steps)")
         let high = try #require(steps.range(of: "spoken.accessibilitySpeechAnnouncementPriority=.high"), "\(steps)")
         let said = try #require(steps.range(of: "AccessibilityNotification.Announcement(spoken).post()"), "\(steps)")

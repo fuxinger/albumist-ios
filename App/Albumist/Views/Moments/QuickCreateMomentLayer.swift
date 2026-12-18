@@ -3,7 +3,7 @@ import UIKit
 import AlbumistCore
 
 /// The small moment after "Anlegen" on a card (draft E6, design wave 2): as the banner
-/// "„Name“ angelegt · Widerrufen" comes, a small copy of the card's cover flies towards the tab
+/// "„Name“ angelegt · Rückgängig" comes, a small copy of the card's cover flies towards the tab
 /// "Alben" and fades into the tab bar as it reaches it (`QuickCreateMoment` decides when, where
 /// and along which path).
 ///

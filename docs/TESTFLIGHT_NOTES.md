@@ -27,7 +27,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Startseite „Reisen“ (der erste Tab): Oben „Deine Welt“ mit deinen Ländern, darunter deine große Reise, dann „Deine Reisen“, weiter unten deine Vorschläge und am Ende „Alle Vorschläge“. Findest du dich auf Anhieb zurecht?
 - Große Reise: „Film abspielen“ zeigt den Film „Durch deine Augen“. Zuerst lädt sie dich einmal zum Film deiner Reise mit den meisten Lieblingsfotos ein. Nach dem ersten Film oder beim dritten Öffnen der App, seit du sie zum ersten Mal gesehen hast, ist die Einladung weg, dann steht dort deine neueste Reise. Stimmt das bei dir?
 - Erste Analyse: Das Mosaik und „Schon gefunden“ zeigen die Reisen, die schon gefunden sind. Springt etwas unter deinem Finger, während neue dazukommen?
-- „Dein Startpaket“ und die Karten der Vorschläge: Legt „Anlegen“ das Album an, und bleibt die Karte dabei an ihrem Platz?
+- Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
 - Karte: Das Blatt „Deine Reisen“ lässt sich bis auf den oberen Rand herunterziehen, die Welt ist dann fast ganz frei. Ein Tipp auf eine Stecknadel holt es wieder hoch.
 - Karte: Verdecken oben „Deine Welt“ oder eine Gruppe wie „2 Weltgegenden“ noch ein Schild? Steht der Monat einer Reise nur einmal da?
 - Karte: Unten links über dem Blatt stehen jetzt Apples Logo und „Rechtl. Informationen“. Öffnet ein Tipp darauf Apples Hinweise? Nennt das Blatt so viele Länder wie „Deine Welt“ auf der Startseite?

@@ -811,6 +811,20 @@ public actor AlbumistStore: PlanJournal {
         try db.execute("DELETE FROM overrides WHERE id = ?", [.text(id.rawValue)])
     }
 
+    /// Stores `adding` and removes `removing` together, in one transaction: all of it or nothing. "Aus Vorschlag entfernen"
+    /// for many photos at once and its "Rückgängig" (A159 point 7) are one change each: a plan made meanwhile never reads
+    /// half of it, and a failure leaves everything as it was, so the app can say it did not happen (second review of A159
+    /// D1, M3: one write per photo, each failure swallowed).
+    public func changeOverrides(adding: [UserOverride] = [], removing: [AlbumistID] = []) throws {
+        guard !adding.isEmpty || !removing.isEmpty else { return }
+        try db.durably {
+            try db.transaction {
+                for o in adding { try insertOverride(o) }
+                for id in removing { try db.execute("DELETE FROM overrides WHERE id = ?", [.text(id.rawValue)]) }
+            }
+        }
+    }
+
     public func overrides() throws -> [UserOverride] {
         counted("overrides")
         return try db.query("SELECT payload FROM overrides ORDER BY created_at").compactMap { try decode(UserOverride.self, $0["payload"]) }

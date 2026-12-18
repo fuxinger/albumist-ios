@@ -117,10 +117,10 @@ extension LibraryPropertyTests {
         var expected: [Outcome] = []
         do {
             for step in steps where !step.event.disturbs {
-                if step.event == .apply { expected.append(try await model.settle()) }
+                if step.event == .apply { expected.append(try await comparable(model, library)) }
                 try await model.perform(step, base: 0)
             }
-            expected.append(try await model.settle())
+            expected.append(try await comparable(model, library))
         } catch let failure as SequenceFailure {
             return "without the disturbances: \(failure.text) (events: \(text(steps)))"
         }
@@ -142,7 +142,7 @@ extension LibraryPropertyTests {
         var done: [SequenceStep] = []
         var settled = 0
         func compare(_ when: String) async throws {
-            let differences = expected[settled].differences(from: try await disturbed.settle())
+            let differences = expected[settled].differences(from: try await comparable(disturbed, library))
             settled += 1
             guard differences.isEmpty else { throw SequenceFailure(text: "\(when): " + differences.joined(separator: "; ")) }
         }
@@ -155,7 +155,7 @@ extension LibraryPropertyTests {
             try await compare("at the end")
             let albums = try await disturbed.photos.currentInventory()
             let wanted = try await model.photos.currentInventory()
-            guard albums == wanted else {
+            guard contentLines(albums, library) == contentLines(wanted, library) else {
                 throw SequenceFailure(text: "at the end the albums in Photos differ (\(albums.albums.count) albums, without the "
                                       + "disturbances \(wanted.albums.count))")
             }
@@ -163,6 +163,39 @@ extension LibraryPropertyTests {
             return "\(failure.text); after \(text(done)) (events: \(text(steps)))"
         }
         return nil
+    }
+
+    /// A run's suggestions to compare with the other run's: the albums and folders Albumist made named by their content
+    /// (`madeNames`), the user's own by their ids, which both runs share.
+    static func comparable(_ run: SequenceRun, _ library: Library) async throws -> Outcome {
+        let outcome = try await run.settle()
+        return outcome.namingAlbums(madeNames(try await run.photos.currentInventory(), library))
+    }
+
+    /// The albums and folders Albumist made, by what they are: kind, the titles from the top down and the photos. Not by
+    /// the id Photos gave them: the planner makes them in the order of the suggestions' ids
+    /// (`OrganizationPlanner.makePlan`), and after a disturbance a trip may keep an earlier id (`TripIdentity`, as in
+    /// `Outcome`), so the two runs can make the same albums in another order and with other ids (B12 seed 90: Lissabon,
+    /// Katalonien and New York with the same photos in the same folders, made in another order).
+    static func madeNames(_ inventory: CollectionInventory, _ library: Library) -> [CollectionID: String] {
+        let users = Set(library.albums.map(\.id))
+        func path(_ id: CollectionID?, depth: Int) -> String {
+            guard let id, depth < 16, let collection = inventory.collections[id] else { return "" }
+            return path(collection.parentID, depth: depth + 1) + "/" + collection.title
+        }
+        return inventory.collections.filter { !users.contains($0.key) }.mapValues { collection in
+            "made \(collection.kind) \(path(collection.id, depth: 0)) [\(collection.assetIDs.map(\.rawValue).sorted().joined(separator: ","))]"
+        }
+    }
+
+    /// The albums and folders in Photos as lines to compare: the user's by id, the ones Albumist made by `madeNames`.
+    static func contentLines(_ inventory: CollectionInventory, _ library: Library) -> [String] {
+        let made = madeNames(inventory, library)
+        func name(_ id: CollectionID?) -> String { id.map { made[$0] ?? $0.rawValue } ?? "top" }
+        return inventory.collections.values.map { collection in
+            "\(name(collection.id)) „\(collection.title)“ \(collection.kind) \(collection.capabilities.rawValue) in \(name(collection.parentID)): "
+                + collection.assetIDs.map(\.rawValue).sorted().joined(separator: ",")
+        }.sorted()
     }
 
     /// Without a change by Albumist: one run over the photos left at the end gives what the photos that came and went gave
@@ -199,7 +232,14 @@ extension LibraryPropertyTests {
         return steps
     }
 
-    @Test(arguments: seeds)
+    /// Libraries where a row of disturbances once differed only by the ids of Albumist's own albums (Z301: the planner makes
+    /// them in the order of the proposal ids, and after a disturbance a trip keeps its earlier id), in every run besides the
+    /// seeds: Bau's seed 90 and the two quickest of the ten in the A137 Linux run 27 (1 010 144, 1 020 104, 1 020 292,
+    /// 1 030 208, 1 030 304, 1 050 016, 1 050 018, 1 050 028, 1 050 046, 1 050 052; all ten green with the comparison by
+    /// what the albums are, all ten together would add about 24 s to every Linux run).
+    static let sequenceSeeds = seeds + [90, 1_050_016, 1_050_046].filter { !seeds.contains($0) }
+
+    @Test(arguments: sequenceSeeds)
     func disturbancesInARowGiveTheResultWithoutThem(seed: Int) async throws {
         let library = RandomLibraryTests.library(seed: seed)
         let steps = Self.sequence(seed: seed)
@@ -209,6 +249,54 @@ extension LibraryPropertyTests {
                               + "with \(shortest.count); first: \(violation))") {
             try await Self.sequenceMatters($0, steps: shortest, seed: seed)
         }
+    }
+
+    /// B12 seed 90: the albums Albumist made compare by what they are, so the same albums made in another order (with
+    /// other ids) compare alike, in Photos and in the matches; other photos, another folder, one album more or the
+    /// user's album changed do not.
+    @Test func albumsMadeInAnotherOrderCompareByWhatTheyAre() throws {
+        let library = Library(assets: [], trips: [], albums: [CollectionSnapshot(id: "user-0", title: "Sommer", assetIDs: ["u1"])],
+                              description: "")
+        struct Made {
+            let folder: String
+            let album: String
+            let photo: AssetID
+
+            init(_ folder: String, _ album: String, _ photo: AssetID) {
+                self.folder = folder
+                self.album = album
+                self.photo = photo
+            }
+        }
+        func photos(_ made: [Made], user: Set<AssetID> = ["u1"]) -> CollectionInventory {
+            var collections = [CollectionSnapshot(id: "user-0", title: "Sommer", assetIDs: user)]
+            for (index, made) in made.enumerated() {
+                let folder = CollectionID("folder-mem-\(2 * index)"), album = CollectionID("album-mem-\(2 * index + 1)")
+                collections.append(CollectionSnapshot(id: folder, title: made.folder, kind: .folder, childIDs: [album]))
+                collections.append(CollectionSnapshot(id: album, title: made.album, parentID: folder, assetIDs: [made.photo]))
+            }
+            return CollectionInventory(collections)
+        }
+        let first = photos([Made("Portugal", "Lissabon", "p1"), Made("Spanien", "Katalonien", "s1")])
+        let second = photos([Made("Spanien", "Katalonien", "s1"), Made("Portugal", "Lissabon", "p1")])
+        #expect(first != second)
+        #expect(Self.contentLines(first, library) == Self.contentLines(second, library))
+        for other in [photos([Made("Portugal", "Lissabon", "p2"), Made("Spanien", "Katalonien", "s1")]),
+                      photos([Made("Spanien", "Lissabon", "p1"), Made("Portugal", "Katalonien", "s1")]),
+                      photos([Made("Portugal", "Lissabon", "p1")]),
+                      photos([Made("Portugal", "Lissabon", "p1"), Made("Spanien", "Katalonien", "s1")], user: ["u1", "p1"])] {
+            #expect(Self.contentLines(first, library) != Self.contentLines(other, library))
+        }
+        let proposal = AlbumProposal(id: AlbumistID("trip-lissabon"), kind: .trip, title: "Lissabon", assetIDs: ["p1"])
+        func outcome(_ inventory: CollectionInventory, named: Bool) -> Outcome {
+            let matches = AlbumMatcher().match([proposal], against: inventory)
+            let outcome = Outcome(ProposalSnapshot(generatedAt: Date(), scope: .all, proposals: [proposal], matches: matches))
+            return named ? outcome.namingAlbums(Self.madeNames(inventory, library)) : outcome
+        }
+        #expect(outcome(first, named: false).matches != outcome(second, named: false).matches)
+        #expect(outcome(first, named: true).matches == outcome(second, named: true).matches)
+        let elsewhere = photos([Made("Portugal", "Lissabon", "p1"), Made("Spanien", "Lissabon", "p1")])
+        #expect(outcome(first, named: true).matches != outcome(elsewhere, named: true).matches)
     }
 
     /// The sequences are what they say: 3 to 10 events, and over 64 seeds every kind of event.

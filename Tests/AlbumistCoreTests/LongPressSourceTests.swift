@@ -28,7 +28,6 @@ struct LongPressSourceTests {
     static let model = "App/Albumist/Model/AppModel+LongPress.swift"
     static let quickCreate = "App/Albumist/Model/AppModel+QuickCreate.swift"
     static let overview = "App/Albumist/Views/OverviewView.swift"
-    static let photoQuestion = "App/Albumist/Views/Menus/PhotoRemovalQuestion.swift"
     static let photoCard = "App/Albumist/DesignSystem/PhotoCard.swift"
     static let thumbnails = "App/Albumist/Views/AssetThumbnail.swift"
 
@@ -194,9 +193,10 @@ struct LongPressSourceTests {
         #expect(items.contains("Label(card.action.title"), "the word as the card shows it")
         #expect(items.contains("open(.adjust)") && items.contains("open(.reshapeTrip)") && items.contains("open(.notATrip)"))
         #expect(items.contains("openFlow?.open(SuggestionMenuFlow(kind: kind, proposal: current))"))
-        #expect(items.contains("model.setDecision(.reject, for: current)"))
+        // "Nicht jetzt" with its note and "Rückgängig" (A159 point 15), as the suggestion's own.
+        #expect(items.contains("model.notNow(current, says: false)"))
         let notNow = try Self.body(["struct ProposalDetailView", "private func notNowButton("], in: Self.suggestions)
-        #expect(notNow.contains("model.setDecision(.reject, for: proposal)"), "the suggestion's own „Nicht jetzt“")
+        #expect(notNow.contains("model.notNow(proposal)"), "the suggestion's own „Nicht jetzt“")
         for bypass in ["createNow(", "execute(", "answerRecurringPlace(", "removeFromProposal(", "selectForPreview("] {
             #expect(!items.contains(bypass), "\(bypass) in the card's menu")
         }
@@ -211,7 +211,8 @@ struct LongPressSourceTests {
         #expect(flows.contains("TripWorkshopView(proposal: proposal)"))
         #expect(flows.contains(".confirmationDialog(\"Keine Reise?\""))
         #expect(flows.contains("Button(\"Keine Reise, hier bin ich öfter\")"))
-        #expect(flows.contains("model.answerRecurringPlace(true, for: current)"))
+        // With its note and "Rückgängig" (A159 point 13), as the open suggestion's answer.
+        #expect(flows.contains("model.notATrip(current)"))
         // The question's words are the open suggestion's.
         let message = "Aufenthalte an diesem Ort werden keine Reisen mehr, auch bei jeder neuen Analyse."
         #expect(flows.contains(message) && detail.contains(message))
@@ -232,9 +233,6 @@ struct LongPressSourceTests {
         let expected = [
             "Zu Album hinzufügen …": "Add to Album…",
             "Aus Vorschlag entfernen": "Remove from Suggestion",
-            "Foto aus diesem Vorschlag entfernen?": "Remove Photo from This Suggestion?",
-            "Es kommt nicht in dieses Album. In deiner Mediathek und in anderen Vorschlägen bleibt es.":
-                "It won’t go into this album. It stays in your library and in other suggestions.",
             "Albumist hat die Vorschläge eben aktualisiert. Angelegt oder geändert wurde nichts; den neuen Stand siehst du auf der Seite „Reisen“.":
                 "Albumist just updated its suggestions. Nothing was created or changed; you’ll see the latest on the Trips page.",
             "Der Vorschlag hat sich geändert": "The Suggestion Has Changed",

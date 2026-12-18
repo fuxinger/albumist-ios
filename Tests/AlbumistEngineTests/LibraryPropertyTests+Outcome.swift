@@ -66,6 +66,27 @@ extension LibraryPropertyTests {
             homePlaces = snapshot.homePlaces.count
         }
 
+        /// The same outcome with the albums of its matches named anew (`names`: an album's id and the name it gets); the
+        /// albums the same name holds, in their order by name.
+        func namingAlbums(_ names: [CollectionID: String]) -> Outcome {
+            guard !names.isEmpty else { return self }
+            func renamed(_ id: CollectionID) -> CollectionID { names[id].map { CollectionID($0) } ?? id }
+            func renamedCandidate(_ candidate: MatchCandidate) -> MatchCandidate {
+                var candidate = candidate
+                candidate.albumID = renamed(candidate.albumID)
+                return candidate
+            }
+            var outcome = self
+            outcome.matches = matches.mapValues { match in
+                var match = match
+                match.best = match.best.map(renamedCandidate)
+                match.alternatives = match.alternatives.map(renamedCandidate)
+                match.sameNameAlbums = match.sameNameAlbums.map(renamed).sorted()
+                return match
+            }
+            return outcome
+        }
+
         /// What differs, as a few short lines with titles and photo counts.
         func differences(from other: Outcome, limit: Int = 6) -> [String] {
             var lines = Self.differences(proposals, other.proposals, what: "suggestion")

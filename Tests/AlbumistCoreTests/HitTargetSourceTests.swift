@@ -33,11 +33,11 @@ struct HitTargetSourceTests {
             "AlbumsView.swift: Button",
             "Atlas.swift: Button",
             "LibraryView.swift: Button",
-            "LibraryView.swift: Button",
-            "QuickCreateBar.swift: Button",
             "SettingsView.swift: Button",
             "SettingsView.swift: Button",
             "SettingsView.swift: Button",
+            // "Rückgängig" of every note (A159 point 7).
+            "UndoNotes.swift: Button",
             "VideoControls.swift: Button",
             "VideoControls.swift: Button",
         ], "\(sites.sorted())")

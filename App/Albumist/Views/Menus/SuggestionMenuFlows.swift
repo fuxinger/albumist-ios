@@ -88,9 +88,10 @@ private struct SuggestionMenuFlows: ViewModifier {
                                 presenting: flows.askingNotATrip) { proposal in
                 Button("Keine Reise, hier bin ich öfter") { answer(proposal) }
             } message: { _ in
+                // The way back is the note with "Rückgängig" right after it (A159 point 13), and "Dein Zuhause" later.
                 Text("""
                     Aufenthalte an diesem Ort werden keine Reisen mehr, auch bei jeder neuen Analyse. \
-                    Albumist schlägt stattdessen ein Album für den Ort vor. Rückgängig machen kannst du das in den Einstellungen.
+                    Albumist schlägt stattdessen ein Album für den Ort vor.
                     """)
             }
     }
@@ -112,11 +113,11 @@ private struct SuggestionMenuFlows: ViewModifier {
     }
 
     /// "Keine Reise, hier bin ich öfter", answered as in the open suggestion: the suggestions are
-    /// made again, and the trips there become one album of the place. For the suggestion as it
-    /// is now: the question can stay open while the analysis goes on (review C of design wave
-    /// 2, H1).
+    /// made again, and the trips there become one album of the place, with the note that takes it
+    /// back (A159 point 13). For the suggestion as it is now: the question can stay open while the
+    /// analysis goes on (review C of design wave 2, H1).
     private func answer(_ proposal: AlbumProposal) {
         guard let current = model.currentSuggestion(proposal) else { return }
-        Task { _ = await model.answerRecurringPlace(true, for: current) }
+        Task { _ = await model.notATrip(current) }
     }
 }

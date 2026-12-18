@@ -592,7 +592,7 @@ unbekannt.
 - Ring und Liste „Sortiert“ folgen derselben Regel (`OrganizationStatusResolver.ringPart`,
   Entscheidung Fuchs 18.11.), werden aber zu verschiedenen Zeitpunkten neu gerechnet. Kurz
   auseinander liegen sie:
-  - direkt nach „Ignorieren“, „Widerrufen“ oder „Nicht mehr ignorieren“: die Listen folgen dem
+  - direkt nach „Ignorieren“, „Rückgängig“ oder „Nicht mehr ignorieren“: die Listen folgen dem
     Tippen sofort (`IgnoreChange`), der Ring erst mit der Neuzählung im Hintergrund
     (gewollt, damit keine Zahl zurückspringt; meist unter einer Sekunde, bei 50.000 Fotos
     einige Sekunden);

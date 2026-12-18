@@ -53,7 +53,7 @@ struct TripFlightView: View {
             } else if activePlan?.opening == .midst, (player?.flight.opening ?? .midst) == .midst {
                 FilmMidstCard(request: request, player: player)
             } else {
-                FilmTitleCard(request: request, player: player)
+                FilmTitleCard(request: request, player: player, editorial: (player?.flight.edition ?? edition) == .journey)
             }
             // The combined film opens on its first photo, over the paper (film review 4.12.2026, `FilmColdOpen`).
             if activePlan?.combined == true, activePlan?.beginning != .tightRide, activePlan?.opening == .signature,

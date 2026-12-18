@@ -133,7 +133,7 @@ extension FilmPlayer {
                                 hasColdOpen: Bool) -> (opacity: Double, since: Double?) {
         guard opensOnPhoto, hasColdOpen, isWarm, hasPhoto else { return (0, since) }
         let start = since ?? time
-        let opacity = FilmColdOpenLayer.smoothstep((time - start) / FilmColdOpenLayer.arrives)
+        let opacity = FlightPace.smoothstep((time - start) / FilmColdOpenLayer.arrives)
         return (opacity, start)
     }
 

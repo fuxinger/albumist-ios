@@ -24,6 +24,9 @@ final class FilmLightView: UIView {
     private(set) var holes: [CGRect] = []
     private var cachedDots = FilmLightDots()
     private var vertices: [FilmLightVertex] = []
+    private var vertexRing: [(any MTLBuffer)?] = [nil, nil, nil]
+    private var ringCapacities: [Int] = [0, 0, 0]
+    private var ringIndex = 0
     private var wasCleared = false
 
     override init(frame: CGRect) {
@@ -269,9 +272,20 @@ final class FilmLightView: UIView {
                             encoder.setVertexBytes(base, length: byteLength, index: 0)
                         }
                     }
-                } else if let buffer = pipeline.device.makeBuffer(bytes: vertices, length: byteLength,
-                                                                  options: .storageModeShared) {
-                    encoder.setVertexBuffer(buffer, offset: 0, index: 0)
+                } else {
+                    let slot = ringIndex
+                    ringIndex = (ringIndex + 1) % 3
+                    if ringCapacities[slot] < byteLength {
+                        let grown = max(byteLength, max(ringCapacities[slot] * 2, 16_384))
+                        vertexRing[slot] = pipeline.device.makeBuffer(length: grown, options: .storageModeShared)
+                        ringCapacities[slot] = vertexRing[slot] == nil ? 0 : grown
+                    }
+                    if let buffer = vertexRing[slot] {
+                        vertices.withUnsafeBytes { raw in
+                            if let base = raw.baseAddress { memcpy(buffer.contents(), base, byteLength) }
+                        }
+                        encoder.setVertexBuffer(buffer, offset: 0, index: 0)
+                    }
                 }
                 withUnsafeBytes(of: &uniforms) { raw in
                     if let base = raw.baseAddress {

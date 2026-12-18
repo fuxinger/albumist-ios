@@ -100,7 +100,7 @@ struct CityDayLightArcDial: View {
                 func arcPoint(_ u: Double) -> CGPoint {
                     let clamped = min(max(u, 0), 1)
                     let x = padX + CGFloat(clamped) * spanW
-                    let lift = CGFloat(4 * clamped * (1 - clamped)) * archHeight
+                    let lift = CGFloat(summary.astronomicalHeight(at: clamped)) * archHeight
                     return CGPoint(x: x, y: baseY - lift)
                 }
 
@@ -222,7 +222,7 @@ struct CityDayWords: View {
                                 .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
                                 .tracking(0.6)
-                                .opacity(0.84 * (1 - frame.map) * (1 - frame.page))
+                                .opacity(0.84 * frame.light.clockOpacity)
                         }
                     }
                 }

@@ -57,9 +57,12 @@ struct FilmPlanner {
         self.longerCaptions = longerCaptions
         self.ending = ending
         bounds = Film.flightSeconds(stops: stops.count)
-        finale = Film.finaleView(stops: stops, home: home, lens: lens,
-                                 band: band ?? (ending == .lightRun ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand),
-                                 vias: route.legs.flatMap(\.vias))
+        var resolvedBand = band ?? (ending == .lightRun ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand)
+        if self.combined, edition == .journey, ending == .lightRun {
+            let reserve = FilmEditorialFinale.galleryReserveShare(stopCount: stops.count, lens: lens)
+            resolvedBand.bottom = max(resolvedBand.bottom - reserve, resolvedBand.top + Film.smallestBand)
+        }
+        finale = Film.finaleView(stops: stops, home: home, lens: lens, band: resolvedBand, vias: route.legs.flatMap(\.vias))
         let firstLeg = home == nil ? 0 : 1
         jumpingLegs = edition == .today ? []
             : Film.jumpingLegs(stops).filter { !route.legs.indices.contains($0 + firstLeg) || route.legs[$0 + firstLeg].vias.isEmpty }
@@ -266,7 +269,7 @@ struct FilmPlanner {
         let arcPitch = legPitchPlan(highlightEndpoint: hasHighlight)
         let lowPitch = cruisePitchPlan(highlightEndpoint: hasHighlight)
         let (path, heading) = cruise.map { ($0, nil) }
-            ?? Film.legPath(from: stop, to: target, widths: (fromWidth, toWidth), lens: lens, pitch: legPitch)
+            ?? Film.legPath(from: stop, to: target, widths: (fromWidth, toWidth), lens: lens, pitch: arcPitch)
         let pace = Film.cruisePace(stops: stops.count) * (combined ? Film.bridgePaceBoost : 1.0)
         let cruiseLower = combined ? max(bounds.lowerBound * 0.88, 2.2) : bounds.lowerBound
         func time(_ path: FlightPath) -> Double {

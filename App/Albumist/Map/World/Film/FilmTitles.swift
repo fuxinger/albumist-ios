@@ -5,6 +5,7 @@ struct FilmTitleCard: View {
     let request: FilmRequest
     let player: FilmPlayer?
     var numbersAtOnce = false
+    var editorial = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var numbersShown = false
     @State private var counted = false
@@ -14,7 +15,7 @@ struct FilmTitleCard: View {
         if shown > 0 {
             let parts = FilmTitleText.parts(title: request.title, when: request.when)
             let still = reduceMotion || numbersAtOnce
-            let lines = FilmTitleLines(name: parts.name, when: parts.when)
+            let lines = FilmTitleLines(name: parts.name, when: parts.when, editorial: editorial)
             let loading = FilmLoadingLine(share: player?.loaded ?? 0)
                 .opacity(player?.waitsForMap == true ? 1 : 0)
                 .animation(.easeInOut(duration: 0.4), value: player?.waitsForMap == true)

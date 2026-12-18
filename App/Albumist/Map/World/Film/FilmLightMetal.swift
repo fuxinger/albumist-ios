@@ -151,7 +151,7 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
             float glowRadius = max(in.params.z, 0.5);
             float haloStrength = in.params.w;
 
-            float haloA = haloStrength * exp(-(d * d) / 11.5) * smoothstep(glowRadius, 1.5, d);
+            float haloA = haloStrength * exp(-(d * d) / 11.5) * (1.0 - smoothstep(1.5, max(glowRadius, 1.6), d));
             float gNorm = clamp(1.0 - d / glowRadius, 0.0, 1.0);
             float glowA = in.secondaryColor.a * (0.46 * pow(gNorm, 2.2) + 0.14 * pow(gNorm, 5.0));
             rgb = in.secondaryColor.rgb * glowA;
@@ -258,9 +258,10 @@ enum FilmLightMeshBuilder {
     ) {
         var pts: [SIMD2<Float>] = []
         pts.reserveCapacity(rawPoints.count)
-        for p in rawPoints {
+        for (idx, p) in rawPoints.enumerated() {
             let v = SIMD2<Float>(Float(p.x), Float(p.y))
-            if let last = pts.last, simd_distance(last, v) < 0.35 { continue }
+            let minGap: Float = (idx == rawPoints.count - 1) ? 0.35 : 2.6
+            if let last = pts.last, simd_distance(last, v) < minGap { continue }
             pts.append(v)
         }
         guard pts.count >= 2 else { return }
@@ -289,7 +290,7 @@ enum FilmLightMeshBuilder {
                     miters[i] = normals[i] * radius
                 } else {
                     let m = sum / len
-                    let scale = min(1.0 / max(simd_dot(m, normals[i]), 0.45), 2.2)
+                    let scale = min(1.0 / max(simd_dot(m, normals[i]), 0.77), 1.30)
                     miters[i] = m * (radius * scale)
                 }
             }

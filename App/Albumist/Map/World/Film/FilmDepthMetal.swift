@@ -8,7 +8,7 @@ import AlbumistMap
 
 /// 32-byte uniform block shared identically with MSL `DepthUniforms`.
 struct FilmDepthUniforms: Sendable, Equatable {
-    /// x: uSpan, y: vSpan (`scaleAspectFill`), z: effectiveScale (with parallax overscan), w: focusDepth (`0 ... 1`).
+    /// x: uSpan, y: vSpan (`scaleAspectFill`), z: effectiveScale (with constant overscan), w: focusDepth (`0 ... 1`).
     var transform = SIMD4<Float>(1, 1, 1, 0.5)
     /// xy: zoom anchor (`0 ... 1`), zw: parallax shift in UV units.
     var anchorAndParallax = SIMD4<Float>(0.5, 0.5, 0, 0)
@@ -16,13 +16,13 @@ struct FilmDepthUniforms: Sendable, Equatable {
 
 /// Single-pass 2.5D Parallax Occlusion Mapping (POM) Metal pipeline (`Sprint C`).
 final class FilmDepthMetalPipeline: @unchecked Sendable {
-    static let shared = FilmDepthMetalPipeline()
+    nonisolated static let shared = FilmDepthMetalPipeline()
 
     let device: any MTLDevice
     let commandQueue: any MTLCommandQueue
     let pipelineState: any MTLRenderPipelineState
 
-    private init?() {
+    private nonisolated init?() {
         guard let device = MTLCreateSystemDefaultDevice(),
               let queue = device.makeCommandQueue(),
               let library = try? device.makeLibrary(source: Self.shaderSource, options: nil),
@@ -43,14 +43,28 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
         pipelineState = state
     }
 
-    func makeColorTexture(from image: UIImage) -> (any MTLTexture)? {
-        // Upright size in pixels (EXIF orientation applied), scaled down as a whole to at most 2,796 px on the long side,
-        // so a panorama keeps its aspect and a turned photo stands upright (the city day film passes raw photos).
-        let upright = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
-        guard image.cgImage != nil, upright.width >= 2, upright.height >= 2 else { return nil }
-        let fit = min(1, 2_796 / max(upright.width, upright.height))
-        let width = max(2, Int((upright.width * fit).rounded()))
-        let height = max(2, Int((upright.height * fit).rounded()))
+    nonisolated func makeColorTexture(from image: UIImage) -> (any MTLTexture)? {
+        let maxSide = 2_796.0
+        let upright: UIImage
+        if image.imageOrientation == .up, image.cgImage != nil {
+            upright = image
+        } else {
+            let pxW = Double(image.size.width * image.scale), pxH = Double(image.size.height * image.scale)
+            guard pxW >= 2, pxH >= 2 else { return nil }
+            let fit = min(maxSide / max(pxW, pxH), 1.0)
+            let target = CGSize(width: max((pxW * fit).rounded(), 2), height: max((pxH * fit).rounded(), 2))
+            let fmt = UIGraphicsImageRendererFormat.default()
+            fmt.scale = 1
+            fmt.opaque = true
+            fmt.preferredRange = .standard
+            upright = UIGraphicsImageRenderer(size: target, format: fmt).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: target))
+            }
+        }
+        guard let cg = upright.cgImage, cg.width >= 2, cg.height >= 2 else { return nil }
+        let scale = min(maxSide / Double(max(cg.width, cg.height)), 1.0)
+        let width = max(Int((Double(cg.width) * scale).rounded()), 2)
+        let height = max(Int((Double(cg.height) * scale).rounded()), 2)
         let rowBytes = width * 4
         var pixels = [UInt8](repeating: 0, count: height * rowBytes)
         let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
@@ -60,12 +74,7 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
                                       bytesPerRow: rowBytes, space: space, bitmapInfo: info)
             else { return false }
             ctx.interpolationQuality = .high
-            // UIKit's top-left origin, so UIImage.draw applies the photo's orientation.
-            ctx.translateBy(x: 0, y: CGFloat(height))
-            ctx.scaleBy(x: 1, y: -1)
-            UIGraphicsPushContext(ctx)
-            image.draw(in: CGRect(x: 0, y: 0, width: width, height: height))
-            UIGraphicsPopContext()
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true
         }
         guard drawn else { return nil }
@@ -81,7 +90,7 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
         return texture
     }
 
-    func makeDepthTexture(from map: FilmDepthMap) -> (any MTLTexture)? {
+    nonisolated func makeDepthTexture(from map: FilmDepthMap) -> (any MTLTexture)? {
         guard map.width >= 2, map.height >= 2, map.bytes.count >= map.width * map.height else { return nil }
         let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: map.width, height: map.height, mipmapped: false)
         desc.usage = [.shaderRead]
@@ -95,7 +104,7 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
         return texture
     }
 
-    static let shaderSource = """
+    nonisolated static let shaderSource = """
     #include <metal_stdlib>
     using namespace metal;
 
@@ -178,7 +187,8 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
     """
 }
 
-/// Fixed-drawable `CAMetalLayer` view rendering 2.5D hero photos with zero `IOSurface` resize churn during blooms.
+/// Fixed-drawable `CAMetalLayer` view rendering 2.5D hero photos with zero main-thread texture decode hitch and
+/// aspect-preserving drawable clamping.
 @MainActor
 final class FilmDepthPhotoUIView: UIView {
     private static let noActions: [String: any CAAction] = [
@@ -194,6 +204,7 @@ final class FilmDepthPhotoUIView: UIView {
     private var colorTexture: (any MTLTexture)?
     private var depthTexture: (any MTLTexture)?
     private var fixedTargetPoints: CGSize = .zero
+    private var lastDisplayScale: CGFloat = 0
     private var lastUniforms: FilmDepthUniforms?
 
     override init(frame: CGRect) {
@@ -204,7 +215,7 @@ final class FilmDepthPhotoUIView: UIView {
             ml.isOpaque = true
             ml.framebufferOnly = true
             ml.allowsNextDrawableTimeout = true
-            ml.presentsWithTransaction = false
+            ml.presentsWithTransaction = true
             if let srgb = CGColorSpace(name: CGColorSpace.sRGB) {
                 ml.colorspace = srgb
             }
@@ -232,6 +243,11 @@ final class FilmDepthPhotoUIView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        lastUniforms = nil
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         CATransaction.begin()
@@ -256,42 +272,44 @@ final class FilmDepthPhotoUIView: UIView {
         }
         guard let pipeline, let metalLayer else { return }
 
-        // Identity of the image itself, not its address: a weak reference cannot match a new image at a reused address.
-        if image !== currentImage {
+        if image !== currentImage || colorTexture == nil {
             currentImage = image
-            colorTexture = pipeline.makeColorTexture(from: image)
+            colorTexture = depth.prebuiltColor ?? pipeline.makeColorTexture(from: image)
             lastUniforms = nil
         }
-        if depth != currentDepth {
+        if depth != currentDepth || depthTexture == nil {
             currentDepth = depth
-            depthTexture = pipeline.makeDepthTexture(from: depth)
-            lastUniforms = nil
-        }
-
-        let displayScale = max(window?.windowScene?.screen.scale ?? traitCollection.displayScale, 2.0)
-        let resolvedTarget = CGSize(width: max(targetPoints.width, 64), height: max(targetPoints.height, 64))
-        if resolvedTarget != fixedTargetPoints {
-            fixedTargetPoints = resolvedTarget
-            let pxW = min(resolvedTarget.width * displayScale, CGFloat(colorTexture?.width ?? 2_796))
-            let pxH = min(resolvedTarget.height * displayScale, CGFloat(colorTexture?.height ?? 2_796))
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            metalLayer.contentsScale = displayScale
-            metalLayer.drawableSize = CGSize(width: max(pxW, 16), height: max(pxH, 16))
-            CATransaction.commit()
+            depthTexture = depth.prebuiltDepth ?? pipeline.makeDepthTexture(from: depth)
             lastUniforms = nil
         }
 
         guard let colorTexture, let depthTexture else { return }
+        let displayScale = max(window?.windowScene?.screen.scale ?? traitCollection.displayScale, 2.0)
+        let resolvedTarget = CGSize(width: max(targetPoints.width, 64), height: max(targetPoints.height, 64))
+        if resolvedTarget != fixedTargetPoints || displayScale != lastDisplayScale {
+            fixedTargetPoints = resolvedTarget
+            lastDisplayScale = displayScale
+            let fitW = CGFloat(colorTexture.width) / resolvedTarget.width
+            let fitH = CGFloat(colorTexture.height) / resolvedTarget.height
+            let uniformScale = max(min(displayScale, min(fitW, fitH)), 0.25)
+            let pxW = max((resolvedTarget.width * uniformScale).rounded(), 16)
+            let pxH = max((resolvedTarget.height * uniformScale).rounded(), 16)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            metalLayer.contentsScale = displayScale
+            metalLayer.drawableSize = CGSize(width: pxW, height: pxH)
+            CATransaction.commit()
+            lastUniforms = nil
+        }
+
         let texAspect = Float(colorTexture.width) / Float(max(colorTexture.height, 1))
         let vw = Float(max(viewSize.width, 1)), vh = Float(max(viewSize.height, 1))
         let viewAspect = vw / vh
         let uSpan: Float = viewAspect >= texAspect ? 1.0 : (viewAspect / max(texAspect, 1e-4))
         let vSpan: Float = viewAspect >= texAspect ? (texAspect / max(viewAspect, 1e-4)) : 1.0
 
-        let overscan = Float(1.0 + 0.032 * parallax.envelope)
-        let effectiveScale = Float(max(scale, 1.0)) * overscan
-        let maxPts = Float(FilmParallaxSample.maxPointOffset)
+        let effectiveScale = Float(max(scale, 1.0)) * 1.028
+        let maxPts = Float(depth.source.maxPointOffset)
         let pxUV = Float(parallax.x) * maxPts / max(Float(resolvedTarget.width), 1) * uSpan / effectiveScale
         let pyUV = Float(parallax.y) * maxPts / max(Float(resolvedTarget.height), 1) * vSpan / effectiveScale
 
@@ -322,8 +340,8 @@ final class FilmDepthPhotoUIView: UIView {
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
             enc.endEncoding()
         }
-        cmd.present(drawable)
         cmd.commit()
+        drawable.present()
     }
 }
 

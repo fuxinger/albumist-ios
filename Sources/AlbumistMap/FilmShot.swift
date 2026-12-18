@@ -25,7 +25,7 @@ struct TimedShot: Sendable {
 extension TripFlight {
     static let highlightLandingDistance = 1_450.0
     static let highlightTiltFromDistance = 2_580.0
-    static let highlightLandingPitch = 52.0
+    static let highlightLandingPitch = 48.0
     static let highlightOrbitDegrees = 18.0
 }
 

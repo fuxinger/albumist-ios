@@ -222,7 +222,7 @@ private struct CityDayPhoto: View {
                     let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
 
                     Group {
-                        if let depth, parallax.isActive {
+                        if let depth {
                             FilmDepthPhotoRepresentable(image: image, depth: depth, targetPoints: fitted,
                                                         viewSize: fitted, scale: 1.0, anchor: .center, parallax: parallax)
                         } else {

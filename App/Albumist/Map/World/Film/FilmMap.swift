@@ -133,7 +133,15 @@ final class FilmMap: NSObject {
             view.view(for: house)?.alpha = CGFloat(frame.house)
         }
         mapWasShown = frame.mapShows
-        if !frame.mapShows { latchedHues = pictures.hues }
+        if !frame.mapShows {
+            latchedHues = pictures.hues
+        } else if pictures.hues.count > latchedHues.count {
+            let activeTone = flight.lineTone(at: time)
+            for (stop, hue) in pictures.hues where latchedHues[stop] == nil {
+                let inFlightToStop = activeTone?.to == stop && (activeTone?.share ?? 0) >= 0.05
+                if !inFlightToStop { latchedHues[stop] = hue }
+            }
+        }
         updateAttributionIfNeeded()
         showLight(frame, camera: camera, time: time, now: now)
     }

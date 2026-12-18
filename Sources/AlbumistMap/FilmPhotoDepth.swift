@@ -8,6 +8,16 @@ public enum FilmDepthSource: String, Codable, Hashable, Sendable {
     case foregroundMask
     case saliencySynthesis
     case flat
+
+    /// Calibrated maximum screen-point disparity offset per depth tier so synthetic Gaussian fields never bend straight architecture.
+    public var maxPointOffset: Double {
+        switch self {
+        case .coreMLModel, .nativeDisparity: 8.5
+        case .foregroundMask: 6.0
+        case .saliencySynthesis: 3.8
+        case .flat: 0.0
+        }
+    }
 }
 
 /// Per-frame 2.5D spatial parallax state for an active hero photo (`Sprint C`).
@@ -17,7 +27,7 @@ public struct FilmParallaxSample: Hashable, Sendable {
     public var envelope: Double
 
     public static let zero = FilmParallaxSample(x: 0, y: 0, envelope: 0)
-    public static let maxPointOffset = 10.5
+    public static let maxPointOffset = 8.5
     public static let editorialPrintFactor = 0.52
     public static let cityDayFactor = 0.68
 
@@ -33,6 +43,7 @@ public struct FilmParallaxSample: Hashable, Sendable {
         FilmParallaxSample(x: x * factor, y: y * factor, envelope: envelope)
     }
 
+    /// Evaluates smooth zero-onset 2.5D parallax (`sweep(0) == 0`), avoiding any whip-snap jump as the photo finishes blooming.
     public static func evaluate(
         progress: Double,
         growth: Double,
@@ -41,14 +52,14 @@ public struct FilmParallaxSample: Hashable, Sendable {
         calm: Bool
     ) -> FilmParallaxSample {
         guard !calm else { return .zero }
-        let env = FlightPace.smoothstep((growth - 0.82) / 0.18)
+        let env = FlightPace.smoothstep((growth - 0.85) / 0.15)
         guard env > 0.001 else { return .zero }
         let u = min(max(progress, 0), 1)
-        let sweep = 2 * FlightPace.smoothstep(u) - 1
-        let amplitude = isHighlight ? 1.0 : 0.72
+        let sweep = FlightPace.smoothstep(u)
+        let amplitude = isHighlight ? 1.0 : 0.76
         let sign = lateralSign >= 0 ? 1.0 : -1.0
         let dx = sign * sweep * amplitude * env
-        let dy = -0.30 * sin(u * .pi) * amplitude * env
+        let dy = -0.24 * sin(u * .pi) * amplitude * env
         return FilmParallaxSample(x: dx, y: dy, envelope: env)
     }
 }
@@ -62,8 +73,8 @@ extension TripFlight {
         }
         let visit = visits[photo.stop]
         guard visit.pass == nil else { return .zero }
-        let span = max(visit.shrink + 0.25 - visit.growing, 0.5)
-        let progress = min(max((t - visit.growing) / span, 0), 1)
+        let span = max(visit.shrink - visit.full, 0.5)
+        let progress = min(max((t - visit.full) / span, 0), 1)
         let beforeHeading = camera(at: max(visit.arrival - 0.8, start)).heading
         let afterHeading = camera(at: min(visit.arrival + 0.5, duration)).heading
         let turn = FilmCamera.turn(from: beforeHeading, to: afterHeading)
@@ -126,14 +137,14 @@ public enum FilmDepthSynthesizer {
 
         for row in 0..<height {
             let v = Double(row) / Double(height - 1)
-            let ground = 0.24 * FlightPace.smoothstep((v - 0.15) / 0.85)
+            let ground = 0.24 * FlightPace.smoothstep((v - 0.18) / 0.82)
             for col in 0..<width {
                 let u = Double(col) / Double(width - 1)
                 var depth = ground
 
-                let dfx = (u - focus.x) / 0.42
-                let dfy = (v - focus.y) / 0.46
-                depth = max(depth, 0.12 + 0.44 * exp(-0.5 * (dfx * dfx + dfy * dfy)))
+                let dfx = (u - focus.x) / 0.38
+                let dfy = (v - focus.y) / 0.42
+                depth = max(depth, 0.48 * exp(-0.5 * (dfx * dfx + dfy * dfy)))
 
                 for box in salientBoxes where box.width > 0.02 && box.height > 0.02 {
                     let rx = max(box.width * 0.62, 0.10)

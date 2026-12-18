@@ -140,6 +140,11 @@ final class CityDayPlayer {
         let frame = film.frame(at: time)
         measurement.frame(at: screen, part: film.part(at: time), period: link.targetTimestamp - link.timestamp)
         measurement.map(at: screen, seen: frame.map > 0.01 && frame.page < 0.99, loading: mapLoading, drawing: !mapDrawn)
+        #if DEBUG
+        if measurement.frames % 15 == 1 {
+            log?(String(format: "FILM_CITYDAY_FRAME t=%.2f mapDrawn=%d loading=%d", time, mapDrawn ? 1 : 0, mapLoading ? 1 : 0))
+        }
+        #endif
         onFrame?(time)
         if time >= film.length { finish() }
     }
@@ -207,7 +212,8 @@ final class CityDayPlayer {
         }
         guard let cg = upright.cgImage else { return nil }
         let scene = FilmDepthExtractor.analyzeScene(cg)
-        return await FilmDepthExtractor.extract(uprightCG: cg, assetID: nil, scene: scene)
+        let extracted = await FilmDepthExtractor.extract(uprightCG: cg, assetID: nil, scene: scene)
+        return extracted.withPrebuiltTextures(for: image)
     }
 
     #if DEBUG

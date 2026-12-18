@@ -108,6 +108,15 @@ public struct FilmEditorialFinale: Hashable, Sendable {
         return Double(nearest) + (paired ? 0.35 : 0.0)
     }
 
+    public static func galleryReserveShare(stopCount: Int, lens: FilmLens) -> Double {
+        let count = max(min(maxPrints, stopCount), 1)
+        let availableWidth = max(lens.width - 2 * margin, 1)
+        let rawWidth = (availableWidth - Double(count - 1) * gap) / Double(count)
+        let width = max(min(maxPrintWidth, rawWidth), 1)
+        let height = width / printAspect
+        return (aboveTitles + height + 8.0) / max(lens.height, 1)
+    }
+
     public static func layoutPrints(selectedStops: [Int], lens: FilmLens, titlesTop: Double?) -> [FilmEditorialPrintSlot] {
         guard !selectedStops.isEmpty else { return [] }
         let count = selectedStops.count

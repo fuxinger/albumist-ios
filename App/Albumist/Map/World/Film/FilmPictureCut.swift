@@ -186,12 +186,13 @@ enum FilmPictureCut {
                              width: crop.width / size.width, height: crop.height / size.height)
         let softImage = soft(large)
         let readHue = tone ? hue(large) : nil
-        let depthLarge = fullDepth?.cropped(to: cutRect, focus: inCut)
-        let depthWhole = all != nil ? fullDepth : nil
+        let preparedLarge = large.preparingForDisplay() ?? large
+        let depthLarge = fullDepth?.cropped(to: cutRect, focus: inCut).withPrebuiltTextures(for: preparedLarge)
+        let depthWhole = (presentation == .editorialPrint ? all : nil).flatMap { fullDepth?.withPrebuiltTextures(for: $0) }
         if checkCancellation, Task.isCancelled { return nil }
 
         return Cut(
-            large: large.preparingForDisplay() ?? large,
+            large: preparedLarge,
             round: round,
             soft: softImage,
             gallery: gallery,

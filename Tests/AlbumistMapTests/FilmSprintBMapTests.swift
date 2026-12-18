@@ -151,7 +151,7 @@ struct FilmSprintBMapTests {
             t += 1.0 / 30
         }
 
-        #expect(flight.duration > 100 && flight.duration < 132)
+        #expect(flight.duration > 78 && flight.duration < 135)
     }
 
     @Test

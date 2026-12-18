@@ -79,7 +79,7 @@ struct FilmLineupLayer: View {
                             .interpolation(.high)
                             .accessibilityIgnoresInvertColors()
                             .scaledToFill()
-                            .frame(width: slot.width, height: slot.height)
+                            .frame(width: CGFloat(slot.width), height: CGFloat(slot.height))
                             .clipShape(shape)
                             .overlay(shape.strokeBorder(FilmStyle.paper, lineWidth: 1.75))
                             .shadow(color: .black.opacity(0.45), radius: 8, y: 3)

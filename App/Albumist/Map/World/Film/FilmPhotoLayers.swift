@@ -44,6 +44,7 @@ struct FilmVeil: View {
 
 struct FilmPhotoLayer: View {
     let player: FilmPlayer
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         GeometryReader { proxy in
@@ -64,10 +65,9 @@ struct FilmPhotoLayer: View {
                 }
                 .opacity(photo.opacity)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: caption(photo.stop)))
-                .accessibilityAddTraits(.isImage)
-                .accessibilityHidden(photo.opacity < 0.5)
-                .accessibilityIdentifier("worldmap.film.photo")
+                .accessibilityLabel(Text("Foto"))
+                .accessibilityValue(Text(verbatim: caption(photo.stop)))
+                .accessibilityIdentifier("worldmap.film.station")
             }
         }
         .allowsHitTesting(false)
@@ -78,16 +78,9 @@ struct FilmPhotoLayer: View {
         let shape = RoundedRectangle(cornerRadius: FilmPictures.roundSide / 2 * (1 - photo.growth), style: .continuous)
         let anchor: UnitPoint = player.flight.edition == .journey ? player.pictures.focus[photo.stop] ?? .center : .center
         let depth = player.flight.edition == .journey ? player.pictures.depthLarge[photo.stop] : nil
-        return FilmPhotoContent(
-            image: player.pictures.large[photo.stop],
-            depth: depth,
-            targetSize: screen,
-            size: rect.size,
-            scale: photo.scale,
-            scrim: photo.caption,
-            anchor: anchor,
-            parallax: player.motion.parallax
-        )
+        return FilmPhotoContent(image: player.pictures.large[photo.stop], depth: depth, targetSize: screen,
+                                size: rect.size, scale: photo.scale, scrim: photo.caption, anchor: anchor,
+                                parallax: player.motion.parallax)
         .clipShape(shape)
         .overlay(shape.stroke(FilmStyle.warmWhite.opacity(1 - photo.growth), lineWidth: 2))
         .shadow(color: .black.opacity(0.4 * (1 - photo.growth)), radius: 4 + 6 * photo.lift, y: 1 + 4 * photo.lift)
@@ -103,7 +96,11 @@ struct FilmPhotoLayer: View {
         let aspect = Double(whole.size.width / max(whole.size.height, 1))
         let stage = FilmPhotoStage(origin: origin, side: side, width: Double(screen.width), height: Double(screen.height))
         let targetPlace = FilmPhoto.wholePlace(aspect: aspect, width: Double(screen.width), height: Double(screen.height))
-        let rect = FilmPhoto.frame(growth: photo.growth, lift: photo.lift, whole: 1.0, aspect: aspect, stage: stage)
+        let rawRect = FilmPhoto.frame(growth: photo.growth, lift: photo.lift, whole: 1.0, aspect: aspect, stage: stage)
+        let hasNotes = player.captions.indices.contains(photo.stop) && !player.captions[photo.stop].note.isEmpty
+        let desiredLift = (hasNotes ? 20.0 : 0.0) + (typeSize.isAccessibilitySize ? 24.0 : 0.0)
+        let safeLift = min(desiredLift, max(targetPlace.y - Double(FilmStyle.controlsClearance) - 12.0, 0)) * photo.growth
+        let rect = PhotoPair.Rect(x: rawRect.x, y: rawRect.y - safeLift, width: rawRect.width, height: rawRect.height)
         let grown = photo.growth
         let shape = RoundedRectangle(cornerRadius: PhotoPair.corner * grown + side / 2 * (1 - grown), style: .continuous)
         let cut = player.pictures.cutWindow[photo.stop] ?? CGRect(x: 0, y: 0, width: 1, height: 1)
@@ -112,16 +109,10 @@ struct FilmPhotoLayer: View {
         let printParallax = player.motion.parallax.scaled(FilmParallaxSample.editorialPrintFactor)
         let gentleScale = 1 + (photo.scale - 1) * 0.45
 
-        return FilmPhotoContent(
-            image: whole,
-            depth: player.pictures.depthWhole[photo.stop],
-            targetSize: CGSize(width: targetPlace.width, height: targetPlace.height),
-            size: CGSize(width: rect.width, height: rect.height),
-            scale: gentleScale,
-            scrim: 0,
-            anchor: fullFocus,
-            parallax: printParallax
-        )
+        return FilmPhotoContent(image: whole, depth: player.pictures.depthWhole[photo.stop],
+                                targetSize: CGSize(width: targetPlace.width, height: targetPlace.height),
+                                size: CGSize(width: rect.width, height: rect.height), scale: gentleScale,
+                                scrim: 0, anchor: fullFocus, parallax: printParallax)
         .clipShape(shape)
         .overlay(shape.strokeBorder(FilmStyle.paper, lineWidth: 2 + 1.25 * grown))
         .shadow(color: .black.opacity(0.36 * grown + 0.4 * (1 - grown)),
@@ -298,15 +289,9 @@ struct FilmPhotoContent: View {
         Group {
             if let image {
                 if let depth {
-                    FilmDepthPhotoRepresentable(
-                        image: image,
-                        depth: depth,
-                        targetPoints: targetSize.width > 0 ? targetSize : size,
-                        viewSize: size,
-                        scale: scale,
-                        anchor: anchor,
-                        parallax: parallax
-                    )
+                    FilmDepthPhotoRepresentable(image: image, depth: depth,
+                                                targetPoints: targetSize.width > 0 ? targetSize : size,
+                                                viewSize: size, scale: scale, anchor: anchor, parallax: parallax)
                 } else {
                     Image(uiImage: image)
                         .resizable()

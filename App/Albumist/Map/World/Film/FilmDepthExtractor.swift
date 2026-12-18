@@ -3,6 +3,7 @@ import CoreML
 import CoreVideo
 import Foundation
 import ImageIO
+import Metal
 import os
 import Photos
 import UIKit
@@ -18,13 +19,31 @@ struct FilmDepthMap: @unchecked Sendable, Equatable {
     let height: Int
     let focusDepth: Float
     let source: FilmDepthSource
+    var prebuiltColor: (any MTLTexture)?
+    var prebuiltDepth: (any MTLTexture)?
 
-    nonisolated init(bytes: [UInt8], width: Int, height: Int, focus: CGPoint, source: FilmDepthSource) {
+    nonisolated init(bytes: [UInt8], width: Int, height: Int, focus: CGPoint, source: FilmDepthSource,
+                     prebuiltColor: (any MTLTexture)? = nil, prebuiltDepth: (any MTLTexture)? = nil) {
         self.bytes = bytes
         self.width = width
         self.height = height
         self.focusDepth = Self.sampleNormalized(bytes: bytes, width: width, height: height, at: focus)
         self.source = source
+        self.prebuiltColor = prebuiltColor
+        self.prebuiltDepth = prebuiltDepth
+    }
+
+    nonisolated static func == (lhs: FilmDepthMap, rhs: FilmDepthMap) -> Bool {
+        lhs.width == rhs.width && lhs.height == rhs.height && lhs.source == rhs.source
+            && lhs.focusDepth == rhs.focusDepth && lhs.bytes == rhs.bytes
+    }
+
+    nonisolated func withPrebuiltTextures(for image: UIImage) -> FilmDepthMap {
+        guard let shared = FilmDepthMetalPipeline.shared else { return self }
+        var copy = self
+        copy.prebuiltColor = shared.makeColorTexture(from: image)
+        copy.prebuiltDepth = shared.makeDepthTexture(from: self)
+        return copy
     }
 
     nonisolated static func sampleNormalized(bytes: [UInt8], width: Int, height: Int, at point: CGPoint) -> Float {
@@ -216,7 +235,8 @@ enum FilmDepthExtractor {
         guard !assetID.rawValue.isEmpty else { return nil }
         let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard status == .authorized || status == .limited else { return nil }
-        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetID.rawValue], options: nil).firstObject else { return nil }
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetID.rawValue], options: nil).firstObject,
+              asset.mediaSubtypes.contains(.photoDepthEffect) else { return nil }
         let options = PHImageRequestOptions()
         options.isNetworkAccessAllowed = false
         options.deliveryMode = .highQualityFormat
@@ -344,16 +364,22 @@ enum FilmDepthExtractor {
     }
 
     private nonisolated static func resampleMultiArray(_ array: MLMultiArray, toWidth dstW: Int, toHeight dstH: Int) -> [Float]? {
-        let dims = array.shape.map(\.intValue).filter { $0 > 1 }
-        guard dims.count >= 2 else { return nil }
-        let srcH = dims[dims.count - 2], srcW = dims[dims.count - 1]
-        guard srcW >= 4, srcH >= 4, array.count >= srcW * srcH else { return nil }
+        let shape = array.shape.map(\.intValue), strides = array.strides.map(\.intValue)
+        let spatialAxes = shape.indices.filter { shape[$0] > 1 }
+        guard spatialAxes.count >= 2, shape.count == strides.count else { return nil }
+        let axisH = spatialAxes[spatialAxes.count - 2], axisW = spatialAxes[spatialAxes.count - 1]
+        let srcH = shape[axisH], srcW = shape[axisW]
+        let strideH = strides[axisH], strideW = strides[axisW]
+        guard srcW >= 4, srcH >= 4, strideH > 0, strideW > 0 else { return nil }
+        var coords = [NSNumber](repeating: 0, count: shape.count)
         var out = [Float](repeating: 0, count: dstW * dstH)
         for y in 0..<dstH {
             let sy = min(max(Int((Double(y) / Double(max(dstH - 1, 1)) * Double(srcH - 1)).rounded()), 0), srcH - 1)
+            coords[axisH] = NSNumber(value: sy)
             for x in 0..<dstW {
                 let sx = min(max(Int((Double(x) / Double(max(dstW - 1, 1)) * Double(srcW - 1)).rounded()), 0), srcW - 1)
-                out[y * dstW + x] = array[sy * srcW + sx].floatValue
+                coords[axisW] = NSNumber(value: sx)
+                out[y * dstW + x] = array[coords].floatValue
             }
         }
         return out

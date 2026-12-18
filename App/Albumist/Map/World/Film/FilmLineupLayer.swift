@@ -2,24 +2,45 @@ import SwiftUI
 import UIKit
 import AlbumistMap
 
-/// Fable's version 2 „Reisemagazin“, its finale („die Fotos springen auf, lösen sich und reihen sich über dem Abspann …;
-/// das Schlussfoto liegt hell dahinter“): where each photo that left its stem is on its way into the row above the
-/// closing titles, from where its stem held it (`FilmMap.standingPhoto`) to its place (`TripFlight.lineupSlot`), and how
-/// strongly the last photo shows behind them (`FilmFrame.lineup`, `FilmFrame.finalPhoto`).
+/// Finale photo row above the closing titles (`Sprint B`, `Decision 10`):
+/// - In the combined `.journey` film (`editorialFinale.keepsMapVisible`), renders up to 5 chronological portrait editorial
+///   prints (`aspect = 0.78`, `cornerRadius: 6`, warm paper border) while leaving `finalPhoto == 0` so the twilight
+///   constellation map stays visible above the gallery.
+/// - In non-combined legacy `lineupPhotos` probes, preserves the round lineup animation.
 @MainActor @Observable
 final class FilmLineup {
-    /// Each photo on its way or in the row, by stop: its middle and side in the screen's points.
     private(set) var photos: [Int: FilmStand] = [:]
-    /// How strongly each shows: the combined film fades each one out on its stem and in at its place
-    /// (`TripFlight.lineupFades`); else 1.
     private(set) var opacities: [Int: Double] = [:]
+    private(set) var editorialPrints: [FilmEditorialPrintSlot] = []
+    private(set) var editorialOpacities: [Int: Double] = [:]
     private(set) var finalPhoto = 0.0
-    /// Where each photo left its stem.
     @ObservationIgnored private var from: [Int: FilmStand] = [:]
 
-    /// After the map showed `frame` (its stops' photos leave their stems there).
-    func update(_ frame: FilmFrame, flight: TripFlight, map: FilmMap) {
+    func update(_ frame: FilmFrame, flight: TripFlight, map: FilmMap, time: Double? = nil) {
+        let editorial = map.editorialFinale
+        if editorial.keepsMapVisible {
+            if finalPhoto != 0 { finalPhoto = 0 }
+            if !photos.isEmpty { photos = [:] }
+            if !opacities.isEmpty { opacities = [:] }
+
+            var activePrints: [FilmEditorialPrintSlot] = []
+            var strengths: [Int: Double] = [:]
+            let filmTime = time ?? flight.duration
+            for slot in editorial.prints {
+                let alpha = editorial.printOpacity(slot: slot.order, at: filmTime, lineupStart: flight.lineupStart)
+                guard alpha > 0.001 else { continue }
+                activePrints.append(slot)
+                strengths[slot.order] = alpha
+            }
+            if activePrints != editorialPrints { editorialPrints = activePrints }
+            if strengths != editorialOpacities { editorialOpacities = strengths }
+            return
+        }
+
+        if !editorialPrints.isEmpty { editorialPrints = [] }
+        if !editorialOpacities.isEmpty { editorialOpacities = [:] }
         if finalPhoto != frame.finalPhoto { finalPhoto = frame.finalPhoto }
+
         var shown: [Int: FilmStand] = [:]
         var strengths: [Int: Double] = [:]
         for (stop, share) in frame.lineup.enumerated() where share > 0 {
@@ -27,13 +48,13 @@ final class FilmLineup {
             guard let start = from[stop] else { continue }
             let slot = flight.lineupSlot(stop)
             if flight.lineupFades {
-                // Out where its stem held it, in at its place: never on the way, so it crosses no other photo.
                 let look = TripFlight.fadeLook(share)
                 shown[stop] = share < 0.5 ? start : slot
                 strengths[stop] = share < 0.5 ? look.stem : look.row
                 continue
             }
-            shown[stop] = FilmStand(side: start.side + (slot.side - start.side) * share, x: start.x + (slot.x - start.x) * share,
+            shown[stop] = FilmStand(side: start.side + (slot.side - start.side) * share,
+                                    x: start.x + (slot.x - start.x) * share,
                                     y: start.y + (slot.y - start.y) * share, lean: 0)
         }
         if shown != photos { photos = shown }
@@ -41,13 +62,37 @@ final class FilmLineup {
     }
 }
 
-/// The photos on their way into the row and in it (`FilmLineup`), round and framed as on the map.
 struct FilmLineupLayer: View {
     let player: FilmPlayer
 
     var body: some View {
+        let prints = player.lineup.editorialPrints
         let photos = player.lineup.photos
-        if !photos.isEmpty {
+        if !prints.isEmpty {
+            GeometryReader { _ in
+                ForEach(prints, id: \.order) { slot in
+                    let alpha = player.lineup.editorialOpacities[slot.order] ?? 0
+                    if let image = player.pictures.gallery[slot.stop] ?? player.pictures.round[slot.stop] {
+                        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        Image(uiImage: image)
+                            .resizable()
+                            .interpolation(.high)
+                            .accessibilityIgnoresInvertColors()
+                            .scaledToFill()
+                            .frame(width: slot.width, height: slot.height)
+                            .clipShape(shape)
+                            .overlay(shape.strokeBorder(FilmStyle.paper, lineWidth: 1.75))
+                            .shadow(color: .black.opacity(0.45), radius: 8, y: 3)
+                            .opacity(alpha)
+                            .offset(y: CGFloat(6 * (1 - alpha)))
+                            .position(x: slot.x, y: slot.y)
+                    }
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        } else if !photos.isEmpty {
             GeometryReader { _ in
                 ForEach(photos.keys.sorted(), id: \.self) { stop in
                     if let place = photos[stop], let image = player.pictures.round[stop] {
@@ -72,11 +117,8 @@ struct FilmLineupLayer: View {
     }
 }
 
-/// The last stop's photo behind the row, bright („das Schlussfoto liegt hell dahinter“): the photo under a veil of the
-/// film's warm paper, over the map.
 struct FilmFinalPhotoLayer: View {
     let player: FilmPlayer
-    /// How much of the paper lies over the photo.
     static let veil = 0.35
 
     var body: some View {

@@ -160,6 +160,7 @@ final class FilmPlayer {
         measurement.lowPowerAtStart = ProcessInfo.processInfo.isLowPowerModeEnabled
         measurement.warmthAtStart = Self.warmth()
         pictures.arrived = { [weak map = self.map] stop in map?.photoArrived(stop) }
+        if flight.opensOnPhoto { pictures.loadColdOpenIfNeeded() }
         show(flight.frame(at: flight.start), screenTime: nil)
     }
 
@@ -256,7 +257,8 @@ final class FilmPlayer {
         isFinished = true
         link?.invalidate()
         link = nil
-        pictures.releaseFinished(keepingLarge: flight.lineupPhotos ? flight.visits.indices.last : nil)
+        let keepLast = flight.lineupPhotos && !map.editorialFinale.keepsMapVisible ? flight.visits.indices.last : nil
+        pictures.releaseFinished(keepingLarge: keepLast)
         measurement.finished = true
         record()
     }
@@ -315,6 +317,8 @@ extension FilmPlayer {
         if captionOpacity != motion.captionOpacity { motion.captionOpacity = captionOpacity }
         photo = first
         second = next
+        let nextParallax = flight.photoParallax(at: playback.time, photo: first)
+        if motion.parallax != nextParallax { motion.parallax = nextParallax }
         if newFilm { measureMemory() }
         keepPictures()
         announce(frame.photo)
@@ -338,7 +342,7 @@ extension FilmPlayer {
     /// What only the new film shows in `frame` (E30-42): the row at the end, the lines and cards, the paper's route, the
     /// postcards and the names on the way in, and what VoiceOver says of them.
     private func showJourney(_ frame: FilmFrame, screenTime: Double?) {
-        lineup.update(frame, flight: flight, map: map)
+        lineup.update(frame, flight: flight, map: map, time: playback.time)
         showLines(frame)
         updateColdOpenAppear()
         if let opening = frame.opening, let route = map.paperRoute ?? flight.paperRoute {

@@ -55,6 +55,7 @@ private struct FilmTitleLines: View {
     let name: String
     let when: String?
     var rows: [Double] = [1, 1]
+    var editorial = false
 
     var body: some View {
         let time = rows.first ?? 1, named = rows.count > 1 ? rows[1] : 1
@@ -62,6 +63,7 @@ private struct FilmTitleLines: View {
             if let when {
                 Text(verbatim: when)
                     .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
                     .textCase(.uppercase)
                     .tracking(1.2)
                     .foregroundStyle(FilmStyle.warm)
@@ -71,7 +73,7 @@ private struct FilmTitleLines: View {
                     .offset(y: FilmEndCard.rising(time))
             }
             Text(verbatim: name)
-                .font(.largeTitle.weight(.bold))
+                .font(editorial ? FilmStyle.editorialTitle(.largeTitle, weight: .bold) : .largeTitle.weight(.bold))
                 .foregroundStyle(FilmStyle.warmWhite)
                 .lineLimit(3)
                 .minimumScaleFactor(0.55)
@@ -198,7 +200,7 @@ struct FilmEndCard: View {
         let band = contrast == .increased ? 0.85 : 0.7
         let fade = typeSize.isAccessibilitySize ? FilmStyle.controlsClearance : 120
         let words = VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-            FilmTitleLines(name: parts.name, when: parts.when, rows: Array(rows.prefix(2)))
+            FilmTitleLines(name: parts.name, when: parts.when, rows: Array(rows.prefix(2)), editorial: album)
             FilmFactsRow(facts: facts, counted: true)
                 .opacity(rows.count > 2 ? rows[2] : 1)
                 .offset(y: Self.rising(rows.count > 2 ? rows[2] : 1))

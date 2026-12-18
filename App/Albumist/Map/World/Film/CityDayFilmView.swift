@@ -3,19 +3,17 @@ import UIKit
 import AlbumistCore
 import AlbumistMap
 
-/// The film of one day in one town (`CityDayFilm`, film review 4.12.2026, probe 1 „Ein Tag in deinem Leben“; only in the
-/// film demo, the app's films stay as they are until Fuchs decides). Each photo stands whole, edge to edge, on a soft and
-/// dark copy of itself (`CityDayPlayer.soft`), so nothing of it is cut away and the words have their own ground below it;
-/// the town's map, drawn and muted, without Apple's points of interest, shows where the day's photos were taken, each
-/// spot once and joined by nothing; the page of the day gathers three photos with the day's numbers and the film's buttons.
+/// The film of one day in one town: „Lichtbogen eines Tages“ (`CityDayFilm`, `Sprint C`).
+/// Every photo stands 100 % uncut over its real astronomical solar colour wash (`CityDaySolarBackdrop`) with subtle
+/// 2.5D spatial parallax (`CityDayPlayer.depth`); the town's muted map illuminates each photo spot in chronological
+/// daylight order with zero invented route lines or camera flights; the closing page gathers three moments under the
+/// day's solar arc (`CityDayPageArcHeader`).
 struct CityDayFilmView: View {
     let town: String
     let film: CityDayFilm
-    /// The photos the film shows, by their number in the day (`CityDayFilm.shown`).
     let images: [Int: UIImage]
     var onClose: () -> Void
     var onAgain: () -> Void
-    /// Each frame's film time (the Mac proof's clock in the picture, `FilmPlayer.proofSpeed`).
     var onFrame: (@MainActor (Double) -> Void)?
     #if DEBUG
     var log: (@MainActor (String) -> Void)?
@@ -49,7 +47,8 @@ struct CityDayFilmView: View {
             let insets = outer.safeAreaInsets
             ZStack {
                 CityDayStage(town: town, film: activeFilm, frame: frame, time: time, images: images,
-                             soft: player?.soft ?? [:], player: player, insets: insets, onClose: close, onAgain: again)
+                             soft: player?.soft ?? [:], depths: player?.depth ?? [:], player: player,
+                             insets: insets, onClose: close, onAgain: again)
                 CityDayControls(player: player, pageShown: frame.page, pausedEarly: pausedEarly,
                                 onEarlyPause: { pausedEarly.toggle() }, onClose: close)
             }
@@ -97,6 +96,7 @@ private struct CityDayStage: View {
     let time: Double
     let images: [Int: UIImage]
     let soft: [Int: UIImage]
+    let depths: [Int: FilmDepthMap]
     let player: CityDayPlayer?
     let insets: EdgeInsets
     let onClose: () -> Void
@@ -106,14 +106,30 @@ private struct CityDayStage: View {
         GeometryReader { proxy in
             ZStack {
                 if let region = film.region, let start = film.mapStart, time < mapGone {
-                    CityDayMap(points: film.points, start: start, end: region, settled: frame.mapSettled, player: player)
+                    CityDayMap(points: film.points, pointGlows: frame.light.pointGlows, start: start, end: region,
+                               settled: frame.mapSettled, player: player)
+                    if frame.map > 0.001 {
+                        CityDayMapSolarWash(solar: frame.light.solar, safeBottom: insets.bottom)
+                            .opacity(frame.map)
+                    }
                 }
                 Color.black.opacity(1 - frame.map)
                 ForEach(frame.photos, id: \.photo) { layer in
-                    CityDayPhoto(image: images[layer.photo], soft: soft[layer.photo])
+                    let rawShift = frame.light.photoParallax[layer.photo] ?? 0
+                    let sample = film.calm
+                        ? .zero
+                        : FilmParallaxSample(
+                            x: rawShift * FilmParallaxSample.cityDayFactor,
+                            y: -0.18 * abs(rawShift) * FilmParallaxSample.cityDayFactor,
+                            envelope: layer.opacity
+                        )
+                    CityDayPhoto(image: images[layer.photo], soft: soft[layer.photo],
+                                 depth: film.calm ? nil : depths[layer.photo],
+                                 solar: frame.light.solar, parallax: sample)
                         .opacity(layer.opacity)
                         .offset(y: layer.rise * proxy.size.height)
                 }
+                CityDayLightArcDial(summary: film.lightArc.summary, moment: frame.light, topInset: insets.top)
                 CityDayWords(town: town, date: CityDayTexts.date(film), frame: frame, below: insets.bottom)
                 if frame.page > 0 {
                     CityDayPage(town: town, film: film, settled: frame.pageSettled, images: images, soft: soft,
@@ -130,7 +146,6 @@ private struct CityDayStage: View {
     }
 }
 
-/// Top-right pause and close controls from the first frame on (`A6`), matching `TripFlightView`'s `FilmControls`.
 private struct CityDayControls: View {
     let player: CityDayPlayer?
     let pageShown: Double
@@ -185,81 +200,49 @@ private struct CityDayControls: View {
     }
 }
 
-/// A photo whole and edge to edge, a little above the middle, on its precomputed 112-px soft wash (`H6`).
+/// Displays a day photo 100 % uncut inside its exact aspect-fitted editorial print frame (`uSpan = 1, vSpan = 1`) over
+/// `CityDaySolarBackdrop`, animating 2.5D spatial parallax when `depth` is available.
 private struct CityDayPhoto: View {
     let image: UIImage?
     let soft: UIImage?
+    let depth: FilmDepthMap?
+    let solar: FilmSolar
+    let parallax: FilmParallaxSample
 
     var body: some View {
         GeometryReader { proxy in
             ZStack {
+                CityDaySolarBackdrop(solar: solar, soft: soft)
                 if let image {
-                    if let soft {
-                        Image(uiImage: soft)
-                            .resizable()
-                            .interpolation(.high)
-                            .accessibilityIgnoresInvertColors()
-                            .scaledToFill()
-                            .frame(width: proxy.size.width, height: proxy.size.height)
-                            .overlay(Color.black.opacity(0.35))
-                            .clipped()
-                    } else {
-                        FilmStyle.cover
+                    let maxW = max(proxy.size.width - 20, 1)
+                    let maxH = max(proxy.size.height * 0.72, 1)
+                    let aspect = max(image.size.width / max(image.size.height, 1), 0.1)
+                    let fitW = min(maxW, maxH * aspect)
+                    let fitted = CGSize(width: fitW, height: max(fitW / aspect, 1))
+                    let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+
+                    Group {
+                        if let depth, parallax.isActive {
+                            FilmDepthPhotoRepresentable(image: image, depth: depth, targetPoints: fitted,
+                                                        viewSize: fitted, scale: 1.0, anchor: .center, parallax: parallax)
+                        } else {
+                            Image(uiImage: image)
+                                .resizable()
+                                .interpolation(.high)
+                                .accessibilityIgnoresInvertColors()
+                                .scaledToFill()
+                        }
                     }
-                    Image(uiImage: image)
-                        .resizable()
-                        .accessibilityIgnoresInvertColors()
-                        .scaledToFit()
-                        .frame(maxWidth: proxy.size.width, maxHeight: proxy.size.height * 0.72)
-                        .shadow(color: .black.opacity(0.35), radius: 18, y: 6)
-                        .position(x: proxy.size.width / 2, y: proxy.size.height * 0.44)
-                } else {
-                    FilmStyle.cover
+                    .frame(width: fitted.width, height: fitted.height)
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(FilmStyle.paper.opacity(0.38), lineWidth: 0.9))
+                    .shadow(color: .black.opacity(0.42), radius: 18, y: 6)
+                    .position(x: proxy.size.width / 2, y: proxy.size.height * 0.44)
                 }
             }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
-    }
-}
-
-private struct CityDayWords: View {
-    let town: String
-    let date: String
-    let frame: CityDayFilm.Frame
-    let below: CGFloat
-    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 34
-
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 280 + below)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .opacity(max(frame.title, frame.wordsOpacity))
-            ZStack(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: town)
-                        .font(.system(size: size, weight: .semibold))
-                    Text(verbatim: date)
-                        .font(.title3)
-                }
-                .opacity(frame.title)
-                if let word = frame.words {
-                    Text(verbatim: CityDayTexts.word(word))
-                        .font(.title2.weight(.medium))
-                        .opacity(frame.wordsOpacity)
-                }
-            }
-            .foregroundStyle(FilmStyle.warmWhite)
-            .shadow(color: .black.opacity(0.55), radius: 6)
-            .lineLimit(3)
-            .minimumScaleFactor(0.55)
-            .padding(.horizontal, 24)
-            .padding(.bottom, below + 56)
-            .accessibilityElement(children: .combine)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        .allowsHitTesting(false)
     }
 }
 
@@ -285,14 +268,24 @@ private struct CityDayPage: View {
         GeometryReader { proxy in
             let width = proxy.size.width - 40, gap: CGFloat = 12
             let topInset = max(insets.top + 28, 56)
-            let content = VStack(alignment: .leading, spacing: 16) {
+            let content = VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: town).font(.system(size: size, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.6)
-                    Text(verbatim: CityDayTexts.date(film)).font(.title3).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(verbatim: town)
+                        .font(FilmStyle.editorialFont(size: size, weight: .semibold))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                    Text(verbatim: CityDayTexts.date(film))
+                        .font(.title3)
+                        .monospacedDigit()
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
                 }
                 .padding(.trailing, 52)
                 .foregroundStyle(FilmStyle.warmWhite)
                 .accessibilityElement(children: .combine)
+
+                CityDayPageArcHeader(summary: film.lightArc.summary, settled: settled, calm: film.calm)
+
                 VStack(spacing: gap) {
                     HStack(spacing: gap) {
                         ForEach(Array(photos.prefix(2).enumerated()), id: \.offset) { item in
@@ -300,25 +293,23 @@ private struct CityDayPage: View {
                         }
                     }
                     if photos.count > 2 {
-                        pagePhoto(photos[2], number: 2, width: width, height: width * 0.62)
+                        pagePhoto(photos[2], number: 2, width: width, height: width * 0.60)
                     }
                 }
                 Text(verbatim: CityDayTexts.numbers(film))
-                    .font(.headline).lineLimit(2).minimumScaleFactor(0.65)
+                    .font(.headline)
+                    .monospacedDigit()
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.65)
                     .foregroundStyle(FilmStyle.warmWhite.opacity(0.9))
             }
             ZStack {
-                FilmStyle.cover
-                if let last = photos.last, let backdrop = soft[last] {
-                    Image(uiImage: backdrop).resizable().interpolation(.high).accessibilityIgnoresInvertColors().scaledToFill()
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                        .opacity(0.45).clipped()
-                }
+                CityDaySolarBackdrop(solar: film.lightArc.summary.lastSolar, soft: photos.last.flatMap { soft[$0] })
                 VStack(alignment: .leading, spacing: 16) {
                     ViewThatFits(in: .vertical) {
                         VStack(alignment: .leading, spacing: 0) {
                             content
-                            Spacer(minLength: 16)
+                            Spacer(minLength: 14)
                         }
                         ScrollView { content }.scrollBounceBehavior(.basedOnSize)
                     }
@@ -348,15 +339,17 @@ private struct CityDayPage: View {
 
     private func pagePhoto(_ photo: Int, number: Int, width: CGFloat, height: CGFloat) -> some View {
         let own = film.calm ? 1 : Self.ramp(settled, from: Double(number) * 0.15, over: 0.7)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return Group {
             if let image = images[photo] {
-                Image(uiImage: image).resizable().accessibilityIgnoresInvertColors().scaledToFill()
+                Image(uiImage: image).resizable().interpolation(.high).accessibilityIgnoresInvertColors().scaledToFill()
             } else {
                 FilmStyle.cover
             }
         }
         .frame(width: width, height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(FilmStyle.paper.opacity(0.45), lineWidth: 1))
         .shadow(color: .black.opacity(0.4), radius: 12, y: 4)
         .scaleEffect(1.06 - 0.06 * own)
         .opacity(0.35 + 0.65 * own)

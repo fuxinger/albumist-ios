@@ -5,23 +5,23 @@ import UIKit
 import AlbumistCore
 import AlbumistMap
 
-/// Frame clock, warm-up gate, background/manual pause state, soft-backdrop precomputation, and privacy-safe diagnostic
-/// measurement (`FilmMeasurement`) for `CityDayFilmView` (`A6`, `H6`).
+/// Frame clock, warm-up gate, background/manual pause state, soft-backdrop + 2.5D depth precomputation, and privacy-safe
+/// diagnostic measurement (`FilmMeasurement`) for `CityDayFilmView` (`A6`, `H6`, `Sprint C`).
 @MainActor @Observable
 final class CityDayPlayer {
     private(set) var time = 0.0
     private(set) var isRunning = true
     private(set) var isFinished = false
     private(set) var isWarm = false
-    /// Precomputed 112-px soft washes (`FilmPictureCut.soft`) keyed by photo index, avoiding dual live full-screen GPU
-    /// blurs during crossfades.
     private(set) var soft: [Int: UIImage] = [:]
+    /// Precomputed 2.5D depth maps (`96 × 160` `R8`, ~15 KB each) for `CityDayFilm.shown` when `!calmActive`.
+    private(set) var depth: [Int: FilmDepthMap] = [:]
 
     @ObservationIgnored let baseFilm: CityDayFilm
     @ObservationIgnored let images: [Int: UIImage]
     @ObservationIgnored private(set) var measurement: FilmMeasurement
     @ObservationIgnored private var link: CADisplayLink?
-    @ObservationIgnored private var softTask: Task<Void, Never>?
+    @ObservationIgnored private var prepTask: Task<Void, Never>?
     @ObservationIgnored private var lastNow: Double?
     @ObservationIgnored private var smoothFrames = 0
     @ObservationIgnored private var warmUp = 0.0
@@ -64,8 +64,7 @@ final class CityDayPlayer {
 
     func start() {
         guard link == nil, !isFinished else { return }
-        prepareSoftBackdrops()
-        // Emit `0` immediately on mount so screen recordings never keep the previous test's final clock during warm-up.
+        prepareBackdropsAndDepth()
         onFrame?(time)
         let link = CADisplayLink(target: CityDayTick(player: self), selector: #selector(CityDayTick.tick(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
@@ -91,9 +90,10 @@ final class CityDayPlayer {
     func stop() {
         link?.invalidate()
         link = nil
-        softTask?.cancel()
-        softTask = nil
+        prepTask?.cancel()
+        prepTask = nil
         soft.removeAll()
+        depth.removeAll()
         record()
     }
 
@@ -123,7 +123,9 @@ final class CityDayPlayer {
             warmUp += gap ?? 0
             smoothFrames = gap.map { $0 <= FilmMeasurement.hitch } == true ? smoothFrames + 1 : 0
             let mapReady = mapDrawn || baseFilm.region == nil || warmUp >= Self.mapReadyWait
-            if (smoothFrames >= FilmTimeline.warmFrames && mapReady) || warmUp >= FilmTimeline.longestWarmUp {
+            if (smoothFrames >= FilmTimeline.warmFrames && mapReady)
+                || (warmUp >= Self.mapReadyWait && smoothFrames >= 2)
+                || warmUp >= FilmTimeline.longestWarmUp {
                 isWarm = true
                 #if DEBUG
                 log?(String(format: "FILM_WARM warmUp=%.2f title=0.00", warmUp))
@@ -163,23 +165,49 @@ final class CityDayPlayer {
         #endif
     }
 
-    private func prepareSoftBackdrops() {
-        guard softTask == nil else { return }
+    private func prepareBackdropsAndDepth() {
+        guard prepTask == nil else { return }
         let indices = baseFilm.shown
         let given = images
-        softTask = Task { [weak self] in
+        let wantsDepth = !calmActive
+        prepTask = Task { [weak self] in
             for index in indices {
                 guard !Task.isCancelled else { return }
                 guard let image = given[index] else { continue }
                 let blurred = await Self.makeSoft(image)
-                guard !Task.isCancelled, let self, let blurred else { continue }
-                self.soft[index] = blurred
+                guard !Task.isCancelled, let self else { return }
+                if let blurred { self.soft[index] = blurred }
+            }
+            guard wantsDepth else { return }
+            for index in indices {
+                guard !Task.isCancelled else { return }
+                guard let image = given[index] else { continue }
+                let map = await Self.makeDepth(image)
+                guard !Task.isCancelled, let self, let map else { continue }
+                self.depth[index] = map
             }
         }
     }
 
     nonisolated private static func makeSoft(_ image: UIImage) async -> UIImage? {
         FilmPictureCut.soft(image)
+    }
+
+    nonisolated private static func makeDepth(_ image: UIImage) async -> FilmDepthMap? {
+        let longest: CGFloat = 384
+        let scale = min(longest / max(image.size.width, image.size.height, 1), 1)
+        let small = CGSize(width: max(1, (image.size.width * scale).rounded()),
+                           height: max(1, (image.size.height * scale).rounded()))
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        let upright = UIGraphicsImageRenderer(size: small, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: small))
+        }
+        guard let cg = upright.cgImage else { return nil }
+        let scene = FilmDepthExtractor.analyzeScene(cg)
+        return await FilmDepthExtractor.extract(uprightCG: cg, assetID: nil, scene: scene)
     }
 
     #if DEBUG
@@ -219,9 +247,20 @@ final class CityDayPlayer {
     }
 }
 
-/// The town's map: drawn, muted, light, without Apple's points of interest; a warm dot where photos of the day were taken.
+final class CityDaySpotAnnotation: NSObject, MKAnnotation {
+    let index: Int
+    let coordinate: CLLocationCoordinate2D
+
+    init(index: Int, coordinate: GeoCoordinate) {
+        self.index = index
+        self.coordinate = CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
+    }
+}
+
+/// Muted town map illuminating each photo spot in chronological daylight order (`pointGlows`), with zero route lines.
 struct CityDayMap: UIViewRepresentable {
     let points: [GeoCoordinate]
+    var pointGlows: [Double] = []
     let start: CityDayFilm.Region
     let end: CityDayFilm.Region
     let settled: Double
@@ -239,12 +278,11 @@ struct CityDayMap: UIViewRepresentable {
         map.accessibilityElementsHidden = true
         map.register(CityDayDot.self, forAnnotationViewWithReuseIdentifier: CityDayDot.identifier)
         context.coordinator.player = player
+        context.coordinator.glows = pointGlows
         map.delegate = context.coordinator
-        map.addAnnotations(points.map { point in
-            let dot = MKPointAnnotation()
-            dot.coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
-            return dot
-        })
+        let spots = points.enumerated().map { CityDaySpotAnnotation(index: $0.offset, coordinate: $0.element) }
+        context.coordinator.spots = spots
+        map.addAnnotations(spots)
         map.setRegion(region(settled), animated: false)
         context.coordinator.shown = settled
         return map
@@ -252,6 +290,10 @@ struct CityDayMap: UIViewRepresentable {
 
     func updateUIView(_ map: MKMapView, context: Context) {
         context.coordinator.player = player
+        if context.coordinator.glows != pointGlows {
+            context.coordinator.glows = pointGlows
+            context.coordinator.applyGlows(in: map)
+        }
         guard context.coordinator.shown != settled else { return }
         context.coordinator.shown = settled
         map.setRegion(region(settled), animated: false)
@@ -269,12 +311,26 @@ struct CityDayMap: UIViewRepresentable {
 
 @MainActor final class CityDayMapCoordinator: NSObject {
     var shown = -1.0
+    var spots: [CityDaySpotAnnotation] = []
+    var glows: [Double] = []
     weak var player: CityDayPlayer?
+
+    func applyGlows(in map: MKMapView) {
+        for spot in spots {
+            let glow = glows.indices.contains(spot.index) ? glows[spot.index] : 1.0
+            (map.view(for: spot) as? CityDayDot)?.setGlow(glow)
+        }
+    }
 }
 
 extension CityDayMapCoordinator: @preconcurrency MKMapViewDelegate {
     func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
-        mapView.dequeueReusableAnnotationView(withIdentifier: CityDayDot.identifier, for: annotation)
+        let view = mapView.dequeueReusableAnnotationView(withIdentifier: CityDayDot.identifier, for: annotation)
+        if let spot = annotation as? CityDaySpotAnnotation, let dot = view as? CityDayDot {
+            let glow = glows.indices.contains(spot.index) ? glows[spot.index] : 1.0
+            dot.setGlow(glow)
+        }
+        return view
     }
 
     func mapViewWillStartLoadingMap(_ mapView: MKMapView) { player?.noteMapLoading(true) }
@@ -287,60 +343,46 @@ extension CityDayMapCoordinator: @preconcurrency MKMapViewDelegate {
 final class CityDayDot: MKAnnotationView {
     static let identifier = "cityday.dot"
     static let side: CGFloat = 14
+    static let haloSide: CGFloat = 28
+
+    private let halo = UIView()
+    private let core = UIView()
+    private(set) var currentGlow = 1.0
 
     override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        frame = CGRect(x: 0, y: 0, width: Self.side, height: Self.side)
-        backgroundColor = FilmStyle.hotLine
-        layer.cornerRadius = Self.side / 2
-        layer.borderColor = UIColor.white.cgColor
-        layer.borderWidth = 2.5
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.3
-        layer.shadowRadius = 3
-        layer.shadowOffset = CGSize(width: 0, height: 1)
+        frame = CGRect(x: 0, y: 0, width: Self.haloSide, height: Self.haloSide)
+        backgroundColor = .clear
+        halo.frame = bounds
+        halo.backgroundColor = FilmStyle.warmLine.withAlphaComponent(0.34)
+        halo.layer.cornerRadius = Self.haloSide / 2
+        addSubview(halo)
+
+        let inset = (Self.haloSide - Self.side) / 2
+        core.frame = CGRect(x: inset, y: inset, width: Self.side, height: Self.side)
+        core.backgroundColor = FilmStyle.hotLine
+        core.layer.cornerRadius = Self.side / 2
+        core.layer.borderColor = UIColor.white.cgColor
+        core.layer.borderWidth = 2.5
+        core.layer.shadowColor = UIColor.black.cgColor
+        core.layer.shadowOpacity = 0.3
+        core.layer.shadowRadius = 3
+        core.layer.shadowOffset = CGSize(width: 0, height: 1)
+        addSubview(core)
+
         isAccessibilityElement = false
         canShowCallout = false
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
-}
 
-/// Localized city-day captions (`H6`), preserving exact German formatting (`8:40 bis 21:18 Uhr`) when running in German.
-@MainActor enum CityDayTexts {
-    static func word(_ part: CityDayFilm.Daypart) -> String {
-        switch part {
-        case .morning: String(localized: "morgens")
-        case .midday: String(localized: "mittags")
-        case .evening: String(localized: "abends")
-        }
-    }
-
-    static func date(_ film: CityDayFilm, locale: Locale = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.setLocalizedDateFormatFromTemplate("EEEEdMMMMyyyy")
-        if let clock = film.firstClock {
-            formatter.timeZone = TimeZone(secondsFromGMT: 0)
-            return formatter.string(from: clock)
-        }
-        return formatter.string(from: film.day)
-    }
-
-    static func numbers(_ film: CityDayFilm, locale: Locale = .current) -> String {
-        let photos = FilmTexts.photos(film.count)
-        guard let first = film.firstClock, let last = film.lastClock else { return photos }
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        let preferred = Bundle.main.preferredLocalizations.first ?? locale.language.languageCode?.identifier ?? "de"
-        if preferred.hasPrefix("de") {
-            formatter.dateFormat = "H:mm"
-            return String(localized: "\(photos) · \(formatter.string(from: first)) bis \(formatter.string(from: last)) Uhr")
-        }
-        formatter.dateStyle = .none
-        formatter.timeStyle = .short
-        return "\(photos) · \(formatter.string(from: first)) – \(formatter.string(from: last))"
+    func setGlow(_ glow: Double) {
+        let clamped = min(max(glow, 0), 1)
+        currentGlow = clamped
+        alpha = CGFloat(0.22 + 0.78 * clamped)
+        let scale = CGFloat(0.65 + 0.35 * clamped)
+        halo.alpha = CGFloat(clamped)
+        halo.transform = CGAffineTransform(scaleX: scale, y: scale)
     }
 }

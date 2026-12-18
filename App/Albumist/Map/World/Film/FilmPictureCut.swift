@@ -2,10 +2,11 @@ import CoreGraphics
 import CoreImage
 import UIKit
 import Vision
+import AlbumistCore
 import AlbumistMap
 
-/// Serial, non-reentrant background pipeline for cutting, decoding, and blurring film photos (concurrency = 1):
-/// bounds transient Vision/CoreGraphics/CoreImage memory to one photo at a time and aborts promptly on cancellation.
+/// Serial, non-reentrant background pipeline for cutting, decoding, blurring, and extracting depth for film photos
+/// (`concurrency = 1`): bounds transient Vision/CoreGraphics/CoreImage memory to one photo at a time.
 actor FilmImagePipeline {
     static let shared = FilmImagePipeline()
 
@@ -31,12 +32,23 @@ actor FilmImagePipeline {
         }
     }
 
-    func cut(_ image: UIImage, screen: CGSize, whole longest: CGFloat?, tone: Bool) async -> FilmPictureCut.Cut? {
+    func cut(
+        _ image: UIImage,
+        screen: CGSize,
+        whole longest: CGFloat?,
+        tone: Bool,
+        assetID: AssetID? = nil,
+        isPaired: Bool = false,
+        wantsDepth: Bool = false
+    ) async -> FilmPictureCut.Cut? {
         guard !Task.isCancelled else { return nil }
         await acquire()
         defer { release() }
         guard !Task.isCancelled else { return nil }
-        return await FilmPictureCut.makeCancellable(image, screen: screen, whole: longest, tone: tone)
+        return await FilmPictureCut.makeCancellable(
+            image, screen: screen, whole: longest, tone: tone,
+            assetID: assetID, isPaired: isPaired, wantsDepth: wantsDepth
+        )
     }
 
     func whole(_ image: UIImage, longest: CGFloat) async -> UIImage? {
@@ -48,26 +60,21 @@ actor FilmImagePipeline {
     }
 }
 
-/// Cuts a photo to the screen's shape around what the eye goes to first (Apple's attention-based saliency, on the
-/// iPhone): a portrait screen shows only the middle third of a landscape photo, and the castle or the face must be in
-/// it (the second film's Seceda photo was moved by hand for that, Fable's round 2).
 enum FilmPictureCut {
     struct Cut: @unchecked Sendable {
         let large: UIImage
         let round: UIImage
         let soft: UIImage?
-        /// Where the eye goes first in `large`, as a share of its width and height from the top left.
+        var gallery: UIImage?
         var focus = CGPoint(x: 0.5, y: 0.5)
-        /// The whole photo, when asked for (`make(_:screen:whole:)`), and where `large` lies in it, in shares of its width
-        /// and height.
         var whole: UIImage?
         var window = CGRect(x: 0, y: 0, width: 1, height: 1)
-        /// The photo's tone as it shows (`hue(_:)`), when asked for.
         var hue: Double?
+        var presentation: FilmPhotoPresentation = .fullBleed
+        var depthLarge: FilmDepthMap?
+        var depthWhole: FilmDepthMap?
     }
 
-    /// Standard-range 32-bpp renderer format: prevents `.automatic` 64-bpp float bitmaps on Wide-Color/HDR photos while
-    /// preserving full 8-bit Display-P3 colour.
     private nonisolated static func standardFormat(opaque: Bool = true) -> UIGraphicsImageRendererFormat {
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = 1
@@ -76,30 +83,86 @@ enum FilmPictureCut {
         return format
     }
 
-    nonisolated static func make(_ image: UIImage, screen: CGSize, whole longest: CGFloat? = nil, tone: Bool = false) async -> Cut {
-        await build(image, screen: screen, whole: longest, tone: tone, checkCancellation: false)
+    nonisolated static func make(
+        _ image: UIImage,
+        screen: CGSize,
+        whole longest: CGFloat? = nil,
+        tone: Bool = false,
+        assetID: AssetID? = nil,
+        isPaired: Bool = false,
+        wantsDepth: Bool = false
+    ) async -> Cut {
+        await build(image, screen: screen, whole: longest, tone: tone, assetID: assetID,
+                    isPaired: isPaired, wantsDepth: wantsDepth, checkCancellation: false)
             ?? Cut(large: image, round: image, soft: nil)
     }
 
-    nonisolated static func makeCancellable(_ image: UIImage, screen: CGSize, whole longest: CGFloat? = nil,
-                                            tone: Bool = false) async -> Cut? {
-        await build(image, screen: screen, whole: longest, tone: tone, checkCancellation: true)
+    nonisolated static func makeCancellable(
+        _ image: UIImage,
+        screen: CGSize,
+        whole longest: CGFloat? = nil,
+        tone: Bool = false,
+        assetID: AssetID? = nil,
+        isPaired: Bool = false,
+        wantsDepth: Bool = false
+    ) async -> Cut? {
+        await build(image, screen: screen, whole: longest, tone: tone, assetID: assetID,
+                    isPaired: isPaired, wantsDepth: wantsDepth, checkCancellation: true)
     }
 
-    private nonisolated static func build(_ image: UIImage, screen: CGSize, whole longest: CGFloat?, tone: Bool,
-                                          checkCancellation: Bool) async -> Cut? {
+    private nonisolated static func build(
+        _ image: UIImage,
+        screen: CGSize,
+        whole longest: CGFloat?,
+        tone: Bool,
+        assetID: AssetID?,
+        isPaired: Bool,
+        wantsDepth: Bool,
+        checkCancellation: Bool
+    ) async -> Cut? {
         let size = image.size
         guard size.width >= 1, size.height >= 1, screen.width >= 1, screen.height >= 1 else {
             return Cut(large: image, round: image, soft: nil)
         }
         if checkCancellation, Task.isCancelled { return nil }
-        let focus = await attention(image) ?? CGPoint(x: 0.5, y: 0.45)
+        let format = standardFormat()
+        let uprightSmall = uprightPreview(of: image, format: format)
+
+        let crop: CGRect
+        let inCut: CGPoint
+        let presentation: FilmPhotoPresentation
+        var fullDepth: FilmDepthMap?
+
+        if wantsDepth, let cgSmall = uprightSmall.cgImage {
+            let scene = FilmDepthExtractor.analyzeScene(cgSmall)
+            if checkCancellation, Task.isCancelled { return nil }
+            let framing = FilmPhotoFraming.plan(
+                imageAspect: Double(size.width / size.height),
+                screenAspect: Double(screen.width / screen.height),
+                focus: (x: Double(scene.focus.x), y: Double(scene.focus.y)),
+                faces: scene.faces,
+                salientBoxes: scene.salientBoxes,
+                isPaired: isPaired,
+                edition: .journey
+            )
+            crop = CGRect(x: CGFloat(framing.cropWindow.x) * size.width,
+                          y: CGFloat(framing.cropWindow.y) * size.height,
+                          width: max(CGFloat(framing.cropWindow.width) * size.width, 1),
+                          height: max(CGFloat(framing.cropWindow.height) * size.height, 1))
+            inCut = CGPoint(x: framing.focusX, y: framing.focusY)
+            presentation = framing.presentation
+            fullDepth = await FilmDepthExtractor.extract(uprightCG: cgSmall, assetID: assetID, scene: scene)
+        } else {
+            let focus = await attention(uprightSmall) ?? CGPoint(x: 0.5, y: 0.45)
+            crop = window(image: size, screen: screen, focus: focus)
+            inCut = CGPoint(x: min(max((focus.x * size.width - crop.minX) / crop.width, 0), 1),
+                            y: min(max((focus.y * size.height - crop.minY) / crop.height, 0), 1))
+            presentation = .fullBleed
+        }
         if checkCancellation, Task.isCancelled { return nil }
-        let crop = window(image: size, screen: screen, focus: focus)
-        // At most the screen's pixels (an image smaller than the screen keeps its own).
+
         let factor = min(screen.width / crop.width, screen.height / crop.height, image.scale)
         let target = CGSize(width: max(1, (crop.width * factor).rounded()), height: max(1, (crop.height * factor).rounded()))
-        let format = standardFormat()
         let large = UIGraphicsImageRenderer(size: target, format: format).image { _ in
             image.draw(in: CGRect(x: -crop.minX * factor, y: -crop.minY * factor, width: size.width * factor, height: size.height * factor))
         }
@@ -110,21 +173,60 @@ enum FilmPictureCut {
             large.draw(in: CGRect(x: -(target.width - square) / 2 * roundFactor, y: -(target.height - square) / 2 * roundFactor,
                                   width: target.width * roundFactor, height: target.height * roundFactor))
         }
+        let gallery = galleryPrint(from: large, focus: inCut, format: format)
         if checkCancellation, Task.isCancelled { return nil }
-        let inCut = CGPoint(x: min(max((focus.x * size.width - crop.minX) / crop.width, 0), 1),
-                            y: min(max((focus.y * size.height - crop.minY) / crop.height, 0), 1))
-        let all = longest.map { whole(image, longest: $0) }
+
+        let fallbackPrintCap = min(max(screen.width, screen.height) * FilmPictures.printPixelShare,
+                                   FilmPictures.longestPrintPixels)
+        let resolvedLongest = longest ?? (presentation == .editorialPrint ? fallbackPrintCap : nil)
+        let all = resolvedLongest.map { whole(image, longest: $0) }
         if checkCancellation, Task.isCancelled { return nil }
-        let cutRect = CGRect(x: crop.minX / size.width, y: crop.minY / size.height, width: crop.width / size.width,
-                             height: crop.height / size.height)
+
+        let cutRect = CGRect(x: crop.minX / size.width, y: crop.minY / size.height,
+                             width: crop.width / size.width, height: crop.height / size.height)
         let softImage = soft(large)
         let readHue = tone ? hue(large) : nil
+        let depthLarge = fullDepth?.cropped(to: cutRect, focus: inCut)
+        let depthWhole = all != nil ? fullDepth : nil
         if checkCancellation, Task.isCancelled { return nil }
-        return Cut(large: large.preparingForDisplay() ?? large, round: round, soft: softImage, focus: inCut, whole: all, window: cutRect,
-                   hue: readHue)
+
+        return Cut(
+            large: large.preparingForDisplay() ?? large,
+            round: round,
+            soft: softImage,
+            gallery: gallery,
+            focus: inCut,
+            whole: all,
+            window: cutRect,
+            hue: readHue,
+            presentation: presentation,
+            depthLarge: depthLarge,
+            depthWhole: depthWhole
+        )
     }
 
-    /// The photo's tone (`FilmTone.hue`), read from it drawn 24 pixels a side (its shape does not matter for a tone).
+    private nonisolated static func uprightPreview(of image: UIImage, format: UIGraphicsImageRendererFormat) -> UIImage {
+        let longest: CGFloat = 512
+        let scale = min(longest / max(image.size.width, image.size.height, 1), 1)
+        let small = CGSize(width: max(1, (image.size.width * scale).rounded()),
+                           height: max(1, (image.size.height * scale).rounded()))
+        return UIGraphicsImageRenderer(size: small, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: small))
+        }
+    }
+
+    private nonisolated static func galleryPrint(from large: UIImage, focus: CGPoint,
+                                                 format: UIGraphicsImageRendererFormat) -> UIImage {
+        let target = CGSize(width: 200, height: 256)
+        let src = large.size
+        guard src.width >= 1, src.height >= 1 else { return large }
+        let box = window(image: src, screen: target, focus: focus)
+        let scale = target.width / max(box.width, 1)
+        return UIGraphicsImageRenderer(size: target, format: format).image { _ in
+            large.draw(in: CGRect(x: -box.minX * scale, y: -box.minY * scale, width: src.width * scale, height: src.height * scale))
+        }
+    }
+
     nonisolated static func hue(_ image: UIImage) -> Double? {
         guard let cgImage = image.cgImage else { return nil }
         let side = 24
@@ -141,7 +243,6 @@ enum FilmPictureCut {
         return drawn ? FilmTone.hue(rgba: pixels) : nil
     }
 
-    /// The whole photo, upright, its longest side at most `longest` pixels (a smaller one keeps its own size).
     nonisolated static func whole(_ image: UIImage, longest: CGFloat) -> UIImage {
         let size = image.size
         guard size.width >= 1, size.height >= 1 else { return image }
@@ -152,10 +253,6 @@ enum FilmPictureCut {
         return drawn.preparingForDisplay() ?? drawn
     }
 
-    /// The photo as a soft wash of its own colours, about a hundred pixels tall: shown over the whole screen it is
-    /// blurred enough that no edge of it shows (the fifth recording, M3: the map went black around the growing photo,
-    /// five times a film, "wie ein Blitz"). A little darker than the photo, by `softening` stops of light: every colour
-    /// keeps its share.
     nonisolated static func soft(_ image: UIImage) -> UIImage? {
         guard let cgImage = image.cgImage, cgImage.width > 0, cgImage.height > 0 else { return nil }
         let scale = 112 / CGFloat(max(cgImage.width, cgImage.height))
@@ -175,12 +272,8 @@ enum FilmPictureCut {
     }
 
     private nonisolated static let softContext = SharedContext()
-
-    /// How many stops of light the wash is darker than its photo: a little under a fifth less light.
     static let softening = -0.3
 
-    /// The part of an image of `size` (points of the image, as drawn) with the screen's shape, as large as it fits,
-    /// its middle as near to `focus` (a share of the width and the height from the top left) as the edges allow.
     nonisolated static func window(image size: CGSize, screen: CGSize, focus: CGPoint) -> CGRect {
         let aspect = screen.width / screen.height
         var width = size.width, height = size.height
@@ -190,16 +283,8 @@ enum FilmPictureCut {
         return CGRect(x: x, y: y, width: width, height: height)
     }
 
-    /// Where the eye goes first, as a share of the width and the height from the top left: the middle of Vision's
-    /// most salient areas, weighted by how sure it is. Nil when Vision finds nothing.
-    nonisolated static func attention(_ image: UIImage) async -> CGPoint? {
-        // Vision looks at a small copy, drawn upright (the photo's orientation applied).
-        let longest: CGFloat = 512
-        let scale = min(longest / max(image.size.width, image.size.height), 1)
-        let small = CGSize(width: max(1, (image.size.width * scale).rounded()), height: max(1, (image.size.height * scale).rounded()))
-        let format = standardFormat()
-        let upright = UIGraphicsImageRenderer(size: small, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: small)) }
-        guard let cgImage = upright.cgImage,
+    nonisolated static func attention(_ uprightPreview: UIImage) async -> CGPoint? {
+        guard let cgImage = uprightPreview.cgImage,
               let observation = try? await GenerateAttentionBasedSaliencyImageRequest().perform(on: cgImage, orientation: .up)
         else { return nil }
         var x = 0.0, y = 0.0, weight = 0.0
@@ -207,7 +292,6 @@ enum FilmPictureCut {
             let box = object.boundingBox.cgRect
             let w = Double(max(object.confidence, 0.05)) * Double(box.width * box.height)
             x += Double(box.midX) * w
-            // Vision counts from the bottom.
             y += Double(1 - box.midY) * w
             weight += w
         }

@@ -24,7 +24,7 @@ struct FilmMidstCard: View {
                 if let frame {
                     GeometryReader { proxy in
                         Text(verbatim: parts.name)
-                            .font(.system(size: size, weight: .bold))
+                            .font(FilmStyle.editorialFont(size: size, weight: .bold))
                             .foregroundStyle(ink)
                             .shadow(color: halo, radius: 10)
                             .multilineTextAlignment(.center)
@@ -37,6 +37,7 @@ struct FilmMidstCard: View {
                     .ignoresSafeArea()
                     Text(verbatim: lines[min(max(frame.line, 0), lines.count - 1)])
                         .font(.title2.weight(.semibold))
+                        .monospacedDigit()
                         .foregroundStyle(ink)
                         .shadow(color: halo, radius: 8)
                         .multilineTextAlignment(.center)

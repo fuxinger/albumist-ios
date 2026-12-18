@@ -5,20 +5,8 @@ import UIKit
 import AlbumistCore
 import AlbumistMap
 
-/// "Reise abspielen" as the film "Durch deine Augen" (Fuchs picked it on 1.12.2026, the second version "Viel besser"
-/// on 2.12.2026, and then: "Am besten dann gleich in die App"): Apple's 3D satellite map flying from stop to stop of
-/// the trip with the line growing behind the camera, each stop's best photo growing out of its place until it fills
-/// the screen and going back into it.
-///
-/// After the first recording from the app (Fuchs 2.12.2026: "am Anfang ist noch nicht alles fertig geladen", "Da fehlt
-/// ein richtig schönes Ende", "Evtl mit ein paar coolen Start Infos"): it opens at once on a title card with the trip's
-/// name, time and numbers counting up while the hidden map loads the first flight under it, starts low over home, and
-/// ends on the whole trip with the same numbers as closing titles, then "Nochmal" and "Fertig".
-///
-/// The film is worked out ahead (`TripFlight`, tested frame by frame on Linux) for this screen's size, and played
-/// frame by frame (`FilmPlayer`). With Reduce Motion the camera stays on the whole trip, everything fades and the
-/// numbers stand still (K7). Pause and close stay at the top right all the time; VoiceOver hears the title card, each
-/// place as its photo comes, and the closing titles.
+/// "Reise abspielen" (`TripFlightView`): plays the trip film frame by frame (`FilmPlayer`), keeping `.today` frozen at
+/// Build 73 parity (`E30-42`) while layering `.journey`'s solar atmosphere, Metal EDR route line, and Editorial Finale.
 struct TripFlightView: View {
     let request: FilmRequest
     let onClose: () -> Void
@@ -149,7 +137,9 @@ struct TripFlightView: View {
         let tonesLine = plan?.lineTones == true
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs,
                                     wholeFirst: flight.wholeFirst, secondIDs: plan?.seconds ?? [:],
-                                    givenSeconds: request.givenSeconds, passing: flight.passing, readsTones: tonesLine)
+                                    givenSeconds: request.givenSeconds, passing: flight.passing, readsTones: tonesLine,
+                                    coldOpenID: plan?.coldOpenPhoto, givenColdOpen: request.givenColdOpen,
+                                    enablesDepth: journey && !calm)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               postcardWords: journey ? request.postcardWords(flight) : [], postcardLines: postcards, pictures: pictures, size: size,
@@ -159,6 +149,9 @@ struct TripFlightView: View {
         made.onFrame = onFrame
         #endif
         made.map.tonesLine = tonesLine
+        if let anchors = plan?.solarAnchors, !anchors.isEmpty {
+            made.map.solarTimeline = FilmSolarTimeline(anchors: anchors)
+        }
         player = made
         made.start()
         // Paused with the button before, or the app left meanwhile: it starts paused, the title card's time so far kept.
@@ -239,6 +232,10 @@ private struct FilmStage: View {
             // The new film's layers (E30-42) only: today's film shows main's layers alone.
             let journey = player.flight.edition == .journey
             if journey {
+                FilmAtmosphereLayer(map: player.map)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 FilmLightLayer(map: player.map)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
@@ -279,7 +276,7 @@ private struct FilmMapView: UIViewRepresentable {
     func updateUIView(_ view: MKMapView, context: Context) {}
 }
 
-/// The light line over the map (`FilmLightView`, Fable's idea 1), under the photo and the titles.
+/// The Metal EDR light line over the map (`FilmLightView`), under the photo and the titles.
 private struct FilmLightLayer: UIViewRepresentable {
     let map: FilmMap
 

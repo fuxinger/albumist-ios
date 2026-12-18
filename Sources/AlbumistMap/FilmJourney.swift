@@ -1,29 +1,22 @@
 import Foundation
 import AlbumistCore
 
-/// The new film of one trip (E30-42, `FilmEdition.journey`, behind Fuchs' hidden switch): the trip's places at its own
-/// radius (`TripFilm.journeyStations`, never merged to 14), what the iPhone knows of the photos at each (`TripPhotos.looks`:
-/// only for this film, only in its memory, never stored or sent) and the direction for them (`FilmDirection`). The app
-/// makes its film from it (`FilmRequest(journey:)`); a pure function, tested on Linux (`FilmJourneyTests`).
 public struct FilmJourney: Hashable, Sendable {
-    /// Every place of the trip, in the trip's order (`TripFilm.journeyStations`).
     public var places: [TripFilmStation]
     public var direction: FilmDirection
-    /// Each stop's best photos, best first, as many as the film loads (`TripPhotos.best`, `choices`).
     public var best: [[AssetID]]
-    /// The stops that show two photos (`FilmDirection.seconds`): both photos' shapes, and the second photo.
     public var pairs: [Int: PhotoPair]
     public var seconds: [Int: AssetID]
+    public var coldOpenPhoto: AssetID?
+    public var stopMoments: [Date?]
 
-    /// `choices`: how many of a stop's best photos the film loads (`FilmPictures.choices` in the app).
     public init(geometry: TripGeometry, photos: TripPhotos, choices: Int) {
         let places = TripFilm.journeyStations(of: geometry)
         let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
-        // Every photo of a place the film may show (A70: never a screenshot or a document), best first: all places in one
-        // pass over the trip's photos (second check of #120, S3).
         let shown = photos.best(ofStations: places.map(\.placeIndices))
+        let allLooks = shown.map { ids in ids.map { photos.looks[$0] } }
         let directed = places.indices.map { index in
-            let looks = shown[index].map { photos.looks[$0] }
+            let looks = allLooks[index]
             let dates = looks.compactMap { $0?.taken }
             let stay = dates.max().map { last in dates.min().map { last.timeIntervalSince($0) } ?? 0 } ?? 0
             return FilmDirection.Place(coordinate: points[index], looks: looks, stay: stay)
@@ -43,21 +36,88 @@ public struct FilmJourney: Hashable, Sendable {
         }
         self.pairs = pairs
         self.seconds = seconds
+        coldOpenPhoto = Self.chooseColdOpenPhoto(stops: direction.stops, seconds: direction.seconds, shown: shown, looks: allLooks)
+        stopMoments = direction.stops.map { place in
+            Self.representativeMoment(of: allLooks[place])
+        }
     }
 
-    /// The film's stops: the places that land or are passed, in order.
     public var stations: [TripFilmStation] { direction.stops.map { places[$0] } }
 
-    /// For each leg (by the stop it leaves) where the places on its line lie (`TripFlight.vias`), as the stops lie: at
-    /// their main place.
     public func vias(geometry: TripGeometry) -> [[GeoCoordinate]] {
         let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
         return direction.vias.map { $0.map { points[$0] } }
     }
 
-    /// The place `day` was at (`TripDay.placeIndex`), by its index in `places`: only where exactly one place holds it.
-    /// A place the trip came back to (there and back) leaves the day without a place: which visit it was is not sure,
-    /// so the film says „Dein längster Tag“ nowhere.
+    public func solarAnchors(geometry: TripGeometry) -> [FilmSolar.Anchor] {
+        let coordinates = TripFlight.stops(of: stations, geometry: geometry).map(\.coordinate)
+        return coordinates.indices.map { index in
+            FilmSolar.Anchor(coordinate: coordinates[index], taken: stopMoments.indices.contains(index) ? stopMoments[index] : nil)
+        }
+    }
+
+    public static func chooseColdOpenPhoto(
+        stops: [Int],
+        seconds: [Int: Int],
+        shown: [[AssetID]],
+        looks: [[PhotoPair.Look?]]
+    ) -> AssetID? {
+        guard let firstPlace = stops.first, shown.indices.contains(firstPlace), let primary = shown[firstPlace].first else {
+            return nil
+        }
+        var reserved: Set<AssetID> = [primary]
+        for (stop, place) in stops.enumerated() where shown.indices.contains(place) {
+            if let lead = shown[place].first { reserved.insert(lead) }
+            if let pairIndex = seconds[stop], shown[place].indices.contains(pairIndex) {
+                reserved.insert(shown[place][pairIndex])
+            }
+        }
+
+        func isGood(_ look: PhotoPair.Look?) -> Bool {
+            guard let look else { return false }
+            return look.favorite || (look.beauty ?? -.infinity) >= FilmDirection.goodFrom
+        }
+
+        if looks.indices.contains(firstPlace) {
+            for idx in shown[firstPlace].indices.dropFirst() {
+                let id = shown[firstPlace][idx]
+                let look = looks[firstPlace].indices.contains(idx) ? looks[firstPlace][idx] : nil
+                if !reserved.contains(id), isGood(look) { return id }
+            }
+        }
+
+        let stopSet = Set(stops)
+        var bestFallback: (id: AssetID, score: Double)?
+        for place in shown.indices where !stopSet.contains(place) {
+            for idx in shown[place].indices {
+                let id = shown[place][idx]
+                let look = looks.indices.contains(place) && looks[place].indices.contains(idx) ? looks[place][idx] : nil
+                guard !reserved.contains(id), isGood(look) else { continue }
+                let score = (look?.beauty ?? 0) + (look?.favorite == true ? 0.5 : 0)
+                if score > (bestFallback?.score ?? -.infinity) { bestFallback = (id, score) }
+            }
+        }
+        if let bestFallback { return bestFallback.id }
+
+        for place in stops.dropFirst() where shown.indices.contains(place) {
+            for idx in shown[place].indices.dropFirst() {
+                let id = shown[place][idx]
+                let look = looks.indices.contains(place) && looks[place].indices.contains(idx) ? looks[place][idx] : nil
+                guard !reserved.contains(id), isGood(look) else { continue }
+                let score = (look?.beauty ?? 0) + (look?.favorite == true ? 0.5 : 0)
+                if score > (bestFallback?.score ?? -.infinity) { bestFallback = (id, score) }
+            }
+        }
+        return bestFallback?.id
+    }
+
+    private static func representativeMoment(of looks: [PhotoPair.Look?]) -> Date? {
+        if let lead = (looks.first ?? nil)?.taken { return lead }
+        let dates = looks.compactMap { $0?.taken }.sorted()
+        guard !dates.isEmpty else { return nil }
+        return dates[dates.count / 2]
+    }
+
     static func onlyPlace(of day: TripDay, in places: [TripFilmStation]) -> Int? {
         guard let index = day.placeIndex else { return nil }
         let holding = places.indices.filter { places[$0].placeIndices.contains(index) }

@@ -44,6 +44,7 @@ struct FilmOpeningCard: View {
                     ZStack(alignment: .top) {
                         Text(verbatim: FilmTexts.openingTop(when: parts.when, days: request.facts.days))
                             .font(.subheadline.weight(.semibold))
+                            .monospacedDigit()
                             .textCase(.uppercase)
                             .tracking(1.4)
                             .foregroundStyle(ink.opacity(increased ? 1 : 0.8))
@@ -104,7 +105,7 @@ private struct FilmOpeningName: View {
     var body: some View {
         VStack(spacing: Theme.Spacing.s) {
             Text(verbatim: name)
-                .font(.system(size: size, weight: .bold))
+                .font(FilmStyle.editorialFont(size: size, weight: .bold))
                 .foregroundStyle(ink)
                 .lineLimit(2)
                 .minimumScaleFactor(0.5)
@@ -112,6 +113,7 @@ private struct FilmOpeningName: View {
             if let photos {
                 Text(verbatim: FilmTexts.photos(photos))
                     .font(.title3.weight(.semibold))
+                    .monospacedDigit()
                     .foregroundStyle(ink.opacity(increased ? 1 : 0.8))
             }
         }

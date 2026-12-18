@@ -8,6 +8,8 @@ struct FilmJourneyProfile: Hashable, Sendable {
     var bloom: PhotoBloom = .build58
     var pairs: [Int: PhotoPair] = [:]
     var seconds: [Int: AssetID] = [:]
+    var coldOpenPhoto: AssetID? = nil
+    var solarAnchors: [FilmSolar.Anchor] = []
     var opening: FilmOpening = .titleCard
     var ending: FilmEnding = .closingTitles
     var legLines = false
@@ -31,6 +33,8 @@ struct FilmJourneyProfile: Hashable, Sendable {
             bloom: FilmDirection.bloom,
             pairs: journey.pairs,
             seconds: journey.seconds,
+            coldOpenPhoto: journey.coldOpenPhoto,
+            solarAnchors: journey.solarAnchors(geometry: geometry),
             opening: FilmDirection.opening,
             ending: FilmDirection.ending,
             legLines: true,
@@ -50,8 +54,6 @@ struct FilmJourneyProfile: Hashable, Sendable {
     }
 }
 
-/// Type-safe boundary between Build 73's standard film (`.today`) and the directed journey film (`.journey`).
-/// Ensures `.today` (and Reduce Motion) never inherits any `.journey` experiment or directorial option (`E30-42`, `A9`).
 enum FilmProfile: Hashable, Sendable {
     case today
     case journey(FilmJourneyProfile)

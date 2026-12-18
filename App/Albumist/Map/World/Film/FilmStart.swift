@@ -18,6 +18,7 @@ struct FilmRequest: Identifiable {
     let photos: [[AssetID]]
     var given: [UIImage?]?
     var givenSeconds: [Int: UIImage] = [:]
+    var givenColdOpen: UIImage?
     let free: FreeFilm?
 
     var edition: FilmEdition = .today
@@ -55,6 +56,14 @@ struct FilmRequest: Identifiable {
     var seconds: [Int: AssetID] {
         get { journeyDraft.seconds }
         set { journeyDraft.seconds = newValue }
+    }
+    var coldOpenPhoto: AssetID? {
+        get { journeyDraft.coldOpenPhoto }
+        set { journeyDraft.coldOpenPhoto = newValue }
+    }
+    var solarAnchors: [FilmSolar.Anchor] {
+        get { journeyDraft.solarAnchors }
+        set { journeyDraft.solarAnchors = newValue }
     }
     var opening: FilmOpening {
         get { journeyDraft.opening }

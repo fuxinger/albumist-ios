@@ -1,10 +1,6 @@
 import Foundation
 import AlbumistCore
 
-// MARK: - Camera shots
-
-/// One piece of the camera's way: a still view, a flight, the slow glide after a landing, or the last glide under the
-/// closing titles.
 enum Shot: Sendable {
     case still(FilmCamera)
     case flight(FilmFlight)
@@ -26,32 +22,38 @@ struct TimedShot: Sendable {
     var shot: Shot
 }
 
-/// How steep the camera looks at a distance: `low` near the ground (under `lowDistance`), `high` far up (over
-/// `highDistance`), smooth in between.
+extension TripFlight {
+    static let highlightLandingDistance = 1_450.0
+    static let highlightTiltFromDistance = 2_580.0
+    static let highlightLandingPitch = 52.0
+    static let highlightOrbitDegrees = 18.0
+}
+
 struct PitchPlan: Sendable {
     var low: Double
     var high: Double
     var lowDistance = TripFlight.pitchLowDistance
     var highDistance = TripFlight.pitchHighDistance
+    var closeLow: Double? = nil
+    var closeLowDistance = TripFlight.highlightLandingDistance
+    var closeHighDistance = TripFlight.highlightTiltFromDistance
 
     func pitch(at distance: Double) -> Double {
-        let x = (log(max(distance, 1)) - log(lowDistance)) / (log(highDistance) - log(lowDistance))
-        return low + (high - low) * FlightPace.smoothstep(x)
+        let d = max(distance, 1)
+        let x = (log(d) - log(lowDistance)) / (log(highDistance) - log(lowDistance))
+        let base = low + (high - low) * FlightPace.smoothstep(x)
+        guard let closeLow, d < closeHighDistance, closeHighDistance > closeLowDistance else { return base }
+        let c = (log(d) - log(closeLowDistance)) / (log(closeHighDistance) - log(closeLowDistance))
+        return closeLow + (base - closeLow) * FlightPace.smoothstep(c)
     }
 }
 
 struct FilmFlight: Sendable {
-    /// Which flight of the film it is.
     enum Role: Sendable {
-        /// From home to the first stop, or gliding in to it without home.
         case first
-        /// From one stop to the next.
         case leg
-        /// From the last stop up to the whole trip.
         case rise
-        /// A time jump's departure (Fable's idea 3, `FilmJump`): the first seconds of a cruise out along the line ...
         case departure
-        /// ... and its approach, the last seconds of a cruise in to the next stop.
         case approach
     }
 
@@ -62,17 +64,11 @@ struct FilmFlight: Sendable {
     var duration: Double
     var fromHeight: Double
     var toHeight: Double
-    /// A fixed compass direction, or `nil`: along the way.
     var heading: Double?
     var pitch: PitchPlan
-    /// The turn off the way as the camera comes down to the stop it lands at (`TripFlight.landingTurn`), if any.
     var turn: HeadingTurn?
-    /// Where the camera looks at the start and at the end instead of along the way: past a side place (`FilmPass`) it
-    /// looks halfway between the legs there.
     var startBearing: Double?
     var endBearing: Double?
-    /// The combined film's flight down to the first stop: the point the camera looks at rides the light's curve around
-    /// the route (`FilmRideArc`) instead of the straight way.
     var arc: FilmRideArc?
 
     var end: Double { start + duration }
@@ -89,22 +85,16 @@ struct FilmFlight: Sendable {
         camera(for: spot(at: t), at: t)
     }
 
-    /// Where the camera looks at `t`: along the way (`baseHeading(at:)`), turned off it as it comes down to the stop
-    /// (`turn`).
     func heading(at t: Double) -> Double {
         FilmCamera.normalized(baseHeading(at: t) + (turn?.angle(at: t) ?? 0))
     }
 
-    /// Along the way, the camera turns from the way's direction at the start to the one at the end evenly over the
-    /// flight: on a long leg the great circle turns most near its middle, where the camera passes it fastest
-    /// (3,000 km: 20° a second), so following it there would spin the globe.
     func baseHeading(at t: Double) -> Double {
         if let heading { return heading }
         let start = startBearing ?? path.bearing(along: 0)
         return FilmCamera.normalized(start + FilmCamera.turn(from: start, to: endBearing ?? path.bearing(along: 1)) * FlightPace.smoothstep(timeShare(t)))
     }
 
-    /// The fastest the way's own direction turns the camera (`baseHeading(at:)`), in degrees a second.
     var fastestBaseTurn: Double {
         guard heading == nil, duration > 0 else { return 0 }
         return 1.5 * abs(FilmCamera.turn(from: startBearing ?? path.bearing(along: 0), to: endBearing ?? path.bearing(along: 1))) / duration
@@ -118,44 +108,40 @@ struct FilmFlight: Sendable {
     }
 }
 
-/// After a landing the camera keeps coming closer, slower and slower, while the photo grows (blind check 6, M4: no
-/// stop at the landing), and goes on turning as it came down (`HeadingTurn`).
 struct Drift: Sendable {
     var start: Double
     var target: GeoCoordinate
     var height: Double
     var distance: Double
     var pitch: Double
-    /// The way's direction at the landing; the camera looks this far turned by `turn`.
     var heading: Double
-    /// How fast it comes closer at the start (share of the distance per second).
     var rate: Double
     var turn: HeadingTurn?
+    var orbitDegrees = 0.0
+    var orbitSeconds = 2.0
 
     static let seconds = 1.2
 
     func camera(at t: Double) -> FilmCamera {
         let elapsed = max(t - start, 0)
         let closer = rate * Self.seconds * (1 - exp(-elapsed / Self.seconds))
+        let orbit = orbitDegrees != 0 && orbitSeconds > 0
+            ? orbitDegrees * FlightPace.smoothstep(elapsed / orbitSeconds)
+            : 0
         return TripFlight.camera(looking: target, height: height, distance: distance * exp(-closer), pitch: pitch,
-                                 heading: heading + (turn?.angle(at: t) ?? 0))
+                                 heading: heading + (turn?.angle(at: t) ?? 0) + orbit)
     }
 }
 
-/// Under the closing titles the camera glides on the way it came, slower and slower, and turns a little (Fuchs
-/// 2.12.2026: "Da fehlt ein richtig schönes Ende"): the picture stays alive and never stops hard.
 struct Glide: Sendable {
     var start: Double
     var target: GeoCoordinate
     var distance: Double
     var pitch: Double
     var heading: Double
-    /// How fast it moved away (positive) or closer at the start: d ln(distance) per second.
     var rate: Double
-    /// Degrees it turns in all, evenly eased over `TripFlight.endGlideSeconds`.
     var turn: Double
 
-    /// The time over which its speed falls to a third.
     static let slowing = 3.0
 
     func camera(at t: Double) -> FilmCamera {
@@ -166,11 +152,8 @@ struct Glide: Sendable {
     }
 }
 
-/// How far a leg of the line is drawn over time.
 enum LineGrowth: Sendable {
-    /// The share of the way at `start + i * step` (the film's own version).
     case table(start: Double, step: Double, tips: [Double])
-    /// The whole leg fading in from `start` (the calm version).
     case fade(start: Double, seconds: Double)
 
     func state(at t: Double) -> (tip: Double, opacity: Double) {
@@ -183,7 +166,6 @@ enum LineGrowth: Sendable {
             let x = (t - start) / step
             guard x < Double(tips.count - 1) - 1e-6 else { return (tips[tips.count - 1], 1) }
             let index = Int(x)
-            // The way home drawn at once out of view (`TripFlight.returnGrowth`): no end in between.
             if tips[index + 1] == 1, 1 - tips[index] > 0.05 { return (tips[index], 1) }
             let fraction = x - Double(index)
             return (tips[index] + (tips[index + 1] - tips[index]) * fraction, 1)

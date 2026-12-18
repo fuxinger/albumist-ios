@@ -109,7 +109,7 @@ final class FilmSprintAViewsAppTests: XCTestCase {
     // MARK: - A6 & H6 (CityDayPlayer Immediate Frame 0, Pause, Reduce Motion & Texts)
 
     func testCityDayPlayerEmitsImmediateZeroRespectsReduceMotionAndFormatsTexts() throws {
-        let zone = try #require(TimeZone(secondsFromGMT: 3_600))
+        let zone = try XCTUnwrap(TimeZone(secondsFromGMT: 3_600))
         let base = Date(timeIntervalSince1970: 1_558_162_800)
         let photos = [
             CityDayFilm.Photo(taken: base, zone: zone,
@@ -119,7 +119,7 @@ final class FilmSprintAViewsAppTests: XCTestCase {
             CityDayFilm.Photo(taken: base.addingTimeInterval(45_480), zone: zone,
                               location: GeoCoordinate(latitude: 38.716, longitude: -9.131), rank: 2),
         ]
-        let film = try #require(CityDayFilm(photos: photos, calm: false))
+        let film = try XCTUnwrap(CityDayFilm(photos: photos, calm: false))
 
         var emittedFrames: [Double] = []
         let player = CityDayPlayer(film: film, images: [:], reduceMotion: true) { t in

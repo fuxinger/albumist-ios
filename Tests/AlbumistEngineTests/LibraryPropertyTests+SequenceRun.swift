@@ -174,7 +174,8 @@ extension LibraryPropertyTests {
         }
 
         /// "Alle sicheren übernehmen" and "Umsetzen" as `DecisionLifecycleTests.apply` does it, the suggestions in a fixed
-        /// order (by title and photos), so that both runs make their albums in the same order.
+        /// order (by title and photos). The planner still makes the albums in the order of the suggestions' ids, which can
+        /// differ between the two runs (B12 seed 90), so they are compared by their content (`madeNames`).
         private func applySafeSuggestions() async throws {
             guard let snapshot = try await analysis.pipeline.latestProposals() else {
                 throw SequenceFailure(text: "no suggestions to apply")

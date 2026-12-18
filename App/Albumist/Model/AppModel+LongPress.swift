@@ -14,9 +14,15 @@ extension AppModel {
 
     /// "Keine Reise, hier bin ich öfter": the same answer without being asked, for a place
     /// visited too rarely for the question (a semester abroad, a new second home). Not while
-    /// the question card asks it. Offered by the open suggestion's "…" and its card's long press.
+    /// the question card asks, also not while it asks about another destination of the trip by
+    /// its name: the item marks the trip's own place (`RecurringPlaceReport.placeToMark`), which
+    /// „an diesem Ort“ would not tell apart from the card's (Fable review of Z266, K5). A question
+    /// without a card (no town's name) does not hold it back (K3). Offered by the open
+    /// suggestion's "…" and its card's long press.
     func offersNotATrip(_ proposal: AlbumProposal) -> Bool {
-        recurringPlaceQuestion(for: proposal) == nil && canMarkRecurringPlace(proposal)
+        guard canMarkRecurringPlace(proposal) else { return false }
+        guard let question = recurringPlaceQuestion(for: proposal) else { return true }
+        return recurringPlaceName(question, for: proposal) == ""
     }
 
     /// What the long press on `proposal`'s card offers now. `made`, `working`, `waits` and

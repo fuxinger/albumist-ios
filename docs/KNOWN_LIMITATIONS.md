@@ -165,22 +165,53 @@
 - Fotos mit dem Ort des Zuhauses mitten in einer Reise (Prüfbefund P1-14, zweite Prüfung):
   ob der Nutzer wirklich zu Hause war oder ein Foto von dort geschickt bekam, zeigt das Foto
   nicht. Geht die Reise weit weg dort weiter, wo sie aufhörte, gilt ein Aufenthalt zu Hause
-  nur, wenn die Fotos eine Nacht zu Hause zeigen (Fotos zu Hause an zwei Tagen oder an einem
-  ganzen Tag zwischen zwei Reisetagen) oder er 36 Stunden dauern konnte. Offen bleiben seltene
-  Fälle: wer abends nach Hause fliegt, nur am Abend dort fotografiert und am nächsten Morgen an
-  denselben Ort zurückfliegt, bekommt eine Reise statt zwei; und ein geschicktes Foto von zu
-  Hause an einem Reisetag ohne eigene Fotos (auch nur eines, dritte Prüfung) oder vor einem
-  solchen Tag (nächstes Reisefoto 36 Stunden später) teilt die Reise. Die Reise-Werkstatt
-  (Teilen/Zusammenführen) korrigiert beides.
+  nur, wenn man mindestens einen ganzen Tag (24 Stunden) zu Hause sein konnte, vom Ankommen
+  nach dem letzten Reisefoto bis zum Aufbruch zum nächsten, je auf dem schnellsten Weg, oder
+  wenn das nächste Reisefoto 36 Stunden nach dem ersten möglichen Foto zu Hause kommt: In einem
+  ganzen Tag lag eine Nacht, egal wo Mitternacht fällt (Befund Z296, Regel F2; vorher
+  entschieden Kalendertage, und dieselben Fotos ein paar Stunden später wurden eine Reise).
+  Offen bleiben seltene Fälle: Wer abends nach Hause fliegt, dort übernachtet und nach weniger
+  als einem Tag zu Hause wieder am selben Ort fotografiert, bekommt eine Reise statt zwei, auch
+  mit Fotos am Abend und am Morgen zu Hause; und ein geschicktes Foto von zu Hause teilt die
+  Reise, sobald zwischen zwei Reisefotos ein ganzer Tag zu Hause möglich war (von Rom aus
+  26 Stunden 34 Minuten), auch wenn es nur am Nachmittag entstand (dritte Prüfung). Die
+  Reise-Werkstatt (Teilen/Zusammenführen) korrigiert beides.
+- Zwei weit entfernte Reiseziele ohne Foto dazwischen (Fuchs 16.12.2026, E30-69 (2), Befund Z290): Liegen beide Orte
+  mehr als 300 km von zu Hause und mindestens 150 km auseinander, bleiben sie eine Reise, solange höchstens drei
+  Kalendertage ohne Foto dazwischen liegen. Der Tag jedes Fotos gilt auf der Uhr seines Ortes, aus der Länge gerechnet
+  (eine Stunde je 15 Grad, an der Datumsgrenze nach einer festen Karte auf der richtigen Seite), ohne Netz und bei jeder
+  Analyse gleich. Die gesetzliche Uhr weicht davon bis zu drei Stunden ab (Sommerzeit; Spanien und Frankreich auf
+  mitteleuropäischer Zeit; der Westen Chinas auf Pekinger Zeit): Ein Foto bis zu drei Stunden nach Mitternacht zählt dann
+  für den Tag davor, am anderen Rand einer Zeitzone die letzte Stunde vor Mitternacht für den Tag danach. An der Grenze
+  von drei zu vier Tagen entscheidet die Uhrzeit, so will es die Regel (die Regel F2 der Zufallstests hat dort eine
+  Ausnahme). Sonst bleiben 72 Stunden: bei Orten unter 150 km auseinander und bei Orten näher als 300 km an zu Hause,
+  wo sonst lange Wochenenden mit Tagen zu Hause ohne Foto dazwischen eine einzige Reise würden (Leseart des Bau-Strangs
+  nach der Fable-Prüfung, M5, bis Fuchs anders entscheidet). Noch offen (Befund Z294): Bis 72 Stunden trennt ein Foto zu
+  Hause nur, wenn das nächste Reisefoto mehr als 10 Stunden danach kommt. Die Reise-Werkstatt korrigiert beides.
+- Fotos ohne Ort einer Reise („Vielleicht passend“) in eigenen Alben (A160 F13, Befund Z297): Sie zählen in einem Album
+  nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
+  (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die
+  Reise schon ganz, legt Albumist dort keine angenommenen Fotos ohne Ort nach, die dem Album fehlen; das geht von Hand in
+  Fotos.
 - Reisen als Alben (A102): Fotos hängt neue Alben hinten an einen Ordner; die neueste Reise steht im
   Ordner ihres Landes also unten, nicht oben (Befunde-Liste S-41, Kandidat für 1.0.1).
 - Urlaube am selben Ort bei wenigen Fotos zu Hause (Befunde Z193, Z207, Z218, Z219, Z223, Z231, Z255; Entscheidung Fuchs
   15.12.2026, E30-53 „Nie ausblenden, nachfragen“): Jeder Urlaub an einem Ort, an den man immer wieder fährt, ist eine
   Reise, auch der vierte und jeder weitere im Jahr; ab der vierten Ankunft binnen eines Jahres fragt „Bist du hier
   öfter?“, auch wenn die Ankünfte nur Tage auseinanderliegen (Befund Z232, Fuchs 15.12.2026, E30-58: „28-Tage-Grenze
-  streichen“; Test `fourStaysCloseTogetherAreFourTripsAndAskedAbout`). Noch nicht erfüllt (Befund Z266): Hängt eine
-  Reise ohne Foto zu Hause dazwischen an eine andere an („Japan & Spanien“), zählt sie für die Rückfrage nur am Ort
-  mit den meisten Tagen, die Ankunft am anderen nicht. Eine Reise, die man in der Reise-Werkstatt teilt, ist dabei eine
+  streichen“; Test `fourStaysCloseTogetherAreFourTripsAndAskedAbout`). Hängt eine Reise ohne Foto zu Hause
+  dazwischen an eine andere an („Japan & Spanien“), zählt jedes ihrer Ziele als eigene Ankunft (E30-73, Befund Z266,
+  Test `theFourthArrivalCountsAlsoAsPartOfATripToTwoPlaces`): ein Ort mit mindestens einem Tag (dort die meisten Fotos
+  des Tages), ab 150 km von den anderen Zielen; ein Ausflug näher am Urlaubsort und ein Umstieg ohne eigenen Tag zählen
+  nicht eigens. Gefragt wird dann auf den Reisen dorthin und auf der Startseite, auf der gemeinsamen Reise mit dem
+  Namen des Orts („Bist du öfter in Barcelona?“), denn „hier“ wäre dort ihr Hauptort; einen Ort ohne Stadtnamen
+  fragt sie wie die Startseite nicht. Ein Ort, an dem man nie vor allem war, nur als Nebenziel von Reisen wie der Abend
+  beim Umsteigen vor jedem Urlaub, wird nicht gefragt (Test `anEveningOnTheWayIsNotAskedAbout`); man kann ihn unter
+  „Dein Zuhause“ als Ort hinzufügen. „Keine Reise, hier bin ich öfter“ meint auf jeder Reise ihren Hauptort und steht nicht im
+  Menü, solange ihre Karte nach einem Ort fragt (Test `notATripOnATripToTwoPlacesMarksItsOwnPlace`). Fragt eine Reise nach beiden
+  Zielen, kommt nach „Nein“ zum Hauptort die Frage zum anderen Ziel auf dieser Reise erst mit der nächsten Analyse (auf
+  dessen eigenen Reisen und der Startseite steht sie gleich); ein Album, das Reisen sammelt, fragt nur nach dem Ort, an dem
+  seine Reisen vor allem waren (Befund Z299). Eine Reise, die man in der Reise-Werkstatt teilt, ist dabei eine
   Ankunft (Test `aHolidaySplitByHandIsOneStay`). „Ja“ nimmt die Aufenthalte dort aus den
   Reisen, „Nein, das sind Reisen“ hält sie als Reisen, auch wenn man
   im Jahr darum mehr dort ist als zu Hause (Z219), nur nie am Ort, an dem man über die ganze Mediathek am meisten ist:

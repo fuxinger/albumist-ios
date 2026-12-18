@@ -88,10 +88,11 @@ extension AppModel {
 
     /// "Keine Reise, hier bin ich öfter" for the place of `proposal`: stored as before (`answerRecurringPlace`), then the
     /// note that says the place is a frequent place now, with "Rückgängig" (A159 point 13: before, the way back was only in
-    /// "Dein Zuhause › Andere Orte", which a sentence named). False: not stored.
-    func notATrip(_ proposal: AlbumProposal) async -> Bool {
+    /// "Dein Zuhause › Andere Orte", which a sentence named). False: not stored. `question` and `named`: the card's question
+    /// about another destination of the trip and its place's name (Z266), passed on to `answerRecurringPlace`.
+    func notATrip(_ proposal: AlbumProposal, about question: RecurringPlaceCandidate? = nil, named: String? = nil) async -> Bool {
         let before = recurringPlaces
-        let answered = await answerRecurringPlace(true, for: proposal)
+        let answered = await answerRecurringPlace(true, for: proposal, about: question, named: named)
         // The answer this tap gave, found by what changed: an earlier answer for the place keeps its id (`answering`), and
         // a clock set back cannot make another place's answer the newest (second review of A159 D1, K2). Stored but the
         // suggestions not made again (`changeHome` false): the answer stands, and so does its way back (Fable review of

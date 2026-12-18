@@ -127,7 +127,9 @@ struct UndoNotesSourceTests {
     /// back in the history meanwhile left the choice made since overwritten).
     @Test func theWayBackFollowsWhatWasStored() throws {
         let notATrip = Self.squeezed(try #require(AppSource.body(of: "func notATrip(", in: try Self.code(Self.changes))))
-        #expect(notATrip.hasPrefix("{letbefore=recurringPlacesletanswered=awaitanswerRecurringPlace(true,for:proposal)"), "\(notATrip)")
+        // The card's question about another destination and its name pass through (Z266, #178).
+        let answer = "awaitanswerRecurringPlace(true,for:proposal,about:question,named:named)"
+        #expect(notATrip.hasPrefix("{letbefore=recurringPlacesletanswered=" + answer), "\(notATrip)")
         #expect(!notATrip.contains("guardawaitanswerRecurringPlace"), "\(notATrip)")
         let undo = Self.squeezed(try #require(AppSource.body(of: "func undoQuickCreate(", in: try Self.code(Self.quickCreate))))
         #expect(undo.contains("letsetAside=state.setAside.undone(banner.proposalID)ifundoRan,letsetAside{setDecision(.reject,for:setAside)}"),

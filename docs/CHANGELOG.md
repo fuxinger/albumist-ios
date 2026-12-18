@@ -659,6 +659,57 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 17.12. „Bist du hier öfter?“ zählt jedes Ziel einer Reise mit zwei Zielen (Z266, Fuchs 16.12., E30-73: „Jeder
+  eigenständige Zielaufenthalt zählt … einmal, auch wenn er Teil einer gemeinsamen Reise ist“): Fünf Tage in Tokio und
+  fünf in Barcelona ohne Foto zu Hause dazwischen sind eine Reise, und für die Frage zählte nur ihr Hauptort, der Ort mit
+  den meisten Tagen. Die vierte Ankunft in Barcelona binnen eines Jahres fehlte so, und die Frage kam nicht. Jetzt zählt
+  jeder Ort einer Reise, an dem man mindestens einen Tag war (dort die meisten Fotos des Tages) und der von den anderen
+  Zielen so weit weg ist wie zwei weit entfernte Ziele (ab 150 km, E30-69), als eigene Ankunft, einmal je Reise, auch
+  wenn die Reise zweimal hinkommt. Ein Ausflug unter 150 km vom Urlaubsort ist kein eigenes Ziel. Reisen, Alben und Fotos
+  bleiben gleich. Gefragt wird auf den Reisen dorthin und auf der Startseite nach dem Zuhause, auf der gemeinsamen Reise
+  mit dem Namen des Orts („Bist du öfter in Barcelona?“), weil „hier“ dort ihr Hauptort wäre. Ein Ort, an dem man nur
+  auf dem Weg war, etwa ein Abend beim Umsteigen vor jedem Urlaub, wird nicht gefragt.
+- 17.12. Zweimal derselbe ferne Ort mit einem Aufenthalt zu Hause dazwischen bleibt zwei Reisen, egal wo Mitternacht
+  liegt (Z296, Zufallstests K7 des Test-Strangs, Regel F2): Ob der Aufenthalt zu Hause zählt, entschieden Kalendertage auf
+  der Uhr der Analyse, und dieselben Fotos ein paar Stunden später wurden eine Reise (Lissabon zweimal, dazwischen
+  127 Stunden mit einem Foto zu Hause 23,5 Stunden vor dem Rückflug). Jetzt zählt die Zeit, die man zu Hause sein
+  konnte: vom Ankommen nach dem letzten Foto am Ort bis zum Aufbruch zum nächsten, je auf dem schnellsten Weg. Ab einem
+  ganzen Tag (24 Stunden, darin lag eine Nacht) endet die Reise dort; von Rom nach München liegen dann 26 Stunden
+  34 Minuten zwischen den Reisefotos. Die 36 Stunden ab dem ersten Foto zu Hause gelten weiter. Die Beispiele der
+  Prüfungen bleiben: Fotos zu Hause am Nachmittag und Abend mit Rom am nächsten Morgen oder Mittag sind eine Reise,
+  solange dazwischen kein ganzer Tag zu Hause möglich war (Fable-Prüfung, S1); ein Tag nur zu Hause zwischen zwei Tagen
+  in Rom und ein Wochenende zu Hause sind zwei. Neu ist: Wer abends heimfliegt, dort übernachtet und nach weniger als
+  einem Tag zu Hause wieder am selben Ort fotografiert, bekommt eine Reise, auch mit Fotos am Abend und am Morgen zu
+  Hause; und Fotos von zu Hause nur am Nachmittag teilen die Reise, sobald ein ganzer Tag zu Hause möglich war (vorher
+  beides je nach Uhrzeit). Zufallstest K7 (Reisepaare), Seeds 1 bis 200: vorher 9-mal F2 und 23-mal F4, jetzt 0 und 27;
+  16 davon sind die offene 10-Stunden-Frage Z294, 11 zweimal derselbe ferne Ort mit weniger als einem Tag zu Hause, wo
+  F4 noch zwei Reisen verlangt.
+- 17.12. Zwei weit entfernte Reiseziele (beide über 300 km von zu Hause und ab 150 km auseinander) ohne Foto von zu Hause
+  dazwischen bleiben eine Reise, solange höchstens drei Tage ohne Foto dazwischen liegen (Z290, Fuchs 16.12.2026, E30-69
+  (2)). Bisher zählten 72 Stunden vom letzten Foto am einen Ort bis zum ersten am nächsten: Zwei Tage ohne Foto wurden zwei
+  Reisen, wenn das letzte Foto davor früh am Morgen entstand, drei Tage ohne Foto fast immer (Test-Strang, sechs Fälle mit
+  WorldExportTests). Jetzt zählen die Kalendertage ohne Foto, der Tag jedes Fotos auf der Uhr seines Ortes (eine Stunde je
+  15 Grad Länge, an der Datumsgrenze auf der richtigen Seite, ohne Netz und bei jeder Analyse gleich; auf der Uhr des
+  Zuhauses fiel ein Abendfoto in Amerika auf den nächsten Tag). Ein Foto zu Hause dazwischen, das man auf dem Weg machen
+  konnte, trennt dort immer, auch am Morgen der Abreise (Fable-Prüfung, S1). Näher an zu Hause oder näher beieinander
+  bleiben die 72 Stunden: Arbeitswochen 200 km von zu Hause mit dem letzten Foto der Woche 35 km weiter und lange
+  Wochenenden 200 km von zu Hause bleiben je eine Reise (Fable-Prüfung, M2 und M5), ebenso dieselbe Stelle nach einem
+  Wochenende ohne Foto (Referenzfall „Wochenpendeln 9×“).
+- 17.12. Ein eigenes Album mit einer ganzen Reise und ihren Fotos ohne Ort („Vielleicht passend“) ist das Album dieser
+  Reise (A160 F13, Fuchs' iPhone): Die Fotos ohne Ort zählten als fremde Fotos; die Reise hieß „Ähnliches Album gefunden“
+  bei 83 von 83 Fotos, und Albumist bot ein zweites Album derselben Reise an. Sie zählen höchstens so viele, wie das Album
+  Fotos der Reise hält: Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort (eine Feier, ein Chat) wird nicht
+  mit der Reise gefüllt, und ein Album, das Albumist für einen anderen Vorschlag derselben Tage gemacht hat, ersetzt das
+  Album der Reise nicht (Fable-Prüfung, M1). Hält ein Album des Nutzers die ganze Reise, bleibt sie dort vollständig, auch
+  neben einem Album mit ihrem größten Teil; bisher hieß das „Mehrere passende Alben“ (Fable-Prüfung, M2).
+- 17.12. Hält das Album mit dem Namen eines Vorschlags schon alle seine Fotos, ist der Vorschlag dort vollständig, auch
+  wenn Albumist das Album für einen anderen Vorschlag angelegt hat (A160 F16, Fuchs' iPhone): Bisher stand dort „Gleicher
+  Name, anderer Inhalt“ bei 74 von 74 gemeinsamen Fotos, und „Album anlegen“ hätte ein zweites Album dieses Namens gemacht.
+  Ein Vorschlag, dessen Fotos zum Teil schon in einem Album seines Namens liegen, wird nie ungesehen ausgewählt
+  („Empfohlene auswählen“, Startpaket): Kamen neue Fotos für beide Vorschläge dazu, bevor das Album ergänzt war, entstand
+  so ein zweites Album des Namens (Fable-Prüfung). Ein noch nicht ausgeführtes „Album anlegen“ von vor diesem Update für
+  einen Vorschlag, der jetzt schon vollständig in einem Album liegt, ist wieder offen; mit eigenem Namen des Nutzers bleibt
+  es (Fable-Prüfung).
 - 16.12. Mehrere Reisen zum selben fernen Ort kurz hintereinander bleiben Reisen (Z255, Z231): Lagen zwei Reisen
   dorthin weniger als drei Wochen auseinander, mit Tagen zu Hause dazwischen, galten sie als ein langer Aufenthalt
   dort. Mit den Tagen zu Hause darin war das kein Aufenthalt in der Ferne, für eine kurze Reise war er zu lang, und

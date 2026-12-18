@@ -3007,6 +3007,8 @@ public actor AnalysisPipeline {
         // Decisions made before "Gleicher Name gewinnt" held whatever the album holds; a choice
         // made under that rule is the user's and stays at every later re-match (S5, 19.11.).
         let beforeSameNameRule = snapshot.matcherVersion < AlbumMatcher.sameNameWhateverItHoldsVersion
+        // The same for a new album chosen before a suggestion could be complete where it now is (A160 F13, F16).
+        let beforeCompleteElsewhere = snapshot.matcherVersion < AlbumMatcher.completeElsewhereVersion
         if outdated {
             guard let rematched = try await rematched() else { return MatchRefresh(snapshot: nil) }
             snapshot = rematched
@@ -3037,6 +3039,12 @@ public actor AnalysisPipeline {
         let sameName = outdated && beforeSameNameRule
             ? ProposalDecision.sameNameConflicts(decisions, proposals: suggested, matches: snapshot.matches, protected: started)
             : []
+        // A new album for a suggestion that is complete in an album now (Fable review of A160, M-B3-1): the second album
+        // of the same photos. Open again too, and not counted for the notice either.
+        let complete = outdated && beforeCompleteElsewhere
+            ? ProposalDecision.newAlbumsOfCompleteSuggestions(decisions, proposals: suggested, matches: snapshot.matches,
+                                                              protected: started)
+            : []
         if ownAlbum {
             // Once per suggestion and album: an album the user picks again for it ("Anderes
             // Album wählen") is their choice and stays (re-review 18.11.). Which way a decision
@@ -3052,8 +3060,9 @@ public actor AnalysisPipeline {
                 values[Key.reopenedExtensions] = before.union(new.values)
             }
         }
-        let counted = reopened.subtracting(sameName).count
+        let counted = reopened.subtracting(sameName).subtracting(complete).count
         reopened.formUnion(sameName)
+        reopened.formUnion(complete)
         guard outdated || !reopened.isEmpty || !values.isEmpty else { return MatchRefresh(snapshot: snapshot) }
         if outdated { values[Key.proposals] = snapshot }
         if !reopened.isEmpty {

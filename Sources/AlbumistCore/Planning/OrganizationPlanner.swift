@@ -347,13 +347,21 @@ extension ProposalDecision {
     /// An album of the user that also holds other photos is extended only when the user looked
     /// at it: "Italien" with the way there through Austria, extended because of its name
     /// ("Gleicher Name gewinnt", review P1-02).
+    ///
+    /// A second album of a name whose album already holds some of the suggestion's photos is made only when the user
+    /// looked at it: while the album another suggestion owns under that name waited for the new photos of both, „Empfohlene
+    /// auswählen“ made a second album of the name with them (Fable review of A160 F16, M-B2-1).
     public static func isSafeToAcceptUnseen(_ proposal: AlbumProposal, match: MatchResult?) -> Bool {
         let recommended = recommended(for: proposal, match: match)
         let extendsMixedAlbum = recommended.extendedAlbum != nil
             && (match?.best?.relation == .partialOverlap || match?.best?.relation == .broaderCollection)
+        let doublesAnAlbumOfTheName = match?.status == .nameConflict && match?.reasons.contains {
+            if case .sameNameDifferentContent(_, let shared) = $0 { return shared > 0 }
+            return false
+        } == true
         return proposal.reliability >= .likely && !proposal.isSensitive && !proposal.requiresUserName
             && match?.status != .possibleMatch && recommended.isAccepted && !recommended.isKeepExisting
-            && !extendsMixedAlbum
+            && !extendsMixedAlbum && !doublesAnAlbumOfTheName
     }
 
     /// "So lassen" decisions for albums an undo deleted: such a decision changes nothing and
@@ -439,6 +447,24 @@ extension ProposalDecision {
                       recommended(for: proposal, match: matches[proposal.id]).existingAlbum != album else { continue }
                 result.insert(proposal.id)
             }
+        }
+        return result
+    }
+
+    /// After matching again under the rules of `AlbumMatcher.completeElsewhereVersion` (A160 F13 and F16, Fable review
+    /// M-B3-1): accepted, not yet applied „Album anlegen“ for a suggestion that is now complete in an album. It would make
+    /// the second album of the same photos that these rules prevent: a trip whose album was only „Ähnliches Album“
+    /// because of its maybe photos, or „Gleicher Name, anderer Inhalt“ with every photo in the album of the name. They go
+    /// back to open, so the user decides again with what the suggestion now says. Not a new album the user gave another
+    /// name; `protected` as in `uncertainExtensions`.
+    public static func newAlbumsOfCompleteSuggestions(_ decisions: [AlbumistID: ProposalDecision], proposals: [AlbumProposal],
+                                                      matches: [AlbumistID: MatchResult],
+                                                      protected: Set<AlbumistID> = []) -> Set<AlbumistID> {
+        var result = Set<AlbumistID>()
+        for proposal in proposals where !protected.contains(proposal.id) {
+            guard case .createNew(let title, _)? = decisions[proposal.id], let match = matches[proposal.id],
+                  match.status == .alreadyComplete, match.best?.isEditable == true else { continue }
+            if title.map({ AlbumTitle.normalized($0) == AlbumTitle.normalized(proposal.title) }) ?? true { result.insert(proposal.id) }
         }
         return result
     }

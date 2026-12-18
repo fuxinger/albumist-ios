@@ -1,5 +1,6 @@
 import Foundation
-import AlbumistCore
+import Testing
+@testable import AlbumistCore
 import AlbumistTestSupport
 
 /// A148: rules for the trip detection alone (F2 and F13 of the Fable round), each on a variant with known trips.
@@ -21,18 +22,78 @@ extension LibraryRuleTests {
     /// The same photos some hours later give the same trips (F2): where midnight falls must not decide whether there is a
     /// trip. Always one hour (Central Europe against UTC) and one of 2, 5, 7, 11, 17 or 23 hours for the seed. Whole days
     /// (R-M4) never move midnight. Fable found seed 188395 so (Z231, fixed with Z255): one hour later two trips were gone.
+    /// Only Fuchs' day count may change them, on a pair at its limit (`dayBoundary`).
     static func hoursLater(_ library: Library, seed: Int) -> String? {
         var random = LibraryPropertyTests.random(seed, 0xA148_F002)
         let before = trips(library.assets)
         for hours in [1, [2, 5, 7, 11, 17, 23].randomElement(using: &random) ?? 2] {
+            let shift = TimeInterval(hours) * 3_600
             let later = trips(library.assets.map { asset in
                 var asset = asset
-                asset.creationDate = asset.creationDate?.addingTimeInterval(TimeInterval(hours) * 3_600)
+                asset.creationDate = asset.creationDate?.addingTimeInterval(shift)
                 return asset
             })
-            if later != before { return "\(hours) hours later: " + compare(before, later) }
+            guard later != before else { continue }
+            let boundary = dayBoundary(library, shift: shift)
+            if before.symmetricDifference(later).allSatisfy({ !$0.isDisjoint(with: boundary) }) { continue }
+            return "\(hours) hours later: " + compare(before, later)
         }
         return nil
+    }
+
+    /// The photos of the pairs that Fuchs' day count splits on one clock and keeps together on the other: two photos one
+    /// after the other on the planned trips, both more than `farAwayMeters` from the home the detection finds and at least
+    /// `farApartMeters` apart, with three whole days without a photo between them before the shift and four after it, or
+    /// the other way round (`TripDetector.photoFreeDays`): two places far away and far apart stay one trip „solange
+    /// höchstens drei Tage ohne Foto dazwischen liegen“ (E30-69 (2), Z290). The rule counts days, so moving midnight may
+    /// move such a pair across its limit; a changed trip without one is still F2. Without a home every place is far away,
+    /// as for the detection.
+    static func dayBoundary(_ library: Library, shift: TimeInterval) -> Set<AssetID> {
+        let configuration = TripDetector.Configuration(), onTrips = Set(library.trips.flatMap(\.photos))
+        let home = TripDetector(calendar: Fixture.calendar).detectedHome(in: library.assets)?.center
+        let farAway = { (place: GeoCoordinate) in home.map { GeoMath.distance(place, $0) > configuration.farAwayMeters } ?? true }
+        let located = library.assets.filter { $0.creationDate != nil && $0.location != nil }
+            .sorted { ($0.creationDate ?? .distantPast) < ($1.creationDate ?? .distantPast) }
+        var boundary = Set<AssetID>()
+        for (a, b) in zip(located, located.dropFirst()) {
+            guard let aDate = a.creationDate, let bDate = b.creationDate, let aPlace = a.location, let bPlace = b.location,
+                  onTrips.contains(a.id), onTrips.contains(b.id), farAway(aPlace), farAway(bPlace),
+                  GeoMath.distance(aPlace, bPlace) >= configuration.farApartMeters else { continue }
+            let days = [0, shift].map { TripDetector.photoFreeDays(from: aDate + $0, at: aPlace, to: bDate + $0, at: bPlace) }
+            if Set(days) == [3, 4] { boundary.formUnion([a.id, b.id]) }
+        }
+        return boundary
+    }
+
+    /// A photo of `onlyTheDayLimitMayMoveATrip`: when (UTC), where, and whether it is on the planned trip.
+    struct DayShot {
+        let at: String
+        let place: GeoCoordinate
+        var onTrip = true
+    }
+
+    /// `dayBoundary` lets only the limit of the day count pass, home in Munich: Florence and Rome (230 km) with three days
+    /// without a photo between them, four an hour later; not two hours later (three on both clocks), not Rome and L'Aquila
+    /// (90 km), not Innsbruck (100 km from home) and Rome, not with a photo between them, not with one off the trip.
+    @Test func onlyTheDayLimitMayMoveATrip() {
+        func boundary(_ shots: [DayShot], hours: Double) -> Int {
+            var builder = LibraryBuilder()
+            builder.daily(from: "2025-02-01", to: "2025-04-25", at: Fixture.Places.munichHome)
+            let ids = shots.map { builder.photo(at: Fixture.date($0.at), $0.place, jitterMeters: 0) }
+            let trip = RandomLibraryTests.PlannedTrip(start: Fixture.date(shots[0].at), days: 5, destination: shots[0].place,
+                                                      photos: zip(ids, shots).filter(\.1.onTrip).map(\.0))
+            return Self.dayBoundary(Library(assets: builder.assets, trips: [trip], albums: [], description: "the day limit"),
+                                    shift: hours * 3_600).count
+        }
+        let florence = DayShot(at: "2025-05-01 21:30", place: Fixture.Places.florence)
+        let rome = DayShot(at: "2025-05-05 22:30", place: Fixture.Places.rome)
+        let laquila = GeoCoordinate(latitude: 42.350, longitude: 13.400), innsbruck = GeoCoordinate(latitude: 47.269, longitude: 11.404)
+        #expect(boundary([florence, rome], hours: 1) == 2)
+        #expect(boundary([florence, rome], hours: 2) == 0)
+        #expect(boundary([DayShot(at: florence.at, place: Fixture.Places.rome), DayShot(at: rome.at, place: laquila)], hours: 1) == 0)
+        #expect(boundary([DayShot(at: florence.at, place: innsbruck), rome], hours: 1) == 0)
+        #expect(boundary([florence, DayShot(at: "2025-05-03 12:00", place: Fixture.Places.florence), rome], hours: 1) == 0)
+        #expect(boundary([florence, DayShot(at: rome.at, place: rome.place, onTrip: false)], hours: 1) == 0)
     }
 
     // MARK: F13 another world, another library

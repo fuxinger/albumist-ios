@@ -245,7 +245,7 @@ extension LoadTests {
         #expect(TimingLimit.holds(lookupTook, under: .milliseconds(5), "1,000 lookups"), "1,000 lookups took \(lookupTook)") // measured 0.5-0.8 ms
         // measured 643 / 1,410 ms (17.12.2026; the atlas of all years and its years before: 137 ms at 50,000 photos of
         // the map's test library, the count and its atlas there 405 ms: the flights and the homes of each trip)
-        #expect(TimingLimit.holds(countTook, under: .milliseconds(2_000) * scale, "TravelCount.make"), "TravelCount.make took \(countTook)")
+        #expect(TimingLimit.holds(countTook, under: .milliseconds(1_000) * scale, "TravelCount.make"), "TravelCount.make took \(countTook)")
         // measured 0.5 / 0.8 ms, on the main actor
         #expect(TimingLimit.holds(yearTook, under: .milliseconds(10), "TravelAtlas(count:year:)"), "TravelAtlas(count:year:) took \(yearTook)")
         // measured 149 / 226 ms

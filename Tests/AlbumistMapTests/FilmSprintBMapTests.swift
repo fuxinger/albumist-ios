@@ -58,8 +58,8 @@ struct FilmSprintBMapTests {
         let v0 = AssetID("lucca-via-hero")
         let b0 = AssetID("siena-primary")
 
-        let good = PhotoPair.Look(aspect: 1.5, beauty: 0.45, favorite: false, keywords: ["city"], taken: nil)
-        let weak = PhotoPair.Look(aspect: 1.5, beauty: -0.35, favorite: false, keywords: ["blur"], taken: nil)
+        let good = PhotoPair.Look(taken: nil, keywords: ["city"], aspect: 1.5, favorite: false, beauty: 0.45)
+        let weak = PhotoPair.Look(taken: nil, keywords: ["blur"], aspect: 1.5, favorite: false, beauty: -0.35)
 
         let chosenFromStop0 = FilmJourney.chooseColdOpenPhoto(
             stops: [0, 2],

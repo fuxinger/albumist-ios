@@ -315,7 +315,7 @@ extension FilmPlanner {
                                 closed: shrink + Film.photoShrink,
                                 dark: open + Film.photoGrow * Film.inverse(FlightPace.smootherstep, Film.growthAtLogo),
                                 light: shrink + Film.photoShrink * Film.inverse(FlightPace.smoothstep, 1 - Film.growthAtLogo),
-                                pair: nil, slide: shrink, slid: slid, fall: shrink, filling: nil)
+                                pair: nil, slide: shrink, slid: shrink, fall: shrink, filling: nil)
     }
 
     mutating func todayLeg(from index: Int, start: Double) -> FilmFlight {

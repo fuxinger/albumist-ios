@@ -51,7 +51,7 @@ extension TripFlight {
             var end = maxEnd
             var sample = start
             while sample < scanLimit {
-                if Self.legLineCrossed(leaving: from, stops: stops, lens: lens, camera: camera(sample)) {
+                if Self.legLineCrossed(leaving: from, stops: stops, lens: lens, camera: camera(at: sample)) {
                     end = sample
                     break
                 }

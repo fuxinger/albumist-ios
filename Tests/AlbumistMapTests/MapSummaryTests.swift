@@ -117,8 +117,9 @@ struct MapSummaryTests {
         #expect(iceland.airborneCount == World.window.count)
         #expect(iceland.countryPhotos["GB"] == nil)
         #expect(!iceland.places.contains { $0.countryKey == "GB" || $0.name == "Wolken" })
-        #expect(summary.countries.map(\.code) == ["DE", "IS", "PT"])
-        #expect(summary.numbers.countries == 3)
+        // Germany is the home country, never a visited one (A159 point 4, P4-R4).
+        #expect(summary.countries.map(\.code) == ["IS", "PT"])
+        #expect(summary.numbers.countries == 2)
         // Three photos are enough for a country: without the filter Britain would be one.
         let unfiltered = MapCountries.compute(facts: Self.world.facts, airborne: [], tripStarts: [:])
         #expect(unfiltered.contains { $0.code == "GB" })
@@ -211,7 +212,7 @@ struct MapSummaryTests {
         let running = MapSummary.build(partial.input(running: true), previous: Self.summary)
         #expect(running.numbers.isPreliminary)
         #expect(running.numbers.trips == 4)
-        #expect(running.numbers.countries == 3)
+        #expect(running.numbers.countries == 2)
         #expect(running.numbers.metersTraveled >= Self.summary.numbers.metersTraveled)
         // What the map draws is always the current state.
         #expect(running.trips.count == 2)
@@ -231,7 +232,7 @@ struct MapSummaryTests {
         let done = MapSummary.build(partial.input(running: false), previous: Self.summary)
         #expect(!done.numbers.isPreliminary)
         #expect(done.numbers.trips == 2)
-        #expect(done.numbers.countries == 2)
+        #expect(done.numbers.countries == 1)
     }
 
     /// A library listing photos twice gives the map of listing them once: one photo three times
@@ -272,20 +273,19 @@ struct MapSummaryTests {
         #expect(Self.summary.countries.map(\.firstVisitYear).allSatisfy { (2022...2025).contains($0) })
     }
 
-    /// A country lists only the trips the map shows: the photos of a trip that is not stored still
-    /// count for the country, but neither "Neues Land" nor the country's pin leads to that trip
-    /// (review finding 11).
+    /// A country lists only the trips the map shows (review finding 11), and the photos of a trip that is not stored count
+    /// for nothing: only a counted trip's photos make a country (A159 point 4, P4-R2), so neither a country nor "Neues
+    /// Land" nor a pin comes from that trip.
     @Test func countriesLeadOnlyToTripsOnTheMap() throws {
         var ghost = Self.world
         ghost.facts += MapFixture.members(MapFixture.burst("paris", count: 4, at: MapFixture.at(48.8566, 2.3522), day: "2025-05-01", country: "FR",
                                                            town: "Paris"), of: AlbumistID("ghost"))
-        let summary = MapSummary.build(ghost.input())
-        let france = try #require(summary.countries.first { $0.code == "FR" })
-        #expect(france.tripIDs.isEmpty)
+        let summary = MapSummary.build(ghost.input(titles: [World.iceland: "Island, Ringstraße"]))
+        #expect(!summary.countries.contains { $0.code == "FR" })
         #expect(summary.countries.allSatisfy { $0.tripIDs.allSatisfy { summary.trip($0) != nil } })
-        let event = try #require(MapYears.newCountries(since: [], countries: summary.countries).first { $0.code == "FR" })
-        #expect(event.tripID == nil)
+        #expect(!MapYears.newCountries(since: [], countries: summary.countries).contains { $0.code == "FR" })
         #expect(!summary.pins.contains { $0.id == "country:FR" })
+        #expect(summary == Self.summary)
     }
 }
 

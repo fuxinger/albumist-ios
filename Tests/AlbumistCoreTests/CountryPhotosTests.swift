@@ -19,6 +19,24 @@ struct CountryPhotosTests {
         )
     }
 
+    /// A159 point 4 (Fable B1-W2): the country page of a year's atlas shows the photos of the trips that began in that
+    /// year, also those taken in the next one (a trip over New Year), and no photo of another trip or of none.
+    @Test func onlyThePhotosOfSomeTrips() {
+        let winter = AlbumistID("winter"), summer = AlbumistID("summer")
+        let facts = [
+            photo("w1", "FR", "Paris", year: 2023, day: 30, trip: winter),
+            photo("w2", "FR", "Paris", year: 2024, day: 2, trip: winter),
+            photo("s1", "FR", "Nizza", year: 2024, day: 9, trip: summer),
+            photo("x1", "FR", "Paris", year: 2024, day: 3),
+            photo("r1", "IT", "Rom", year: 2023, day: 28, trip: winter),
+        ]
+        let france = CountryPhotos.collect(countryCode: "FR", facts: facts, trips: [winter], calendar: utc)
+        #expect(france.assetIDs == ["w1", "w2"] && france.years.map(\.year) == [2024, 2023])
+        #expect(france.tripCount == 1 && france.topPlaces == ["Paris"])
+        #expect(CountryPhotos.collect(countryCode: "FR", facts: facts, trips: [], calendar: utc).photoCount == 0)
+        #expect(CountryPhotos.collect(countryCode: "FR", facts: facts, calendar: utc).photoCount == 4)
+    }
+
     @Test func groupsByYearNewestFirstWithPlacesAndTrips() {
         let rome = AlbumistID("rome"), venice = AlbumistID("venice")
         let facts = [

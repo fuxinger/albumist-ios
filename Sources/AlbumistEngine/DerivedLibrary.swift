@@ -1,5 +1,6 @@
 import Foundation
 import AlbumistCore
+import AlbumistMap
 import AlbumistStore
 
 /// What `AppModel.refreshDerived` shows that is made from the whole library, read and worked out
@@ -13,17 +14,22 @@ import AlbumistStore
 /// the preview ranks or the caches of the first draw.
 ///
 /// Review P4-09: what the first screens made from all photos on the main thread at their first
-/// draw after each refresh (the capture dates of the previews, the atlas of all years and its
-/// years) is made here too, with the same functions the app's caches fall back on (after a
-/// memory warning, say). The facts by photo id too (the photo view and the search hits; 97 ms at
-/// 50,000 photos, 267 ms at 100,000 on the main thread at the first lookup after every refresh).
+/// draw after each refresh (the capture dates of the previews) is made here too, with the same
+/// functions the app's caches fall back on (after a memory warning, say). The facts by photo id
+/// too (the photo view and the search hits; 97 ms at 50,000 photos, 267 ms at 100,000 on the main
+/// thread at the first lookup after every refresh).
+///
+/// A159 point 4 (rule P4-R1, one source): the one count of trips, countries and towns
+/// (`TravelCount`), the atlas of all years and the years it offers come with every refresh, made
+/// from the facts, the trips the last analysis stored, the trips Albumist suggests and the home;
+/// the atlas of a year is made from the count when the atlas's year picker asks
+/// (`AppModel.travelAtlas(year:)`, a filter of the counted trips, no pass over the photos).
 ///
 /// Not what only one screen needs (second review of P4-09, SHOULD-1): the places "Dein Zuhause"
-/// offers, the atlas of each year (only the atlas's year picker; 240 ms at 50,000 photos, 671 ms
-/// at 100,000) and the name of the detected home (only "Dein Zuhause" and the settings; 299 and
+/// offers and the name of the detected home (only "Dein Zuhause" and the settings; 299 and
 /// 590 ms). At every refresh they would cost battery for nothing: the app makes each off the main
 /// thread when its screen first asks, once for each value of the facts (`AppModel.homeCandidates`,
-/// `AppModel.travelAtlas(year:)`, `AppModel.detectedHomePlace`).
+/// `AppModel.detectedHomePlace`).
 public struct DerivedLibrary: Sendable {
     public var facts: [AssetFacts] = []
     public var previewRanks: [AssetID: PreviewRank] = [:]
@@ -37,53 +43,23 @@ public struct DerivedLibrary: Sendable {
     public var status = DerivedLibraryStatus()
     /// `creationDates(of: facts)`.
     public var creationDates: [AssetID: Date] = [:]
-    /// The atlas of all years (`TravelAtlas.compute(facts:year: nil)`) and the years it offers.
+    /// The one count of trips, countries and towns (A159 point 4, `TravelCount.make`), the atlas of
+    /// all years made from it (`TravelAtlas(count:)`) and the years with counted trips, newest first
+    /// (`TravelCount.years`). Made at every refresh, for facts on screen too: the count follows the
+    /// stored trips, the suggestions and the home as well as the facts.
+    public var travelCount = TravelCount()
+    /// The stored trips `travelCount` was made from: the map draws them with it (Fable B1-W1).
+    public var trips: [Trip] = []
     public var atlas = TravelAtlas()
     public var atlasYears: [Int] = []
     /// The facts by photo id (`FactsByID`).
     public var factsByID = FactsByID()
     /// `facts` are the facts on screen (`derivedLibrary(shown:)`): what only they make (preview
-    /// ranks, capture dates, atlas of all years and its years, facts by id) was not made again;
+    /// ranks, capture dates, facts by id) was not made again;
     /// the app keeps its own (follow-up review, NIT1).
     public var factsOnScreen = false
 
     public init() {}
-
-    /// `TravelAtlas.compute(facts:year:)` for every year with photos, from one pass over the
-    /// facts and the atlas of all years (`allYears`, `TravelAtlas.compute(facts:year: nil)`),
-    /// instead of a pass over all photos and the atlas of all years made again for each year.
-    /// Each year's photos are copied out one year at a time (a copy of all facts would be tens
-    /// of MB at 100,000 photos). A year without photos has the empty atlas of that year
-    /// (`emptyYearAtlas`). Made when the atlas's year picker first asks (`AppModel.travelAtlas(year:)`),
-    /// off the main thread, never at a refresh. `nil` once its task is cancelled (new facts,
-    /// delta review N3): it stops early, and a cut-off result is never handed out.
-    public static func yearAtlases(of facts: [AssetFacts], allYears: TravelAtlas, calendar: Calendar = .current) -> [Int: TravelAtlas]? {
-        var positions: [Int: [Int]] = [:]
-        for (index, f) in facts.enumerated() {
-            if index & 4095 == 0, Task.isCancelled { return nil }
-            guard let date = f.asset.creationDate else { continue }
-            positions[calendar.component(.year, from: date), default: []].append(index)
-        }
-        var atlases: [Int: TravelAtlas] = [:]
-        for (year, indices) in positions {
-            if Task.isCancelled { return nil }
-            // In the order of the facts, as `compute(facts:year:)` filters them.
-            var atlas = TravelAtlas.compute(facts: indices.map { facts[$0] }, calendar: calendar)
-            atlas.year = year
-            atlas.newCountryCodes = atlas.countryCodes.filter { code in
-                allYears.firstVisits[code].map { calendar.component(.year, from: $0) == year } ?? false
-            }
-            atlases[year] = atlas
-        }
-        return atlases
-    }
-
-    /// The atlas of a year without photos: `TravelAtlas.compute(facts:year:)` finds nothing in it.
-    public static func emptyYearAtlas(_ year: Int) -> TravelAtlas {
-        var atlas = TravelAtlas()
-        atlas.year = year
-        return atlas
-    }
 
     /// Capture date of every photo, for time-ordered previews (the first one of an id).
     public static func creationDates(of facts: [AssetFacts]) -> [AssetID: Date] {
@@ -129,7 +105,7 @@ public struct DerivedLibrary: Sendable {
     }
 
     /// A pass over the whole library, for tests (`probe`: called as each starts and ends).
-    enum Piece: String, Sendable { case previewRanks, merges, status, firstDraw, factsByID, sameFacts }
+    enum Piece: String, Sendable { case previewRanks, merges, status, firstDraw, factsByID, sameFacts, travelCount }
     typealias Probe = @Sendable (Piece, _ ended: Bool) async -> Void
 }
 
@@ -170,6 +146,12 @@ extension AnalysisPipeline {
         // The analysed photos still without their image labels ("Themen" or "Dokumente" turned
         // on since): only while one of the two is on, and only those photos.
         let labels = try await AnalysisPipeline.photosWaitingForLabels(in: store, settings: settings)
+        // The one count (A159 point 4): the trips the last analysis stored, those Albumist suggests
+        // as trips, shown or set aside (T1-F1), and the home the user set or Albumist found.
+        let trips = try await AnalysisPipeline.storedTrips(in: store)
+        let counted = MapInput.countedTrips(shown: snapshot?.proposals ?? [], dismissed: snapshot?.dismissed ?? [])
+        let countInput = TravelCountInput(facts: facts, trips: trips, countedTrips: counted, homeSettings: try await homeSettings(),
+                                          detectedHome: try await detectedHome())
         // Side by side, with the priorities they had in the app: what the overview shows at once
         // user-initiated, the albums that overlap (only the "Alben" tab) as utility work until
         // they are awaited last (awaiting a task raises its priority to the waiting one's).
@@ -180,9 +162,11 @@ extension AnalysisPipeline {
         }
         // Not for the facts on screen: the app has them made already.
         let ranks = onScreen ? nil : Self.pass(.previewRanks, .userInitiated, probe) { PreviewRank.ranks(of: facts) }
-        let firstDraw = onScreen ? nil : Self.pass(.firstDraw, .userInitiated, probe) {
-            (DerivedLibrary.creationDates(of: facts), TravelAtlas.compute(facts: facts, year: nil), TravelAtlas.years(facts: facts))
-        }
+        let firstDraw = onScreen ? nil : Self.pass(.firstDraw, .userInitiated, probe) { DerivedLibrary.creationDates(of: facts) }
+        // For the facts on screen too, when the trips, the suggestions or the home changed; with nothing changed the last
+        // count comes back (Fable B1-W3: about 0.6 s for 50,000 photos in a debug build, at every refresh after an undo).
+        let kept = await countMadeBefore(from: countInput)
+        let travel = kept.map { count in Task { count } } ?? Self.pass(.travelCount, .userInitiated, probe) { TravelCount.make(countInput) }
         let byID = onScreen ? nil : Self.pass(.factsByID, .userInitiated, probe) { FactsByID(facts) }
         let merges = Self.pass(.merges, .utility, probe) { AlbumOverlapAnalyzer().suggestions(in: inventory, excluding: ownAlbums) }
         var result = DerivedLibrary()
@@ -193,11 +177,27 @@ extension AnalysisPipeline {
         result.status = await status.value
         result.factsOnScreen = onScreen
         if let ranks { result.previewRanks = await ranks.value }
-        if let firstDraw { (result.creationDates, result.atlas, result.atlasYears) = await firstDraw.value }
+        if let firstDraw { result.creationDates = await firstDraw.value }
+        result.travelCount = await travel.value
+        result.trips = trips
+        if kept == nil { await keep(result.travelCount, madeFrom: countInput) }
+        // From the counted trips only (a few KB), not from the photos.
+        result.atlas = TravelAtlas(count: result.travelCount)
+        result.atlasYears = result.travelCount.years
         if let byID { result.factsByID = await byID.value }
         result.merges = await merges.value
         return result
     }
+
+    /// The last count (`lastCount`), when `input` has the same facts (the same storage, `DerivedLibrary.sameFacts`) and
+    /// counts alike otherwise (`TravelCountInput.countsAlike`).
+    func countMadeBefore(from input: TravelCountInput) -> TravelCount? {
+        guard let last = lastCount, DerivedLibrary.sameFacts(last.input.facts, input.facts), last.input.countsAlike(input) else { return nil }
+        return last.count
+    }
+
+    /// Keeps `count` and its input as the last count.
+    func keep(_ count: TravelCount, madeFrom input: TravelCountInput) { lastCount = (input, count) }
 
     /// One pass over the whole library, started off any actor with its own priority (`derivedLibrary`
     /// awaits each one).

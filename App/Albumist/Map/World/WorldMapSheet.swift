@@ -244,7 +244,9 @@ struct WorldMapSheet: View {
 extension WorldMapSheet {
     @ViewBuilder private var home: some View {
         let trips = data.trips
-        let countries = model.travelAtlas().countryCodes.count // Every country with photos, as start page and atlas (Z41).
+        // Every country with photos, as start page and atlas (Z41): the one count the map was made with, so both numbers
+        // come from one state (Fable B1-W1).
+        let countries = data.summary?.countries.count ?? 0
         let subtitle = [String(localized: "\(countries) Länder"), String(localized: "\(trips.count) Reisen")].joined(separator: ", ")
         header(String(localized: "Deine Reisen"), trips.isEmpty ? nil : subtitle, closable: false)
         // Under the title, not after the trips: with twenty trips the end of the list is far

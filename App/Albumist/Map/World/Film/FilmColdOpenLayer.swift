@@ -4,15 +4,15 @@ import AlbumistMap
 /// The combined film's first seconds (film review 4.12.2026, „Gesamtfilm“, „Foto als Tür“: `FilmColdOpen`): the first
 /// place's photo fills the screen and breathes a little towards what the eye goes to first (`FilmPictures.focus`), then
 /// draws back into a warm point of light where that place lies on the paper, where the light then starts to draw the
-/// route (`FilmOpeningCard`, under it). Dark before the film is worked out and until the photo has come (the film waits
-/// for it at most `FilmTimeline.longestReady`, `FilmPlayer.mayStart`); a place without a photo draws back dark.
+/// route (`FilmOpeningCard`, under it). Dark before the film is worked out and until the film is warm and the photo has
+/// come (`FilmPlayer.coldOpenAppear`); a place without a photo draws back dark.
 struct FilmColdOpenLayer: View {
     let player: FilmPlayer?
 
     /// The photo's side as it reaches its point, and the point's glow, in points.
     static let pointSide: CGFloat = 14
     static let glowRadius: CGFloat = 26
-    /// The photo fades in this long once it has come.
+    /// The photo fades in this long along the film's clock once the film is warm and the photo has come.
     static let arrives = 0.3
 
     var body: some View {
@@ -46,7 +46,7 @@ struct FilmColdOpenLayer: View {
         ZStack {
             if cold.photo > 0 {
                 FilmColdOpenPhoto(image: player.pictures.large[0], focus: player.pictures.focus[0] ?? .center,
-                                  scale: 1 + TripFlight.coldBreath * cold.breath)
+                                  scale: 1 + TripFlight.coldBreath * cold.breath, appear: player.coldOpenAppear)
                     .frame(width: width, height: height)
                     .clipShape(RoundedRectangle(cornerRadius: min(width, height) / 2 * back, style: .continuous))
                     .position(x: size.width / 2 + (point.x - size.width / 2) * back, y: size.height / 2 + (point.y - size.height / 2) * back)
@@ -74,26 +74,26 @@ struct FilmColdOpenLayer: View {
     }
 }
 
-/// The first photo, cut to the screen's shape (`FilmPictures.large`), coming a little closer towards its focus; dark until
-/// it has come, then fading in.
+/// The first photo, cut to the screen's shape (`FilmPictures.large`), coming a little closer towards its focus; dark
+/// until the film is warm and the photo has come, then fading in along the film's own clock without implicit animations.
 private struct FilmColdOpenPhoto: View {
     let image: UIImage?
     let focus: UnitPoint
     let scale: Double
+    let appear: Double
 
     var body: some View {
         ZStack {
             FilmStyle.cover
-            if let image {
+            if let image, appear > 0 {
                 Image(uiImage: image)
                     .resizable()
                     .accessibilityIgnoresInvertColors()
                     .scaledToFill()
                     .scaleEffect(scale, anchor: focus)
-                    .transition(.opacity)
+                    .opacity(appear)
             }
         }
-        .animation(.easeOut(duration: FilmColdOpenLayer.arrives), value: image == nil)
         .clipped()
     }
 }

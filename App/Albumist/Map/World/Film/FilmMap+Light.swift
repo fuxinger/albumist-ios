@@ -153,9 +153,11 @@ extension FilmMap {
         return Self.mixed(tint(ofStop: tone.from), tint(ofStop: tone.to), share: tone.share)
     }
 
-    /// A stop's photo's tone as the line's glow: strong over the light drawn map, light over the satellite map.
+    /// A stop's photo's tone as the line's glow: strong over the light drawn map, light over the satellite map. In the
+    /// combined film, hues are read from `latchedHues` so late cuts never snap the colour mid-flight while the map shows.
     private func tint(ofStop stop: Int) -> UIColor {
-        guard let hue = pictures.hues[stop] else { return FilmStyle.warmLine }
+        let hues = flight.combined ? latchedHues : pictures.hues
+        guard let hue = hues[stop] else { return FilmStyle.warmLine }
         return isLight ? UIColor(hue: hue, saturation: 0.7, brightness: 0.85, alpha: 1) : UIColor(hue: hue, saturation: 0.5, brightness: 1, alpha: 1)
     }
 
@@ -220,8 +222,8 @@ extension FilmMap {
             let marker = markers[index]
             guard marker.kind == .photo, marker.lift > 0, let stop = view.view(for: stops[index]) as? FilmStopView,
                   stop.superview != nil else { return nil }
-            let gone = leaving.indices.contains(index) ? leaving[index] : 0
-            return FilmFoot(point: light.convert(stop.footPoint, from: stop), strength: min(marker.lift, 1) * marker.opacity * (1 - gone))
+            let remains = flight.lineupFades ? stemShows(index) : (1 - (leaving.indices.contains(index) ? leaving[index] : 0))
+            return FilmFoot(point: light.convert(stop.footPoint, from: stop), strength: min(marker.lift, 1) * marker.opacity * remains)
         }
     }
 

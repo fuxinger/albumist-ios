@@ -79,14 +79,57 @@ extension FilmPlayer {
         return (photo, second?.stop == stop ? second : nil)
     }
 
-    /// The large photos of the stop whose photo comes next (or shows now) and of the one after it.
+    /// The large photos of the stop whose photo comes next (or shows now), the one after it, and in `.journey` the next
+    /// landing stop when a side place lies in between (`coveredTone` switches to that landing's hue under the current photo).
     func keepPictures() {
         let time = playback.time
         let next = flight.visits.firstIndex { time < $0.closed } ?? flight.visits.count
         guard next != nextVisit else { return }
         nextVisit = next
-        // Fable's version 2: the last photo lies behind the row at the end (`FilmFinalPhotoLayer`).
-        pictures.keep(next == flight.visits.count && flight.lineupPhotos ? [next - 1] : [next, next + 1])
+        pictures.keep(Self.keptStops(closedTimes: flight.visits.map(\.closed), passing: flight.passing, at: time,
+                                     edition: flight.edition, lineupPhotos: flight.lineupPhotos))
+    }
+
+    /// Indices of stops whose large/print photos stay resident at `time`: active/upcoming stop, its successor, and in
+    /// `.journey` the next landing stop across any passed side place; at the end, the last stop when `lineupPhotos` is on.
+    static func keptStops(closedTimes: [Double], passing: Set<Int>, at time: Double, edition: FilmEdition,
+                          lineupPhotos: Bool) -> [Int] {
+        let count = closedTimes.count
+        let next = closedTimes.firstIndex { time < $0 } ?? count
+        if next == count {
+            return lineupPhotos && count > 0 ? [count - 1] : []
+        }
+        var kept = [next]
+        if next + 1 < count { kept.append(next + 1) }
+        if edition == .journey,
+           let nextLanding = (0..<count).dropFirst(next + 1).first(where: { !passing.contains($0) }),
+           !kept.contains(nextLanding) {
+            kept.append(nextLanding)
+        }
+        return kept
+    }
+
+    /// Advances the deterministic film-clock fade-in (`0 ... 1`) of the cold-open photo once the film is warm and its
+    /// photo has arrived, avoiding wall-clock fades during map warm-up and implicit animations fighting `scaleEffect`.
+    func updateColdOpenAppear() {
+        let evaluated = Self.coldOpenOpacity(
+            time: playback.time,
+            since: coldPhotoSince,
+            isWarm: isWarm,
+            hasPhoto: pictures.large[0] != nil,
+            opensOnPhoto: flight.opensOnPhoto,
+            hasColdOpen: coldOpen != nil
+        )
+        coldPhotoSince = evaluated.since
+        if evaluated.opacity != coldOpenAppear { coldOpenAppear = evaluated.opacity }
+    }
+
+    static func coldOpenOpacity(time: Double, since: Double?, isWarm: Bool, hasPhoto: Bool, opensOnPhoto: Bool,
+                                hasColdOpen: Bool) -> (opacity: Double, since: Double?) {
+        guard opensOnPhoto, hasColdOpen, isWarm, hasPhoto else { return (0, since) }
+        let start = since ?? time
+        let opacity = FilmColdOpenLayer.smoothstep((time - start) / FilmColdOpenLayer.arrives)
+        return (opacity, start)
     }
 
     /// The photo grows out of its marker and goes back into it, where the map draws it. Growing, it starts at the middle,

@@ -60,6 +60,10 @@ final class FilmMap: NSObject {
     /// Fable's version 2 („die Linie nimmt den Farbton des nächsten Fotos an“): the line's glow in the tone of the photos
     /// it goes between (`TripFlight.lineTone`), set where the film is worked out (`FilmRequest.lineTones`).
     var tonesLine = false
+    /// Photo hues latched while the map is hidden (`!frame.mapShows`), so a late async photo cut never snaps the line's
+    /// colour mid-flight while the map is visible (`FilmMap+Light.swift`).
+    private(set) var latchedHues: [Int: Double] = [:]
+    private var mapWasShown = false
     /// Whether the map has drawn all it shows since it last started to draw (`mapViewDidFinishRenderingMap`).
     private(set) var isDrawn = false
     /// Beginning A's route on the paper where this map draws it under the paper's camera (`FilmPaperRoute.placed`), in
@@ -158,9 +162,10 @@ final class FilmMap: NSObject {
         let center = frame.camera.center
         focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
         let leftBefore = stops.indices.map { isAway($0) }
+        let stemsBefore = stops.indices.map { stemShows($0) }
         leaving = frame.lineup
         for (index, marker) in frame.markers.enumerated() where index < markers.count
-            && (marker != markers[index] || isAway(index) != leftBefore[index]) {
+            && (marker != markers[index] || isAway(index) != leftBefore[index] || stemShows(index) != stemsBefore[index]) {
             markers[index] = marker
             showStop(index)
         }
@@ -168,6 +173,8 @@ final class FilmMap: NSObject {
             houseOpacity = frame.house
             view.view(for: house)?.alpha = CGFloat(frame.house)
         }
+        mapWasShown = frame.mapShows
+        if !frame.mapShows { latchedHues = pictures.hues }
         if frames % 30 == 0 { light.keepClear(of: attributionFrames().map { light.convert($0, from: view) }) }
         frames += 1
         showLight(frame, camera: camera, time: time, now: now)
@@ -207,10 +214,9 @@ final class FilmMap: NSObject {
     }
 
     /// Whether the map has drawn everything of the camera it was given last (`FilmPlayback`): it began to draw after
-    /// the camera moved and finished all of it, or began nothing new for `quietAfterMove`. Right after a move the map
-    /// may still report the picture before.
+    /// the camera moved and finished all of it, or began nothing new for `quietAfterMove` while not still loading tiles.
     var isDrawnForView: Bool {
-        isDrawn && (drawingSinceMove || CACurrentMediaTime() - movedAt > Self.quietAfterMove)
+        isDrawn && (drawingSinceMove || (!isLoading && CACurrentMediaTime() - movedAt > Self.quietAfterMove))
     }
 
     static func same(_ a: FilmCamera, _ b: FilmCamera) -> Bool {
@@ -270,6 +276,7 @@ final class FilmMap: NSObject {
     /// The round photo of a stop came (`FilmPictures`): its marker shows it from now on.
     func photoArrived(_ index: Int) {
         guard stops.indices.contains(index) else { return }
+        if !mapWasShown, let hue = pictures.hues[index] { latchedHues[index] = hue }
         showStop(index)
     }
 
@@ -281,14 +288,19 @@ final class FilmMap: NSObject {
             (view.view(for: stops[index]) as? FilmStopView)?.show(markers[index], photo: pictures.round[index])
             return
         }
-        let stem = flight.lineupFades && leaving.indices.contains(index) ? TripFlight.fadeLook(leaving[index]).stem : 0
         (view.view(for: stops[index]) as? FilmStopView)?.show(markers[index], photo: pictures.round[index],
                                                               standing: flight.standing(index, lift: markers[index].lift), away: isAway(index),
-                                                              stemShows: stem)
+                                                              stemShows: stemShows(index))
     }
 
     /// Whether stop `index`'s photo has left its stem (`FilmFrame.lineup`).
     func isAway(_ index: Int) -> Bool { leaving.indices.contains(index) && leaving[index] > 0 }
+
+    /// How strongly stop `index`'s stem still shows once its photo began to leave (`TripFlight.lineupFades`).
+    func stemShows(_ index: Int) -> Double {
+        guard isAway(index) else { return 1 }
+        return flight.lineupFades && leaving.indices.contains(index) ? TripFlight.fadeLook(leaving[index]).stem : 0
+    }
 
     func end() {
         view.delegate = nil
@@ -314,7 +326,8 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
                 view.show(markers[stop.index], photo: pictures.round[stop.index])
             } else {
                 view.show(markers[stop.index], photo: pictures.round[stop.index],
-                          standing: flight.standing(stop.index, lift: markers[stop.index].lift), away: isAway(stop.index))
+                          standing: flight.standing(stop.index, lift: markers[stop.index].lift), away: isAway(stop.index),
+                          stemShows: stemShows(stop.index))
             }
             return view
         case is FilmPenAnnotation:

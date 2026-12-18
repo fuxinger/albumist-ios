@@ -182,10 +182,10 @@ struct TripFlightView: View {
         }
     }
 
-    /// Whether the film plays now: from the tap on (the title card too, until paused with the early button), then the
-    /// film itself while it runs; never with the app off screen. And whether it reached its end.
+    /// Whether the film plays now: from the tap on (the title card too, until paused with the early button, except while
+    /// stalled waiting for the map), then the film itself while it runs; never with the app off screen.
     private var watching: FilmWatching {
-        let playing = player.map { $0.isRunning && !$0.isFinished } ?? (pausedEarly == nil)
+        let playing = player.map { $0.isRunning && !$0.isFinished && !$0.waitsForMap } ?? (pausedEarly == nil)
         return FilmWatching(playing: playing && scenePhase == .active && !closing, finished: player?.isFinished ?? false)
     }
 

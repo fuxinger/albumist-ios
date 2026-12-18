@@ -38,43 +38,83 @@ extension TripFlight {
     /// bei Bedienungshilfen-Größen länger“).
     static let longerCaption = 1.0
 
-    /// The line in the flight at `t`: nil without lines (`legLines`), in the calm version, and outside a flight between
-    /// two stops' photos.
+    /// The line in the flight at `t`: nil without lines (`legLines`), in the calm version, and outside a flight's chosen
+    /// crossing-free window between two stops' photos.
     func legLine(at t: Double) -> FilmLegLine? {
         guard legLines, !calm, visits.count > 1 else { return nil }
+        let step = 1.0 / 30
         for from in visits.indices.dropLast() {
             guard legLineStarts.indices.contains(from), let start = legLineStarts[from] else { continue }
-            let end = visits[from + 1].arrival - Self.legLineLead(before: from + 1, visits: visits, jumps: jumps, named: namesLandings)
-            guard t > start, t < end else { continue }
-            let opacity = Self.ramp(t, from: start, seconds: Self.legLineFade) * (1 - Self.ramp(t, from: end - Self.legLineFade, seconds: Self.legLineFade))
+            let maxEnd = visits[from + 1].arrival - Self.legLineLead(before: from + 1, visits: visits, jumps: jumps, named: namesLandings)
+            guard t > start, t < maxEnd else { continue }
+            let scanLimit = min(maxEnd, t + Self.legLineFade + step)
+            var end = maxEnd
+            var sample = start
+            while sample < scanLimit {
+                if Self.legLineCrossed(leaving: from, stops: stops, lens: lens, camera: camera(sample)) {
+                    end = sample
+                    break
+                }
+                sample += step
+            }
+            guard t < end else { continue }
+            let opacity = Self.ramp(t, from: start, seconds: Self.legLineFade)
+                * (1 - Self.ramp(t, from: end - Self.legLineFade, seconds: Self.legLineFade))
             return FilmLegLine(from: from, opacity: opacity)
         }
         return nil
     }
 
-    /// When the line in the flight from stop `leaving` may come: after the last moment a round photo lying on the map, of
-    /// a place the film has been to, is in its band (`camera`: the film's camera at a time), from the photo back in its
-    /// place on (blind critique 4.12.2026: at every departure the photo of the place left behind, with Apple's name for
-    /// the place by it, ran through the line). Nil where that leaves the line less than `legLineShortest`.
-    /// `lead`: how long before the next landing the line goes (`legLineLead(before:)`).
+    /// When the line in the flight from stop `leaving` may come: the start of the longest contiguous crossing-free
+    /// window (`legLineWindow`) during which no round photo of a visited stop (`0...leaving`) lies in `legLineBand`,
+    /// from the photo back in its place on (blind critique 4.12.2026: at every departure the photo of the place left
+    /// behind, with Apple's name for the place by it, ran through the line). Nil where no contiguous free window lasts
+    /// at least `legLineShortest`. `lead`: how long before the next landing the line goes (`legLineLead(before:)`).
     static func legLineStart(leaving: Int, stops: [Stop], visits: [Visit], lens: FilmLens, lead: Double = legLineLead,
                              camera: (Double) -> FilmCamera) -> Double? {
+        legLineWindow(leaving: leaving, stops: stops, visits: visits, lens: lens, lead: lead, camera: camera)?.lowerBound
+    }
+
+    /// The longest contiguous time window in `[visits[leaving].closed, visits[leaving + 1].arrival - lead]` during which
+    /// no round photo of a visited stop (`0...leaving`) crosses `legLineBand`, provided it lasts at least
+    /// `legLineShortest`; nil otherwise. A brief re-entry late in a curving flight (such as a U-turn via intermediate
+    /// places) ends the earlier window cleanly instead of discarding it.
+    static func legLineWindow(leaving: Int, stops: [Stop], visits: [Visit], lens: FilmLens, lead: Double = legLineLead,
+                              camera: (Double) -> FilmCamera) -> ClosedRange<Double>? {
         guard visits.indices.contains(leaving + 1) else { return nil }
         let first = visits[leaving].closed, end = visits[leaving + 1].arrival - lead
-        let top = lens.height - legLineBand.upperBound, bottom = lens.height - legLineBand.lowerBound
-        let reach = roundSide / 2 + legLineRoom
-        var start = first
+        guard end - first >= legLineShortest else { return nil }
+        let step = 1.0 / 30
+        var best: ClosedRange<Double>?
+        var bestLength = 0.0
+        var currentStart = first
         var t = first
         while t < end {
-            let view = camera(t)
-            let crossing = stops.indices.prefix(leaving + 1).contains { index in
-                guard let point = lens.project(stops[index].coordinate, camera: view) else { return false }
-                return point.y + reach > top && point.y - reach < bottom && point.x + reach > 0 && point.x - reach < lens.width
+            if legLineCrossed(leaving: leaving, stops: stops, lens: lens, camera: camera(t)) {
+                let length = t - currentStart
+                if length >= legLineShortest, length > bestLength {
+                    best = currentStart...t
+                    bestLength = length
+                }
+                currentStart = t + step
             }
-            if crossing { start = t + 1.0 / 30 }
-            t += 1.0 / 30
+            t += step
         }
-        return end - start >= legLineShortest ? start : nil
+        let tailLength = end - currentStart
+        if tailLength >= legLineShortest, tailLength > bestLength {
+            best = currentStart...end
+        }
+        return best
+    }
+
+    /// Whether any visited stop (`0...leaving`) projects into `legLineBand` (including marker radius and `legLineRoom`).
+    static func legLineCrossed(leaving: Int, stops: [Stop], lens: FilmLens, camera view: FilmCamera) -> Bool {
+        let top = lens.height - legLineBand.upperBound, bottom = lens.height - legLineBand.lowerBound
+        let reach = roundSide / 2 + legLineRoom
+        return stops.indices.prefix(leaving + 1).contains { index in
+            guard let point = lens.project(stops[index].coordinate, camera: view) else { return false }
+            return point.y + reach > top && point.y - reach < bottom && point.x + reach > 0 && point.x - reach < lens.width
+        }
     }
 
     /// A time of the photo's bloom after the landing (`PhotoBloom.times`): at the high point a second later and slower.

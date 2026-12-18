@@ -242,7 +242,7 @@ struct FilmPlanner {
         // Once the map is dark under the photo, the hidden map visits the next flight's views (`preloads`), and last the
         // view the photo goes back into, where the film's own camera stands.
         plan.shots.append(TimedShot(start: visit.dark, shot: .still(next.camera(at: next.start))))
-        plan.preloads.append(FilmPreload(start: visit.dark, reveal: visit.fall, views: Film.preloadViews(next)))
+        plan.preloads.append(FilmPreload(start: visit.dark, reveal: visit.fall, views: Film.preloadViews(next, edition: edition)))
         plan.shots.append(TimedShot(start: visit.shrink, shot: .flight(next)))
         return next
     }

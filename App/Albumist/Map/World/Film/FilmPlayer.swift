@@ -78,8 +78,9 @@ final class FilmPlayer {
     /// `FilmPaperGlide`).
     private(set) var opening: FilmOpeningFrame?
     /// The combined film's first seconds (film review 4.12.2026, `FilmFrame.coldOpen`): its first photo, drawing back into
-    /// the paper.
+    /// the paper, faded in along the film's own clock (`coldOpenAppear`).
     private(set) var coldOpen: FilmColdOpen?
+    var coldOpenAppear = 0.0
     private(set) var paperRoute: FilmPaperRoute?
     /// Beginning B while its paper, name and lines show (Fable's „Mitten hinein“, `FilmFrame.midst`).
     private(set) var midst: FilmMidstFrame?
@@ -112,6 +113,7 @@ final class FilmPlayer {
     @ObservationIgnored var memoryMeasured = -1.0
     /// The switch asked for the new film (E30-42): only then the report counts its pairs and the memory.
     @ObservationIgnored let newFilm: Bool
+    @ObservationIgnored var coldPhotoSince: Double?
     #if DEBUG
     /// What the film notes while it plays (the Mac proof: Apple's camera against the plan, where each photo starts,
     /// the waits for the map); nil in the app, and not in the app's release build at all (second check 2.12.2026, K9:
@@ -263,6 +265,7 @@ final class FilmPlayer {
         isFinished = true
         link?.invalidate()
         link = nil
+        pictures.releaseFinished(keepingLarge: flight.lineupPhotos ? flight.visits.indices.last : nil)
         measurement.finished = true
         record()
     }
@@ -343,6 +346,7 @@ extension FilmPlayer {
     private func showJourney(_ frame: FilmFrame, screenTime: Double?) {
         lineup.update(frame, flight: flight, map: map)
         showLines(frame)
+        updateColdOpenAppear()
         if let opening = frame.opening, let route = map.paperRoute ?? flight.paperRoute {
             let shown = paperGlide.route(to: route, now: screenTime ?? 0, slowly: opening.paper >= 0.999)
             if shown != paperRoute { paperRoute = shown }

@@ -35,12 +35,10 @@ struct FilmVeil: View {
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(increased ? FilmStyle.veilInkIncreased : FilmStyle.veilInk)
                         .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.7)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.5)
                         .padding(.horizontal, Theme.Spacing.xl)
-                        // The line's share of the veil: the whole veil fades with `veil` below.
                         .opacity(min(line.opacity / player.veil, 1))
-                        .dynamicTypeSize(...FilmStyle.largestType)
                 }
             }
             .clipped()
@@ -59,7 +57,7 @@ struct FilmPhotoLayer: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if let photo = player.photo {
+            if let photo = player.motion.photo {
                 Group {
                     if photo.pair > 0, let pair = player.flight.visits[photo.stop].pair, let whole = player.pictures.whole[photo.stop] {
                         stacked(photo, pair: pair, whole: whole, screen: proxy.size)
@@ -80,7 +78,7 @@ struct FilmPhotoLayer: View {
     }
 
     private func single(_ photo: FilmPhoto, screen: CGSize) -> some View {
-        let rect = Self.rect(photo, origin: player.photoOrigin, screen: screen)
+        let rect = Self.rect(photo, origin: player.motion.photoOrigin, screen: screen)
         let shape = RoundedRectangle(cornerRadius: FilmPictures.roundSide / 2 * (1 - photo.growth), style: .continuous)
         // The new film comes closer to where the eye goes first; today's film to the photo's middle.
         let anchor: UnitPoint = player.flight.edition == .journey ? player.pictures.focus[photo.stop] ?? .center : .center
@@ -97,7 +95,7 @@ struct FilmPhotoLayer: View {
     /// (`large`, its window `cutWindow`) and as near as it came, then more of it as its frame takes its own shape.
     private func stacked(_ photo: FilmPhoto, pair: PhotoPair, whole: UIImage, screen: CGSize) -> some View {
         let middle = (x: Double(screen.width) / 2, y: Double(screen.height) / 2)
-        let origin = player.photoOrigin.map { (x: Double($0.x), y: Double($0.y)) } ?? middle
+        let origin = player.motion.photoOrigin.map { (x: Double($0.x), y: Double($0.y)) } ?? middle
         let side = Double(FilmPictures.roundSide)
         let stage = FilmPhotoStage(origin: origin, side: side, width: Double(screen.width), height: Double(screen.height))
         let rect = pair.firstFrame(share: photo.pair, growth: photo.growth, stage: stage)
@@ -126,7 +124,7 @@ struct FilmPhotoLayer: View {
     /// its window `cutWindow`). Filling the screen, it is every other photo again (`single`), as sharp as they are.
     private func wholeFirst(_ photo: FilmPhoto, whole: UIImage, screen: CGSize) -> some View {
         let middle = (x: Double(screen.width) / 2, y: Double(screen.height) / 2)
-        let origin = player.photoOrigin.map { (x: Double($0.x), y: Double($0.y)) } ?? middle
+        let origin = player.motion.photoOrigin.map { (x: Double($0.x), y: Double($0.y)) } ?? middle
         let side = Double(FilmPictures.roundSide)
         let aspect = Double(whole.size.width / max(whole.size.height, 1))
         let stage = FilmPhotoStage(origin: origin, side: side, width: Double(screen.width), height: Double(screen.height))
@@ -171,9 +169,9 @@ struct FilmSecondLayer: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if let second = player.second, let image = player.pictures.second[second.stop] {
+            if let second = player.motion.second, let image = player.pictures.second[second.stop] {
                 let middle = (x: Double(proxy.size.width) / 2, y: Double(proxy.size.height) / 2)
-                let origin = player.photoOrigin.map { (x: Double($0.x), y: Double($0.y)) } ?? middle
+                let origin = player.motion.photoOrigin.map { (x: Double($0.x), y: Double($0.y)) } ?? middle
                 let side = Double(FilmPictures.roundSide)
                 let stage = FilmPhotoStage(origin: origin, side: side, width: Double(proxy.size.width), height: Double(proxy.size.height))
                 let rect = second.pair.secondFrame(slide: second.slide, growth: second.growth, stage: stage)
@@ -201,9 +199,11 @@ struct FilmNameScrim: View {
     let player: FilmPlayer
 
     var body: some View {
-        if let photo = player.photo, photo.caption > 0, player.flight.visits[photo.stop].pair?.form == .stacked {
+        let opacity = player.motion.captionOpacity
+        if let stop = player.activePhotoStop, opacity > 0,
+           player.flight.visits.indices.contains(stop), player.flight.visits[stop].pair?.form == .stacked {
             FilmScrim()
-                .opacity(photo.caption)
+                .opacity(opacity)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -286,18 +286,17 @@ private struct FilmPhotoContent: View {
     }
 }
 
-/// The place and its day on the photo, bottom left; large text wraps and shrinks a little, never cut (S-39). At a stop
-/// with two photos (Fable's idea 5, risk „bei größter Schrift nur ein Bildtext“) it keeps under the lower one: it grows
-/// only as far as the film's other words (`FilmStyle.largestType`), and from the larger accessibility sizes on it is the
-/// place alone (blind check 3.12.2026: at the largest size the place and its day ran over the lower photo).
+/// The place and its day on the photo, bottom left; scales across all Dynamic Type sizes (`A7`, decision 5) and observes
+/// only `activePhotoStop` + `motion.captionOpacity` so `body` runs at 0 Hz during the 4-second photo zoom hold (`H3`).
 struct FilmCaption: View {
     let player: FilmPlayer
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        if let photo = player.photo, photo.caption > 0, player.captions.indices.contains(photo.stop) {
-            let caption = player.captions[photo.stop]
-            let paired = player.flight.visits.indices.contains(photo.stop) && player.flight.visits[photo.stop].pair != nil
+        let opacity = player.motion.captionOpacity
+        if let stop = player.activePhotoStop, opacity > 0, player.captions.indices.contains(stop) {
+            let caption = player.captions[stop]
+            let paired = player.flight.visits.indices.contains(stop) && player.flight.visits[stop].pair != nil
             let combined = player.flight.combined
             VStack(alignment: .leading, spacing: 4) {
                 if combined {
@@ -305,33 +304,28 @@ struct FilmCaption: View {
                 } else {
                     Text(verbatim: caption.place)
                         .font(.largeTitle.weight(.semibold))
-                        .lineLimit(3)
-                        .minimumScaleFactor(0.6)
+                        .lineLimit(paired && typeSize.isAccessibilitySize ? 2 : 3)
+                        .minimumScaleFactor(0.5)
                 }
                 if !caption.detail.isEmpty, combined || !(paired && typeSize.isAccessibilitySize) {
-                    // The combined film: the date on one line (film review 4.12.2026, „Datum einzeilig“).
                     Text(verbatim: caption.detail)
                         .font(.body)
                         .lineLimit(combined ? 1 : 2)
-                        .minimumScaleFactor(combined ? 0.5 : 0.7)
+                        .minimumScaleFactor(0.5)
                 }
                 ForEach(caption.note, id: \.self) { line in
                     Text(verbatim: line)
                         .font(.body)
                         .lineLimit(3)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.55)
                 }
             }
-            // The combined film grows with the text at every size, two photos too (film review 4.12.2026: „kein Deckel bei
-            // AX1“, Apple's larger text sizes).
-            .dynamicTypeSize(...(paired && !combined ? FilmStyle.largestType : DynamicTypeSize.accessibility5))
             .foregroundStyle(FilmStyle.warmWhite)
             .shadow(color: .black.opacity(0.35), radius: 8, y: 1)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .padding(.horizontal, Theme.Spacing.xl)
             .padding(.bottom, 40)
-            .opacity(photo.caption)
-            // The photo's element says it (`FilmPhotoLayer`).
+            .opacity(opacity)
             .accessibilityHidden(true)
             .allowsHitTesting(false)
         }

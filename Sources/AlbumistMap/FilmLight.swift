@@ -10,9 +10,10 @@ import AlbumistCore
 /// It lies on Apple's ground through invisible markers along the way (`supports`): the map lifts each onto its ground,
 /// as it does the stops' markers, and where it draws a marker against where its coordinate alone lands tells where the
 /// ground is (its lift). A marker the map has only just added may stand at sea level for 0.15 to 1 s (`FilmAim`;
-/// Fable: „Die Stützmarken müssen also vor dem Flug gesetzt sein, sonst zuckt die Linie“): the app adds all of them
-/// with the film, and a lift counts once its marker stood `settle` on the map. Between and beyond the markers that
-/// count, lifts are drawn out along the way (`lifted`).
+/// Fable: „Die Stützmarken müssen also vor dem Flug gesetzt sein, sonst zuckt die Linie“): the app keeps coarse anchor
+/// markers mounted along every leg and mounts dense close-up markers in a sliding window ahead of the active flight, and
+/// a lift counts once its marker stood `settle` on the map. Between and beyond the markers that count, lifts are drawn
+/// out along the way (`lifted`).
 ///
 /// The line (Schritt 4: „eine schmale, warmweiße Linie mit zartem Schein. Sie ist in jedem Bild gleich breit und nie
 /// verdeckt“): a narrow core in warm white with a soft glow in the trip's warm tone, and a fine dark edge so it still
@@ -72,6 +73,29 @@ public enum FilmLight {
         }
         shares.append(1)
         return shares
+    }
+
+    /// Coarse support indices along a leg (`shares`, sorted in `0 ... 1`) that stay mounted on the map from start to end
+    /// (`FilmLightSupports`): both endpoints, every intermediate place (`viaShares`), and evenly spaced indices up to
+    /// `maxAnchors` so overview paper placement and the finale light run stay terrain-lifted without mounting all dense
+    /// landing markers at once.
+    public static func anchorIndices(shares: [Double], viaShares: [Double] = [], maxAnchors: Int = 8) -> Set<Int> {
+        guard !shares.isEmpty else { return [] }
+        let target = max(maxAnchors, 2)
+        guard shares.count > target else { return Set(shares.indices) }
+        let last = shares.count - 1
+        var kept: Set<Int> = [0, last]
+        for via in viaShares {
+            if let index = shares.indices.min(by: { abs(shares[$0] - via) < abs(shares[$1] - via) }),
+               abs(shares[index] - via) <= 1e-4 {
+                kept.insert(index)
+            }
+        }
+        for step in 1..<(target - 1) {
+            let index = (step * last + (target - 1) / 2) / (target - 1)
+            kept.insert(index)
+        }
+        return kept
     }
 
     /// A point of the line this many screens off is a misreading (`FilmLightTrace.runs`).

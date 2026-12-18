@@ -126,9 +126,7 @@ final class FilmMap: NSObject {
             // Today's film: the line the map draws itself.
             ground.add(to: view)
         } else {
-            // All markers along the way from the start: the map lifts a marker onto its ground only a while after it
-            // draws it (Fable: „Die Stützmarken müssen also vor dem Flug gesetzt sein, sonst zuckt die Linie“).
-            view.addAnnotations(self.supports.annotations.flatMap { $0 })
+            self.supports.installInitial(on: view)
         }
         stops = flight.stops.indices.map { FilmStopAnnotation(index: $0, coordinate: flight.stops[$0].coordinate) }
         view.addAnnotations(stops)
@@ -152,7 +150,11 @@ final class FilmMap: NSObject {
         // The markers along the drawn legs and the next one, as the map draws them under the camera it had so far.
         let now = CACurrentMediaTime()
         let next = frame.lineTips.firstIndex { $0 < 1 } ?? frame.lineTips.count - 1
-        if next >= 0 { supports.read(legs: Array(0...next), in: view, now: now) }
+        if next >= 0 {
+            supports.updateWindow(activeLeg: next, in: view)
+            let readAll = frame.opening != nil || (flight.runTime.map { time >= $0.lowerBound } ?? false)
+            supports.read(legs: readAll ? Array(supports.annotations.indices) : Array(0...next), in: view, now: now)
+        }
         // Fable's beginning A: „Die Linie bleibt stehen und liegt genau auf der Karte“. The paper draws the route where
         // this map draws its own line under the paper's camera, which it has from the film's first picture on: measured
         // under the camera it has now, before it moves, and again while the paper shows (Mac run 47196972110: placed
@@ -258,8 +260,8 @@ final class FilmMap: NSObject {
         for at in route.spots {
             guard flight.route.legs.indices.contains(at.leg), supports.shares.indices.contains(at.leg) else { return nil }
             if lifts[at.leg] == nil {
+                guard supports.anchorsSettled(at.leg, now: now) else { return nil }
                 let fresh = supports.freshLifts(at.leg, now: now)
-                guard !fresh.isEmpty, fresh.allSatisfy({ $0 != nil }) else { return nil }
                 lifts[at.leg] = FilmLight.lifted(fresh, shares: supports.shares[at.leg])
             }
             guard let legLifts = lifts[at.leg] else { return nil }

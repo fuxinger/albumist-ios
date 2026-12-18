@@ -126,6 +126,18 @@ public struct CityDayFilm: Hashable, Sendable {
     /// arranged); the calm version's page stands at once.
     static let pageSettles = 1.2
 
+    private init(scenes: [Timed], points: [GeoCoordinate], region: Region?, count: Int, firstClock: Date?, lastClock: Date?,
+                 day: Date, calm: Bool) {
+        self.scenes = scenes
+        self.points = points
+        self.region = region
+        self.count = count
+        self.firstClock = firstClock
+        self.lastClock = lastClock
+        self.day = day
+        self.calm = calm
+    }
+
     public init?(photos: [Photo], calm: Bool = false) {
         let order = photos.indices.sorted { photos[$0].taken != photos[$1].taken ? photos[$0].taken < photos[$1].taken : $0 < $1 }
         guard order.count >= 3, let opening = order.first, let closing = order.last else { return nil }
@@ -171,6 +183,26 @@ public struct CityDayFilm: Hashable, Sendable {
         lastClock = clocks.0 == nil ? nil : clocks.1.map { LocalTime.wallClock(photos[closing].taken, in: $0) }
         day = start
         self.calm = calm
+    }
+
+    /// Returns a copy of this city film configured for `calm` („Bewegung reduzieren“).
+    public func withCalm(_ calm: Bool) -> CityDayFilm {
+        guard self.calm != calm else { return self }
+        return CityDayFilm(scenes: scenes, points: points, region: region, count: count, firstClock: firstClock,
+                           lastClock: lastClock, day: day, calm: calm)
+    }
+
+    /// Which part of the film plays at `t`, for `FilmMeasurement`.
+    public func part(at t: Double) -> FilmPart {
+        for timed in scenes where t < timed.end {
+            switch timed.scene {
+            case .opening: return .intro
+            case .map: return .flight
+            case .moments: return .photo
+            case .page: return .ending
+            }
+        }
+        return .ending
     }
 
     /// The film's scenes one after the other: the first photo, the map (`map`), the moments of the day (`moments`: early,

@@ -59,29 +59,26 @@ struct TripFlightView: View {
             // From the tap on, before the film is worked out: the trip while the map loads under it. Beginning A's paper
             // instead (Fable's idea 7), or beginning B's (Fable's „Mitten hinein“), unless Reduce Motion or the film keeps
             // the title card (`TripFlight.opening`).
-            if request.opening == .signature, !reduceMotion, (player?.flight.opening ?? .signature) == .signature {
+            let activePlan = request.resolvedProfile(reduceMotion: reduceMotion).journeyPlan
+            if activePlan?.opening == .signature, (player?.flight.opening ?? .signature) == .signature {
                 FilmOpeningCard(request: request, player: player)
-            } else if request.opening == .midst, !reduceMotion, (player?.flight.opening ?? .midst) == .midst {
+            } else if activePlan?.opening == .midst, (player?.flight.opening ?? .midst) == .midst {
                 FilmMidstCard(request: request, player: player)
-                    .dynamicTypeSize(...FilmStyle.largestType)
             } else {
                 FilmTitleCard(request: request, player: player)
             }
             // The combined film opens on its first photo, over the paper (film review 4.12.2026, `FilmColdOpen`).
-            if request.combined, request.beginning != .tightRide, request.opening == .signature, !reduceMotion,
+            if activePlan?.combined == true, activePlan?.beginning != .tightRide, activePlan?.opening == .signature,
                player?.flight.opensOnPhoto ?? true {
                 FilmColdOpenLayer(player: player)
             }
             let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
             if (player?.flight.edition ?? edition) == .journey {
-                // The new film (E30-42): around the buttons, not only in them: their side (`@ScaledMetric`) reads the size
-                // they are given (Mac run 47196972110 at the largest text: about 125 points, over beginning A's top line;
-                // blind check of beginning A). Today's film keeps main's buttons.
                 controls.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             } else {
                 controls
             }
-            if request.ending == .lightRun, !reduceMotion, player == nil {
+            if activePlan?.ending == .lightRun, player == nil {
                 FilmEndCard(title: request.title, when: request.when, facts: request.facts, buttons: 1, album: true, onClose: {},
                             onAgain: {}, onBand: { titlesTop = $0 })
                     .opacity(0)
@@ -123,55 +120,45 @@ struct TripFlightView: View {
 
     /// The film that plays (E30-42): the request's; with Reduce Motion always today's calm version, of the request's places
     /// (the new film has no calm version of its own).
-    private var edition: FilmEdition { reduceMotion ? .today : request.edition }
+    private var edition: FilmEdition { request.resolvedProfile(reduceMotion: reduceMotion).edition }
 
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
-        // The title card shows from here on (it stays at most `FilmTimeline.longestTitle`, building the film included).
         let titleSince = CACurrentMediaTime()
-        // Fable's idea 9: the hidden closing titles are measured with the first layout; without them, Build 58's place.
-        if request.ending == .lightRun, !reduceMotion, titlesTop == nil {
+        let resolved = request.resolvedProfile(reduceMotion: reduceMotion)
+        let plan = resolved.journeyPlan
+        if plan?.ending == .lightRun, titlesTop == nil {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled, player == nil else { return }
         }
         let titles = titlesTop.map { Double($0 - screenTop) }
-        let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom, pairs = request.pairs
-        let opening = request.opening, ending = request.ending, legLines = request.legLines, highlight = request.highlight
-        let lineupPhotos = request.lineupPhotos, wholeFirst = request.wholeFirst, ride = request.ride, passing = request.passing
-        // The combined film's captions stand a second longer at the accessibility sizes (film review 4.12.2026).
-        let combined = request.combined, longerCaptions = request.combined && typeSize.isAccessibilitySize, beginning = request.beginning
-        // The big trip (film review 4.12.2026, probe 5): the places each leg runs through.
-        let vias = request.vias
-        // Today's film takes none of the options above (`FilmAsk.asToday`): exactly main's (E30-42).
-        let edition = edition, journey = edition == .journey
-        // The new film's postcards: the place over its day, standing as long as their characters take to read
-        // (`TripFlight.passCard(letters:)`, second check of #120).
+        let size = screen, calm = reduceMotion, stops = request.stops, home = request.home
+        let accessibilityText = typeSize.isAccessibilitySize
+        let journey = resolved.edition == .journey
         let postcards = journey ? request.postcardLines(count: stops.count) : []
+        let passing = plan?.passing ?? []
         let postcardLengths = Dictionary(uniqueKeysWithValues: passing.filter { postcards.indices.contains($0) }.map { ($0, postcards[$0].joined().count) })
-        // A few milliseconds, but not on the main thread: up to 14 stops, each leg tried at several heights. The new film's
-        // light line only: where its markers stand (`TripFlight.lightSupports`), the whole film, every tenth of a second.
         let (flight, supports) = await Task.detached(priority: .userInitiated) {
-            let flight = TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,
-                                    bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,
-                                    highlight: highlight, lineupPhotos: lineupPhotos, wholeFirst: wholeFirst, ride: ride, passing: passing,
-                                    postcardLengths: postcardLengths, combined: combined, longerCaptions: longerCaptions, beginning: beginning,
-                                    vias: vias, edition: edition)
+            let lens = FilmLens(width: size.width, height: size.height)
+            let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
+                                             postcardLengths: postcardLengths, accessibilityText: accessibilityText)
             return (flight, journey ? flight.lightSupports() : [])
         }.value
         guard !Task.isCancelled, player == nil else { return }
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
-        let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs, wholeFirst: flight.wholeFirst,
-                                    secondIDs: request.seconds, givenSeconds: request.givenSeconds, passing: flight.passing,
-                                    readsTones: journey && request.lineTones)
+        let tonesLine = plan?.lineTones == true
+        let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs,
+                                    wholeFirst: flight.wholeFirst, secondIDs: plan?.seconds ?? [:],
+                                    givenSeconds: request.givenSeconds, passing: flight.passing, readsTones: tonesLine)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               postcardWords: journey ? request.postcardWords(flight) : [], postcardLines: postcards, pictures: pictures, size: size,
-                              titleSince: titleSince + pausedEarlyFor, asked: request.edition, mapLook: journey ? request.mapLook : .satellite)
+                              titleSince: titleSince + pausedEarlyFor, asked: request.edition, mapLook: plan?.mapLook ?? .satellite)
         #if DEBUG
         made.log = log
         made.onFrame = onFrame
         #endif
-        made.map.tonesLine = journey && request.lineTones
+        made.map.tonesLine = tonesLine
         player = made
         made.start()
         // Paused with the button before, or the app left meanwhile: it starts paused, the title card's time so far kept.
@@ -258,11 +245,7 @@ private struct FilmStage: View {
                     .accessibilityHidden(true)
                 FilmVeil(player: player)
             }
-            FilmBackdrop(image: player.photo.flatMap { player.pictures.soft[$0.stop] })
-                .opacity(player.mapDim)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            FilmBackdropLayer(player: player)
             if journey {
                 FilmFinalPhotoLayer(player: player)
                 FilmNameScrim(player: player)
@@ -277,10 +260,7 @@ private struct FilmStage: View {
                     .ignoresSafeArea()
                 FilmLineupLayer(player: player)
             }
-            FilmStyle.cover.opacity(player.cover)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            FilmCoverLayer(motion: player.motion)
             FilmCaption(player: player)
             if journey {
                 FilmLegLineView(player: player)
@@ -312,21 +292,44 @@ private struct FilmLightLayer: UIViewRepresentable {
 /// left it (`FilmFrame.mapDim`, blind check 6, M5): the photo's own colours, soft (`FilmPictures.soft`), so the photo
 /// seems to flow out over the map; black only while its photo has not come. The fifth recording (M3): black, the map
 /// went dark around the growing photo like a flash, five times a film.
-private struct FilmBackdrop: View {
-    let image: UIImage?
+/// Leaf backdrop view (`H3`): observes only `activePhotoStop` + `motion.mapDim` so `FilmStage.body` never re-evaluates
+/// on 60-Hz `photo.scale` ticks.
+private struct FilmBackdropLayer: View {
+    let player: FilmPlayer
 
     var body: some View {
-        Color.black
-            .overlay {
-                if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .interpolation(.high)
-                        .accessibilityIgnoresInvertColors()
-                        .scaledToFill()
+        let dim = player.motion.mapDim
+        if dim > 0 {
+            let image = player.activePhotoStop.flatMap { player.pictures.soft[$0] }
+            Color.black
+                .overlay {
+                    if let image {
+                        Image(uiImage: image)
+                            .resizable()
+                            .interpolation(.high)
+                            .accessibilityIgnoresInvertColors()
+                            .scaledToFill()
+                    }
                 }
-            }
-            .clipped()
+                .clipped()
+                .opacity(dim)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+private struct FilmCoverLayer: View {
+    let motion: FilmMotion
+
+    var body: some View {
+        if motion.cover > 0 {
+            FilmStyle.cover.opacity(motion.cover)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 

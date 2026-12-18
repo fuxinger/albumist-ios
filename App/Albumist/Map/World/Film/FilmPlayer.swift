@@ -5,13 +5,8 @@ import UIKit
 import AlbumistCore
 import AlbumistMap
 
-/// Plays a trip film (`TripFlight`) on Apple's 3D map (`FilmMap`), frame by frame with the screen (a display link at
-/// 60 frames a second): the film's clock and the hidden map's visits (`FilmPlayback`, tested on Linux with a slow
-/// map) say what each frame shows, and the map and the layers over it (`TripFlightView`) show only that. While the
-/// title card or a full-screen photo hides the map, the map visits the next flight's views until Apple has drawn each,
-/// and the film waits at each reveal until the map has drawn its picture (Fuchs 2.12.2026: "3D baut sich nicht schnell
-/// genug auf", "am Anfang ist noch nicht alles fertig geladen"). It measures how it played for the diagnostic report
-/// (`FilmMeasurement`, each part on its own) and pauses in the background.
+/// Plays a trip film (`TripFlight`) on Apple's 3D map (`FilmMap`) at 60 fps (`CADisplayLink`), separating 60-Hz motion
+/// streams (`FilmMotion`, `H3`) from low-frequency scene state and recording `FilmMeasurement`.
 @MainActor @Observable
 final class FilmPlayer {
     /// What a stop's photo says: the place and its day.
@@ -45,23 +40,19 @@ final class FilmPlayer {
     let postcardLines: [[String]]
     let pictures: FilmPictures
     @ObservationIgnored let map: FilmMap
-    /// Fable's version 2, its finale: the photos on their way into the row above the closing titles (`FilmLineup`).
     @ObservationIgnored let lineup = FilmLineup()
+    @ObservationIgnored let motion = FilmMotion()
 
-    // What the layers over the map show; each is set only when it changes.
-    private(set) var photo: FilmPhoto?
-    /// The second photo of a stop with two (Fable's idea 5, `PhotoPair`), while it shows.
-    private(set) var second: FilmSecondPhoto?
-    /// Where the photo grows out of and goes back into: its stop's marker on the map (growing, the middle while the map
-    /// draws the marker far from it), in the map's points.
-    var photoOrigin: CGPoint?
-    private(set) var cover = 1.0
+    private(set) var activePhotoStop: Int?
+    var photo: FilmPhoto? { get { motion.photo } set { if motion.photo != newValue { motion.photo = newValue } } }
+    var second: FilmSecondPhoto? { get { motion.second } set { if motion.second != newValue { motion.second = newValue } } }
+    var photoOrigin: CGPoint? { get { motion.photoOrigin } set { if motion.photoOrigin != newValue { motion.photoOrigin = newValue } } }
+    var cover: Double { get { motion.cover } set { if motion.cover != newValue { motion.cover = newValue } } }
     private(set) var titleShown = 1.0
     private(set) var endCard = 0.0
     private(set) var endButtons = 0.0
-    /// The closing titles' three lines (`FilmFrame.endRows`): one after the other at the end of Fable's idea 9.
     private(set) var endRows: [Double] = [1, 1, 1]
-    private(set) var mapDim = 0.0
+    var mapDim: Double { get { motion.mapDim } set { if motion.mapDim != newValue { motion.mapDim = newValue } } }
     /// A time jump's veil and the jump with its line (`FilmFrame.veil`, `FilmFrame.jumpLine`).
     private(set) var veil = 0.0
     private(set) var jumpLine: FilmJumpLine?
@@ -319,8 +310,11 @@ extension FilmPlayer {
         // view of the hidden map under the photo.
         if let shown = frame.photo, shown.growth < 1, !playback.isVisiting { follow(shown) }
         let (first, next) = paired(frame.photo, frame.second)
-        if first != photo { photo = first }
-        if next != second { second = next }
+        if first?.stop != activePhotoStop { activePhotoStop = first?.stop }
+        let captionOpacity = first?.caption ?? 0
+        if captionOpacity != motion.captionOpacity { motion.captionOpacity = captionOpacity }
+        photo = first
+        second = next
         if newFilm { measureMemory() }
         keepPictures()
         announce(frame.photo)

@@ -44,9 +44,13 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
     }
 
     func makeColorTexture(from image: UIImage) -> (any MTLTexture)? {
-        guard let cg = image.cgImage, cg.width >= 2, cg.height >= 2 else { return nil }
-        let width = min(cg.width, 2_796)
-        let height = min(cg.height, 2_796)
+        // Upright size in pixels (EXIF orientation applied), scaled down as a whole to at most 2,796 px on the long side,
+        // so a panorama keeps its aspect and a turned photo stands upright (the city day film passes raw photos).
+        let upright = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+        guard image.cgImage != nil, upright.width >= 2, upright.height >= 2 else { return nil }
+        let fit = min(1, 2_796 / max(upright.width, upright.height))
+        let width = max(2, Int((upright.width * fit).rounded()))
+        let height = max(2, Int((upright.height * fit).rounded()))
         let rowBytes = width * 4
         var pixels = [UInt8](repeating: 0, count: height * rowBytes)
         let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
@@ -56,7 +60,12 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
                                       bytesPerRow: rowBytes, space: space, bitmapInfo: info)
             else { return false }
             ctx.interpolationQuality = .high
-            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+            // UIKit's top-left origin, so UIImage.draw applies the photo's orientation.
+            ctx.translateBy(x: 0, y: CGFloat(height))
+            ctx.scaleBy(x: 1, y: -1)
+            UIGraphicsPushContext(ctx)
+            image.draw(in: CGRect(x: 0, y: 0, width: width, height: height))
+            UIGraphicsPopContext()
             return true
         }
         guard drawn else { return nil }
@@ -180,7 +189,7 @@ final class FilmDepthPhotoUIView: UIView {
     private let metalLayer: CAMetalLayer?
     private let fallbackView: UIImageView?
 
-    private var currentImageID: ObjectIdentifier?
+    private weak var currentImage: UIImage?
     private var currentDepth: FilmDepthMap?
     private var colorTexture: (any MTLTexture)?
     private var depthTexture: (any MTLTexture)?
@@ -247,9 +256,9 @@ final class FilmDepthPhotoUIView: UIView {
         }
         guard let pipeline, let metalLayer else { return }
 
-        let imageID = ObjectIdentifier(image)
-        if imageID != currentImageID {
-            currentImageID = imageID
+        // Identity of the image itself, not its address: a weak reference cannot match a new image at a reused address.
+        if image !== currentImage {
+            currentImage = image
             colorTexture = pipeline.makeColorTexture(from: image)
             lastUniforms = nil
         }

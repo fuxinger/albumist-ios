@@ -90,20 +90,20 @@ final class FilmSprintAViewsAppTests: XCTestCase {
         motion.photo = FilmPhoto(stop: 1, growth: 1, opacity: 1, scale: 1.0, caption: 1.0)
         motion.captionOpacity = 1.0
 
-        var captionInvalidations = 0
+        let captionInvalidations = InvalidationCount()
         withObservationTracking {
             _ = motion.captionOpacity
         } onChange: {
-            captionInvalidations += 1
+            captionInvalidations.value += 1
         }
 
         for tick in 1...120 {
             motion.photo = FilmPhoto(stop: 1, growth: 1, opacity: 1, scale: 1.0 + Double(tick) * 0.0003, caption: 1.0)
         }
-        XCTAssertEqual(captionInvalidations, 0)
+        XCTAssertEqual(captionInvalidations.value, 0)
 
         motion.captionOpacity = 0.85
-        XCTAssertEqual(captionInvalidations, 1)
+        XCTAssertEqual(captionInvalidations.value, 1)
     }
 
     // MARK: - A6 & H6 (CityDayPlayer Immediate Frame 0, Pause, Reduce Motion & Texts)
@@ -139,4 +139,9 @@ final class FilmSprintAViewsAppTests: XCTestCase {
         XCTAssertTrue(numbersDe.contains("8:00"))
         XCTAssertTrue(numbersDe.contains("20:38"))
     }
+}
+
+/// Counts observation changes; the onChange closure is @Sendable, the test reads it after the updates on the main actor.
+private final class InvalidationCount: @unchecked Sendable {
+    var value = 0
 }

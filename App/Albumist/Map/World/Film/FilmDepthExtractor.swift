@@ -80,11 +80,11 @@ enum FilmDepthExtractor {
 
     nonisolated static func setCustomCoreMLModel(_ model: MLModel?) {
         let wrapped = model.flatMap { try? VNCoreMLModel(for: $0) }
-        modelLock.withLock { state in state.custom = wrapped }
+        modelLock.withLockUnchecked { state in state.custom = wrapped }
     }
 
     private nonisolated static func activeCoreMLModel() -> VNCoreMLModel? {
-        let existing: (model: VNCoreMLModel?, needsLoad: Bool) = modelLock.withLock { state in
+        let existing: (model: VNCoreMLModel?, needsLoad: Bool) = modelLock.withLockUnchecked { state in
             if let custom = state.custom { return (custom, false) }
             if state.checkedBundle { return (state.bundled, false) }
             state.checkedBundle = true
@@ -95,7 +95,7 @@ enum FilmDepthExtractor {
               let mlModel = try? MLModel(contentsOf: url),
               let vnModel = try? VNCoreMLModel(for: mlModel)
         else { return nil }
-        modelLock.withLock { state in state.bundled = vnModel }
+        modelLock.withLockUnchecked { state in state.bundled = vnModel }
         return vnModel
     }
 
@@ -193,8 +193,8 @@ enum FilmDepthExtractor {
         let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         let exifOrientation = (props?[kCGImagePropertyOrientation] as? UInt32) ?? 1
 
-        let disp = CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageSourceAuxiliaryDataTypeDisparity) as? [CFString: Any]
-        let dep = disp == nil ? (CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageSourceAuxiliaryDataTypeDepth) as? [CFString: Any]) : nil
+        let disp = CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeDisparity) as? [CFString: Any]
+        let dep = disp == nil ? (CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeDepth) as? [CFString: Any]) : nil
         guard let dict = disp ?? dep,
               let rawData = dict[kCGImageAuxiliaryDataInfoData] as? Data,
               let desc = dict[kCGImageAuxiliaryDataInfoDataDescription] as? [CFString: Any],

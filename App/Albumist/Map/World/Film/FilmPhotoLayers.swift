@@ -214,7 +214,7 @@ struct FilmSecondLayer: View {
                 let shape = RoundedRectangle(cornerRadius: PhotoPair.corner + (side / 2 - PhotoPair.corner) * (1 - second.growth),
                                              style: .continuous)
                 let window = PhotoPair.window(aspect: Double(image.size.width / max(image.size.height, 1)),
-                                              frameAspect: rect.width / max(rect.height, 1))
+                                              frameAspect: rect.width / max(rect.height, 1), from: (x: 0.5, y: 0.5), share: 1)
                 FilmPrintContent(image: image, window: window, size: CGSize(width: rect.width, height: rect.height))
                     .clipShape(shape)
                     .overlay(shape.strokeBorder(FilmStyle.warmWhite, lineWidth: 2 + (PhotoPair.border - 2) * second.growth))

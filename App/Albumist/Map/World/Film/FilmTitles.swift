@@ -207,30 +207,21 @@ struct FilmEndCard: View {
                 .offset(y: Self.rising(rows.count > 2 ? rows[2] : 1))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: facts)))
-        .accessibilityIdentifier("worldmap.film.end")
-        .accessibilityFocused($titlesFocused)
         GeometryReader { proxy in
             let maxWordsHeight = max(proxy.size.height * 0.34, 120)
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                if typeSize.isAccessibilitySize {
-                    ViewThatFits(in: .vertical) {
-                        words
-                        ScrollView { words }
-                            .scrollBounceBehavior(.basedOnSize)
-                            .scrollIndicatorsFlash(onAppear: true)
-                    }
-                    .frame(maxHeight: maxWordsHeight)
-                    .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    ViewThatFits(in: .vertical) {
-                        words
-                        ScrollView { words }
-                            .scrollBounceBehavior(.basedOnSize)
-                            .scrollIndicatorsFlash(onAppear: true)
-                    }
+                ViewThatFits(in: .vertical) {
+                    words
+                    ScrollView { words }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicatorsFlash(onAppear: true)
                 }
+                .frame(maxHeight: typeSize.isAccessibilitySize ? maxWordsHeight : nil)
+                .clipped()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: facts)))
+                .accessibilityIdentifier("worldmap.film.end")
+                .accessibilityFocused($titlesFocused)
                 VStack(spacing: Theme.Spacing.s) {
                     if album, let onAlbum { albumButton(onAlbum) }
                     ViewThatFits(in: .horizontal) {

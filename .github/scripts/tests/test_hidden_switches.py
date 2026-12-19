@@ -33,13 +33,16 @@ STEP = "No hidden switch in a build for testers"
 GATES = ("big", "small", "fast", "owner")
 BASH = ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c"]  # GitHub's shell for run: on Linux
 EXPR = re.compile(r"\$\{\{(.*?)\}\}", re.S)
-# The film switch of E30-42 as the app has it today: the settings with the version row, the hidden section and the store.
+# The film switch of E30-42 as the app held it until E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“) took it out:
+# the settings with the version row, the hidden section and the store, frozen in FIXTURE with its entry of the list, so the
+# gate's cases below keep a real switch to judge. The app's other switches (E30-84, E30-86) are judged as they stand.
 SETTINGS = "App/Albumist/Views/SettingsView.swift"
 SECTION = "App/Albumist/Views/FilmSwitchSection.swift"
 STORE = "App/Albumist/Model/FilmSwitchStore.swift"
 SCRIPTS = (".github/scripts/hidden_switches.py", ".github/scripts/earlier_attempts.py")
 FILM = "Reisefilm (Test)"
 UNLOCK = "Vollversion (Test)"
+FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "film-switch")
 
 
 def real(path):
@@ -94,10 +97,21 @@ def renamed(text):
     return text.replace("FilmSwitchHold", "FilmSwitchPress")
 
 
+def film_switch():
+    """The film switch as the app held it (FIXTURE): its list with its entry alone, and its three files, as {path: text}."""
+    files = {hs.LIST: tw.read(os.path.join(FIXTURE, "hidden-switches.json"))}
+    for path in (SETTINGS, SECTION, STORE):
+        files[path] = tw.read(os.path.join(FIXTURE, os.path.basename(path) + ".txt"))
+    return files
+
+
 def app_as_it_stands(only=FILM):
-    """The real list and the real files it names, as {path: text}. The judge's cases below were written on the film switch
-    alone: by default the list holds only its entry, so another switch in the app (E30-84, E30-86) changes none of them;
-    `only=None` keeps every entry (`test_every_switch_in_the_app_is_named`)."""
+    """The list and the files it names, as {path: text}. The judge's cases below were written on the film switch alone: by
+    default the film switch as the app held it (`film_switch`, since E30-94 a frozen copy), so another switch in the app
+    (E30-84, E30-86) changes none of them; `only=None` keeps every entry of the real list with the real files
+    (`test_every_switch_in_the_app_is_named`)."""
+    if only == FILM:
+        return film_switch()
     files = {hs.LIST: the_list(only=only)}
     for switch in hs.load(files[hs.LIST])[0]:
         files.update({path: real(path) for path in switch.files()})
@@ -215,7 +229,7 @@ class JudgeTests(unittest.TestCase):
         self.assertTrue(app_mentions(*UNLOCK_WORDS), "the app as it stands holds the switch")
 
     def test_every_switch_in_the_app_is_named(self):
-        # The real list with every entry (E30-42 film, E30-86 test unlock): the gate big refuses with one error per switch,
+        # The real list with every entry (E30-84 drafts, E30-86 test unlock): the gate big refuses with one error per switch,
         # the owner's gates go on with one notice each; the test unlock's error says what it is and what to do.
         if not app_mentions(*UNLOCK_WORDS):
             self.skipTest("the test unlock of E30-86 is out of the app")
@@ -236,7 +250,7 @@ class JudgeTests(unittest.TestCase):
         for words in ("No build for testers and the App Store (gate big) while the app holds the hidden switch "
                       "„Vollversion (Test)“ (E30-86, 2026-12-17): Settings, section „Kauf (Test)“, on from the start",
                       "To do: Remove it once a purchase works in Fuchs' builds",
-                      "Found: App/Albumist/Views/FilmSwitchSection.swift: TestUnlockSection();"):
+                      "Found: App/Albumist/Views/SettingsView.swift: TestUnlockSection();"):
             self.assertIn(words, error)
 
     def test_a_switch_taken_out_of_the_app_passes_by_itself(self):
@@ -554,7 +568,7 @@ class RepositoryTests(unittest.TestCase):
                 if gate == "big":
                     said = " ".join(str(note) for note in notes_)
                     self.assertIn("Entwurf (Test)", said)
-                    self.assertIn("Reisefilm (Test)", said)
+                    self.assertIn("Vollversion (Test)", said)
 
 
 if __name__ == "__main__":

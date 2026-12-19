@@ -1,0 +1,27 @@
+{
+  "_comment": [
+    "The film switch „Reisefilm (Test)“ (E30-42) as the app held it until E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“) took it out: its entry of .github/hidden-switches.json and its three files (SettingsView.swift, FilmSwitchSection.swift, FilmSwitchStore.swift at sprint-a-core 6223b60c, kept as .txt so no tool reads them as code). test_hidden_switches.py judges these frozen files, so the gate's cases keep a real switch to judge."
+  ],
+  "switches": [
+    {
+      "name": "Reisefilm (Test)",
+      "decision": "E30-42",
+      "date": "2026-12-04",
+      "what": "Settings, row „Version“ held 3 s or tapped five times in a row (Z233): the section „Reisefilm (Test)“ shows; its switch „Neuer Film“ plays the new film on every trip.",
+      "remove": "Remove it once Fuchs has decided on the new film: FilmSwitchSection.swift, FilmSwitchStore.swift, its lines in SettingsView.swift, its tests. While „Vollversion (Test)“ (E30-86) is in the app, keep its TestUnlockSection() in the settings.",
+      "marks": {
+        "App/Albumist/Views/SettingsView.swift": [
+          ".modifier(FilmSwitchHold())",
+          "FilmSwitchSection()"
+        ],
+        "App/Albumist/Views/FilmSwitchSection.swift": [
+          "Section(\"Reisefilm (Test)\")",
+          ".onLongPressGesture(minimumDuration: FilmSwitchSection.holdSeconds)"
+        ],
+        "App/Albumist/Model/FilmSwitchStore.swift": [
+          "final class FilmSwitchStore"
+        ]
+      }
+    }
+  ]
+}

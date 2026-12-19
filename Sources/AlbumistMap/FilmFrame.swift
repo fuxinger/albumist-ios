@@ -96,6 +96,18 @@ public struct FilmPhoto: Hashable, Sendable {
     /// Fable's version 2, Ort 1 („das Foto steht erst ganz auf seinem Farbton, dann füllt es das Bild“, T1d): 1 the whole
     /// photo standing uncut over its soft tone in the middle of the screen (`wholePlace`), 0 filling the screen.
     public var whole: Double = 0
+
+    public init(stop: Int, growth: Double, opacity: Double, scale: Double, caption: Double, lift: Double = 0, pair: Double = 0,
+                whole: Double = 0) {
+        self.stop = stop
+        self.growth = growth
+        self.opacity = opacity
+        self.scale = scale
+        self.caption = caption
+        self.lift = lift
+        self.pair = pair
+        self.whole = whole
+    }
 }
 
 extension FilmFrame {

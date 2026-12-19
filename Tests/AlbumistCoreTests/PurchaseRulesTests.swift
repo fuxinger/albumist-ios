@@ -462,10 +462,13 @@ struct PurchaseRulesTests {
             .filter { !["DemoLibrary.swift", "DemoLibraryPlan.swift"].contains($0.lastPathComponent) }
         #expect(checked.count > 20)
         let price = try Regex(#"[0-9]+[,.][0-9]{2}\s?(€|EUR)|€\s?[0-9]|\b[0-9][,.]99\b"#)
+        // A comparison such as `frame.page < 0.99` (CityDayPlayer) is a share, not a price.
+        let share = try Regex(#"[<>]=?\s?[0-9][.]99\b"#)
         var found: [String] = []
         for file in checked {
             let text = try String(contentsOf: file, encoding: .utf8)
-            for (number, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() where line.contains(price) {
+            for (number, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated()
+            where line.contains(price) && !line.contains(share) {
                 found.append("\(file.lastPathComponent):\(number + 1): \(line.trimmingCharacters(in: .whitespaces))")
             }
         }

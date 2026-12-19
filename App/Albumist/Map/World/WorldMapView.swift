@@ -272,11 +272,9 @@ struct WorldMapView: View {
     private func play(_ trip: MapTrip, through starter: FilmStarter) {
         let film = data.film(trip)
         guard film.kind == .film else { return }
-        // Behind Fuchs' hidden switch the new film on its map (E30-42, `FilmSwitchStore`); either way through the one gate.
-        let chosen = FilmSwitchStore.shared.current
-        let request = chosen.edition == .journey
-            ? FilmRequest(journey: trip, photos: data.lookedPhotos(trip), map: chosen.mapLook, free: data.freeFilm(trip))
-            : FilmRequest(trip: trip, film: film, photos: data.photos(trip), free: data.freeFilm(trip))
+        // E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“): the new film on the satellite map, for everyone, through
+        // the one gate.
+        let request = FilmRequest(journey: trip, photos: data.lookedPhotos(trip), map: .satellite, free: data.freeFilm(trip))
         starter.start(request, purchases: purchases, play: playFilm)
     }
 

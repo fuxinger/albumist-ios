@@ -12,6 +12,7 @@ struct FilmOpeningCard: View {
     let request: FilmRequest
     let player: FilmPlayer?
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let frame = player?.opening
@@ -38,20 +39,22 @@ struct FilmOpeningCard: View {
                     // The screen's height (the route lies in its points, `TripFlight.paperRoute`) and where the route's part
                     // of the paper ends, inside the safe area: the name sets in under it.
                     let screen = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
-                    let below = max(screen * CGFloat(TripFlight.paperRouteBottom) - proxy.safeAreaInsets.top, 0)
+                    let routeBottom = typeSize.isAccessibilitySize ? min(TripFlight.paperRouteBottom, 0.40) : TripFlight.paperRouteBottom
+                    let below = max(screen * CGFloat(routeBottom) - proxy.safeAreaInsets.top, FilmStyle.controlsClearance + 24)
                     ZStack(alignment: .top) {
                         Text(verbatim: FilmTexts.openingTop(when: parts.when, days: request.facts.days))
                             .font(.subheadline.weight(.semibold))
+                            .monospacedDigit()
                             .textCase(.uppercase)
                             .tracking(1.4)
                             .foregroundStyle(ink.opacity(increased ? 1 : 0.8))
                             .lineLimit(2)
+                            .minimumScaleFactor(0.55)
                             .padding(.top, FilmStyle.controlsClearance)
                             .opacity(frame?.top ?? 1)
                         VStack(spacing: Theme.Spacing.l) {
                             FilmOpeningName(name: parts.name, photos: request.combined ? nil : request.facts.photos, ink: ink,
                                             increased: increased, glow: frame?.flash?.light ?? 0)
-                                // „setzt groß ein“: it comes in rising a little.
                                 .opacity(frame?.name ?? 0)
                                 .offset(y: CGFloat(10 * (1 - (frame?.name ?? 0))))
                             if let personal {
@@ -59,6 +62,7 @@ struct FilmOpeningCard: View {
                                     .font(.body.weight(.medium))
                                     .foregroundStyle(ink.opacity(increased ? 1 : 0.8))
                                     .lineLimit(2)
+                                    .minimumScaleFactor(0.55)
                                     .opacity(frame?.personal ?? 0)
                             }
                         }
@@ -72,7 +76,6 @@ struct FilmOpeningCard: View {
                     .padding(.horizontal, Theme.Spacing.xl)
                     .frame(width: proxy.size.width)
                 }
-                .dynamicTypeSize(...FilmStyle.largestType)
             }
             .allowsHitTesting(false)
             // VoiceOver hears the trip's name, time and numbers and the personal line, as with the title card.
@@ -96,24 +99,24 @@ private struct FilmOpeningName: View {
     /// How far the name has flashed into light (Fuchs 4.12.2026, `FilmOpeningFrame.flash`): it glows warm and draws in a
     /// little towards the light in its middle.
     var glow = 0.0
-    /// Larger than the title card's; it grows with the text up to `FilmStyle.largestType` (set around it).
+    /// Larger than the title card's; scales across all Dynamic Type sizes (`A7`).
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 40
 
     var body: some View {
         VStack(spacing: Theme.Spacing.s) {
             Text(verbatim: name)
-                .font(.system(size: size, weight: .bold))
+                .font(FilmStyle.editorialFont(size: size, weight: .bold))
                 .foregroundStyle(ink)
                 .lineLimit(2)
-                .minimumScaleFactor(0.6)
-                .shadow(color: FilmStyle.hot.opacity(0.9 * glow), radius: CGFloat(18 * glow))
+                .minimumScaleFactor(0.5)
+                .shadow(color: FilmStyle.warm.opacity(0.65 * glow), radius: CGFloat(10 * glow))
             if let photos {
                 Text(verbatim: FilmTexts.photos(photos))
                     .font(.title3.weight(.semibold))
+                    .monospacedDigit()
                     .foregroundStyle(ink.opacity(increased ? 1 : 0.8))
             }
         }
-        .scaleEffect(CGFloat(1 - 0.12 * glow))
     }
 }
 
@@ -182,7 +185,7 @@ private struct FilmPaperLine: View {
                 // The name flashing into light where it stands, its ring opening; the map's light under the paper comes
                 // through as the paper goes.
                 if let flash = frame.flash, let flashAt {
-                    let at = CGPoint(x: flashAt.x - origin.x, y: flashAt.y - origin.y)
+                    let at = flashAt
                     if let opened = flash.burst {
                         var ring = context
                         ring.opacity = 0.9 * (1 - opened)
@@ -282,7 +285,7 @@ private struct FilmPlacesCount: View {
                 .opacity(increased ? 1 : 0.75)
                 .contentTransition(.numericText(value: Double(count)))
         }
-        .animation(.snappy(duration: 0.25), value: count)
+        .animation(.easeOut(duration: 0.25), value: count)
         .foregroundStyle(ink)
     }
 }

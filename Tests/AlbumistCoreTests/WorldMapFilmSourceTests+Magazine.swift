@@ -18,8 +18,10 @@ extension WorldMapFilmSourceTests {
         #expect(card.contains("increased ? FilmStyle.veilInkIncreased : FilmStyle.veilInk"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         let squeezed = view.filter { !$0.isWhitespace }
-        #expect(squeezed.contains("elseifrequest.opening==.midst,!reduceMotion,(player?.flight.opening??.midst)==.midst{"
-                                  + "FilmMidstCard(request:request,player:player).dynamicTypeSize(...FilmStyle.largestType)"))
+        // Sprint A: with Reduce Motion the film has no plan of the new film (`FilmProfile.resolved`), so the title card shows.
+        #expect(squeezed.contains("letactivePlan=request.resolvedProfile(reduceMotion:reduceMotion).journeyPlan"))
+        #expect(squeezed.contains("elseifactivePlan?.opening==.midst,(player?.flight.opening??.midst)==.midst{"
+                                  + "FilmMidstCard(request:request,player:player)"))
     }
 
     /// Fable's version 2 „Reisemagazin“ (idea 8: „Im Flug steht unten klein …“; „VoiceOver spricht dieselbe Zeile“): the
@@ -32,9 +34,11 @@ extension WorldMapFilmSourceTests {
         #expect(leg.contains("ifdays==1,letday{returnString(localized:\"Tag\\(day)\")+\"·\"+distance}"))
         #expect(leg.contains("returnjump(days:days,meters:meters)"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
-        #expect(view.contains("titles:titles,legLines:legLines,highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,"
-                              + "postcardLengths:postcardLengths,combined:combined,longerCaptions:longerCaptions,beginning:beginning,"
-                              + "vias:vias,edition:edition)"))
+        let profile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmProfile.swift")).filter { !$0.isWhitespace }
+        #expect(profile.contains("titles:titles,legLines:plan.legLines,highlight:plan.highlight,lineupPhotos:plan.lineupPhotos,"
+                                 + "wholeFirst:plan.wholeFirst,ride:plan.ride,passing:plan.passing,postcardLengths:postcardLengths,"
+                                 + "combined:plan.combined,longerCaptions:plan.combined&&accessibilityText,beginning:plan.beginning,"
+                                 + "vias:plan.vias,edition:.journey)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         // The new film's line only (E30-42).
         #expect(view.contains("FilmCaption(player:player)ifjourney{FilmLegLineView(player:player)"))
@@ -50,7 +54,8 @@ extension WorldMapFilmSourceTests {
         let line = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmLegLineView.swift"))
         let body = try #require(AppSource.body(of: ["struct FilmLegLineView", "var body"], in: line))
         #expect(body.contains(".accessibilityHidden(true)") && body.contains(".allowsHitTesting(false)"))
-        #expect(body.contains(".dynamicTypeSize(...FilmStyle.largestType)") && body.contains(".lineLimit(1)"))
+        // Sprint A: the line grows with every text size and takes two lines where one does not hold it.
+        #expect(body.contains(".lineLimit(2)"))
         #expect(body.contains("increased ? FilmStyle.veilInkIncreased : FilmStyle.veilInk"))
         let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
@@ -64,19 +69,21 @@ extension WorldMapFilmSourceTests {
     /// (`TripFlight.lineTone`), only where the film asks for it.
     @Test func theLineTakesThePhotosTone() throws {
         let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
-        #expect(pictures.contains("return drawn ? FilmTone.hue(rgba: pixels) : nil") && pictures.contains("if let hue = cut.hue { hues[stop] = hue }"))
+        let cut = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictureCut.swift"))
+        #expect(cut.contains("return drawn ? FilmTone.hue(rgba: pixels) : nil") && pictures.contains("if let hue = cut.hue { hues[stop] = hue }"))
         let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap+Light.swift"))
         let tint = try #require(AppSource.body(of: "private func lineTint(time: Double)", in: map))
         #expect(tint.contains("guard tonesLine, let tone = flight.lineTone(at: time) else { return nil }"))
-        #expect(map.contains("feet: running ? feet() : [], tint: lineTint(time: time), hot: hot)"))
+        #expect(map.filter { !$0.isWhitespace }.contains("feet:running?feet():[],tint:lineTint(time:time),"))
         let light = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmLight.swift"))
-        #expect(light.contains("solid.tint(tint ?? FilmStyle.warmLine)"))
+        #expect(light.contains("let glowTone = tint ?? FilmStyle.warmLine"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         let request = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift"))
-        #expect(view.contains("made.map.tonesLine = journey && request.lineTones") && request.contains("var lineTones = false"))
+        #expect(view.contains("let tonesLine = plan?.lineTones == true") && view.contains("made.map.tonesLine = tonesLine"))
+        #expect(request.contains("var lineTones: Bool {"))
         // Only then is each photo's tone read (E30-42: today's film reads none, as main).
-        #expect(view.contains("passing: flight.passing,\n                                    readsTones: journey && request.lineTones)"))
-        #expect(pictures.contains("hue: tone ? hue(large) : nil)") && pictures.contains("let tone = readsTones"))
+        #expect(view.contains("passing: flight.passing, readsTones: tonesLine,"))
+        #expect(cut.contains("let readHue = tone ? hue(large) : nil") && pictures.contains("tone: readsTones,"))
     }
 
     /// Fable's version 2, its finale („die Fotos … lösen sich und reihen sich über dem Abspann …; das Schlussfoto liegt
@@ -84,10 +91,11 @@ extension WorldMapFilmSourceTests {
     /// between the map and the closing titles, and the last photo is kept for it.
     @Test func theFinaleLinesThePhotosUp() throws {
         let markers = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMarkers.swift"))
-        let stop = try #require(AppSource.body(of: "func show(_ marker: FilmMarker, photo image: UIImage?, standing: FilmStand, away: Bool = false, "
-                                               + "stemShows: Double = 1)", in: markers))
+        let stop = try #require(AppSource.body(of: "func show(\n        _ marker: FilmMarker,\n        photo image: UIImage?,\n        standing: FilmStand,",
+                                               in: markers))
         // The combined film's row fades its photos in (film review 4.12.2026): the stem fades as its photo goes.
-        #expect(stop.contains("photo.isHidden = marker.kind != .photo || away") && stop.contains("|| length < 1 || (away && stemShows <= 0)"))
+        #expect(stop.contains("let photoAlpha = away ? stemShows : (1 - nodeShare)"))
+        #expect(stop.contains("photo.isHidden = marker.kind != .photo || photoAlpha <= 0.01"))
         let points = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap+Points.swift"))
         let standing = try #require(AppSource.body(of: "func standingPhoto(_ index: Int) -> FilmStand?", in: points))
         #expect(standing.contains("view.convert(marker.photoFrame, from: marker)"))
@@ -98,16 +106,16 @@ extension WorldMapFilmSourceTests {
         let parts = try #require(shown.range(of: "if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }"))
         #expect(mapShown.upperBound <= parts.lowerBound)
         let journey = try #require(AppSource.body(of: "private func showJourney(_ frame: FilmFrame, screenTime: Double?)", in: player))
-        #expect(journey.contains("lineup.update(frame, flight: flight, map: map)"))
+        #expect(journey.contains("lineup.update(frame, flight: flight, map: map, time: playback.time)"))
+        // The last photo is kept for the finale (`FilmPlayer.keptStops`, Sprint A: with the lineup's photos).
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
-        #expect(frames.contains("pictures.keep(next == flight.visits.count && flight.lineupPhotos ? [next - 1] : [next, next + 1])"))
+        #expect(frames.contains("pictures.keep(Self.keptStops(") && frames.contains("lineupPhotos: flight.lineupPhotos,"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
-        #expect(view.contains(".accessibilityHidden(true)ifjourney{FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
+        #expect(view.contains("FilmBackdropLayer(player:player)ifjourney{FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
         #expect(view.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmPostcardLayer(player:player).ignoresSafeArea()"
-                              + "FilmLineupLayer(player:player)}FilmStyle.cover"))
-        #expect(view.contains("highlight:highlight,lineupPhotos:lineupPhotos,wholeFirst:wholeFirst,ride:ride,passing:passing,"
-                              + "postcardLengths:postcardLengths,combined:combined,longerCaptions:longerCaptions,beginning:beginning,"
-                              + "vias:vias,edition:edition)"))
+                              + "FilmLineupLayer(player:player)}FilmCoverLayer(motion:player.motion)"))
+        let profile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmProfile.swift")).filter { !$0.isWhitespace }
+        #expect(profile.contains("highlight:plan.highlight,lineupPhotos:plan.lineupPhotos,wholeFirst:plan.wholeFirst,ride:plan.ride,"))
         // Probe „Streiflicht“: the postcard never takes a tap and VoiceOver hears it as an announcement, not as an element.
         let postcard = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPostcardLayer.swift"))
         let card = try #require(AppSource.body(of: ["struct FilmPostcardLayer", "var body"], in: postcard))
@@ -129,13 +137,13 @@ extension WorldMapFilmSourceTests {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         let layers = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPhotoLayers.swift"))
         let layer = try #require(AppSource.body(of: ["struct FilmPhotoLayer", "var body"], in: layers)).filter { !$0.isWhitespace }
-        #expect(layer.contains("}elseifphoto.whole>0,letwhole=player.pictures.whole[photo.stop]{wholeFirst(photo,whole:whole,screen:proxy.size)}"
-                               + "else{single(photo,screen:proxy.size)}"))
+        #expect(layer.contains("}elseifphoto.whole>0,player.flight.wholeFirst==photo.stop,letwhole=player.pictures.whole[photo.stop]{"
+                               + "wholeFirst(photo,whole:whole,screen:proxy.size)}"))
         let whole = try #require(AppSource.body(of: "private func wholeFirst(_ photo: FilmPhoto, whole: UIImage, screen: CGSize)", in: layers))
         #expect(whole.contains("FilmPhoto.frame(growth: photo.growth, lift: photo.lift, whole: photo.whole, aspect: aspect"))
-        #expect(whole.contains("share: photo.whole, scale: 1 + (photo.scale - 1) * (1 - photo.whole)"))
+        #expect(whole.contains("share: photo.whole,") && whole.contains("scale: 1 + (photo.scale - 1) * (1 - photo.whole),"))
         let request = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift"))
-        #expect(view.contains("pairs: flight.pairs, wholeFirst: flight.wholeFirst,") && request.contains("var wholeFirst: Int?"))
+        #expect(view.contains("wholeFirst: flight.wholeFirst,") && request.contains("var wholeFirst: Int? {"))
         let proof = AppSource.code(try AppSource.read("App/AlbumistTests/FilmProof/FilmProofTests.swift"))
         #expect(proof.contains("request.wholeFirst = story ? 0 : nil"))
     }

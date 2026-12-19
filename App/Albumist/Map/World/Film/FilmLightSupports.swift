@@ -4,8 +4,6 @@ import UIKit
 import AlbumistCore
 import AlbumistMap
 
-/// An invisible marker on a leg's way (`FilmLight`): the map lifts it onto its ground like every marker, and where it
-/// draws it tells where the light line lies. Nothing to see, nothing to hear.
 final class FilmSupportAnnotation: NSObject, MKAnnotation {
     let leg: Int
     let index: Int
@@ -36,21 +34,26 @@ final class FilmSupportView: MKAnnotationView {
     required init?(coder: NSCoder) { nil }
 }
 
-/// The markers along every leg (`TripFlight.lightSupports`), all on the map from the film's start (Fable: „Die
-/// Stützmarken müssen also vor dem Flug gesetzt sein, sonst zuckt die Linie“), and what they tell: per marker that stood
-/// `FilmLight.settle` on the map, where the map draws it against where its coordinate alone lands (its lift).
+/// Two-tier support markers along every leg (`TripFlight.lightSupports`, `A9`):
+/// - Coarse anchors (`anchorIndices`: endpoints, `vias`, and ~8 evenly spaced points per leg) stay mounted on the map from
+///   the start so overview paper placement (`placePaper`) and the finale light run always have settled terrain lifts.
+/// - Dense close-up markers are mounted in a sliding window `(activeLeg - 1)...(activeLeg + 2)` ahead of the camera and
+///   removed behind it, cutting simultaneous `MKAnnotationView` count by ~70 % on 30-stop trips.
 @MainActor
 final class FilmLightSupports {
+    static let denseBehind = 1
+    static let denseAhead = 2
+
     let shares: [[Double]]
     let annotations: [[FilmSupportAnnotation]]
-    /// Per marker: since when the map shows it (the screen's clock), its lift and when it was last read.
+    let anchorIndices: [Set<Int>]
+    private(set) var denseLegsMounted: Set<Int> = []
+    private var mountedIndices: [[Int]]
     private var since: [[Double?]]
     private var lifts: [[FilmLight.Lift?]]
     private var readAt: [[Double]]
     #if DEBUG
-    /// The largest step of a lift from one reading to the next (points): a marker the map lifted late.
     private(set) var largestStep = 0.0
-    /// Readings left out as misread (a lift over `FilmLight.largestLift`).
     private(set) var misread = 0
     #endif
 
@@ -61,20 +64,68 @@ final class FilmLightSupports {
                 FilmSupportAnnotation(leg: leg, index: index, coordinate: flight.route.legs[leg].point(along: shares[leg][index]))
             }
         }
+        anchorIndices = shares.indices.map { leg in
+            let vias = flight.route.legs.indices.contains(leg) ? flight.route.legs[leg].viaShares : []
+            return FilmLight.anchorIndices(shares: shares[leg], viaShares: vias)
+        }
+        mountedIndices = anchorIndices.map { $0.sorted() }
         since = shares.map { Array(repeating: nil, count: $0.count) }
         lifts = shares.map { Array(repeating: nil, count: $0.count) }
         readAt = shares.map { Array(repeating: -.infinity, count: $0.count) }
     }
 
-    /// Reads the markers of `legs` as the map draws them now, under the camera it was given last: before the camera
-    /// moves again, so that a marker and its coordinate are seen through the same camera.
+    static func denseWindow(activeLeg: Int, legCount: Int) -> Set<Int> {
+        guard legCount > 0 else { return [] }
+        let clamped = min(max(activeLeg, 0), legCount - 1)
+        let low = max(clamped - denseBehind, 0)
+        let high = min(clamped + denseAhead, legCount - 1)
+        return Set(low...high)
+    }
+
+    func installInitial(on map: MKMapView) {
+        let anchors = annotations.indices.flatMap { leg in
+            anchorIndices[leg].sorted().map { annotations[leg][$0] }
+        }
+        if !anchors.isEmpty { map.addAnnotations(anchors) }
+        updateWindow(activeLeg: 0, in: map)
+    }
+
+    func updateWindow(activeLeg: Int, in map: MKMapView) {
+        let wanted = Self.denseWindow(activeLeg: activeLeg, legCount: annotations.count)
+        guard wanted != denseLegsMounted else { return }
+        let toRemoveLegs = denseLegsMounted.subtracting(wanted)
+        let toAddLegs = wanted.subtracting(denseLegsMounted)
+        denseLegsMounted = wanted
+
+        var removed: [FilmSupportAnnotation] = []
+        for leg in toRemoveLegs {
+            let anchors = anchorIndices[leg]
+            for index in annotations[leg].indices where !anchors.contains(index) {
+                removed.append(annotations[leg][index])
+                since[leg][index] = nil
+            }
+            mountedIndices[leg] = anchors.sorted()
+        }
+        if !removed.isEmpty { map.removeAnnotations(removed) }
+
+        var added: [FilmSupportAnnotation] = []
+        for leg in toAddLegs {
+            let anchors = anchorIndices[leg]
+            for index in annotations[leg].indices where !anchors.contains(index) {
+                added.append(annotations[leg][index])
+            }
+            mountedIndices[leg] = Array(annotations[leg].indices)
+        }
+        if !added.isEmpty { map.addAnnotations(added) }
+    }
+
     func read(legs: [Int], in map: MKMapView, now: Double) {
-        // Far off the picture the map's answers mean nothing (`FilmLight.readReach`, `FilmLight.largestLift`).
         let size = map.bounds.size
         let reach = map.bounds.insetBy(dx: -size.width * FilmLight.readReach, dy: -size.height * FilmLight.readReach)
         let largest = Double(size.height) * FilmLight.largestLift
         for leg in legs where annotations.indices.contains(leg) {
-            for (index, annotation) in annotations[leg].enumerated() {
+            for index in mountedIndices[leg] {
+                let annotation = annotations[leg][index]
                 guard let view = map.view(for: annotation), let superview = view.superview else {
                     since[leg][index] = nil
                     continue
@@ -95,7 +146,6 @@ final class FilmLightSupports {
                 }
                 let elapsed = now - readAt[leg][index]
                 if let old = lifts[leg][index], elapsed < 0.25 {
-                    // A late lift glides onto the ground instead of jumping.
                     let f = min(elapsed / FilmLight.liftSmoothing, 1)
                     let smoothed = FilmLight.Lift(x: old.x + (lift.x - old.x) * f, y: old.y + (lift.y - old.y) * f)
                     #if DEBUG
@@ -110,7 +160,11 @@ final class FilmLightSupports {
         }
     }
 
-    /// Leg `leg`'s lifts read at `now`; nil for the markers not read then (not on the map, or not settled yet).
+    func anchorsSettled(_ leg: Int, now: Double) -> Bool {
+        guard anchorIndices.indices.contains(leg), !anchorIndices[leg].isEmpty else { return false }
+        return anchorIndices[leg].allSatisfy { readAt[leg][$0] == now && lifts[leg][$0] != nil }
+    }
+
     func freshLifts(_ leg: Int, now: Double) -> [FilmLight.Lift?] {
         guard lifts.indices.contains(leg) else { return [] }
         return lifts[leg].indices.map { readAt[leg][$0] == now ? lifts[leg][$0] : nil }

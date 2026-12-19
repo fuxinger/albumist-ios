@@ -3,22 +3,10 @@ import Testing
 @testable import AlbumistCore
 @testable import AlbumistMap
 
-/// The hidden switch between today's film and the new one (E30-42, `FilmEdition`, `FilmSwitch`): today's film is the
-/// standard and stays main's (`FilmDefaultPathTests`); the new film only where the switch says so.
+/// Today's film and the new one (`FilmEdition`): since E30-94 the new film plays for every trip, today's only as the calm
+/// version with Reduce Motion (`FilmDefaultPathTests`).
 @Suite("Trip film: today's film and the new one")
 struct FilmEditionTests {
-    @Test("Nothing stored, or anything unknown: today's film; the new film's map stays as chosen")
-    func storedSwitch() {
-        #expect(FilmSwitch(storedEdition: nil, storedMap: nil) == .standard)
-        #expect(FilmSwitch.standard.edition == .today && FilmSwitch.standard.mapLook == .satellite)
-        #expect(FilmSwitch(storedEdition: "newest", storedMap: "paper") == .standard)
-        let journey = FilmSwitch(storedEdition: "journey", storedMap: "satellite")
-        #expect(journey.edition == .journey && journey.mapLook == .satellite)
-        #expect(FilmSwitch(storedEdition: "journey", storedMap: nil).mapLook == .drawn)
-        // Today's film always plays on the satellite map, whatever was chosen for the new one.
-        #expect(FilmSwitch(storedEdition: "today", storedMap: "drawn").mapLook == .satellite)
-    }
-
     @Test("Today's film keeps Build 58's spring everywhere; the new film's settles faster near the ground")
     func followSpring() {
         let stops = TripFlightTests.stops(30)

@@ -157,11 +157,13 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
         float3 rgb = float3(0.0);
         float a = 0.0;
 
-        if (kind == 0 || kind == 1) {
+        if (kind == 0 || kind == 1 || kind == 6) {
             float d = (kind == 0) ? abs(in.local.x) : length(in.local);
-            float wake = (kind == 0 && in.local.y >= 0.0 && u.edrAndComet.y > 0.5)
-                ? (u.edrAndComet.z * exp(-in.local.y / u.edrAndComet.y))
-                : 0.0;
+            float wake = (kind == 6 && u.edrAndComet.y > 0.5)
+                ? u.edrAndComet.z
+                : ((kind == 0 && in.local.y >= 0.0 && u.edrAndComet.y > 0.5)
+                    ? (u.edrAndComet.z * exp(-in.local.y / u.edrAndComet.y))
+                    : 0.0);
             float coreHalf = in.params.y * (1.0 + 0.45 * wake);
             float glowRadius = max(in.params.z, 0.5);
             float haloStrength = in.params.w;
@@ -214,7 +216,7 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
         mask *= holeMask(in.viewPos, u.hole2, hCount > 2.5);
         mask *= holeMask(in.viewPos, u.hole3, hCount > 3.5);
 
-        if (kind <= 2) {
+        if (kind <= 2 || kind == 6) {
             float pCount = u.viewportAndCounts.w;
             mask *= photoMask(in.viewPos, u.photo0, pCount > 0.5);
             mask *= photoMask(in.viewPos, u.photo1, pCount > 1.5);
@@ -342,11 +344,22 @@ enum FilmLightMeshBuilder {
             out.append(contentsOf: [a, b, c, c, b, d])
         }
 
-        let capParams = SIMD4<Float>(1, coreHalfWidth, glowRadius, haloStrength)
+        let startCapParams = SIMD4<Float>(1, coreHalfWidth, glowRadius, haloStrength)
+        let tipCapParams = SIMD4<Float>(cometTailActive ? 6 : 1, coreHalfWidth, glowRadius, haloStrength)
         appendHalfCap(center: pts[0], tangent: -tangents[0], normal: normals[0], radius: radius,
-                      primary: coreColor, secondary: glowColor, params: capParams, into: &out)
+                      primary: coreColor, secondary: glowColor, params: startCapParams, into: &out)
+        if pts.count > 2 {
+            for i in 1..<(pts.count - 1) where simd_dot(normals[i - 1], normals[i]) < 0.25 {
+                let joinKind: Float = (cometTailActive && distFromTip[i] < 18.0) ? 6 : 1
+                let joinParams = SIMD4<Float>(joinKind, coreHalfWidth, glowRadius, haloStrength)
+                appendHalfCap(center: pts[i], tangent: tangents[i - 1], normal: normals[i - 1], radius: radius,
+                              primary: coreColor, secondary: glowColor, params: joinParams, into: &out)
+                appendHalfCap(center: pts[i], tangent: -tangents[i], normal: normals[i], radius: radius,
+                              primary: coreColor, secondary: glowColor, params: joinParams, into: &out)
+            }
+        }
         appendHalfCap(center: pts[pts.count - 1], tangent: tangents[tangents.count - 1], normal: normals[normals.count - 1],
-                      radius: radius, primary: coreColor, secondary: glowColor, params: capParams, into: &out)
+                      radius: radius, primary: coreColor, secondary: glowColor, params: tipCapParams, into: &out)
     }
 
     private static func appendHalfCap(

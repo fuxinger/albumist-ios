@@ -171,12 +171,12 @@ public struct CityDayLightArc: Hashable, Sendable {
         }
         if stops.count >= 2 {
             let minGap = min(0.055, 0.80 / Double(stops.count))
-            for _ in 0..<3 {
-                for i in 0..<(stops.count - 1) where stops[i + 1].share - stops[i].share < minGap {
-                    let mid = 0.5 * (stops[i].share + stops[i + 1].share)
-                    stops[i].share = min(max(mid - minGap * 0.5, 0), 1)
-                    stops[i + 1].share = min(max(mid + minGap * 0.5, 0), 1)
-                }
+            for i in 0..<(stops.count - 1) {
+                stops[i + 1].share = max(stops[i + 1].share, stops[i].share + minGap)
+            }
+            stops[stops.count - 1].share = min(stops[stops.count - 1].share, 1.0)
+            for i in stride(from: stops.count - 2, through: 0, by: -1) {
+                stops[i].share = max(min(stops[i].share, stops[i + 1].share - minGap), 0.0)
             }
         }
         summary = Summary(firstSolar: firstSolar, peakSolar: peakSolar, peakShare: peakShare, lastSolar: lastSolar, stops: stops)
@@ -198,19 +198,19 @@ public struct CityDayLightArc: Hashable, Sendable {
 
         var progress = dominantEntry?.share ?? (pageOpacity > 0.5 ? 1.0 : 0.0)
         var solar = dominantEntry?.solar ?? summary.lastSolar
-        var clockFade = dominant.map { FlightPace.smoothstep(($0.opacity - 0.52) / 0.34) } ?? 0
+        let steadyCap = calm ? 1.0 : 0.58
+        var clockFade = dominant.map { steadyCap * FlightPace.smoothstep(($0.opacity - 0.52) / 0.34) } ?? 0
         if framePhotos.count == 1, let only = framePhotos.first {
-            let calmHold = (!calm && only.opacity > 0.99) ? 0.58 : 1.0
-            clockFade = only.opacity * calmHold
+            clockFade = steadyCap * only.opacity
         }
 
         if framePhotos.count >= 2 {
-            let first = framePhotos[0], second = framePhotos[1]
+            let first = framePhotos[0], second = framePhotos[framePhotos.count - 1]
             if entries.indices.contains(first.photo), entries.indices.contains(second.photo) {
-                let total = max(first.opacity + second.opacity, 1e-4)
-                let mix = second.opacity / total
+                let mix = min(max(second.opacity, 0), 1)
                 progress = entries[first.photo].share + (entries[second.photo].share - entries[first.photo].share) * mix
                 solar = FilmSolar.blended(from: entries[first.photo].solar, to: entries[second.photo].solar, share: mix)
+                clockFade = steadyCap * (1.0 - 0.72 * 4.0 * mix * (1.0 - mix))
             }
         } else if mapOpacity > 0.5 {
             let sweep = calm ? 0.5 : mapSettled
@@ -244,8 +244,8 @@ public struct CityDayLightArc: Hashable, Sendable {
                     for (number, photo) in group.enumerated() where framePhotos.contains(where: { $0.photo == photo }) {
                         let start = timed.start + Double(number) * each
                         let u = CityDayFilm.ramp(t, from: start - half, seconds: each + change)
-                        let sign = number.isMultiple(of: 2) ? 1.0 : -1.0
-                        parallax[photo] = sign * CityDayFilm.eased(u)
+                        let amp = number.isMultiple(of: 2) ? 1.0 : 0.85
+                        parallax[photo] = amp * CityDayFilm.eased(u)
                     }
                 case .map, .page:
                     break

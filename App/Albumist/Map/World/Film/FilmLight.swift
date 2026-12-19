@@ -247,7 +247,7 @@ final class FilmLightView: UIView {
             if strength > 0.001 {
                 let scale = Float((point == nil || run?.isCometWake == true) ? (run?.size ?? 1.0) : 1.0)
                 let radius = max(17.0 * scale, 4.0)
-                let headTone = hot ? .white : (darkCore ?? FilmStyle.warmWhiteLine)
+                let headTone = hot ? (darkCore != nil ? FilmStyle.hotLine : .white) : (darkCore ?? FilmStyle.warmWhiteLine)
                 let headGain: Float = (!hot && darkCore != nil) ? 1.0 : max(edr, 1.30)
                 let headCore = FilmLightMeshBuilder.linearRGBA(headTone, opacity: strength, edrGain: headGain)
                 let headGlow = FilmLightMeshBuilder.linearRGBA(runTone, opacity: strength * (hot ? 0.90 : 0.62), edrGain: 1.10)

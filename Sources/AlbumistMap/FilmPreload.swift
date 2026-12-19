@@ -100,7 +100,11 @@ public struct FilmPreloader: Sendable {
         let last = order.count - 1
         guard step < last else { return }
         let shown = now - since
-        if let left, left <= Self.lastViewTime {
+        let isMonotoneRise = views.count >= 3
+            && views[0].distance > views[1].distance
+            && views[1].distance > views[views.count - 1].distance
+        let reserveTime = isMonotoneRise ? 0.55 : Self.lastViewTime
+        if let left, left <= reserveTime {
             skipped += last - step
             step = last
             since = now
@@ -167,7 +171,7 @@ extension TripFlight {
     static let preloadMostViews = 10
     /// In the new film (`FilmEdition.journey`), the rise to the overview steps more finely through every integer raster
     /// zoom level (`log2(1.8) ≈ 0.85` octaves) and visits up to 12 views monotonically from the overview down to `0`.
-    static let risePreloadStep = 1.8
+    static let risePreloadStep = 1.9
     static let risePreloadMostViews = 12
 
     /// The views the hidden map visits before `flight` shows (`FilmPreload`), in that order: its start, its end, then

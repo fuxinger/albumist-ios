@@ -33,7 +33,7 @@ extension TripFlight {
     /// The combined film's high point (film review 4.12.2026: „0,8 s Ruhe, langsameres Aufblühen, 5 s Foto“; a second
     /// more that nobody sees only makes it longer).
     static let combinedHighCalm = 0.8
-    static let combinedHighSeconds = 5.0
+    static let combinedHighSeconds = 5.6
     /// With the largest text each landing's caption stands this much longer (film review 4.12.2026: „der Bildtext steht
     /// bei Bedienungshilfen-Größen länger“).
     static let longerCaption = 1.0

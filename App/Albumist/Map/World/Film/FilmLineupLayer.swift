@@ -14,6 +14,7 @@ final class FilmLineup {
     private(set) var editorialPrints: [FilmEditorialPrintSlot] = []
     private(set) var editorialOpacities: [Int: Double] = [:]
     private(set) var finalPhoto = 0.0
+    @ObservationIgnored var liveTitlesTop: Double?
     @ObservationIgnored private var from: [Int: FilmStand] = [:]
 
     func update(_ frame: FilmFrame, flight: TripFlight, map: FilmMap, time: Double? = nil) {
@@ -23,10 +24,13 @@ final class FilmLineup {
             if !photos.isEmpty { photos = [:] }
             if !opacities.isEmpty { opacities = [:] }
 
+            let resolvedSlots = liveTitlesTop.map {
+                FilmEditorialFinale.layoutPrints(selectedStops: editorial.selectedStops, lens: flight.lens, titlesTop: $0)
+            } ?? editorial.prints
             var activePrints: [FilmEditorialPrintSlot] = []
             var strengths: [Int: Double] = [:]
             let filmTime = time ?? flight.duration
-            for slot in editorial.prints {
+            for slot in resolvedSlots {
                 let alpha = editorial.printOpacity(slot: slot.order, at: filmTime, lineupStart: flight.lineupStart)
                 guard alpha > 0.001 else { continue }
                 activePrints.append(slot)

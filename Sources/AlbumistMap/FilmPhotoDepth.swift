@@ -110,11 +110,13 @@ extension TripFlight {
             return FilmHighlightBeat(beatIndex: 0, previousIndex: nil, mix: 1.0,
                                      beatScale: photo.scale, parallax: photoParallax(at: t, photo: photo))
         }
-        let cuts: [Double] = count == 3 ? [0.0, 0.27, 0.52, 1.0] : [0.0, 0.42, 1.0]
+        let cuts: [Double] = count == 3 ? [0.0, 0.29, 0.56, 1.0] : [0.0, 0.42, 1.0]
+        let lastAmp = count == 2 ? 0.48 : 0.72
+        let lastScale = count == 1 ? photo.scale : 1.034
         if t >= holdEnd {
             let p = FilmParallaxSample.evaluate(progress: 1.0, growth: photo.growth, isHighlight: true,
-                                                lateralSign: baseSign, calm: false).scaled(0.72)
-            return FilmHighlightBeat(beatIndex: count - 1, previousIndex: nil, mix: 1.0, beatScale: 1.036, parallax: p)
+                                                lateralSign: baseSign, calm: false).scaled(lastAmp)
+            return FilmHighlightBeat(beatIndex: count - 1, previousIndex: nil, mix: 1.0, beatScale: lastScale, parallax: p)
         }
 
         let holdSpan = holdEnd - holdStart
@@ -136,24 +138,34 @@ extension TripFlight {
         let amp = beat == 1 ? 0.48 : 0.72
         let parallax = FilmParallaxSample.evaluate(progress: localU, growth: photo.growth, isHighlight: true,
                                                    lateralSign: baseSign, calm: false).scaled(amp)
-        return FilmHighlightBeat(beatIndex: beat, previousIndex: previous, mix: mix, beatScale: scale, parallax: parallax)
+        let prevAmp = beat == 2 ? 0.48 : 0.72
+        let prevEndScale = beat == 1 ? max(photo.scale, 1.030) : 1.034
+        let prevParallax = FilmParallaxSample.evaluate(progress: 1.0, growth: photo.growth, isHighlight: true,
+                                                       lateralSign: baseSign, calm: false).scaled(prevAmp)
+        return FilmHighlightBeat(beatIndex: beat, previousIndex: previous, mix: mix, beatScale: scale,
+                                 parallax: parallax, previousScale: prevEndScale, previousParallax: prevParallax)
     }
 }
 
-/// Active state of a multi-photo editorial beat-cut montage at the trip's highlight stop (`Sprint D`).
+/// Active state of a multi-photo editorial beat-cut montage at the trip's highlight stop (`Sprint D`, `v6.3`).
 public struct FilmHighlightBeat: Hashable, Sendable {
     public var beatIndex: Int
     public var previousIndex: Int?
     public var mix: Double
     public var beatScale: Double
     public var parallax: FilmParallaxSample
+    public var previousScale: Double
+    public var previousParallax: FilmParallaxSample
 
-    public init(beatIndex: Int, previousIndex: Int?, mix: Double, beatScale: Double, parallax: FilmParallaxSample) {
+    public init(beatIndex: Int, previousIndex: Int?, mix: Double, beatScale: Double, parallax: FilmParallaxSample,
+                previousScale: Double = 1.034, previousParallax: FilmParallaxSample = .zero) {
         self.beatIndex = max(beatIndex, 0)
         self.previousIndex = previousIndex
         self.mix = min(max(mix, 0), 1)
         self.beatScale = max(beatScale, 1.0)
         self.parallax = parallax
+        self.previousScale = max(previousScale, 1.0)
+        self.previousParallax = previousParallax
     }
 }
 
@@ -281,7 +293,7 @@ public enum FilmDepthSynthesizer {
                 dilated[y * width + x] = peak
             }
         }
-        return normalizeFloatMap(dilated, width: width, height: height)
+        return smoothAndQuantize(dilated, width: width, height: height)
     }
 
     private static func smoothAndQuantize(_ grid: [Float], width: Int, height: Int) -> [UInt8] {

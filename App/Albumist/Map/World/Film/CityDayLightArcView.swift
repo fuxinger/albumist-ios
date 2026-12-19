@@ -156,8 +156,7 @@ struct CityDayPageArcHeader: View {
 
             func point(share: Double, heightShare: Double? = nil) -> CGPoint {
                 let u = min(max(share, 0), 1)
-                let parabola = 4 * u * (1 - u)
-                let lift = heightShare.map { 0.55 * parabola + 0.45 * $0 } ?? parabola
+                let lift = summary.astronomicalHeight(at: u)
                 return CGPoint(x: padX + CGFloat(u) * spanW, y: baseY - CGFloat(lift) * archH)
             }
 

@@ -29,8 +29,8 @@ public struct FilmEditorialFinale: Hashable, Sendable {
     public static let margin = 18.0
     public static let aboveTitles = 18.0
     public static let minStemSeparation = 62.0
-    public static let maxMapStems = 4
-    public static let actTwoDelay = 0.28
+    public static let maxMapStems = 0
+    public static let actTwoDelay = 0.55
     public static let stagger = 0.14
     public static let fadeSeconds = 0.55
     public static let twilightMax = 0.36

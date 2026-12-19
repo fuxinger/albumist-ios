@@ -109,7 +109,7 @@ private struct FilmOpeningName: View {
                 .foregroundStyle(ink)
                 .lineLimit(2)
                 .minimumScaleFactor(0.5)
-                .shadow(color: FilmStyle.hot.opacity(0.9 * glow), radius: CGFloat(18 * glow))
+                .shadow(color: FilmStyle.warm.opacity(0.65 * glow), radius: CGFloat(10 * glow))
             if let photos {
                 Text(verbatim: FilmTexts.photos(photos))
                     .font(.title3.weight(.semibold))
@@ -117,7 +117,6 @@ private struct FilmOpeningName: View {
                     .foregroundStyle(ink.opacity(increased ? 1 : 0.8))
             }
         }
-        .scaleEffect(CGFloat(1 - 0.12 * glow))
     }
 }
 
@@ -186,7 +185,7 @@ private struct FilmPaperLine: View {
                 // The name flashing into light where it stands, its ring opening; the map's light under the paper comes
                 // through as the paper goes.
                 if let flash = frame.flash, let flashAt {
-                    let at = CGPoint(x: flashAt.x - origin.x, y: flashAt.y - origin.y)
+                    let at = flashAt
                     if let opened = flash.burst {
                         var ring = context
                         ring.opacity = 0.9 * (1 - opened)
@@ -286,7 +285,7 @@ private struct FilmPlacesCount: View {
                 .opacity(increased ? 1 : 0.75)
                 .contentTransition(.numericText(value: Double(count)))
         }
-        .animation(.snappy(duration: 0.25), value: count)
+        .animation(.easeOut(duration: 0.25), value: count)
         .foregroundStyle(ink)
     }
 }

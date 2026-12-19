@@ -211,6 +211,8 @@ struct FilmPlanner {
         let journeyLanding = edition == .journey && combined && !passes.keys.contains(index)
         let orbitSign = (arriving.turn?.degrees ?? 1) >= 0 ? 1.0 : -1.0
         let orbitSpan = max(visit.dark - arrival, 0.9)
+        let rawGain = high ? Film.highlightPitchGain : (journeyLanding ? Film.regularJourneyPitchGain : 0)
+        let alreadyLifted = high ? 0 : max(landed.pitch - Film.landingPitch, 0)
         plan.shots.append(TimedShot(start: arrival, shot: .drift(Drift(
             start: arrival, target: stop.coordinate, height: stop.height,
             distance: arriving.spot(at: arrival).width / FilmLens.extentPerDistance,
@@ -218,7 +220,7 @@ struct FilmPlanner {
             rate: Film.landingRate(arriving), turn: arriving.turn,
             orbitDegrees: high ? orbitSign * Film.highlightOrbitDegrees : (journeyLanding ? orbitSign * Film.regularJourneyOrbitDegrees : 0),
             orbitSeconds: orbitSpan,
-            pitchGain: high ? Film.highlightPitchGain : (journeyLanding ? Film.regularJourneyPitchGain : 0)
+            pitchGain: max(rawGain - alreadyLifted, 0)
         ))))
         if index + 1 < stops.count, jumpingLegs.contains(index) { return jumpNext(after: index, visit: visit) }
         if index + 1 < stops.count, let pass = passes[index + 1] { return passNext(pass, after: index, visit: visit) }
@@ -233,7 +235,8 @@ struct FilmPlanner {
         let pair = pairs[index]
         let high = index == highlight
         let times = bloom.times
-        func bloomTime(_ time: Double) -> Double { high ? highCalm + time * Film.highlightSlower : time }
+        let calmLead = high ? highCalm : (edition == .journey && combined ? 0.32 : 0.0)
+        func bloomTime(_ time: Double) -> Double { calmLead + (high ? time * Film.highlightSlower : time) }
         let open = bloomTime(times.open), standing = bloomTime(times.standing)
         let growing = arrival + bloomTime(times.growing), full = arrival + bloomTime(times.full)
         let filling = index == wholeFirst && pair == nil ? (full + Film.wholeStands)...(full + Film.wholeStands + Film.wholePush) : nil
@@ -279,12 +282,12 @@ struct FilmPlanner {
         }
         var flight = FilmFlight(role: .leg, path: path, pace: Film.landingPace(path, seconds: time(path)), start: start,
                                 duration: time(path), fromHeight: stop.height, toHeight: target.height, heading: heading,
-                                pitch: cruise == nil ? arcPitch : lowPitch)
+                                pitch: cruise == nil ? arcPitch : lowPitch, smoothShortHorizon: true)
         follow(&flight, track: track, seconds: time) { Film.landingPace($0, seconds: $1) }
+        if heading == nil { turning(&flight, at: index + 1) } else { lastTurn = nil }
         if cruise != nil || flight.arc != nil || hasHighlight {
             keepLimits(&flight) { Film.landingPace($0, seconds: $1) }
         }
-        if heading == nil { turning(&flight, at: index + 1) } else { lastTurn = nil }
         plan.lines.append(Film.legGrowth(flight))
         return flight
     }

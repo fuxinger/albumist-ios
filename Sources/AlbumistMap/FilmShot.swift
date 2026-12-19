@@ -73,6 +73,7 @@ struct FilmFlight: Sendable {
     var startBearing: Double?
     var endBearing: Double?
     var arc: FilmRideArc?
+    var smoothShortHorizon = false
 
     var end: Double { start + duration }
 
@@ -106,15 +107,18 @@ struct FilmFlight: Sendable {
     func camera(for spot: FlightPath.Spot, at t: Double) -> FilmCamera {
         let distance = spot.width / FilmLens.extentPerDistance
         let height = fromHeight + (toHeight - fromHeight) * spot.along
-        var p = pitch.pitch(at: distance)
-        if role == .leg, distance < 2_520.0 {
-            let arch = sin(timeShare(t) * .pi)
-            let cap = max(FilmLens.maximumPitch(at: distance) - 1.2, p)
-            let lowFactor = FlightPace.smoothstep((2_520.0 - distance) / 620.0)
-            p = min(p + 10.0 * arch * arch * lowFactor, cap)
+        let maxPitch = FilmLens.maximumPitch(at: distance)
+        var p = min(pitch.pitch(at: distance), maxPitch)
+        if smoothShortHorizon, role == .leg, distance < 2_520.0, p < 41.5 {
+            let apexDistance = path.at(0.5).width / FilmLens.extentPerDistance
+            if apexDistance < 2_520.0 {
+                let rise = FlightPace.smoothstep(timeShare(t) / 0.68)
+                let lowFactor = FlightPace.smoothstep((2_520.0 - distance) / 620.0)
+                p = min(p + (41.5 - p) * rise * lowFactor, max(maxPitch - 1.2, p))
+            }
         }
-        return TripFlight.camera(looking: spot.center, height: height, distance: distance, pitch: p,
-                                 heading: heading(at: t))
+        return TripFlight.camera(looking: spot.center, height: height, distance: distance,
+                                 pitch: min(p, maxPitch), heading: heading(at: t))
     }
 }
 
@@ -139,10 +143,12 @@ struct Drift: Sendable {
         let currentDistance = distance * exp(-closer)
         let progress = orbitSeconds > 0 ? FlightPace.smoothstep(elapsed / orbitSeconds) : 0
         let orbit = orbitDegrees * progress
-        let maxAllowed = max(FilmLens.maximumPitch(at: currentDistance) - 1.0, pitch)
-        let effectiveGain = min(pitchGain, max(maxAllowed - pitch, 0))
+        let ceiling = FilmLens.maximumPitch(at: currentDistance)
+        let clampedBase = min(pitch, ceiling)
+        let maxAllowed = max(ceiling - 1.0, clampedBase)
+        let effectiveGain = min(pitchGain, max(maxAllowed - clampedBase, 0))
         return TripFlight.camera(looking: target, height: height, distance: currentDistance,
-                                 pitch: pitch + effectiveGain * progress,
+                                 pitch: min(clampedBase + effectiveGain * progress, ceiling),
                                  heading: heading + (turn?.angle(at: t) ?? 0) + orbit)
     }
 }

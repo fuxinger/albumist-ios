@@ -14,13 +14,14 @@ public struct FilmPostcard: Hashable, Sendable {
     public static let margin = 16.0
 
     public static func place(origin: (x: Double, y: Double), left: Bool, screen: (width: Double, height: Double), words: Double,
-                             top: Double) -> PhotoPair.Rect {
+                             top: Double, bottomClearance: Double = 0) -> PhotoPair.Rect {
         let width = screen.width, height = screen.height
         let w = width * widthShare, h = w / aspect
         let reach = w * overPlace
         let x = min(max(left ? origin.x + reach - w : origin.x - reach, margin), max(width - margin - w, margin))
+        let maxY = max(height - max(margin, bottomClearance) - words - h, top)
         let above = origin.y - gap - words - h
-        let y = above >= top ? above : min(origin.y + gap, height - margin - words - h)
+        let y = above >= top ? min(above, maxY) : min(origin.y + gap, maxY)
         return PhotoPair.Rect(x: x, y: y, width: w, height: h)
     }
 }
@@ -146,9 +147,10 @@ extension FilmPlanner {
         passOnward = onward
         plan.shots.append(TimedShot(start: visit.dark, shot: .still(into.camera(at: into.start))))
         let half = Film.preloadMostViews / 2
-        plan.preloads.append(FilmPreload(start: visit.dark, reveal: visit.fall,
-                                         views: Film.preloadViews(onward, most: half, edition: edition)
-                                             + Film.preloadViews(into, most: half, edition: edition)))
+        let intoViews = Film.preloadViews(into, most: half, edition: edition)
+        let onwardViews = Film.preloadViews(onward, most: half, edition: edition)
+        let orderedViews = Array(intoViews.dropLast()) + onwardViews + intoViews.suffix(1)
+        plan.preloads.append(FilmPreload(start: visit.dark, reveal: visit.fall, views: orderedViews))
         plan.shots.append(TimedShot(start: visit.shrink, shot: .flight(into)))
         return into
     }

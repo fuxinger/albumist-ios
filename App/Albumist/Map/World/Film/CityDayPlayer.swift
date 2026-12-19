@@ -29,6 +29,7 @@ final class CityDayPlayer {
     @ObservationIgnored private var mapDrawn = false
     @ObservationIgnored private var loadFailures = 0
     @ObservationIgnored private var recorded = false
+    @ObservationIgnored private var announcedScene = -1
     @ObservationIgnored private var calmActive: Bool
     @ObservationIgnored var onFrame: (@MainActor (Double) -> Void)?
     #if DEBUG
@@ -138,6 +139,7 @@ final class CityDayPlayer {
         let step = min(gap ?? 0, FilmTimeline.longestStep)
         time = min(time + step, film.length)
         let frame = film.frame(at: time)
+        announceMomentIfNeeded(film: film, frame: frame)
         measurement.frame(at: screen, part: film.part(at: time), period: link.targetTimestamp - link.timestamp)
         measurement.map(at: screen, seen: frame.map > 0.01 && frame.page < 0.99, loading: mapLoading, drawing: !mapDrawn)
         #if DEBUG
@@ -179,7 +181,7 @@ final class CityDayPlayer {
             for index in indices {
                 guard !Task.isCancelled else { return }
                 guard let image = given[index] else { continue }
-                let blurred = await Self.makeSoft(image)
+                let blurred = await FilmImagePipeline.shared.cityDaySoft(image)
                 guard !Task.isCancelled, let self else { return }
                 if let blurred { self.soft[index] = blurred }
             }
@@ -187,33 +189,23 @@ final class CityDayPlayer {
             for index in indices {
                 guard !Task.isCancelled else { return }
                 guard let image = given[index] else { continue }
-                let map = await Self.makeDepth(image)
+                let map = await FilmImagePipeline.shared.cityDayDepth(image)
                 guard !Task.isCancelled, let self, let map else { continue }
                 self.depth[index] = map
             }
         }
     }
 
-    nonisolated private static func makeSoft(_ image: UIImage) async -> UIImage? {
-        FilmPictureCut.soft(image)
-    }
-
-    nonisolated private static func makeDepth(_ image: UIImage) async -> FilmDepthMap? {
-        let longest: CGFloat = 384
-        let scale = min(longest / max(image.size.width, image.size.height, 1), 1)
-        let small = CGSize(width: max(1, (image.size.width * scale).rounded()),
-                           height: max(1, (image.size.height * scale).rounded()))
-        let format = UIGraphicsImageRendererFormat.default()
-        format.scale = 1
-        format.opaque = true
-        format.preferredRange = .standard
-        let upright = UIGraphicsImageRenderer(size: small, format: format).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: small))
+    private func announceMomentIfNeeded(film: CityDayFilm, frame: CityDayFilm.Frame) {
+        guard UIAccessibility.isVoiceOverRunning,
+              let idx = film.scenes.firstIndex(where: { time >= $0.start && time < $0.end }),
+              idx != announcedScene else { return }
+        guard case .moments(_, let part) = film.scenes[idx].scene else { return }
+        announcedScene = idx
+        let parts = [part.map { CityDayTexts.word($0) }, frame.light.activeClock.map { CityDayTexts.clock($0) }].compactMap { $0 }
+        if !parts.isEmpty {
+            UIAccessibility.post(notification: .announcement, argument: parts.joined(separator: ", "))
         }
-        guard let cg = upright.cgImage else { return nil }
-        let scene = FilmDepthExtractor.analyzeScene(cg)
-        let extracted = await FilmDepthExtractor.extract(uprightCG: cg, assetID: nil, scene: scene)
-        return extracted.withPrebuiltTextures(for: image)
     }
 
     #if DEBUG

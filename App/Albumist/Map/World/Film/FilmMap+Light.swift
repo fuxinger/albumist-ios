@@ -108,7 +108,7 @@ extension FilmMap {
         let strength = 0.82 * min(tip / 0.06, 1) * min((1 - tip) / 0.04, 1)
         guard strength > 0.01 else { return nil }
         return FilmLightRun(bright: [], faint: [], head: head, light: strength,
-                            size: 1.12 + 0.08 * sin(time * 5.5), isCometWake: true)
+                            size: 1.10, isCometWake: true)
     }
 
     private func addLeg(_ index: Int, of frame: FilmFrame, camera: FilmCamera, now: Double, to legs: inout FilmLightLegs) {
@@ -180,7 +180,8 @@ extension FilmMap {
 
     private func lineTint(time: Double) -> UIColor? {
         guard tonesLine, let tone = flight.lineTone(at: time) else { return nil }
-        return Self.mixed(tint(ofStop: tone.from), tint(ofStop: tone.to), share: tone.share)
+        let a = tint(ofStop: tone.from), b = tint(ofStop: tone.to)
+        return isLight ? Self.mixed(a, b, share: tone.share) : Self.mixedRGB(a, b, share: tone.share)
     }
 
     private func tint(ofStop stop: Int) -> UIColor {
@@ -189,8 +190,17 @@ extension FilmMap {
         if isLight {
             return UIColor(hue: hue, saturation: 0.7, brightness: 0.85, alpha: 1)
         }
-        let raw = UIColor(hue: hue, saturation: 0.74, brightness: 1.0, alpha: 1)
-        return Self.mixed(raw, FilmStyle.warmLine, share: 0.40)
+        let raw = UIColor(hue: hue, saturation: 0.46, brightness: 1.0, alpha: 1)
+        return Self.mixedRGB(FilmStyle.warmLine, raw, share: 0.26)
+    }
+
+    private static func mixedRGB(_ a: UIColor, _ b: UIColor, share: Double) -> UIColor {
+        let t = CGFloat(min(max(share, 0), 1))
+        var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+        var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+        guard a.getRed(&r1, green: &g1, blue: &b1, alpha: &a1),
+              b.getRed(&r2, green: &g2, blue: &b2, alpha: &a2) else { return t < 0.5 ? a : b }
+        return UIColor(red: r1 + (r2 - r1) * t, green: g1 + (g2 - g1) * t, blue: b1 + (b2 - b1) * t, alpha: 1)
     }
 
     private static func mixed(_ a: UIColor, _ b: UIColor, share: Double) -> UIColor {

@@ -298,8 +298,8 @@ extension CityDayFilm {
                 let each = (timed.end - timed.start) / Double(photos.count)
                 for (number, photo) in photos.enumerated() {
                     let start = timed.start + Double(number) * each, end = start + each
-                    let comes = number == 0 ? fadeIn : Self.ramp(t, from: start - half, seconds: change)
-                    let goes = number == photos.count - 1 ? fadeOut : 1 - Self.ramp(t, from: end - half, seconds: change)
+                    let comes = number == 0 ? fadeIn : Self.eased(Self.ramp(t, from: start - half, seconds: change))
+                    let goes: Double = number == photos.count - 1 ? fadeOut : (t < end + half ? 1.0 : 0.0)
                     let rise = calm ? 0 : Self.risesBy * (1 - Self.eased(Self.ramp(t, from: start - half, seconds: change + 0.3)))
                     if comes * goes > 0 { frame.photos.append(FramePhoto(photo: photo, opacity: comes * goes, rise: rise)) }
                 }

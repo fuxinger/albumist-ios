@@ -133,11 +133,12 @@ private struct CityDayStage: View {
                             y: -0.18 * abs(rawShift) * FilmParallaxSample.cityDayFactor,
                             envelope: layer.opacity
                         )
+                    let hasDepth = !film.calm && depths[layer.photo] != nil
                     CityDayPhoto(image: images[layer.photo], soft: soft[layer.photo],
                                  depth: film.calm ? nil : depths[layer.photo],
                                  solar: frame.light.solar, parallax: sample)
                         .opacity(layer.opacity)
-                        .offset(y: layer.rise * proxy.size.height)
+                        .offset(y: (hasDepth ? 0 : layer.rise) * proxy.size.height)
                 }
                 CityDayLightArcDial(summary: film.lightArc.summary, moment: frame.light, topInset: insets.top)
                 CityDayWords(town: town, date: CityDayTexts.date(film), frame: frame, below: insets.bottom)

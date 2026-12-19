@@ -15,12 +15,15 @@ struct FilmPostcardLayer: View {
     var body: some View {
         GeometryReader { proxy in
             if let card = player.postcard, let origin = player.postcardOrigin, card.growth > 0 {
+                let safeBottom = max(proxy.safeAreaInsets.bottom, player.map.view.safeAreaInsets.bottom)
+                let bottomClear = Double(safeBottom + FilmAtmosphereView.attributionClearance + 8)
                 let target = FilmPostcard.place(
                     origin: (x: Double(origin.x), y: Double(origin.y)),
                     left: card.left,
                     screen: (width: Double(proxy.size.width), height: Double(proxy.size.height)),
                     words: 0,
-                    top: Self.top
+                    top: Self.top,
+                    bottomClearance: bottomClear
                 )
                 let side = Double(FilmPictures.roundSide), grown = card.growth
                 let rect = CGRect(

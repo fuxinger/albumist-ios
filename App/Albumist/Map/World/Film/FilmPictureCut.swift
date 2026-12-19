@@ -58,6 +58,22 @@ actor FilmImagePipeline {
         guard !Task.isCancelled else { return nil }
         return FilmPictureCut.whole(image, longest: longest)
     }
+
+    func cityDaySoft(_ image: UIImage) async -> UIImage? {
+        guard !Task.isCancelled else { return nil }
+        await acquire()
+        defer { release() }
+        guard !Task.isCancelled else { return nil }
+        return FilmPictureCut.soft(image)
+    }
+
+    func cityDayDepth(_ image: UIImage, assetID: AssetID? = nil) async -> FilmDepthMap? {
+        guard !Task.isCancelled else { return nil }
+        await acquire()
+        defer { release() }
+        guard !Task.isCancelled else { return nil }
+        return await FilmPictureCut.cityDayDepth(image, assetID: assetID)
+    }
 }
 
 enum FilmPictureCut {
@@ -191,9 +207,12 @@ enum FilmPictureCut {
                              width: crop.width / size.width, height: crop.height / size.height)
         let softImage = soft(large)
         let readHue = tone ? hue(large) : nil
-        let preparedLarge = large.preparingForDisplay() ?? large
-        let depthLarge = fullDepth?.cropped(to: cutRect, focus: inCut).withPrebuiltTextures(for: preparedLarge)
-        let depthWhole = (presentation == .editorialPrint ? all : nil).flatMap { fullDepth?.withPrebuiltTextures(for: $0) }
+        let usesLargeMetal = wantsDepth && presentation == .fullBleed
+        let usesWholeMetal = wantsDepth && presentation == .editorialPrint
+        let preparedLarge = (usesLargeMetal || usesWholeMetal) ? large : (large.preparingForDisplay() ?? large)
+        let croppedDepth = fullDepth?.cropped(to: cutRect, focus: inCut)
+        let depthLarge = usesLargeMetal ? croppedDepth?.withPrebuiltTextures(for: large) : croppedDepth
+        let depthWhole = (usesWholeMetal ? all : nil).flatMap { fullDepth?.withPrebuiltTextures(for: $0) }
         if checkCancellation, Task.isCancelled { return nil }
 
         return Cut(
@@ -209,6 +228,15 @@ enum FilmPictureCut {
             depthLarge: depthLarge,
             depthWhole: depthWhole
         )
+    }
+
+    nonisolated static func cityDayDepth(_ image: UIImage, assetID: AssetID? = nil) async -> FilmDepthMap? {
+        let format = standardFormat()
+        let upright = uprightPreview(of: image, format: format)
+        guard let cg = upright.cgImage else { return nil }
+        let scene = FilmDepthExtractor.analyzeScene(cg)
+        let extracted = await FilmDepthExtractor.extract(uprightCG: cg, assetID: assetID, scene: scene)
+        return extracted.withPrebuiltTextures(for: image)
     }
 
     private nonisolated static func uprightPreview(of image: UIImage, format: UIGraphicsImageRendererFormat) -> UIImage {

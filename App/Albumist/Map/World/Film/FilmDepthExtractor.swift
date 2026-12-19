@@ -319,8 +319,12 @@ enum FilmDepthExtractor {
             for x in 0..<dstW {
                 let u = Double(x) / Double(max(dstW - 1, 1))
                 let (su, sv): (Double, Double) = switch orientation {
+                case 2: (1 - u, v)
                 case 3: (1 - u, 1 - v)
+                case 4: (u, 1 - v)
+                case 5: (v, u)
                 case 6: (v, 1 - u)
+                case 7: (1 - v, 1 - u)
                 case 8: (1 - v, u)
                 default: (u, v)
                 }

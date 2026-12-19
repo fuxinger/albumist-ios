@@ -93,7 +93,6 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
             blit.generateMipmaps(for: texture)
             blit.endEncoding()
             cmd.commit()
-            cmd.waitUntilCompleted()
         }
         return texture
     }
@@ -193,7 +192,9 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
             for (int k = 0; k < 4; ++k) {
                 float2 tUV = clamp(finalUV + offs[k], float2(0.001), float2(0.999));
                 float tapD = depthTex.sample(depthSamp, tUV).r;
-                float w = 0.08 + 0.92 * (1.0 - smoothstep(0.04, 0.14, tapD - max(hitH, focusD)));
+                float samePlane = 1.0 - smoothstep(0.035, 0.12, abs(tapD - hitH));
+                float frontSpread = step(hitH + 0.035, tapD) * smoothstep(0.12, 0.26, abs(tapD - focusD)) * 0.35;
+                float w = max(samePlane, frontSpread);
                 acc += colorTex.sample(colorSamp, tUV, gradient2d(ddx, ddy)).rgb * w;
                 wSum += w;
             }
@@ -202,7 +203,7 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
             col = colorTex.sample(colorSamp, finalUV, gradient2d(ddx, ddy));
         }
         float luma = dot(col.rgb, float3(0.2126, 0.7152, 0.0722));
-        float liftBell = smoothstep(0.015, 0.18, luma) * (1.0 - 0.55 * luma);
+        float liftBell = smoothstep(0.015, 0.18, luma) * (1.0 - smoothstep(0.65, 0.96, luma));
         float3 rgb = col.rgb + float3(1.0, 0.89, 0.74) * (u.optics.z * liftBell);
         float ign = (fract(52.9829189 * fract(dot(in.position.xy, float2(0.06711056, 0.00583715)))) - 0.5) * smoothstep(0.004, 0.03, luma);
         return float4(saturate(rgb + ign * u.optics.w), col.a);
@@ -367,25 +368,3 @@ final class FilmDepthPhotoUIView: UIView {
     }
 }
 
-struct FilmDepthPhotoRepresentable: UIViewRepresentable {
-    let image: UIImage
-    let depth: FilmDepthMap
-    let targetPoints: CGSize
-    let viewSize: CGSize
-    let scale: Double
-    let anchor: UnitPoint
-    let parallax: FilmParallaxSample
-    var bloom: Double = 1.0
-
-    func makeUIView(context: Context) -> FilmDepthPhotoUIView {
-        let view = FilmDepthPhotoUIView(frame: CGRect(origin: .zero, size: viewSize))
-        view.configure(image: image, depth: depth, targetPoints: targetPoints, viewSize: viewSize,
-                       scale: scale, anchor: anchor, parallax: parallax, bloom: bloom)
-        return view
-    }
-
-    func updateUIView(_ view: FilmDepthPhotoUIView, context: Context) {
-        view.configure(image: image, depth: depth, targetPoints: targetPoints, viewSize: viewSize,
-                       scale: scale, anchor: anchor, parallax: parallax, bloom: bloom)
-    }
-}

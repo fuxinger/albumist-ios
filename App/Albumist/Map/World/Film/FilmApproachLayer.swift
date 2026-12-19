@@ -21,6 +21,8 @@ struct FilmApproachLayer: View {
                 let room = proxy.size.width - 2 * Theme.Spacing.xl
                 let wide = min(Self.width(words, size: size) + 2 * Theme.Spacing.m + 4, room)
                 let x = min(max(point.x, Theme.Spacing.xl + wide / 2), proxy.size.width - Theme.Spacing.xl - wide / 2)
+                let bottomY = min(max(point.y - Self.above, FilmStyle.controlsClearance + 34), max(proxy.size.height - 96, 120))
+                let bloomCutoff = max(1.0 - (player.motion.photo?.growth ?? 0) * 12.0, 0)
                 let baseColor = light ? FilmStyle.paper : Color.black
                 Text(verbatim: words)
                     .font(FilmStyle.editorialFont(size: size, weight: .semibold))
@@ -38,8 +40,8 @@ struct FilmApproachLayer: View {
                             .blur(radius: 12)
                     }
                     .frame(width: wide, height: Self.box, alignment: .bottom)
-                    .position(x: x, y: point.y - Self.above - Self.box / 2)
-                    .opacity(name.opacity)
+                    .position(x: x, y: bottomY - Self.box / 2)
+                    .opacity(name.opacity * bloomCutoff)
             }
         }
         .allowsHitTesting(false)

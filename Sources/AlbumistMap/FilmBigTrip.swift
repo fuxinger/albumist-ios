@@ -61,11 +61,21 @@ extension FilmLight {
 struct FilmWayLook {
     private let projection: AzimuthalEquidistantProjection
     private let points: [AzimuthalEquidistantProjection.Projected]
+    private let cumulative: [Double]
+    private let totalLength: Double
 
     init(_ leg: FilmRoute.Leg) {
         let projection = AzimuthalEquidistantProjection(center: leg.from)
         self.projection = projection
-        points = leg.points.map { projection.project($0) }
+        let projected = leg.points.map { projection.project($0) }
+        points = projected
+        var sums = [0.0]
+        sums.reserveCapacity(projected.count)
+        for i in projected.indices.dropLast() {
+            sums.append(sums[i] + hypot(projected[i + 1].x - projected[i].x, projected[i + 1].y - projected[i].y))
+        }
+        cumulative = sums
+        totalLength = sums.last ?? 0
     }
 
     func stretches(near center: GeoCoordinate, within reach: Double) -> [(share: Double, off: Double)] {
@@ -79,7 +89,10 @@ struct FilmWayLook {
             let k = length2 > 0 ? min(max(((here.x - a.x) * dx + (here.y - a.y) * dy) / length2, 0), 1) : 0
             let off = hypot(a.x + dx * k - here.x, a.y + dy * k - here.y)
             if off <= reach {
-                let share = (Double(index) + k) / Double(points.count - 1)
+                let segLen = length2.squareRoot()
+                let share = totalLength > 1e-6
+                    ? (cumulative[index] + k * segLen) / totalLength
+                    : (Double(index) + k) / Double(points.count - 1)
                 if off < nearest?.off ?? .infinity { nearest = (share: share, off: off) }
             } else if let stretch = nearest {
                 found.append(stretch)

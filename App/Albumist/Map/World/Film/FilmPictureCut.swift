@@ -161,7 +161,8 @@ enum FilmPictureCut {
         }
         if checkCancellation, Task.isCancelled { return nil }
 
-        let factor = min(screen.width / crop.width, screen.height / crop.height, image.scale)
+        let maxLargeCap = 2_048.0 / max(crop.width, crop.height, 1)
+        let factor = min(min(screen.width / crop.width, screen.height / crop.height), min(maxLargeCap, image.scale))
         let target = CGSize(width: max(1, (crop.width * factor).rounded()), height: max(1, (crop.height * factor).rounded()))
         let large = UIGraphicsImageRenderer(size: target, format: format).image { _ in
             image.draw(in: CGRect(x: -crop.minX * factor, y: -crop.minY * factor, width: size.width * factor, height: size.height * factor))

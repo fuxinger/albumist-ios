@@ -87,7 +87,7 @@ struct FilmPhotoLayer: View {
                 let prev = player.pictures.montageBeat(prevIdx, for: photo.stop)
                 FilmPhotoContent(image: prev.image, depth: isJourney ? prev.depth : nil, targetSize: screen,
                                  size: rect.size, scale: 1.036, scrim: 0, anchor: prev.focus,
-                                 parallax: activeParallax.scaled(-0.6), bloom: photo.growth)
+                                 parallax: activeParallax.scaled(0.65), bloom: photo.growth)
             }
             FilmPhotoContent(image: active.image, depth: isJourney ? active.depth : nil, targetSize: screen,
                              size: rect.size, scale: activeScale, scrim: 0,
@@ -101,8 +101,6 @@ struct FilmPhotoLayer: View {
         .position(x: rect.midX, y: rect.midY)
     }
 
-    /// Uncut warm-bordered editorial print over the photo's soft colour wash (`Sprint C`), automatically chosen for
-    /// panoramas and wide group photos whose faces would otherwise be clipped by a portrait crop.
     private func editorialPrint(_ photo: FilmPhoto, whole: UIImage, screen: CGSize) -> some View {
         let middle = (x: Double(screen.width) / 2, y: Double(screen.height) / 2)
         let origin = player.motion.photoOrigin.map { (x: Double($0.x), y: Double($0.y)) } ?? middle

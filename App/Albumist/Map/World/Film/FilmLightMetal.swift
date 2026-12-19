@@ -13,9 +13,11 @@ struct FilmLightVertex: Sendable {
     var params: SIMD4<Float>
 }
 
-/// 16-byte-aligned uniform block (`9 × SIMD4<Float>` = 144 bytes) shared identically with MSL `Uniforms`.
+/// 16-byte-aligned uniform block (`10 × SIMD4<Float>` = 160 bytes) shared identically with MSL `Uniforms`.
 struct FilmLightUniforms: Sendable {
     var viewportAndCounts = SIMD4<Float>(1, 1, 0, 0)
+    /// x: currentEDRHeadroom (>= 1.0), y: cometTailPoints, z: cometBoost (`0 ... 1`), w: unused.
+    var edrAndComet = SIMD4<Float>(1, 0, 0, 0)
     var hole0 = SIMD4<Float>.zero
     var hole1 = SIMD4<Float>.zero
     var hole2 = SIMD4<Float>.zero
@@ -90,6 +92,7 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
 
     struct Uniforms {
         float4 viewportAndCounts;
+        float4 edrAndComet;
         float4 hole0;
         float4 hole1;
         float4 hole2;
@@ -122,6 +125,15 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
         return smoothstep(0.95, 1.08, length(q));
     }
 
+    inline float3 preserveHueEDR(float3 rgb, float headroom) {
+        float knee = 0.82;
+        float peak = max(rgb.r, max(rgb.g, rgb.b));
+        if (peak <= knee) { return rgb; }
+        float avail = max(headroom - knee, 1e-4);
+        float excess = peak - knee;
+        return rgb * ((knee + avail * (excess / (excess + avail))) / peak);
+    }
+
     vertex VertexOut filmLightVertex(uint vid [[vertex_id]],
                                      constant VertexIn *vertices [[buffer(0)]],
                                      constant Uniforms &uniforms [[buffer(1)]]) {
@@ -147,18 +159,23 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
 
         if (kind == 0 || kind == 1) {
             float d = (kind == 0) ? abs(in.local.x) : length(in.local);
-            float coreHalf = in.params.y;
+            float wake = (kind == 0 && in.local.y >= 0.0 && u.edrAndComet.y > 0.5)
+                ? (u.edrAndComet.z * exp(-in.local.y / u.edrAndComet.y))
+                : 0.0;
+            float coreHalf = in.params.y * (1.0 + 0.45 * wake);
             float glowRadius = max(in.params.z, 0.5);
             float haloStrength = in.params.w;
 
             float haloA = haloStrength * exp(-(d * d) / 4.5) * (1.0 - smoothstep(1.2, max(coreHalf + 2.5, 2.0), d));
             float gNorm = clamp(1.0 - d / glowRadius, 0.0, 1.0);
-            float glowA = in.secondaryColor.a * (0.56 * pow(gNorm, 1.9) + 0.20 * pow(gNorm, 4.5));
-            rgb = in.secondaryColor.rgb * glowA;
+            float glowBoost = 1.0 + 0.36 * wake;
+            float glowA = min(in.secondaryColor.a * glowBoost * (0.56 * pow(gNorm, 1.9) + 0.20 * pow(gNorm, 4.5)), 1.0);
+            rgb = in.secondaryColor.rgb * (1.0 + 0.28 * wake) * glowA;
             a = glowA + haloA * (1.0 - glowA);
 
             float coreA = in.primaryColor.a * (1.0 - smoothstep(max(coreHalf - 0.55, 0.0), coreHalf + 0.55, d));
-            rgb = in.primaryColor.rgb * coreA + rgb * (1.0 - coreA);
+            float3 coreRGB = in.primaryColor.rgb * (1.0 + 0.25 * wake);
+            rgb = coreRGB * coreA + rgb * (1.0 - coreA);
             a = coreA + a * (1.0 - coreA);
         } else if (kind == 2) {
             float d = length(in.local);
@@ -204,6 +221,9 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
             mask *= photoMask(in.viewPos, u.photo2, pCount > 2.5);
             mask *= photoMask(in.viewPos, u.photo3, pCount > 3.5);
         }
+        if (a > 1e-4) {
+            rgb = preserveHueEDR(rgb / a, max(u.edrAndComet.x, 1.0)) * a;
+        }
         return float4(rgb * mask, a * mask);
     }
     """
@@ -223,12 +243,14 @@ enum FilmLightMeshBuilder {
         return SIMD4<Float>(srgbToLinear(r) * edrGain, srgbToLinear(g) * edrGain, srgbToLinear(b) * edrGain, alpha)
     }
 
-    static func uniforms(size: CGSize, holes: [CGRect], photos: [CGRect], clearMargin: CGFloat) -> FilmLightUniforms {
+    static func uniforms(size: CGSize, holes: [CGRect], photos: [CGRect], clearMargin: CGFloat,
+                         edrHeadroom: Float = 1.0, cometTail: Float = 0.0, cometBoost: Float = 0.0) -> FilmLightUniforms {
         var u = FilmLightUniforms()
         let activeHoles = Array(holes.prefix(4))
         let activePhotos = Array(photos.prefix(4))
         u.viewportAndCounts = SIMD4<Float>(Float(max(size.width, 1)), Float(max(size.height, 1)),
                                            Float(activeHoles.count), Float(activePhotos.count))
+        u.edrAndComet = SIMD4<Float>(max(edrHeadroom, 1.0), cometTail, cometBoost, 0)
         func packHole(_ rect: CGRect) -> SIMD4<Float> {
             let r = rect.insetBy(dx: -clearMargin, dy: -clearMargin)
             return SIMD4<Float>(Float(r.midX), Float(r.midY), Float(r.width * 0.5), Float(r.height * 0.5))
@@ -254,6 +276,7 @@ enum FilmLightMeshBuilder {
         coreHalfWidth: Float,
         glowRadius: Float,
         haloStrength: Float,
+        cometTailActive: Bool = false,
         into out: inout [FilmLightVertex]
     ) {
         var pts: [SIMD2<Float>] = []
@@ -296,17 +319,25 @@ enum FilmLightMeshBuilder {
             }
         }
 
+        var distFromTip = [Float](repeating: -1.0, count: pts.count)
+        if cometTailActive {
+            distFromTip[pts.count - 1] = 0.0
+            for i in stride(from: pts.count - 2, through: 0, by: -1) {
+                distFromTip[i] = distFromTip[i + 1] + simd_distance(pts[i], pts[i + 1])
+            }
+        }
         let bodyParams = SIMD4<Float>(0, coreHalfWidth, glowRadius, haloStrength)
         for i in 0..<(pts.count - 1) {
             let p0 = pts[i], p1 = pts[i + 1]
             let m0 = miters[i], m1 = miters[i + 1]
-            let a = FilmLightVertex(posAndLocal: SIMD4(p0.x + m0.x, p0.y + m0.y, radius, radius),
+            let s0 = distFromTip[i], s1 = distFromTip[i + 1]
+            let a = FilmLightVertex(posAndLocal: SIMD4(p0.x + m0.x, p0.y + m0.y, radius, s0),
                                     primaryColor: coreColor, secondaryColor: glowColor, params: bodyParams)
-            let b = FilmLightVertex(posAndLocal: SIMD4(p0.x - m0.x, p0.y - m0.y, -radius, radius),
+            let b = FilmLightVertex(posAndLocal: SIMD4(p0.x - m0.x, p0.y - m0.y, -radius, s0),
                                     primaryColor: coreColor, secondaryColor: glowColor, params: bodyParams)
-            let c = FilmLightVertex(posAndLocal: SIMD4(p1.x + m1.x, p1.y + m1.y, radius, radius),
+            let c = FilmLightVertex(posAndLocal: SIMD4(p1.x + m1.x, p1.y + m1.y, radius, s1),
                                     primaryColor: coreColor, secondaryColor: glowColor, params: bodyParams)
-            let d = FilmLightVertex(posAndLocal: SIMD4(p1.x - m1.x, p1.y - m1.y, -radius, radius),
+            let d = FilmLightVertex(posAndLocal: SIMD4(p1.x - m1.x, p1.y - m1.y, -radius, s1),
                                     primaryColor: coreColor, secondaryColor: glowColor, params: bodyParams)
             out.append(contentsOf: [a, b, c, c, b, d])
         }

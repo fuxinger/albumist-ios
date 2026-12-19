@@ -30,9 +30,10 @@ public struct FilmEditorialFinale: Hashable, Sendable {
     public static let aboveTitles = 18.0
     public static let minStemSeparation = 62.0
     public static let maxMapStems = 4
+    public static let actTwoDelay = 0.28
     public static let stagger = 0.14
     public static let fadeSeconds = 0.55
-    public static let twilightMax = 0.34
+    public static let twilightMax = 0.36
 
     public let selectedStops: [Int]
     public let prints: [FilmEditorialPrintSlot]
@@ -176,7 +177,7 @@ public struct FilmEditorialFinale: Hashable, Sendable {
 
     public func printOpacity(slot order: Int, at t: Double, lineupStart: Double?) -> Double {
         guard let start = lineupStart, (0..<prints.count).contains(order) else { return 0 }
-        let begin = start + Double(order) * Self.stagger
+        let begin = start + Self.actTwoDelay + Double(order) * Self.stagger
         return FlightPace.smoothstep((t - begin) / Self.fadeSeconds)
     }
 

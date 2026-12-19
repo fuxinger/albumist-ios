@@ -85,7 +85,8 @@ extension FilmMap {
             feet: running ? feet() : [],
             tint: lineTint(time: time),
             hot: hot,
-            dots: dots
+            dots: dots,
+            activeSolidIndex: legs.activeSolidIndex
         )
         #if DEBUG
         noteLight(frame, camera: camera, legs: legs, since: started)
@@ -93,7 +94,8 @@ extension FilmMap {
         #endif
     }
 
-    /// Luminous tapered comet wake trailing the actively growing leg tip during inter-stop flights (`Sprint D`).
+    /// Single-pass arc-length comet excitation parameters (`v6.2`) modulated directly inside `filmLightFragment`
+    /// with zero duplicate polyline overdraw.
     private func growingCometRun(_ frame: FilmFrame, legs: FilmLightLegs, camera: FilmCamera, time: Double,
                                  now: Double, offset: CGPoint) -> FilmLightRun? {
         guard !flight.calm, frame.pen != nil, let head = legs.head else { return nil }
@@ -103,36 +105,10 @@ extension FilmMap {
                 && frame.lineOpacities[idx] >= 0.99
         }) else { return nil }
         let tip = frame.lineTips[active]
-        let mid = max(tip - 0.075, 0), tail = max(tip - 0.165, 0)
-        let bright = cometStretch(leg: active, from: mid, to: tip, frame: frame, camera: camera, now: now, offset: offset)
-        let faint = mid > tail
-            ? cometStretch(leg: active, from: tail, to: mid, frame: frame, camera: camera, now: now, offset: offset)
-            : []
-        let strength = 0.78 * min(tip / 0.06, 1) * min((1 - tip) / 0.04, 1)
+        let strength = 0.82 * min(tip / 0.06, 1) * min((1 - tip) / 0.04, 1)
         guard strength > 0.01 else { return nil }
-        return FilmLightRun(bright: bright, faint: faint, head: head, light: strength,
+        return FilmLightRun(bright: [], faint: [], head: head, light: strength,
                             size: 1.12 + 0.08 * sin(time * 5.5), isCometWake: true)
-    }
-
-    private func cometStretch(leg index: Int, from start: Double, to end: Double, frame: FilmFrame,
-                              camera: FilmCamera, now: Double, offset: CGPoint) -> [[CGPoint]] {
-        guard end > start, flight.route.legs.indices.contains(index), index < supports.shares.count else { return [] }
-        let leg = flight.route.legs[index], shares = supports.shares[index]
-        let lifts = FilmLight.lifted(supports.freshLifts(index, now: now), shares: shares)
-        var spots = [spot(leg.point(along: start), lift: FilmLight.lift(at: start, lifts: lifts, shares: shares),
-                          share: start, camera: camera)]
-        for (marker, share) in shares.enumerated() where share > start && share < end {
-            spots.append(spot(leg.point(along: share), lift: lifts[marker], share: share, camera: camera))
-        }
-        spots.append(spot(leg.point(along: end), lift: FilmLight.lift(at: end, lifts: lifts, shares: shares),
-                          share: end, camera: camera))
-        let trimFrom = start <= 1e-4 ? markerRadius(flight.legStops(index).from, frame: frame) : 0
-        func cg(_ point: FilmLightTrace.Point) -> CGPoint { CGPoint(x: point.x + offset.x, y: point.y + offset.y) }
-        return FilmLightTrace.runs(spots, width: Double(view.bounds.width), height: Double(view.bounds.height))
-            .compactMap { run -> [CGPoint]? in
-                let cut = (run.points.first?.share ?? 1) <= 1e-4 ? trimFrom : 0
-                return run.trimmed(start: cut, end: 0)?.points.map(cg)
-            }
     }
 
     private func addLeg(_ index: Int, of frame: FilmFrame, camera: FilmCamera, now: Double, to legs: inout FilmLightLegs) {
@@ -157,7 +133,8 @@ extension FilmMap {
         let growing = tip < 1 && !flight.calm
         for run in FilmLightTrace.runs(spots, width: Double(view.bounds.width), height: Double(view.bounds.height)) {
             guard let first = run.points.first, let last = run.points.last else { continue }
-            if growing, last.share == tip, legs.head == nil { legs.head = cg(last) }
+            let isHeadRun = growing && last.share == tip && legs.head == nil
+            if isHeadRun { legs.head = cg(last) }
             if tip >= 1, last.share >= 1, let stop = between.to { legs.ends[stop] = cg(last) }
             let start = first.share <= 0 ? markerRadius(between.from, frame: frame) : 0
             let end = last.share >= 1 ? markerRadius(between.to, frame: frame) : 0
@@ -165,6 +142,7 @@ extension FilmMap {
             #if DEBUG
             legs.points += trimmed.points.count
             #endif
+            if isHeadRun, opacity >= 0.999 { legs.activeSolidIndex = legs.solid.count }
             legs.add(trimmed.points.map(cg), opacity: opacity)
         }
     }
@@ -347,6 +325,7 @@ struct FilmLightLegs {
     var fading: [[CGPoint]] = []
     var fadingOpacity = 0.0
     var head: CGPoint?
+    var activeSolidIndex: Int?
     var ends: [Int: CGPoint] = [:]
     #if DEBUG
     var read = 0

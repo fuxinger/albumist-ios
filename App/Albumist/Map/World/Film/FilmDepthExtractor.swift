@@ -267,8 +267,8 @@ enum FilmDepthExtractor {
         let base = FilmDepthSynthesizer.synthesize(width: width, height: height,
                                                    focus: (x: Double(scene.focus.x), y: Double(scene.focus.y)),
                                                    faces: scene.faces, salientBoxes: [])
-        let combined = (0..<(width * height)).map { i in max(Float(base[i]) / 255.0 * 0.48, min(max(matte[i], 0), 1) * 0.90) }
-        let bytes = FilmDepthSynthesizer.normalizeFloatMap(combined, width: width, height: height)
+        let bytes = FilmDepthSynthesizer.conditionForegroundMask(matte: matte, base: base, faces: scene.faces,
+                                                                 width: width, height: height)
         return bytes.isEmpty ? nil : FilmDepthMap(bytes: bytes, width: width, height: height, focus: scene.focus, source: .foregroundMask)
     }
 

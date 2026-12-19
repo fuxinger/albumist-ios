@@ -165,15 +165,15 @@ struct FilmSprintCMapTests {
         #expect(beat0.mix == 1.0)
 
         let holdSpan = highVisit.fall - highVisit.full
-        let cut1Time = highVisit.full + 0.34 * holdSpan + 0.10
+        let cut1Time = highVisit.full + 0.27 * holdSpan + 0.10
         let beat1Dissolve = try #require(flight.highlightMontage(at: cut1Time, photo: activePhoto, availableBeats: 3))
         #expect(beat1Dissolve.beatIndex == 1)
         #expect(beat1Dissolve.previousIndex == 0)
         #expect(beat1Dissolve.mix > 0.05 && beat1Dissolve.mix < 0.95)
 
-        let beat2 = try #require(flight.highlightMontage(at: highVisit.full + 0.82 * holdSpan, photo: activePhoto, availableBeats: 3))
+        let beat2 = try #require(flight.highlightMontage(at: highVisit.full + 0.72 * holdSpan, photo: activePhoto, availableBeats: 3))
         #expect(beat2.beatIndex == 2)
         #expect(beat2.previousIndex == nil)
-        #expect(beat0.parallax.x * beat1Dissolve.parallax.x <= 0)
+        #expect(beat0.parallax.x * beat1Dissolve.parallax.x >= 0)
     }
 }

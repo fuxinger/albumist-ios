@@ -182,6 +182,9 @@ final class FilmMap: NSObject {
         shownMoves += 1
         #endif
         let center = CLLocationCoordinate2D(latitude: camera.center.latitude, longitude: camera.center.longitude)
+        guard CLLocationCoordinate2DIsValid(center), center.latitude.isFinite, center.longitude.isFinite,
+              camera.distance.isFinite, camera.distance >= 10, camera.pitch.isFinite, camera.heading.isFinite
+        else { return }
         view.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: camera.distance, pitch: CGFloat(camera.pitch),
                                    heading: camera.heading), animated: false)
         movedAt = CACurrentMediaTime()

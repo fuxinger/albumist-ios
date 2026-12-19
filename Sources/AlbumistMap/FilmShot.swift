@@ -106,7 +106,14 @@ struct FilmFlight: Sendable {
     func camera(for spot: FlightPath.Spot, at t: Double) -> FilmCamera {
         let distance = spot.width / FilmLens.extentPerDistance
         let height = fromHeight + (toHeight - fromHeight) * spot.along
-        return TripFlight.camera(looking: spot.center, height: height, distance: distance, pitch: pitch.pitch(at: distance),
+        var p = pitch.pitch(at: distance)
+        if role == .leg, distance < 2_520.0 {
+            let arch = sin(timeShare(t) * .pi)
+            let cap = max(FilmLens.maximumPitch(at: distance) - 1.2, p)
+            let lowFactor = FlightPace.smoothstep((2_520.0 - distance) / 620.0)
+            p = min(p + 10.0 * arch * arch * lowFactor, cap)
+        }
+        return TripFlight.camera(looking: spot.center, height: height, distance: distance, pitch: p,
                                  heading: heading(at: t))
     }
 }
@@ -132,9 +139,10 @@ struct Drift: Sendable {
         let currentDistance = distance * exp(-closer)
         let progress = orbitSeconds > 0 ? FlightPace.smoothstep(elapsed / orbitSeconds) : 0
         let orbit = orbitDegrees * progress
-        let safeWindow = FlightPace.smoothstep((2_620.0 - currentDistance) / 80.0)
-        let tilted = min(pitch + pitchGain * progress * safeWindow, max(56.0, pitch))
-        return TripFlight.camera(looking: target, height: height, distance: currentDistance, pitch: tilted,
+        let maxAllowed = max(FilmLens.maximumPitch(at: currentDistance) - 1.0, pitch)
+        let effectiveGain = min(pitchGain, max(maxAllowed - pitch, 0))
+        return TripFlight.camera(looking: target, height: height, distance: currentDistance,
+                                 pitch: pitch + effectiveGain * progress,
                                  heading: heading + (turn?.angle(at: t) ?? 0) + orbit)
     }
 }

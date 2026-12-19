@@ -74,7 +74,8 @@ public struct FilmJourney: Hashable, Sendable {
                 reserved.insert(shown[place][pairIndex])
             }
         }
-        if let highlight, stops.indices.contains(highlight) {
+        let uniqueCount = Set(shown.flatMap { $0 }).count
+        if uniqueCount >= 6, let highlight, stops.indices.contains(highlight) {
             let highPlace = stops[highlight]
             if highPlace != firstPlace, shown.indices.contains(highPlace) {
                 for id in shown[highPlace].prefix(3) { reserved.insert(id) }

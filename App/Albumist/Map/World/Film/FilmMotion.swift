@@ -18,9 +18,8 @@ final class FilmMotion {
     var captionOpacity = 0.0
 }
 
-/// Cancellation-safe press-and-hold gesture („Finger hält die Zeit an“, `Sprint D`): `@GestureState` automatically resets
-/// to `false` even if iOS interrupts the touch (Control Center, Notification Center, app switch, or multitouch), and
-/// `GestureMask.subviews` disables the recognizer completely in `.today` and on closing cards.
+/// Structured, cancellation-safe press-and-hold gesture („Finger hält die Zeit an“, `v6.2`): `@GestureState` resets
+/// automatically on any system interruption while `.task(id: activePress)` cancels the 180-ms timer immediately on release.
 struct FilmHoldToInspectModifier: ViewModifier {
     let enabled: Bool
     let isRunning: () -> Bool
@@ -29,9 +28,9 @@ struct FilmHoldToInspectModifier: ViewModifier {
     let onResume: () -> Void
 
     @GestureState private var isPressing = false
-    @State private var holdTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
+        let activePress = enabled && isPressing
         content
             .contentShape(Rectangle())
             .simultaneousGesture(
@@ -42,38 +41,24 @@ struct FilmHoldToInspectModifier: ViewModifier {
                 including: enabled ? .all : .subviews
             )
             .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.45), trigger: isHolding) { _, active in active }
-            .onChange(of: isPressing) { _, pressing in
-                if pressing {
-                    beginPressIfRunning()
-                } else {
-                    releaseHold()
+            .task(id: activePress) {
+                if activePress {
+                    guard isRunning() else { return }
+                    try? await Task.sleep(for: .milliseconds(180))
+                    guard !Task.isCancelled, enabled, isRunning() else { return }
+                    isHolding = true
+                    onPause()
+                } else if isHolding {
+                    isHolding = false
+                    onResume()
                 }
             }
-            .onChange(of: enabled) { _, active in
-                if !active { releaseHold() }
+            .onDisappear {
+                if isHolding {
+                    isHolding = false
+                    onResume()
+                }
             }
-            .onDisappear { releaseHold() }
-    }
-
-    private func beginPressIfRunning() {
-        holdTask?.cancel()
-        holdTask = nil
-        guard enabled, isRunning() else { return }
-        holdTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(180))
-            guard !Task.isCancelled, isPressing, enabled, isRunning() else { return }
-            isHolding = true
-            onPause()
-        }
-    }
-
-    private func releaseHold() {
-        holdTask?.cancel()
-        holdTask = nil
-        if isHolding {
-            isHolding = false
-            onResume()
-        }
     }
 }
 

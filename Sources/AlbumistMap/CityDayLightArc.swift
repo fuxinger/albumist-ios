@@ -162,12 +162,22 @@ public struct CityDayLightArc: Hashable, Sendable {
         let minEl = elevations.min() ?? 0
         let maxEl = max((elevations.max() ?? 45), minEl + 8)
 
-        let stops: [ArcStop] = shown.compactMap { index in
+        var stops: [ArcStop] = shown.compactMap { index in
             guard builtEntries.indices.contains(index) else { return nil }
             let entry = builtEntries[index]
             let rawHeight = (entry.solar.elevation - minEl) / (maxEl - minEl)
             let arch = 0.18 + 0.82 * min(max(rawHeight, 0), 1)
             return ArcStop(photo: index, share: entry.share, arcHeight: arch, solar: entry.solar)
+        }
+        if stops.count >= 2 {
+            let minGap = min(0.055, 0.80 / Double(stops.count))
+            for _ in 0..<3 {
+                for i in 0..<(stops.count - 1) where stops[i + 1].share - stops[i].share < minGap {
+                    let mid = 0.5 * (stops[i].share + stops[i + 1].share)
+                    stops[i].share = min(max(mid - minGap * 0.5, 0), 1)
+                    stops[i + 1].share = min(max(mid + minGap * 0.5, 0), 1)
+                }
+            }
         }
         summary = Summary(firstSolar: firstSolar, peakSolar: peakSolar, peakShare: peakShare, lastSolar: lastSolar, stops: stops)
     }
@@ -190,7 +200,8 @@ public struct CityDayLightArc: Hashable, Sendable {
         var solar = dominantEntry?.solar ?? summary.lastSolar
         var clockFade = dominant.map { FlightPace.smoothstep(($0.opacity - 0.52) / 0.34) } ?? 0
         if framePhotos.count == 1, let only = framePhotos.first {
-            clockFade = only.opacity
+            let calmHold = (!calm && only.opacity > 0.99) ? 0.58 : 1.0
+            clockFade = only.opacity * calmHold
         }
 
         if framePhotos.count >= 2 {

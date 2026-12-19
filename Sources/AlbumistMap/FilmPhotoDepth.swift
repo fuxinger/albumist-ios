@@ -110,13 +110,11 @@ extension TripFlight {
             return FilmHighlightBeat(beatIndex: 0, previousIndex: nil, mix: 1.0,
                                      beatScale: photo.scale, parallax: photoParallax(at: t, photo: photo))
         }
-        let cuts: [Double] = count == 3 ? [0.0, 0.34, 0.66, 1.0] : [0.0, 0.48, 1.0]
+        let cuts: [Double] = count == 3 ? [0.0, 0.27, 0.52, 1.0] : [0.0, 0.42, 1.0]
         if t >= holdEnd {
-            let last = count - 1
-            let sign = last.isMultiple(of: 2) ? baseSign : -baseSign
             let p = FilmParallaxSample.evaluate(progress: 1.0, growth: photo.growth, isHighlight: true,
-                                                lateralSign: sign, calm: false)
-            return FilmHighlightBeat(beatIndex: last, previousIndex: nil, mix: 1.0, beatScale: 1.036, parallax: p)
+                                                lateralSign: baseSign, calm: false).scaled(0.72)
+            return FilmHighlightBeat(beatIndex: count - 1, previousIndex: nil, mix: 1.0, beatScale: 1.036, parallax: p)
         }
 
         let holdSpan = holdEnd - holdStart
@@ -133,11 +131,11 @@ extension TripFlight {
         let previous: Int? = (beat > 0 && t - segStart < dissolve) ? (beat - 1) : nil
         let mix = previous != nil ? FlightPace.smoothstep((t - segStart) / dissolve) : 1.0
         let scale = beat == 0
-            ? max(photo.scale, 1.0 + 0.032 * FlightPace.smoothstep(localU))
-            : (1.0 + 0.036 * FlightPace.smoothstep(localU))
-        let sign = beat.isMultiple(of: 2) ? baseSign : -baseSign
+            ? max(photo.scale, 1.0 + 0.030 * FlightPace.smoothstep(localU))
+            : (1.0 + 0.034 * FlightPace.smoothstep(localU))
+        let amp = beat == 1 ? 0.48 : 0.72
         let parallax = FilmParallaxSample.evaluate(progress: localU, growth: photo.growth, isHighlight: true,
-                                                   lateralSign: sign, calm: false)
+                                                   lateralSign: baseSign, calm: false).scaled(amp)
         return FilmHighlightBeat(beatIndex: beat, previousIndex: previous, mix: mix, beatScale: scale, parallax: parallax)
     }
 }
@@ -205,16 +203,17 @@ public enum FilmDepthSynthesizer {
         guard width >= 2, height >= 2 else { return [] }
         var field = [Float](repeating: 0, count: width * height)
 
+        let landscapeOnly = faces.isEmpty
         for row in 0..<height {
             let v = Double(row) / Double(height - 1)
-            let ground = 0.24 * FlightPace.smoothstep((v - 0.18) / 0.82)
+            let ground = (landscapeOnly ? 0.40 : 0.24) * FlightPace.smoothstep((v - 0.14) / 0.86)
             for col in 0..<width {
                 let u = Double(col) / Double(width - 1)
                 var depth = ground
 
-                let dfx = (u - focus.x) / 0.38
-                let dfy = (v - focus.y) / 0.42
-                depth = max(depth, 0.48 * exp(-0.5 * (dfx * dfx + dfy * dfy)))
+                let dfx = (u - focus.x) / 0.42
+                let dfy = (v - focus.y) / 0.46
+                depth = max(depth, (landscapeOnly ? 0.34 : 0.48) * exp(-0.5 * (dfx * dfx + dfy * dfy)))
 
                 for box in salientBoxes where box.width > 0.02 && box.height > 0.02 {
                     let rx = max(box.width * 0.62, 0.10)
@@ -245,6 +244,44 @@ public enum FilmDepthSynthesizer {
             }
         }
         return smoothAndQuantize(field, width: width, height: height)
+    }
+
+    /// Shapes binary foreground mattes with subtle face/torso bas-relief and 2-texel outward silhouette dilation so
+    /// POM raymarching stretches background pixels rather than facial edges (`v6.2`).
+    public static func conditionForegroundMask(
+        matte: [Float], base: [UInt8], faces: [FilmNormalizedRect], width: Int, height: Int
+    ) -> [UInt8] {
+        let count = width * height
+        guard width >= 4, height >= 4, matte.count >= count, base.count >= count else { return [] }
+        var relief = [Float](repeating: 0, count: count)
+        for y in 0..<height {
+            let v = Double(y) / Double(height - 1)
+            for x in 0..<width {
+                let u = Double(x) / Double(width - 1)
+                let m = min(max(matte[y * width + x], 0), 1)
+                var fg = Float(0.76 + 0.14 * (1.0 - min(max(v, 0), 1)))
+                for face in faces {
+                    let dx = (u - face.midX) / max(face.width * 0.9, 0.08)
+                    let dy = (v - face.midY) / max(face.height * 0.95, 0.08)
+                    fg = max(fg, Float(0.95 * exp(-0.5 * (dx * dx + dy * dy))))
+                }
+                relief[y * width + x] = max(Float(base[y * width + x]) / 255.0 * 0.46, m * fg)
+            }
+        }
+        var dilated = relief
+        for y in 0..<height {
+            for x in 0..<width {
+                var peak = relief[y * width + x]
+                for dy in -2...2 {
+                    let ny = min(max(y + dy, 0), height - 1)
+                    for dx in -2...2 {
+                        peak = max(peak, relief[ny * width + min(max(x + dx, 0), width - 1)])
+                    }
+                }
+                dilated[y * width + x] = peak
+            }
+        }
+        return normalizeFloatMap(dilated, width: width, height: height)
     }
 
     private static func smoothAndQuantize(_ grid: [Float], width: Int, height: Int) -> [UInt8] {

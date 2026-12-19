@@ -46,7 +46,7 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
     }
 
     nonisolated func makeColorTexture(from image: UIImage) -> (any MTLTexture)? {
-        let maxSide = 2_796.0
+        let maxSide = 2_048.0
         let upright: UIImage
         if image.imageOrientation == .up, image.cgImage != nil {
             upright = image
@@ -81,13 +81,19 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
         }
         guard drawn else { return nil }
 
-        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
+        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: true)
         desc.usage = [.shaderRead]
         guard let texture = device.makeTexture(descriptor: desc) else { return nil }
         pixels.withUnsafeBytes { raw in
             if let base = raw.baseAddress {
                 texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: base, bytesPerRow: rowBytes)
             }
+        }
+        if texture.mipmapLevelCount > 1, let cmd = commandQueue.makeCommandBuffer(), let blit = cmd.makeBlitCommandEncoder() {
+            blit.generateMipmaps(for: texture)
+            blit.endEncoding()
+            cmd.commit()
+            cmd.waitUntilCompleted()
         }
         return texture
     }
@@ -122,47 +128,40 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
     };
 
     vertex VertexOut filmDepthVertex(uint vid [[vertex_id]]) {
-        constexpr float2 pos[4] = {
-            float2(-1.0,  1.0), float2(-1.0, -1.0),
-            float2( 1.0,  1.0), float2( 1.0, -1.0)
-        };
-        constexpr float2 uvs[4] = {
-            float2(0.0, 0.0), float2(0.0, 1.0),
-            float2(1.0, 0.0), float2(1.0, 1.0)
-        };
-        VertexOut out;
-        out.position = float4(pos[vid], 0.0, 1.0);
-        out.uv = uvs[vid];
-        return out;
+        constexpr float2 pos[4] = { float2(-1, 1), float2(-1, -1), float2(1, 1), float2(1, -1) };
+        constexpr float2 uvs[4] = { float2(0, 0), float2(0, 1), float2(1, 0), float2(1, 1) };
+        return VertexOut{ float4(pos[vid], 0.0, 1.0), uvs[vid] };
     }
 
     fragment float4 filmDepthFragment(VertexOut in [[stage_in]],
                                       constant DepthUniforms &u [[buffer(0)]],
                                       texture2d<float> colorTex [[texture(0)]],
                                       texture2d<float> depthTex [[texture(1)]]) {
-        constexpr sampler s(address::clamp_to_edge, filter::linear);
+        constexpr sampler colorSamp(address::clamp_to_edge, filter::linear, mip_filter::linear);
+        constexpr sampler depthSamp(address::clamp_to_edge, filter::linear);
 
         float2 span = u.transform.xy;
         float scale = max(u.transform.z, 0.001);
         float focusD = u.transform.w;
         float2 anchor = u.anchorAndParallax.xy;
-        float2 pUV = u.anchorAndParallax.zw;
 
         float2 uvBase = float2(0.5) + (in.uv - float2(0.5)) * span;
         float2 uvZoomed = anchor + (uvBase - anchor) / scale;
+        float2 ddx = dfdx(uvZoomed), ddy = dfdy(uvZoomed);
+        float2 border = min(uvZoomed, 1.0 - uvZoomed);
+        float2 pUV = u.anchorAndParallax.zw * smoothstep(0.002, 0.035, min(border.x, border.y));
 
         if (length(pUV) < 1e-5 && u.optics.y < 1e-4 && u.optics.z < 1e-4) {
-            float4 base = colorTex.sample(s, clamp(uvZoomed, float2(0.001), float2(0.999)));
-            float ign = fract(52.9829189 * fract(dot(in.position.xy, float2(0.06711056, 0.00583715)))) - 0.5;
-            return float4(saturate(base.rgb + ign * u.optics.w), base.a);
+            float4 base = colorTex.sample(colorSamp, clamp(uvZoomed, float2(0.001), float2(0.999)), gradient2d(ddx, ddy));
+            float l0 = dot(base.rgb, float3(0.2126, 0.7152, 0.0722));
+            float ign0 = (fract(52.9829189 * fract(dot(in.position.xy, float2(0.06711056, 0.00583715)))) - 0.5) * smoothstep(0.004, 0.03, l0);
+            return float4(saturate(base.rgb + ign0 * u.optics.w), base.a);
         }
 
         constexpr int steps = 6;
-        float stepH = 1.0 / float(steps);
-        float prevH = 1.0;
+        float stepH = 1.0 / float(steps), prevH = 1.0;
         float2 uvStart = uvZoomed - (1.0 - focusD) * pUV;
-        float prevD = depthTex.sample(s, clamp(uvStart, float2(0.001), float2(0.999))).r;
-
+        float prevD = depthTex.sample(depthSamp, clamp(uvStart, float2(0.001), float2(0.999))).r;
         float hitH = focusD;
         bool hit = (prevD >= prevH);
         if (hit) {
@@ -170,13 +169,10 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
         } else {
             for (int i = 1; i <= steps; ++i) {
                 float curH = 1.0 - float(i) * stepH;
-                float2 curUV = uvZoomed - (curH - focusD) * pUV;
-                float curD = depthTex.sample(s, clamp(curUV, float2(0.001), float2(0.999))).r;
+                float curD = depthTex.sample(depthSamp, clamp(uvZoomed - (curH - focusD) * pUV, float2(0.001), float2(0.999))).r;
                 if (curD >= curH) {
-                    float d0 = prevH - prevD;
-                    float d1 = curD - curH;
-                    float w = d0 / max(d0 + d1, 1e-5);
-                    hitH = mix(prevH, curH, clamp(w, 0.0, 1.0));
+                    float d0 = prevH - prevD, d1 = curD - curH;
+                    hitH = mix(prevH, curH, clamp(d0 / max(d0 + d1, 1e-5), 0.0, 1.0));
                     hit = true;
                     break;
                 }
@@ -190,19 +186,25 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
         float defocus = u.optics.y * (0.28 + 0.72 * abs(hitH - focusD));
         float4 col;
         if (defocus > 1e-4) {
-            float2 o1 = float2( 0.85,  0.52) * defocus;
-            float2 o2 = float2(-0.52,  0.85) * defocus;
-            col = colorTex.sample(s, finalUV) * 0.36
-                + colorTex.sample(s, clamp(finalUV + o1, float2(0.001), float2(0.999))) * 0.16
-                + colorTex.sample(s, clamp(finalUV - o1, float2(0.001), float2(0.999))) * 0.16
-                + colorTex.sample(s, clamp(finalUV + o2, float2(0.001), float2(0.999))) * 0.16
-                + colorTex.sample(s, clamp(finalUV - o2, float2(0.001), float2(0.999))) * 0.16;
+            float2 offs[4] = { float2(0.85, 0.52) * defocus, float2(-0.85, -0.52) * defocus,
+                               float2(-0.52, 0.85) * defocus, float2(0.52, -0.85) * defocus };
+            float3 acc = colorTex.sample(colorSamp, finalUV, gradient2d(ddx, ddy)).rgb;
+            float wSum = 1.0;
+            for (int k = 0; k < 4; ++k) {
+                float2 tUV = clamp(finalUV + offs[k], float2(0.001), float2(0.999));
+                float tapD = depthTex.sample(depthSamp, tUV).r;
+                float w = 0.08 + 0.92 * (1.0 - smoothstep(0.04, 0.14, tapD - max(hitH, focusD)));
+                acc += colorTex.sample(colorSamp, tUV, gradient2d(ddx, ddy)).rgb * w;
+                wSum += w;
+            }
+            col = float4(acc / wSum, 1.0);
         } else {
-            col = colorTex.sample(s, finalUV);
+            col = colorTex.sample(colorSamp, finalUV, gradient2d(ddx, ddy));
         }
-        float3 warmLift = float3(1.0, 0.91, 0.76) * u.optics.z;
-        float3 rgb = col.rgb + warmLift * (1.0 - 0.45 * col.rgb);
-        float ign = fract(52.9829189 * fract(dot(in.position.xy, float2(0.06711056, 0.00583715)))) - 0.5;
+        float luma = dot(col.rgb, float3(0.2126, 0.7152, 0.0722));
+        float liftBell = smoothstep(0.015, 0.18, luma) * (1.0 - 0.55 * luma);
+        float3 rgb = col.rgb + float3(1.0, 0.89, 0.74) * (u.optics.z * liftBell);
+        float ign = (fract(52.9829189 * fract(dot(in.position.xy, float2(0.06711056, 0.00583715)))) - 0.5) * smoothstep(0.004, 0.03, luma);
         return float4(saturate(rgb + ign * u.optics.w), col.a);
     }
     """
@@ -235,12 +237,10 @@ final class FilmDepthPhotoUIView: UIView {
             ml.pixelFormat = .bgra8Unorm
             ml.isOpaque = true
             ml.framebufferOnly = true
-            ml.maximumDrawableCount = 3
+            ml.maximumDrawableCount = 2
             ml.allowsNextDrawableTimeout = true
             ml.presentsWithTransaction = false
-            if let srgb = CGColorSpace(name: CGColorSpace.sRGB) {
-                ml.colorspace = srgb
-            }
+            if let srgb = CGColorSpace(name: CGColorSpace.sRGB) { ml.colorspace = srgb }
             ml.actions = Self.noActions
             metalLayer = ml
             fallbackView = nil

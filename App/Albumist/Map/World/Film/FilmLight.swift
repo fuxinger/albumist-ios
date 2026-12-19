@@ -28,6 +28,8 @@ final class FilmLightView: UIView {
     private var ringCapacities: [Int] = [0, 0, 0]
     private var ringIndex = 0
     private var wasCleared = false
+    private var activeCometTail: Float = 0
+    private var activeCometBoost: Float = 0
 
     override init(frame: CGRect) {
         let shared = FilmLightMetalPipeline.shared
@@ -38,6 +40,7 @@ final class FilmLightView: UIView {
             ml.pixelFormat = .rgba16Float
             ml.isOpaque = false
             ml.framebufferOnly = true
+            ml.maximumDrawableCount = 2
             ml.allowsNextDrawableTimeout = true
             ml.presentsWithTransaction = false
             ml.wantsExtendedDynamicRangeContent = true
@@ -133,7 +136,8 @@ final class FilmLightView: UIView {
         feet: [FilmFoot] = [],
         tint: UIColor? = nil,
         hot: Bool = false,
-        dots: FilmLightDots? = nil
+        dots: FilmLightDots? = nil,
+        activeSolidIndex: Int? = nil
     ) {
         wasCleared = false
         let activeDots = dots ?? cachedDots
@@ -153,12 +157,17 @@ final class FilmLightView: UIView {
         let glowRadius: Float = isSatellite && darkCore == nil ? 11.0 : 9.5
         let coreHalf = Float(FilmLight.coreWidth * (isSatellite && darkCore == nil ? 0.62 : 0.5))
 
+        let cometWake = run?.isCometWake == true
+        activeCometTail = cometWake ? 92.0 : 0.0
+        activeCometBoost = cometWake ? Float(run?.light ?? 0) : 0.0
+        let targetCometIdx = cometWake ? (activeSolidIndex ?? legs.indices.last(where: { legs[$0].count >= 2 })) : nil
         let solidCore = FilmLightMeshBuilder.linearRGBA(baseCore, opacity: 1.0, edrGain: coreGain)
         let solidGlow = FilmLightMeshBuilder.linearRGBA(glowTone, opacity: 1.0, edrGain: 1.0)
-        for leg in legs where leg.count >= 2 {
+        for (idx, leg) in legs.enumerated() where leg.count >= 2 {
             FilmLightMeshBuilder.appendPolyline(leg, coreColor: solidCore, glowColor: solidGlow,
                                                 coreHalfWidth: coreHalf, glowRadius: glowRadius,
-                                                haloStrength: halo, into: &vertices)
+                                                haloStrength: halo, cometTailActive: idx == targetCometIdx,
+                                                into: &vertices)
         }
         if fadingOpacity > 0.001 {
             let fadeCore = FilmLightMeshBuilder.linearRGBA(baseCore, opacity: fadingOpacity, edrGain: coreGain)
@@ -192,7 +201,7 @@ final class FilmLightView: UIView {
         }
 
         let runTone = hot ? FilmStyle.hotLine : (run?.isCometWake == true ? glowTone : FilmStyle.warmLine)
-        if let run, run.light > 0.001 {
+        if let run, !run.isCometWake, run.light > 0.001 {
             let runCoreHalf = Float(FilmLight.runCore * 0.5)
             let wakeCore = run.isCometWake ? (darkCore ?? .white) : .white
             let brightGain: Float = (run.isCometWake && darkCore != nil) ? 1.0 : max(edr, 1.25)
@@ -266,8 +275,10 @@ final class FilmLightView: UIView {
 
         if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) {
             if !vertices.isEmpty {
+                let headroom = Float(max(window?.windowScene?.screen.currentEDRHeadroom ?? 1.0, 1.0))
                 var uniforms = FilmLightMeshBuilder.uniforms(size: bounds.size, holes: holes, photos: photos,
-                                                             clearMargin: Self.clearMargin)
+                                                             clearMargin: Self.clearMargin, edrHeadroom: headroom,
+                                                             cometTail: activeCometTail, cometBoost: activeCometBoost)
                 encoder.setRenderPipelineState(pipeline.pipelineState)
                 let byteLength = vertices.count * MemoryLayout<FilmLightVertex>.stride
                 if byteLength <= 4_096 {

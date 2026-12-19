@@ -13,10 +13,10 @@ extension WorldMapFilmSourceTests {
         let body = try #require(AppSource.body(of: "var body: some View", in: view)).filter { !$0.isWhitespace }
         // The reader that reads the insets stays inside the safe area; the stage under it covers the whole screen.
         #expect(body.contains("GeometryReader{outerinletinsets=outer.safeAreaInsets"))
-        #expect(body.contains(".background(Color.black).ignoresSafeArea()}.onAppear{started=.now}"))
+        #expect(body.contains(".background(Color.black).ignoresSafeArea()}") && body.contains(".onAppear{startPlayer()}"))
         #expect(!body.contains("}.ignoresSafeArea().onAppear"))
         // The page sets its words under the clock and the island, and its buttons over the home indicator.
-        #expect(view.contains(".padding(.top, insets.top + 28)"))
-        #expect(view.contains(".padding(.bottom, insets.bottom + 24)"))
+        #expect(view.contains("let topInset = max(insets.top + 28, 56)") && view.contains(".padding(.top, topInset)"))
+        #expect(view.contains(".padding(.bottom, max(insets.bottom, 16) + 16)"))
     }
 }

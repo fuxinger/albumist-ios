@@ -100,7 +100,8 @@ struct TripFlightPassTests {
             let fully = stride(from: card.lowerBound, through: card.upperBound, by: step).filter { flight.frame(at: $0).postcard?.caption == 1 }
             let needed = Double(letters) / TripFlight.postcardReading
             #expect(Double(fully.count) * step >= needed - 2 * step, "stop \(stop): \(Double(fully.count) * step) s for \(letters) characters")
-            #expect(abs(card.upperBound - card.lowerBound - max(TripFlight.passSeconds, 1.2 + needed)) < 1e-9)
+            // v6: the words count two characters more for the dot between place and day.
+            #expect(abs(card.upperBound - card.lowerBound - max(TripFlight.passSeconds, 1.2 + Double(letters + 2) / TripFlight.postcardReading)) < 1e-9)
             // The camera waits over the place as long as the words need more, then flies on as with short words: the
             // postcard goes as far along that flight as before.
             let hold = TripFlight.passHold(letters: letters)
@@ -113,7 +114,8 @@ struct TripFlightPassTests {
             #expect(abs(card.upperBound - onward.start - (TripFlight.passSeconds - TripFlight.passLead)) < 1e-9)
             held += hold
         }
-        #expect(TripFlight.passHold(letters: 27) > 0.35 && TripFlight.passHold(letters: 17) < 1e-9 && TripFlight.passHold(letters: 12) < 1e-9)
+        #expect(TripFlight.passHold(letters: 27) > 0.35 && TripFlight.passHold(letters: 15) < 1e-9 && TripFlight.passHold(letters: 12) < 1e-9)
+        #expect(TripFlight.passHold(letters: 16) > 0)
         // The rest of the film as before, only that much later; short words change nothing.
         #expect(abs(flight.endButtonsTime - plain.endButtonsTime - held) < 1e-6, "\(flight.endButtonsTime - plain.endButtonsTime) s later")
         let short = film([2: 15, 4: 12])

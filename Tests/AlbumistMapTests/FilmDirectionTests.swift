@@ -104,13 +104,14 @@ struct FilmDirectionTests {
         #expect(direction.passing == [2, 4] && direction.highlight == 3 && direction.mostPhotos == 3)
         #expect(direction.busiestDay == 87 && direction.busiestStop == 3)
         #expect(direction.seconds == [1: 1], "San Quirico shows its second best photo second: \(direction.seconds)")
-        // The film: the probe's (`TripFlightCombinedTests.length`), 82 to 86 s to the buttons (Fuchs: rund 80 bis 85 s).
+        // The film: the probe's (`TripFlightCombinedTests.length`), 82 to 88 s to the buttons (Fuchs: rund 80 bis 85 s; v6
+        // adds a calm moment at each landing and a longer high point: about 86 s).
         let flight = Self.flight(direction, places, heights: tuscany.map(\.height))
         let total = flight.endButtonsTime - flight.start
         print("FILM_DIRECTION tuscany: \(String(format: "%.1f", total)) s to the buttons, passed \(flight.passing.sorted())")
         #expect(flight.edition == .journey && flight.highlight == 3 && Set(flight.pairs.keys) == Set(direction.seconds.keys))
         #expect(flight.visits.filter { $0.pass != nil }.count == 2)
-        #expect(total >= 82 && total <= 86, "\(total) s")
+        #expect(total >= 82 && total <= 88, "\(total) s")
     }
 
     @Test("Fourteen places: at most six land and four are passed, the rest lie on the line; the film stays near two minutes")

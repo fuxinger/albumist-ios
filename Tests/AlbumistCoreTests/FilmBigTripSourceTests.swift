@@ -13,12 +13,12 @@ extension WorldMapFilmSourceTests {
 
     @Test func theBigTripsPlacesReachTheFilm() throws {
         let request = AppSource.code(try AppSource.read(Self.film + "FilmStart.swift"))
+        // Sprint A: the request keeps the new film's plan (`FilmJourneyProfile`), which hands its places to the flight.
         let fields = try #require(AppSource.body(of: "struct FilmRequest: Identifiable", in: request)).filter { !$0.isWhitespace }
-        #expect(fields.contains("varvias:[[GeoCoordinate]]=[]"))
-        let view = AppSource.code(try AppSource.read(Self.film + "TripFlightView.swift"))
-        let prepare = try #require(AppSource.body(of: "func prepare(", in: view)).filter { !$0.isWhitespace }
-        #expect(prepare.contains("letvias=request.vias"))
-        #expect(prepare.contains("combined:combined,longerCaptions:longerCaptions,beginning:beginning,vias:vias,edition:edition)"))
+        #expect(fields.contains("varvias:[[GeoCoordinate]]{get{journeyDraft.vias}"))
+        let profile = AppSource.code(try AppSource.read(Self.film + "FilmProfile.swift")).filter { !$0.isWhitespace }
+        #expect(profile.contains("varvias:[[GeoCoordinate]]=[]") && profile.contains("vias:journey.vias(geometry:geometry),"))
+        #expect(profile.contains("beginning:plan.beginning,vias:plan.vias,edition:.journey)"))
     }
 
     /// On the map: a dot at each place a leg's line has reached (`FilmRoute.Leg.viasReached`), where the map draws the line
@@ -26,7 +26,7 @@ extension WorldMapFilmSourceTests {
     @Test func theLightLineShowsADotAtEveryPlaceItReached() throws {
         let map = AppSource.code(try AppSource.read(Self.film + "FilmMap+Light.swift"))
         let show = try #require(AppSource.body(of: "func showLight(", in: map))
-        #expect(show.contains("light.show(dots: placeDots(frame, camera: camera, now: now, offset: offset))"))
+        #expect(show.contains("let dots = placeDots(frame, camera: camera, now: now, offset: offset)") && show.contains("dots: dots,"))
         let dots = try #require(AppSource.body(of: "private func placeDots(", in: map))
         #expect(dots.contains("for index in frame.lineTips.indices where index < flight.route.legs.count && index < supports.shares.count {"))
         #expect(dots.contains("let reached = leg.viasReached(frame.lineTips[index])"))
@@ -37,20 +37,14 @@ extension WorldMapFilmSourceTests {
         #expect(dots.contains("FilmLight.dotShows(point, width: width, height: height) else { continue }"))
         #expect(dots.contains("dots.add(CGPoint(x: point.x + offset.x, y: point.y + offset.y), opacity: opacity)"))
         let light = AppSource.code(try AppSource.read(Self.film + "FilmLight.swift"))
+        // Sprint B: the light is drawn with Metal (`FilmLight`); the dots are kept from the last frame that had them and
+        // drawn solid and fading, as strongly as their leg.
         let shown = try #require(AppSource.body(of: "func show(dots shown: FilmLightDots)", in: light))
-        #expect(shown.contains("dots.path = Self.dotsPath(shown.solid)") && shown.contains("fadingDots.path = Self.dotsPath(shown.fading)"))
-        #expect(shown.contains("fadingDots.opacity = Float(shown.fadingOpacity)"))
-        // In the line's layers, so the photos' mask and the cut-out round Apple's logo keep them off as they keep the line;
-        // over the line, under the light running along it at the end.
-        let setup = try #require(AppSource.body(of: "override init(frame: CGRect)", in: light))
-        let line = try #require(setup.range(of: "for part in [solid, fading] { part.add(to: lines) }"))
-        let dot = try #require(setup.range(of: "lines.addSublayer(shape)"))
-        let run = try #require(setup.range(of: "for part in [trailFaint, trail] { part.add(to: lines) }"))
-        #expect(line.upperBound < dot.lowerBound && dot.upperBound < run.lowerBound)
-        #expect(setup.contains("for shape in [dots, fadingDots] {"))
+        #expect(shown.contains("cachedDots = shown"))
+        #expect(light.contains("let activeDots = dots ?? cachedDots") && light.contains("for pt in activeDots.solid {"))
+        #expect(light.contains("if !activeDots.fading.isEmpty, activeDots.fadingOpacity > 0.001 {") && light.contains("for pt in activeDots.fading {"))
         // On the light drawn map as the line's dark core, so they read there as it does.
-        let core = try #require(AppSource.body(of: "var darkCore: UIColor?", in: light))
-        #expect(core.contains("for shape in [dots, fadingDots] { shape.fillColor = (darkCore ?? FilmStyle.warmLine).cgColor }"))
+        #expect(light.contains("let dotFillColor = darkCore ?? FilmStyle.warmLine"))
         let add = try #require(AppSource.body(of: ["struct FilmLightDots", "mutating func add("], in: light))
         #expect(add.contains("if opacity >= 0.999 {") && add.contains("fadingOpacity = max(fadingOpacity, opacity)"))
     }
@@ -83,17 +77,17 @@ extension WorldMapFilmSourceTests {
         let spoken = try #require(AppSource.body(of: "static func postcard(place: String, day: Int?) -> String", in: texts))
         #expect(spoken.contains("postcardLines(place: place, day: day).joined(separator: \" · \")"))
         let layer = AppSource.code(try AppSource.read(Self.film + "FilmPostcardLayer.swift"))
-        #expect(layer.contains("@ScaledMetric(relativeTo: .headline) private var words: CGFloat = 56"))
+        // Sprint A: the place takes up to two lines in the editorial type, its day one line under it.
+        #expect(layer.contains("@ScaledMetric(relativeTo: .headline) private var placeSize: CGFloat = 17"))
         let card = try #require(AppSource.body(of: ["struct FilmPostcardLayer", "var body"], in: layer)).filter { !$0.isWhitespace }
-        #expect(card.contains("letplace=lines.first{VStack(spacing:2){Text(verbatim:place).font(.headline).lineLimit(1).minimumScaleFactor(0.6)"
-                              + "iflines.count>1{Text(verbatim:lines[1]).font(.subheadline).lineLimit(1)}}"))
-        #expect(!card.contains("lineLimit(2)") && !card.contains("postcardWords"))
+        #expect(card.contains("Text(verbatim:place).font(FilmStyle.editorialFont(size:placeSize,weight:.semibold)).lineLimit(2).minimumScaleFactor(0.55)"))
+        #expect(card.contains("iflines.count>1{Text(verbatim:lines[1])") && !card.contains("postcardWords"))
         let view = AppSource.code(try AppSource.read(Self.film + "TripFlightView.swift"))
         let prepare = try #require(AppSource.body(of: "func prepare(", in: view)).filter { !$0.isWhitespace }
         #expect(prepare.contains("letpostcards=journey?request.postcardLines(count:stops.count):[]"))
         #expect(prepare.contains("letpostcardLengths=Dictionary(uniqueKeysWithValues:passing.filter{postcards.indices.contains($0)}"
                                  + ".map{($0,postcards[$0].joined().count)})"))
-        #expect(prepare.contains("passing:passing,postcardLengths:postcardLengths,combined:combined,"))
+        #expect(prepare.contains("letpassing=plan?.passing??[]") && prepare.contains("postcardLengths:postcardLengths,accessibilityText:accessibilityText)"))
         #expect(prepare.contains("postcardWords:journey?request.postcardWords(flight):[],postcardLines:postcards,"))
     }
 

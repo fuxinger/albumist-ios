@@ -63,9 +63,6 @@ enum UITestSupport {
     /// the app and switch tabs while the analysis is still busy (first device test 15.11.).
     static let slowsAnalysis: Bool = isRunning && ProcessInfo.processInfo.arguments.contains("-AlbumistUITestSlowAnalysis")
 
-    /// `-AlbumistUITestNewFilm`: the trip films play the new film on Apple's drawn map (E30-42, `FilmSwitchStore`), as
-    /// Fuchs' hidden switch in the settings sets it; without it today's film. A UI run never reads or keeps the switch.
-    static let newFilm: Bool = isRunning && ProcessInfo.processInfo.arguments.contains("-AlbumistUITestNewFilm")
     /// Which design the start page "Reisen" and a trip's page show (Fuchs' hidden switch „Entwurf (Test)“, 17.12.2026):
     /// `-AlbumistUITestDesignDraft a` or `b`; without it today's design. Never read from or kept in the user defaults.
     static let designDraft: DesignDraft = isRunning

@@ -139,11 +139,17 @@ struct FilmSprintACoreTests {
         // Camera looking north (heading 0, pitch 33°, distance 16 km):
         // - When `center` is 5.6 km north of `origin`, `origin` projects right into `legLineBand` (`y ≈ 794 pt` on `.phone`).
         // - When `center` is 25 km north of `origin`, `origin` projects well below the screen (`y > 1200 pt`, free).
-        let crossingCenter = GeoCoordinate(latitude: origin.latitude + 5_600.0 / 111_195.0, longitude: origin.longitude)
-        let clearCenter = GeoCoordinate(latitude: origin.latitude + 25_000.0 / 111_195.0, longitude: origin.longitude)
-
-        let crossingCam = FilmCamera(center: crossingCenter, distance: 16_000, pitch: 33, heading: 0)
-        let clearCam = FilmCamera(center: clearCenter, distance: 16_000, pitch: 33, heading: 0)
+        // The lens's projection moved with v6 (5.6 km no longer reaches the band): the crossing camera is the first one,
+        // from 1 km on, whose view puts `origin` into the band, so the windows below stay what they test.
+        func camera(north meters: Double) -> FilmCamera {
+            FilmCamera(center: GeoCoordinate(latitude: origin.latitude + meters / 111_195.0, longitude: origin.longitude),
+                       distance: 16_000, pitch: 33, heading: 0)
+        }
+        let crossingMeters = try #require(stride(from: 1_000.0, through: 20_000, by: 100).first {
+            TripFlight.legLineCrossed(leaving: 0, stops: stops, lens: .phone, camera: camera(north: $0))
+        })
+        let crossingCam = camera(north: crossingMeters)
+        let clearCam = camera(north: 25_000)
 
         #expect(TripFlight.legLineCrossed(leaving: 0, stops: stops, lens: .phone, camera: crossingCam))
         #expect(!TripFlight.legLineCrossed(leaving: 0, stops: stops, lens: .phone, camera: clearCam))

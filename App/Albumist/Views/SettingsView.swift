@@ -231,7 +231,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.about.app") // Design W3 H13: UI test 4 finds the row by it
                 NavigationLink("Datenschutz") { PrivacyView() }
                 LabeledContent("Version", value: AppInfo.version)
-                    .modifier(FilmSwitchHold()) // E30-42: five taps or a hold show the hidden section below
+                    .modifier(HiddenSettingsHold()) // five taps or a hold show the hidden sections below
                     .accessibilityIdentifier("settings.about.version")
                 DiagnosticShareRow()
                 Text("Kartendaten: Natural Earth (gemeinfrei). Ortsnamen online: Apple.")
@@ -242,9 +242,9 @@ struct SettingsView: View {
                 Text("Die Diagnose hilft bei Problemen. Sie enthält nur Zustände und Zahlen, keine Fotos, Albumnamen oder Orte, und du siehst sie vor dem Senden.")
             }
 
-            // Hidden (E30-42): shows only after the version row was held, or while the new film is on.
-            FilmSwitchSection()
-            // Hidden too (Fuchs 17.12.2026): draft A or B of "Reisen" and a trip's page, shown with the section above.
+            // Hidden (E30-86): the test unlock of Fuchs' own builds; its film switch went with E30-94.
+            TestUnlockSection()
+            // Hidden too (Fuchs 17.12.2026): draft A or B of "Reisen" and a trip's page, after the version row was held.
             DesignDraftSection()
         }
         // The trip reset greys and its note comes and goes with the run, without a jump.

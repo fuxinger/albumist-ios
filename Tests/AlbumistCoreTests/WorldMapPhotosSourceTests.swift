@@ -58,7 +58,10 @@ struct WorldMapFilmSourceTests {
         #expect(tick.contains(worked))
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
         let mayStart = try #require(AppSource.body(of: "var mayStart: Bool", in: frames))
-        #expect(mayStart.contains("(flight.paperRoute == nil || map.paperRoute != nil) && (!flight.opensOnPhoto || pictures.large[0] != nil"))
+        // Sprint A: the first photo may be the cold open's own; a photo the iPhone could not give does not hold the film.
+        #expect(mayStart.contains("(flight.paperRoute == nil || map.paperRoute != nil) && (!flight.opensOnPhoto || coldPhotoAvailable || coldPhotoMissing)"))
+        let available = try #require(AppSource.body(of: "var coldPhotoAvailable: Bool", in: frames))
+        #expect(available.contains("if pictures.coldLarge != nil { return true }") && available.contains("return pictures.large[0] != nil"))
         // Under the cover the app measures where the map draws the stop the hidden map looks at (`FilmAim`, Mac proof
         // 2.12.2026: Apple aims at its own height of the ground); a changed aim is a new picture, not drawn yet.
         #expect(tick.contains("if drawn, let stop = playback.stopToAim, let below = map.below(ofStop: stop) {"))
@@ -116,7 +119,7 @@ struct WorldMapFilmSourceTests {
     /// The eighth recording (2.12.2026): the wash around a meadow photo was black in its lower third. Drawn by Core Image
     /// on the Mac in `FilmPictureCutTests`; this keeps the app's wash darker by a share of each colour's light.
     @Test func theWashKeepsThePhotosColours() throws {
-        let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"), keepStrings: true)
+        let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictureCut.swift"), keepStrings: true)
         let soft = try #require(AppSource.body(of: "nonisolated static func soft", in: pictures))
         #expect(soft.contains("\"CIExposureAdjust\""), "darker by a share of each colour's light")
         #expect(!soft.contains("kCIInputBrightnessKey"), "a brightness takes the same off every colour: the dark ones go black")
@@ -124,13 +127,16 @@ struct WorldMapFilmSourceTests {
 
     @Test func theFilmIsWorkedOutForThisScreenAndPausesInTheBackground() throws {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
-        #expect(view.contains("TripFlight(stops: stops, home: home, lens: FilmLens(width: size.width, height: size.height), calm: calm,"))
-        #expect(view.contains("bloom: bloom, pairs: pairs, opening: opening, ending: ending, titles: titles, legLines: legLines,"))
+        // Sprint A: the film's plan comes from its profile (`FilmProfile.makeFlight`), for this screen.
+        #expect(view.contains("let lens = FilmLens(width: size.width, height: size.height)"))
+        #expect(view.contains("let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,"))
+        let profile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmProfile.swift"))
+        #expect(profile.contains("bloom: plan.bloom,") && profile.contains("pairs: plan.pairs,") && profile.contains("titles: titles,"))
         // Fable's idea 9: the whole trip above the closing titles, measured on a hidden copy of them before the film is
         // worked out (blind critique 3.12.2026, finding 1).
         #expect(view.contains(".task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }"))
         #expect(view.contains("onAgain: {}, onBand: { titlesTop = $0 })"))
-        #expect(view.contains("let size = screen, calm = reduceMotion, stops = request.stops, home = request.home, bloom = request.bloom"))
+        #expect(view.contains("let size = screen, calm = reduceMotion, stops = request.stops, home = request.home"))
         #expect(view.contains("if scenePhase != .active { player?.pause() }"))
         #expect(view.contains(".onDisappear { player?.stop() }"))
         let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
@@ -153,7 +159,8 @@ struct WorldMapFilmSourceTests {
     @Test func theFilmCanBePausedFromTheTapOn() throws {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         #expect(view.contains("FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)"))
-        let controls = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: view))
+        let controlsFile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmControlsView.swift"))
+        let controls = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: controlsFile))
         #expect(controls.contains("pause(running: !pausedEarly, action: onEarlyPause)"))
         #expect(controls.contains("pause(running: player.isRunning)"))
         let prepare = try #require(AppSource.body(of: "private func prepare", in: view))
@@ -169,7 +176,7 @@ struct WorldMapFilmSourceTests {
     @Test func theFilmsWordsStayReadable() throws {
         let titles = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmTitles.swift"))
         let card = try #require(AppSource.body(of: ["struct FilmTitleCard", "var body"], in: titles))
-        #expect(card.contains(".dynamicTypeSize(...FilmStyle.largestType)"))
+        // Sprint A: the titles grow with every size up to the largest (`FilmStyle.largestType`, AX5); the end card scrolls.
         // N1: VoiceOver's frame is the words, set before the card spreads over the screen, and they keep clear of the
         // buttons at the top.
         let element = try #require(card.range(of: ".accessibilityElement(children: .ignore)"))
@@ -177,7 +184,6 @@ struct WorldMapFilmSourceTests {
         #expect(element.lowerBound < spread.lowerBound)
         #expect(card.contains(".padding(.vertical, FilmStyle.controlsClearance)"))
         let end = try #require(AppSource.body(of: ["struct FilmEndCard", "var body"], in: titles))
-        #expect(end.contains(".dynamicTypeSize(...FilmStyle.largestType)"))
         #expect(end.contains("let band = contrast == .increased ? 0.85 : 0.7"))
         #expect(end.contains("let fade = typeSize.isAccessibilitySize ? FilmStyle.controlsClearance : 120"))
         #expect(end.contains(".padding(.top, fade)") && end.contains("FilmEndBand(fade: fade, opacity: band, cover: cover)"))
@@ -189,7 +195,7 @@ struct WorldMapFilmSourceTests {
         #expect(closing.contains("cover: player.lineup.finalPhoto"))
         #expect(end.contains("ScrollView { words }"))
         let style = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStyle.swift"))
-        #expect(style.contains("static let largestType = DynamicTypeSize.accessibility1"))
+        #expect(style.contains("static let largestType = DynamicTypeSize.accessibility5"))
         #expect(style.contains("static let controlsClearance: CGFloat = 72"))
         let facts = try #require(AppSource.body(of: ["struct FilmFactsRow", "private func item"], in: titles))
         #expect(facts.contains("typeSize.isAccessibilitySize ? Font.title3 : Font.title"))
@@ -213,19 +219,20 @@ struct WorldMapFilmSourceTests {
         func onWhite(_ wash: Double) -> Double { Contrast.ratio(name, Contrast.over(black, opacity: wash, on: white)) }
         #expect(onWhite(0.55 + (0.40 - 0.35) / (0.6 - 0.35) * (0.75 - 0.55)) >= 4.5)
         #expect(onWhite(0.45 + (0.64 - 0.6) / (0.85 - 0.6) * (0.7 - 0.45)) < 4.5, "the failed place, before")
-        let words = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"), keepStrings: true)
+        let words = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmControlsView.swift"), keepStrings: true)
         let controls = try #require(AppSource.body(of: ["struct FilmControls", "private func pause"], in: words))
         #expect(controls.contains("Text(\"Fortsetzen\")") && !controls.contains("Text(\"Weiter\")"))
         // The buttons the cards keep clear of: 8 pt from the top, 44 pt grown at most to the largest normal size.
-        let buttons = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: view))
+        let buttons = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: words))
         #expect(buttons.contains(".padding(.top, Theme.Spacing.s)") && buttons.contains(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)"))
-        #expect(view.contains("@ScaledMetric(relativeTo: .body) private var side: CGFloat = 44"))
+        #expect(words.contains("@ScaledMetric(relativeTo: .body) private var side: CGFloat = 44"))
         // That side is read where the buttons are given their size, so the cap sits around them as well (Mac run
         // 47196972110 at the largest text: about 125 points, over beginning A's top line): in the new film; today's film
         // keeps main's buttons (E30-42).
         #expect(view.filter { !$0.isWhitespace }.contains("letcontrols=FilmControls(player:player,pausedEarly:pausedEarly!=nil,"
                                                            + "onEarlyPause:pauseEarly,onClose:close)if(player?.flight.edition??edition)==.journey{"
-                                                           + "controls.dynamicTypeSize(...DynamicTypeSize.xxxLarge)}else{controls}"))
+                                                           + "controls.opacity(holdingInspect?0.18:1.0)"))
+        #expect(view.filter { !$0.isWhitespace }.contains(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)}else{controls}"))
     }
 
     /// Second check, 2.12.2026 (K2): VoiceOver says a place without a day as the place alone (not "Ort, "), and when
@@ -274,6 +281,8 @@ struct WorldMapFilmSourceTests {
         let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
         #expect(pictures.contains("await ThumbnailCache.shared.cover(for: id, pixels: pixels)"))
         #expect(!pictures.contains("isNetworkAccessAllowed"))
-        #expect(pictures.contains("GenerateAttentionBasedSaliencyImageRequest()"))
+        let cut = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictureCut.swift"))
+        #expect(cut.contains("GenerateAttentionBasedSaliencyImageRequest()"))
+        #expect(!cut.contains("isNetworkAccessAllowed"))
     }
 }

@@ -131,7 +131,7 @@ struct FilmBigTripTests {
     /// The camera limits of every film (`TripFlightCombinedTests.limits`). 12.12.2026: the legs through places ran the
     /// ground at up to 1.9 screen heights a second, three cruises of this film of ten stops at up to 0.57, and the flight
     /// to a side place turned at 8.1° a second (`FilmPlanner.keepLimits`).
-    @Test("The camera keeps every limit: flights at most 0.5 screen heights and 2.2 a second, the dive as beginning A's, turns 8°")
+    @Test("The camera keeps every limit: flights at most 0.5 screen heights and 2.2 a second, the dive as beginning A's, turns at most 12° a second")
     func limits() throws {
         let (_, flight) = Self.film()
         let descent = try #require(flight.openingDescent)
@@ -151,7 +151,8 @@ struct FilmBigTripTests {
             #expect(camera.pitch <= FilmLens.maximumPitch(at: camera.distance) - 1, "tilt over the cap at \(t) s")
             before = camera
         }
-        #expect(legZoom <= 2.2 && diveZoom <= 4.2 && turn <= 8, "zoom \(legZoom), dive \(diveZoom), turn \(turn)")
+        // v6 (Sprint B): the camera circles each landing a little (8.5°, the high point 18°), up to about 11° a second.
+        #expect(legZoom <= 2.2 && diveZoom <= 4.2 && turn <= 12, "zoom \(legZoom), dive \(diveZoom), turn \(turn)")
         for leg in TripFlightTests.flights(flight) where leg.role != .rise {
             let fastest = leg.fastestGround(lens: flight.lens, rate: 60)
             #expect(fastest <= TripFlightCruiseTests.fastestGround, "\(leg.role) at \(leg.start) s: ground \(fastest)")

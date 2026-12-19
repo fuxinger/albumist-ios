@@ -18,19 +18,13 @@ struct TripFlightView: View {
     var onFrame: (@MainActor (Double) -> Void)?
     #endif
     @State private var player: FilmPlayer?
-    /// Paused before the film was worked out: since when (the screen's clock), and how long such pauses took so far.
     @State private var pausedEarly: Double?
     @State private var pausedEarlyFor = 0.0
     @State private var screen: CGSize = .zero
-    /// The free film's ten seconds (E30-28 (1)): pauses and the background do not count.
     @State private var clock = FilmWatchClock()
-    /// The film counted once (`watch`).
     @State private var watched = false
-    /// Closed: the clock stands from the tap on, while the film still fades out (second check 9.12.2026, K4).
     @State private var closing = false
-    /// Where the screen begins, and where the closing titles' dark band begins on it (`.global` points): Fable's idea 9
-    /// lays the whole trip above them (`TripFlight`, `titles`), measured on a hidden copy of them before the film is
-    /// worked out (blind critique 3.12.2026, finding 1).
+    @State private var holdingInspect = false
     @State private var screenTop: CGFloat = 0
     @State private var titlesTop: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -43,10 +37,15 @@ struct TripFlightView: View {
             FilmStyle.cover.ignoresSafeArea()
             if let player {
                 FilmStage(player: player, onClose: close, onAgain: again)
+                    .filmHoldToInspect(
+                        enabled: scenePhase == .active && player.flight.edition == .journey
+                            && !player.isFinished && player.endButtons < 0.5,
+                        isRunning: { player.isRunning },
+                        isHolding: $holdingInspect,
+                        onPause: { player.pause() },
+                        onResume: { if scenePhase == .active { player.resume() } }
+                    )
             }
-            // From the tap on, before the film is worked out: the trip while the map loads under it. Beginning A's paper
-            // instead (Fable's idea 7), or beginning B's (Fable's „Mitten hinein“), unless Reduce Motion or the film keeps
-            // the title card (`TripFlight.opening`).
             let activePlan = request.resolvedProfile(reduceMotion: reduceMotion).journeyPlan
             if activePlan?.opening == .signature, (player?.flight.opening ?? .signature) == .signature {
                 FilmOpeningCard(request: request, player: player)
@@ -62,7 +61,10 @@ struct TripFlightView: View {
             }
             let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
             if (player?.flight.edition ?? edition) == .journey {
-                controls.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                controls
+                    .opacity(holdingInspect ? 0.18 : 1.0)
+                    .animation(.easeOut(duration: 0.2), value: holdingInspect)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             } else {
                 controls
             }
@@ -139,7 +141,9 @@ struct TripFlightView: View {
                                     wholeFirst: flight.wholeFirst, secondIDs: plan?.seconds ?? [:],
                                     givenSeconds: request.givenSeconds, passing: flight.passing, readsTones: tonesLine,
                                     coldOpenID: plan?.coldOpenPhoto, givenColdOpen: request.givenColdOpen,
-                                    enablesDepth: journey && !calm)
+                                    enablesDepth: journey && !calm,
+                                    highlightStop: journey ? flight.highlight : nil,
+                                    givenMontage: request.givenMontage)
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               postcardWords: journey ? request.postcardWords(flight) : [], postcardLines: postcards, pictures: pictures, size: size,
@@ -169,10 +173,6 @@ struct TripFlightView: View {
         return FilmWatching(playing: playing && scenePhase == .active && !closing, finished: player?.isFinished ?? false)
     }
 
-    /// After about ten seconds of playing, or at the film's end if that comes first, the film takes the trip's free film
-    /// (`Purchases.claimFilm`, decided and taken in one step, E30-28 (1)): once. Closed, left, locked or ended by a
-    /// crash before, it takes nothing; playing it again takes nothing more. A film whose free film is gone by then
-    /// plays on to its end without the purchase sheet.
     private func watch(_ state: FilmWatching) async {
         guard let free = request.free, !watched else { return }
         let now = CACurrentMediaTime()

@@ -12,9 +12,9 @@ public enum FilmDepthSource: String, Codable, Hashable, Sendable {
     /// Calibrated maximum screen-point disparity offset per depth tier so synthetic Gaussian fields never bend straight architecture.
     public var maxPointOffset: Double {
         switch self {
-        case .coreMLModel, .nativeDisparity: 8.5
-        case .foregroundMask: 6.0
-        case .saliencySynthesis: 3.8
+        case .coreMLModel, .nativeDisparity: 10.5
+        case .foregroundMask: 7.5
+        case .saliencySynthesis: 5.4
         case .flat: 0.0
         }
     }
@@ -86,6 +86,76 @@ extension TripFlight {
             lateralSign: sign,
             calm: calm
         )
+    }
+
+    /// Evaluates the 2- or 3-beat editorial photo montage at the trip's highlight stop (`Sprint D`), dissolving cleanly
+    /// across up to three distinct photos (`34 % -> 32 % -> 34 %`) with alternating 2.5D spatial drift while keeping
+    /// the place title and personal note steady below. Returns `nil` when fewer than 2 photos are available.
+    public func highlightMontage(at t: Double, photo: FilmPhoto?, availableBeats: Int) -> FilmHighlightBeat? {
+        let count = min(availableBeats, 3)
+        guard edition == .journey, !calm, let photo, photo.pair == 0,
+              highlight == photo.stop, count >= 2, visits.indices.contains(photo.stop)
+        else { return nil }
+
+        let visit = visits[photo.stop]
+        guard visit.pass == nil else { return nil }
+        let beforeHeading = camera(at: max(visit.arrival - 0.8, start)).heading
+        let afterHeading = camera(at: min(visit.arrival + 0.5, duration)).heading
+        let turn = FilmCamera.turn(from: beforeHeading, to: afterHeading)
+        let baseSign = turn == 0 ? (photo.stop.isMultiple(of: 2) ? 1.0 : -1.0) : (turn > 0 ? 1.0 : -1.0)
+
+        let holdStart = visit.full
+        let holdEnd = max(visit.fall, holdStart + 1.2)
+        if t <= holdStart {
+            return FilmHighlightBeat(beatIndex: 0, previousIndex: nil, mix: 1.0,
+                                     beatScale: photo.scale, parallax: photoParallax(at: t, photo: photo))
+        }
+        let cuts: [Double] = count == 3 ? [0.0, 0.34, 0.66, 1.0] : [0.0, 0.48, 1.0]
+        if t >= holdEnd {
+            let last = count - 1
+            let sign = last.isMultiple(of: 2) ? baseSign : -baseSign
+            let p = FilmParallaxSample.evaluate(progress: 1.0, growth: photo.growth, isHighlight: true,
+                                                lateralSign: sign, calm: false)
+            return FilmHighlightBeat(beatIndex: last, previousIndex: nil, mix: 1.0, beatScale: 1.036, parallax: p)
+        }
+
+        let holdSpan = holdEnd - holdStart
+        let share = min(max((t - holdStart) / holdSpan, 0), 1)
+        var beat = count - 1
+        for i in 0..<(count - 1) where share < cuts[i + 1] {
+            beat = i
+            break
+        }
+        let segStart = holdStart + cuts[beat] * holdSpan
+        let segEnd = holdStart + cuts[beat + 1] * holdSpan
+        let localU = min(max((t - segStart) / max(segEnd - segStart, 0.2), 0), 1)
+        let dissolve = 0.26
+        let previous: Int? = (beat > 0 && t - segStart < dissolve) ? (beat - 1) : nil
+        let mix = previous != nil ? FlightPace.smoothstep((t - segStart) / dissolve) : 1.0
+        let scale = beat == 0
+            ? max(photo.scale, 1.0 + 0.032 * FlightPace.smoothstep(localU))
+            : (1.0 + 0.036 * FlightPace.smoothstep(localU))
+        let sign = beat.isMultiple(of: 2) ? baseSign : -baseSign
+        let parallax = FilmParallaxSample.evaluate(progress: localU, growth: photo.growth, isHighlight: true,
+                                                   lateralSign: sign, calm: false)
+        return FilmHighlightBeat(beatIndex: beat, previousIndex: previous, mix: mix, beatScale: scale, parallax: parallax)
+    }
+}
+
+/// Active state of a multi-photo editorial beat-cut montage at the trip's highlight stop (`Sprint D`).
+public struct FilmHighlightBeat: Hashable, Sendable {
+    public var beatIndex: Int
+    public var previousIndex: Int?
+    public var mix: Double
+    public var beatScale: Double
+    public var parallax: FilmParallaxSample
+
+    public init(beatIndex: Int, previousIndex: Int?, mix: Double, beatScale: Double, parallax: FilmParallaxSample) {
+        self.beatIndex = max(beatIndex, 0)
+        self.previousIndex = previousIndex
+        self.mix = min(max(mix, 0), 1)
+        self.beatScale = max(beatScale, 1.0)
+        self.parallax = parallax
     }
 }
 

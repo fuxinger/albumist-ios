@@ -13,11 +13,7 @@ final class FilmPlayer {
     struct Caption: Hashable, Sendable {
         var place: String
         var detail: String
-        /// The combined film's lines under the place instead of its day (film review 4.12.2026, „Gesamtfilm“: at the high
-        /// point „Hier hast du die meisten Fotos gemacht“, and „Dein längster Tag: 87 Fotos“ where that day was).
         var note: [String] = []
-
-        /// What VoiceOver says: the place and its day, or the place alone (second check 2.12.2026, K2: not "Ort, ").
         var spoken: String { ([place, detail] + note).filter { !$0.isEmpty }.joined(separator: ", ") }
     }
 
@@ -319,6 +315,7 @@ extension FilmPlayer {
         second = next
         let nextParallax = flight.photoParallax(at: playback.time, photo: first)
         if motion.parallax != nextParallax { motion.parallax = nextParallax }
+        updateHighlightMontage(first)
         if newFilm { measureMemory() }
         keepPictures()
         announce(frame.photo)

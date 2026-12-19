@@ -27,6 +27,9 @@ extension TripFlight {
     static let highlightTiltFromDistance = 2_580.0
     static let highlightLandingPitch = 48.0
     static let highlightOrbitDegrees = 18.0
+    static let highlightPitchGain = 6.0
+    static let regularJourneyOrbitDegrees = 8.5
+    static let regularJourneyPitchGain = 9.5
 }
 
 struct PitchPlan: Sendable {
@@ -119,16 +122,19 @@ struct Drift: Sendable {
     var turn: HeadingTurn?
     var orbitDegrees = 0.0
     var orbitSeconds = 2.0
+    var pitchGain = 0.0
 
     static let seconds = 1.2
 
     func camera(at t: Double) -> FilmCamera {
         let elapsed = max(t - start, 0)
         let closer = rate * Self.seconds * (1 - exp(-elapsed / Self.seconds))
-        let orbit = orbitDegrees != 0 && orbitSeconds > 0
-            ? orbitDegrees * FlightPace.smoothstep(elapsed / orbitSeconds)
-            : 0
-        return TripFlight.camera(looking: target, height: height, distance: distance * exp(-closer), pitch: pitch,
+        let currentDistance = distance * exp(-closer)
+        let progress = orbitSeconds > 0 ? FlightPace.smoothstep(elapsed / orbitSeconds) : 0
+        let orbit = orbitDegrees * progress
+        let safeWindow = FlightPace.smoothstep((2_620.0 - currentDistance) / 80.0)
+        let tilted = min(pitch + pitchGain * progress * safeWindow, max(56.0, pitch))
+        return TripFlight.camera(looking: target, height: height, distance: currentDistance, pitch: tilted,
                                  heading: heading + (turn?.angle(at: t) ?? 0) + orbit)
     }
 }

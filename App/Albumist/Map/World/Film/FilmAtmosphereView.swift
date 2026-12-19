@@ -63,17 +63,18 @@ final class FilmAtmosphereView: UIView {
         let mapScale = isLightMap ? 0.45 : 1.0
         let solar = frame.solar
 
-        let baseHaze = (0.14 + 0.14 * solar.warmth + 0.12 * solar.twilight) * frame.horizonWeight * mapScale
-        let horizonColor = Self.blendedHorizonColor(warmth: solar.warmth, twilight: solar.twilight)
+        let baseHaze = (0.025 + 0.19 * solar.warmth + 0.14 * solar.twilight) * frame.horizonWeight * mapScale
+        let horizonColor = Self.blendedHorizonColor(warmth: max(solar.warmth, 0.35), twilight: solar.twilight)
         lastHorizonAlpha = baseHaze
 
         let relRad = frame.relativeAzimuth * .pi / 180.0
         let sunX = 0.5 + 0.44 * sin(relRad)
         let sunY = 0.04 + 0.14 * (1 - cos(relRad)) * 0.5
         let forwardFacing = 0.45 + 0.55 * max(cos(relRad * 0.5), 0)
-        let sunAlpha = 0.24 * solar.directionalStrength * (0.35 + 0.65 * frame.horizonWeight) * forwardFacing * mapScale
+        let activeWarmLight = max(solar.warmth, solar.twilight * 0.5)
+        let sunAlpha = 0.24 * solar.directionalStrength * activeWarmLight * (0.35 + 0.65 * frame.horizonWeight) * forwardFacing * mapScale
         let sunTone = Self.blendedColor(from: FilmStyle.solarDaySky, to: FilmStyle.solarGolden,
-                                        share: max(solar.warmth, 0.25))
+                                        share: max(solar.warmth, 0.65))
         lastSunPoint = CGPoint(x: sunX, y: sunY)
 
         let clearHeight = min(safeBottom + Self.attributionClearance, height * 0.45)
@@ -82,7 +83,7 @@ final class FilmAtmosphereView: UIView {
         lastBottomStopLocation = clearEnd
 
         let ambientTwilight = solar.twilight * (isLightMap ? 0.14 : 0.28)
-        let topShade = min(max(ambientTwilight + constellationDim + (isLightMap ? 0.03 : 0.10), 0), 0.52)
+        let topShade = min(max(ambientTwilight + constellationDim + (isLightMap ? 0.01 : 0.025) * solar.warmth, 0), 0.52)
         let midShade = min(max(ambientTwilight * 0.85 + constellationDim * 0.92, 0), 0.46)
         let shadeBase = constellationDim > 0.05
             ? UIColor(red: 0.04, green: 0.06, blue: 0.14, alpha: 1)

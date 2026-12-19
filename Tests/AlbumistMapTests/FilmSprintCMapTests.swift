@@ -131,4 +131,49 @@ struct FilmSprintCMapTests {
         let unzonedFilm = try #require(CityDayFilm(photos: unzoned, calm: false))
         #expect(unzonedFilm.frame(at: 1.2).light.activeClock == nil)
     }
+
+    @Test
+    func highlightMontageCutsAcrossThreeBeatsAndRegularLandingsTiltInto3DHorizon() throws {
+        let stops = [
+            TripFlight.Stop(coordinate: GeoCoordinate(latitude: 43.0922, longitude: 11.7812)),
+            TripFlight.Stop(coordinate: GeoCoordinate(latitude: 43.3188, longitude: 11.3308)),
+            TripFlight.Stop(coordinate: GeoCoordinate(latitude: 43.7696, longitude: 11.2558)),
+        ]
+        let flight = TripFlight(
+            stops: stops, home: nil, lens: .phone, calm: false, bloom: .tightBeats,
+            opening: .signature, ending: .lightRun, highlight: 1, lineupPhotos: true,
+            ride: true, combined: true, edition: .journey
+        )
+
+        // Regular landing (stop 0) arrives at standard 33° pitch, then tilts smoothly into 3D horizon during visible drift (`< dark`).
+        let stop0Visit = flight.visits[0]
+        let arrival0 = flight.camera(at: stop0Visit.arrival)
+        let drift0 = flight.camera(at: max(stop0Visit.dark - 0.02, stop0Visit.arrival))
+        #expect(arrival0.pitch < 36.0)
+        #expect(drift0.pitch > arrival0.pitch + 6.0)
+        #expect(drift0.pitch <= FilmLens.maximumPitch(at: drift0.distance) + 1e-6)
+        #expect(abs(FilmCamera.turn(from: arrival0.heading, to: drift0.heading)) > 4.0)
+
+        // Highlight stop (stop 1) cuts across 3 beats (0 -> 1 -> 2) with a smooth dissolve at each cut boundary.
+        let highVisit = flight.visits[1]
+        let activePhoto = try #require(flight.frame(at: highVisit.full + 0.1).photo)
+        #expect(flight.highlightMontage(at: highVisit.full + 0.1, photo: activePhoto, availableBeats: 1) == nil)
+
+        let beat0 = try #require(flight.highlightMontage(at: highVisit.full + 0.2, photo: activePhoto, availableBeats: 3))
+        #expect(beat0.beatIndex == 0)
+        #expect(beat0.previousIndex == nil)
+        #expect(beat0.mix == 1.0)
+
+        let holdSpan = highVisit.fall - highVisit.full
+        let cut1Time = highVisit.full + 0.34 * holdSpan + 0.10
+        let beat1Dissolve = try #require(flight.highlightMontage(at: cut1Time, photo: activePhoto, availableBeats: 3))
+        #expect(beat1Dissolve.beatIndex == 1)
+        #expect(beat1Dissolve.previousIndex == 0)
+        #expect(beat1Dissolve.mix > 0.05 && beat1Dissolve.mix < 0.95)
+
+        let beat2 = try #require(flight.highlightMontage(at: highVisit.full + 0.82 * holdSpan, photo: activePhoto, availableBeats: 3))
+        #expect(beat2.beatIndex == 2)
+        #expect(beat2.previousIndex == nil)
+        #expect(beat0.parallax.x * beat1Dissolve.parallax.x <= 0)
+    }
 }

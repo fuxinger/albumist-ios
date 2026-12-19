@@ -279,7 +279,10 @@ final class FilmMap: NSObject {
         )
     }
 
-    func isAway(_ index: Int) -> Bool { leaving.indices.contains(index) && leaving[index] > 0 }
+    func isAway(_ index: Int) -> Bool {
+        if editorialFinale.keepsMapVisible && hasMapStem(index) { return false }
+        return leaving.indices.contains(index) && leaving[index] > 0
+    }
 
     func stemShows(_ index: Int) -> Double {
         guard isAway(index) else { return 1 }

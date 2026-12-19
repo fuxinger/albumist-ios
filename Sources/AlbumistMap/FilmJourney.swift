@@ -36,7 +36,8 @@ public struct FilmJourney: Hashable, Sendable {
         }
         self.pairs = pairs
         self.seconds = seconds
-        coldOpenPhoto = Self.chooseColdOpenPhoto(stops: direction.stops, seconds: direction.seconds, shown: shown, looks: allLooks)
+        coldOpenPhoto = Self.chooseColdOpenPhoto(stops: direction.stops, seconds: direction.seconds, highlight: direction.highlight,
+                                                 shown: shown, looks: allLooks)
         stopMoments = direction.stops.map { place in
             Self.representativeMoment(of: allLooks[place])
         }
@@ -59,6 +60,7 @@ public struct FilmJourney: Hashable, Sendable {
     public static func chooseColdOpenPhoto(
         stops: [Int],
         seconds: [Int: Int],
+        highlight: Int? = nil,
         shown: [[AssetID]],
         looks: [[PhotoPair.Look?]]
     ) -> AssetID? {
@@ -70,6 +72,12 @@ public struct FilmJourney: Hashable, Sendable {
             if let lead = shown[place].first { reserved.insert(lead) }
             if let pairIndex = seconds[stop], shown[place].indices.contains(pairIndex) {
                 reserved.insert(shown[place][pairIndex])
+            }
+        }
+        if let highlight, stops.indices.contains(highlight) {
+            let highPlace = stops[highlight]
+            if highPlace != firstPlace, shown.indices.contains(highPlace) {
+                for id in shown[highPlace].prefix(3) { reserved.insert(id) }
             }
         }
 

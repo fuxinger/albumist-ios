@@ -56,6 +56,7 @@ struct FilmPhotoLayer: View {
                         wholeFirst(photo, whole: whole, screen: proxy.size)
                     } else if player.flight.edition == .journey,
                               photo.pair == 0,
+                              player.pictures.montageCount(for: photo.stop) < 2,
                               player.pictures.presentation[photo.stop] == .editorialPrint,
                               let whole = player.pictures.whole[photo.stop] {
                         editorialPrint(photo, whole: whole, screen: proxy.size)
@@ -76,11 +77,24 @@ struct FilmPhotoLayer: View {
     private func single(_ photo: FilmPhoto, screen: CGSize) -> some View {
         let rect = Self.rect(photo, origin: player.motion.photoOrigin, screen: screen)
         let shape = RoundedRectangle(cornerRadius: FilmPictures.roundSide / 2 * (1 - photo.growth), style: .continuous)
-        let anchor: UnitPoint = player.flight.edition == .journey ? player.pictures.focus[photo.stop] ?? .center : .center
-        let depth = player.flight.edition == .journey ? player.pictures.depthLarge[photo.stop] : nil
-        return FilmPhotoContent(image: player.pictures.large[photo.stop], depth: depth, targetSize: screen,
-                                size: rect.size, scale: photo.scale, scrim: photo.caption, anchor: anchor,
-                                parallax: player.motion.parallax)
+        let isJourney = player.flight.edition == .journey
+        let beat = isJourney ? player.motion.highlightBeat : nil
+        let active = player.pictures.montageBeat(beat?.beatIndex ?? 0, for: photo.stop)
+        let activeScale = beat?.beatScale ?? photo.scale
+        let activeParallax = beat?.parallax ?? player.motion.parallax
+        return ZStack {
+            if let beat, let prevIdx = beat.previousIndex, beat.mix < 0.999 {
+                let prev = player.pictures.montageBeat(prevIdx, for: photo.stop)
+                FilmPhotoContent(image: prev.image, depth: isJourney ? prev.depth : nil, targetSize: screen,
+                                 size: rect.size, scale: 1.036, scrim: 0, anchor: prev.focus,
+                                 parallax: activeParallax.scaled(-0.6), bloom: photo.growth)
+            }
+            FilmPhotoContent(image: active.image, depth: isJourney ? active.depth : nil, targetSize: screen,
+                             size: rect.size, scale: activeScale, scrim: 0,
+                             anchor: isJourney ? active.focus : .center, parallax: activeParallax, bloom: photo.growth)
+                .opacity(beat?.mix ?? 1.0)
+        }
+        .overlay { if photo.caption > 0.001 { FilmScrim().opacity(photo.caption) } }
         .clipShape(shape)
         .overlay(shape.stroke(FilmStyle.warmWhite.opacity(1 - photo.growth), lineWidth: 2))
         .shadow(color: .black.opacity(0.4 * (1 - photo.growth)), radius: 4 + 6 * photo.lift, y: 1 + 4 * photo.lift)
@@ -112,7 +126,7 @@ struct FilmPhotoLayer: View {
         return FilmPhotoContent(image: whole, depth: player.pictures.depthWhole[photo.stop],
                                 targetSize: CGSize(width: targetPlace.width, height: targetPlace.height),
                                 size: CGSize(width: rect.width, height: rect.height), scale: gentleScale,
-                                scrim: 0, anchor: fullFocus, parallax: printParallax)
+                                scrim: 0, anchor: fullFocus, parallax: printParallax, bloom: photo.growth)
         .clipShape(shape)
         .overlay(shape.strokeBorder(FilmStyle.paper, lineWidth: 2 + 1.25 * grown))
         .shadow(color: .black.opacity(0.36 * grown + 0.4 * (1 - grown)),
@@ -284,6 +298,7 @@ struct FilmPhotoContent: View {
     let scrim: Double
     var anchor: UnitPoint = .center
     var parallax: FilmParallaxSample = .zero
+    var bloom: Double = 1.0
 
     var body: some View {
         Group {
@@ -291,7 +306,8 @@ struct FilmPhotoContent: View {
                 if let depth {
                     FilmDepthPhotoRepresentable(image: image, depth: depth,
                                                 targetPoints: targetSize.width > 0 ? targetSize : size,
-                                                viewSize: size, scale: scale, anchor: anchor, parallax: parallax)
+                                                viewSize: size, scale: scale, anchor: anchor, parallax: parallax,
+                                                bloom: bloom)
                 } else {
                     Image(uiImage: image)
                         .resizable()

@@ -18,6 +18,7 @@ struct FilmRequest: Identifiable {
     let photos: [[AssetID]]
     var given: [UIImage?]?
     var givenSeconds: [Int: UIImage] = [:]
+    var givenMontage: [Int: [UIImage]] = [:]
     var givenColdOpen: UIImage?
     let free: FreeFilm?
 

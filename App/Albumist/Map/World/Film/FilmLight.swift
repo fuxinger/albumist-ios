@@ -146,12 +146,12 @@ final class FilmLightView: UIView {
 
         vertices.removeAll(keepingCapacity: true)
         let edr = currentEDRGain
-        let halo: Float = (isSatellite && darkCore == nil) ? 0.30 : 0.0
+        let halo: Float = (isSatellite && darkCore == nil) ? 0.10 : 0.0
         let baseCore = darkCore ?? FilmStyle.warmWhiteLine
         let coreGain: Float = darkCore == nil ? edr : 1.0
         let glowTone = tint ?? FilmStyle.warmLine
-        let glowRadius: Float = 9.5
-        let coreHalf = Float(FilmLight.coreWidth * 0.5)
+        let glowRadius: Float = isSatellite && darkCore == nil ? 11.0 : 9.5
+        let coreHalf = Float(FilmLight.coreWidth * (isSatellite && darkCore == nil ? 0.62 : 0.5))
 
         let solidCore = FilmLightMeshBuilder.linearRGBA(baseCore, opacity: 1.0, edrGain: coreGain)
         let solidGlow = FilmLightMeshBuilder.linearRGBA(glowTone, opacity: 1.0, edrGain: 1.0)
@@ -191,10 +191,13 @@ final class FilmLightView: UIView {
             }
         }
 
-        let runTone = hot ? FilmStyle.hotLine : FilmStyle.warmLine
+        let runTone = hot ? FilmStyle.hotLine : (run?.isCometWake == true ? glowTone : FilmStyle.warmLine)
         if let run, run.light > 0.001 {
             let runCoreHalf = Float(FilmLight.runCore * 0.5)
-            let brightCore = FilmLightMeshBuilder.linearRGBA(.white, opacity: run.light, edrGain: max(edr, 1.25))
+            let wakeCore = run.isCometWake ? (darkCore ?? .white) : .white
+            let brightGain: Float = (run.isCometWake && darkCore != nil) ? 1.0 : max(edr, 1.25)
+            let faintGain: Float = (run.isCometWake && darkCore != nil) ? 1.0 : edr
+            let brightCore = FilmLightMeshBuilder.linearRGBA(wakeCore, opacity: run.light, edrGain: brightGain)
             let brightGlow = FilmLightMeshBuilder.linearRGBA(runTone, opacity: min(run.light * 1.25, 1), edrGain: 1.1)
             for piece in run.bright where piece.count >= 2 {
                 FilmLightMeshBuilder.appendPolyline(piece, coreColor: brightCore, glowColor: brightGlow,
@@ -202,7 +205,7 @@ final class FilmLightView: UIView {
                                                     haloStrength: halo * Float(run.light), into: &vertices)
             }
             let faintShare = run.light * FilmLight.runFaint
-            let faintCore = FilmLightMeshBuilder.linearRGBA(.white, opacity: faintShare, edrGain: edr)
+            let faintCore = FilmLightMeshBuilder.linearRGBA(wakeCore, opacity: faintShare, edrGain: faintGain)
             let faintGlow = FilmLightMeshBuilder.linearRGBA(runTone, opacity: faintShare, edrGain: 1.0)
             for piece in run.faint where piece.count >= 2 {
                 FilmLightMeshBuilder.appendPolyline(piece, coreColor: faintCore, glowColor: faintGlow,
@@ -233,10 +236,11 @@ final class FilmLightView: UIView {
         if let headCenter = point ?? run?.head {
             let strength = point == nil ? (run?.light ?? 0) : 1.0
             if strength > 0.001 {
-                let scale = Float(point == nil ? (run?.size ?? 1.0) : 1.0)
+                let scale = Float((point == nil || run?.isCometWake == true) ? (run?.size ?? 1.0) : 1.0)
                 let radius = max(17.0 * scale, 4.0)
-                let headCore = FilmLightMeshBuilder.linearRGBA(hot ? .white : FilmStyle.warmWhiteLine,
-                                                               opacity: strength, edrGain: max(edr, 1.30))
+                let headTone = hot ? .white : (darkCore ?? FilmStyle.warmWhiteLine)
+                let headGain: Float = (!hot && darkCore != nil) ? 1.0 : max(edr, 1.30)
+                let headCore = FilmLightMeshBuilder.linearRGBA(headTone, opacity: strength, edrGain: headGain)
                 let headGlow = FilmLightMeshBuilder.linearRGBA(runTone, opacity: strength * (hot ? 0.90 : 0.62), edrGain: 1.10)
                 FilmLightMeshBuilder.appendQuad(center: headCenter, halfX: radius + 1, halfY: radius + 1,
                                                 primary: headCore, secondary: headGlow,
@@ -320,6 +324,7 @@ struct FilmLightRun {
     var head: CGPoint?
     var light: Double
     var size = 1.0
+    var isCometWake = false
 }
 
 struct FilmLightDots {

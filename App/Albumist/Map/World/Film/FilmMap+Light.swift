@@ -68,6 +68,9 @@ extension FilmMap {
                                      radius: 12 + 90 * (1 - pow(1 - opened, 3)), opacity: 0.9 * (1 - opened))
             }
         }
+        if run == nil {
+            run = growingCometRun(frame, legs: legs, camera: camera, time: time, now: now, offset: offset)
+        }
         let running = flight.runTime.map { time >= $0.lowerBound } == true
         let hot = flight.ride && time < (flight.openingDescent?.upperBound ?? 0) + FilmLight.ringSeconds
         let dots = placeDots(frame, camera: camera, now: now, offset: offset)
@@ -88,6 +91,48 @@ extension FilmMap {
         noteLight(frame, camera: camera, legs: legs, since: started)
         if let run { lightHead = run.head }
         #endif
+    }
+
+    /// Luminous tapered comet wake trailing the actively growing leg tip during inter-stop flights (`Sprint D`).
+    private func growingCometRun(_ frame: FilmFrame, legs: FilmLightLegs, camera: FilmCamera, time: Double,
+                                 now: Double, offset: CGPoint) -> FilmLightRun? {
+        guard !flight.calm, frame.pen != nil, let head = legs.head else { return nil }
+        guard let active = frame.lineTips.indices.first(where: { idx in
+            idx < flight.route.legs.count && idx < supports.shares.count
+                && frame.lineTips[idx] > 0.015 && frame.lineTips[idx] < 0.998
+                && frame.lineOpacities[idx] >= 0.99
+        }) else { return nil }
+        let tip = frame.lineTips[active]
+        let mid = max(tip - 0.075, 0), tail = max(tip - 0.165, 0)
+        let bright = cometStretch(leg: active, from: mid, to: tip, frame: frame, camera: camera, now: now, offset: offset)
+        let faint = mid > tail
+            ? cometStretch(leg: active, from: tail, to: mid, frame: frame, camera: camera, now: now, offset: offset)
+            : []
+        let strength = 0.78 * min(tip / 0.06, 1) * min((1 - tip) / 0.04, 1)
+        guard strength > 0.01 else { return nil }
+        return FilmLightRun(bright: bright, faint: faint, head: head, light: strength,
+                            size: 1.12 + 0.08 * sin(time * 5.5), isCometWake: true)
+    }
+
+    private func cometStretch(leg index: Int, from start: Double, to end: Double, frame: FilmFrame,
+                              camera: FilmCamera, now: Double, offset: CGPoint) -> [[CGPoint]] {
+        guard end > start, flight.route.legs.indices.contains(index), index < supports.shares.count else { return [] }
+        let leg = flight.route.legs[index], shares = supports.shares[index]
+        let lifts = FilmLight.lifted(supports.freshLifts(index, now: now), shares: shares)
+        var spots = [spot(leg.point(along: start), lift: FilmLight.lift(at: start, lifts: lifts, shares: shares),
+                          share: start, camera: camera)]
+        for (marker, share) in shares.enumerated() where share > start && share < end {
+            spots.append(spot(leg.point(along: share), lift: lifts[marker], share: share, camera: camera))
+        }
+        spots.append(spot(leg.point(along: end), lift: FilmLight.lift(at: end, lifts: lifts, shares: shares),
+                          share: end, camera: camera))
+        let trimFrom = start <= 1e-4 ? markerRadius(flight.legStops(index).from, frame: frame) : 0
+        func cg(_ point: FilmLightTrace.Point) -> CGPoint { CGPoint(x: point.x + offset.x, y: point.y + offset.y) }
+        return FilmLightTrace.runs(spots, width: Double(view.bounds.width), height: Double(view.bounds.height))
+            .compactMap { run -> [CGPoint]? in
+                let cut = (run.points.first?.share ?? 1) <= 1e-4 ? trimFrom : 0
+                return run.trimmed(start: cut, end: 0)?.points.map(cg)
+            }
     }
 
     private func addLeg(_ index: Int, of frame: FilmFrame, camera: FilmCamera, now: Double, to legs: inout FilmLightLegs) {
@@ -163,7 +208,11 @@ extension FilmMap {
     private func tint(ofStop stop: Int) -> UIColor {
         let hues = flight.combined ? latchedHues : pictures.hues
         guard let hue = hues[stop] else { return FilmStyle.warmLine }
-        return isLight ? UIColor(hue: hue, saturation: 0.7, brightness: 0.85, alpha: 1) : UIColor(hue: hue, saturation: 0.5, brightness: 1, alpha: 1)
+        if isLight {
+            return UIColor(hue: hue, saturation: 0.7, brightness: 0.85, alpha: 1)
+        }
+        let raw = UIColor(hue: hue, saturation: 0.74, brightness: 1.0, alpha: 1)
+        return Self.mixed(raw, FilmStyle.warmLine, share: 0.40)
     }
 
     private static func mixed(_ a: UIColor, _ b: UIColor, share: Double) -> UIColor {

@@ -19,6 +19,7 @@ final class FilmPictures {
     private(set) var presentation: [Int: FilmPhotoPresentation] = [:]
     private(set) var depthLarge: [Int: FilmDepthMap] = [:]
     private(set) var depthWhole: [Int: FilmDepthMap] = [:]
+    private(set) var montage: [Int: [FilmMontageBeatAsset]] = [:]
     private(set) var coldLarge: UIImage?
     private(set) var coldFocus: UnitPoint?
     private(set) var coldFailed = false
@@ -27,14 +28,18 @@ final class FilmPictures {
     @ObservationIgnored let pairs: [Int: PhotoPair]
     @ObservationIgnored let wholeFirst: Int?
     @ObservationIgnored let passing: Set<Int>
+    @ObservationIgnored let highlightStop: Int?
     @ObservationIgnored let secondIDs: [Int: AssetID]
     @ObservationIgnored let givenSeconds: [Int: UIImage]
+    @ObservationIgnored let givenMontage: [Int: [UIImage]]
     @ObservationIgnored let coldOpenID: AssetID?
     @ObservationIgnored let givenColdOpen: UIImage?
     @ObservationIgnored let readsTones: Bool
     @ObservationIgnored let enablesDepth: Bool
     @ObservationIgnored private var secondLoads: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var secondTokens: [Int: UInt64] = [:]
+    @ObservationIgnored private var montageLoads: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored private var montageTokens: [Int: UInt64] = [:]
     @ObservationIgnored private var coldLoad: Task<Void, Never>?
     @ObservationIgnored private var secondUnanswered: Set<Int> = []
     @ObservationIgnored private var unavailableSeconds: Set<Int> = []
@@ -57,20 +62,11 @@ final class FilmPictures {
     nonisolated static let printPixelShare: CGFloat = 0.72
     nonisolated static let retryDelay: Duration = .milliseconds(200)
 
-    init(
-        ids: [[AssetID]],
-        pixels: CGSize,
-        given: [UIImage?]? = nil,
-        pairs: [Int: PhotoPair] = [:],
-        wholeFirst: Int? = nil,
-        secondIDs: [Int: AssetID] = [:],
-        givenSeconds: [Int: UIImage] = [:],
-        passing: Set<Int> = [],
-        readsTones: Bool = false,
-        coldOpenID: AssetID? = nil,
-        givenColdOpen: UIImage? = nil,
-        enablesDepth: Bool = false
-    ) {
+    init(ids: [[AssetID]], pixels: CGSize, given: [UIImage?]? = nil, pairs: [Int: PhotoPair] = [:],
+         wholeFirst: Int? = nil, secondIDs: [Int: AssetID] = [:], givenSeconds: [Int: UIImage] = [:],
+         passing: Set<Int> = [], readsTones: Bool = false, coldOpenID: AssetID? = nil,
+         givenColdOpen: UIImage? = nil, enablesDepth: Bool = false, highlightStop: Int? = nil,
+         givenMontage: [Int: [UIImage]] = [:]) {
         self.ids = ids
         self.readsTones = readsTones
         self.passing = passing
@@ -83,6 +79,8 @@ final class FilmPictures {
         self.coldOpenID = coldOpenID
         self.givenColdOpen = givenColdOpen
         self.enablesDepth = enablesDepth
+        self.highlightStop = highlightStop
+        self.givenMontage = givenMontage
     }
 
     var hasDedicatedColdOpen: Bool { coldOpenID != nil || givenColdOpen != nil }
@@ -158,6 +156,12 @@ final class FilmPictures {
         for stop in presentation.keys where !wanted.contains(stop) { presentation[stop] = nil }
         for stop in depthLarge.keys where !wanted.contains(stop) { depthLarge[stop] = nil }
         for stop in depthWhole.keys where !wanted.contains(stop) { depthWhole[stop] = nil }
+        for stop in montage.keys where !wanted.contains(stop) { montage[stop] = nil }
+        for (stop, load) in montageLoads where !wanted.contains(stop) {
+            load.cancel()
+            montageLoads[stop] = nil
+            montageTokens[stop] = nil
+        }
         for (stop, load) in loads where !wanted.contains(stop) {
             load.cancel()
             loads[stop] = nil
@@ -171,6 +175,8 @@ final class FilmPictures {
         for stop in wanted.sorted() where large[stop] == nil && loads[stop] == nil && !missing.contains(stop) { load(stop) }
         for stop in wanted.sorted() where pairs[stop] != nil && second[stop] == nil && secondLoads[stop] == nil
             && !unavailableSeconds.contains(stop) { fetchSecond(stop) }
+        for stop in wanted.sorted() where stop == highlightStop && pairs[stop] == nil && !passing.contains(stop)
+            && montage[stop] == nil && montageLoads[stop] == nil { fetchMontage(stop) }
     }
 
     func releaseFinished(keepingLarge keptStop: Int? = nil) {
@@ -185,6 +191,7 @@ final class FilmPictures {
         presentation.removeAll()
         depthLarge.removeAll()
         depthWhole.removeAll()
+        montage.removeAll()
     }
 
     func stopAll() {
@@ -199,6 +206,27 @@ final class FilmPictures {
         for load in secondLoads.values { load.cancel() }
         secondLoads.removeAll()
         secondTokens.removeAll()
+        for load in montageLoads.values { load.cancel() }
+        montageLoads.removeAll()
+        montageTokens.removeAll()
+    }
+
+    private func fetchMontage(_ stop: Int) {
+        let extras = givenMontage[stop] ?? []
+        let startIdx = (choice[stop] ?? 0) + 1
+        let extraIDs = ( extras.isEmpty && given == nil && ids.indices.contains(stop) && startIdx < ids[stop].count )
+            ? Array(ids[stop].dropFirst(startIdx).prefix(2)) : []
+        guard !extras.isEmpty || !extraIDs.isEmpty else { return }
+        let token = issueToken(), px = pixels, depth = enablesDepth
+        montageTokens[stop] = token
+        montageLoads[stop] = Task { [weak self] in
+            let built = await Self.buildMontageAssets(givenImages: Array(extras.prefix(2)), assetIDs: extraIDs,
+                                                      pixels: px, wantsDepth: depth)
+            guard !Task.isCancelled, let self, self.montageTokens[stop] == token else { return }
+            self.montageLoads[stop] = nil
+            self.montageTokens[stop] = nil
+            if !built.isEmpty { self.montage[stop] = built }
+        }
     }
 
     private func fetchSecond(_ stop: Int) {

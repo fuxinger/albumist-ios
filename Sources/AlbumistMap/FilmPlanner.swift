@@ -208,15 +208,17 @@ struct FilmPlanner {
         plan.visits.append(visit)
         let landed = arriving.camera(at: arrival)
         let high = isHighlightStop(index)
+        let journeyLanding = edition == .journey && combined && !passes.keys.contains(index)
         let orbitSign = (arriving.turn?.degrees ?? 1) >= 0 ? 1.0 : -1.0
-        let orbitSpan = max(visit.full - arrival, 1.4)
+        let orbitSpan = max(visit.dark - arrival, 0.9)
         plan.shots.append(TimedShot(start: arrival, shot: .drift(Drift(
             start: arrival, target: stop.coordinate, height: stop.height,
             distance: arriving.spot(at: arrival).width / FilmLens.extentPerDistance,
             pitch: landed.pitch, heading: arriving.baseHeading(at: arrival),
             rate: Film.landingRate(arriving), turn: arriving.turn,
-            orbitDegrees: high ? orbitSign * Film.highlightOrbitDegrees : 0,
-            orbitSeconds: orbitSpan
+            orbitDegrees: high ? orbitSign * Film.highlightOrbitDegrees : (journeyLanding ? orbitSign * Film.regularJourneyOrbitDegrees : 0),
+            orbitSeconds: orbitSpan,
+            pitchGain: high ? Film.highlightPitchGain : (journeyLanding ? Film.regularJourneyPitchGain : 0)
         ))))
         if index + 1 < stops.count, jumpingLegs.contains(index) { return jumpNext(after: index, visit: visit) }
         if index + 1 < stops.count, let pass = passes[index + 1] { return passNext(pass, after: index, visit: visit) }

@@ -20,6 +20,7 @@ struct CityDayFilmView: View {
     #endif
     @State private var player: CityDayPlayer?
     @State private var pausedEarly = false
+    @State private var holdingInspect = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
@@ -49,8 +50,17 @@ struct CityDayFilmView: View {
                 CityDayStage(town: town, film: activeFilm, frame: frame, time: time, images: images,
                              soft: player?.soft ?? [:], depths: player?.depth ?? [:], player: player,
                              insets: insets, onClose: close, onAgain: again)
+                    .filmHoldToInspect(
+                        enabled: scenePhase == .active && player != nil && !(player?.isFinished ?? true) && frame.page < 0.5,
+                        isRunning: { player?.isRunning ?? false },
+                        isHolding: $holdingInspect,
+                        onPause: { player?.pause() },
+                        onResume: { if scenePhase == .active { player?.resume() } }
+                    )
                 CityDayControls(player: player, pageShown: frame.page, pausedEarly: pausedEarly,
                                 onEarlyPause: { pausedEarly.toggle() }, onClose: close)
+                    .opacity(holdingInspect ? 0.18 : 1.0)
+                    .animation(.easeOut(duration: 0.2), value: holdingInspect)
             }
             .background(Color.black)
             .ignoresSafeArea()

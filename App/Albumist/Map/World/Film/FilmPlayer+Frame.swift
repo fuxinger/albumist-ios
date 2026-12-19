@@ -5,6 +5,53 @@ import UIKit
 import AlbumistCore
 import AlbumistMap
 
+struct FilmMontageBeatAsset: @unchecked Sendable {
+    let large: UIImage
+    let focus: UnitPoint
+    let depth: FilmDepthMap?
+}
+
+extension FilmPictures {
+    func montageCount(for stop: Int) -> Int {
+        (large[stop] == nil ? 0 : 1) + (montage[stop]?.count ?? 0)
+    }
+
+    func montageBeat(_ beat: Int, for stop: Int) -> (image: UIImage?, focus: UnitPoint, depth: FilmDepthMap?) {
+        if beat > 0, let extras = montage[stop], extras.indices.contains(beat - 1) {
+            let item = extras[beat - 1]
+            return (item.large, item.focus, item.depth)
+        }
+        return (large[stop], focus[stop] ?? .center, depthLarge[stop])
+    }
+
+    static func buildMontageAssets(givenImages: [UIImage], assetIDs: [AssetID],
+                                   pixels: CGSize, wantsDepth: Bool) async -> [FilmMontageBeatAsset] {
+        var built: [FilmMontageBeatAsset] = []
+        if !givenImages.isEmpty {
+            for img in givenImages {
+                guard !Task.isCancelled else { return [] }
+                if let cut = await FilmImagePipeline.shared.cut(img, screen: pixels, whole: nil, tone: false,
+                                                                wantsDepth: wantsDepth) {
+                    built.append(FilmMontageBeatAsset(large: cut.large, focus: UnitPoint(x: cut.focus.x, y: cut.focus.y),
+                                                      depth: cut.depthLarge))
+                }
+            }
+            return built
+        }
+        for id in assetIDs {
+            guard !Task.isCancelled else { return [] }
+            let fetch = await ThumbnailCache.shared.cover(for: id, pixels: pixels)
+            guard !Task.isCancelled, case .image(let img, _) = fetch else { continue }
+            if let cut = await FilmImagePipeline.shared.cut(img, screen: pixels, whole: nil, tone: false,
+                                                            assetID: id, wantsDepth: wantsDepth) {
+                built.append(FilmMontageBeatAsset(large: cut.large, focus: UnitPoint(x: cut.focus.x, y: cut.focus.y),
+                                                  depth: cut.depthLarge))
+            }
+        }
+        return built
+    }
+}
+
 extension FilmPlayer {
     var coldPhotoAvailable: Bool {
         if pictures.coldLarge != nil { return true }
@@ -135,6 +182,12 @@ extension FilmPlayer {
         let start = since ?? time
         let opacity = FilmColdOpenLayer.smoothstep((time - start) / FilmColdOpenLayer.arrives)
         return (opacity, start)
+    }
+
+    func updateHighlightMontage(_ first: FilmPhoto?) {
+        let count = first.map { pictures.montageCount(for: $0.stop) } ?? 0
+        let nextBeat = flight.highlightMontage(at: playback.time, photo: first, availableBeats: count)
+        if motion.highlightBeat != nextBeat { motion.highlightBeat = nextBeat }
     }
 
     func follow(_ shown: FilmPhoto) {

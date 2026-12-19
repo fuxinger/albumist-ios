@@ -173,7 +173,11 @@ enum FilmPictureCut {
             large.draw(in: CGRect(x: -(target.width - square) / 2 * roundFactor, y: -(target.height - square) / 2 * roundFactor,
                                   width: target.width * roundFactor, height: target.height * roundFactor))
         }
-        let gallery = galleryPrint(from: large, focus: inCut, format: format)
+        let fullFocus = CGPoint(
+            x: min(max((crop.minX + inCut.x * crop.width) / size.width, 0), 1),
+            y: min(max((crop.minY + inCut.y * crop.height) / size.height, 0), 1)
+        )
+        let gallery = galleryPrint(from: image, focus: fullFocus, format: format)
         if checkCancellation, Task.isCancelled { return nil }
 
         let fallbackPrintCap = min(max(screen.width, screen.height) * FilmPictures.printPixelShare,

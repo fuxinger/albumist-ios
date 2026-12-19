@@ -122,4 +122,43 @@ final class FilmSprintCAppTests: XCTestCase {
         dot.setGlow(0.25)
         XCTAssertEqual(dot.currentGlow, 0.25, accuracy: 1e-6)
     }
+
+    // MARK: - D1 (Highlight 3-Beat Montage Preload/Eviction & Optical Aperture Bloom Uniforms)
+
+    func testHighlightMontagePreloadsThreeBeatsEvictsCleanlyAndRacksOpticalFocus() async throws {
+        let lead = Self.makeGradientImage(size: CGSize(width: 1_200, height: 1_600), top: .systemOrange, bottom: .brown)
+        let detail = Self.makeGradientImage(size: CGSize(width: 1_200, height: 1_600), top: .systemYellow, bottom: .red)
+        let climax = Self.makeGradientImage(size: CGSize(width: 1_200, height: 1_600), top: .systemIndigo, bottom: .black)
+        let nextImg = Self.makeGradientImage(size: CGSize(width: 1_200, height: 1_600), top: .systemTeal, bottom: .blue)
+
+        let pictures = FilmPictures(
+            ids: [[], []],
+            pixels: CGSize(width: 1_170, height: 2_532),
+            given: [lead, nextImg],
+            enablesDepth: true,
+            highlightStop: 0,
+            givenMontage: [0: [detail, climax]]
+        )
+        pictures.keep([0, 1])
+
+        let deadline = Date().addingTimeInterval(5)
+        while (pictures.montageCount(for: 0) < 3 || pictures.large[1] == nil) && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+
+        XCTAssertEqual(pictures.montageCount(for: 0), 3)
+        XCTAssertFalse(pictures.montageBeat(0, for: 0).image === pictures.montageBeat(1, for: 0).image)
+        XCTAssertFalse(pictures.montageBeat(1, for: 0).image === pictures.montageBeat(2, for: 0).image)
+        XCTAssertNotNil(pictures.montageBeat(2, for: 0).depth)
+
+        pictures.keep([1])
+        XCTAssertEqual(pictures.montageCount(for: 0), 0)
+
+        let openingOptics = FilmDepthPhotoUIView.opticalParams(for: 0.15)
+        let settledOptics = FilmDepthPhotoUIView.opticalParams(for: 1.0)
+        XCTAssertGreaterThan(openingOptics.y, 0.004)
+        XCTAssertGreaterThan(openingOptics.z, 0.08)
+        XCTAssertEqual(settledOptics.y, 0.0, accuracy: 1e-6)
+        XCTAssertEqual(settledOptics.z, 0.0, accuracy: 1e-6)
+    }
 }

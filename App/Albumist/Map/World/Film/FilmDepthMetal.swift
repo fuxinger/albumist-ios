@@ -6,12 +6,14 @@ import SwiftUI
 import UIKit
 import AlbumistMap
 
-/// 32-byte uniform block shared identically with MSL `DepthUniforms`.
+/// 48-byte uniform block shared identically with MSL `DepthUniforms`.
 struct FilmDepthUniforms: Sendable, Equatable {
     /// x: uSpan, y: vSpan (`scaleAspectFill`), z: effectiveScale (with constant overscan), w: focusDepth (`0 ... 1`).
     var transform = SIMD4<Float>(1, 1, 1, 0.5)
     /// xy: zoom anchor (`0 ... 1`), zw: parallax shift in UV units.
     var anchorAndParallax = SIMD4<Float>(0.5, 0.5, 0, 0)
+    /// x: bloom (`0 ... 1`), y: optical defocus UV radius, z: warm light condensation, w: IGN dither amplitude.
+    var optics = SIMD4<Float>(1, 0, 0, 1.0 / 255.0)
 }
 
 /// Single-pass 2.5D Parallax Occlusion Mapping (POM) Metal pipeline (`Sprint C`).
@@ -111,6 +113,7 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
     struct DepthUniforms {
         float4 transform;
         float4 anchorAndParallax;
+        float4 optics;
     };
 
     struct VertexOut {
@@ -148,8 +151,10 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
         float2 uvBase = float2(0.5) + (in.uv - float2(0.5)) * span;
         float2 uvZoomed = anchor + (uvBase - anchor) / scale;
 
-        if (length(pUV) < 1e-5) {
-            return colorTex.sample(s, clamp(uvZoomed, float2(0.001), float2(0.999)));
+        if (length(pUV) < 1e-5 && u.optics.y < 1e-4 && u.optics.z < 1e-4) {
+            float4 base = colorTex.sample(s, clamp(uvZoomed, float2(0.001), float2(0.999)));
+            float ign = fract(52.9829189 * fract(dot(in.position.xy, float2(0.06711056, 0.00583715)))) - 0.5;
+            return float4(saturate(base.rgb + ign * u.optics.w), base.a);
         }
 
         constexpr int steps = 6;
@@ -182,7 +187,23 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
         if (!hit) { hitH = prevD; }
 
         float2 finalUV = clamp(uvZoomed - (hitH - focusD) * pUV, float2(0.001), float2(0.999));
-        return colorTex.sample(s, finalUV);
+        float defocus = u.optics.y * (0.28 + 0.72 * abs(hitH - focusD));
+        float4 col;
+        if (defocus > 1e-4) {
+            float2 o1 = float2( 0.85,  0.52) * defocus;
+            float2 o2 = float2(-0.52,  0.85) * defocus;
+            col = colorTex.sample(s, finalUV) * 0.36
+                + colorTex.sample(s, clamp(finalUV + o1, float2(0.001), float2(0.999))) * 0.16
+                + colorTex.sample(s, clamp(finalUV - o1, float2(0.001), float2(0.999))) * 0.16
+                + colorTex.sample(s, clamp(finalUV + o2, float2(0.001), float2(0.999))) * 0.16
+                + colorTex.sample(s, clamp(finalUV - o2, float2(0.001), float2(0.999))) * 0.16;
+        } else {
+            col = colorTex.sample(s, finalUV);
+        }
+        float3 warmLift = float3(1.0, 0.91, 0.76) * u.optics.z;
+        float3 rgb = col.rgb + warmLift * (1.0 - 0.45 * col.rgb);
+        float ign = fract(52.9829189 * fract(dot(in.position.xy, float2(0.06711056, 0.00583715)))) - 0.5;
+        return float4(saturate(rgb + ign * u.optics.w), col.a);
     }
     """
 }
@@ -214,8 +235,9 @@ final class FilmDepthPhotoUIView: UIView {
             ml.pixelFormat = .bgra8Unorm
             ml.isOpaque = true
             ml.framebufferOnly = true
+            ml.maximumDrawableCount = 3
             ml.allowsNextDrawableTimeout = true
-            ml.presentsWithTransaction = true
+            ml.presentsWithTransaction = false
             if let srgb = CGColorSpace(name: CGColorSpace.sRGB) {
                 ml.colorspace = srgb
             }
@@ -257,15 +279,16 @@ final class FilmDepthPhotoUIView: UIView {
         CATransaction.commit()
     }
 
-    func configure(
-        image: UIImage,
-        depth: FilmDepthMap,
-        targetPoints: CGSize,
-        viewSize: CGSize,
-        scale: Double,
-        anchor: UnitPoint,
-        parallax: FilmParallaxSample
-    ) {
+    static func opticalParams(for bloom: Double) -> SIMD4<Float> {
+        let g = min(max(bloom, 0), 1)
+        let settle = FilmColdOpenLayer.smoothstep((g - 0.30) / 0.66)
+        let defocus = Float((1.0 - settle) * 0.0062)
+        let condense = Float((1.0 - FilmColdOpenLayer.smoothstep(g / 0.58)) * 0.13)
+        return SIMD4<Float>(Float(g), defocus, condense, 1.0 / 255.0)
+    }
+
+    func configure(image: UIImage, depth: FilmDepthMap, targetPoints: CGSize, viewSize: CGSize,
+                   scale: Double, anchor: UnitPoint, parallax: FilmParallaxSample, bloom: Double = 1.0) {
         if let fallbackView {
             fallbackView.image = image
             return
@@ -313,10 +336,9 @@ final class FilmDepthPhotoUIView: UIView {
         let pxUV = Float(parallax.x) * maxPts / max(Float(resolvedTarget.width), 1) * uSpan / effectiveScale
         let pyUV = Float(parallax.y) * maxPts / max(Float(resolvedTarget.height), 1) * vSpan / effectiveScale
 
-        var uniforms = FilmDepthUniforms(
-            transform: SIMD4<Float>(uSpan, vSpan, effectiveScale, depth.focusDepth),
-            anchorAndParallax: SIMD4<Float>(Float(anchor.x), Float(anchor.y), pxUV, pyUV)
-        )
+        var uniforms = FilmDepthUniforms(transform: SIMD4<Float>(uSpan, vSpan, effectiveScale, depth.focusDepth),
+                                         anchorAndParallax: SIMD4<Float>(Float(anchor.x), Float(anchor.y), pxUV, pyUV),
+                                         optics: Self.opticalParams(for: bloom))
         guard uniforms != lastUniforms else { return }
         lastUniforms = uniforms
 
@@ -340,8 +362,8 @@ final class FilmDepthPhotoUIView: UIView {
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
             enc.endEncoding()
         }
+        cmd.present(drawable)
         cmd.commit()
-        drawable.present()
     }
 }
 
@@ -353,16 +375,17 @@ struct FilmDepthPhotoRepresentable: UIViewRepresentable {
     let scale: Double
     let anchor: UnitPoint
     let parallax: FilmParallaxSample
+    var bloom: Double = 1.0
 
     func makeUIView(context: Context) -> FilmDepthPhotoUIView {
         let view = FilmDepthPhotoUIView(frame: CGRect(origin: .zero, size: viewSize))
         view.configure(image: image, depth: depth, targetPoints: targetPoints, viewSize: viewSize,
-                       scale: scale, anchor: anchor, parallax: parallax)
+                       scale: scale, anchor: anchor, parallax: parallax, bloom: bloom)
         return view
     }
 
     func updateUIView(_ view: FilmDepthPhotoUIView, context: Context) {
         view.configure(image: image, depth: depth, targetPoints: targetPoints, viewSize: viewSize,
-                       scale: scale, anchor: anchor, parallax: parallax)
+                       scale: scale, anchor: anchor, parallax: parallax, bloom: bloom)
     }
 }

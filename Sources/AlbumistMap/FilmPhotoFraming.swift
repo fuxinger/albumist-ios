@@ -87,12 +87,10 @@ public struct FilmPhotoFramingPlan: Hashable, Sendable {
 /// Pure geometric framing engine (`Sprint C`): re-centers full-bleed crops to protect off-center faces and switches to
 /// `.editorialPrint` whenever faces or wide landscape subjects cannot fit cleanly inside a portrait crop slice.
 public enum FilmPhotoFraming {
-    /// Panoramas and 16:9 wide landscapes at or above this aspect ratio (`width / height`) stage uncut as editorial prints.
-    public static let panoramicPrintAspect = 1.62
-    /// Classic 4:3 / 3:2 landscapes (`>= 1.22`) switch to editorial prints when multiple faces or wide salient spans exist.
+    /// Panoramas and 16:9 wide frames at or above this aspect ratio (`width / height`) stage uncut as editorial prints.
+    public static let panoramicPrintAspect = 1.75
+    /// Classic 4:3 / 3:2 landscapes (`>= 1.22`) switch to editorial prints when multiple faces span the frame.
     public static let landscapePrintAspect = 1.22
-    /// Relative salient horizontal spread (compared to `cropWindow.width`) above which a landscape prefers `.editorialPrint`.
-    public static let wideSalientSpreadFactor = 1.28
 
     public static func plan(
         imageAspect: Double,
@@ -147,8 +145,7 @@ public enum FilmPhotoFraming {
             presentation = .editorialPrint
         } else if safeImageAspect >= panoramicPrintAspect {
             presentation = .editorialPrint
-        } else if safeImageAspect >= landscapePrintAspect
-            && (expandedFaces.count >= 2 || hasWideSalientSpan(salientBoxes, windowWidth: optimalWindow.width)) {
+        } else if safeImageAspect >= landscapePrintAspect && expandedFaces.count >= 2 {
             presentation = .editorialPrint
         } else {
             presentation = .fullBleed
@@ -223,12 +220,6 @@ public enum FilmPhotoFraming {
         }
 
         return (FilmNormalizedRect(x: x, y: y, width: wNorm, height: hNorm), targetFocus)
-    }
-
-    private static func hasWideSalientSpan(_ boxes: [FilmNormalizedRect], windowWidth: Double) -> Bool {
-        let valid = boxes.filter { $0.width > 0.03 && $0.height > 0.03 }
-        guard let left = valid.map(\.x).min(), let right = valid.map(\.maxX).max() else { return false }
-        return (right - left) > windowWidth * wideSalientSpreadFactor
     }
 
     private static func mapPoint(_ point: (x: Double, y: Double), into window: FilmNormalizedRect) -> (x: Double, y: Double) {

@@ -151,9 +151,9 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
             float glowRadius = max(in.params.z, 0.5);
             float haloStrength = in.params.w;
 
-            float haloA = haloStrength * exp(-(d * d) / 11.5) * (1.0 - smoothstep(1.5, max(glowRadius, 1.6), d));
+            float haloA = haloStrength * exp(-(d * d) / 4.5) * (1.0 - smoothstep(1.2, max(coreHalf + 2.5, 2.0), d));
             float gNorm = clamp(1.0 - d / glowRadius, 0.0, 1.0);
-            float glowA = in.secondaryColor.a * (0.46 * pow(gNorm, 2.2) + 0.14 * pow(gNorm, 5.0));
+            float glowA = in.secondaryColor.a * (0.56 * pow(gNorm, 1.9) + 0.20 * pow(gNorm, 4.5));
             rgb = in.secondaryColor.rgb * glowA;
             a = glowA + haloA * (1.0 - glowA);
 

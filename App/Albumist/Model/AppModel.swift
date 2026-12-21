@@ -718,6 +718,8 @@ final class AppModel {
     }
 
     let library = AppPhotoLibrary()
+    /// What the start page "Reisen" and a trip's page know of the trips: which play as a film, their words, their films.
+    let travel = StartTravel()
     private(set) var store: AlbumistStore?
     /// Offline country outlines, also used for the shareable travel atlas.
     private(set) var worldMap: OfflineWorldMap?
@@ -2614,7 +2616,7 @@ final class AppModel {
         proposals.filter { decisions[$0.id] == nil && match(for: $0)?.status != .alreadyComplete }
     }
 
-    /// The best suggestions for a first round ("Dein Startpaket"): safe ones only (at least
+    /// The best suggestions for a first round ("Deine ersten Alben"): safe ones only (at least
     /// likely, nothing sensitive, no name needed, a clear action), trips and places first,
     /// then the biggest. Returned in display order, the order the preview lists them in.
     /// A possible match is no clear action: a similar album of the user exists, so the user
@@ -2647,7 +2649,7 @@ final class AppModel {
         for p in proposals { setDecision(recommendedDecision(for: p), for: p) }
     }
 
-    /// The picks of one preview opened straight from a button ("Dein Startpaket", "N Alben
+    /// The picks of one preview opened straight from a button ("Deine ersten Alben", "N Alben
     /// anlegen", "Ergänzen …", "Anlegen", "Album anlegen"): its route carries it, and the
     /// preview plans exactly these picks (`buildPlan(for:)`).
     typealias PreviewSelection = PreviewPicks.Selection

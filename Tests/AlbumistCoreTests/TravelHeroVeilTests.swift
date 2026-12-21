@@ -52,10 +52,10 @@ struct TravelHeroVeilTests {
 
     /// The card measures its words and draws this veil with them; nothing else draws one.
     @Test func theCardDrawsTheVeilOfItsMeasuredWords() throws {
-        let source = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
+        let source = try AppSource.read("App/Albumist/Views/Start/TravelHeroCard.swift")
         let travel = AppSource.code(source)
         #expect(travel.contains(".overlay { TravelHeroVeil(wordsHeight: wordsHeight) }"))
-        #expect(source.contains("GeometryCycleWatch.note(\"StartTravel.heroWords\", $0)\n                            wordsHeight = $0"))
+        #expect(source.contains("GeometryCycleWatch.note(\"TravelHeroCard.words\", $0)\n                    wordsHeight = $0"))
         #expect(!travel.contains("LinearGradient("), "a veil of its own on the card")
         let veil = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TravelHeroVeil.swift"))
         #expect(veil.contains("TravelHero.veil(wordsTop: top, stronger: contrast == .increased)"))

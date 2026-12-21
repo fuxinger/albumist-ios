@@ -8,31 +8,32 @@ extension StartPageTests {
 
     /// "Anlegen" picks the suggestion for its plan while the album is made: still open, so the
     /// card shows its work, not "Angelegt". Made, the run clears the pick before the suggestions
-    /// are matched again: the card keeps "Angelegt" meanwhile, never "Anlegen" in between. Once
-    /// the page saw it done, "Widerrufen" brings "Anlegen" back in its place.
+    /// are matched again: the trip counts as made meanwhile, never open in between. Once
+    /// the page saw it done, "Widerrufen" brings it back in its place.
     @Test func aCardSaysMadeOnlyOnceItsAlbumIsInPhotos() {
         let all = [Self.kyoto, Self.rome, Self.split]
-        let plan = AlbumistID("plan.kyoto")
+        let shelf = [Self.split.id, Self.rome.id]
+        let plan = AlbumistID("plan.split")
         var visit = StartVisit()
         visit.saw(Self.page(all, nothingMade: false, visit: visit))
-        visit.create(Self.kyoto.id)
+        visit.create(Self.split.id)
         let running = Self.page(all, nothingMade: false, visit: visit)
         #expect(running.made.isEmpty, "no \"Angelegt\" before the album exists")
-        #expect(running.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id])
-        visit.made(Self.kyoto.id, by: plan)
+        #expect(running.shelf?.trips == shelf)
+        visit.made(Self.split.id, by: plan)
         let cleared = Self.page(all, nothingMade: false, visit: visit)
-        #expect(cleared.made == [Self.kyoto.id])
+        #expect(cleared.made == [Self.split.id])
         #expect(cleared.seenDone.isEmpty)
-        #expect(cleared.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id], "the made card stays in its place")
-        let matched = Self.page(all, open: [Self.rome, Self.split], nothingMade: false, visit: visit)
-        #expect(matched.made == [Self.kyoto.id])
-        #expect(matched.seenDone == [Self.kyoto.id])
-        #expect(matched.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id])
+        #expect(cleared.shelf?.trips == shelf, "the made card stays in its place")
+        let matched = Self.page(all, open: [Self.kyoto, Self.rome], nothingMade: false, visit: visit)
+        #expect(matched.made == [Self.split.id])
+        #expect(matched.seenDone == [Self.split.id])
+        #expect(matched.shelf?.trips == shelf)
         visit.saw(matched)
         #expect(visit.awaitingDone.isEmpty)
         let undone = Self.page(all, nothingMade: false, visit: visit)
         #expect(undone.made.isEmpty)
-        #expect(undone.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id], "\"Anlegen\" again, in its place")
+        #expect(undone.shelf?.trips == shelf, "open again, in its place")
     }
 
     /// A run with gaps leaves the album short of photos, so the suggestion stays open: the card
@@ -81,10 +82,10 @@ extension StartPageTests {
         #expect(Self.page(all, nothingMade: false, visit: visit).made.isEmpty, "\"Widerrufen\"")
     }
 
-    // MARK: "Dein Startpaket" for the visit
+    // MARK: "Deine ersten Alben" for the visit
 
-    /// Once shown, "Dein Startpaket" stays for the visit with what is left of it: an album of it
-    /// made from its card in a row leaves it, the others stay, and no other suggestion joins
+    /// Once shown, "Deine ersten Alben" stays for the visit with what is left of it: an album of it
+    /// made from its trip leaves it, the others stay, and no other suggestion joins
     /// (the model would offer one meanwhile). Made completely, it goes.
     @Test func theStarterSetStaysWithWhatIsLeft() {
         let all = [Self.kyoto, Self.rome, Self.split, Self.italy, Self.japan]
@@ -111,7 +112,7 @@ extension StartPageTests {
                 == [Self.kyoto.id, Self.rome.id, Self.split.id])
     }
 
-    /// "Dein Startpaket" never offers more albums than are free now (review A of design wave 1,
+    /// "Deine ersten Alben" never offers more albums than are free now (review A of design wave 1,
     /// finding 2): an album made from a card outside the set uses a free one, and "10 Alben
     /// kostenlos anlegen" over 9 free albums opened a preview that asked for the purchase. The
     /// set kept for the visit is cut to what is free, best first; with none left it goes. A set formed now is cut first
@@ -128,7 +129,7 @@ extension StartPageTests {
         #expect(Self.page(all, starterSet: 4, freeLimit: 1, nothingMade: false, visit: visit).starterSet == [Self.kyoto.id])
         let none = Self.page(all, starterSet: 4, freeLimit: 0, nothingMade: false, visit: visit)
         #expect(none.starterSet == nil)
-        #expect(Self.names(none) == ["world", "hero", "shelf", "suggestions", "row.places", "allSuggestions"])
+        #expect(Self.names(none) == ["hero", "shelf", "world", "suggestions", "moreAlbums"])
         // Unlocked meanwhile: what was shown comes back, nothing joins.
         #expect(Self.page(all, starterSet: 5, freeLimit: 10, nothingMade: false, visit: visit).starterSet?.count == 4)
         // Formed now.
@@ -137,7 +138,7 @@ extension StartPageTests {
     }
 
     /// An interrupted plan offers "Rest anlegen" as the page's one filled button: no
-    /// "Dein Startpaket" beside it, also not one shown before in the visit.
+    /// "Deine ersten Alben" beside it, also not one shown before in the visit.
     @Test func noStarterSetBesideAnInterruptedPlan() {
         let all = [Self.kyoto, Self.rome, Self.split]
         var visit = StartVisit()
@@ -146,33 +147,31 @@ extension StartPageTests {
         visit.saw(shown)
         let beside = Self.page(all, starterSet: 3, interrupted: true)
         #expect(beside.starterSet == nil)
-        #expect(Self.names(beside) == ["world", "hero", "shelf", "suggestions", "allSuggestions"])
+        #expect(Self.names(beside) == ["hero", "shelf", "world", "suggestions"])
         #expect(Self.page(all, starterSet: 3, interrupted: true, visit: visit).starterSet == nil)
     }
 
-    // MARK: "Alle Vorschläge"
+    // MARK: "Weitere Alben" at the end
 
-    /// The page ends with "Alle Vorschläge" whenever there are suggestions: every one is reached
-    /// from there (an area without an open one, one with a single suggestion, those set aside
-    /// with "Nicht jetzt"), with the facts the area list said ("12 davon in deinen Alben",
-    /// "Wird neu berechnet").
-    @Test func allSuggestionsCloseThePage() {
+    /// The page ends with "Weitere Alben" whenever there is a suggestion besides the trips, also when each is decided, and
+    /// says "Wird neu berechnet" while the suggestions are made anew.
+    @Test func weitereAlbenClosesThePage() {
         let all = [Self.kyoto, Self.rome, Self.italy, Self.lindau]
-        let page = Self.page(all, open: [Self.rome], inYourAlbums: 2)
-        #expect(page.sections.last == .allSuggestions(.init(total: 4, inYourAlbums: 2, rebuilding: false)))
-        let rebuilding = Self.page(all, open: [], rebuilding: true)
-        #expect(rebuilding.sections.last == .allSuggestions(.init(total: 4, inYourAlbums: 0, rebuilding: true)))
-        #expect(Self.page([Self.italy]).sections.last?.id == "allSuggestions")
-        #expect(Self.page(all, analysedOnce: false).sections.last?.id == "allSuggestions")
-        #expect(Self.page(all, open: []).sections.last?.id == "allSuggestions")
-        #expect(!Self.page([]).sections.contains { $0.id == "allSuggestions" })
+        #expect(Self.page(all, open: [Self.rome]).sections.last == .moreAlbums(.init(openCount: 0, withTrips: true)),
+                "Kyoto and Split are set aside: only this line leads to them")
+        #expect(Self.page(all, open: [], rebuilding: true).sections.last
+            == .moreAlbums(.init(openCount: 0, withTrips: true, rebuilding: true)))
+        for page in [Self.page([Self.italy]), Self.page(all, analysedOnce: false), Self.page(all, open: [])] {
+            #expect(page.sections.last?.id == "moreAlbums")
+        }
+        #expect(Self.page([]).moreAlbums == nil)
     }
 
     // MARK: A cut-off analysis
 
     /// An analysis that ended part way ("58 von 246 Fotos analysiert", never "Analyse fertig").
-    /// The first one cut off has not gone through: the trips found so far stay under "Schon gefunden", no "Dein
-    /// Startpaket" yet (its best albums come from the whole library), nothing says "Alles erledigt".
+    /// The first one cut off has not gone through: the trips found so far stay under "Schon gefunden", no "Deine
+    /// ersten Alben" yet (the best albums come from the whole library), nothing says "Alles erledigt".
     @Test func aCutOffAnalysisSaysHowFarItGot() {
         for wentThrough in [false, true] {
             #expect(AnalysisDoneLine.make(photos: 246, analyzed: 58, later: 0, wentThrough: wentThrough) == .partly(analyzed: 58, photos: 246))
@@ -181,10 +180,10 @@ extension StartPageTests {
         }
         let all = [Self.kyoto, Self.rome, Self.split, Self.italy]
         let page = Self.page(all, analysedOnce: false, starterSet: 4)
-        #expect(Self.names(page) == ["shelf", "suggestions", "row.places", "allSuggestions"])
+        #expect(Self.names(page) == ["shelf", "suggestions", "moreAlbums"])
         #expect(page.shelf?.finding == true)
         #expect(page.starterSet == nil)
-        #expect(Self.names(Self.page(all, open: [], analysedOnce: false)) == ["suggestions", "allSuggestions"])
+        #expect(Self.names(Self.page(all, open: [], analysedOnce: false)) == ["suggestions", "moreAlbums"])
     }
 
     // MARK: "Bescheid sagen, wenn fertig" (3B)

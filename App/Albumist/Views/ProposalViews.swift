@@ -1,7 +1,8 @@
 import SwiftUI
 import AlbumistCore
 
-/// All suggestions, or those of one area (the start page's "Alle anzeigen"; design E1, E6): photo
+/// All suggestions, those of one area (the start page's "Deine Reisen · Alle anzeigen"; design E1, E6) or all but the
+/// trips ("Weitere Alben"): photo
 /// cards two in a row, one at the accessibility text sizes, grouped by area, the album's name and
 /// its status under each photo and its one action on each card (`ProposalCardText`).
 ///
@@ -15,6 +16,9 @@ struct ProposalListView: View {
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(\.dynamicTypeSize) private var typeSize
     var area: OrganizationArea?
+    /// "Weitere Alben" on the start page (nil elsewhere): every suggestion but the trips, which have their own list ("Deine
+    /// Reisen"); with them when nothing else on that page leads to one of them (`StartPage.MoreAlbums.withTrips`).
+    var moreAlbumsWithTrips: Bool?
     @State private var selecting = false
     @State private var selected: Set<AlbumistID> = []
     /// Suggestions made from a card here ("Anlegen"): kept in place with "Angelegt" while their
@@ -34,17 +38,22 @@ struct ProposalListView: View {
         switch area {
         case .trips: "Deine Reisen"
         case let area?: area.title
-        case nil: "Alle Vorschläge"
+        case nil: moreAlbumsWithTrips == nil ? "Alle Vorschläge" : "Weitere Alben"
         }
+    }
+
+    private func lists(_ proposal: AlbumProposal) -> Bool {
+        if let area { return proposal.kind.area == area }
+        return moreAlbumsWithTrips ?? true || proposal.kind.area != .trips
     }
 
     /// The suggestions shown, in the app's one suggestion order (also the start page's and the
     /// preview's), with one just made from a card while its banner shows.
     private var proposals: [AlbumProposal] {
-        let open = model.proposals.filter { area == nil || $0.kind.area == area }
+        let open = model.proposals.filter(lists)
         let banner = model.quickCreateBanner?.proposalID
         let kept = made.values.filter { p in
-            p.id == banner && (area == nil || p.kind.area == area) && !open.contains { $0.id == p.id }
+            p.id == banner && lists(p) && !open.contains { $0.id == p.id }
         }
         return (open + kept).inDisplayOrder()
     }
@@ -273,7 +282,7 @@ struct ProposalListView: View {
 
     /// The preview of `items`, each with the user's choice for it or else its recommendation,
     /// selected for the preview only: leaving the preview without creating gives every pick
-    /// back (`AppModel.endPreview`), as for "Dein Startpaket".
+    /// back (`AppModel.endPreview`), as for "Deine ersten Alben".
     private func openPreview(of items: [AlbumProposal]) {
         guard !items.isEmpty, let navigator else { return }
         let selection = model.selectForPreview(items.map { proposal in
@@ -560,7 +569,7 @@ struct ProposalDetailView: View {
     /// one's, so both buttons are as tall when "1.354 Fotos ergänzen" takes two lines (the
     /// button styles grow with their words, not with the height the bar offers; review B, 7).
     @State private var barWords = BarWordHeights()
-    /// The film a trip's page plays in drafts A and B (`DraftTripFilm`, hidden switch „Entwurf (Test)“, E30-84).
+    /// The film a trip's page plays (`TripPageFilm`).
     @State private var playing: AlbumistID?
     /// The keyboard is in the name field; "Namen eingeben" puts it there.
     @FocusState private var nameFocused: Bool
@@ -665,21 +674,13 @@ struct ProposalDetailView: View {
         let photosHidden = card.hidesPreview && !revealed
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // Draft B „Reisebuch“ (E30-84) starts with the trip's photos and name in the page (`bookTop`).
-                if draft != .b {
-                    cover(card, ids: photos.coverIDs)
-                }
+                cover(card, ids: photos.coverIDs)
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                    if draft == .b {
-                        bookTop(card, text, coverIDs: photos.coverIDs, hidden: photosHidden)
-                        bookNotes(card)
-                    } else {
-                        header(card, text)
-                            // VoiceOver reads the header, then the two buttons at the bottom, then
-                            // the rest: the buttons came after every photo (second review).
-                            .accessibilityElement(children: .contain)
-                            .accessibilitySortPriority(2)
-                    }
+                    header(card, text)
+                        // VoiceOver reads the header, then the two buttons at the bottom, then
+                        // the rest: the buttons came after every photo (second review).
+                        .accessibilityElement(children: .contain)
+                        .accessibilitySortPriority(2)
                     if needsFullAccess {
                         FullAccessCard()
                     }
@@ -697,31 +698,28 @@ struct ProposalDetailView: View {
                     }
                     // At the accessibility sizes the bar keeps only the main button (`actionBar`):
                     // "Nicht jetzt" follows what the page says about the album, before its photos,
-                    // and goes with the bar while photos are picked.
-                    // In drafts A and B (E30-84) "Nicht jetzt" is in the page's menu (`moreActions`).
-                    if draft == .today {
-                        if typeSize.isAccessibilitySize && !needsFullAccess && !selecting {
+                    // and goes with the bar while photos are picked. A trip has it in the page's menu
+                    // (`moreActions`); one that plays has its album here, the film in the bar (`TripPageBar`).
+                    if typeSize.isAccessibilitySize && !needsFullAccess && !selecting {
+                        if !isTrip {
                             notNowButton(card, beside: false)
+                        } else if playsAsFilm {
+                            tripAlbum(card).inPage
                         }
                     }
                 }
                 .padding(.horizontal, Theme.Spacing.l)
                 .padding(.top, Theme.Spacing.l)
-                // Draft B: the days as the book's chapters; "Auswählen" picks in the grid of today.
-                if draft == .b && !selecting && !photosHidden {
-                    bookDays(card, text, days: days, coverIDs: photos.coverIDs)
-                } else {
-                    ProposalPhotosView(days: days, selecting: selecting, selected: $selected, hidden: photosHidden,
-                                       disabled: busy, isCurrent: isCurrent) {
-                        revealed = true
-                    } takeOut: { id in
-                        // The question can stay open while the suggestion goes: nothing for one no one has (C2, N4).
-                        guard isCurrent else { return }
-                        Task { await model.takeOut([id], of: proposal) }
-                    }
-                    // With the space above a day's title (`PhotoGridHeader`), 24 pt below the cards.
-                    .padding(.top, Theme.Spacing.m)
+                ProposalPhotosView(days: days, selecting: selecting, selected: $selected, hidden: photosHidden,
+                                   disabled: busy, isCurrent: isCurrent) {
+                    revealed = true
+                } takeOut: { id in
+                    // The question can stay open while the suggestion goes: nothing for one no one has (C2, N4).
+                    guard isCurrent else { return }
+                    Task { await model.takeOut([id], of: proposal) }
                 }
+                // With the space above a day's title (`PhotoGridHeader`), 24 pt below the cards.
+                .padding(.top, Theme.Spacing.m)
             }
             .padding(.bottom, Theme.Spacing.l)
         }
@@ -745,12 +743,7 @@ struct ProposalDetailView: View {
         // The two buttons where the tab bar was, always in reach of the thumb (decision 6B, as
         // the preview's bar, P3-05). While photos are picked, the system bottom bar takes over.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !selecting {
-                // Draft B „Reisebuch“ (E30-84) has its buttons in the page and at its end, no bar.
-                if draft != .b {
-                    actionBar(card)
-                }
-            }
+            if !selecting { actionBar(card) }
         }
         // One container for VoiceOver, so the header and the bar can go first.
         .accessibilityElement(children: .contain)
@@ -765,8 +758,8 @@ struct ProposalDetailView: View {
         // left empty after, it stayed over the page's own bar, which showed and could not be
         // tapped (UI runs 45567033486 and 45603459548).
         .toolbarVisibility(selecting ? .visible : .hidden, for: .bottomBar)
-        // Draft A (E30-84; version 2, M4: white on light glass, 2.1:1): a trip's bar keeps the system's look.
-        .toolbarColorScheme(coverIsPhoto && !pastCover && draft == .today ? ColorScheme.dark : nil, for: .navigationBar)
+        // A trip's bar keeps the system's look, its photo begins under it (A144 E1, M4: white on light glass, 2.1:1).
+        .toolbarColorScheme(coverIsPhoto && !pastCover && !isTrip ? ColorScheme.dark : nil, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(verbatim: card.title)
@@ -852,7 +845,11 @@ struct ProposalDetailView: View {
         .onChange(of: model.quickCreateBanner?.id) {
             if model.quickCreateBanner?.proposalID == proposal.id { leave() }
         }
-        .modifier(DraftTripFilm(playing: $playing))
+        // Which trips play as a film: also where the start page has not loaded them yet (BEFUNDE Z291).
+        .task(id: model.startTravelKey) {
+            if isTrip { await model.travel.load(model, for: model.startTravelKey) }
+        }
+        .modifier(TripPageFilm(playing: $playing))
         .modifier(ZoomedFromCard(source: proposal.id, namespace: zoom))
     }
 
@@ -875,7 +872,7 @@ struct ProposalDetailView: View {
         .coverTint(of: ids, aspectRatio: ratio, sharp: coverIsPhoto, hidden: card.hidesPreview, into: $tint) // Design W3 H13: photo tint
         // The status bar and the bar's buttons stay readable on a bright sky; only on a photo.
         .overlay(alignment: .top) {
-            if coverIsPhoto && draft == .today {
+            if coverIsPhoto && !isTrip {
                 LinearGradient(colors: [Color.black.opacity(0.32), Color.black.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: 120)
                     .allowsHitTesting(false)
@@ -889,8 +886,8 @@ struct ProposalDetailView: View {
         }
         .overlay { coverPlay }
         .accessibilityHidden(true)
-        // Draft A (E30-84; version 2, M4): a trip's cover starts under the bar, so no edge of the bar cuts its photo.
-        .padding(.top, draft == .a ? max(0, barBottom - 7) : 0)
+        // A trip's cover starts under the bar, so no edge of the bar cuts its photo (A144 E1, M4).
+        .padding(.top, isTrip ? max(0, barBottom - 7) : 0)
     }
 
     /// The sign, the name, the count with the days and where the album goes (draft E2), then
@@ -898,8 +895,8 @@ struct ProposalDetailView: View {
     private func header(_ card: ProposalCardText, _ text: ProposalDetailText) -> some View {
         let barBottom = self.barBottom
         return VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-            // Draft A (E30-84; version 2, M1): a trip's page starts with the trip; where its album stands is by its button.
-            if draft == .today {
+            // A trip's page starts with the trip; where its album stands is by its button (A144 E1, M1).
+            if !isTrip {
                 pill(card, text)
             }
             Text(verbatim: card.title)
@@ -913,9 +910,10 @@ struct ProposalDetailView: View {
                     pastTitle = gone
                 }
             VStack(alignment: .leading, spacing: 2) {
-                if draft == .a {
-                    // Draft A: the trip's one line, as on the start page and in its film (version 2, M6).
-                    Text(verbatim: StartTravel.words(for: proposal, title: card.title).line)
+                if isTrip {
+                    // The trip's one line, as on the start page and in its film (A144 E1, M6).
+                    Text(verbatim: model.travel.words(for: proposal, card: card).line)
+                        .accessibilityIdentifier("proposal.tripLine")
                 } else {
                     // "16 Fotos · 12. bis 16. Oktober", "Kommt als neues Album in „Reisen › 2024“".
                     Text(verbatim: text.facts)
@@ -925,8 +923,9 @@ struct ProposalDetailView: View {
             .font(.subheadline)
             .foregroundStyle(.noteText)
             .fixedSize(horizontal: false, vertical: true)
-            // Why its buttons wait: nothing is made from a suggestion that went meanwhile.
-            if !isCurrent && !left {
+            // Why its buttons wait: nothing is made from a suggestion that went meanwhile. A trip whose album is made is
+            // still a trip to look at: its button "Album ansehen" says where the album is.
+            if !isCurrent && !left && !(isTrip && model.isMade(proposal)) {
                 Label("Dieser Vorschlag ist schon erledigt oder nicht mehr aktuell.", systemImage: "info.circle")
                     .font(.footnote)
                     .foregroundStyle(.noteText)
@@ -1337,8 +1336,8 @@ struct ProposalDetailView: View {
                 // Nothing can be made before full access: the page's one filled button is
                 // "Einstellungen öffnen" (`FullAccessCard`).
                 notNowButton(card, beside: false)
-            } else if draft == .a {
-                // Draft A „Plakat“ (E30-84): the trip plays first, its album beside it.
+            } else if isTrip {
+                // The trip plays first, its album beside it (Entwurf A „Plakat“, E30-100).
                 tripBar(card)
             } else if typeSize.isAccessibilitySize {
                 primaryButton(card, beside: false)
@@ -1578,9 +1577,8 @@ struct ProposalDetailView: View {
                     }
                 }
             }
-            // Drafts A and B (E30-84): "Nicht jetzt" leaves the page's bar for its menu (A144 E1, D-1). Without full access
-            // draft A's bar has it again; draft B has no bar, so it stays here.
-            if draft == .b || (draft == .a && !needsFullAccess) {
+            // A trip has "Nicht jetzt" here, not in its bar (A144 E1, D-1); without full access the bar has it.
+            if isTrip && !needsFullAccess {
                 Section {
                     Button {
                         model.notNow(proposal)
@@ -2117,108 +2115,45 @@ private struct CompactLabelStyle: LabelStyle {
     }
 }
 
-// MARK: Drafts A and B behind „Entwurf (Test)“ (E30-84)
+// MARK: A trip's page (Entwurf A „Plakat“, E30-100)
 
 extension ProposalDetailView {
-    /// A trip's page as draft A „Plakat“ or B „Reisebuch“ shows it behind Fuchs' hidden switch „Entwurf (Test)“ (E30-84,
-    /// 17.12.2026: „Ja nur Reisen und Reise seiten von beiden“); today's page for every other suggestion and without it.
-    private var draft: DesignDraft {
-        proposal.kind.area == .trips ? DesignDraftStore.shared.current : .today
+    /// A trip's page starts with the trip and its film; every other suggestion's page with its album.
+    private var isTrip: Bool { proposal.kind.area == .trips }
+
+    /// The trip plays as a film, and may from here: without full access the page's one filled button is "Einstellungen
+    /// öffnen" (`FullAccessCard`).
+    private var playsAsFilm: Bool { isTrip && !needsFullAccess && model.travel.plays(proposal.id) }
+
+    /// The album's button: the page's main action ("Album anlegen", "12 Fotos ergänzen", "Vorschau ansehen" with its
+    /// arrow), what runs while it works; off as the filled button of the other suggestions' bar (`primaryButton`). Once
+    /// the trip is an album in Photos, made by Albumist or the user's own, it opens it: nothing is left to do.
+    private func tripAlbum(_ card: ProposalCardText) -> TripPageAlbum {
+        if case .alreadyIn(let album, _) = card.outcome {
+            let look = Text("Album ansehen")
+            return TripPageAlbum(word: look, spoken: look, named: look, enabled: !busy, inPhotos: true) {
+                Navigator.push(.album(album), on: navigator)
+            }
+        }
+        let word = Text(primaryTitle(card))
+        let runs: Text? = creating ? Text("Album wird angelegt") : preparing ? Text("Wird vorbereitet") : nil
+        return TripPageAlbum(word: runs ?? word, spoken: runs ?? spokenMain(card), named: word,
+                             opensPreview: runs == nil && previewFirst(card),
+                             enabled: !(busy || model.quickCreating != nil || !canAct(card) || !isCurrent),
+                             inPhotos: false) { primaryAction(card) }
     }
 
-    /// The album's button's words: the page's main action ("Album anlegen", "12 Fotos ergänzen"), what runs while it works.
-    private func albumWord(_ card: ProposalCardText) -> Text {
-        creating ? Text("Album wird angelegt") : preparing ? Text("Wird vorbereitet") : Text(primaryTitle(card))
-    }
-
-    /// The album can be made or changed from here now (as the filled button of today's bar).
-    private func albumEnabled(_ card: ProposalCardText) -> Bool {
-        !(busy || model.quickCreating != nil || !canAct(card) || !isCurrent)
-    }
-
-    /// The album Albumist made of the trip, holding every photo (`AppModel.isMade`).
-    private func madeAlbum(_ card: ProposalCardText) -> CollectionID? {
-        guard case .alreadyIn(let album, _) = card.outcome, model.isMade(proposal) else { return nil }
-        return album
-    }
-
-    /// Draft A „Plakat“ (A144 E1, version 2, D-1): the trip plays first, its album beside it (`PosterTripBar`); the album's
-    /// button keeps its words and its way.
     private func tripBar(_ card: ProposalCardText) -> some View {
-        let inPhotos: Bool = { if case .alreadyIn = card.outcome { true } else { false } }()
-        return PosterTripBar(albumWord: albumWord(card),
-                             spokenAlbum: creating || preparing ? albumWord(card) : spokenMain(card),
-                             albumEnabled: albumEnabled(card), inPhotos: inPhotos, plays: StartTravel.plays(proposal.id),
-                             free: StartTravel.freeFilm(proposal.id), title: card.title, onAlbum: { primaryAction(card) },
-                             onPlay: { playing = proposal.id })
+        TripPageBar(album: tripAlbum(card), plays: playsAsFilm, free: model.travel.freeFilm(proposal.id), title: card.title) {
+            playing = proposal.id
+        }
     }
 
-    /// Draft A (version 2, M1): the trip's photo plays its film too (`PosterCoverPlay`), with the lock where a tap shows the
-    /// purchase sheet; not without full access, where the bar has no film either.
+    /// The trip's photo plays its film too, with the lock where a tap shows the purchase sheet (A144 E1, M1).
     @ViewBuilder
     private var coverPlay: some View {
-        if draft == .a && StartTravel.plays(proposal.id) && !needsFullAccess {
-            PosterCoverPlay(free: StartTravel.freeFilm(proposal.id)) { playing = proposal.id }
+        if playsAsFilm {
+            TripCoverPlay(free: model.travel.freeFilm(proposal.id)) { playing = proposal.id }
         }
-    }
-
-    /// Draft B (A151, version 3): the trip's collage, its name and line, its film and its album, where the album stands.
-    /// The collage's large photo gives the page its ground and the trip its colour (`tint`).
-    private func bookTop(_ card: ProposalCardText, _ text: ProposalDetailText, coverIDs: [AssetID], hidden: Bool) -> some View {
-        BookTripTop(title: card.title, line: StartTravel.words(for: proposal, title: card.title).line, coverIDs: coverIDs,
-                    // Without full access the page's one filled button is "Einstellungen öffnen" (`FullAccessCard`).
-                    hidesPreview: hidden, tint: $tint, plays: StartTravel.plays(proposal.id) && !needsFullAccess,
-                    free: StartTravel.freeFilm(proposal.id), album: bookAlbum(card), state: bookState(card, text),
-                    barBottom: barBottom, onPastTitle: { pastTitle = $0 }, onPlay: { playing = proposal.id })
-            // Under the bar: the page reaches up under it for today's cover.
-            .padding(.top, max(0, barBottom - 7 - Theme.Spacing.l + Theme.Spacing.s))
-    }
-
-    /// Draft B: the album's button in the trip's colour, "Album ansehen" once Albumist made it. None without full access:
-    /// nothing is made then, and the page's one filled button is "Einstellungen öffnen" (`FullAccessCard`), as for the film.
-    private func bookAlbum(_ card: ProposalCardText) -> BookAlbumButton? {
-        guard !needsFullAccess else { return nil }
-        if let made = madeAlbum(card) {
-            return BookAlbumButton(word: Text("Album ansehen"), enabled: true) { Navigator.push(.album(made), on: navigator) }
-        }
-        return BookAlbumButton(word: albumWord(card), enabled: albumEnabled(card)) { primaryAction(card) }
-    }
-
-    /// Draft B: what today's header says before the user decides (Punkt 3), under the trip's top: "Möglich …", the further
-    /// reasons, "Namen vorschlagen" and "Persönlicher Inhalt" (second check of 97ee23f). Where the album stands and a
-    /// suggestion that went meanwhile are in the top's own words (`BookAlbumState`).
-    @ViewBuilder
-    private func bookNotes(_ card: ProposalCardText) -> some View {
-        if case .pleaseLook(let reliability?) = card.status {
-            reliabilityNote(reliability)
-        }
-        ForEach(Array(extraReasons.enumerated()), id: \.offset) { _, reason in
-            Text(reason).font(.footnote).foregroundStyle(.noteText)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        if canSuggestTitle {
-            suggestTitleButton
-        }
-        if proposal.isSensitive {
-            Label("Persönlicher Inhalt: wird nie automatisch ausgewählt.", systemImage: "lock")
-                .font(.footnote).foregroundStyle(.noteText)
-        }
-    }
-
-    /// Draft B: where the album stands; "Rückgängig machen" opens the history, where every change is taken back.
-    private func bookState(_ card: ProposalCardText, _ text: ProposalDetailText, centered: Bool = false) -> BookAlbumState {
-        let made = madeAlbum(card) != nil
-        return BookAlbumState(destination: text.destination, made: made, stale: !isCurrent && !left && !made,
-                              centered: centered, identifier: centered ? "book.trip.endState" : "book.trip.albumState") {
-            Navigator.push(.history, on: navigator)
-        }
-    }
-
-    /// Draft B: the trip's days as the book's chapters, then its end with the album again.
-    private func bookDays(_ card: ProposalCardText, _ text: ProposalDetailText, days: [PhotoDay], coverIDs: [AssetID]) -> some View {
-        let colors = TripColors(palette: TripPalette.from(tint))
-        let ending = BookTripEnd(colors: colors, made: madeAlbum(card) != nil, album: bookAlbum(card),
-                                 state: bookState(card, text, centered: true))
-        return BookDays(days: days, colors: colors, collage: Set(coverIDs.prefix(3)), disabled: busy, ending: ending)
     }
 }

@@ -8,7 +8,7 @@ import XCTest
 /// beside the UI flow and the stress pass; the upload needs it green.
 ///
 /// It does what a new user does, with no `-AlbumistUITest…` switch (a Release build ignores
-/// them): onboarding, the demo library and its analysis, "Dein Startpaket" (or an area's ticked
+/// them): onboarding, the demo library and its analysis, "Deine ersten Alben" (or a list's ticked
 /// suggestions), a plan within the free albums, applied in Photos. It skips itself unless the runner sets
 /// ALBUMIST_RELEASE_SMOKE=1 (testflight.yml hands TEST_RUNNER_ALBUMIST_RELEASE_SMOKE on), so in
 /// ui.yml's group "flow-other" (everything else) it is a skip of a second. In testflight.yml a
@@ -53,13 +53,13 @@ final class ReleaseSmokeUITests: XCTestCase {
         print("UI_FACT release smoke: onboarding and demo library done here: \(onboarded)")
         guard UITestWait.until("release smoke analysis finished", timeout: 1200, { UITestOnboarding.analysisIdle(app) }) else { return }
 
-        // Several suggestions as one plan, as a new user makes it: "Dein Startpaket" (a new
-        // install has made nothing yet), else the ticks of an area's list ("Alle auswählen",
+        // Several suggestions as one plan, as a new user makes it: "Deine ersten Alben" (a new
+        // install has made nothing yet), else the ticks of a list ("Alle auswählen",
         // "N Alben ansehen").
         let planned = UITestScreens.StartPage.openPlan(app, "release smoke open the plan", timeout: 60)
         print(planned ? "UI_STEP_OK release smoke plan screen" : "UI_STEP_MISSING release smoke plan screen")
         guard planned else {
-            XCTFail("The Release build offers no plan of several suggestions (no \"Dein Startpaket\", no \"Alle N\")")
+            XCTFail("The Release build offers no plan of several suggestions (no \"Deine ersten Alben\", no list)")
             return
         }
 

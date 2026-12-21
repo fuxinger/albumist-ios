@@ -74,8 +74,8 @@ final class AlbumistLockedUITests: XCTestCase {
         }
     }
 
-    /// The start page offers a preview of several suggestions: "Dein Startpaket" (while nothing
-    /// is made and enough free albums are left) or "Alle N" of an area, whose list ticks.
+    /// The start page offers a preview of several suggestions: "Deine ersten Alben" (while nothing
+    /// is made and enough free albums are left) or a list of suggestions, which ticks.
     private func offersSeveral() -> Bool {
         UITestScreens.StartPage.starterSet(app).exists
             || app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "startPage.all.")).firstMatch.exists
@@ -145,19 +145,13 @@ final class AlbumistLockedUITests: XCTestCase {
         app = XCUIApplication()
     }
 
-    /// The card after `skipped` others whose action is "Anlegen": on the start page
-    /// (`suggestion.card.create`), else in an area's list (`suggestion.row` whose button says
-    /// „Name“ anlegen; once open, the next tries stay in it, as in `FrameUITests`). Nil when
-    /// neither has one.
+    /// The card after `skipped` others whose action is "Anlegen", in a list of suggestions
+    /// (`suggestion.row` whose button says „Name“ anlegen; once open, the next tries stay in it,
+    /// as in `FrameUITests`). The start page's cards have no such button (Entwurf A, E30-100). Nil
+    /// when the list has none.
     private func cardThatCreates(skipping skipped: Int) -> XCUIElement? {
         let inList = UITestScreens.SuggestionList.cards(app).containing(UITestScreens.Cards.saying("anlegen"))
         if !UITestScreens.SuggestionList.cards(app).firstMatch.exists {
-            let onPage = UITestScreens.Cards.cards(app, action: "create")
-            if onPage.firstMatch.waitUntilExists(timeout: 5)
-                || UITestScreens.Cards.first(app, action: "create", swipes: 4, timeout: 1) != nil {
-                let card = onPage.element(boundBy: skipped)
-                if card.exists { return card }
-            }
             guard UITestScreens.StartPage.openList(app, "a list for a card with Anlegen (locked)", timeout: 5) else { return nil }
         }
         var swipes = 0

@@ -49,7 +49,7 @@ struct CountAndAnalysisLineTests {
         }
         #expect(problems.isEmpty, "\(problems.count) states, e.g. \(problems.prefix(3))")
         // The grid meets the states of the finding, and the line still says done after a finished analysis.
-        #expect(seen.isSuperset(of: ["notCountedYet / nil", "notCountedYet / Optional", "suggestionsReady / Optional"]),
+        #expect(seen.isSuperset(of: ["notCountedYet / nil", "notCountedYet / Optional", "nothingSortedYet / Optional"]),
                 "\(seen.sorted())")
     }
 

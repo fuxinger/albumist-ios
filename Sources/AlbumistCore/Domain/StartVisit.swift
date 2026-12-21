@@ -19,8 +19,8 @@ public struct StartVisit: Equatable, Sendable {
     public var shelf: [AlbumistID]
     /// The big trip shown in this visit: it stays while it exists, as long as the offer neither begins nor ends.
     public var hero: TravelHero?
-    /// "Dein Startpaket" as first shown in this visit: it stays, with what is left of it, when
-    /// a card's "Anlegen" makes one of its albums or the first album, and goes the next time
+    /// "Deine ersten Alben" as first shown in this visit: they stay, with what is left of them, when
+    /// a trip's "Anlegen" makes one of them or the first album, and go the next time
     /// the page appears.
     public var shownStarterSet: [AlbumistID]?
 

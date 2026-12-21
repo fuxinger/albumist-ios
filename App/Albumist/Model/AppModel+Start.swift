@@ -38,7 +38,7 @@ extension AppModel {
         return open
     }
 
-    /// The trips whose album is complete in Photos: the shelf shows them with "Angelegt" (`StartPage.Input.complete`).
+    /// The trips whose album is complete in Photos: they stay on the page (`StartPage.Input.complete`).
     var startCompleteTrips: Set<AlbumistID> {
         var complete = Set<AlbumistID>()
         for proposal in proposals where proposal.kind.area == .trips && match(for: proposal)?.status == .alreadyComplete {
@@ -47,13 +47,18 @@ extension AppModel {
         return complete
     }
 
+    /// What the trips' facts are loaded for (`StartTravel.load`).
+    var startTravelKey: StartTravel.Key {
+        StartTravel.Key(suggestions: snapshot?.generatedAt, online: settings.privacy.allowOnlineGeocoding, analysedOnce: analysedOnce)
+    }
+
     /// The areas the start page shows: the app's, those the user turned on.
     var startAreas: [OrganizationArea] {
         OrganizationArea.available.filter { settings.enabledAreas.contains($0) }
     }
 
-    /// How many suggestions the start page shows as open (`StartPage.openCount`): the number of
-    /// "N Vorschläge bereit" on the overview (U-01).
+    /// How many suggestions are open (`StartPage.openCount`): while some are and nothing is sorted yet, the page shows no
+    /// ring at "0 %" (U-01).
     var startOpenCount: Int {
         StartPage.openCount(proposals: proposals, open: startOpenIDs, areas: startAreas)
     }
@@ -67,18 +72,7 @@ extension AppModel {
             starterSetLimit: page.starterSetLimit,
             nothingMadeYet: history.isEmpty && acceptedProposals.isEmpty, libraryHint: page.libraryHint,
             rebuilding: page.rebuilding, analysing: page.analysing, interruptedPlan: interruptedPlan != nil,
-            inYourAlbums: suggestionsInYourAlbums, tripFacts: page.tripFacts, offering: page.offering, visit: page.visit,
-            // Fuchs' hidden switch „Entwurf (Test)“ (E30-84): today's order, draft A or draft B.
-            draft: DesignDraftStore.shared.current))
-    }
-
-    /// Suggestions whose album is one of the user's already: the same albums as the ring
-    /// (`AlbumMatcher.sortingAlbums`), as the area list said it ("12 davon in deinen Alben").
-    var suggestionsInYourAlbums: Int {
-        let matcher = AlbumMatcher()
-        return proposals.reduce(0) { count, proposal in
-            matcher.sortingAlbums(match(for: proposal), kind: proposal.kind, title: proposal.title).isEmpty ? count : count + 1
-        }
+            tripFacts: page.tripFacts, offering: page.offering, visit: page.visit))
     }
 }
 
@@ -91,9 +85,9 @@ struct StartPageState {
     var visit: StartVisit
     /// The card for an empty library is shown.
     var libraryHint: Bool
-    /// "Dein Startpaket" now (`AppModel.starterSet(limit:)`).
+    /// "Deine ersten Alben" now (`AppModel.starterSet(limit:)`).
     var starterSet: [AlbumProposal]
-    /// How many albums "Dein Startpaket" may hold now (`StartPage.starterSetLimit`).
+    /// How many albums "Deine ersten Alben" may hold now (`StartPage.starterSetLimit`).
     var starterSetLimit: Int
     var analysedOnce: Bool
     var showsMosaic: Bool

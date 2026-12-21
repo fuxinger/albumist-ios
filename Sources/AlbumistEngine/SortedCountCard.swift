@@ -36,13 +36,13 @@ import AlbumistCore
 ///   same, never "Nicht sortiert" (finding N-01).
 /// - `nothingToSort` ("Nichts zu sortieren"): counted, no suggestion open, and every photo is left out, for example
 ///   every photo the ring would count is ignored (question to Fuchs, 18.11.: text or "0 von 0").
-/// - `suggestionsReady` ("16 Vorschläge bereit · Ansehen"): counted, nothing sorted yet and open
-///   suggestions waiting. Before the first album the ring said "0 % · 0 von 176" beside "247
-///   analysiert" (finding U-01); as Health and Fitness show what to do next while there is no data,
-///   the card names the suggestions, and the ring comes with the first photo it counts as
-///   sorted, also in part; an album outside the main areas (screenshots, say) does not bring it
-///   (decision Fuchs 29.11.2026, changes the earlier ring decision). A recount that ended lower
-///   keeps the ring with its note.
+/// - `nothingSortedYet`: counted, nothing sorted yet and open suggestions waiting. Before the
+///   first album the ring said "0 % · 0 von 176" beside "247 analysiert" (finding U-01): no ring
+///   then, it comes with the first photo it counts as sorted, also in part; an album outside the
+///   main areas (screenshots, say) does not bring it (decision Fuchs 29.11.2026, changes the
+///   earlier ring decision). The page itself shows what to do next, so the card draws nothing; its
+///   "16 Vorschläge bereit" was one of four numbers of overlapping things (A159, point 1, Fuchs
+///   17.12.2026, E30-90). A recount that ended lower keeps the ring with its note.
 /// - `ring`: "82 von 176 sortiert".
 public enum SortedCountCard: Equatable, Sendable {
     case counting
@@ -51,7 +51,7 @@ public enum SortedCountCard: Equatable, Sendable {
     case recountWaiting(RecountState)
     case noMainAreaChosen
     case nothingToSort(NotCounted)
-    case suggestionsReady(Int)
+    case nothingSortedYet
     case ring(Ring)
 
     public struct Ring: Equatable, Sendable {
@@ -164,8 +164,8 @@ public enum SortedCountCard: Equatable, Sendable {
         /// Suggestions exist in this library (`AppModel.proposals` is not empty, also with the
         /// early set of a first run). An early set without any suggestion makes no count either.
         public var hasSuggestions: Bool
-        /// The suggestions open on the start page (`AppModel.startOpenCount`, its cards below):
-        /// what the card names while nothing is sorted yet (`suggestionsReady`).
+        /// The suggestions open on the start page (`AppModel.startOpenCount`): while some are and
+        /// nothing is sorted yet, no ring (`nothingSortedYet`).
         public var openSuggestions: Int
         /// A recount ended lower than it held and the ring says so ("Neu gezählt · Mehr dazu",
         /// `RecountState.LowerNote`): the ring stays, also at 0, so the note is not lost.
@@ -229,10 +229,9 @@ public enum SortedCountCard: Equatable, Sendable {
         }
         let notCounted = NotCounted(progress: p, leftOut: input.leftOut, countedAreas: counted)
         // Nothing sorted yet, not even in part: no "0 %" while suggestions wait (U-01). Also before
-        // "Nichts zu sortieren": open suggestions outside the main areas are something to do, and
-        // the card says the start page's number, as every view does (coordinator 29.11.2026).
+        // "Nichts zu sortieren": open suggestions outside the main areas are something to do.
         if p.fully == 0 && p.partially == 0 && input.openSuggestions > 0 && !input.recounted {
-            return .suggestionsReady(input.openSuggestions)
+            return .nothingSortedYet
         }
         if p.total == 0 { return .nothingToSort(notCounted) }
         return .ring(Ring(fully: p.fully, total: p.total, partially: p.partially, notCounted: notCounted))

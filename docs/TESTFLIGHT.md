@@ -1750,9 +1750,8 @@ Vertrag für kostenpflichtige Apps braucht (A86).
 - **Die Liste**: `.github/hidden-switches.json` nennt jeden versteckten Schalter nur für Fuchs einmal: Name,
   Entscheidung, Datum, was er tut, wann und wie er geht, und seine Merkmale im Quelltext (je Datei die Texte, an denen
   die Prüfung ihn erkennt). Ein späterer Schalter braucht nur einen Eintrag; ohne Schalter steht dort `"switches": []`.
-  Am selben 17.12.2026 kam ein dritter dazu: „Entwurf (Test)“ (Fuchs, E30-84: „Ja nur Reisen und Reise seiten von
-  beiden“), im selben versteckten Teil der Einstellungen; er zeigt die Startseite „Reisen“ und die Seite einer Reise als
-  Entwurf A oder B und geht, sobald Fuchs gewählt hat.
+  Der dritte, „Entwurf (Test)“ vom 17.12.2026 (E30-84), ging mit Fuchs' Wahl am 21.12.2026: „Es wird Entwurf A“
+  (E30-100).
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

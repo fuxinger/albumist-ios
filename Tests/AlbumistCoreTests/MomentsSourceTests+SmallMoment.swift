@@ -156,8 +156,7 @@ extension MomentsSourceTests {
     /// Each card that offers "Anlegen" marks itself with one line, with its suggestion as the card
     /// shows it and the cover's own aspect ratio; nothing else marks a card.
     @Test func eachCardMarksWhereTheMomentStarts() throws {
-        // The start page's trips draw theirs at 4:3 (`aspect`), the other cards as their style says.
-        let expected = [Self.start: "shownAspect", Self.list: "4.0 / 3.0"]
+        let expected = [Self.start: "Self.tripAspect", Self.list: "4.0 / 3.0"]
         for (path, ratio) in expected {
             let lines = try AppSource.read(path).split(separator: "\n").filter { $0.contains(Self.mark) }
             #expect(lines.count == 1, "\(path): \(lines)")
@@ -165,16 +164,13 @@ extension MomentsSourceTests {
             #expect(line.contains(".quickCreateMomentSource(proposal, aspectRatio: \(ratio))"), "\(line)")
         }
         // The ratios are the ones the cards draw their covers at.
-        let start = try Self.code("App/Albumist/Views/Start/StartProposalCard.swift")
-        // The start card is built from small typed parts (Xcode's type checker, wave 2 H7): its
-        // photo card takes the ratio from its own property.
-        let startCard = try Self.body(["struct StartProposalCard", "private var photoCard: some View"], in: start)
+        let start = try Self.code("App/Albumist/Views/Start/StartTripCard.swift")
+        let startCard = try Self.body(["struct StartTripCard", "private var photoCard: some View"], in: start)
         #expect(startCard.contains("aspectRatio: aspectRatio"), "\(startCard)")
-        let startRatio = try Self.body(["struct StartProposalCard", "private var aspectRatio: CGFloat"], in: start)
-        #expect(startRatio.contains("aspect ?? (style == .large ? 2 : 3.0 / 2.0)"), "\(startRatio)")
-        let page = try Self.body(["struct StartSections", "private func card("], in: try Self.code(Self.start))
-        #expect(page.contains("let shownAspect = aspect ?? (style == .large ? 2 : 3.0 / 2.0)"), "\(page)")
-        #expect(page.contains("aspect: aspect, accessory: accessory)"), "the card draws another ratio than it marks: \(page)")
+        let page = try Self.code(Self.start)
+        let trip = try Self.body(["extension StartSections", "private func trip("], in: page)
+        #expect(trip.contains("aspectRatio: Self.tripAspect, made: made"), "the card draws another ratio than it marks: \(trip)")
+        #expect(page.contains("private static var tripAspect: CGFloat { 4.0 / 3.0 }"))
         let list = try Self.code(Self.list)
         let listCard = try Self.body(["var photoCard: some View"], in: list)
         #expect(listCard.contains("PhotoCard(") && !listCard.contains("aspectRatio:"), "\(listCard)")

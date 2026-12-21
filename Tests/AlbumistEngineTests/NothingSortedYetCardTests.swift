@@ -4,11 +4,12 @@ import AlbumistCore
 @testable import AlbumistEngine
 
 /// U-01 (decision Fuchs 29.11.2026, changes the earlier ring decision): before the first album the first card said
-/// "0 % · 0 von 176 Reisefotos sortiert" beside "Alle 247 Fotos analysiert". Now, while nothing
-/// is sorted and suggestions are open, it says "16 Vorschläge bereit · Ansehen"; the ring comes
-/// with the first sorted photo, also one sorted in part.
+/// "0 % · 0 von 176 Reisefotos sortiert" beside "Alle 247 Fotos analysiert". While nothing is
+/// sorted and suggestions are open there is no ring; it comes with the first sorted photo, also
+/// one sorted in part. "16 Vorschläge bereit · Ansehen" in its place went with A159, point 1 (one
+/// number per thing): the page itself shows what to do next.
 @Suite("First card before the first album (U-01)")
-struct SuggestionsReadyCardTests {
+struct NothingSortedYetCardTests {
     static func progress(fully: Int = 0, partially: Int = 0, total: Int = 176) -> OrganizationStatusResolver.Progress {
         var p = OrganizationStatusResolver.Progress()
         p.total = total
@@ -24,10 +25,10 @@ struct SuggestionsReadyCardTests {
                                    analysisRunning: running, analysedOnce: once, openSuggestions: open))
     }
 
-    @Test func nothingSortedWithOpenSuggestionsNamesThem() {
-        #expect(Self.card(Self.progress(), open: 16) == .suggestionsReady(16))
+    @Test func nothingSortedWithOpenSuggestionsHasNoRing() {
+        #expect(Self.card(Self.progress(), open: 16) == .nothingSortedYet)
         // Also while the first analysis still runs and suggestions came early.
-        #expect(Self.card(Self.progress(), open: 3, running: true, once: false) == .suggestionsReady(3))
+        #expect(Self.card(Self.progress(), open: 3, running: true, once: false) == .nothingSortedYet)
     }
 
     @Test func theFirstSortedPhotoBringsTheRing() {
@@ -42,7 +43,7 @@ struct SuggestionsReadyCardTests {
         }
     }
 
-    /// Without open suggestions there is nothing to name: the count stays as before.
+    /// Without open suggestions the count stays as before.
     @Test func withoutOpenSuggestionsTheCountStays() {
         guard case .ring(let ring) = Self.card(Self.progress(), open: 0) else {
             Issue.record("no ring without open suggestions")
@@ -68,9 +69,8 @@ struct SuggestionsReadyCardTests {
     }
 
     /// The number is the start page's (`StartPage.openCount`), not the analysis' list: a
-    /// suggestion picked for a preview or for "Anlegen", or changed under "Anpassen", is still a
-    /// card below, so the card keeps naming it and never shows "0 %" over an open card (review
-    /// Fable 29.11.). Set aside with "Nicht jetzt", complete, or in an area turned off, it is not.
+    /// suggestion picked for a preview or for "Anlegen", or changed under "Anpassen", is still
+    /// open on the page, so it never shows "0 %" beside it (review Fable 29.11.). Set aside with "Nicht jetzt", complete, or in an area turned off, it is not.
     @Test func theCountIsTheStartPagesOpenCards() {
         func proposal(_ name: String, _ kind: ProposalKind) -> AlbumProposal {
             AlbumProposal(id: AlbumistID(name), kind: kind, title: name, assetIDs: [AssetID("\(name).0")])
@@ -89,10 +89,10 @@ struct SuggestionsReadyCardTests {
         let open = Set(all.filter { StartPage.isOpen(decision: decisions[$0.id], complete: $0.id == complete.id) }.map(\.id))
         let count = StartPage.openCount(proposals: all, open: open, areas: [.trips, .places])
         #expect(count == 2)
-        #expect(Self.card(Self.progress(), open: count) == .suggestionsReady(2))
-        // Only the picked one left: still named, no ring at 0.
+        #expect(Self.card(Self.progress(), open: count) == .nothingSortedYet)
+        // Only the picked one left: still no ring at 0.
         let one = StartPage.openCount(proposals: [picked], open: [picked.id], areas: [.trips])
-        #expect(Self.card(Self.progress(), open: one) == .suggestionsReady(1))
+        #expect(Self.card(Self.progress(), open: one) == .nothingSortedYet)
     }
 
     /// A recount that ended lower says so under the ring ("Neu gezählt · Mehr dazu"): the ring
@@ -107,9 +107,8 @@ struct SuggestionsReadyCardTests {
     }
 
     /// Every photo of the main areas left out, but suggestions open in other areas (screenshots,
-    /// documents): the card names them with the start page's number, not "Nichts zu sortieren"
-    /// (coordinator 29.11.2026, the same number in every view).
+    /// documents): they are something to do, so never "Nichts zu sortieren" (coordinator 29.11.2026).
     @Test func openSuggestionsOutsideTheMainAreasComeBeforeNothingToSort() {
-        #expect(Self.card(Self.progress(total: 0), open: 7) == .suggestionsReady(7))
+        #expect(Self.card(Self.progress(total: 0), open: 7) == .nothingSortedYet)
     }
 }

@@ -6,9 +6,9 @@ import AlbumistEngine
 
 /// The start page "Reisen" (draft 1 of A95 with the film offer A92, Fuchs 4.12.2026; before it "Vorschläge", design
 /// wave 1, drafts E1, E6, E7; overview draft B of 19.11.): what needs the user first (an interrupted plan, a restore,
-/// limited access, the analysis while it runs with "Bescheid sagen, wenn fertig" …), then the trips and the
-/// suggestions (`StartSections`, decided in `StartPage`), with the ring card (how much is sorted, the analysis once it
-/// is done) at the top of "Vorschläge", because it tells of the albums.
+/// limited access, the analysis while it runs with "Bescheid sagen, wenn fertig" …), then the trips and "Alben in Fotos"
+/// (`StartSections`, decided in `StartPage`; Entwurf A „Plakat“, E30-100), with the ring card (how much is sorted, the
+/// analysis once it is done) at the end, because it tells of the albums and asks for nothing.
 ///
 /// The ring card shows what matters at a glance; the numbers behind the ring are in the sheet
 /// "Sortiert", what the analysis did in the sheet "Analyse": nothing of P3-03 or P3-08 is gone,
@@ -23,11 +23,6 @@ struct OverviewView: View {
     @State private var showSorted = false
     /// The sheet "Analyse" behind the analysis' line.
     @State private var showAnalysis = false
-    /// "Ansehen" on "16 Vorschläge bereit" (U-01): each tap scrolls to the suggestions below.
-    @State private var showSuggestions = 0
-    /// VoiceOver follows "Ansehen" to the suggestions: without it the screen scrolls and the
-    /// focus stays on the button, so nothing seems to happen (review Fable 29.11., M2).
-    @AccessibilityFocusState private var suggestionsFocused: Bool
     /// The map, opened from "Deine Welt" (A43). Presented here, not from the card: the card goes
     /// away for a moment while a run works the atlas out again, and would take the map with it.
     @State private var showMap = false
@@ -35,8 +30,6 @@ struct OverviewView: View {
     @State private var mapListAsked = false
     /// The film of a trip, played from the big trip or a trip's "▶" (A92); presented here, as the map.
     @State private var film: FilmRequest?
-    /// What the page knows of the trips beyond their suggestions: which play as a film, their favourites.
-    @State private var travel = StartTravel()
     @State private var notifications = FinishNotificationAsk.shared
     /// Design W2 H7: what a suggestion card's long press opens, kept by the page, made when the
     /// page is made, not at each of its drawings (`suggestionMenuFlows(_:)`; review C2, N2).
@@ -56,7 +49,6 @@ struct OverviewView: View {
         // Nothing to sort or suggest: say why and how to go on instead of "0 von 0" (K6).
         let empty = EmptyLibraryCard.state(for: model)
         ScrollView {
-            ScrollViewReader { proxy in
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 VStack(spacing: Theme.Spacing.m) {
                     if let interrupted = model.interruptedPlan {
@@ -91,23 +83,17 @@ struct OverviewView: View {
                 }
                 .padding(.horizontal, Theme.Spacing.l)
                 // The cards read plain values from here: the analysis' many changes redraw the
-                // ring card, not every suggestion. Draft B „Reisebuch“ behind „Entwurf (Test)“ draws its own (E30-84).
-                if DesignDraftStore.shared.current == .b {
-                    BookSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
-                                 rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
-                                 travel: travel, openMap: openMap)
-                } else {
+                // ring card, not every suggestion.
                 StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
                               rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
-                              travel: travel, openMap: openMap, playFilm: { film = $0 }, suggestionsFocus: $suggestionsFocused, ring: {
-                    // At the top of "Vorschläge": how much is sorted, then the analysis once it is done.
+                              travel: model.travel, openMap: openMap, playFilm: { film = $0 }, showsRing: ringShows, ring: {
+                    // At the end of "Alben in Fotos": how much is sorted, then the analysis once it is done.
                     RingCardFrame {
-                        statusCard
-                        analysisRows(empty: nil, withAnalysis: !analysisOnTop, belowCount: true)
+                        if statusShows { statusCard }
+                        analysisRows(empty: nil, withAnalysis: !analysisOnTop, belowCount: statusShows)
                     }
                 })
                 .accessibilityElement(children: .contain)
-                }
                 #if targetEnvironment(simulator)
                 // A tool of the simulator, never on an iPhone: the UI runs seed their library with it. Not in the screen
                 // images (the unit tests' host), which show the start page as an iPhone has it; a review of them took
@@ -120,11 +106,6 @@ struct OverviewView: View {
             }
             .padding(.top, Theme.Spacing.s)
             .padding(.bottom, Theme.Spacing.xl)
-            .onChange(of: showSuggestions) {
-                withAnimation(reduceMotion ? nil : .smooth) { proxy.scrollTo(StartPageAnchor.suggestions, anchor: .top) }
-                suggestionsFocused = true
-            }
-            }
         }
         // On the scroll view itself, before the sheets of a card's long press below: no scroll in
         // "Anpassen" or the trip workshop can reach it.
@@ -164,11 +145,11 @@ struct OverviewView: View {
         }
         // A trip's film over the whole screen, as from the map's sheet; "Nochmal" plays it again.
         .fullScreenCover(item: $film) { request in
-            StartFilm(request: request, again: { travel.film($0) }, onClose: { film = nil })
+            StartFilm(request: request, again: { model.travel.film($0) }, onClose: { film = nil })
         }
         // Which trips play as a film and their favourites: once the first analysis went through, again when the
         // suggestions are made anew or the switch for the map changes.
-        .task(id: travelKey) { await travel.load(model, for: travelKey) }
+        .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
         // What iOS knows about the notifications, for "Bescheid sagen, wenn fertig" (3B); again
         // when Albumist comes back from the Settings app.
         .task { await notifications.refresh() }
@@ -217,16 +198,10 @@ struct OverviewView: View {
             recounted: model.recountNote != nil)
     }
 
-    /// What the trips' facts are loaded for (`StartTravel`).
-    private var travelKey: StartTravel.Key {
-        StartTravel.Key(suggestions: model.snapshot?.generatedAt, online: model.settings.privacy.allowOnlineGeocoding,
-                        analysedOnce: model.analysedOnce)
-    }
-
     /// The analysis needs the user first while it runs, waits, pauses or was ended by the device or iOS, and while it
     /// says it is done right after such a run: on top of the page, with "Bescheid sagen, wenn fertig" (draft 1 of A95,
     /// "Was dich zuerst braucht"). A quick check for new photos, the overnight refinement and the line of the analysis
-    /// done stay in the ring card under "Vorschläge".
+    /// done stay in the ring card at the end of the page.
     private var analysisOnTop: Bool {
         switch model.analysisCard {
         case .running?, .waiting?, .pausing?: !model.analysis.refining
@@ -234,6 +209,22 @@ struct OverviewView: View {
         case .quickCheck?: false
         case nil: model.analysis.lastReport?.pausedBecause != nil
         }
+    }
+
+    /// The sorted count has something to say: not while nothing is sorted yet, when the page itself shows what to do next
+    /// (U-01), and no "Noch nichts sortiert" at the end of the page while the analysis on top says what it does (A159,
+    /// point 1).
+    private var statusShows: Bool {
+        switch sortedCount {
+        case .nothingSortedYet: false
+        case .counting, .notCountedYet: !analysisOnTop
+        default: true
+        }
+    }
+
+    /// The ring card has a row to show.
+    private var ringShows: Bool {
+        statusShows || (!analysisOnTop && analysisShows) || trialNoteShows(empty: nil)
     }
 
     /// The ring's numbers while there are any (the sheet "Sortiert" shows them).
@@ -335,23 +326,10 @@ struct OverviewView: View {
                     }
                     .monospacedDigit()
                 }
-            case .suggestionsReady(let count):
-                // Nothing the ring counts is sorted yet (U-01, decision Fuchs 29.11.2026, changes the earlier ring decision): no "0 %"
-                // beside "Alle 247 Fotos analysiert", but what to do next, as Health and Fitness
-                // show while there is no data. The ring comes with the first sorted photo.
-                Button { showSuggestions += 1 } label: {
-                    RingCardRow(title: Text("\(count) \(count.formatted()) Vorschläge bereit"), titleFont: Self.ringTitleFont,
-                                chevron: true) {
-                        Image(systemName: "sparkles.rectangle.stack")
-                            .font(.title2)
-                            .foregroundStyle(Theme.accent)
-                            .accessibilityHidden(true) // the words beside it say it
-                    } detail: {
-                        Text("Ansehen").foregroundStyle(Theme.accent)
-                    }
-                }
-                .buttonStyle(RingCardRowButtonStyle())
-                .accessibilityIdentifier("overview.suggestionsReady")
+            case .nothingSortedYet:
+                // Nothing the ring counts is sorted yet (U-01, decision Fuchs 29.11.2026, changes the earlier ring decision):
+                // no "0 %" beside "Alle 247 Fotos analysiert". The ring comes with the first sorted photo (`statusShows`).
+                EmptyView()
             case .ring(let ring):
                 SortedRingRow(ring: ring, subject: subjectText, explanation: whatSortedMeans,
                               recounted: model.recountNote != nil) {

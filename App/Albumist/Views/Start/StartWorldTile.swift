@@ -2,23 +2,19 @@ import SwiftUI
 import AlbumistCore
 import AlbumistMap
 
-/// "Deine Welt" on top of the page (draft 1): the tile of the map with the user's countries and its numbers, opening
+/// "Deine Welt" under the trips (E30-71): the tile of the map with the user's countries and its numbers, opening
 /// Apple's map (A43); with "Orte online genauer bestimmen" off it is the travel atlas, as before. The passport's tile
 /// beside it comes with A93 (paused). Before the first trip abroad a calm line says what will come here.
 struct StartWorldTile: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var outlines: [AtlasOutlines.Country] = []
-    /// Draft B „Reisebuch“ (E30-84) sets its own heading in the book's form above the tile.
-    var showsHeader = true
     var onOpen: () -> Void
 
     var body: some View {
         let atlas = model.travelAtlas()
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            if showsHeader {
-                StartSectionHeader(title: Text("Deine Welt"))
-            }
+            StartSectionHeader(title: Text("Deine Welt"))
             if atlas.countryCodes.isEmpty {
                 Label {
                     Text("Die Karte füllt sich mit deiner ersten Reise.")

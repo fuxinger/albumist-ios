@@ -5,7 +5,7 @@ import UIKit
 extension FrameUITests {
     /// An item of an open menu by its identifier, or by its name where the menu does not pass
     /// the identifier on.
-    private func menuItem(_ identifier: String, _ name: String) -> XCUIElement {
+    func menuItem(_ identifier: String, _ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", identifier, name)).firstMatch
     }
 
@@ -37,7 +37,7 @@ extension FrameUITests {
     /// the screen's side: then on the middle of its part on the screen, as `UITestScreens.Cards.tapAction` taps since
     /// PR #103. A press on the middle of such a card lands beside the screen and no menu comes (Z295: PR #171, runs
     /// 49984242243 and 50002752018, the shelf's second card from x 294 on a screen 402 pt wide, twice no menu).
-    private func pressLongOnScreen(_ element: XCUIElement, frame: CGRect, _ step: String) {
+    func pressLongOnScreen(_ element: XCUIElement, frame: CGRect, _ step: String) {
         let screen = app.frame
         print("UI_FACT \(step) at \(frame.integral) on a screen of \(screen.integral)")
         guard frame.minX < screen.minX || frame.maxX > screen.maxX else {

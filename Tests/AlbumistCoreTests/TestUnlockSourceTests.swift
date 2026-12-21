@@ -65,7 +65,7 @@ struct TestUnlockSourceTests {
     /// opened the hidden sections (`HiddenSettingsHold`); no other text speaks of it.
     @Test func itShowsOnlyInItsSection() throws {
         let settings = Self.squeezed(try Self.code("App/Albumist/Views/SettingsView.swift"))
-        #expect(settings.contains("TestUnlockSection()DesignDraftSection()"))
+        #expect(settings.components(separatedBy: "TestUnlockSection()").count == 2)
         let section = try Self.code("App/Albumist/Views/TestUnlockSection.swift")
         let body = Self.squeezed(try #require(AppSource.body(of: "var body: some View", in: section)))
         #expect(body.hasPrefix("{@Bindablevarstore=storeifhidden.revealed||store.shown{Section{"

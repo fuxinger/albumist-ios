@@ -29,7 +29,8 @@ import AlbumistCore
 /// VoiceOver reads its items, apart from the card). The card's body has the items as actions for
 /// VoiceOver, Voice Control and Switch Control (`forVoiceOver`,
 /// `PhotoCard.menuAccessibilityActions`): all that can be done now but the card's word, which is
-/// the card's own button there (review C of design wave 2, L1, L3).
+/// the card's own button there (review C of design wave 2, L1, L3); on a card without that button
+/// (`cardHasButton`) the word too.
 struct SuggestionMenuItems: View {
     var model: AppModel
     /// The page's sheets and question (`suggestionMenuFlows(_:)`); nil on a page without them.
@@ -46,6 +47,8 @@ struct SuggestionMenuItems: View {
     var selecting = false
     /// The actions of the card's body, not its menu: no groups, no word, nothing that waits.
     var forVoiceOver = false
+    /// The card shows the word as a button of its own; without one it is an action of the body too.
+    var cardHasButton = true
     /// What the card's button does.
     var act: () -> Void
 
@@ -53,7 +56,7 @@ struct SuggestionMenuItems: View {
         let state = SuggestionCardState(action: card.action, made: made, working: working, waits: waits, selecting: selecting)
         let menu = model.suggestionMenu(for: proposal, card: state)
         if forVoiceOver {
-            ForEach(menu.accessibilityItems, id: \.id) { action in
+            ForEach(cardHasButton ? menu.accessibilityItems : menu.itemsWithoutButton, id: \.id) { action in
                 item(SuggestionMenu.Entry(action))
             }
         } else {

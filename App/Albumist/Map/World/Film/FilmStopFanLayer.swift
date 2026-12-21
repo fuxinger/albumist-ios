@@ -131,15 +131,21 @@ private struct FilmFanPrintCard: View {
 /// Bottom-only text scrim (`0.73 ... 1.0`) for `.journey`, keeping the upper ~73 % of every photo at 100 % sunlit brightness.
 struct FilmJourneyBottomScrim: View {
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let increased = contrast == .increased
+        // The largest text sizes need the tall scrim of `FilmScrim`: their lines reach far above the lowest quarter
+        // (second check of the film update 21.12.2026, M5).
+        let stops: [Gradient.Stop] = typeSize.isAccessibilitySize
+            ? [.init(color: .clear, location: 0.1),
+               .init(color: .black.opacity(increased ? 0.7 : 0.55), location: 0.35),
+               .init(color: .black.opacity(increased ? 0.85 : 0.75), location: 0.6)]
+            : [.init(color: .clear, location: 0.73),
+               .init(color: .black.opacity(increased ? 0.55 : 0.42), location: 0.86),
+               .init(color: .black.opacity(increased ? 0.82 : 0.68), location: 1.0)]
         LinearGradient(
-            stops: [
-                .init(color: .clear, location: 0.73),
-                .init(color: .black.opacity(increased ? 0.55 : 0.42), location: 0.86),
-                .init(color: .black.opacity(increased ? 0.82 : 0.68), location: 1.0),
-            ],
+            stops: stops,
             startPoint: .top,
             endPoint: .bottom
         )

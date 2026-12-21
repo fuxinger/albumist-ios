@@ -153,8 +153,12 @@ extension FilmPlayer {
         var kept = [next]
         if next + 1 < count { kept.append(next + 1) }
         if edition == .journey {
-            for ahead in (next + 2)..<min(next + 5, count) where !kept.contains(ahead) {
-                kept.append(ahead)
+            // At the last two stations `next + 2` passes `count`: a range whose lower bound is above its upper bound
+            // traps, also in Release (second check of the film update 21.12.2026, B1).
+            if next + 2 < count {
+                for ahead in (next + 2)..<min(next + 5, count) where !kept.contains(ahead) {
+                    kept.append(ahead)
+                }
             }
             if let nextLanding = (0..<count).dropFirst(next + 1).first(where: { !passing.contains($0) }),
                !kept.contains(nextLanding) {

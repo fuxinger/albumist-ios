@@ -1,5 +1,6 @@
 import MapKit
 import SwiftUI
+import Synchronization
 import UIKit
 import AlbumistCore
 import AlbumistMap
@@ -60,20 +61,21 @@ enum FilmLookAroundProbe {
 
     private static func probeSingle(_ coordinate: GeoCoordinate) async -> Bool {
         guard coordinate.isPlausible else { return false }
-        let cl = CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
-        return await withTaskGroup(of: Bool.self) { group in
-            group.addTask {
-                let req = MKLookAroundSceneRequest(coordinate: cl)
-                let scene = try? await req.scene
-                return scene != nil
-            }
-            group.addTask {
+        // Rounded to 0.001° (about 100 m), the grid of the cache key: Apple's Look Around service learns no more than the
+        // map tiles of the close flight show anyway, never the photo's exact place (docs/PRIVACY.md, second check B2).
+        let cl = CLLocationCoordinate2D(latitude: (coordinate.latitude * 1_000).rounded() / 1_000,
+                                        longitude: (coordinate.longitude * 1_000).rounded() / 1_000)
+        let request = MKLookAroundSceneRequest(coordinate: cl)
+        let answer = FilmFirstAnswer<Bool>()
+        return await withCheckedContinuation { continuation in
+            answer.wait(continuation)
+            request.getSceneWithCompletionHandler { scene, _ in answer.give(scene != nil) }
+            Task { @MainActor in
                 try? await Task.sleep(for: perStopTimeout)
-                return false
+                // The time limit really ends the request: a cancelled Swift task does not reach Apple's completion
+                // handler (second check M6).
+                if answer.give(false) { request.cancel() }
             }
-            let first = await group.next() ?? false
-            group.cancelAll()
-            return first
         }
     }
 }
@@ -100,6 +102,8 @@ final class FilmSnapshotGround {
         if cachedKey == key, overviewImage != nil { return }
 
         activeSnapshotter?.cancel()
+        // Never show the overview of an earlier trip when this one cannot load (offline, second check M3 c).
+        if cachedKey != key { cachedKey = nil; overviewImage = nil }
         let options = MKMapSnapshotter.Options()
         let spanLat = max((maxLat - minLat) * 1.45, 0.08)
         let spanLon = max((maxLon - minLon) * 1.45, 0.08)
@@ -120,18 +124,17 @@ final class FilmSnapshotGround {
 
         let snapshotter = MKMapSnapshotter(options: options)
         activeSnapshotter = snapshotter
-        let image: UIImage? = await withTaskGroup(of: UIImage?.self) { group in
-            group.addTask {
-                guard let snap = try? await snapshotter.start() else { return nil }
-                return snap.image.preparingForDisplay() ?? snap.image
+        let answer = FilmFirstAnswer<UIImage?>()
+        let image: UIImage? = await withCheckedContinuation { continuation in
+            answer.wait(continuation)
+            snapshotter.start(with: .global(qos: .userInitiated)) { snap, _ in
+                answer.give(snap.map { $0.image.preparingForDisplay() ?? $0.image })
             }
-            group.addTask {
+            Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(2_200))
-                return nil
+                // A cancelled Swift task does not stop the snapshotter: the time limit cancels it (second check M6).
+                if answer.give(nil) { snapshotter.cancel() }
             }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
         }
         if activeSnapshotter === snapshotter { activeSnapshotter = nil }
         if let image {
@@ -159,6 +162,8 @@ enum FilmWarmMapPool {
         view.delegate = nil
         view.removeOverlays(view.overlays)
         view.removeAnnotations(view.annotations)
+        // The drawn map sets a light style; the next film must start from the system's (second check M3 b).
+        view.overrideUserInterfaceStyle = .unspecified
         warmView = view
     }
 }
@@ -182,5 +187,39 @@ struct FilmSnapshotGroundLayer: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// The first of several answers wins, later ones are dropped: Apple's completion handler or the time limit (second check of
+/// the film update 21.12.2026, M6). `give` says whether this answer was the first.
+final class FilmFirstAnswer<Value: Sendable>: Sendable {
+    private struct Box {
+        var continuation: CheckedContinuation<Value, Never>?
+        var pending: Value?
+        var done = false
+    }
+
+    private let state = Mutex(Box())
+
+    func wait(_ continuation: CheckedContinuation<Value, Never>) {
+        let early: Value? = state.withLock { box in
+            if box.done, let value = box.pending { box.pending = nil; return value }
+            box.continuation = continuation
+            return nil
+        }
+        if let early { continuation.resume(returning: early) }
+    }
+
+    @discardableResult
+    func give(_ value: Value) -> Bool {
+        let waiting: (first: Bool, continuation: CheckedContinuation<Value, Never>?) = state.withLock { box in
+            guard !box.done else { return (false, nil) }
+            box.done = true
+            guard let continuation = box.continuation else { box.pending = value; return (true, nil) }
+            box.continuation = nil
+            return (true, continuation)
+        }
+        waiting.continuation?.resume(returning: value)
+        return waiting.first
     }
 }

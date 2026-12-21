@@ -32,10 +32,23 @@ public struct TripFlight: Sendable {
         public var coordinate: GeoCoordinate
         /// Metres above sea level of the ground there (its photos' altitude); 0 when unknown.
         public var height: Double
+        /// Exact capture coordinate of the stop's lead photo, when available.
+        public var leadCoordinate: GeoCoordinate?
+        /// True when Apple Maps provides detailed 3D buildings / LookAround at this stop (`FilmLookAroundProbe`).
+        public var hasDetailed3D: Bool
 
-        public init(coordinate: GeoCoordinate, height: Double = 0) {
+        public var focusCoordinate: GeoCoordinate { leadCoordinate ?? coordinate }
+
+        public init(
+            coordinate: GeoCoordinate,
+            height: Double = 0,
+            leadCoordinate: GeoCoordinate? = nil,
+            hasDetailed3D: Bool = false
+        ) {
             self.coordinate = coordinate
             self.height = min(max(height, -450), 6_000)
+            self.leadCoordinate = leadCoordinate
+            self.hasDetailed3D = hasDetailed3D
         }
     }
 

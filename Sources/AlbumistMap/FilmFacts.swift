@@ -49,7 +49,7 @@ public struct FilmFacts: Hashable, Sendable {
     public init(trip: MapTrip, places: Int, busiestDay: Int? = nil) {
         let geometry = trip.geometry
         let top = geometry.places.compactMap(\.altitude).filter(\.isFinite).max()
-        let countries = geometry.countryPhotos.keys.count
+        let countries = FilmRoundTrip.sustainedCountryCount(geometry: geometry)
         self.init(days: geometry.days, places: places, photos: geometry.photoCount,
                   highest: top.flatMap { $0 >= Self.highestFrom ? Int($0.rounded()) : nil },
                   countries: countries >= 2 ? countries : nil, busiestDay: busiestDay)

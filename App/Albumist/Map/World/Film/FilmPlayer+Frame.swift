@@ -152,10 +152,14 @@ extension FilmPlayer {
         }
         var kept = [next]
         if next + 1 < count { kept.append(next + 1) }
-        if edition == .journey,
-           let nextLanding = (0..<count).dropFirst(next + 1).first(where: { !passing.contains($0) }),
-           !kept.contains(nextLanding) {
-            kept.append(nextLanding)
+        if edition == .journey {
+            for ahead in (next + 2)..<min(next + 5, count) where !kept.contains(ahead) {
+                kept.append(ahead)
+            }
+            if let nextLanding = (0..<count).dropFirst(next + 1).first(where: { !passing.contains($0) }),
+               !kept.contains(nextLanding) {
+                kept.append(nextLanding)
+            }
         }
         return kept
     }

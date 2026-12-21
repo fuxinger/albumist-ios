@@ -37,13 +37,18 @@ struct FilmPostcardLayer: View {
 
                 ZStack(alignment: .bottomLeading) {
                     if let image = player.pictures.whole[card.stop] ?? player.pictures.large[card.stop] {
+                        let foc = player.pictures.focus[card.stop] ?? .center
+                        let box = CGSize(width: max(rect.width, 1), height: max(rect.height, 1))
+                        let placement = CoverLoader.placement(imageSize: image.size, focus: foc, filling: box)
                         Image(uiImage: image)
                             .resizable()
                             .interpolation(.high)
                             .accessibilityIgnoresInvertColors()
-                            .scaledToFill()
+                            .frame(width: placement.width, height: placement.height)
+                            .offset(x: placement.minX, y: placement.minY)
+                            .frame(width: box.width, height: box.height, alignment: .topLeading)
                     } else {
-                        Rectangle().fill(Color(white: 0.16))
+                        FilmStyle.cover
                     }
                     if let lines, let place = lines.first, card.caption > 0.001 {
                         LinearGradient(

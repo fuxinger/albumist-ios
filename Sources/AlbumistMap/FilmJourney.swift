@@ -5,15 +5,23 @@ public struct FilmJourney: Hashable, Sendable {
     public var places: [TripFilmStation]
     public var direction: FilmDirection
     public var best: [[AssetID]]
+    public var fanPhotos: [[AssetID]]
     public var pairs: [Int: PhotoPair]
     public var seconds: [Int: AssetID]
     public var coldOpenPhoto: AssetID?
+    public var coldOpenPhotos: [AssetID]
+    public var finalePhotos: [Int: AssetID]
+    public var leadCoordinates: [GeoCoordinate?]
     public var stopMoments: [Date?]
+    private var visitWindows: [ClosedRange<Date>?]
 
     public init(geometry: TripGeometry, photos: TripPhotos, choices: Int) {
-        let places = TripFilm.journeyStations(of: geometry)
+        let stationVisits = FilmRoundTrip.visitStations(of: geometry)
+        let places = stationVisits.map(\.station)
+        visitWindows = stationVisits.map(\.window)
         let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
-        let shown = photos.best(ofStations: places.map(\.placeIndices))
+        let rawShown = photos.best(ofStations: places.map(\.placeIndices))
+        let shown = FilmRoundTrip.scopedPhotos(visits: stationVisits, baseShown: rawShown, looks: photos.looks)
         let allLooks = shown.map { ids in ids.map { photos.looks[$0] } }
         let directed = places.indices.map { index in
             let looks = allLooks[index]
@@ -25,19 +33,49 @@ public struct FilmJourney: Hashable, Sendable {
         let direction = FilmDirection(places: directed, days: days, choices: choices)
         self.places = places
         self.direction = direction
-        best = direction.stops.map { Array(shown[$0].prefix(choices)) }
+
+        let finaleStops = FilmEditorialFinale.selectPrints(
+            stopCount: direction.stops.count,
+            passing: direction.passing,
+            highlight: direction.highlight,
+            pairs: Set(direction.seconds.keys)
+        )
+        let cast = FilmRoundTrip.castUniquePhotos(
+            stops: direction.stops,
+            passing: direction.passing,
+            highlight: direction.highlight,
+            shown: shown,
+            looks: photos.looks,
+            choices: choices,
+            finaleStops: finaleStops
+        )
+        best = cast.bestByStop
+        fanPhotos = cast.fanByStop
+        coldOpenPhotos = cast.coldOpenTrio
+        finalePhotos = cast.finaleByStop
+
         var pairs: [Int: PhotoPair] = [:], seconds: [Int: AssetID] = [:]
         for (stop, second) in direction.seconds {
-            let looks = directed[direction.stops[stop]].looks, ids = shown[direction.stops[stop]]
-            guard let first = looks.first ?? nil, looks.indices.contains(second), let other = looks[second], ids.indices.contains(second)
-            else { continue }
+            let placeIdx = direction.stops[stop]
+            let stopIDs = best.indices.contains(stop) ? best[stop] : []
+            guard let leadID = stopIDs.first, stopIDs.indices.contains(second) else { continue }
+            let secondID = stopIDs[second]
+            let firstLook = photos.looks[leadID] ?? (directed[placeIdx].looks.first ?? nil)
+            let otherLook = photos.looks[secondID] ?? (directed[placeIdx].looks.indices.contains(second) ? directed[placeIdx].looks[second] : nil)
+            guard let first = firstLook, let other = otherLook else { continue }
             pairs[stop] = PhotoPair(first: first.aspect, second: other.aspect)
-            seconds[stop] = ids[second]
+            seconds[stop] = secondID
         }
         self.pairs = pairs
         self.seconds = seconds
-        coldOpenPhoto = Self.chooseColdOpenPhoto(stops: direction.stops, seconds: direction.seconds, highlight: direction.highlight,
-                                                 shown: shown, looks: allLooks)
+        coldOpenPhoto = cast.coldOpenTrio.first ?? Self.chooseColdOpenPhoto(
+            stops: direction.stops, seconds: direction.seconds, highlight: direction.highlight,
+            shown: shown, looks: allLooks
+        )
+        leadCoordinates = best.enumerated().map { stopIdx, ids in
+            ids.compactMap { photos.locations[$0] }.first { $0.isPlausible }
+                ?? (direction.stops.indices.contains(stopIdx) ? points[direction.stops[stopIdx]] : nil)
+        }
         stopMoments = direction.stops.map { place in
             Self.representativeMoment(of: allLooks[place])
         }
@@ -48,6 +86,37 @@ public struct FilmJourney: Hashable, Sendable {
     public func vias(geometry: TripGeometry) -> [[GeoCoordinate]] {
         let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
         return direction.vias.map { $0.map { points[$0] } }
+    }
+
+    /// Enriches inter-stop legs with Catmull-Rom smoothed chronological photo GPS trails so coastal and mountain roads
+    /// bend naturally instead of cutting straight across open water.
+    public func routeWaypoints(geometry: TripGeometry, photos: TripPhotos) -> [[GeoCoordinate]] {
+        let baseVias = vias(geometry: geometry)
+        guard !photos.locations.isEmpty, direction.stops.count >= 2 else { return baseVias }
+        let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
+        let filmSet = Set(photos.film)
+        let ordered = photos.all.filter { filmSet.contains($0) && photos.locations[$0] != nil }
+        return (0..<(direction.stops.count - 1)).map { leg in
+            let pA = direction.stops[leg], pB = direction.stops[leg + 1]
+            let startCoord = points[pA], endCoord = points[pB]
+            let winA = visitWindows.indices.contains(pA) ? visitWindows[pA] : nil
+            let winB = visitWindows.indices.contains(pB) ? visitWindows[pB] : nil
+            var raw: [GeoCoordinate] = []
+            if let after = winA?.upperBound, let before = winB?.lowerBound, before > after {
+                for id in ordered {
+                    if let t = photos.looks[id]?.taken, t >= after, t <= before, let loc = photos.locations[id] {
+                        if GeoMath.distance(loc, startCoord) > 1_200, GeoMath.distance(loc, endCoord) > 1_200 {
+                            raw.append(loc)
+                        }
+                    }
+                }
+            }
+            if raw.isEmpty {
+                raw = baseVias.indices.contains(leg) ? baseVias[leg] : []
+                return raw.count >= 2 ? FilmRoundTrip.smoothedLegWaypoints(from: startCoord, to: endCoord, rawWaypoints: raw) : raw
+            }
+            return FilmRoundTrip.smoothedLegWaypoints(from: startCoord, to: endCoord, rawWaypoints: raw)
+        }
     }
 
     public func solarAnchors(geometry: TripGeometry) -> [FilmSolar.Anchor] {

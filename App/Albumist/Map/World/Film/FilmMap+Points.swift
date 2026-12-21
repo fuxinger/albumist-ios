@@ -10,6 +10,17 @@ extension FilmMap {
     /// Where the map draws stop `index` now, in the map's points: the middle of its marker, so the photo grows out of
     /// exactly where the line ends (the map lifts it onto the mountain; a point worked out from the coordinate alone
     /// would lie in the valley under it).
+    func leadPoint(ofStop index: Int) -> CGPoint? {
+        guard flight.stops.indices.contains(index) else { return nil }
+        let lead = flight.stops[index].focusCoordinate
+        if GeoMath.distance(lead, flight.stops[index].coordinate) < 15, let pt = point(ofStop: index) {
+            return pt
+        }
+        let cl = CLLocationCoordinate2D(latitude: lead.latitude, longitude: lead.longitude)
+        let pt = view.convert(cl, toPointTo: view)
+        return pt.x.isFinite && pt.y.isFinite ? pt : point(ofStop: index)
+    }
+
     func point(ofStop index: Int) -> CGPoint? {
         guard stops.indices.contains(index) else { return nil }
         if let marker = view.view(for: stops[index]), marker.superview != nil {

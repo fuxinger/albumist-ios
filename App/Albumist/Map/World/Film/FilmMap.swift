@@ -62,7 +62,7 @@ final class FilmMap: NSObject {
         stemRanks = Dictionary(uniqueKeysWithValues: editorial.mapStemStops.sorted().enumerated().map { ($0.element, $0.offset) })
         ground = flight.edition == .today ? FilmGroundLine(flight: flight) : nil
         markers = Array(repeating: FilmMarker(kind: .dot, opacity: 0), count: flight.stops.count)
-        view = MKMapView(frame: CGRect(origin: .zero, size: size))
+        view = FilmWarmMapPool.acquire(size: size)
         atmosphere.frame = CGRect(origin: .zero, size: size)
         light.frame = CGRect(origin: .zero, size: size)
         super.init()
@@ -293,9 +293,7 @@ final class FilmMap: NSObject {
     }
 
     func end() {
-        view.delegate = nil
-        view.removeOverlays(view.overlays)
-        view.removeAnnotations(view.annotations)
+        FilmWarmMapPool.recycle(view)
     }
 }
 

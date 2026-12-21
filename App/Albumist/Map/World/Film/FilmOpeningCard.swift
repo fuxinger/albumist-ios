@@ -66,7 +66,7 @@ struct FilmOpeningCard: View {
                                     .opacity(frame?.personal ?? 0)
                             }
                         }
-                        .padding(.top, below + Theme.Spacing.l)
+                        .padding(.top, below + Theme.Spacing.xl + 16)
                         FilmPlacesCount(count: frame?.places ?? 0, ink: ink, increased: increased)
                             .opacity(frame?.count ?? 0)
                             .frame(maxHeight: .infinity, alignment: .bottom)

@@ -76,7 +76,9 @@ struct FilmLineupLayer: View {
             GeometryReader { _ in
                 ForEach(prints, id: \.order) { slot in
                     let alpha = player.lineup.editorialOpacities[slot.order] ?? 0
-                    if let image = player.pictures.gallery[slot.stop] ?? player.pictures.round[slot.stop] {
+                    if let image = player.pictures.finalePrints[slot.stop]
+                        ?? player.pictures.gallery[slot.stop]
+                        ?? player.pictures.round[slot.stop] {
                         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
                         Image(uiImage: image)
                             .resizable()

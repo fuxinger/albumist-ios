@@ -26,14 +26,16 @@ public struct TripPhotos: Hashable, Sendable {
     /// the analysis saw in it, its shape, favourite and beauty. Only from what is on the iPhone, only in its memory, and
     /// only for the new film (`collect(geometry:ownFacts:looks:)`); empty for today's film.
     public var looks: [AssetID: PhotoPair.Look]
+    public var locations: [AssetID: GeoCoordinate]
 
     public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil, film: [AssetID]? = nil,
-                looks: [AssetID: PhotoPair.Look] = [:]) {
+                looks: [AssetID: PhotoPair.Look] = [:], locations: [AssetID: GeoCoordinate] = [:]) {
         self.all = all
         self.byPlace = byPlace
         self.preview = preview ?? all
         self.film = film ?? preview ?? all
         self.looks = looks
+        self.locations = locations
     }
 
     /// `facts` may be the whole library; only the trip's own photos (`AssetFacts.tripID`) count.
@@ -54,7 +56,18 @@ public struct TripPhotos: Hashable, Sendable {
             if let nearest { byPlace[nearest.offset].append(fact.asset.id) }
         }
         return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted),
-                          film: showingOrder(sorted, rankOrder: filmOrder), looks: withLooks ? looks(ofSorted: sorted) : [:])
+                          film: showingOrder(sorted, rankOrder: filmOrder), looks: withLooks ? looks(ofSorted: sorted) : [:],
+                          locations: withLooks ? locations(of: sorted) : [:])
+    }
+
+    /// Usable GPS coordinates by asset id in one linear pass for exact lead-photo anchors and coastal/mountain route curves.
+    public static func locations(of ownFacts: [AssetFacts]) -> [AssetID: GeoCoordinate] {
+        var map: [AssetID: GeoCoordinate] = [:]
+        map.reserveCapacity(ownFacts.count)
+        for fact in ownFacts where !fact.atHome && !fact.asset.isScreenshotLike {
+            if let loc = fact.asset.usableLocation { map[fact.asset.id] = loc }
+        }
+        return map
     }
 
     /// What the new film's direction needs of each of `ownFacts` (`looks`), in one pass and without placing the photos

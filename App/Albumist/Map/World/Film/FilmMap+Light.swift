@@ -61,7 +61,8 @@ extension FilmMap {
                          faint: stretch(from: going.tail, to: going.middle, camera: camera, now: now).map { $0.map(cg) },
                          head: runPoint(going.head, camera: camera, now: now).map(cg), light: going.light)
         }
-        if run == nil, let ride = frame.ride {
+        let cleanStartDive = flight.combined && time >= 0 && time < (flight.visits.first?.open ?? 0)
+        if run == nil, !cleanStartDive, let ride = frame.ride {
             run = rideRun(ride, camera: camera, time: time, offset: offset)
             if ring == nil, let opened = ride.burst, let center = ridePoint(ride.origin, camera: camera) {
                 ring = FilmLightRing(center: CGPoint(x: center.x + offset.x, y: center.y + offset.y),
@@ -113,6 +114,7 @@ extension FilmMap {
 
     private func addLeg(_ index: Int, of frame: FilmFrame, camera: FilmCamera, now: Double, to legs: inout FilmLightLegs) {
         let tip = frame.lineTips[index], opacity = frame.lineOpacities[index]
+        if flight.combined, frame.opening == nil, opacity < 0.999, frame.camera.pitch > 5 { return }
         guard tip > 0, opacity > 0.001 else { return }
         let leg = flight.route.legs[index]
         let shares = supports.shares[index]
@@ -292,9 +294,10 @@ extension FilmMap {
     }
 
     func spot(_ coordinate: GeoCoordinate, lift: FilmLight.Lift, share: Double, camera: FilmCamera) -> FilmLightTrace.Point? {
-        guard flight.lens.project(coordinate, camera: camera) != nil else { return nil }
+        guard flight.lens.isAheadOfNearPlane(coordinate, height: camera.aim, camera: camera),
+              flight.lens.project(coordinate, camera: camera) != nil else { return nil }
         let point = view.convert(CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude), toPointTo: view)
-        guard point.x.isFinite, point.y.isFinite else { return nil }
+        guard point.x.isFinite, point.y.isFinite, point.y > -Double(view.bounds.height) * 0.42 else { return nil }
         return FilmLightTrace.Point(share: share, x: Double(point.x) + lift.x, y: Double(point.y) + lift.y)
     }
 

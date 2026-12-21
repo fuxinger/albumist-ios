@@ -131,7 +131,12 @@ struct TripFlightView: View {
         let postcards = journey ? request.postcardLines(count: stops.count) : []
         let passing = plan?.passing ?? []
         let postcardLengths = Dictionary(uniqueKeysWithValues: passing.filter { postcards.indices.contains($0) }.map { ($0, postcards[$0].joined().count) })
-        let (flight, supports) = await Task.detached(priority: .userInitiated) {
+        let enrichedStops = await FilmLookAroundProbe.enrich(
+            stops: stops, passing: passing, size: size, scale: displayScale,
+            drawn: plan?.mapLook == .drawn, enabled: journey && !calm
+        )
+        guard !Task.isCancelled, player == nil else { return }
+        let (flight, supports) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops] in
             let lens = FilmLens(width: size.width, height: size.height)
             let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
                                              postcardLengths: postcardLengths, accessibilityText: accessibilityText)
@@ -146,7 +151,14 @@ struct TripFlightView: View {
                                     coldOpenID: plan?.coldOpenPhoto, givenColdOpen: request.givenColdOpen,
                                     enablesDepth: journey && !calm,
                                     highlightStop: journey ? flight.highlight : nil,
-                                    givenMontage: request.givenMontage)
+                                    givenMontage: request.givenMontage,
+                                    coldOpenTrioIDs: plan?.coldOpenPhotos ?? [],
+                                    fanIDs: plan?.fanPhotos ?? [],
+                                    finaleIDs: plan?.finalePhotos ?? [:])
+        if journey && !calm {
+            await pictures.preloadInitialBuffer()
+            guard !Task.isCancelled, player == nil else { return }
+        }
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               postcardWords: journey ? request.postcardWords(flight) : [], postcardLines: postcards, pictures: pictures, size: size,
@@ -236,6 +248,7 @@ private struct FilmStage: View {
             // The new film's layers (E30-42) only: today's film shows main's layers alone.
             let journey = player.flight.edition == .journey
             if journey {
+                FilmSnapshotGroundLayer(map: player.map)
                 FilmAtmosphereLayer(map: player.map)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
@@ -255,6 +268,8 @@ private struct FilmStage: View {
             FilmPhotoLayer(player: player)
                 .ignoresSafeArea()
             if journey {
+                FilmStopFanLayer(player: player)
+                    .ignoresSafeArea()
                 FilmSecondLayer(player: player)
                     .ignoresSafeArea()
                 FilmPostcardLayer(player: player)
@@ -299,7 +314,9 @@ private struct FilmBackdropLayer: View {
     let player: FilmPlayer
 
     var body: some View {
-        let dim = player.motion.mapDim
+        let usesOrbitFan = player.flight.edition == .journey
+            && (player.activePhotoStop.map { player.pictures.fanPhotoCount(for: $0) >= 2 } ?? false)
+        let dim = usesOrbitFan ? 0 : player.motion.mapDim
         if dim > 0 {
             let image = player.activePhotoStop.flatMap { player.pictures.soft[$0] }
             Color.black

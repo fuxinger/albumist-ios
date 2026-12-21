@@ -197,8 +197,8 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   und während ein Foto den Bildschirm füllt, damit er nicht auf die Karte warten muss (Karte, 2.12.2026). Es sind
   dieselben Ausschnitte, die der Film danach zeigt, nur früher. Dazu fragt er vor dem Start ein Übersichtsbild
   dieser Ausschnitte an (Apples Kartenschnappschuss) und fragt für jede Station, an der er landet, Apples Dienst
-  „Umsehen“ (Look Around), ob es dort 3D-Ansichten gibt, mit der Stelle auf etwa 100 m gerundet: nicht genauer, als
-  die Kartenbilder des Nahflugs die Gegend ohnehin zeigen (Reisefilm-Update 21.12.2026). Beginnt die Reise zu Hause,
+  „Umsehen“ (Look Around), ob es dort 3D-Ansichten gibt. Dafür schickt er den genauen Aufnahmeort des Fotos, das er
+  dort zeigt: nur Koordinaten, nie ein Foto oder einen Namen (Reisefilm-Update; Fuchs 21.12.2026). Beginnt die Reise zu Hause,
   zeigt er zuerst die Gegend um dein Zuhause, auf etwa 10 km gerundet (`MapHome.gridMeters`, wie das Haus
   auf der Karte). Fotos, Album- und Ortsnamen und die
   Stecknadeln gehen nicht dorthin: Die Stecknadeln, Wege und Zahlen zeichnet das iPhone selbst über

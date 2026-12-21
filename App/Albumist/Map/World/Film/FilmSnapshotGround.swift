@@ -61,10 +61,9 @@ enum FilmLookAroundProbe {
 
     private static func probeSingle(_ coordinate: GeoCoordinate) async -> Bool {
         guard coordinate.isPlausible else { return false }
-        // Rounded to 0.001° (about 100 m), the grid of the cache key: Apple's Look Around service learns no more than the
-        // map tiles of the close flight show anyway, never the photo's exact place (docs/PRIVACY.md, second check B2).
-        let cl = CLLocationCoordinate2D(latitude: (coordinate.latitude * 1_000).rounded() / 1_000,
-                                        longitude: (coordinate.longitude * 1_000).rounded() / 1_000)
+        // The exact place, on purpose (Fuchs 21.12.2026: „Nein, er soll schon genau sein. Wird später evtl gebaucht“); only
+        // the coordinate goes to Apple's Look Around service, never a photo or a name (docs/PRIVACY.md, second check B2).
+        let cl = CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
         let request = MKLookAroundSceneRequest(coordinate: cl)
         let answer = FilmFirstAnswer<Bool>()
         return await withCheckedContinuation { continuation in

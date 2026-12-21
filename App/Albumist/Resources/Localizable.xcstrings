@@ -201,12 +201,12 @@
         }
       }
     },
-    "Aufenthalte an diesem Ort werden keine Reisen mehr, auch bei jeder neuen Analyse. Albumist schlägt stattdessen ein Album für den Ort vor." : {
+    "Für Besuche hier schlägt Albumist ab jetzt ein gemeinsames Album vor, keine Reisen mehr." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stays at this place will no longer be trips, in every new analysis too. Instead Albumist suggests one album for the place."
+            "value" : "From now on Albumist suggests one album for your visits here, no more trips."
           }
         }
       }
@@ -1861,12 +1861,12 @@
         }
       }
     },
-    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt." : {
+    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The analysis always runs on your device. For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service, never a photo. The “Your World” map loads its map images from Apple, only for the areas it shows."
+            "value" : "The analysis always runs on your device. For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service, never a photo. The “Your World” map loads its map images from Apple, only for the areas it shows."
           }
         }
       }
@@ -8841,12 +8841,12 @@
         }
       }
     },
-    "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst. Das wählst du beim ersten Start und kannst es unter „Orte online genauer bestimmen“ ändern. Albumist lädt keine Fotos hoch." : {
+    "Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst. Das schaltest du unter „Orte online genauer bestimmen“ aus. Albumist lädt keine Fotos hoch." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service. You choose this at first launch and can change it under “Refine places online”. Albumist never uploads your photos."
+            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service. You turn this off under “Refine places online”. Albumist never uploads your photos."
           }
         }
       }
@@ -16831,82 +16831,12 @@
         }
       }
     },
-    "Wie genau sollen deine Orte sein?" : {
+    "Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Das kannst du in den Einstellungen unter „Orte online genauer bestimmen“ ausschalten." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How precise should your places be?"
-          }
-        }
-      }
-    },
-    "Mit Städten, Karte und Reise-Filmen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "With Cities, Map and Trip Movies"
-          }
-        }
-      }
-    },
-    "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For place names, iOS sends a sample of photo locations, roughly one per area (only coordinates and the language for place names), to Apple’s map service, never a photo."
-          }
-        }
-      }
-    },
-    "Nur Länder und Regionen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only Countries and Regions"
-          }
-        }
-      }
-    },
-    "Dein Gerät erkennt sie selbst. Keine Städte und Reise-Filme, statt der Karte ein Länder-Atlas." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your device finds them by itself. No cities or trip movies, and a country atlas instead of the map."
-          }
-        }
-      }
-    },
-    "Später änderbar in den Einstellungen unter „Orte online genauer bestimmen“." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can change this later in Settings under “Refine places online”."
-          }
-        }
-      }
-    },
-    "Wähle zuerst, wie genau deine Orte sein sollen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "First choose how precise your places should be."
-          }
-        }
-      }
-    },
-    "Deine Wahl konnte nicht gespeichert werden. Gib etwas Speicher frei und versuche es noch einmal." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your choice could not be saved. Free up some storage and try again."
+            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service, never a photo. You can turn this off in Settings under “Refine places online”."
           }
         }
       }
@@ -17917,6 +17847,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All movies and albums without a purchase, only for testing in your own builds."
+          }
+        }
+      }
+    },
+    "Für Städte, Karte und Reise-Filme. Ausgeschaltet zeigt Albumist nur Länder und Regionen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For cities, the map, and trip movies. When off, Albumist shows only countries and regions."
+          }
+        }
+      }
+    },
+    "Album: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album: %@"
+          }
+        }
+      }
+    },
+    "Gefunden mit %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found with %@"
           }
         }
       }

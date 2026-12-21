@@ -759,13 +759,11 @@ final class AlbumistFlowUITests: XCTestCase {
                 XCTFail("The access page has no back button")
             }
             audit("access")
-            // A88 (7), E30-20: no place-name choice is made for the user, and the button waits
-            // for it and says why.
+            // E30-98: nothing to choose about places, the page says what goes to Apple, and its button is ready.
             let next = app.buttons["access.continue"].exists ? app.buttons["access.continue"] : app.buttons["onboarding.start"]
-            let waits = app.element(id: "access.chooseFirst").exists && next.exists && !next.isEnabled
-                && !app.buttons["access.places.online"].isSelected && !app.buttons["access.places.offline"].isSelected
-            print(waits ? "UI_STEP_OK access waits for the place-name choice" : "UI_STEP_MISSING access waits for the place-name choice")
-            XCTAssertTrue(waits, "The access page went on without a place-name choice, or chose one for the user")
+            let ready = app.element(id: "access.places").exists && next.exists && next.isEnabled
+            print(ready ? "UI_STEP_OK access says what goes to Apple and asks nothing" : "UI_STEP_MISSING access says what goes to Apple and asks nothing")
+            XCTAssertTrue(ready, "The access page does not say what goes to Apple (access.places), or its button waits")
             let started = UITestOnboarding.passAccessPage(app)
             print(started ? "UI_STEP_OK access granted" : "UI_STEP_MISSING access granted")
             XCTAssertTrue(started, "The onboarding did not reach the tabs after the access page")

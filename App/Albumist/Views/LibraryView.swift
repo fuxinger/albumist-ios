@@ -583,7 +583,7 @@ struct AssetDetailView: View {
     }
 
     private var albums: [String] {
-        facts.albumIDs.compactMap { model.inventory[$0]?.title }.sorted()
+        model.albumTitles(of: facts.id)
     }
 
     /// Why the ring leaves the photo out (`SortedCountCard.leftOut`), nil for a photo it counts: said under the status,

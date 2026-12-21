@@ -10,8 +10,10 @@ import AlbumistEngine
 /// settings only. iOS asks about notifications when the user taps "Bescheid sagen, wenn
 /// fertig" on the analysis card (decision 3B), never here.
 ///
-/// The access page also asks "Wie genau sollen deine Orte sein?" with nothing chosen (decision
-/// Fuchs 1.12.2026, E30-20); its button waits for the choice, which `finishOnboarding` stores.
+/// Place names come from Apple from the start (decision Fuchs 21.12.2026, E30-98: "mach immer mit
+/// Städten"; it replaces the question of E30-20): the access page asks nothing about places, it says
+/// before the first analysis what goes to Apple and where to turn it off. A switch turned off before
+/// stays off.
 ///
 /// Every way through: access not asked yet ("Weiter", then the iOS question: full or limited
 /// starts the analysis, denied shows the way to the Settings app); denied or restricted before
@@ -39,12 +41,6 @@ struct OnboardingView: View {
     @State private var asking = false
     /// The analysis is started (a second tap does not start it twice).
     @State private var starting = false
-    /// "Wie genau sollen deine Orte sein?": nil until the user chooses (no choice made for them).
-    @State private var placeNames: Bool?
-    /// The choice could not be stored (a full disk): said above the button, nothing starts.
-    @State private var notStored = false
-    private static let notStoredText: LocalizedStringResource =
-        "Deine Wahl konnte nicht gespeichert werden. Gib etwas Speicher frei und versuche es noch einmal."
 
     var body: some View {
         NavigationStack(path: $path) { // Own path: the onboarding pages only, no PushLink (navigation_rule.py OWN_STACKS).
@@ -78,22 +74,14 @@ struct OnboardingView: View {
     /// The end of the onboarding: the analysis starts over the part of the library stored
     /// before (the whole library on a first start), the main screen follows.
     private func start() {
-        guard !starting, let placeNames else { return }
+        guard !starting else { return }
         starting = true
-        notStored = false
-        Task {
-            // Not stored (a full disk): the page stays, says so, and the button can be tapped again.
-            if await !model.finishOnboarding(scope: model.analysisScope, onlineGeocoding: placeNames) {
-                notStored = true
-                starting = false
-                AccessibilityNotification.Announcement(String(localized: Self.notStoredText)).post()
-            }
-        }
+        model.finishOnboarding(scope: model.analysisScope)
     }
 
     /// "Weiter": the iOS question; with access (full or limited) the analysis starts at once.
     private func askForAccess() {
-        guard !asking, placeNames != nil else { return }
+        guard !asking else { return }
         asking = true
         Task {
             await model.requestAccess()
@@ -114,12 +102,6 @@ struct OnboardingView: View {
             Text("Albumist braucht vollen Zugriff, um deine Mediathek zu analysieren und Alben anzulegen.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            // Place names from Apple are chosen here, with no choice made for the user (decision
-            // Fuchs 1.12.2026, E30-20, replaces "on by default" of 18.11.): first on the page, so
-            // at the largest text the choice is seen before the button that waits for it.
-            PlaceNamesChoice(choice: $placeNames)
-                // Fixed while the choice is stored: the rows show what is saved.
-                .disabled(starting)
             // The promises, one per line with its symbol, as on the welcome (usability review
             // U-08). The words are checked word for word (`PromiseWordingTests`).
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
@@ -128,6 +110,14 @@ struct OnboardingView: View {
                 } icon: {
                     Image(systemName: "lock.iphone").foregroundStyle(Theme.accent)
                 }
+                // What does leave the iPhone, before the button that starts the first analysis, and where to turn it off
+                // (E30-98); in the size of the other promises, not a small grey footnote (A144, D-65).
+                Label {
+                    Text("Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Das kannst du in den Einstellungen unter „Orte online genauer bestimmen“ ausschalten.")
+                } icon: {
+                    Image(systemName: "mappin.and.ellipse").foregroundStyle(Theme.accent)
+                }
+                .accessibilityIdentifier("access.places")
                 // Testers asked exactly here whether "full access" means the app may delete.
                 Label {
                     Text("Albumist löscht und verändert nie eines deiner Fotos. Es legt nur Alben an, und jeder Schritt lässt sich rückgängig machen.")
@@ -167,102 +157,21 @@ struct OnboardingView: View {
             }
             .buttonStyle(PrimaryButtonStyle())
             .accessibilityIdentifier("access.settings")
+        } else if model.access.canRead {
+            // The photos can be read already (a relaunch after the iOS question, or back
+            // from the Settings app): the button says what happens.
+            Button("Analyse starten") { start() }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(starting)
+                .accessibilityIdentifier("onboarding.start")
         } else {
-            VStack(spacing: Theme.Spacing.s) {
-                // Waits for the place-name choice, and says so (a grey button alone gives no reason).
-                if notStored {
-                    Text(Self.notStoredText)
-                        .font(.footnote).foregroundStyle(.noteText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("access.notStored")
-                } else if placeNames == nil {
-                    Text("Wähle zuerst, wie genau deine Orte sein sollen.")
-                        .font(.footnote).foregroundStyle(.noteText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("access.chooseFirst")
-                }
-                if model.access.canRead {
-                    // The photos can be read already (a relaunch after the iOS question, or back
-                    // from the Settings app): the button says what happens.
-                    Button("Analyse starten") { start() }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(starting || placeNames == nil)
-                        .accessibilityIdentifier("onboarding.start")
-                } else {
-                    // "Weiter", not "Zugriff erlauben": a screen before the system prompt must not
-                    // read like the consent itself (App Review 5.1.1, plugin review K5).
-                    Button("Weiter") { askForAccess() }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(asking || starting || placeNames == nil)
-                        .accessibilityIdentifier("access.continue")
-                }
-            }
+            // "Weiter", not "Zugriff erlauben": a screen before the system prompt must not
+            // read like the consent itself (App Review 5.1.1, plugin review K5).
+            Button("Weiter") { askForAccess() }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(asking || starting)
+                .accessibilityIdentifier("access.continue")
         }
-    }
-}
-
-/// "Wie genau sollen deine Orte sein?" (A88 (7), draft `ortsnamen-schalter-2026-12-01`, decision
-/// Fuchs 1.12.2026, E30-20): two rows, neither chosen at first. `true` is "Orte online genauer
-/// bestimmen" on (place names and the map from Apple), `false` off (countries and regions from
-/// the offline map only). The same switch is in the settings under "Datenschutz".
-private struct PlaceNamesChoice: View {
-    @Binding var choice: Bool?
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    private let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-            Text("Wie genau sollen deine Orte sein?").font(.headline)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                row(online: true, title: "Mit Städten, Karte und Reise-Filmen",
-                    note: "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto.")
-                Divider().padding(.leading, typeSize.isAccessibilitySize ? Theme.Spacing.l : 52)
-                row(online: false, title: "Nur Länder und Regionen",
-                    note: "Dein Gerät erkennt sie selbst. Keine Städte und Reise-Filme, statt der Karte ein Länder-Atlas.")
-            }
-            .background(Theme.card, in: shape)
-            // As `Card`: with Increase Contrast the white card gets an edge on the light grey.
-            .overlay {
-                if contrast == .increased { shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1) }
-            }
-            Text("Später änderbar in den Einstellungen unter „Orte online genauer bestimmen“.")
-                .font(.footnote).foregroundStyle(.noteText)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func row(online: Bool, title: LocalizedStringKey, note: LocalizedStringKey) -> some View {
-        let chosen = choice == online
-        return Button { choice = online } label: {
-            // At the accessibility sizes the circle stands above the words, which keep the width.
-            AdaptiveStack(verticalAlignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
-                Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(chosen ? Theme.accent : Theme.noteText)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(.primary)
-                    // What leaves the iPhone and what does not, in the text's own colour and readable size, not as a
-                    // small grey footnote (A144, D-65: "Mit 62 brauche ich dafür die Brille").
-                    Text(note).font(.subheadline)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, Theme.Spacing.l)
-            .padding(.vertical, Theme.Spacing.m)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier(online ? "access.places.online" : "access.places.offline")
     }
 }
 

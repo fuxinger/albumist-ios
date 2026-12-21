@@ -94,7 +94,7 @@ struct SearchView: View {
         .background(Theme.background)
         .navigationTitle("Suchen")
         .fullScreenCover(item: $viewing) { start in
-            PhotoViewer(ids: start.ids, current: start.id, showsInfo: true)
+            PhotoViewer(ids: start.ids, current: start.id, showsInfo: true, found: start.reasons)
                 .navigationTransition(.zoom(sourceID: zoomSource, in: zoom))
         }
         .sheet(isPresented: Binding(get: { addingToAlbum != nil }, set: { if !$0 { addingToAlbum = nil } })) {
@@ -248,7 +248,7 @@ struct SearchView: View {
         // grid shown (see `LibraryView.open`, 26.11.2026).
         var ids = result.ids
         if !ids.contains(id) { ids.insert(id, at: 0) }
-        viewing = PhotoViewer.Start(id: id, ids: ids)
+        viewing = PhotoViewer.Start(id: id, ids: ids, reasons: result.reasons)
     }
 
     /// An item of a hit's long press, the search's way: "Ansehen" as a tap, "Zu Album

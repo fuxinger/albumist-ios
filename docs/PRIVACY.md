@@ -2,9 +2,10 @@
 
 ## Datenverarbeitung
 Alle Analysen laufen auf dem Gerät. Kein Foto wird hochgeladen; Albumist hat keinen Server, kein
-Konto, keine Werbung, kein Tracking und keine Analyse-SDKs. Für Ortsnamen schickt iOS einzelne
-Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst; ob das
-geschieht, wählt der Nutzer beim ersten Start, und es ist in den Einstellungen änderbar (siehe „Externe Dienste“).
+Konto, keine Werbung, kein Tracking und keine Analyse-SDKs. Für Ortsnamen und Reise-Filme
+schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst; das
+ist von Anfang an so, die App sagt es vor der ersten Analyse, und der Nutzer kann es in den
+Einstellungen ausschalten (siehe „Externe Dienste“).
 
 Albumist liest die Mediathek, um Alben vorzuschlagen, und schreibt erst, wenn der Nutzer es antippt:
 Ein neues Album legt „Anlegen“ auf einem Vorschlag sofort an, mit „Rückgängig“ gleich danach
@@ -59,7 +60,7 @@ es). Bis alles zurück ist, wird die Kopie nicht überschrieben, und Albumist le
 übernehmen, wartet auch jede Analyse, die nächtliche eingeschlossen; jeder Start, jede Rückkehr in
 die App und „Erneut versuchen“ auf der Übersicht versuchen es wieder. Warten nur die Alben-Einträge
 und der Verlauf darauf, dass Albumist alle Fotos sehen darf, läuft die Analyse schon. Hat der Nutzer
-inzwischen eine Datenschutz-Einstellung strenger gestellt (etwa „Nur Länder und Regionen“), bleibt
+inzwischen eine Datenschutz-Einstellung strenger gestellt (etwa „Orte online genauer bestimmen“ ausgeschaltet), bleibt
 sie es, auch wenn die Kopie sie lockerer hatte. Kann Albumist die Kopie gar nicht lesen (beschädigt
 oder von einer neueren Version), legt es sie unverändert daneben ab
 (`decisions-unreadable-<Zeit>.json`, gleicher Ordner, gleicher Dateischutz, weiter Teil des
@@ -178,12 +179,11 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
 - **Apple-Geocoder**: Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten
   (eine pro Rasterzelle, keine Fotos) und die Sprache der Ortsnamen (`preferredLocale`, die Sprache
   der Albumnamen) an Apples Kartendienst gesendet; wie bei jedem Internetdienst sieht Apple dabei
-  die IP-Adresse des Geräts. Keine Vorbelegung (Entscheidung Fuchs 1.12.2026, E30-20; ersetzt
-  „ab Werk an“ vom 18.11.): Die Zugriffs-Seite des Onboardings fragt „Wie genau sollen deine Orte
-  sein?“ mit „Mit Städten, Karte und Reise-Filmen“ oder „Nur Länder und Regionen“, und „Weiter“
-  wartet auf die Wahl; sie gilt schon für die erste Analyse. Danach steht der Schalter „Orte online
-  genauer bestimmen“ in den Einstellungen unter „Datenschutz“. Wer die App vor dieser Frage
-  eingerichtet hat, behält seine Einstellung. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
+  die IP-Adresse des Geräts. Von Anfang an eingeschaltet, ohne Frage beim ersten Start (Entscheidung Fuchs
+  21.12.2026, E30-98; ersetzt die Wahl vom 1.12.2026, E30-20): Die Zugriffs-Seite des Onboardings sagt es
+  vor „Weiter“ und damit vor der ersten Analyse, und wo es sich ausschalten lässt. Der Schalter „Orte online
+  genauer bestimmen“ steht in den Einstellungen unter „Datenschutz“. Wer ihn ausgeschaltet oder früher „Nur
+  Länder und Regionen“ gewählt hat, behält das, auch nach einer Wiederherstellung. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
   Städte). Albumist liest den Schalter direkt vor jeder Anfrage, auch nach jeder Wartezeit und vor jeder
   Wiederholung: Ist er aus, geht keine Anfrage mehr hinaus; nur eine, die schon unterwegs war, kann
   noch eine Antwort bringen (Prüfung 9.12.2026; Grenzen in `KNOWN_LIMITATIONS.md`). Namen, die du

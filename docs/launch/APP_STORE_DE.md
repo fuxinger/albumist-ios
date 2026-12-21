@@ -25,18 +25,17 @@ Regeln für jeden Satz:
 - „Deine Fotos“ statt „nie ein Foto“ (die App löscht auf Wunsch ihre eigenen Beispielfotos).
 - **Datenschutz überall gleich und genau:** „Albumist lädt keine Fotos hoch“ oder „Kein Foto
   wird hochgeladen“ (so sagt es die App) und „die Analyse läuft auf deinem iPhone“, aber nie
-  „alles bleibt auf dem iPhone“ oder „kein Foto verlässt dein iPhone“. Wer es beim ersten Start wählt, bei dem gehen für
-  Ortsnamen Koordinaten und die Sprache der Ortsnamen an Apples Kartendienst (änderbar), mit der Karte
-  auch Anfragen für Kartenbilder, und mit iCloud-Fotos liegen Fotos ohnehin in iCloud. Redaktionen
+  „alles bleibt auf dem iPhone“ oder „kein Foto verlässt dein iPhone“. Für
+  Ortsnamen und Reise-Filme gehen Koordinaten und die Sprache der Ortsnamen an Apples Kartendienst (von Anfang
+  an, ausschaltbar; E30-98), mit der Karte auch Anfragen für Kartenbilder, und mit iCloud-Fotos liegen Fotos ohnehin in iCloud. Redaktionen
   legen Produktseite, Pressetexte und Datenschutzerklärung nebeneinander.
 - **Wortlaut-Prüfung im Code:** `Tests/AlbumistCoreTests/PromiseWordingTests.swift` vergleicht den
   Satz zu Ortsnamen, „Kein Foto wird hochgeladen“ und die Überschrift „EIN ORDNER FÜR JEDES
   LAND“ Wort für Wort mit der App und verbietet einige falsche Wörter (Liste im Test). Diese
   Stellen nur zusammen mit dem Test ändern. Reine `.md`-Änderungen starten keine Tests, ein Fehler
   fiele erst beim nächsten App-Lauf auf.
-- **Geplanter Wechsel:** Mit dem Design-Paket sagt die App genauer „einzelne Aufnahmeorte, etwa
-  einen pro Gegend“. Produktseite, Webseite und `docs/PRIVACY.md` übernehmen den Satz dann in
-  einem Schritt mit dem Test, zusammen mit den Webseiten-Korrekturen (vor dem Einreichen).
+- **Ein Satz überall (21.12.2026, E30-98):** App, Produktseite, Webseite und `docs/PRIVACY.md` sagen denselben Satz zu
+  den Aufnahmeorten, ohne eine Zahl: Der Reise-Film darf Apples Kartendienst nach dem genauen Ort eines Fotos fragen.
 - Keine Fachwörter. Knopfnamen genau wie in der App, in „…“.
 - Albumist spricht als **ich** (eine Person, kein Team), wie Webseite, Pressemails und
   Featuring-Bewerbung. Die Leser werden geduzt, wie in der App.
@@ -121,7 +120,7 @@ Dazu kommen Alben für:
 • Monate und Jahre, wenn du magst
 
 PRIVAT VON ANFANG AN
-Die ganze Analyse läuft auf deinem iPhone. Kein Foto wird hochgeladen, und es gibt kein Konto, kein Tracking und keine Werbung. Für Ortsnamen schickt iOS einzelne Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst – das kannst du in den Einstellungen ausschalten.
+Die ganze Analyse läuft auf deinem iPhone. Kein Foto wird hochgeladen, und es gibt kein Konto, kein Tracking und keine Werbung. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst – das kannst du in den Einstellungen ausschalten.
 Kartenbilder kommen von Apple, nur für die Gegenden, die Karte und Reise-Film zeigen. Auch das kannst du ausschalten.
 
 LÄUFT IM HINTERGRUND WEITER

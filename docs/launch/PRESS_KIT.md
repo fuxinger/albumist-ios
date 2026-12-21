@@ -51,7 +51,7 @@ Inhalt
 | App | Albumist | Albumist |
 | In einem Satz | Findet Reisen in der Fotomediathek und legt sie als echte Alben in Apples Fotos-App an. | Finds the trips in a photo library and turns them into real albums in Apple’s Photos app. |
 | Echte Alben | Gewöhnliche Alben in der Fotos-App, wie von Hand angelegt; mit iCloud-Fotos auch auf Mac und iPad; sie bleiben, auch wenn man Albumist löscht. | Ordinary albums in the Photos app, just like ones made by hand; on Mac and iPad too with iCloud Photos; they stay even if Albumist is deleted. |
-| Datenschutz | Analyse vollständig auf dem iPhone, kein Foto-Upload. Für Ortsnamen schickt iOS einzelne Aufnahmeorte an Apples Kartendienst, etwa einen pro Gegend: nur Koordinaten und die Sprache der Ortsnamen (abschaltbar). Kartenbilder kommen ebenfalls von Apple (abschaltbar). Kein Konto, kein Tracking, keine Werbung. | All analysis on the iPhone; no photo is ever uploaded. For place names, iOS sends a sample of photo locations to Apple’s map service, roughly one per area: only coordinates and the language for the names (can be turned off). Map images also come from Apple (can be turned off). No account, no tracking, no ads. |
+| Datenschutz | Analyse vollständig auf dem iPhone, kein Foto-Upload. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte an Apples Kartendienst: nur Koordinaten und die Sprache der Ortsnamen (abschaltbar). Kartenbilder kommen ebenfalls von Apple (abschaltbar). Kein Konto, kein Tracking, keine Werbung. | All analysis on the iPhone; no photo is ever uploaded. For place names and trip movies, iOS sends photo locations to Apple’s map service: only coordinates and the language for the names (can be turned off). Map images also come from Apple (can be turned off). No account, no tracking, no ads. |
 | Vertrauen | Jede Änderung vorher sichtbar; was Albumist angelegt hat, lässt sich rückgängig machen; vorhandene Alben werden ergänzt statt doppelt angelegt; Originalfotos werden nie verändert. | Every change is previewed, and what Albumist created can be undone; existing albums are added to, not duplicated; original photos are never modified. |
 | Außerdem | Alben auch für Länder, Städte, häufige Orte, Screenshots, Dokumente, Themen, Monate und Jahre. Suche mit Stichwörtern, mit Apple Intelligence auch in eigenen Worten. | Albums for countries, cities, frequent places, screenshots, documents, topics, and months or years. Keyword search, plus natural-language search with Apple Intelligence. |
 | Besonderheit | „Deine Welt“: Karte mit allen Ländern, Reisen und Orten als Stecknadeln, Reisen als ruhiger Film abspielen. Dazu der Reise-Atlas: alle Länder mit Fotos auf einer Weltkarte, als Bild zum Teilen. | “Your World”: a map of every place in the library as pins, with trips played as a calm movie. Plus the Travel Atlas: every country with photos on one world map, ready to share as an image. |
@@ -72,7 +72,7 @@ Inhalt
 
 *Die unabhängig entwickelte App findet Reisen in der Fotomediathek und legt sie als Alben in Apples Fotos-App an. Die Analyse läuft vollständig auf dem iPhone.*
 
-[ORT], [DATUM] – Viele iPhone-Mediatheken enthalten Tausende Fotos, aber kaum ein Album. Die neue App Albumist ändert das: Sie erkennt Reisen und Ausflüge, auch solche, die Jahre zurückliegen, und legt dafür echte Alben in Apples Fotos-App an, etwa „Gardasee, August 2026“. Die gesamte Analyse läuft auf dem iPhone, kein Foto wird hochgeladen. Nur für Ortsnamen schickt iOS einzelne Aufnahmeorte an Apples Kartendienst; das lässt sich abschalten.
+[ORT], [DATUM] – Viele iPhone-Mediatheken enthalten Tausende Fotos, aber kaum ein Album. Die neue App Albumist ändert das: Sie erkennt Reisen und Ausflüge, auch solche, die Jahre zurückliegen, und legt dafür echte Alben in Apples Fotos-App an, etwa „Gardasee, August 2026“. Die gesamte Analyse läuft auf dem iPhone, kein Foto wird hochgeladen. Nur für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte an Apples Kartendienst; das lässt sich abschalten.
 
 Es sind gewöhnliche Alben, wie man sie auch von Hand anlegt. Mit iCloud-Fotos erscheinen sie auch auf Mac und iPad, und sie bleiben erhalten, selbst wenn man Albumist wieder löscht.
 
@@ -90,7 +90,7 @@ Albumist fügt sich in iOS ein. Große Mediatheken analysiert die App auch im Hi
 
 **Preis und Verfügbarkeit**
 
-Albumist ist ab [DATUM] im App Store erhältlich, für iPhone ab iOS 26, auf Deutsch und Englisch. Der Download, die ersten drei Reisen als Film und die ersten zehn Alben sind kostenlos. Danach schaltet ein einmaliger Kauf alle Reisen als Film und unbegrenzt viele Alben frei; er kostet 9,99 €, bis einschließlich [ENDDATUM] 6,99 €. Es gibt kein Abo, keine Werbung und kein Konto.
+Albumist ist ab [DATUM] im App Store erhältlich, für iPhone ab iOS 26, auf Deutsch und Englisch. Der Download, die ersten drei Reisen als Film und die ersten zehn Alben sind kostenlos. Danach schaltet ein einmaliger Kauf alle Reise-Filme und unbegrenzt viele Alben frei; er kostet 9,99 €, bis einschließlich [ENDDATUM] 6,99 €. Es gibt kein Abo, keine Werbung und kein Konto.
 
 **Über Albumist**
 
@@ -117,7 +117,7 @@ Albumist ist ab [DATUM] im App Store erhältlich, für iPhone ab iOS 26, auf Deu
 
 *Built by an independent developer, Albumist finds the trips in a photo library and creates albums for them in the Photos app. All analysis happens on the iPhone, and no photo is ever uploaded.*
 
-[CITY], Germany, [DATE] — Many iPhone libraries hold thousands of photos and hardly any albums. Albumist changes that. The new app recognizes trips and day trips, even ones from years ago, and creates real albums for them in Apple’s Photos app, with names like “Lake Garda, August 2026.” All analysis happens on the iPhone, and no photo is ever uploaded. To look up place names, iOS sends a sample of photo locations to Apple’s map service, and users can turn this off.
+[CITY], Germany, [DATE] — Many iPhone libraries hold thousands of photos and hardly any albums. Albumist changes that. The new app recognizes trips and day trips, even ones from years ago, and creates real albums for them in Apple’s Photos app, with names like “Lake Garda, August 2026.” All analysis happens on the iPhone, and no photo is ever uploaded. For place names and trip movies, iOS sends photo locations to Apple’s map service, and users can turn this off.
 
 These are ordinary albums, just like ones made by hand. With iCloud Photos, they appear on Mac and iPad too, and they stay even if Albumist is deleted.
 
@@ -135,7 +135,7 @@ Albumist fits right into iOS. It keeps analyzing large libraries in the backgrou
 
 **Pricing and availability**
 
-Albumist will be available on the App Store on [DATE] for iPhone running iOS 26 or later, in English and German. It’s a free download, and the first 3 trips as a film and the first 10 albums are free. After that, a one-time purchase of [PRICE USD] ([LAUNCH PRICE USD] through [END DATE]) unlocks every trip as a film and unlimited albums. There is no subscription, no advertising, and no account.
+Albumist will be available on the App Store on [DATE] for iPhone running iOS 26 or later, in English and German. It’s a free download, and the first 3 trips as a film and the first 10 albums are free. After that, a one-time purchase of [PRICE USD] ([LAUNCH PRICE USD] through [END DATE]) unlocks all trip movies and unlimited albums. There is no subscription, no advertising, and no account.
 
 **About Albumist**
 
@@ -178,11 +178,11 @@ Hallo [Vorname Nachname],
 Ich heiße [DEIN NAME], komme aus [ORT] und habe die iPhone-App Albumist allein entwickelt. Die App findet Reisen in der Fotomediathek und legt sie als echte Alben in Apples Fotos-App an, etwa „Gardasee, August 2026“. Auf Wunsch kommen Länder, Städte, Screenshots und Dokumente dazu.
 
 Was Albumist besonders macht:
-- Die Analyse läuft auf dem iPhone, kein Foto wird hochgeladen; nur für Ortsnamen schickt iOS einzelne Aufnahmeorte an Apples Kartendienst (abschaltbar). Es gibt kein Konto und kein Tracking.
+- Die Analyse läuft auf dem iPhone, kein Foto wird hochgeladen; nur für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte an Apples Kartendienst (abschaltbar). Es gibt kein Konto und kein Tracking.
 - Nichts passiert ohne Zustimmung: Jedes Album ist vorher zu sehen, vorhandene Alben werden ergänzt statt doppelt angelegt, und was Albumist angelegt hat, lässt sich rückgängig machen.
 - „Deine Welt“: eine Karte mit allen Orten, an denen man fotografiert hat; Reisen lassen sich als ruhiger Film abspielen.
 
-Albumist erscheint am [DATUM] für iPhone (ab iOS 26). Der Download, die ersten drei Reisen als Film und die ersten zehn Alben sind kostenlos; danach schaltet ein einmaliger Kauf alle Reisen als Film und unbegrenzt viele Alben frei: 9,99 €, bis einschließlich [ENDDATUM] 6,99 €. Kein Abo, keine Werbung.
+Albumist erscheint am [DATUM] für iPhone (ab iOS 26). Der Download, die ersten drei Reisen als Film und die ersten zehn Alben sind kostenlos; danach schaltet ein einmaliger Kauf alle Reise-Filme und unbegrenzt viele Alben frei: 9,99 €, bis einschließlich [ENDDATUM] 6,99 €. Kein Abo, keine Werbung.
 
 Zum Ausprobieren:
 - Vorabversion über TestFlight, alle Funktionen kostenlos: [LINK-TESTFLIGHT]
@@ -227,7 +227,7 @@ Hi [First name],
 I’m [YOUR NAME], an independent developer from [CITY], Germany. I built Albumist, an iPhone app that finds the trips in a photo library and turns them into real albums in Apple’s Photos app, with names like “Lake Garda, August 2026.” Countries, cities, screenshots, and documents can get albums too.
 
 A few highlights:
-- All analysis happens on the iPhone, and no photo is ever uploaded. To look up place names, iOS sends a sample of photo locations to Apple’s map service, and you can turn that off. No account, no tracking.
+- All analysis happens on the iPhone, and no photo is ever uploaded. For place names and trip movies, iOS sends photo locations to Apple’s map service, and you can turn that off. No account, no tracking.
 - Nothing changes without your approval: you preview every album, existing albums are added to instead of duplicated, and what Albumist created can be undone.
 - “Your World”: a map of everywhere you’ve taken photos, with trips you can play as a calm movie.
 
@@ -268,8 +268,8 @@ Nur belegte Fakten (Stand Code 26.11.). Wo die eigene Sicht von Fuchs gefragt is
 - EN: Photos shows trips as an automatic collection. Albumist turns them into real albums that people can rename, add photos to or remove photos from, and organize in folders, and with iCloud Photos they’re on every device. The albums stay even if Albumist is deleted. Albumist complements the Photos app rather than replacing it.
 
 **2. Welche Daten verlassen das iPhone?** / *What data leaves the iPhone?*
-- DE: Keine Fotos. Für Ortsnamen schickt iOS einzelne Aufnahmeorte an Apples Kartendienst, etwa einen pro Gegend: nur Koordinaten und die Sprache der Ortsnamen. Ob das geschieht, wählt man beim ersten Start, und es lässt sich in der App ändern; ohne das nutzt Albumist nur eine eingebaute Offline-Weltkarte. Für die Karte und ihre Reise-Filme lädt die App Kartenbilder von Apple, nur für die Gegenden, die sie zeigen; auch das ist abschaltbar. Es gibt keinen eigenen Server, kein Konto und keine Statistik-Bausteine anderer Firmen. Absturzberichte bekomme ich nur über Apple und nur, wenn man das in iOS erlaubt hat.
-- EN: No photos. To look up place names, iOS sends Apple’s map service a sample of photo locations, roughly one per area: only the coordinates and the language for the names. Users choose this at first launch and can change it in the app; without it, Albumist uses only a built-in offline world map. For the map and its trip movies, the app loads map images from Apple, only for the areas they show; this can be turned off too. There is no developer server, no account, and no third-party analytics. Crash reports reach me only through Apple, and only if the user has allowed it in iOS.
+- DE: Keine Fotos. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte an Apples Kartendienst: nur Koordinaten und die Sprache der Ortsnamen. Die App sagt das vor der ersten Analyse, und es lässt sich in den Einstellungen ausschalten; ohne das nutzt Albumist nur eine eingebaute Offline-Weltkarte. Für die Karte und ihre Reise-Filme lädt die App Kartenbilder von Apple, nur für die Gegenden, die sie zeigen; auch das ist abschaltbar. Es gibt keinen eigenen Server, kein Konto und keine Statistik-Bausteine anderer Firmen. Absturzberichte bekomme ich nur über Apple und nur, wenn man das in iOS erlaubt hat.
+- EN: No photos. For place names and trip movies, iOS sends photo locations to Apple’s map service: only the coordinates and the language for the names. The app says so before the first analysis, and users can turn it off in Settings; without it, Albumist uses only a built-in offline world map. For the map and its trip movies, the app loads map images from Apple, only for the areas they show; this can be turned off too. There is no developer server, no account, and no third-party analytics. Crash reports reach me only through Apple, and only if the user has allowed it in iOS.
 
 **2a. Was liegt im Backup und in iCloud?** / *What goes into backups and iCloud?* (V-03, 1.12.2026)
 - DE: Die Analyse bleibt auf dem iPhone. Eine kleine Kopie der Entscheidungen gehört zum Backup des iPhone, in iCloud oder auf dem Computer, je nachdem, wie man es in iOS eingestellt hat: Regeln, Ausnahmen, Einstellungen, eigene Namen, das Zuhause mit Zeitzone und eigene Orte (mit ihren Koordinaten), welche Fotos zu welcher Reise gehören, die Regionen der Fotos, ausgewählte Vorschläge, die angelegten Alben und der Verlauf ihrer Änderungen mit den Albumnamen. So kommen die Entscheidungen nach einem Gerätewechsel zurück. Die Alben, die Albumist anlegt, sind normale Alben der Fotos-App; mit iCloud-Fotos gleicht Apple sie samt Namen auf alle Geräte ab. Nichts davon geht an mich.

@@ -157,11 +157,6 @@ extension ContrastAndAccessibilitySourceTests {
             #expect(text.contains(".font(.subheadline)"), "\(name): \(text)")
             #expect(!text.contains(".font(.footnote)") && !text.contains(".noteText") && !text.contains(".secondary"), "\(name): \(text)")
         }
-        // The two choices of place names at the first start: what each sends to Apple, and what it leaves out.
-        let onboarding = try Self.code("App/Albumist/Views/OnboardingView.swift")
-        let row = try Self.body(["private struct PlaceNamesChoice", "private func row("], in: onboarding)
-        let note = try #require(row.firstRange(of: "Text(note)").map { Self.chain(at: $0.lowerBound, in: row) }, "\(row)")
-        #expect(note.contains(".font(.subheadline)") && !note.contains(".footnote") && !note.contains(".noteText"), "\(note)")
         let question = try #require(notes.firstRange(of: "DeleteQuestionNote.text").map { String(notes[$0.lowerBound...].prefix(120)) })
         #expect(question.contains(".font(.subheadline)") && !question.contains(".noteText"), "\(question)")
         #expect(films.contains(".foregroundStyle(Color.primary)"), "\(films)")

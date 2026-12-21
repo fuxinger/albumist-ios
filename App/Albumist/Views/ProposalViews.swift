@@ -805,7 +805,7 @@ struct ProposalDetailView: View {
             Button("Keine Reise, hier bin ich öfter") { answerOftenHere(true) }
         } message: {
             // The way back is the note with "Rückgängig" right after it (A159 point 13), and "Dein Zuhause" later.
-            Text("Aufenthalte an diesem Ort werden keine Reisen mehr, auch bei jeder neuen Analyse. Albumist schlägt stattdessen ein Album für den Ort vor.")
+            Text("Für Besuche hier schlägt Albumist ab jetzt ein gemeinsames Album vor, keine Reisen mehr.")
         }
         .onAppear {
             // A name given before is where the field starts. A name typed here stays while

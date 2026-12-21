@@ -35,4 +35,9 @@ extension AppModel {
     nonisolated static func deviceClock(_ locale: Locale = .current) -> PhotoTitle.Clock {
         PhotoTitle.Clock(hourCycle: locale.hourCycle)
     }
+
+    /// The albums in Photos the photo is in, by name: in its details and, after a search, under it.
+    func albumTitles(of id: AssetID) -> [String] {
+        (factsByID[id]?.albumIDs ?? []).compactMap { inventory[$0]?.title }.sorted()
+    }
 }

@@ -54,6 +54,12 @@ final class FilmSprintAViewsAppTests: XCTestCase {
         XCTAssertEqual(request.resolvedProfile(reduceMotion: true), .today)
     }
 
+    /// One map view for the whole test run, never freed while tests run. Freeing an MKMapView that was never on screen
+    /// crashed the Thread Sanitizer runs of 20.12.2026 and 21.12.2026 in the next test (BUS in CFRelease under
+    /// -[VKMapView dealloc], MapKit's own code, right after „Resetting GeoCSS zone allocator … allocations still alive“);
+    /// without the sanitizer the same test passes (BEFUNDE Z320).
+    private static let lastingMapView = MKMapView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+
     func testSlidingSupportWindowMountsCoarseAnchorsAndSlidesDenseLegs() {
         let stops = Self.sampleStops()
         let flight = TripFlight(
@@ -63,7 +69,8 @@ final class FilmSprintAViewsAppTests: XCTestCase {
         )
         let shares = flight.lightSupports()
         let supports = FilmLightSupports(flight: flight, shares: shares)
-        let mapView = MKMapView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let mapView = Self.lastingMapView
+        mapView.removeAnnotations(mapView.annotations)
 
         let totalPossible = supports.annotations.reduce(0) { $0 + $1.count }
         supports.installInitial(on: mapView)

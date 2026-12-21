@@ -127,7 +127,8 @@ struct FilmGateSourceTests {
         #expect(travel.contains("let locked = purchases.filmBadge(free).isLocked"))
         let hero = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TravelHeroCard.swift"), keepStrings: true)
         #expect(hero.contains("let badge = purchases.filmBadge(free, offer: hero.reason.isOffer)"))
-        #expect(hero.contains("symbol: locked ? \"lock.fill\" : \"play.fill\""))
+        #expect(hero.contains("icon: { FilmPlayGlyph(locked: filmLocked) }"))
+        #expect(hero.contains("filmLocked: locked"))
         #expect(hero.contains("locked ? Text(\"\\(title) als Film abspielen, mit der Vollversion\") : Text(\"\\(title) als Film abspielen\")"))
         let sections = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSections.swift"))
         #expect(sections.contains("free: travel.freeFilm(hero.trip)"))
@@ -156,10 +157,10 @@ struct FilmGateSourceTests {
         let bar = AppSource.code(try AppSource.read("App/Albumist/Views/TripPageBar.swift"), keepStrings: true)
         let film = try #require(AppSource.body(of: "private var film: some View", in: bar))
         #expect(film.contains("let locked = purchases.filmBadge(free).isLocked"))
-        #expect(film.contains("systemImage: locked ? \"lock.fill\" : \"play.fill\""))
+        #expect(film.contains("icon: { FilmPlayGlyph(locked: locked) }"))
         #expect(film.contains("locked ? Text(\"\\(title) als Film abspielen, mit der Vollversion\") : Text(\"\\(title) als Film abspielen\")"))
         let cover = try #require(AppSource.body(of: "struct TripCoverPlay: View", in: bar))
-        #expect(cover.contains("Image(systemName: purchases.filmBadge(free).isLocked ? \"lock.fill\" : \"play.fill\")"))
+        #expect(cover.contains("if purchases.filmBadge(free).isLocked { FilmLockBadge() }"))
         // Neither without full access, where the page's one filled button is "Einstellungen öffnen".
         #expect(views.contains("private var playsAsFilm: Bool { isTrip && !needsFullAccess && model.travel.plays(proposal.id) }"))
     }
@@ -203,8 +204,7 @@ struct FilmGateSourceTests {
     /// tip "weniger auswählen" where fewer picks would not help.
     @Test func theLockSitsAtThePlaySymbol() throws {
         let views = ["App/Albumist/Views/Start/StartTravel.swift", "App/Albumist/Map/World/WorldMapSheet+Play.swift",
-                     "App/Albumist/Views/Drafts/PosterTripBar.swift", "App/Albumist/Views/Drafts/PosterHeroCard.swift",
-                     "App/Albumist/Views/Drafts/BookViews.swift"]
+                     "App/Albumist/Views/TripPageBar.swift", "App/Albumist/Views/Start/TravelHeroCard.swift"]
         for path in views {
             let code = AppSource.code(try AppSource.read(path), keepStrings: true)
             #expect(!code.contains("? \"lock.fill\" : \"play.fill\""), "\(path): the lock in place of the play symbol")

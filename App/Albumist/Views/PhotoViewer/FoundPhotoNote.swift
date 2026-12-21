@@ -46,10 +46,11 @@ struct FoundPhotoNote: View {
 
     /// "Gefunden mit Hunde, Italien, 2023. Album: Italien 2023"
     private var spoken: Text {
-        let album = albums.isEmpty ? String(localized: "Noch in keinem Album")
-            : String(localized: "Album: \(albums.formatted(.list(type: .and)))")
+        let titles = albums.formatted(.list(type: .and))
+        let album = albums.isEmpty ? String(localized: "Noch in keinem Album") : String(localized: "Album: \(titles)")
         guard !reasons.isEmpty else { return Text(verbatim: album) }
-        let found = String(localized: "Gefunden mit \(reasons.map(Self.words).joined(separator: ", "))")
+        let terms = reasons.map(Self.words).joined(separator: ", ")
+        let found = String(localized: "Gefunden mit \(terms)")
         return Text(verbatim: found + ". " + album)
     }
 

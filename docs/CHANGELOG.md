@@ -2,6 +2,20 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 21.12. Immer mit Städten: Der erste Start fragt nicht mehr „Mit Städten“ oder „Nur Länder und Regionen“ (E30-98, Fuchs:
+  „mach immer mit Städten“; ersetzt E30-20). Auf der Seite zum Fotozugriff steht vor der ersten Analyse ein Satz, was
+  dafür an Apple geht: „Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der
+  Ortsnamen) an Apples Kartendienst.“, derselbe in Einstellungen, Datenschutzseite, Website und Store. Ausschalten geht
+  weiter in den Einstellungen („Orte online genauer bestimmen“), dort steht jetzt, was dann fehlt; wer es ausgeschaltet
+  hatte, behält das.
+- 21.12. Öffnet man ein Foto aus der Suche, steht darunter, womit es gefunden wurde (Ort, Monat, Motiv) und in welchem
+  Album es ist (Fuchs 17.12.: „Mehr Infos wenn ich ein Foto nach einer Suche aufrufe“).
+- 21.12. A159, Punkte 8, 9, 10, 13 und 19 (E30-90): Jedes Blatt liegt auf festem Grund statt auf Glas (graue Schrift war
+  schlecht lesbar); eine Gruppe auf der Karte sagt „5 Länder“ statt „2 Weltgegenden“; ein noch nicht freier Film behält
+  sein Abspiel-Zeichen mit einem kleinen Schloss daran, das Kaufblatt sagt „deine Reisen als Film“; „Andere Orte“ zeigt
+  jeden Ort auf einer kleinen Karte aus der mitgelieferten Offline-Karte; ohne Fotozugriff ist „Einstellungen öffnen“
+  so groß wie „Weiter“, darunter ein Bild der Zeile, um die es geht. „Bist du öfter in …?“: Die beiden Antworten stehen
+  untereinander und ganz da (Fuchs 17.12.: „Beim rechten Button ist der Text abgeschnitten“).
 - 21.12. Entwurf A „Plakat“ ist das Design der Startseite „Reisen“ und der Seite einer Reise (E30-100, Fuchs: „Es wird
   Entwurf A“); Entwurf B und der versteckte Schalter „Entwurf (Test)“ sind weg. Die Startseite ist dabei aufgeräumt
   (A159, Punkte 1, 2 und 18): eine große Reise mit genau einem Knopf („Film abspielen“, ohne Film „Reise ansehen“), dann

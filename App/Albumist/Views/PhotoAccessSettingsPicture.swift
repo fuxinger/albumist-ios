@@ -26,7 +26,7 @@ struct PhotoAccessSettingsPicture: View {
             }
             Image(systemName: "arrow.down")
                 .font(.footnote.weight(.bold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.noteText)
             row {
                 Text("Voller Zugriff")
                 Spacer(minLength: Theme.Spacing.s)

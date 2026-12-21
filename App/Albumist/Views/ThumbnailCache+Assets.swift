@@ -25,9 +25,16 @@ extension ThumbnailCache {
     /// I-04): not kept in the cache (a few of them would push out hundreds of thumbnails), and
     /// only what is on the device (no download).
     func largeImage(for id: AssetID, pixels: CGSize) async -> UIImage? {
+        if let given = testLargeImages[id.rawValue] { return given }
         guard let asset = await photoAsset(for: id) else { return nil }
         return await ThumbnailRequest.load(asset, size: pixels, manager: manager, contentMode: .aspectFit)
     }
+
+    /// The large picture of a photo that is not in Photos (for the tests, as `keepThumbnail`), until `forgetLargeImages`.
+    func keepLargeImage(_ image: UIImage, for id: AssetID) { testLargeImages[id.rawValue] = image }
+
+    /// The tests' large pictures go.
+    func forgetLargeImages() { testLargeImages = [:] }
 
     /// The PhotoKit asset of `id` for the photo view's Live Photo and its sharing (DS-10,
     /// `LivePhotoLoader`, `PhotoShare`): the thumbnails' own lookup, so it costs no second read

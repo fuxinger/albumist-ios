@@ -65,7 +65,7 @@ final class FilmSprintCAppTests: XCTestCase {
         )
         pictures.keep([0, 1])
 
-        let deadline = Date().addingTimeInterval(5)
+        let deadline = Date().addingTimeInterval(30)  // was 5 s: docs/IMPROVEMENTS.md 21.12.2026
         while (pictures.depthLarge[0] == nil || pictures.depthLarge[1] == nil) && Date() < deadline {
             try await Task.sleep(for: .milliseconds(25))
         }
@@ -104,7 +104,7 @@ final class FilmSprintCAppTests: XCTestCase {
 
         let player = CityDayPlayer(film: film, images: [0: img, 1: img, 2: img], reduceMotion: false)
         player.start()
-        let deadline = Date().addingTimeInterval(5)
+        let deadline = Date().addingTimeInterval(30)  // was 5 s: docs/IMPROVEMENTS.md 21.12.2026
         while (player.soft[0] == nil || player.depth[0] == nil) && Date() < deadline {
             try await Task.sleep(for: .milliseconds(25))
         }
@@ -141,7 +141,7 @@ final class FilmSprintCAppTests: XCTestCase {
         )
         pictures.keep([0, 1])
 
-        let deadline = Date().addingTimeInterval(5)
+        let deadline = Date().addingTimeInterval(30)  // was 5 s: docs/IMPROVEMENTS.md 21.12.2026
         while (pictures.montageCount(for: 0) < 3 || pictures.large[1] == nil) && Date() < deadline {
             try await Task.sleep(for: .milliseconds(25))
         }

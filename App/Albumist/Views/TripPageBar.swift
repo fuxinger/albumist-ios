@@ -72,7 +72,7 @@ struct TripPageAlbum {
     var action: () -> Void
 
     /// In the page under the trip's words, where the bar keeps only the film (`TripPageBar`).
-    var inPage: some View {
+    @MainActor var inPage: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.s) {
             TripAlbumState(album: self)
             TripAlbumButton(album: self)

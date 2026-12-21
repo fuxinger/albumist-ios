@@ -8,6 +8,65 @@
    "file_length": 1,
    "large_tuple": 4
   },
+  "App/Albumist/Map/World/Film/CityDayPlayer.swift": {
+   "cyclomatic_complexity": 1
+  },
+  "App/Albumist/Map/World/Film/FilmAtmosphereView.swift": {
+   "function_body_length": 1
+  },
+  "App/Albumist/Map/World/Film/FilmDepthExtractor.swift": {
+   "function_parameter_count": 1,
+   "type_body_length": 1
+  },
+  "App/Albumist/Map/World/Film/FilmDepthMetal.swift": {
+   "function_body_length": 1,
+   "function_parameter_count": 1,
+   "trailing_newline": 1
+  },
+  "App/Albumist/Map/World/Film/FilmLight.swift": {
+   "cyclomatic_complexity": 2,
+   "function_body_length": 2,
+   "type_body_length": 1
+  },
+  "App/Albumist/Map/World/Film/FilmLightMetal.swift": {
+   "cyclomatic_complexity": 1,
+   "function_body_length": 1,
+   "function_parameter_count": 3
+  },
+  "App/Albumist/Map/World/Film/FilmLineupLayer.swift": {
+   "cyclomatic_complexity": 1
+  },
+  "App/Albumist/Map/World/Film/FilmMap+Light.swift": {
+   "function_body_length": 1,
+   "function_parameter_count": 1
+  },
+  "App/Albumist/Map/World/Film/FilmMap.swift": {
+   "function_body_length": 1,
+   "type_body_length": 1
+  },
+  "App/Albumist/Map/World/Film/FilmPhotoLayers.swift": {
+   "implicit_optional_initialization": 1,
+   "trailing_newline": 1
+  },
+  "App/Albumist/Map/World/Film/FilmPictureCut.swift": {
+   "function_body_length": 1,
+   "function_parameter_count": 1
+  },
+  "App/Albumist/Map/World/Film/FilmPictures.swift": {
+   "cyclomatic_complexity": 1,
+   "type_body_length": 1
+  },
+  "App/Albumist/Map/World/Film/FilmPlayer+Frame.swift": {
+   "function_parameter_count": 1,
+   "large_tuple": 1
+  },
+  "App/Albumist/Map/World/Film/FilmProfile.swift": {
+   "function_parameter_count": 1,
+   "implicit_optional_initialization": 1
+  },
+  "App/Albumist/Map/World/Film/TripFlightView.swift": {
+   "function_body_length": 1
+  },
   "App/Albumist/Model/AppModel.swift": {
    "cyclomatic_complexity": 6,
    "file_length": 1,
@@ -482,6 +541,23 @@
   "Sources/AlbumistEngine/SortedCountCard.swift": {
    "nesting": 1
   },
+  "Sources/AlbumistMap/CityDayLightArc.swift": {
+   "cyclomatic_complexity": 1,
+   "function_body_length": 2,
+   "function_parameter_count": 1
+  },
+  "Sources/AlbumistMap/FilmJourney.swift": {
+   "cyclomatic_complexity": 1
+  },
+  "Sources/AlbumistMap/FilmPhotoFraming.swift": {
+   "function_body_length": 1
+  },
+  "Sources/AlbumistMap/FilmPlanner.swift": {
+   "type_body_length": 1
+  },
+  "Sources/AlbumistMap/FilmShot.swift": {
+   "implicit_optional_initialization": 1
+  },
   "Sources/AlbumistStore/AlbumistStore.swift": {
    "file_length": 1,
    "function_body_length": 1,
@@ -940,6 +1016,12 @@
   },
   "Tests/AlbumistEngineTests/UndoResuggestTests.swift": {
    "line_length": 1
+  },
+  "Tests/AlbumistMapTests/FilmSprintACoreTests.swift": {
+   "function_body_length": 1
+  },
+  "Tests/AlbumistMapTests/FilmSprintBMapTests.swift": {
+   "function_body_length": 2
   },
   "Tests/AlbumistStoreTests/DataSafetyTests.swift": {
    "file_length": 1,

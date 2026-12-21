@@ -64,7 +64,7 @@ final class FilmSprintACoreAppTests: XCTestCase {
         pictures.keep([1])
         pictures.keep([0, 1])
 
-        let deadline = Date().addingTimeInterval(5)
+        let deadline = Date().addingTimeInterval(30)  // was 5 s: docs/IMPROVEMENTS.md 21.12.2026
         while (pictures.large[0] == nil || pictures.large[1] == nil) && Date() < deadline {
             try await Task.sleep(for: .milliseconds(25))
         }

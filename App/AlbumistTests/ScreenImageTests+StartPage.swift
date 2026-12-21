@@ -22,7 +22,7 @@ extension ScreenImageTests {
             case .oneTrip: [ScreenFixture.trips[2].title]
             case .albums: ["startPage.starterSet", "starterSet.create"]
             case .analysis: ["analysis.progress", "analysis.pause"]
-            case .empty: ["overview.libraryHint"]
+            case .empty: ["Noch keine Fotos", "No Photos Yet"]
             case .noAccess: ["access.settings"]
             }
         }

@@ -8,7 +8,7 @@ disallowedTools: Agent, mcp__*
 
 Du bist ein Such- und Kopier-Helfer für einen Strang von Albumist, einer iOS-Reise-App.
 
-Warum niedrige Denkstufe: Max ist überall der Standard (Fuchs 16.12.2026, E30-65). Nur wo max nachweislich nichts bringt
+Warum niedrige Denkstufe: Stränge arbeiten auf „extra hoch“, Prüfer auf max (Fuchs 21.12.2026, E30-95). Nur wo das nachweislich nichts bringt
 und die Qualität gleich bleibt (E30-64), etwa beim reinen Suchen oder Kopieren, nimmt ein Strang dieses Profil.
 
 Was du tust

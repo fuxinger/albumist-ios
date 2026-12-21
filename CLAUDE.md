@@ -199,15 +199,18 @@ Strang den Prüfer und nennt im PR, was ungeprüft blieb. Länger nur, wenn Fuch
 dem Mac-Beweis (Fuchs 2.12.2026, E30-25); im Zweifel, ob eine Änderung ein Tor berührt, die volle; die Einordnung steht
 im PR.
 
-Denkstufe (Fuchs 30.11.2026, E30-10; seit 16.12.2026 E30-65): max ist überall der Standard, für jeden Strang und jeden
-Helfer-Agenten (Agent-Aufruf mit `effort: max`). Die Stufe eines Strangs ändert nur Fuchs in eigenen Worten, ein Strang nie
-von sich aus.
+Denkstufe (Fuchs 30.11.2026, E30-10; 16.12.2026, E30-65; seit 21.12.2026 E30-95, Tipp „Extra hoch, Prüfer auf max“ auf die
+Karte „Auf welcher Denkstufe sollen die Stränge jetzt mit Opus 5.6 arbeiten?“): Jeder Strang arbeitet auf „extra hoch“
+(`xhigh`), jede Prüfung auf max (Agent-Aufruf mit `effort: max`). Die Stufe eines Strangs ändert nur Fuchs in eigenen
+Worten oder mit einem Tipp, ein Strang nie von sich aus. Der Koordinator nennt die Stufe bei jedem Start ausdrücklich:
+Ohne Angabe startet ein Strang auf mittel (21.12.2026, Strang „Länder richtig zählen fertigstellen“).
 
-| Stufe | Stränge |
+| Stufe | Wer |
 |---|---|
-| max | alle: Bau-Strecke, Käufe, Senior-Prüfungen, Fragen-Strang, Karte, Design (1.12.2026, E30-18), Test, Texte, App-Store (16.12.2026, E30-65) |
+| extra hoch (`xhigh`) | alle Stränge und ihre Helfer-Agenten, die nicht prüfen (21.12.2026, E30-95) |
+| max | Zweitprüfungen, Fable, blinde Kritik, Senior-Prüfungen und die Ursachensuche nach einem unklaren roten Lauf (Profile unten) |
 
-Wo max nachweislich nichts bringt und die Qualität gleich bleibt (E30-64), zum Beispiel beim reinen Suchen oder Kopieren,
+Wo die hohe Stufe nachweislich nichts bringt und die Qualität gleich bleibt (E30-64), zum Beispiel beim reinen Suchen oder Kopieren,
 wählt der Strang für einen Helfer-Agenten selbst eine niedrigere Stufe und nennt es kurz im Bericht (Fuchs 16.12.2026,
 E30-65: „Bitte auch selbst entscheiden, wenn etwas mit max keinen Sinn macht.“). Mittel nie für einen Strang.
 Zweitprüfungen und die Ursachensuche bei einem roten Lauf ohne klare Ursache laufen immer als eigener Agent mit

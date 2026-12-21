@@ -1,11 +1,8 @@
 import SwiftUI
 import AlbumistMap
 
-/// Fable's idea 8 in a flight (version 2 „Reisemagazin“: „Reiseflug; unten „Tag 3 · 84 km““; idea 8: „unten klein“, at
-/// most one line, never over Apple's logo): the trip's own days and way (`FilmTexts.leg`) in the band of the photos'
-/// captions, while no photo shows (`TripFlight.legLine`). Dark over Apple's light drawn map, light over the satellite map,
-/// on a soft patch of the map's own ground: the film's line goes under the words, not through them, as Apple's map keeps
-/// its roads off its names (blind critique 4.12.2026). VoiceOver hears it as an announcement (`FilmPlayer.speakLeg`).
+/// Flight metadata line (`Sprint B`): set in SF Pro with `.monospacedDigit()` over a soft bottom edge wash (keeping
+/// Apple's bottom attribution strip clear) rather than a capsule toast pill.
 struct FilmLegLineView: View {
     let player: FilmPlayer
     @Environment(\.colorSchemeContrast) private var contrast
@@ -15,27 +12,36 @@ struct FilmLegLineView: View {
             let increased = contrast == .increased
             let light = player.map.isLight
             let ink = light ? (increased ? FilmStyle.veilInkIncreased : FilmStyle.veilInk) : FilmStyle.warmWhite
-            Text(verbatim: player.legWords[line.from])
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(ink)
-                .shadow(color: (light ? FilmStyle.paper : Color.black).opacity(increased ? 0.95 : 0.6), radius: 8)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .dynamicTypeSize(...FilmStyle.largestType)
-                .padding(.horizontal, Theme.Spacing.m)
-                .padding(.vertical, Theme.Spacing.xs)
-                .background {
-                    Capsule()
-                        .fill(light ? FilmStyle.paper : Color.black)
-                        .opacity(increased ? 0.9 : (light ? 0.75 : 0.45))
-                        .blur(radius: 8)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .padding(.horizontal, Theme.Spacing.xl)
-                .padding(.bottom, 40)
-                .opacity(line.opacity)
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
+            let wash = light ? FilmStyle.paper : Color.black
+            ZStack(alignment: .bottom) {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: wash.opacity(increased ? 0.72 : (light ? 0.58 : 0.44)), location: 0.52),
+                        .init(color: .clear, location: 1.0),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 112)
+                .padding(.bottom, 22)
+
+                Text(verbatim: player.legWords[line.from])
+                    .font(.headline.weight(.medium))
+                    .monospacedDigit()
+                    .tracking(0.35)
+                    .foregroundStyle(ink)
+                    .shadow(color: wash.opacity(increased ? 0.95 : 0.72), radius: 8)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.55)
+                    .padding(.horizontal, Theme.Spacing.xl)
+                    .padding(.bottom, 44)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .opacity(line.opacity)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
         }
     }
 }

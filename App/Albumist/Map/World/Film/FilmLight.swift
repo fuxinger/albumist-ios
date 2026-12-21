@@ -1,296 +1,343 @@
-import MapKit
+import Metal
 import QuartzCore
 import UIKit
 import AlbumistCore
 import AlbumistMap
 
-/// The light line over the film's map (`FilmLight`): Fable's idea 1. A layer of its own over Apple's map, under the photo
-/// and the titles; it never covers Apple's logo and legal link (blind check 6, M5).
 @MainActor
 final class FilmLightView: UIView {
-    /// The line's layers, kept off the stops' photos as the light runs at the end (`photoMask`).
-    private let lines = CALayer()
-    private let photoMask = CAShapeLayer()
-    private let solid = FilmLightLayers()
-    /// The leg fading in in the calm film.
-    private let fading = FilmLightLayers()
-    /// Fable's idea 9: the bright stretch behind the light running along the whole line at the end, its older half
-    /// fainter.
-    private let trail = FilmLightLayers(glow: FilmLight.runGlow, core: FilmLight.runCore)
-    private let trailFaint = FilmLightLayers(glow: FilmLight.runGlow, core: FilmLight.runCore)
-    /// The big trip's places between the stops (`FilmLightDots`): those of legs drawn whole, and those of legs fading.
-    private let dots = CAShapeLayer()
-    private let fadingDots = CAShapeLayer()
-    private let head = CALayer()
-    private let ringGlow = CAShapeLayer()
-    private let ring = CAShapeLayer()
-    private let cutOut = CALayer()
-    private var holes: [CGRect] = []
-    /// Fable's idea 9: the soft shadows at the standing photos' feet, over the line (its glow hid them).
-    private let feetLayer = CALayer()
-    private var footLayers: [CALayer] = []
-    private var isHot = false
-    /// The combined film on the light drawn map (film review 4.12.2026): the line's core warm and dark instead of warm
-    /// white, at least 3 to 1 against the ground (warm white measured 1.0 to 1.1 to 1); nil: warm white. The bright
-    /// stretch of the light run keeps its white core.
-    var darkCore: UIColor? {
-        didSet {
-            for part in [solid, fading] { part.core(darkCore) }
-            // The big trip's places' dots as the line's core, so they read on the light drawn map as it does.
-            for shape in [dots, fadingDots] { shape.fillColor = (darkCore ?? FilmStyle.warmLine).cgColor }
-        }
-    }
+    static let noActions: [String: any CAAction] = [
+        "position": NSNull(), "bounds": NSNull(), "path": NSNull(), "opacity": NSNull(),
+        "hidden": NSNull(), "transform": NSNull(), "lineWidth": NSNull(),
+        "strokeColor": NSNull(), "contents": NSNull(),
+    ]
+    static let dotRadius: CGFloat = 3
+    static let clearMargin: CGFloat = 4
+    static let clearFade: CGFloat = 10
+
+    var darkCore: UIColor?
+    var isSatellite = true
+
+    private let metalLayer: CAMetalLayer?
+    private let pipeline: FilmLightMetalPipeline?
+    private let fallbackShape: CAShapeLayer?
+    private(set) var holes: [CGRect] = []
+    private var cachedDots = FilmLightDots()
+    private var vertices: [FilmLightVertex] = []
+    private var vertexRing: [(any MTLBuffer)?] = [nil, nil, nil]
+    private var ringCapacities: [Int] = [0, 0, 0]
+    private var ringIndex = 0
+    private var wasCleared = false
+    private var activeCometTail: Float = 0
+    private var activeCometBoost: Float = 0
 
     override init(frame: CGRect) {
+        let shared = FilmLightMetalPipeline.shared
+        pipeline = shared
+        if let shared {
+            let ml = CAMetalLayer()
+            ml.device = shared.device
+            ml.pixelFormat = .rgba16Float
+            ml.isOpaque = false
+            ml.framebufferOnly = true
+            ml.maximumDrawableCount = 2
+            ml.allowsNextDrawableTimeout = true
+            ml.presentsWithTransaction = false
+            ml.wantsExtendedDynamicRangeContent = true
+            if let linearSpace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB) {
+                ml.colorspace = linearSpace
+            }
+            ml.actions = Self.noActions
+            metalLayer = ml
+            fallbackShape = nil
+        } else {
+            metalLayer = nil
+            let shape = CAShapeLayer()
+            shape.fillColor = nil
+            shape.lineCap = .round
+            shape.lineJoin = .round
+            shape.lineWidth = CGFloat(FilmLight.coreWidth)
+            shape.actions = Self.noActions
+            fallbackShape = shape
+        }
         super.init(frame: frame)
         isUserInteractionEnabled = false
         isAccessibilityElement = false
         accessibilityElementsHidden = true
         backgroundColor = .clear
-        layer.addSublayer(lines)
-        // The places' dots on the line, under the light running along it at the end.
-        for part in [solid, fading] { part.add(to: lines) }
-        for shape in [dots, fadingDots] {
-            shape.fillColor = FilmStyle.warmLine.cgColor
-            shape.strokeColor = FilmStyle.warmWhiteLine.cgColor
-            shape.lineWidth = 1.5
-            shape.actions = Self.noActions
-            lines.addSublayer(shape)
+        if let metalLayer {
+            layer.addSublayer(metalLayer)
+        } else if let fallbackShape {
+            layer.addSublayer(fallbackShape)
         }
-        for part in [trailFaint, trail] { part.add(to: lines) }
-        lines.actions = Self.noActions
-        feetLayer.actions = Self.noActions
-        layer.addSublayer(feetLayer)
-        photoMask.fillRule = .evenOdd
-        photoMask.actions = Self.noActions
-        head.bounds = CGRect(x: 0, y: 0, width: 34, height: 34)
-        head.contents = Self.warmHead.cgImage
-        head.isHidden = true
-        layer.addSublayer(head)
-        for shape in [ringGlow, ring] {
-            shape.fillColor = nil
-            shape.isHidden = true
-            layer.addSublayer(shape)
-        }
-        ringGlow.strokeColor = FilmStyle.warmLine.withAlphaComponent(0.45).cgColor
-        ringGlow.lineWidth = 6
-        ring.strokeColor = FilmStyle.warmWhiteLine.cgColor
-        ring.lineWidth = 2
-        // Nothing of the line's moves is animated: each frame sets it anew.
-        for item in [head, ringGlow, ring] { item.actions = Self.noActions }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    static let noActions: [String: any CAAction] = ["position": NSNull(), "bounds": NSNull(), "path": NSNull(), "opacity": NSNull(),
-                                                     "hidden": NSNull(), "transform": NSNull(), "lineWidth": NSNull(),
-                                                     "strokeColor": NSNull(), "contents": NSNull()]
-
     override func layoutSubviews() {
         super.layoutSubviews()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        lines.frame = bounds
-        photoMask.frame = bounds
-        feetLayer.frame = bounds
-        CATransaction.commit()
+        syncDrawableSize()
     }
 
-    /// Shows the line's pieces on the screen (`solid` at full strength, `fading` at `fadingOpacity`), the light at its
-    /// end, a ring around `ring` at its `radius` and `opacity`, and the light running along the whole line at the end
-    /// (`run`), the line kept off the stops' `photos` meanwhile and the shadows at their `feet` over it.
-    /// `tint`: the line's glow in this colour instead of warm (Fable's version 2, `FilmMap.tonesLine`). `hot`: the light
-    /// the camera rides to the first stop, its trail and its rings in `FilmStyle.hotLine` (Fuchs 4.12.2026).
-    func show(solid legs: [[CGPoint]], fading fadingLegs: [[CGPoint]], fadingOpacity: Double, head point: CGPoint?,
-              ring: FilmLightRing?, run: FilmLightRun? = nil, photos: [CGRect] = [],
-              feet: [FilmFoot] = [], tint: UIColor? = nil, hot: Bool = false) {
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        syncDrawableSize()
+    }
+
+    private func syncDrawableSize() {
+        guard let metalLayer else {
+            fallbackShape?.frame = bounds
+            return
+        }
+        let scale = window?.windowScene?.screen.scale ?? traitCollection.displayScale
+        let resolvedScale = max(scale, 1)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        solid.tint(tint ?? FilmStyle.warmLine)
-        showHot(hot)
-        solid.show(legs)
-        fading.show(fadingLegs)
-        fading.opacity = Float(fadingOpacity)
-        trail.show(run?.bright ?? [])
-        trailFaint.show(run?.faint ?? [])
-        trail.opacity = Float(run?.light ?? 0)
-        trailFaint.opacity = Float((run?.light ?? 0) * FilmLight.runFaint)
-        if let shown = point ?? run?.head {
-            head.position = shown
-            head.opacity = point == nil ? Float(run?.light ?? 0) : 1
-            let scale = CGFloat(point == nil ? run?.size ?? 1 : 1)
-            head.transform = CATransform3DMakeScale(scale, scale, 1)
-            head.isHidden = false
-        } else {
-            head.isHidden = true
-        }
-        showFeet(feet)
-        // Fable's idea 9: the line never crosses a photo standing on its stem.
-        if photos.isEmpty {
-            lines.mask = nil
-        } else {
-            let path = CGMutablePath()
-            path.addRect(bounds.insetBy(dx: -bounds.width, dy: -bounds.height))
-            for photo in photos { path.addEllipse(in: photo) }
-            photoMask.path = path
-            lines.mask = photoMask
-        }
-        if let ring {
-            let path = UIBezierPath(arcCenter: ring.center, radius: CGFloat(ring.radius), startAngle: 0, endAngle: 2 * .pi, clockwise: true).cgPath
-            self.ring.path = path
-            ringGlow.path = path
-            self.ring.opacity = Float(ring.opacity)
-            ringGlow.opacity = Float(ring.opacity)
-            self.ring.isHidden = false
-            ringGlow.isHidden = false
-        } else {
-            self.ring.isHidden = true
-            ringGlow.isHidden = true
+        metalLayer.frame = bounds
+        metalLayer.contentsScale = resolvedScale
+        let target = CGSize(width: max(bounds.width * resolvedScale, 1), height: max(bounds.height * resolvedScale, 1))
+        if metalLayer.drawableSize != target {
+            metalLayer.drawableSize = target
         }
         CATransaction.commit()
     }
 
-    /// The big trip's places between the stops on the line (film review 4.12.2026, probe 5: „weitere Orte nur in der
-    /// Routenlinie und in der Übersicht“): a small dot each, as a stop's dot before its visit (`FilmStopView`) but half as
-    /// large, on the light drawn map filled as the line's dark core (`darkCore`); in the line's layers, so they keep off
-    /// the standing photos at the end and off Apple's logo.
-    func show(dots shown: FilmLightDots) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        dots.path = Self.dotsPath(shown.solid)
-        fadingDots.path = Self.dotsPath(shown.fading)
-        fadingDots.opacity = Float(shown.fadingOpacity)
-        CATransaction.commit()
+    private var currentEDRGain: Float {
+        guard isSatellite, darkCore == nil else { return 1.0 }
+        let headroom = Float(window?.windowScene?.screen.currentEDRHeadroom ?? 1.0)
+        return min(max(headroom, 1.0) * 1.15, 1.80)
     }
 
-    /// A place's dot: its radius in points (a stop's is 6), with a warm white edge as a stop's.
-    static let dotRadius: CGFloat = 3
-
-    private static func dotsPath(_ points: [CGPoint]) -> CGPath? {
-        guard !points.isEmpty else { return nil }
-        let path = CGMutablePath()
-        for point in points {
-            path.addEllipse(in: CGRect(x: point.x - dotRadius, y: point.y - dotRadius, width: dotRadius * 2, height: dotRadius * 2))
-        }
-        return path
-    }
-
-    /// The ride's light, its trail and its rings hot or as the line's (`show(hot:)`).
-    private func showHot(_ hot: Bool) {
-        guard hot != isHot else { return }
-        isHot = hot
-        let tone = hot ? FilmStyle.hotLine : FilmStyle.warmLine
-        trail.tint(tone)
-        trailFaint.tint(tone)
-        head.contents = (hot ? Self.hotHead : Self.warmHead).cgImage
-        ringGlow.strokeColor = (hot ? FilmStyle.hotLine.withAlphaComponent(0.55) : FilmStyle.warmLine.withAlphaComponent(0.45)).cgColor
-        ringGlow.lineWidth = hot ? 9 : 6
-        ring.strokeColor = (hot ? UIColor.white : FilmStyle.warmWhiteLine).cgColor
-        ring.lineWidth = hot ? 3 : 2
-    }
-
-    /// The shadows at the standing photos' feet, a little below each foot as the stem's shadow on the ground.
-    private func showFeet(_ feet: [FilmFoot]) {
-        while footLayers.count < feet.count {
-            let foot = CALayer()
-            let image = FilmStopView.footImage
-            foot.contents = image.cgImage
-            foot.contentsScale = image.scale
-            foot.bounds = CGRect(origin: .zero, size: image.size)
-            foot.actions = Self.noActions
-            feetLayer.addSublayer(foot)
-            footLayers.append(foot)
-        }
-        for (index, foot) in footLayers.enumerated() {
-            guard feet.indices.contains(index) else {
-                foot.isHidden = true
-                continue
-            }
-            foot.isHidden = false
-            foot.position = CGPoint(x: feet[index].point.x, y: feet[index].point.y + 1)
-            foot.opacity = Float(feet[index].strength)
-        }
-    }
-
-    /// Keeps the line off Apple's logo and legal link (`frames`, in this view's points): clear `clearMargin` around
-    /// them, fading in over `clearFade` (the blind critique of 3.12.2026 found a hard cut, a gap with square edges in
-    /// the glow).
     func keepClear(of frames: [CGRect]) {
-        guard frames != holes || cutOut.frame != bounds else { return }
+        guard frames != holes else { return }
         holes = frames
-        let mask = frames.isEmpty ? nil : Self.clearMask(size: bounds.size, holes: frames)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        cutOut.frame = bounds
-        cutOut.contents = mask?.cgImage
-        layer.mask = mask == nil ? nil : cutOut
-        CATransaction.commit()
     }
 
-    static let clearMargin: CGFloat = 4
-    static let clearFade: CGFloat = 10
+    func clearIfHidden() {
+        guard !wasCleared else { return }
+        wasCleared = true
+        renderMetal(vertices: [], photos: [])
+        fallbackShape?.path = nil
+    }
 
-    /// The mask for `keepClear`: opaque, clear over each hole and `clearMargin` around it, coming back in even steps over
-    /// `clearFade`. Drawn once per change of the holes, at one pixel a point (the edge is soft anyway).
-    private static func clearMask(size: CGSize, holes: [CGRect]) -> UIImage? {
-        guard size.width >= 1, size.height >= 1 else { return nil }
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = false
-        return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            let cg = context.cgContext
-            cg.setFillColor(UIColor.white.cgColor)
-            cg.fill(CGRect(origin: .zero, size: size))
-            // From the outside in, each step takes the place of what it covers.
-            cg.setBlendMode(.copy)
-            let steps = 10
-            for step in 0..<steps {
-                let outset = clearMargin + clearFade * CGFloat(steps - step) / CGFloat(steps)
-                cg.setFillColor(UIColor(white: 1, alpha: CGFloat(steps - step - 1) / CGFloat(steps)).cgColor)
-                for hole in holes {
-                    cg.addPath(UIBezierPath(roundedRect: hole.insetBy(dx: -outset, dy: -outset), cornerRadius: outset).cgPath)
-                }
-                cg.fillPath()
+    func show(dots shown: FilmLightDots) {
+        cachedDots = shown
+    }
+
+    func show(
+        solid legs: [[CGPoint]],
+        fading fadingLegs: [[CGPoint]],
+        fadingOpacity: Double,
+        head point: CGPoint?,
+        ring: FilmLightRing?,
+        run: FilmLightRun? = nil,
+        photos: [CGRect] = [],
+        feet: [FilmFoot] = [],
+        tint: UIColor? = nil,
+        hot: Bool = false,
+        dots: FilmLightDots? = nil,
+        activeSolidIndex: Int? = nil
+    ) {
+        wasCleared = false
+        let activeDots = dots ?? cachedDots
+        if dots != nil { cachedDots = activeDots }
+
+        guard pipeline != nil, metalLayer != nil else {
+            renderFallback(solid: legs, tint: darkCore ?? tint ?? FilmStyle.warmLine)
+            return
+        }
+
+        vertices.removeAll(keepingCapacity: true)
+        let edr = currentEDRGain
+        let halo: Float = (isSatellite && darkCore == nil) ? 0.10 : 0.0
+        let baseCore = darkCore ?? FilmStyle.warmWhiteLine
+        let coreGain: Float = darkCore == nil ? edr : 1.0
+        let glowTone = tint ?? FilmStyle.warmLine
+        let glowRadius: Float = isSatellite && darkCore == nil ? 11.0 : 9.5
+        let coreHalf = Float(FilmLight.coreWidth * (isSatellite && darkCore == nil ? 0.62 : 0.5))
+
+        let cometWake = run?.isCometWake == true
+        activeCometTail = cometWake ? 92.0 : 0.0
+        activeCometBoost = cometWake ? Float(run?.light ?? 0) : 0.0
+        let targetCometIdx = cometWake ? (activeSolidIndex ?? legs.indices.last(where: { legs[$0].count >= 2 })) : nil
+        let solidCore = FilmLightMeshBuilder.linearRGBA(baseCore, opacity: 1.0, edrGain: coreGain)
+        let solidGlow = FilmLightMeshBuilder.linearRGBA(glowTone, opacity: 1.0, edrGain: 1.0)
+        for (idx, leg) in legs.enumerated() where leg.count >= 2 {
+            FilmLightMeshBuilder.appendPolyline(leg, coreColor: solidCore, glowColor: solidGlow,
+                                                coreHalfWidth: coreHalf, glowRadius: glowRadius,
+                                                haloStrength: halo, cometTailActive: idx == targetCometIdx,
+                                                into: &vertices)
+        }
+        if fadingOpacity > 0.001 {
+            let fadeCore = FilmLightMeshBuilder.linearRGBA(baseCore, opacity: fadingOpacity, edrGain: coreGain)
+            let fadeGlow = FilmLightMeshBuilder.linearRGBA(glowTone, opacity: fadingOpacity, edrGain: 1.0)
+            for leg in fadingLegs where leg.count >= 2 {
+                FilmLightMeshBuilder.appendPolyline(leg, coreColor: fadeCore, glowColor: fadeGlow,
+                                                    coreHalfWidth: coreHalf, glowRadius: glowRadius,
+                                                    haloStrength: halo * Float(fadingOpacity), into: &vertices)
             }
         }
+
+        let dotFillColor = darkCore ?? FilmStyle.warmLine
+        let dotRadius = Float(Self.dotRadius)
+        let dotBorder: Float = 1.5
+        let dotExtent = dotRadius + dotBorder + 1.0
+        if !activeDots.solid.isEmpty {
+            let fill = FilmLightMeshBuilder.linearRGBA(dotFillColor, opacity: 1.0)
+            let edge = FilmLightMeshBuilder.linearRGBA(FilmStyle.warmWhiteLine, opacity: 1.0, edrGain: coreGain)
+            for pt in activeDots.solid {
+                FilmLightMeshBuilder.appendQuad(center: pt, halfX: dotExtent, halfY: dotExtent, primary: fill,
+                                                secondary: edge, params: SIMD4(2, dotRadius, dotBorder, 0), into: &vertices)
+            }
+        }
+        if !activeDots.fading.isEmpty, activeDots.fadingOpacity > 0.001 {
+            let fill = FilmLightMeshBuilder.linearRGBA(dotFillColor, opacity: activeDots.fadingOpacity)
+            let edge = FilmLightMeshBuilder.linearRGBA(FilmStyle.warmWhiteLine, opacity: activeDots.fadingOpacity, edrGain: coreGain)
+            for pt in activeDots.fading {
+                FilmLightMeshBuilder.appendQuad(center: pt, halfX: dotExtent, halfY: dotExtent, primary: fill,
+                                                secondary: edge, params: SIMD4(2, dotRadius, dotBorder, 0), into: &vertices)
+            }
+        }
+
+        let runTone = hot ? FilmStyle.hotLine : (run?.isCometWake == true ? glowTone : FilmStyle.warmLine)
+        if let run, !run.isCometWake, run.light > 0.001 {
+            let runCoreHalf = Float(FilmLight.runCore * 0.5)
+            let wakeCore = run.isCometWake ? (darkCore ?? .white) : .white
+            let brightGain: Float = (run.isCometWake && darkCore != nil) ? 1.0 : max(edr, 1.25)
+            let faintGain: Float = (run.isCometWake && darkCore != nil) ? 1.0 : edr
+            let brightCore = FilmLightMeshBuilder.linearRGBA(wakeCore, opacity: run.light, edrGain: brightGain)
+            let brightGlow = FilmLightMeshBuilder.linearRGBA(runTone, opacity: min(run.light * 1.25, 1), edrGain: 1.1)
+            for piece in run.bright where piece.count >= 2 {
+                FilmLightMeshBuilder.appendPolyline(piece, coreColor: brightCore, glowColor: brightGlow,
+                                                    coreHalfWidth: runCoreHalf, glowRadius: 12.0,
+                                                    haloStrength: halo * Float(run.light), into: &vertices)
+            }
+            let faintShare = run.light * FilmLight.runFaint
+            let faintCore = FilmLightMeshBuilder.linearRGBA(wakeCore, opacity: faintShare, edrGain: faintGain)
+            let faintGlow = FilmLightMeshBuilder.linearRGBA(runTone, opacity: faintShare, edrGain: 1.0)
+            for piece in run.faint where piece.count >= 2 {
+                FilmLightMeshBuilder.appendPolyline(piece, coreColor: faintCore, glowColor: faintGlow,
+                                                    coreHalfWidth: runCoreHalf, glowRadius: 11.0,
+                                                    haloStrength: 0, into: &vertices)
+            }
+        }
+
+        for foot in feet where foot.strength > 0.001 {
+            let shadow = SIMD4<Float>(0, 0, 0, Float(min(max(0.5 * foot.strength, 0), 1)))
+            let center = CGPoint(x: foot.point.x, y: foot.point.y + 1)
+            FilmLightMeshBuilder.appendQuad(center: center, halfX: 12, halfY: 5, primary: shadow,
+                                            secondary: .zero, params: SIMD4(5, 11, 4, 0), into: &vertices)
+        }
+
+        if let ring, ring.opacity > 0.001 {
+            let ringCore = FilmLightMeshBuilder.linearRGBA(hot ? .white : FilmStyle.warmWhiteLine,
+                                                           opacity: ring.opacity, edrGain: max(edr, 1.15))
+            let ringGlow = FilmLightMeshBuilder.linearRGBA(runTone, opacity: ring.opacity * (hot ? 0.58 : 0.48))
+            let r = Float(ring.radius)
+            let glowHalf: Float = hot ? 5.5 : 4.0
+            let coreW: Float = hot ? 1.5 : 1.0
+            let extent = r + glowHalf + 2.0
+            FilmLightMeshBuilder.appendQuad(center: ring.center, halfX: extent, halfY: extent, primary: ringCore,
+                                            secondary: ringGlow, params: SIMD4(3, r, glowHalf, coreW), into: &vertices)
+        }
+
+        if let headCenter = point ?? run?.head {
+            let strength = point == nil ? (run?.light ?? 0) : 1.0
+            if strength > 0.001 {
+                let scale = Float((point == nil || run?.isCometWake == true) ? (run?.size ?? 1.0) : 1.0)
+                let radius = max(17.0 * scale, 4.0)
+                let headTone = hot ? (darkCore != nil ? FilmStyle.hotLine : .white) : (darkCore ?? FilmStyle.warmWhiteLine)
+                let headGain: Float = (!hot && darkCore != nil) ? 1.0 : max(edr, 1.30)
+                let headCore = FilmLightMeshBuilder.linearRGBA(headTone, opacity: strength, edrGain: headGain)
+                let headGlow = FilmLightMeshBuilder.linearRGBA(runTone, opacity: strength * (hot ? 0.90 : 0.62), edrGain: 1.10)
+                FilmLightMeshBuilder.appendQuad(center: headCenter, halfX: radius + 1, halfY: radius + 1,
+                                                primary: headCore, secondary: headGlow,
+                                                params: SIMD4(4, 0, radius, 0), into: &vertices)
+            }
+        }
+
+        renderMetal(vertices: vertices, photos: photos)
     }
 
-    /// The point of light at the line's end (Schritt 4: „ein heller Lichtpunkt“): a warm white core in a soft warm glow,
-    /// drawn once; and the ride's hot one (`FilmStyle.hotLine`): a white core in a hot orange glow.
-    private static let warmHead = headImage(hot: false)
-    private static let hotHead = headImage(hot: true)
+    private func renderMetal(vertices: [FilmLightVertex], photos: [CGRect]) {
+        guard let pipeline, let metalLayer, bounds.width >= 1, bounds.height >= 1 else { return }
+        if metalLayer.frame != bounds { syncDrawableSize() }
+        guard let drawable = metalLayer.nextDrawable(),
+              let commandBuffer = pipeline.commandQueue.makeCommandBuffer()
+        else { return }
 
-    private static func headImage(hot: Bool) -> UIImage {
-        let side: CGFloat = 34
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side))
-        return renderer.image { context in
-            let colors = hot
-                ? [UIColor.white.cgColor, UIColor.white.cgColor, FilmStyle.hotLine.withAlphaComponent(0.9).cgColor,
-                   FilmStyle.hotLine.withAlphaComponent(0.4).cgColor, FilmStyle.hotLine.withAlphaComponent(0).cgColor] as CFArray
-                : [FilmStyle.warmWhiteLine.cgColor, FilmStyle.warmWhiteLine.cgColor, FilmStyle.warmLine.withAlphaComponent(0.55).cgColor,
-                   FilmStyle.warmLine.withAlphaComponent(0).cgColor] as CFArray
-            let locations: [CGFloat] = hot ? [0, 0.18, 0.34, 0.6, 1] : [0, 0.16, 0.3, 1]
-            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: locations) else { return }
-            let center = CGPoint(x: side / 2, y: side / 2)
-            context.cgContext.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: side / 2, options: [])
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = drawable.texture
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+
+        if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) {
+            if !vertices.isEmpty {
+                let headroom = Float(max(window?.windowScene?.screen.currentEDRHeadroom ?? 1.0, 1.0))
+                var uniforms = FilmLightMeshBuilder.uniforms(size: bounds.size, holes: holes, photos: photos,
+                                                             clearMargin: Self.clearMargin, edrHeadroom: headroom,
+                                                             cometTail: activeCometTail, cometBoost: activeCometBoost)
+                encoder.setRenderPipelineState(pipeline.pipelineState)
+                let byteLength = vertices.count * MemoryLayout<FilmLightVertex>.stride
+                if byteLength <= 4_096 {
+                    vertices.withUnsafeBytes { raw in
+                        if let base = raw.baseAddress {
+                            encoder.setVertexBytes(base, length: byteLength, index: 0)
+                        }
+                    }
+                } else {
+                    let slot = ringIndex
+                    ringIndex = (ringIndex + 1) % 3
+                    if ringCapacities[slot] < byteLength {
+                        let grown = max(byteLength, max(ringCapacities[slot] * 2, 16_384))
+                        vertexRing[slot] = pipeline.device.makeBuffer(length: grown, options: .storageModeShared)
+                        ringCapacities[slot] = vertexRing[slot] == nil ? 0 : grown
+                    }
+                    if let buffer = vertexRing[slot] {
+                        vertices.withUnsafeBytes { raw in
+                            if let base = raw.baseAddress { memcpy(buffer.contents(), base, byteLength) }
+                        }
+                        encoder.setVertexBuffer(buffer, offset: 0, index: 0)
+                    }
+                }
+                withUnsafeBytes(of: &uniforms) { raw in
+                    if let base = raw.baseAddress {
+                        encoder.setVertexBytes(base, length: MemoryLayout<FilmLightUniforms>.stride, index: 1)
+                        encoder.setFragmentBytes(base, length: MemoryLayout<FilmLightUniforms>.stride, index: 1)
+                    }
+                }
+                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: vertices.count)
+            }
+            encoder.endEncoding()
         }
+        commandBuffer.present(drawable)
+        commandBuffer.commit()
+    }
+
+    private func renderFallback(solid legs: [[CGPoint]], tint: UIColor) {
+        guard let fallbackShape else { return }
+        let path = CGMutablePath()
+        for piece in legs where piece.count >= 2 { path.addLines(between: piece) }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fallbackShape.frame = bounds
+        fallbackShape.strokeColor = tint.cgColor
+        fallbackShape.path = path
+        CATransaction.commit()
     }
 }
 
-/// The light running along the whole line at the end (Fable's idea 9, `FilmRun`) on the screen: the bright stretch behind
-/// it (`bright`, its older half `faint`), the light itself, how strongly it shines and how big it is (1: as the line's
-/// light; the light the camera rides to the first stop flashes up bigger, Fuchs 4.12.2026, `FilmRideLight`).
 struct FilmLightRun {
     var bright: [[CGPoint]]
     var faint: [[CGPoint]]
     var head: CGPoint?
     var light: Double
     var size = 1.0
+    var isCometWake = false
 }
 
-/// The big trip's places between the stops on the light line (`FilmMap.placeDots`), in the light's points: the dots of
-/// the legs drawn whole, and those of the legs fading at the strongest opacity of those legs (`FilmLightLegs.add`).
 struct FilmLightDots {
     var solid: [CGPoint] = []
     var fading: [CGPoint] = []
@@ -306,78 +353,13 @@ struct FilmLightDots {
     }
 }
 
-/// Where a standing photo's stem meets the ground at the end (Fable's idea 9), and how strong its soft shadow is (0 ... 1).
 struct FilmFoot {
     var point: CGPoint
     var strength: Double
 }
 
-/// A ring of light on the screen (`FilmLight.ring`): its middle, its radius in points and how strongly it shows.
 struct FilmLightRing {
     var center: CGPoint
     var radius: Double
     var opacity: Double
-}
-
-/// One set of the light line's layers, from the bottom: the bands of its soft glow, widest first (`FilmLight.glowBands`),
-/// and the bright core. Each is one path for all the line's pieces, so where they meet nothing shows twice.
-@MainActor
-private final class FilmLightLayers {
-    private let group = CALayer()
-    private let shapes: [CAShapeLayer]
-    private let strength: Double
-    private var tone = FilmStyle.warmLine
-
-    /// `glow`: the glow's bands this much stronger (the light run's bright stretch); `core`: the core's width.
-    init(glow: Double = 1, core width: Double = FilmLight.coreWidth) {
-        strength = glow
-        var shapes = FilmLight.glowBands.map { band in
-            let shape = CAShapeLayer()
-            shape.strokeColor = FilmStyle.warmLine.withAlphaComponent(CGFloat(min(band.opacity * glow, 1))).cgColor
-            shape.lineWidth = CGFloat(band.width)
-            return shape
-        }
-        let core = CAShapeLayer()
-        core.strokeColor = FilmStyle.warmWhiteLine.cgColor
-        core.lineWidth = CGFloat(width)
-        shapes.append(core)
-        for shape in shapes {
-            shape.fillColor = nil
-            shape.lineCap = .round
-            shape.lineJoin = .round
-            shape.actions = FilmLightView.noActions
-        }
-        self.shapes = shapes
-        for shape in shapes { group.addSublayer(shape) }
-        group.actions = FilmLightView.noActions
-    }
-
-    var opacity: Float {
-        get { group.opacity }
-        set { group.opacity = newValue }
-    }
-
-    func add(to layer: CALayer) {
-        layer.addSublayer(group)
-    }
-
-    /// The core in `color`, or warm white (nil).
-    func core(_ color: UIColor?) {
-        shapes.last?.strokeColor = (color ?? FilmStyle.warmWhiteLine).cgColor
-    }
-
-    /// The glow's bands in `color`, each as strong as before; the core stays as it is.
-    func tint(_ color: UIColor) {
-        guard !color.isEqual(tone) else { return }
-        tone = color
-        for (shape, band) in zip(shapes, FilmLight.glowBands) {
-            shape.strokeColor = color.withAlphaComponent(CGFloat(min(band.opacity * strength, 1))).cgColor
-        }
-    }
-
-    func show(_ pieces: [[CGPoint]]) {
-        let path = CGMutablePath()
-        for piece in pieces where piece.count >= 2 { path.addLines(between: piece) }
-        for shape in shapes { shape.path = path }
-    }
 }

@@ -11,7 +11,7 @@ public struct FilmPreload: Hashable, Sendable {
     /// ... until it shows again (one of `TripFlight.reveals`).
     public var reveal: Double
     /// In the order the map visits them: the flight's start, its end, then along the flight, last the start again, the
-    /// view at `reveal`.
+    /// view at `reveal` (or, for the new film's final rise, monotonically from `end` through intermediate heights to `0`).
     public var views: [FilmCamera]
 
     public init(start: Double, reveal: Double, views: [FilmCamera]) {
@@ -100,7 +100,11 @@ public struct FilmPreloader: Sendable {
         let last = order.count - 1
         guard step < last else { return }
         let shown = now - since
-        if let left, left <= Self.lastViewTime {
+        let isMonotoneRise = views.count >= 3
+            && views[0].distance > views[1].distance
+            && views[1].distance > views[views.count - 1].distance
+        let reserveTime = isMonotoneRise ? 0.55 : Self.lastViewTime
+        if let left, left <= reserveTime {
             skipped += last - step
             step = last
             since = now
@@ -165,35 +169,45 @@ extension TripFlight {
     /// At most this many views per window: on the iPhone each takes about half a second to draw (estimated, not yet
     /// measured on an iPhone), and a photo fills the screen 4.5 s; a flight across a continent needs about ten.
     static let preloadMostViews = 10
+    /// In the new film (`FilmEdition.journey`), the rise to the overview steps more finely through every integer raster
+    /// zoom level (`log2(1.8) ≈ 0.85` octaves) and visits up to 12 views monotonically from the overview down to `0`.
+    static let risePreloadStep = 1.9
+    static let risePreloadMostViews = 12
 
     /// The views the hidden map visits before `flight` shows (`FilmPreload`), in that order: its start, its end, then
     /// along the flight about `preloadStep` times nearer or farther each (or `preloadAlong` of a view along) and its
-    /// top, each exactly the flight's camera there; last its start again, the picture at the reveal. Only the part from
-    /// `from` to `to` (the film's times; the whole flight without them), at most `most` views.
-    static func preloadViews(_ flight: FilmFlight, from: Double? = nil, to: Double? = nil, most: Int = preloadMostViews) -> [FilmCamera] {
+    /// top, each exactly the flight's camera there; last its start again, the picture at the reveal. In `.journey`, a
+    /// `.rise` flight steps at `risePreloadStep` (up to `risePreloadMostViews`) monotonically from `end` down to `0`.
+    /// Only the part from `from` to `to` (the film's times; the whole flight without them), at most `most` views.
+    static func preloadViews(_ flight: FilmFlight, from: Double? = nil, to: Double? = nil, most: Int? = nil,
+                             edition: FilmEdition = .today) -> [FilmCamera] {
+        let isJourneyRise = edition == .journey && flight.role == .rise
+        let limit = most ?? (isJourneyRise ? risePreloadMostViews : preloadMostViews)
         let first = max(from ?? flight.start, flight.start), last = min(to ?? flight.end, flight.end)
         // The whole flight exactly as on main (today's film, E30-42): its duration, not `end - start`, which can differ
         // in the last bit.
         let span = from == nil && to == nil ? flight.duration : max(last - first, 0)
         let samples = max(Int((span * 30).rounded(.up)), 2)
         let cameras = (0...samples).map { flight.camera(at: first + span * Double($0) / Double(samples)) }
-        var step = preloadStep, along = preloadAlong
-        var picked = picks(cameras, step: step, along: along)
+        var step = isJourneyRise ? risePreloadStep : preloadStep, along = preloadAlong
+        var picked = picks(cameras, step: step, along: along, monotoneFromEnd: isJourneyRise)
         // Fewer views: farther apart in distance, and once that spans the whole flight, farther along too. A low flight
         // (Fable's idea 2, a cruise) goes many views along its way: spacing only the distance never brought it under
         // the limit, and the loop ran on for ever (3.12.2026).
         let nearest = cameras.map(\.distance).min() ?? 1, farthest = cameras.map(\.distance).max() ?? 1
-        // Start, end, top and the start again stay: never fewer than four.
-        while picked.count > max(most, 4) {
+        // Start, end, top and (unless monotone top-down) the start again stay: never fewer than four.
+        while picked.count > max(limit, 4) {
             if step < farthest / max(nearest, 1) { step *= 1.25 } else { along *= 1.25 }
-            picked = picks(cameras, step: step, along: along)
+            picked = picks(cameras, step: step, along: along, monotoneFromEnd: isJourneyRise)
         }
         return picked
     }
 
     /// `cameras` (one flight, in time order) thinned to the views to visit, in the order to visit them: one about each
-    /// `step` times nearer or farther, or `along` of a view's height along.
-    static func picks(_ cameras: [FilmCamera], step: Double, along preloadAlong: Double = preloadAlong) -> [FilmCamera] {
+    /// `step` times nearer or farther, or `along` of a view's height along. When `monotoneFromEnd` is true (`.journey`
+    /// `.rise`), visits start at `end`, descend monotonically through intermediate altitudes, and finish at `0`.
+    static func picks(_ cameras: [FilmCamera], step: Double, along preloadAlong: Double = preloadAlong,
+                      monotoneFromEnd: Bool = false) -> [FilmCamera] {
         guard let first = cameras.first else { return [] }
         let end = cameras.count - 1
         var chosen = [0]
@@ -215,6 +229,9 @@ extension TripFlight {
             chosen.sort()
         }
         guard chosen.count > 1 else { return [first] }
+        if monotoneFromEnd {
+            return chosen.reversed().map { cameras[$0] }
+        }
         // In the order to visit them: first the start, the picture the map shows already (while Apple's map is still
         // being built, the first view it is given stays undrawn longest); then the end, where the camera lands (the
         // most detailed picture, and where the app fine-tunes the aim at the stop: `FilmAim`); then along the flight

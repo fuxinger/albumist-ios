@@ -2,6 +2,11 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 19.12. Der neue Reisefilm ist der Film jeder Reise, auf der Satellitenkarte (E30-94, Fuchs 18.12.: „Neuer Film wird
+  Standard“; Karte: Satellit). Der versteckte Schalter „Reisefilm (Test)“ ist weg; die Zeile „Version“ (fünfmal tippen
+  oder halten) öffnet weiter „Kauf (Test)“ und „Entwurf (Test)“. Mit „Bewegung reduzieren“ läuft die ruhige Fassung des
+  bisherigen Films. Darin die Pakete des externen Film-Prüfers bis v6.3 (Licht in Metal, Tiefe der Fotos, Licht der
+  Tageszeit, Abspann als Fotoreihe, Stadttag-Film); der Film dauert bei der Probe-Reise rund 86 s bis zu den Knöpfen.
 - 17.12. Nur für Fuchs: Hinter dem versteckten Schalter „Entwurf (Test)“ (Einstellungen, die Zeile „Version“ fünfmal
   tippen oder halten, wie für „Reisefilm (Test)“) zeigen die Startseite „Reisen“ und die Seite einer Reise Entwurf A
   „Plakat“ oder Entwurf B „Reisebuch“ mit den eigenen Reisen, umschaltbar am iPhone (Fuchs 17.12.: „Ja nur Reisen und

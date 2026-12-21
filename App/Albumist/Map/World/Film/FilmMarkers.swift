@@ -4,9 +4,6 @@ import UIKit
 import AlbumistCore
 import AlbumistMap
 
-/// The markers of the trip film's map (`FilmMap`): each stop's dot that becomes its small round photo after its visit,
-/// in today's film the pen at the end of the line while a leg grows (`FilmGroundLine`), and the house at home. The new
-/// film's light line and the point of light at its end lie over the map (`FilmLightView`).
 final class FilmStopAnnotation: NSObject, MKAnnotation {
     let index: Int
     let coordinate: CLLocationCoordinate2D
@@ -17,12 +14,10 @@ final class FilmStopAnnotation: NSObject, MKAnnotation {
     }
 }
 
-/// The end of today's line while it grows (`FilmGroundLine`, main's pen).
 final class FilmPenAnnotation: NSObject, MKAnnotation {
     @objc dynamic var coordinate = CLLocationCoordinate2D()
 }
 
-/// The point the film's camera looks at, moved every frame (`FilmMap.focusBelow`).
 final class FilmFocusAnnotation: NSObject, MKAnnotation {
     @objc dynamic var coordinate = CLLocationCoordinate2D()
 }
@@ -35,9 +30,6 @@ final class FilmHouseAnnotation: NSObject, MKAnnotation {
     }
 }
 
-/// A stop on the map: a small warm dot before its visit, its photo small and round after it. At the end it springs up
-/// on a fine stem, leaning where it would cover another place (Fable's idea 9, `FilmMarker.lift`, `TripFlight.leans`);
-/// the soft shadow at its foot lies over the light line (`FilmLightView`, `footImage`).
 final class FilmStopView: MKAnnotationView {
     static let reuse = "film.stop"
     private let dot = UIView()
@@ -64,7 +56,6 @@ final class FilmStopView: MKAnnotationView {
         photo.layer.borderWidth = 2
         photo.layer.borderColor = FilmStyle.warmWhiteLine.cgColor
         photo.backgroundColor = UIColor(white: 0.2, alpha: 1)
-        // The stop's photo in its own colours with Smart Invert (A144, D-66).
         photo.accessibilityIgnoresInvertColors = true
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.4
@@ -80,32 +71,55 @@ final class FilmStopView: MKAnnotationView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    /// Today's film (E30-42, main's marker): the dot before its visit, its photo small and round in its place after it.
     func show(_ marker: FilmMarker, photo image: UIImage?) {
         dot.isHidden = marker.kind != .dot
+        dot.alpha = 1
         photo.isHidden = marker.kind != .photo
+        photo.alpha = 1
         photo.image = image
+        stem.isHidden = true
         alpha = CGFloat(marker.opacity)
     }
 
-    /// The new film's marker. `standing`: how wide the photo is, where its middle stands from its place and how its stem
-    /// leans (`TripFlight.standing`). `away`: the photo has left its stem for the row above the closing titles (Fable's
-    /// version 2, `FilmLineupLayer`), which shows it from there; its stem goes with it, or fades as strongly as `stemShows`
-    /// (the combined film fades it with the photo, `TripFlight.lineupFades`).
-    func show(_ marker: FilmMarker, photo image: UIImage?, standing: FilmStand, away: Bool = false, stemShows: Double = 1) {
-        dot.isHidden = marker.kind != .dot
-        photo.isHidden = marker.kind != .photo || away
+    func show(
+        _ marker: FilmMarker,
+        photo image: UIImage?,
+        standing: FilmStand,
+        away: Bool = false,
+        stemShows: Double = 1,
+        editorialPrint: Bool = false,
+        constellationNode: Double = 0
+    ) {
+        let nodeShare = min(max(constellationNode, 0), 1)
+        let showDot = marker.kind == .dot || nodeShare > 0.01
+        dot.isHidden = !showDot
+        dot.alpha = marker.kind == .dot ? 1 : CGFloat(nodeShare)
+
+        let photoAlpha = away ? stemShows : (1 - nodeShare)
+        photo.isHidden = marker.kind != .photo || photoAlpha <= 0.01
+        photo.alpha = CGFloat(photoAlpha)
         photo.image = image
         alpha = CGFloat(marker.opacity)
-        // Fable's idea 9: from its place up onto a fine stem, from its foot to the photo's edge.
+
         let place = CGPoint(x: bounds.midX, y: bounds.midY)
         let side = CGFloat(standing.side)
         photo.bounds = CGRect(x: 0, y: 0, width: side, height: side)
         photo.center = CGPoint(x: place.x + CGFloat(standing.x), y: place.y + CGFloat(standing.y))
-        photo.layer.cornerRadius = side / 2
+        if editorialPrint, marker.lift > 0.05 {
+            let t = CGFloat(min(max(marker.lift, 0), 1))
+            photo.layer.cornerRadius = (side / 2) * (1 - t) + min(8, side / 2) * t
+            photo.layer.borderWidth = 2 + 0.5 * t
+            photo.layer.borderColor = FilmStyle.paperLineUI.cgColor
+        } else {
+            photo.layer.cornerRadius = side / 2
+            photo.layer.borderWidth = 2
+            photo.layer.borderColor = FilmStyle.warmWhiteLine.cgColor
+        }
+
         let length = CGFloat(standing.rise) - side / 2
-        stem.isHidden = marker.kind != .photo || marker.lift <= 0 || length < 1 || (away && stemShows <= 0)
-        stem.alpha = CGFloat(away ? stemShows : 1)
+        let stemVisible = marker.kind != .dot && marker.lift > 0 && length >= 1 && photoAlpha > 0.01
+        stem.isHidden = !stemVisible
+        stem.alpha = CGFloat(photoAlpha)
         stem.transform = .identity
         stem.bounds = CGRect(x: 0, y: 0, width: Self.stemWidth, height: max(length, 0))
         let lean = CGFloat(standing.lean)
@@ -113,29 +127,12 @@ final class FilmStopView: MKAnnotationView {
         stem.transform = CGAffineTransform(rotationAngle: lean)
     }
 
-    /// Where the photo is, in this view's points.
     var photoFrame: CGRect { photo.frame }
-    /// Where its foot is (its place), in this view's points.
     var footPoint: CGPoint { CGPoint(x: bounds.midX, y: bounds.midY) }
 
     static let stemWidth: CGFloat = 1.5
-
-    /// The soft shadow at the foot of the stem: a flat dark ellipse fading out to its edge. It lies over the light line,
-    /// whose glow hid it on the satellite map (blind critique 3.12.2026, finding 3), as the stem's shadow on the ground.
-    static let footImage: UIImage = {
-        let size = CGSize(width: 22, height: 8)
-        return UIGraphicsImageRenderer(size: size).image { context in
-            let cg = context.cgContext
-            cg.scaleBy(x: 1, y: size.height / size.width)
-            let colors = [UIColor.black.withAlphaComponent(0.5).cgColor, UIColor.black.withAlphaComponent(0).cgColor] as CFArray
-            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) else { return }
-            let center = CGPoint(x: size.width / 2, y: size.width / 2)
-            cg.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: size.width / 2, options: [])
-        }
-    }()
 }
 
-/// The end of today's line while it grows: a small warm light (main's pen, `FilmGroundLine`).
 final class FilmPenView: MKAnnotationView {
     static let reuse = "film.pen"
 
@@ -158,7 +155,6 @@ final class FilmPenView: MKAnnotationView {
     required init?(coder: NSCoder) { nil }
 }
 
-/// Home, where the film starts and ends: only in views 300 to 3,000 km wide (`MapHome.showsHouse`).
 final class FilmHouseView: MKAnnotationView {
     static let reuse = "film.house"
 
@@ -187,8 +183,6 @@ final class FilmHouseView: MKAnnotationView {
     required init?(coder: NSCoder) { nil }
 }
 
-/// An invisible marker on the point the film's camera looks at: the map lifts it onto its ground like every marker, and
-/// where it draws it the app reads every frame (`FilmMap.focusBelow`). Nothing to see, nothing to hear.
 final class FilmFocusView: MKAnnotationView {
     static let reuse = "film.focus"
 

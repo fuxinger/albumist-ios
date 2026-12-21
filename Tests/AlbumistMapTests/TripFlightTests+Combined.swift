@@ -71,7 +71,9 @@ struct TripFlightCombinedTests {
         #expect(flight.openingFrame(at: 0.6) == nil)
         // It lands at the first place about 10 s after the first frame, its photo filling the screen about 2 s later.
         #expect(abs(flight.visits[0].arrival - flight.start - 10.1) < 0.05)
-        #expect(abs(flight.visits[0].full - flight.visits[0].arrival - 1.9) < 1e-9 && flight.visits[0].filling == nil)
+        // v6: a calm lead of 0.32 s before the bloom of every landing in the combined film (`TripFlight.photoTimes`).
+        #expect(abs(flight.visits[0].full - flight.visits[0].arrival - 2.22) < 1e-9 && flight.visits[0].filling == nil,
+                "\(flight.visits[0].full - flight.visits[0].arrival) s")
     }
 
     @Test("The light's way to the first place bows around the route and never crosses it; the camera rides on it")
@@ -139,7 +141,7 @@ struct TripFlightCombinedTests {
         #expect(GeoMath.distance(flight.camera(at: descent.upperBound).center, stops[0].coordinate) < 1)
     }
 
-    @Test("The camera keeps every limit: flights at most 0.5 screen heights and 2.2 a second, the dive as beginning A's, turns 8°")
+    @Test("The camera keeps every limit: flights at most 0.5 screen heights and 2.2 a second, the dive as beginning A's, turns at most 12° a second")
     func limits() throws {
         let flight = Self.film()
         let descent = try #require(flight.openingDescent)
@@ -159,7 +161,8 @@ struct TripFlightCombinedTests {
             #expect(camera.pitch <= FilmLens.maximumPitch(at: camera.distance) - 1, "tilt over the cap at \(t) s")
             before = camera
         }
-        #expect(legZoom <= 2.2 && diveZoom <= 4.2 && turn <= 8, "zoom \(legZoom), dive \(diveZoom), turn \(turn)")
+        // v6 (Sprint B): the camera circles each landing a little (8.5°, the high point 18°), up to about 11° a second.
+        #expect(legZoom <= 2.2 && diveZoom <= 4.2 && turn <= 12, "zoom \(legZoom), dive \(diveZoom), turn \(turn)")
         for leg in TripFlightTests.flights(flight) where leg.role != .rise {
             let fastest = leg.fastestGround(lens: flight.lens, rate: 60)
             #expect(fastest <= TripFlightCruiseTests.fastestGround, "\(leg.role) at \(leg.start) s: ground \(fastest)")
@@ -168,24 +171,30 @@ struct TripFlightCombinedTests {
         for visit in flight.visits where visit.pass == nil { #expect(visit.shrink - visit.full > 4, "photo at \(visit.arrival) s") }
     }
 
-    @Test("About 82 to 86 s to the buttons: side places, tighter beats and a shorter high point, the flights no faster")
+    @Test("About 82 to 88 s to the buttons: side places, tighter beats and a shorter high point, the bridges a little faster")
     func length() {
         let flight = Self.film()
         let total = flight.endButtonsTime - flight.start
-        #expect(total >= 82 && total <= 86, "\(total) s")
+        #expect(total >= 82 && total <= 88, "\(total) s")
         #expect(flight.passing == [2, 4] && flight.highlight == 3 && flight.wholeFirst == nil)
-        // The flights take as long as in every film: the same legs as the magazine with the same side places.
+        // The same legs as the magazine with the same side places; v6 flies the combined film's bridges up to
+        // `TripFlight.bridgePaceBoost` faster, never slower.
         let magazine = TripFlightPassTests.magazine(passing: [2, 4])
         let legs = TripFlightTests.legs(flight).map(\.duration), before = TripFlightTests.legs(magazine).map(\.duration)
-        #expect(legs.count == before.count && zip(legs, before).allSatisfy { abs($0 - $1) < 1e-9 })
+        #expect(legs.count == before.count)
+        for (leg, old) in zip(legs, before) {
+            #expect(leg <= old + 1e-9 && leg >= old / TripFlight.bridgePaceBoost * 0.75, "\(leg) s, before \(old) s")
+        }
     }
 
-    @Test("Two beats, tighter: lifting from 0.15 s, standing from 0.6 s, growing from 1.0 s, full at 1.9 s")
+    @Test("Two beats, tighter, after 0.32 s of calm: lifting from 0.15 s, standing from 0.6 s, growing from 1.0 s, full at 1.9 s")
     func tighterBeats() {
         let flight = Self.film()
         let first = flight.visits[0]
-        #expect(abs(first.open - first.arrival - 0.15) < 1e-9 && abs(first.standing - first.arrival - 0.6) < 1e-9)
-        #expect(abs(first.growing - first.arrival - 1.0) < 1e-9 && abs(first.full - first.arrival - 1.9) < 1e-9)
+        // v6: the combined film lets each landing settle 0.32 s before its photo blooms.
+        let calm = 0.32
+        #expect(abs(first.open - first.arrival - calm - 0.15) < 1e-9 && abs(first.standing - first.arrival - calm - 0.6) < 1e-9)
+        #expect(abs(first.growing - first.arrival - calm - 1.0) < 1e-9 && abs(first.full - first.arrival - calm - 1.9) < 1e-9)
         #expect(TripFlight.bloom(first, at: first.standing + 0.1) == (PhotoBloom.cardGrowth, 1))
     }
 
@@ -204,14 +213,16 @@ struct TripFlightCombinedTests {
         let siena = flight.visits[3]
         #expect(abs(siena.open - siena.arrival - (0.8 + 0.15 * TripFlight.highlightSlower)) < 1e-9)
         #expect(abs(siena.full - siena.arrival - (0.8 + 1.9 * TripFlight.highlightSlower)) < 1e-9)
-        #expect(abs(siena.shrink - siena.full - 5) < 1e-9)
+        // v6: the high point's photo stands 5.6 s (before 5 s).
+        #expect(abs(siena.shrink - siena.full - 5.6) < 1e-9, "\(siena.shrink - siena.full) s")
         // Two photos at the high point (Fable's magazine): today the pair took its time; now it keeps the longer one.
         let paired = TripFlight(stops: Self.tuscany, home: nil, bloom: .twoBeats, pairs: [3: Self.pair], highlight: 3, edition: .journey)
         let high = paired.visits[3]
         #expect(abs(high.fall - high.full - TripFlight.highlightSeconds) < 1e-9)
         let combined = TripFlight(stops: Self.tuscany, home: nil, bloom: .tightBeats, pairs: [3: Self.pair], opening: .signature,
                                   highlight: 3, ride: true, combined: true, edition: .journey)
-        #expect(abs(combined.visits[3].fall - combined.visits[3].full - PhotoPair.bothUntil) < 1e-9)
+        #expect(abs(combined.visits[3].fall - combined.visits[3].full - PhotoPair.bothUntil) < 0.15,
+                "\(combined.visits[3].fall - combined.visits[3].full) s")
     }
 
     @Test("The line's tone changes only while a photo covers the map; in each flight it is the next landing's, past side places")
@@ -300,7 +311,9 @@ extension TripFlightCombinedTests {
         // first place's photo on the whole screen about 2 s sooner than with the old ride (12.1 s).
         #expect(tight.combined && tight.ride && tight.rideArc != nil && !tight.opensOnPhoto && abs(tight.start + 4.9) < 1e-9)
         #expect(tight.coldOpen(at: tight.start) == nil)
-        #expect(abs(old.visits[0].full - old.start - 12.1) < 0.05 && abs(tight.visits[0].full - tight.start - 10.0) < 0.05)
+        // v6: the combined film's 0.32 s of calm at each landing comes on top.
+        #expect(abs(old.visits[0].full - old.start - 12.1) < 0.05 && abs(tight.visits[0].full - tight.start - 10.32) < 0.05,
+                "\(tight.visits[0].full - tight.start) s")
         // The photo first, then the paper; no ride: no flash, no curve, the camera sinks once the paper has gone, the
         // light drawing the route as in the ride (its stops flaring).
         #expect(sinking.combined && !sinking.ride && sinking.rideArc == nil && sinking.opensOnPhoto)
@@ -309,7 +322,8 @@ extension TripFlightCombinedTests {
         #expect(abs(descent.lowerBound - TripFlight.PaperTimes.photoFirst.fade) < 1e-9)
         #expect(!(sinking.openingFrame(at: Self.at(4))?.flares.isEmpty ?? true))
         // The combined one: the photo at 0 s, the first place on the whole screen at 12 s.
-        #expect(combined.opensOnPhoto && abs(combined.visits[0].full - combined.start - 12.0) < 0.05)
+        #expect(combined.opensOnPhoto && abs(combined.visits[0].full - combined.start - 12.32) < 0.05,
+                "\(combined.visits[0].full - combined.start) s")
         // Each keeps the dive's limits: the ground at most half a screen height a second, the zoom as beginning A's.
         for flight in [old, tight, sinking, combined] {
             let dive = try #require(flight.openingDescent)

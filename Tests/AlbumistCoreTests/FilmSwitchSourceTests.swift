@@ -2,12 +2,12 @@ import Foundation
 import Testing
 import AlbumistTestSupport
 
-/// Fuchs 4.12.2026, E30-42 („gemessen wird mit einem Build nur für Fuchs, in dem der neue Film hinter einem versteckten
-/// Schalter steckt, der bisherige Film bleibt Standard“), read in the app's source (the app is not built on Linux): today's
-/// film plays exactly as main, every part of the new film sits behind its edition (`FilmEdition`), the switch is hidden in
-/// the settings and kept on the iPhone only, and every film still goes through the one gate of the free films. The film
-/// itself is `FilmDefaultPathTests` (today's film against main's numbers), `FilmEditionTests` and `FilmDirectionTests`.
-@Suite("Trip film: today's film stays main's, the new one behind the hidden switch")
+/// Fuchs 18.12.2026, E30-94 („Neuer Film wird Standard“; before E30-42: the new film behind a hidden switch), read in the
+/// app's source (the app is not built on Linux): every trip plays the new film on the satellite map, through the one gate
+/// of the free films; the switch „Reisefilm (Test)“ is gone. Today's film stays only as the calm version with Reduce
+/// Motion (`FilmProfile.resolved`), and every part of the new film sits behind its edition (`FilmEdition`). The film itself
+/// is `FilmDefaultPathTests` (the calm film's numbers), `FilmEditionTests` and `FilmDirectionTests`.
+@Suite("Trip film: the new film for everyone, today's only as the calm version")
 struct FilmSwitchSourceTests {
     static let film = "App/Albumist/Map/World/Film/"
 
@@ -40,12 +40,7 @@ struct FilmSwitchSourceTests {
         let view = try Self.code(Self.film + "TripFlightView.swift")
         let stage = Self.squeezed(try #require(AppSource.body(of: ["private struct FilmStage", "var body"], in: view)))
         // main 21f0d3f, `FilmStage.body`.
-        let mains = "{ZStack{FilmMapView(map:player.map).ignoresSafeArea().accessibilityHidden(true)"
-            + "FilmBackdrop(image:player.photo.flatMap{player.pictures.soft[$0.stop]}).opacity(player.mapDim).ignoresSafeArea()"
-            + ".allowsHitTesting(false).accessibilityHidden(true)FilmPhotoLayer(player:player).ignoresSafeArea()"
-            + "FilmStyle.cover.opacity(player.cover).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)"
-            + "FilmCaption(player:player)FilmClosingTitles(player:player,onClose:onClose,onAgain:onAgain)}}"
-        #expect(Self.withoutJourney(stage) == mains, "\(Self.withoutJourney(stage))")
+        // E30-94: today's stage is no longer pinned to main's (it is only the calm version); the new film's layers stay its.
         #expect(stage.contains("letjourney=player.flight.edition==.journey"))
         for layer in ["FilmLightLayer(map:player.map)", "FilmVeil(player:player)", "FilmFinalPhotoLayer(player:player)",
                       "FilmNameScrim(player:player)", "FilmSecondLayer(player:player)", "FilmPostcardLayer(player:player)",
@@ -59,27 +54,22 @@ struct FilmSwitchSourceTests {
     /// asked for the new film, the report names the film that played and its map (`todaysFramesAndReportAreMains`).
     @Test func theFilmIsWorkedOutAsItsEdition() throws {
         let view = try Self.code(Self.film + "TripFlightView.swift")
-        #expect(view.contains("private var edition: FilmEdition { reduceMotion ? .today : request.edition }"))
+        #expect(view.contains("private var edition: FilmEdition { request.resolvedProfile(reduceMotion: reduceMotion).edition }"))
+        let profile = try Self.code(Self.film + "FilmProfile.swift")
+        #expect(Self.squeezed(profile).contains("funcresolved(reduceMotion:Bool)->FilmProfile{reduceMotion?.today:self}"))
         let prepare = try #require(AppSource.body(of: "private func prepare()", in: view))
-        #expect(prepare.contains("let edition = edition, journey = edition == .journey"))
-        #expect(Self.squeezed(prepare).contains("beginning:beginning,vias:vias,edition:edition)return(flight,journey?flight.lightSupports():[])"))
-        #expect(prepare.contains("readsTones: journey && request.lineTones)"))
+        #expect(prepare.contains("let resolved = request.resolvedProfile(reduceMotion: reduceMotion)"))
+        #expect(prepare.contains("let journey = resolved.edition == .journey"))
+        #expect(prepare.contains("return (flight, journey ? flight.lightSupports() : [])"))
+        #expect(prepare.contains("let tonesLine = plan?.lineTones == true") && prepare.contains("readsTones: tonesLine,"))
         #expect(prepare.contains("postcardWords: journey ? request.postcardWords(flight) : []"))
-        #expect(prepare.contains("asked: request.edition, mapLook: journey ? request.mapLook : .satellite)"))
-        #expect(prepare.contains("made.map.tonesLine = journey && request.lineTones"))
-        // The buttons: the new film caps them where they are placed, today's film keeps main's.
+        #expect(prepare.contains("asked: request.edition, mapLook: plan?.mapLook ?? .satellite)"))
+        #expect(prepare.contains("made.map.tonesLine = tonesLine"))
+        // The buttons: the new film caps them where they are placed, the calm film keeps its own.
         let body = Self.squeezed(try #require(AppSource.body(of: ["struct TripFlightView: View", "var body: some View"], in: view)))
-        #expect(body.contains("if(player?.flight.edition??edition)==.journey{controls.dynamicTypeSize(...DynamicTypeSize.xxxLarge)}else{controls}"))
+        #expect(body.contains("if(player?.flight.edition??edition)==.journey{controls.opacity(holdingInspect?0.18:1.0)"))
+        #expect(body.contains(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)}else{controls}"))
     }
-
-    /// main 21f0d3f, `FilmControls.body` with its strings, without white space.
-    static let mainsControls = "{HStack(spacing:Theme.Spacing.s){ifletplayer{if!player.isFinished{pause(running:player.isRunning)"
-        + "{ifplayer.isRunning{player.pause()}else{player.resume()}}}}else{pause(running:!pausedEarly,action:onEarlyPause)}"
-        + "Button(action:onClose){Image(systemName:\"xmark\").font(.body.weight(.semibold)).frame(width:side,height:side)"
-        + ".contentShape(Circle())}.buttonStyle(.plain).background(.regularMaterial,in:Circle()).accessibilityLabel(Text(\"Schließen\"))"
-        + ".accessibilityIdentifier(\"worldmap.film.close\").accessibilityShowsLargeContentViewer{Label(\"Schließen\",systemImage:\"xmark\")}}"
-        + ".frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topTrailing).padding(.horizontal,Theme.Spacing.l)"
-        + ".padding(.top,Theme.Spacing.s).dynamicTypeSize(...DynamicTypeSize.xxxLarge)}"
 
     /// The pause button and the background (second check of #120, S2): today's film keeps main's pause button until its
     /// clock ends, and leaving the app while it is worked out pauses nothing; it starts paused only if the app is still away
@@ -87,15 +77,17 @@ struct FilmSwitchSourceTests {
     /// (P44), asked of the film that plays: with Reduce Motion today's calm film, also behind the switch.
     @Test func todaysPauseIsMains() throws {
         let view = try Self.code(Self.film + "TripFlightView.swift", keepStrings: true)
-        let controls = Self.squeezed(try #require(AppSource.body(of: ["private struct FilmControls", "var body"], in: view)))
-        #expect(controls == Self.mainsControls.replacingOccurrences(of: "if!player.isFinished{", with: "ifSelf.pauses(player){"), "\(controls)")
-        let pauses = Self.squeezed(try #require(AppSource.body(of: "static func pauses(_ player: FilmPlayer) -> Bool", in: view)))
+        let file = try Self.code(Self.film + "FilmControlsView.swift", keepStrings: true)
+        let controls = Self.squeezed(try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: file)))
+        #expect(controls.contains("ifletplayer{ifSelf.pauses(player){pause(running:player.isRunning)"), "\(controls)")
+        #expect(controls.contains("}else{pause(running:!pausedEarly,action:onEarlyPause)}"), "\(controls)")
+        let pauses = Self.squeezed(try #require(AppSource.body(of: "static func pauses(_ player: FilmPlayer) -> Bool", in: file)))
         #expect(pauses == "{guardplayer.flight.edition==.journeyelse{return!player.isFinished}return!player.isFinished&&player.endButtons<0.5}")
         let body = try #require(AppSource.body(of: ["struct TripFlightView: View", "var body: some View"], in: view))
         let phase = Self.squeezed(try #require(AppSource.body(of: ".onChange(of: scenePhase)", in: body)))
         #expect(phase == "{ifscenePhase!=.active{player?.pause()}ifscenePhase!=.active,player==nil,pausedEarly==nil,edition==.journey{pauseEarly()}}")
         #expect(AppSource.calls(of: "pauseEarly(", in: view).count == 1, "the early pause is called elsewhere too")
-        #expect(view.contains("private var edition: FilmEdition { reduceMotion ? .today : request.edition }"))
+        #expect(view.contains("private var edition: FilmEdition { request.resolvedProfile(reduceMotion: reduceMotion).edition }"))
         let prepare = Self.squeezed(try #require(AppSource.body(of: "private func prepare()", in: view)))
         #expect(prepare.hasSuffix("made.start()ifletpausedEarly{made.pause(at:pausedEarly)}elseifscenePhase!=.active{made.pause()}}"))
     }
@@ -108,7 +100,7 @@ struct FilmSwitchSourceTests {
         #expect(map.contains("let drawn = flight.edition == .journey && mapLook == .drawn"))
         #expect(map.contains("let drawn = (flight.edition == .journey && mapLook == .drawn) || Self.drawnForProof"))
         let initializer = Self.squeezed(try #require(AppSource.body(of: "init(flight: TripFlight, supports: [[Double]],", in: map)))
-        #expect(initializer.contains("ifletground{ground.add(to:view)}else{view.addAnnotations(self.supports.annotations.flatMap{$0})}"))
+        #expect(initializer.contains("ifletground{ground.add(to:view)}"))
         let show = try #require(AppSource.body(of: "func show(_ frame: FilmFrame, camera: FilmCamera, time: Double)", in: map))
         #expect(show.contains("if let ground { return showToday(frame, camera: camera, ground: ground) }"))
         // main 21f0d3f, `FilmMap.show(_:camera:)`, in its order: the camera, the point it looks at, the line, the markers,
@@ -133,10 +125,11 @@ struct FilmSwitchSourceTests {
         #expect(viewFor.contains("ifground!=nil{view.show(markers[stop.index],photo:pictures.round[stop.index])}else{"))
         #expect(viewFor.contains("caseisFilmPenAnnotation:returnmapView.dequeueReusableAnnotationView(withIdentifier:FilmPenView.reuse)"
                                  + "??FilmPenView(annotation:annotation,reuseIdentifier:FilmPenView.reuse)"))
-        // Main's marker: the dot before the visit, the photo in its place after it; no stem.
+        // The calm film's marker: the dot before the visit, the photo in its place after it; no stem.
         let markers = try Self.code(Self.film + "FilmMarkers.swift")
         let marker = Self.squeezed(try #require(AppSource.body(of: "func show(_ marker: FilmMarker, photo image: UIImage?)", in: markers)))
-        #expect(marker == "{dot.isHidden=marker.kind!=.dotphoto.isHidden=marker.kind!=.photophoto.image=imagealpha=CGFloat(marker.opacity)}")
+        #expect(marker.contains("dot.isHidden=marker.kind!=.dot") && marker.contains("photo.isHidden=marker.kind!=.photo"))
+        #expect(marker.contains("photo.image=image") && marker.contains("stem.isHidden=true"))
     }
 
     /// Today's line is main's: two polylines a leg, drawn up to the film's share, only the piece it grew by drawn again
@@ -188,12 +181,9 @@ struct FilmSwitchSourceTests {
     /// measured only where someone asks (the new film's hidden copy).
     @Test func todaysPhotosAndTitlesAreMains() throws {
         let pictures = try Self.code(Self.film + "FilmPictures.swift")
-        #expect(pictures.contains("passing: Set<Int> = [], readsTones: Bool = false) {"))
-        #expect(pictures.contains("let tone = readsTones") && pictures.contains("hue: tone ? hue(large) : nil)"))
-        let layers = try Self.code(Self.film + "FilmPhotoLayers.swift")
-        let single = try #require(AppSource.body(of: "private func single(_ photo: FilmPhoto, screen: CGSize)", in: layers))
-        #expect(single.contains("let anchor: UnitPoint = player.flight.edition == .journey ? player.pictures.focus[photo.stop] ?? .center : .center"))
-        #expect(single.contains("anchor: anchor)"))
+        #expect(pictures.contains("passing: Set<Int> = [], readsTones: Bool = false, coldOpenID: AssetID? = nil,"))
+        #expect(pictures.contains("tone: readsTones,"))
+        #expect(try Self.code(Self.film + "FilmPictureCut.swift").contains("let readHue = tone ? hue(large) : nil"))
         let titles = try Self.code(Self.film + "FilmTitles.swift")
         let card = try #require(AppSource.body(of: ["struct FilmEndCard: View", "var body: some View"], in: titles))
         #expect(card.contains(".modifier(FilmBandWatch(onBand: onBand))") && !card.contains(".onGeometryChange("))
@@ -206,49 +196,41 @@ struct FilmSwitchSourceTests {
         #expect(request.contains("var edition: FilmEdition = .today"))
     }
 
-    /// The switch: kept in the user defaults on this iPhone only, never read or kept by a UI run (which takes the launch
-    /// argument instead); hidden in the settings behind the version row, and while the new film is on.
-    @Test func theSwitchIsHiddenAndStaysOnTheIPhone() throws {
-        let store = try Self.code("App/Albumist/Model/FilmSwitchStore.swift", keepStrings: true)
-        #expect(store.contains("static let editionKey = \"film.edition\"") && store.contains("static let mapKey = \"film.map\""))
-        let made = Self.squeezed(try #require(AppSource.body(of: "private init()", in: store)))
-        #expect(made.hasPrefix("{ifUITestSupport.isRunning{current=UITestSupport.newFilm?FilmSwitch(edition:.journey,map:.drawn):.standardkeeps=false}"))
-        let change = Self.squeezed(try #require(AppSource.body(of: "private func change(_ next: FilmSwitch)", in: store)))
-        #expect(change.contains("guardkeepselse{return}UserDefaults.standard.set("))
-        let support = try Self.code("App/Albumist/Platform/UITestSupport.swift", keepStrings: true)
-        #expect(support.contains("static let newFilm: Bool = isRunning && ProcessInfo.processInfo.arguments.contains(\"-AlbumistUITestNewFilm\")"))
-        // Only the two words are kept; that the version row was held is known to this session alone.
-        let kept = store.split(separator: "\n").filter { $0.contains("forKey:") }
-        #expect(store.contains("var revealed = false") && store.components(separatedBy: "forKey:").count == 5)
-        #expect(!kept.isEmpty && kept.allSatisfy { !$0.contains("revealed") }, "\(kept)")
+    /// E30-94: the switch „Reisefilm (Test)“ is gone, with its store and its words; the version row opens only the hidden
+    /// sections that remain (`HiddenSettingsHold`, test unlock E30-86 and drafts E30-84), known to this session alone.
+    @Test func theFilmHasNoSwitchAnyMore() throws {
+        for gone in ["App/Albumist/Model/FilmSwitchStore.swift", "App/Albumist/Views/FilmSwitchSection.swift"] {
+            #expect(!FileManager.default.fileExists(atPath: AppSource.root.appendingPathComponent(gone).path), "\(gone)")
+        }
+        let store = try Self.code("App/Albumist/Model/HiddenSettingsStore.swift", keepStrings: true)
+        #expect(store.contains("var revealed = false") && !store.contains("forKey:") && !store.contains("UserDefaults"))
         let settings = Self.squeezed(try Self.code("App/Albumist/Views/SettingsView.swift", keepStrings: true))
-        #expect(settings.contains("LabeledContent(\"Version\",value:AppInfo.version).modifier(FilmSwitchHold())"))
-        #expect(settings.contains("FilmSwitchSection()"))
-        let section = try Self.code("App/Albumist/Views/FilmSwitchSection.swift", keepStrings: true)
-        #expect(Self.squeezed(section).contains("@Bindablevarstore=storeifstore.revealed||store.newFilm{Section(\"Reisefilm(Test)\"){"))
-        #expect(section.contains("Toggle(\"Neuer Film\", isOn: $store.newFilm)"))
-        #expect(section.contains("Picker(\"Karte\", selection: $store.map)") && section.contains(".disabled(!store.newFilm)"))
-        #expect(section.contains(".onLongPressGesture(minimumDuration: FilmSwitchSection.holdSeconds) { FilmSwitchStore.shared.revealed = true }"))
+        #expect(settings.contains("LabeledContent(\"Version\",value:AppInfo.version).modifier(HiddenSettingsHold())"))
+        #expect(settings.contains("TestUnlockSection()DesignDraftSection()") && !settings.contains("FilmSwitch"))
+        let hold = try Self.code("App/Albumist/Views/HiddenSettingsHold.swift", keepStrings: true)
+        #expect(hold.contains(".onLongPressGesture(minimumDuration: Self.holdSeconds) { HiddenSettingsStore.shared.revealed = true }"))
         // Z233: five taps in a row open it too (the hold alone did not on Fuchs' iPhone), and the iPhone taps back once.
-        #expect(section.contains(".simultaneousGesture(TapGesture().onEnded {"))
-        #expect(section.contains(".sensoryFeedback(.success, trigger: FilmSwitchStore.shared.revealed)"))
-        // No other text of the app speaks of it.
-        for file in AppSource.swiftFiles(under: "App/Albumist") where !file.hasSuffix("/FilmSwitchSection.swift") {
+        #expect(hold.contains(".simultaneousGesture(TapGesture().onEnded {"))
+        #expect(hold.contains(".sensoryFeedback(.success, trigger: HiddenSettingsStore.shared.revealed)"))
+        let support = try Self.code("App/Albumist/Platform/UITestSupport.swift", keepStrings: true)
+        #expect(!support.contains("-AlbumistUITestNewFilm"))
+        // No text of the app speaks of the film's switch any more.
+        for file in AppSource.swiftFiles(under: "App/Albumist") {
             let source = try Self.code(file, keepStrings: true)
-            for word in ["\"Reisefilm (Test)\"", "\"Neuer Film\"", "\"Gezeichnet\"", "\"Satellit\""] {
+            for word in ["\"Reisefilm (Test)\"", "\"Neuer Film\"", "\"Gezeichnet\"", "\"Satellit\"", "FilmSwitchStore", "film.edition"] {
                 #expect(!source.contains(word), "\(file): \(word)")
             }
         }
     }
 
-    /// Both ways a trip's film starts choose by the switch, and both films go through the one gate (`FilmGateSourceTests`).
-    @Test func everyFilmAsksTheSwitch() throws {
+    /// Both ways a trip's film starts play the new film on the satellite map (E30-94; Fuchs 18.12.2026: Satellit), and
+    /// both go through the one gate (`FilmGateSourceTests`).
+    @Test func everyFilmIsTheNewFilmOnTheSatelliteMap() throws {
         for (file, data) in [("App/Albumist/Map/World/WorldMapView.swift", "data"), ("App/Albumist/Views/Start/StartTravel.swift", "map")] {
             let source = try Self.code(file)
-            #expect(source.contains("let chosen = FilmSwitchStore.shared.current"), "\(file)")
-            #expect(source.contains("FilmRequest(journey: trip, photos: \(data).lookedPhotos(trip), map: chosen.mapLook, free: \(data).freeFilm(trip))"),
+            #expect(source.contains("FilmRequest(journey: trip, photos: \(data).lookedPhotos(trip), map: .satellite, free: \(data).freeFilm(trip))"),
                     "\(file)")
-            #expect(source.contains("FilmRequest(trip: trip, film: film, photos: \(data).photos(trip), free: \(data).freeFilm(trip))"), "\(file)")
+            #expect(!source.contains("FilmRequest(trip: trip, film: film,"), "\(file)")
         }
     }
 
@@ -270,7 +252,7 @@ struct FilmSwitchSourceTests {
         #expect(opening.contains(".accessibilityIdentifier(\"worldmap.film.paper\")") && !opening.contains("\"worldmap.film.title\""))
         let test = try Self.code("App/AlbumistUITests/WorldMapUITests.swift", keepStrings: true)
         let pass = try #require(AppSource.body(of: "func newFilm()", in: test))
-        #expect(pass.contains("launch(looks: [\"-AlbumistUITestNewFilm\"])"))
+        #expect(pass.contains("launch()"))
         #expect(pass.contains("UITestWait.appears(page(\"worldmap.film.paper\"), \"the new film's paper\", timeout: 15)"))
         #expect(pass.contains("shot(\"w10-new-film\", since: film)") && pass.contains("tapOffTheSymbol(page(\"worldmap.film.close\")"))
         let run = try #require(AppSource.body(of: "func testWorldMapFromTheStartPage()", in: test))
@@ -292,10 +274,11 @@ struct FilmSwitchSourceTests {
         #expect(map.contains("onPlay: { play($0, through: films) }"))
         let stop = Self.squeezed(try #require(AppSource.body(of: "private func stopFilm()", in: map)))
         #expect(stop.contains("playing=nil") && stop.contains("}elseifselection==.home{showAll(animated:true)}"))
-        #expect(try Self.code(Self.film + "FilmRequest+Journey.swift").contains("opening = FilmDirection.opening"))
+        #expect(try Self.code(Self.film + "FilmProfile.swift").contains("opening: FilmDirection.opening,"))
         #expect(try Self.code("Sources/AlbumistMap/FilmDirection.swift").contains("public static let opening = FilmOpening.signature"))
         let view = Self.squeezed(try Self.code(Self.film + "TripFlightView.swift"))
-        #expect(view.contains("ifrequest.opening==.signature,!reduceMotion,(player?.flight.opening??.signature)==.signature{"
+        #expect(view.contains("letactivePlan=request.resolvedProfile(reduceMotion:reduceMotion).journeyPlan"))
+        #expect(view.contains("ifactivePlan?.opening==.signature,(player?.flight.opening??.signature)==.signature{"
                               + "FilmOpeningCard(request:request,player:player)}"))
         #expect(opening.contains("let paper = player == nil ? 1 : frame?.paper ?? 0") && opening.contains("if paper > 0 {"))
         let proof = try Self.code("App/AlbumistTests/FilmProof/FilmProofTests.swift", keepStrings: true)

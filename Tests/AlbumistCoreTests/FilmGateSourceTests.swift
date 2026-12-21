@@ -167,7 +167,8 @@ struct FilmGateSourceTests {
         #expect(AppSource.code(flight).contains(".task(id: watching) { await watch(watching) }"))
         // Paused, in the background or before the film is worked out with the early pause: the clock stands.
         let watching = AppSource.code(try #require(AppSource.body(of: "private var watching: FilmWatching", in: flight)))
-        #expect(watching.contains("let playing = player.map { $0.isRunning && !$0.isFinished } ?? (pausedEarly == nil)"))
+        // Sprint A: while the film waits for its map (`FilmPlayer.waitsForMap`) the clock stands too.
+        #expect(watching.contains("let playing = player.map { $0.isRunning && !$0.isFinished && !$0.waitsForMap } ?? (pausedEarly == nil)"))
         #expect(watching.contains("return FilmWatching(playing: playing && scenePhase == .active && !closing, finished: player?.isFinished ?? false)"))
         // Closed before the ten seconds: the clock stands from the tap on, while the film fades out (K4).
         let close = AppSource.code(try #require(AppSource.body(of: "private func close()", in: flight)))

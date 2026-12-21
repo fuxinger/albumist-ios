@@ -44,7 +44,7 @@ struct TripFilmFinishSourceTests {
     /// opposite tones of the same saturation meet in grey halfway.
     @Test func theLinesToneIsNotMixedInRGB() throws {
         let map = try Self.code("FilmMap+Light.swift")
-        let mixed = try #require(AppSource.body(of: "private static func mixed", in: map))
+        let mixed = try #require(AppSource.body(of: "private static func mixed(_ a: UIColor", in: map))
         #expect(!mixed.contains("getRed("), "FilmMap.mixed blends the two tones in RGB")
     }
 
@@ -63,7 +63,7 @@ struct TripFilmFinishSourceTests {
     /// P36: in the new film the pause button goes once „Nochmal“ and „Fertig“ show (it stood until the film's clock ended,
     /// seconds later). Today's film keeps main's button until its clock ends (E30-42, `FilmSwitchSourceTests.todaysPauseIsMains`).
     @Test func thePauseButtonGoesWithTheClosingButtons() throws {
-        let view = try Self.code("TripFlightView.swift")
+        let view = try Self.code("FilmControlsView.swift")
         let controls = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: view))
         #expect(controls.contains("if Self.pauses(player) {"), "the pause button does not ask whether the film still pauses")
         let pauses = try #require(AppSource.body(of: "static func pauses(_ player: FilmPlayer) -> Bool", in: view))
@@ -74,8 +74,13 @@ struct TripFilmFinishSourceTests {
     /// neither laid out nor waited for.
     @Test func theCalmFilmDoesNotMeasureTheLightRunsTitles() throws {
         let view = try Self.code("TripFlightView.swift").filter { !$0.isWhitespace }
-        #expect(view.contains("ifrequest.ending==.lightRun,!reduceMotion,player==nil{"), "hidden end card built with Reduce Motion")
-        #expect(view.contains("ifrequest.ending==.lightRun,!reduceMotion,titlesTop==nil{"), "300 ms waited with Reduce Motion")
+        // Sprint A: the plan of the new film is nil with Reduce Motion (`FilmProfile.resolved(reduceMotion:)` gives today's).
+        #expect(view.contains("letactivePlan=request.resolvedProfile(reduceMotion:reduceMotion).journeyPlan"))
+        #expect(view.contains("ifactivePlan?.ending==.lightRun,player==nil{"), "hidden end card built with Reduce Motion")
+        #expect(view.contains("letresolved=request.resolvedProfile(reduceMotion:reduceMotion)letplan=resolved.journeyPlan"))
+        #expect(view.contains("ifplan?.ending==.lightRun,titlesTop==nil{"), "300 ms waited with Reduce Motion")
+        let profile = try Self.code("FilmProfile.swift").filter { !$0.isWhitespace }
+        #expect(profile.contains("funcresolved(reduceMotion:Bool)->FilmProfile{reduceMotion?.today:self}"))
     }
 
     /// P44: in the new film, leaving the app while the film is worked out counts as a pause: the title card's time does not

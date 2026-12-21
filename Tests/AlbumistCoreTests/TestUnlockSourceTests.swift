@@ -60,18 +60,15 @@ struct TestUnlockSourceTests {
         }
     }
 
-    /// Where Fuchs finds it: the settings' section „Kauf (Test)“ below „Reisefilm (Test)“ (`FilmSwitchSection` places it),
-    /// shown from the moment the switch is on until the app ends (Fable 17.12.2026, K1) or after the version row opened the
-    /// hidden sections; no other text speaks of it.
+    /// Where Fuchs finds it: the settings' section „Kauf (Test)“ below „Über“ (since E30-94 without the film's section
+    /// above it), shown from the moment the switch is on until the app ends (Fable 17.12.2026, K1) or after the version row
+    /// opened the hidden sections (`HiddenSettingsHold`); no other text speaks of it.
     @Test func itShowsOnlyInItsSection() throws {
         let settings = Self.squeezed(try Self.code("App/Albumist/Views/SettingsView.swift"))
-        #expect(settings.contains("FilmSwitchSection()"))
-        let hidden = Self.squeezed(try #require(AppSource.body(of: ["struct FilmSwitchSection", "var body: some View"],
-                                                               in: try Self.code("App/Albumist/Views/FilmSwitchSection.swift"))))
-        #expect(hidden.hasSuffix("}}TestUnlockSection()}"), "\(hidden)")
+        #expect(settings.contains("TestUnlockSection()DesignDraftSection()"))
         let section = try Self.code("App/Albumist/Views/TestUnlockSection.swift")
         let body = Self.squeezed(try #require(AppSource.body(of: "var body: some View", in: section)))
-        #expect(body.hasPrefix("{@Bindablevarstore=storeiffilm.revealed||store.shown{Section{"
+        #expect(body.hasPrefix("{@Bindablevarstore=storeifhidden.revealed||store.shown{Section{"
                                + "Toggle(\"Vollversion(Test)\",isOn:$store.isOn)"), "\(body)")
         for file in AppSource.swiftFiles(under: "App/Albumist") where !file.hasSuffix("/TestUnlockSection.swift") {
             let source = try Self.code(file)

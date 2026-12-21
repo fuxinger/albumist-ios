@@ -180,11 +180,10 @@ Stufe A: Sie prüfen der Entwurf vorher (Stufe B), die Bildschirmfotos im PR und
 iPhone und die Tester. Ebenso keine für Änderungen der Bau-Strecke, die kein Tor berühren (bisher eine kurze Runde).
 Fable nur, wenn sich die Logik von Analyse, Zählung, Alben anlegen/rückgängig oder Käufen ändert (was in welches Album
 kommt, was gezählt, angelegt, rückgängig gemacht oder freigeschaltet wird), und nur für den geänderten Teil (Fuchs
-1.12.2026, E30-19: „nur ganz gezielt“). Ausnahmen sind die Design-Initiative A144: Dort ist Fable fünfter Prüfer der
-Bestandsaufnahme und macht die blinde Kritik der großen Entwürfe, je Runde höchstens 60 Minuten (Fuchs 16.12.2026, E30-60:
-„Fable will ich da auch“); und die Regeln der Zufallstests A148: Eine Fable-Runde sucht fehlende Regeln und Lücken des
-Generators, Regeln, die festlegen, was die App tut, gehen vorher an Fuchs (Fuchs 16.12.2026, E30-68, Tipp „Ja, Fable für
-A148“). Alles andere, was eine Zweitprüfung braucht, prüft ein frischer Opus-Agent ohne
+1.12.2026, E30-19: „nur ganz gezielt“). Seit Opus 5.6
+gilt das ohne Ausnahme (Fuchs 21.12.2026, E30-96, Tipp „Film Opus 5.6, Kern-Logik Fable“): Film, Entwürfe und die Regeln
+der Zufallstests prüft Opus auf max (vorher Fable bei A144, E30-60, und A148, E30-68). Regeln, die festlegen, was die App
+tut, gehen weiter vorher an Fuchs. Alles andere, was eine Zweitprüfung braucht, prüft ein frischer Opus-Agent ohne
 die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt erst, wenn der Code gebaut ist und
 die schnellen Tests grün sind. Geprüft wird nur, was wirklich nötig ist (Fuchs 2.12.2026, E30-34): eine Runde; eine
 zweite nur bei einem schweren Fund aus Runde 1, und sie prüft nur dessen Korrektur. Schwer ist ein Fund, durch den
@@ -199,15 +198,18 @@ Strang den Prüfer und nennt im PR, was ungeprüft blieb. Länger nur, wenn Fuch
 dem Mac-Beweis (Fuchs 2.12.2026, E30-25); im Zweifel, ob eine Änderung ein Tor berührt, die volle; die Einordnung steht
 im PR.
 
-Denkstufe (Fuchs 30.11.2026, E30-10; seit 16.12.2026 E30-65): max ist überall der Standard, für jeden Strang und jeden
-Helfer-Agenten (Agent-Aufruf mit `effort: max`). Die Stufe eines Strangs ändert nur Fuchs in eigenen Worten, ein Strang nie
-von sich aus.
+Denkstufe (Fuchs 30.11.2026, E30-10; 16.12.2026, E30-65; seit 21.12.2026 E30-95, Tipp „Extra hoch, Prüfer auf max“ auf die
+Karte „Auf welcher Denkstufe sollen die Stränge jetzt mit Opus 5.6 arbeiten?“): Jeder Strang arbeitet auf „extra hoch“
+(`xhigh`), jede Prüfung auf max (Agent-Aufruf mit `effort: max`). Die Stufe eines Strangs ändert nur Fuchs in eigenen
+Worten oder mit einem Tipp, ein Strang nie von sich aus. Der Koordinator nennt die Stufe bei jedem Start ausdrücklich:
+Ohne Angabe startet ein Strang auf mittel (21.12.2026, Strang „Länder richtig zählen fertigstellen“).
 
-| Stufe | Stränge |
+| Stufe | Wer |
 |---|---|
-| max | alle: Bau-Strecke, Käufe, Senior-Prüfungen, Fragen-Strang, Karte, Design (1.12.2026, E30-18), Test, Texte, App-Store (16.12.2026, E30-65) |
+| extra hoch (`xhigh`) | alle Stränge und ihre Helfer-Agenten, die nicht prüfen (21.12.2026, E30-95) |
+| max | Zweitprüfungen, Fable, blinde Kritik, Senior-Prüfungen und die Ursachensuche nach einem unklaren roten Lauf (Profile unten) |
 
-Wo max nachweislich nichts bringt und die Qualität gleich bleibt (E30-64), zum Beispiel beim reinen Suchen oder Kopieren,
+Wo die hohe Stufe nachweislich nichts bringt und die Qualität gleich bleibt (E30-64), zum Beispiel beim reinen Suchen oder Kopieren,
 wählt der Strang für einen Helfer-Agenten selbst eine niedrigere Stufe und nennt es kurz im Bericht (Fuchs 16.12.2026,
 E30-65: „Bitte auch selbst entscheiden, wenn etwas mit max keinen Sinn macht.“). Mittel nie für einen Strang.
 Zweitprüfungen und die Ursachensuche bei einem roten Lauf ohne klare Ursache laufen immer als eigener Agent mit
@@ -227,7 +229,7 @@ seine Schlussfolgerung.
 | Profil | Wofür | Modell, Denkstufe |
 |---|---|---|
 | `zweitpruefer` | Zweitprüfung nach diesem Abschnitt, wo nicht Fable vorgeschrieben ist | Opus, max |
-| `fable-pruefer` | geänderte Logik von Analyse, Zählung, Alben anlegen/rückgängig, Käufen (E30-19), A144 (E30-60) und die Regeln der Zufallstests A148 (E30-68); höchstens 60 Minuten je Runde | Fable, max |
+| `fable-pruefer` | geänderte Logik von Analyse, Zählung, Alben anlegen/rückgängig, Käufen (E30-19, E30-96); höchstens 60 Minuten je Runde | Fable, max |
 | `entwurf-kritiker` | blinde Kritik eines Entwurfs oder Textes vor Fuchs, eine je Entwurf (E30-18) | Opus, max |
 | `senior-pruefer` | Prüfung vor einem Build für Tester oder den App Store | Opus, max |
 | `ursachen-sucher` | Ursache eines roten, abgebrochenen oder hängenden Laufs ohne klare Ursache | Opus, max |

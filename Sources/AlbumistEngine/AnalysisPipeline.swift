@@ -1,6 +1,7 @@
 import Foundation
 import Synchronization
 import AlbumistCore
+import AlbumistMap
 import AlbumistStore
 
 /// Pause for one run, set by the app without waiting for the pipeline actor. A Pause tapped
@@ -439,6 +440,9 @@ public actor AnalysisPipeline {
     /// every later photo at region names for an hour (UI run 43779950348: "Latium" instead of
     /// "Rom", the Iceland trip "Reykjavík" instead of "Island", 5 instead of 22 towns).
     private var lastForegroundOnlineLookup: Date?
+    /// The last count of trips, countries and towns and what it was made from (`derivedLibrary`, A159 point 4): a refresh
+    /// with the same facts and otherwise alike input hands it back instead of counting again (Fable B1-W3).
+    var lastCount: (input: TravelCountInput, count: TravelCount)?
     /// Finds the map region of stored places for `keyedRegions` (built once; its language is not used).
     private var regionRenamer: OfflineWorldMap.Renamer?
     static let foregroundOnlineCooldown: TimeInterval = 60 * 60

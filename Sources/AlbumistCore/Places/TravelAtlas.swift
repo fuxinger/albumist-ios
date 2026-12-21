@@ -13,6 +13,17 @@ public struct TravelAtlas: Hashable, Sendable {
         public var areaName: String? = nil
         /// The trip itself, so a tile of the atlas can open it on the map (A69, Fuchs 30.11.2026).
         public var tripID: AlbumistID?
+
+        public init(place: String, countryCode: String, start: Date, days: Int, photoCount: Int, areaName: String? = nil,
+                    tripID: AlbumistID? = nil) {
+            self.place = place
+            self.countryCode = countryCode
+            self.start = start
+            self.days = days
+            self.photoCount = photoCount
+            self.areaName = areaName
+            self.tripID = tripID
+        }
     }
 
     /// ISO country codes with at least `minimumPhotosPerCountry` photos.
@@ -44,9 +55,15 @@ public struct TravelAtlas: Hashable, Sendable {
     /// In a year atlas: countries visited for the very first time in that year.
     public var newCountryCodes: Set<String> = []
 
+    /// How many of `countryCodes` are one of the 195 states (193 UN members, the Vatican, Palestine); nil counts them
+    /// all. Set by the one count (`TravelAtlas(count:year:)` in AlbumistMap, A159 point 4, rule P4-R11 with T1-F5 a):
+    /// an area with its own code (Hong Kong, Puerto Rico, Greenland) is a country of the atlas but no state.
+    public var stateCount: Int?
+
     public var continents: Set<Continent> { Set(countryCodes.compactMap(Continent.forCountryCode)) }
-    /// Share of the 195 UN-recognized states (rounded down to whole percent in the UI).
-    public var worldShare: Double { min(1, Double(countryCodes.count) / 195) }
+    /// Share of the 195 states: the visited countries that are one (`stateCount`) of all of them, so numerator and
+    /// denominator are the same set (P4-R11).
+    public var worldShare: Double { min(1, Double(stateCount ?? countryCodes.count) / 195) }
 
     /// How the world share is shown (design review N11): the locale's percent format
     /// ("0,51 %" in German, "0.51%" in English) with two significant digits, so one country

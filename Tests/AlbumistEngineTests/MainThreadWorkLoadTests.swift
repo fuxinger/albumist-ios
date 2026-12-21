@@ -2,7 +2,8 @@ import Foundation
 import Synchronization
 import Testing
 @testable import AlbumistEngine
-import AlbumistCore
+@testable import AlbumistCore
+import AlbumistMap
 import AlbumistTestSupport
 
 /// Review P4-09: passes over all photos that ran on the main actor when a screen asked, measured
@@ -50,6 +51,18 @@ enum MainThreadWork {
                 : PlaceComponents(isoCountryCode: countries[city].code, country: countries[city].code,
                                   administrativeArea: countries[city].region, locality: "Stadt \(city)")
             return AssetFacts(asset: asset, place: place, placeSource: .gpsReverseGeocoded, tripID: home ? nil : AlbumistID("trip-\(trip)"))
+        }
+    }
+
+    /// The trips of `facts` as the trip detection stores them (one for each trip id, its photos with a location as its
+    /// GPS members), for the one count (`TravelCount`).
+    static func trips(of facts: [AssetFacts]) -> [Trip] {
+        Dictionary(grouping: facts.filter { $0.tripID != nil }, by: { $0.tripID ?? AlbumistID("") }).map { id, members in
+            let dates = members.compactMap(\.asset.creationDate)
+            return Trip(id: id, start: dates.min() ?? .distantPast, end: dates.max() ?? .distantPast,
+                        geotaggedAssetIDs: members.filter { $0.asset.usableLocation != nil }.map(\.id),
+                        inferredAssetIDs: members.filter { $0.asset.usableLocation == nil }.map(\.id),
+                        centroid: GeoCoordinate(latitude: 0, longitude: 0), maxDistanceFromHomeMeters: 0, distinctStops: 1, kind: .vacation)
         }
     }
 
@@ -160,16 +173,22 @@ extension LoadTests {
         let (lookupTook, found) = MainThreadWork.fastest { ids.reduce(0) { $0 + (byID[$1] == nil ? 0 : 1) } }
         #expect(found == ids.count)
         note("FactsByID 1,000 lookups", lookupTook, where: "on the main actor")
-        // The atlas of every year (`DerivedLibrary.yearAtlases`, when the atlas's year picker asks:
-        // `AppModel.travelAtlas(year:)`); before: one year on the main actor when it was chosen,
-        // the atlas of all years made again inside.
-        let allYears = TravelAtlas.compute(facts: facts, year: nil)
-        let year = try #require(TravelAtlas.years(facts: facts).first)
-        let (oneYearTook, oneYear) = MainThreadWork.fastest { TravelAtlas.compute(facts: facts, year: year) }
-        let (yearsTook, atlases) = MainThreadWork.fastest { DerivedLibrary.yearAtlases(of: facts, allYears: allYears) }
-        #expect(atlases?[year] == oneYear)
-        #expect((atlases?.count ?? 0) >= 10)
-        note("DerivedLibrary.yearAtlases (\(atlases?.count ?? 0) years)", yearsTook, before: oneYearTook)
+        // The one count of trips, countries and towns and the atlas of all years made from it (A159 point 4,
+        // `DerivedLibrary`, off the main actor with every refresh); the atlas of a year made from the count on the
+        // main actor when the atlas's year picker asks (`AppModel.travelAtlas(year:)`). Before: the atlas of every year
+        // in one pass over all photos off the main actor (`DerivedLibrary.yearAtlases`, measured 277-349 / 482-716 ms).
+        let input = TravelCountInput(facts: facts, trips: MainThreadWork.trips(of: facts))
+        let (countTook, count) = MainThreadWork.fastest { () -> TravelCount in
+            let count = TravelCount.make(input)
+            _ = TravelAtlas(count: count)
+            return count
+        }
+        #expect(count.trips.count >= photos / 40 && count.years.count >= 10)
+        note("TravelCount.make and its atlas (\(count.trips.count) trips, \(count.years.count) years)", countTook)
+        let year = try #require(count.years.first)
+        let (yearTook, oneYear) = MainThreadWork.fastest { TravelAtlas(count: count, year: year) }
+        #expect(oneYear.year == year && oneYear.tripCount > 0)
+        note("TravelAtlas(count:year:)", yearTook, where: "on the main actor")
         // The facts read compared with those on screen, at every refresh with as many photos
         // (`derivedLibrary(shown:)`, off the main thread; delta review, N2). Another copy: two
         // arrays of the same storage are equal at once.
@@ -188,7 +207,7 @@ extension LoadTests {
         let passes: [(String, @Sendable () -> Int)] = [
             ("HomeCandidates.make", { HomeCandidates.make(facts: facts).count }),
             ("FactsByID", { FactsByID(facts).count }),
-            ("DerivedLibrary.yearAtlases", { DerivedLibrary.yearAtlases(of: facts, allYears: allYears)?.count ?? 0 }),
+            ("TravelCount.make", { TravelCount.make(input).trips.count }),
             ("DerivedLibrary.namedHome", { DerivedLibrary.namedHome(at: munich, facts: facts)?.components == nil ? 0 : 1 }),
             ("LibraryStatus.searchStatuses", { LibraryStatus.searchStatuses(facts: facts, states: states, resolver: resolver, scope: .all).count }),
             ("HomeCandidates.stayStart", { HomeCandidates.stayStart(near: munich, assets: facts.lazy.map { $0.asset }) == nil ? 0 : 1 }),
@@ -224,9 +243,11 @@ extension LoadTests {
                 "DerivedLibrary.namedHome took \(nameTook)")
         #expect(TimingLimit.holds(byIDTook, under: .milliseconds(200) * scale, "FactsByID"), "FactsByID took \(byIDTook)") // measured 40-54 / 89-96 ms
         #expect(TimingLimit.holds(lookupTook, under: .milliseconds(5), "1,000 lookups"), "1,000 lookups took \(lookupTook)") // measured 0.5-0.8 ms
-        // measured 277-349 / 482-716 ms
-        #expect(TimingLimit.holds(yearsTook, under: .milliseconds(1_000) * scale, "DerivedLibrary.yearAtlases"),
-                "DerivedLibrary.yearAtlases took \(yearsTook)")
+        // measured 643 / 1,410 ms (17.12.2026; the atlas of all years and its years before: 137 ms at 50,000 photos of
+        // the map's test library, the count and its atlas there 405 ms: the flights and the homes of each trip)
+        #expect(TimingLimit.holds(countTook, under: .milliseconds(1_000) * scale, "TravelCount.make"), "TravelCount.make took \(countTook)")
+        // measured 0.5 / 0.8 ms, on the main actor
+        #expect(TimingLimit.holds(yearTook, under: .milliseconds(10), "TravelAtlas(count:year:)"), "TravelAtlas(count:year:) took \(yearTook)")
         // measured 149 / 226 ms
         #expect(TimingLimit.holds(compareTook, under: .milliseconds(500) * scale, "comparing the facts"),
                 "comparing the facts took \(compareTook)")

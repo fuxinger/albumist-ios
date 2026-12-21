@@ -46,7 +46,7 @@ let package = Package(
         ),
         .target(
             name: "AlbumistEngine",
-            dependencies: ["AlbumistCore", "AlbumistStore"],
+            dependencies: ["AlbumistCore", "AlbumistStore", "AlbumistMap"],
             swiftSettings: strictSettings
         ),
         // "Deine Welt" (map concept 2.0, approved 20.11.2026): the map summary, its numbers and
@@ -110,7 +110,8 @@ let package = Package(
         ),
         .testTarget(
             name: "AlbumistEngineTests",
-            dependencies: ["AlbumistEngine", "AlbumistStore", "AlbumistCore", "AlbumistWorldMap", "AlbumistTestSupport", "AlbumistDemoPlan"],
+            dependencies: ["AlbumistEngine", "AlbumistStore", "AlbumistCore", "AlbumistWorldMap", "AlbumistTestSupport", "AlbumistDemoPlan",
+                           "AlbumistMap"],
             // Files written by earlier TestFlight builds (`UpdateFromEarlierBuildsTests`, README there).
             resources: [.copy("Fixtures")],
             swiftSettings: strictSettings

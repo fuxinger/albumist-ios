@@ -5,8 +5,9 @@ import AlbumistCore
 import AlbumistTestSupport
 
 /// Countries and towns around flights (`FlightJudgement`): window photos the filter misses make no
-/// country, and short visits on the ground still count: single photos on a road trip, a day trip
-/// across the border, a fast train, a walk over the border, a layover.
+/// country, and short visits on the ground count as the one count has it (`TravelCount`, A159 point 4): a road trip, a
+/// day trip across the border, a fast train, a walk over the border with three photos or more on the trip (T1-F3 b), never
+/// the home country (P4-R4), and a layover between two flights is a change of planes (P4-R5).
 extension MapCountriesTests {
     // MARK: Photos maybe taken in flight count for nothing
 
@@ -85,11 +86,11 @@ extension MapCountriesTests {
 
     /// A road trip by car, 35 to 50 km/h from stop to stop: three photos in Saarbrücken, then one
     /// each in Luxembourg City, Mersch and Clervaux, three in Bastogne and three days in Brussels.
-    /// Each photo in Luxembourg is alone at its place and none of its legs is faster than a car:
-    /// Luxembourg counts as a country (three photos) and each of its photos counts its town. With
-    /// only the photo in Luxembourg City, its town counts and Luxembourg is no country (three
-    /// photos make one, as the atlas counts).
-    @Test func singlePhotosOnARoadTripCountTheirTownsAndTheirCountry() {
+    /// None of its legs is faster than a car, so every photo is on the ground. A country needs three of the trip's photos
+    /// and so does a town (A159 point 4, P4-R3 and P4-R7 with T1-F3 b): Luxembourg counts as a country (three photos), none
+    /// of its towns (one photo each); Germany is the home country and never counts (P4-R4), Saarbrücken does. With only the
+    /// photo in Luxembourg City, Luxembourg is no country.
+    @Test func onARoadTripACountryAndATownNeedThreePhotos() {
         let luxembourg = [Self.shot("lux", "2024-05-10 13:00", Places.luxembourg, "LU", town: "Luxemburg"),
                           Self.shot("mersch", "2024-05-10 13:25", MapFixture.at(49.7489, 6.1061), "LU", town: "Mersch"),
                           Self.shot("clervaux", "2024-05-10 14:10", MapFixture.at(50.0547, 6.0313), "LU", town: "Clerf")]
@@ -102,35 +103,36 @@ extension MapCountriesTests {
                                        town: "Brüssel")
         }
         let all = Self.summary(of: photos + luxembourg)
-        #expect(all.countries.map(\.code) == ["DE", "LU", "BE"])
-        #expect(all.numbers.cities == 6)
+        #expect(all.countries.map(\.code) == ["LU", "BE"])
+        #expect(all.numbers.cities == 3)
         let one = Self.summary(of: photos + [luxembourg[0]])
-        #expect(one.countries.map(\.code) == ["DE", "BE"])
-        #expect(one.numbers.cities == 4)
+        #expect(one.countries.map(\.code) == ["BE"])
+        #expect(one.numbers.cities == 3)
     }
 
     /// A day trip from Passau over the Inn to Schärding and back: three photos in Passau in the
     /// morning, photos in Schärding at lunch 25 minutes apart, one in Passau in the afternoon.
-    /// Three photos in Schärding make Austria a country and Schärding a town; two make the town
-    /// and no country, as the atlas counts.
+    /// Three photos in Schärding make Austria a country and Schärding a town; two make neither (T1-F3 b). Germany is the
+    /// home country (P4-R4), Passau a town.
     @Test func aDayTripAcrossTheBorderCounts() {
         let passau = MapFixture.at(48.5667, 13.4319), schaerding = MapFixture.at(48.4569, 13.4317)
         let morning = MapFixture.burst("passau", count: 3, at: passau, day: "2024-06-08", hour: 9, country: "DE", town: "Passau")
         let afternoon = [Self.shot("passau-later", "2024-06-08 16:00", passau, "DE", town: "Passau")]
-        for (count, countries) in [(3, ["DE", "AT"]), (2, ["DE"])] {
+        for (count, countries, cities) in [(3, ["AT"], 2), (2, [], 1)] {
             let lunch = MapFixture.burst("schaerding", count: count, at: schaerding, day: "2024-06-08", hour: 12, minutes: 25, country: "AT",
                                          town: "Schärding")
             let summary = Self.summary(of: morning + lunch + afternoon)
             #expect(summary.countries.map(\.code) == countries, "\(count) photos in Schärding")
-            #expect(summary.numbers.cities == 2, "\(count) photos in Schärding")
+            #expect(summary.numbers.cities == cities, "\(count) photos in Schärding")
         }
     }
 
     /// The high-speed train from Paris to Amsterdam at 300 km/h: a photo out of its window every
     /// twenty minutes, one of them over Belgium (Mons), and twenty minutes later a series of three
     /// two seconds apart near Antwerp; a day in Paris before, an afternoon in Amsterdam after. No
-    /// leg is faster than ground transport: Belgium counts as a country (four photos), and every
-    /// town of the train counts.
+    /// leg is faster than ground transport: Belgium counts as a country (four photos); a town counts with three photos
+    /// (Paris, Antwerpen, Amsterdam), a single one out of the window makes none (T1-F3 b), and the photos at home make no
+    /// country (only a trip's photos count, P4-R2).
     @Test func photosFromAFastTrainCount() {
         let paris = MapFixture.at(48.8809, 2.3553), amsterdam = MapFixture.at(52.3791, 4.9003)
         let departure = MapFixture.date("2024-06-12 10:00"), way = GeoMath.distance(paris, amsterdam), speed = 300_000.0 / 3_600
@@ -143,14 +145,14 @@ extension MapCountriesTests {
         photos += (0..<3).map { onBoard("series-\($0)", 4_800 + Double($0) * 2, "BE", "Antwerpen") }
         photos += MapFixture.burst("ams", count: 8, at: amsterdam, day: "2024-06-12", hour: 14, country: "NL", town: "Amsterdam")
         let summary = Self.summary(of: photos)
-        #expect(summary.countries.map(\.code) == ["DE", "FR", "BE", "NL"])
-        #expect(summary.numbers.cities == 6)
+        #expect(summary.countries.map(\.code) == ["FR", "BE", "NL"])
+        #expect(summary.numbers.cities == 3)
     }
 
     /// A hike from Oberstdorf into the Kleinwalsertal, at 3 to 4 km/h: three photos in Oberstdorf
     /// in the morning, one at Riezlern before noon, two at Mittelberg at lunch, back by bus in the
-    /// afternoon. Three photos in Austria make it a country; with the photo at Riezlern alone, its
-    /// town counts and Austria is no country.
+    /// afternoon. Three photos in Austria make it a country; with the photo at Riezlern alone, Austria is no country. Neither
+    /// Riezlern nor Mittelberg has three photos for a town (T1-F3 b); Oberstdorf has, in the home country (P4-R4, P4-R7).
     @Test func aWalkOverTheBorderCounts() {
         let oberstdorf = MapFixture.at(47.4097, 10.2790), riezlern = MapFixture.at(47.3561, 10.1897), mittelberg = MapFixture.at(47.3236, 10.1531)
         let base = MapFixture.burst("oberstdorf", count: 3, at: oberstdorf, day: "2024-08-03", hour: 8, country: "DE", town: "Oberstdorf")
@@ -159,25 +161,24 @@ extension MapCountriesTests {
         let lunch = [Self.shot("mittelberg-0", "2024-08-03 12:30", mittelberg, "AT", town: "Mittelberg"),
                      Self.shot("mittelberg-1", "2024-08-03 12:45", mittelberg, "AT", town: "Mittelberg")]
         let walk = Self.summary(of: base + [riezlernPhoto] + lunch)
-        #expect(walk.countries.map(\.code) == ["DE", "AT"])
-        #expect(walk.numbers.cities == 3)
+        #expect(walk.countries.map(\.code) == ["AT"])
+        #expect(walk.numbers.cities == 1)
         let short = Self.summary(of: base + [riezlernPhoto])
-        #expect(short.countries.map(\.code) == ["DE"])
-        #expect(short.numbers.cities == 2)
+        #expect(short.countries.isEmpty)
+        #expect(short.numbers.cities == 1)
     }
 
-    /// Layovers count as the airborne filter has them (`AirborneFilterTests`): three photos over
-    /// half an hour at Dubai airport between Munich and Bangkok, or a series of three over five
-    /// seconds at Vienna airport between Berlin and Athens, are on the ground, and the country and
-    /// the town count. A single photo at Dubai counts as in flight and costs its town. (The
-    /// airports of departure and arrival carry no town here: the towns are the layovers' and the
-    /// destinations'.)
-    @Test func aLayoverCountsAsTheFilterHasIt() {
+    /// A layover between two flights is a change of planes (A159 point 4, P4-R5): three photos over half an hour at Dubai
+    /// airport between Munich and Bangkok, or a series of three over five seconds at Vienna airport between Berlin and
+    /// Athens, are on the ground (`AirborneFilterTests`), but the country is no visited one and is hatched
+    /// (`transferCountries`), and its town does not count. A single photo at Dubai counts as in flight. (The airports of
+    /// departure and arrival carry no town here: the towns are the layovers' and the destinations'.)
+    @Test func aLayoverBetweenTwoFlightsIsAChangeOfPlanes() {
         func destination(_ prefix: String, _ days: [String], at coordinate: GeoCoordinate, _ country: String, _ town: String) -> [AssetFacts] {
             days.flatMap { MapFixture.burst("\(prefix)-\($0)", count: 8, at: coordinate, day: $0, country: country, town: town) }
         }
         let bangkok = destination("bkk", ["2024-01-17", "2024-01-18"], at: MapFixture.at(13.7563, 100.5018), "TH", "Bangkok")
-        for (shape, countries, cities) in [([1_200.0, 2_100, 3_000], ["DE", "AE", "TH"], 2), ([1_800.0], ["DE", "TH"], 1)] {
+        for (shape, transfers) in [([1_200.0, 2_100, 3_000], ["AE"]), ([1_800.0], [])] {
             let (journey, layover) = AirborneFilterTests.layover("dxb-\(shape.count)", dubai: shape, window: false)
             let flights = journey.photos.map { photo -> AssetFacts in
                 let gate = photo.id.rawValue.contains("gate")
@@ -188,8 +189,9 @@ extension MapCountriesTests {
                 return fact
             }
             let summary = Self.summary(of: flights + bangkok)
-            #expect(summary.countries.map(\.code) == countries, "\(shape.count) photos at Dubai")
-            #expect(summary.numbers.cities == cities, "\(shape.count) photos at Dubai")
+            #expect(summary.countries.map(\.code) == ["TH"], "\(shape.count) photos at Dubai")
+            #expect(summary.numbers.cities == 1, "\(shape.count) photos at Dubai")
+            #expect(summary.transferCountries == transfers, "\(shape.count) photos at Dubai")
         }
         let berlin = MapFixture.at(52.3667, 13.5033), vienna = MapFixture.at(48.1103, 16.5697), athens = MapFixture.at(37.9364, 23.9445)
         let t = MapFixture.date("2024-05-10 10:00")
@@ -199,7 +201,8 @@ extension MapCountriesTests {
                              country: "AT", town: "Schwechat")
         }
         let summary = Self.summary(of: photos + destination("ath", ["2024-05-11", "2024-05-12"], at: MapFixture.at(37.9838, 23.7275), "GR", "Athen"))
-        #expect(summary.countries.map(\.code) == ["DE", "AT", "GR"])
-        #expect(summary.numbers.cities == 2)
+        #expect(summary.countries.map(\.code) == ["GR"])
+        #expect(summary.numbers.cities == 1)
+        #expect(summary.transferCountries == ["AT"])
     }
 }

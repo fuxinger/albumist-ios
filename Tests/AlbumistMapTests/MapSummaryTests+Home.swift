@@ -55,8 +55,8 @@ extension MapSummaryTests {
         #expect(empty.trips.isEmpty && empty.arcs.isEmpty && empty.pins.isEmpty && empty.years.isEmpty)
         #expect(empty.focus == nil)
         #expect(empty.numbers.trips == 0)
-        // The home country counts, as in the travel atlas.
-        #expect(empty.countries.map(\.code) == ["DE"])
+        // The home country never counts, nor does a photo that is no trip's (A159 point 4, P4-R2 and P4-R4).
+        #expect(empty.countries.isEmpty)
 
         // A small start: the globe comes closer, every destination still in view.
         let focus = try #require(Self.summary.focus)
@@ -123,7 +123,8 @@ extension MapSummaryTests {
         #expect(world.arcs.allSatisfy { $0.from == MapFixture.at(51.0, 10.4) })
         #expect(!world.arcs.isEmpty)
         let passport = MapShare.passport(summary)
-        #expect(passport.stamps.map(\.countryCode).sorted() == ["DE", "IS", "PT"])
+        // No stamp for the home country: it is on the passport's data page (A159 point 4, P4-R4).
+        #expect(passport.stamps.map(\.countryCode).sorted() == ["IS", "PT"])
         let year = try #require(MapShare.year(2024, of: summary))
         let postcards = summary.trips.compactMap { MapShare.postcard(for: $0.id, in: summary) }
         // Every trip but Straubing, under 50 km from home: its postcard would name a place near

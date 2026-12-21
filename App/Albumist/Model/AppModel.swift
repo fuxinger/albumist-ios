@@ -3,6 +3,7 @@ import Observation
 import UIKit
 import AlbumistCore
 import AlbumistEngine
+import AlbumistMap
 import AlbumistStore
 import AlbumistWorldMap
 #if canImport(UIKit)
@@ -292,7 +293,7 @@ final class AppModel {
     var snapshot: ProposalSnapshot?
     var decisions: [AlbumistID: ProposalDecision] = [:]
     var userTitles: [AlbumistID: String] = [:]
-    var facts: [AssetFacts] = [] { didSet { libraryInputsChanged(); atlasCache = nil; atlasYearsCache = nil; yearAtlasesCache = nil; yearAtlasesTask?.cancel(); yearAtlasesTask = nil; countryCache = [:]; datesCache = nil; previewRanksCache = nil; factsIndex = nil; homeCandidatesCache = nil; homeCandidatesTask = nil; factsVersion &+= 1; detectedHomePlaceCache = nil; detectedHomeNameTask?.cancel(); detectedHomeNameTask = nil; resetSearchIndex() } }
+    var facts: [AssetFacts] = [] { didSet { libraryInputsChanged(); countryCache = [:]; datesCache = nil; previewRanksCache = nil; factsIndex = nil; homeCandidatesCache = nil; homeCandidatesTask = nil; factsVersion &+= 1; detectedHomePlaceCache = nil; detectedHomeNameTask?.cancel(); detectedHomeNameTask = nil; resetSearchIndex() } }
     var states: [AssetID: AssetOrganizationState] = [:] { didSet { libraryInputsChanged() } }
     /// The photos the user ignored, and the state of each once it is no longer ignored, from
     /// the last count with the taps since laid over it (`IgnoreChange`): "Ignorieren" and
@@ -325,68 +326,55 @@ final class AppModel {
     @ObservationIgnored private var libraryInputs = 0
     @ObservationIgnored private var libraryBucketsMadeFor = -1
     @ObservationIgnored private var libraryBucketsTask: Task<Void, Never>?
+    /// The one count of trips, countries and towns (A159 point 4, rule P4-R1: one source for the
+    /// overview's teaser, the atlas, its years, the country pages, the map and a film's end). Made
+    /// off the main thread with every refresh (`DerivedLibrary.travelCount`) and assigned only when
+    /// it changed: it follows the stored trips, the suggestions and the home as well as the facts.
+    /// Observed: the atlas draws again with it.
+    private(set) var travelCount = TravelCount()
+    /// The stored trips `travelCount` was made from (`DerivedLibrary.trips`): the map draws them with it, so its trips
+    /// and countries come from one state (Fable B1-W1). Nil until the first refresh.
+    @ObservationIgnored private(set) var tripsOfCount: [Trip]?
     /// The atlas is shown on the overview, which redraws often during an analysis.
     @ObservationIgnored private var atlasCache: TravelAtlas?
     @ObservationIgnored private var atlasYearsCache: [Int]?
-    /// The atlas of each year, made when the atlas's year picker first asks (`travelAtlas(year:)`).
-    /// Observed: the atlas draws again when they are made.
-    private var yearAtlasesCache: [Int: TravelAtlas]?
-    @ObservationIgnored private var yearAtlasesTask: Task<Void, Never>?
+    /// The atlas of each year the year picker asked for, made from the count (`travelAtlas(year:)`).
+    @ObservationIgnored private var yearAtlasCache: [Int: TravelAtlas] = [:]
 
     /// Travel atlas of all years (the overview's teaser, the atlas). Made off the main thread with
-    /// the facts and handed over with them by `refreshDerived`, the only place the facts are
-    /// assigned (review P4-09); before the first refresh there are no facts at all. Kept through
-    /// memory warnings (a few KB).
+    /// the count and handed over with it by `refreshDerived` (review P4-09); before the first
+    /// refresh there is nothing counted. Kept through memory warnings (a few KB).
     func travelAtlas() -> TravelAtlas {
-        // Cache hits must still register the dependency, or views would never see new facts.
-        access(keyPath: \.facts)
+        // Cache hits must still register the dependency, or views would never see a new count.
+        access(keyPath: \.travelCount)
         return atlasCache ?? TravelAtlas()
     }
 
-    /// Travel atlas of one calendar year (the atlas's year picker). `nil` while the atlas of
-    /// every year is made off the main thread, in one pass (`DerivedLibrary.yearAtlases`): once
-    /// for each value of the facts, only when the year picker asks, never at a refresh (second
-    /// review of P4-09, SHOULD-1: 240 ms at 50,000 photos, 671 ms at 100,000, at every refresh
-    /// for a picker seldom used; before that review P4-09, each year chosen went over all photos
-    /// on the main thread). A year that is not there has no photos, so its atlas is empty, as
-    /// `TravelAtlas.compute` would make it. Kept through memory warnings (a few KB).
+    /// Travel atlas of one calendar year (the atlas's year picker, „Mein Reisejahr“): the counted
+    /// trips that began in that year (`TravelAtlas(count:year:)`), made from the count when the
+    /// picker asks and kept until the count changes. Only a filter of the counted trips, never a
+    /// pass over the photos (before A159 point 4, the atlas of every year was one pass over all
+    /// photos off the main thread: 240 ms at 50,000 photos, second review of P4-09, SHOULD-1). A
+    /// year without trips has an empty atlas. Never nil any more; kept through memory warnings.
     func travelAtlas(year: Int) -> TravelAtlas? {
-        access(keyPath: \.facts)
-        if let yearAtlasesCache { return yearAtlasesCache[year] ?? DerivedLibrary.emptyYearAtlas(year) }
-        makeYearAtlases()
-        return nil
+        access(keyPath: \.travelCount)
+        if let made = yearAtlasCache[year] { return made }
+        let made = TravelAtlas(count: travelCount, year: year)
+        yearAtlasCache[year] = made
+        return made
     }
 
     /// A screen asked for something made only on demand from the facts (the places of "Dein
-    /// Zuhause", the atlas of each year, the name of the detected home), and it is made or being
-    /// made: a refresh whose facts are unchanged keeps it, with no spinner and no lost VoiceOver
-    /// focus (delta review, N2, `refreshDerived`).
+    /// Zuhause", the name of the detected home), and it is made or being made: a refresh whose
+    /// facts are unchanged keeps it, with no spinner and no lost VoiceOver focus (delta review, N2,
+    /// `refreshDerived`).
     private var keepsOnDemand: Bool {
-        homeCandidatesCache != nil || homeCandidatesTask != nil || yearAtlasesCache != nil || yearAtlasesTask != nil
-            || detectedHomePlaceCache != nil || detectedHomeNameTask != nil
+        homeCandidatesCache != nil || homeCandidatesTask != nil || detectedHomePlaceCache != nil || detectedHomeNameTask != nil
     }
 
-    /// Starts making the atlas of each year for the facts as they are, unless that is under way
-    /// (`makeHomeCandidates`): observed `yearAtlasesCache` draws the atlas again when they are
-    /// there; facts that change meanwhile cancel the making (it stops early and gives nothing,
-    /// delta review N3) and drop any result (`factsVersion`).
-    private func makeYearAtlases() {
-        guard yearAtlasesTask == nil else { return }
-        let facts = facts, version = factsVersion, allYears = atlasCache
-        yearAtlasesTask = Task { [weak self] in
-            let making = Task.detached(priority: .userInitiated) {
-                DerivedLibrary.yearAtlases(of: facts, allYears: allYears ?? TravelAtlas.compute(facts: facts, year: nil))
-            }
-            let made = await withTaskCancellationHandler { await making.value } onCancel: { making.cancel() }
-            guard let made, !Task.isCancelled, let self, version == self.factsVersion else { return }
-            self.yearAtlasesTask = nil
-            self.yearAtlasesCache = made
-        }
-    }
-
-    /// The years the atlas offers, handed over with the facts like the atlas.
+    /// The years the atlas offers (years with counted trips), handed over with the count like the atlas.
     var atlasYears: [Int] {
-        access(keyPath: \.facts)
+        access(keyPath: \.travelCount)
         return atlasYearsCache ?? []
     }
 
@@ -553,12 +541,25 @@ final class AppModel {
         return true
     }
 
-    /// The photos of one atlas country (all years or one year), newest first.
+    /// The photos of one atlas country (all years, or those of the trips that began in one year), newest first. Its
+    /// trips and its first visit are those of the one count (A159 point 4), as the atlas shows them.
     func countryPhotos(_ code: String, year: Int? = nil) -> CountryPhotos {
         let key = "\(code)|\(year ?? 0)"
         access(keyPath: \.facts)
+        access(keyPath: \.travelCount)
         if let cached = countryCache[key] { return cached }
-        let photos = MainThreadWatch.shared.section("country photos") { CountryPhotos.collect(countryCode: code, facts: facts, year: year) }
+        // The atlas of a year holds the trips that began in it (A159 point 4): their photos in the country, of any year.
+        let upper = code.uppercased()
+        let yearCount = year.map { travelCount.only(year: $0) }
+        let yearTrips = yearCount.map { Set($0.trips.map(\.id)) }
+        var photos = MainThreadWatch.shared.section("country photos") {
+            CountryPhotos.collect(countryCode: code, facts: facts, trips: yearTrips)
+        }
+        let counted = travelCount.countries.first { $0.code == upper }
+        var inYear = counted
+        if let yearCount { inYear = yearCount.countries.first { $0.code == upper } }
+        photos.tripCount = inYear?.tripIDs.count ?? 0
+        photos.firstVisit = counted?.firstVisit.date ?? photos.firstVisit
         countryCache[key] = photos
         return photos
     }
@@ -2517,16 +2518,25 @@ final class AppModel {
                 if DerivedLibrary.sameFacts(derived.facts, facts) { return }
                 facts = derived.facts
                 // Made with the facts off the main thread (a new value of the facts empties
-                // them): the first draw of the overview, the atlas, the photo view and the search
-                // hits do not go over all photos on the main thread (review P4-09). Not what only
-                // one screen needs (the atlas of each year, the name of the detected home): made
-                // when it asks (second review of P4-09, SHOULD-1).
+                // them): the first draw of the overview, the photo view and the search hits do
+                // not go over all photos on the main thread (review P4-09). Not what only one
+                // screen needs (the name of the detected home): made when it asks (second review
+                // of P4-09, SHOULD-1).
                 previewRanksCache = derived.previewRanks
                 datesCache = derived.creationDates
-                atlasCache = derived.atlas
-                atlasYearsCache = derived.atlasYears
                 factsIndex = derived.factsByID
             }
+            // The one count (A159 point 4) follows the stored trips, the suggestions and the home
+            // as well as the facts, so it comes with every refresh; only a count that changed is
+            // assigned: the atlas is not drawn again for nothing, nor loses VoiceOver's focus.
+            if derived.travelCount != travelCount || atlasCache == nil {
+                travelCount = derived.travelCount
+                atlasCache = derived.atlas
+                atlasYearsCache = derived.atlasYears
+                yearAtlasCache = [:]
+                countryCache = [:]
+            }
+            tripsOfCount = derived.trips
             self.inventory = derived.inventory
             mergeSuggestions = derived.merges
             historyHasMore = refreshed.historyHasMore

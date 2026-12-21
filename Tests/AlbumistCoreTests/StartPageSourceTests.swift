@@ -124,7 +124,7 @@ struct StartPageSourceTests {
         #expect(card.contains("subtitle: Text(verbatim: words.line)"), "another line than the trip's")
         #expect(!card.contains("lock.fill"), "the lock drawn by the page")
         #expect(!card.contains("subtitleParts") && !card.contains("styledSubtitle"), "an album's status on the trip")
-        #expect(!card.contains("Button(") && !card.contains("CardActionButtonStyle"), "a button on the trip's card")
+        #expect(AppSource.calls(of: "Button(", in: card).isEmpty && !card.contains("CardActionButtonStyle"), "a button on the trip's card")
         let sections = AppSource.code(try Self.startSections(), keepStrings: true)
         #expect(sections.components(separatedBy: "travel.words(for: proposal, card: text)").count - 1 == 3)
         let page = AppSource.code(try AppSource.read("App/Albumist/Views/ProposalViews.swift"), keepStrings: true)
@@ -241,7 +241,7 @@ struct StartPageSourceTests {
         #expect(header.contains("Text(\"\\(title), alle anzeigen\")"))
         let shelf = AppSource.code(try #require(AppSource.body(of: "private func shelf(", in: file)), keepStrings: true)
         #expect(shelf.contains(#"StartSectionHeader(title: shelf.finding ? Text("Schon gefunden") : Text("Deine Reisen"), showsAll: shelf.showsAll,"#))
-        #expect(shelf.contains(#"allIdentifier: "startPage.all.trips""#), "\(shelf)")
+        #expect(shelf.contains(#"identifier: "startPage.all.trips""#), "\(shelf)")
     }
 }
 

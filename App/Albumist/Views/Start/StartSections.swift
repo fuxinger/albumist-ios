@@ -273,7 +273,7 @@ extension StartSections {
         let offline = !model.settings.privacy.allowOnlineGeocoding
         return VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             StartSectionHeader(title: shelf.finding ? Text("Schon gefunden") : Text("Deine Reisen"), showsAll: shelf.showsAll,
-                               allIdentifier: "startPage.all.trips") {
+                               identifier: "startPage.all.trips") {
                 Navigator.push(.areaProposals(.trips), on: navigator)
             }
             .padding(.horizontal, Theme.Spacing.l)

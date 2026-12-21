@@ -24,8 +24,8 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Filme: Unter der großen Reise steht, wie viele Reisen du noch kostenlos als Film abspielen kannst. Ein Film zählt erst nach etwa 10 Sekunden; schließt du ihn vorher, zählt er nicht. Eine Reise, die du einmal abgespielt hast, spielt immer wieder, Beispielreisen zählen nie. Stimmt die Zahl danach?
 - Nach drei Reisen zeigt „Film abspielen“ ein Schloss, ein Tipp öffnet das Kauf-Blatt. Kaufen kostet in TestFlight nichts, geht aber erst, wenn Apple den Kauf freigibt; bis dahin sagt der Knopf „Gerade nicht verfügbar – nochmal versuchen“.
 - Einstellungen › Vollversion: Stimmen die Zahlen der freien Filme und Alben? Was sagt „Kauf wiederherstellen“?
-- Startseite „Reisen“ (der erste Tab): Oben deine große Reise mit einem Knopf, darunter „Deine Reisen“ und „Deine Welt“, am Ende „Alben in Fotos“ mit deinen ersten Alben und „Weitere Alben“. Findest du dich auf Anhieb zurecht?
-- Seite einer Reise: „Film abspielen“ und daneben ihr Album; ist das Album angelegt, heißt der Knopf „Album ansehen“. Stimmen Zeit, Tage, Orte und Fotos in der einen Zeile?
+- Startseite „Reisen“: Oben deine große Reise, darunter „Deine Reisen“, „Deine Welt“ und „Alben in Fotos“. Findest du dich sofort zurecht?
+- Seite einer Reise: Stimmen Zeit, Tage, Orte und Fotos in der Zeile unter dem Namen?
 - Große Reise: „Film abspielen“ zeigt den Film „Durch deine Augen“. Zuerst lädt sie dich einmal zum Film deiner Reise mit den meisten Lieblingsfotos ein. Nach dem ersten Film oder beim dritten Öffnen der App, seit du sie zum ersten Mal gesehen hast, ist die Einladung weg, dann steht dort deine neueste Reise. Stimmt das bei dir?
 - Erste Analyse: Das Mosaik und „Schon gefunden“ zeigen die Reisen, die schon gefunden sind. Springt etwas unter deinem Finger, während neue dazukommen?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?

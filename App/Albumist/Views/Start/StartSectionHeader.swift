@@ -10,7 +10,7 @@ struct StartSectionHeader: View {
     /// "Alle anzeigen" opens every trip (`StartPage.Shelf.showsAll`).
     var showsAll = false
     /// The identifier of "Alle anzeigen" (UI tests); on the button only, not on the title too.
-    var allIdentifier = ""
+    var identifier = ""
     var onAll: () -> Void = {}
 
     var body: some View {
@@ -38,7 +38,7 @@ struct StartSectionHeader: View {
                 // it shows too (as the cards' buttons, `actionInputLabels`).
                 .accessibilityLabel(spokenAll)
                 .accessibilityInputLabels([Text("Alle anzeigen"), spokenAll])
-                .accessibilityIdentifier(allIdentifier)
+                .accessibilityIdentifier(identifier)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -113,7 +113,7 @@ struct CountAndAnalysisLineTests {
         #expect(rows.contains("let analysis = withAnalysis && analysisShows"), "\(rows)")
         #expect(rows.contains("if belowCount { RingCardSeparator() }"), "\(rows)")
         #expect(rows.contains("if analysis || belowCount { RingCardSeparator() }"), "\(rows)")
-        #expect(code.contains("analysisRows(empty: nil, withAnalysis: !analysisOnTop, belowCount: true)"), "the ring card's rows")
+        #expect(code.contains("analysisRows(empty: nil, withAnalysis: !analysisOnTop, belowCount: statusShows)"), "the ring card's rows")
         #expect(!code.contains("if !analysisOnTop { RingCardSeparator() }"), "a separator above an analysis with nothing to say")
         let row = AppSource.code(try #require(AppSource.body(of: "private func doneRow", in: overview)))
         #expect(row.contains("line.isDone ?"), "\(row)")

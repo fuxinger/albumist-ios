@@ -12,7 +12,7 @@ extension FrameUITests {
         }
         let cards = UITestScreens.Cards.cards(app, action: "create")
         _ = cards.firstMatch.waitUntilExists(timeout: 10)
-        let preview = app.navigationBars["Vorschau"]
+        let preview = app.buttons["plan.apply"]
         for attempt in 0..<2 {
             let body = cards.element(boundBy: attempt).buttons["photoCard.body"]
             guard body.exists else { break }

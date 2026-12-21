@@ -25,10 +25,19 @@ public struct MapInput: Sendable {
     public var now: Date
     /// The analysis is still running: numbers say "bisher" and never go down (`holdingHighs`).
     public var analysisRunning: Bool
+    /// The trips the app suggests as trips (`countedTrips(shown:dismissed:)`): only they are on the map and count
+    /// (`TravelCount`, A159 point 4). Nil: every stored trip.
+    public var countedTrips: Set<AlbumistID>?
+    /// Countries the user counted with a tap although a trip only changed planes there (`TravelCountInput`).
+    public var countedTransfers: Set<String>
+    /// The one count the app already made of these inputs (`AppModel.travelCount`, A159 point 4): the map shows the
+    /// same trips, countries and towns as the atlas. Nil: the map counts its input itself (`TravelCount.make`).
+    public var count: TravelCount?
 
     public init(facts: [AssetFacts], trips: [Trip], tripTitles: [AlbumistID: String] = [:], homeSettings: HomeSettings = HomeSettings(),
                 detectedHome: DetectedHome? = nil, altitudes: [AssetID: Double] = [:], calendar: Calendar = .albumistDefault, now: Date = Date(),
-                analysisRunning: Bool = false) {
+                analysisRunning: Bool = false, countedTrips: Set<AlbumistID>? = nil, countedTransfers: Set<String> = [],
+                count: TravelCount? = nil) {
         self.facts = facts
         self.trips = trips
         self.tripTitles = tripTitles
@@ -38,6 +47,23 @@ public struct MapInput: Sendable {
         self.calendar = calendar
         self.now = now
         self.analysisRunning = analysisRunning
+        self.countedTrips = countedTrips
+        self.countedTransfers = countedTransfers
+        self.count = count
+    }
+
+    /// The trips that count (rule P4-R2 of A159 point 4, with the reading of T1-F1 for Fuchs' card of 17.12.2026): every
+    /// trip the app suggests as a trip, shown or dismissed („Nicht jetzt“, or its album deleted in Photos), whatever the
+    /// user decided about its album. A trip suggestion has its trip's id. Not: routine visits (in their destination's
+    /// album), day trips while they are off, stays at a place the user is often at („Keine Reise, hier bin ich öfter“).
+    public static func countedTrips(shown: [AlbumProposal], dismissed: [AlbumProposal] = []) -> Set<AlbumistID> {
+        Set((shown + dismissed).lazy.filter { $0.kind == .trip }.map(\.id))
+    }
+
+    /// The input of the one count (`TravelCount`) for this map.
+    public var countInput: TravelCountInput {
+        TravelCountInput(facts: facts, trips: trips, countedTrips: countedTrips, homeSettings: homeSettings, detectedHome: detectedHome,
+                         countedTransfers: countedTransfers, altitudes: altitudes, deviceTimeZone: calendar.timeZone, now: now)
     }
 
     /// The trips' names on the map are their albums' names ("Kyoto, Oktober 2024"; A43, Fuchs
@@ -70,6 +96,17 @@ extension MapSummary {
     ///
     /// Each step is about linear in the photos, so 50,000 photos take a fraction of a second
     /// (`MapSummaryLoadTests`).
+    /// The visited countries of the count (never the home country, a pure change of planes or a photo from the plane;
+    /// P4-R3 to R6), each with those of its trips the map shows (`shown`).
+    static func countries(of count: TravelCount, shown: Set<AlbumistID>) -> [MapCountry] {
+        count.countries.map { country in
+            MapCountry(code: country.code, firstVisit: country.firstVisit.date, firstVisitYear: country.firstVisit.year,
+                       photoCount: country.photoCount, tripIDs: country.tripIDs.filter(shown.contains),
+                       isState: WorldStates.isState(country.code), continent: Continent.forCountryCode(country.code),
+                       region: WorldRegion.of(countryCode: country.code))
+        }
+    }
+
     public static func build(_ input: MapInput, previous: MapSummary? = nil) -> MapSummary {
         let zone = input.calendar.timeZone
         // A photo listed twice counts once, everywhere: one photo three times would make a place.
@@ -94,33 +131,29 @@ extension MapSummary {
             membersByTrip[trip, default: []].append(member)
         }
         let homes = MapHome.homes(for: input.trips, facts: facts, settings: input.homeSettings, detected: input.detectedHome)
+        // The one count (A159 point 4): the map shows its trips, countries and towns, as the atlas and the tile on „Reisen“.
+        let count = input.count ?? TravelCount.make(input.countInput, facts: facts, flights: flights)
+        let counted = Dictionary(count.trips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         var trips: [MapTrip] = []
-        trips.reserveCapacity(input.trips.count)
+        trips.reserveCapacity(counted.count)
         var seen = Set<AlbumistID>()
         for trip in input.trips.sorted(by: { ($0.start, $0.id.rawValue, $0.end) < ($1.start, $1.id.rawValue, $1.end) }) {
-            // A trip stored twice is shown once; one whose photos are all gone (deleted since the
-            // analysis) or none of whose photos is drawn (`isDrawn`) has nowhere to be shown.
-            guard seen.insert(trip.id).inserted, let members = membersByTrip[trip.id],
+            // A trip stored twice is shown once; one that does not count (`MapInput.countedTrips`), one whose photos are
+            // all gone (deleted since the analysis) or none of whose photos is drawn (`isDrawn`, as the count asks) has
+            // nowhere to be shown.
+            guard seen.insert(trip.id).inserted, let countedTrip = counted[trip.id], let members = membersByTrip[trip.id],
                   members.contains(where: { isDrawn($0, airborne: airborne, maybeInFlight: maybeInFlight) }) else { continue }
             let geometry = TripGeometry.build(trip: trip, facts: members, airborne: airborne, maybeInFlight: maybeInFlight,
                                               altitudes: input.altitudes, timeZone: zone)
             let home = homes[trip.id]
             let title = input.tripTitles[trip.id] ?? geometry.destinationName ?? geometry.mainCountryKey ?? ""
-            trips.append(MapTrip(geometry: geometry, title: title, stats: TripStats.compute(geometry, home: home), home: home))
+            trips.append(MapTrip(geometry: geometry, title: title, stats: TripStats.compute(geometry, home: home), home: home,
+                                 countries: countedTrip.countries.keys.sorted()))
         }
 
-        let tripStarts = Dictionary(trips.map { ($0.id, $0.geometry.start) }, uniquingKeysWith: { first, _ in first })
-        // A country lists only the trips the map shows: a photo of a trip that is not stored (or
-        // has nothing to draw) still counts for the country, but "Neues Land" and the country's
-        // pin never point to a trip that is not there.
-        let countries = MapCountries.compute(facts: facts, airborne: airborne, maybeInFlight: maybeInFlight, tripStarts: tripStarts,
-                                             timeZone: zone).map { country in
-            var country = country
-            country.tripIDs = country.tripIDs.filter { tripStarts[$0] != nil }
-            return country
-        }
-        let cities = MapCountries.cityCount(facts: facts, airborne: airborne, maybeInFlight: maybeInFlight)
+        let countries = Self.countries(of: count, shown: Set(trips.map(\.id)))
+        let cities = count.towns.count
         var numbers = WorldNumbers.compute(trips: trips, countries: countries, cities: cities, timeZone: zone, now: input.now,
                                            analysisRunning: input.analysisRunning)
         if input.analysisRunning { numbers = numbers.holdingHighs(over: previous?.numbers, trips: trips, countries: countries) }
@@ -134,7 +167,8 @@ extension MapSummary {
             pins: MapPins.build(trips: trips, countries: countries),
             numbers: numbers,
             years: MapYears.compute(trips: trips, countries: countries, through: numbers.year),
-            focus: MapPins.focus(on: trips.map(\.geometry.destination))
+            focus: MapPins.focus(on: trips.map(\.geometry.destination)),
+            transferCountries: count.transferCountries
         )
     }
 
@@ -153,11 +187,16 @@ extension MapSummary {
     /// home the user chose, else the detected one; none for "Kein Zuhause" or one the library
     /// could not have. Only ever in memory.
     static func exactHomeToday(_ input: MapInput) -> GeoCoordinate? {
+        exactHome(settings: input.homeSettings, detected: input.detectedHome, now: input.now)
+    }
+
+    /// Today's home exactly (`exactHomeToday`), from the home settings, the detected home and the moment that is today.
+    static func exactHome(settings: HomeSettings, detected: DetectedHome?, now: Date) -> GeoCoordinate? {
         let center: GeoCoordinate?
-        switch input.homeSettings.home(at: input.now) {
+        switch settings.home(at: now) {
         case .none: center = nil
         case .chosen(let place): center = place.center
-        case .detected: center = input.detectedHome?.center
+        case .detected: center = detected?.center
         }
         return center.flatMap { $0.isPlausible ? $0 : nil }
     }

@@ -36,7 +36,8 @@ extension AirborneFilterTests {
         let summary = MapSummary.build(MapInput(facts: all, trips: [MapFixture.trip(trip, facts)],
                                                 detectedHome: DetectedHome(center: Places.regensburg, since: nil, photoDays: 30),
                                                 calendar: MapFixture.calendar, now: MapFixture.date("2024-11-01")))
-        #expect(summary.countries.map(\.code).sorted() == ["DE", "JP"])
+        // Germany, the gate's country, is the home country (A159 point 4, P4-R4).
+        #expect(summary.countries.map(\.code).sorted() == ["JP"])
         #expect(!summary.trips.contains { $0.geometry.places.contains { $0.name == "Wolke" } })
         let north = try #require(summary.numbers.record(.northernmost))
         #expect(north.coordinate.latitude < 40)
@@ -108,7 +109,8 @@ extension AirborneFilterTests {
             let summary = MapSummary.build(input)
             #expect(!summary.countries.map(\.code).contains("FR"), "\(name): countries \(summary.countries.map(\.code))")
             #expect(!summary.trips.contains { $0.geometry.places.contains { $0.name == "Wolken" } }, "\(name): a place in the clouds")
-            #expect(summary.numbers.cities == 2, "\(name): \(summary.numbers.cities) towns")
+            // Lissabon; the gate's town has one photo, and a town needs three on the trip (A159 point 4, T1-F3 b).
+            #expect(summary.numbers.cities == 1, "\(name): \(summary.numbers.cities) towns")
         }
     }
 
@@ -258,7 +260,8 @@ extension AirborneFilterTests {
         }
         let summary = MapSummary.build(approach)
         #expect(!summary.countries.map(\.code).contains("FR"), "countries \(summary.countries.map(\.code))")
-        #expect(summary.numbers.cities == 2, "\(summary.numbers.cities) towns")
+        // Genf; the gate's town has one photo, and a town needs three on the trip (A159 point 4, T1-F3 b).
+        #expect(summary.numbers.cities == 1, "\(summary.numbers.cities) towns")
     }
 
     /// A ride of `summitsCableCarsAndMountainRailwaysKeepTheirPhotos`: where it starts, which way

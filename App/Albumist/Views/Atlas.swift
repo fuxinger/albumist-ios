@@ -216,8 +216,8 @@ struct AtlasView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// `nil` while the atlas of each year is made, the first time a year is chosen after the
-    /// facts changed (`AppModel.travelAtlas(year:)`, a fraction of a second).
+    /// The atlas of all years or of the year chosen, both from the one count (A159 point 4,
+    /// `AppModel.travelAtlas(year:)`: a filter of the counted trips, made at once).
     private var atlas: TravelAtlas? {
         guard let year else { return model.travelAtlas() }
         return model.travelAtlas(year: year)

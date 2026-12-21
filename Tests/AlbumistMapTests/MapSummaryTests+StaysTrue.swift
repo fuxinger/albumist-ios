@@ -66,7 +66,8 @@ extension MapSummaryTests {
 
     /// A visit to today's home before moving in (a viewing of the flat in 2023, a trip then)
     /// puts nothing on the map nearer to it than the house's rounding: no pin and no place on
-    /// today's exact home. Its photos still count for the country.
+    /// today's exact home. Its photos count as taken at home, and Germany is the home country: no visited country
+    /// (A159 point 4, P4-R4).
     @Test func aVisitToTodaysHomeBeforeMovingInPutsNothingOnIt() throws {
         var world = World(homeUntil2024: World.hamburg)
         let viewing = AlbumistID("viewing")
@@ -79,7 +80,7 @@ extension MapSummaryTests {
         let points = summary.pins.map(\.coordinate) + summary.trips.flatMap { $0.geometry.places.map(\.coordinate) }
         #expect(!points.isEmpty)
         for point in points { #expect(GeoMath.distance(point, World.home) > MapHome.maximumRoundingMeters, "\(point)") }
-        #expect(summary.countries.contains { $0.code == "DE" })
+        #expect(!summary.countries.contains { $0.code == "DE" })
     }
 
     /// A trip a month after a move starts at the new home: the photos at home of the weeks before

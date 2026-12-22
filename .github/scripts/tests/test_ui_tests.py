@@ -2233,10 +2233,10 @@ class SleepRuleTests(unittest.TestCase):
     # Calls of sleep()/usleep() per file (code only). The count may only go down; lower it here
     # when a sleep becomes a condition wait.
     CEILING = {
-        "AccessibilityUITests.swift": 5,
-        "DeviceConditionUITests.swift": 12,
+        "AccessibilityUITests.swift": 4,
+        "DeviceConditionUITests.swift": 11,
         "SearchUITests.swift": 1,
-        "AlbumistFlowUITests.swift": 42,
+        "AlbumistFlowUITests.swift": 39,
         "AlbumistLockedUITests.swift": 1,
         "UITestOnboarding.swift": 1,
         # The pause of the one poll (holds, which until, screenAtRest and never use, and the quick
@@ -2256,8 +2256,9 @@ class SleepRuleTests(unittest.TestCase):
     # 45567033486 showed an empty page above the button).
     # WorldMapUITests 1 since 2.12. (A100 1c, second review of 1a-1c, K4): five screenshots of the map, which keeps
     # its animations, a second after their wait began, as XCTest's own wait gave them before 1c.
-    AT_LEAST = {"AccessibilityUITests.swift": 1, "DeviceConditionUITests.swift": 1,
-                "AlbumistFlowUITests.swift": 15, "WorldMapUITests.swift": 1}
+    # Without the old travel atlas (E30-109) one less in the flow and none in the accessibility walk: the passport's steps wait for
+    # its elements.
+    AT_LEAST = {"DeviceConditionUITests.swift": 1, "AlbumistFlowUITests.swift": 14, "WorldMapUITests.swift": 1}
     # Long sleeps (3 s or more, or a computed length) without a "// pacing:" note, per file:
     # the ones still standing in for a state. None left since the condition waits of
     # UITestWait.swift; a new one fails test_a_long_sleep_is_pacing_and_says_so.

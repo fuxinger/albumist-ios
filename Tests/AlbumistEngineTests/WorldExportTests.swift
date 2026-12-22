@@ -182,7 +182,7 @@ struct WorldExportTests {
         var kept = RuleReport()
         if rules {
             try await noteSuggestions(analysis, ruleLibrary(assets), night: false, in: &kept)
-            noteDetection(ruleLibrary(assets), seed: seed, in: &kept)
+            try noteDetection(ruleLibrary(assets), seed: seed, in: &kept)
         }
         if night {
             let refined = try await pipeline.run(mode: .refinement, scope: scope)

@@ -49,6 +49,7 @@ extension WorldExportTests {
             ("F12", LibraryRuleTests.namesAndDatesFit),
         ]
         for (name, check) in checks { report.note(night ? name + "n" : name, check(result)) }
+        report.note(night ? "A157n" : "A157", try await SelfCheckProbe.faults(analysis.pipeline, settings: LibraryRuleTests.Analysis.settings))
     }
 
     /// F5 comes last, so that its second analysis changes nothing the others look at, and only once every place is known:
@@ -59,11 +60,11 @@ extension WorldExportTests {
         report.note("F5", try await LibraryRuleTests.secondRunInFull(result))
     }
 
-    static func noteDetection(_ library: LibraryRuleTests.Library, seed: Int, in report: inout RuleReport) {
-        report.note("F2", LibraryRuleTests.hoursLater(library, seed: seed))
-        report.note("F13a", LibraryRuleTests.turnedWorld(library, seed: seed))
-        report.note("F13c", LibraryRuleTests.anyOrder(library, seed: seed))
-        report.note("F13d", LibraryRuleTests.everyPhotoTwice(library))
+    static func noteDetection(_ library: LibraryRuleTests.Library, seed: Int, in report: inout RuleReport) throws {
+        report.note("F2", try LibraryRuleTests.hoursLater(library, seed: seed))
+        report.note("F13a", try LibraryRuleTests.turnedWorld(library, seed: seed))
+        report.note("F13c", try LibraryRuleTests.anyOrder(library, seed: seed))
+        report.note("F13d", try LibraryRuleTests.everyPhotoTwice(library))
     }
 
     // MARK: Tests
@@ -73,7 +74,7 @@ extension WorldExportTests {
         let library = try Self.library(named: true)
         let observed = try await Self.observe(library, home: nil, night: true, rules: true)
         let report = try #require(observed.rules)
-        #expect(report.checked == ["F1", "F7", "F12", "F2", "F13a", "F13c", "F13d", "F1n", "F7n", "F12n", "F5"])
+        #expect(report.checked == ["F1", "F7", "F12", "A157", "F2", "F13a", "F13c", "F13d", "F1n", "F7n", "F12n", "A157n", "F5"])
         #expect(report.broken.isEmpty, "\(report.broken)")
         let row = Row(case: "c", fixture: "f", fixtureSha256: String(repeating: "b", count: 64), confirmedHome: nil)
         let object = try JSONSerialization.jsonObject(with: try observed.json(row: row, commit: String(repeating: "a", count: 40)))

@@ -89,7 +89,7 @@ struct LibraryKindTests {
     /// The first rule the library breaks, or nil; `only`: just this rule (a library made smaller must break the same one).
     static func broken(_ library: Library, in scene: Scene, only rule: String? = nil) async throws -> Violation? {
         if rule == nil || ["F2", "F13a", "F13b", "F13c"].contains(rule) {
-            if let found = brokenByTheDetection(library, in: scene, only: rule) { return found }
+            if let found = try brokenByTheDetection(library, in: scene, only: rule) { return found }
             if rule != nil { return nil }
         }
         let analysis = try analysis(library)
@@ -99,6 +99,9 @@ struct LibraryKindTests {
             return Violation(rule: "F0", text: "the analysis did not finish")
         }
         if let found = brokenRules(first, count: try await visited(analysis), in: scene, night: false, only: rule) { return found }
+        if rule == nil || rule == "A157", let text = try await SelfCheckProbe.faults(analysis.pipeline, settings: Analysis.settings) {
+            return Violation(rule: "A157", text: text)
+        }
         if rule == nil || rule == "F5", let text = try await LibraryRuleTests.secondRunInFull(first) {
             return Violation(rule: "F5", text: text)
         }
@@ -107,6 +110,9 @@ struct LibraryKindTests {
         guard try await analysis.pipeline.run(mode: .refinement).isComplete,
               let refined = try await Result.left(by: analysis, in: library, unsettled: scene.unsettled) else {
             return Violation(rule: "F0n", text: "the night's refinement did not finish")
+        }
+        if rule == nil || rule == "A157n", let text = try await SelfCheckProbe.faults(analysis.pipeline, settings: Analysis.settings) {
+            return Violation(rule: "A157n", text: text)
         }
         return brokenRules(refined, count: try await visited(analysis), in: scene, night: true, only: rule)
     }
@@ -117,20 +123,20 @@ struct LibraryKindTests {
                                                    scope: .all, ownAlbums: []).travelCount
     }
 
-    static func brokenByTheDetection(_ library: Library, in scene: Scene, only rule: String?) -> Violation? {
+    static func brokenByTheDetection(_ library: Library, in scene: Scene, only rule: String?) throws -> Violation? {
         let seed = scene.seed
         // The airports do not turn with the world.
         var away = library
         let fixed = scene.airportDays.reduce(into: Set(scene.atTheAirport.map(\.id))) { $0.formUnion($1.there.union($1.way)) }
         away.assets.removeAll { fixed.contains($0.id) }
-        let checks: [(String, () -> String?)] = [
-            ("F2", { LibraryRuleTests.hoursLater(library, seed: seed, unsettled: scene.unsettled) }),
-            ("F13a", { LibraryRuleTests.turnedWorld(away, seed: seed, unsettled: scene.unsettled) }),
-            ("F13b", { LibraryRuleTests.otherLibrary(library, seed: seed, unsettled: scene.unsettled, home: scene.homePlace) }),
-            ("F13c", { LibraryRuleTests.anyOrder(library, seed: seed) }),
+        let checks: [(String, () throws -> String?)] = [
+            ("F2", { try LibraryRuleTests.hoursLater(library, seed: seed, unsettled: scene.unsettled) }),
+            ("F13a", { try LibraryRuleTests.turnedWorld(away, seed: seed, unsettled: scene.unsettled) }),
+            ("F13b", { try LibraryRuleTests.otherLibrary(library, seed: seed, unsettled: scene.unsettled, home: scene.homePlace) }),
+            ("F13c", { try LibraryRuleTests.anyOrder(library, seed: seed) }),
         ]
         for (name, check) in checks where rule == nil || rule == name {
-            if let text = check() { return Violation(rule: name, text: text) }
+            if let text = try check() { return Violation(rule: name, text: text) }
         }
         return nil
     }

@@ -6,6 +6,11 @@ import AlbumistTestSupport
 /// A148: rules for the trip detection alone (F2 and F13 of the Fable round), each on a variant with known trips.
 /// One detection takes about 16 ms (Fable round 1, „Kosten“), so every seed checks a few.
 extension LibraryRuleTests {
+    /// The rules on a changed copy of the library are those of the self-check on the iPhone (A157, `SelfCheckDetection`).
+    static func detection(_ library: Library) -> SelfCheckDetection {
+        SelfCheckDetection(assets: library.assets, calendar: Fixture.calendar)
+    }
+
     /// The trips of the detection as sets of their photos with a place; names, ids and kinds do not count.
     static func trips(_ assets: [AssetSnapshot]) -> Set<Set<AssetID>> {
         Set(TripDetector(calendar: Fixture.calendar).analyse(in: assets).trips.map { Set($0.geotaggedAssetIDs) })
@@ -13,8 +18,12 @@ extension LibraryRuleTests {
 
     /// What differs between two detections, in numbers of photos.
     static func compare(_ before: Set<Set<AssetID>>, _ after: Set<Set<AssetID>>) -> String {
-        let gone = before.subtracting(after).map(\.count).sorted(), new = after.subtracting(before).map(\.count).sorted()
-        return "\(before.count) trips before, \(after.count) after; with \(gone) photos only before, with \(new) only after"
+        compare(.init(gone: before.subtracting(after), new: after.subtracting(before), before: before.count, after: after.count))
+    }
+
+    static func compare(_ difference: SelfCheckDetection.Difference) -> String {
+        "\(difference.before) trips before, \(difference.after) after; with \(difference.gone.map(\.count).sorted()) photos only before, "
+            + "with \(difference.new.map(\.count).sorted()) only after"
     }
 
     // MARK: F2 midnight moves
@@ -22,52 +31,18 @@ extension LibraryRuleTests {
     /// The same photos some hours later give the same trips (F2): where midnight falls must not decide whether there is a
     /// trip. Always one hour (Central Europe against UTC) and one of 2, 5, 7, 11, 17 or 23 hours for the seed. Whole days
     /// (R-M4) never move midnight. Fable found seed 188395 so (Z231, fixed with Z255): one hour later two trips were gone.
-    /// Only Fuchs' day count may change them, on a pair at its limit (`dayBoundary`); the stays in a second home (`unsettled`)
-    /// may be trips on one clock and none on the other, on their own or with the trip before or after them.
-    static func hoursLater(_ library: Library, seed: Int, unsettled: Set<AssetID> = []) -> String? {
+    /// Only Fuchs' day count may change them, on a pair at its limit (`SelfCheckDetection.dayLimit`), and only on the planned
+    /// trips; the stays in a second home (`unsettled`) may be trips on one clock and none on the other, on their own or with
+    /// the trip before or after them.
+    static func hoursLater(_ library: Library, seed: Int, unsettled: Set<AssetID> = []) throws -> String? {
         var random = LibraryPropertyTests.random(seed, 0xA148_F002)
-        let settled = { (trips: Set<Set<AssetID>>) in Set(trips.map { $0.subtracting(unsettled) }.filter { !$0.isEmpty }) }
-        let before = settled(trips(library.assets))
-        for hours in [1, [2, 5, 7, 11, 17, 23].randomElement(using: &random) ?? 2] {
-            let shift = TimeInterval(hours) * 3_600
-            let later = settled(trips(library.assets.map { asset in
-                var asset = asset
-                asset.creationDate = asset.creationDate?.addingTimeInterval(shift)
-                return asset
-            }))
-            guard later != before else { continue }
-            let boundary = dayBoundary(library, shift: shift, unsettled: unsettled)
-            if before.symmetricDifference(later).allSatisfy({ !$0.isDisjoint(with: boundary) }) { continue }
-            return "\(hours) hours later: " + compare(before, later)
+        let detection = detection(library), before = try detection.baseline()
+        for hours in [1, SelfCheckDetection.hours.randomElement(using: &random) ?? 2] {
+            let difference = try detection.difference(after: .hoursLater(hours), from: before, ignoring: unsettled,
+                                                      onTrips: Set(library.trips.flatMap(\.photos)).union(unsettled))
+            if !difference.isEmpty { return "\(hours) hours later: " + compare(difference) }
         }
         return nil
-    }
-
-    /// The photos of the pairs that Fuchs' day count splits on one clock and keeps together on the other: two photos one
-    /// after the other on the planned trips (or `unsettled`: a second home far away), both more than `farAwayMeters` from
-    /// the home the detection finds and at least `farApartMeters` apart, with three whole days without a photo between them
-    /// before the shift and four after it, or the other way round (`TripDetector.photoFreeDays`): two places far away and
-    /// far apart stay one trip „solange höchstens drei Tage ohne Foto dazwischen liegen“ (E30-69 (2), Z290). The rule
-    /// counts days, so moving midnight may move such a pair across its limit; a changed trip without one is still F2.
-    /// Without a home every place is far away, as for the detection. `move`: the photos somewhere else instead
-    /// (`turnedWorld`), where the sun gives other days.
-    static func dayBoundary(_ library: Library, shift: TimeInterval = 0, unsettled: Set<AssetID> = [],
-                            move: (GeoCoordinate) -> GeoCoordinate = { $0 }) -> Set<AssetID> {
-        let configuration = TripDetector.Configuration(), onTrips = Set(library.trips.flatMap(\.photos)).union(unsettled)
-        let home = TripDetector(calendar: Fixture.calendar).detectedHome(in: library.assets)?.center
-        let farAway = { (place: GeoCoordinate) in home.map { GeoMath.distance(place, $0) > configuration.farAwayMeters } ?? true }
-        let located = library.assets.filter { $0.creationDate != nil && $0.location != nil }
-            .sorted { ($0.creationDate ?? .distantPast) < ($1.creationDate ?? .distantPast) }
-        var boundary = Set<AssetID>()
-        for (a, b) in zip(located, located.dropFirst()) {
-            guard let aDate = a.creationDate, let bDate = b.creationDate, let aPlace = a.location, let bPlace = b.location,
-                  onTrips.contains(a.id), onTrips.contains(b.id), farAway(aPlace), farAway(bPlace),
-                  GeoMath.distance(aPlace, bPlace) >= configuration.farApartMeters else { continue }
-            let days = TripDetector.photoFreeDays(from: aDate, at: aPlace, to: bDate, at: bPlace)
-            let moved = TripDetector.photoFreeDays(from: aDate + shift, at: move(aPlace), to: bDate + shift, at: move(bPlace))
-            if (days <= 3) != (moved <= 3) { boundary.formUnion([a.id, b.id]) }
-        }
-        return boundary
     }
 
     /// A photo of `onlyTheDayLimitMayMoveATrip`: when (UTC), where, and whether it is on the planned trip.
@@ -77,71 +52,53 @@ extension LibraryRuleTests {
         var onTrip = true
     }
 
-    /// `dayBoundary` lets only the limit of the day count pass, home in Munich: Florence and Rome (230 km) with three days
+    /// `SelfCheckDetection.dayLimit` lets only the limit of the day count pass, home in Munich: Florence and Rome (230 km) with three days
     /// without a photo between them, four an hour later; not two hours later (three on both clocks), not Rome and L'Aquila
     /// (90 km), not Innsbruck (100 km from home) and Rome, not with a photo between them, not with one off the trip.
-    @Test func onlyTheDayLimitMayMoveATrip() {
-        func boundary(_ shots: [DayShot], hours: Double) -> Int {
+    @Test func onlyTheDayLimitMayMoveATrip() throws {
+        func boundary(_ shots: [DayShot], hours: Int) throws -> Int {
             var builder = LibraryBuilder()
             builder.daily(from: "2025-02-01", to: "2025-04-25", at: Fixture.Places.munichHome)
             let ids = shots.map { builder.photo(at: Fixture.date($0.at), $0.place, jitterMeters: 0) }
-            let trip = RandomLibraryTests.PlannedTrip(start: Fixture.date(shots[0].at), days: 5, destination: shots[0].place,
-                                                      photos: zip(ids, shots).filter(\.1.onTrip).map(\.0))
-            return Self.dayBoundary(Library(assets: builder.assets, trips: [trip], albums: [], description: "the day limit"),
-                                    shift: hours * 3_600).count
+            let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
+            return detection.dayLimit(movedBy: .hoursLater(hours), detectedHome: try detection.baseline().detectedHome,
+                                      onTrips: [Set(zip(ids, shots).filter(\.1.onTrip).map(\.0))]).count
         }
         let florence = DayShot(at: "2025-05-01 21:30", place: Fixture.Places.florence)
         let rome = DayShot(at: "2025-05-05 22:30", place: Fixture.Places.rome)
         let laquila = GeoCoordinate(latitude: 42.350, longitude: 13.400), innsbruck = GeoCoordinate(latitude: 47.269, longitude: 11.404)
-        #expect(boundary([florence, rome], hours: 1) == 2)
-        #expect(boundary([florence, rome], hours: 2) == 0)
-        #expect(boundary([DayShot(at: florence.at, place: Fixture.Places.rome), DayShot(at: rome.at, place: laquila)], hours: 1) == 0)
-        #expect(boundary([DayShot(at: florence.at, place: innsbruck), rome], hours: 1) == 0)
-        #expect(boundary([florence, DayShot(at: "2025-05-03 12:00", place: Fixture.Places.florence), rome], hours: 1) == 0)
-        #expect(boundary([florence, DayShot(at: rome.at, place: rome.place, onTrip: false)], hours: 1) == 0)
+        #expect(try boundary([florence, rome], hours: 1) == 2)
+        #expect(try boundary([florence, rome], hours: 2) == 0)
+        #expect(try boundary([DayShot(at: florence.at, place: Fixture.Places.rome), DayShot(at: rome.at, place: laquila)], hours: 1) == 0)
+        #expect(try boundary([DayShot(at: florence.at, place: innsbruck), rome], hours: 1) == 0)
+        #expect(try boundary([florence, DayShot(at: "2025-05-03 12:00", place: Fixture.Places.florence), rome], hours: 1) == 0)
+        #expect(try boundary([florence, DayShot(at: rome.at, place: rome.place, onTrip: false)], hours: 1) == 0)
     }
 
     // MARK: F13 another world, another library
 
     /// The world mirrored or turned, every distance the same, gives the same trips (F13 a). Home then lies south of the
     /// equator, in America or across the date line, which the libraries here never have. One of four for each seed. The days
-    /// go by the sun over the photo, so, as in F2, only a pair at the limit of Fuchs' day count may change (`dayBoundary`).
-    static func turnedWorld(_ library: Library, seed: Int, unsettled: Set<AssetID> = []) -> String? {
+    /// go by the sun over the photo, so, as in F2, only a pair at the limit of Fuchs' day count may change.
+    static func turnedWorld(_ library: Library, seed: Int, unsettled: Set<AssetID> = []) throws -> String? {
         var random = LibraryPropertyTests.random(seed, 0xA148_F13A)
-        let variants: [(name: String, move: (GeoCoordinate) -> GeoCoordinate)] = [
-            ("mirrored at the equator", { GeoCoordinate(latitude: -$0.latitude, longitude: $0.longitude) }),
-            ("mirrored at the zero meridian", { GeoCoordinate(latitude: $0.latitude, longitude: -$0.longitude) }),
-            ("turned 170° east", { GeoCoordinate(latitude: $0.latitude, longitude: wrapped($0.longitude + 170)) }),
-            ("turned 95° west", { GeoCoordinate(latitude: $0.latitude, longitude: wrapped($0.longitude - 95)) }),
-        ]
-        let variant = variants[Int.random(in: 0..<variants.count, using: &random)]
-        let moved = library.assets.map { asset in
-            var asset = asset
-            asset.location = asset.location.map(variant.move)
-            return asset
-        }
-        let before = trips(library.assets), after = trips(moved)
-        guard before != after else { return nil }
-        let boundary = dayBoundary(library, unsettled: unsettled, move: variant.move)
-        let isTheDayCount = before.symmetricDifference(after).allSatisfy { !$0.isDisjoint(with: boundary) }
-        return isTheDayCount ? nil : variant.name + ": " + compare(before, after)
-    }
-
-    /// A longitude back into -180…180.
-    static func wrapped(_ longitude: Double) -> Double {
-        longitude > 180 ? longitude - 360 : (longitude < -180 ? longitude + 360 : longitude)
+        let worlds = SelfCheckDetection.World.allCases, world = worlds[Int.random(in: 0..<worlds.count, using: &random)]
+        let detection = detection(library)
+        let difference = try detection.difference(after: .world(world), from: detection.baseline(),
+                                                  onTrips: Set(library.trips.flatMap(\.photos)).union(unsettled))
+        return difference.isEmpty ? nil : world.rawValue + ": " + compare(difference)
     }
 
     /// Another library made from this one, with the trips known beforehand (F13 b to d), one for each seed: one trip less
     /// leaves the other trips as they are; a photo from home on every day without a photo with a place takes no photo out
     /// of the trips and brings no everyday photo in; every photo twice puts both copies into the same trip.
     static func otherLibrary(_ library: Library, seed: Int, unsettled: Set<AssetID> = [],
-                             home: ((Date) -> GeoCoordinate?)? = nil) -> String? {
+                             home: ((Date) -> GeoCoordinate?)? = nil) throws -> String? {
         var random = LibraryPropertyTests.random(seed, 0xA148_F13B)
         switch Int.random(in: 0..<3, using: &random) {
         case 0: return oneTripLess(library, random: &random, unsettled: unsettled)
         case 1: return moreAtHome(library, unsettled: unsettled, home: home)
-        default: return everyPhotoTwice(library, unsettled: unsettled)
+        default: return try everyPhotoTwice(library, unsettled: unsettled)
         }
     }
 
@@ -188,23 +145,18 @@ extension LibraryRuleTests {
 
     /// The photos in another order give the same trips (F13 c, R-M2 for the detection alone). The analysis sorts the
     /// photos before the detection, so only here a detection that needs sorted photos shows (mutation probe 2, M07).
-    static func anyOrder(_ library: Library, seed: Int) -> String? {
+    static func anyOrder(_ library: Library, seed: Int) throws -> String? {
         var random = LibraryPropertyTests.random(seed, 0xA148_F13C)
-        let before = trips(library.assets), mixed = trips(library.assets.shuffled(using: &random))
-        return mixed == before ? nil : "the photos in another order: " + compare(before, mixed)
+        let detection = detection(library)
+        let difference = try detection.difference(after: .order(seed: random.next()), from: detection.baseline())
+        return difference.isEmpty ? nil : "the photos in another order: " + compare(difference)
     }
 
     /// Every photo twice, the copy with an id of its own: each trip holds both copies of its photos. Not asked of the
     /// stays in a second home (`unsettled`): one right at the limit of the usual area can fall on its other side.
-    static func everyPhotoTwice(_ library: Library, unsettled: Set<AssetID> = []) -> String? {
-        let copy = { (id: AssetID) in AssetID(id.rawValue + "-copy") }
-        let twice = library.assets + library.assets.map { asset in
-            var asset = asset
-            asset.id = copy(asset.id)
-            return asset
-        }
-        let wanted = Set(trips(library.assets).filter { !$0.isSubset(of: unsettled) }.map { $0.union($0.map(copy)) })
-        let missing = wanted.subtracting(trips(twice))
-        return missing.isEmpty ? nil : "every photo twice: \(missing.count) of \(wanted.count) trips without both copies of their photos"
+    static func everyPhotoTwice(_ library: Library, unsettled: Set<AssetID> = []) throws -> String? {
+        let detection = detection(library)
+        let difference = try detection.difference(after: .everyPhotoTwice, from: detection.baseline(), ignoring: unsettled)
+        return difference.isEmpty ? nil : "every photo twice: \(difference.gone.count) of \(difference.before) trips without both copies of their photos"
     }
 }

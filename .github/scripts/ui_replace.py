@@ -14,7 +14,7 @@ anchors, as ui-late). The rules, all failing closed (in doubt no replacement, an
   1. Where: only the full run of a ready pull request of this repository, in the attempt in which its groups first
      start (ui.yml, the job's if: attempt 1, or a later one when the UI build got no Mac before; until 22.12.2026
      attempt 1 only, and run 51168494683 of PR #207, whose UI build got its Mac in attempt 2, lost flow-full and
-     contrast there at 21:46 and 21:47 UTC, and nothing replaced them while two other groups ran); never a TestFlight
+     contrast there at 21:46 and 21:47 UTC; device ended red, so nothing restarted them either); never a TestFlight
      run (release), the daily build, CI, the nightly run, a draft, a fork, Dependabot or a run by hand. The repository
      variable UI_REPLACE_LOST=off switches it off (Settings > Secrets and variables > Actions > Variables).
   2. What: only the jobs of the job ui, recognised by their exact name, which the plan's matrix gives
@@ -73,7 +73,8 @@ NOT_ACQUIRED = "was not acquired by Runner"  # as requeue_no_runner.NOT_ACQUIRED
 WHOLE_RUN_CANCELLED = ("The run was canceled by", "Canceling since a higher priority waiting request")
 RED = ("failure", "cancelled", "timed_out")
 POLL = 60  # seconds between two reads of the job list
-SETTLE = 60  # seconds after the first loss for groups GitHub cancels in the same moment
+# Seconds after the first loss for groups GitHub cancels a moment later: 75 s apart in run 51168494683, attempt 2 (22.12.2026).
+SETTLE = 120
 LIMIT = 72 * 60  # seconds of watching: more than GitHub's longest wait seen before "not acquired" (70.6 min)
 MAX_CALLS = 100  # reads in all: about one a minute for LIMIT, and the annotations of the lost groups
 RESERVE = mac_queue.RESERVE  # calls of the hour left for the plans and verdicts of other runs

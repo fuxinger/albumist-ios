@@ -1171,7 +1171,7 @@ jobs:
     # Z28 (Fuchs 2.12.2026, E30-30; .github/scripts/ui_replace.py has the rules): watches the groups of the job ui
     # in the full run of a ready pull request of this repository, in the attempt in which the groups first start
     # (`attempt` of build-started: 1, or a later one when the UI build itself got no Mac before; on 22.12.2026 run
-    # 51168494683 lost its UI build in attempt 1 and three groups in attempt 2), and hands every group GitHub gave
+    # 51168494683 lost its UI build in attempt 1 and two groups in attempt 2), and hands every group GitHub gave
     # no Mac ("not acquired") to ui-replace, once, byte for byte the plan's entry. A healthy run: done in a minute or
     # two (every group has its Mac); no Mac job, and the verdict waits for the groups anyway. Never in a TestFlight
     # run (release), a run by hand (except the Mac proof, input replace_proof), the nightly run, a draft, a fork or a

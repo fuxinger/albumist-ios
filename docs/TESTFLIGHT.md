@@ -1024,12 +1024,12 @@ Bis 2.12. kam eine Testgruppe ohne Mac erst nach dem Ende des ganzen Laufs wiede
 flow-full, contrast und flow-other ohne Mac von 11:02:47 bis 11:17:48 UTC, Neustart durch `ui-requeue.yml` um 11:48:20.
 Seither ersetzt der volle Lauf eines Pull Requests eine solche Gruppe sofort, einmal und gezählt. Die Regeln stehen in
 `.github/scripts/ui_replace.py`, die Prüfung in `tests/test_ui_replace.py` (gegen die gespeicherten echten Joblisten
-von #74, #75 und #79, Minute für Minute nachgespielt).
+von #74, #75, #79 und #207, Minute für Minute nachgespielt).
 
 - **Wo**: nur im vollen Lauf eines fertigen Pull Requests aus diesem Repository, nur in dem Versuch, in dem die Gruppen
   zum ersten Mal starten. Das ist Versuch 1 oder, wenn vorher schon der UI-Build keinen Mac bekam, der Versuch, in dem er
-  einen hat (seit 22.12.2026, E30-113: Lauf 51168494683 verlor in Versuch 1 den UI-Build und in Versuch 2 drei Gruppen;
-  sie warteten bis zum Ende der beiden anderen). Der Job heißt
+  einen hat (seit 22.12.2026, E30-113: Lauf 51168494683 verlor in Versuch 1 den UI-Build und in Versuch 2
+  flow-full und contrast; dann wurde device rot, und niemand startete die beiden neu). Der Job heißt
   „UI groups without a Mac (replace once, Z28)“ (`ui-watch`, Linux). Nie in TestFlight (auch nicht im Tagesbuild), in
   CI, im Nachtlauf, in einem Entwurf, einem Fork, bei Dependabot oder in einem Lauf von Hand (außer dem Mac-Beweis
   unten).
@@ -1040,7 +1040,7 @@ von #74, #75 und #79, Minute für Minute nachgespielt).
   …“ steht, wie für `ui-requeue.yml`. Steht dort „The run was canceled by …“ (Abbruch von Hand oder durch
   `ui-supersede.yml` nach einem neuen Push), ist das kein Verlust: kein Ersatz.
 - **Eine Welle**: Ab dem ersten Verlust wartet der Wächter, bis keine Gruppe mehr auf einen Mac wartet, höchstens
-  60 Sekunden. Dann gibt er alle bis dahin verlorenen Gruppen auf einmal an den Job `ui-replace` und endet. Eine Gruppe,
+  120 Sekunden (bis 22.12.2026 60; in 51168494683 brach GitHub zwei Gruppen 75 Sekunden nacheinander ab). Dann gibt er alle bis dahin verlorenen Gruppen auf einmal an den Job `ui-replace` und endet. Eine Gruppe,
   die erst danach verloren geht, und ein Ersatz, der selbst keinen Mac bekommt, gehen den alten Weg (Neustart nach dem
   Lauf).
 - **Genau der Plan**: `ui-replace` bekommt den Eintrag der Gruppe aus der Matrix des Plans Byte für Byte, also dieselben

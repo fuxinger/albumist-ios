@@ -276,9 +276,22 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
         return record?.media[step.id] ?? (succeeded ? planned : [])
     }
 
-    /// Whether Photos confirmed that this change took photos out of an album.
-    public var takesOutConfirmed: Bool {
-        steps.contains { if case .removeAssets = $0.operation { !confirmedMedia(of: $0).isEmpty } else { false } }
+    /// The photos Photos confirmed this change took out of albums that are still there, also out of one it was to delete and kept
+    /// for the user's photos (`ManagedAlbumTracker.record`).
+    public var takenOut: [CollectionID: Set<AssetID>] {
+        var result: [CollectionID: Set<AssetID>] = [:]
+        for step in steps {
+            let taken: (album: CollectionID, photos: [AssetID])
+            switch step.operation {
+            case .removeAssets(let album, _): taken = (album, confirmedMedia(of: step))
+            case .deleteCollection(let album, _):
+                if case .succeeded = step.state { continue }
+                taken = (album, record?.unverified.contains(step.id) == true ? [] : record?.media[step.id] ?? [])
+            default: continue
+            }
+            if !taken.photos.isEmpty { result[taken.album, default: []].formUnion(taken.photos) }
+        }
+        return result
     }
 }
 

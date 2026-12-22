@@ -31,8 +31,9 @@ public actor AlbumMemoryKeeper {
     private let memory: any AlbumMemoryStoring
     private let pause: Duration
     public private(set) var report = Report()
-    /// The change being carried out, as `remember` last wrote it, with the album records of its start.
-    private var running: (plan: ChangePlan, records: [ManagedAlbumState])?
+    /// The change being carried out, as `remember` last wrote it, with the album records of its start, and what the memory is
+    /// worked out from, once it took photos out of an album.
+    private var running: (plan: ChangePlan, records: [ManagedAlbumState], source: AlbumistStore.MemorySource?)?
     /// Entries read since the app started that this version cannot make out: looked at again at the next start only.
     private var unreadable: Set<String> = []
     private var isBusy = false
@@ -58,6 +59,11 @@ public actor AlbumMemoryKeeper {
     private func bringUpToDate() async {
         if let running, running.plan.status != .running && running.plan.status != .confirmed { self.running = nil }
         guard let content = try? await store.memoryContent() else { return }
+        await write(content)
+    }
+
+    /// - Parameter only: `content` holds just the entries of these albums. The `sync` after the change does the rest, and the report.
+    private func write(_ content: AlbumistStore.MemoryContent, only: Set<CollectionID>? = nil) async {
         guard let stored = await memory.list() else {
             report.isUnreachable = true
             return
@@ -81,6 +87,7 @@ public actor AlbumMemoryKeeper {
             let kept = current.union(content.untouched).union(content.state.waiting)
             var state = content.state
             for account in stored.keys.sorted() where !kept.contains(account) {
+                if let only, AlbumMemoryEntry.parts(of: account).map({ !only.contains($0.collection) }) ?? true { continue }
                 guard content.answers(for: account) else {
                     state.waiting.insert(account)
                     continue
@@ -90,13 +97,12 @@ public actor AlbumMemoryKeeper {
             if state != content.state { try? await store.saveMemoryState(state) }
             report.waiting = state.waiting.count
         }
-        self.report = report
+        if only == nil { self.report = report }
     }
 
     /// Writes what `plan`, being carried out, did or is about to do since the last call. `made`: Photos just gave a new album
     /// or folder this id, inside the change that makes it.
     func remember(_ plan: ChangePlan, made: (id: CollectionID, key: String)? = nil) async {
-        guard plan.reverts == nil else { return }
         await enter()
         defer { leave() }
         var plan = plan
@@ -107,11 +113,21 @@ public actor AlbumMemoryKeeper {
         let records: [ManagedAlbumState]
         if let running, running.plan.id == plan.id { records = running.records } else { records = (try? await store.managedAlbums()) ?? [] }
         let changed = AlbumMemory.changed(from: running?.plan, to: plan)
-        running = (plan, records)
-        // "Album entfernen" took photos out: the changes that put them in have to forget them at once, in case the app ends here
-        // and is deleted without having been opened again.
-        if plan.takesOutConfirmed { await bringUpToDate() }
-        guard !changed.isEmpty else { return }
+        let before = running?.plan.id == plan.id ? running : nil
+        running = (plan, records, before?.source)
+        // "Album entfernen" or "Rückgängig" took photos out: the changes that put them in have to forget them at once, in case the
+        // app ends here and is deleted without having been opened again. So does a change once its undo is through.
+        if plan.reverts != nil && plan.status == .completed {
+            await bringUpToDate()
+        } else {
+            let known = before?.plan.takenOut ?? [:]
+            let emptied = Set(plan.takenOut.filter { $0.value != known[$0.key] }.keys)
+            if !emptied.isEmpty {
+                if running?.source == nil { running?.source = try? await store.memorySource() }
+                if let content = running?.source?.content(only: emptied, running: plan) { await write(content, only: emptied) }
+            }
+        }
+        guard plan.reverts == nil, !changed.isEmpty else { return }
         // The results of a change being carried out are not in the records yet.
         for entry in AlbumMemory(plans: [], records: records, undone: [], awaiting: [plan.id]).part(of: plan, only: changed).entries {
             guard let data = try? entry.stored() else { continue }

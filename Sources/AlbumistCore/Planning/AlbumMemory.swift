@@ -4,7 +4,7 @@ import Foundation
 /// always derived, never kept beside them: the first start after the update writes every album the database knows, and a
 /// write that failed is made up for by the next one.
 public struct AlbumMemory: Sendable {
-    /// Albumist's records of its albums (`ManagedAlbumState`): which photos are still its own.
+    /// Albumist's records of its albums (`ManagedAlbumState`), as `settled` leaves them: which photos are still its own.
     public let records: [CollectionID: ManagedAlbumState]
     /// Changes a completed undo took back.
     public let undone: Set<AlbumistID>
@@ -20,7 +20,7 @@ public struct AlbumMemory: Sendable {
     private let settled: Set<CollectionID>
 
     public init(plans: [ChangePlan], records: [ManagedAlbumState], undone: Set<AlbumistID>, awaiting: Set<AlbumistID> = []) {
-        self.records = Dictionary(records.map { ($0.albumID, $0) }, uniquingKeysWith: { first, _ in first })
+        self.records = Self.settled(records, by: plans.filter { $0.status == .confirmed || $0.status == .running || awaiting.contains($0.id) })
         self.undone = undone
         self.awaiting = awaiting
         var deleted = Set<CollectionID>(), settled = Set<CollectionID>()
@@ -42,6 +42,24 @@ public struct AlbumMemory: Sendable {
         self.settled = settled
         self.removals = AlbumRemovals(in: plans, undone: undone)
         self.letGo = letGo
+    }
+
+    /// The records as they will be once `plans`, whose results are not stored yet, are: the albums such a change deleted are gone, and
+    /// the photos it took out are nobody's at once. The app may end here and be deleted, and a photo the user then puts back by hand
+    /// must never count as Albumist's.
+    private static func settled(_ records: [ManagedAlbumState], by plans: [ChangePlan]) -> [CollectionID: ManagedAlbumState] {
+        var byID = Dictionary(records.map { ($0.albumID, $0) }, uniquingKeysWith: { first, _ in first })
+        for plan in plans {
+            for step in plan.steps {
+                if case .deleteCollection(let id, _) = step.operation, case .succeeded = step.state { byID[id] = nil }
+            }
+            for (album, photos) in plan.takenOut {
+                byID[album]?.addedByAlbumist.subtract(photos)
+                // Nothing of Albumist's left in it: let go of, as `ManagedAlbumTracker.record` will.
+                if byID[album]?.addedByAlbumist.isEmpty == true { byID[album]?.createdByAlbumist = false }
+            }
+        }
+        return byID
     }
 
     /// The entries of one change, and the accounts whose stored entry is to stay as it is: an album without a record, unless
@@ -108,15 +126,15 @@ public struct AlbumMemory: Sendable {
 
     /// Albums of Albumist's that no change in the history stands for, or that hold photos of Albumist's no change names.
     /// `plans`: every change; those that stand for albums are the ones `part(of:)` gives entries for.
-    public func unnamed(besides plans: [ChangePlan]) -> [AlbumMemoryEntry] {
+    public func unnamed(besides plans: [ChangePlan], only: Set<CollectionID>? = nil) -> [AlbumMemoryEntry] {
         var named: [CollectionID: Set<AssetID>] = [:]
         for plan in plans where plan.reverts == nil && plan.status != .draft && plan.status != .cancelled && !undone.contains(plan.id) {
-            let wishes = plan.wantedMembers()
-            for touched in Touched.all(of: plan) where !touched.isFolder {
+            let wishes = plan.wantedMembers(in: only)
+            for touched in Touched.all(of: plan, only: only) where !touched.isFolder {
                 named[touched.id, default: []].formUnion(removals.still(touched.added.union(wishes[touched.id] ?? []), of: plan, in: touched.id))
             }
         }
-        return records.values.sorted { $0.albumID < $1.albumID }.compactMap { record in
+        return records.values.filter { only?.contains($0.albumID) ?? true }.sorted { $0.albumID < $1.albumID }.compactMap { record in
             let rest = record.addedByAlbumist.subtracting(named[record.albumID] ?? [])
             guard !rest.isEmpty || record.createdByAlbumist && named[record.albumID] == nil else { return nil }
             return AlbumMemoryEntry(

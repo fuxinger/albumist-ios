@@ -31,6 +31,9 @@ struct ReinstallCampaignTests {
         case remove(String, isTakenBack: Bool)
         case userMakes(String, [String], [Int]), userAdds([Int], String), userTakesOut([Int], String), userRenames(String, String)
         case userMoves(String, String?), userDeletes(String), userDeletesPhotos([Int])
+        /// "Album entfernen" right after the photos left the album, or "Rückgängig" anywhere, is cut off, and the app is deleted
+        /// without having been opened again. Before that, the user puts photos into an album by hand.
+        case removeCutOff(String, putBack: [Int]), undoCutOff(Int, Int, HidingLibrary.Death, putBack: [Int], into: String)
         /// The clock of the iPhone is put this many hours off: a later change can then carry an earlier time.
         case clock(Int)
 
@@ -48,7 +51,18 @@ struct ReinstallCampaignTests {
             case .userMoves(let path, let f): "user moves \(path) to \(f ?? "the top")"
             case .userDeletes(let path): "user deletes \(path)"
             case .userDeletesPhotos(let p): "user deletes photos \(p.sorted())"
+            case .removeCutOff(let path, let p): "Album entfernen \(path) cut off, user puts \(p.sorted()) in"
+            case .undoCutOff(let n, let writes, let death, let p, let path):
+                "undo #\(n) cut off after \(writes) (\(death)), user puts \(p.sorted()) into \(path)"
             case .clock(let hours): "clock \(hours) h off"
+            }
+        }
+
+        /// The app is deleted at once, without having been opened again.
+        var isCutOff: Bool {
+            switch self {
+            case .interrupted, .removeCutOff, .undoCutOff: true
+            default: false
             }
         }
     }
@@ -61,7 +75,7 @@ struct ReinstallCampaignTests {
             }
         }
         for _ in 0..<20 {
-            switch Int.random(in: 0..<26, using: &rng) {
+            switch Int.random(in: 0..<29, using: &rng) {
             case 0..<5: return .make(new(&rng))
             case 5: return .interrupted(new(&rng), Int.random(in: 0...6, using: &rng), rng.pick(HidingLibrary.Death.allCases))
             case 6..<9 where !albums.isEmpty: return .add(rng.photos(1...14), rng.pick(albums))
@@ -75,6 +89,14 @@ struct ReinstallCampaignTests {
             case 22: return .userDeletesPhotos(rng.photos(1...3))
             case 23: if !albums.isEmpty { return .remove(rng.pick(albums), isTakenBack: Int.random(in: 0..<3, using: &rng) == 0) }
             case 24, 25: return .clock(Int.random(in: -48...48, using: &rng))
+            case 26: if !albums.isEmpty { return .removeCutOff(rng.pick(albums), putBack: rng.photos(5...20)) }
+            case 27, 28:
+                if !albums.isEmpty && !changes.isEmpty {
+                    // Not `.applied`: Photos did it, Albumist never heard. Only the app that was not deleted can look, so there the
+                    // two may differ: what is not confirmed is still open after a new installation.
+                    return .undoCutOff(rng.pick(changes), Int.random(in: 0...3, using: &rng), rng.pick([.before, .noted]),
+                                       putBack: rng.photos(5...20), into: rng.pick(albums))
+                }
             default: continue
             }
         }
@@ -98,6 +120,12 @@ struct ReinstallCampaignTests {
         case .userMoves(let path, let folder): try await world.userMoves(path, to: folder)
         case .userDeletes(let path): try await world.userDeletes(path)
         case .userDeletesPhotos(let photos): try await world.userDeletesPhotos(photos)
+        case .removeCutOff(let path, let photos):
+            if try await world.canRemove(path) { try await world.removeInterrupted(path) }
+            if try await world.albums()[path] != nil { try await world.userAdds(photos, to: path) }
+        case .undoCutOff(let index, let writes, let death, let photos, let path):
+            if try await world.undoPlan(changes[index]) != nil { try await world.undoInterrupted(changes[index], afterWrites: writes, at: death) }
+            if try await world.albums()[path] != nil { try await world.userAdds(photos, to: path) }
         case .clock(let hours): await world.setClock(off: TimeInterval(hours) * 3600)
         }
         return nil
@@ -160,8 +188,7 @@ struct ReinstallCampaignTests {
                 }
                 if let change = try await Self.carryOut(act, in: stays, changes: staying) { staying.append(change) }
                 if let change = try await Self.carryOut(act, in: goes, changes: going) { going.append(change) }
-                var isCutOff = false
-                if case .interrupted = act { isCutOff = true }
+                let isCutOff = act.isCutOff
                 if isCutOff || Int.random(in: 0..<3, using: &rng) == 0 {
                     story.append(isCutOff ? "(deleted, installed again; the other keeps what was cut off)" : "(deleted, installed again)")
                     reinstalled += 1

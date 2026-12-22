@@ -65,7 +65,7 @@ actor ReinstallWorld {
         let item = ConfirmedProposal(proposal: AlbumProposal(id: AlbumistID("suggestion-\(suggestions)"), kind: .trip, title: "Suggestion",
                                                              folderPath: [], assetIDs: Set(photos.map(Self.photo))),
                                      decision: .extendExisting(album))
-        let inventory = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access).inventory
+        let inventory = try await checkAlbums().inventory
         return OrganizationPlanner(rootFolderTitle: "").makePlan(from: [item], inventory: inventory, now: now)
     }
 
@@ -121,7 +121,7 @@ actor ReinstallWorld {
     func undoPlan(_ change: AlbumistID) async throws -> ChangePlan? {
         guard let executed = try await store.plan(change), executed.status == .completed || executed.status == .completedWithErrors,
               try await !store.undoneTargets().contains(change) else { return nil }
-        let checked = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access)
+        let checked = try await checkAlbums()
         return UndoPlanner().undoPlan(for: executed, albums: checked.managedAlbums, current: checked.inventory,
                                       foldersByAlbumist: try await store.collectionsMadeByAlbumist(),
                                       keptForOthers: try await store.keptForOthers(undoing: executed),
@@ -140,12 +140,22 @@ actor ReinstallWorld {
         _ = try await cutOff(plan, afterWrites: 1, at: .before)
     }
 
+    /// Whether "Album entfernen" has anything to do there.
+    func canRemove(_ path: String) async throws -> Bool { try await removal(of: path) != nil }
+
     private func removal(of path: String) async throws -> ChangePlan? {
         let album = try await find(path)
-        let checked = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access)
+        let checked = try await checkAlbums()
         guard let record = checked.managedAlbums.first(where: { $0.albumID == album }) else { return nil }
         let plan = ManagedAlbumTracker().removalPlan(for: record, current: checked.inventory, now: now)
         return plan.steps.isEmpty ? nil : plan
+    }
+
+    /// `AppModel.reconcileManagedAlbums`: what the user changed in Photos is in the memory from then on, too.
+    private func checkAlbums() async throws -> ManagedAlbumCheck.Outcome {
+        let checked = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access)
+        if checked.foundChanges { await keeper.sync() }
+        return checked
     }
 
     private func plan(_ albums: [NewAlbum]) async throws -> ChangePlan {
@@ -155,7 +165,7 @@ actor ReinstallWorld {
                                                              folderPath: album.folders, assetIDs: Set(album.photos.map(Self.photo))),
                                      decision: .createNew(title: nil, folderPath: nil))
         }
-        let inventory = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access).inventory
+        let inventory = try await checkAlbums().inventory
         return OrganizationPlanner(rootFolderTitle: "").makePlan(from: items, inventory: inventory, now: now)
     }
 
@@ -199,7 +209,7 @@ actor ReinstallWorld {
         let visible = access.canRead ? try await photosApp.currentInventory() : nil
         if await keeper.mayRecall(visible: visible) { await keeper.recall(access: access) }
         for plan in try await store.plansAwaitingFinalization() { try await finalize(plan) }
-        if access.canRead { _ = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access) }
+        if access.canRead { _ = try await checkAlbums() }
         await keeper.sync()
     }
 

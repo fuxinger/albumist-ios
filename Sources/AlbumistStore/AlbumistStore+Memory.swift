@@ -37,20 +37,43 @@ extension AlbumistStore {
         }
     }
 
-    /// Everything read in one go, so the plans and the records belong together.
-    public func memoryContent() throws -> MemoryContent {
-        let plans = try db.query("SELECT payload FROM plans ORDER BY created_at").compactMap { try loadPlan($0["payload"]) }
-        let memory = AlbumMemory(plans: plans, records: try managedAlbums(), undone: try undoneTargets(),
-                                 awaiting: Set(try plansAwaitingFinalization().map(\.id)))
-        var content = MemoryContent(changes: Set(plans.map(\.id)), albums: memory.spokenFor, state: try memoryState())
-        for plan in plans {
-            let part = memory.part(of: plan)
-            content.entries += part.entries
-            content.untouched.formUnion(part.untouched)
+    /// What the memory is worked out from, read in one go, so the plans and the records belong together.
+    public struct MemorySource: Sendable {
+        var plans: [ChangePlan]
+        var records: [ManagedAlbumState]
+        var undone: Set<AlbumistID>
+        var awaiting: Set<AlbumistID>
+        var state: MemoryState
+
+        /// - Parameters:
+        ///   - only: just the entries of these albums and folders (`AlbumMemory.part`).
+        ///   - running: the change being carried out, as it is now. Nothing else here changes meanwhile, so what was read once
+        ///     serves the whole change: a history of 10,000 photos takes too long to read again for each of its albums.
+        public func content(only: Set<CollectionID>? = nil, running: ChangePlan? = nil) -> MemoryContent {
+            var plans = plans, awaiting = awaiting
+            if let running {
+                plans = plans.map { $0.id == running.id ? running : $0 }
+                awaiting.insert(running.id)
+            }
+            let memory = AlbumMemory(plans: plans, records: records, undone: undone, awaiting: awaiting)
+            var content = MemoryContent(changes: Set(plans.map(\.id)), albums: memory.spokenFor, state: state)
+            for plan in plans {
+                let part = memory.part(of: plan, only: only)
+                content.entries += part.entries
+                content.untouched.formUnion(part.untouched)
+            }
+            content.entries += memory.unnamed(besides: plans, only: only)
+            return content
         }
-        content.entries += memory.unnamed(besides: plans)
-        return content
     }
+
+    public func memorySource() throws -> MemorySource {
+        MemorySource(plans: try db.query("SELECT payload FROM plans ORDER BY created_at").compactMap { try loadPlan($0["payload"]) },
+                     records: try managedAlbums(), undone: try undoneTargets(), awaiting: Set(try plansAwaitingFinalization().map(\.id)),
+                     state: try memoryState())
+    }
+
+    public func memoryContent() throws -> MemoryContent { try memorySource().content() }
 
     /// Albums and folders of changes that were taken back or dropped and that landed in Photos after all (audit N-02): the
     /// album records with them, and the changes to store for them, so the history names them and "Rückgängig" takes them back.

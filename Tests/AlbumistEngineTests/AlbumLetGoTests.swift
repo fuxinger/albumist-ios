@@ -213,6 +213,19 @@ struct AlbumLetGoTests {
         #expect(try await world.albums() == ["Rom": [12, 50]])
     }
 
+    /// Should the records hold a photo that no change names any more after "Album entfernen", the memory keeps it all the same.
+    @Test func aPhotoNoChangeNamesAnyMoreIsNotForgotten() async throws {
+        let world = try await ReinstallWorld()
+        let change = try await world.make([Album("Rom", [0, 1])])
+        try await world.userAdds([50], to: "Rom")
+        let removal = try #require(try await world.remove("Rom")), rome = try await world.find("Rom"), photo = ReinstallWorld.photo(0)
+        let plans = try await world.store.plans([change, removal])
+        let record = ManagedAlbumState(albumID: rome, sourceID: AlbumistID("s"), lastKnownTitle: "Rom", lastKnownParentID: nil, lastKnownMembers: [photo],
+                                       addedByAlbumist: [photo], createdByAlbumist: true)
+        let unnamed = AlbumMemory(plans: plans, records: [record], undone: []).unnamed(besides: plans)
+        #expect(unnamed.map { $0.added.matching([photo], in: rome) } == [[photo]])
+    }
+
     /// Photos refused to take "Album entfernen" back: it still holds, and what the user puts in later is theirs.
     @Test(arguments: [false, true])
     func aRemovalThatCouldNotBeTakenBackStillHolds(isInstalledAgain: Bool) async throws {

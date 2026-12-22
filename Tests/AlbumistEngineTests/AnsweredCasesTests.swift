@@ -9,7 +9,7 @@ import AlbumistTestSupport
 /// Reise-Werkstatt. The cases and what is expected were written from Fuchs' decisions without looking at the app
 /// (research `kampagnen/linux/antworten-v1.md`, 40 cases, whose names stand at each test); no random library ever gave
 /// an answer (test check of 21.12.2026, E30-101). Left out: W4, W5 and W7 (what the screens lock) and W8 (a change in a
-/// pause), which `TripWorkshopTests` and the UI tests look at.
+/// pause), which `TripWorkshopTests` and the UI tests look at, and D8, for which there is no decided rule.
 @Suite("Answers of the user: home, since when, often here, trips split and merged (E30-101)")
 struct AnsweredCasesTests {
     typealias Cases = DecidedCasesTests

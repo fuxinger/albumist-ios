@@ -7,6 +7,9 @@
   überall überein, kommt beim zweiten Mal dasselbe heraus? Die Einstellungen zeigen das Ergebnis in der Zeile „Selbsttest“,
   verdächtige Reisen Tag für Tag neben den Fotos von zu Hause. Alles bleibt auf dem iPhone; im Diagnosebericht stehen nur Art
   und Anzahl.
+- 22.12. Der Diagnosebericht sagt jetzt auch, wie oft iOS Albumist beendet hat, während es offen war, und warum (zum Beispiel
+  „memory limit“), wie viel Speicher die App höchstens brauchte und wie lange sie zum Öffnen braucht (S-26). Bisher sah ein
+  iPhone, dem bei der Analyse der Speicher ausging, im Bericht aus wie eines, auf dem nichts war. Die Zahlen misst iOS.
 - 22.12. Ein Tag in einer Stadt direkt neben ihrem Flughafen (Salzburg, Billund) zählt auch dann als besucht, wenn es auf
   der Reise noch ein Foto am Abflughafen, beim Umsteigen oder aus dem Flugzeug gibt (Z388). Vorschläge und Zählung
   urteilen über Stunden am Flughafen jetzt mit derselben Rechnung: kein Stadtalbum ab dem dritten Mal (Z389), und auch im

@@ -27,7 +27,9 @@ extension TravelCount {
             guard let list = members[trip.id] else { continue }
             let reading = TripReading(list, homes: homes, fromToday: homes.isFromToday(trip.id), flights: flights,
                                       deviceTimeZone: input.deviceTimeZone)
-            guard reading.isOnlyAtAirports(trip: trip.id, homes: homes, rules: input.rules) else { continue }
+            // A country the user counts all the same is a visit (`countedTransfers`).
+            guard reading.stops.allSatisfy({ $0.key.map { !input.countedTransfers.contains($0) } ?? true }),
+                  reading.isOnlyAtAirports(trip: trip.id, homes: homes, rules: input.rules) else { continue }
             let located = list.filter { !$0.atHome && $0.asset.usableLocation != nil }, home = homes.countries(of: trip.id)
             let abroad = located.filter { fact in fact.gpsPlace.flatMap(MapCountries.countryKey(of:)).map { !home.contains($0) } ?? true }
             stays[trip.id] = Set((abroad.isEmpty ? located : abroad).map(\.id))
@@ -51,5 +53,25 @@ extension TravelCount {
             }
         }
         return near
+    }
+}
+
+extension TripReading {
+    /// Whether the trip was nothing but hours at airports, so that no country counts on it (`isTransfer`): every stay abroad a
+    /// change of planes, and its photos in the home country at airports. A trip within the home country: all of it a few
+    /// hours at one airport. For the suggestions (`TravelCount.airportStays`).
+    func isOnlyAtAirports(trip: AlbumistID, homes: TravelCount.Homes, rules: TravelCount.Rules) -> Bool {
+        let home = homes.countries(of: trip), keys = Set(stops.map(\.key))
+        let abroad = keys.filter { key in key.map { !home.contains($0) } ?? true }
+        guard !abroad.isEmpty else { return keys.count == 1 && stops[0].key.map { isTransfer($0, trip: trip, homes: homes, rules: rules) } ?? false }
+        return abroad.allSatisfy { key in key.map { isTransfer($0, trip: trip, homes: homes, rules: rules) } ?? false }
+            && stops.allSatisfy { abroad.contains($0.key) || rules.isAtAirport($0.coordinate, alone: false) }
+    }
+
+    /// A trip within the home country that was nothing but a few hours at an airport: the town there is not visited either,
+    /// though the home country never appears as a change of planes (E30-106 rule 5: „Land und Stadt nicht besucht“).
+    func isWithinHomeAtAnAirport(trip: AlbumistID, homes: TravelCount.Homes, rules: TravelCount.Rules) -> Bool {
+        let home = homes.countries(of: trip)
+        return ground.allSatisfy { home.contains($0.key) } && isOnlyAtAirports(trip: trip, homes: homes, rules: rules)
     }
 }

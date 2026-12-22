@@ -185,6 +185,18 @@ extension LoadTests {
         }
         #expect(count.trips.count >= photos / 40 && count.years.count >= 10)
         note("TravelCount.make and its atlas (\(count.trips.count) trips, \(count.years.count) years)", countTook)
+        // The trips that were only hours at airports, before every making of the suggestions (`AnalysisPipeline.makeProposals`,
+        // off the main actor; BEFUNDE Z389): one more trip, to an airport, so that the photos in flight are judged at all.
+        let airport = Airports.all[0], hours = facts[0].asset.creationDate ?? .distantPast
+        let atTheAirport = (0..<6).map { number in
+            AssetFacts(asset: AssetSnapshot(id: AssetID("airport-\(number)"), kind: .image, creationDate: hours.addingTimeInterval(Double(number) * 600),
+                                            location: airport, pixelWidth: 4032, pixelHeight: 3024),
+                       place: PlaceComponents(isoCountryCode: "AR", country: "Argentinien", locality: "Ushuaia"), placeSource: .gpsReverseGeocoded,
+                       tripID: AlbumistID("trip-airport"))
+        }
+        let withAirport = TravelCountInput(facts: facts + atTheAirport, trips: MainThreadWork.trips(of: facts + atTheAirport))
+        let (airportTook, airportStays) = MainThreadWork.fastest { TravelCount.airportStays(withAirport) }
+        note("TravelCount.airportStays (\(airportStays.count) trips)", airportTook)
         let year = try #require(count.years.first)
         let (yearTook, oneYear) = MainThreadWork.fastest { TravelAtlas(count: count, year: year) }
         #expect(oneYear.year == year && oneYear.tripCount > 0)
@@ -250,6 +262,9 @@ extension LoadTests {
         // On a Mac the room its runners need (`machinePace`).
         #expect(TimingLimit.holds(countTook, under: .milliseconds(2_000) * scale * LoadTests.machinePace, "TravelCount.make"),
                 "TravelCount.make took \(countTook)")
+        // MEASURED_AIRPORT
+        #expect(TimingLimit.holds(airportTook, under: .milliseconds(2_000) * scale * LoadTests.machinePace, "TravelCount.airportStays"),
+                "TravelCount.airportStays took \(airportTook)")
         // measured 0.5 / 0.8 ms, on the main actor
         #expect(TimingLimit.holds(yearTook, under: .milliseconds(10), "TravelAtlas(count:year:)"), "TravelAtlas(count:year:) took \(yearTook)")
         // measured 149 / 226 ms

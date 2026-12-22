@@ -2,6 +2,10 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 22.12. Ein Tag in einer Stadt direkt neben ihrem Flughafen (Salzburg, Billund) zählt auch dann als besucht, wenn es auf
+  der Reise noch ein Foto am Abflughafen, beim Umsteigen oder aus dem Flugzeug gibt (Z388). Vorschläge und Zählung
+  urteilen über Stunden am Flughafen jetzt mit derselben Rechnung: kein Stadtalbum ab dem dritten Mal (Z389), und auch im
+  Heimatland ist die Stadt dann nicht besucht.
 - 22.12. Reisen, Orte und Vorschläge nach Fuchs' Regeln (E30-91, E30-106) und den Befunden des Dauertests: Fotos am
   Flughafen nahe zu Hause gehören auf Hin- und Rückweg ins Reise-Album (R4); ein Foto zu Hause trennt zwei Reisen in weit
   entfernte Orte auch kurz vor der nächsten Abreise (R11, Z294, Z374); keine Frage „Bist du hier öfter?“ beim täglichen

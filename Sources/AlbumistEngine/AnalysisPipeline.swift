@@ -2499,7 +2499,7 @@ public actor AnalysisPipeline {
         try checkStop()
         let library = try await currentFacts(all: all, inventory: inventory, trips: trips, frequent: frequent, groups: groups,
                                              analysed: !early, unless: stop)
-        let facts = library.filter { scope.includes($0, calendar: home) }
+        let facts = scope == .all ? library : library.filter { scope.includes($0, calendar: home) }
         // Dropped meanwhile: the suggestions (seconds over a large library) are not made at all.
         try checkStop()
         let overrides = OverrideSet(try await store.overrides())

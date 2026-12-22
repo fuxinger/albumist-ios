@@ -16,6 +16,11 @@ extension LibraryKindTests {
         var code: String, text: String
     }
 
+    /// Where such a day goes: the middle of the town, or of its airport.
+    struct AirportTown {
+        let town: Town, spot: GeoCoordinate, code: String
+    }
+
     /// The towns 1.8 to 3.7 km from their airport: a photo 200 m from the middle is at the airport as the count of countries
     /// has it (4 km), and not at the building (1.5 km).
     static let townsNextToTheirAirport = towns.filter { town in
@@ -74,18 +79,18 @@ extension LibraryKindTests.Maker {
 
     /// A town next to its airport or an airport, in another country and more than 400 km from every home.
     private static func place(inTown: Bool, from homes: [LibraryKindTests.Town],
-                              _ random: inout RandomLibraryTests.Seeded) -> (town: LibraryKindTests.Town, spot: GeoCoordinate, code: String)? {
+                              _ random: inout RandomLibraryTests.Seeded) -> LibraryKindTests.AirportTown? {
         let towns = inTown ? LibraryKindTests.townsNextToTheirAirport : LibraryKindTests.destinations.map(\.city)
-        let far = towns.compactMap { town -> (town: LibraryKindTests.Town, spot: GeoCoordinate, code: String)? in
+        let far = towns.compactMap { town -> LibraryKindTests.AirportTown? in
             guard let spot = inTown ? town.place : LibraryKindTests.airport(near: town), let code = LibraryKindTests.certainCountry(at: spot),
                   homes.allSatisfy({ $0.code != code && GeoMath.distance($0.place, spot) > 400_000 }) else { return nil }
-            return (town, spot, code)
+            return .init(town: town, spot: spot, code: code)
         }
         return far.randomElement(using: &random)
     }
 
-    private mutating func flyThere(_ place: (town: LibraryKindTests.Town, spot: GeoCoordinate, code: String), inTown: Bool, on day: Int,
-                                   _ scene: inout Scene, _ random: inout RandomLibraryTests.Seeded) {
+    private mutating func flyThere(_ place: LibraryKindTests.AirportTown, inTown: Bool, on day: Int, _ scene: inout Scene,
+                                   _ random: inout RandomLibraryTests.Seeded) {
         let home = homeTown(on: day)
         let from = LibraryKindTests.airportOutsideTheHomeArea(of: home) ?? LibraryKindTests.airport(near: home)
         let hours = inTown ? Double.random(in: 3...9, using: &random) : Double.random(in: 0.5...5.5, using: &random)

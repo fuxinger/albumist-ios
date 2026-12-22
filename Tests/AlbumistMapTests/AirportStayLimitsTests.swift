@@ -86,6 +86,9 @@ struct AirportStayLimitsTests {
         #expect(inTown.atAirports == nil)
         #expect(inTown.count.countryCodes.isEmpty && inTown.count.transferCountries == ["NO"])
         #expect(atTheAirport.count.towns.isEmpty)
+        // A country the user counts all the same is a visit for both.
+        let tapped = Judged(hours, home: Self.munich, counted: ["NO"])
+        #expect(tapped.atAirports == nil && tapped.count.countryCodes == ["NO"])
     }
 
     /// A few hours at an airport within the home country, or a day there: what makes no album is no town visited either.
@@ -118,7 +121,7 @@ struct AirportStayLimitsTests {
         /// The numbers of the photos that make no album of a place, nil when the trip was more than hours at airports.
         let atAirports: Set<Int>?
 
-        init(_ photos: [Photo], home: GeoCoordinate) {
+        init(_ photos: [Photo], home: GeoCoordinate, counted: Set<String> = []) {
             let start = Fixture.date("2025-03-10 00:00"), id = AlbumistID("t1")
             let facts = photos.enumerated().map { number, photo in
                 MapFixture.photo("p\(number)", at: start.addingTimeInterval(photo.hours * 3_600), photo.place, country: photo.country,
@@ -126,8 +129,8 @@ struct AirportStayLimitsTests {
             }
             let place = HomePlace(center: home, components: PlaceComponents(isoCountryCode: "DE", country: "DE", timeZoneIdentifier: "Europe/Berlin"))
             let input = TravelCountInput(facts: facts, trips: [MapFixture.trip(id, facts)],
-                                         homeSettings: HomeSettings().choosing(place, from: nil, date: start), deviceTimeZone: MapFixture.utc,
-                                         now: Fixture.date("2026-12-22"))
+                                         homeSettings: HomeSettings().choosing(place, from: nil, date: start), countedTransfers: counted,
+                                         deviceTimeZone: MapFixture.utc, now: Fixture.date("2026-12-22"))
             count = TravelCount.make(input)
             atAirports = TravelCount.airportStays(input)[id].map { ids in Set(facts.indices.filter { ids.contains(facts[$0].id) }) }
         }

@@ -197,6 +197,11 @@ struct TripReading {
                                       countryName: place.country, cover: cover))
         }
         stops.sort { Stop.precedes(($0.date, $0.id), ($1.date, $1.id)) }
+        stays = Self.stays(in: stops)
+    }
+
+    private static func stays(in stops: [Stop]) -> [ClosedRange<Int>] {
+        var stays: [ClosedRange<Int>] = []
         for index in stops.indices {
             if let stay = stays.last, stops[stay.lowerBound].key == stops[index].key {
                 stays[stays.count - 1] = stay.lowerBound...index
@@ -204,6 +209,7 @@ struct TripReading {
                 stays.append(index...index)
             }
         }
+        return stays
     }
 
     /// The trip as counted, or nil when it has no photo on the ground away from home with a location. The countries of
@@ -226,9 +232,8 @@ struct TripReading {
             countries[key] = TravelCount.Visit(date: ground[first].date, year: ground[first].day.year, photos: indices.count)
         }
         let main = MainPlace(ground, byKey: byKey)
-        // Within the home country a few hours at an airport visit no town either (E30-106 rule 5).
-        let within = byKey.keys.allSatisfy(home.contains) && isOnlyAtAirports(trip: trip.id, homes: homes, rules: rules)
-        let towns = towns(leavingOut: within ? home : Set(transfers), minimum: rules.minimumPhotos)
+        let towns = towns(leavingOut: isWithinHomeAtAnAirport(trip: trip.id, homes: homes, rules: rules) ? home : Set(transfers),
+                          minimum: rules.minimumPhotos)
         var covers: [TravelCount.Town: TravelCount.Cover] = [:]
         for photo in ground {
             guard let cover = photo.cover, let name = photo.town else { continue }
@@ -264,17 +269,6 @@ struct TripReading {
             guard let country = stops[stay.lowerBound].key else { return true }
             return country != key && !home.contains(country) && !isAtOneAirport(stay, rules: rules)
         }
-    }
-
-    /// Whether the trip was nothing but hours at airports, so that no country counts on it (`isTransfer`): every stay abroad a
-    /// change of planes, and its photos in the home country at airports. A trip within the home country: all of it a few
-    /// hours at one airport. For the suggestions (`TravelCount.airportStays`).
-    func isOnlyAtAirports(trip: AlbumistID, homes: TravelCount.Homes, rules: TravelCount.Rules) -> Bool {
-        let home = homes.countries(of: trip), keys = Set(stops.map(\.key))
-        let abroad = keys.filter { key in key.map { !home.contains($0) } ?? true }
-        guard !abroad.isEmpty else { return keys.count == 1 && stops[0].key.map { isTransfer($0, trip: trip, homes: homes, rules: rules) } ?? false }
-        return abroad.allSatisfy { key in key.map { isTransfer($0, trip: trip, homes: homes, rules: rules) } ?? false }
-            && stops.allSatisfy { abroad.contains($0.key) || rules.isAtAirport($0.coordinate, alone: false) }
     }
 
     /// One stay (its range in `stops`) is a change of planes: hours at one airport (`isAtOneAirport`), flown to and from (U4,

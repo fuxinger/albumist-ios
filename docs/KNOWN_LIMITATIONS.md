@@ -294,9 +294,10 @@
   Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Darum gilt auch, was
   für einen einzelnen Besuch gilt: Besuche mit weniger als 5 Aufnahmen mit Ort (E30-58), und Tagesausflüge, solange
   sie aus sind, stehen in keinem Vorschlag. Ein Besuch, der zum größten Teil (60 %) an einem benannten Ziel mit Album war, bleibt dessen
-  Routine-Besuch; seine wenigen Fotos am Ort ohne Namen (zwei Fotos von der Fähre) stehen dann wie Fotos unterwegs in
-  keinem Vorschlag (Zweitprüfung Z251, M1). Ebenso die Fotos eines Routine-Besuchs an einem zweiten regelmäßigen Ziel,
-  das für ein eigenes Album zu wenige Fotos hat (unter 10 über alle Besuche).
+  Routine-Besuch; seine wenigen Fotos am Ort ohne Namen (zwei Fotos von der Fähre) kommen mit in dessen Album, ebenso die
+  an einem zweiten regelmäßigen Ziel, das für ein eigenes Album zu wenige Fotos hat (Z330; vorher in keinem Vorschlag).
+- Fotos ohne Ort während eines Routine-Besuchs: Eine Reise nennt sie („… Fotos ohne Ort passen zeitlich dazu und
+  sind nur vorgeschlagen.“), das Album eines Ortes aus mehreren Besuchen nicht (gefunden bei Z330, bisher schon so).
 - „Seit wann wohnst du dort?“ schlägt den ersten Einzug vor, auch nach einer Zeit woanders und zurück (E30-77), aber
   nur nach höchstens einem Jahr woanders, an derselben Grenze, an der die Analyse eine Zeit weg von einem Umzug
   unterscheidet. Nach mehr als einem Jahr ist die Rückkehr der Vorschlag, sonst würden die Jahre woanders nach „Stimmt“

@@ -664,6 +664,14 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 22.12. Das Album einer Stadt, in die man öfter kurz fährt, hält alle Fotos dieser Besuche (Z330, Regel E30-50: „ihre
+  Fotos kommen ins Ortsalbum“), auch die aus dem Nachbarort und von unterwegs. Vorher standen sie in keinem Vorschlag:
+  Bei drei Wochenenden in Mailand mit einem Abstecher nach Sesto San Giovanni fehlten 12 von 60 Fotos. Das Album der
+  Besuche nahm nur Fotos im Umkreis von 5 km, und es wich dem Album der Stadt gleichen Namens, ohne ihm seine übrigen
+  Fotos zu geben. Außerdem zählt für einen Besuch jetzt jedes Foto, das dort entstand: Ein Wochenende in Wien, dessen
+  Samstag überwiegend im Nachbarort lag, blieb eine eigene Reise neben dem Stadtalbum, obwohl 5 von 7 Fotos aus Wien
+  waren. Der Ordner bleibt der des Orts, auch wenn ein Ausflug über die Grenze ging. Ausgeschlossene und ignorierte
+  Fotos bleiben draußen. Geprüft mit 30 Sollfällen, die vor der Korrektur feststanden (E30-51).
 - 17.12. „Bist du hier öfter?“ zählt jedes Ziel einer Reise mit zwei Zielen (Z266, Fuchs 16.12., E30-73: „Jeder
   eigenständige Zielaufenthalt zählt … einmal, auch wenn er Teil einer gemeinsamen Reise ist“): Fünf Tage in Tokio und
   fünf in Barcelona ohne Foto zu Hause dazwischen sind eine Reise, und für die Frage zählte nur ihr Hauptort, der Ort mit

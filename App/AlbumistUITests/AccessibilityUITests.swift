@@ -388,7 +388,7 @@ final class AccessibilityUITests: XCTestCase {
             check("\(tag) countries", english: english)
             if accessibilitySize { checkCountryRows(tag) }
             auditPassport(tag, w, english: english, short: short)
-            tap(app.buttons["passport.close"], "\(tag) close the passport", timeout: 10)
+            tap(app.buttons["passport.close"], "\(tag) close the passport", timeout: 5)
             backOnStartPage(w, "\(tag) passport")
         }
 

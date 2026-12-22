@@ -69,8 +69,11 @@ enum PassportFixture {
     }
 
     private static func stored(_ trip: StoredTrip) -> Trip {
-        // swiftlint:disable:next force_try
-        try! JSONDecoder().decode(Trip.self, from: JSONEncoder().encode(trip))
+        do {
+            return try JSONDecoder().decode(Trip.self, from: JSONEncoder().encode(trip))
+        } catch {
+            fatalError("A made-up trip does not decode: \(error)")
+        }
     }
 
     private struct Key: Hashable {

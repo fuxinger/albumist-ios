@@ -17,11 +17,17 @@ struct FilmBoxApp: App {
 @MainActor
 enum FilmBox {
     private static var started = false
+    /// What the run names as its test (mac-proof.yml, `only_testing`); `look` plays `FilmBoxLook`, anything else the film.
+    private static var probe: String { ProcessInfo.processInfo.environment["FILM_BOX_PROBE"] ?? "" }
 
     static func play() async {
         guard !started else { return }
         started = true
         do {
+            if probe == "look" {
+                try await FilmBoxLook.run()
+                return end()
+            }
             // The first film after a launch loses a stretch of the recording at its first flight near the ground (13 s of the
             // opening and the first landing on 22.12.2026, run 50935063795): this short one takes it. It has no film clock,
             // so the recording's cut leaves it out (`retime.py`).
@@ -30,6 +36,10 @@ enum FilmBox {
         } catch {
             FilmBoxChecks.failures.append("\(error)")
         }
+        end()
+    }
+
+    private static func end() {
         for failure in FilmBoxChecks.failures { print("FILM_BOX error: \(failure)") }
         print("FILM_BOX end failures=\(FilmBoxChecks.failures.count)")
         fflush(nil)

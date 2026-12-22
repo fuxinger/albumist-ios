@@ -380,6 +380,8 @@ jobs:
     env:
       # simctl hands these to the app it starts, without the prefix (FilmProofGate).
       SIMCTL_CHILD_ALBUMIST_FILM_PROOF: '1'
+      # Which probe the box plays: `look` takes pictures of Apple's map (FilmBoxLook.swift), anything else the whole film.
+      SIMCTL_CHILD_FILM_BOX_PROBE: ${{ inputs.only_testing }}
       BOX: ${{ github.workspace }}/FilmBox
       BUNDLE: app.albumist.filmbox
     steps:
@@ -435,6 +437,14 @@ jobs:
           sed -n '/Build Timing Summary/,$p' build-log.txt | head -30
           [ "$status" = 0 ] || tail -30 build-log.txt
           exit $status
+      # The film's depth effect needs its subject cut out as the iPhone does it, and Apple's request does not run in the simulator:
+      # the Mac does it once for the sample photos (CC0, FOTOS.md). A recording without it only lacks the effect.
+      - name: Cut out the sample photos' subjects
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          xcrun --sdk macosx swiftc -O .github/film-box/Freisteller.swift -o "$RUNNER_TEMP/freisteller"
+          "$RUNNER_TEMP/freisteller" App/AlbumistTests/FilmProof/masken App/AlbumistTests/FilmProof/*.jpg
       - name: Start the simulator and install it
         timeout-minutes: 8
         run: |
@@ -476,6 +486,10 @@ jobs:
           }
           grep -E "STATION_PROOF|FILM_" film-log.txt > marks.txt || true
           if [ -s marks.txt ]; then seal marks.txt marks.txt; fi
+          if [ -d App/AlbumistTests/FilmProof/masken ]; then
+            tar -cf masken.tar -C App/AlbumistTests/FilmProof masken
+            seal masken.tar masken.tar
+          fi
           if [ -s station.mov ]; then
             seal station.mov station.mp4
             split -b 90m "$OUT/station.mp4.enc" "$OUT/station.mp4.enc.part"

@@ -74,6 +74,29 @@ actor FilmImagePipeline {
         guard !Task.isCancelled else { return nil }
         return await FilmPictureCut.cityDayDepth(image, assetID: assetID)
     }
+
+    func framingFocus(_ image: UIImage, aspect: Double) async -> CGPoint {
+        guard !Task.isCancelled else { return CGPoint(x: 0.5, y: 0.42) }
+        await acquire()
+        defer { release() }
+        guard !Task.isCancelled, let cg = image.cgImage else {
+            return CGPoint(x: 0.5, y: aspect < 1 ? 0.36 : 0.44)
+        }
+        let scene = FilmDepthExtractor.analyzeScene(cg)
+        let framing = FilmPhotoFraming.plan(
+            imageAspect: aspect,
+            screenAspect: 0.75,
+            focus: (x: Double(scene.focus.x), y: Double(scene.focus.y)),
+            faces: scene.faces,
+            salientBoxes: scene.salientBoxes,
+            isPaired: true,
+            edition: .journey
+        )
+        return CGPoint(
+            x: framing.cropWindow.x + framing.focusX * framing.cropWindow.width,
+            y: framing.cropWindow.y + framing.focusY * framing.cropWindow.height
+        )
+    }
 }
 
 enum FilmPictureCut {

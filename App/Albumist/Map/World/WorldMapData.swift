@@ -71,6 +71,7 @@ final class WorldMapData {
     func lookedPhotos(_ trip: MapTrip) -> TripPhotos {
         if let made = looked[trip.id] { return made }
         var made = photos(trip)
+        made.locations = TripPhotos.locations(of: factsByTrip[trip.id] ?? [])
         made.looks = TripPhotos.looks(of: factsByTrip[trip.id] ?? [])
         looked[trip.id] = made
         return made

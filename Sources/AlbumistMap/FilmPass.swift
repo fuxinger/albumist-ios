@@ -6,6 +6,7 @@ public struct FilmPostcard: Hashable, Sendable {
     public var growth: Double
     public var caption: Double
     public var left: Bool
+    public var progress: Double = 0.5
 
     public static let widthShare = 0.58
     public static let aspect = 1.5
@@ -72,7 +73,9 @@ extension TripFlight {
         let growth = t < out ? FlightPace.smootherstep((t - card.lowerBound) / Self.passIn)
             : 1 - FlightPace.smootherstep((t - out) / Self.passOut)
         let caption = Self.fade(t, in: card.lowerBound + Self.passWordsIn, Self.passWordsIn, out: out, Self.passWordsIn)
-        return FilmPostcard(stop: index, growth: growth, caption: caption, left: passLeft[index] ?? true)
+        let span = max(card.upperBound - card.lowerBound, 0.01)
+        let u = min(max((t - card.lowerBound) / span, 0), 1)
+        return FilmPostcard(stop: index, growth: growth, caption: caption, left: passLeft[index] ?? true, progress: u)
     }
 }
 

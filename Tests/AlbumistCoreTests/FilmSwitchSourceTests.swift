@@ -60,7 +60,7 @@ struct FilmSwitchSourceTests {
         let prepare = try #require(AppSource.body(of: "private func prepare()", in: view))
         #expect(prepare.contains("let resolved = request.resolvedProfile(reduceMotion: reduceMotion)"))
         #expect(prepare.contains("let journey = resolved.edition == .journey"))
-        #expect(prepare.contains("return (flight, journey ? flight.lightSupports() : [])"))
+        #expect(prepare.contains("return (flight, journey ? flight.lightSupports() : [], flight.groundShots())"))
         #expect(prepare.contains("let tonesLine = plan?.lineTones == true") && prepare.contains("readsTones: tonesLine,"))
         #expect(prepare.contains("postcardWords: journey ? request.postcardWords(flight) : []"))
         #expect(prepare.contains("asked: request.edition, mapLook: plan?.mapLook ?? .satellite)"))
@@ -157,7 +157,7 @@ struct FilmSwitchSourceTests {
     /// Each frame: today's film starts at once and shows none of the new film's parts; its report stays main's.
     @Test func todaysFramesAndReportAreMains() throws {
         let player = try Self.code(Self.film + "FilmPlayer.swift")
-        #expect(player.contains("let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart)"))
+        #expect(player.contains("let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan)"))
         let show = try #require(AppSource.body(of: "private func show(_ frame: FilmFrame, screenTime: Double?)", in: player))
         #expect(show.contains("if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }"))
         #expect(show.contains("if newFilm { measureMemory() }"))

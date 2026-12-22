@@ -118,6 +118,16 @@ public struct FilmLens: Hashable, Sendable {
         return (width / 2 + focal * q.dot(frame.right) / depth, self.height / 2 - focal * q.dot(frame.up) / depth)
     }
 
+    /// True when `point` sits safely ahead of the tilted camera's near plane, preventing horizon streak projection bursts.
+    public func isAheadOfNearPlane(_ point: GeoCoordinate, height: Double = 0, camera: FilmCamera) -> Bool {
+        let frame = CameraFrame(camera)
+        let p = Vector3.onEarth(point, height: height)
+        let q = p - frame.eye
+        let minDepth = max(camera.distance * 0.14, 24.0)
+        guard q.dot(frame.forward) >= minDepth else { return false }
+        return (frame.eye - p).dot(p.normalized) >= -1e-9 * p.length
+    }
+
     /// Whether `point` is on the map's area with `margin` (a share of the width and of the height) to every edge.
     public func shows(_ point: GeoCoordinate, height: Double = 0, camera: FilmCamera, margin: Double) -> Bool {
         guard let spot = project(point, height: height, camera: camera) else { return false }

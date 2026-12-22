@@ -41,16 +41,20 @@ struct PassportTripShelf: View {
 
     var body: some View {
         // One trip alone takes the whole width.
-        CardShelf(share: trips.count == 1 ? 1 : 0.72) {
-            ForEach(trips) { trip in
-                let open: (@MainActor () -> Void)? = trip.proposal == nil ? nil : { onOpen(trip.id) }
-                PhotoCard(coverIDs: trip.covers, title: Text(verbatim: trip.title), subtitle: Text(verbatim: trip.line), hidesPreview: trip.hidesPreview,
-                          aspectRatio: trips.count == 1 ? 16 / 9 : 4 / 3, style: .compact, placeholderSymbol: OrganizationArea.trips.symbol,
-                          onOpen: open)
-                    .coverAccessory(play(trip))
-                    .accessibilityIdentifier("passport.trip")
-            }
+        let share: CGFloat = trips.count == 1 ? 1 : 0.72
+        CardShelf(share: share) {
+            ForEach(trips) { trip in card(trip) }
         }
+    }
+
+    private func card(_ trip: PassportTrip) -> some View {
+        let shape: CGFloat = trips.count == 1 ? 16.0 / 9.0 : 4.0 / 3.0
+        var open: (@MainActor () -> Void)?
+        if trip.proposal != nil { open = { onOpen(trip.id) } }
+        return PhotoCard(coverIDs: trip.covers, title: Text(verbatim: trip.title), subtitle: Text(verbatim: trip.line), hidesPreview: trip.hidesPreview,
+                         aspectRatio: shape, style: .compact, placeholderSymbol: OrganizationArea.trips.symbol, onOpen: open)
+            .coverAccessory(play(trip))
+            .accessibilityIdentifier("passport.trip")
     }
 
     private func play(_ trip: PassportTrip) -> AnyView? {

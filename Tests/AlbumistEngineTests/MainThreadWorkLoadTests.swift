@@ -198,7 +198,7 @@ extension LoadTests {
         let withAirport = TravelCountInput(facts: facts + atTheAirport, trips: MainThreadWork.trips(of: facts + atTheAirport),
                                            homeSettings: HomeSettings().choosing(home, from: nil, date: hours))
         let (airportTook, airportStays) = MainThreadWork.fastest { TravelCount.airportStays(withAirport) }
-        #expect(airportStays[AlbumistID("trip-airport")]?.count == atTheAirport.count)
+        #expect(airportStays[AlbumistID("trip-airport")]?.photos.count == atTheAirport.count)
         note("TravelCount.airportStays (\(airportStays.count) trips)", airportTook)
         let year = try #require(count.years.first)
         let (yearTook, oneYear) = MainThreadWork.fastest { TravelAtlas(count: count, year: year) }

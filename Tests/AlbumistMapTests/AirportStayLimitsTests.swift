@@ -81,9 +81,11 @@ struct AirportStayLimitsTests {
         let atTheAirport = Judged([Photo(place: frankfurt, hours: 8, country: "DE", town: "Frankfurt")] + hours, home: Self.munich)
         #expect(atTheAirport.atAirports == Set(1...6))
         #expect(atTheAirport.count.countryCodes.isEmpty && atTheAirport.count.transferCountries == ["NO"])
-        // In the town the trip was somewhere, if in no country that counts: no trip to an airport only.
+        #expect(atTheAirport.nothingElse == true)
+        // In a town at home the trip was somewhere, if in no country that counts: the hours at the airport are the same.
         let inTown = Judged([Photo(place: Self.hamburg, hours: 2, country: "DE", town: "Hamburg")] + hours, home: Self.munich)
-        #expect(inTown.atAirports == nil)
+        #expect(inTown.atAirports == Set(1...6))
+        #expect(inTown.nothingElse == false)
         #expect(inTown.count.countryCodes.isEmpty && inTown.count.transferCountries == ["NO"])
         #expect(atTheAirport.count.towns.isEmpty)
         // A country the user counts all the same is a visit for both.
@@ -102,6 +104,17 @@ struct AirportStayLimitsTests {
         #expect(judged.count.countryCodes.isEmpty && judged.count.transferCountries.isEmpty)
     }
 
+    /// The same few hours with a photo out of the window: over another country or the sea it takes the trip nowhere.
+    @Test(arguments: ["DE", "FR", nil] as [String?])
+    func anAirportInTheHomeCountryWithAPhotoOutOfTheWindow(over country: String?) throws {
+        let frankfurt = try Self.airport(near: GeoCoordinate(latitude: 50.0379, longitude: 8.5622))
+        let window = Photo(place: GeoCoordinate(latitude: 48.9, longitude: 7.9), hours: 11, country: country, town: nil, altitude: 11_000)
+        let hours = (0..<6).map { Photo(place: frankfurt, hours: 11.5 + Double($0) / 2, country: "DE", town: "Frankfurt") }
+        let judged = Judged([window] + hours, home: Self.munich)
+        #expect(judged.atAirports == Set(0...6))
+        #expect(judged.count.towns.isEmpty && judged.count.countryCodes.isEmpty, "\(judged.count.towns) \(judged.count.countryCodes)")
+    }
+
     // MARK: One trip
 
     static let munich = GeoCoordinate(latitude: 48.137, longitude: 11.575), berlin = GeoCoordinate(latitude: 52.52, longitude: 13.405)
@@ -113,6 +126,7 @@ struct AirportStayLimitsTests {
     /// A photo of the trip, `hours` after midnight.
     struct Photo: Sendable {
         let place: GeoCoordinate, hours: Double, country: String?, town: String?
+        var altitude: Double?
     }
 
     /// What the count and the suggestions make of a trip of these photos, by a user who lives at `home` in Germany.
@@ -120,6 +134,8 @@ struct AirportStayLimitsTests {
         let count: TravelCount
         /// The numbers of the photos that make no album of a place, nil when the trip was more than hours at airports.
         let atAirports: Set<Int>?
+        /// Whether that trip had no photo on the ground but at airports.
+        let nothingElse: Bool?
 
         init(_ photos: [Photo], home: GeoCoordinate, counted: Set<String> = []) {
             let start = Fixture.date("2025-03-10 00:00"), id = AlbumistID("t1")
@@ -130,9 +146,14 @@ struct AirportStayLimitsTests {
             let place = HomePlace(center: home, components: PlaceComponents(isoCountryCode: "DE", country: "DE", timeZoneIdentifier: "Europe/Berlin"))
             let input = TravelCountInput(facts: facts, trips: [MapFixture.trip(id, facts)],
                                          homeSettings: HomeSettings().choosing(place, from: nil, date: start), countedTransfers: counted,
+                                         altitudes: Dictionary(uniqueKeysWithValues: zip(facts, photos).compactMap { fact, photo in
+                                             photo.altitude.map { (fact.id, $0) }
+                                         }),
                                          deviceTimeZone: MapFixture.utc, now: Fixture.date("2026-12-22"))
             count = TravelCount.make(input)
-            atAirports = TravelCount.airportStays(input)[id].map { ids in Set(facts.indices.filter { ids.contains(facts[$0].id) }) }
+            let stay = TravelCount.airportStays(input)[id]
+            atAirports = stay.map { stay in Set(facts.indices.filter { stay.photos.contains(facts[$0].id) }) }
+            nothingElse = stay?.nothingElse
         }
     }
 

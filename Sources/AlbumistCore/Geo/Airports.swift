@@ -74,6 +74,19 @@ public enum Airports {
     }
 }
 
+/// A trip that visited no country and no town at an airport, by its photos there (`TravelCount.airportStays`).
+public struct AirportHours: Sendable, Hashable {
+    /// The photos at the airports: they count for no place.
+    public var photos: Set<AssetID>
+    /// Whether all its photos on the ground are at airports, those in the home country too.
+    public var nothingElse: Bool
+
+    public init(photos: Set<AssetID>, nothingElse: Bool) {
+        self.photos = photos
+        self.nothingElse = nothingElse
+    }
+}
+
 /// A few hours at one airport between two flights: „reines Umsteigen“ (Fuchs 17.12.2026, E30-90 point 4), and the same for
 /// work and back (Fuchs 22.12.2026, E30-106 rule 5: „nicht besucht, kein Stadtalbum“). `TravelCount` judges every stay of
 /// a trip by these numbers (rule P4-R5, sortly-review/a159-sollwerte/t1/P4-R5-NEU.md), for the suggestions too

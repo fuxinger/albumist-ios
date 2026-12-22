@@ -263,10 +263,10 @@ struct TripReading {
     /// one airport. Photos in its home country (`home`) do not show that, nor hours at an airport abroad: they are on the
     /// way there and back, at the airport one flew from or changed planes at. With such a photo a day in Salzburg's old town
     /// was no visit to Austria (BEFUNDE Z388); now and then a long change of planes counts instead. A photo without a
-    /// country may be anywhere.
+    /// country, or in a disputed area, may be anywhere.
     private func wasElsewhere(than key: String, home: Set<String>, rules: TravelCount.Rules) -> Bool {
         stays.contains { stay in
-            guard let country = stops[stay.lowerBound].key else { return true }
+            guard let country = stops[stay.lowerBound].key, !country.hasPrefix(MapCountries.disputedPrefix) else { return true }
             return country != key && !home.contains(country) && !isAtOneAirport(stay, rules: rules)
         }
     }

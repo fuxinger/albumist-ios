@@ -18,7 +18,7 @@ extension LibraryKindTests {
 
     /// Where such a day goes: the middle of the town, or of its airport.
     struct AirportTown {
-        let town: Town, spot: GeoCoordinate, code: String
+        let town: Town, spot: GeoCoordinate, code: String, inTown: Bool
     }
 
     /// The towns 1.8 to 3.7 km from their airport: a photo 200 m from the middle is at the airport as the count of countries
@@ -40,6 +40,14 @@ extension LibraryKindTests {
     static func airportOutsideTheHomeArea(of home: Town) -> GeoCoordinate? {
         Airports.all.filter { (35_000...80_000).contains(GeoMath.distance($0, home.place)) && certainCountry(at: $0) == home.code }
             .max { GeoMath.distance($0, home.place) < GeoMath.distance($1, home.place) }
+    }
+
+    /// A place in the home country next to an airport, too far from it to count as there: 6 km farther from home, north or
+    /// south.
+    static func besideTheAirport(_ airport: GeoCoordinate, of home: Town) -> GeoCoordinate? {
+        let north = 6_000 / 111_195.0 * (airport.latitude < home.place.latitude ? -1 : 1)
+        let place = GeoCoordinate(latitude: airport.latitude + north, longitude: airport.longitude)
+        return certainCountry(at: place) == home.code && Airports.airport(at: place) == nil ? place : nil
     }
 
     /// The count and the suggestions agree on every such day: the town is visited and has its trip or album, the hours at an
@@ -72,11 +80,13 @@ extension LibraryKindTests.Maker {
         let inTown = Bool.random(using: &random)
         guard let place = Self.place(inTown: inTown, from: [home, homeTown(on: totalDays)], &random) else { return }
         var taken: [Int] = []
+        // On the way there the photos at home's end of the flight are at the airport, or with one in three next to it.
+        let beside = Int.random(in: 0..<3, using: &random) == 0
         for _ in 0..<Int.random(in: 1...(inTown ? 2 : 4), using: &random) {
             let day = Int.random(in: 30..<(totalDays - 30), using: &random)
             guard isFree(day..<(day + 1), of: plans, margin: 8), taken.allSatisfy({ abs($0 - day) > 16 }), abs(day - moveDay) > 60 else { continue }
             taken.append(day)
-            flyThere(place, inTown: inTown, on: day, &scene, &random)
+            flyThere(place, beside: beside, on: day, &scene, &random)
         }
     }
 
@@ -87,14 +97,14 @@ extension LibraryKindTests.Maker {
         let far = towns.compactMap { town -> LibraryKindTests.AirportTown? in
             guard let spot = inTown ? town.place : LibraryKindTests.airport(near: town), let code = LibraryKindTests.certainCountry(at: spot),
                   homes.allSatisfy({ $0.code != code && GeoMath.distance($0.place, spot) > 400_000 }) else { return nil }
-            return .init(town: town, spot: spot, code: code)
+            return .init(town: town, spot: spot, code: code, inTown: inTown)
         }
         return far.randomElement(using: &random)
     }
 
-    private mutating func flyThere(_ place: LibraryKindTests.AirportTown, inTown: Bool, on day: Int, _ scene: inout Scene,
+    private mutating func flyThere(_ place: LibraryKindTests.AirportTown, beside: Bool, on day: Int, _ scene: inout Scene,
                                    _ random: inout RandomLibraryTests.Seeded) {
-        let home = homeTown(on: day)
+        let home = homeTown(on: day), inTown = place.inTown
         let from = LibraryKindTests.airportOutsideTheHomeArea(of: home) ?? LibraryKindTests.airport(near: home)
         let hours = inTown ? Double.random(in: 3...9, using: &random) : Double.random(in: 0.5...5.5, using: &random)
         let count = Int.random(in: inTown ? 6...12 : 3...8, using: &random)
@@ -114,12 +124,13 @@ extension LibraryKindTests.Maker {
             made.there.insert(photos.photo(at: date, place.spot, jitterMeters: 200))
         }
         var way: [String] = []
-        if let from, Bool.random(using: &random) {
+        if let from, beside || Bool.random(using: &random) {
             let flight = LibraryRuleTests.travelTime(from, place.spot) + 3_600
+            let next = beside ? LibraryKindTests.besideTheAirport(from, of: home) : nil
             for number in 0..<Int.random(in: 1...3, using: &random) {
-                made.way.insert(photos.photo(at: (first - flight - Double(number) * 600).rounded, from, jitterMeters: 200))
+                made.way.insert(photos.photo(at: (first - flight - Double(number) * 600).rounded, next ?? from, jitterMeters: 200))
             }
-            way.append("the airport \(Int(GeoMath.distance(from, home.place) / 1_000)) km from home")
+            way.append((next == nil ? "" : "a place next to ") + "the airport \(Int(GeoMath.distance(from, home.place) / 1_000)) km from home")
         }
         if Bool.random(using: &random) {
             let window = Self.outOfTheWindow(from: home.place, to: place.spot)

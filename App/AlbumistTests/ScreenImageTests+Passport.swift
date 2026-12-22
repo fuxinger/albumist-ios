@@ -88,20 +88,28 @@ extension ScreenImageTests {
         }
     }
 
+    /// How tall a page is drawn for its checks: the longest (a country's trips and photos at the largest text) and room to spare. Not
+    /// `pageHeight`: at 14,000 pt every picture of the paper took seconds, and the test ran out of its 40 minutes (Mac proof 51011674284).
+    static let passportHeight: CGFloat = 6_000
+
     @Test(arguments: ScreenVariant.forThisRun + [.pro])
     func passportStates(_ variant: ScreenVariant) async throws {
+        let began = Date()
+        defer { print("SCREEN_FACT passport \(variant.name): \(Int(Date().timeIntervalSince(began))) s for \(PassportState.allCases.count) states") }
         await PassportGeography.shared.load(from: nil, countries: Passport(count: PassportFixture.count()).countries.map(\.code) + ["QA"])
         for state in PassportState.allCases {
+            let start = Date()
+            defer { print("SCREEN_FACT passport-\(state.rawValue) \(variant.name) \(String(format: "%.1f", Date().timeIntervalSince(start))) s") }
             let name = "passport-\(state.rawValue)", (view, model) = state.screen()
             let shown = try await ScreenRendering.render(view, variant, model: model, expecting: state.expected)
             ScreenRendering.emit("screen-\(name)-\(variant.name)", shown)
             shown.close()
 
-            let page = try await ScreenRendering.render(view, variant, height: Self.pageHeight, model: model, expecting: state.expected)
+            let page = try await ScreenRendering.render(view, variant, height: Self.passportHeight, model: model, expecting: state.expected)
             defer { page.close() }
             let elements = page.elements()
             #expect(ScreenTree.shows(elements, state.expected), "\(name) \(variant.name): none of \(state.expected) read back, the state did not draw")
-            #expect(page.overflow() <= 1, "\(name) \(variant.name): the page runs \(Int(page.overflow())) pt past \(Int(Self.pageHeight))")
+            #expect(page.overflow() <= 1, "\(name) \(variant.name): the page runs \(Int(page.overflow())) pt past \(Int(Self.passportHeight))")
             Self.check(name, variant, elements: elements, in: page, fonts: ScreenRendering.lineFonts(variant))
             if state == .countries, variant.largest { checkCountryRows(elements, variant) }
         }

@@ -73,26 +73,21 @@ enum PassportFixture {
         try! JSONDecoder().decode(Trip.self, from: JSONEncoder().encode(trip))
     }
 
-    /// The count of these trips, or of those named.
+    private struct Key: Hashable {
+        var names: Set<String>?
+        var countedTransfers: Set<String>
+    }
+    private static var counts: [Key: TravelCount] = [:]
+
+    /// The count of these trips, or of those named; made once for a run (it reads every photo of ten trips).
     static func count(only names: Set<String>? = nil, countedTransfers: Set<String> = []) -> TravelCount {
+        let key = Key(names: names, countedTransfers: countedTransfers)
+        if let made = counts[key] { return made }
         let shown = stays.filter { names?.contains($0.trip) ?? true }
         var facts: [AssetFacts] = [], trips: [Trip] = []
         for name in Set(shown.map(\.trip)).sorted() {
-            let id = AlbumistID(cards[name].map { "screen-fixture-trip-\($0)" } ?? "passport-\(name)")
-            var photos: [AssetFacts] = []
-            for (part, stay) in shown.enumerated() where stay.trip == name {
-                for photo in 0..<stay.days * stay.photosADay {
-                    let later = Double(photo / stay.photosADay) * 86_400 + Double(photo % stay.photosADay) * 900
-                    let taken = date(stay.day, hour: stay.hour).addingTimeInterval(later)
-                    let place = GeoCoordinate(latitude: stay.latitude + Double(photo) * 0.0002, longitude: stay.longitude)
-                    let asset = AssetSnapshot(id: AssetID("passport-\(name)-\(part)-\(photo)"), creationDate: taken, location: place,
-                                              pixelWidth: 4_032, pixelHeight: 3_024)
-                    photos.append(AssetFacts(asset: asset, place: PlaceComponents(isoCountryCode: stay.code, locality: stay.town),
-                                             placeSource: .gpsReverseGeocoded, tripID: id, contentKnown: true))
-                }
-            }
-            let dates = photos.compactMap(\.asset.creationDate)
-            trips.append(stored(StoredTrip(id: id, start: dates.min()!, end: dates.max()!, geotaggedAssetIDs: photos.map(\.id),
+            let photos = pictures(of: name), dates = photos.compactMap(\.asset.creationDate)
+            trips.append(stored(StoredTrip(id: id(name), start: dates.min()!, end: dates.max()!, geotaggedAssetIDs: photos.map(\.id),
                                            centroid: photos[0].asset.location!)))
             facts += photos
         }
@@ -104,16 +99,40 @@ enum PassportFixture {
             facts.append(AssetFacts(asset: asset, place: PlaceComponents(isoCountryCode: "DE", locality: "München"),
                                     placeSource: .gpsReverseGeocoded, atHome: true))
         }
-        return TravelCount.make(TravelCountInput(facts: facts, trips: trips, detectedHome: DetectedHome(center: munich, since: nil, photoDays: 190),
-                                                 countedTransfers: countedTransfers, deviceTimeZone: calendar.timeZone, now: date("2026-12-20", hour: 12)))
+        let made = TravelCount.make(TravelCountInput(facts: facts, trips: trips,
+                                                     detectedHome: DetectedHome(center: munich, since: nil, photoDays: 190),
+                                                     countedTransfers: countedTransfers, deviceTimeZone: calendar.timeZone,
+                                                     now: date("2026-12-20", hour: 12)))
+        counts[key] = made
+        return made
     }
 
-    /// The app with these trips counted, and a drawn landscape as the photo of every country.
+    private static func id(_ name: String) -> AlbumistID { AlbumistID(cards[name].map { "screen-fixture-trip-\($0)" } ?? "passport-\(name)") }
+
+    /// The photos of a trip, `photosADay` a quarter of an hour apart on each day of a stay.
+    private static func pictures(of name: String) -> [AssetFacts] {
+        stays.enumerated().filter { $0.element.trip == name }.flatMap { part, stay in
+            (0..<stay.days * stay.photosADay).map { photo in
+                let later = Double(photo / stay.photosADay) * 86_400 + Double(photo % stay.photosADay) * 900
+                let taken = date(stay.day, hour: stay.hour).addingTimeInterval(later)
+                let place = GeoCoordinate(latitude: stay.latitude + Double(photo) * 0.0002, longitude: stay.longitude)
+                let asset = AssetSnapshot(id: AssetID("passport-\(name)-\(part)-\(photo)"), creationDate: taken, location: place,
+                                          pixelWidth: 4_032, pixelHeight: 3_024)
+                return AssetFacts(asset: asset, place: PlaceComponents(isoCountryCode: stay.code, locality: stay.town),
+                                  placeSource: .gpsReverseGeocoded, tripID: id(name), contentKnown: true)
+            }
+        }
+    }
+
+    /// The app with these trips counted, Italy's photos in its library (the country's page and a place of it show them), and a drawn
+    /// landscape as the photo of the two countries whose pages are drawn.
     static func model(_ count: TravelCount) -> AppModel {
         let model = ScreenFixture.model()
+        model.setFactsForTesting(model.facts + pictures(of: "rom") + pictures(of: "florenz"))
         model.setTravelCountForTesting(count)
-        for country in Passport(count: count).countries {
-            if let cover = country.cover { PassportPictures.keepForTesting(AtlasRenderingTests.sampleCover(), for: cover) }
+        for country in Passport(count: count).countries where ["IT", "IS"].contains(country.code) {
+            guard let cover = country.cover, PassportPictures.kept(cover, dark: true) == nil else { continue }
+            PassportPictures.keepForTesting(AtlasRenderingTests.sampleCover(), for: cover)
         }
         return model
     }

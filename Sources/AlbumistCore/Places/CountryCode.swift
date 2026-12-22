@@ -5,6 +5,22 @@ public enum CountryCode {
     /// „DEU“ for „DE“; a code the standard does not have stays as it is.
     public static func alpha3(_ alpha2: String) -> String { table[alpha2.uppercased()] ?? alpha2.uppercased() }
 
+    /// The usual short form of a name too long for a stamp or half a line („Emirate“, „USA“); nil where the full name fits. VoiceOver
+    /// always reads the full name.
+    public static func shortName(_ alpha2: String, _ language: TitleLanguage) -> String? {
+        shortNames[alpha2.uppercased()].map { language == .german ? $0.german : $0.english }
+    }
+
+    public static let shortNames: [String: (german: String, english: String)] = [
+        "AE": ("Emirate", "Emirates"), "AG": ("Antigua", "Antigua"), "BA": ("Bosnien", "Bosnia"), "CD": ("DR Kongo", "DR Congo"),
+        "CF": ("Zentralafrika", "Central Africa"), "CG": ("Kongo", "Congo"), "CI": ("Elfenbeinküste", "Ivory Coast"),
+        "DO": ("Dominik. Rep.", "Dominican Rep."), "GB": ("Großbritannien", "UK"), "HK": ("Hongkong", "Hong Kong"),
+        "KN": ("St. Kitts", "St. Kitts"), "MO": ("Macau", "Macao"), "PM": ("St. Pierre", "St. Pierre"), "PS": ("Palästina", "Palestine"),
+        "ST": ("São Tomé", "São Tomé"), "TC": ("Turks & Caicos", "Turks & Caicos"), "TT": ("Trinidad", "Trinidad"),
+        "US": ("USA", "USA"), "VA": ("Vatikan", "Vatican"), "VC": ("St. Vincent", "St. Vincent"),
+        "VG": ("Jungferninseln", "Virgin Islands"), "VI": ("Jungferninseln", "Virgin Islands")
+    ]
+
     /// Two letters and three, one word each; Kosovo with the letters its own passports have.
     private static let table: [String: String] = Dictionary(uniqueKeysWithValues: codes.split(whereSeparator: \.isWhitespace).map { pair in
         (String(pair.prefix(2)), String(pair.dropFirst(2)))

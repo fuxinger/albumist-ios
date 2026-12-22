@@ -115,11 +115,12 @@ extension PassportStamp {
     }
 
     private static func oval(_ texts: StampDrawing.Texts) -> StampDrawing {
+        // The words keep a point of air to both lines (the draft's stood on the outer one).
         let middle = StampDrawing.Point(75, 52)
         return StampDrawing(
             lines: [ellipse(middle, 72, 49, width: 3.3), ellipse(middle, 59.5, 36.5, width: 1.2)],
-            words: [word(texts.country, 11.5, tracking: 1.2, arc(middle, 62, 39.5, top: true)),
-                    word(texts.arrival, 11.5, tracking: 1.4, arc(middle, 70.2, 47.6, top: false)),
+            words: [word(texts.country, 11.5, tracking: 1.2, arc(middle, 61, 38.3, top: true)),
+                    word(texts.arrival, 11.5, tracking: 1.4, arc(middle, 69.2, 46.3, top: false)),
                     word(texts.year, 24, tracking: 0.5, .straight(x: 75, y: 59, width: 90)),
                     word(texts.month, 11.5, tracking: 1.4, .straight(x: 75, y: 75.5, width: 60))])
     }

@@ -51,12 +51,20 @@ public struct TripPhotos: Hashable, Sendable {
     public static func collect(geometry: TripGeometry, ownFacts: [AssetFacts], looks withLooks: Bool = false) -> TripPhotos {
         let sorted = ownFacts.sorted(by: takenFirst)
         var byPlace = Array(repeating: [AssetID](), count: geometry.places.count)
+        // Nearest by the straight line between two points of the ball: the same place as along the ground, without a sine per
+        // pair. The first tap on a film waits for this on the main thread (Z376: 1.25 s for 50,000 photos at 299 places).
         let places = geometry.places.enumerated().filter { $0.element.coordinate.isPlausible }
+            .map { (index: $0.offset, at: TripGeometryBuilder.UnitVector($0.element.coordinate)) }
         // A photo at home (at the airport there, `Trip.homeAirport`) is at none of the trip's places.
         for fact in sorted where !fact.atHome {
             guard let location = fact.asset.location, location.isPlausible else { continue }
-            let nearest = places.min { GeoMath.distance($0.element.coordinate, location) < GeoMath.distance($1.element.coordinate, location) }
-            if let nearest { byPlace[nearest.offset].append(fact.asset.id) }
+            let at = TripGeometryBuilder.UnitVector(location)
+            var nearest: Int?, shortest = Double.infinity
+            for place in places {
+                let far = place.at.chordSquared(to: at)
+                if far < shortest { (nearest, shortest) = (place.index, far) }
+            }
+            if let nearest { byPlace[nearest].append(fact.asset.id) }
         }
         return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted),
                           film: showingOrder(sorted.filter { !$0.atHome }, rankOrder: filmOrder), looks: withLooks ? looks(ofSorted: sorted) : [:])

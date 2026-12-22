@@ -2,6 +2,20 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 22.12. Ein Tag in einer Stadt direkt neben ihrem Flughafen (Salzburg, Billund) zählt auch dann als besucht, wenn es auf
+  der Reise noch ein Foto am Abflughafen, beim Umsteigen oder aus dem Flugzeug gibt (Z388). Vorschläge und Zählung
+  urteilen über Stunden am Flughafen jetzt mit derselben Rechnung: kein Stadtalbum ab dem dritten Mal (Z389), und auch im
+  Heimatland ist die Stadt dann nicht besucht.
+- 22.12. Reisepass (E30-109, Fuchs: „So bauen“ zu Entwurf 3; löst den Reise-Atlas ab): Auf der Startseite stehen unter
+  „Deine Welt“ zwei Kacheln, „Karte“ und „Reisepass“. Der Pass ist ein Buch zum Blättern: Übersicht mit der Zahl der
+  Länder, eigene Weltkarte (ohne Apple-Karte, ohne Internet), je Land ein Stempel mit Monat und Jahr des ersten Besuchs
+  und je Land eine Seite mit einem gestochenen Bild aus dem eigenen Lieblingsfoto; gehalten zeigt es das Foto in Farbe.
+  Darunter stehen die Reisen dorthin und alle Fotos des Landes, nach Jahren und nach Ort zu filtern. Hinter jeder Zahl
+  steht, was sie zählt. Ein Land, in dem man nur umgestiegen ist, zählt auf einen Tipp mit und genauso wieder nicht
+  (P4-R5). „Dein Reisepass ist da“ kommt einmal, ab drei Ländern, danach „Neues Land!“ nach der Reise in ein neues Land;
+  bringt eine Reise mehrere neue Länder, feiert das neueste für alle. Geteilt wird eine Seite oder die Stempel als Bild:
+  ohne Orte, ohne Fotos, ohne Zuhause. Bei den größten Schriftstufen stehen die Worte der Seite als Zeilen unter dem
+  Buch; bei „Bewegung reduzieren“ blenden die Seiten über.
 - 22.12. Reisen, Orte und Vorschläge nach Fuchs' Regeln (E30-91, E30-106) und den Befunden des Dauertests: Fotos am
   Flughafen nahe zu Hause gehören auf Hin- und Rückweg ins Reise-Album (R4); ein Foto zu Hause trennt zwei Reisen in weit
   entfernte Orte auch kurz vor der nächsten Abreise (R11, Z294, Z374); keine Frage „Bist du hier öfter?“ beim täglichen
@@ -709,10 +723,26 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 22.12. Der Film ohne Grauschleier und mit ruhigem Zielpunkt (Fuchs: „hat die map an vielen Teilen einen grauschleier. Man
+  sieht den harten Übergang zum Teil ohne Schleier. Und der Ziel Punkt wackelt“): Apples Karte ist dort aus zwei
+  Luftaufnahmen zusammengesetzt, eine blass, eine klar. Über jedes fertige Bild des Bodens legt der Film jetzt eine eigene
+  Farbschicht, die den Schleier wegnimmt und die blasse Seite an der Naht der klaren angleicht; Apples Bild selbst bleibt,
+  wie es ist. Der Schleier geht im Flug weich weg und kommt vor der Landung weich zurück, weil Apples Karte ihn am Ort hat.
+  Der Punkt, die Fotos und die Linie liegen im Flug auf dem Boden, den man sieht; vorher hingen sie an der verdeckten Karte
+  und pendelten bis zu 21 Punkte. Aus der Zweitprüfung: Auch der erste Flug und Bilder, die bei schwachem Netz zu spät
+  kommen, verlieren ihren Schleier; Sand und trockenes Gras gelten nicht als verschleiert; an Küsten behält das Land seine
+  Farbe, auch wenn das Meer von Bild zu Bild anders ist.
+- 22.12. Zooms und Übergänge im Film einer Reise neu (Fuchs: „Besonders das raus und rein zoomen und die Übergänge“): Beim
+  Landen und Abheben liegt das fertige Bild jetzt genau auf Apples Karte (im Video nachgemessen im Mittel 1,4 Punkte
+  daneben, vorher 12,7: Das war das Doppelbild, Z365, Z383). Die Kamera kippt, dreht und zoomt gleichmäßig, das schärfere
+  Bild liegt immer oben, und die Fotos fliegen nach dem Fächer in ihren Punkt auf der Karte. Das gilt für jede Reise ab
+  zwei Orten: gerechnet an 200 zufälligen Reisen auf der ganzen Welt (2 bis 45 Orte, 600 Meter bis 9.500 Kilometer von
+  Ort zu Ort). Sechs Fehler dabei (Rucke der Kamera, ein zu schneller Zoom, Bodenbilder, die unscharf waren oder auf
+  einmal verschwanden) sind behoben (Z396, Z397).
 - 22.12. Der Film einer Reise läuft ruhiger (Paket v2): Er lädt am Anfang bis zu 15 Sekunden vor, und unter jedem Flug
   liegen fertige Bilder der Karte in voller Auflösung. Vorher blieben beim Zoomen mitten im Flug graue Felder stehen, weil
   Apples Karte ihre Kacheln wegwirft, bevor die nächsten da sind. An den Landungen geht das Bild weich in die echte Karte
-  über. Bekannt: In einzelnen Orten ist beim Übergang rund 0,2 Sekunden ein leicht versetztes Doppelbild zu sehen (Z365).
+  über.
 - 22.12. Eine Reise behält ihr Album und deine Entscheidungen auch nach Störungen (Z326, gefunden vom Dauertest): Waren
   zwei Reisen einmal eine gemeinsame (zum Beispiel, während erst ein Teil der Fotos da war) und wieder zwei, konnten sie
   ihre Kennung und damit ihr Album bei jeder Analyse tauschen oder verlieren. Jetzt erkennt Albumist eine Reise an der

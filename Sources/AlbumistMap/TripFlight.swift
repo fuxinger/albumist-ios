@@ -38,6 +38,10 @@ public struct TripFlight: Sendable {
         public var hasDetailed3D: Bool
 
         public var focusCoordinate: GeoCoordinate { leadCoordinate ?? coordinate }
+        /// Where the camera lands: right at the lead photo's place only where it flies close in 3D, else at the place itself.
+        /// The photos grow out of there: out of the lead photo's place at every stop they came from beyond the screen's edge
+        /// (second check 22.12.2026, M2).
+        public var landing: GeoCoordinate { hasDetailed3D ? focusCoordinate : coordinate }
 
         public init(
             coordinate: GeoCoordinate,

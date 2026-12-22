@@ -86,7 +86,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 - [ ] **Altersfreigabe-Fragebogen**: überall „Keine“ → 4+. Kein Webzugang, keine Nutzerinhalte zwischen Nutzern.
       Seit 16.11.2026 gehören die Fragen „Shared Location“ und „Dating and Relationships“ dazu (Apple-Meldung vom
       02.11.2026); jede App muss sie bis 12.01.2027 beantworten, Albumist spätestens mit der Einreichung. Vorher
-      klären, ob Apple das Teilen einer Reise oder des Atlas als geteilten Standort zählt (A142-04).
+      klären, ob Apple das Teilen einer Reise oder einer Seite des Reisepasses als geteilten Standort zählt (A142-04).
 - [ ] **Exportangabe** (Verschlüsselung): `ITSAppUsesNonExemptEncryption = false` steht schon in der
       Info.plist (nur Apples eigene HTTPS/Systemverschlüsselung, keine eigene Kryptografie). In App
       Store Connect bestätigen, keine Unterlagen nötig.
@@ -136,7 +136,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       es gibt keine Messseite, keine Kamera-Probe und kein „Messwerte“ mehr (App Review läuft wie TestFlight in der
       Sandbox und sähe sonst die Testseite). Geprüft von `WorldMapReleaseSourceTests` (Linux) und
       `WorldMapUITests`; vor dem Einreichen auf dem iPhone einmal antippen, auch mit ausgeschaltetem
-      „Orte online genauer bestimmen“ (dann öffnet sich der Reise-Atlas).
+      „Orte online genauer bestimmen“ (dann steht unter „Deine Welt“ nur der Reisepass).
 - [ ] Vor dem Einreichen auf einem Gerät mit leerer Mediathek prüfen: Die Startseite „Vorschläge“
       zeigt „Noch keine Fotos“ mit „Mit Beispielfotos ausprobieren“; Beispielfotos anlegen, Alben
       anlegen. Dann in „Deine Welt“ die Reise vom Februar 2025 (drei Stationen

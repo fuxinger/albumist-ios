@@ -187,13 +187,28 @@ struct ScreenChecksTests {
         #expect(ScreenChecks.labelShownInFull(width: 120, height: 44, needed: 175, lineHeight: 22))
     }
 
-    /// "Vereinigte Staaten" over six lines (P3-11): about 400 pt; two words may take about 355 pt.
-    @Test func anAtlasRowBrokenMidWordIsTooTall() {
-        let allowed = ScreenChecks.atlasRowAllowedHeight(label: "Vereinigte Staaten, 2011", bodyLine: 64, flagLine: 47)
-        #expect(Int(allowed) == 47 + 4 * 64 + 36)
-        #expect(400 > allowed)
-        #expect(300 < allowed)
-        #expect(Int(ScreenChecks.atlasRowAllowedHeight(label: "Italien, 2013", bodyLine: 64, flagLine: 47)) == 47 + 3 * 64 + 36)
+    /// "Vereinigte Staaten" over six lines (P3-11): two words may take three.
+    @Test func aCountryRowBrokenMidWordIsTooTall() {
+        let allowed = ScreenChecks.countryRowAllowedHeight(label: "Vereinigte Staaten, Mai 2011", nameLine: 64, stamp: 48, underneath: 58)
+        #expect(allowed == 48 + 3 * 64 + 58 + 16)
+        #expect(48 + 6 * 64 + 58 > allowed && 48 + 2 * 64 + 58 < allowed)
+        #expect(ScreenChecks.countryRowAllowedHeight(label: "Italien, Mai 2013", nameLine: 64, stamp: 48, underneath: 58) == 48 + 2 * 64 + 58 + 16)
+    }
+
+    /// The passport's overview as the Mac drew it (run 51079186577): the way to the home country lay on the number of continents.
+    @Test func textsOnOneAnotherAreFound() {
+        let home = ScreenChecks.Element(.button, "Zuhause: Deutschland", frame: CGRect(x: 154, y: 207, width: 181, height: 44))
+        let continents = ScreenChecks.Element(.button, "Kontinente, 3 von 7", frame: CGRect(x: 183, y: 220, width: 143, height: 48))
+        #expect(ScreenChecks.overlaps(in: [home, continents], screen: screen).count == 1)
+        // Where the draft has it: the areas a finger may tap touch, the words do not.
+        var there = home
+        there.frame.origin.y = 179
+        #expect(ScreenChecks.overlaps(in: [there, continents], screen: screen).isEmpty)
+        // A button on its card belongs there.
+        let card = ScreenChecks.Element(.button, "Italien", frame: CGRect(x: 0, y: 200, width: 375, height: 200))
+        #expect(ScreenChecks.overlaps(in: [card, continents], screen: screen).isEmpty)
+        // "9 von 195" stood in the English passport.
+        #expect(ScreenChecks.germanWord(in: "Countries of the world, 9 von 195") == "von")
     }
 
     /// "+…" instead of "+24" (P3-18): a count narrower than it needs even at half its size.

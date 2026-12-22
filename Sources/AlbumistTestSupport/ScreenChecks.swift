@@ -173,7 +173,7 @@ public enum ScreenChecks {
     public static let germanWords: Set<String> = [
         "und", "oder", "nicht", "der", "die", "das", "Der", "Die", "Das", "dein", "deine", "deinen", "deiner", "deinem",
         "Dein", "Deine", "mit", "für", "Alle", "alle",
-        "werden", "wird", "ist", "sind", "jetzt", "noch", "Fotos", "Alben", "Aufnahmen", "Vorschläge", "Vorschlag",
+        "werden", "wird", "ist", "sind", "jetzt", "noch", "von", "Fotos", "Alben", "Aufnahmen", "Vorschläge", "Vorschlag",
         "Einstellungen", "Übersicht", "Mediathek", "Unsortiert", "Startpaket", "Reisen", "Länder", "Orte", "Städte", "anlegen", "prüfen",
         "Zurück", "Fertig", "Weiter", "Abbrechen", "Schließen", "Analyse", "sortiert", "Sortiert", "Jahre", "Tage",
     ]
@@ -205,6 +205,20 @@ public enum ScreenChecks {
     }
 
     // MARK: Layout
+
+    /// Texts and buttons that lie on one another by more than `slack` points both ways, neither inside the other: „Zuhause: Deutschland“
+    /// lay on „Kontinente“ in the passport (Mac run 51079186577), and nothing else here noticed. For pages whose parts have fixed places.
+    public static func overlaps(in elements: [Element], screen: CGRect, slack: Double = 12) -> [String] {
+        let shown = elements.filter { [.text, .header, .button, .link].contains($0.kind) && !$0.frame.isEmpty && $0.frame.intersects(screen) }
+        return shown.indices.flatMap { first in
+            shown[(first + 1)...].compactMap { other -> String? in
+                let one = shown[first], both = one.frame.intersection(other.frame)
+                guard !both.isNull, Double(both.width) > slack, Double(both.height) > slack,
+                      !one.frame.contains(other.frame), !other.frame.contains(one.frame) else { return nil }
+                return "'\(one.label.prefix(40))' and '\(other.label.prefix(40))' share \(Int(both.width)) x \(Int(both.height)) pt"
+            }
+        }
+    }
 
     /// Runs off the left or right side of the screen by more than a point, and is not in a view
     /// that scrolls sideways (its middle within the shelf's height).
@@ -242,15 +256,14 @@ public enum ScreenChecks {
         width + 2 >= needed || height >= 1.8 * lineHeight
     }
 
-    /// A country row of the atlas at the largest text size (P3-11 / G3-01): at most the line of
-    /// flag and arrow, one line per word of the name and one more (a single word wider than the
-    /// small iPhone may still break once), the year's line and the padding. A name broken into
-    /// syllables needs more ("Ver-ei-nig-te Sta-a-ten" over six lines, about 400 pt). `label`:
-    /// "Vereinigte Staaten, 2011", the name before the year.
-    public static func atlasRowAllowedHeight(label: String, bodyLine: Double, flagLine: Double) -> Double {
+    /// A row of the passport's „Alle Länder“ at the largest text size (P3-11 / G3-01): at most the stamp, one line per word of the
+    /// name and one more (a single word wider than the small iPhone may still break once), the line under it at the height it
+    /// needs, and the space between them. A name broken into syllables needs more ("Ver-ei-nig-te Sta-a-ten" over six lines).
+    /// `label`: "Vereinigte Staaten, seit Mai 2011 · 2 Reisen", the name first.
+    public static func countryRowAllowedHeight(label: String, nameLine: Double, stamp: Double, underneath: Double) -> Double {
         let name = label.components(separatedBy: ", ").first ?? label
         let words = max(1, name.split(whereSeparator: { $0 == " " || $0 == "-" }).count)
-        return flagLine + Double(words + 2) * bodyLine + 2 * 10 + 2 * 4 + 8
+        return stamp + Double(words + 1) * nameLine + underneath + 2 * 8
     }
 
     /// The mosaic's "+N" (P3-18): its width holds the whole count at half the size its line's

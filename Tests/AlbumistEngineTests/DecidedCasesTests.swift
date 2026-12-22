@@ -49,8 +49,14 @@ struct DecidedCasesTests {
                               longitude: 11.10042, zone: "Europe/Oslo")
     static let berlin = Town(id: 16, name: "Berlin", region: "Berlin", country: "Deutschland", code: "DE", latitude: 52.52437,
                               longitude: 13.41053, zone: "Europe/Berlin")
-    static let towns = [munich, berlin, AnsweredCasesTests.augsburg, granada, segovia, bordeaux, lyon, strasbourg, valletta,
-                        heraklion, tokyo, losAngeles, apia, pagoPago, london, newYork, oslo]
+    static let salzburg = Town(id: 17, name: "Salzburg", region: "Salzburg", country: "Österreich", code: "AT", latitude: 47.7981,
+                               longitude: 13.0467, zone: "Europe/Vienna")
+    static let taipei = Town(id: 18, name: "Taipeh", region: "Taipeh", country: "Taiwan", code: "TW", latitude: 25.0478,
+                             longitude: 121.5319, zone: "Asia/Taipei")
+    static let fukuoka = Town(id: 19, name: "Fukuoka", region: "Fukuoka", country: "Japan", code: "JP", latitude: 33.59,
+                              longitude: 130.4017, zone: "Asia/Tokyo")
+    static let towns = [munich, berlin, AnsweredCasesTests.augsburg, salzburg, granada, segovia, bordeaux, lyon, strasbourg, valletta,
+                        heraklion, tokyo, losAngeles, apia, pagoPago, london, newYork, oslo, taipei, fukuoka]
     /// Open sea between Malta and Crete, more than 150 km from both.
     static let ionianSea = [GeoCoordinate(latitude: 36.0, longitude: 18.0), GeoCoordinate(latitude: 35.6, longitude: 20.5)]
 

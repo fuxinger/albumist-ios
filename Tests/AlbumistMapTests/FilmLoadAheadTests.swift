@@ -36,18 +36,51 @@ struct FilmLoadAheadTests {
         return played
     }
 
-    @Test("Every later flight's views are near one the hidden map visits at the start, the picture at the reveal last")
+    @Test("Every later view where Apple's map shows itself is near one the hidden map visits at the start, the picture at the reveal last")
     func wholeWay() throws {
         let window = try #require(Self.flight.preloads.first)
-        #expect(window.ahead > 10 && window.views.last == Self.flight.camera(at: 0))
+        #expect(window.ahead >= 6 && window.views.last == Self.flight.camera(at: 0))
         for (index, later) in Self.flight.preloads.enumerated().dropFirst() {
-            for view in later.views {
+            // Higher up the flights' own pictures of the ground lie over the map (`groundShots`).
+            for view in later.views where view.distance <= TripFlight.aheadFarthest {
                 #expect(window.views.contains { TripFlight.isNear($0, view) }, "window \(index): a view is not loaded at the start")
             }
         }
-        // The rise to the whole trip comes first.
         let rise = try #require(Self.flight.preloads.last?.views.first)
-        #expect(window.views[window.views.count - 1 - window.ahead] == rise)
+        #expect(window.views.contains(rise), "the whole trip at the end")
+        #expect(window.views.dropLast().filter { $0.distance > TripFlight.aheadFarthest }.count <= Self.flight.preloads[0].views.count - window.ahead + 1)
+    }
+
+    /// Recording 50961707574 came to 16 of 33 views, never to Siena's: without its reading the picture of the ground lay 13
+    /// points beside Apple's map („Doppelbild“, Z365).
+    @Test("The landings come first, so the app reads at each how high Apple aims, also on a slow map")
+    func landingsFirst() throws {
+        let window = try #require(Self.flight.preloads.first), aim = FilmAim(stops: Self.flight.stops)
+        let landings = Self.flight.stops.indices.filter { !Self.flight.passing.contains($0) }
+        let ahead = window.views.dropLast().suffix(window.ahead)
+        let read = Set(window.views.prefix(window.views.count - 1 - window.ahead + landings.count).compactMap { aim.stop(lookedAtBy: $0) })
+        #expect(read.isSuperset(of: landings), "read \(read.sorted()) of \(landings), \(ahead.count) ahead")
+        let slow = Self.begin(drawSeconds: 0.8), seen = Set(slow.visited.compactMap { aim.stop(lookedAtBy: $0) })
+        #expect(seen.isSuperset(of: landings), "seen \(seen.sorted()) of \(landings)")
+    }
+
+    @Test("The film sets off once the pictures of the ground are taken, at the latest after 15 s, and never waits for them later")
+    func waitsForTheGround() {
+        for taken in [9.0, 14, 100] {
+            var playback = FilmPlayback(Self.flight, titleSince: 0), now = 0.0, stood = 0.0
+            while playback.time <= 0.01, now < 60 {
+                _ = playback.frame(at: now, drawn: true, grounds: now >= taken)
+                now += 1.0 / 60
+            }
+            #expect(now >= min(taken, FilmTimeline.longestLoad) - 0.1 && now < max(min(taken, FilmTimeline.longestLoad) + 0.6, 11), "\(taken): \(now) s")
+            while playback.time < 20, now < 90 {
+                let last = playback.time
+                _ = playback.frame(at: now, drawn: true, grounds: false)
+                if playback.time == last { stood += 1.0 / 60 }
+                now += 1.0 / 60
+            }
+            #expect(stood < 0.1, "stood \(stood) s")
+        }
     }
 
     @Test("A map drawing each view in 0.2 s has the whole way in 15 s, though the film took 7 s to work out")

@@ -4,6 +4,8 @@ removed keys "von %lld Fotos", "%lld Orte" and "%lld Fotos von zu Hause").
 
 Run: python3 -m unittest discover -s .github/scripts/tests -v
 """
+import contextlib
+import io
 import json
 import os
 import sys
@@ -94,6 +96,59 @@ class MultiLineLiteralTests(unittest.TestCase):
                '    """))\n'
                '#expect(b == String(localized: "Bald fertig"))\n')
         self.assertEqual(found(src), [("App/AlbumistTests/SomeTests.swift:5", "Bald fertig")])
+
+
+class KindOfAnInterpolationTests(unittest.TestCase):
+    """"9 von 195" stood in the English passport (Mac run 51079186577): the catalog had "%@ von %@", the source looked up
+    "%lld von %lld". Through `main`, as the step "App rules and strings" runs it: its words and its exit code."""
+
+    KEYS = ["%@ von %@", "Seite %lld von %lld: %@", "%lld Reisen", "%lld %@ Fotos", "%@ und %@", "%@ %%"]
+
+    def run_on(self, app="", tests=""):
+        with tempfile.TemporaryDirectory() as root:
+            for folder, source in (("Albumist", app), ("AlbumistTests", tests)):
+                os.makedirs(f"{root}/App/{folder}")
+                with open(f"{root}/App/{folder}/Some.swift", "w") as f:
+                    f.write(source)
+            os.makedirs(os.path.dirname(f"{root}/{check_strings.CATALOG}"))
+            english = {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "x"}}}}
+            with open(f"{root}/{check_strings.CATALOG}", "w") as f:
+                json.dump({"strings": {key: english for key in self.KEYS}}, f)
+            os.makedirs(f"{root}/.github")
+            with open(f"{root}/{check_strings.LONG_NOTES}", "w") as f:
+                json.dump({"limit": 100, "exceptions": []}, f)
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                code = check_strings.main(root)
+        return code, [line for line in said.getvalue().splitlines() if line.startswith("WRONG_KIND")]
+
+    def test_the_wrong_kind_is_red_with_its_line_and_both_keys(self):
+        code, said = self.run_on('\n\nText("\\(shown.stateCount) von \\(codes.count)")\n')
+        self.assertEqual(code, 1)
+        self.assertEqual(len(said), 1)
+        self.assertIn("App/Albumist/Some.swift:3 | looks up „%lld von %lld“, the catalog has „%@ von %@“", said[0])
+
+    def test_what_was_wrong_in_the_passport_is_red(self):
+        for source in ('String(localized: "\\(shown.continents.count) von \\(7)")',
+                       # Two numbers whose kind only their declaration shows, in another file (PassportPager, a392af5).
+                       'Text("\\(position) von \\(last)")',
+                       'String(localized: "\\(x.formatted()) von \\(last)")',
+                       # Text where the catalog counts.
+                       'Text("\\(trips.count.formatted()) Reisen")',
+                       # One expression, two kinds: the count was formatted already.
+                       'Text("\\(shown) \\(shown) Fotos")',
+                       'Text("\\(photos.count) %")'):
+            self.assertEqual((self.run_on(source)[0], len(self.run_on(tests=source)[1])), (1, 1), source)
+
+    def test_the_right_kinds_and_unknown_ones_pass(self):
+        source = ('let dayCount: Text\nlet photoCount = Text("\\(trips.count) Reisen")\n'
+                  'Text("\\(shown.stateCount.formatted()) von \\(codes.count.formatted())")\n'
+                  'Text("Seite \\(position) von \\(pages.count): \\(title(page(at: position)))")\n'
+                  'Text("\\(shown) \\(shown.formatted()) Fotos")\n'
+                  'Text("\\(share, format: .number) %")\n'
+                  # Called a count, but text in this file (TripWorkshopView).
+                  'Text("\\(dayCount) und \\(photoCount)")\n')
+        self.assertEqual(self.run_on(source, tests=source), (0, []))
 
 
 # The footer under "Datenschutz" as Fuchs saw it on his iPhone (I-01, main a7d14272, 2.12.2026).

@@ -1445,15 +1445,15 @@ final class DeviceConditionUITests: XCTestCase {
         timed("scroll library", limit: 20, { for _ in 0..<6 { app.swipeUp() } }, until: { libraryPhotos.firstMatch.exists })
         shot("24-large-library")
         timed("start page tab", limit: 10, { tabButton(UITestScreens.StartPage.title).tap() }, until: { UITestScreens.Analysis.line(app).exists })
-        let atlas = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", "startPage.atlas", "Deine Welt")).firstMatch
+        let entry = app.buttons["startPage.map"].firstMatch
         // Found and brought clear of the tab bar before the clock starts: the time is how long
-        // the atlas takes to open, not how long XCTest takes to read the busy start page (UI run
+        // the map takes to open, not how long XCTest takes to read the busy start page (UI run
         // 45759464360: the start page with 3,000 photos showed the card, yet no swipe and no tap
         // came within the 5 s the search had, and the step took 36 s without opening anything).
-        let found = atlas.waitUntilExists(timeout: 30)
-        if found { UITestScreens.Cards.reach(atlas, in: app) }
+        let found = entry.waitUntilExists(timeout: 30)
+        if found { UITestScreens.Cards.reach(entry, in: app) }
         let band = UITestScreens.Cards.visibleBand(app)
-        print("UI_FACT large atlas entry found \(found), frame \(UITestScreens.Cards.frameIfThere(atlas) ?? .zero), "
+        print("UI_FACT large map entry found \(found), frame \(UITestScreens.Cards.frameIfThere(entry) ?? .zero), "
               + "page between y \(Int(band.top)) and \(Int(band.bottom))")
         // Reached again right before the tap, and where it was then logged: UI run 45911944178
         // logged the entry at y 9 after reaching it, yet the screenshot after the step showed the
@@ -1465,35 +1465,38 @@ final class DeviceConditionUITests: XCTestCase {
         // (`Cards.tapVisible`): UI night 47968584243 (8.12.) tapped at y -944, off the screen (the swipes of
         // `reach` went only up then and carried the card near the page's top away), and map, sheet and atlas
         // each ran out their 30 s; the same app opened the map in 4.3 s the night after (48210837545).
-        // Since A43 the card "Deine Welt" opens the map ("map"); its "Alle Länder als Liste"
-        // opens the atlas ("atlas", the list of countries the step measured before). The map's close button shows it
+        // Since A43 "Deine Welt" opens the map ("map"); its "Alle Länder als Liste" opens the passport with that list
+        // ("passport", E30-109; the step measured the travel atlas before). The map's close button shows it
         // opened: its "Alle Reisen" comes only once a trip or a place is chosen (Z246).
         let worldMap = app.buttons["worldmap.close"]
         timed("map", limit: 15, {
             guard found else { return }
-            UITestScreens.Cards.reach(atlas, in: app)
-            let point = UITestScreens.Cards.tapVisible(atlas, in: app)
+            UITestScreens.Cards.reach(entry, in: app)
+            let point = UITestScreens.Cards.tapVisible(entry, in: app)
             let band = UITestScreens.Cards.visibleBand(app)
-            print("UI_FACT large atlas entry at the tap: frame \(UITestScreens.Cards.frameIfThere(atlas) ?? .zero), page between y "
+            print("UI_FACT large map entry at the tap: frame \(UITestScreens.Cards.frameIfThere(entry) ?? .zero), page between y "
                   + "\(Int(band.top)) and \(Int(band.bottom)), " + (point.map { "tap at y \(Int($0.y))" } ?? "not on the page: no tap"))
         }, until: { worldMap.exists })
         // The map's sheet comes once its data for 3,000 photos is made: a step of its own, so
-        // "atlas" stays the time from the tap to the atlas (second review of A43).
+        // "passport" stays the time from the tap to the passport (second review of A43).
         let countryList = app.buttons["worldmap.countryList"]
         timed("map sheet", limit: 15, {}, until: { countryList.exists })
         shot("25a-large-map")
-        timed("atlas", limit: 15, {
+        let passport = app.buttons["passport.sheet.close"]
+        timed("passport", limit: 15, {
             guard countryList.exists else { return }
             countryList.tap()
-        }, until: { app.navigationBars["Reise-Atlas"].exists })
-        // pacing: kept, the atlas map draws its tiles before the screenshot (no element shows it)
-        sleep(2)
-        shot("25-large-atlas")
-        let atlasBar = app.navigationBars["Reise-Atlas"]
-        if atlasBar.exists {
-            app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap()
+        }, until: { passport.exists })
+        shot("25-large-countries")
+        if passport.exists {
+            passport.tap()
+            let close = app.buttons["passport.close"]
+            _ = UITestWait.holds(timeout: 5) { !passport.exists && close.exists && close.isHittable }
+            UITestWait.screenAtRest(app, "large library's passport")
+            shot("25b-large-passport")
+            if close.exists { close.tap() }
             // Back on the start page (not asserted: the search tab below is looked up either way).
-            _ = UITestWait.holds(timeout: 5) { !atlasBar.exists }
+            _ = UITestWait.holds(timeout: 5) { !close.exists }
         }
         // The search: the system's round button at the bar's end, never another tab.
         let searchTab = UITestScreens.Search.button(app)

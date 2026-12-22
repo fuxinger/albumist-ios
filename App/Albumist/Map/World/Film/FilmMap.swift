@@ -16,13 +16,16 @@ final class FilmMap: NSObject {
     let light = FilmLightView(frame: .zero)
     /// The pictures of the ground for the flights, inside the map's view under its markers (the new film only).
     let flightGround = FilmFlightGroundView(frame: .zero)
+    /// The markers on those pictures, and how they lie in this frame; nil while Apple's map shows alone.
+    let marks = FilmGroundMarks(frame: .zero)
+    var hold: FilmGroundHold?
     let supports: FilmLightSupports
     let editorialFinale: FilmEditorialFinale
     private let stemRanks: [Int: Int]
     private let ground: FilmGroundLine?
     private(set) var stops: [FilmStopAnnotation] = []
     let focus = FilmFocusAnnotation()
-    private var house: FilmHouseAnnotation?
+    private(set) var house: FilmHouseAnnotation?
     private(set) var shownCamera: FilmCamera?
     #if DEBUG
     private(set) var shownMoves = 0
@@ -45,6 +48,7 @@ final class FilmMap: NSObject {
     var solarTimeline = FilmSolarTimeline(anchors: [])
     private(set) var latchedHues: [Int: Double] = [:]
     var passNormals: [Int: (dx: Double, dy: Double)] = [:]
+    var passesAbove: [Int: Bool] = [:]
     private var mapWasShown = false
     private(set) var isDrawn = false
     var paperRoute: FilmPaperRoute? { paperFollow.route }
@@ -133,10 +137,11 @@ final class FilmMap: NSObject {
             markers[index] = marker
             showStop(index)
         }
-        if let house, frame.house != houseOpacity {
+        if house != nil, frame.house != houseOpacity {
             houseOpacity = frame.house
-            view.view(for: house)?.alpha = CGFloat(frame.house)
+            showHouse()
         }
+        placeMarks()
         mapWasShown = frame.mapShows
         if !frame.mapShows {
             latchedHues = pictures.hues
@@ -171,7 +176,7 @@ final class FilmMap: NSObject {
         ground.showLine(frame)
         for (index, marker) in frame.markers.enumerated() where index < markers.count && marker != markers[index] {
             markers[index] = marker
-            (view.view(for: stops[index]) as? FilmStopView)?.show(marker, photo: pictures.round[index])
+            (view.view(for: stops[index]) as? FilmStopView)?.mark.show(marker, photo: pictures.round[index])
         }
         ground.showPen(frame, on: view)
         if let house, frame.house != houseOpacity {
@@ -272,11 +277,14 @@ final class FilmMap: NSObject {
     }
 
     private func showStop(_ index: Int) {
-        guard ground == nil else {
-            (view.view(for: stops[index]) as? FilmStopView)?.show(markers[index], photo: pictures.round[index])
-            return
-        }
-        (view.view(for: stops[index]) as? FilmStopView)?.show(
+        if let marker = view.view(for: stops[index]) as? FilmStopView { dress(marker.mark, as: index) }
+        marks.change(stop: index) { dress($0, as: index) }
+    }
+
+    /// Gives a marker of stop `index`, the map's or the one on the pictures of the ground, the look it has now.
+    func dress(_ mark: FilmStopMark, as index: Int) {
+        guard ground == nil else { return mark.show(markers[index], photo: pictures.round[index]) }
+        mark.show(
             markers[index],
             photo: pictures.round[index],
             standing: standingForMap(index, lift: markers[index].lift),
@@ -301,6 +309,7 @@ final class FilmMap: NSObject {
         guard !ended else { return }
         ended = true
         flightGround.removeFromSuperview()
+        marks.removeFromSuperview()
         FilmWarmMapPool.shared.release(view, owner: self, forReplay: keepMapWarm)
     }
 }
@@ -316,19 +325,8 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: FilmStopView.reuse) as? FilmStopView
                 ?? FilmStopView(annotation: stop, reuseIdentifier: FilmStopView.reuse)
             view.annotation = stop
-            if ground != nil {
-                view.show(markers[stop.index], photo: pictures.round[stop.index])
-            } else {
-                view.show(
-                    markers[stop.index],
-                    photo: pictures.round[stop.index],
-                    standing: standingForMap(stop.index, lift: markers[stop.index].lift),
-                    away: isAway(stop.index),
-                    stemShows: stemShows(stop.index),
-                    editorialPrint: editorialFinale.keepsMapVisible && hasMapStem(stop.index),
-                    constellationNode: constellationShare(stop.index)
-                )
-            }
+            dress(view.mark, as: stop.index)
+            view.mark.isHidden = isHeld
             return view
         case is FilmPenAnnotation:
             return mapView.dequeueReusableAnnotationView(withIdentifier: FilmPenView.reuse)
@@ -341,7 +339,7 @@ extension FilmMap: @preconcurrency MKMapViewDelegate {
         case is FilmHouseAnnotation:
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: FilmHouseView.reuse)
                 ?? FilmHouseView(annotation: annotation, reuseIdentifier: FilmHouseView.reuse)
-            view.alpha = CGFloat(houseOpacity)
+            view.alpha = isHeld ? 0 : CGFloat(houseOpacity)
             return view
         case is FilmFocusAnnotation:
             return mapView.dequeueReusableAnnotationView(withIdentifier: FilmFocusView.reuse)

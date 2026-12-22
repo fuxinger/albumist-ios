@@ -145,10 +145,18 @@ jobs:
           echo "SETUP_END=$(date +%s)" >> "$GITHUB_ENV"
       - name: Build and run the proof
         if: ${{ inputs.mode != 'film' }}
+        env:
+          JOB_MINUTES: ${{ inputs.german == 'false' && 25 || 40 }}
         run: |
           set +e
+          # It ends itself four minutes before the job does: a cancelled step prints nothing of what the tests drew and said
+          # (run 51011674284, 22.12.2026: 40 Mac minutes without a picture).
+          within() {
+            python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[2:], timeout=max(60, int(sys.argv[1]))).returncode)' \
+              "$(( START + (JOB_MINUTES - 4) * 60 - $(date +%s) ))" "$@"
+          }
           cd App
-          xcodebuild test \
+          within xcodebuild test \
             -project Albumist.xcodeproj \
             -scheme Albumist \
             -destination "id=${{ steps.sim.outputs.udid }}" \
@@ -159,7 +167,7 @@ jobs:
           # The German pass of ui.yml (step "Screen images in German"): the image tests' German
           # variants are only drawn there (second review of S5: the proof showed 2 of 7 variants).
           if [ "$status" = 0 ] && [ "$GERMAN" = true ]; then
-            TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de xcodebuild test-without-building \
+            TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de within xcodebuild test-without-building \
               -project Albumist.xcodeproj \
               -scheme Albumist \
               -destination "id=${{ steps.sim.outputs.udid }}" \
@@ -392,10 +400,14 @@ jobs:
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
           echo "UDID=$UDID" >> "$GITHUB_ENV"
-      - name: Boot the simulator while there is nothing to build yet
+      # A new simulator sets itself up at its first start (4.6 min, run 50951578459), later it starts in seconds. It is shut
+      # down again: even booted before, it slowed the build beside it (run 50990025634).
+      - name: Set the simulator up while there is nothing to build yet
         if: ${{ inputs.waits == 'true' }}
         timeout-minutes: 8
-        run: xcrun simctl bootstatus "$UDID" -b > /dev/null
+        run: |
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl shutdown "$UDID"
       # Fuchs 22.12.2026: „Kann man den Mac schon vor reservieren?“ The commit before waited 17 minutes for a Mac.
       - name: Wait for the finished commit
         if: ${{ inputs.waits == 'true' }}

@@ -74,7 +74,7 @@ CHANGED YOUR MIND?
 A list shows exactly what Albumist created, and “Undo” takes it back. If anything stays, the app tells you. Albumist never deletes or edits your photos. Already have albums that fit? Albumist adds to them instead of creating duplicates.
 
 YOUR WORLD
-A map of everywhere you’ve taken photos, with countries, trips, and places as pins you can tap. “Play Trip” shows a trip as a calm movie over the area. Plus your Travel Atlas of every country, ready to share as an image.
+A map of everywhere you’ve taken photos, with countries, trips, and places as pins you can tap. “Play Trip” shows a trip as a calm movie over the area. Plus your Passport to leaf through: a stamp for every country you’ve been to, ready to share as an image.
 
 SEARCHES BECOME ALBUMS
 Type “dogs Italy 2023” and Albumist shows you the matching photos. On iPhone models with Apple Intelligence, you can also search in natural language, like “barbecue at Grandma’s last summer.” Turn any search into an album.
@@ -156,14 +156,12 @@ Map (29 Nov): in 1.0, “Your World” is Apple’s flat map with pins (`App/Alb
 globe was only in the prototype (map thread, 29 Nov). So “A map of everywhere you’ve taken
 photos …” and ““Play Trip” shows a trip as a calm movie” (“Play Trip” is the button’s English
 name in `Localizable.xcstrings`; “movie”, not “film”, as the app says since #55, F-09 1 Dec). “Stop by stop” and “share your world as an image” are gone:
-only the Travel Atlas can be shared as an image (`Views/Atlas.swift`), not the map. Same wording
+only the Passport can be shared as an image (`Views/Passport/PassportShareView.swift`), not the map. Same wording
 in the press kit and the nomination.
 
 Map for everyone (30 Nov, #51): “Your World” opens the map in every build, so there are no
-no-map lines or markers anymore. The Travel Atlas is now one sentence under YOUR WORLD: it opens
-from “All Countries as a List” on the map, and it is the one that can be shared as an image. The
-old no-map line promised “a flag and photo count for each” country; the atlas now shows the flag
-and the year of the first visit (`Atlas.swift`, `countryRow`), so that detail is gone.
+no-map lines or markers anymore. The Passport (the Travel Atlas until 22 Dec, E30-109) is one sentence under
+YOUR WORLD: it stands beside the map on the start page, and its pages are what can be shared as an image.
 
 New defaults for trips and countries (Fuchs, 2 Dec 2026, E30-23, A102): every trip is its own
 album in its country’s folder (“Trips › Portugal”). Cities visited more than once get their own

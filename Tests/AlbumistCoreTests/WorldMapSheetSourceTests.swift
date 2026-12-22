@@ -63,25 +63,6 @@ struct WorldMapPlayFromListSourceTests {
         #expect(!row.contains("play.circle.fill"))
     }
 
-    @Test func theTilesOpenTheMapOnlyWithTheOnlineSwitch() throws {
-        let atlas = AppSource.code(try AppSource.read("App/Albumist/Views/Atlas.swift"), keepStrings: true)
-        #expect(atlas.contains("openMap: model.settings.privacy.allowOnlineGeocoding ? { mapOpening = MapOpening(start: $0) } : nil"))
-        #expect(atlas.contains("WorldMapView(start: opening.start)"))
-        let content = try #require(AppSource.body(of: "struct AtlasContent", in: atlas))
-        #expect(content.contains("opens: atlas.tripCount > 0\n"))
-        #expect(content.contains("TileLink(start: .home, hint: \"Zeigt deine Reisen auf der Karte\", identifier: \"atlas.tile.trips\")"))
-        #expect(content.contains("opens: atlas.firstTrip?.tripID.map {"))
-        #expect(content.contains("TileLink(start: .trip($0), hint: \"Zeigt deine erste Reise auf der Karte\", identifier: \"atlas.tile.first\")"))
-        #expect(content.contains("opens: longest?.tripID.map {"))
-        #expect(content.contains("TileLink(start: .trip($0), hint: \"Zeigt diese Reise auf der Karte\", identifier: \"atlas.tile.longest\")"))
-        // "Städte" stays a number (1.1).
-        #expect(content.contains("tile(\"building.2.fill\", atlas.cityCount.formatted(), atlas.cityCount == 1 ? \"Stadt\" : \"Städte\")\n"))
-        let tile = try #require(AppSource.body(of: "private func tile(", in: atlas))
-        #expect(tile.contains("if let opens, let openMap {"))
-        #expect(tile.contains(".accessibilityHint(Text(opens.hint))"))
-        #expect(tile.contains("chevron: true"))
-    }
-
     @Test func theMapOpensAtTheTrip() throws {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"), keepStrings: true)
         #expect(view.contains("var start: Start = .home"))

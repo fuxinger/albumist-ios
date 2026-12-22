@@ -70,7 +70,8 @@ struct TravelAtlasTests {
         (atlas.tripCount, atlas.countryCodes) = (0, ["IT"])
         #expect(!atlas.isEmpty)
         let tile = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartWorldTile.swift"), keepStrings: true)
-        #expect(tile.contains("if atlas.isEmpty {") && tile.contains(#"countries > 0 ? String(localized: "\(countries) Länder") : nil"#))
+        // Since the passport (E30-109) from its count: `withoutATripThereIsNoPassportAndWithoutACountryItWaits`.
+        #expect(tile.contains("if passport.isEmpty {") && tile.contains(#"countries == 0 ? [String(localized: "Noch kein Stempel")]"#))
     }
 
     @Test func coverPrefersFavoritePhotoFromFavoriteCity() {

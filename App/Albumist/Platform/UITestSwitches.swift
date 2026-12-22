@@ -97,6 +97,10 @@ extension UITestSupport {
     /// steps, screenshots and audits.
     static let asksHomeQuestion = flag("-AlbumistUITestHomeQuestion")
 
+    /// `-AlbumistUITestPassportMoment`: "Dein Reisepass ist da" may show in this UI run, from a passport nobody has seen
+    /// yet at every launch (`PassportMomentStore.forgetForUITests`). Other UI runs never show it: it covers the page.
+    static let showsPassportMoment = flag("-AlbumistUITestPassportMoment")
+
     /// `-AlbumistUITestFirstFinishOwed`: this launch starts as a fresh installation does for the
     /// first 100 %: owed, whatever an earlier test left in the defaults and whether an analysis
     /// was completed before. The simulators of the UI groups are not fresh; with
@@ -279,6 +283,7 @@ extension UITestSupport {
         if fastStart { AppModel.shared.onboardingDone = true }
         FilmOfferStore.forgetForUITests()
         HomeQuestionStore.forgetForUITests()
+        PassportMomentStore.forgetForUITests()
         // A database set aside without the analysed library: whatever was fixed is gone with it.
         if rebuildsDatabase, !analysedLibrary { UserDefaults.standard.removeObject(forKey: DemoAnalysis.stampKey) }
         if watchesMain || watchMainLog != nil {

@@ -53,24 +53,41 @@ extension FilmPictures {
 }
 
 extension FilmPlayer {
+    #if DEBUG
+    /// The Mac proof's recording waits for everything: the simulator takes the pictures of the ground several times slower
+    /// than it plays the film, and the recording leaves the waiting out.
+    static var longestLoad = FilmTimeline.longestLoad
+    #else
+    static let longestLoad = FilmTimeline.longestLoad
+    #endif
+
     func noteBecameWarm() {
         guard flight.edition == .journey, !flight.calm else { return }
         pictures.hasOpened = true
         measurement.openingPhotos = max(pictures.coldTrio.count, 1)
     }
 
-    /// In a flight the pictures of the ground lie over Apple's map (`FilmGroundCover`); at the stops the map shows itself.
+    /// In a flight the pictures of the ground lie over Apple's map (`FilmGroundCover`); at the stops the map shows itself. Before
+    /// the map shows its frame: the markers and the line lie on the pictures (`FilmMap.hold`).
     func syncMapDrawBridge(_ frame: FilmFrame) {
         guard !flight.calm else { return }
         let ground = map.flightGround
         FilmSnapshotGround.shared.follow(playback.time)
         var covers = false
+        map.hold = nil
         if isWarm, frame.mapShows, !playback.isVisiting, map.lieFlightGround() {
-            covers = ground.show(at: playback.time, camera: frame.camera, lift: playback.lift, lens: flight.lens, drawn: map.isDrawn)
+            covers = ground.show(at: playback.time, camera: frame.camera, lens: map.lens, drawn: map.isDrawn)
+            if ground.share > 0 { map.hold = FilmGroundHold(camera: frame.camera, lens: map.lens, share: ground.share) }
+            if covers, measurement.lensOff == nil { measurement.lensOff = map.lensOff() }
         } else {
             ground.hide()
         }
         measurement.bridge(at: playback.time, shows: covers)
+        if playback.time > 0, measurement.grounds == nil {
+            measurement.grounds = FilmSnapshotGround.shared.shots.count
+            measurement.groundsReady = FilmSnapshotGround.shared.pictures.count
+            measurement.groundSeconds = FilmSnapshotGround.shared.seconds
+        }
         #if DEBUG
         if let note = ground.change { log?(String(format: "FILM_BRIDGE t=%.2f shows=%@ drawn=%d", playback.time, note, map.isDrawn ? 1 : 0)) }
         #endif
@@ -86,20 +103,9 @@ extension FilmPlayer {
     /// the photo on the screen for the fan, and a fan never ends in the full-screen photo (review of update v2, 22.12.2026).
     func decideFan(_ photo: FilmPhoto?) {
         guard let photo, fanShows[photo.stop] == nil else { return }
-        let fans = canFan(photo.stop)
+        let fans = flight.fans(photo.stop, photos: pictures.fanPhotoCount(for: photo.stop))
         fanShows[photo.stop] = fans
         if fans { measurement.fans = (measurement.fans ?? 0) + 1 }
-    }
-
-    private func canFan(_ stop: Int) -> Bool {
-        guard flight.edition == .journey,
-              flight.wholeFirst != stop,
-              flight.visits.indices.contains(stop),
-              flight.visits[stop].pass == nil
-        else { return false }
-        let count = pictures.fanPhotoCount(for: stop)
-        if count >= 2 { return true }
-        return count == 1 && flight.stops.indices.contains(stop) && flight.stops[stop].hasDetailed3D
     }
 
     var coldPhotoAvailable: Bool {

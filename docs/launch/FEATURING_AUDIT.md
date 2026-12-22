@@ -17,11 +17,11 @@ gute Produktseite) und wie Albumist dasteht.
 | Apple-Technik | SwiftUI, Vision (neue Swift-API), Foundation Models auf dem Gerät (Namen, Suche in Sätzen; die Foto-Geschichte ist für 1.0 herausgenommen, E30-70), App Intents, Spotlight (`IndexedEntity`), BackgroundTasks mit Fortschritt auf dem Sperrbildschirm, StoreKit 2 |
 | Siri und Kurzbefehle | „Neue Fotos sortieren“, „Fotos aus Italien in Albumist“, „Offene Vorschläge“, Vorschlag öffnen |
 | Spotlight | Länder („Italien, 120 Fotos“) und offene Vorschläge, Antippen öffnet sie |
-| Barrierefreiheit | VoiceOver-Beschriftungen, Dynamic Type bis zur größten Stufe mit eigenem Layout, Dunkelmodus mit eigenen Farbvarianten, Bewegung reduzieren im Atlas, Tippflächen mindestens 44 pt, automatischer Barrierefreiheits-Audit in jedem UI-Testlauf |
+| Barrierefreiheit | VoiceOver-Beschriftungen, Dynamic Type bis zur größten Stufe mit eigenem Layout, Dunkelmodus mit eigenen Farbvarianten, Bewegung reduzieren im Reisepass, Tippflächen mindestens 44 pt, automatischer Barrierefreiheits-Audit in jedem UI-Testlauf |
 | Haptik | Vibration bei Erfolg und Fehler beim Umsetzen |
 | Datenschutz | alles auf dem Gerät, keine Daten erhoben, Datenschutz-Manifest, keine Fremdbibliotheken |
 | Geschäftsmodell | Einmalkauf, kein Abo, keine Werbung (kommt bei Apple-Redaktionen gut an) |
-| Teilen | Reise-Atlas als Teilen-Bild im Apple-Stil (Weiterempfehlung) |
+| Teilen | Seiten des Reisepasses als Bild (Weiterempfehlung) |
 | Sprachen | Deutsch und Englisch, vollständig |
 | Qualität | 180+ automatische Tests, UI-Durchlauf mit Screenshots bei jedem Stand |
 

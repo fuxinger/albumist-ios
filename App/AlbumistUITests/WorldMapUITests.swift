@@ -2,9 +2,9 @@ import XCTest
 import UIKit
 
 /// The map for laypeople on the analysed demo library, as the App Store build has it (A43, Fuchs
-/// approved the draft "Deine Welt" on 29.11.2026): the start page's card "Deine Welt" opens the
+/// approved the draft "Deine Welt" on 29.11.2026): the start page's tile "Karte" opens the
 /// map with one tap, every pin answers a tap, a trip opens with one main button, and "Alle Länder
-/// als Liste" in the sheet leads to the travel atlas with its list of countries. No launch
+/// als Liste" in the sheet leads to the passport with its list of countries. No launch
 /// argument: the map is in every build now, the measuring page of wave 0 is gone.
 ///
 /// Apple's map needs map tiles from the network, which a CI simulator may not get: pins found are
@@ -176,12 +176,12 @@ final class WorldMapUITests: XCTestCase {
         prepareLibrary()
 
         // "Deine Welt" on the start page names the map and opens it (U-05: before, the map hid
-        // behind a globe without words in the atlas).
+        // behind a globe without words).
         if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
         // Before the map, the big trip's "Film abspielen" above it (draft 1 of A95).
         startPageFilm()
-        let cardCountries = countries(in: page("startPage.atlas"))
-        guard tap(page("startPage.atlas"), "open Deine Welt", timeout: 30) else { return }
+        let cardCountries = countries(in: page("startPage.passport"))
+        guard tap(page("startPage.map"), "open Deine Welt", timeout: 30) else { return }
         // The close button shows the map opened: "Alle Reisen" comes only once something is chosen (Z246).
         guard UITestWait.appears(page("worldmap.close"), "map for laypeople", timeout: 30) else { return }
         sameCountries(asCard: cardCountries)
@@ -191,11 +191,9 @@ final class WorldMapUITests: XCTestCase {
         mapLegalLink()
         worldMap()
 
-        // The list of countries stays one tap away: the map closes and the atlas opens.
+        // The list of countries stays one tap away: the map closes and the passport opens with it.
         guard tap(page("worldmap.countryList"), "all countries as a list") else { return }
-        UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas with its list of countries", timeout: 30)
-        shot("w4-atlas")
-        atlasTiles()
+        passport(countries: cardCountries)
 
         // The card, the map and a trip's sheet dark and at the largest text (the library stays
         // analysed across the launches).
@@ -203,7 +201,7 @@ final class WorldMapUITests: XCTestCase {
                                   ("largest", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])] {
             launch(looks: arguments)
             if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
-            let card = page("startPage.atlas")
+            let card = page("startPage.map")
             guard card.waitUntilExists(timeout: 60) else { XCTFail("No card Deine Welt (\(look))"); continue }
             UITestScreens.Cards.reach(card, in: app)
             shot("w5-card-\(look)")
@@ -211,6 +209,8 @@ final class WorldMapUITests: XCTestCase {
         }
         // The new film behind the hidden switch (E30-42), a short pass.
         newFilm()
+        // „Dein Reisepass ist da“, in a launch that asks for it.
+        passportMoment()
     }
 
     /// The map for laypeople (26.11.2026): every pin answers a tap, a trip opens with one main
@@ -281,36 +281,6 @@ final class WorldMapUITests: XCTestCase {
             print("UI_STEP_MISSING play from the trip list (no trip plays as a film)")
         }
     }
-
-    /// The tiles open the map (A69): "Reisen" at all trips, the longest trip at its own sheet
-    /// with its main button; closing comes back to the atlas.
-    private func atlasTiles() {
-        atlasTile("atlas.tile.trips", "trips") { UITestWait.appears(self.page("worldmap.trip"), "trip list from the atlas tile", timeout: 30) }
-        atlasTile("atlas.tile.longest", "longest trip") {
-            UITestWait.appears(self.page("worldmap.sheet.close"), "longest trip's sheet", timeout: 30)
-                && (self.page("worldmap.play").waitUntilExists(timeout: 5) || self.page("worldmap.story").exists)
-        }
-    }
-
-    /// The atlas's tiles with their arrows (A69), from a trip's sheet.
-    private func atlasShot(_ look: String) {
-        guard tap(page("worldmap.sheet.close"), "back to the trips \(look)"),
-              tap(page("worldmap.countryList"), "atlas \(look)", timeout: 10),
-              UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas \(look)", timeout: 30) else { return }
-        // At the largest text the map and the number fill the screen: up to the tiles first.
-        let tile = page("atlas.tile.trips")
-        for _ in 0..<4 where !(tile.exists && tile.isHittable) { app.swipeUp() }
-        shot("w9-atlas-\(look)")
-    }
-
-    /// Taps an atlas tile and checks where the map opened, then closes the map.
-    private func atlasTile(_ identifier: String, _ name: String, opened: () -> Bool) {
-        guard tap(page(identifier), "atlas tile \(name)", timeout: 10) else { return }
-        XCTAssertTrue(opened(), "The atlas tile \(name) did not open the map where it should")
-        // One tap beside the xmark closes the map (I-05): the atlas is back within 15 s, or the test fails.
-        tapOffTheSymbol(page("worldmap.close"), "close the map from the atlas tile \(name)")
-        UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas again after \(name)", timeout: 15)
-    }
 }
 
 extension WorldMapUITests {
@@ -325,7 +295,7 @@ extension WorldMapUITests {
     }
 
     /// One look (dark, largest text) from the start page's card on: the map, a trip's sheet and the
-    /// film's station card, each shot a second after its tap at the earliest, then the atlas. Its own
+    /// film's station card, each shot a second after its tap at the earliest, then the passport. Its own
     /// function since the waits from the tap on (K4) made the test too complex for SwiftLint.
     func mapTripAndFilm(_ card: XCUIElement, _ look: String) {
         guard tap(card, "open Deine Welt \(look)") else { return }
@@ -349,7 +319,7 @@ extension WorldMapUITests {
                 tap(page("worldmap.film.close"), "close film \(look)")
             }
         }
-        atlasShot(look)
+        passportShot(look)
     }
 
     /// The new film, since E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“) the film of every trip, on the satellite
@@ -362,7 +332,7 @@ extension WorldMapUITests {
     func newFilm() {
         launch()
         if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
-        let card = page("startPage.atlas")
+        let card = page("startPage.map")
         guard card.waitUntilExists(timeout: 60) else {
             XCTFail("No card Deine Welt (new film)")
             return

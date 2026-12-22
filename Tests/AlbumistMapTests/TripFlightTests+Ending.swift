@@ -85,39 +85,38 @@ struct TripFlightEndingTests {
         return (lengths.prefix(spot.leg).reduce(0, +) + lengths[spot.leg] * spot.along) / lengths.reduce(0, +)
     }
 
-    @Test("Fable's times: the camera rises 0 to 2.5 s, the light runs 2.5 to 4.5 s, the lines come 4.5 to 6 s, then the buttons")
+    @Test("Fable's times: the camera rises, the light runs for 2 s, the lines come in the 1.5 s after it, then the buttons")
     func fablesTimes() throws {
         let flight = Self.film()
         #expect(flight.ending == .lightRun)
         let rise = try Self.rise(flight)
         // „0 s“: the camera leaves the last stop as its photo goes back into its place.
         let zero = try #require(flight.visits.last).shrink
-        #expect(abs(rise.start - zero) < 1e-9 && abs(rise.duration - 2.5) < 1e-9)
-        let run = try #require(flight.runTime)
-        #expect(abs(run.lowerBound - (zero + 2.5)) < 1e-9 && abs(run.upperBound - (zero + 4.5)) < 1e-9)
-        #expect(abs(flight.endCardTime - (zero + 4.5)) < 1e-9 && abs(flight.endButtonsTime - (zero + 6)) < 1e-9)
-        // The lines one after the other: the time with the card, then the name, then the numbers; all there at 6 s.
-        let first = flight.frame(at: zero + 4.5)
+        // Fable's 2.5 s; since 22.12.2026 longer where the camera would rise faster than it fell onto the first stop.
+        #expect(abs(rise.start - zero) < 1e-9 && rise.duration >= 2.5 && rise.duration < 3.6, "\(rise.duration) s")
+        let run = try #require(flight.runTime), up = rise.end
+        #expect(abs(run.lowerBound - up) < 1e-9 && abs(run.upperBound - (up + 2)) < 1e-9)
+        #expect(abs(flight.endCardTime - (up + 2)) < 1e-9 && abs(flight.endButtonsTime - (up + 3.5)) < 1e-9)
+        // The lines one after the other: the time with the card, then the name, then the numbers; all there 3.5 s after the rise.
+        let first = flight.frame(at: up + 2)
         #expect(first.endCard == 0 && first.endRows == [1, 0, 0])
-        let name = flight.frame(at: zero + 5.3)
+        let name = flight.frame(at: up + 2.8)
         #expect(name.endCard == 1 && name.endRows[1] > 0.5 && name.endRows[2] == 0)
-        let all = flight.frame(at: zero + 6)
+        let all = flight.frame(at: up + 3.5)
         #expect(all.endRows == [1, 1, 1] && all.endButtons == 0)
-        #expect(flight.frame(at: zero + 6.5).endButtons == 1)
+        #expect(flight.frame(at: up + 4).endButtons == 1)
         // Nothing of it before the light: every photo lying in its place. The camera glides on under the titles as before.
         let before = flight.frame(at: run.lowerBound - 0.01)
         #expect(before.run == nil && before.markers.allSatisfy { $0.kind == .photo && $0.lift == 0 })
         #expect(abs(flight.duration - (rise.end + TripFlight.endGlideSeconds)) < 1e-9)
     }
 
-    @Test("The camera rises to the whole trip in one smooth move, at most as fast as beginning A's descent", arguments: trips.indices)
+    @Test("The camera rises to the whole trip in one smooth move, at most as fast as it fell onto the first stop", arguments: trips.indices)
     func risesSmoothly(trip: Int) throws {
         let stops = Self.trips[trip]
         let flight = Self.film(stops)
         let rise = try Self.rise(flight)
-        // Tuscany in Fable's 2.5 s; wider trips at the same pace from higher up, at most 3.5 s.
-        #expect(trip == 0 ? abs(rise.duration - TripFlight.riseSeconds) < 1e-9 : rise.duration >= TripFlight.riseSeconds - 1e-9)
-        #expect(rise.duration <= TripFlight.longestRise + 1e-9)
+        #expect(rise.duration >= TripFlight.riseSeconds - 1e-9)
         var before = flight.camera(at: rise.start)
         var fastest = 0.0
         for t in stride(from: rise.start + 1.0 / 60, through: rise.end, by: 1.0 / 60) {
@@ -129,7 +128,9 @@ struct TripFlightEndingTests {
             fastest = max(fastest, abs(log(camera.distance / before.distance)) * 60)
             before = camera
         }
-        #expect(fastest <= 4.2, "zooms \(fastest) a second")
+        // Until 22.12.2026 up to 3.7 (5.3 doublings a second). Longer than `longestRise` only where it would be faster than that.
+        #expect(fastest <= TripFlight.longZoom * 1.01, "zooms \(fastest) a second")
+        #expect(rise.duration <= TripFlight.longestRise + 1e-9 || fastest > TripFlight.longZoom * 0.97, "\(rise.duration) s")
         // It gets to the last picture still moving away, and glides on.
         let finale = TripFlight.finaleView(stops: stops, home: nil, lens: Self.lens,
                                            band: TripFlight.standingBand(stops: stops.count, lens: Self.lens))

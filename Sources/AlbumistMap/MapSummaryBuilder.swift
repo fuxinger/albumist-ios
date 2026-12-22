@@ -207,7 +207,7 @@ extension MapSummary {
     /// stays, so the same facts in any order keep the same one. Equal facts need no picking:
     /// `precedes` would compare them down to their whole text (review: a library listing every
     /// photo twice took 9.9 s instead of 0.2 s for 50,000 photos).
-    static func uniqueFacts(_ facts: [AssetFacts]) -> [AssetFacts] {
+    public static func uniqueFacts(_ facts: [AssetFacts]) -> [AssetFacts] {
         // Mostly every id comes once (the store keys facts by id): then they are all kept as they
         // are, without copying them.
         var seen = Set<AssetID>(minimumCapacity: facts.count)

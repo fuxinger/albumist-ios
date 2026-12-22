@@ -60,7 +60,7 @@ struct FilmSwitchSourceTests {
         let prepare = try #require(AppSource.body(of: "private func prepare()", in: view))
         #expect(prepare.contains("let resolved = request.resolvedProfile(reduceMotion: reduceMotion)"))
         #expect(prepare.contains("let journey = resolved.edition == .journey"))
-        #expect(prepare.contains("return (flight, journey ? flight.lightSupports() : [], flight.groundShots())"))
+        #expect(prepare.contains("return (flight, journey ? flight.lightSupports() : [], flight.groundShots(fans: fans))"))
         #expect(prepare.contains("let tonesLine = plan?.lineTones == true") && prepare.contains("readsTones: tonesLine,"))
         #expect(prepare.contains("postcardWords: journey ? request.postcardWords(flight) : []"))
         #expect(prepare.contains("asked: request.edition, mapLook: plan?.mapLook ?? .satellite)"))
@@ -109,7 +109,7 @@ struct FilmSwitchSourceTests {
         let order = ["show(camera)", "focus.coordinate=CLLocationCoordinate2D(latitude:center.latitude,longitude:center.longitude)",
                      "ground.showLine(frame)",
                      "for(index,marker)inframe.markers.enumerated()whereindex<markers.count&&marker!=markers[index]{markers[index]=marker"
-                        + "(view.view(for:stops[index])as?FilmStopView)?.show(marker,photo:pictures.round[index])}",
+                        + "(view.view(for:stops[index])as?FilmStopView)?.mark.show(marker,photo:pictures.round[index])}",
                      "ground.showPen(frame,on:view)",
                      "iflethouse,frame.house!=houseOpacity{houseOpacity=frame.houseview.view(for:house)?.alpha=CGFloat(frame.house)}"]
         var after = today.startIndex
@@ -118,11 +118,13 @@ struct FilmSwitchSourceTests {
             after = found.upperBound
         }
         #expect(!today.contains("light") && !today.contains("supports"))
-        let stop = Self.squeezed(try #require(AppSource.body(of: "private func showStop(", in: map)))
-        #expect(stop.hasPrefix("{guardground==nilelse{(view.view(for:stops[index])as?FilmStopView)?.show(markers[index],photo:pictures.round[index])return}"))
+        let stop = Self.squeezed(try #require(AppSource.body(of: "func dress(_ mark: FilmStopMark, as index: Int)", in: map)))
+        #expect(stop.hasPrefix("{guardground==nilelse{returnmark.show(markers[index],photo:pictures.round[index])}"))
         #expect(map.contains("ground?.renderer(for: overlay) ?? MKOverlayRenderer(overlay: overlay)"))
         let viewFor = Self.squeezed(try #require(AppSource.body(of: "func mapView(_ mapView: MKMapView, viewFor annotation:", in: map)))
-        #expect(viewFor.contains("ifground!=nil{view.show(markers[stop.index],photo:pictures.round[stop.index])}else{"))
+        #expect(viewFor.contains("view.annotation=stopdress(view.mark,as:stop.index)view.mark.isHidden=isHeld"))
+        // Only the new film has pictures of the ground that hold its markers.
+        #expect(try Self.code(Self.film + "FilmPlayer.swift").contains("if flight.edition == .journey { syncMapDrawBridge(frame) }"))
         #expect(viewFor.contains("caseisFilmPenAnnotation:returnmapView.dequeueReusableAnnotationView(withIdentifier:FilmPenView.reuse)"
                                  + "??FilmPenView(annotation:annotation,reuseIdentifier:FilmPenView.reuse)"))
         // The calm film's marker: the dot before the visit, the photo in its place after it; no stem.
@@ -157,7 +159,8 @@ struct FilmSwitchSourceTests {
     /// Each frame: today's film starts at once and shows none of the new film's parts; its report stays main's.
     @Test func todaysFramesAndReportAreMains() throws {
         let player = try Self.code(Self.film + "FilmPlayer.swift")
-        #expect(player.contains("let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan)"))
+        #expect(player.contains("let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan,"))
+        #expect(player.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)"))
         let show = try #require(AppSource.body(of: "private func show(_ frame: FilmFrame, screenTime: Double?)", in: player))
         #expect(show.contains("if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }"))
         #expect(show.contains("if newFilm { measureMemory() }"))
@@ -175,6 +178,18 @@ struct FilmSwitchSourceTests {
         #expect(!made.contains("measurement.edition=asked"))
         let record = Self.squeezed(player)
         #expect(record.contains("ifnewFilm{measurement.pairs=flight.pairs.countmeasurement.pairsShown=pairShows.values.filter{$0}.count}"))
+    }
+
+    /// The pictures of a flight's ground are made to fit beside each other once the whole flight is there, and the film sets off
+    /// when its first ones are unpacked; a replay makes them anew. In recording 51087547003 the first picture had them made,
+    /// without the others, and the first flight kept its veil.
+    @Test func aFlightsPicturesWaitForEachOther() throws {
+        let ground = try Self.code(Self.film + "FilmSnapshotGround.swift")
+        #expect(ground.contains("var isComplete: Bool { running.isEmpty && unpacking.isEmpty && !shots.indices.contains(where: isOpen) }"))
+        let unpack = try #require(AppSource.body(of: "private func unpack()", in: ground))
+        #expect(unpack.contains("time > 0 || isWhole(index) else { continue }") && unpack.contains("failed[index, default: 0] < 2"))
+        let take = try #require(AppSource.body(of: "func take(_ shots: [FilmGroundShot], scale: Double, drawn: Bool)", in: ground))
+        #expect(take.contains("forget()"))
     }
 
     /// The photos: today's film reads no tone and comes closer to the photo's middle, as main; the closing titles are
@@ -249,6 +264,23 @@ struct FilmSwitchSourceTests {
         #expect(looked.components(separatedBy: "locations").count == 3)
         let load = Self.squeezed(try #require(AppSource.body(of: "func load(_ model: AppModel) async", in: data)))
         #expect(load.contains("letmade=awaitmodel.mapSummary()") && load.contains("summary=made?.work.summary.showing(covers)drawn=made?.work.drawn"))
+        // Each photo in the one state the map draws, should the facts list it twice (R2-K2).
+        #expect(load.contains("Dictionary(grouping:MapSummary.uniqueFacts(facts).filter"))
+    }
+
+    /// Right after the home is changed the map still draws the photos near the new one: no film starts before the map is
+    /// made anew for it (Z377, second check of 221f45a), also where none is set and an analysis finds another one; a tap
+    /// meanwhile waits for that map instead of doing nothing (second check of 91e068d).
+    @Test func noFilmStartsFromAMapMadeForAnotherHome() throws {
+        let travel = try Self.code("App/Albumist/Views/Start/StartTravel.swift")
+        let film = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, home: Homes) -> FilmRequest?", in: travel)))
+        #expect(film.contains("guardletmap,loadedFor?.home==home,lettrip=map.trip(id)else{returnnil}"))
+        let tapped = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest?", in: travel)))
+        #expect(tapped == "{ifloadedFor?.home!=model.homes{awaitload(model,for:model.startTravelKey)}returnfilm(id,home:model.homes)}")
+        #expect(Self.squeezed(travel).contains("init(set:HomeSettings,found:DetectedHome?){self.set=setself.found=found?.centersince=found?.since}"))
+        let start = try Self.code("App/Albumist/Model/AppModel+Start.swift")
+        #expect(Self.squeezed(try #require(AppSource.body(of: "var startTravelKey: StartTravel.Key", in: start))).contains("home:homes)"))
+        #expect(Self.squeezed(start).contains("varhomes:StartTravel.Homes{StartTravel.Homes(set:homeSettings,found:detectedHome)}"))
     }
 
     /// The UI test's short pass: the new film opens on its paper, which only it has, plays a few seconds and closes; the

@@ -47,20 +47,57 @@ public struct FilmCamera: Hashable, Sendable {
 /// Used to plan the film (both ends of a leg in view at its highest point, the end of the line never out of view, the
 /// whole trip above the end card) and to test it on Linux. Apple's map also caps the tilt by the distance
 /// (`maximumPitch(at:)`, measured the same night).
+///
+/// What lies on Apple's map has to fit it to the point, and there the plan's lens is off (22.12.2026): Apple's sees 30° over
+/// the whole view, also under the status bar and the home indicator (read as 28.8° over the 810 of 844 points above that
+/// one), and shows the point its camera looks at in the middle of its safe area. `apple` is that lens.
 public struct FilmLens: Hashable, Sendable {
-    /// Degrees from the top to the bottom of the map's area.
+    /// Degrees from the top to the bottom of the map's area, as the film is planned.
     public static let verticalFieldOfView = 28.8
+    /// Apple's, of its map and of the pictures its snapshotter takes alike: the six stops of recording 51023099073 on the
+    /// screen give 30.00°, to a tenth of a point.
+    public static let appleFieldOfView = 30.0
 
     /// The map's area in points.
     public var width: Double
     public var height: Double
+    /// How far under the area's middle Apple's map shows the point its camera looks at, in points: in the middle of its safe
+    /// area, 14 on an iPhone 18 Pro. Only `apple` minds it, the plan has that point in the area's middle.
+    public var below: Double
+    /// Whether this is Apple's lens over the area (`apple`), not the plan's.
+    public private(set) var isApple = false
 
     /// An iPhone held upright (390 × 810 points above the home indicator, as measured).
     public static let phone = FilmLens(width: 390, height: 810)
 
-    public init(width: Double, height: Double) {
+    public init(width: Double, height: Double, below: Double = 0) {
         self.width = max(width, 1)
         self.height = max(height, 1)
+        self.below = below
+    }
+
+    /// Apple's lens over the same area: where its map shows a place, for whatever has to lie on it.
+    public var apple: FilmLens {
+        var lens = self
+        lens.isApple = true
+        return lens
+    }
+
+    /// The same lens for a picture `wide` times as wide and `tall` times as tall: the point it looks at is in its middle.
+    func picture(_ wide: Double, _ tall: Double) -> FilmLens {
+        var lens = FilmLens(width: width * wide, height: height * tall)
+        lens.isApple = isApple
+        return lens
+    }
+
+    /// The distance from the lens's centre to the picture, in points.
+    var focal: Double { height / 2 / tan((isApple ? Self.appleFieldOfView : Self.verticalFieldOfView) / 2 * .pi / 180) }
+
+    /// `camera`'s eye and directions as this lens shows it. In Apple's map the camera's tilt is the one of the line through the
+    /// view's middle; the point it looks at lies under that, at the camera's distance (13 goings-over of the recording: so the
+    /// pictures and the map fit up, down and across to a third of a hundredth, else half a hundredth off up and down).
+    func frame(_ camera: FilmCamera) -> CameraFrame {
+        CameraFrame(camera, below: isApple && below != 0 ? atan(below / focal) : 0)
     }
 
     /// Metres of ground from the top to the bottom of the map's area per metre of distance, looking straight down.
@@ -107,14 +144,13 @@ public struct FilmLens: Hashable, Sendable {
     /// Where `point` (`height` metres above sea level) lands on the map's area, in points from its top left corner;
     /// `nil` behind the camera or on the far side of the Earth.
     public func project(_ point: GeoCoordinate, height: Double = 0, camera: FilmCamera) -> (x: Double, y: Double)? {
-        let frame = CameraFrame(camera)
+        let frame = self.frame(camera), focal = self.focal
         let p = Vector3.onEarth(point, height: height)
         let q = p - frame.eye
         let depth = q.dot(frame.forward)
         guard depth > 1e-6 else { return nil }
         // The far side of the Earth: the ground there faces away from the eye.
         if (frame.eye - p).dot(p.normalized) < -1e-9 * p.length { return nil }
-        let focal = self.height / 2 / tan(Self.verticalFieldOfView / 2 * .pi / 180)
         return (width / 2 + focal * q.dot(frame.right) / depth, self.height / 2 - focal * q.dot(frame.up) / depth)
     }
 
@@ -145,7 +181,8 @@ struct CameraFrame {
     var right: Vector3
     var up: Vector3
 
-    init(_ camera: FilmCamera) {
+    /// `below`: how far under the line it looks along the camera has the point it looks at, as an angle (`FilmLens.below`).
+    init(_ camera: FilmCamera, below: Double = 0) {
         let center = Vector3.onEarth(camera.center, height: camera.aim)
         let normal = center.normalized
         let latitude = camera.center.latitude * .pi / 180, longitude = camera.center.longitude * .pi / 180
@@ -156,7 +193,7 @@ struct CameraFrame {
         forward = ahead * sin(pitch) - normal * cos(pitch)
         right = east * cos(heading) - north * sin(heading)
         up = right.cross(forward)
-        eye = center - forward * camera.distance
+        eye = center - (forward * cos(below) - up * sin(below)) * camera.distance
     }
 }
 

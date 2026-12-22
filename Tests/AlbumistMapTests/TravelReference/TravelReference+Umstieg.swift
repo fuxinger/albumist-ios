@@ -21,6 +21,8 @@ extension TravelReference {
     static let weitWeg = 300.0
     /// A15: „an einem Ort“ (km)
     static let einOrt = 5.0
+    /// Regel 5 aus E30-106: „ein paar Stunden“ am Flughafen
+    static let einPaarStunden: TimeInterval = 6 * 3600
     /// U3 nach F8 a: weniger als 24 Stunden
     static let ohneUebernachtung: TimeInterval = 24 * 3600
 
@@ -86,6 +88,8 @@ extension TravelReference {
         var fotoIds: [String]
         /// U1: alle Fotos am Flughafen
         var amFlughafen: Bool
+        /// Regel 5 aus E30-106: alle Fotos höchstens 1,5 km von der Mitte des Flughafens
+        var amGebaeude: Bool
         /// U2: größter Abstand zweier Fotos (km)
         var abstand: Double
         /// U3 nach F8 a: vom ersten bis zum letzten Foto
@@ -101,8 +105,13 @@ extension TravelReference {
         func u3(_ f8: FrageF8) -> Bool { f8 == .a ? spanne < TravelReference.ohneUebernachtung : ortsdaten == 1 }
         func u4(_ f11: FrageF11) -> Bool { f11 == .a ? davor.flug && danach.flug : davor.flug || danach.flug }
 
+        /// U1–U3: nur Stunden an einem Flughafen, geflogen oder nicht.
+        func nurAmFlughafen(_ f8: FrageF8) -> Bool { amFlughafen && u2 && u3(f8) }
+        /// Regel 5 aus E30-106 (Fuchs 22.12.2026): „ein paar Stunden an einem Flughafen“, höchstens sechs.
+        var einPaarStunden: Bool { amGebaeude && spanne <= TravelReference.einPaarStunden }
+
         /// U1–U4: Der Aufenthalt ist ein Umstieg.
-        func istUmstieg(_ antworten: Antworten) -> Bool { amFlughafen && u2 && u3(antworten.f8) && u4(antworten.f11) }
+        func istUmstieg(_ antworten: Antworten) -> Bool { nurAmFlughafen(antworten.f8) && u4(antworten.f11) }
 
         /// F9 (neu), ohne U5 (prüft der Aufrufer): an einem Ort, ohne Übernachtung, zwei Landseiten mit Nachbarn, führt weiter;
         /// Flughafen oder Bahnhof spielt keine Rolle.
@@ -139,8 +148,10 @@ extension TravelReference {
     struct UmstiegsLage: Sendable {
         /// Land → Aufenthalte in zeitlicher Folge (A9)
         var jeLand: [String: [Aufenthalt]] = [:]
-        /// Zahl der Bodenfotos der Reise (U5)
-        var bodenZahl = 0
+        /// Bodenfotos der Reise ohne Ländercode und außerhalb jedes Gebiets (U5)
+        var ohneLand = 0
+        /// Aufenthalte in Gebieten ohne Ländercode (U5): zählen für „woanders“ wie die in einem Land
+        var gebiete: [Aufenthalt] = []
         /// Kontrolle: „Reise.Land#n“ (Fotos, U1–U3), „….davor“, „….danach“, „….weiter“ → Text
         var texte: [String: String] = [:]
 
@@ -154,17 +165,20 @@ extension TravelReference {
                 return Bodenfoto(foto: foto, punkt: punkt, land: foto.land.map { karte[$0] ?? $0 })
             }
             let umgebung = Umgebung(boden: boden, flug: alle.filter(\.imFlugzeug), datum: datum, zuhause: zuhause)
-            bodenZahl = boden.count
+            ohneLand = boden.count { $0.land == nil && $0.foto.gebiet == nil }
             // A9: Ein Aufenthalt ist eine größte Folge von Bodenfotos in einem Land; Flugzeugfotos und Fotos ohne Koordinaten
             // sind nicht in `boden` und trennen darum keinen.
             var start = 0
             while start < boden.count {
                 var ende = start
-                while ende + 1 < boden.count, boden[ende + 1].land == boden[start].land { ende += 1 }
+                while ende + 1 < boden.count, boden[ende + 1].land == boden[start].land,
+                      boden[start].land != nil || boden[ende + 1].foto.gebiet == boden[start].foto.gebiet { ende += 1 }
                 if let land = boden[start].land {
                     let aufenthalt = umgebung.aufenthalt(land, von: start, bis: ende)
                     jeLand[land, default: []].append(aufenthalt)
                     trage(aufenthalt, "\(reise.id).\(land)#\(jeLand[land]?.count ?? 0)")
+                } else if let gebiet = boden[start].foto.gebiet {
+                    gebiete.append(umgebung.aufenthalt(gebiet, von: start, bis: ende))
                 }
                 start = ende + 1
             }
@@ -211,7 +225,8 @@ extension TravelReference {
             }
             let daten = fotos.map { datum[$0.foto.id] }
             return Aufenthalt(
-                land: land, fotoIds: fotos.map(\.foto.id), amFlughafen: fotos.allSatisfy(\.foto.flughafen), abstand: abstand,
+                land: land, fotoIds: fotos.map(\.foto.id), amFlughafen: fotos.allSatisfy(\.foto.flughafen),
+                amGebaeude: fotos.allSatisfy { $0.foto.flughafen && !$0.foto.nurUmkreis }, abstand: abstand,
                 spanne: letztes.foto.zeitUTC.timeIntervalSince(erstes.foto.zeitUTC),
                 ortsdaten: daten.contains(nil) ? nil : Set(daten.compactMap { $0 }).count, davor: davor, danach: danach,
                 weiter: weiter)

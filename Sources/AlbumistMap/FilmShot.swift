@@ -25,13 +25,18 @@ struct TimedShot: Sendable {
 extension TripFlight {
     static let highlightLandingDistance = 1_450.0
     static let highlightTiltFromDistance = 2_580.0
-    static let highlightLandingPitch = 48.0
+    /// At the high point the camera tilts on: from 33° at 2,580 m (above it Apple's map allows 35°) to this at the landing, and by
+    /// `highlightPitchGain` more while it stands. All 15° between 2,580 and 1,450 m tipped the picture by 44° a second just
+    /// where the zoom runs fastest (`FilmEvenCameraTests`, 22.12.2026).
+    static let highlightLandingPitch = 42.0
     static let highlightOrbitDegrees = 18.0
-    static let highlightPitchGain = 6.0
+    static let highlightPitchGain = 12.0
     static let regularJourneyOrbitDegrees = 8.5
     static let regularJourneyPitchGain = 9.5
     static let detailed3DLandingDistance = 320.0
-    static let detailed3DTiltFromDistance = 1_850.0
+    /// The same landing after or before a small place the film only passes (`FilmPlanner.passPitchPlan`).
+    static let passed3DLandingPitch = 48.0
+    static let detailed3DTiltFromDistance = 2_580.0
     static let detailed3DLandingPitch = 59.0
     static let detailed3DOrbitDegrees = 24.0
     static let detailed3DPitchGain = 4.0
@@ -114,12 +119,14 @@ struct FilmFlight: Sendable {
         let height = fromHeight + (toHeight - fromHeight) * spot.along
         let maxPitch = FilmLens.maximumPitch(at: distance)
         var p = min(pitch.pitch(at: distance), maxPitch)
-        if smoothShortHorizon, role == .leg, distance < 2_520.0, p < 41.5 {
+        if smoothShortHorizon, role == .leg, distance < 2_520.0 {
             let apexDistance = path.at(0.5).width / FilmLens.extentPerDistance
             if apexDistance < 2_520.0 {
                 let rise = FlightPace.smoothstep(timeShare(t) / 0.68)
                 let lowFactor = FlightPace.smoothstep((2_520.0 - distance) / 620.0)
-                p = min(p + (41.5 - p) * rise * lowFactor, max(maxPitch - 1.2, p))
+                // Softly up to 41.5° and past it: stopping there at once, the tilt set off again within one frame (22.12.2026).
+                let missing = 41.5 - p, lift = (missing + (missing * missing + 4).squareRoot()) / 2
+                p = min(p + lift * rise * lowFactor, max(maxPitch - 1.2, p))
             }
         }
         return TripFlight.camera(looking: spot.center, height: height, distance: distance,

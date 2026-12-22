@@ -173,10 +173,8 @@ extension LoadTests {
         let (lookupTook, found) = MainThreadWork.fastest { ids.reduce(0) { $0 + (byID[$1] == nil ? 0 : 1) } }
         #expect(found == ids.count)
         note("FactsByID 1,000 lookups", lookupTook, where: "on the main actor")
-        // The one count of trips, countries and towns and the atlas of all years made from it (A159 point 4,
-        // `DerivedLibrary`, off the main actor with every refresh); the atlas of a year made from the count on the
-        // main actor when the atlas's year picker asks (`AppModel.travelAtlas(year:)`). Before: the atlas of every year
-        // in one pass over all photos off the main actor (`DerivedLibrary.yearAtlases`, measured 277-349 / 482-716 ms).
+        // The one count of trips, countries and towns (A159 point 4, `DerivedLibrary`, off the main actor with every refresh)
+        // and what a year of it takes on the main actor when the passport's year is chosen (`Passport.overview(year:)`).
         let input = TravelCountInput(facts: facts, trips: MainThreadWork.trips(of: facts))
         let (countTook, count) = MainThreadWork.fastest { () -> TravelCount in
             let count = TravelCount.make(input)
@@ -185,6 +183,21 @@ extension LoadTests {
         }
         #expect(count.trips.count >= photos / 40 && count.years.count >= 10)
         note("TravelCount.make and its atlas (\(count.trips.count) trips, \(count.years.count) years)", countTook)
+        // The trips that were only hours at airports, before every making of the suggestions (`AnalysisPipeline.makeProposals`,
+        // off the main actor; BEFUNDE Z389): one more trip, to an airport, so that the photos in flight are judged at all.
+        let airport = Airports.all[0], hours = facts[0].asset.creationDate ?? .distantPast
+        let atTheAirport = (0..<6).map { number in
+            AssetFacts(asset: AssetSnapshot(id: AssetID("airport-\(number)"), kind: .image, creationDate: hours.addingTimeInterval(Double(number) * 600),
+                                            location: airport, pixelWidth: 4032, pixelHeight: 3024),
+                       place: PlaceComponents(isoCountryCode: "AR", country: "Argentinien", locality: "Ushuaia"), placeSource: .gpsReverseGeocoded,
+                       tripID: AlbumistID("trip-airport"))
+        }
+        let home = HomePlace(center: munich, components: PlaceComponents(isoCountryCode: "DE", country: "Deutschland", locality: "München"))
+        let withAirport = TravelCountInput(facts: facts + atTheAirport, trips: MainThreadWork.trips(of: facts + atTheAirport),
+                                           homeSettings: HomeSettings().choosing(home, from: nil, date: hours))
+        let (airportTook, airportStays) = MainThreadWork.fastest { TravelCount.airportStays(withAirport) }
+        #expect(airportStays[AlbumistID("trip-airport")]?.photos.count == atTheAirport.count)
+        note("TravelCount.airportStays (\(airportStays.count) trips)", airportTook)
         let year = try #require(count.years.first)
         let (yearTook, oneYear) = MainThreadWork.fastest { TravelAtlas(count: count, year: year) }
         #expect(oneYear.year == year && oneYear.tripCount > 0)
@@ -250,6 +263,9 @@ extension LoadTests {
         // On a Mac the room its runners need (`machinePace`).
         #expect(TimingLimit.holds(countTook, under: .milliseconds(2_000) * scale * LoadTests.machinePace, "TravelCount.make"),
                 "TravelCount.make took \(countTook)")
+        // measured 667 / 1,978 ms on Linux beside a TravelCount.make of 1,198 / 2,814 ms (22.12.2026)
+        #expect(TimingLimit.holds(airportTook, under: .milliseconds(2_000) * scale * LoadTests.machinePace, "TravelCount.airportStays"),
+                "TravelCount.airportStays took \(airportTook)")
         // measured 0.5 / 0.8 ms, on the main actor
         #expect(TimingLimit.holds(yearTook, under: .milliseconds(10), "TravelAtlas(count:year:)"), "TravelAtlas(count:year:) took \(yearTook)")
         // measured 149 / 226 ms

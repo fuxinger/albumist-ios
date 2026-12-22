@@ -26,10 +26,6 @@ public struct FilmPlayback: Sendable {
     /// The camera to give Apple's map for the last frame: the film's (or the hidden map's view), moved where Apple
     /// aims above or below the ground it draws (`FilmAim` under the cover, `FilmFollow` while the map shows).
     public private(set) var appleCamera: FilmCamera
-    /// The metres Apple aims above the ground it draws where the film's camera looks, for a picture taken straight away
-    /// (`FilmAim`): the pictures of the ground lie by it. `follow` corrects more, but only what the moving map adds: at Siena
-    /// it aimed 76 m under its ground, the hidden map 12 m, the picture about 6 m (measured on recording 50951578459).
-    public private(set) var lift = 0.0
     /// The last frame's camera (the film's).
     private var lastCamera: FilmCamera?
     /// The view the hidden map stays on for the aim: its marker settling, or the map drawing the camera the aim just
@@ -39,9 +35,9 @@ public struct FilmPlayback: Sendable {
     private var openStop: Int?
 
     /// `titleSince`: the screen's time the title card appeared (`FilmTimeline`).
-    public init(_ flight: TripFlight, titleSince: Double? = nil) {
+    public init(_ flight: TripFlight, titleSince: Double? = nil, longestLoad: Double = FilmTimeline.longestLoad) {
         self.flight = flight
-        timeline = FilmTimeline(flight, titleSince: titleSince)
+        timeline = FilmTimeline(flight, titleSince: titleSince, longestLoad: longestLoad)
         preloader = FilmPreloader(flight.preloads)
         aim = FilmAim(stops: flight.stops)
         follow = FilmFollow(scalesResponse: flight.edition == .journey)
@@ -56,9 +52,13 @@ public struct FilmPlayback: Sendable {
 
     /// The frame shown at `now` (the screen's clock, seconds). `drawn`: the map has drawn everything of the camera it
     /// was given last. `ready`: the film may start (beginning A: the paper's line has its place on the map,
-    /// `FilmTimeline.longestReady`). `openAt`: the stop whose photos leave the map in sight now, if any.
-    public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true, openAt: Int? = nil) -> FilmFrame {
-        let time = timeline.advance(to: now, mapDrawn: openAt != nil || (drawn && !preloader.isBusy), ready: ready)
+    /// `FilmTimeline.longestReady`). `openAt`: the stop whose photos leave the map in sight now, if any. `grounds`: the
+    /// flights' pictures of the ground are taken; the film waits for them all under its title, so none is taken while it plays
+    /// (it stuttered in its first second and a half while the last six came, recording 50961707574), but no longer than
+    /// `FilmTimeline.longestLoad`: where an iPhone needs more, the later flights' come while it plays.
+    public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true, openAt: Int? = nil, grounds: Bool = true) -> FilmFrame {
+        let isLoaded = drawn && !preloader.isBusy && (grounds || !timeline.isUnderTitle)
+        let time = timeline.advance(to: now, mapDrawn: openAt != nil || isLoaded, ready: ready)
         var frame = flight.frame(at: time)
         if let openAt {
             openStop = openAt
@@ -84,14 +84,12 @@ public struct FilmPlayback: Sendable {
         let veiled = frame.veil >= 0.999 && frame.cover < 0.999 && frame.mapDim < 0.999
         if isVisiting || (!frame.mapShows && !veiled) || flight.calm {
             follow.hide()
-            lift = aim.lift(for: frame.camera)
-            appleCamera = FilmAim.apple(frame.camera, lift: lift)
+            appleCamera = aim.apple(frame.camera)
         } else {
             // What the hidden map measured at the stops (`FilmAim`), and beyond it what the map draws now.
             if !follow.isFollowing { follow.begin() }
             let known = aim.lift(for: frame.camera)
             let extra = veiled ? follow.extra : follow.advance(to: now, camera: frame.camera, height: flight.lens.height)
-            lift = known
             appleCamera = FilmAim.apple(frame.camera, lift: known + extra)
             follow.gave(frame.camera, aim: known, extra: extra)
         }
@@ -133,6 +131,8 @@ public struct FilmPlayback: Sendable {
         timeline.isWaiting && timeline.isUnderTitle ? timeline.waited(at: now) : 0
     }
 
-    /// How far the hidden map is under the title card (0 ... 1), for the title card's line; 1 once the film goes on.
-    public var loaded: Double { time > 0 ? 1 : preloader.progress }
+    /// How far the film has loaded under the title card (0 ... 1), for the title card's line; 1 once the film goes on.
+    /// `grounds`: the share of the flights' pictures of the ground that is there; the line moves on with whichever is slower,
+    /// so it never stands still while the film still waits for the other.
+    public func loaded(grounds: Double = 1) -> Double { time > 0 ? 1 : min(preloader.progress, grounds) }
 }

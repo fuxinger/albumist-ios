@@ -52,6 +52,21 @@ struct FilmRideArc: Sendable {
         Self.between(straight, point(along), TripFlight.ramp(t, from: start, seconds: catching))
     }
 
+    /// The curve from `from` (else from where it starts) to `to`: moved there at its ends, less the farther from them.
+    func leading(from: GeoCoordinate? = nil, to: GeoCoordinate) -> FilmRideArc {
+        guard points.count > 1, let first = points.first, let last = points.last, (from ?? first) != first || to != last else { return self }
+        func aside(_ a: GeoCoordinate, _ b: GeoCoordinate) -> (north: Double, east: Double) {
+            (b.latitude - a.latitude, (b.longitude - a.longitude + 540).truncatingRemainder(dividingBy: 360) - 180)
+        }
+        let start = aside(first, from ?? first), end = aside(last, to)
+        let moved = points.indices.map { index -> GeoCoordinate in
+            let share = Double(index) / Double(points.count - 1), point = points[index]
+            return GeoCoordinate(latitude: point.latitude + start.north * (1 - share) + end.north * share,
+                                 longitude: point.longitude + start.east * (1 - share) + end.east * share)
+        }
+        return FilmRideArc(points: moved, start: self.start, catching: catching)
+    }
+
     /// `share` of the way from `a` to `b`, the short way round, also across the date line.
     static func between(_ a: GeoCoordinate, _ b: GeoCoordinate, _ share: Double) -> GeoCoordinate {
         let east = (b.longitude - a.longitude + 540).truncatingRemainder(dividingBy: 360) - 180

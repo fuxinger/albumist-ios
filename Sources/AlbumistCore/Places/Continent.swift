@@ -10,6 +10,9 @@ public enum Continent: String, Sendable, Codable, CaseIterable {
         table[code.uppercased()]
     }
 
+    /// Every code with a continent.
+    static var allCountryCodes: [String] { table.keys.sorted() }
+
     private static let table: [String: Continent] = {
         var t: [String: Continent] = [:]
         func add(_ codes: String, _ continent: Continent) {

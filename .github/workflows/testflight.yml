@@ -407,9 +407,8 @@ jobs:
   tsan:
     name: Thread Sanitizer
     # Data races in the core package before every upload (owner's decision 16.11.2026; Linux
-    # only, no Mac time, next to the UI flow): two jobs side by side since BEFUNDE Z302, the engine's tests (about 35 min
-    # with the build, up to 50 on a slow runner) and all others (shorter). The app's unit tests under TSan run
-    # in the nightly pass (Mac time).
+    # only, no Mac time, next to the UI flow): four jobs side by side since BEFUNDE Z402, the engine's tests in three
+    # and all others in one (minutes: sanitize.yml). The app's unit tests under TSan run in the nightly pass (Mac time).
     needs: check
     if: needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner'
     uses: ./.github/workflows/sanitize.yml

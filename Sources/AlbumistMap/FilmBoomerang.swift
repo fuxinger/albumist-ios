@@ -1,15 +1,27 @@
 import Foundation
 
-/// 3-phase side-place Boomerang pose that swings out into the convex free half-plane away from both route branches
-/// and parks beside the route point with a thin stem tether instead of cutting across the glowing line.
+/// A side place's print: it swings out of its place into the convex free half-plane away from both route branches, hovers
+/// there on a thin stem tether instead of cutting across the glowing line, and flies back into its place.
 public struct FilmBoomerangPose: Hashable, Sendable {
     public var rect: PhotoPair.Rect
     public var opacity: Double
     public var bankDegrees: Double
     public var mapTiltDegrees: Double
+    /// How far it is the place's round photo on the map (`FilmStopFanCard.roundSide`): 1 there, 0 the print.
+    public var round: Double
+    /// The hovering print's size: its words are set for that and only shrink with the print, never broken anew on its way.
+    public var wholeWidth: Double
+    public var wholeHeight: Double
     public var tetherX: Double
     public var tetherY: Double
     public var tetherOpacity: Double
+}
+
+extension FilmBoomerangPose {
+    /// The print's corner: a circle in its place.
+    public var cornerRadius: Double {
+        min(FilmStopFanCard.corner + (FilmStopFanCard.roundSide / 2 - FilmStopFanCard.corner) * round, min(rect.width, rect.height) / 2)
+    }
 }
 
 extension FilmStopFanLayout {
@@ -64,70 +76,57 @@ extension FilmStopFanLayout {
         return (nx / norm, ny / norm)
     }
 
-    /// Evaluates the 3-phase side-place Boomerang trajectory (`u` in `0 ... 1`): out of a small print beside the place,
-    /// hovering large, back into the small print.
+    /// Where a side place's print is at `u` (0 ... 1 of its time) and how far it has flown back `into` its place (0 ... 1): it
+    /// grows out of the place, hovers large and becomes the place's round photo on the map, never half transparent over it
+    /// (until 22.12.2026 it shrank beside the place and faded there, and the round photo sprang up after it).
     ///
-    /// The print always stands above the place (below it only where the screen has no room above), shifted towards the
-    /// route's free side: during a pass the place only sinks on the screen, so this side never runs out of room and never
-    /// changes. The edge facing the place keeps `routeClearancePoints` in every phase, because size and centre move by the
-    /// same share and every arc only leads away from the place.
+    /// Hovering it stands above the place (below it only where the screen has no room above), shifted towards the route's free
+    /// side. The edge facing the place keeps `routeClearancePoints`. `above`: as decided once, when it began to show
+    /// (`hoversAbove`): during a pass the place sinks on the screen, and decided anew in every frame the print jumped by 200
+    /// points from under it to above it on a small iPhone (second check of 91e068d); nil decides it for this frame.
     public static func boomerangPose(
         progress rawU: Double,
+        into rawInto: Double = 0,
         origin: (x: Double, y: Double),
         freeNormal: (dx: Double, dy: Double),
+        above: Bool? = nil,
         screen: (width: Double, height: Double),
         clear: (top: Double, bottom: Double)
     ) -> FilmBoomerangPose {
-        let u = min(max(rawU, 0), 1)
+        let u = min(max(rawU, 0), 1), into = min(max(rawInto, 0), 1)
         let w = max(screen.width, 1), h = max(screen.height, 1)
-        let hero = (w: w * 0.60, h: w * 0.60 / 1.44)
-        let parkedW = max(min(w * 0.23, 94.0), 74.0)
-        let parked = (w: parkedW, h: parkedW / 1.40)
-        let above = origin.y - routeClearancePoints - hero.h >= clear.top
-        let away = above ? -1.0 : 1.0
+        let hero = hoveringSize(width: w), side = FilmStopFanCard.roundSide, margin = 16.0
+        let away = above ?? hoversAbove(origin.y, width: w, top: clear.top) ? -1.0 : 1.0
 
-        func centre(_ size: (w: Double, h: Double), margin: Double) -> (x: Double, y: Double) {
-            let reach = freeNormal.dx * (size.w / 2 + routeClearancePoints)
-            let x = min(max(origin.x + reach, margin + size.w / 2), max(w - margin - size.w / 2, margin + size.w / 2))
-            let highest = clear.top + size.h / 2
-            let y = origin.y + away * (routeClearancePoints + size.h / 2)
-            return (x, min(max(y, highest), max(h - clear.bottom - size.h / 2, highest)))
-        }
-        let large = centre(hero, margin: 16), small = centre(parked, margin: 14)
-        let phase = boomerangPhase(u)
-        let share = phase.share, start = phase.shrink
-        let size = (w: parked.w * start + (hero.w - parked.w * start) * share, h: parked.h * start + (hero.h - parked.h * start) * share)
-        let midX = small.x + (large.x - small.x) * share - freeNormal.dy * phase.arc
-        let midY = small.y + (large.y - small.y) * share + away * abs(phase.arc)
+        let halfW: Double = hero.w / 2, halfH: Double = hero.h / 2, clearance: Double = routeClearancePoints
+        let reach: Double = freeNormal.dx * (halfW + clearance), highest: Double = clear.top + halfH
+        let x: Double = min(max(origin.x + reach, margin + halfW), max(w - margin - halfW, margin + halfW))
+        let y: Double = min(max(origin.y + away * (clearance + halfH), highest), max(h - clear.bottom - halfH, highest))
 
-        let rect = PhotoPair.Rect(x: midX - size.w / 2, y: midY - size.h / 2, width: size.w, height: size.h)
-        return FilmBoomerangPose(rect: rect, opacity: phase.opacity, bankDegrees: (freeNormal.dx >= 0 ? 1 : -1) * phase.bank,
-                                 mapTiltDegrees: phase.tilt,
-                                 tetherX: min(max(origin.x, rect.x + 4), rect.maxX - 4),
-                                 tetherY: min(max(origin.y, rect.y + 4), rect.maxY - 4),
-                                 tetherOpacity: phase.tether)
+        let grown: Double = FlightPace.smootherstep(u / swingsOut), held: Double = min(max((u - swingsOut) / (1 - swingsOut), 0), 1)
+        let back: Double = 1 - into, share: Double = grown * back, comes: Double = min(grown / 0.25, 1)
+        // Out in a bow that leads away from the place, then hardly moving, and straight back.
+        let bow: Double = u < swingsOut ? sin(grown * Double.pi) * 24 : sin(held * Double.pi) * 5, arc: Double = bow * back
+        let width: Double = side + (hero.w - side) * share, height: Double = side + (hero.h - side) * share
+        let midX: Double = origin.x + (x - origin.x) * share - freeNormal.dy * arc
+        let midY: Double = origin.y + (y - origin.y) * share + away * abs(arc)
+        let rect = PhotoPair.Rect(x: midX - width / 2, y: midY - height / 2, width: width, height: height)
+        let bank: Double = (4.2 - 2.4 * grown - 0.8 * held) * share
+        return FilmBoomerangPose(
+            rect: rect, opacity: FlightPace.smoothstep(grown / 0.08), bankDegrees: freeNormal.dx >= 0 ? bank : -bank,
+            mapTiltDegrees: 14 * (1 - grown) * comes, round: max(1 - comes, into * into), wholeWidth: hero.w, wholeHeight: hero.h,
+            tetherX: min(max(origin.x, rect.x + 4), rect.maxX - 4), tetherY: min(max(origin.y, rect.y + 4), rect.maxY - 4),
+            tetherOpacity: 0.65 * share)
     }
 
-    /// One moment of the Boomerang: `share` of the way from the small to the large print, `shrink` the small print's size,
-    /// `arc` how far it swings off the straight way, in points.
-    private struct BoomerangPhase {
-        var share: Double, shrink: Double, arc: Double, opacity: Double, bank: Double, tilt: Double, tether: Double
+    /// Whether the print of a place at `y` hovers above it: where the screen, free from `top` on, has room for it there.
+    public static func hoversAbove(_ y: Double, width: Double, top: Double) -> Bool {
+        y - routeClearancePoints - hoveringSize(width: width).h >= top
     }
 
-    private static func boomerangPhase(_ u: Double) -> BoomerangPhase {
-        let swingInEnd = 0.22, hoverEnd = 0.72
-        if u < swingInEnd {
-            let s = FlightPace.smootherstep(u / swingInEnd), opacity = FlightPace.smoothstep(u / 0.12)
-            return BoomerangPhase(share: s, shrink: 0.72, arc: sin(s * .pi) * 24, opacity: opacity,
-                                  bank: 4.2 * (1 - s) + 1.8 * s, tilt: 14 * (1 - s), tether: 0.55 * opacity)
-        }
-        if u <= hoverEnd {
-            let held = (u - swingInEnd) / (hoverEnd - swingInEnd)
-            return BoomerangPhase(share: 1, shrink: 1, arc: sin(held * .pi) * 5, opacity: 1, bank: 1.8 - 0.8 * held, tilt: 0, tether: 0.65)
-        }
-        let r = FlightPace.smootherstep((u - hoverEnd) / (1 - hoverEnd))
-        let opacity = 1 - FlightPace.smoothstep((u - 0.88) / 0.12) * 0.85
-        return BoomerangPhase(share: 1 - r, shrink: 1, arc: -sin(r * .pi) * 20, opacity: opacity,
-                              bank: 1 + 2.2 * r, tilt: 24 * r, tether: (0.65 + 0.25 * r) * opacity)
-    }
+    /// The print's size while it hovers, on a screen `width` wide.
+    private static func hoveringSize(width: Double) -> (w: Double, h: Double) { (width * 0.60, width * 0.60 / 1.44) }
+
+    /// The share of its time in which the print swings out of its place.
+    static let swingsOut = 0.22
 }

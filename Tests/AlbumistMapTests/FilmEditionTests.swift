@@ -35,7 +35,8 @@ struct FilmEditionTests {
     func report() throws {
         let measured = FilmMeasurement(stops: 3, calm: false, length: 48.46)
         let stored = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(measured)) as? [String: Any])
-        #expect(["edition", "mapLook", "pairs", "pairsShown", "memoryPeak", "openingPhotos", "fans", "bridged"].allSatisfy { stored[$0] == nil })
+        #expect(["edition", "mapLook", "pairs", "pairsShown", "memoryPeak", "openingPhotos", "fans", "bridged", "grounds", "groundsReady",
+                 "groundSeconds", "lensOff"].allSatisfy { stored[$0] == nil })
         #expect(!measured.lines.joined().contains("edition") && !measured.lines.joined().contains("memory"))
         var journey = measured
         journey.edition = .journey
@@ -45,12 +46,16 @@ struct FilmEditionTests {
         journey.memoryPeak = 412
         journey.openingPhotos = 3
         journey.fans = 2
+        journey.grounds = 58
+        journey.groundsReady = 51
+        journey.groundSeconds = 0.34
+        journey.lensOff = 0.42
         for (time, shows) in [(70.0, false), (77.0, true), (77.5, true), (78.25, false), (80.0, false)] {
             journey.bridge(at: time, shows: shows)
         }
         #expect(journey.lines.count == measured.lines.count + 1)
         #expect(journey.lines.last == "map film edition journey, map drawn; two photos at 2 of 3 stops, shown 1; memory at most 412 MB; "
-            + "opening photos 3, fans 2, map bridged 1.3 s")
+            + "opening photos 3, fans 2, map bridged 1.3 s; ground pictures 58, there at the start 51, 0.3 s each, 0.4 pt beside the map")
         let back = try JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(journey))
         #expect(back.lines == journey.lines && back.edition == .journey && back.mapLook == .drawn)
         // The switch on, but Reduce Motion plays today's calm version on the satellite map: the report names it, never
@@ -63,11 +68,15 @@ struct FilmEditionTests {
         calm.memoryPeak = 380
         calm.openingPhotos = 1
         calm.fans = 0
+        calm.grounds = 0
+        calm.groundsReady = 0
+        calm.groundSeconds = 0
+        calm.lensOff = 0
         calm.bridge(at: 1, shows: true)
         calm.bridge(at: 1, shows: false)
         #expect(calm.lines.count == measured.lines.count + 1)
         #expect(calm.lines.last == "map film edition today, map satellite; two photos at 0 of 3 stops, shown 0; memory at most 380 MB; "
-            + "opening photos 1, fans 0, map bridged 0.0 s")
+            + "opening photos 1, fans 0, map bridged 0.0 s; ground pictures 0, there at the start 0, 0.0 s each, 0.0 pt beside the map")
         let fields = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(calm)) as? [String: Any])
         let journeyFields = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(journey)) as? [String: Any])
         #expect(Set(fields.keys) == Set(journeyFields.keys))

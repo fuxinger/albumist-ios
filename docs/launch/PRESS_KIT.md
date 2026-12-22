@@ -54,7 +54,7 @@ Inhalt
 | Datenschutz | Analyse vollständig auf dem iPhone, kein Foto-Upload. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte an Apples Kartendienst: nur Koordinaten und die Sprache der Ortsnamen (abschaltbar). Kartenbilder kommen ebenfalls von Apple (abschaltbar). Kein Konto, kein Tracking, keine Werbung. | All analysis on the iPhone; no photo is ever uploaded. For place names and trip movies, iOS sends photo locations to Apple’s map service: only coordinates and the language for the names (can be turned off). Map images also come from Apple (can be turned off). No account, no tracking, no ads. |
 | Vertrauen | Jede Änderung vorher sichtbar; was Albumist angelegt hat, lässt sich rückgängig machen; vorhandene Alben werden ergänzt statt doppelt angelegt; Originalfotos werden nie verändert. | Every change is previewed, and what Albumist created can be undone; existing albums are added to, not duplicated; original photos are never modified. |
 | Außerdem | Alben auch für Länder, Städte, häufige Orte, Screenshots, Dokumente, Themen, Monate und Jahre. Suche mit Stichwörtern, mit Apple Intelligence auch in eigenen Worten. | Albums for countries, cities, frequent places, screenshots, documents, topics, and months or years. Keyword search, plus natural-language search with Apple Intelligence. |
-| Besonderheit | „Deine Welt“: Karte mit allen Ländern, Reisen und Orten als Stecknadeln, Reisen als ruhiger Film abspielen. Dazu der Reise-Atlas: alle Länder mit Fotos auf einer Weltkarte, als Bild zum Teilen. | “Your World”: a map of every place in the library as pins, with trips played as a calm movie. Plus the Travel Atlas: every country with photos on one world map, ready to share as an image. |
+| Besonderheit | „Deine Welt“: Karte mit allen Ländern, Reisen und Orten als Stecknadeln, Reisen als ruhiger Film abspielen. Dazu der Reisepass zum Blättern: ein Stempel für jedes besuchte Land und eine Weltkarte, als Bild zum Teilen. | “Your World”: a map of every place in the library as pins, with trips played as a calm movie. Plus a Passport to leaf through: a stamp for every country visited and a world map, ready to share as an image. |
 | iOS | Hintergrundanalyse mit Fortschritt auf dem Sperrbildschirm, Siri-Kurzbefehl, Spotlight, VoiceOver, „Größerer Text“, Dunkelmodus, „Bewegung reduzieren“. | Background analysis with progress on the Lock Screen, Siri shortcut, Spotlight, VoiceOver, Larger Text, Dark Mode, and Reduce Motion. |
 | Preis | Download kostenlos, die ersten drei Reisen als Film und die ersten zehn Alben gratis, dann einmalig 9,99 € (bis einschließlich [ENDDATUM] 6,99 €). Kein Abo. | Free download, first 3 trips as a film and first 10 albums free, then a one-time [PRICE USD] unlock ([LAUNCH PRICE USD] through [END DATE]). No subscription. |
 | System | iPhone, ab iOS 26. Deutsch und Englisch. | iPhone, iOS 26 or later. English and German. |
@@ -84,7 +84,7 @@ Neben Reisen legt Albumist auf Wunsch auch Alben an: für Länder und Städte, f
 
 Ein Höhepunkt ist „Deine Welt“: eine Karte mit allen Orten, an denen man fotografiert hat, mit Ländern, Reisen und Orten als Stecknadeln zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend.
 
-Dazu kommt der Reise-Atlas: eine Weltkarte mit allen Ländern, in denen man fotografiert hat, als Bild zum Teilen.
+Dazu kommt der Reisepass: ein Heft zum Blättern mit einem Stempel für jedes Land, in dem man auf Reisen war, einer Seite je Land und einer Weltkarte. Jede Seite lässt sich als Bild teilen, ohne Ortsnamen und ohne Fotos.
 
 Albumist fügt sich in iOS ein. Große Mediatheken analysiert die App auch im Hintergrund weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Per Siri-Kurzbefehl sucht die App nach neuen Fotos, und über Spotlight öffnet man Länder und offene Vorschläge direkt in der App. Albumist unterstützt VoiceOver, „Größerer Text“, den Dunkelmodus und „Bewegung reduzieren“.
 
@@ -129,7 +129,7 @@ Beyond trips, Albumist can create albums for countries and cities, places people
 
 One highlight is “Your World,” a map of every place where the user has taken photos, with countries, trips, and places as pins to tap. “Play Trip” shows a trip as a calm movie over the area.
 
-There’s also the Travel Atlas, a world map of every country in the user’s photos, ready to share as an image.
+There’s also the Passport, a booklet to leaf through with a stamp for every country visited, a page for each, and a world map. Any page can be shared as an image, without place names or photos.
 
 Albumist fits right into iOS. It keeps analyzing large libraries in the background and shows its progress on the Lock Screen. A Siri shortcut checks for new photos, and Spotlight opens countries and pending suggestions right in the app. The app supports VoiceOver, Larger Text, Dark Mode, and Reduce Motion.
 
@@ -399,7 +399,7 @@ Einen Ordner freigeben (z. B. iCloud Drive, „Jeder mit dem Link“) mit:
   Ebene exportiert), damit Apple das Icon groß und vor eigenem Hintergrund setzen kann
 - Kopfbild und Suchbild (iOS 27, `SCREENSHOTS_VIDEO_PLAN.md`) als Datei ohne Text
 - Die sieben Bildschirmfotos, je mit und ohne Text, Deutsch und Englisch
-- Teilen-Bild des Reise-Atlas
+- Geteiltes Bild des Reisepasses
 - Vorschauvideo (30 Sekunden, Hochformat)
 - Ein Foto von Fuchs (für „Einzelentwickler“-Geschichten sehr beliebt), nur wenn Fuchs das möchte
 - Pressemitteilung Deutsch und Englisch und die Fakten (Abschnitte 1–3) als PDF

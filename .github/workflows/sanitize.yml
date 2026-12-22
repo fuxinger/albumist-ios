@@ -59,12 +59,13 @@ jobs:
         # 13.-17.12. and more than the watchdog's 60 on a slow runner (BEFUNDE Z302, nightly 50073367979), so since
         # 17.12.2026 the engine's tests, the longest program, have a job of their own; "core" is every test of the
         # package but the engine's (core, map, store, demo plan, UI test logic). On 22.12.2026 the engine's had grown
-        # from 783 to 881, most of them whole libraries made up and analysed, and were stopped after 60 min
+        # from 783 to 881, most of the new ones analyse whole made-up libraries, and were stopped after 60 min
         # (BEFUNDE Z402, TestFlight 51078660110), so now three jobs:
         #   engine libraries: the random libraries and the rules on them (three suites),
         #   engine cases:     the kinds of libraries, the decided and smallest cases, and the exports for the references,
         #   engine:           every other test of the engine, also every suite that comes later.
-        # MEASURED
+        # Of the engine's computing time (22.12.2026, optimised build on Linux) that is about 32, 24 and 44 %.
+        # Aim: the longest part under 40 min also on a slow runner.
         # The engine part skips exactly the patterns of the other two, the core part the whole engine, so the four are
         # all tests, each once (test_workflows.py checks it on the suites in Tests/). A new suite that analyses many
         # made-up libraries belongs in one of the two named lists: over 40 min of tests the job says so (below).

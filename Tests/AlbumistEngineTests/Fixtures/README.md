@@ -49,3 +49,20 @@ StoreKit-Käufe und der Schlüsselbund stehen in keiner Datei hier.
 
 Die Daten sind erfunden (Ortsnamen „Testort …“, Titel „Testreise …“); die Koordinaten sind
 Stadtmitten aus `Fixture.Places`.
+
+# Testreisen (`TripPlaces`)
+
+`trips-v1.json` (60 Testreisen mit erwartetem Namen und Ordner) für `LibraryKindTests` (E30-101), an den Orten aus
+`CityAlbum/orte-v1.json` (40 Städte weltweit mit je drei Nachbarorten, elf an einer Grenze, sechs Paare gleichen Namens).
+Unveränderte Kopie aus dem Research-Repo (`kampagnen/linux/orte`: `reisen-v1.json`, dort auch die Prüfskripte): nur aus
+den Regeln und den Ortsdaten geschrieben, ohne ein Ergebnis der App.
+
+Daten: GeoNames (https://www.geonames.org), Lizenz CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); deutsche
+Namen und Zeitzonen von dort, die Auswahl und die Reisen sind eigene Zutat. Nur in den Tests, nicht in der App.
+
+# Fotos auf dem Meer (`SeaPlaces`)
+
+`sea-v1.json` (30 Punkte: offenes Meer, Flug, Plattform, Hafen, Mole, Insel, See, Antarktis, umstrittene Gebiete) für
+`SeaAndOverseasTests` (E30-106 Punkt 4). Unveränderte Kopie aus dem Research-Repo (`kampagnen/linux/meer-v1.json`,
+Fassung 2; Herleitung und Prüfskript dort in `MEER.md` und `pruefe_meer.py`). Koordinaten von Hand gewählt, keine
+Aufnahmen; Kartenlinks: © OpenStreetMap-Mitwirkende. Nur in den Tests, nicht in der App.

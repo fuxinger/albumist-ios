@@ -248,6 +248,9 @@ extension SafetyBackup {
                 return needed ? SafetyBackupRestore(failed: .decisions) : SafetyBackupRestore()
             }
             await endOpenRestore(in: store)
+            // Nobody can say any more what was chosen in there: nothing goes to Apple on a guess (second review
+            // of 22.12.2026, M5). Only once the copy is moved: settings of its own would end the need for it.
+            if needed { await store.startWithMostPrivateChoices() }
             return SafetyBackupRestore(setAside: needed ? moved : nil)
         }
     }

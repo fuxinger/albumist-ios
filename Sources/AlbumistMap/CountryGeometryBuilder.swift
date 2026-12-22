@@ -9,10 +9,9 @@ extension CountryGeometry {
     /// - A country is every region of the map with its code but the disputed ones, which are no
     ///   country in the app (decision 18.11.2026). The map gives several regions one code:
     ///   Clipperton Island and France "FR", three territories and Australia "AU", Baikonur and
-    ///   Kazakhstan "KZ", Somaliland and Somalia "SO", Northern Cyprus and Cyprus "CY". So
-    ///   `OfflineWorldMap.country(code:)`, which answers with the first of them that is not
-    ///   disputed, is right for Cyprus but would make France Clipperton Island: small, with its
-    ///   middle in the Pacific. Codes that are not two letters (the map's unclaimed areas and
+    ///   Kazakhstan "KZ", Somaliland and Somalia "SO", Northern Cyprus and Cyprus "CY".
+    ///   `OfflineWorldMap.country(code:)` answers with only the largest of them that is not
+    ///   disputed. Codes that are not two letters (the map's unclaimed areas and
     ///   military bases) are left out.
     /// - The area: its rings' areas on the sphere, the holes (enclaves: Lesotho in South Africa,
     ///   San Marino in Italy, Azerbaijan's in Armenia) taken away (`CountryGeometryBuilder.Shape`).

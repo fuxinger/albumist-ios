@@ -6,8 +6,10 @@ import Foundation
 /// tests, 0 €. Each file was chosen and checked automatically on the Oracle server (licence per file, SHA-256, no people
 /// by the face and person filter, nobody looked at it; list and evidence in the Logs repository, `a140/bestand.json`).
 /// No file is in this repository: `RealFilesProofTests` loads each from its source and checks it before any use.
+/// Four files that their sources give as made on an iPhone joined on 22.12.2026 (Fuchs' „Ja“; found by ChatGPT, no people
+/// in them, evidence in the Research repository, `governance/A140_IPHONE_20261222.md`).
 struct RealFile: Sendable {
-    enum Kind: String, Sendable { case photo, panorama, hdr, raw, document, video }
+    enum Kind: String, Sendable { case photo, panorama, hdr, raw, screenshot, document, video }
 
     let kind: Kind
     let address: String
@@ -20,6 +22,7 @@ struct RealFile: Sendable {
     static let commons = "https://upload.wikimedia.org/wikipedia/commons/"
     static let lfs = "https://media.githubusercontent.com/media/aaron-rust/hdr-sample-images/df0d5df406ad0dbe2124d6f2a3700fe73dd3ead7/"
     static let pixls = "https://raw.pixls.us/getfile.php/"
+    static let immich = "https://raw.githubusercontent.com/immich-app/test-assets/ee92ed3e9e209a07a8a6ed5e7f78e58f73f04034/"
 
     init(_ kind: Kind, _ base: String, _ path: String, sha256: String, bytes: Int, licence: String = "CC0-1.0", credit: String? = nil) {
         self.kind = kind
@@ -40,7 +43,9 @@ struct RealFile: Sendable {
 extension RealFile {
     /// 22 of the 26 files of 16.12.2026: all photos (each with time and place in its EXIF), panoramas, RAW files and the
     /// document; four of the five HDR files (the fifth has 173 MB); of the videos only the smallest, because every video of
-    /// Wikimedia Commons is WebM, which Photos does not take: the proof shows what it does with one.
+    /// Wikimedia Commons is WebM, which Photos does not take: the proof shows what it does with one. Then the four of an
+    /// iPhone (22.12.2026): HDR as HEIC (a time, no place), a DNG as ProRAW writes it, a panorama (both with time and
+    /// place) and a screenshot as PNG (neither).
     static let list: [RealFile] = [
         RealFile(.photo, Self.commons, "3/3e/Lanneuffret_-_Croix.jpeg",
                  sha256: "d9d5df9c0292019c988a06ade2bbcb563213e03666cd9b9b519cfbd530c657e8", bytes: 4_303_240),
@@ -86,5 +91,13 @@ extension RealFile {
                  sha256: "3020457059f8b6a7a06a3ddc9d685e7f5446557d40cdc3a15b08d60170796b9b", bytes: 152_794),
         RealFile(.video, Self.commons, "e/e0/Szintillation.Sirius.480.webm",
                  sha256: "5b41285fc06a72cd0220b5facf2cfefadb010436961bf18a44cf507fac131c3d", bytes: 866_144),
+        RealFile(.hdr, Self.immich, "formats/heic/IMG_2682.heic",
+                 sha256: "2d9d8493696fc0054ecb4517699fec11e04bf507f1f529f6a4f293fcefdeb35e", bytes: 880_703, licence: "PD"),
+        RealFile(.raw, Self.pixls, "4264/nice/Apple%20-%20iPhone%2012%20Pro%20-%208bit%20(4:3).DNG",
+                 sha256: "e91e77a4533ed7cce551d83330676ea5c47dd5e55fb38adda7819366afdbdfc2", bytes: 29_195_592),
+        RealFile(.panorama, Self.commons, "3/37/Apple_Valley_panorama_of_a_dirt_track_across_the_desert.jpg",
+                 sha256: "ee84d060fad9cf7e183e266c60b475ec0a9421ce17096c70c9f9a561a479dc5b", bytes: 21_109_759),
+        RealFile(.screenshot, Self.commons, "2/28/Como_iOS_Screenshot_06.png",
+                 sha256: "53c777c2736a2acd66d5643fdaffa0806b505027775dd5bcd4d4e2f756461885", bytes: 1_899_656),
     ]
 }

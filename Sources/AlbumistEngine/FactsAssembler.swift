@@ -87,7 +87,7 @@ public enum FactsAssembler {
         stoppingWhen stop: () -> Bool = { false }
     ) -> [AssetFacts] {
         var tripOf: [AssetID: AlbumistID] = [:]
-        for trip in trips { for id in trip.geotaggedAssetIDs { tripOf[id] = trip.id } }
+        for trip in trips { for id in trip.albumAssetIDs { tripOf[id] = trip.id } }
         var frequentOf: [AssetID: AlbumistID] = [:]
         for place in frequentPlaces { for id in place.assetIDs { frequentOf[id] = place.id } }
         var groupsOf: [AssetID: Set<AlbumistID>] = [:]

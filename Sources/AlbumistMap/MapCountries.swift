@@ -88,7 +88,8 @@ public enum MapCountries {
                     firstVisitZone = zone
                 }
             }
-            if let trip = fact.tripID, trip != lastTrip {
+            // A photo at the airport at home belongs to a trip elsewhere (`Trip.homeAirport`).
+            if !fact.atHome, let trip = fact.tripID, trip != lastTrip {
                 trips.insert(trip)
                 lastTrip = trip
             }

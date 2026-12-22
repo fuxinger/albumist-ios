@@ -17,7 +17,7 @@ struct WorldMapPinsClearSourceTests {
         let view = try Self.code("App/Albumist/Map/World/WorldMapView.swift")
         let regroup = try #require(AppSource.body(of: "private func regroup", in: view))
         #expect(regroup.contains("MapPins.onScreen(pins, in: rect, frame: screen)"), "\(regroup)")
-        #expect(regroup.contains("measure.size(pin, members: members, typeSize: typeSize)"), "\(regroup)")
+        #expect(regroup.contains("measure.size(pin, members: members, total: total, typeSize: typeSize)"), "\(regroup)")
         // K-MAP1: grouped for the screen between the bar and the sheet, so no pin is put under either.
         #expect(regroup.contains("let screen = self.screen(sheet: target ?? resting)"), "\(regroup)")
         #expect(!view.contains("onGlobe("), "the globe groups by middles 44 points apart, not by names 120 to 180 wide")
@@ -69,8 +69,15 @@ struct WorldMapPinsClearSourceTests {
         #expect(pin.contains(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)"))
 
         let measure = try Self.code("App/Albumist/Map/World/WorldMapPinMeasure.swift")
-        let size = try #require(AppSource.body(of: "func size(_ pin: MapPin, members: Int, typeSize: DynamicTypeSize)", in: measure))
-        #expect(size.contains("WorldMapPinText.shownName(of: pin, members: members)"))
+        let size = try #require(AppSource.body(of: "func size(_ pin: MapPin, members: Int, total: Int, typeSize: DynamicTypeSize)", in: measure))
+        #expect(size.contains("WorldMapPinText.shownName(of: pin, members: members, total: total)"))
+        // A159 point 9: a group of world regions says its countries, as a group of countries does; no "Weltgegenden".
+        let shown = try #require(AppSource.body(of: ["struct WorldMapPin", "private var shownName"], in: view))
+        #expect(shown.contains("data.pinsByID[$1]?.count") && shown.contains("members: group.memberIDs.count, total: total"), "\(shown)")
+        let text = try Self.code("App/Albumist/Map/World/WorldMapPinText.swift")
+        let name = try #require(AppSource.body(of: "static func shownName", in: text))
+        #expect(name.contains("case .worldRegion: members > 1 ? String(localized: \"\\(total) Länder\", bundle: bundle)"), "\(name)")
+        #expect(!text.contains("Weltgegend") && !text.contains("Regionen"))
         for part in ["Parts.capsuleLeading + Parts.capsulePhoto + Parts.capsuleSpacing + Parts.capsuleTrailing", "Parts.minimumSide",
                      "2 * Parts.captionHorizontal", "Parts.captionMaxWidth", "Parts.circle + Parts.circleSpacing", "2 * Parts.captionVertical"] {
             #expect(size.contains(part), "\(part)")

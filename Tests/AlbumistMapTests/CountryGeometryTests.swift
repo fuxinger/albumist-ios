@@ -22,9 +22,9 @@ struct CountryGeometryTests {
     // MARK: Areas
 
     @Test(arguments: [
-        // Official totals (land and inland water). France with its overseas departments (French
-        // Guiana, Guadeloupe, Martinique, Réunion, Mayotte), which Natural Earth's France holds.
-        ("DE", 357_592.0), ("FR", 643_801.0), ("US", 9_833_520.0), ("RU", 17_098_246.0), ("IS", 103_000.0),
+        // Official totals (land and inland water). France without its overseas departments (French Guiana, Guadeloupe,
+        // Martinique, Réunion, Mayotte), which have codes and outlines of their own (Z349).
+        ("DE", 357_592.0), ("FR", 551_500.0), ("GF", 83_534.0), ("US", 9_833_520.0), ("RU", 17_098_246.0), ("IS", 103_000.0),
         // South Africa without Lesotho, which is a hole in it; Kazakhstan with Baikonur, a region
         // of its own with Kazakhstan's code and a hole in the rest.
         ("ZA", 1_221_037.0), ("KZ", 2_724_900.0),
@@ -139,11 +139,11 @@ struct CountryGeometryTests {
     // MARK: Codes
 
     /// The map gives several regions one code. `OfflineWorldMap.country(code:)` answers with the
-    /// first that is not disputed, which for "FR" is Clipperton Island; the geometry takes them
+    /// largest that is not disputed (France, not Clipperton Island); the geometry takes them
     /// all but the disputed ones.
     @Test func regionsSharingACodeMakeOneCountry() throws {
-        #expect(try Self.map.country(code: "FR")?.nameEN == "Clipperton Island")
-        #expect(try area("FR") > 600_000)
+        #expect(try Self.map.country(code: "FR")?.nameEN == "France")
+        #expect(try area("FR") > 500_000)
         #expect(try area("AU") > 7_500_000)
         #expect(try area("KZ") > 2_700_000)
         // Somalia with Somaliland, which Apple's lookup also calls "SO".

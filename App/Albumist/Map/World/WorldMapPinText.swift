@@ -16,11 +16,13 @@ enum WorldMapPinText {
         return parts.joined(separator: ", ")
     }
 
-    /// What the pin shows on the map: "3 Länder" or "2 Weltgegenden" for a group of countries or world regions, else
-    /// its name. The pin (`WorldMapPin`) and its size for grouping (`WorldMapPinMeasure`) both say it so.
-    static func shownName(of pin: MapPin, members: Int, bundle: Bundle = .main) -> String {
+    /// What the pin shows on the map: for a group its countries, "3 Länder" for three countries, "5 Länder" for world
+    /// regions with five countries in all (`total`, their counts added up), else its name. "2 Weltgegenden" was a word
+    /// nobody uses, and one word for one thing (A159 point 9). The pin (`WorldMapPin`) and its size for grouping
+    /// (`WorldMapPinMeasure`) both say it so.
+    static func shownName(of pin: MapPin, members: Int, total: Int, bundle: Bundle = .main) -> String {
         switch pin.level {
-        case .worldRegion: members > 1 ? String(localized: "\(members) Weltgegenden", bundle: bundle) : name(of: pin, bundle: bundle)
+        case .worldRegion: members > 1 ? String(localized: "\(total) Länder", bundle: bundle) : name(of: pin, bundle: bundle)
         case .country: members > 1 ? String(localized: "\(members) Länder", bundle: bundle) : name(of: pin, bundle: bundle)
         case .trip, .place: name(of: pin, bundle: bundle)
         }
@@ -30,7 +32,7 @@ enum WorldMapPinText {
         if let title = pin.title, !title.isEmpty { return title }
         switch pin.level {
         case .worldRegion:
-            return pin.region.map { regionName($0, bundle: bundle) } ?? String(localized: "Weltgegend", bundle: bundle)
+            return pin.region.map { regionName($0, bundle: bundle) } ?? String(localized: "Region", bundle: bundle)
         case .country:
             return pin.countryKey.map { countryName($0, bundle: bundle) } ?? String(localized: "Land", bundle: bundle)
         case .trip:

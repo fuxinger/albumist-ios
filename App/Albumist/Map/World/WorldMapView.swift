@@ -177,8 +177,8 @@ struct WorldMapView: View {
         guard let pins = data.summary?.pins, size.width > 0, size.height > 0 else { return }
         let screen = self.screen(sheet: target ?? resting)
         let typeSize = typeSize
-        groups = MapPins.onScreen(pins, in: rect, frame: screen) { pin, members in
-            measure.size(pin, members: members, typeSize: typeSize)
+        groups = MapPins.onScreen(pins, in: rect, frame: screen) { pin, members, total in
+            measure.size(pin, members: members, total: total, typeSize: typeSize)
         }
     }
 
@@ -320,9 +320,11 @@ struct WorldMapPin: View {
             .accessibilityIdentifier("worldmap.pin.\(levelName)")
     }
 
-    /// The name the pin shows: "3 Länder" for a group of countries or regions, else the pin's name.
+    /// The name the pin shows: for a group its countries ("3 Länder", or for world regions all their countries added up),
+    /// else the pin's name; measured with the same words (`WorldMapPinMeasure`).
     private var shownName: String {
-        WorldMapPinText.shownName(of: group.pin, members: group.memberIDs.count)
+        let total = group.memberIDs.reduce(0) { $0 + (data.pinsByID[$1]?.count ?? 0) }
+        return WorldMapPinText.shownName(of: group.pin, members: group.memberIDs.count, total: total)
     }
 
     private var levelName: String {

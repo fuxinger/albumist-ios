@@ -38,9 +38,9 @@ struct StartPageSourceTests {
         let covers = AppSource.code(try #require(AppSource.body(of: "func proposalCoverIDs(", in: model)), keepStrings: true)
         let cached = try #require(covers.range(of: "CoverCandidatesCache.shared.candidates("),
                                   "worked out again at every call")
-        #expect(!covers[..<cached.lowerBound].contains("PreviewPicker.coverCandidates("), "worked out before the cache is asked")
+        #expect(!covers[..<cached.lowerBound].contains("SuggestionCovers("), "worked out before the cache is asked")
         #expect(covers[cached.lowerBound...].contains("MainThreadWatch.shared.section(\"cover candidates\")"))
-        #expect(covers[cached.lowerBound...].contains("PreviewPicker.coverCandidates("))
+        #expect(covers[cached.lowerBound...].contains("SuggestionCovers(dates: dates, ranks: ranks, facts: facts).candidates(of: proposal"))
         let page = AppSource.code(try #require(AppSource.body(of: ["struct StartSections", "var body: some View"],
                                                               in: try Self.startSections())), keepStrings: true)
         #expect(page.contains("MainThreadWatch.shared.count(\"start page body\")"))

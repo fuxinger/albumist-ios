@@ -202,4 +202,16 @@ public struct MapSummary: Hashable, Sendable, Codable {
     }
 
     public func trip(_ id: AlbumistID) -> MapTrip? { trips.first { $0.id == id } }
+
+    /// The summary with each trip's pin showing the photo of `covers`, the one the trip has on every other screen
+    /// (`SuggestionCovers`; design review 22.12.2026, point 1). The pins of places, countries and regions keep a photo
+    /// taken there, and a trip without one in `covers` keeps its own.
+    public func showing(_ covers: [AlbumistID: AssetID]) -> MapSummary {
+        var summary = self
+        for index in summary.pins.indices where summary.pins[index].level == .trip {
+            guard let trip = summary.pins[index].tripID, let cover = covers[trip] else { continue }
+            summary.pins[index].cover = cover
+        }
+        return summary
+    }
 }

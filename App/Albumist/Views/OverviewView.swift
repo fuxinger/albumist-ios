@@ -671,7 +671,8 @@ struct RestoredFromBackupCard: View {
             LearnMore(short: Text("Albumist startet ohne die Sicherung. Sie bleibt unverändert aufbewahrt."),
                       full: Text("""
                           Albumist konnte die Sicherung deiner Entscheidungen nicht lesen und beginnt darum ohne sie. \
-                          Die Sicherung bleibt unverändert aufbewahrt. Deine Fotos und Alben in Fotos bleiben, wie sie sind.
+                          Die Sicherung bleibt unverändert aufbewahrt. Deine Fotos und Alben in Fotos bleiben, wie sie sind. \
+                          „Orte online genauer bestimmen“ ist darum aus, bis du es in den Einstellungen einschaltest.
                           """),
                       title: Text("Sicherung nicht lesbar"))
         } else if restore.notYet == .decisions {

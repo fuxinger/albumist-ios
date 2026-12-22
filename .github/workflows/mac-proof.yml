@@ -88,7 +88,9 @@ jobs:
     # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
     # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min
     # on a slower Mac the night after (run 47227838491, cut off at 75 min).
-    timeout-minutes: ${{ inputs.mode == 'film' && 120 || 25 }}
+    # All screen images need 17 min in English alone; with the German pass after it the run was cut off at 25 min (runs
+    # 50982318635 and 50988489640, 22.12.2026).
+    timeout-minutes: ${{ inputs.mode == 'film' && 120 || inputs.german == 'false' && 25 || 40 }}
     env:
       # The trip film's probes (App/AlbumistTests/FilmProof) skip themselves without it: they run only here, as
       # only_testing names them, never in CI, the UI runs, the night or TestFlight (FilmProofGate in the tests).

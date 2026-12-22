@@ -165,17 +165,17 @@ struct ScreenChecksTests {
         let twoLines = CGRect(x: 30, y: 600, width: 300, height: 2 * 16 * 1.5)
         func found(_ element: ScreenChecks.Element, pinned: Bool) -> [ScreenChecks.Problem] {
             ScreenChecks.findings(in: [element], screen: CGRect(x: 0, y: 0, width: 375, height: 12_000), english: true,
-                                  fonts: screenFonts, pinnedFonts: pinned ? pinnedFonts : []).map(\.problem)
+                                  fonts: screenFonts, pinnedFonts: pinned ? pinnedFonts : [],
+                                  pinnedTexts: ["bar.hint", "bar.failure"]).map(\.problem)
         }
-        #expect(ScreenChecks.pinnedBarTexts.contains("access.chooseFirst"))
-        let wrapped = ScreenChecks.Element(.text, hint, identifier: "access.chooseFirst", frame: twoLines)
+        let wrapped = ScreenChecks.Element(.text, hint, identifier: "bar.hint", frame: twoLines)
         #expect(found(wrapped, pinned: false) == [.cutOnOneLine])  // the red run's reading
         #expect(found(wrapped, pinned: true).isEmpty)
         // A text not in a pinned bar keeps the screen's styles.
         #expect(found(.init(.text, hint, identifier: "suggestion.note", frame: twoLines), pinned: true) == [.cutOnOneLine])
         // Cut on one line of its own size: caught at that size, missed at the screen's.
         let saved = "Your choice could not be saved. Free up some storage and try again."
-        let cut = ScreenChecks.Element(.text, saved, identifier: "access.notStored", frame: CGRect(x: 30, y: 600, width: 200, height: 16 * 1.5))
+        let cut = ScreenChecks.Element(.text, saved, identifier: "bar.failure", frame: CGRect(x: 30, y: 600, width: 200, height: 16 * 1.5))
         #expect(found(cut, pinned: true) == [.cutOnOneLine])
         #expect(found(cut, pinned: false).isEmpty)
     }

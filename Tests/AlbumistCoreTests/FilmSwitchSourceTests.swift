@@ -249,7 +249,7 @@ struct FilmSwitchSourceTests {
         #expect(looked.contains("ifletdrawn{made.locations=TripPhotos.locations(of:factsByTrip[trip.id]??[],drawn:drawn)}"))
         #expect(looked.components(separatedBy: "locations").count == 3)
         let load = Self.squeezed(try #require(AppSource.body(of: "func load(_ model: AppModel) async", in: data)))
-        #expect(load.contains("letmade=awaitmodel.mapSummary()") && load.contains("summary=made?.work.summarydrawn=made?.work.drawn"))
+        #expect(load.contains("letmade=awaitmodel.mapSummary()") && load.contains("summary=made?.work.summary.showing(covers)drawn=made?.work.drawn"))
         // Each photo in the one state the map draws, should the facts list it twice (R2-K2).
         #expect(load.contains("Dictionary(grouping:MapSummary.uniqueFacts(facts).filter"))
     }

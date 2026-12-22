@@ -55,7 +55,8 @@ public struct TripPhotos: Hashable, Sendable {
         // pair. The first tap on a film waits for this on the main thread (Z376: 1.25 s for 50,000 photos at 299 places).
         let places = geometry.places.enumerated().filter { $0.element.coordinate.isPlausible }
             .map { (index: $0.offset, at: TripGeometryBuilder.UnitVector($0.element.coordinate)) }
-        for fact in sorted {
+        // A photo at home (at the airport there, `Trip.homeAirport`) is at none of the trip's places.
+        for fact in sorted where !fact.atHome {
             guard let location = fact.asset.location, location.isPlausible else { continue }
             let at = TripGeometryBuilder.UnitVector(location)
             var nearest: Int?, shortest = Double.infinity
@@ -66,7 +67,7 @@ public struct TripPhotos: Hashable, Sendable {
             if let nearest { byPlace[nearest].append(fact.asset.id) }
         }
         return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted),
-                          film: showingOrder(sorted, rankOrder: filmOrder), looks: withLooks ? looks(ofSorted: sorted) : [:])
+                          film: showingOrder(sorted.filter { !$0.atHome }, rankOrder: filmOrder), looks: withLooks ? looks(ofSorted: sorted) : [:])
     }
 
     /// Where each of `ownFacts` was taken, in one linear pass: only photos the map draws (`drawn`), none out of a plane

@@ -89,7 +89,7 @@ struct LibraryView: View {
         // Photos (review P3-01 = G3-04: a floating bar of its own sat above the tab bar).
         .toolbarVisibility(selecting ? .hidden : .automatic, for: .tabBar)
         .safeAreaInset(edge: .bottom) { IgnoreUndoBar() }
-        .animation(.snappy, value: model.lastIgnored)
+        .animation(.calmSnappy, value: model.lastIgnored)
         .fullScreenCover(item: $viewing) { start in
             PhotoViewer(ids: start.ids, current: start.id, showsInfo: true)
                 .navigationTransition(.zoom(sourceID: start.id, in: zoom))
@@ -334,6 +334,8 @@ extension LibraryView {
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .lineLimit(1)
+                // Its whole width: the bar gave it less and cut it to "2 a…" (Z335).
+                .fixedSize()
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .accessibilityShowsLargeContentViewer()
         }
@@ -583,7 +585,7 @@ struct AssetDetailView: View {
     }
 
     private var albums: [String] {
-        facts.albumIDs.compactMap { model.inventory[$0]?.title }.sorted()
+        model.albumTitles(of: facts.id)
     }
 
     /// Why the ring leaves the photo out (`SortedCountCard.leftOut`), nil for a photo it counts: said under the status,

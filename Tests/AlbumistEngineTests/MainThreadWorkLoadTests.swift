@@ -243,9 +243,13 @@ extension LoadTests {
                 "DerivedLibrary.namedHome took \(nameTook)")
         #expect(TimingLimit.holds(byIDTook, under: .milliseconds(200) * scale, "FactsByID"), "FactsByID took \(byIDTook)") // measured 40-54 / 89-96 ms
         #expect(TimingLimit.holds(lookupTook, under: .milliseconds(5), "1,000 lookups"), "1,000 lookups took \(lookupTook)") // measured 0.5-0.8 ms
-        // measured 643 / 1,410 ms (17.12.2026; the atlas of all years and its years before: 137 ms at 50,000 photos of
-        // the map's test library, the count and its atlas there 405 ms: the flights and the homes of each trip)
-        #expect(TimingLimit.holds(countTook, under: .milliseconds(1_000) * scale, "TravelCount.make"), "TravelCount.make took \(countTook)")
+        // measured 643-852 / 1,410-1,889 ms on Linux, 1,062-1,206 / 2,234-3,020 ms on GitHub's Macs (22.12.2026, BEFUNDE Z368:
+        // the limit was 1.4 times the first Linux measurement, not three times, and the first night with the count was red on
+        // the Mac). There half of it is `AirborneFilter.judge`, and the profile shows only the debug build's copies of the
+        // facts: the same work takes 389-402 ms at 100,000 photos as the app is built, off the main actor.
+        // On a Mac the room its runners need (`machinePace`).
+        #expect(TimingLimit.holds(countTook, under: .milliseconds(2_000) * scale * LoadTests.machinePace, "TravelCount.make"),
+                "TravelCount.make took \(countTook)")
         // measured 0.5 / 0.8 ms, on the main actor
         #expect(TimingLimit.holds(yearTook, under: .milliseconds(10), "TravelAtlas(count:year:)"), "TravelAtlas(count:year:) took \(yearTook)")
         // measured 149 / 226 ms

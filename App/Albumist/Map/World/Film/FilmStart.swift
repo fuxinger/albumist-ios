@@ -288,7 +288,7 @@ private struct FilmGateSheets: ViewModifier {
         content
             .sheet(item: $starter.unlock, onDismiss: playBought) { request in
                 UnlockSheet(reason: .film) { starter.afterUnlock = request }
-                    .sheetSize(.short)
+                    .sheetSize(.fitted)
             }
             .alert(AppMessage.purchaseNotRead.title, isPresented: $starter.waitNote) {
                 Button("OK", role: .cancel) {}

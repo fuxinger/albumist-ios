@@ -237,6 +237,38 @@ struct HomeAlbumTests {
         #expect(frequent(fewer).isEmpty)
     }
 
+    /// The home the user chose is one also when all its photos are taken by day (BEFUNDE Z362: 180 photos at noon came as
+    /// „Häufiger Ort in München“); a café near it stays a suggestion.
+    @Test func aChosenHomePhotographedByDayIsNotSuggested() {
+        let flat = Self.facts("flat", at: Self.flat, days: 90, every: 2, hour: 10)
+        let park = Self.facts("park", at: Self.park, days: 30, every: 6, hour: 12)
+        var analysis = AnalysisSnapshot(facts: flat + park, frequentPlaces: [Self.place("fp-flat", at: Self.flat, flat),
+                                                                             Self.place("fp-park", at: Self.park, park)])
+        analysis.home = HomeSettings().choosing(HomePlace(center: Self.flat, components: Self.munich), from: nil, date: Fixture.date("2025-11-16"))
+        #expect(frequent(analysis).map(\.id) == [AlbumistID("fp-park")])
+    }
+
+    /// Also when they photograph a studio two kilometres away on many more days: the studio is the suggestion, not the flat.
+    @Test(arguments: [12, 60, 90])
+    func theChosenHomeIsTheOneAtItsSpot(days: Int) {
+        let flat = Self.facts("flat", at: Self.flat, days: days, every: 2, hour: 10)
+        let studio = Self.facts("studio", at: Self.park, days: 60, every: 3, hour: 14)
+        var analysis = AnalysisSnapshot(facts: flat + studio, frequentPlaces: [Self.place("fp-flat", at: Self.flat, flat),
+                                                                               Self.place("fp-studio", at: Self.park, studio)])
+        analysis.home = HomeSettings().choosing(HomePlace(center: Self.flat, components: Self.munich), from: nil, date: Fixture.date("2025-11-16"))
+        #expect(frequent(analysis).map(\.id) == [AlbumistID("fp-studio")])
+    }
+
+    /// Two homes far apart, one for the week and one for the weekend: neither is suggested, though the evenings at the
+    /// other one make each hold less than half of all (BEFUNDE Z373).
+    @Test func ofTwoHomesFarApartNoneIsSuggested() {
+        let munich = Self.facts("munich", at: Self.flat, days: 100, every: 3)
+        let hamburg = Self.facts("hamburg", at: Self.hamburgFlat, town: Self.hamburg, days: 110, every: 3, from: "2025-01-02")
+        let analysis = AnalysisSnapshot(facts: munich + hamburg, frequentPlaces: [Self.place("fp-munich", at: Self.flat, munich),
+                                                                                  Self.place("fp-hamburg", at: Self.hamburgFlat, hamburg)])
+        #expect(frequent(analysis).isEmpty)
+    }
+
     /// The homes left out are named in the suggestions: their photos do not count as unsorted.
     @Test func theHomesLeftOutAreNamed() {
         var settings = OrganizationSettings()

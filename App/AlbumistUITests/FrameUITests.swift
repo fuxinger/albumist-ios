@@ -4,9 +4,8 @@ import UIKit
 /// The frame of design wave 1: the tabs by their new names in both languages (decision 6B),
 /// the three filters of "Unsortiert", and "Anlegen" on a card with its banner and "Rückgängig"
 /// (decision 7B, A159 points 7 and 20). Each test brings the app to an onboarded demo library by itself
-/// (`UITestOnboarding`); in CI the class runs in the group flow-other (.github/ui-groups.json),
-/// first of its classes (XCTest runs them in alphabetical order), so its first test usually
-/// onboards. Log conventions as in AlbumistFlowUITests: `UI_STEP_OK` / `UI_STEP_MISSING`,
+/// (`UITestOnboarding`); in CI the class runs in the group device (.github/ui-groups.json),
+/// after the device tests (XCTest runs the classes in alphabetical order). Log conventions as in AlbumistFlowUITests: `UI_STEP_OK` / `UI_STEP_MISSING`,
 /// `UI_FACT`, screenshots as `PREVIEW_JPEG ui-frame-…` chunks.
 @MainActor
 final class FrameUITests: XCTestCase {

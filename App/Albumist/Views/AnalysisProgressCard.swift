@@ -465,8 +465,7 @@ struct AnalysisProgressCard: View {
                 .accessibilityIdentifier("analysis.showDone")
             }
             row
-                .padding(.leading, Theme.Spacing.m)
-                .padding(.trailing, Theme.Spacing.xs)
+                .padding(.horizontal, Theme.Spacing.m)
                 .padding(.vertical, 2)
                 .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
@@ -789,7 +788,9 @@ struct AnalysisDetailsSheet: View {
                             if step != .proposals { Divider() }
                         }
                     }
-                    Label("Alles passiert auf deinem iPhone. Nur für Städtenamen fragt Albumist bei Apple nach.", systemImage: "lock")
+                    Label(model.settings.privacy.allowOnlineGeocoding
+                        ? "Alles passiert auf deinem iPhone. Nur für Städtenamen fragt Albumist bei Apple nach."
+                        : "Alles passiert auf deinem iPhone.", systemImage: "lock")
                         .font(.footnote)
                         .foregroundStyle(.noteText)
                         .fixedSize(horizontal: false, vertical: true)

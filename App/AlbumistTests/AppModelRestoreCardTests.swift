@@ -73,6 +73,14 @@ struct AppModelRestoreCardTests {
         #expect(message.text.contains(String(localized: "deine eigenen Namen für Vorschläge")))
     }
 
+    /// The settings could not be read and nobody can say any more whether the places were on (second review of 22.12.2026, M5):
+    /// they are off, and the message says so and where to turn them on. With them on it says nothing more.
+    @Test func theMessageSaysWhenThePlacesAreOff() {
+        let off = AppModel.setAsideMessage([.settings], placesOff: true).text
+        let on = AppModel.setAsideMessage([.settings]).text
+        #expect(off.hasPrefix(on) && off.count > on.count + 20)
+    }
+
     /// "OK" on the card: it goes.
     @Test func okTakesTheCardAway() {
         let model = AppModel()

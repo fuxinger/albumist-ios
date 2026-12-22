@@ -69,6 +69,8 @@ struct SafetyBackupCopyRulesTests {
             #expect(try Data(contentsOf: aside) == bytes)
             #expect(!FileManager.default.fileExists(atPath: f.copy.path))
             #expect(try await fresh.openRestore().isNone)
+            // What was chosen in there nobody can say any more: nothing goes to Apple on a guess (22.12.2026, M5).
+            #expect(try await fresh.value(OrganizationSettings.self, forKey: "user.settings")?.privacy == .mostPrivate)
 
             // A database with decisions of its own does not need it (I12): the start says nothing, but
             // the copy is set aside all the same, so the next copy does not replace it (K1).

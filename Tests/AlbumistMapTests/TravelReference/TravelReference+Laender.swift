@@ -82,14 +82,17 @@ extension TravelReference {
                 for (index, aufenthalt) in aufenthalte.enumerated() {
                     ergebnis.texte["\(reise.id).\(land)#\(index + 1).art"] = aufenthalt.art(antworten, u5: u5)
                 }
-                guard !angetippt.contains(land), reinerUmstieg(aufenthalte, u5: u5) else { continue }
+                // Regel 5 aus E30-106 (Fuchs 22.12.2026) statt U5, wenn die Reise nur daraus bestand: ein paar Stunden (höchstens
+                // sechs) an einem Flughafen und zurück.
+                let nurStunden = aufenthalte.count == 1 && aufenthalte[0].spanne <= 6 * 3_600
+                guard !angetippt.contains(land), reinerUmstieg(aufenthalte, u5: u5 || nurStunden) else { continue }
                 ergebnis.laender.insert(land)
                 ergebnis.fotoIds.formUnion(aufenthalte.flatMap(\.fotoIds))
             }
             return ergebnis
         }
 
-        /// P4-R5 (neu): C ist in der Reise ein reiner Umstieg, wenn U5 gilt und jeder Aufenthalt in C ein Umstieg ist
+        /// P4-R5 (neu): C ist in der Reise ein reiner Umstieg, wenn U5 gilt (oder Regel 5, siehe oben) und jeder Aufenthalt in C ein Umstieg ist
         /// (U1–U4; F9 b: oder eine Durchreise, P4-R14).
         func reinerUmstieg(_ aufenthalte: [Aufenthalt], u5: Bool) -> Bool {
             u5 && !aufenthalte.isEmpty && aufenthalte.allSatisfy { aufenthalt in

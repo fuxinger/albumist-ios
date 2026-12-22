@@ -40,11 +40,12 @@ extension ContrastAndAccessibilitySourceTests {
         #expect(label.contains("Label(configuration)"), "\(label)")
         let hero = try Self.code("App/Albumist/Views/Start/TravelHeroCard.swift", keepStrings: true)
         let play = try Self.body(["struct TravelHeroCard", "private func button("], in: hero)
-        #expect(play.contains("buttonLabel(words, symbol: symbol).labelStyle(WholeWordsLabelStyle())"), "\(play)")
+        #expect(play.contains("buttonLabel(words, filmLocked: filmLocked).labelStyle(WholeWordsLabelStyle())"), "\(play)")
         let sheet = try Self.code("App/Albumist/Map/World/WorldMapSheet.swift", keepStrings: true)
         let list = try #require(sheet.firstRange(of: "Label(\"Alle Länder als Liste\""))
         #expect(Self.chain(at: list.lowerBound, in: sheet).contains(".labelStyle(WholeWordsLabelStyle())"))
-        let main = try Self.body(["func mainButton("], in: try Self.code("App/Albumist/Map/World/WorldMapSheet+Play.swift"))
+        // The main button with a symbol of its own (`FilmPlayGlyph`, A159 point 10); the one with a symbol's name hands on to it.
+        let main = try Self.body(["func mainButton<Icon: View>("], in: try Self.code("App/Albumist/Map/World/WorldMapSheet+Play.swift"))
         #expect(main.contains(".labelStyle(WholeWordsLabelStyle())"), "\(main)")
         let atlas = try Self.code("App/Albumist/Views/Atlas.swift", keepStrings: true)
         let content = try Self.body(["struct AtlasContent", "var body: some View"], in: atlas)
@@ -156,11 +157,6 @@ extension ContrastAndAccessibilitySourceTests {
             #expect(text.contains(".font(.subheadline)"), "\(name): \(text)")
             #expect(!text.contains(".font(.footnote)") && !text.contains(".noteText") && !text.contains(".secondary"), "\(name): \(text)")
         }
-        // The two choices of place names at the first start: what each sends to Apple, and what it leaves out.
-        let onboarding = try Self.code("App/Albumist/Views/OnboardingView.swift")
-        let row = try Self.body(["private struct PlaceNamesChoice", "private func row("], in: onboarding)
-        let note = try #require(row.firstRange(of: "Text(note)").map { Self.chain(at: $0.lowerBound, in: row) }, "\(row)")
-        #expect(note.contains(".font(.subheadline)") && !note.contains(".footnote") && !note.contains(".noteText"), "\(note)")
         let question = try #require(notes.firstRange(of: "DeleteQuestionNote.text").map { String(notes[$0.lowerBound...].prefix(120)) })
         #expect(question.contains(".font(.subheadline)") && !question.contains(".noteText"), "\(question)")
         #expect(films.contains(".foregroundStyle(Color.primary)"), "\(films)")

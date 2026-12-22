@@ -39,6 +39,9 @@ extension ScreenImageTests {
             let play = try #require(elements.first { $0.identifier == "startPage.hero.play" }, "\(name) \(variant.name): no play button")
             let withLock = play.label.contains(variant.english ? "with the full version" : "mit der Vollversion")
             #expect(withLock == (hero == .locked), "\(name) \(variant.name): the play button reads '\(play.label)'")
+            // The symbol stands above the words at this size, so the button is at least two lines tall. In English it was 65 pt
+            // for 121 pt of symbol and words, which stood over its edges (22.12.2026).
+            if variant.largest { #expect(play.frame.height > 120, "\(name) \(variant.name): the play button is \(play.frame.height) pt tall") }
             for element in elements where !element.frame.isEmpty {
                 #expect(element.frame.maxY < Self.heroPageHeight - 1 && element.frame.minX >= -1 && element.frame.maxX <= shown.bounds.width + 1,
                         "\(name) \(variant.name): '\(element.label)' at \(element.frame) is not on the page")

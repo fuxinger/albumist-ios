@@ -173,12 +173,14 @@ struct TripPlayButton: View {
     var body: some View {
         let locked = purchases.filmBadge(free).isLocked
         Button(action: action) {
-            Image(systemName: locked ? "lock.fill" : "play.fill")
+            Image(systemName: "play.fill")
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(Color.white)
                 .frame(width: min(side, 48), height: min(side, 48))
-                .background(Color.black.opacity(0.62), in: Circle())
+                .background(Theme.OnPhoto.circle, in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+                // The lock at the play symbol's edge, not in its place (A159 point 10).
+                .overlay(alignment: .bottomTrailing) { if locked { FilmLockBadge() } }
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Circle())
         }

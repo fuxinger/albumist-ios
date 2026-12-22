@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import AlbumistEngine
 @testable import AlbumistCore
 
@@ -27,7 +28,10 @@ extension LibraryPropertyTests {
         var proposals: [Content: AlbumProposal]
         var withheld: [Content: AlbumProposal]
         var standIns: Set<StandIn>
-        var matches: [Content: MatchResult]
+        /// The matches by content; two when a suggestion held back has the photos of an open one ("Frankreich" of the day
+        /// trips there and the country kept back, seed 3290070). Only one of them kept, which one hung on the order of a
+        /// dictionary, and the same result compared as another one in some of the runs.
+        var matches: [Content: Set<MatchResult>]
         var homePlaces: Int
 
         init(_ snapshot: ProposalSnapshot) {
@@ -57,12 +61,12 @@ extension LibraryPropertyTests {
                 standIn.dropped = standIn.dropped.map { contents[$0]?.id ?? AlbumistID("a suggestion left out") }
                 return standIn
             })
-            matches = Dictionary(snapshot.matches.compactMap { id, match -> (Content, MatchResult)? in
+            matches = Dictionary(snapshot.matches.compactMap { id, match -> (Content, Set<MatchResult>)? in
                 guard let content = contents[id] else { return nil }
                 var match = match
                 match.proposalID = content.id
-                return (content, match)
-            }, uniquingKeysWith: { first, _ in first })
+                return (content, [match])
+            }, uniquingKeysWith: { $0.union($1) })
             homePlaces = snapshot.homePlaces.count
         }
 
@@ -77,12 +81,14 @@ extension LibraryPropertyTests {
                 return candidate
             }
             var outcome = self
-            outcome.matches = matches.mapValues { match in
-                var match = match
-                match.best = match.best.map(renamedCandidate)
-                match.alternatives = match.alternatives.map(renamedCandidate)
-                match.sameNameAlbums = match.sameNameAlbums.map(renamed).sorted()
-                return match
+            outcome.matches = matches.mapValues { matches in
+                Set(matches.map { match in
+                    var match = match
+                    match.best = match.best.map(renamedCandidate)
+                    match.alternatives = match.alternatives.map(renamedCandidate)
+                    match.sameNameAlbums = match.sameNameAlbums.map(renamed).sorted()
+                    return match
+                })
             }
             return outcome
         }
@@ -138,6 +144,29 @@ extension LibraryPropertyTests {
             ]
             let named = parts.filter(\.0).map(\.1)
             return named.isEmpty ? "something else" : named.joined(separator: ", ")
+        }
+    }
+
+    /// An open suggestion and one held back with the same photos: both matches count, in whatever order they come, and a
+    /// change of either is a difference.
+    @Test func bothMatchesOfTheSamePhotosCount() {
+        let album = CollectionSnapshot(id: "made", title: "Frankreich", assetIDs: ["p1", "p2", "p3"])
+        func proposal(_ id: String) -> AlbumProposal {
+            AlbumProposal(id: AlbumistID(id), kind: .placeCollection(.country), title: "Frankreich", assetIDs: album.assetIDs)
+        }
+        let open = proposal("day-trips"), heldBack = proposal("country")
+        let whole = AlbumMatcher().match([open, heldBack], against: CollectionInventory([album]), assignments: [open.id: album.id])
+        #expect(whole[open.id]?.best?.score != whole[heldBack.id]?.best?.score)
+        func outcome(_ matches: [AlbumistID: MatchResult]) -> Outcome {
+            var snapshot = ProposalSnapshot(generatedAt: Date(), scope: .all, proposals: [open], matches: matches)
+            snapshot.withheld = [heldBack]
+            return Outcome(snapshot)
+        }
+        #expect(outcome(whole).matches.values.map(\.count) == [2])
+        for id in [open.id, heldBack.id] {
+            var changed = whole
+            changed[id]?.status = .possibleMatch
+            #expect(outcome(whole).differences(from: outcome(changed)) == ["matches with the user's albums differ"])
         }
     }
 }

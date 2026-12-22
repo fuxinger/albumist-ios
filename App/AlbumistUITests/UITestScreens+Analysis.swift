@@ -48,21 +48,37 @@ extension UITestScreens {
                 return false
             }
             settleBeforeTap(app)
+            let finished = app.buttons["analysis.finished"]
+            let stoodOnTop = finished.exists
+            let tapped = tapLine(row, in: app)
+            // Z305: "Analyse fertig" went at the very tap, for the app's own check (0.2 s after it there). Only a line gone
+            // within 3 s, and once: one that stands and opens nothing stays a failure, also when a check moves it later.
+            let settledOrGone = UITestWait.holds(timeout: 3) { done.exists || !finished.exists }
+            let went = stoodOnTop && settledOrGone && !done.exists
+            if tapped, done.waitUntilExists(timeout: timeout) { return true }
+            guard went, !done.exists, !finished.exists else { return done.exists }
+            guard settle(app) else { return false }
+            print("UI_FLAKY_RETRY \(StallReportAtTestEnd.running) \"Analyse fertig\" went \(tapped ? "as it was tapped" : "before the tap") "
+                  + "(the app's own check), its new line in the ring card tapped")
+            return tapLine(row, in: app) && done.waitUntilExists(timeout: timeout)
+        }
+
+        /// Taps the analysis line where it can be seen; false with nothing tapped when the line is gone.
+        private static func tapLine(_ row: XCUIElement, in app: XCUIApplication) -> Bool {
             Cards.reach(row, in: app)
-            if Cards.tapVisible(row, in: app) == nil {
-                // There, but not in the band after the swipes of `reach` (PR #105, UI run 48256239952: the English walk
-                // at the largest text on the small iPhone, where the start page is long and the line far down). XCTest's
-                // own tap scrolls to it, as before 9.12.; only while the line is there (Z121). The fact says where it was.
-                guard let frame = Cards.frameIfThere(row) else {
-                    print("UI_FACT the analysis line went away before the tap: no sheet \"Analyse\"")
-                    return false
-                }
-                let band = Cards.visibleBand(app)
-                print("UI_FACT the analysis line at y \(Int(frame.minY)) to \(Int(frame.maxY)), not between \(Int(band.top)) and "
-                      + "\(Int(band.bottom)) after the swipes: XCTest's own tap")
-                row.tap()
+            if Cards.tapVisible(row, in: app) != nil { return true }
+            // There, but not in the band after the swipes of `reach` (PR #105, UI run 48256239952: the English walk
+            // at the largest text on the small iPhone, where the start page is long and the line far down). XCTest's
+            // own tap scrolls to it, as before 9.12.; only while the line is there (Z121). The fact says where it was.
+            guard let frame = Cards.frameIfThere(row) else {
+                print("UI_FACT the analysis line went away before the tap: no sheet \"Analyse\"")
+                return false
             }
-            return done.waitUntilExists(timeout: timeout)
+            let band = Cards.visibleBand(app)
+            print("UI_FACT the analysis line at y \(Int(frame.minY)) to \(Int(frame.maxY)), not between \(Int(band.top)) and "
+                  + "\(Int(band.bottom)) after the swipes: XCTest's own tap")
+            row.tap()
+            return true
         }
 
         /// How long "Analyse fertig" on top stands unchanged before a tap on the line, and a line that took its place
@@ -80,8 +96,19 @@ extension UITestScreens {
         /// the tap as before (not asserted: the sheet is). Any other line is tapped at once. The time and the line are
         /// in the log. Every tap on the line goes through here (`openSheet`, so `counts` and `checkAgain`) since the
         /// test helpers' PR after #118, where test6 alone waited so.
+        ///
+        /// The wait makes that check at the tap rare, it cannot rule it out: Photos may tell of a change at any time
+        /// (Z305, UI run 50087889153, job 154437053804, 17.12.2026). There the line had stood 24 s and was in every look
+        /// until 16:10:30.6, the tap came at 16:10:31.1 and took 1.6 s, and at 16:10:32.8 the ring card already said
+        /// "Alle 247 Fotos analysiert, Gerade eben geprüft". So `openSheet` looks once for the line in its new place.
         static func settleBeforeTap(_ app: XCUIApplication) {
             guard app.buttons["analysis.finished"].exists else { return }
+            settle(app)
+        }
+
+        /// Waits up to 120 s until the line stands unchanged with nothing running (`settleBeforeTap`); true if it did.
+        @discardableResult
+        private static func settle(_ app: XCUIApplication) -> Bool {
             let started = Date()
             var shown: String?
             var since = started
@@ -98,6 +125,7 @@ extension UITestScreens {
             }
             print("UI_TIMING analysis line before the tap \(Int(Date().timeIntervalSince(started))) s "
                   + "(\(stands ? "stood" : "did not stand")): \(shown ?? "no line")")
+            return stands
         }
 
         /// Closes the sheet "Analyse" if it is open.

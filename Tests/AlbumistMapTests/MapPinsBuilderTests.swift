@@ -34,6 +34,22 @@ struct MapPinsBuilderTests {
         #expect(!pins.contains { $0.coordinate == MapHandmade.home.coordinate })
     }
 
+    /// A trip's pin shows the photo the trip has on the start page and on its own page (design review 22.12.2026, point 1:
+    /// København had flowers on the map and water in the list under it); places, countries and regions keep one taken there.
+    @Test func aTripsPinShowsTheTripsPhoto() {
+        let places = [MapHandmade.place(Place.split, "Split", "HR", photos: 30, covers: ["split-1"]),
+                      MapHandmade.place(Place.hvar, "Hvar", "HR", photos: 60, covers: ["hvar-1"])]
+        let trips = [MapHandmade.trip("croatia", "2022-08-01", places), MapHandmade.trip("vis", "2023-08-01", [places[0]])]
+        let countries = [MapHandmade.country("HR", "2022-08-01", trips: ["croatia", "vis"], region: .southernEurope)]
+        let made = MapSummary(computedAt: Date(timeIntervalSince1970: 0), home: nil, trips: trips, countries: countries, arcs: [],
+                              pins: MapPins.build(trips: trips, countries: countries), numbers: WorldNumbers(year: 2026), years: [], focus: nil)
+        let shown = made.showing([AlbumistID("croatia"): "favourite", AlbumistID("unknown"): "other"])
+        #expect(shown.pins.first { $0.id == "trip:croatia" }?.cover == "favourite")
+        #expect(shown.pins.first { $0.id == "trip:vis" }?.cover == "split-1", "no photo of its own chosen: the map's")
+        #expect(shown.pins.filter { $0.level != .trip } == made.pins.filter { $0.level != .trip })
+        #expect(made.showing([:]) == made)
+    }
+
     @Test func theHomeCountryWithOnlyEverydayPhotosHasNoPinButCountsInItsRegion() throws {
         let tirol = MapHandmade.trip("tirol", "2023-02-10", [MapHandmade.place(Place.innsbruck, "Innsbruck", "AT", photos: 45)])
         let countries = [

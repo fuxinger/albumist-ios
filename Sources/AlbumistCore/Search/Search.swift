@@ -130,6 +130,15 @@ public struct SearchResult: Hashable, Sendable {
     public var typing: [String] = []
 
     public var isRelaxed: Bool { !dropped.isEmpty }
+
+    /// Why each of `ids` was found, for the photo view opened from the search (Fuchs' iPhone 17.12.2026: "Mehr Infos wenn
+    /// ich ein Foto nach einer Suche aufrufe"): the understood terms in the order typed. Every hit matches each of them, as
+    /// terms are AND-ed (years beside each other are one term); not the ones left out, not a word that was not understood,
+    /// and not "ohne Hund", which says what the photo does not show.
+    public var reasons: [SearchToken] {
+        tokens.filter { $0.kind != .ignored && !$0.negated && !dropped.contains($0) }
+    }
+
     public init() {}
 }
 

@@ -98,7 +98,7 @@ private struct TripWorkingRing: View {
             .tint(.white)
             .accessibilityHidden(true)
             .frame(width: 34, height: 34)
-            .background(Color.black.opacity(0.62), in: Circle())
+            .background(Theme.OnPhoto.circle, in: Circle())
             .frame(minWidth: 44, minHeight: 44)
             .accessibilityElement()
             .accessibilityLabel(spoken)

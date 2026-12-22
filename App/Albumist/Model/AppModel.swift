@@ -477,18 +477,10 @@ final class AppModel {
     }
 
     /// The suggestion's own cover, which its card tries first (`proposalCoverIDs`, which puts it
-    /// after the others when Vision rates it poorly, I-07): its own cover unless that is a
-    /// document or screenshot while it has ordinary photos, never a sensitive document
-    /// (`PreviewPicker.cover`). `nil` when it has no photo to show.
+    /// after the others when Vision rates it poorly, I-07; `SuggestionCovers.own`). `nil` when it
+    /// has no photo to show.
     func coverID(for proposal: AlbumProposal) -> AssetID? {
-        let removed = removedFromProposals[proposal.id] ?? []
-        let ranks = previewRanks
-        // The usual case, without going through the suggestion's photos: its cover is an
-        // ordinary photo that is still in it.
-        if let cover = proposal.coverAssetID, ranks[cover] == nil, !removed.contains(cover), proposal.assetIDs.contains(cover) {
-            return cover
-        }
-        return PreviewPicker.cover(proposal.assetIDs.subtracting(removed), preferred: proposal.coverAssetID, proposal: proposal.id, ranks: ranks)
+        SuggestionCovers.own(of: proposal, removed: removedFromProposals[proposal.id] ?? [], ranks: previewRanks)
     }
 
     /// Every photo of the suggestion is a sensitive document: its preview is the tile "Vorschau
@@ -867,12 +859,14 @@ final class AppModel {
             // (audit 9.12.2026, N-03, BX149).
             try await setAsideUnreadableValues(store)
             do {
-                // Fields added by an update come from the defaults (plugin review 15.11., K3).
-                settings = try await store.value(OrganizationSettings.self, forKey: Key.settings, defaults: OrganizationSettings()) ?? OrganizationSettings()
+                // Fields added by an update come from the defaults (plugin review 15.11., K3). None stored: a new
+                // database; after a copy nobody can read its choices on privacy are unknown, so the most private ones.
+                settings = try await store.value(OrganizationSettings.self, forKey: Key.settings, defaults: OrganizationSettings())
+                    ?? (restoredFromBackup?.setAside == true ? .afterUnreadable(nil) : OrganizationSettings())
             } catch {
-                // Not readable even then: the app starts with the standard settings and says
-                // so, instead of not starting at all.
-                settings = OrganizationSettings()
+                // Not readable even then: the app starts with the standard settings (the choices on
+                // privacy the most private ones) and says so, instead of not starting at all.
+                settings = .afterUnreadable(nil)
                 message = .failure(String(localized: """
                     Deine Einstellungen ließen sich nicht lesen und stehen wieder auf den Standardwerten. \
                     Bitte prüfe sie in den Einstellungen.
@@ -1253,11 +1247,15 @@ final class AppModel {
     private func setAsideUnreadableValues(_ store: AlbumistStore) async throws {
         let setAside = try await StartValues.setAsideUnreadable(in: store)
         guard !setAside.isEmpty else { return }
-        message = Self.setAsideMessage(setAside)
+        // Of the settings only the choices on privacy stay, and one nobody can read any more is off
+        // (`OrganizationSettings.afterUnreadable`): with the places off the message says so.
+        let kept = setAside.contains(.settings)
+            ? try await store.value(OrganizationSettings.self, forKey: Key.settings, defaults: OrganizationSettings()) : nil
+        message = Self.setAsideMessage(setAside, placesOff: kept?.privacy.allowOnlineGeocoding == false)
     }
 
     /// What the app says after values were set aside (`setAsideUnreadableValues`).
-    static func setAsideMessage(_ values: [StartValues.Value]) -> AppMessage {
+    static func setAsideMessage(_ values: [StartValues.Value], placesOff: Bool = false) -> AppMessage {
         let names = values.map { value -> String in
             switch value {
             case .settings: String(localized: "deine Einstellungen")
@@ -1271,11 +1269,15 @@ final class AppModel {
             }
         }
         let list = names.formatted(.list(type: .and))
-        return AppMessage(title: String(localized: "Nicht alles lesbar"), text: String(localized: """
+        let text = String(localized: """
             Albumist konnte \(list) nicht lesen, zum Beispiel nach dem Wechsel auf eine ältere Version. \
             Was sich nicht lesen ließ, ist unverändert aufbewahrt; Albumist arbeitet ohne es weiter. \
             Deine Fotos und Alben in Fotos bleiben, wie sie sind.
-            """))
+            """)
+        guard placesOff else { return AppMessage(title: String(localized: "Nicht alles lesbar"), text: text) }
+        // A paragraph of its own: this one asks for a look at the settings.
+        let places = String(localized: "„Orte online genauer bestimmen“ ist jetzt aus. Einschalten kannst du es in den Einstellungen.")
+        return AppMessage(title: String(localized: "Nicht alles lesbar"), text: text + "\n\n" + places)
     }
 
     /// Nil while that cannot be told yet: no photo access, or limited access that may hide
@@ -1358,30 +1360,16 @@ final class AppModel {
         if !UITestSupport.isRunning { startAnalysis() }
     }
 
-    /// The end of the onboarding with the place-name choice of the access page (E30-20). The
-    /// choice is stored first: only once it is on disk does the onboarding end and the first run
-    /// start, with the pipeline already holding it, so "Nur Länder und Regionen" never asks Apple
-    /// for a name, in this run or after a relaunch. False when it could not be stored (a full
-    /// disk): the access page stays and says so (second review of A88 (7), finding 2).
-    @discardableResult
-    func finishOnboarding(scope: OrganizationScope, onlineGeocoding: Bool) async -> Bool {
-        var chosen = settings
-        chosen.privacy.allowOnlineGeocoding = onlineGeocoding
-        do {
-            try await store?.setValue(chosen, forKey: Key.settings)
-        } catch {
-            return false
-        }
-        settings = chosen
-        _ = await pipeline?.update(settings: chosen)
-        saveSafetyBackup()
+    /// The end of the onboarding: the first run starts with the settings as they are, place names from Apple included
+    /// (Fuchs 21.12.2026, E30-98; the question of E30-20 is gone). It touches no setting: "Orte online genauer bestimmen"
+    /// turned off before (an earlier version's choice, a restored copy) stays off, and the pipeline holds it already.
+    func finishOnboarding(scope: OrganizationScope) {
         onboardingDone = true
         phase = .ready
         if access.canRead { LibraryChangeWatcher.shared.start() }
         // Design W1 H5 (decision 3B): no notification question at the start; the analysis card
         // asks with "Bescheid sagen, wenn fertig" once the analysis takes a while.
         startAnalysis(scope: scope, cause: .tap)
-        return true
     }
 
     /// "Nur 2026" or the whole library, also later in Settings and on the overview. A run in

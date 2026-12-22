@@ -343,6 +343,8 @@ public actor AnalysisPipeline {
         static let placesLanguage = "analysis.placesLanguage"
         /// The `TownNames.version` the stored places' towns are named by (`renameTowns`).
         static let townNamesVersion = "analysis.townNamesVersion"
+        /// The `OfflineWorldMap.countryNamesVersion` the stored places' countries are named by (`renameCountries`).
+        static let countryNamesVersion = "analysis.countryNamesVersion"
         /// The region part of place keys, fixed per region (`OfflineWorldMap.RegionKeys`). The
         /// user's decisions hang on the ids made from it, so it is kept like them: "Analyse neu
         /// aufbauen" leaves it and the safety copy carries it (third review of P1-12).
@@ -1156,7 +1158,7 @@ public actor AnalysisPipeline {
         let scoped: [AssetSnapshot]
         if let reach {
             let inYear = Set(all.filter { $0.creationDate.map(reach.contains) ?? false }.map(\.id))
-            let tripMembers = Set(trips.filter { !inYear.isDisjoint(with: $0.geotaggedAssetIDs) }.flatMap(\.geotaggedAssetIDs))
+            let tripMembers = Set(trips.filter { !inYear.isDisjoint(with: $0.geotaggedAssetIDs) }.flatMap(\.albumAssetIDs))
             scoped = all.filter { inYear.contains($0.id) || tripMembers.contains($0.id) }
         } else {
             scoped = all
@@ -1799,6 +1801,7 @@ public actor AnalysisPipeline {
         if !keyed.isEmpty { try await store.setPlaces(keyed) }
         try await renamePlaces(to: policy.language)
         try await renameTowns()
+        try await renameCountries(of: all, in: policy.language)
         let existing = try await store.places()
         let tripMembers = Set(trips.flatMap(\.geotaggedAssetIDs))
         let frequentMembers = Set(frequent.flatMap(\.assetIDs))
@@ -1919,6 +1922,21 @@ public actor AnalysisPipeline {
         }
         if !renamed.isEmpty { try await store.setPlaces(renamed) }
         try await store.setValue(TownNames.version, forKey: Key.townNamesVersion)
+    }
+
+    /// Stored places whose country has the name of a small area with the same code, named once as new ones are
+    /// (`OfflineWorldMap.countryName(corrected:at:in:)`). No id changes: a country's key is its code.
+    func renameCountries(of all: [AssetSnapshot], in language: TitleLanguage) async throws {
+        guard let map, try await store.value(Int.self, forKey: Key.countryNamesVersion) != OfflineWorldMap.countryNamesVersion else { return }
+        let locations = Dictionary(all.map { ($0.id, $0.usableLocation) }, uniquingKeysWith: { first, _ in first })
+        var renamed: [AssetID: ResolvedPlace] = [:]
+        for (id, var place) in try await store.places(includingOutOfView: true) {
+            guard let name = map.countryName(corrected: place.components, at: locations[id] ?? nil, in: language) else { continue }
+            place.components.country = name
+            renamed[id] = place
+        }
+        if !renamed.isEmpty { try await store.setPlaces(renamed) }
+        try await store.setValue(OfflineWorldMap.countryNamesVersion, forKey: Key.countryNamesVersion)
     }
 
     private func renamePlaces(to language: TitleLanguage) async throws {

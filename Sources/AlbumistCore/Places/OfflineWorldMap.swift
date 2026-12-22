@@ -21,6 +21,9 @@ public struct OfflineWorldMap: Sendable {
         let ringCount: Int
 
         public func name(_ language: TitleLanguage) -> String { language == .german ? nameDE : nameEN }
+
+        /// The size of its bounding box: which of two countries is the larger one, not how large.
+        var span: Int64 { Int64(maxLat - minLat) * Int64(maxLon - minLon) }
     }
 
     /// Result of one lookup.
@@ -72,6 +75,8 @@ public struct OfflineWorldMap: Sendable {
     private let ringBoxes: [(Int64, Int64, Int64, Int64)]
     private let pointStream: [UInt8]
     private let regionsByCountry: [Int: [Int]]
+    /// The map's country of each code (`country(code:)`), as its index in `regions`.
+    private let countryOfCode: [String: Int]
 
     public init(data: Data, borderMarginMeters: Double = 1_500) throws {
         var reader = ByteReader(bytes: [UInt8](data))
@@ -144,6 +149,7 @@ public struct OfflineWorldMap: Sendable {
         self.ringOffsets = offsets
         self.ringCounts = counts
         self.regionsByCountry = byCountry
+        self.countryOfCode = Self.countryOfCode(in: regions)
         self.borderMarginMeters = borderMarginMeters
     }
 
@@ -214,6 +220,30 @@ public struct OfflineWorldMap: Sendable {
         return match
     }
 
+    /// Out on open water: no land of the map within `coastMeters`, and no disputed waters. An answer that names no country
+    /// is then the last word on the place (E30-106 rule 4, BEFUNDE Z313). Near land it is not, the photo may well lie on
+    /// it: the map's coast is simplified, and harbours and beaches of the reference points (research
+    /// `kampagnen/linux/MEER.md`, which proposes 2 km) lie up to 2.2 km outside it.
+    public func isOpenWater(_ coordinate: GeoCoordinate, coastMeters: Double = 3_000) -> Bool {
+        var work = LookupWork()
+        let countries = regions.lazy.filter { $0.level == .country }.map(\.index)
+        return evaluate(coordinate, among: countries, within: coastMeters, work: &work).allSatisfy { !$0.inside && $0.distance > coastMeters }
+            && DisputedAreas.area(outlineContaining: coordinate, mapCountry: nil) == nil
+    }
+
+    /// The country an area with a code of its own belongs to, where no land border lies between them: an answer that names
+    /// the area by that country (`FR` in Guadeloupe) is no answer from across a border (BEFUNDE Z349). Hong Kong and Macau
+    /// are left out on purpose: there the border to the country is a real one.
+    static let motherCountry: [String: String] = {
+        var table: [String: String] = [:]
+        for (country, areas) in ["AU": "CC CX HM NF", "DK": "FO GL", "FI": "AX", "FR": "BL GF GP MF MQ NC PF PM RE TF WF YT",
+                                 "GB": "AI BM FK GG GI GS IM IO JE KY MS PN SH TC VG", "NL": "AW BQ CW SX", "NO": "BV SJ",
+                                 "NZ": "CK NU TK", "US": "AS GU MP PR UM VI"] {
+            for area in areas.split(separator: " ") { table[String(area)] = country }
+        }
+        return table
+    }()
+
     /// Region lookup restricted to one country, e.g. after the online geocoder decided the
     /// country of a point at a border. Keeps region names identical across both sources.
     public func region(_ coordinate: GeoCoordinate, inCountryCode code: String) -> (region: Region, isCertain: Bool)? {
@@ -224,11 +254,34 @@ public struct OfflineWorldMap: Sendable {
 
     /// The map's country of a code. Where a disputed area shares the code (Northern Cyprus has
     /// "CY" in the map), the other one: Apple's "CY" south of the Green Line is the Republic of
-    /// Cyprus, and a point in the disputed area never gets here (`lookup` marks it first).
+    /// Cyprus, and a point in the disputed area never gets here (`lookup` marks it first). Of several others the one with
+    /// the most of the map: "FR" was Clipperton Island, "AU" the Ashmore and Cartier Islands, "KZ" Baikonur and "SO"
+    /// Somaliland, so a photo on the beach of Nizza lay in „Clipperton-Insel“.
     public func country(code: String) -> Region? {
-        let upper = code.uppercased()
-        let matches = regions.filter { $0.level == .country && $0.isoCode.uppercased() == upper }
-        return matches.first { DisputedAreas.area(mapCountry: $0.nameEN, mapRegion: nil) == nil } ?? matches.first
+        countryOfCode[code.uppercased()].map { regions[$0] }
+    }
+
+    private static func countryOfCode(in regions: [Region]) -> [String: Int] {
+        Dictionary(grouping: regions.filter { $0.level == .country }) { $0.isoCode.uppercased() }.compactMapValues { matches in
+            let undisputed = matches.filter { DisputedAreas.area(mapCountry: $0.nameEN, mapRegion: nil) == nil }
+            return (undisputed.isEmpty ? matches : undisputed).max { ($0.span, $1.index) < ($1.span, $0.index) }?.index
+        }
+    }
+
+    /// Changes when `country(code:)` names countries differently: stored places are then named once more
+    /// (`countryName(corrected:at:in:)`).
+    public static let countryNamesVersion = 1
+
+    /// The name a stored place's country should have had, or nil when it has it: until 22.12.2026 a photo at a coast or a
+    /// border was named after a small area with its country's code („Clipperton-Insel“ in Nizza, `country(code:)`). A
+    /// photo the map finds in that area (`coordinate`) keeps its name.
+    public func countryName(corrected place: PlaceComponents, at coordinate: GeoCoordinate?, in language: TitleLanguage) -> String? {
+        guard place.disputedArea == nil, let code = place.isoCountryCode?.uppercased(), let name = place.country,
+              let country = country(code: code), name != country.nameDE, name != country.nameEN,
+              let area = regions.first(where: { $0.level == .country && $0.isoCode.uppercased() == code && ($0.nameDE == name || $0.nameEN == name) }),
+              DisputedAreas.area(mapCountry: area.nameEN, mapRegion: nil) == nil,
+              coordinate.map({ lookup($0).country?.index != area.index }) ?? true else { return nil }
+        return country.name(language)
     }
 
     /// Names stored places in one language (review P1-12: after the language of album names was
@@ -381,8 +434,9 @@ public struct OfflineWorldMap: Sendable {
 
     /// Containment and boundary distance for every region whose bounding box (plus margin)
     /// contains the point. Sorted: containing regions first, then by distance.
-    private func evaluate<S: Sequence>(_ c: GeoCoordinate, among indices: S, work: inout LookupWork) -> [Candidate] where S.Element == Int {
-        let marginLat = borderMarginMeters / GeoMath.metersPerDegreeLatitude
+    private func evaluate<S: Sequence>(_ c: GeoCoordinate, among indices: S, within margin: Double? = nil,
+                                       work: inout LookupWork) -> [Candidate] where S.Element == Int {
+        let marginLat = (margin ?? borderMarginMeters) / GeoMath.metersPerDegreeLatitude
         let marginLon = marginLat / max(cos(c.latitude * .pi / 180), 0.01)
         let lat = c.latitude * scale, lon = c.longitude * scale
         let mLat = marginLat * scale, mLon = marginLon * scale

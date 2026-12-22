@@ -23,8 +23,6 @@ struct SearchView: View {
     @State private var starts: [SearchStartingPoint] = []
     /// A tap opens the photo large, its details behind "i" (design review W12).
     @State private var viewing: PhotoViewer.Start?
-    /// The tapped thumbnail (a photo can be in the best hits and in the grid).
-    @State private var zoomSource = ""
     @State private var addingToAlbum: [AssetID]?
     /// Thumbnails shown so far; the count and "Zu Album hinzufügen …" always cover every hit.
     @State private var shown = Self.page
@@ -94,8 +92,8 @@ struct SearchView: View {
         .background(Theme.background)
         .navigationTitle("Suchen")
         .fullScreenCover(item: $viewing) { start in
-            PhotoViewer(ids: start.ids, current: start.id, showsInfo: true)
-                .navigationTransition(.zoom(sourceID: zoomSource, in: zoom))
+            PhotoViewer(ids: start.ids, current: start.id, showsInfo: true, found: start.reasons)
+                .navigationTransition(.zoom(sourceID: start.source, in: zoom))
         }
         .sheet(isPresented: Binding(get: { addingToAlbum != nil }, set: { if !$0 { addingToAlbum = nil } })) {
             AddToAlbumSheet(assets: addingToAlbum ?? []) {}
@@ -103,7 +101,7 @@ struct SearchView: View {
         }
         // "Rückgängig" after ignoring a photo from its detail (design review D4).
         .safeAreaInset(edge: .bottom) { IgnoreUndoBar() }
-        .animation(.snappy, value: model.lastIgnored)
+        .animation(.calmSnappy, value: model.lastIgnored)
         // The field here, under the page's title, on iOS 27 (`MainTabs.searchField`); on iOS 26
         // it sits on the tab view and this page reads what is typed there.
         .searchField(input, on: .page)
@@ -242,13 +240,12 @@ struct SearchView: View {
     /// The photo large, zooming out of the thumbnail `key` (a photo can be in the best hits and
     /// in the grid).
     private func open(_ id: AssetID, from key: String) {
-        zoomSource = key
         // The best hits sit above the grid and may lie beyond the pages shown: the
         // viewer always contains the photo that was tapped. Every hit, not only the pages of the
         // grid shown (see `LibraryView.open`, 26.11.2026).
         var ids = result.ids
         if !ids.contains(id) { ids.insert(id, at: 0) }
-        viewing = PhotoViewer.Start(id: id, ids: ids)
+        viewing = PhotoViewer.Start(id: id, ids: ids, reasons: result.reasons, source: key)
     }
 
     /// An item of a hit's long press, the search's way: "Ansehen" as a tap, "Zu Album

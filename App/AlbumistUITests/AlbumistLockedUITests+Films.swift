@@ -66,6 +66,9 @@ extension AlbumistLockedUITests {
         UITestWait.appears(sheet, "purchase sheet for a film (locked)", timeout: 15)
         shot("79c-locked-film-purchase-sheet")
         XCTAssertTrue(anything("Reise-Filme sind abgespielt").exists, "The purchase sheet does not say the free films are played")
+        // The sheet opens as high as its content: its last line, that nothing is lost, is on the screen (A162, point 6).
+        let last = app.element(id: "unlock.reassurance"), screen = app.windows.firstMatch.frame
+        XCTAssertTrue(last.exists && last.frame.maxY < screen.maxY - 8, "The purchase sheet cuts its last line: \(last.frame) on \(screen)")
         UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet of a film (locked)", price: Self.price)
         UITestWait.never("a film plays after the purchase sheet was closed", for: 3) { close.exists }
         expectTheTripPageAsksToo(title: title, close: close, sheet: sheet)

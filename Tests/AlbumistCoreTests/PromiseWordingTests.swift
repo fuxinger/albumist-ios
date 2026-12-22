@@ -3,7 +3,7 @@ import Testing
 @testable import AlbumistCore
 
 /// What Albumist promises, against what it does (decisions Fuchs 18.11.2026, reviews P2-03,
-/// P3-02, G7-01). Place names come from Apple's map service, chosen on the first start (E30-20), so
+/// P3-02, G7-01). Place names come from Apple's map service, from the first start on (E30-98), so
 /// "Nichts wird hochgeladen" became "Kein Foto wird hochgeladen", and the onboarding says in one
 /// sentence what leaves the device. Since E30-23 (2.12.2026) every trip lies in its country's
 /// folder, towns of several visits get albums and whole countries only on request, so the store
@@ -45,15 +45,12 @@ struct PromiseWordingTests {
     /// What goes to Apple: the photo locations and the language the names should come in
     /// (`SystemGeocoder` passes `preferredLocale`), nothing else from Albumist (second review
     /// of 752ba07: "nur Koordinaten" left out the language).
-    static let placeNamesDE = "Für Ortsnamen schickt iOS einzelne Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst"
-    static let placeNamesEN = "For place names, iOS sends single photo locations (only coordinates and the language for place names) to Apple’s map service"
-    /// The app says how many go, as the privacy pages do ("etwa einen pro Gegend", "roughly one
-    /// per area"; editing of the texts, 26.11.: "single photo locations" read as every photo's
-    /// place). The store texts, the website and PRIVACY.md follow with the website corrections (A25).
-    static let placeNamesAppDE = "Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend"
-        + " (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst"
-    static let placeNamesAppEN = "For place names, iOS sends a sample of photo locations, roughly one per area"
-        + " (only coordinates and the language for place names), to Apple’s map service"
+    /// One sentence everywhere (21.12.2026, E30-98), without a number: Fuchs lets Apple learn as many photo locations as the
+    /// best result needs, and the trip movie may ask about a photo's exact place, so "etwa einen pro Gegend" would be wrong.
+    static let placeNamesDE = "Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte"
+        + " (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst"
+    static let placeNamesEN = "For place names and trip movies, iOS sends photo locations"
+        + " (only coordinates and the language for place names) to Apple’s map service"
 
     /// Whitespace folded, so a sentence wrapped across lines in Markdown is still found.
     static func flat(_ path: String) throws -> String {
@@ -128,16 +125,20 @@ struct PromiseWordingTests {
         }
     }
 
-    /// E30-20 (1.12.2026): the place-name lookups are a choice on the first start with nothing
-    /// preselected, so no text says they are on by default; and none says the absolute "your
+    /// E30-98 (21.12.2026): place names come from Apple from the start, nobody chooses at the first start any more, so no text
+    /// says so; none makes the places Apple learns fewer or rougher than they may be; and none says the absolute "your
     /// photos stay on your device" (V-04: sharing and iCloud Photos take photos elsewhere).
-    /// Second review of A88 (7): the review notes and store texts still said "(the default)".
-    @Test func noTextSaysPlaceNamesAreOnByDefault() throws {
-        let paths = Self.promises + ["docs/launch/APP_REVIEW_NOTES.md", "docs/launch/PRESS_KIT.md", "docs/launch/FEATURING_NOMINATION.md"]
+    @Test func noTextSaysPlaceNamesAreChosenAtTheFirstStart() throws {
+        let paths = Self.promises + ["docs/launch/APP_REVIEW_NOTES.md", "docs/launch/PRESS_KIT.md", "docs/launch/FEATURING_NOMINATION.md",
+                                     "docs/launch/SCREENSHOTS_VIDEO_PLAN.md", "docs/launch/BARRIEREFREIHEIT_ANGABEN.md",
+                                     "docs/launch/LAUNCH_CHECKLIST.md"]
         for path in paths {
             let text = try Self.flat(path)
-            for wrong in ["ab Werk eingeschaltet", "ab Werk an und", "an (ab Werk)", "Ab Werk gehen für Ortsnamen", "This is on by default",
-                          "is on (the default)", "to Apple by default",
+            for wrong in ["wählst du beim ersten Start", "wählt der Nutzer beim ersten Start", "wählt man beim ersten Start",
+                          "beim ersten Start gewählt", "ohne Vorbelegung", "Mit Städten, Karte und Reise-Filmen",
+                          "at first launch", "nothing is preselected", "With Cities, Map and Trip Movies",
+                          "einen pro Gegend", "eine pro Rasterzelle", "wie beim Geocoder", "wie bei den Ortsnamen", "one per area",
+                          "as with place names", "sample of photo locations", "einzelne Aufnahmeorte (nur", "single photo locations",
                           "sind alle ihre Daten weg", "removes all of its data", "Deine Fotos bleiben auf deinem Gerät",
                           "Your photos stay on your device", "keinen erkannten Text und keine Koordinaten",
                           "no recognized text and no coordinates"] {
@@ -149,10 +150,9 @@ struct PromiseWordingTests {
     @Test func onboardingSaysWhatLeavesTheDevice() throws {
         let onboarding = Self.withoutComments(try Self.text("App/Albumist/Views/OnboardingView.swift"))
         #expect(onboarding.contains("Kein Foto wird hochgeladen."))
-        #expect(onboarding.contains(Self.placeNamesAppDE))
-        // The user chooses on the access page (E30-20); the same switch is in the settings, and
-        // settings stored before the choice existed read as on.
-        #expect(onboarding.contains("Später änderbar in den Einstellungen unter „Orte online genauer bestimmen“."))
+        #expect(onboarding.contains("\(Self.placeNamesDE), nie ein Foto."))
+        // Nothing to choose (E30-98), but where to turn it off, and the switch is there; on in a new installation.
+        #expect(onboarding.contains("Das kannst du in Albumists Einstellungen unter „Orte online genauer bestimmen“ ausschalten."))
         #expect(Self.withoutComments(try Self.text("App/Albumist/Views/SettingsView.swift")).contains("$model.settings.privacy.allowOnlineGeocoding"))
         #expect(PrivacySettings().allowOnlineGeocoding)
     }
@@ -162,19 +162,19 @@ struct PromiseWordingTests {
     // A constant, not an inline list: the coverage map reads a test's name after its arguments.
     static let sentences: [(String, [String])] = [
         ("App/Albumist/Views/SettingsView.swift", [
-            "Die Analyse läuft immer auf deinem Gerät. \(placeNamesAppDE), nie ein Foto.",
-            "\(placeNamesAppDE). Das wählst du beim ersten Start und kannst es unter „Orte online genauer bestimmen“ ändern."
+            "Die Analyse läuft immer auf deinem Gerät. \(placeNamesDE), nie ein Foto.",
+            "\(placeNamesDE). Das schaltest du unter „Orte online genauer bestimmen“ aus."
                 + " Albumist lädt keine Fotos hoch.",
         ]),
         ("App/Albumist/Views/OnboardingView.swift", ["Kein Foto wird hochgeladen. Die Analyse läuft auf deinem Gerät.",
-                                                   "\(placeNamesAppDE), nie ein Foto."]),
-        ("docs/PRIVACY.md", ["Kein Foto wird hochgeladen;", "\(placeNamesDE); ob das geschieht, wählt der Nutzer beim ersten Start",
+                                                   "\(placeNamesDE), nie ein Foto."]),
+        ("docs/PRIVACY.md", ["Kein Foto wird hochgeladen;", "\(placeNamesDE); das ist von Anfang an so",
                              "und die Sprache der Ortsnamen", "IP-Adresse"]),
-        ("website/pages/de/datenschutz.html", ["Kein Foto wird hochgeladen. \(placeNamesDE) – ob das geschieht, wählst du beim ersten Start",
+        ("website/pages/de/datenschutz.html", ["Kein Foto wird hochgeladen. \(placeNamesDE) – das kannst du in der App jederzeit ausschalten.",
                                                "nur Koordinaten und die Sprache der Ortsnamen, keine Fotos und keine Namen", "IP-Adresse",
                                                "Einstellungen › Datenschutz › Orte online genauer bestimmen",
                                                "Die Kopie enthält keine Fotos und keinen erkannten Text; geschützt ist sie wie dein Backup."]),
-        ("website/pages/en/privacy.html", ["No photo is ever uploaded. \(placeNamesEN). You choose whether this happens at first launch",
+        ("website/pages/en/privacy.html", ["No photo is ever uploaded. \(placeNamesEN); you can turn this off in the app at any time.",
                                            "only coordinates and the language for place names, no photos and no names", "IP address",
                                            "The copy contains no photos and no recognized text; it is protected like your backup."]),
         ("website/pages/de/index.html", ["Kein Foto wird hochgeladen.", "\(placeNamesDE) – das kannst du in der App ausschalten.",
@@ -185,11 +185,10 @@ struct PromiseWordingTests {
         ("website/pages/en/support.html", ["No, no photo is ever uploaded.", "Only f\(placeNamesEN.dropFirst()); you can turn this off in the app under"]),
         ("docs/launch/APP_STORE_DE.md", ["Kein Foto wird hochgeladen", "\(placeNamesDE) – das kannst du in den Einstellungen ausschalten"]),
         ("docs/launch/APP_STORE_EN.md", ["No photo is ever uploaded", "\(placeNamesEN); you can turn this off in Settings."]),
-        // The system's question for photo access (review of bundle-i, 19.11.).
-        ("App/project.yml", ["Kein Foto wird hochgeladen, Originale bleiben unverändert.",
-                             "Auf Wunsch legt es Beispielfotos an und löscht nur diese wieder."]),
-        ("App/Albumist/Resources/InfoPlist.xcstrings", ["No photo is ever uploaded, and your originals are never changed.",
-                                                 "it adds sample photos and deletes only those again."]),
+        // The system's question for photo access (review of bundle-i, 19.11.): one sentence of about two lines since
+        // A159 point 19 (17.12.2026), reading and writing ("Alben") and that no photo is uploaded.
+        ("App/project.yml", ["NSPhotoLibraryUsageDescription: \"Albumist macht aus deinen Fotos Reisen und Alben, ohne sie hochzuladen.\""]),
+        ("App/Albumist/Resources/InfoPlist.xcstrings", ["Albumist turns your photos into trips and albums without uploading them."]),
     ]
 
     @Test(arguments: sentences)
@@ -214,13 +213,13 @@ struct PromiseWordingTests {
     @Test func theSentencesHaveEnglish() throws {
         let data = try Data(contentsOf: Self.root.appendingPathComponent("App/Albumist/Resources/Localizable.xcstrings"))
         let catalog = try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["strings"] as? [String: [String: Any]])
-        let keys = catalog.keys.filter { $0.contains("Kein Foto wird hochgeladen") || $0.contains(Self.placeNamesAppDE) }
+        let keys = catalog.keys.filter { $0.contains("Kein Foto wird hochgeladen") || $0.contains(Self.placeNamesDE) }
         #expect(keys.count >= 3)
         for key in keys {
             let english = ((catalog[key]?["localizations"] as? [String: Any])?["en"] as? [String: Any])?["stringUnit"] as? [String: Any]
             let value = try #require(english?["value"] as? String, "\(key)")
             #expect(value.contains("photo"), "\(key): \(value)")
-            if key.contains(Self.placeNamesAppDE) { #expect(value.contains(Self.placeNamesAppEN), "\(key): \(value)") }
+            if key.contains(Self.placeNamesDE) { #expect(value.contains(Self.placeNamesEN), "\(key): \(value)") }
         }
     }
 

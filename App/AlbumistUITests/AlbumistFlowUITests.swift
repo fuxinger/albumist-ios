@@ -109,17 +109,18 @@ final class AlbumistFlowUITests: XCTestCase {
     /// hangs from the "…" at the top, and the old tap at 4 % of the height lands on the status
     /// bar, not around it (Z11, UI run 46187668736: still open 5 s later, which way was not
     /// logged). Which way it closed, and what was still there when it did not, goes to the log.
+    /// A tap around the popover that the busy simulator lost is made once more, counted (`tapAroundPopover`).
     @discardableResult
     private func closeDialog(_ title: XCUIElement, _ what: String) -> Bool {
         let cancel = app.buttons["Abbrechen"]
-        let around = app.otherElements["PopoverDismissRegion"]
+        let around = aroundPopover
         let way: String
         if cancel.exists && cancel.isHittable {
             way = "Abbrechen"
             cancel.tap()
         } else if around.exists {
             way = "the region around the popover"
-            around.tap()
+            tapAroundPopover(until: title)
         } else {
             let upper = title.exists && title.frame.midY < app.frame.midY
             way = upper ? "a tap low on the screen" : "a tap high on the screen"
@@ -132,6 +133,26 @@ final class AlbumistFlowUITests: XCTestCase {
             shot("x-dialog-stays")
         }
         return closed
+    }
+
+    /// The region around an open popover (UIKit's own identifier).
+    private var aroundPopover: XCUIElement { app.otherElements["PopoverDismissRegion"] }
+
+    /// A tap on the region around the open popover, which only closes it. Where popover and region still stand 5 s
+    /// later, the tap never reached the app and is made once more, with a counted retry line (Z314, UI run 50136168250,
+    /// job 154614431187, 17.12.2026, Mac load 360–625): the pictures 12 s before and 18 s after the tap were the same
+    /// to the last pixel, while in the 24 other recorded runs the question went within 0.1 to 0.3 s. A popover that
+    /// stays open after the second tap stays a failure (`closeDialog`).
+    private func tapAroundPopover(until gone: XCUIElement) {
+        let around = aroundPopover
+        around.tap()
+        guard !UITestWait.holds(timeout: 5, { !gone.exists }), around.exists else { return }
+        print("UI_FLAKY_RETRY \(UITestWait.testID(self)) popover still open 5 s after the tap around it, tapped again")
+        shot("x-popover-stays")
+        // It may have gone while the picture was taken: late, counted, and nothing left to tap.
+        guard around.exists else { return }
+        around.tap()
+        _ = UITestWait.holds(timeout: 5) { !gone.exists }
     }
 
     /// Taps an item of the open menu where it is: `tap(_:_:)` swipes to bring an element into
@@ -759,13 +780,11 @@ final class AlbumistFlowUITests: XCTestCase {
                 XCTFail("The access page has no back button")
             }
             audit("access")
-            // A88 (7), E30-20: no place-name choice is made for the user, and the button waits
-            // for it and says why.
+            // E30-98: nothing to choose about places, the page says what goes to Apple, and its button is ready.
             let next = app.buttons["access.continue"].exists ? app.buttons["access.continue"] : app.buttons["onboarding.start"]
-            let waits = app.element(id: "access.chooseFirst").exists && next.exists && !next.isEnabled
-                && !app.buttons["access.places.online"].isSelected && !app.buttons["access.places.offline"].isSelected
-            print(waits ? "UI_STEP_OK access waits for the place-name choice" : "UI_STEP_MISSING access waits for the place-name choice")
-            XCTAssertTrue(waits, "The access page went on without a place-name choice, or chose one for the user")
+            let ready = app.element(id: "access.places").exists && next.exists && next.isEnabled
+            print(ready ? "UI_STEP_OK access says what goes to Apple and asks nothing" : "UI_STEP_MISSING access says what goes to Apple and asks nothing")
+            XCTAssertTrue(ready, "The access page does not say what goes to Apple (access.places), or its button waits")
             let started = UITestOnboarding.passAccessPage(app)
             print(started ? "UI_STEP_OK access granted" : "UI_STEP_MISSING access granted")
             XCTAssertTrue(started, "The onboarding did not reach the tabs after the access page")
@@ -2198,11 +2217,10 @@ final class AlbumistFlowUITests: XCTestCase {
                 return true
             }
         }
-        let around = app.otherElements["PopoverDismissRegion"]
+        let around = aroundPopover
         if around.exists {
-            around.tap()
             // The popover has gone (not asserted: the sweep goes on).
-            _ = UITestWait.holds(timeout: 5) { !around.exists }
+            tapAroundPopover(until: around)
             return true
         }
         return false

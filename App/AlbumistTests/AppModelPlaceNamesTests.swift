@@ -6,15 +6,13 @@ import AlbumistStore
 import AlbumistTestSupport
 @testable import Albumist
 
-/// A88 (7), decision Fuchs 1.12.2026 (E30-20): the place-name choice of the access page reaches
-/// the first run. The app's own end of the onboarding (`finishOnboarding`) on a temporary
-/// database and a library in memory: with "Nur Länder und Regionen" the first run asks the
-/// geocoder for not one place and the choice is on disk for the next start; with "Mit Städten,
-/// Karte und Reise-Filmen" it asks. Second review of A88 (7), finding 3: the code was only read
-/// on Linux (`PlaceNamesChoiceSourceTests`), the offline way never ran.
-@Suite("AppModel: the place-name choice reaches the first run", .serialized)
+/// Place names from Apple from the start (decision Fuchs 21.12.2026, E30-98; it replaces the question of E30-20): the app's
+/// own end of the onboarding (`finishOnboarding`) on a temporary database and a library in memory. A new installation asks
+/// the geocoder in its first run; with "Orte online genauer bestimmen" turned off before (the choice of an earlier version,
+/// a restored copy) the first run asks for not one place, and the switch stays off.
+@Suite("AppModel: place names from the first run on", .serialized)
 @MainActor
-struct AppModelPlaceNamesChoiceTests {
+struct AppModelPlaceNamesTests {
     func untilEnded(_ model: AppModel, seconds: Double = 30) async {
         let deadline = Date().addingTimeInterval(seconds)
         while model.analysis.isRunning && Date() < deadline {
@@ -22,8 +20,8 @@ struct AppModelPlaceNamesChoiceTests {
         }
     }
 
-    @Test(arguments: [false, true])
-    func theFirstRunFollowsTheChoice(online: Bool) async throws {
+    @Test(arguments: [true, false])
+    func theFirstRunFollowsTheSwitch(online: Bool) async throws {
         AnalysisMarker.reset()
         defer { AnalysisMarker.reset() }
         // The test host's own onboarding flag comes back as it was.
@@ -38,28 +36,31 @@ struct AppModelPlaceNamesChoiceTests {
         _ = lib.daily(from: "2026-05-10", to: "2026-05-13", at: Fixture.Places.rome, perDay: 3)
         let geocoder = FakeGeocoder()
         let model = AppModel()
-        // As a first start: the settings of a fresh install, online lookups on in the code.
+        // As a first start: the settings of a new installation, place names from Apple on.
         #expect(model.settings.privacy.allowOnlineGeocoding)
+        if !online {
+            model.settings.privacy.allowOnlineGeocoding = false
+            try await store.setValue(model.settings, forKey: "user.settings")
+        }
         let pipeline = AnalysisPipeline(store: store, reader: InMemoryLibraryReader(assets: lib.assets), analyzer: FakeContentAnalyzer(),
                                         geocoder: geocoder, map: nil, conditions: FakeConditions(), settings: model.settings,
                                         calendar: Fixture.calendar)
         model.attachForTesting(store: store, pipeline: pipeline)
 
-        let finished = await model.finishOnboarding(scope: .all, onlineGeocoding: online)
-        #expect(finished)
+        model.finishOnboarding(scope: .all)
         #expect(model.onboardingDone)
         #expect(model.analysis.isRunning, "The onboarding's end started no run")
         await untilEnded(model)
         #expect(!model.analysis.isRunning)
 
         if online {
-            #expect(!geocoder.calls.isEmpty, "With place names from Apple the first run asked for none")
+            #expect(!geocoder.calls.isEmpty, "The first run of a new installation asked Apple for no place name")
         } else {
-            #expect(geocoder.calls.isEmpty, "\"Nur Länder und Regionen\" asked Apple for \(geocoder.calls.count) places")
+            #expect(geocoder.calls.isEmpty, "With the switch off the first run asked Apple for \(geocoder.calls.count) places")
+            // On disk for the next start too, not only in memory.
+            let stored = try await store.value(OrganizationSettings.self, forKey: "user.settings")
+            #expect(stored?.privacy.allowOnlineGeocoding == false)
         }
-        // On disk for the next start, not only in memory.
-        let stored = try await store.value(OrganizationSettings.self, forKey: "user.settings")
-        #expect(stored?.privacy.allowOnlineGeocoding == online)
-        #expect(model.settings.privacy.allowOnlineGeocoding == online)
+        #expect(model.settings.privacy.allowOnlineGeocoding == online, "The end of the onboarding turned the switch")
     }
 }

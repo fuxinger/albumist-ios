@@ -7,9 +7,9 @@ import AlbumistTestSupport
 /// navigation (the settings, "Zu Album hinzufügen", the trip workshop) opens at full height; at
 /// the accessibility text sizes every sheet opens at full height only, as half a screen shows
 /// two lines there. The rule lives in one place (`SheetSize`, `DesignSystem/SheetSize.swift`)
-/// and every sheet says its size where it opens. The drag indicator is the system's, and no
-/// sheet has a ground of its own (a sheet at half height is glass in iOS 26), except the photo
-/// view's two solid ones over the black viewer. The App does not build on Linux, so these tests
+/// and every sheet says its size where it opens. The drag indicator is the system's. Every
+/// sheet stands on the app's solid ground (`Theme.background`, set in the same place), as on
+/// iOS 26's glass its words could fall below 4.5:1 over a photo or the map. The App does not build on Linux, so these tests
 /// read its code (`AppSource`).
 @Suite("Sheets: one rule for how tall they open (DS-12b)")
 struct SheetSizeSourceTests {
@@ -35,19 +35,22 @@ struct SheetSizeSourceTests {
         String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }.map(Character.init))
     }
 
-    /// The rule: two sizes, and the heights each allows at a text size, which the modifier reads
-    /// from the environment, so a sheet follows the text size even while it is open.
+    /// The rule: three sizes, and the heights each allows at a text size, which the modifier reads
+    /// from the environment, so a sheet follows the text size even while it is open. The fitted one is as high as its content
+    /// says, at half height until then.
     @Test func theRuleIsOnePlaceThatReadsTheTextSize() throws {
         let rule = try Self.code(Self.rule)
         let sizes = Self.squeezed(try #require(AppSource.body(of: ["enum SheetSize"], in: rule)))
-        #expect(sizes.hasPrefix("{caseshortcasepage"), "\(sizes)")
-        let declaration = "func detents(at typeSize: DynamicTypeSize) -> Set<PresentationDetent>"
+        #expect(sizes.hasPrefix("{caseshortcasefittedcasepage"), "\(sizes)")
+        let declaration = "func detents(at typeSize: DynamicTypeSize, content: CGFloat = 0) -> Set<PresentationDetent>"
         let detents = Self.squeezed(try #require(AppSource.body(of: ["enum SheetSize", declaration], in: rule)))
-        #expect(detents == "{ifself==.page||typeSize.isAccessibilitySize{return[.large]}return[.medium,.large]}", "\(detents)")
+        #expect(detents == "{ifself==.page||typeSize.isAccessibilitySize{return[.large]}"
+            + "ifself==.fitted,content>0{return[.height(content),.large]}return[.medium,.large]}", "\(detents)")
         let modifier = try #require(AppSource.body(of: ["private struct SheetSizeModifier"], in: rule))
         #expect(modifier.contains("@Environment(\\.dynamicTypeSize) private var typeSize"), "\(modifier)")
         let body = Self.squeezed(try #require(AppSource.body(of: ["private struct SheetSizeModifier", "func body(content: Content)"], in: rule)))
-        #expect(body == "{content.presentationDetents(size.detents(at:typeSize))}", "\(body)")
+        #expect(body == "{content.environment(\\.fitSheet,{fitted=$0}).presentationDetents(size.detents(at:typeSize,content:fitted))"
+            + ".presentationBackground(Theme.background)}", "\(body)")
         let entry = Self.squeezed(try #require(AppSource.body(of: ["func sheetSize(_ size: SheetSize) -> some View"], in: rule)))
         #expect(entry == "{modifier(SheetSizeModifier(size:size))}", "\(entry)")
     }
@@ -74,12 +77,13 @@ struct SheetSizeSourceTests {
     }
 
     /// A sheet at half height scrolls its content, so nothing is cut there: the view of every
-    /// `.short` sheet is a scroll view, a list or a form.
+    /// `.short` sheet is a scroll view, a list or a form. The purchase sheet, as high as its content, scrolls too: on a small
+    /// iPhone its content may be higher than the screen, and it is what `fitsSheet()` measures.
     @Test func everyShortSheetScrolls() throws {
         var short: Set<String> = []
         for path in Self.files {
             let code = try Self.code(path)
-            for content in Self.sheetContents(in: code) where Self.sizes(in: content) == [".short"] {
+            for content in Self.sheetContents(in: code) where Self.sizes(in: content) != [".page"] && !Self.sizes(in: content).isEmpty {
                 short.insert(try #require(Self.shownView(in: content, file: code), "\(path): \(content)"))
             }
         }
@@ -93,10 +97,10 @@ struct SheetSizeSourceTests {
 
     /// Heights only through the rule: `.presentationDetents` in `SheetSize` alone, and in the
     /// map's two sheets (`mapsOwn`). No drag indicator of the App's own: the system shows one
-    /// where a sheet has two heights. No ground of a sheet's own, as a sheet at half height is
-    /// glass in iOS 26; only the photo view keeps its two solid ones (over the black viewer the
-    /// glass lost the text's contrast, UI run 43773339053), and the map's sheet its one (over the
-    /// blue sea its grey text fell below 4.5:1, senior check S-37, 1.12.2026).
+    /// where a sheet has two heights. The ground is the rule's, solid for every sheet (A159 point 8, 17.12.2026: as glass
+    /// at half height the grey lines of "Analyse" and "Anpassen" read 2.7 to 3.9:1 over photos); the photo view keeps its
+    /// two of its own (over the black viewer the glass lost the text's contrast first, UI run 43773339053), and the map's
+    /// sheet its one (over the blue sea its grey text fell below 4.5:1, senior check S-37, 1.12.2026).
     @Test func heightsIndicatorAndGroundAreTheRulesOrTheSystems() throws {
         var mapsHeights: [String] = []
         for path in Self.files {
@@ -110,7 +114,7 @@ struct SheetSizeSourceTests {
             let grounds = AppSource.calls(of: "presentationBackground(", in: code)
             let solid = switch path {
             case "App/Albumist/Views/PhotoViewer.swift": ["Theme.background", "Theme.background"]
-            case "App/Albumist/Map/World/WorldMapSheet.swift": ["Theme.background"]
+            case "App/Albumist/Map/World/WorldMapSheet.swift", Self.rule: ["Theme.background"]
             default: [String]()
             }
             #expect(grounds == solid, "\(path): \(grounds)")

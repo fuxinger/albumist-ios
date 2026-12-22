@@ -373,8 +373,9 @@ public actor PlaceResolutionService {
             for member in members {
                 let match = offlineMatch(member.coordinate, memo: &offlineCache)
                 guard let merged = merge(online: online, offline: match, at: member.coordinate, sample: sample) else {
-                    // An empty answer will not get better by asking again.
-                    if online != PlaceComponents() {
+                    // An empty answer will not get better by asking again, nor will one that names no land out at sea
+                    // ("Nordsee" and its time zone, Z313): kept in the cache, it left the photo open for ever.
+                    if online != PlaceComponents(), !(online.namesNoLand && map?.isOpenWater(GeoCell(member.coordinate, sizeMeters: 100).center) == true) {
                         outcome.pendingOnline.insert(member.assetID)
                     } else if hasNoCountry(member) {
                         outcome.withoutCountry.insert(member.assetID)
@@ -446,8 +447,12 @@ public actor PlaceResolutionService {
             }
             return (online.inDisputedArea(area, language: policy.language), true)
         }
-        if let offline, offline.countryIsCertain, let country = offline.country {
-            let borrowed = online.isoCountryCode.map { $0.uppercased() != country.isoCode.uppercased() } ?? false
+        let code = online.isoCountryCode?.uppercased()
+        // An island with a code of its own, named by the country it belongs to (Z349): no answer from across a border, and
+        // at the island's coast, where the map is not sure, no reason to doubt the island.
+        let namesItsCountry = code != nil && code == offline?.country.flatMap { OfflineWorldMap.motherCountry[$0.isoCode.uppercased()] }
+        if let offline, offline.countryIsCertain || namesItsCountry, let country = offline.country {
+            let borrowed = code != nil && code != country.isoCode.uppercased() && !namesItsCountry
             if borrowed || sample?.disputedArea != nil {
                 // The coarse cell's representative lies in another country or in a disputed
                 // area: keep this photo's own country, drop the borrowed town and refine later.
@@ -615,5 +620,13 @@ public struct TimeSource: Sendable {
         let clock = ContinuousClock()
         let start = clock.now
         return TimeSource(elapsed: { start.duration(to: clock.now) }, sleep: { try await clock.sleep(for: $0) })
+    }
+}
+
+private extension PlaceComponents {
+    /// Nothing in it is on land: no country, region, town, street or lake. "Nordsee" and a time zone, or an oil rig's name.
+    var namesNoLand: Bool {
+        [isoCountryCode, country, administrativeArea, subAdministrativeArea, locality, subLocality, thoroughfare, inlandWater]
+            .allSatisfy { $0?.isEmpty ?? true }
     }
 }

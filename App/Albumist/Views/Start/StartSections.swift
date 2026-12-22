@@ -261,7 +261,7 @@ extension StartSections {
     private func heroCard(_ hero: TravelHero, proposal: AlbumProposal?, alone: Bool) -> some View {
         if let proposal {
             let text = model.proposalCard(for: proposal)
-            let covers = text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal, favorites: model.proposalFavorites(for: proposal))
+            let covers = text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal)
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 TravelHeroCard(hero: hero, title: text.title, words: model.tripWords(for: proposal, card: text),
                                covers: covers, hidesPreview: text.hidesPreview, plays: travel.plays(hero.trip), free: travel.freeFilm(hero.trip),

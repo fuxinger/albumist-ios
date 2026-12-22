@@ -269,7 +269,7 @@ final class FrameUITests: XCTestCase {
         if !UITestScreens.SuggestionList.cards(app).firstMatch.exists {
             guard UITestScreens.StartPage.openList(app, "the list again for Anlegen once more", timeout: 5) else { return false }
         }
-        let again = UITestScreens.Cards.card(app, identifier: made.identifier, titled: made.title)
+        let again = card(of: made)
         guard UITestScreens.Cards.tapAction(of: again, in: app, "Anlegen once more on '\(made.name)'") else { return false }
         let shown = UITestWait.appears(banner, "banner after Anlegen once more", timeout: 30)
         if shown { shot("banner-again") }
@@ -307,7 +307,7 @@ final class FrameUITests: XCTestCase {
         _ = UITestWait.gone(app.alerts.firstMatch, timeout: 2)
         let quiet = UITestWait.never("no message after \"Rückgängig\"", for: 1) { app.alerts.firstMatch.exists }
         if !quiet { print("UI_FACT the message after Rückgängig: \(app.alerts.firstMatch.label)") }
-        let again = UITestScreens.Cards.card(app, identifier: made.identifier, titled: made.title)
+        let again = card(of: made)
         let back = again.waitUntilExists(timeout: 30)
         print(back ? "UI_STEP_OK the suggestion is open again" : "UI_STEP_MISSING the suggestion is open again")
         XCTAssertTrue(back, "After \"Rückgängig\" the card '\(made.name)' is not back")
@@ -340,5 +340,24 @@ final class FrameUITests: XCTestCase {
         longPressAnUnsortedPhoto()
         longPressWhileSelecting()
         longPressASuggestionsPhoto()
+    }
+}
+
+extension FrameUITests {
+    /// The card of `made` again, by its album's name or by the same name with the German month. `test1` ends with a launch in
+    /// English, and the suggestions can be saved with their English names there ("Kyoto, October 2024"). The next launch
+    /// shows them as saved until they are worked out again, here by "Anlegen" and "Rückgängig": then the same card is
+    /// "Kyoto, Oktober 2024" (full UI run 51168494683, 22.12.2026).
+    private func card(of made: MadeCard) -> XCUIElement {
+        let months = ["January": "Januar", "February": "Februar", "March": "März", "May": "Mai", "June": "Juni", "July": "Juli",
+                      "October": "Oktober", "December": "Dezember"]
+        let german = made.title.split(separator: " ", omittingEmptySubsequences: false)
+            .map { months[String($0)] ?? String($0) }.joined(separator: " ")
+        if german != made.title { print("UI_FACT quick create: '\(made.title)' was saved in English, looked for as '\(german)' too") }
+        let named = [made.title, german].map { NSPredicate(format: "label == %@ OR label BEGINSWITH %@", $0, "\($0), ") }
+        let body = NSPredicate(format: "identifier == %@", "photoCard.body")
+        return app.descendants(matching: .any).matching(identifier: made.identifier)
+            .containing(NSCompoundPredicate(andPredicateWithSubpredicates: [body, NSCompoundPredicate(orPredicateWithSubpredicates: named)]))
+            .firstMatch
     }
 }

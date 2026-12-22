@@ -168,7 +168,7 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   antippt („Anlegen“ für ein neues Album, sonst der Knopf unter der Vorschau), und nur mit vollem
   Zugriff. Ohne Zugriff funktioniert die App nicht. Der Berechtigungstext
   (`NSPhotoLibraryUsageDescription`, Deutsch in `App/project.yml`, Englisch in
-  `App/Albumist/Resources/InfoPlist.xcstrings`) nennt beides.
+  `App/Albumist/Resources/InfoPlist.xcstrings`) nennt beides in einem Satz: aus den Fotos (Lesen) werden Alben (Schreiben).
 - Keine Standortberechtigung: Orte stammen aus den GPS-Daten der Fotos.
 - Hintergrundverarbeitung (nachts beim Laden) und Fortsetzen der Analyse im Hintergrund mit
   Fortschritt auf dem Sperrbildschirm (`BGContinuedProcessingTask`, vom Nutzer gestartet).
@@ -177,14 +177,16 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
 
 ## Externe Dienste
 - **Apple-Geocoder**: Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten
-  (eine pro Rasterzelle, keine Fotos) und die Sprache der Ortsnamen (`preferredLocale`, die Sprache
+  (genau, wie sie im Foto stehen, keine Fotos) und die Sprache der Ortsnamen (`preferredLocale`, die Sprache
   der Albumnamen) an Apples Kartendienst gesendet; wie bei jedem Internetdienst sieht Apple dabei
   die IP-Adresse des Geräts. Von Anfang an eingeschaltet, ohne Frage beim ersten Start (Entscheidung Fuchs
   21.12.2026, E30-98; ersetzt die Wahl vom 1.12.2026, E30-20): Die Zugriffs-Seite des Onboardings sagt es
   vor „Weiter“ und damit vor der ersten Analyse, und wo es sich ausschalten lässt. Der Schalter „Orte online
   genauer bestimmen“ steht in den Einstellungen unter „Datenschutz“. Wer ihn ausgeschaltet oder früher „Nur
-  Länder und Regionen“ gewählt hat, behält das, auch nach einer Wiederherstellung. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
-  Städte). Albumist liest den Schalter direkt vor jeder Anfrage, auch nach jeder Wartezeit und vor jeder
+  Länder und Regionen“ gewählt hat, behält das, auch nach einer Wiederherstellung;
+  lassen sich die Einstellungen oder ihre Sicherung nicht mehr lesen, zählt die Wahl, soweit sie noch lesbar ist, sonst
+  ist der Schalter aus, und die App sagt es. Ausgeschaltet: keine Anfrage mehr; neue Fotos bekommen nur Länder und Regionen
+  aus der Offline-Karte, schon gefundene Städte bleiben, bis die Analyse neu aufgebaut wird. Albumist liest den Schalter direkt vor jeder Anfrage, auch nach jeder Wartezeit und vor jeder
   Wiederholung: Ist er aus, geht keine Anfrage mehr hinaus; nur eine, die schon unterwegs war, kann
   noch eine Antwort bringen (Prüfung 9.12.2026; Grenzen in `KNOWN_LIMITATIONS.md`). Namen, die du
   Orten gibst, und Suchbegriffe gehen nie dorthin: Die Suche nach einem selbst benannten Ort liest
@@ -192,7 +194,7 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
 - **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, nur für die
   Ausschnitte, die sie zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des
   Geräts. Weil die Karte deine Reisen zeigt, liegt dieser Ausschnitt meist um deine Reiseziele:
-  Apple erfährt daraus ungefähr die Gegend, wie beim Geocoder. Der Reise-Film zeigt auf dieser Karte
+  Apple erfährt daraus ungefähr die Gegend. Der Reise-Film zeigt auf dieser Karte
   nacheinander die Orte einer Reise; die Ausschnitte des nächsten Flugs lädt er schon verdeckt, unter dem Vorspann
   und während ein Foto den Bildschirm füllt, damit er nicht auf die Karte warten muss (Karte, 2.12.2026). Es sind
   dieselben Ausschnitte, die der Film danach zeigt, nur früher. Dazu lädt er ab dem Vorspann Bilder des Bodens

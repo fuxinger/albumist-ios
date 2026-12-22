@@ -5,6 +5,13 @@ import Testing
 import AlbumistCore
 import AlbumistTestSupport
 
+private extension AlbumistStore {
+    /// Bytes as another version, or damage, left them.
+    func storeRaw(_ bytes: Data, forKey key: String) throws {
+        try db.execute("INSERT OR REPLACE INTO settings (key, payload) VALUES (?, ?)", [.text(key), .blob(bytes)])
+    }
+}
+
 /// The values of the user's a start reads (`StartValues`): each one this build cannot read is set
 /// aside unchanged before anything reads it, and every reader then goes on (audit 9.12.2026, N-03,
 /// BX149). Before, an unreadable decisions value or trial year ended every start or every run, and
@@ -46,7 +53,8 @@ struct StartValuesTests {
         let before = try await store.safetyBackup().values
 
         #expect(try await StartValues.setAsideUnreadable(in: store) == StartValues.Value.allCases)
-        #expect(try await store.value(OrganizationSettings.self, forKey: "user.settings", defaults: OrganizationSettings()) == nil)
+        // The standard settings; of the choices on privacy nothing could be read, so the most private ones.
+        #expect(try await store.value(OrganizationSettings.self, forKey: "user.settings", defaults: OrganizationSettings()) == .afterUnreadable(nil))
         #expect(try await store.value([AlbumistID: ProposalDecision].self, forKey: "user.decisions") == [AlbumistID("a"): .reject])
         #expect(try await store.value([AlbumistID: String].self, forKey: "user.titles") == nil)
         #expect(try await pipeline.tripCorrections() == TripCorrections())
@@ -64,6 +72,40 @@ struct StartValuesTests {
         }
         // A second start finds nothing more.
         #expect(try await StartValues.setAsideUnreadable(in: store).isEmpty)
+    }
+
+    /// The switch was off, then a later version stored something this build does not know, and the user went back: the start
+    /// used to put the whole value aside, place names were on again, and the run after it asked Apple (second review of
+    /// 22.12.2026, M5). What can still be read of the choices stays, and the first run asks for nothing.
+    @Test(arguments: [true, false])
+    func aSwitchTurnedOffStaysOffWhenTheRestCannotBeRead(online: Bool) async throws {
+        var lib = LibraryBuilder()
+        _ = lib.daily(from: "2026-01-01", to: "2026-03-31", at: Fixture.Places.munichHome, perDay: 1)
+        _ = lib.daily(from: "2026-05-10", to: "2026-05-14", at: Fixture.Places.rome, perDay: 4)
+        let geocoder = FakeGeocoder()
+        let w = try NeverDoneTests.world(lib.assets, geocoder: geocoder, configure: { $0.privacy.allowOnlineGeocoding = online })
+        let stored = try #require(String(data: try JSONEncoder().encode(w.settings), encoding: .utf8))
+        let language = "\"titleLanguage\":\"\(w.settings.titleLanguage.rawValue)\""
+        try #require(stored.contains(language))
+        let later = stored.replacingOccurrences(of: language, with: "\"titleLanguage\":{\"later\":1}")
+        try await w.store.storeRaw(Data(later.utf8), forKey: StartValues.key(.settings))
+
+        #expect(try await StartValues.setAsideUnreadable(in: w.store) == [.settings])
+        let settings = try #require(try await w.store.value(OrganizationSettings.self, forKey: StartValues.key(.settings),
+                                                            defaults: OrganizationSettings()))
+        #expect(settings.privacy == w.settings.privacy)
+        await w.pipeline.update(settings: settings)
+        _ = try await w.pipeline.run()
+        #expect(geocoder.calls.isEmpty == !online, "asked \(geocoder.calls.count) times")
+    }
+
+    /// The switch turned off in an earlier version, whose settings lack the fields added since: an update keeps it off.
+    @Test func anUpdateKeepsTheSwitchOff() async throws {
+        let store = try AlbumistStore(url: nil)
+        try await store.storeRaw(Data(#"{"privacy":{"allowOnlineGeocoding":false}}"#.utf8), forKey: StartValues.key(.settings))
+        #expect(try await StartValues.setAsideUnreadable(in: store).isEmpty)
+        let settings = try await store.value(OrganizationSettings.self, forKey: StartValues.key(.settings), defaults: OrganizationSettings())
+        #expect(settings?.privacy.allowOnlineGeocoding == false && settings?.privacy.useAppleMaps == true)
     }
 
     /// Values this build wrote, and values of an earlier version without the fields added since:

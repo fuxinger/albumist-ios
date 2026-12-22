@@ -58,7 +58,9 @@ public enum StartValues {
         let key = key(value)
         switch value {
         case .settings:
-            return try await store.setAsideIfUnreadable(OrganizationSettings.self, forKey: key, defaults: OrganizationSettings(), now: now)
+            // The choices on privacy stay as far as they can be read, else they are the most private ones.
+            return try await store.setAsideIfUnreadable(OrganizationSettings.self, forKey: key, defaults: OrganizationSettings(), now: now,
+                                                        keeping: { OrganizationSettings.afterUnreadable($0) })
         case .decisions:
             return try await store.setAsideIfUnreadable(entriesOf: [AlbumistID: ProposalDecision].self, forKey: key, now: now)
         case .titles:

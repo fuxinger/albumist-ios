@@ -66,13 +66,20 @@ extension AppModel {
         }
     }
 
-    /// The photo each suggestion shows first, by the same rule, for the map's pins and rows: worked out off the main thread.
+    /// The one photo of a suggestion where there is room for one (a row of a list): the one its big cover shows
+    /// (`CoverChoices`).
+    func proposalRowCover(for proposal: AlbumProposal) -> AssetID? {
+        proposalCoverIDs(for: proposal).first.map(CoverLoader.choices.shown(for:)) ?? coverID(for: proposal)
+    }
+
+    /// The photo each trip shows, by the same rule, for the map's pins and rows: worked out off the main thread.
     func proposalCovers() async -> [AlbumistID: AssetID] {
         guard !facts.isEmpty else { return [:] }
         await makeDatesAndRanksOffMain()
         let covers = SuggestionCovers(dates: creationDates, ranks: previewRanks, facts: factsByID)
-        let proposals = proposals, removed = removedFromProposals
-        return await Task.detached(priority: .userInitiated) { covers.first(of: proposals, removed: removed) }.value
+        let trips = proposals.filter { $0.kind == .trip }, removed = removedFromProposals
+        let first = await Task.detached(priority: .userInitiated) { covers.first(of: trips, removed: removed) }.value
+        return first.mapValues(CoverLoader.choices.shown(for:))
     }
 
     /// The photos of `proposal` by day, as Photos shows its days: each photo on the day of the

@@ -183,7 +183,10 @@ struct SkySearchTests {
         // longer the suggestion's own.
         let rows = try AppSource.read("App/Albumist/Views/ProposalViews.swift")
         let row = try #require(AppSource.body(of: ["struct ProposalRow", "var body"], in: rows))
-        #expect(AppSource.code(row).contains("CoverThumbnail(id: model.proposalCoverIDs(for: proposal).first ?? model.coverID(for: proposal)"))
+        #expect(AppSource.code(row).contains("CoverThumbnail(id: model.proposalRowCover(for: proposal)"))
+        let model = try AppSource.read("App/Albumist/Model/AppModel+ProposalCard.swift")
+        let cover = try #require(AppSource.body(of: ["func proposalRowCover"], in: model))
+        #expect(AppSource.code(cover).contains("proposalCoverIDs(for: proposal).first.map(CoverLoader.choices.shown(for:)) ?? coverID(for: proposal)"))
     }
 
     @Test func poorlyRatedMeansBelowTheMiddle() {

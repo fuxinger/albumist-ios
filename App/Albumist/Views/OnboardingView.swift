@@ -116,7 +116,7 @@ struct OnboardingView: View {
                 // What does leave the iPhone, before the button that starts the first analysis, and where to turn it off
                 // (E30-98); in the size of the other promises, not a small grey footnote (A144, D-65).
                 Label {
-                    Text("Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Das kannst du in den Einstellungen unter „Orte online genauer bestimmen“ ausschalten.")
+                    Text("Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Das kannst du in Albumists Einstellungen unter „Orte online genauer bestimmen“ ausschalten.")
                 } icon: {
                     Image(systemName: "mappin.and.ellipse").foregroundStyle(Theme.accent)
                 }

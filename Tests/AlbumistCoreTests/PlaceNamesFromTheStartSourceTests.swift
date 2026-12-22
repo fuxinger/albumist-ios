@@ -30,7 +30,7 @@ struct PlaceNamesFromTheStartSourceTests {
     @Test func theAccessPageSaysItBeforeTheFirstAnalysis() throws {
         let page = try #require(AppSource.body(of: "private var access: some View", in: try Self.onboarding()))
         let said = "\(PromiseWordingTests.placeNamesDE), nie ein Foto."
-            + " Das kannst du in den Einstellungen unter „Orte online genauer bestimmen“ ausschalten."
+            + " Das kannst du in Albumists Einstellungen unter „Orte online genauer bestimmen“ ausschalten."
         let sentence = try #require(page.range(of: "Text(\"\(said)\")"), "\(page)")
         let analysis = try #require(page.range(of: "Die Analyse passiert nur auf diesem Gerät."))
         let footer = try #require(page.range(of: "} footer: {"))
@@ -56,12 +56,32 @@ struct PlaceNamesFromTheStartSourceTests {
         #expect(model.contains("place names online \\(settings.privacy.allowOnlineGeocoding)"))
     }
 
-    /// The switch stays in the settings and says under it what is missing without it: the first start no longer does.
+    /// Only the switch in the settings turns place names on or off: whatever else the app does with the settings (a start, an
+    /// update, a restore), it never sets this one, so a "no" stays one (second review of 22.12.2026, M4: a start that turned
+    /// it on again passed every test).
+    @Test func nothingButTheSwitchChangesIt() throws {
+        let assignment = try Regex(#"allowOnlineGeocoding\s*(=[^=]|\.toggle)"#)
+        for path in AppSource.swiftFiles(under: "App/Albumist") {
+            let code = AppSource.code(try AppSource.read(path), keepStrings: true)
+            #expect(code.firstMatch(of: assignment) == nil, "\(path) sets the switch")
+            let bindings = code.components(separatedBy: "$model.settings.privacy.allowOnlineGeocoding").count - 1
+            #expect(bindings == (path.hasSuffix("/SettingsView.swift") ? 1 : 0), "\(path)")
+        }
+        for path in AppSource.swiftFiles(under: "Sources") where !path.contains("TestSupport") {
+            let code = AppSource.code(try AppSource.read(path), keepStrings: true).replacing("var allowOnlineGeocoding = true", with: "")
+            #expect(code.firstMatch(of: assignment) == nil, "\(path) sets the switch")
+        }
+    }
+
+    /// The switch stays in the settings and says under it what it is for and what turning it off changes: nothing goes to
+    /// Apple any more, and the towns found before stay (`PlaceNamesTurnedOffLaterTests`; "shows only countries" was wrong,
+    /// second review of 22.12.2026, M3).
     @Test func theSwitchSaysWhatIsMissingWithoutIt() throws {
         let settings = AppSource.code(try AppSource.read("App/Albumist/Views/SettingsView.swift"), keepStrings: true)
         let toggle = try #require(settings.range(of: "Toggle(isOn: $model.settings.privacy.allowOnlineGeocoding) {"))
         let label = String(settings[toggle.upperBound...].prefix(500))
         #expect(label.contains("Text(\"Orte online genauer bestimmen\")"), "\(label)")
-        #expect(label.contains("Text(\"Für Städte, Karte und Reise-Filme. Ausgeschaltet zeigt Albumist nur Länder und Regionen.\")"), "\(label)")
+        #expect(label.contains("Text(\"Für Städte, Karte und Reise-Filme. Ausgeschaltet geht kein Ort an Apple, gefundene Städte bleiben.\")"),
+                "\(label)")
     }
 }

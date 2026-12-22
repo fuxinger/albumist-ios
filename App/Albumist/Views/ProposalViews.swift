@@ -474,10 +474,10 @@ struct ProposalRow: View {
     var body: some View {
         let card = model.proposalCard(for: proposal)
         HStack(spacing: Theme.Spacing.m) {
-            // The card's cover (`proposalCoverIDs`): never a sensitive document (a bank card, owner's
+            // The card's cover (`proposalRowCover`): never a sensitive document (a bank card, owner's
             // iPhone build 36), a dark or blurred photo only when no better one is there (I-07); a
             // suggestion of only screenshots or documents shows one of them (`coverID`).
-            CoverThumbnail(id: model.proposalCoverIDs(for: proposal).first ?? model.coverID(for: proposal), side: 56)
+            CoverThumbnail(id: model.proposalRowCover(for: proposal), side: 56)
                 .frame(width: 56, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {

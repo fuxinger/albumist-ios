@@ -1,7 +1,7 @@
 import Foundation
 
 /// The photo a suggestion shows, by one rule on every screen: the start page's big trip and shelf, the lists, its own page,
-/// the start of its preview, the pin and the row on the map. Until 22.12.2026 the big trip and the trip's page put the
+/// the pin and the row on the map (which of them is sharp on this iPhone: `CoverChoices`). Until 22.12.2026 the big trip and the trip's page put the
 /// user's favourites first and the others did not, and the map had a rule of its own, so one trip had up to three pictures
 /// (design review 22.12.2026, point 1; A144, D-13): Iceland was a dune in "Deine Reisen", a leaf on its page and a
 /// waterfall on the map. An album in Photos keeps its own cover, as Photos and the tab "Alben" show it (`PlanCovers`).

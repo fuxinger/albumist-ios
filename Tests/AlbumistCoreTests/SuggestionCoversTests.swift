@@ -55,6 +55,24 @@ struct SuggestionCoversTests {
         #expect(first[trip.id] != "p0")
     }
 
+    /// With "iPhone-Speicher optimieren" the big cover may show its second or third candidate: the pin and the rows, with
+    /// room for one photo, show the same one (second review of 22.12.2026, M2). The widest cover decides.
+    @Test func thePinShowsWhatTheBigCoverShows() {
+        var choices = CoverChoices()
+        #expect(choices.shown(for: "p0") == "p0")
+        choices.note("p2", of: ["p0", "p1", "p2"], width: 1_200)
+        #expect(choices.shown(for: "p0") == "p2" && choices.shown(for: "p1") == "p1")
+        // Sharp on a small card: the big one still shows the other photo.
+        choices.note("p0", of: ["p0", "p1", "p2"], width: 300)
+        #expect(choices.shown(for: "p0") == "p2")
+        // The original came from iCloud meanwhile: the first one is sharp at full width.
+        choices.note("p0", of: ["p0", "p1", "p2"], width: 1_200)
+        #expect(choices.shown(for: "p0") == "p0")
+        choices.note("p9", of: ["p0", "p1"], width: 1_200)
+        choices.note("p1", of: [], width: 1_200)
+        #expect(choices.shown(for: "p0") == "p0")
+    }
+
     /// The library's favourites once, for every suggestion.
     @Test func theFactsKnowTheFavourites() {
         let facts = Self.facts(4) { index, fact in fact.asset.isFavorite = index % 2 == 0 }
@@ -68,7 +86,12 @@ struct SuggestionCoversTests {
     @Test func everyScreenAsksTheSameRule() throws {
         let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+ProposalCard.swift"), keepStrings: true)
         #expect(model.contains("func proposalCoverIDs(for proposal: AlbumProposal) -> [AssetID] {"))
-        #expect(model.contains("covers.first(of: proposals, removed: removed)"))
+        #expect(model.contains("covers.first(of: trips, removed: removed)"))
+        // Where there is room for one photo it is the one the big cover shows (`CoverChoices`).
+        #expect(model.contains("return first.mapValues(CoverLoader.choices.shown(for:))"))
+        #expect(model.contains("proposalCoverIDs(for: proposal).first.map(CoverLoader.choices.shown(for:)) ?? coverID(for: proposal)"))
+        let loader = AppSource.code(try AppSource.read("App/Albumist/DesignSystem/CoverLoader.swift"), keepStrings: true)
+        #expect(loader.contains("choices.note(id, of: request.ids, width: request.pixels.width)"))
         for path in AppSource.swiftFiles(under: "App/Albumist") where !path.hasSuffix("/AlbumTiles.swift") {
             let code = AppSource.code(try AppSource.read(path), keepStrings: true)
             #expect(!code.contains("PreviewPicker.coverCandidates("), "\(path) has a rule of its own")

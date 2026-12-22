@@ -137,7 +137,8 @@ struct PromiseWordingTests {
             for wrong in ["wählst du beim ersten Start", "wählt der Nutzer beim ersten Start", "wählt man beim ersten Start",
                           "beim ersten Start gewählt", "ohne Vorbelegung", "Mit Städten, Karte und Reise-Filmen",
                           "at first launch", "nothing is preselected", "With Cities, Map and Trip Movies",
-                          "einen pro Gegend", "one per area", "sample of photo locations", "einzelne Aufnahmeorte (nur", "single photo locations",
+                          "einen pro Gegend", "eine pro Rasterzelle", "wie beim Geocoder", "wie bei den Ortsnamen", "one per area",
+                          "as with place names", "sample of photo locations", "einzelne Aufnahmeorte (nur", "single photo locations",
                           "sind alle ihre Daten weg", "removes all of its data", "Deine Fotos bleiben auf deinem Gerät",
                           "Your photos stay on your device", "keinen erkannten Text und keine Koordinaten",
                           "no recognized text and no coordinates"] {
@@ -151,7 +152,7 @@ struct PromiseWordingTests {
         #expect(onboarding.contains("Kein Foto wird hochgeladen."))
         #expect(onboarding.contains("\(Self.placeNamesDE), nie ein Foto."))
         // Nothing to choose (E30-98), but where to turn it off, and the switch is there; on in a new installation.
-        #expect(onboarding.contains("Das kannst du in den Einstellungen unter „Orte online genauer bestimmen“ ausschalten."))
+        #expect(onboarding.contains("Das kannst du in Albumists Einstellungen unter „Orte online genauer bestimmen“ ausschalten."))
         #expect(Self.withoutComments(try Self.text("App/Albumist/Views/SettingsView.swift")).contains("$model.settings.privacy.allowOnlineGeocoding"))
         #expect(PrivacySettings().allowOnlineGeocoding)
     }

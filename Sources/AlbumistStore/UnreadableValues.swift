@@ -27,9 +27,11 @@ extension AlbumistStore {
     /// Sets the value under `key` aside, unchanged, when this build cannot read it as `T` the way the
     /// app reads it: with the fields added since taken from `defaults` (`value(_:forKey:defaults:)`),
     /// or as it is (`value(_:forKey:)`). Only a value that cannot be decoded counts; an error of the
-    /// database is thrown. Returns whether the value was set aside.
+    /// database is thrown. `keeping` says what stays under `key` instead, made from the bytes nobody can read (the choices on
+    /// privacy of the settings); without it nothing does. Returns whether the value was set aside.
     @discardableResult
-    public func setAsideIfUnreadable<T: Codable>(_ type: T.Type, forKey key: String, defaults: T? = nil, now: Date = Date()) throws -> Bool {
+    public func setAsideIfUnreadable<T: Codable>(_ type: T.Type, forKey key: String, defaults: T? = nil, now: Date = Date(),
+                                                 keeping: (@Sendable (Data) -> T)? = nil) throws -> Bool {
         try setAside(key, now: now) { data in
             do {
                 if let defaults {
@@ -39,7 +41,7 @@ extension AlbumistStore {
                 }
                 return .readable
             } catch is DecodingError {
-                return .unreadable(keeping: nil)
+                return .unreadable(keeping: try keeping.map { try json($0(data)) })
             }
         }
     }

@@ -788,7 +788,9 @@ struct AnalysisDetailsSheet: View {
                             if step != .proposals { Divider() }
                         }
                     }
-                    Label("Alles passiert auf deinem iPhone. Nur für Städtenamen fragt Albumist bei Apple nach.", systemImage: "lock")
+                    Label(model.settings.privacy.allowOnlineGeocoding
+                        ? "Alles passiert auf deinem iPhone. Nur für Städtenamen fragt Albumist bei Apple nach."
+                        : "Alles passiert auf deinem iPhone.", systemImage: "lock")
                         .font(.footnote)
                         .foregroundStyle(.noteText)
                         .fixedSize(horizontal: false, vertical: true)

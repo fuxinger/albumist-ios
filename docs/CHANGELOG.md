@@ -23,6 +23,10 @@
   Die Bilder einer Reihe im Tab „Alben“ sind gleich hoch. Die Rückfragen „Keine Reise?“ und „Diese Änderungen rückgängig
   machen?“ zeigen auf den Knopf, der sie stellt. Dazu gleiche Abstände, eine Knopfhöhe und bei „Bewegung reduzieren“ ein
   kurzes Überblenden statt der Bewegung.
+- 22.12. Aus der Zweitprüfung zu E30-98: Lassen sich die Einstellungen nicht lesen (nach dem Wechsel auf eine ältere
+  Fassung oder bei einem Schaden), bleibt ein ausgeschaltetes „Orte online genauer bestimmen“ aus; ist es gar nicht mehr
+  lesbar, ist es aus, und die App sagt es (vorher stand es wieder auf „an“, und der nächste Lauf fragte Apple). Unter dem
+  Schalter steht, was wirklich geschieht: Es geht kein Ort mehr an Apple, gefundene Städte bleiben.
 - 21.12. Entwurf A „Plakat“ ist das Design der Startseite „Reisen“ und der Seite einer Reise (E30-100, Fuchs: „Es wird
   Entwurf A“); Entwurf B und der versteckte Schalter „Entwurf (Test)“ sind weg. Die Startseite ist dabei aufgeräumt
   (A159, Punkte 1, 2 und 18): eine große Reise mit genau einem Knopf („Film abspielen“, ohne Film „Reise ansehen“), dann

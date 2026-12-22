@@ -105,7 +105,7 @@ struct SettingsView: View {
                 Toggle(isOn: $model.settings.privacy.allowOnlineGeocoding) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Orte online genauer bestimmen")
-                        Text("Für Städte, Karte und Reise-Filme. Ausgeschaltet zeigt Albumist nur Länder und Regionen.")
+                        Text("Für Städte, Karte und Reise-Filme. Ausgeschaltet geht kein Ort an Apple, gefundene Städte bleiben.")
                             .font(.footnote)
                             .foregroundStyle(.noteText)
                     }

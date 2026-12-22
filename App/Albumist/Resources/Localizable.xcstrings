@@ -171,12 +171,12 @@
         }
       }
     },
-    "Albumist konnte die Sicherung deiner Entscheidungen nicht lesen und beginnt darum ohne sie. Die Sicherung bleibt unverändert aufbewahrt. Deine Fotos und Alben in Fotos bleiben, wie sie sind." : {
+    "Albumist konnte die Sicherung deiner Entscheidungen nicht lesen und beginnt darum ohne sie. Die Sicherung bleibt unverändert aufbewahrt. Deine Fotos und Alben in Fotos bleiben, wie sie sind. „Orte online genauer bestimmen“ ist darum aus, bis du es in den Einstellungen einschaltest." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist could not read the backup of your decisions, so it starts without it. The backup is kept unchanged. Your photos and albums in Photos stay as they are."
+            "value" : "Albumist could not read the backup of your decisions, so it starts without it. The backup is kept unchanged. Your photos and albums in Photos stay as they are. “Refine places online” is therefore off until you turn it on in Settings."
           }
         }
       }
@@ -16831,12 +16831,12 @@
         }
       }
     },
-    "Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Das kannst du in den Einstellungen unter „Orte online genauer bestimmen“ ausschalten." : {
+    "Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Das kannst du in Albumists Einstellungen unter „Orte online genauer bestimmen“ ausschalten." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service, never a photo. You can turn this off in Settings under “Refine places online”."
+            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service, never a photo. You can turn this off in Albumist’s settings under “Refine places online”."
           }
         }
       }
@@ -17851,12 +17851,12 @@
         }
       }
     },
-    "Für Städte, Karte und Reise-Filme. Ausgeschaltet zeigt Albumist nur Länder und Regionen." : {
+    "Für Städte, Karte und Reise-Filme. Ausgeschaltet geht kein Ort an Apple, gefundene Städte bleiben." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For cities, the map, and trip movies. When off, Albumist shows only countries and regions."
+            "value" : "For cities, the map, and trip movies. When off, no places go to Apple; cities already found stay."
           }
         }
       }
@@ -17877,6 +17877,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Found with %@"
+          }
+        }
+      }
+    },
+    "Alles passiert auf deinem iPhone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything happens on your iPhone."
+          }
+        }
+      }
+    },
+    "„Orte online genauer bestimmen“ ist jetzt aus. Einschalten kannst du es in den Einstellungen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Refine places online” is off now. You can turn it on in Settings."
           }
         }
       }

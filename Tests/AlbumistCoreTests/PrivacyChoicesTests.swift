@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import AlbumistCore
 
@@ -23,6 +24,27 @@ struct PrivacyChoicesTests {
         #expect(listed == switches)
         #expect(PrivacySettings.switches.count == switches.count)
         #expect(fields.count == switches.count + 1)
+    }
+
+    /// Settings this build cannot read as a whole (second review of 22.12.2026, M5): each switch is read by its own name, one
+    /// that is no yes or no any more is off, one not stored yet keeps its standard, and with nothing to read all are off.
+    @Test func whatCanStillBeReadOfTheChoicesStays() throws {
+        let names = Set(try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(PrivacySettings())) as? [String: Any]).keys)
+        #expect(Set(PrivacySettings.storedNames.keys).union(["excludedAlbumIDs"]) == names)
+        for path in PrivacySettings.switches {
+            var settings = OrganizationSettings()
+            settings.privacy[keyPath: path].toggle()
+            settings.privacy.excludedAlbumIDs = ["album-a"]
+            #expect(PrivacySettings.readable(in: try JSONEncoder().encode(settings)) == settings.privacy)
+        }
+        let damaged = #"{"titleLanguage":42,"privacy":{"allowOnlineGeocoding":"later","excludedAlbumIDs":7}}"#
+        var expected = PrivacySettings()
+        expected.allowOnlineGeocoding = false
+        #expect(OrganizationSettings.afterUnreadable(Data(damaged.utf8)).privacy == expected)
+        for nothing in ["{}", "not JSON", #"{"privacy":5}"#, "[1]"] {
+            #expect(OrganizationSettings.afterUnreadable(Data(nothing.utf8)).privacy == .mostPrivate, "\(nothing)")
+        }
+        #expect(PrivacySettings.switches.allSatisfy { !PrivacySettings.mostPrivate[keyPath: $0] })
     }
 
     /// A switch turned off meanwhile that is on by default stays off; otherwise the copy's choice

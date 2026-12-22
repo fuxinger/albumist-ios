@@ -139,7 +139,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       „Orte online genauer bestimmen“ (dann öffnet sich der Reise-Atlas).
 - [ ] Vor dem Einreichen auf einem Gerät mit leerer Mediathek prüfen: Die Startseite „Vorschläge“
       zeigt „Noch keine Fotos“ mit „Mit Beispielfotos ausprobieren“; Beispielfotos anlegen, Alben
-      anlegen. Dann in „Deine Welt“ unter „Deine Reisen“ die Reise vom Februar 2025 (drei Stationen
+      anlegen. Dann in „Deine Welt“ die Reise vom Februar 2025 (drei Stationen
       in den Dolomiten) mit „Abspielen“ starten: Sie läuft als Film (R-02; so steht es in der
       Prüfnotiz). Dafür muss „Orte online genauer bestimmen“ an sein, wie von Anfang an (E30-98). Zum Schluss Beispielfotos wieder entfernen (nur die Beispielfotos und
       ihre Alben verschwinden). Ebenso mit 30 oder mehr Fotos ohne Ort (E30-13): „Fotos ohne Ort“

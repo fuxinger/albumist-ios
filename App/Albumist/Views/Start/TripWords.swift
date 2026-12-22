@@ -53,12 +53,11 @@ struct TripPageFilm: ViewModifier {
             .onChange(of: playing) { _, id in
                 guard let id else { return }
                 playing = nil
-                guard let request = model.travel.film(id, home: model.homeSettings) else { return }
-                films.start(request, purchases: purchases) { film = $0 }
+                films.start({ await model.travel.film(id, in: model) }, purchases: purchases, play: { film = $0 })
             }
             .filmGate(films) { film = $0 }
             .fullScreenCover(item: $film) { request in
-                StartFilm(request: request, again: { model.travel.film($0, home: model.homeSettings) }, onClose: { film = nil })
+                StartFilm(request: request, again: { model.travel.film($0, home: model.homes) }, onClose: { film = nil })
             }
     }
 }

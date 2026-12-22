@@ -329,7 +329,7 @@ extension FilmPlayer {
         announce(frame.photo)
         let waits = screenTime.map { playback.waitsUnderTitle(at: $0) > Self.titleWaitShown } ?? false
         if waits != waitsForMap { waitsForMap = waits }
-        let share = (playback.loaded * 20).rounded(.down) / 20
+        let share = (playback.loaded(grounds: FilmSnapshotGround.shared.share) * 20).rounded(.down) / 20
         if share != loaded { loaded = share }
     }
 

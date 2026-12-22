@@ -158,7 +158,7 @@ struct FilmPlanner {
         let startDistance = Film.homeStartWidth / lens.widthPerDistance
         let pitch = PitchPlan(low: Film.homePitch, high: Film.flightTopPitch, lowDistance: startDistance,
                               highDistance: max(startDistance * 4, Film.pitchHighDistance))
-        let (path, heading) = Film.legPath(from: TripFlight.Stop(coordinate: home), to: first,
+        let (path, heading) = Film.legPath(from: TripFlight.Stop(coordinate: home), to: landed(0),
                                            widths: (startDistance * FilmLens.extentPerDistance, landingWidth), lens: lens, pitch: pitch)
         let time = seconds(path)
         var flight = FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: time), start: Film.firstFlightStart,
@@ -178,7 +178,7 @@ struct FilmPlanner {
     }
 
     mutating func approach() -> FilmFlight {
-        let first = stops[0]
+        let first = landed(0)
         let path = FlightPath(from: first.coordinate, width: landingWidth * Film.approachFactor, to: first.coordinate, width: landingWidth,
                               rho: Film.firstRho)
         var flight = FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: Film.approachSeconds),
@@ -189,11 +189,10 @@ struct FilmPlanner {
     }
 
     mutating func descent(from overview: FilmCamera) -> FilmFlight {
-        let first = stops[0]
+        let first = landed(0)
         let highFirst = isHighlightStop(0), close3D = hasDetailed3D(0)
         let toWidth = stopLandingWidth(0)
-        let targetCoord = close3D ? first.focusCoordinate : first.coordinate
-        let path = FlightPath(from: overview.center, width: overview.distance * FilmLens.extentPerDistance, to: targetCoord,
+        let path = FlightPath(from: overview.center, width: overview.distance * FilmLens.extentPerDistance, to: first.coordinate,
                               width: toWidth, rho: Film.firstRho)
         var pitch = PitchPlan(low: Film.landingPitch, high: 0, lowDistance: min(Film.pitchLowDistance, overview.distance / 2),
                               highDistance: overview.distance)
@@ -209,9 +208,9 @@ struct FilmPlanner {
         let times = paperTimes
         var flight = FilmFlight(role: .first, path: path, pace: Film.landingPace(path, seconds: time), start: times.setOff ?? times.fade,
                                 duration: time, fromHeight: 0, toHeight: first.height, heading: 0, pitch: pitch)
-        if arc != nil {
+        if let arc {
             let straight = flight.fastestGround(lens: lens)
-            flight.arc = arc
+            flight.arc = arc.leading(to: first.coordinate)
             if flight.fastestGround(lens: lens) > max(Film.arcGround, straight) { flight.arc = nil }
         }
         if highFirst || close3D { keepLimits(&flight) { Film.landingPace($0, seconds: $1) } }
@@ -228,7 +227,7 @@ struct FilmPlanner {
     var highSeconds: Double { combined ? Film.combinedHighSeconds : Film.highlightSeconds }
 
     mutating func visit(_ index: Int, arriving: FilmFlight, dot: Double) -> FilmFlight {
-        let stop = stops[index]
+        let stop = landed(index)
         let arrival = arriving.end
         let visit = edition == .today ? Self.todayVisit(arrival: arrival, dot: dot, hold: Film.photoSeconds(stops: stops.count))
             : journeyVisit(index, arrival: arrival, dot: dot)
@@ -244,7 +243,7 @@ struct FilmPlanner {
             ? orbitSign * Film.detailed3DOrbitDegrees
             : (high ? orbitSign * Film.highlightOrbitDegrees : (journeyLanding ? orbitSign * Film.regularJourneyOrbitDegrees : 0))
         plan.shots.append(TimedShot(start: arrival, shot: .drift(Drift(
-            start: arrival, target: close3D ? stop.focusCoordinate : stop.coordinate, height: stop.height,
+            start: arrival, target: stop.coordinate, height: stop.height,
             distance: arriving.spot(at: arrival).width / FilmLens.extentPerDistance,
             pitch: landed.pitch, heading: arriving.baseHeading(at: arrival),
             rate: Film.landingRate(arriving), turn: arriving.turn,
@@ -286,19 +285,17 @@ struct FilmPlanner {
 
     mutating func leg(from index: Int, start: Double) -> FilmFlight {
         if edition == .today { return todayLeg(from: index, start: start) }
-        let stop = stops[index], target = stops[index + 1]
+        let stop = landed(index), target = landed(index + 1)
         let track = routeLeg(from: index)
         let fromWidth = stopLandingWidth(index), toWidth = stopLandingWidth(index + 1)
         let close3D = hasDetailed3D(index) || hasDetailed3D(index + 1)
         let hasHighlight = isHighlightStop(index) || isHighlightStop(index + 1) || close3D
-        let fromCoord = hasDetailed3D(index) ? stop.focusCoordinate : stop.coordinate
-        let toCoord = hasDetailed3D(index + 1) ? target.focusCoordinate : target.coordinate
-        let way = track.flatMap { $0.vias.isEmpty ? nil : $0.length } ?? GeoMath.distance(fromCoord, toCoord)
+        let way = track.flatMap { $0.vias.isEmpty ? nil : $0.length } ?? GeoMath.distance(stop.coordinate, target.coordinate)
         let cruise: FlightPath?
         if !hasHighlight {
             cruise = Film.cruisePath(from: stop, to: target, width: landingWidth, way: track.flatMap { $0.vias.isEmpty ? nil : $0.length })
         } else if way < Film.cruiseLongest {
-            let candidate = FlightPath(from: fromCoord, width: fromWidth, to: toCoord, width: toWidth,
+            let candidate = FlightPath(from: stop.coordinate, width: fromWidth, to: target.coordinate, width: toWidth,
                                        rho: Film.cruiseRho, cruise: Film.cruiseHeight * way * FilmLens.extentPerDistance)
             cruise = candidate.glideShares != nil ? candidate : nil
         } else {
@@ -316,7 +313,7 @@ struct FilmPlanner {
         var flight = FilmFlight(role: .leg, path: path, pace: Film.landingPace(path, seconds: time(path)), start: start,
                                 duration: time(path), fromHeight: stop.height, toHeight: target.height, heading: heading,
                                 pitch: cruise == nil ? arcPitch : lowPitch, smoothShortHorizon: true)
-        follow(&flight, track: track, seconds: time) { Film.landingPace($0, seconds: $1) }
+        follow(&flight, from: index, seconds: time) { Film.landingPace($0, seconds: $1) }
         if heading == nil { turning(&flight, at: index + 1) } else { lastTurn = nil }
         if cruise != nil || flight.arc != nil || hasHighlight {
             keepLimits(&flight) { Film.landingPace($0, seconds: $1) }
@@ -327,7 +324,7 @@ struct FilmPlanner {
 
     mutating func rise(start: Double) -> FilmFlight {
         let lastIndex = stops.count - 1
-        let stop = stops[lastIndex]
+        let stop = landed(lastIndex)
         let fromWidth = stopLandingWidth(lastIndex)
         let path = Film.underApplesReach(rho: Film.firstRho) {
             FlightPath(from: stop.coordinate, width: fromWidth, to: finale.target,

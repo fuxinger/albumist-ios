@@ -116,9 +116,11 @@ extension FilmPlanner {
     }
 
     mutating func passFlights(_ basePass: FilmPass, at p: Int, start: Double) -> (into: FilmFlight, onward: FilmFlight) {
-        let before = stops[p - 1], stop = stops[p], after = stops[p + 1]
+        let before = landed(p - 1), stop = stops[p], after = landed(p + 1)
         let fromWidth = stopLandingWidth(p - 1), toWidth = stopLandingWidth(p + 1)
-        let resolved = Self.pass(at: p, stops: stops, landingWidth: landingWidth, fromWidth: fromWidth, toWidth: toWidth) ?? basePass
+        var resolved = Self.pass(at: p, stops: stops, landingWidth: landingWidth, fromWidth: fromWidth, toWidth: toWidth) ?? basePass
+        resolved.into = resolved.into.leading(from: before.coordinate, to: stop.coordinate)
+        resolved.onward = resolved.onward.leading(from: stop.coordinate, to: after.coordinate)
         let pace = Film.cruisePace(stops: stops.count) * (combined ? Film.bridgePaceBoost : 1.0)
         let inLower = combined ? max(bounds.lowerBound * 0.68, 1.8) : bounds.lowerBound
         let outLower = combined ? max(bounds.lowerBound * 0.85, 2.4) : bounds.lowerBound
@@ -132,7 +134,7 @@ extension FilmPlanner {
                               start: start, duration: inTime, fromHeight: before.height, toHeight: stop.height,
                               heading: nil, pitch: inPitch)
         into.endBearing = resolved.heading
-        follow(&into, track: routeLeg(from: p - 1), seconds: inSeconds) { Film.pace($0, seconds: $1, endRate: 0) }
+        follow(&into, from: p - 1, seconds: inSeconds) { Film.pace($0, seconds: $1, endRate: 0) }
         keepLimits(&into) { Film.pace($0, seconds: $1, endRate: 0) }
         lastTurn = nil
         plan.lines.append(Film.legGrowth(into))
@@ -143,7 +145,7 @@ extension FilmPlanner {
                                 start: into.end + hold, duration: outTime, fromHeight: stop.height, toHeight: after.height,
                                 heading: nil, pitch: outPitch)
         onward.startBearing = resolved.heading
-        follow(&onward, track: routeLeg(from: p), seconds: outSeconds) { Film.landingPace($0, seconds: $1) }
+        follow(&onward, from: p, seconds: outSeconds) { Film.landingPace($0, seconds: $1) }
         keepLimits(&onward) { Film.landingPace($0, seconds: $1) }
         turning(&onward, at: p + 1)
         plan.lines.append(Film.legGrowth(onward))

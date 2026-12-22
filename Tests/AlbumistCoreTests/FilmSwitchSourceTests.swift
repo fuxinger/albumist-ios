@@ -60,7 +60,7 @@ struct FilmSwitchSourceTests {
         let prepare = try #require(AppSource.body(of: "private func prepare()", in: view))
         #expect(prepare.contains("let resolved = request.resolvedProfile(reduceMotion: reduceMotion)"))
         #expect(prepare.contains("let journey = resolved.edition == .journey"))
-        #expect(prepare.contains("return (flight, journey ? flight.lightSupports() : [], flight.groundShots())"))
+        #expect(prepare.contains("return (flight, journey ? flight.lightSupports() : [], flight.groundShots(fans: fans))"))
         #expect(prepare.contains("let tonesLine = plan?.lineTones == true") && prepare.contains("readsTones: tonesLine,"))
         #expect(prepare.contains("postcardWords: journey ? request.postcardWords(flight) : []"))
         #expect(prepare.contains("asked: request.edition, mapLook: plan?.mapLook ?? .satellite)"))
@@ -255,14 +255,18 @@ struct FilmSwitchSourceTests {
     }
 
     /// Right after the home is changed the map still draws the photos near the new one: no film starts before the map is
-    /// made anew for it (Z377, second check of 221f45a).
+    /// made anew for it (Z377, second check of 221f45a), also where none is set and an analysis finds another one; a tap
+    /// meanwhile waits for that map instead of doing nothing (second check of 91e068d).
     @Test func noFilmStartsFromAMapMadeForAnotherHome() throws {
         let travel = try Self.code("App/Albumist/Views/Start/StartTravel.swift")
-        let film = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, home: HomeSettings) -> FilmRequest?", in: travel)))
+        let film = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, home: Homes) -> FilmRequest?", in: travel)))
         #expect(film.contains("guardletmap,loadedFor?.home==home,lettrip=map.trip(id)else{returnnil}"))
-        let key = Self.squeezed(try #require(AppSource.body(of: "var startTravelKey: StartTravel.Key",
-                                                            in: try Self.code("App/Albumist/Model/AppModel+Start.swift"))))
-        #expect(key.contains("home:homeSettings)"))
+        let tapped = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest?", in: travel)))
+        #expect(tapped == "{ifloadedFor?.home!=model.homes{awaitload(model,for:model.startTravelKey)}returnfilm(id,home:model.homes)}")
+        #expect(Self.squeezed(travel).contains("init(set:HomeSettings,found:DetectedHome?){self.set=setself.found=found?.centersince=found?.since}"))
+        let start = try Self.code("App/Albumist/Model/AppModel+Start.swift")
+        #expect(Self.squeezed(try #require(AppSource.body(of: "var startTravelKey: StartTravel.Key", in: start))).contains("home:homes)"))
+        #expect(Self.squeezed(start).contains("varhomes:StartTravel.Homes{StartTravel.Homes(set:homeSettings,found:detectedHome)}"))
     }
 
     /// The UI test's short pass: the new film opens on its paper, which only it has, plays a few seconds and closes; the

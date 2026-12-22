@@ -335,8 +335,7 @@ extension StartSections {
 
     /// Plays the trip's film as the map plays it, through the free films' gate (`FilmStarter`); the offer ends with it.
     private func play(_ id: AlbumistID) {
-        guard let request = travel.film(id, home: model.homeSettings) else { return }
-        travel.films.start(request, purchases: purchases, play: playFilm)
+        travel.films.start({ await travel.film(id, in: model) }, purchases: purchases, play: playFilm)
     }
 
     /// The card itself opens the suggestion, as "Benennen …" and "Ansehen …" do.

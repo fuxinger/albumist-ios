@@ -128,6 +128,7 @@ extension FilmMap {
             into: card.into,
             origin: (Double(origin.x), Double(origin.y)),
             freeNormal: normal,
+            above: passHoversAbove(ofStop: card.stop, origin: origin, screen: view.bounds.size),
             screen: (Double(view.bounds.width), Double(view.bounds.height)),
             clear: (top: FilmPostcardLayer.top, bottom: bottomClear)
         )

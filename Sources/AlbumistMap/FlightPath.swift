@@ -192,6 +192,12 @@ public struct FlightPath: Sendable {
         return at(share).width
     }
 
+    /// The same flight between `from` and `to`.
+    func leading(from: GeoCoordinate, to: GeoCoordinate) -> FlightPath {
+        guard from != self.from || to != self.to else { return self }
+        return FlightPath(from: from, width: fromWidth, to: to, width: toWidth, rho: rho, cruise: cruise)
+    }
+
     /// The same flight over a way `way` metres long (`init(from:width:to:width:rho:cruise:way:)`), gliding at `cruise`.
     func over(way: Double, cruise: Double?) -> FlightPath {
         FlightPath(from: from, width: fromWidth, to: to, width: toWidth, rho: rho, cruise: cruise, way: way)

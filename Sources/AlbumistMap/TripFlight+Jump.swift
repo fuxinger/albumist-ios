@@ -124,10 +124,10 @@ extension FilmPlanner {
     /// The time jump from stop `index` to the next one, from `start` (the photo going back): the departure, the
     /// approach, the jump itself, and the line.
     mutating func jumpFlights(from index: Int, start: Double) -> FilmJumpFlights {
-        let stop = stops[index], target = stops[index + 1]
+        let stop = landed(index), target = landed(index + 1)
         let leg = plan.lines.count
         let way = route.legs[leg]
-        let meters = GeoMath.distance(stop.coordinate, target.coordinate)
+        let meters = GeoMath.distance(stops[index].coordinate, stops[index + 1].coordinate)
         let share = min(Film.jumpCruise / max(meters, 1), 0.5)
         func stand(_ along: Double) -> TripFlight.Stop {
             TripFlight.Stop(coordinate: way.point(along: along), height: stop.height + (target.height - stop.height) * along)

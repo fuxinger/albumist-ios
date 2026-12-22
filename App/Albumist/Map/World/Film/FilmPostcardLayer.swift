@@ -28,6 +28,7 @@ struct FilmPostcardLayer: View {
                     into: card.into,
                     origin: (x: Double(origin.x), y: Double(origin.y)),
                     freeNormal: freeNormal,
+                    above: player.map.passHoversAbove(ofStop: card.stop, origin: origin, screen: proxy.size),
                     screen: screen,
                     clear: (top: Self.top, bottom: bottomClear)
                 )

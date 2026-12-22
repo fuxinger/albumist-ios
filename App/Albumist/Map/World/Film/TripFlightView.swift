@@ -130,6 +130,7 @@ struct TripFlightView: View {
         let journey = resolved.edition == .journey
         let postcards = journey ? request.postcardLines(count: stops.count) : []
         let passing = plan?.passing ?? []
+        let fanCounts = request.fanCounts(plan)
         let postcardLengths = Dictionary(uniqueKeysWithValues: passing.filter { postcards.indices.contains($0) }.map { ($0, postcards[$0].joined().count) })
         let enrichedStops = await FilmLookAroundProbe.enrich(
             stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
@@ -139,9 +140,11 @@ struct TripFlightView: View {
             let lens = FilmLens(width: size.width, height: size.height)
             let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
                                              postcardLengths: postcardLengths, accessibilityText: accessibilityText)
-            return (flight, journey ? flight.lightSupports() : [], flight.groundShots())
+            let fans = Set(fanCounts.indices.filter { flight.fans($0, photos: fanCounts[$0]) })
+            return (flight, journey ? flight.lightSupports() : [], flight.groundShots(fans: fans))
         }.value
-        guard !Task.isCancelled, player == nil else { return }
+        // Closed meanwhile: nothing is taken any more, `close` has cleared the pictures already.
+        guard !Task.isCancelled, player == nil, !closing else { return }
         #if DEBUG
         FilmSnapshotGround.shared.log = log
         #endif

@@ -66,6 +66,19 @@ extension FilmPictures {
         return (large[stop], focus[stop] ?? .center)
     }
 
+    /// The photos the fan of `stop` chooses from: the plan's, else the stop's own, with the second of its pair.
+    nonisolated static func fanCandidates(_ stop: Int, fans: [[AssetID]], ids: [[AssetID]], seconds: [Int: AssetID]) -> [AssetID] {
+        let pool = fans.indices.contains(stop) ? fans[stop] : (ids.indices.contains(stop) ? ids[stop] : [])
+        var candidates = Array(pool.prefix(4))
+        if let second = seconds[stop], !candidates.contains(second) { candidates.insert(second, at: min(1, candidates.count)) }
+        return candidates
+    }
+
+    /// The pictures given for the fan of `stop` beside its first one, where the film has no photos of its own (the Mac proof).
+    nonisolated static func givenFanExtras(_ stop: Int, seconds: [Int: UIImage], montage: [Int: [UIImage]]) -> [UIImage] {
+        [seconds[stop]].compactMap { $0 } + (montage[stop] ?? []).prefix(2)
+    }
+
     /// Tracked, single-flight fan-companion loader for `stop` (`M2`): cancelled automatically when `stop` leaves `keep`
     /// or when the film stops.
     func startFanLoadIfNeeded(_ stop: Int) {
@@ -74,21 +87,8 @@ extension FilmPictures {
         else { return }
 
         let cap = min(wholePixels, Self.fanPrintPixelCap)
-        let pool = fanIDs.indices.contains(stop) ? fanIDs[stop] : (ids.indices.contains(stop) ? ids[stop] : [])
-        var candidateIDs = Array(pool.prefix(4))
-        if let secID = secondIDs[stop], !candidateIDs.contains(secID) {
-            candidateIDs.insert(secID, at: min(1, candidateIDs.count))
-        }
-
-        var givenExtras: [UIImage] = []
-        if candidateIDs.isEmpty {
-            if readsTones, let secImg = givenSeconds[stop] {
-                givenExtras.append(secImg)
-            }
-            if let mont = givenMontage[stop] {
-                givenExtras.append(contentsOf: mont.prefix(2))
-            }
-        }
+        let candidateIDs = Self.fanCandidates(stop, fans: fanIDs, ids: ids, seconds: secondIDs)
+        let givenExtras = candidateIDs.isEmpty ? Self.givenFanExtras(stop, seconds: readsTones ? givenSeconds : [:], montage: givenMontage) : []
         guard candidateIDs.count >= 2 || !givenExtras.isEmpty else {
             fanAttempted.insert(stop)
             return
@@ -205,5 +205,16 @@ extension FilmPictures {
         let pt = await FilmImagePipeline.shared.framingFocus(drawn, aspect: aspect)
         guard !Task.isCancelled else { return nil }
         return FilmDecodedPrint(id: id, image: drawn, focus: UnitPoint(x: pt.x, y: pt.y), aspect: aspect)
+    }
+}
+
+extension FilmRequest {
+    /// How many photos each stop has for its fan, as far as that is known before any is loaded (`FilmPictures.fanPhotoCount`).
+    func fanCounts(_ plan: FilmJourneyProfile?) -> [Int] {
+        stops.indices.map { stop in
+            let own = FilmPictures.fanCandidates(stop, fans: plan?.fanPhotos ?? [], ids: photos, seconds: plan?.seconds ?? [:]).count
+            guard own == 0, let given, given.indices.contains(stop), given[stop] != nil else { return own }
+            return 1 + FilmPictures.givenFanExtras(stop, seconds: plan?.lineTones == true ? givenSeconds : [:], montage: givenMontage).count
+        }
     }
 }

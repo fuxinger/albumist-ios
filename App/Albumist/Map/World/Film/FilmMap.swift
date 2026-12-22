@@ -45,6 +45,7 @@ final class FilmMap: NSObject {
     var solarTimeline = FilmSolarTimeline(anchors: [])
     private(set) var latchedHues: [Int: Double] = [:]
     var passNormals: [Int: (dx: Double, dy: Double)] = [:]
+    var passesAbove: [Int: Bool] = [:]
     private var mapWasShown = false
     private(set) var isDrawn = false
     var paperRoute: FilmPaperRoute? { paperFollow.route }

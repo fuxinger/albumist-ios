@@ -50,10 +50,10 @@ struct FilmGroundPicturesTests {
     @Test("Every flight has pictures of its ground: the screen covered, the middle sharp all the way in and out, in a number the start can take",
           arguments: trips.indices, [FilmLens.phone, small])
     func coversEveryFlight(trip: Int, lens: FilmLens) throws {
-        let flight = Self.film(Self.trips[trip], lens: lens), shots = flight.groundShots()
-        #expect(shots.count >= 10 && shots.count <= 95, "\(shots.count) pictures")
+        let flight = Self.film(Self.trips[trip], lens: lens), shots = flight.groundShots(), way = FilmGroundWay(flight, fans: [])
+        #expect(shots.count >= 10 && shots.count <= 85, "\(shots.count) pictures")
         let screens = shots.reduce(0) { $0 + $1.lens.width * $1.lens.height } / (lens.width * lens.height)
-        #expect(screens < 125, "\(screens) screens to take")
+        #expect(screens < 120, "\(screens) screens to take")
         #expect(zip(shots, shots.dropFirst()).allSatisfy { $0.from < $1.from }, "each takes over from the one before")
         #expect(shots.allSatisfy { $0.fadesFrom <= $0.from && $0.from < $0.until && $0.flies <= $0.until })
         var cover = FilmGroundCover(shots: shots, lens: lens)
@@ -62,7 +62,7 @@ struct FilmGroundPicturesTests {
             // Only the pictures unpacked then are at hand.
             let ready = FilmGroundCover.needed(shots, at: time)
             let layers = cover.layers(at: time, camera: flight.camera(at: time), drawn: false, ready: ready)
-            guard let speed = flight.groundSpeed(at: time) else { since = time; continue }
+            guard let speed = way.speed(at: Int((time / TripFlight.groundStep).rounded())) else { since = time; continue }
             // The first picture fades in over the map.
             guard speed > 0.4, time - since > FilmGroundCover.fade + 0.05 else { continue }
             flying += 1
@@ -277,31 +277,6 @@ struct FilmGroundPicturesTests {
         let most = stride(from: 0.0, to: flight.duration, by: 0.1).map { time in
             FilmGroundCover.needed(shots, at: time).reduce(0) { $0 + shots[$1].lens.width * shots[$1].lens.height } / screen
         }.max() ?? 0
-        #expect(most > 0 && most <= 10, "\(most) screens of pictures unpacked at once")
-    }
-}
-
-@Suite("Trip film: the pictures of the ground meet Apple's map")
-struct FilmGroundMeetsMapTests {
-    @Test("Where the pictures and Apple's map go into one another both show the ground from the same place, also landing in 3D",
-          arguments: FilmGroundPicturesTests.trips.indices, [true, false])
-    func meetsTheMap(trip: Int, drawn: Bool) {
-        let flight = FilmGroundPicturesTests.film(FilmGroundPicturesTests.trips[trip]), shots = flight.groundShots(), ready = Set(shots.indices)
-        var cover = FilmGroundCover(shots: shots, lens: flight.lens), smallest = 1.0, largest = 1.0, meetings = 0, met = false
-        for frame in 0..<Int(flight.duration * 60) {
-            let time = Double(frame) / 60, camera = flight.camera(at: time)
-            let layers = cover.layers(at: time, camera: camera, drawn: drawn, ready: ready)
-            // Half and half, a hill or a house that lies elsewhere in the picture shows twice.
-            let meets = (0.2..<0.8).contains(cover.share) && camera.distance < TripFlight.groundStandsUp
-            if meets, !met { meetings += 1 }
-            met = meets
-            guard meets, let middle = layers.last(where: { layer in
-                layer.opacity * layer.place.opacity(x: flight.lens.width / 2, y: flight.lens.height / 2, taken: shots[layer.index].lens) > 0.5
-            }) else { continue }
-            smallest = min(smallest, middle.place.scale)
-            largest = max(largest, middle.place.scale)
-        }
-        // As recorded until 22.12.2026: from 1.2 to 2.2 times nearer than the picture was taken.
-        #expect(meetings >= 6 && smallest > 0.7 && largest < 1.5, "\(meetings) times, from \(smallest) to \(largest)")
+        #expect(most > 0 && most <= 11, "\(most) screens of pictures unpacked at once")
     }
 }

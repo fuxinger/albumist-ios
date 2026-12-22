@@ -35,6 +35,26 @@ struct FilmBoomerangTests {
         #expect(outside == 0, "\(outside) hovering prints over the screen's edge")
     }
 
+    @Test("While the place sinks on the screen the print stays on its side, also where it had no room above at first")
+    func staysOnItsSide() {
+        let screen = (width: 375.0, height: 667.0), clear = (top: 112.0, bottom: 56.0)
+        #expect(!FilmStopFanLayout.hoversAbove(285, width: screen.width, top: clear.top))
+        #expect(FilmStopFanLayout.hoversAbove(400, width: screen.width, top: clear.top))
+        for start in [240.0, 285, 330, 400] {
+            let above = FilmStopFanLayout.hoversAbove(start, width: screen.width, top: clear.top)
+            var last: PhotoPair.Rect?, worst = 0.0, least = Double.infinity
+            for step in 0...60 {
+                let origin = (x: 190.0, y: start + Double(step) * 1.5)
+                let rect = FilmStopFanLayout.boomerangPose(progress: 0.3 + Double(step) * 0.01, origin: origin, freeNormal: (dx: 0.8, dy: -0.6),
+                                                           above: above, screen: screen, clear: clear).rect
+                if let last { worst = max(worst, hypot(rect.midX - last.midX, rect.midY - last.midY)) }
+                last = rect
+                least = min(least, gap(origin, rect))
+            }
+            #expect(worst < 3 && least >= FilmStopFanLayout.routeClearancePoints - 1e-6, "from \(start): \(worst) points, closest \(least)")
+        }
+    }
+
     @Test("It comes out of its place and goes back into it as the round photo there, opaque and straight, smaller step by step")
     func comesAndGoesInItsPlace() {
         let origin = (x: 210.0, y: 430.0), normal = (dx: 0.8, dy: -0.6)
@@ -65,7 +85,7 @@ struct FilmBoomerangTests {
                                 opening: .signature, ending: .lightRun, legLines: true, highlight: 3, lineupPhotos: true, ride: true,
                                 passing: [2, 4, 6, 8], postcardLengths: [2: 27, 4: 14, 6: 25, 8: 19], combined: true,
                                 beginning: .photoAndRide, edition: .journey)
-        var normals: [Int: (dx: Double, dy: Double)] = [:]
+        var normals: [Int: (dx: Double, dy: Double)] = [:], above: [Int: Bool] = [:]
         var last: (stop: Int, way: [Double])?
         var cards: Set<Int> = [], worst = 0.0, least = Double.infinity, ends = 0
         var t = flight.start
@@ -81,10 +101,11 @@ struct FilmBoomerangTests {
                     incomingFrom: lens.project(flight.route.legs[card.stop - 1].point(along: 0.78), camera: frame.camera),
                     outgoingTo: lens.project(flight.route.legs[card.stop].point(along: 0.22), camera: frame.camera),
                     preferLeft: card.left, screen: screen)
+                above[card.stop] = FilmStopFanLayout.hoversAbove(origin.y, width: lens.width, top: 112)
             }
             guard let normal = normals[card.stop] else { continue }
             let pose = FilmStopFanLayout.boomerangPose(progress: card.progress, into: card.into, origin: origin, freeNormal: normal,
-                                                       screen: screen, clear: (top: 112, bottom: 90))
+                                                       above: above[card.stop], screen: screen, clear: (top: 112, bottom: 90))
             if cards.insert(card.stop).inserted { #expect(pose.rect.width < 60, "it springs up \(pose.rect.width) points wide") }
             let hovers = card.progress > FilmStopFanLayout.swingsOut && card.into == 0
             if hovers, origin.y <= lens.height, origin.y >= 0, origin.x >= 0, origin.x <= lens.width { least = min(least, gap(origin, pose.rect)) }

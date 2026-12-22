@@ -47,6 +47,14 @@ extension FilmMap {
         return normal
     }
 
+    /// Whether the print of a passed side place hovers above it, found once like its side (`passFreeNormal`).
+    func passHoversAbove(ofStop index: Int, origin: CGPoint, screen: CGSize) -> Bool {
+        if let known = passesAbove[index] { return known }
+        let above = FilmStopFanLayout.hoversAbove(Double(origin.y), width: Double(screen.width), top: FilmPostcardLayer.top)
+        passesAbove[index] = above
+        return above
+    }
+
     func point(ofStop index: Int) -> CGPoint? {
         guard stops.indices.contains(index) else { return nil }
         if let marker = view.view(for: stops[index]), marker.superview != nil {

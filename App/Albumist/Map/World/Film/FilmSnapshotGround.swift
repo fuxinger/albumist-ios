@@ -139,6 +139,8 @@ final class FilmSnapshotGround {
     private var scale = 1.0
     /// Counts up with every new film: what comes for the one before is dropped.
     private var round = 0
+    /// How long the pictures took together, seconds.
+    private var spent = 0.0
     #if DEBUG
     var log: (@MainActor (String) -> Void)?
     private(set) var started = 0.0
@@ -150,6 +152,10 @@ final class FilmSnapshotGround {
 
     /// Every picture is taken, or did not come twice: the film may set off (`FilmPlayback.frame`).
     var isComplete: Bool { running.isEmpty && !shots.indices.contains(where: isOpen) }
+    /// How many of them are there, 0 ... 1 (`FilmPlayback.loaded`).
+    var share: Double { shots.isEmpty ? 1 : Double(pictures.count) / Double(shots.count) }
+    /// How long one took on average, for the diagnostics; nil without any.
+    var seconds: Double? { pictures.isEmpty ? nil : spent / Double(pictures.count) }
 
     func clear() {
         round += 1
@@ -162,6 +168,7 @@ final class FilmSnapshotGround {
         asked = [:]
         unpacking = []
         tones = [:]
+        spent = 0
     }
 
     /// Begins to take `shots`; those of the same film taken before stay („Nochmal“).
@@ -253,10 +260,7 @@ final class FilmSnapshotGround {
         }
         let snapshotter = MKMapSnapshotter(options: options)
         running[index] = snapshotter
-        let round = self.round
-        #if DEBUG
-        let began = CACurrentMediaTime()
-        #endif
+        let round = self.round, began = CACurrentMediaTime()
         Task {
             let answer = FilmFirstAnswer<Picture?>()
             let picture: Picture? = await withCheckedContinuation { continuation in
@@ -272,9 +276,12 @@ final class FilmSnapshotGround {
             }
             guard round == self.round else { return }
             running[index] = nil
-            if let picture { pictures[index] = picture }
-            #if DEBUG
             let now = CACurrentMediaTime()
+            if let picture {
+                pictures[index] = picture
+                spent += now - began
+            }
+            #if DEBUG
             log?(String(format: "FILM_GROUND shot=%ld taken=%d ms=%.0f since=%.1f kb=%ld zoom=%.4f beside=%.1f,%.1f film=%.1f mem=%ld", index,
                         picture == nil ? 0 : 1, (now - began) * 1_000, now - started, (picture?.data.count ?? 0) / 1_024, picture?.zoom ?? 0,
                         picture?.beside.dx ?? 0, picture?.beside.dy ?? 0, time, FilmMemory.megabytes() ?? 0))

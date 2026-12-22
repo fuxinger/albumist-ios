@@ -105,6 +105,12 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     public var openingPhotos: Int?
     public var fans: Int?
     public var bridged: Double?
+    /// The flights' pictures of the ground (`TripFlight.groundShots`), counts and seconds only: how many the film asked for, how
+    /// many of them were there as it set off, and how long the iPhone took for one on average. The film waits for them at most
+    /// `FilmTimeline.longestLoad`; how fast an iPhone takes them no Mac tells.
+    public var grounds: Int?
+    public var groundsReady: Int?
+    public var groundSeconds: Double?
 
     /// Frames of one part of the film (`FilmPart`).
     public struct Part: Codable, Hashable, Sendable {
@@ -148,7 +154,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         case loadingSeen, longestLoadingSeen, drawingSeen, longestDrawingSeen, loadFailures
         case landings, landingsOff, farthestLanding, landingsDrawing, largestPhotoStep
         case edition, mapLook, pairs, pairsShown, memoryPeak
-        case openingPhotos, fans, bridged
+        case openingPhotos, fans, bridged, grounds, groundsReady, groundSeconds
     }
 
     /// A frame shown at `now` (the screen's clock, seconds), in `part` of the film; `period`: the screen's time per
@@ -274,7 +280,8 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         if let edition {
             lines.append("map film edition \(edition.rawValue), map \(mapLook?.rawValue ?? "-"); two photos at \(Self.count(pairs)) of "
                          + "\(stops) stops, shown \(Self.count(pairsShown)); memory at most \(Self.count(memoryPeak)) MB; opening photos "
-                         + "\(Self.count(openingPhotos)), fans \(Self.count(fans)), map bridged \(Self.seconds(bridged)) s")
+                         + "\(Self.count(openingPhotos)), fans \(Self.count(fans)), map bridged \(Self.seconds(bridged)) s; ground pictures "
+                         + "\(Self.count(grounds)), there at the start \(Self.count(groundsReady)), \(Self.seconds(groundSeconds)) s each")
         }
         return lines
     }

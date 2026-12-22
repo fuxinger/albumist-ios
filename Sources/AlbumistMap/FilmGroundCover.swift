@@ -72,7 +72,7 @@ public struct FilmGroundCover: Sendable {
         } else {
             drawnFor = drawn ? drawnFor + view.step : 0
             // Once it goes it goes: half gone, the ground would show twice.
-            if drawnFor >= Self.settles || time - shot.flies > Self.longestStay || place(now, view, ready: ready) == nil { isLeaving = true }
+            if drawnFor >= Self.settles || time - shot.flies > Self.longestStay || !covers(view, at: time, ready: ready) { isLeaving = true }
         }
         let layers = stack(at: time, view, ready: ready, isFlying: isFlying)
         guard !layers.isEmpty else { return gone() }
@@ -86,7 +86,8 @@ public struct FilmGroundCover: Sendable {
         let isFirst = since.isEmpty, wasCovered = isCovered
         var layers: [Layer] = [], covered = false
         for index in shots.indices where shots[index].fadesFrom <= time && time < shots[index].until + Self.fade {
-            guard isDue(index, at: time, ready: ready, isFlying: isFlying), let place = place(index, view, ready: ready, beyond: .infinity) else { continue }
+            guard isDue(index, at: time, ready: ready, isFlying: isFlying), let place = place(index, view, ready: ready, beyond: .infinity),
+                  place.scale <= Self.largestScale else { continue }
             hold(index, view)
             let shot = shots[index], opacity = comes(index, at: time, isFirst: isFirst, planned: shot.fadesFrom, view)
             // One that the next lies around goes softly, small in the middle; one the next lies over is hidden by then.
@@ -114,6 +115,11 @@ public struct FilmGroundCover: Sendable {
         since = since.filter { shown.contains($0.key) }
         lifts = lifts.filter { shown.contains($0.key) }
         return layers
+    }
+
+    /// Whether one of the pictures that show at `time` covers the screen by itself.
+    private func covers(_ view: View, at time: Double, ready: Set<Int>) -> Bool {
+        shots.indices.contains { shots[$0].fadesFrom <= time && time < shots[$0].until + Self.fade && place($0, view, ready: ready) != nil }
     }
 
     /// Whether shot `index` still shows after its time: until the one over it has come in wholly, or the flight's last one goes.

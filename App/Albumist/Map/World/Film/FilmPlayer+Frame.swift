@@ -79,6 +79,11 @@ extension FilmPlayer {
             ground.hide()
         }
         measurement.bridge(at: playback.time, shows: covers)
+        if playback.time > 0, measurement.grounds == nil {
+            measurement.grounds = FilmSnapshotGround.shared.shots.count
+            measurement.groundsReady = FilmSnapshotGround.shared.pictures.count
+            measurement.groundSeconds = FilmSnapshotGround.shared.seconds
+        }
         #if DEBUG
         if let note = ground.change { log?(String(format: "FILM_BRIDGE t=%.2f shows=%@ drawn=%d", playback.time, note, map.isDrawn ? 1 : 0)) }
         #endif
@@ -94,20 +99,9 @@ extension FilmPlayer {
     /// the photo on the screen for the fan, and a fan never ends in the full-screen photo (review of update v2, 22.12.2026).
     func decideFan(_ photo: FilmPhoto?) {
         guard let photo, fanShows[photo.stop] == nil else { return }
-        let fans = canFan(photo.stop)
+        let fans = flight.fans(photo.stop, photos: pictures.fanPhotoCount(for: photo.stop))
         fanShows[photo.stop] = fans
         if fans { measurement.fans = (measurement.fans ?? 0) + 1 }
-    }
-
-    private func canFan(_ stop: Int) -> Bool {
-        guard flight.edition == .journey,
-              flight.wholeFirst != stop,
-              flight.visits.indices.contains(stop),
-              flight.visits[stop].pass == nil
-        else { return false }
-        let count = pictures.fanPhotoCount(for: stop)
-        if count >= 2 { return true }
-        return count == 1 && flight.stops.indices.contains(stop) && flight.stops[stop].hasDetailed3D
     }
 
     var coldPhotoAvailable: Bool {

@@ -191,11 +191,12 @@ struct FilmPlaybackTests {
         while playback.time <= 0 && now < 30 {
             let frame = playback.frame(at: now, drawn: map.drawn(at: now))
             map.show(frame.camera, at: now)
-            #expect(playback.loaded >= last && playback.loaded < 1 || playback.time > 0)
-            last = playback.loaded
+            #expect(playback.loaded() >= last && playback.loaded() < 1 || playback.time > 0)
+            #expect(playback.time > 0 || playback.loaded(grounds: 0.1) == min(playback.loaded(), 0.1))
+            last = playback.loaded()
             now += 1.0 / 60
         }
-        #expect(playback.loaded == 1)
+        #expect(playback.loaded() == 1 && playback.loaded(grounds: 0.4) == 1)
     }
 
     /// Beginning A played until the paper has gone (`playPaper`).

@@ -50,8 +50,11 @@ extension AppModel {
     /// What the trips' facts are loaded for (`StartTravel.load`).
     var startTravelKey: StartTravel.Key {
         StartTravel.Key(suggestions: snapshot?.generatedAt, online: settings.privacy.allowOnlineGeocoding, analysedOnce: analysedOnce,
-                        home: homeSettings)
+                        home: homes)
     }
+
+    /// The home now, set or found (`StartTravel.film`).
+    var homes: StartTravel.Homes { StartTravel.Homes(set: homeSettings, found: detectedHome) }
 
     /// The areas the start page shows: the app's, those the user turned on.
     var startAreas: [OrganizationArea] {

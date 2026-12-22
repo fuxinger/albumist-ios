@@ -57,8 +57,9 @@ public struct FilmPlayback: Sendable {
     /// The frame shown at `now` (the screen's clock, seconds). `drawn`: the map has drawn everything of the camera it
     /// was given last. `ready`: the film may start (beginning A: the paper's line has its place on the map,
     /// `FilmTimeline.longestReady`). `openAt`: the stop whose photos leave the map in sight now, if any. `grounds`: the
-    /// flights' pictures of the ground are taken; the film sets off with all of them, so none is taken while it plays (it
-    /// stuttered in its first second and a half while the last six came, recording 50961707574).
+    /// flights' pictures of the ground are taken; the film waits for them all under its title, so none is taken while it plays
+    /// (it stuttered in its first second and a half while the last six came, recording 50961707574), but no longer than
+    /// `FilmTimeline.longestLoad`: where an iPhone needs more, the later flights' come while it plays.
     public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true, openAt: Int? = nil, grounds: Bool = true) -> FilmFrame {
         let isLoaded = drawn && !preloader.isBusy && (grounds || !timeline.isUnderTitle)
         let time = timeline.advance(to: now, mapDrawn: openAt != nil || isLoaded, ready: ready)
@@ -136,6 +137,8 @@ public struct FilmPlayback: Sendable {
         timeline.isWaiting && timeline.isUnderTitle ? timeline.waited(at: now) : 0
     }
 
-    /// How far the hidden map is under the title card (0 ... 1), for the title card's line; 1 once the film goes on.
-    public var loaded: Double { time > 0 ? 1 : preloader.progress }
+    /// How far the film has loaded under the title card (0 ... 1), for the title card's line; 1 once the film goes on.
+    /// `grounds`: the share of the flights' pictures of the ground that is there; the line moves on with whichever is slower,
+    /// so it never stands still while the film still waits for the other.
+    public func loaded(grounds: Double = 1) -> Double { time > 0 ? 1 : min(preloader.progress, grounds) }
 }

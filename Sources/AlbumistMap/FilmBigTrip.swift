@@ -22,15 +22,26 @@ extension FilmPlanner {
         return route.legs.indices.contains(leg) ? route.legs[leg] : nil
     }
 
-    func follow(_ flight: inout FilmFlight, track: FilmRoute.Leg?, seconds: (FlightPath) -> Double,
+    /// Stop `index` where the camera lands at it: in 3D right where its best photo was taken, up to 6 km beside the place the
+    /// line runs to. Every flight there and away uses it: ending at the place itself, it jumped over in one frame, 320 m above
+    /// the ground (second check of 91e068d, M5: 32 of 49 such landings, up to 5 km).
+    func landed(_ index: Int) -> TripFlight.Stop {
+        var stop = stops[index]
+        if hasDetailed3D(index) { stop.coordinate = stop.focusCoordinate }
+        return stop
+    }
+
+    /// Lets the flight from stop `index` to the next one run along the trip's way there, through the places on it.
+    func follow(_ flight: inout FilmFlight, from index: Int, seconds: (FlightPath) -> Double,
                 pace: (FlightPath, Double) -> FlightPace) {
-        guard let track, !track.vias.isEmpty else { return }
+        guard let track = routeLeg(from: index), !track.vias.isEmpty else { return }
         let lift = combined ? (track.vias.count >= 2 ? Film.multiViaCruiseLift : Film.singleViaCruiseLift) : 1.0
         let cruise = flight.path.cruise.map { max($0, Film.cruiseHeight * lift * track.length * FilmLens.extentPerDistance) }
         flight.path = flight.path.over(way: track.length, cruise: cruise)
         flight.duration = seconds(flight.path)
         flight.pace = pace(flight.path, flight.duration)
         flight.arc = FilmRideArc(points: track.points, start: flight.start - 1, catching: 0.5)
+            .leading(from: landed(index).coordinate, to: landed(index + 1).coordinate)
     }
 
     /// The new film rises from its last stop no faster than it falls onto its first one (`Film.longZoom`): until 22.12.2026 a

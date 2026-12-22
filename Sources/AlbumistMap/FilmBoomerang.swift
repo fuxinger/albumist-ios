@@ -80,22 +80,23 @@ extension FilmStopFanLayout {
     /// grows out of the place, hovers large and becomes the place's round photo on the map, never half transparent over it
     /// (until 22.12.2026 it shrank beside the place and faded there, and the round photo sprang up after it).
     ///
-    /// Hovering it always stands above the place (below it only where the screen has no room above), shifted towards the
-    /// route's free side: during a pass the place only sinks on the screen, so this side never runs out of room and never
-    /// changes. The edge facing the place keeps `routeClearancePoints`.
+    /// Hovering it stands above the place (below it only where the screen has no room above), shifted towards the route's free
+    /// side. The edge facing the place keeps `routeClearancePoints`. `above`: as decided once, when it began to show
+    /// (`hoversAbove`): during a pass the place sinks on the screen, and decided anew in every frame the print jumped by 200
+    /// points from under it to above it on a small iPhone (second check of 91e068d); nil decides it for this frame.
     public static func boomerangPose(
         progress rawU: Double,
         into rawInto: Double = 0,
         origin: (x: Double, y: Double),
         freeNormal: (dx: Double, dy: Double),
+        above: Bool? = nil,
         screen: (width: Double, height: Double),
         clear: (top: Double, bottom: Double)
     ) -> FilmBoomerangPose {
         let u = min(max(rawU, 0), 1), into = min(max(rawInto, 0), 1)
         let w = max(screen.width, 1), h = max(screen.height, 1)
-        let hero = (w: w * 0.60, h: w * 0.60 / 1.44), side = FilmStopFanCard.roundSide, margin = 16.0
-        let above = origin.y - routeClearancePoints - hero.h >= clear.top
-        let away = above ? -1.0 : 1.0
+        let hero = hoveringSize(width: w), side = FilmStopFanCard.roundSide, margin = 16.0
+        let away = above ?? hoversAbove(origin.y, width: w, top: clear.top) ? -1.0 : 1.0
 
         let halfW: Double = hero.w / 2, halfH: Double = hero.h / 2, clearance: Double = routeClearancePoints
         let reach: Double = freeNormal.dx * (halfW + clearance), highest: Double = clear.top + halfH
@@ -117,6 +118,14 @@ extension FilmStopFanLayout {
             tetherX: min(max(origin.x, rect.x + 4), rect.maxX - 4), tetherY: min(max(origin.y, rect.y + 4), rect.maxY - 4),
             tetherOpacity: 0.65 * share)
     }
+
+    /// Whether the print of a place at `y` hovers above it: where the screen, free from `top` on, has room for it there.
+    public static func hoversAbove(_ y: Double, width: Double, top: Double) -> Bool {
+        y - routeClearancePoints - hoveringSize(width: width).h >= top
+    }
+
+    /// The print's size while it hovers, on a screen `width` wide.
+    private static func hoveringSize(width: Double) -> (w: Double, h: Double) { (width * 0.60, width * 0.60 / 1.44) }
 
     /// The share of its time in which the print swings out of its place.
     static let swingsOut = 0.22

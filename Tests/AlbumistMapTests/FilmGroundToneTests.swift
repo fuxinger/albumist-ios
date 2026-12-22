@@ -16,7 +16,7 @@ struct FilmGroundToneTests {
     }
 
     /// Shot `index` in small as Apple took it: the ground, its colours shifted by `by`.
-    static func small(_ index: Int, by: SIMD3<Double>) -> FilmGroundTone.Small {
+    static func small(_ index: Int, by: SIMD3<Double> = .zero, ground: (GeoCoordinate) -> SIMD3<Double> = ground) -> FilmGroundTone.Small {
         let shot = shots[index]
         let colors = (0..<24 * 52).map { at -> SIMD3<Double> in
             let x = (Double(at % 24) + 0.5) / 24 * shot.lens.width, y = (Double(at / 24) + 0.5) / 52 * shot.lens.height
@@ -80,6 +80,37 @@ struct FilmGroundToneTests {
         for color in 0..<3 { #expect(abs(shown(mean)[color] - Self.shifted(mean[color], tone)) < 1e-9, "\(color)") }
         #expect(shown(.zero) == .zero && shown(.one) == .one)
         #expect(tone < 0 ? wash.dodge == .zero : wash.burn == .one)
+    }
+
+    @Test("At a coast the land keeps its colour, however much lighter the sea is from one picture to the next")
+    func coast() throws {
+        let land = SIMD3(140.0, 128, 102) / 255, seas = [SIMD3(13.0, 38, 64) / 255, SIMD3(28.0, 62, 88) / 255]
+        let flights = FilmGroundTone.flights(Self.shots).filter { $0.count > 4 }
+        #expect(flights.count > 3)
+        for flight in flights {
+            let middle = flight.lowerBound + flight.count / 2, coast = Self.shots[middle].camera.center.longitude + 0.02
+            let small = Dictionary(uniqueKeysWithValues: flight.map { index in
+                (index, Self.small(index) { $0.longitude < coast ? seas[index < middle ? 0 : 1] : land })
+            })
+            for (index, tone) in zip(flight, FilmGroundTone.tones(Self.shots, flight: flight, small: small)) {
+                #expect(max(abs(tone.x), abs(tone.y), abs(tone.z)) < 0.03, "\(flight) \(index): \(tone)")
+            }
+        }
+    }
+
+    @Test("Woods in a desert do not turn black with its tone, nor the desert white; and a small tone is given in full")
+    func keepsTheEnds() {
+        let sand = SIMD3(200.0, 175, 140) / 255, wood = SIMD3(55.0, 62, 46) / 255
+        let small = FilmGroundTone.Small(width: 24, height: 52, colors: (0..<24 * 52).map { $0 % 4 == 0 ? wood : sand })
+        for tone in [-0.7, -0.35, 0.35, 0.7] {
+            let wash = FilmGroundTone.wash(SIMD3(repeating: tone), over: small)
+            for color in 0..<3 {
+                #expect(1 - (1 - wood[color]) / wash.burn[color] > 0.49 * wood[color], "\(tone) \(color)")
+                #expect(1 - sand[color] / (1 - wash.dodge[color]) > 0.49 * (1 - sand[color]), "\(tone) \(color)")
+            }
+        }
+        let little = FilmGroundTone.wash(SIMD3(repeating: -0.1), over: small), full = FilmGroundTone.wash(SIMD3(repeating: -0.1), mean: small.mean)
+        #expect(little.burn == full.burn && little.dodge == full.dodge)
     }
 
     @Test("A picture in small has the average colours of its tiles")

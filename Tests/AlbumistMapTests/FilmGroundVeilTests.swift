@@ -12,13 +12,14 @@ struct FilmGroundVeilTests {
 
     /// Fields, hedges and woods as from 25 km: patches of one colour each, dark lines between them, and grain.
     static func fields(_ x: Int, _ y: Int, base: Color = Color(104, 100, 74)) -> Color {
-        func noise(_ a: Int, _ b: Int) -> Double {
-            var hash = UInt64(truncatingIfNeeded: a &* 73_856_093 ^ b &* 19_349_663) &* 0x9E37_79B9_7F4A_7C15
-            hash ^= hash >> 29
-            return Double(hash % 1_000) / 500 - 1
-        }
         if x % 14 == 0 || y % 11 == 0 { return Color(52, 58, 48) + 3 * noise(x, y) }
         return base + 26 * noise(x / 14, y / 11) + 5 * noise(x, y)
+    }
+
+    static func noise(_ a: Int, _ b: Int) -> Double {
+        var hash = UInt64(truncatingIfNeeded: a &* 73_856_093 ^ b &* 19_349_663) &* 0x9E37_79B9_7F4A_7C15
+        hash ^= hash >> 29
+        return Double(hash % 1_000) / 500 - 1
     }
 
     /// The same under a veil of `share`: everything lighter, white stays white; and browner, as in another season.
@@ -74,12 +75,23 @@ struct FilmGroundVeilTests {
     func leavesAlone() throws {
         #expect(Self.layer(Self.picture { Self.fields($0, $1) }) == nil)
         #expect(Self.layer(Self.picture { Self.fields($0, $1, base: Color(120, 122, 126)) * 0.4 + 150 }) == nil)
-        let desert = try #require(Self.layer(Self.picture { x, y in Self.fields(x, y) * 0.3 + Color(150, 120, 90) }))
+        let bright = try #require(Self.layer(Self.picture { x, y in Self.fields(x, y) * 0.3 + Color(120, 116, 110) }))
         let fog = try #require(Self.layer(Self.picture { x, y in Self.veiled(Self.fields(x, y), share: 0.5) }))
-        for layer in [desert, fog] { #expect(layer.values.min() ?? 0 >= UInt8(255 * FilmGroundVeil.least)) }
+        for layer in [bright, fog] { #expect(layer.values.min() ?? 0 >= UInt8(255 * FilmGroundVeil.least)) }
         // Bright ground of one kind gets no patches.
-        let burns = stride(from: 0, to: desert.values.count, by: 4).map { desert.values[$0] }
+        let burns = stride(from: 0, to: bright.values.count, by: 4).map { bright.values[$0] }
         #expect(Int(burns.max() ?? 0) - Int(burns.min() ?? 0) < 14)
+    }
+
+    @Test("Dry ground is not veiled: sand, dry grass, stubble and red earth stay as light as they are, and what is dark in them never turns black",
+          arguments: [(Color(200, 165, 120), Color(70, 58, 48)), (Color(172, 152, 104), Color(48, 55, 40)), (Color(168, 150, 108), Color(30, 52, 66)),
+                      (Color(178, 108, 72), Color(120, 74, 52))])
+    func dry(ground: Color, patch: Color) {
+        let bytes = Self.picture { x, y in (Self.noise(x / 24, y / 24) < -0.5 ? patch : ground) + 6 * Self.noise(x, y) }
+        for metres in [6, 15.5, 60] {
+            let least = Self.layer(bytes, metres: metres)?.values.min() ?? 255
+            #expect(least > 247, "\(metres) m a point: \(least)")
+        }
     }
 
     @Test("Beside a pale coast the sea keeps its colour, and the land takes none of it on")

@@ -135,7 +135,9 @@ final class FilmSnapshotGround {
     private var time = 0.0
     private var asked: [Int: Int] = [:]
     private var unpacking: Set<Int> = []
-    private var looks: [Int: (veiled: FilmGroundLook, clear: FilmGroundLook)] = [:]
+    private var looks = FilmGroundLooks()
+    /// How often a picture could not be unpacked: after twice the map shows in its place.
+    private var failed: [Int: Int] = [:]
     private var running: [Int: MKMapSnapshotter] = [:]
     private var drawn = false
     private var scale = 1.0
@@ -152,8 +154,8 @@ final class FilmSnapshotGround {
         MemoryPressure.shared.register("filmSnapshot", owner: self) { $0.clear() }
     }
 
-    /// Every picture is taken, or did not come twice: the film may set off (`FilmPlayback.frame`).
-    var isComplete: Bool { running.isEmpty && !shots.indices.contains(where: isOpen) }
+    /// Every picture is taken, or did not come twice, and those the film shows first are unpacked: it may set off (`FilmPlayback.frame`).
+    var isComplete: Bool { running.isEmpty && unpacking.isEmpty && !shots.indices.contains(where: isOpen) }
     /// How many of them are there, 0 ... 1 (`FilmPlayback.loaded`).
     var share: Double { shots.isEmpty ? 1 : Double(pictures.count) / Double(shots.count) }
     /// How long one took on average, for the diagnostics; nil without any.
@@ -170,8 +172,8 @@ final class FilmSnapshotGround {
         ready = []
         asked = [:]
         unpacking = []
-        looks = [:]
         spent = 0
+        forget()
     }
 
     /// Begins to take `shots`; those of the same film taken before stay („Nochmal“).
@@ -182,11 +184,18 @@ final class FilmSnapshotGround {
         self.scale = scale
         self.drawn = drawn
         asked = asked.filter { pictures[$0.key] != nil || running[$0.key] != nil }
+        // What came too late for its flight the last time is there now.
+        forget()
         #if DEBUG
         started = CACurrentMediaTime()
         #endif
         next()
         unpack()
+    }
+
+    private func forget() {
+        looks = FilmGroundLooks()
+        failed = [:]
     }
 
     /// The film is at `time`: the pictures it needs soon are unpacked, those behind it packed away.
@@ -204,17 +213,24 @@ final class FilmSnapshotGround {
 
     private func unpack() {
         for index in FilmGroundCover.needed(shots, at: time) {
-            guard !ready.contains(index), !unpacking.contains(index), let data = pictures[index]?.data,
-                  let flight = FilmGroundTone.flights(shots).first(where: { $0.contains(index) }) else { continue }
+            guard let data = pictures[index]?.data, !ready.contains(index), !unpacking.contains(index), failed[index, default: 0] < 2,
+                  time > 0 || isWhole(index) else { continue }
             unpacking.insert(index)
-            let round = self.round, foot = FilmGroundPlace.foot / shots[index].lens.height, look = look(index, of: flight)
+            let round = self.round, foot = FilmGroundPlace.foot / shots[index].lens.height
+            let look = looks.look(index, of: shots, small: pictures.compactMapValues(\.small), veils: pictures.compactMapValues(\.veil))
+            #if DEBUG
+            log?("FILM_LOOK shot=\(index) veiled=\(look.veiled.note) clear=\(look.clear.note)")
+            #endif
             // One without a veil looks the same twice.
-            let looks = look.veiled == look.clear ? [look.veiled] : [look.veiled, look.clear]
+            let both = look.veiled == look.clear ? [look.veiled] : [look.veiled, look.clear]
             Task {
-                let taken = await FilmSoftPicture.unpacked(data, foot: foot, looks: looks)
+                let taken = await FilmSoftPicture.unpacked(data, foot: foot, looks: both)
                 guard round == self.round else { return }
                 unpacking.remove(index)
-                guard let taken else { return }
+                guard let taken else {
+                    failed[index, default: 0] += 1
+                    return
+                }
                 images[index] = taken.first
                 unveiled[index] = taken.count > 1 ? taken.last : nil
                 ready.insert(index)
@@ -222,17 +238,11 @@ final class FilmSnapshotGround {
         }
     }
 
-    /// How picture `index` looks: worked out for its whole flight once, when the first one of it is unpacked.
-    private func look(_ index: Int, of flight: Range<Int>) -> (veiled: FilmGroundLook, clear: FilmGroundLook) {
-        if let look = looks[index] { return look }
-        let all = FilmGroundLook.looks(shots, flight: flight, small: pictures.compactMapValues(\.small), veils: pictures.compactMapValues(\.veil))
-        for (shot, look) in zip(flight, all) {
-            looks[shot] = look
-            #if DEBUG
-            log?("FILM_LOOK shot=\(shot) veiled=\(look.veiled.note) clear=\(look.clear.note)")
-            #endif
-        }
-        return looks[index] ?? (.none, .none)
+    /// None of the flight of picture `index` is still to come. Before the film sets off they wait for each other, as they are made to
+    /// fit beside each other: in recording 51087547003 the first flight kept its veil, worked out when its first picture came.
+    private func isWhole(_ index: Int) -> Bool {
+        let flight = FilmGroundTone.flights(shots).first { $0.contains(index) }
+        return flight?.contains { running[$0] != nil || isOpen($0) } == false
     }
 
     /// The film still needs picture `index`, and it was asked for less than twice.

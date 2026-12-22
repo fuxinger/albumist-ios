@@ -1114,6 +1114,8 @@ final class AppModel {
     /// Album records and history of the copy wait for photo access (`SafetyBackupRestore.Albums.waiting`).
     /// The database marks them as open, so the copy keeps them, also for a later start.
     @ObservationIgnored private var libraryRestoreWaits = false
+    /// What a copy held about albums that were not there when it was restored (`bringBackAlbums`).
+    @ObservationIgnored var albumsAside: AlbumsAside?
     /// The copy is settled and no change runs: what the memory of the albums holds may come back (`bringBackAlbums`).
     var mayBringBackAlbums: Bool { restoreChecked && restoreFailed == nil && !libraryRestoreWaits && !execution.isRunning }
     /// An analysis asked for while what of the copy did not come back held every run: it starts once
@@ -1148,7 +1150,7 @@ final class AppModel {
         libraryRestoreWaits = outcome.albums == .waiting
         if outcome.albums == .otherLibrary {
             // Another library (new iPhone with new album identifiers): the old album records
-            // would read as "deleted by you". The copy is renewed without them.
+            // would read as "deleted by you". The copy is renewed without them; they are kept beside it (`AlbumsAside`).
             saveSafetyBackup(immediately: true)
         }
         // What the overview's card says (AppModelRestoreCardTests).
@@ -1293,12 +1295,8 @@ final class AppModel {
     /// Nil while that cannot be told yet: no photo access, or limited access that may hide
     /// the albums.
     private func belongsToThisLibrary(_ backup: SafetyBackup) async -> Bool? {
-        // The rule for full, limited and no access is `SafetyBackup.belongsToLibrary` (tested).
-        var visible: Set<CollectionID>?
-        if !backup.managedAlbums.isEmpty && access.canRead, let inventory = try? await library.currentInventory() {
-            visible = Set(inventory.albums.map(\.id))
-        }
-        return backup.belongsToLibrary(access: access, visibleAlbums: visible)
+        // The rule for full, limited and no access is `SafetyBackup.belongsToLibrary` (tested), asked of more than one list.
+        await backup.belongs(to: library, access: access)
     }
 
     /// A change to Photos was refused because the copy is not all back (`claimExecution`): the access

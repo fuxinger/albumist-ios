@@ -61,7 +61,13 @@ Was nicht rekonstruierbar ist (Ausnahmen, Regeln, Einstellungen außer `analysis
 JSON-Text, auf Apple-Geräten mit LZFSE komprimiert, damit die Kopie auch bei großen Mediatheken klein bleibt). Geschrieben
 wird zwei Sekunden nach einer Entscheidung, nach jeder Analyse und beim Wechsel in den
 Hintergrund. Beim Start einer leeren Datenbank kommen die Entscheidungen sofort zurück, Alben und
-Verlauf erst, wenn die Mediathek passt (mindestens die Hälfte der verwalteten Alben existiert).
+Verlauf erst, wenn die Mediathek passt (mindestens die Hälfte der verwalteten Alben existiert; bis dahin liegen sie
+daneben in `decisions-albums-<Zeit>.json`, `AlbumsAside`).
+
+Das Merkbuch der Alben (A173) überlebt das Löschen der App: `AlbumMemory` leitet aus Plänen und Album-Einträgen ab, was
+der Schlüsselbund halten muss (je Änderung und Album ein Eintrag, `AlbumMemoryEntry`), `AlbumMemoryKeeper` schreibt es
+nach jeder Änderung und vor jedem Schritt an Fotos und holt es in eine neue Datenbank zurück (`AlbumMemoryRecall`), immer
+über Kennungen, nie über Namen. Reihenfolge beim Start: Sicherung, dann Merkbuch, dann die Album-Prüfung.
 
 ## Nebenläufigkeit
 Swift 6 mit strikter Prüfung. `AnalysisPipeline`, `PlaceResolutionService` und `AlbumistStore`

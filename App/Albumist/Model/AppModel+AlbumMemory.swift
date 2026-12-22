@@ -12,12 +12,27 @@ extension AppModel {
     /// a database that has not met the memory yet asks.
     func bringBackAlbums(visible: CollectionInventory? = nil) async -> Bool {
         // The copy of the decisions comes first: what it brings is newer than the memory. While it waits, this waits too.
-        guard let albumMemory, mayBringBackAlbums, access == .full else { return false }
-        guard await albumMemory.mayRecall(visible: visible ?? CollectionInventory()),
-              await albumMemory.recall(access: access) else { return false }
+        guard mayBringBackAlbums, access == .full else { return false }
+        let fromCopy = await bringBackAlbumsAside(visible: visible)
+        var fromMemory = false
+        if let albumMemory, await albumMemory.mayRecall(visible: visible ?? CollectionInventory()) {
+            fromMemory = await albumMemory.recall(access: access)
+        }
+        guard fromCopy || fromMemory else { return false }
         if let records = try? await store?.managedAlbums() { managedAlbums = records }
         saveSafetyBackup()
         return true
+    }
+
+    /// The album records and history of a copy whose albums were not there when it was restored (PRIV-15): in, once they are.
+    private func bringBackAlbumsAside(visible: CollectionInventory?) async -> Bool {
+        guard UITestSupport.allowsSafetyBackup, let store, let url = try? Self.safetyBackupURL() else { return false }
+        if albumsAside == nil { albumsAside = AlbumsAside(copy: url) }
+        guard let albumsAside, await albumsAside.isKeeping else { return false }
+        var list = visible
+        if list == nil { list = try? await library.currentInventory() }
+        guard let list else { return false }
+        return await albumsAside.bringBack(into: store, visible: Set(list.albums.map(\.id)))
     }
 
     /// The access was granted or widened: what the memory holds comes back now, before the first analysis suggests albums.

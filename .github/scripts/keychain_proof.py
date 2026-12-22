@@ -4,8 +4,8 @@
 Albumist remembers its own albums in the keychain, so a user who deletes the app and installs it again finds the history and
 undo. All iOS versions so far keep an app's keychain items when the app is deleted, but Apple never promised it
 (developer.apple.com/forums/thread/36442). This proof shows it for the iOS we build for, with a small app of its own
-(.github/keychain-proof/KeychainProof.swift) that makes the app's own keychain calls (AlbumMemoryItems.swift). To run with every new iOS (.github/toolchain.json). A simulator is no iPhone: the real
-device stays a point on Fuchs' list for the build.
+(.github/keychain-proof/KeychainProof.swift) that makes the app's own keychain calls (AlbumMemoryItems.swift). To run with every
+new iOS (.github/toolchain.json changes). A real device stays a point on Fuchs' list for the build.
 
 Usage: keychain_proof.py make <folder>          writes the XcodeGen project, then: cd <folder> && xcodegen generate
        keychain_proof.py run <udid> <app>       fill, delete the app, install it again, read; exit code 1 when an item is missing

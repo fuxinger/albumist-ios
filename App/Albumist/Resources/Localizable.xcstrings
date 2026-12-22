@@ -3681,6 +3681,16 @@
         }
       }
     },
+    "Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom %@ übernommen. Die Alben von Albumist sind in dieser Mediathek gerade nicht zu sehen, darum beginnt der Verlauf hier neu. Tauchen sie wieder auf, kommt er zurück. Deine Alben in Fotos bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist restored your decisions and settings from the backup of %@. The albums from Albumist can’t be seen in this library right now, so the history starts fresh here. If they show up again, it comes back. Your albums in Photos stay as they are."
+          }
+        }
+      }
+    },
     "Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom %@ übernommen. Die Alben von Albumist und der Verlauf folgen, sobald Albumist alle Fotos sehen darf." : {
       "localizations" : {
         "en" : {
@@ -3697,16 +3707,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Albumist restored your decisions and settings from the backup of %@. Your photos are being analyzed again."
-          }
-        }
-      }
-    },
-    "Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom %@ übernommen. Die Sicherung stammt aus einer anderen Mediathek, darum beginnt der Verlauf hier neu. Deine Alben in Fotos bleiben, wie sie sind." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albumist restored your decisions and settings from the backup of %@. The backup comes from another library, so the history starts fresh here. Your albums in Photos stay as they are."
           }
         }
       }

@@ -53,19 +53,38 @@ actor ReinstallWorld {
     }
 
     func add(_ photos: [Int], to path: String) async throws -> AlbumistID {
+        try await run(try await extending(path, photos), on: photosApp)
+    }
+
+    private func extending(_ path: String, _ photos: [Int]) async throws -> ChangePlan {
         let album = try await find(path)
         suggestions += 1
         let item = ConfirmedProposal(proposal: AlbumProposal(id: AlbumistID("suggestion-\(suggestions)"), kind: .trip, title: "Suggestion",
                                                              folderPath: [], assetIDs: Set(photos.map(Self.photo))),
                                      decision: .extendExisting(album))
         let inventory = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access).inventory
-        return try await run(OrganizationPlanner(rootFolderTitle: "").makePlan(from: [item], inventory: inventory), on: photosApp)
+        return OrganizationPlanner(rootFolderTitle: "").makePlan(from: [item], inventory: inventory)
     }
 
     /// The app dies during the change, after `afterWrites` writes to Photos, at the next one (`HidingLibrary.Death`); with fewer
     /// writes than that, right after the last one, before the results are stored.
     func makeInterrupted(_ albums: [NewAlbum], afterWrites: Int, at death: HidingLibrary.Death = .before) async throws -> AlbumistID {
-        let plan = Self.confirmed(try await plan(albums))
+        try await cutOff(try await plan(albums), afterWrites: afterWrites, at: death)
+    }
+
+    /// The same while photos are added to an album that is there.
+    func addInterrupted(_ photos: [Int], to path: String, afterWrites: Int, at death: HidingLibrary.Death = .before) async throws -> AlbumistID {
+        try await cutOff(try await extending(path, photos), afterWrites: afterWrites, at: death)
+    }
+
+    /// The same during "Rückgängig" of `change`.
+    func undoInterrupted(_ change: AlbumistID, afterWrites: Int, at death: HidingLibrary.Death = .before) async throws {
+        guard let plan = try await undoPlan(change) else { throw Missing(what: "change") }
+        _ = try await cutOff(plan, afterWrites: afterWrites, at: death)
+    }
+
+    private func cutOff(_ plan: ChangePlan, afterWrites: Int, at death: HidingLibrary.Death) async throws -> AlbumistID {
+        let plan = Self.confirmed(plan)
         try await store.setValue([plan.id], forKey: AlbumistStore.pendingFinalizationKey)
         await photosApp.die(afterWrites: afterWrites, at: death)
         let executor = ChangeExecutor(library: photosApp, store: RememberingPlanStore(store: store, keeper: keeper))
@@ -275,7 +294,8 @@ actor HidingLibrary: PhotoLibraryWriting {
     enum Death: CaseIterable { case before, noted, applied }
 
     let inner: InMemoryPhotoLibrary
-    private var hidden = Set<CollectionID>()
+    private var hidden = Set<CollectionID>(), unlisted = Set<CollectionID>()
+    private var meanwhile: (@Sendable () async -> Void)?
     private var dies: (after: Int, at: Death)?
     private var isOver = false
     private var dead: [UnsafeContinuation<Void, Never>] = []
@@ -283,6 +303,10 @@ actor HidingLibrary: PhotoLibraryWriting {
     init(inner: InMemoryPhotoLibrary) { self.inner = inner }
 
     func hide(_ id: CollectionID, _ isHidden: Bool) { if isHidden { hidden.insert(id) } else { hidden.remove(id) } }
+    /// Only the album list lacks it; asked for on its own, it is there (W3).
+    func hideInTheList(_ id: CollectionID, _ isHidden: Bool) { if isHidden { unlisted.insert(id) } else { unlisted.remove(id) } }
+    /// Runs once, while the album list is read the next time.
+    func atTheNextList(_ work: @escaping @Sendable () async -> Void) { meanwhile = work }
 
     func die(afterWrites: Int, at death: Death) {
         dies = (afterWrites, death)
@@ -315,7 +339,11 @@ actor HidingLibrary: PhotoLibraryWriting {
     func canWrite() async -> Bool { await inner.canWrite() }
     func currentInventory() async throws -> CollectionInventory {
         var inventory = try await inner.currentInventory()
-        for id in hidden { inventory.remove(id) }
+        if let work = meanwhile {
+            meanwhile = nil
+            await work()
+        }
+        for id in hidden.union(unlisted) { inventory.remove(id) }
         return inventory
     }
     func collection(_ id: CollectionID) async throws -> CollectionSnapshot? { hidden.contains(id) ? nil : try await inner.collection(id) }

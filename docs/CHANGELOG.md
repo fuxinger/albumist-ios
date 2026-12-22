@@ -2,6 +2,14 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 22.12. Albumist gelöscht und neu installiert: Seine Alben, der Verlauf und „Rückgängig“ sind ohne Frage wieder da, sobald
+  Albumist alle Fotos sehen darf (A173, E30-108, Fuchs: „Es muss einfach 100% funktionieren ohne Fragen“). Dafür merkt es
+  sich im Schlüsselbund dieses iPhones die Kennungen seiner Alben und je hinzugefügtem Foto einen Prüfwert, keine Namen und
+  keine Orte. Ein gleichnamiges Album des Nutzers bleibt unberührt; ein Album, das Fotos gerade nicht zeigt, kommt später dazu.
+- 22.12. Erscheint ein Album erst in Fotos, nachdem seine Änderung schon zurückgenommen wurde, steht es im Verlauf und lässt
+  sich dort zurücknehmen; vorher blieb es namenlos liegen (N-02).
+- 22.12. Zeigt Fotos nach dem Wiederherstellen eines iPhones noch nicht alle Alben, gehen Verlauf und Albumists Alben nicht
+  mehr verloren: Albumist fragt genauer nach und holt sie sonst später zurück (PRIV-15).
 - 22.12. Ein Tag in einer Stadt direkt neben ihrem Flughafen (Salzburg, Billund) zählt auch dann als besucht, wenn es auf
   der Reise noch ein Foto am Abflughafen, beim Umsteigen oder aus dem Flugzeug gibt (Z388). Vorschläge und Zählung
   urteilen über Stunden am Flughafen jetzt mit derselben Rechnung: kein Stadtalbum ab dem dritten Mal (Z389), und auch im

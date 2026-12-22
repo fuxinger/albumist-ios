@@ -27,7 +27,7 @@ struct AlbumMemoryItems: Sendable {
         var digests: [String: String] = [:]
         for item in items {
             guard let account = item[kSecAttrAccount as String] as? String else { continue }
-            digests[account] = (item[kSecAttrGeneric as String] as? Data).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            digests[account] = (item[kSecAttrGeneric as String] as? Data).flatMap { String(bytes: $0, encoding: .utf8) } ?? ""
         }
         return digests
     }

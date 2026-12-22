@@ -8,12 +8,15 @@ public actor InMemoryAlbumMemory: AlbumMemoryStoring {
     public private(set) var log: [String] = []
     /// Answers nothing, like a keychain before the iPhone was unlocked once.
     public private(set) var isLocked = false
+    /// Lists what it holds, but gives nothing out.
+    public private(set) var isUnreadable = false
     /// Never answers.
     public private(set) var hangs = false
 
     public init() {}
 
     public func set(isLocked: Bool) { self.isLocked = isLocked }
+    public func set(isUnreadable: Bool) { self.isUnreadable = isUnreadable }
     public func set(hangs: Bool) { self.hangs = hangs }
     public func clearLog() { log = [] }
     /// Puts these bytes at `account` instead, damaged ones or those of a later version.
@@ -28,7 +31,7 @@ public actor InMemoryAlbumMemory: AlbumMemoryStoring {
 
     public func read(_ accounts: [String]) async -> [String: Data] {
         await hangIfAsked()
-        guard !isLocked else { return [:] }
+        guard !isLocked, !isUnreadable else { return [:] }
         return Dictionary(uniqueKeysWithValues: accounts.compactMap { account in items[account].map { (account, $0.data) } })
     }
 

@@ -49,6 +49,20 @@ struct AlbumMemoryKeeperTests {
         #expect(try await world.albums() == ["Paris": [4, 5]])
     }
 
+    /// It says what it holds but gives nothing out: like one that does not answer, nothing is concluded from it.
+    @Test func whatIsListedButNotGivenOutIsAskedForAgain() async throws {
+        let world = try await ReinstallWorld()
+        let change = try await world.make([Album("Rom", [1, 2, 3])])
+        try await world.deleteApp()
+        await world.memory.set(isUnreadable: true)
+        try await world.installAgain()
+        #expect(try await !world.store.memoryState().isSettled)
+        #expect(await world.memory.items.count == 1)
+        await world.memory.set(isUnreadable: false)
+        try await world.open()
+        #expect(try await world.history().map(\.change) == [change])
+    }
+
     // MARK: Stuck
 
     @Test(.timeLimit(.minutes(1))) func aStuckMemoryCostsOneWaitAndAnswersLater() async throws {

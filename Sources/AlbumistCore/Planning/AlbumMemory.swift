@@ -70,8 +70,10 @@ public struct AlbumMemory: Sendable {
             // A folder found by its name may be the user's: nothing to remember.
             if touched.isFolder && touched.origin == .found { continue }
             let record = records[touched.id]
+            // One that may still land has no record until the album check sees it.
+            let isRecorded = isStored && !touched.isFolder && !(touched.origin == .late && record == nil)
             var added = touched.added
-            if isStored && !touched.isFolder {
+            if isRecorded {
                 guard let record else {
                     let gone = (takenOut[touched.id] ?? []).filter { $0.at > plan.createdAt }.reduce(into: Set()) { $0.formUnion($1.photos) }
                     let isTakenBack = !gone.isEmpty && added.isSubset(of: gone)
@@ -86,7 +88,7 @@ public struct AlbumMemory: Sendable {
             part.entries.append(AlbumMemoryEntry(
                 change: plan.id, createdAt: plan.createdAt, confirmedAt: plan.confirmedAt, retries: plan.retries,
                 collection: touched.id, isFolder: touched.isFolder, origin: touched.origin,
-                isOwn: isStored && !touched.isFolder ? record?.createdByAlbumist ?? false : isMade || record?.createdByAlbumist ?? false,
+                isOwn: isRecorded ? record?.createdByAlbumist ?? false : isMade || record?.createdByAlbumist ?? false,
                 isClosed: isClosed, countsElsewhere: plan.albumsFromRetriedPlan?.contains(touched.id) ?? false, order: touched.order,
                 sources: touched.sources, added: PhotoMarks(added, in: touched.id),
                 wanted: wanted.isEmpty ? nil : PhotoMarks(wanted, in: touched.id)))

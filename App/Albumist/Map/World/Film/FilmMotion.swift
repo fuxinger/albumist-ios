@@ -18,7 +18,7 @@ final class FilmMotion {
     var captionOpacity = 0.0
     /// The film's time while a stop's photos lie over the map: they move with it in every frame (`FilmStopFanLayer`).
     var fanTime: Double?
-    /// The place's large name at a landing that takes its time (`FilmPlayer.showShowcase`).
+    /// The place's large name at a landing that takes its time (`FilmPlayer.showWords`).
     var largeName: FilmLargeName?
 }
 

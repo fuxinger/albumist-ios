@@ -7,12 +7,25 @@ import Testing
 @Suite("Trip film: the photo with depth, its subject before the place's name")
 struct FilmDepthCardTests {
     typealias Scene = FilmCutoutTests.Scene
-    static let screens: [(width: Double, height: Double, controls: Double)] = [(402, 874, 122), (375, 667, 82), (440, 956, 124), (320, 568, 80)]
+    /// The iPhone 18 Pro, the small and the large iPhone, and the small one with its display zoomed.
+    static let screens = [FilmDepthStage.Screen(width: 402, height: 874, controls: 122), .init(width: 375, height: 667, controls: 82),
+                          .init(width: 440, height: 956, controls: 124), .init(width: 320, height: 568, controls: 80)]
     /// „Siena“ and „Florenz“ in New York's semibold, about.
     static let siena = FilmDepthStage.Words(letters: 5, width: 2.35), florenz = FilmDepthStage.Words(letters: 7, width: 3.3)
 
-    static func stage(_ cut: FilmCutout, _ screen: (width: Double, height: Double, controls: Double), words: FilmDepthStage.Words? = siena) -> FilmDepthStage {
-        FilmDepthStage(cutout: cut, focus: (0.5, 0.45), screen: (screen.width, screen.height), controls: screen.controls, words: words)
+    static func stage(_ cut: FilmCutout, _ screen: FilmDepthStage.Screen, words: FilmDepthStage.Words? = siena) -> FilmDepthStage {
+        FilmDepthStage(cutout: cut, focus: (0.5, 0.45), on: screen, words: words)
+    }
+
+    /// How much of each of the name's five letters the subject hides, `alone` of its time by itself.
+    static func hidden(_ name: FilmDepthStage.Name, of stage: FilmDepthStage, _ cut: FilmCutout, alone: Double) -> [Double] {
+        let layer = layers(stage, cut, .init(grown: 1, alone: alone)).subject
+        return (0..<5).map { letter in
+            let from = name.frame.x + name.frame.width * Double(letter) / 5, to = from + name.frame.width / 5
+            func along(_ x: Double) -> Double { (x - stage.card.x - layer.x) / layer.width }
+            func down(_ y: Double) -> Double { (y - stage.card.y - layer.y) / layer.height }
+            return cut.covered(x: along(from)...along(to), y: down(name.frame.y)...down(name.frame.maxY))
+        }
     }
 
     static func layers(_ stage: FilmDepthStage, _ cut: FilmCutout, card: PhotoPair.Rect? = nil, _ moment: FilmDepthLayers.Moment) -> FilmDepthLayers {
@@ -26,22 +39,15 @@ struct FilmDepthCardTests {
         let peak = (cut.skyline(0.3) - stage.window.y) / stage.window.height * stage.card.height
         #expect(abs(peak + stage.pop) < 4, "the towers begin \(-peak) points over the card, not \(stage.pop)")
         let name = try #require(stage.name)
-        #expect(name.behind && name.shade == 0 || name.shade <= FilmDepthStage.darkest)
+        #expect(name.behind && name.shade <= FilmDepthStage.darkest)
         #expect(name.frame.y >= screen.controls && name.frame.width <= stage.card.width && abs(name.frame.midX - screen.width / 2) < 0.01)
         for alone in stride(from: 0.0, through: 1, by: 0.1) {
-            let layer = Self.layers(stage, cut, .init(grown: 1, alone: alone)).subject
-            let letters = (0..<5).map { letter in
-                let from = name.frame.x + name.frame.width * Double(letter) / 5, to = from + name.frame.width / 5
-                func along(_ x: Double) -> Double { (x - stage.card.x - layer.x) / layer.width }
-                func down(_ y: Double) -> Double { (y - stage.card.y - layer.y) / layer.height }
-                return cut.covered(x: along(from)...along(to), y: down(name.frame.y)...down(name.frame.maxY))
-            }
+            let letters = Self.hidden(name, of: stage, cut, alone: alone)
             #expect((letters.max() ?? 1) <= 0.75 && letters.reduce(0, +) / 5 <= 0.36, "at \(alone): \(letters)")
         }
         // Above the card where there is no photo to stand behind: free of the buttons and of the card.
-        let above = try #require(FilmDepthStage.nameAbove(Self.florenz, screen: (screen.width, screen.height), controls: screen.controls))
-        #expect(!above.behind && above.frame.y > screen.controls && above.frame.maxY < FilmDepthStage.room((screen.width, screen.height)).y)
-        #expect(above.frame.x >= FilmDepthStage.room((screen.width, screen.height)).x - 0.01)
+        let above = try #require(FilmDepthStage.nameAbove(Self.florenz, on: screen)), room = FilmDepthStage.room(width: screen.width, height: screen.height)
+        #expect(!above.behind && above.frame.y > screen.controls && above.frame.maxY < room.y && above.frame.x >= room.x - 0.01)
     }
 
     @Test("Where the subject would end in the air at the card's side it stays inside, and in fog and snow no name stands in the sky")
@@ -49,10 +55,15 @@ struct FilmDepthCardTests {
         let side = try #require(Scene(towers: [0.05]).cutout())
         let light = try #require(Scene(sky: [0.8, 0.84, 0.92], house: [0.2, 0.2, 0.2], towers: []).cutout())
         #expect(Self.stage(side, Self.screens[0]).pop == 0 && Self.stage(side, Self.screens[0]).window.y == 0)
-        #expect(Self.stage(light, Self.screens[0]).name == nil)
-        // A long name has no room behind anything.
-        #expect(Self.stage(try #require(Scene().cutout()), Self.screens[0], words: .init(letters: 19, width: 9)).name == nil)
-        #expect(FilmDepthStage.nameAbove(.init(letters: 40, width: 20), screen: (402, 874), controls: 122) == nil)
+        #expect(Self.stage(light, Self.screens[0]).name?.behind == false)
+        // A long name has no room behind anything: it stands above the card, and no tower comes before it.
+        let towers = try #require(Scene().cutout()), long = Self.stage(towers, Self.screens[0], words: .init(letters: 19, width: 9))
+        let above = try #require(long.name), none = [0.0, 0.5, 1].allSatisfy { alone in
+            Self.hidden(above, of: long, towers, alone: alone).allSatisfy { $0 < 0.03 }
+        }
+        #expect(!above.behind && above.frame.maxY < long.card.y && (long.pop == 0 || none))
+        #expect(FilmDepthStage.nameAbove(.init(letters: 40, width: 20), on: Self.screens[0]) == nil)
+        #expect(Self.stage(towers, Self.screens[0], words: .init(letters: 40, width: 20)).name == nil)
         // The darker sky lets the letters stand out three times as light.
         for value in stride(from: 0.05, through: 0.9, by: 0.05) {
             let left = value * pow(1 - FilmDepthStage.shade(value), 2.2)

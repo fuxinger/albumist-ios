@@ -217,7 +217,7 @@ public enum FilmStopFanLayout {
     private static func alone(_ aspect: Double, showcase: Bool, anchor: (x: Double, y: Double),
                               screen: (width: Double, height: Double)) -> PhotoPair.Rect {
         if showcase {
-            let room = FilmDepthStage.room(screen), size = fittedBox(aspect: aspect, maxW: room.width, maxH: room.height)
+            let room = FilmDepthStage.room(width: screen.width, height: screen.height), size = fittedBox(aspect: aspect, maxW: room.width, maxH: room.height)
             return PhotoPair.Rect(x: room.midX - size.w / 2, y: room.midY - size.h / 2, width: size.w, height: size.h)
         }
         let size = fittedBox(aspect: aspect, maxW: screen.width * 0.60, maxH: screen.height * 0.50)

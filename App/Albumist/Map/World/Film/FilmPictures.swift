@@ -33,7 +33,7 @@ final class FilmPictures {
     /// The photos of the landings that take their time (`showcases`, `TripFlight.Visit.show`), taken apart (`startCutout`).
     var cutouts: [Int: FilmCutoutPictures] = [:]
 
-    @ObservationIgnored var showcases: Set<Int> = []
+    @ObservationIgnored var showcases: [Int: FilmShowcaseWanted] = [:]
     @ObservationIgnored var cutoutLoads: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private(set) var hues: [Int: Double] = [:]
     @ObservationIgnored let pairs: [Int: PhotoPair]
@@ -362,7 +362,7 @@ final class FilmPictures {
         if isSharp { sharp += 1 }
         let pixels = pixels
         let isPaired = pairs[stop] != nil
-        let needsWhole = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) || showcases.contains(stop)
+        let needsWhole = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) || showcases[stop] != nil
         let cut = await FilmImagePipeline.shared.cut(
             image,
             screen: pixels,

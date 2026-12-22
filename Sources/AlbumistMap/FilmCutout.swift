@@ -11,8 +11,8 @@ public struct FilmCutout: Sendable {
     public let width: Int
     public let height: Int
     /// The subject alone, each colour times its opacity (premultiplied), and the sky behind it.
-    public private(set) var subject: [UInt8]
-    public private(set) var ground: [UInt8]
+    public let subject: [UInt8]
+    public let ground: [UInt8]
     public let quality: Quality
     /// Where the sky is, in a small picture of the photo.
     let sky: [Bool]
@@ -56,9 +56,6 @@ public struct FilmCutout: Sendable {
         }
         (subject, ground) = Self.layers(photo, cut: cut)
     }
-
-    /// Only where the subject is stays, once its layers are pictures.
-    public mutating func releaseLayers() { (subject, ground) = ([], []) }
 
     /// The longer side of the small picture `init` wants.
     public static var smallSide: Int { FilmSkyCut.longSide }

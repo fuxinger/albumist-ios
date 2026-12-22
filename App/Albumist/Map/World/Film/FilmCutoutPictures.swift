@@ -5,28 +5,28 @@ import AlbumistMap
 /// A photo taken apart for its depth at a landing that takes its time (`FilmCutout`), as pictures to show. Worked out on this
 /// iPhone from the photo's points alone and only kept in memory while its stop is near.
 struct FilmCutoutPictures: @unchecked Sendable {
-    /// Where the subject is, for `FilmDepthStage`; its two layers are the pictures here.
-    let cutout: FilmCutout
+    let stage: FilmDepthStage
+    let aspect: Double
     let ground: UIImage
     let subject: UIImage
     let shadow: UIImage
+    /// How long that took.
     let seconds: Double
-
-    var aspect: Double { Double(cutout.width) / Double(max(cutout.height, 1)) }
 
     /// The subject's shadow on the sky behind it.
     private nonisolated static let shade = 0.4
 
     /// nil where the photo does not carry the effect (`FilmCutout.Quality.carries`): it stays as it is.
-    nonisolated static func make(_ photo: UIImage) -> FilmCutoutPictures? {
+    nonisolated static func make(_ photo: UIImage, focus: CGPoint, for wanted: FilmShowcaseWanted) -> FilmCutoutPictures? {
         let clock = ContinuousClock(), start = clock.now
         guard let small = pixels(photo, longest: CGFloat(FilmCutout.smallSide)), let points = pixels(photo, longest: .infinity),
-              !Task.isCancelled, var cutout = FilmCutout(photo: points, small: small), let shadow = cutout.shadow(shade),
+              !Task.isCancelled, let cutout = FilmCutout(photo: points, small: small), let shadow = cutout.shadow(shade),
               let ground = picture(cutout.ground, width: cutout.width, height: cutout.height),
               let subject = picture(cutout.subject, width: cutout.width, height: cutout.height),
               let dark = picture(shadow.bytes, width: shadow.width, height: shadow.height) else { return nil }
-        cutout.releaseLayers()
-        return FilmCutoutPictures(cutout: cutout, ground: ground, subject: subject, shadow: dark, seconds: (clock.now - start) / .seconds(1))
+        let stage = FilmDepthStage(cutout: cutout, focus: (Double(focus.x), Double(focus.y)), on: wanted.screen, words: wanted.words)
+        return FilmCutoutPictures(stage: stage, aspect: Double(cutout.width) / Double(max(cutout.height, 1)), ground: ground, subject: subject,
+                                  shadow: dark, seconds: (clock.now - start) / .seconds(1))
     }
 
     /// The photo's points, at most `longest` along its longer side.
@@ -60,9 +60,10 @@ struct FilmCutoutPictures: @unchecked Sendable {
 extension FilmPictures {
     /// Takes the photo of a landing that takes its time apart, once it is there.
     func startCutout(_ stop: Int) {
-        guard showcases.contains(stop), cutouts[stop] == nil, cutoutLoads[stop] == nil, let photo = whole[stop] else { return }
+        guard let wanted = showcases[stop], cutouts[stop] == nil, cutoutLoads[stop] == nil, let photo = whole[stop] else { return }
+        let focus = fanAsset(0, for: stop).focus
         cutoutLoads[stop] = Task { [weak self] in
-            let made = await FilmImagePipeline.shared.cutout(photo)
+            let made = await FilmImagePipeline.shared.cutout(photo, focus: CGPoint(x: focus.x, y: focus.y), for: wanted)
             guard !Task.isCancelled, let self else { return }
             self.cutoutLoads[stop] = nil
             if let made, self.whole[stop] === photo { self.cutouts[stop] = made }

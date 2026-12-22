@@ -33,21 +33,21 @@ struct FilmShowcaseTests {
             #expect(GeoMath.distance(landed.center, lead) < 5 && GeoMath.distance(low.center, lead) < 5)
             #expect(abs(low.distance - 780) < 1 && abs(low.pitch - 65) < 0.01)
             #expect(abs(FilmCamera.turn(from: landed.heading, to: low.heading)) > 20, "it hardly goes round")
-            var before = Self.shown(flight, stop, visit.arrival - 0.5), rates: (zoom: Double, tilt: Double, turn: Double)?
+            var before = Self.shown(flight, stop, visit.arrival - 0.5), rates: SIMD3<Double>?
             for time in stride(from: visit.arrival - 0.5 + 1.0 / 60, through: visit.shrink + 0.5, by: 1.0 / 60) {
                 let now = Self.shown(flight, stop, time)
                 let zoom = log(now.distance / before.distance) * 60, tilt = (now.pitch - before.pitch) * 60
-                let turn = FilmCamera.turn(from: before.heading, to: now.heading) * 60
+                let turn = FilmCamera.turn(from: before.heading, to: now.heading) * 60, rate = SIMD3(zoom, tilt, turn)
                 #expect(now.pitch <= FilmLens.maximumPitch(at: now.distance) - 1, "\(now.pitch)° at \(now.distance) m")
                 if time > visit.arrival + 0.05, time < visit.shrink - 0.05 {
                     let fastest = time < visit.fanStart ? 16.0 : 33
                     #expect(abs(zoom) < 0.5 && abs(tilt) < 16 && abs(turn) < fastest, "\(zoom), \(tilt)°, \(turn)° a second at \(time - visit.arrival) s")
                 }
                 if let rates {
-                    #expect(abs(zoom - rates.zoom) < 0.08 && abs(tilt - rates.tilt) < 3 && abs(turn - rates.turn) < 3,
-                            "a jerk \(time - visit.arrival) s after the landing: \(rates) → \(zoom), \(tilt), \(turn)")
+                    let jerk = rate - rates
+                    #expect(abs(jerk.x) < 0.08 && abs(jerk.y) < 3 && abs(jerk.z) < 3, "a jerk \(time - visit.arrival) s after the landing: \(rates) → \(rate)")
                 }
-                rates = (zoom, tilt, turn)
+                rates = rate
                 before = now
             }
         }
@@ -94,7 +94,7 @@ struct FilmShowcaseTests {
 
     @Test("The photo by itself stands larger there, below the name, and grows out of its place without a jump")
     func fan() throws {
-        let flight = Self.film(close: [3]), visit = flight.visits[3], screen = (width: 402.0, height: 874.0), room = FilmDepthStage.room(screen)
+        let flight = Self.film(close: [3]), visit = flight.visits[3], screen = (width: 402.0, height: 874.0), room = FilmDepthStage.room(width: 402, height: 874)
         for stage in [nil, PhotoPair.Rect(x: 42, y: 205, width: 318, height: 385)] {
             var last: FilmStopFanCard?
             for time in stride(from: visit.open, through: visit.shrink, by: 1.0 / 60) {

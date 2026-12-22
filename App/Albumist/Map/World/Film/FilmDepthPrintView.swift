@@ -7,12 +7,10 @@ struct FilmLargeNameView: View {
     let name: FilmLargeName
     @Environment(\.colorSchemeContrast) private var contrast
 
-    private static let weight = UIFont.Weight.bold
-
     var body: some View {
-        let increased = contrast == .increased, font = FilmStyle.editorialUIFont(size: name.place.size, weight: Self.weight)
+        let increased = contrast == .increased, font = FilmStyle.editorialUIFont(size: name.place.size, weight: .bold)
         Text(verbatim: name.words)
-            .font(Font(font))
+            .font(FilmStyle.editorialFont(size: name.place.size, weight: .bold))
             .foregroundStyle(FilmStyle.warmWhite)
             .shadow(color: .black.opacity(increased ? 0.75 : 0.45), radius: 9)
             .shadow(color: .black.opacity(increased ? 0.65 : 0.35), radius: 2, y: 1)
@@ -26,7 +24,7 @@ struct FilmLargeNameView: View {
 
     /// How wide the film's font sets these words, and how high its capitals are, at one point of size.
     static func measured(_ words: String) -> FilmDepthStage.Words {
-        let font = FilmStyle.editorialUIFont(size: 100, weight: weight)
+        let font = FilmStyle.editorialUIFont(size: 100, weight: .bold)
         let width = (words as NSString).size(withAttributes: [.font: font]).width
         return FilmDepthStage.Words(letters: words.count, width: Double(width) / 100, capital: Double(font.capHeight) / 100)
     }

@@ -978,7 +978,7 @@ class HangLimitTests(unittest.TestCase):
     def types(folder):
         """The names of all types declared at the start of a line in the Swift files of a test target."""
         return {name for path in glob.glob(os.path.join(folder, "**", "*.swift"), recursive=True)
-                for name in re.findall(r"(?m)^(?:@\w+(?:\(.*\))? )*(?:public |private |fileprivate |final )*(?:struct|class|actor|enum) (\w+)",
+                for name in re.findall(r"(?m)^(?:@.* )?(?:public |private |fileprivate |final )*(?:struct|class|actor|enum) (\w+)",
                                        read(path))}
 
     @unittest.skipIf(yaml is None, "needs PyYAML")

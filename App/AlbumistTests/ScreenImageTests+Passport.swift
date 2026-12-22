@@ -16,6 +16,14 @@ extension ScreenImageTests {
         /// „Dein Reisepass ist da“ while it stamps itself and at its words; „Neues Land!“ at its words.
         case momentStamps, momentFirst, momentNew
 
+        /// The states drawn in a variant. All at the default and at the largest text. The other variants change only colours (more
+        /// contrast) or room (a wider iPhone), so there one state of each kind of view stands for its kind: drawing all of them six
+        /// times took 5.4 of the 15 minutes of the step "Screen images in German", which then ran out (UI run 51105347887).
+        static func drawn(in variant: ScreenVariant) -> [PassportState] {
+            if variant.increaseContrast { return [.overview, .country, .countries, .momentNew] }
+            return variant.width > 375 ? [.start, .overview, .map, .country] : allCases
+        }
+
         /// What only this state shows, as `Screen.expected`.
         var expected: [String] {
             switch self {
@@ -99,12 +107,13 @@ extension ScreenImageTests {
         return variant.largest ? pageHeight : 8_000
     }
 
-    @Test(arguments: ScreenVariant.forThisRun + [.pro])
+    /// In English also as wide as the iPhone 18 Pro; the German run has the widest iPhone.
+    @Test(arguments: ScreenVariant.forThisRun + (ScreenVariant.runLanguage == "en" ? [.pro] : []))
     func passportStates(_ variant: ScreenVariant) async throws {
-        let began = Date()
-        defer { print("SCREEN_FACT passport \(variant.name): \(Int(Date().timeIntervalSince(began))) s for \(PassportState.allCases.count) states") }
+        let began = Date(), states = PassportState.drawn(in: variant)
+        defer { print("SCREEN_FACT passport \(variant.name): \(Int(Date().timeIntervalSince(began))) s for \(states.count) states") }
         await PassportGeography.shared.load(from: nil, countries: Passport(count: PassportFixture.count()).countries.map(\.code) + ["QA"])
-        for state in PassportState.allCases {
+        for state in states {
             let start = Date()
             defer { print("SCREEN_FACT passport-\(state.rawValue) \(variant.name) \(String(format: "%.1f", Date().timeIntervalSince(start))) s") }
             let name = "passport-\(state.rawValue)", (view, model) = state.screen()
@@ -124,7 +133,24 @@ extension ScreenImageTests {
                 #expect(overlaps.isEmpty, "\(name) \(variant.name): \(overlaps.joined(separator: "; "))")
             }
             Self.check(name, variant, elements: elements, in: page, fonts: ScreenRendering.lineFonts(variant))
+            if [.overview, .country, .onlyHome].contains(state) { checkPager(name, variant, elements) }
             if state == .countries, variant.largest { checkCountryRows(elements, variant) }
+            // The print of the page does not grow with the text size: its words stand again as rows under the book.
+            if state == .country, variant.largest {
+                let first = variant.english ? "First visit: " : "Erster Besuch: "
+                #expect(elements.contains { $0.label.hasPrefix(first) }, "\(name) \(variant.name): no row '\(first)…' under the book")
+            }
+        }
+    }
+
+    /// „6 von 14“ or the dots between the arrows: VoiceOver swipes it up and down, so it is a control and needs a finger's height. Apple's audit
+    /// failed it at 18 points (UI run 51105347887); no check here looked at the size of a control that is no button.
+    private func checkPager(_ name: String, _ variant: ScreenVariant, _ elements: [ScreenChecks.Element]) {
+        let pagers = elements.filter { $0.identifier == "passport.pager" }
+        #expect(pagers.count == 1, "\(name) \(variant.name): \(pagers.count) controls named passport.pager read back")
+        for pager in pagers {
+            print("SCREEN_FACT \(name) \(variant.name) pager \(Int(pager.frame.width))x\(Int(pager.frame.height))")
+            #expect(min(pager.frame.width, pager.frame.height) >= 43.5, "\(name) \(variant.name): the page control is \(pager.frame.size)")
         }
     }
 

@@ -16,15 +16,18 @@ public struct FilmGroundSheet: Hashable, Sendable {
         self.opacity = opacity
     }
 
-    /// Where the picture shows the ground at `coordinate`, `above` metres higher than in its middle, and how much of the picture shows
-    /// there; nil behind the camera.
-    func point(_ coordinate: GeoCoordinate, above: Double) -> (x: Double, y: Double, strength: Double)? {
+    /// A place in the picture, and how much of the picture shows there.
+    struct Spot { var x: Double, y: Double, strength: Double }
+
+    /// Where the picture shows the ground at `coordinate`, `above` metres higher than in its middle; nil behind the camera.
+    func point(_ coordinate: GeoCoordinate, above: Double) -> Spot? {
         let taken = shot.lens
         guard let spot = taken.project(coordinate, height: shot.camera.aim + above, camera: shot.camera),
               place.g * spot.x + place.h * spot.y + 1 > 0.01 else { return nil }
         let at = place(x: spot.x, y: spot.y), across = abs(spot.x / (taken.width / 2) - 1)
         let along = abs(spot.y / ((taken.height - FilmGroundPlace.foot) / 2) - 1)
-        return (at.x, at.y, opacity * FilmGroundPlace.opacity(towardsEdge: across) * FilmGroundPlace.opacity(towardsEdge: along))
+        let strength = opacity * FilmGroundPlace.opacity(towardsEdge: across) * FilmGroundPlace.opacity(towardsEdge: along)
+        return Spot(x: at.x, y: at.y, strength: strength)
     }
 
     /// Where the pictures `sheets` (the lowest first) show the ground at `coordinate`: as they lie over one another, so it goes from one
@@ -47,10 +50,24 @@ public struct FilmGroundSheet: Hashable, Sendable {
 extension FilmGroundHold {
     /// Where the pictures show the road of leg `leg` at `place`, `along` its way: right on the ground they show there, however much
     /// higher or lower than their middle it lies (`FilmRelief`); as `point(_:apple:)` where the film does not know its height.
-    func point(_ place: GeoCoordinate, leg: Int, along: Double, relief: FilmRelief, apple: (x: Double, y: Double)?) -> (x: Double, y: Double)? {
+    public func point(_ place: GeoCoordinate, leg: Int, along: Double, relief: FilmRelief, apple: (x: Double, y: Double)?)
+        -> (x: Double, y: Double)? {
         guard share > 0, !sheets.isEmpty else { return point(place, apple: apple) }
         let there = FilmGroundSheet.point(place, on: sheets) { relief.above(leg: leg, along: along, shot: $0.index) ?? 0 }
         return into(apple, from: there)
+    }
+}
+
+/// Where the screen has a point `along` its way (0 to 1).
+public struct FilmRoadMarker: Sendable {
+    public var along: Double
+    public var x: Double
+    public var y: Double
+
+    public init(along: Double, x: Double, y: Double) {
+        self.along = along
+        self.x = x
+        self.y = y
     }
 }
 
@@ -67,7 +84,7 @@ public struct FilmRoadPlace: Sendable {
     private let near: Double
     /// Metres a point of the screen shows.
     private let scale: Double
-    private var markers: [(along: Double, x: Double, y: Double)] = []
+    private var markers: [FilmRoadMarker] = []
 
     /// `camera`: the film's own; `shown`: the one Apple's map is set to, which keeps its ground in the middle (`FilmAim`).
     public init(_ index: Int, of flight: TripFlight, relief: FilmRelief, hold: FilmGroundHold?, camera: FilmCamera, shown: FilmCamera) {
@@ -86,9 +103,11 @@ public struct FilmRoadPlace: Sendable {
 
     /// Apple's map has these points of the way at these places of the screen now, in the order of the way: between two of them the
     /// line lies where the ground rises and falls from the one to the other.
-    public mutating func follow(_ seen: [(along: Double, x: Double, y: Double)]) {
+    public mutating func follow(_ seen: [FilmRoadMarker]) {
         markers = seen.compactMap { marker in
-            model(leg.point(along: marker.along), along: marker.along).map { (marker.along, marker.x - $0.x, marker.y - $0.y) }
+            model(leg.point(along: marker.along), along: marker.along).map {
+                FilmRoadMarker(along: marker.along, x: marker.x - $0.x, y: marker.y - $0.y)
+            }
         }
     }
 

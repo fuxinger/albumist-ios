@@ -5,14 +5,6 @@ import simd
 import UIKit
 import AlbumistMap
 
-/// 16-byte-aligned vertex (`4 × SIMD4<Float>` = 64 bytes) shared identically with MSL `VertexIn`.
-struct FilmLightVertex: Sendable {
-    var posAndLocal: SIMD4<Float>
-    var primaryColor: SIMD4<Float>
-    var secondaryColor: SIMD4<Float>
-    var params: SIMD4<Float>
-}
-
 /// 16-byte-aligned uniform block (`10 × SIMD4<Float>` = 160 bytes) shared identically with MSL `Uniforms`.
 struct FilmLightUniforms: Sendable {
     var viewportAndCounts = SIMD4<Float>(1, 1, 0, 0)
@@ -36,6 +28,8 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
     let device: any MTLDevice
     let commandQueue: any MTLCommandQueue
     let pipelineState: any MTLRenderPipelineState
+    /// For the glow along a road (`FilmLightMeshBuilder.appendWinding`): where its pieces overlap, the brightest shows.
+    let windingState: any MTLRenderPipelineState
 
     private init?() {
         guard let device = MTLCreateSystemDefaultDevice(),
@@ -59,9 +53,13 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
             attachment.alphaBlendOperation = .add
         }
         guard let state = try? device.makeRenderPipelineState(descriptor: descriptor) else { return nil }
+        descriptor.colorAttachments[0]?.rgbBlendOperation = .max
+        descriptor.colorAttachments[0]?.alphaBlendOperation = .max
+        guard let winding = try? device.makeRenderPipelineState(descriptor: descriptor) else { return nil }
         self.device = device
         commandQueue = queue
         pipelineState = state
+        windingState = winding
     }
 
     static func attributionKeepFactor(at point: CGPoint, holes: [CGRect], margin: CGFloat = 4, fade: CGFloat = 10) -> Double {
@@ -88,6 +86,7 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
         float4 primaryColor;
         float4 secondaryColor;
         float4 params;
+        float4 piece;
     };
 
     struct Uniforms {
@@ -110,6 +109,7 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
         float4 primaryColor;
         float4 secondaryColor;
         float4 params;
+        float4 piece;
     };
 
     inline float holeMask(float2 p, float4 hole, bool active) {
@@ -148,6 +148,7 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
         out.primaryColor = in.primaryColor;
         out.secondaryColor = in.secondaryColor;
         out.params = in.params;
+        out.piece = in.piece;
         return out;
     }
 
@@ -157,12 +158,18 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
         float3 rgb = float3(0.0);
         float a = 0.0;
 
-        if (kind == 0 || kind == 1 || kind == 6) {
+        if (kind == 0 || kind == 1 || kind == 6 || kind == 7) {
             float d = (kind == 0) ? abs(in.local.x) : length(in.local);
+            float behind = in.local.y;
+            if (kind == 7) {
+                float along = clamp(in.local.x, 0.0, in.piece.x);
+                d = length(in.local - float2(along, 0.0));
+                behind = mix(in.piece.y, in.piece.z, along / max(in.piece.x, 1e-3));
+            }
             float wake = (kind == 6 && u.edrAndComet.y > 0.5)
                 ? u.edrAndComet.z
-                : ((kind == 0 && in.local.y >= 0.0 && u.edrAndComet.y > 0.5)
-                    ? (u.edrAndComet.z * exp(-in.local.y / u.edrAndComet.y))
+                : (((kind == 0 || kind == 7) && behind >= 0.0 && u.edrAndComet.y > 0.5)
+                    ? (u.edrAndComet.z * exp(-behind / u.edrAndComet.y))
                     : 0.0);
             float coreHalf = in.params.y * (1.0 + 0.45 * wake);
             float glowRadius = max(in.params.z, 0.5);
@@ -216,7 +223,7 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
         mask *= holeMask(in.viewPos, u.hole2, hCount > 2.5);
         mask *= holeMask(in.viewPos, u.hole3, hCount > 3.5);
 
-        if (kind <= 2 || kind == 6) {
+        if (kind <= 2 || kind >= 6) {
             float pCount = u.viewportAndCounts.w;
             mask *= photoMask(in.viewPos, u.photo0, pCount > 0.5);
             mask *= photoMask(in.viewPos, u.photo1, pCount > 1.5);
@@ -281,14 +288,7 @@ enum FilmLightMeshBuilder {
         cometTailActive: Bool = false,
         into out: inout [FilmLightVertex]
     ) {
-        var pts: [SIMD2<Float>] = []
-        pts.reserveCapacity(rawPoints.count)
-        for (idx, p) in rawPoints.enumerated() {
-            let v = SIMD2<Float>(Float(p.x), Float(p.y))
-            let minGap: Float = (idx == rawPoints.count - 1) ? 0.35 : 2.6
-            if let last = pts.last, simd_distance(last, v) < minGap { continue }
-            pts.append(v)
-        }
+        let pts = thinned(rawPoints)
         guard pts.count >= 2 else { return }
         let radius = max(glowRadius, coreHalfWidth + 1)
 

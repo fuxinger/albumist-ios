@@ -23,8 +23,8 @@ extension TripFlight {
     /// Puts the later windows' views into the first one, before its last: every flight's landing first, as the app reads there
     /// how high Apple aims (`FilmAim`; recording 50961707574 came to 16 of 33 views, never to Siena's, and the picture of its
     /// ground lay 13 points beside the map's: „Doppelbild“), then the lowest view of each of `dives` (`Drift.diveViews`), the whole
-    /// trip at the end, flight by flight, the other views of the dives, and last those that tell how high the roads lie (`survey`).
-    /// Short of time, the hidden map leaves out the last ones (`FilmPreloader`).
+    /// trip at the end, those that tell how high the roads lie (`survey`), flight by flight, and the other views of the dives. Short of
+    /// time, the hidden map leaves out the last ones (`FilmPreloader`).
     static func loadAhead(_ windows: inout [FilmPreload], dives: [[FilmCamera]] = [], survey: [FilmCamera] = []) {
         guard windows.count > 1, let reveal = windows[0].views.last else { return }
         var seen = windows[0].views, ahead: [FilmCamera] = []
@@ -40,11 +40,11 @@ extension TripFlight {
         }
         for view in dives.compactMap(\.first) where !seen.contains(where: { isNearInDive($0, view) }) { add(view) }
         if let whole = windows[windows.count - 1].views.first, !seen.contains(where: { isNear($0, whole) }) { add(whole) }
+        survey.forEach(add)
         for window in [windows[windows.count - 1]] + windows.dropFirst().dropLast() {
             for view in window.views where view.distance <= aheadFarthest && !seen.contains(where: { isNear($0, view) }) { add(view) }
         }
         for view in dives.joined() where !seen.contains(where: { isNearInDive($0, view) }) { add(view) }
-        survey.forEach(add)
         windows[0].views = windows[0].views.dropLast() + ahead + [reveal]
         windows[0].ahead = ahead.count
     }

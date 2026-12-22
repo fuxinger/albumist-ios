@@ -108,7 +108,7 @@ public struct FilmRoute: Hashable, Sendable {
     public init(_ stops: [GeoCoordinate], vias: [[GeoCoordinate]] = [], roads: [[GeoCoordinate]] = []) {
         legs = zip(stops, stops.dropFirst()).enumerated().map { index, ends in
             let through = vias.indices.contains(index) ? vias[index] : []
-            let road = roads.indices.contains(index) ? FilmRoad(roads[index], from: ends.0, to: ends.1) : nil
+            let road = roads.indices.contains(index) ? FilmRoad(roads[index], from: ends.0, to: ends.1, past: through) : nil
             return road.map { Self.leg(from: ends.0, to: ends.1, through: through, on: $0) } ?? Self.leg(from: ends.0, to: ends.1, through: through)
         }
     }

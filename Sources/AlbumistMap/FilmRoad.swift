@@ -29,9 +29,9 @@ public struct FilmRoad: Hashable, Sendable {
     /// It may be this much longer than the straight way. Round a bay or over a pass it is; more is another place, or a mistake.
     static let longestDetour = 2.6, longerAnyway = 1_000.0
 
-    /// The road along `way`, points in the order they are driven; nil where it is no plausible way from `from` to `to`: the film
-    /// then keeps the straight line.
-    public init?(_ way: [GeoCoordinate], from: GeoCoordinate, to: GeoCoordinate) {
+    /// The road along `way`, points in the order they are driven; nil where it is no plausible way from `from` to `to`, past the places
+    /// `vias`: the film then keeps the straight line.
+    public init?(_ way: [GeoCoordinate], from: GeoCoordinate, to: GeoCoordinate, past vias: [GeoCoordinate] = []) {
         var road: [GeoCoordinate] = []
         for point in way {
             guard point.latitude.isFinite, point.longitude.isFinite, abs(point.latitude) <= 90, abs(point.longitude) <= 180 else { return nil }
@@ -47,7 +47,8 @@ public struct FilmRoad: Hashable, Sendable {
         var reached = [0.0]
         for (a, b) in zip(corners, corners.dropFirst()) { reached.append(reached[reached.count - 1] + GeoMath.distance(a, b)) }
         length = reached[reached.count - 1]
-        guard length <= Self.longestDetour * straight + Self.longerAnyway else { return nil }
+        let past = zip([from] + vias, vias + [to]).reduce(0) { $0 + GeoMath.distance($1.0, $1.1) }
+        guard length <= Self.longestDetour * past + Self.longerAnyway else { return nil }
         let steps = min(max(Int((length / Self.spacing).rounded(.up)), 2), Self.mostPoints - 1)
         step = length / Double(steps)
         origin = from
@@ -71,7 +72,7 @@ public struct FilmRoad: Hashable, Sendable {
     }
 
     /// The point `along` (0 ... 1) of the way; `soft`: the middle of the road up to so many metres before and after it, the nearer
-    /// ones counting more. At its ends the road stays at its places, however soft.
+    /// ones counting more. Towards its ends less and less far, so the road stays at its places, however soft.
     public func point(_ along: Double, soft: Double = 0) -> GeoCoordinate {
         let place = line(along, soft: soft)
         return GeoCoordinate(latitude: place.latitude, longitude: MapHome.normalizedLongitude(place.longitude))

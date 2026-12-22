@@ -18,6 +18,7 @@ public struct FilmRelief: Sendable {
     private let middles: [Int]
 
     private struct View: Sendable {
+        var camera: FilmCamera
         /// Metres above the ground the view looks at, by point.
         var above: [Int: Double]
         /// How much they count: a view from farther away tells heights less exactly.
@@ -51,6 +52,7 @@ public struct FilmRelief: Sendable {
         self.points = whole > 0 ? points + shots.map(\.camera.center) : []
         self.shares = shares
         self.first = first
+        survey = flight.route.legs.compactMap { $0.surveyView(lens: flight.lens) }
         heights = Array(repeating: nil, count: self.points.count)
     }
 
@@ -63,13 +65,27 @@ public struct FilmRelief: Sendable {
         return half.map { $0 / length } + half.dropLast().reversed().map { 1 - $0 / length }
     }
 
-    /// The hidden map stood still in a view: `above`, how many metres above the ground it looks at each of `points` lies that shows
-    /// there. `metres`: how many of them a point of the screen makes in the view's middle.
-    public mutating func read(_ above: [Int: Double], metres: Double) {
+    /// The views that show a whole road each (`FilmRoute.Leg.surveyView`), for the hidden map's list.
+    let survey: [FilmCamera]
+
+    /// Whether standing still in this view tells something new: a whole road, or the ground around a stop from low down.
+    public func wants(_ camera: FilmCamera) -> Bool {
+        guard !points.isEmpty, camera.pitch >= Self.tiltedEnough, !views.contains(where: { TripFlight.isNear($0.camera, camera) }) else { return false }
+        return camera.distance <= TripFlight.aheadFarthest || survey.contains { TripFlight.isNear($0, camera) }
+    }
+
+    /// The hidden map stood still in the view of `camera`: `shown`, how far from the top of the screen it had the marker of each of
+    /// `points` that showed.
+    public mutating func read(_ shown: [Int: Double], camera: FilmCamera, lens: FilmLens) {
+        let lens = lens.apple, metres = FilmRoute.Leg.scale(camera, lens: lens)
+        let above = shown.reduce(into: [Int: Double]()) { $0[$1.key] = lens.height(of: points[$1.key], shownAt: $1.value, camera: camera) }
         guard above.count >= 2, metres > 0 else { return }
-        views.append(View(above: above, weight: 1 / (metres * metres)))
+        views.append(View(camera: camera, above: above, weight: 1 / (metres * metres)))
         solve()
     }
+
+    /// Looking straighter down than this the markers hardly move with the height of their ground (degrees).
+    private static let tiltedEnough = 15.0
 
     /// How many metres higher than the ground in the middle of picture `shot` the road of leg `leg` lies `along` its way; nil where no
     /// view told it.
@@ -146,7 +162,8 @@ public struct FilmRelief: Sendable {
 
     /// Each point's height as the views of its group saw it; seen in two groups, that of the nearer view.
     private mutating func meanHeights() {
-        var sums: [(height: Double, weight: Double, group: Int, best: Double)] = Array(repeating: (0, 0, -1, 0), count: points.count)
+        struct Sum { var height = 0.0, weight = 0.0, group = -1 }
+        var sums = Array(repeating: Sum(), count: points.count)
         for view in views.sorted(by: { $0.weight > $1.weight }) {
             for (point, above) in view.above {
                 if sums[point].group < 0 { sums[point].group = view.group }

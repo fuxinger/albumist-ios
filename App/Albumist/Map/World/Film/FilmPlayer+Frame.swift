@@ -65,6 +65,32 @@ extension FilmPlayer {
         guard flight.edition == .journey, !flight.calm else { return }
         pictures.hasOpened = true
         measurement.openingPhotos = max(pictures.coldTrio.count, 1)
+        map.relief?.remove(from: map.view)
+        #if DEBUG
+        if let relief = map.relief {
+            log?(String(format: "FILM_RELIEF points=%ld known=%.2f views=%ld unsteady=%ld seconds=%.2f", relief.relief.points.count,
+                        relief.relief.known, relief.note.views, relief.note.unsteady, relief.note.seconds))
+        }
+        #endif
+    }
+
+    /// Under the cover, while the map shows a view the hidden map visits: whether it has to stay there to be read. Where it draws the
+    /// stop it looks at, so that lands in the middle (`FilmAim`), then how high the ground lies along the roads (`FilmRelief`).
+    func readsMap(at now: Double) -> Bool {
+        if let stop = playback.stopToAim, let below = map.below(ofStop: stop) {
+            #if DEBUG
+            let lifts = playback.aim.lifts
+            #endif
+            if playback.measureAim(stop: stop, below: below, height: Double(map.view.bounds.height), at: now) {
+                #if DEBUG
+                if let log, playback.aim.lifts != lifts { noteAim(lifts, log: log) }
+                #endif
+                return true
+            }
+        }
+        guard !isWarm, playback.isVisiting, map.readsRelief(at: now) else { return false }
+        playback.keepView()
+        return true
     }
 
     /// In a flight the pictures of the ground lie over Apple's map (`FilmGroundCover`); at the stops the map shows itself. Before
@@ -77,7 +103,10 @@ extension FilmPlayer {
         map.hold = nil
         if isWarm, frame.mapShows, !playback.isVisiting, map.lieFlightGround() {
             covers = ground.show(at: playback.time, camera: frame.camera, lens: map.lens, drawn: map.isDrawn)
-            if ground.share > 0 { map.hold = FilmGroundHold(camera: frame.camera, lens: map.lens, share: ground.share) }
+            if ground.share > 0 {
+                let sheets = map.relief == nil ? [] : ground.sheets
+                map.hold = FilmGroundHold(camera: frame.camera, lens: map.lens, share: ground.share, sheets: sheets)
+            }
             if covers, measurement.lensOff == nil { measurement.lensOff = map.lensOff() }
         } else {
             ground.hide()

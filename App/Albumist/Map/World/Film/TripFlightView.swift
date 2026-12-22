@@ -145,11 +145,12 @@ struct TripFlightView: View {
         let enrichedStops = await FilmLookAroundProbe.enrich(
             stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
         )
+        let roads = await FilmRoads.between(journey && !calm ? enrichedStops : [], vias: plan?.vias ?? [])
         guard !Task.isCancelled, player == nil else { return }
         let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops] in
             let lens = FilmLens(width: size.width, height: size.height, below: below)
             let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
-                                             postcardLengths: postcardLengths, accessibilityText: accessibilityText)
+                                             postcardLengths: postcardLengths, accessibilityText: accessibilityText, roads: roads)
             let fans = Set(fanCounts.indices.filter { flight.fans($0, photos: fanCounts[$0]) })
             return (flight, journey ? flight.lightSupports() : [], flight.groundShots(fans: fans))
         }.value
@@ -185,6 +186,8 @@ struct TripFlightView: View {
         made.onFrame = onFrame
         #endif
         made.map.tonesLine = tonesLine
+        made.map.relief = FilmReliefMarkers(flight, shots: shots)
+        made.map.relief?.put(on: made.map.view)
         made.lineup.liveTitlesTop = titles
         if let anchors = plan?.solarAnchors, !anchors.isEmpty {
             made.map.solarTimeline = FilmSolarTimeline(anchors: anchors)

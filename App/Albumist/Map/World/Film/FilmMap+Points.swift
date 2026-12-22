@@ -57,7 +57,7 @@ extension FilmMap {
 
     func point(ofStop index: Int) -> CGPoint? {
         guard stops.indices.contains(index) else { return nil }
-        return held(flight.stops[index].coordinate, apple: applePoint(stops[index]))
+        return held(stop: index, at: flight.stops[index].coordinate, apple: applePoint(stops[index]))
     }
 
     /// How far below the point Apple's camera looks at the map draws the point the film's camera looks at, in points

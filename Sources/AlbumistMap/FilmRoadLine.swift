@@ -10,6 +10,11 @@ extension FilmRoute.Leg {
     static let drawnPoints = 5.0
     /// Farther than this from where the camera looks, in its distances, nothing of the line shows.
     static let farthestReach = 1.6
+    /// A road this far beside the picture (points, and metres its ground may rise or fall) cannot show; a point of the screen at the
+    /// foot of a tilted picture has only this share of the metres it has in the middle.
+    private static let aside = 30.0
+    private static let hills = 250.0
+    private static let nearestGround = 0.45
 
     /// Metres of ground a point of the screen shows where `camera` looks.
     public static func scale(_ camera: FilmCamera, lens: FilmLens) -> Double {
@@ -28,13 +33,18 @@ extension FilmRoute.Leg {
         let scale = Self.scale(camera, lens: lens)
         // Halved again and again: a point once drawn stays one as the camera comes closer.
         let count = exp2((log2(max(road.length / (Self.drawnPoints * scale), 1))).rounded(.up)), step = road.length / count
-        let reach = Self.reach(camera), last = (to * count).rounded(.up)
+        let reach = Self.reach(camera), last = (to * count).rounded(.up), aside = Self.aside + Self.hills * sin(camera.pitch * .pi / 180) / scale
         var shares = [from], at = (from * count).rounded(.down) + 1
         while at < last {
-            let share = at / count, away = GeoMath.distance(road.point(share), camera.center) - reach
+            let share = at / count, place = road.point(share), away = GeoMath.distance(place, camera.center) - reach
             shares.append(share)
-            // Nowhere does a road come nearer faster than it runs.
-            at += max((away / step).rounded(.down), 1)
+            // Nowhere does a road come nearer faster than it runs, on the ground or on the screen.
+            var metres = away
+            if away <= 0, let shown = lens.project(place, height: camera.aim, camera: camera) {
+                let off = max(-shown.x, shown.x - lens.width, -shown.y, shown.y - lens.height)
+                metres = (off - aside) * scale * Self.nearestGround
+            }
+            at += max((metres / step).rounded(.down), 1)
         }
         shares.append(to)
         return shares

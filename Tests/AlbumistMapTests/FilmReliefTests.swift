@@ -27,16 +27,16 @@ struct FilmReliefTests {
     static func surveyed(_ flight: TripFlight, shots: [FilmGroundShot], views: [FilmCamera]? = nil) -> FilmRelief {
         var relief = FilmRelief(flight, shots: shots)
         let lens = flight.lens.apple
-        for camera in views ?? flight.preloads[0].views where camera.pitch > 10 {
+        for camera in views ?? flight.preloads[0].views where relief.wants(camera) {
             let aims = Self.aims(camera)
-            var above: [Int: Double] = [:]
+            var shown: [Int: Double] = [:]
             for (index, point) in relief.points.enumerated() {
                 guard let at = lens.project(point, height: camera.aim + Self.ground(point) - aims, camera: camera),
                       (0...lens.width).contains(at.x), (0...lens.height).contains(at.y) else { continue }
                 // Markers stand on whole pixels.
-                above[index] = lens.height(of: point, shownAt: (at.y * 3).rounded() / 3, camera: camera)
+                shown[index] = (at.y * 3).rounded() / 3
             }
-            relief.read(above, metres: FilmRoute.Leg.scale(camera, lens: lens))
+            relief.read(shown, camera: camera, lens: lens)
         }
         return relief
     }
@@ -64,12 +64,86 @@ struct FilmReliefTests {
         return (flat.sorted(), read.sorted())
     }
 
-    @Test("Within two points of the road nearly always, where flat ground would put it 5 to 20 beside it")
-    func onTheRoad() throws {
-        let flight = RoadTrip.film(seed: 5)
-        let shots = flight.groundShots(), off = Self.off(flight, relief: Self.surveyed(flight, shots: shots), shots: shots)
-        func at(_ share: Double, _ values: [Double]) -> Double { values[Int(Double(values.count - 1) * share)] }
-        print("flach Mitte \(at(0.5, off.flat)) 95 \(at(0.95, off.flat)) max \(at(1, off.flat)); gemessen Mitte \(at(0.5, off.read)) 95 \(at(0.95, off.read)) max \(at(1, off.read)) n \(off.read.count) Blicke \(flight.preloads[0].views.count)")
-        #expect(at(0.95, off.read) < 2)
+    @Test("Right on the road over hills and valleys, where the film for flat ground would draw it beside", arguments: [5, 6])
+    func onTheRoad(seed: UInt64) {
+        let flight = RoadTrip.film(seed: seed), shots = flight.groundShots(), relief = Self.surveyed(flight, shots: shots)
+        #expect(relief.known == 1)
+        let off = Self.off(flight, relief: relief, shots: shots)
+        #expect(Self.value(0.95, of: off.flat) > 4, "the hills of the test are high enough to matter")
+        #expect(Self.value(0.5, of: off.read) < 0.3)
+        #expect(Self.value(0.95, of: off.read) < 1)
+        #expect(Self.value(1, of: off.read) < 3)
+    }
+
+    static func value(_ share: Double, of values: [Double]) -> Double { values[Int(Double(values.count - 1) * share)] }
+
+    /// Where Apple's map has `place` in the view of `camera`, over its own ground.
+    static func apple(_ place: GeoCoordinate, _ camera: FilmCamera, _ lens: FilmLens) -> (x: Double, y: Double)? {
+        lens.project(place, height: camera.aim + ground(place) - aims(camera), camera: camera)
+    }
+
+    @Test("On Apple's map too, between the markers it follows, and it ends where the stop's own marker stands")
+    func onAppleMap() throws {
+        let flight = RoadTrip.film(seed: 5), shots = flight.groundShots(), relief = Self.surveyed(flight, shots: shots), lens = flight.lens.apple
+        let supports = flight.lightSupports()
+        var plain: [Double] = [], known: [Double] = []
+        for visit in flight.visits {
+            for time in [visit.arrival - 0.4, visit.arrival, visit.arrival + 0.3] {
+                let frame = flight.frame(at: time), camera = frame.camera
+                guard camera.pitch > 10, let leg = frame.lineTips.lastIndex(where: { $0 > 0 }) else { continue }
+                var place = FilmRoadPlace(leg, of: flight, relief: relief, hold: nil, camera: camera, shown: camera)
+                #expect(place.needsMarkers)
+                let markers = supports[leg].compactMap { share -> FilmRoadMarker? in
+                    guard share <= frame.lineTips[leg], let at = Self.apple(flight.route.legs[leg].point(along: share), camera, lens),
+                          (-200...1_000).contains(at.y), (-200...600).contains(at.x) else { return nil }
+                    return FilmRoadMarker(along: share, x: at.x, y: at.y)
+                }
+                place.follow(markers)
+                let scale = FilmRoute.Leg.scale(camera, lens: lens)
+                for share in flight.route.legs[leg].roadShares(from: 0, to: frame.lineTips[leg], camera: camera, lens: lens) {
+                    let there = flight.route.legs[leg].shown(along: share, scale: scale)
+                    guard let real = Self.apple(there, camera, lens), (0...lens.height).contains(real.y), (0...lens.width).contains(real.x),
+                          let drawn = place.point(share), let flat = lens.project(there, height: camera.aim, camera: camera) else { continue }
+                    known.append(hypot(drawn.x - real.x, drawn.y - real.y))
+                    plain.append(hypot(flat.x - real.x, flat.y - real.y))
+                }
+                if frame.lineTips[leg] >= 1, let end = place.point(1), let stop = Self.apple(flight.route.legs[leg].to, camera, lens) {
+                    #expect(hypot(end.x - stop.x, end.y - stop.y) < 0.5, "the light ends at the dot")
+                }
+            }
+        }
+        try #require(known.count > 300)
+        #expect(Self.value(0.95, of: plain.sorted()) > 15, "the hills of the test are high enough to matter")
+        #expect(Self.value(0.95, of: known.sorted()) < 1)
+        #expect(Self.value(1, of: known.sorted()) < 3)
+    }
+
+    @Test("As the pictures go into the map the line goes with them, without a step")
+    func intoTheMap() throws {
+        let flight = RoadTrip.film(seed: 5), shots = flight.groundShots(), relief = Self.surveyed(flight, shots: shots), lens = flight.lens.apple
+        // Landing at the fourth stop, the last picture still over the map.
+        let leg = 2, arrival = flight.visits[leg + 1].arrival
+        var cover = FilmGroundCover(shots: shots, lens: flight.lens), sheets: [FilmGroundSheet] = [], camera = flight.camera(at: arrival)
+        for time in stride(from: arrival - 6, to: arrival, by: 1.0 / 30) {
+            let now = flight.camera(at: time)
+            let layers = cover.layers(at: time, camera: now, drawn: false, ready: Set(shots.indices))
+            guard !layers.isEmpty else { continue }
+            camera = now
+            sheets = layers.map { FilmGroundSheet(index: $0.index, shot: shots[$0.index], place: $0.place, opacity: $0.opacity) }
+        }
+        try #require(!sheets.isEmpty)
+        var before: (x: Double, y: Double)?
+        for step in 0...40 {
+            let hold = FilmGroundHold(camera: camera, lens: flight.lens, share: 1 - Double(step) / 40, sheets: sheets)
+            var place = FilmRoadPlace(leg, of: flight, relief: relief, hold: hold, camera: camera, shown: camera)
+            // The map under the pictures has its ground a little beside theirs.
+            place.follow([0.9, 1].compactMap { share in
+                let at = Self.apple(flight.route.legs[leg].point(along: share), camera, lens)
+                return at.map { FilmRoadMarker(along: share, x: $0.x + 9, y: $0.y - 6) }
+            })
+            let at = try #require(place.point(0.99))
+            if let before { #expect(hypot(at.x - before.x, at.y - before.y) < 1) }
+            before = at
+        }
     }
 }

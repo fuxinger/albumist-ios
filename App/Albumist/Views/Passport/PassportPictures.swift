@@ -79,7 +79,7 @@ enum PassportPictures {
         }
         guard drawn else { return nil }
         let ink = Engraving.ink(gray: gray, width: width, height: height, onDark: dark)
-        guard !ink.isEmpty, let provider = CGDataProvider(data: Data(ink.flatMap { [0, 0, 0, $0] }) as CFData) else { return nil }
+        guard !ink.isEmpty, let provider = CGDataProvider(data: Data(ink.flatMap { [0, 0, 0, $0] as [UInt8] }) as CFData) else { return nil }
         return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)

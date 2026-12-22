@@ -179,7 +179,7 @@ private struct PassportContinentList: View {
     var act: (PassportAction) -> Void
 
     var body: some View {
-        let words = PassportStyle.words, open = passport.openContinents().map(words.continentName)
+        let open = passport.openContinents().map(PassportStyle.continentName)
         List {
             ForEach(passport.continents()) { group in
                 Section {
@@ -190,7 +190,7 @@ private struct PassportContinentList: View {
                         }
                     }
                 } header: {
-                    Text(verbatim: "\(words.continentName(group.continent)) · " + String(localized: "\(group.countries.count) Länder"))
+                    Text(verbatim: "\(PassportStyle.continentName(group.continent)) · " + String(localized: "\(group.countries.count) Länder"))
                         .textCase(nil)
                 }
             }

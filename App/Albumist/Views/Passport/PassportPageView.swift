@@ -324,7 +324,7 @@ private struct PassportCountryPage: View {
         let x = min(256 - size.width / 2, 331 - size.width), y = 262 - size.height / 2
         ZStack(alignment: .topLeading) {
             PassportPageHead(title: Text("Dein \(PassportWords.ordinal(country.number)) Land"),
-                             side: country.continent.map { Text(verbatim: PassportStyle.words.continentName($0)) })
+                             side: country.continent.map { Text(verbatim: PassportStyle.continentName($0)) })
                 .offset(y: -4)
             if !isShared, !country.isStopover { watermark(ink).opacity(printing?.words ?? 1) }
             PassportPicture(country: country, showsOutline: isShared || country.isStopover,

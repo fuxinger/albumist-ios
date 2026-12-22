@@ -12,7 +12,7 @@ import AlbumistTestSupport
 extension ScreenImageTests {
     enum PassportState: String, CaseIterable, Sendable {
         case start, overview, map, stamps, country, transferCountry, next, onlyHome, empty
-        case countries, places, trips, home, transfer, share, place
+        case countries, continents, places, trips, home, transfer, share, place
         /// „Dein Reisepass ist da“ while it stamps itself and at its words; „Neues Land!“ at its words.
         case momentStamps, momentFirst, momentNew
 
@@ -23,9 +23,10 @@ extension ScreenImageTests {
             case .empty: ["Noch keine Reise", "No Trip Yet"]
             case .place: ["passport.photos"]
             case .overview, .map, .stamps, .country, .transferCountry, .next, .onlyHome: ["passport.close"]
-            case .countries, .places, .trips, .home, .transfer, .share: ["passport.sheet.close"]
+            case .countries, .continents, .places, .trips, .home, .transfer, .share: ["passport.sheet.close"]
             case .momentStamps: ["passport.moment.skip"]
-            case .momentFirst, .momentNew: ["passport.moment.done"]
+            case .momentFirst: ["passport.moment.words"]
+            case .momentNew: ["passport.moment.done"]
             }
         }
 
@@ -53,6 +54,7 @@ extension ScreenImageTests {
         private var sheet: PassportSheet? {
             switch self {
             case .countries: .countries
+            case .continents: .continents
             case .places: .places
             case .trips: .trips
             case .home: .home

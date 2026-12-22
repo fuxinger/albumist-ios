@@ -40,7 +40,7 @@ final class PassportGeography {
     }
 
     /// Where the map stands on its page, and how large.
-    static let box = CGRect(x: 20, y: 40, width: 305, height: 168)
+    nonisolated static let box = CGRect(x: 20, y: 40, width: 305, height: 168)
 
     private(set) var world: World?
     /// By code, in a square of 1 by 1.

@@ -48,8 +48,12 @@ enum PassportStyle {
 
     /// For a stamp or half a line; VoiceOver always gets the whole name.
     static func shortCountryName(_ code: String) -> String {
-        CountryCode.shortName(code, words.language) ?? countryName(code)
+        CountryCode.shortName(code, titles) ?? countryName(code)
     }
+
+    static func continentName(_ continent: Continent) -> String { DateRangeFormatter(language: titles).continentName(continent) }
+
+    private static var titles: TitleLanguage { words.language == .german ? .german : .english }
 }
 
 /// The small unevenness of paper and rubber ink (`PaperNoise`), made once and kept: two small tiles.
@@ -63,7 +67,7 @@ enum PassportTexture {
 
     /// Black with `alpha`, two pixels to a point: finer than a page's lines.
     private static func tile(_ alpha: [UInt8], side: Int) -> Image {
-        let pixels = alpha.flatMap { [0, 0, 0, $0] }
+        let pixels = alpha.flatMap { [0, 0, 0, $0] as [UInt8] }
         let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
         guard let provider = CGDataProvider(data: Data(pixels) as CFData),
               let image = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,

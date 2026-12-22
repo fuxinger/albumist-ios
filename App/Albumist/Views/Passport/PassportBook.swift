@@ -276,11 +276,11 @@ private struct PageTurnRecognizer: UIGestureRecognizerRepresentable {
         switch recognizer.state {
         case .began:
             onTurn()
-            turner.drag(direction, by: context.converter.localTranslation?.x ?? 0)
+            turner.drag(direction, by: Double(context.converter.localTranslation?.x ?? 0))
         case .changed:
-            turner.drag(direction, by: context.converter.localTranslation?.x ?? 0)
+            turner.drag(direction, by: Double(context.converter.localTranslation?.x ?? 0))
         case .ended:
-            turner.drop(direction, velocity: context.converter.localVelocity?.x ?? 0)
+            turner.drop(direction, velocity: Double(context.converter.localVelocity?.x ?? 0))
         case .cancelled, .failed:
             turner.fallBack()
         default:

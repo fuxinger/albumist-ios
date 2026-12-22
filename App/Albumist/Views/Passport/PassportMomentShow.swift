@@ -65,7 +65,7 @@ final class PassportMomentShow: Identifiable {
         place = words && country == nil ? .open : .near
         (printing.engraved, printing.words, printing.count) = (1, 1, passport.countries.count)
         for country in stamped { printing.stamps[country.code] = .dry }
-        (hasWords, hasButtons, canSkip) = (words, words, !words)
+        (hasWords, hasButtons, canSkip) = (words, words && (country != nil || speaks), !words)
         if !words { line = stamped.last }
         stage = stamped.last?.code
     }

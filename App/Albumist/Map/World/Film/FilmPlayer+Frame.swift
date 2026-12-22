@@ -65,12 +65,19 @@ extension FilmPlayer {
         guard flight.edition == .journey, !flight.calm else { return }
         pictures.hasOpened = true
         measurement.openingPhotos = max(pictures.coldTrio.count, 1)
-        map.relief?.remove(from: map.view)
+    }
+
+    /// The film's first frame: the hidden map has visited its views, and the markers it was read by (`FilmReliefMarkers`) go. (Not once
+    /// the screen runs smoothly, `noteBecameWarm`: the visits only begin then, and recording 51164790419 read none.)
+    private func noteSetsOff() {
+        measurement.grounds = FilmSnapshotGround.shared.shots.count
+        measurement.groundsReady = FilmSnapshotGround.shared.pictures.count
+        measurement.groundSeconds = FilmSnapshotGround.shared.seconds
+        guard let relief = map.relief else { return }
+        relief.remove(from: map.view)
         #if DEBUG
-        if let relief = map.relief {
-            log?(String(format: "FILM_RELIEF points=%ld known=%.2f views=%ld unsteady=%ld seconds=%.2f", relief.relief.points.count,
-                        relief.relief.known, relief.note.views, relief.note.unsteady, relief.note.seconds))
-        }
+        log?(String(format: "FILM_RELIEF points=%ld known=%.2f views=%ld unsteady=%ld seconds=%.2f", relief.relief.points.count,
+                    relief.relief.known, relief.note.views, relief.note.unsteady, relief.note.seconds))
         #endif
     }
 
@@ -88,7 +95,7 @@ extension FilmPlayer {
                 return true
             }
         }
-        guard !isWarm, playback.isVisiting, map.readsRelief(at: now) else { return false }
+        guard playback.isVisiting, map.readsRelief(at: now) else { return false }
         playback.keepView()
         return true
     }
@@ -112,11 +119,7 @@ extension FilmPlayer {
             ground.hide()
         }
         measurement.bridge(at: playback.time, shows: covers)
-        if playback.time > 0, measurement.grounds == nil {
-            measurement.grounds = FilmSnapshotGround.shared.shots.count
-            measurement.groundsReady = FilmSnapshotGround.shared.pictures.count
-            measurement.groundSeconds = FilmSnapshotGround.shared.seconds
-        }
+        if playback.time > 0, measurement.grounds == nil { noteSetsOff() }
         #if DEBUG
         if let note = ground.change { log?(String(format: "FILM_BRIDGE t=%.2f shows=%@ drawn=%d", playback.time, note, map.isDrawn ? 1 : 0)) }
         #endif

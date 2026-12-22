@@ -26,19 +26,53 @@ struct FilmReliefTests {
     /// The film's relief once the hidden map has stood in every view before the start.
     static func surveyed(_ flight: TripFlight, shots: [FilmGroundShot], views: [FilmCamera]? = nil) -> FilmRelief {
         var relief = FilmRelief(flight, shots: shots)
-        let lens = flight.lens.apple
         for camera in views ?? flight.preloads[0].views where relief.wants(camera) {
-            let aims = Self.aims(camera)
-            var shown: [Int: Double] = [:]
-            for (index, point) in relief.points.enumerated() {
-                guard let at = lens.project(point, height: camera.aim + Self.ground(point) - aims, camera: camera),
-                      (0...lens.width).contains(at.x), (0...lens.height).contains(at.y) else { continue }
-                // Markers stand on whole pixels.
-                shown[index] = (at.y * 3).rounded() / 3
-            }
-            relief.read(shown, camera: camera, lens: lens)
+            relief.read(Self.markers(relief, in: camera, flight.lens.apple), camera: camera, lens: flight.lens)
         }
         return relief
+    }
+
+    /// How far down the screen Apple's map has the markers in the view of `camera`.
+    static func markers(_ relief: FilmRelief, in camera: FilmCamera, _ lens: FilmLens) -> [Int: Double] {
+        let aims = Self.aims(camera)
+        var shown: [Int: Double] = [:]
+        for (index, point) in relief.points.enumerated() {
+            guard let at = lens.project(point, height: camera.aim + Self.ground(point) - aims, camera: camera),
+                  (0...lens.width).contains(at.x), (0...lens.height).contains(at.y) else { continue }
+            // Markers stand on whole pixels.
+            shown[index] = (at.y * 3).rounded() / 3
+        }
+        return shown
+    }
+
+    /// As the app plays it (`FilmPlayer.readsMap`): in recording 51164790419 the markers were gone when the hidden map set off on its
+    /// visits, once the screen ran smoothly.
+    @Test("The hidden map's visits before the film's first frame tell the height of every road")
+    func readsWhileItLoads() {
+        let flight = RoadTrip.film(seed: 5)
+        var playback = FilmPlayback(flight), relief = FilmRelief(flight, shots: flight.groundShots())
+        var view: FilmCamera?, since = 0.0, now = 0.0, warm: Double?
+        while playback.time <= 0, now < 40 {
+            // The map has drawn a view after 0.3 s, and its markers stand still after 0.2 more.
+            var drawn = now - since > 0.3
+            if drawn, playback.isVisiting, let view, relief.wants(view) {
+                if now - since > 0.5 {
+                    relief.read(Self.markers(relief, in: view, flight.lens.apple), camera: view, lens: flight.lens)
+                } else {
+                    playback.keepView()
+                    drawn = false
+                }
+            }
+            _ = playback.frame(at: now, drawn: drawn)
+            if playback.isWarm, warm == nil {
+                warm = now
+                #expect(relief.known == 0, "the visits begin only now")
+            }
+            if view != playback.appleCamera { (view, since) = (playback.appleCamera, now) }
+            now += 1.0 / 60
+        }
+        #expect(relief.known == 1)
+        #expect(now - (warm ?? 0) < 15, "\(now) s until the film sets off")
     }
 
     /// How far from the road each picture shows the film draws the light, in points, at its tip and along the line behind it: on flat

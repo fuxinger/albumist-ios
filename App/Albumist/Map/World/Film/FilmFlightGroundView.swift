@@ -100,6 +100,9 @@ final class FilmFlightGroundView: UIView {
         spare.append(layer)
     }
 
+    /// How much of the map the pictures cover now, 0 ... 1.
+    var share: Double { isHidden ? 0 : cover?.share ?? 0 }
+
     func hide() {
         guard !isHidden else { return }
         isHidden = true

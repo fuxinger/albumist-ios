@@ -195,11 +195,11 @@ Fotos, Alben, Zählung oder Käufe falsch werden, Daten das iPhone verlassen, di
 Rot durchlässt. Mittlere Punkte behebt der Strang selbst mit Tests, Kleinigkeiten kommen auf die Befunde-Liste. Findet
 Runde 2 noch einen schweren Fehler, wird der Ansatz vereinfacht und Fuchs erfährt es. Der PR nennt Prüfer, Commit und
 die Zahl der Runden; braucht eine Änderung keine Zweitprüfung, nennt er den Grund.
-Eine Prüfung nach dem Profil `logik-pruefer` dauert höchstens 30 Minuten je Runde, bei gleicher Qualität (Fuchs
-22.12.2026, E30-115; vorher 60 Minuten, E30-67). Dafür bereitet der Strang sie vor: eine fertig gebaute eigene Kopie samt
+Jede Zweitprüfung dauert höchstens 30 Minuten je Runde, bei gleicher Qualität, auch eine, die schon läuft (Fuchs
+22.12.2026, E30-115; vorher bei Fable 60 Minuten, E30-67). Dafür bereitet der Strang sie vor: eine fertig gebaute eigene Kopie samt
 Befehl, der die passenden Tests sofort startet, die geltenden Regeln und Sollwerte mit Fundstelle und die Fälle der
 Prüfliste. Das Riskanteste zuerst, Befunde laufend in die Berichtsdatei; nach 30 Minuten stoppt der Strang den Prüfer.
-Bleibt etwas ungeprüft, wodurch Fotos, Alben, Zählung oder Käufe falsch werden könnten, wird nicht gemergt: Ein frischer
+Bleibt etwas ungeprüft, das einen schweren Fund verbergen könnte (Definition oben), wird nicht gemergt: Ein frischer
 Prüfer prüft nur diesen Rest, wieder höchstens 30 Minuten. Anderes Ungeprüftes nennt der PR. Länger nur, wenn Fuchs es
 auf Nachfrage mit Grund freigibt (E30-24). Bei den Toren der Bau-Strecke gilt die volle Zweitprüfung nach
 dem Mac-Beweis (Fuchs 2.12.2026, E30-25); im Zweifel, ob eine Änderung ein Tor berührt, die volle; die Einordnung steht

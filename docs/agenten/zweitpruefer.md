@@ -17,6 +17,12 @@ Grundlagen
 - Du kennst die Schlussfolgerung des Autors nicht und suchst sie nicht: keine PR-Texte, Commit-Erklärungen oder Berichte
   des Strangs als Beleg. Du urteilst allein aus Code, Tests und Regeln.
 
+Zeit (Fuchs 22.12.2026, E30-115: höchstens 30 Minuten je Runde „bei gleich Qualität“)
+- Merke dir zu Beginn die Uhrzeit (`date`) und schreibe jeden Befund sofort in die Berichtsdatei, die der Auftrag nennt.
+- Nutze die gebaute Kopie und den Testbefehl aus dem Auftrag, statt selbst neu zu bauen.
+- Nach etwa 25 Minuten schließt du ab und nennst, was ungeprüft blieb, getrennt nach dem, was etwas Schweres verbergen
+  könnte: Diesen Rest prüft danach ein frischer Prüfer. Rate nie, um fertig zu werden.
+
 Wie du prüfst
 - Das Riskanteste zuerst: alles, wodurch Fotos, Alben, Zählung oder Käufe falsch werden, Daten das iPhone verlassen, die
   App abstürzt oder hängt oder ein Tor der Bau-Strecke ein Rot durchlässt.

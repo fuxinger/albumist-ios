@@ -48,7 +48,7 @@ struct PassportOverviewPage: View {
             } else {
                 // A year without a country abroad counts its trips instead of showing a big 0.
                 let onlyTrips = countries == 0 && printing == nil, number = onlyTrips ? shown.tripCount : countries
-                let word = onlyTrips ? String(localized: "\(number) Reisen im Pass") : String(localized: "\(number) Länder im Pass")
+                let word = PassportWords.unit(number, trips: onlyTrips)
                 let block = VStack(alignment: .leading, spacing: 0) {
                     PassportCount(value: isCovered ? 0 : Double(number), onlyTrips: onlyTrips, opens: !isShared)
                         .animation(.timingCurve(0.33, 1, 0.68, 1, duration: 0.9), value: isCovered)
@@ -172,7 +172,7 @@ private struct PassportCount: View, Animatable {
                 .frame(height: 86)
                 .padding(.top, 6)
             HStack(spacing: 6) {
-                Text(onlyTrips ? "\(number) Reisen im Pass" : "\(number) Länder im Pass").font(PassportStyle.serif(23))
+                Text(verbatim: PassportWords.unit(number, trips: onlyTrips)).font(PassportStyle.serif(23))
                 if opens { PassportChevron() }
             }
         }

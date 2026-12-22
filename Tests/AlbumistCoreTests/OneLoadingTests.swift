@@ -42,7 +42,7 @@ import Testing
             if done.withLock({ $0 }) { return true }
             try? await Task.sleep(for: .milliseconds(5))
         }
-        return false
+        return done.withLock { $0 }
     }
 
     @Test("Two, three and ten callers at once: nobody freezes, one loads after the other", arguments: [2, 3, 10])

@@ -18,6 +18,12 @@ enum PassportWords {
                 towns == 0 ? nil : String(localized: "\(towns) \(towns.formatted()) Orte")].compactMap { $0 }.joined(separator: " · ")
     }
 
+    /// Under the big number, which stands there on its own. Four texts: Xcode takes no plural that leaves its number out.
+    static func unit(_ number: Int, trips: Bool) -> String {
+        if trips { return number == 1 ? String(localized: "Reise im Pass") : String(localized: "Reisen im Pass") }
+        return number == 1 ? String(localized: "Land im Pass") : String(localized: "Länder im Pass")
+    }
+
     /// Six towns and how many more; seven stand there whole.
     static func towns(_ country: Passport.Country) -> String {
         let towns = country.towns

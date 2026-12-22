@@ -61,11 +61,12 @@ extension ContrastAndAccessibilitySourceTests {
 
     // MARK: D-37 The share picture's preview
 
-    /// VoiceOver hears which page would be shared, not only "Vorschau des Teilen-Bilds" (the passport's sheet, E30-109).
+    /// VoiceOver hears which page would be shared and what stands on it, not only "Vorschau des Teilen-Bilds" (the passport's sheet,
+    /// E30-109; the words: `PassportListTests.thePreviewSaysWhatIsShared`).
     @Test func thePreviewOfTheSheetSaysThePage() throws {
         let share = try Self.code("App/Albumist/Views/Passport/PassportShareView.swift", keepStrings: true)
         #expect(share.contains(".accessibilityLabel(Text(\"Vorschau des Teilen-Bilds\"))"), "\(share)")
-        #expect(share.contains(".accessibilityValue(Text(verbatim: name(shared)))"), "\(share)")
+        #expect(share.contains(".accessibilityValue(Text(verbatim: \"\\(name(shared)): \" + passport.spokenShare(shared, year: year, "), "\(share)")
     }
 
     // MARK: D-65 What it costs and what stays safe

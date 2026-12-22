@@ -9,7 +9,8 @@ public final class OneLoading {
 
     public init() {}
 
-    /// `next` is asked once nobody else loads, for what to do then; nil: nothing is missing any more.
+    /// `next` is asked once nobody else loads, for what to do then; nil: nothing is missing any more. Never from within a loading: it
+    /// would wait for itself.
     public func load(_ next: () -> (@MainActor () async -> Void)?) async {
         while let running { await running.value }
         guard let work = next() else { return }

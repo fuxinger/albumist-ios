@@ -805,46 +805,27 @@
         }
       }
     },
-    "%lld Länder im Pass" : {
+    "Land im Pass" : {
+      "comment" : "Under the passport's big number, which stands there on its own",
       "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Land im Pass"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Länder im Pass"
-                }
-              }
-            }
-          }
-        },
         "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "country in your passport"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "countries in your passport"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "country in your passport"
           }
         }
-      },
-      "comment" : "Under the big number, which stands there on its own: the words without it"
+      }
+    },
+    "Länder im Pass" : {
+      "comment" : "Under the passport's big number, which stands there on its own",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "countries in your passport"
+          }
+        }
+      }
     },
     "%lld neue Länder" : {
       "localizations" : {
@@ -886,46 +867,27 @@
         }
       }
     },
-    "%lld Reisen im Pass" : {
+    "Reise im Pass" : {
+      "comment" : "Under the passport's big number, which stands there on its own",
       "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Reise im Pass"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Reisen im Pass"
-                }
-              }
-            }
-          }
-        },
         "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "trip in your passport"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "trips in your passport"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trip in your passport"
           }
         }
-      },
-      "comment" : "Under the big number, which stands there on its own: the words without it"
+      }
+    },
+    "Reisen im Pass" : {
+      "comment" : "Under the passport's big number, which stands there on its own",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trips in your passport"
+          }
+        }
+      }
     },
     "%lld Stempel" : {
       "localizations" : {

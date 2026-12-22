@@ -78,12 +78,14 @@ extension WorldExportTests {
         let start = Fixture.calendar.date(from: DateComponents(year: 2025, month: 3, day: 3))!
         let town = GeoCoordinate(latitude: 48.0, longitude: 11.0), near = GeoCoordinate(latitude: 48.0, longitude: 11.35)
         let away = GeoCoordinate(latitude: 51.0, longitude: 4.0)
-        var rows: [(day: Int, hour: Double, place: GeoCoordinate)] = [(0, 9, town), (20, 9, town)]
-        for day in [30, 31] { rows += (0..<8).map { (day, 9 + Double($0), near) } }
-        rows += (0..<3).map { (40, 9 + Double($0), away) } + [(40, 23.5, town)]
+        func photos(_ count: Int = 1, day: Int, from hour: Double, at place: GeoCoordinate) -> [(time: Double, place: GeoCoordinate)] {
+            (0..<count).map { (Double(day) * 86_400 + (hour + Double($0)) * 3_600, place) }
+        }
+        let rows = photos(day: 0, from: 9, at: town) + photos(day: 20, from: 9, at: town) + photos(8, day: 30, from: 9, at: near)
+            + photos(8, day: 31, from: 9, at: near) + photos(3, day: 40, from: 9, at: away) + photos(day: 40, from: 23.5, at: town)
         return rows.enumerated().map { index, row in
             AssetSnapshot(id: AssetID("edge-\(index)"), kind: .image, subtypes: [],
-                          creationDate: start.addingTimeInterval(Double(row.day) * 86_400 + row.hour * 3_600), location: row.place,
+                          creationDate: start.addingTimeInterval(row.time), location: row.place,
                           pixelWidth: 4_032, pixelHeight: 3_024, originalFilename: nil)
         }.sorted { $0.creationDate! < $1.creationDate! }
     }

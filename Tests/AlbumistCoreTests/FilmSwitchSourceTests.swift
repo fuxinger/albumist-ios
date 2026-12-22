@@ -228,11 +228,9 @@ struct FilmSwitchSourceTests {
         #expect(hold.contains(".simultaneousGesture(TapGesture().onEnded {"))
         #expect(hold.contains(".sensoryFeedback(.success, trigger: HiddenSettingsStore.shared.revealed)"))
         // The UI tests do both on the real row: test 4 taps in every full run, test 5 holds at night (A176).
-        let taps = try AppSource.read("App/AlbumistUITests/ShowAndHandwritingUITests+Handwriting.swift")
-        let about = try #require(AppSource.body(of: "func test4_SettingsAboutShowsTheAppsIconAndItsTapsOpenTheHiddenSettings(", in: taps))
+        let about = try Self.uiTest("test4_SettingsAboutShowsTheAppsIconAndItsTapsOpenTheHiddenSettings", in: "Handwriting")
         #expect(about.contains("\"settings.about.version\").tap(withNumberOfTaps: 5, numberOfTouches: 1)") && about.contains("expectHiddenSettings("))
-        let holds = try AppSource.read("App/AlbumistUITests/ShowAndHandwritingUITests+HiddenSettings.swift")
-        let held = try #require(AppSource.body(of: "func test5_HoldingTheVersionRowOpensTheHiddenSettings(", in: holds))
+        let held = try Self.uiTest("test5_HoldingTheVersionRowOpensTheHiddenSettings", in: "HiddenSettings")
         #expect(held.contains("row.press(forDuration: 3.5)") && held.contains("expectHiddenSettings("))
         let support = try Self.code("App/Albumist/Platform/UITestSupport.swift", keepStrings: true)
         #expect(!support.contains("-AlbumistUITestNewFilm"))
@@ -329,5 +327,12 @@ struct FilmSwitchSourceTests {
         let proof = try Self.code("App/AlbumistTests/FilmProof/FilmProofTests.swift", keepStrings: true)
         #expect(proof.contains("until: Double? = nil, edition: FilmEdition = .journey) async throws {"))
         #expect(proof.contains("request.edition = edition") && proof.contains("try await play(request, label: \"alt\", edition: .today)"))
+    }
+}
+
+private extension FilmSwitchSourceTests {
+    /// The body of a UI test in ShowAndHandwritingUITests' file for `part`.
+    static func uiTest(_ name: String, in part: String) throws -> String {
+        try #require(AppSource.body(of: "func \(name)(", in: AppSource.read("App/AlbumistUITests/ShowAndHandwritingUITests+\(part).swift")))
     }
 }

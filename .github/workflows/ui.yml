@@ -83,15 +83,15 @@ run-name: >-
 #   fails in "No test result (...)", not in "Run UI tests".
 #
 # A group GitHub gives no Mac (Z28, E30-30, 2.12.2026): GitHub cancels such a job after 15 min or more ("The job was
-# not acquired by Runner ..."). In the full run of a pull request (attempt 1, never TestFlight, the daily build, CI or
-# the nightly run) the job ui-watch (.github/scripts/ui_replace.py, Linux) sees it and hands that group's entry of the
-# plan's matrix, byte for byte, to the job ui-replace, which runs the group once in the same run, with the same name,
-# env and steps (anchors, as ui-late), counted (UI_LOST_REPLACED). The verdict and the summary wait for it. Before,
-# ui-requeue.yml restarted the group only after the whole run had ended (about 30 min later); it still does for the
-# UI build, core-macos, a group lost later, a replacement without a Mac and every other workflow. After a replacement
-# the run ends red although "UI verdict (full)" is green (the lost job stays cancelled): only the verdict is the merge
-# check. The repository variable UI_REPLACE_LOST=off switches the replacement off for every ui-watch that starts after
-# it is set. docs/TESTFLIGHT.md, "Jobs ohne Mac".
+# not acquired by Runner ..."). In the full run of a pull request (the attempt in which its groups first start, never
+# TestFlight, the daily build, CI or the nightly run) the job ui-watch (.github/scripts/ui_replace.py, Linux) sees it
+# and hands that group's entry of the plan's matrix, byte for byte, to the job ui-replace, which runs the group once
+# in the same run, with the same name, env and steps (anchors, as ui-late), counted (UI_LOST_REPLACED). The verdict
+# and the summary wait for it. Before, ui-requeue.yml restarted the group only after the whole run had ended (about 30
+# min later); it still does for the UI build, core-macos, a group lost later, a replacement without a Mac and every
+# other workflow. After a replacement the run ends red although "UI verdict (full)" is green (the lost job stays
+# cancelled): only the verdict is the merge check. The repository variable UI_REPLACE_LOST=off switches the
+# replacement off for every ui-watch that starts after it is set. docs/TESTFLIGHT.md, "Jobs ohne Mac".
 #
 # Each group runs through .github/scripts/ui_tests.py: a pass that the simulator service lost
 # (an explicit "Error returned in reply from CoreSimulatorService", "Timed out waiting for AX

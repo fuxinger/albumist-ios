@@ -35,6 +35,9 @@ Test Case '-[AlbumistTests.ThumbnailTests testBatch]' passed (0.512 seconds).
 """
 
 
+# The end of a run as swift test writes it: a green step needs one (BEFUNDE Z414).
+ENDED = "◇ Test run started.\n✔ Test run with 56 tests in 7 suites passed after 0.03 seconds.\n"
+
 class ReportTests(unittest.TestCase):
     def test_clean_log_passes(self):
         markdown, marks = sanitizer_report.summary({"app.log": "Test Suite 'All tests' passed\n"})
@@ -68,7 +71,7 @@ class ReportTests(unittest.TestCase):
     def test_exit_status(self):
         with tempfile.TemporaryDirectory() as folder:
             clean, dirty = os.path.join(folder, "clean.log"), os.path.join(folder, "dirty.log")
-            open(clean, "w").write("ok\n")
+            open(clean, "w").write(ENDED)
             open(dirty, "w").write(RACE)
             with open(os.devnull, "w") as null:
                 stdout, stderr = sys.stdout, sys.stderr
@@ -225,8 +228,34 @@ class ReportTests(unittest.TestCase):
     def test_a_race_is_red_even_when_every_test_passed(self):
         status, _ = self.run_main(["--tests", "success"], {"core.log": RACE})
         self.assertEqual(status, 1)
-        status, _ = self.run_main(["--tests", "success"], {"core.log": "✔ Test a() passed\n"})
+        status, _ = self.run_main(["--tests", "success"], {"core.log": "✔ Test a() passed\n" + ENDED})
         self.assertEqual(status, 0)
+
+    def test_a_green_step_without_a_test_is_red(self):
+        # BEFUNDE Z414: `swift test` ends with 0 when it found no test (a filter that names nothing, the wrong testing
+        # library), and the report said "No ThreadSanitizer report": a green night that had checked nothing.
+        empty = "◇ Test run started.\n✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.\n"
+        xctest = "Test Suite 'All tests' started at 1.\n\t Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds\n" \
+                 "Test Suite 'All tests' passed at 2.\n"
+        for name, files in {"no test": {"core.log": empty}, "XCTest without a test": {"core.log": xctest}, "nothing written": {"core.log": ""},
+                            "no log": {}, "a build only": {"core.log": "Build complete! (412.80s)\n"}}.items():
+            with self.subTest(name):
+                status, out = self.run_main(["--tests", "success", "--status", "0"], files)
+                self.assertEqual(status, 1)
+                self.assertIn("no test program reported a test", out)
+                self.assertIn("::error title=Thread Sanitizer::", out)
+        # swift test runs one program per target: one without a test of the part beside one with tests is fine.
+        status, out = self.run_main(["--tests", "success", "--status", "0"], {"core.log": empty + ENDED})
+        self.assertEqual((status, "did not run through" in out), (0, False))
+
+    def test_a_green_step_with_a_test_program_that_never_ended_is_red(self):
+        status, out = self.run_main(["--tests", "success", "--status", "0"], {"core.log": ENDED + "◇ Test run started.\n"})
+        self.assertEqual(status, 1)
+        self.assertIn("2 test run(s) started, 1 reported their end", out)
+
+    def test_a_missing_log_is_red_also_after_a_green_step(self):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(sanitizer_report.main(["--tests", "success", "/nowhere/core.log"]), 1)
 
 
 if __name__ == "__main__":

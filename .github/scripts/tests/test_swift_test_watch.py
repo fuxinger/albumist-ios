@@ -10,6 +10,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import kurzbefund  # noqa: E402
 import swift_test_watch  # noqa: E402
 
 
@@ -69,6 +70,9 @@ class RunTests(unittest.TestCase):
         self.assertNotIn("TEST_HANG quick()", out)
         self.assertIn("::error title=Tests hung::swift test ran longer than 0 min; still running: rebuildAfterCompleteRun()", out)
         self.assertIn("rebuildAfterCompleteRun() started", logged)
+        # Also in the log: the short report after the step reads only that file (BEFUNDE Z414).
+        self.assertIn("\nTEST_HANG rebuildAfterCompleteRun() running for", logged)
+        self.assertTrue(kurzbefund.scan(logged.splitlines())["hung"])
         self.assertIn("**Tests hung**", summary)
 
     def test_nothing_of_the_session_is_left_running(self):

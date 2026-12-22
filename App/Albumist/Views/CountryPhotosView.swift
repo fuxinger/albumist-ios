@@ -1,20 +1,18 @@
 import SwiftUI
 import AlbumistCore
 
-/// Opened from the travel atlas: every photo taken in one country, newest year first,
+/// Opened from the map, the passport (the home country) and Siri: every photo taken in one country, newest year first,
 /// with the places photographed most and, if Albumist has one, the album suggestion.
 struct CountryPhotosView: View {
     @Environment(AppModel.self) private var model
     var code: String
-    /// The year chosen in the atlas; nil = all years.
-    var year: Int?
     /// A tap opens the photo large, its details behind "i" (design review W12).
     @State private var viewing: PhotoViewer.Start?
     /// The photo zooms out of its thumbnail and back into it.
     @Namespace private var zoom
 
     var body: some View {
-        let country = model.countryPhotos(code, year: year)
+        let country = model.countryPhotos(code)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 header(country)
@@ -89,7 +87,7 @@ struct CountryPhotosView: View {
     private func summary(_ country: CountryPhotos) -> String {
         var parts = [String(localized: "\(country.photoCount) \(country.photoCount.formatted()) Fotos")]
         if country.tripCount > 0 { parts.append(String(localized: "\(country.tripCount) Reisen")) }
-        if year == nil, let first = country.firstVisit {
+        if let first = country.firstVisit {
             parts.append(String(localized: "seit \(String(Calendar.current.component(.year, from: first)))"))
         }
         return parts.joined(separator: " · ")
@@ -123,7 +121,7 @@ struct CountryPhotosView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(facts.asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? String(localized: "Foto")))
+                .accessibilityLabel(Text(AssetThumbnail.spokenDate(facts.asset.creationDate, facts: facts)))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))

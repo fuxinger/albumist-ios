@@ -9,8 +9,8 @@ struct NavigatorTests {
     @Test func pushAndPopMoveTheMark() {
         let navigator = Navigator()
         let start = navigator.mark
-        #expect(navigator.push(.atlas))
-        #expect(navigator.path == [.atlas])
+        #expect(navigator.push(.passport(PassportEntry())))
+        #expect(navigator.path == [.passport(PassportEntry())])
         #expect(navigator.mark != start)
         navigator.path.removeLast()
         // The path is the same as at the start, but Back happened in between.
@@ -40,20 +40,20 @@ struct NavigatorTests {
         let navigator = Navigator()
         let mark = navigator.mark
         // The stack is not on screen (another tab is chosen): the result waits.
-        #expect(Navigator.push(.atlas, on: navigator, ifStill: mark) == .waiting)
+        #expect(Navigator.push(.passport(PassportEntry()), on: navigator, ifStill: mark) == .waiting)
         #expect(navigator.path.isEmpty)
         #expect(navigator.mark == mark)
         navigator.appeared()
         #expect(navigator.isShowing(mark))
         #expect(navigator.appearances == 1)
-        #expect(Navigator.push(.atlas, on: navigator, ifStill: mark) == .pushed)
-        #expect(navigator.path == [.atlas])
+        #expect(Navigator.push(.passport(PassportEntry()), on: navigator, ifStill: mark) == .pushed)
+        #expect(navigator.path == [.passport(PassportEntry())])
         // The stack changed since `mark` was read: dropped.
         #expect(!navigator.isShowing(mark))
         #expect(Navigator.push(.history, on: navigator, ifStill: mark) == .dropped)
         #expect(Navigator.push(.history, on: navigator, ifStill: nil) == .dropped)
         #expect(Navigator.push(.history, on: nil, ifStill: navigator.mark) == .dropped)
-        #expect(navigator.path == [.atlas])
+        #expect(navigator.path == [.passport(PassportEntry())])
     }
 
     @Test func marksOfTwoStacksNeverMatch() {
@@ -61,7 +61,7 @@ struct NavigatorTests {
         let second = Navigator()
         second.appeared()
         #expect(first.mark != second.mark)
-        #expect(Navigator.push(.atlas, on: second, ifStill: first.mark) == .dropped)
+        #expect(Navigator.push(.passport(PassportEntry()), on: second, ifStill: first.mark) == .dropped)
         #expect(second.path.isEmpty)
     }
 

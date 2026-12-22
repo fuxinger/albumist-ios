@@ -29,8 +29,8 @@ import UIKit
 ///   left in the interface (untranslated strings)
 /// - text that runs off the side of the screen, except in a card that peeks in from the side
 ///   of a shelf (`SideShelfCheck`)
-/// - a country row of the atlas at the largest text size taller than its words need (a name
-///   or year broken mid-word, review P3-11, `checkAtlasRows`), and the folder label in the
+/// - a country row of the passport's list at the largest text size taller than its words need (a name
+///   broken mid-word, review P3-11, `checkCountryRows`), and the folder label in the
 ///   settings cut on one line at any size (P3-17, `checkFullyShown`)
 /// - "Zum Ergebnis" off screen or behind the tab bar while the sorting show runs
 ///   (P3-18, `expectSkipInReach`), and the mosaic's "+N" cut even at half its size where the
@@ -120,9 +120,7 @@ final class AccessibilityUITests: XCTestCase {
         var done: String
         var planTitle: String
         var undo: String
-        var atlas: String
-        var shareAtlas: String
-        /// The share card's preview image (ShareCardSheet).
+        /// The preview of the picture to share (`PassportShareView`).
         var sharePreview: String
         var searchQuery: String
         var country: String
@@ -146,16 +144,14 @@ final class AccessibilityUITests: XCTestCase {
 
         static let german = Words(startTab: UITestScreens.Tabs.german.suggestions, unsortedTab: "Unsortiert", albumsTab: "Alben",
                                   settings: "Einstellungen", done: "Fertig", planTitle: "Vorschau",
-                                  undo: "Rückgängig machen", atlas: "Reise-Atlas",
-                                  shareAtlas: "Reise-Atlas teilen", sharePreview: "Vorschau des Teilen-Bilds", searchQuery: "Rom", country: "Italien",
+                                  undo: "Rückgängig machen", sharePreview: "Vorschau des Teilen-Bilds", searchQuery: "Rom", country: "Italien",
                                   receiptTitle: "Änderungen", historyTitle: "Verlauf und Rückgängig",
                                   folderLabel: "Ordner für neue Alben", planLoading: "Plan wird erstellt",
                                   photoLoading: "Foto wird geladen", sortingShow: "Fotos werden einsortiert",
                                   shareReceipt: "Liste teilen", allPhotos: "(Alle )?[0-9.]+ Fotos? ansehen")
         static let english = Words(startTab: UITestScreens.Tabs.english.suggestions, unsortedTab: "Unsorted", albumsTab: "Albums",
                                    settings: "Settings", done: "Done", planTitle: "Preview",
-                                   undo: "Undo", atlas: "Travel Atlas",
-                                   shareAtlas: "Share Travel Atlas", sharePreview: "Preview of the share image", searchQuery: "Rome", country: "Italy",
+                                   undo: "Undo", sharePreview: "Preview of the share image", searchQuery: "Rome", country: "Italy",
                                    receiptTitle: "Changes", historyTitle: "History and Undo",
                                    folderLabel: "Folder for New Albums", planLoading: "Creating plan",
                                    photoLoading: "Loading photo", sortingShow: "Sorting photos",
@@ -169,7 +165,7 @@ final class AccessibilityUITests: XCTestCase {
     /// the largest accessibility size (as test1-3 audited them before S5). Each time the start
     /// page after the analysis, an area's suggestions and one suggestion, the starter plan, the
     /// map "Deine Welt" with a trip and its film or photo story (`auditMap`, 1.12.2026), the
-    /// atlas, "Unsortiert", "Alben", the settings and the search; the welcome once, on a fresh
+    /// passport, "Unsortiert", "Alben", the settings and the search; the welcome once, on a fresh
     /// simulator (`walk` with `short`: no "lower" position, where the contrast audit hung, A28).
     /// The audit's retry rule is the one of CLAUDE.md (`afterTwoHangs`, `contrastHangRetry`).
     /// Increase Contrast, the largest iPhone and the screens the short walk does not open are
@@ -253,7 +249,7 @@ final class AccessibilityUITests: XCTestCase {
     // MARK: Walk
 
     /// The start page "Reisen", an area's suggestions and one suggestion, the starter plan,
-    /// atlas and share image, "Unsortiert", "Alben" with the history, search and settings;
+    /// map and passport, "Unsortiert", "Alben" with the history, search and settings;
     /// `short` leaves out the lower halves and the side screens.
     private func walk(_ tag: String, _ w: Words, english: Bool = false, applyStarter: Bool = false, short: Bool = false) {
         let startTab = tabButton(w.startTab)
@@ -383,50 +379,17 @@ final class AccessibilityUITests: XCTestCase {
             backOnStartPage(w, "\(tag) starter plan")
         }
 
-        // Travel atlas and the share image
-        // Since A43 the card "Deine Welt" opens the map, and its "Alle Länder als Liste" the atlas
-        // (UI run 46376741799: the walk still looked for a button "Reise-Atlas" and found none).
-        if tap(app.buttons["startPage.atlas"], "\(tag) open Deine Welt", timeout: 20),
+        // Map and passport (E30-109): the tile "Karte" opens the map, its "Alle Länder als Liste" the passport with that list.
+        if tap(app.buttons["startPage.map"], "\(tag) open Deine Welt", timeout: 20),
            auditMap(tag, english: english),
-           tapOverMap(app.buttons["worldmap.countryList"], "\(tag) open atlas", timeout: 30),
-           opened(app.navigationBars[w.atlas], "\(tag) atlas") {
-            // pacing: the map draws before the audit; opened() checked the atlas screen
-            sleep(3)
-            check("\(tag) atlas", english: english)
-            if !short {
-                scrollUp("\(tag) atlas lower", swipes: 2)
-                check("\(tag) atlas lower", english: english)
-                if accessibilitySize { checkAtlasRows(tag) }
-                // A country: its photo colours sit behind the title and caption.
-                let country = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", w.country)).firstMatch
-                // Its screen is called by the country's name.
-                if tap(country, "\(tag) open country", timeout: 10), opened(app.navigationBars[w.country], "\(tag) country") {
-                    // Kept: the colour wash behind the title and caption (PhotoGlow) comes from a
-                    // photo that loads after the screen and fades in over 0.8 s. It is hidden from
-                    // VoiceOver and only fades, so neither an element nor a frame says it is
-                    // there, and the contrast audit is meant to measure the text on it.
-                    sleep(2)
-                    check("\(tag) country", english: english)
-                    back("\(tag) country", confirmed: true)
-                    UITestWait.disappears(app.navigationBars[w.country], "\(tag) country closed", timeout: 10)
-                }
-                app.swipeDown(); app.swipeDown(); app.swipeDown()
-                UITestWait.screenAtRest(app, "\(tag) atlas back at the top")
-                if tap(app.buttons[w.shareAtlas], "\(tag) share atlas", timeout: 5) {
-                    let shownAt = Date()
-                    // The card itself before the audit (its preview), and at least the old 3 s:
-                    // the outlines and the cover load after the sheet is shown (second review of C2).
-                    UITestWait.appears(button(w.done), "\(tag) share card with its done button", timeout: 20)
-                    UITestWait.appears(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", w.sharePreview)).firstMatch,
-                                       "\(tag) share card preview", timeout: 20)
-                    UITestWait.atLeast(3, since: shownAt)
-                    check("\(tag) share sheet", english: english)
-                    tap(button(w.done), "\(tag) close share")
-                    UITestWait.disappears(anything(exactly: w.sharePreview), "\(tag) share card closed", timeout: 10)
-                }
-            }
-            back("\(tag) atlas", confirmed: true)
-            backOnStartPage(w, "\(tag) atlas")
+           tapOverMap(app.buttons["worldmap.countryList"], "\(tag) open the list of countries", timeout: 30),
+           opened(app.buttons["passport.sheet.close"], "\(tag) countries") {
+            UITestWait.screenAtRest(app, "\(tag) countries at rest")
+            check("\(tag) countries", english: english)
+            if accessibilitySize { checkCountryRows(tag) }
+            auditPassport(tag, w, english: english, short: short)
+            tap(app.buttons["passport.close"], "\(tag) close the passport", timeout: 10)
+            backOnStartPage(w, "\(tag) passport")
         }
 
         // Tabs
@@ -1342,53 +1305,84 @@ final class AccessibilityUITests: XCTestCase {
         print("A11Y_TREE \(screen) \(seen) elements, \(texts.count) texts")
     }
 
+    /// The passport from its list of countries on: a country's page with its photos, those at home, and the picture to share. `short`: the page alone.
+    private func auditPassport(_ tag: String, _ w: Words, english: Bool, short: Bool) {
+        let country = app.buttons.matching(identifier: "passport.country").matching(NSPredicate(format: "label BEGINSWITH %@", w.country)).firstMatch
+        guard tap(country, "\(tag) open the country's page", timeout: 10) else {
+            tap(app.buttons["passport.sheet.close"], "\(tag) close the countries", timeout: 5)
+            return
+        }
+        UITestWait.disappears(app.buttons["passport.sheet.close"], "\(tag) countries closed", timeout: 10)
+        // A container, no button: under the book stand the country's photos, so the page has turned to it.
+        guard opened(app.descendants(matching: .any).matching(identifier: "passport.photos").firstMatch, "\(tag) passport page") else { return }
+        UITestWait.screenAtRest(app, "\(tag) passport page at rest")
+        check("\(tag) passport", english: english)
+        guard !short else { return }
+        scrollUp("\(tag) passport lower", swipes: 1)
+        check("\(tag) passport lower", english: english)
+        // Home has no page in the passport: its photos have a screen of their own, behind the list of countries.
+        if tap(app.buttons["passport.countries"], "\(tag) all countries", timeout: 5),
+           tap(app.buttons["passport.home"], "\(tag) home in the list", timeout: 10),
+           tap(app.buttons["passport.home.photos"], "\(tag) open the photos at home", timeout: 10),
+           opened(app.navigationBars[english ? "Germany" : "Deutschland"], "\(tag) country") {
+            // Kept: the colour wash behind the title and caption (PhotoGlow) comes from a photo that loads after the screen and
+            // fades in over 0.8 s. It is hidden from VoiceOver and only fades, so neither an element nor a frame says it is
+            // there, and the contrast audit is meant to measure the text on it.
+            sleep(2)
+            check("\(tag) country", english: english)
+            back("\(tag) country", confirmed: true)
+            UITestWait.appears(app.buttons["passport.share"], "\(tag) passport again", timeout: 10)
+        }
+        if tap(app.buttons["passport.share"], "\(tag) share the page", timeout: 5) {
+            UITestWait.appears(anything(exactly: w.sharePreview), "\(tag) picture to share", timeout: 20)
+            UITestWait.screenAtRest(app, "\(tag) picture to share at rest")
+            check("\(tag) share sheet", english: english)
+            tap(app.buttons["passport.sheet.close"], "\(tag) close share")
+            UITestWait.disappears(anything(exactly: w.sharePreview), "\(tag) share sheet closed", timeout: 10)
+        }
+    }
+
     // MARK: Layout checks the audit does not make
 
-    /// Largest text: a country row of the atlas holds its name in whole words and the year in
-    /// one line (review P3-11 / G3-01: "Ver-ei-nig-te Sta-a-ten" over six lines, the year as
-    /// "20" over "11", and the audit passed: wrapped text is not "clipped"). The row is one
-    /// VoiceOver element, so its height is measured: at most the line of flag and arrow, one
-    /// line per word of the name and one more (a single word wider than the screen of the
-    /// small iPhone may still break once), the year's line and the padding. A name broken into
-    /// syllables needs more lines than that: the six lines of "Vereinigte Staaten" are about
-    /// 400 pt on the small iPhone, two words are allowed about 355 pt.
-    private func checkAtlasRows(_ tag: String) {
+    /// Largest text: a row of „Alle Länder“ holds the country's name in whole words (review P3-11 / G3-01: "Ver-ei-nig-te
+    /// Sta-a-ten" over six lines, and the audit passed: wrapped text is not "clipped"). The row is one VoiceOver element, so its
+    /// height is measured: at most the stamp, one line per word of the name and one more (a single word wider than the screen of
+    /// the small iPhone may still break once), and the line under it as tall as it needs.
+    private func checkCountryRows(_ tag: String) {
         let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
-        let bodyLine = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).lineHeight
-        let flagLine = UIFont.preferredFont(forTextStyle: .title2, compatibleWith: traits).lineHeight
+        let nameLine = UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traits).lineHeight
+        let small = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
         let screen = app.frame
-        let rows = app.buttons.matching(identifier: "atlas.country")
+        let rows = app.buttons.matching(identifier: "passport.country")
         // Only rows wholly on screen: a row cut by the edge has no meaningful height.
         func wholeRows() -> [XCUIElement] {
             rows.allElementsBoundByIndex.filter { $0.exists && !$0.frame.isEmpty && screen.contains($0.frame) }
         }
-        // At the largest size on the small iPhone the tiles above the list fill more than two
-        // swipes (UI run 44561127820: no row wholly on screen): scroll on slowly until one is,
-        // and back the same way after, so the walk finds the share button again.
         var shown = wholeRows()
         var swipes = 0
         while shown.isEmpty && swipes < 8 { app.swipeUp(velocity: .slow); swipes += 1; shown = wholeRows() }
-        print("UI_FACT \(tag) atlas rows: \(rows.count) in the tree, \(shown.count) wholly on screen after \(swipes) more swipe(s)")
+        print("UI_FACT \(tag) country rows: \(rows.count) in the tree, \(shown.count) wholly on screen after \(swipes) more swipe(s)")
         defer { for _ in 0..<swipes { app.swipeDown(velocity: .slow) } }
-        var measured = 0
         for row in shown {
             let frame = row.frame
-            measured += 1
-            // "Vereinigte Staaten, 2011": the name is the part before the year.
-            let name = row.label.components(separatedBy: ", ").first ?? row.label
-            let words = max(1, name.split(whereSeparator: { $0 == " " || $0 == "-" }).count)
-            let allowed = flagLine + CGFloat(words + 2) * bodyLine + 2 * 10 + 2 * 4 + 8
+            // "Vereinigte Staaten, seit Mai 2011 · 2 Reisen": the name is the part before the comma.
+            let parts = row.label.components(separatedBy: ", ")
+            let words = max(1, (parts.first ?? row.label).split(whereSeparator: { $0 == " " || $0 == "-" }).count)
+            let underneath = (parts.dropFirst().joined(separator: ", ") as NSString)
+                .boundingRect(with: CGSize(width: frame.width - 60, height: 2_000), options: .usesLineFragmentOrigin, attributes: [.font: small], context: nil)
+                .height
+            let allowed = 48 + CGFloat(words + 1) * nameLine + underneath + 2 * 8
             if frame.height > allowed {
-                print("A11Y_FAIL \(tag) atlas lower | country row broken mid-word | label '\(row.label)' | height \(Int(frame.height)) > \(Int(allowed)) for \(words) word(s)")
-                XCTFail("\(tag) atlas: the row '\(row.label)' is \(Int(frame.height)) pt tall, more than \(Int(allowed)) pt for "
-                        + "\(words) word(s) and the year: the name or the year breaks mid-word")
+                print("A11Y_FAIL \(tag) countries | country row broken mid-word | label '\(row.label)' | height \(Int(frame.height)) > \(Int(allowed)) for \(words) word(s)")
+                XCTFail("\(tag) countries: the row '\(row.label)' is \(Int(frame.height)) pt tall, more than \(Int(allowed)) pt for \(words) word(s): "
+                        + "the name breaks mid-word")
             }
         }
-        if measured > 0 {
-            print("UI_STEP_OK \(tag) atlas rows measured \(measured)")
+        if shown.isEmpty {
+            print("UI_STEP_MISSING \(tag) country rows measured (no country row wholly on screen)")
+            XCTFail("\(tag) countries: no country row wholly on screen to measure")
         } else {
-            print("UI_STEP_MISSING \(tag) atlas rows measured (no country row wholly on screen)")
-            XCTFail("\(tag) atlas: no country row wholly on screen to measure")
+            print("UI_STEP_OK \(tag) country rows measured \(shown.count)")
         }
     }
 
@@ -1747,10 +1741,10 @@ final class AccessibilityUITests: XCTestCase {
 
     /// The map "Deine Welt" on the small iPhone (senior reviews 3 and 4, Mac part, 1.12.2026): its sheet with the trips,
     /// a trip's sheet, its photo story or film, and the film paused at its first station (from the row's "Abspielen",
-    /// A69, when the first trip tells its photos as a story). Before, the walk only passed through the map to the atlas,
+    /// A69, when the first trip tells its photos as a story). Before, the walk only passed through the map to the list of countries,
     /// and Apple's audit never saw it. Also the tree checks of V-01 (the story's photo says place, date and position)
     /// and V-02 (the map's "Schließen" stays reachable while the sheet is open). Returns whether the trips are shown
-    /// again, for the way on to the atlas. Every query takes its first match: the trips are several "worldmap.trip"
+    /// again, for the way on to the list of countries. Every query takes its first match: the trips are several "worldmap.trip"
     /// rows (contrast run 46717633414: "Multiple matching elements found" ended the test).
     private func auditMap(_ tag: String, english: Bool) -> Bool {
         // The map's close button shows it opened: its "Alle Reisen" comes only once a trip is chosen (Z246).

@@ -222,13 +222,20 @@ struct TripReading {
         for (index, photo) in ground.enumerated() { byKey[photo.key, default: []].append(index) }
         var countries: [String: TravelCount.Visit] = [:]
         var transfers: [String] = []
+        var countedTransfers: Set<String> = []
+        var countryDays: [String: ClosedRange<LocalDay>] = [:]
         for (key, indices) in byKey where !key.hasPrefix(MapCountries.disputedPrefix) && !home.contains(key) {
             guard indices.count >= rules.minimumPhotos else { continue }
-            if !input.countedTransfers.contains(key) && isTransfer(key, trip: trip.id, homes: homes, rules: rules) {
-                transfers.append(key)
-                continue
+            if isTransfer(key, trip: trip.id, homes: homes, rules: rules) {
+                guard input.countedTransfers.contains(key) else {
+                    transfers.append(key)
+                    continue
+                }
+                countedTransfers.insert(key)
             }
             let first = indices.min { ground[$0].date < ground[$1].date } ?? indices[0]
+            let day = ground[first].day
+            countryDays[key] = day...max(day, indices.map { ground[$0].day }.max() ?? day)
             countries[key] = TravelCount.Visit(date: ground[first].date, year: ground[first].day.year, photos: indices.count)
         }
         let main = MainPlace(ground, byKey: byKey)
@@ -241,7 +248,8 @@ struct TripReading {
             if towns[town] != nil, covers[town].map({ $0 < cover }) ?? true { covers[town] = cover }
         }
         return TravelCount.CountedTrip(
-            id: trip.id, start: firstPhoto.date, countries: countries, transfers: transfers.sorted(), towns: towns, covers: covers,
+            id: trip.id, start: firstPhoto.date, countries: countries, transfers: transfers.sorted(), countedTransfers: countedTransfers,
+            countryDays: countryDays, towns: towns, covers: covers,
             firstDay: firstDay, lastDay: lastDay, firstPhoto: TravelCount.Visit(date: firstPhoto.date, year: firstPhoto.day.year, photos: 1),
             mainCountry: main.country, mainPlace: main.place, areaName: main.area, photoCount: photoCount)
     }
@@ -276,8 +284,7 @@ struct TripReading {
     /// though all its photos are next to an airport.
     private func isChangeOfPlanes(_ stay: ClosedRange<Int>, trip: AlbumistID, homes: TravelCount.Homes, rules: TravelCount.Rules) -> Bool {
         guard isAtOneAirport(stay, rules: rules) else { return false }
-        let first = stops[stay.lowerBound]
-        let last = stops[stay.upperBound]
+        let first = stops[stay.lowerBound], last = stops[stay.upperBound]
         let before = stay.lowerBound > 0 ? stops[stay.lowerBound - 1] : nil
         let after = stay.upperBound + 1 < stops.count ? stops[stay.upperBound + 1] : nil
         let flownThere = isFlown(first, neighbour: before, later: false, home: before == nil ? homes.place(at: first.date, trip: trip) : nil,

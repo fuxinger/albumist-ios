@@ -187,13 +187,12 @@ struct ScreenChecksTests {
         #expect(ScreenChecks.labelShownInFull(width: 120, height: 44, needed: 175, lineHeight: 22))
     }
 
-    /// "Vereinigte Staaten" over six lines (P3-11): about 400 pt; two words may take about 355 pt.
-    @Test func anAtlasRowBrokenMidWordIsTooTall() {
-        let allowed = ScreenChecks.atlasRowAllowedHeight(label: "Vereinigte Staaten, 2011", bodyLine: 64, flagLine: 47)
-        #expect(Int(allowed) == 47 + 4 * 64 + 36)
-        #expect(400 > allowed)
-        #expect(300 < allowed)
-        #expect(Int(ScreenChecks.atlasRowAllowedHeight(label: "Italien, 2013", bodyLine: 64, flagLine: 47)) == 47 + 3 * 64 + 36)
+    /// "Vereinigte Staaten" over six lines (P3-11): two words may take three.
+    @Test func aCountryRowBrokenMidWordIsTooTall() {
+        let allowed = ScreenChecks.countryRowAllowedHeight(label: "Vereinigte Staaten, Mai 2011", nameLine: 64, stamp: 48, underneath: 58)
+        #expect(allowed == 48 + 3 * 64 + 58 + 16)
+        #expect(48 + 6 * 64 + 58 > allowed && 48 + 2 * 64 + 58 < allowed)
+        #expect(ScreenChecks.countryRowAllowedHeight(label: "Italien, Mai 2013", nameLine: 64, stamp: 48, underneath: 58) == 48 + 2 * 64 + 58 + 16)
     }
 
     /// "+…" instead of "+24" (P3-18): a count narrower than it needs even at half its size.

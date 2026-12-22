@@ -11,7 +11,7 @@ import AlbumistMap
 /// Opened from the start page's card "Deine Welt" in every build (A43, U-05; Fuchs approved the
 /// draft on 29.11.2026). The country list stays one tap away: "Alle Länder als Liste" in the sheet.
 struct WorldMapView: View {
-    /// Where the map opens (A69, Fuchs 30.11.2026: the tiles of the travel atlas open the map).
+    /// Where the map opens (A69, Fuchs 30.11.2026).
     enum Start: Hashable {
         /// All trips.
         case home
@@ -19,7 +19,7 @@ struct WorldMapView: View {
         case trip(AlbumistID)
     }
 
-    /// Asked for the country list: the map closes and the caller opens the atlas list.
+    /// Asked for the country list: the map closes and the caller opens the passport's list.
     var onCountryList: (() -> Void)?
     var start: Start = .home
     @Environment(AppModel.self) private var model

@@ -63,7 +63,7 @@ struct AnalysedLibraryRunTests {
         let report = try await pipeline.run()
         let snapshot = try await pipeline.latestProposals()
         let derived = try await pipeline.derivedLibrary(snapshot: snapshot, settings: settings, managed: [], scope: .all, ownAlbums: [])
-        return Outcome(report: report, proposals: snapshot?.proposals.count ?? 0, countries: Set(derived.atlas.countryCodes))
+        return Outcome(report: report, proposals: snapshot?.proposals.count ?? 0, countries: Set(derived.travelCount.countryCodes))
     }
 
     @Test func theFixedResultsGiveSuggestionsAndTheCountriesOfTheStandIn() async throws {

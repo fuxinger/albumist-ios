@@ -113,5 +113,11 @@ struct TravelCountTests {
         let tapped = count(tapped: ["QA"])
         #expect(tapped.countryCodes == ["QA", "TH"] && tapped.transferCountries.isEmpty)
         #expect(tapped.towns.map(\.name).sorted() == ["Bangkok", "Doha"])
+        // The passport's page of a country counted by a tap says it was a change of planes (E30-109).
+        let passport = Passport(count: tapped)
+        #expect(passport.countries.map(\.code) == ["QA", "TH"] && passport.countries.map(\.isStopover) == [true, false])
+        #expect(passport.country("QA")?.days == 1 && passport.country("TH")?.days == 7, "each country's own days, not the trip's")
+        #expect(passport.openTransfers.isEmpty && Passport(count: hatched).openTransfers == ["QA"])
+        #expect(Passport(count: hatched).country("QA") == nil)
     }
 }

@@ -6,6 +6,16 @@
   der Reise noch ein Foto am Abflughafen, beim Umsteigen oder aus dem Flugzeug gibt (Z388). Vorschläge und Zählung
   urteilen über Stunden am Flughafen jetzt mit derselben Rechnung: kein Stadtalbum ab dem dritten Mal (Z389), und auch im
   Heimatland ist die Stadt dann nicht besucht.
+- 22.12. Reisepass (E30-109, Fuchs: „So bauen“ zu Entwurf 3; löst den Reise-Atlas ab): Auf der Startseite stehen unter
+  „Deine Welt“ zwei Kacheln, „Karte“ und „Reisepass“. Der Pass ist ein Buch zum Blättern: Übersicht mit der Zahl der
+  Länder, eigene Weltkarte (ohne Apple-Karte, ohne Internet), je Land ein Stempel mit Monat und Jahr des ersten Besuchs
+  und je Land eine Seite mit einem gestochenen Bild aus dem eigenen Lieblingsfoto; gehalten zeigt es das Foto in Farbe.
+  Darunter stehen die Reisen dorthin und alle Fotos des Landes, nach Jahren und nach Ort zu filtern. Hinter jeder Zahl
+  steht, was sie zählt. Ein Land, in dem man nur umgestiegen ist, zählt auf einen Tipp mit und genauso wieder nicht
+  (P4-R5). „Dein Reisepass ist da“ kommt einmal, ab drei Ländern, danach „Neues Land!“ nach der Reise in ein neues Land;
+  bringt eine Reise mehrere neue Länder, feiert das neueste für alle. Geteilt wird eine Seite oder die Stempel als Bild:
+  ohne Orte, ohne Fotos, ohne Zuhause. Bei den größten Schriftstufen stehen die Worte der Seite als Zeilen unter dem
+  Buch; bei „Bewegung reduzieren“ blenden die Seiten über.
 - 22.12. Reisen, Orte und Vorschläge nach Fuchs' Regeln (E30-91, E30-106) und den Befunden des Dauertests: Fotos am
   Flughafen nahe zu Hause gehören auf Hin- und Rückweg ins Reise-Album (R4); ein Foto zu Hause trennt zwei Reisen in weit
   entfernte Orte auch kurz vor der nächsten Abreise (R11, Z294, Z374); keine Frage „Bist du hier öfter?“ beim täglichen

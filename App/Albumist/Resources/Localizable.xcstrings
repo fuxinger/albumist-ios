@@ -11,6 +11,400 @@
         }
       }
     },
+    "Alle Fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Photos"
+          }
+        }
+      }
+    },
+    "Alle Jahre zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show All Years"
+          }
+        }
+      }
+    },
+    "Alle Länder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Countries"
+          }
+        }
+      }
+    },
+    "Als Bild teilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share as Picture"
+          }
+        }
+      }
+    },
+    "Auf dieser Reise bist du hier umgestiegen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You changed planes here on this trip"
+          }
+        }
+      }
+    },
+    "Bild" : {
+      "comment" : "Choice of what to share",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture"
+          }
+        }
+      }
+    },
+    "davon %lld der %lld Staaten" : {
+      "comment" : "World map: Hong Kong is a country of the passport and no state",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "including %1$lld of the %2$lld states"
+          }
+        }
+      }
+    },
+    "Dein %@ Land" : {
+      "comment" : "An ordinal number: Dein 8. Land; English: Your 8th Country",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your %@ Country"
+          }
+        }
+      }
+    },
+    "Dein erster Stempel kommt mit deiner ersten Reise ins Ausland. Albumist erkennt sie an deinen Fotos, auf diesem iPhone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your first stamp comes with your first trip abroad. Albumist recognizes it from your photos, on this iPhone."
+          }
+        }
+      }
+    },
+    "DEIN NÄCHSTES" : {
+      "comment" : "Empty stamp in the passport: your next one, two short words",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YOUR NEXT"
+          }
+        }
+      }
+    },
+    "Dein Reisepass füllt sich mit deiner ersten Reise." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your passport fills with your first trip."
+          }
+        }
+      }
+    },
+    "Dein Reisepass ist da" : {
+      "comment" : "Title of the moment after the first analysis: the passport has stamped itself",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your passport is here"
+          }
+        }
+      }
+    },
+    "Dein Zuhause steht im Pass, zählt aber nicht als bereistes Land." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your home is in the passport but does not count as a visited country."
+          }
+        }
+      }
+    },
+    "Deine erste Reise ins Ausland stempelt hier, mit Monat und Jahr." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your first trip abroad stamps here, with month and year."
+          }
+        }
+      }
+    },
+    "Deine Reise" : {
+      "comment" : "Heading over the one trip to a country; several: Deine Reisen",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Trip"
+          }
+        }
+      }
+    },
+    "Dieses Land zählt mit, obwohl du dort nur umgestiegen bist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This country counts although you only changed planes there."
+          }
+        }
+      }
+    },
+    "Du hast es mitgezählt, obwohl du nur umgestiegen bist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You counted it although you only changed planes."
+          }
+        }
+      }
+    },
+    "Du kannst das hier jederzeit rückgängig machen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can undo this here at any time."
+          }
+        }
+      }
+    },
+    "EINREISE" : {
+      "comment" : "Rubber stamp in the passport: arrival",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ENTRY"
+          }
+        }
+      }
+    },
+    "Er kommt mit deiner ersten Reise ins Ausland." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It comes with your first trip abroad."
+          }
+        }
+      }
+    },
+    "erster Besuch %@" : {
+      "comment" : "A month: erster Besuch Mai 2019",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "first visit %@"
+          }
+        }
+      }
+    },
+    "Erster Besuch: %@" : {
+      "comment" : "A month: Erster Besuch: Mai 2019",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First visit: %@"
+          }
+        }
+      }
+    },
+    "Erstes Land" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First country"
+          }
+        }
+      }
+    },
+    "Europa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Europe"
+          }
+        }
+      }
+    },
+    "Finger aufs Bild halten: dein Foto in Farbe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold the picture: your photo in color"
+          }
+        }
+      }
+    },
+    "Fotoreichste Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most photographed trip"
+          }
+        }
+      }
+    },
+    "Für diesen Ort gibt es gerade keine Fotos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no photos of this place right now."
+          }
+        }
+      }
+    },
+    "Hier bist du nur umgestiegen. Das zählt nicht als bereistes Land, außer du möchtest es." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You only changed planes here. That does not count as a visited country unless you want it to."
+          }
+        }
+      }
+    },
+    "im Jahr %@" : {
+      "comment" : "A year: im Jahr 2025",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in %@"
+          }
+        }
+      }
+    },
+    "%@ im Reisepass, erster Besuch %@" : {
+      "comment" : "VoiceOver: the stamp on the photo of the trip that brought a country into the passport; country, month and year",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in your passport, first visit %@"
+          }
+        }
+      }
+    },
+    "Kartenausschnitt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Part of the map"
+          }
+        }
+      }
+    },
+    "kein neues Land" : {
+      "comment" : "Passport of one year, under „Neu im Pass“",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no new country"
+          }
+        }
+      }
+    },
+    "Kommst du aus einem neuen Land zurück, stempelt Albumist es hier ein, sobald die Fotos auf deinem iPhone sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you come back from a new country, Albumist stamps it here as soon as the photos are on your iPhone."
+          }
+        }
+      }
+    },
+    "Kontinente" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continents"
+          }
+        }
+      }
+    },
+    "LAND" : {
+      "comment" : "Rubber stamp: the word above the country's number (LAND 4)",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NO."
+          }
+        }
+      }
+    },
+    "Länder %@" : {
+      "comment" : "A year: Länder 2025",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Countries %@"
+          }
+        }
+      }
+    },
+    "Länder der Welt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Countries of the world"
+          }
+        }
+      }
+    },
+    "Längste Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longest trip"
+          }
+        }
+      }
+    },
     "„%@“ liegt jetzt unter „Nicht jetzt“" : {
       "localizations" : {
         "en" : {
@@ -371,6 +765,264 @@
         }
       }
     },
+    "%lld Kontinente" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Kontinent"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Kontinente"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld continent"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld continents"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Land im Pass" : {
+      "comment" : "Under the passport's big number, which stands there on its own",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "country in your passport"
+          }
+        }
+      }
+    },
+    "Länder im Pass" : {
+      "comment" : "Under the passport's big number, which stands there on its own",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "countries in your passport"
+          }
+        }
+      }
+    },
+    "%lld neue Länder" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld neues Land"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld neue Länder"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new country"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new countries"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Reise im Pass" : {
+      "comment" : "Under the passport's big number, which stands there on its own",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trip in your passport"
+          }
+        }
+      }
+    },
+    "Reisen im Pass" : {
+      "comment" : "Under the passport's big number, which stands there on its own",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trips in your passport"
+          }
+        }
+      }
+    },
+    "%lld Stempel" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Stempel"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Stempel"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld stamp"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld stamps"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "+ %lld weiter weg" : {
+      "comment" : "Map of Europe: visited countries outside of it",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ %lld Farther Away"
+          }
+        }
+      }
+    },
+    "+ %lld weitere" : {
+      "comment" : "More countries than fit on the page",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ %lld more"
+          }
+        }
+      }
+    },
+    "Mein Reisejahr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Travel Year"
+          }
+        }
+      }
+    },
+    "Mein Reisepass" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Passport"
+          }
+        }
+      }
+    },
+    "Mein Reisepass · Albumist" : {
+      "comment" : "Name of the shared picture",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Passport · Albumist"
+          }
+        }
+      }
+    },
+    "%@ mitzählen" : {
+      "comment" : "A country",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Count %@"
+          }
+        }
+      }
+    },
+    "Nach Ort filtern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter by Place"
+          }
+        }
+      }
+    },
+    "Nächste Seite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next page"
+          }
+        }
+      }
+    },
+    "Neu im Pass" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New in passport"
+          }
+        }
+      }
+    },
     "Neuer Name: „%@“" : {
       "localizations" : {
         "en" : {
@@ -381,12 +1033,85 @@
         }
       }
     },
+    "Neues Land" : {
+      "comment" : "Title of the moment after a trip to a new country",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New country"
+          }
+        }
+      }
+    },
+    "Neuestes Land" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newest country"
+          }
+        }
+      }
+    },
     "Nicht alles lesbar" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not Everything Readable"
+          }
+        }
+      }
+    },
+    "%@ nicht mehr mitzählen" : {
+      "comment" : "A country counted although only a change of planes",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Counting %@"
+          }
+        }
+      }
+    },
+    "Nicht mehr mitzählen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Counting"
+          }
+        }
+      }
+    },
+    "Noch frei" : {
+      "comment" : "The passport's last page, room for the next country",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still Free"
+          }
+        }
+      }
+    },
+    "Noch kein Stempel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No stamp yet"
+          }
+        }
+      }
+    },
+    "Noch keine Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Trip Yet"
           }
         }
       }
@@ -411,12 +1136,188 @@
         }
       }
     },
+    "Noch offen: %@" : {
+      "comment" : "Continents not visited yet",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still open: %@"
+          }
+        }
+      }
+    },
+    "nur umgestiegen, zählt nicht mit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "only changed planes, does not count"
+          }
+        }
+      }
+    },
+    "Nur umgestiegen, zählt nicht mit. Ändern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only changed planes, does not count. Change"
+          }
+        }
+      }
+    },
+    "Öffnet den Reisepass" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the passport"
+          }
+        }
+      }
+    },
+    "Öffnet die Seite des Landes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the country’s page"
+          }
+        }
+      }
+    },
+    "Ohne Ort" : {
+      "comment" : "Photos of a country without a known town",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Place"
+          }
+        }
+      }
+    },
+    "Ohne Ortsnamen, ohne Fotos und ohne dein Zuhause. Geteilt wird genau dieses Bild." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without place names, without photos, and without your home. Exactly this picture is shared."
+          }
+        }
+      }
+    },
+    "Platz für dein nächstes Land" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Room for your next country"
+          }
+        }
+      }
+    },
+    "Reisen %@" : {
+      "comment" : "A year: Reisen 2025",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trips %@"
+          }
+        }
+      }
+    },
+    "Reisepass" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passport"
+          }
+        }
+      }
+    },
+    "Reisepass schließen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close passport"
+          }
+        }
+      }
+    },
+    "Reisepass, geschlossen" : {
+      "comment" : "VoiceOver: the passport before it opens",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passport, closed"
+          }
+        }
+      }
+    },
+    "Reisetage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Travel days"
+          }
+        }
+      }
+    },
     "Rückgängig" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Undo"
+          }
+        }
+      }
+    },
+    "seit %@, aus deinen Fotos" : {
+      "comment" : "A year: under the number of countries",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "since %@, from your photos"
+          }
+        }
+      }
+    },
+    "Seite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page"
+          }
+        }
+      }
+    },
+    "Seite %lld von %lld: %@" : {
+      "comment" : "VoiceOver: a page of the passport and its name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %1$lld of %2$lld: %3$@"
+          }
+        }
+      }
+    },
+    "Seite im Pass öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Page in Passport"
           }
         }
       }
@@ -451,6 +1352,28 @@
         }
       }
     },
+    "Stempel" : {
+      "comment" : "The passport's pages with stamps",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stamps"
+          }
+        }
+      }
+    },
+    "Stempelseite" : {
+      "comment" : "Choice of what to share",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stamp Page"
+          }
+        }
+      }
+    },
     "%@ Tage später" : {
       "localizations" : {
         "en" : {
@@ -461,12 +1384,76 @@
         }
       }
     },
+    "Tippe auf einen Stempel, dann öffnet sich die Seite des Landes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a stamp to open the country’s page."
+          }
+        }
+      }
+    },
+    "Tippe aufs Bild: dein Foto in Farbe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the picture: your photo in color"
+          }
+        }
+      }
+    },
+    "TRANSIT" : {
+      "comment" : "Rubber stamp in the passport: only a change of planes",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TRANSIT"
+          }
+        }
+      }
+    },
+    "Übersicht" : {
+      "comment" : "The passport's first page",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview"
+          }
+        }
+      }
+    },
+    "und %lld weitere" : {
+      "comment" : "Countries or places that do not fit",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "and %lld more"
+          }
+        }
+      }
+    },
     "%@ und darin %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ with %2$@ inside"
+          }
+        }
+      }
+    },
+    "%@, erster Besuch %@" : {
+      "comment" : "VoiceOver: a country and a month",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, first visit %2$@"
           }
         }
       }
@@ -537,6 +1524,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "unterwegs seit %@" : {
+      "comment" : "A year: unterwegs seit 2011",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "traveling since %@"
           }
         }
       }
@@ -2481,6 +3479,27 @@
         }
       }
     },
+    "von %lld Ländern" : {
+      "comment" : "World map, under the number of visited countries",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of %lld countries"
+          }
+        }
+      }
+    },
+    "Vorherige Seite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous page"
+          }
+        }
+      }
+    },
     "Vorschau ansehen" : {
       "localizations" : {
         "en" : {
@@ -2517,6 +3536,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "View Suggestion “%@”"
+          }
+        }
+      }
+    },
+    "Welt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "World"
+          }
+        }
+      }
+    },
+    "Weltkarte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "World Map"
+          }
+        }
+      }
+    },
+    "Weltkarte %@" : {
+      "comment" : "A year: Weltkarte 2025",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "World map %@"
           }
         }
       }
@@ -2801,16 +3851,6 @@
         }
       }
     },
-    "Jahr wird geladen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loading year"
-          }
-        }
-      }
-    },
     "Alle Länder als Liste" : {
       "localizations" : {
         "en" : {
@@ -2831,16 +3871,6 @@
         }
       }
     },
-    "Karte öffnen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Map"
-          }
-        }
-      }
-    },
     "Karte schließen" : {
       "localizations" : {
         "en" : {
@@ -2857,26 +3887,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens the map"
-          }
-        }
-      }
-    },
-    "Atlas öffnen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Atlas"
-          }
-        }
-      }
-    },
-    "Öffnet den Reise-Atlas" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens the travel atlas"
           }
         }
       }
@@ -5071,16 +6081,6 @@
         }
       }
     },
-    "Foto vom Lieblingsziel zeigen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show photo of favorite destination"
-          }
-        }
-      }
-    },
     "Fotos herausgenommen" : {
       "localizations" : {
         "en" : {
@@ -5411,16 +6411,6 @@
         }
       }
     },
-    "Lieblingsziel" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Favorite destination"
-          }
-        }
-      }
-    },
     "Lieblingsziel: %@" : {
       "localizations" : {
         "en" : {
@@ -5537,16 +6527,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MY TRAVEL ATLAS"
-          }
-        }
-      }
-    },
-    "Mein Reise-Atlas" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "My Travel Atlas"
           }
         }
       }
@@ -6381,26 +7361,6 @@
         }
       }
     },
-    "Reise-Atlas" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Travel Atlas"
-          }
-        }
-      }
-    },
-    "Reise-Atlas teilen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share Travel Atlas"
-          }
-        }
-      }
-    },
     "Reisen" : {
       "localizations" : {
         "en" : {
@@ -6761,32 +7721,12 @@
         }
       }
     },
-    "Tag längste Reise" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "day longest trip"
-          }
-        }
-      }
-    },
     "Tage am Stück" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "days in a row"
-          }
-        }
-      }
-    },
-    "Tage längste Reise" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "days longest trip"
           }
         }
       }
@@ -7001,6 +7941,97 @@
         }
       }
     },
+    "zählt nicht mit" : {
+      "comment" : "The home country is no visited country",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "does not count"
+          }
+        }
+      }
+    },
+    "Zeigt das Foto in Farbe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the photo in color"
+          }
+        }
+      }
+    },
+    "Zeigt die ganze Welt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the whole world"
+          }
+        }
+      }
+    },
+    "Zeigt die Kontinente" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the continents"
+          }
+        }
+      }
+    },
+    "Zeigt die Länder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the countries"
+          }
+        }
+      }
+    },
+    "Zeigt die Orte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the places"
+          }
+        }
+      }
+    },
+    "Zeigt die Reisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the trips"
+          }
+        }
+      }
+    },
+    "Zeigt die Weltkarte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the world map"
+          }
+        }
+      }
+    },
+    "Zeigt, wie dein Zuhause zählt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows how your home counts"
+          }
+        }
+      }
+    },
     "Zoomt hinein" : {
       "localizations" : {
         "en" : {
@@ -7061,12 +8092,34 @@
         }
       }
     },
+    "Zuhause: %@" : {
+      "comment" : "The home country",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home: %@"
+          }
+        }
+      }
+    },
     "Zur ganzen Reise „%@“" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Whole Trip “%@”"
+          }
+        }
+      }
+    },
+    "Zurück: %@" : {
+      "comment" : "VoiceOver: the page one came from",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back: %@"
           }
         }
       }
@@ -8081,32 +9134,12 @@
         }
       }
     },
-    "%lld zum ersten Mal besucht" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld visited for the first time"
-          }
-        }
-      }
-    },
     "Mein Reisejahr %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "My Travel Year %@"
-          }
-        }
-      }
-    },
-    "davon %lld zum ersten Mal · %lld von 7 Kontinenten" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld of them for the first time · %2$lld of 7 continents"
           }
         }
       }
@@ -8214,46 +9247,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld Länder"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld Städte" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld city"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld cities"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Stadt"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Städte"
                 }
               }
             }
@@ -8937,16 +9930,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "%@ · Fotos sortiert, alles auf dem Gerät" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · Photos sorted, all on device"
           }
         }
       }
@@ -13291,16 +14274,6 @@
         }
       }
     },
-    "%@ der Welt · %lld von 7 Kontinenten" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ of the world · %2$lld of 7 continents"
-          }
-        }
-      }
-    },
     "„Ja“ geht, sobald das Anlegen fertig ist, denn danach plant Albumist deine Reisen neu." : {
       "localizations" : {
         "en" : {
@@ -16131,36 +17104,6 @@
         }
       }
     },
-    "Zeigt deine Reisen auf der Karte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows your trips on the map"
-          }
-        }
-      }
-    },
-    "Zeigt deine erste Reise auf der Karte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows your first trip on the map"
-          }
-        }
-      }
-    },
-    "Zeigt diese Reise auf der Karte" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows this trip on the map"
-          }
-        }
-      }
-    },
     "Abspielen" : {
       "localizations" : {
         "en" : {
@@ -17897,6 +18840,120 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“Refine places online” is off now. You can turn it on in Settings."
+          }
+        }
+      }
+    },
+    "%@: dein Foto, wie auf Papier gestochen" : {
+      "comment" : "VoiceOver; a country",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: your photo, as if engraved on paper"
+          }
+        }
+      }
+    },
+    "%@: keine Reise ins Ausland" : {
+      "comment" : "A year: 2020: keine Reise ins Ausland",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: no trip abroad"
+          }
+        }
+      }
+    },
+    "Zwischenstopp: %@" : {
+      "comment" : "A month: Zwischenstopp: Mai 2019",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopover: %@"
+          }
+        }
+      }
+    },
+    "%@: Umstieg" : {
+      "comment" : "Key of the passport's map: a country the user only changed planes in",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: layover"
+          }
+        }
+      }
+    },
+    "%lld Umstiege" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Umstieg"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Umstiege"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld layover"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld layovers"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Keine Reise ins Ausland" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No trip abroad"
+          }
+        }
+      }
+    },
+    "Sobald du im Ausland warst, steht das Land hier." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once you’ve been abroad, the country appears here."
+          }
+        }
+      }
+    },
+    "Umstiege" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layovers"
           }
         }
       }

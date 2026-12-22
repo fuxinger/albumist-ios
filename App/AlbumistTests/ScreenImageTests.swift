@@ -22,14 +22,14 @@ import AlbumistTestSupport
 /// - a format placeholder ("%lld", "%@"); in English a German interface word
 /// - text running off the side of the screen (outside a shelf that scrolls sideways)
 /// - text cut on one line (its frame one line high and narrower than the text needs)
-/// - the folder label of the settings cut (P3-17), a country row of the atlas at the largest size
+/// - the folder label of the settings cut (P3-17), a country row of the passport at the largest size
 ///   taller than its words need (P3-11), the mosaic's "+N" cut (P3-18), "Zum Ergebnis"
 ///   out of reach during the sorting show (P3-18)
 /// Apple's own audit (contrast, hit regions, clipped text, descriptions) stays one short UI test:
 /// `AccessibilityUITests.test6_MainScreensAuditedOnce`.
 ///
-/// The screens: welcome and access, start, suggestions, a suggestion, atlas, its share picture and
-/// a country, the library and the photo viewer, albums, history, settings, search empty and typed
+/// The screens: welcome and access, start, suggestions, a suggestion, a country's
+/// photos (the passport: `ScreenImageTests+Passport`), the library and the photo viewer, albums, history, settings, search empty and typed
 /// (chips, hits, "nicht erkannt"), the preview of a plan, its sorting show, its result and its
 /// receipt (the plan carried out on a library in memory), and the sheets "Anpassen" (I-03) and
 /// "Sortiert" (I-02) that Fuchs' iPhone found too long or unclear (second check of A101, K13:
@@ -46,7 +46,7 @@ import AlbumistTestSupport
 @MainActor
 struct ScreenImageTests {
     enum Screen: String, CaseIterable {
-        case onboarding, onboardingAccess, start, restoreNotYet, suggestions, suggestion, atlas, atlasShare, country, library, photoViewer,
+        case onboarding, onboardingAccess, start, restoreNotYet, suggestions, suggestion, country, library, photoViewer,
              albums, history, settings, search, searchResults, plan, sortingShow, result, receipt, adjust, sorted
 
         /// What only this screen's own content shows (an identifier "x.y", identifiers starting
@@ -60,8 +60,6 @@ struct ScreenImageTests {
             case .start: return trips + ["startPage.hero"]
             case .restoreNotYet: return ["overview.restoredFromBackup.retry"]
             case .suggestions, .suggestion: return trips
-            case .atlas: return ["atlas.country"]
-            case .atlasShare: return ["Vorschau des Teilen-Bilds", "Preview of the share image"]
             case .country: return ["2024"] // a year heading of its photos: the title alone shows on an empty page
             case .library: return ["library.photo"]
             case .photoViewer: return ["viewer.close"]
@@ -93,7 +91,8 @@ struct ScreenImageTests {
     /// Every main screen in one variant: its picture, and the checks on the whole page.
     @Test(arguments: ScreenVariant.forThisRun)
     func mainScreens(_ variant: ScreenVariant) async throws {
-        let outlines = await AtlasOutlines.shared.load(from: nil)
+        // The small map of a place draws the outlines once they are read.
+        _ = await AtlasOutlines.shared.load(from: nil)
         let fonts = ScreenRendering.lineFonts(variant)
         // The bars pinned to the bottom stop growing at the first accessibility size (`pinnedBar()`).
         let pinnedFonts = ScreenRendering.lineFonts(variant, upTo: .accessibilityMedium)
@@ -101,13 +100,13 @@ struct ScreenImageTests {
             let model = ScreenFixture.model()
             let plans = try await ScreenFixture.plans(model)
             await Self.searchOnce(before: screen, model)
-            let shown = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines, plans: plans), variant, model: model,
+            let shown = try await ScreenRendering.render(Self.view(screen, model: model, plans: plans), variant, model: model,
                                                          expecting: screen.expected)
             ScreenRendering.emit("screen-\(screen.rawValue)-\(variant.name)", shown)
             checkInReach(screen, shown)
             shown.close()
 
-            let page = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines, plans: plans), variant,
+            let page = try await ScreenRendering.render(Self.view(screen, model: model, plans: plans), variant,
                                                         height: Self.pageHeight, model: model, expecting: screen.expected)
             defer { page.close() }
             let elements = page.elements()
@@ -137,7 +136,6 @@ struct ScreenImageTests {
             case .searchResults:
                 #expect(elements.contains { $0.label.contains("nicht erkannt") || $0.label.contains("not recognized") },
                         "search \(variant.name): no chip says \"nicht erkannt\" for 'qwzx'")
-            case .atlas where variant.largest: checkAtlasRows(elements, variant)
             default: break
             }
         }
@@ -160,22 +158,6 @@ struct ScreenImageTests {
                                                  lineHeight: Double(font.lineHeight))
         print("SCREEN_FACT settings \(variant.name): folder label \(Int(frame.width))x\(Int(frame.height)), needs \(Int(needed)) on one line")
         #expect(full, "settings \(variant.name): the label '\(label.label)' is cut: \(Int(frame.width)) pt wide, needs \(Int(needed))")
-    }
-
-    /// At the largest size a country row holds its name in whole words and the year on one line
-    /// (P3-11 / G3-01, `checkAtlasRows` of the UI walk).
-    func checkAtlasRows(_ elements: [ScreenChecks.Element], _ variant: ScreenVariant) {
-        let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
-        let body = Double(UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).lineHeight)
-        let flag = Double(UIFont.preferredFont(forTextStyle: .title2, compatibleWith: traits).lineHeight)
-        let rows = elements.filter { $0.identifier == "atlas.country" }
-        #expect(!rows.isEmpty, "atlas \(variant.name): no country row (atlas.country) read back")
-        for row in rows {
-            let allowed = ScreenChecks.atlasRowAllowedHeight(label: row.label, bodyLine: body, flagLine: flag)
-            #expect(Double(row.frame.height) <= allowed,
-                    "atlas \(variant.name): the row '\(row.label)' is \(Int(row.frame.height)) pt tall, more than \(Int(allowed)): broken mid-word")
-        }
-        print("SCREEN_FACT atlas \(variant.name): \(rows.count) country rows measured")
     }
 
     /// "Zum Ergebnis" on screen without scrolling, below the navigation bar and above
@@ -279,10 +261,10 @@ struct ScreenImageTests {
 @MainActor
 extension ScreenImageTests {
     /// The screen's view, in the app's tabs where the app shows it in them.
-    static func view(_ screen: Screen, model: AppModel, outlines: [AtlasOutlines.Country], plans: ScreenFixture.Plans) throws -> AnyView {
+    static func view(_ screen: Screen, model: AppModel, plans: ScreenFixture.Plans) throws -> AnyView {
         switch screen {
-        case .onboarding, .onboardingAccess, .start, .restoreNotYet, .suggestions, .suggestion, .atlas, .atlasShare, .country:
-            return try browsingView(screen, model: model, outlines: outlines)
+        case .onboarding, .onboardingAccess, .start, .restoreNotYet, .suggestions, .suggestion, .country:
+            return try browsingView(screen, model: model)
         case .library, .photoViewer, .albums, .history, .settings, .search, .searchResults:
             return libraryView(screen, model: model, plans: plans)
         case .plan, .result, .receipt, .sortingShow:
@@ -292,8 +274,8 @@ extension ScreenImageTests {
         }
     }
 
-    /// The first run, the start tab with its suggestions, and the atlas.
-    private static func browsingView(_ screen: Screen, model: AppModel, outlines: [AtlasOutlines.Country]) throws -> AnyView {
+    /// The first run, and the start tab with its suggestions and a country's photos.
+    private static func browsingView(_ screen: Screen, model: AppModel) throws -> AnyView {
         switch screen {
         case .onboarding:
             return AnyView(OnboardingView())
@@ -307,21 +289,8 @@ extension ScreenImageTests {
         case .suggestion:
             let proposal = try #require(model.proposals.first, "the fixture has no suggestion")
             return AnyView(ScreenTabs(selected: 0) { ProposalDetailView(proposal: proposal) })
-        case .atlas:
-            let atlas = AtlasRenderingTests.sampleAtlas()
-            return AnyView(ScreenTabs(selected: 0) {
-                ScrollView {
-                    AtlasContent(atlas: atlas, outlines: outlines, revealed: atlas.countryCodes.count)
-                        .padding(Theme.Spacing.l)
-                }
-                .background(Theme.background)
-                .navigationTitle("Reise-Atlas")
-            })
-        case .atlasShare:
-            // The sheet "Reise-Atlas teilen" as the atlas opens it (`ShareCardSheet`).
-            return AnyView(ShareCardSheet(atlas: AtlasRenderingTests.sampleAtlas(), sortedPhotos: 12_480, map: nil))
         case .country:
-            return AnyView(ScreenTabs(selected: 0) { CountryPhotosView(code: "IT", year: nil) })
+            return AnyView(ScreenTabs(selected: 0) { CountryPhotosView(code: "IT") })
         default:
             preconditionFailure("\(screen) is not a screen of the start tab")
         }

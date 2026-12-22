@@ -18,7 +18,7 @@ struct WorldMapSheet: View {
     @Binding var selection: WorldMapSelection
     let onTap: (MapTapAction) -> Void
     let onPlay: (MapTrip) -> Void
-    /// "Alle Länder als Liste" (A43): the atlas list stays one tap away. Hidden when nil.
+    /// "Alle Länder als Liste" (A43): the passport's list stays one tap away. Hidden when nil.
     var onCountryList: (() -> Void)?
     /// Closes the whole map (VoiceOver's escape on the trips, "Karte schließen").
     var onCloseMap: () -> Void = {}
@@ -46,7 +46,7 @@ struct WorldMapSheet: View {
         }
         .sheet(item: $countryPhotos) { code in
             NavigationRoot {
-                CountryPhotosView(code: code.id, year: nil)
+                CountryPhotosView(code: code.id)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             Button("Fertig") { countryPhotos = nil }
@@ -244,7 +244,7 @@ struct WorldMapSheet: View {
 extension WorldMapSheet {
     @ViewBuilder private var home: some View {
         let trips = data.trips
-        // Every country with photos, as start page and atlas (Z41): the one count the map was made with, so both numbers
+        // Every country with photos, as start page and passport (Z41): the one count the map was made with, so both numbers
         // come from one state (Fable B1-W1).
         let countries = data.summary?.countries.count ?? 0
         let subtitle = [String(localized: "\(countries) Länder"), String(localized: "\(trips.count) Reisen")].joined(separator: ", ")

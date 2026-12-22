@@ -104,7 +104,7 @@ ANDERS ÜBERLEGT?
 Eine Liste zeigt genau, was Albumist angelegt hat, und „Rückgängig machen“ nimmt es zurück. Bleibt doch etwas, sagt dir die App das. Deine Fotos löscht und verändert Albumist nie. Hast du schon passende Alben, ergänzt Albumist sie, statt sie doppelt anzulegen.
 
 DEINE WELT
-Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend. Dazu dein Reise-Atlas mit allen Ländern, als Bild zum Teilen.
+Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend. Dazu dein Reisepass zum Blättern: ein Stempel für jedes Land, in dem du warst, auch als Bild zum Teilen.
 
 AUS SUCHTREFFERN WERDEN ALBEN
 Gib „Hunde Italien 2023“ ein, und Albumist zeigt dir die passenden Fotos. Auf iPhone-Modellen mit Apple Intelligence versteht die Suche auch Beschreibungen in eigenen Worten wie „Grillen bei Oma letzten Sommer“. Aus den Treffern legst du auf Wunsch gleich ein Album an.
@@ -188,13 +188,11 @@ Nach dem Abgleich mit der App in `main` (29.11.):
 - Karte: In 1.0 zeigt „Deine Welt“ Apples flache Karte mit Stecknadeln (`App/Albumist/Map/World/`);
   den Globus gab es nur im Prototyp (Karte-Strang 29.11.). Darum „Eine Karte mit allen Orten …“
   und „„Reise abspielen“ zeigt eine Reise als ruhigen Film“. „Station für Station“ und „teile
-  deine Welt als Bild“ fallen weg: Als Bild teilen lässt sich nur der Reise-Atlas
-  (`Views/Atlas.swift`), nicht die Karte. Gleicher Wortlaut in Pressemappe und Featuring.
+  deine Welt als Bild“ fallen weg: Als Bild teilen lässt sich nur der Reisepass
+  (`Views/Passport/PassportShareView.swift`), nicht die Karte. Gleicher Wortlaut in Pressemappe und Featuring.
 - Karte für alle (30.11., #51): „Deine Welt“ öffnet in jeder Fassung die Karte, darum keine
-  Ersatzzeilen und keine Marken mehr. Der Reise-Atlas steht jetzt als Satz unter DEINE WELT: Er
-  öffnet sich über „Alle Länder als Liste“ auf der Karte, und nur er lässt sich als Bild teilen.
-  Die alte Ersatzzeile versprach „Flagge und Fotozahl für jedes Land“; der Atlas zeigt heute Flagge
-  und Jahr des ersten Besuchs (`Atlas.swift`, `countryRow`), darum ohne diese Angabe.
+  Ersatzzeilen und keine Marken mehr. Der Reisepass (bis 22.12. der Reise-Atlas, E30-109) steht als Satz unter
+  DEINE WELT: Er steht auf der Startseite neben der Karte, und nur seine Seiten lassen sich als Bild teilen.
 
 Nach den neuen Standards für Reisen und Länder (Fuchs 2.12.2026, E30-23, A102):
 - Ab Werk liegt jede Reise als eigenes Album im Ordner ihres Landes („Reisen › Portugal“). Städte,

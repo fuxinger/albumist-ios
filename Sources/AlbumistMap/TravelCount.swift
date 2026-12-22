@@ -118,6 +118,12 @@ public struct TravelCount: Sendable, Equatable {
         public var countries: [String: Visit]
         /// Countries it only changed planes in (P4-R5), not counted by a tap, sorted.
         public var transfers: [String]
+        /// Of `countries`, those it only changed planes in too: a tap counts them (`countedTransfers`), and the passport says
+        /// so on their page (E30-109).
+        public var countedTransfers: Set<String> = []
+        /// The first and last local day (P17-R1) of its photos on the ground in each of `countries`: the month of the
+        /// passport's stamp and the days there (E30-109).
+        public var countryDays: [String: ClosedRange<LocalDay>] = [:]
         /// Its towns (P4-R7), and how many of its photos each has.
         public var towns: [Town: Int]
         /// Its best photo in each of its towns that has one (`Cover`).

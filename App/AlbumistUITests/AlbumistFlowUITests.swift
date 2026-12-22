@@ -2,7 +2,7 @@ import XCTest
 import UIKit
 
 /// End-to-end run on the simulator: onboarding, demo library, analysis, accepting
-/// suggestions, creating albums, atlas, library, search, settings and undo.
+/// suggestions, creating albums, passport, library, search, settings and undo.
 /// Every step prints `UI_STEP_OK` / `UI_STEP_MISSING`, screenshots are printed as
 /// `PREVIEW_JPEG ui-…` chunks and accessibility audit findings as `A11Y_ISSUE` lines,
 /// so the CI log is the whole report (artifact downloads are not available to us).
@@ -838,7 +838,7 @@ final class AlbumistFlowUITests: XCTestCase {
         }
         print("UI_FACT suggestions on the start page \(ready) after \(Int(Date().timeIntervalSince(offers))) s")
         // The demo library holds 12 trips; "1 Reisen" was a real detection bug.
-        let teaser = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Deine Welt")).firstMatch
+        let teaser = app.buttons["startPage.map"].firstMatch
         if teaser.waitUntilExists(timeout: 10) {
             // The number may follow the button by a moment (the quick look of A100 1c finds the button at once): up
             // to 5 s for at least 8; a real detection bug ("1 Reisen") stays red (second review of 1a-1c, M2).
@@ -847,7 +847,7 @@ final class AlbumistFlowUITests: XCTestCase {
                 trips = teaser.label.firstMatch(of: #/(\d+) Reise/#).flatMap { Int($0.1) } ?? 0
                 return trips >= 8
             }
-            print("UI_FACT atlas \(teaser.label)")
+            print("UI_FACT Deine Welt \(teaser.label)")
             XCTAssertGreaterThanOrEqual(trips, 8, "Too few trips detected in the demo library: \(teaser.label)")
         }
         shot("06-overview"); audit("overview")
@@ -1072,8 +1072,8 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
-    /// Atlas, library, albums and search on the analysed demo library.
-    /// No audits of atlas, country, share card, library, photo, albums and search here: their
+    /// Passport, library, albums and search on the analysed demo library.
+    /// No audits of passport, country, share sheet, library, photo, albums and search here: their
     /// audit here only printed findings, and `AccessibilityUITests` audits the same screens and
     /// fails on findings (docs/TEST_PLAN.md, "UI-Tests: Dauer und Verlagerung").
     /// Every swipe in the photo viewer goes to the next photo (iPhone, Build 41, 26.11.: "reagiert
@@ -1141,59 +1141,52 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
+    /// The passport (E30-109): the map's "Alle Länder als Liste" opens it with that list, a country turns to its page, under it stand
+    /// its photos, and a page is shared as a picture (the map itself: WorldMapUITests).
+    private func passportFromTheMap() {
+        guard tap(app.buttons["startPage.map"], "open Deine Welt", timeout: 30),
+              tap(app.buttons["worldmap.countryList"], "open the list of countries", timeout: 30),
+              UITestWait.appears(app.buttons["passport.sheet.close"], "list of countries over the passport", timeout: 30) else { return }
+        shot("12-countries")
+        let italy = app.buttons.matching(identifier: "passport.country").matching(NSPredicate(format: "label BEGINSWITH %@", "Italien")).firstMatch
+        if tap(italy, "open country", timeout: 10) {
+            // A container, no button: under the book stand the country's photos, year by year.
+            let photos = app.descendants(matching: .any).matching(identifier: "passport.photos").firstMatch
+            XCTAssertTrue(UITestWait.appears(photos, "the passport turned to Italy", timeout: 15), "Tapping a country did not open its page")
+            UITestWait.screenAtRest(app, "Italy's page")
+            shot("12b-passport-country")
+            let dated = photos.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*"))
+            var swipes = 0
+            while dated.count <= 5, swipes < 4 {
+                app.swipeUp()
+                swipes += 1
+                UITestWait.screenAtRest(app, "Italy's photos after swipe \(swipes)")
+            }
+            print("UI_FACT country photos \(dated.count) after \(swipes) swipes")
+            XCTAssertGreaterThan(dated.count, 5, "The passport shows no photos of the country")
+            shot("12c-country")
+        }
+        let share = app.buttons["passport.share"]
+        // On the passport: its share button in the bar can be tapped (not asserted: the tap below says it).
+        _ = UITestWait.holds(timeout: 10) { share.exists && share.isHittable }
+        if tap(share, "share the page") {
+            UITestWait.appears(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Vorschau des Teilen-Bilds")).firstMatch,
+                               "picture to share", timeout: 20)
+            UITestWait.screenAtRest(app, "picture to share")
+            shot("13-share-passport")
+            tap(app.buttons["passport.sheet.close"], "close share")
+            UITestWait.disappears(app.buttons["passport.sheet.close"], "share sheet closed", timeout: 10)
+        }
+        tap(app.buttons["passport.close"], "close the passport", timeout: 10)
+        // Back on the start page: the tab "Unsortiert" can be tapped (not asserted: the tab is looked for either way).
+        let libraryTab = app.tabBars.buttons["Unsortiert"]
+        _ = UITestWait.holds(timeout: 10) { libraryTab.exists && libraryTab.isHittable }
+    }
+
     func test1b_AtlasLibrarySearch() {
         continueAfterFailure = true
         prepare()
-        // Travel atlas: since A43 the card "Deine Welt" opens the map, and its "Alle Länder als
-        // Liste" the atlas with the list of countries (the map itself: WorldMapUITests).
-        if tap(app.buttons["startPage.atlas"], "open Deine Welt", timeout: 30),
-           tap(app.buttons["worldmap.countryList"], "open atlas", timeout: 30) {
-            UITestWait.appears(app.navigationBars["Reise-Atlas"], "atlas screen", timeout: 30)
-            // pacing: the map draws its tiles for the screenshot (the screen is there)
-            sleep(3)
-            shot("12-atlas")
-            app.swipeUp()
-            // pacing: kept, the scroll comes to rest before the screenshot
-            sleep(1)
-            shot("12b-atlas-list")
-            // A country opens its photos (list row; the map does the same for sighted users).
-            let italy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Italien")).firstMatch
-            if tap(italy, "open country", timeout: 10) {
-                let opened = app.navigationBars["Italien"].waitUntilExists(timeout: 5)
-                print(opened ? "UI_STEP_OK country photos opened" : "UI_STEP_MISSING country photos opened")
-                XCTAssertTrue(opened, "Tapping a country did not open its photos")
-                let photos = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*")).count
-                print("UI_FACT country photos \(photos)")
-                XCTAssertGreaterThan(photos, 5, "The country screen shows no photos")
-                // pacing: kept, the photo colour behind the country's title loads and fades in
-                // before the screenshot; no element and no frame shows it.
-                sleep(1)
-                shot("12c-country")
-                back()
-            }
-            let shareAtlas = app.buttons["Reise-Atlas teilen"]
-            // Back on the atlas: its share button in the bar can be tapped (not asserted: the
-            // tap below says it).
-            _ = UITestWait.holds(timeout: 10) { shareAtlas.exists && shareAtlas.isHittable }
-            if tap(shareAtlas, "share atlas") {
-                let shownAt = Date()
-                // The card itself (its preview and the share button), and at least the old 3 s:
-                // the outlines and the cover load after the sheet is shown (second review of C2).
-                UITestWait.appears(button("Fertig"), "share card with its done button", timeout: 20)
-                UITestWait.appears(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Vorschau des Teilen-Bilds")).firstMatch,
-                                   "share card preview", timeout: 20)
-                UITestWait.atLeast(3, since: shownAt)
-                shot("13-share-card")
-                tap(button("Fertig"), "close share")
-                // pacing: kept, the sheet slides away before the navigation bar answers again
-                sleep(2)
-            }
-            back()
-            // Back on the start page: the tab "Unsortiert" can be tapped (not asserted: the tab
-            // below is looked for either way).
-            let libraryTab = app.tabBars.buttons["Unsortiert"]
-            _ = UITestWait.holds(timeout: 10) { libraryTab.exists && libraryTab.isHittable }
-        }
+        passportFromTheMap()
 
         // The tab "Unsortiert" (6B: the library's tab of before)
         if tap(tabButton("Unsortiert"), "library tab") {

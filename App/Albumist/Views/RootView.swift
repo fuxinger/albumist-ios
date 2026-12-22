@@ -261,7 +261,7 @@ struct RouteDestination: View {
     var body: some View {
         switch route {
         case .country(let code):
-            CountryPhotosView(code: code, year: nil)
+            CountryPhotosView(code: code)
         case .proposals:
             ProposalListView(area: nil)
         case .suggestion(let id):

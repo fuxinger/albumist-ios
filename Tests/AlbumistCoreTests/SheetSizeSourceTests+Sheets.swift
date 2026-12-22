@@ -134,7 +134,6 @@ extension SheetSizeSourceTests {
     static let everySheet = [
         "AlbumsView.swift: AddToAlbumSheet .page",
         "AnalysisProgressCard.swift: AnalysisDetailsSheet .short",
-        "Atlas.swift: ShareCardSheet (the map's own)",
         "FilmStart.swift: UnlockSheet .fitted",
         "HomeQuestionCard.swift: HomePlacePicker .page",
         "HomeSettingsView.swift: HomeSinceSheet (the map's own)",
@@ -145,6 +144,8 @@ extension SheetSizeSourceTests {
         "OverviewView.swift: SettingsView .page",
         "OverviewView.swift: SettingsView .page",
         "OverviewView.swift: SortedSheet .short",
+        // Half height for a question and a few rows, a page for the rest (`PassportSheetView.size`).
+        "PassportView.swift: PassportSheetView PassportSheetView.size(of: sheet, in: passport)",
         "PhotoViewer.swift: AddToAlbumSheet .page",
         "PhotoViewer.swift: AssetDetailView .short",
         "PlanReviewView.swift: UnlockSheet .fitted",

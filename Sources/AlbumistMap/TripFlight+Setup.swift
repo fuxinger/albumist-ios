@@ -24,6 +24,8 @@ struct FilmAsk {
     var longerCaptions: Bool
     var beginning: FilmBeginning
     var vias: [[GeoCoordinate]]
+    /// The road of each leg as Apple's map has it (`FilmRoad`), by the stop it leaves; empty where the film knows none.
+    var roads: [[GeoCoordinate]] = []
     /// Which film (`FilmEdition`): today's takes none of the options above but the stops, home, lens and calm (`asToday`).
     var edition: FilmEdition = .today
 
@@ -32,6 +34,16 @@ struct FilmAsk {
         FilmAsk(stops: stops, home: home, lens: lens, calm: calm, bloom: .build58, pairs: [:], opening: .titleCard, ending: .closingTitles,
                 titles: nil, legLines: false, highlight: nil, lineupPhotos: false, wholeFirst: nil, ride: false, passing: [], combined: false,
                 longerCaptions: false, beginning: .photoAndRide, vias: [], edition: .today)
+    }
+
+    /// The new film's landings that take their time (`FilmPlanner.showcase`) are right where the place's best photo was taken: the
+    /// line ends there too, and the place's point stands there (Fuchs 22.12.2026: „Kann man immer exakt dort landen, wo ein Foto
+    /// entstanden ist?“; until then both stood in the middle of the town, up to 6 km beside the picture's middle).
+    mutating func land(high: Int?) {
+        guard edition == .journey, !calm else { return }
+        for index in stops.indices where !passing.contains(index) {
+            if stops[index].hasDetailed3D || (combined && index == high) { stops[index].coordinate = stops[index].focusCoordinate }
+        }
     }
 }
 
@@ -62,10 +74,12 @@ struct FilmSetup {
     var lineupPhotos: Bool { ask.lineupPhotos && ending == .lightRun }
 
     init(_ asked: FilmAsk) {
-        let ask = asked.edition == .today ? asked.asToday : asked
+        var ask = asked.edition == .today ? asked.asToday : asked
+        let lens = ask.lens, calm = ask.calm, high = calm ? nil : ask.highlight.flatMap { ask.stops.indices.contains($0) ? $0 : nil }
+        ask.land(high: high)
         self.ask = ask
-        let stops = ask.stops, lens = ask.lens, calm = ask.calm
-        highlight = calm ? nil : ask.highlight.flatMap { stops.indices.contains($0) ? $0 : nil }
+        let stops = ask.stops
+        highlight = high
         let paired = calm ? [:] : ask.pairs.filter { stops.indices.contains($0.key) }
         pairs = paired
         wholeFirst = calm ? nil : ask.wholeFirst.flatMap { stops.indices.contains($0) && paired[$0] == nil ? $0 : nil }
@@ -73,7 +87,7 @@ struct FilmSetup {
         // stop: never from home (decided 2.12.2026, 22:36: the film starts at the first stop). A trip that no view up to
         // Apple's reach shows whole keeps the title card.
         // The big trip (film review 4.12.2026, probe 5): each leg runs through the places between its stops (`vias`).
-        let line = FilmRoute(stops.map(\.coordinate), vias: ask.vias)
+        let line = FilmRoute(stops.map(\.coordinate), vias: ask.vias, roads: ask.roads)
         let overview = calm || ask.opening != .signature ? nil : TripFlight.overview(stops: stops, route: line, lens: lens)
         let paper = overview.flatMap { TripFlight.paperRoute(route: line, stops: stops, camera: $0, lens: lens) }
         self.overview = overview
@@ -97,9 +111,7 @@ struct FilmSetup {
         } : nil
         let kept = paper != nil || midst ? nil : ask.home.flatMap { TripFlight.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
         home = kept
-        var points = stops.map(\.coordinate)
-        if let kept { points = [kept] + points + [kept] }
-        route = FilmRoute(points, vias: kept == nil ? ask.vias : [[]] + ask.vias)
+        route = kept.map { FilmRoute([$0] + stops.map(\.coordinate) + [$0], vias: [[]] + ask.vias, roads: [[]] + ask.roads) } ?? line
         ending = calm || stops.isEmpty ? FilmEnding.closingTitles : ask.ending
     }
 }

@@ -117,10 +117,11 @@ struct TripFlightView: View {
 
     /// How far under the screen's middle Apple's map shows the point its camera looks at (`FilmLens.below`): in the middle of
     /// its safe area.
-    private static var mapMiddle: Double {
+    private static var mapMiddle: Double { Double(insets.top - insets.bottom) / 2 }
+
+    private static var insets: UIEdgeInsets {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let insets = scenes.compactMap(\.keyWindow).first?.safeAreaInsets ?? .zero
-        return Double(insets.top - insets.bottom) / 2
+        return scenes.compactMap(\.keyWindow).first?.safeAreaInsets ?? .zero
     }
 
     private func prepare() async {
@@ -144,11 +145,12 @@ struct TripFlightView: View {
         let enrichedStops = await FilmLookAroundProbe.enrich(
             stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
         )
+        let roads = await FilmRoads.between(journey && !calm ? enrichedStops : [], vias: plan?.vias ?? [])
         guard !Task.isCancelled, player == nil else { return }
         let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops] in
             let lens = FilmLens(width: size.width, height: size.height, below: below)
             let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
-                                             postcardLengths: postcardLengths, accessibilityText: accessibilityText)
+                                             postcardLengths: postcardLengths, accessibilityText: accessibilityText, roads: roads)
             let fans = Set(fanCounts.indices.filter { flight.fans($0, photos: fanCounts[$0]) })
             return (flight, journey ? flight.lightSupports() : [], flight.groundShots(fans: fans))
         }.value
@@ -170,6 +172,7 @@ struct TripFlightView: View {
                                     coldOpenTrioIDs: plan?.coldOpenPhotos ?? [],
                                     fanIDs: plan?.fanPhotos ?? [],
                                     finaleIDs: plan?.finalePhotos ?? [:])
+        pictures.showcases = FilmShowcaseWanted.all(flight, names: request.shownCaptions(flight).map(\.place), top: Self.insets.top)
         if journey && !calm {
             await pictures.preloadInitialBuffer()
             guard !Task.isCancelled, player == nil, !closing else { return }
@@ -183,6 +186,8 @@ struct TripFlightView: View {
         made.onFrame = onFrame
         #endif
         made.map.tonesLine = tonesLine
+        made.map.relief = FilmReliefMarkers(flight, shots: shots)
+        made.map.relief?.put(on: made.map.view)
         made.lineup.liveTitlesTop = titles
         if let anchors = plan?.solarAnchors, !anchors.isEmpty {
             made.map.solarTimeline = FilmSolarTimeline(anchors: anchors)

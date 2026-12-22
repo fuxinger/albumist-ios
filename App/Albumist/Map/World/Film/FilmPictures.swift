@@ -30,7 +30,11 @@ final class FilmPictures {
     var fanExtras: [Int: [FilmDecodedPrint]] = [:]
     var finalePrints: [Int: UIImage] = [:]
     var leadAssetID: [Int: AssetID] = [:]
+    /// The photos of the landings that take their time (`showcases`, `TripFlight.Visit.show`), taken apart (`startCutout`).
+    var cutouts: [Int: FilmCutoutPictures] = [:]
 
+    @ObservationIgnored var showcases: [Int: FilmShowcaseWanted] = [:]
+    @ObservationIgnored var cutoutLoads: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private(set) var hues: [Int: Double] = [:]
     @ObservationIgnored let pairs: [Int: PhotoPair]
     @ObservationIgnored let wholeFirst: Int?
@@ -185,6 +189,7 @@ final class FilmPictures {
     func keep(_ stops: [Int]) {
         let count = max(ids.count, given?.count ?? 0)
         let wanted = Set(stops.filter { $0 >= 0 && $0 < count })
+        keepCutouts(wanted)
         for stop in large.keys where !wanted.contains(stop) { large[stop] = nil; soft[stop] = nil; focus[stop] = nil }
         for stop in second.keys where !wanted.contains(stop) { second[stop] = nil }
         for stop in whole.keys where !wanted.contains(stop) { whole[stop] = nil; cutWindow[stop] = nil }
@@ -207,6 +212,7 @@ final class FilmPictures {
 
     func releaseFinished(keepingLarge keptStop: Int? = nil) {
         cancelTasks()
+        keepCutouts([])
         releaseColdOpen()
         for stop in large.keys where stop != keptStop { large[stop] = nil }
         soft.removeAll(); focus.removeAll(); second.removeAll()
@@ -356,11 +362,11 @@ final class FilmPictures {
         if isSharp { sharp += 1 }
         let pixels = pixels
         let isPaired = pairs[stop] != nil
-        let longest: CGFloat? = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) ? wholePixels : nil
+        let needsWhole = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) || showcases[stop] != nil
         let cut = await FilmImagePipeline.shared.cut(
             image,
             screen: pixels,
-            whole: longest,
+            whole: needsWhole ? wholePixels : nil,
             tone: readsTones,
             assetID: assetID,
             isPaired: isPaired,
@@ -388,5 +394,6 @@ final class FilmPictures {
             round[stop] = cut.round
             arrived(stop)
         }
+        startCutout(stop)
     }
 }

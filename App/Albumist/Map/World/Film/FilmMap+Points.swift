@@ -12,7 +12,7 @@ extension FilmMap {
     /// would lie in the valley under it).
     func leadPoint(ofStop index: Int) -> CGPoint? {
         guard flight.stops.indices.contains(index) else { return nil }
-        let lead = flight.stops[index].landing
+        let lead = flight.landing(at: index)
         if GeoMath.distance(lead, flight.stops[index].coordinate) < 15 { return point(ofStop: index) }
         let cl = CLLocationCoordinate2D(latitude: lead.latitude, longitude: lead.longitude)
         let pt = view.convert(cl, toPointTo: view)
@@ -57,7 +57,7 @@ extension FilmMap {
 
     func point(ofStop index: Int) -> CGPoint? {
         guard stops.indices.contains(index) else { return nil }
-        return held(flight.stops[index].coordinate, apple: applePoint(stops[index]))
+        return held(stop: index, at: flight.stops[index].coordinate, apple: applePoint(stops[index]))
     }
 
     /// How far below the point Apple's camera looks at the map draws the point the film's camera looks at, in points

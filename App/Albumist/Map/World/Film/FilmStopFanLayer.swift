@@ -11,7 +11,8 @@ struct FilmStopFanLayer: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if let photo = player.motion.photo,
+            let name = player.motion.largeName
+            if let photo = player.motion.photo, let time = player.motion.fanTime,
                photo.pair == 0,
                player.usesOrbitFan(for: photo.stop),
                player.flight.visits.indices.contains(photo.stop) {
@@ -25,10 +26,10 @@ struct FilmStopFanLayer: View {
                 let round = player.map.point(ofStop: stop).flatMap { CGRect(origin: .zero, size: proxy.size).contains($0) ? $0 : nil }
                 let count = player.pictures.fanPhotoCount(for: stop)
                 let showcase3D = player.flight.stops.indices.contains(stop) && player.flight.stops[stop].hasDetailed3D
-                let aspects = player.pictures.fanAspects(for: stop)
+                let aspects = player.pictures.fanAspects(for: stop), depth = player.showcases[stop]?.depth
                 if let state = FilmStopFanLayout.evaluateStop(
                     stop: stop,
-                    time: player.playback.time,
+                    time: time,
                     visit: visit,
                     photoGrowth: photo.growth,
                     availableCount: count,
@@ -36,6 +37,7 @@ struct FilmStopFanLayer: View {
                     aspects: aspects,
                     anchor: anchor,
                     marker: round.map { (x: Double($0.x), y: Double($0.y)) },
+                    stage: depth?.card,
                     screen: screen
                 ) {
                     let safeBottom = max(proxy.safeAreaInsets.bottom, player.map.view.safeAreaInsets.bottom)
@@ -46,15 +48,18 @@ struct FilmStopFanLayer: View {
                         if state.anchorOpacity > 0.01 {
                             FilmSpotAnchorPin(point: rawAnchor, opacity: state.anchorOpacity)
                         }
-                        ForEach(state.cards, id: \.index) { card in
-                            let asset = player.pictures.fanAsset(card.index, for: stop)
-                            FilmFanPrintCard(
-                                image: asset.image,
-                                focus: asset.focus,
-                                card: card
-                            )
+                        if let depth, let cut = player.pictures.cutouts[stop], let lead = state.cards.first, state.lead.depth > 0 {
+                            let focus = player.pictures.fanAsset(0, for: stop).focus
+                            FilmDepthPrintCard(pictures: cut, layers: FilmDepthLayers(stage: depth, aspect: cut.aspect, focus: (focus.x, focus.y),
+                                                                                      card: lead.rect, moment: state.lead),
+                                               card: lead, name: name, depth: state.lead.depth)
+                            prints(state.cards.dropFirst(), of: stop)
+                        } else {
+                            if let name { FilmLargeNameView(name: name) }
+                            prints(state.cards[...], of: stop)
                         }
-                        if photo.caption > 0.001 {
+                        let caption = photo.caption * player.captionShare(stop)
+                        if caption > 0.001 {
                             Group {
                                 if typeSize.isAccessibilitySize {
                                     FilmScrim()
@@ -62,7 +67,7 @@ struct FilmStopFanLayer: View {
                                     FilmJourneyBottomScrim(bottomClearance: clearBottom, height: proxy.size.height)
                                 }
                             }
-                            .opacity(photo.caption)
+                            .opacity(caption)
                             .ignoresSafeArea()
                         }
                     }
@@ -73,9 +78,18 @@ struct FilmStopFanLayer: View {
                     .accessibilityValue(Text(verbatim: spokenCaption(stop)))
                     .accessibilityIdentifier("worldmap.film.station")
                 }
+            } else if let name {
+                FilmLargeNameView(name: name)
             }
         }
         .allowsHitTesting(false)
+    }
+
+    private func prints(_ cards: ArraySlice<FilmStopFanCard>, of stop: Int) -> some View {
+        ForEach(cards, id: \.index) { card in
+            let asset = player.pictures.fanAsset(card.index, for: stop)
+            FilmFanPrintCard(image: asset.image, focus: asset.focus, card: card)
+        }
     }
 
     private func spokenCaption(_ stop: Int) -> String {

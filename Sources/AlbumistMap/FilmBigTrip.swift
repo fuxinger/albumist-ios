@@ -57,19 +57,20 @@ extension FilmPlanner {
         return route.legs.indices.contains(leg) ? route.legs[leg] : nil
     }
 
-    /// Stop `index` where the camera lands at it: in 3D right where its best photo was taken, up to 6 km beside the place the
-    /// line runs to. Every flight there and away uses it: ending at the place itself, it jumped over in one frame, 320 m above
-    /// the ground (second check of 91e068d, M5: 32 of 49 such landings, up to 5 km).
+    /// Stop `index` where the camera lands at it: at a landing that takes its time (`showcase`) right where its best photo was
+    /// taken, up to 6 km beside the place the line runs to. Every flight there and away uses it: ending at the place itself, it
+    /// jumped over in one frame close above the ground (second check of 91e068d, M5: 32 of 49 such landings, up to 5 km).
     func landed(_ index: Int) -> TripFlight.Stop {
         var stop = stops[index]
-        if hasDetailed3D(index) { stop.coordinate = stop.focusCoordinate }
+        if hasDetailed3D(index) || showcase(index) != nil { stop.coordinate = stop.focusCoordinate }
         return stop
     }
 
-    /// Lets the flight from stop `index` to the next one run along the trip's way there, through the places on it.
+    /// Lets the flight from stop `index` to the next one run along the trip's way there: its road, or through the places on it.
     func follow(_ flight: inout FilmFlight, from index: Int, seconds: (FlightPath) -> Double,
                 pace: (FlightPath, Double) -> FlightPace) {
-        guard let track = routeLeg(from: index), !track.vias.isEmpty else { return }
+        guard let track = routeLeg(from: index), !track.isStraight else { return }
+        if track.road != nil { return ride(&flight, along: track, seconds: seconds, pace: pace) }
         let lift = combined ? (track.vias.count >= 2 ? Film.multiViaCruiseLift : Film.singleViaCruiseLift) : 1.0
         let cruise = flight.path.cruise.map { max($0, Film.cruiseHeight * lift * track.length * FilmLens.extentPerDistance) }
         flight.path = flight.path.over(way: track.length, cruise: cruise)

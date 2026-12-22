@@ -20,14 +20,19 @@ extension FilmPlayer {
     /// The film's clock in the Mac proof: `proofSpeed` of the screen's, from the first frame on, and half of that again while
     /// the film moves: the simulator drew 22 pictures a second (run 50961707574), so at half pace a zoom had 45 for a second
     /// of the film, and the recording stuttered where the film does not. While the film waits or a photo stands, `proofSpeed`.
+    /// It waits for a frame that took the simulator longer than `proofFrame`: where Apple's map brings Florence's houses it stood
+    /// still for up to 1.7 s, and the recording jumped (run 51122725380); how often it did so tells the log (`unix_ms`).
     func proofTime(_ screen: Double) -> Double {
         guard Self.proofSpeed != 1 else { return screen }
         let last = proofClock ?? FilmProofClock(screen: screen, now: screen, time: playback.time), time = playback.time
         let stands = time == last.time || flight.visits.contains { time > $0.standing + 1.9 && time < $0.shrink - 0.1 }
-        let now = last.now + max(screen - last.screen, 0) * Self.proofSpeed * (stands ? 1 : 0.5)
+        let now = last.now + min(max(screen - last.screen, 0), Self.proofFrame) * Self.proofSpeed * (stands ? 1 : 0.5)
         proofClock = FilmProofClock(screen: screen, now: now, time: time)
         return now
     }
+
+    /// The most a frame of the proof moves its clock on (seconds of the screen's).
+    private static let proofFrame = 0.1
 
     /// The Mac proof's note of a fine-tuned aim: which stop, by how many metres.
     func noteAim(_ before: [Double], log: @MainActor (String) -> Void) {

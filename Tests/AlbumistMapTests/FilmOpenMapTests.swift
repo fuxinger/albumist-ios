@@ -72,7 +72,8 @@ struct FilmOpenMapTests {
         #expect(turn < 32, "\(turn)° a second")
         // Before the climb to the last view the turn has the photos' time only.
         #expect(last < 80, "\(last)° a second")
-        #expect(tilt < 8 && zoom < 0.2, "\(tilt)° and \(zoom) e-folds a second")
+        // The high point's camera, tilted on while it stood there, goes back to where the next flight begins (`Visit.departs`).
+        #expect(tilt < 10 && zoom < 0.2, "\(tilt)° and \(zoom) e-folds a second")
         for one in shown where flight.visits.contains(where: { abs(one.time - $0.arrival) < 0.05 }) {
             #expect(abs(FilmCamera.turn(from: one.frame.camera.heading, to: flight.camera(at: one.time).heading)) < 0.5, "at \(one.time)")
         }

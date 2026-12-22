@@ -22,7 +22,8 @@ APP = "App/Albumist/"
 FILM = APP + "Map/World/Film"
 # Read as they are.
 WHOLE = [APP + "Map/World/FilmTexts.swift", APP + "Map/World/WorldMapDiagnostics.swift", APP + "Resources/Localizable.xcstrings",
-         ".github/film-box/FilmBoxApp.swift", ".github/film-box/FilmBoxStandIns.swift"]
+         ".github/film-box/FilmBoxApp.swift", ".github/film-box/FilmBoxLook.swift", ".github/film-box/FilmBoxRoads.swift",
+         ".github/film-box/FilmBoxStandIns.swift"]
 # In the film's folder, but tied to the purchase and the app's screens: only its PIECES.
 LEFT_OUT = ["FilmStart.swift"]
 # (file, the type the piece stands in or None, the first line of each piece)

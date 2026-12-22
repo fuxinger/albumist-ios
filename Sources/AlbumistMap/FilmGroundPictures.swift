@@ -10,117 +10,55 @@ import AlbumistCore
 /// flights therefore show these pictures over Apple's map, under its photos and lines.
 public struct FilmGroundShot: Hashable, Sendable {
     public var camera: FilmCamera
-    /// The picture's area in points: as wide as the screen, as high or up to twice as high (along the way of a level
-    /// flight).
+    /// The picture's area in points: about the screen's, or larger where the camera glides along.
     public var lens: FilmLens
-    /// The film's seconds from when to when it is the ground of the flight, and from when it fades in over the one before.
+    /// The film's seconds from when on it covers the whole screen, ...
     public var from: Double
-    public var until: Double
+    /// ... from when to when it shows at all: a nearer one already lies in the middle of the one before while it grows, and
+    /// stays in the middle of the next one until it is small (`TripFlight.groundSmallest`), so the middle of the picture is
+    /// always sharp (Fuchs 22.12.2026: „Besonders das raus und rein zoomen und die Übergänge“) ...
     public var fadesFrom: Double
-    /// Until when the flight needs it: from then on it goes as soon as Apple's map stands drawn (`FilmGroundCover`).
+    public var until: Double
+    /// ... and until when the flight needs it: from then on it goes as soon as Apple's map stands drawn (`FilmGroundCover`).
     public var flies: Double
+    /// It lies under the ones before it: the camera climbs, and they were taken from nearer.
+    public var under: Bool
+    /// It was taken from the film's own camera where the pictures and Apple's map go into one another: no coarser one lies over it.
+    public var meets: Bool
 
-    public init(camera: FilmCamera, lens: FilmLens, from: Double, until: Double, fadesFrom: Double? = nil, flies: Double? = nil) {
+    public init(camera: FilmCamera, lens: FilmLens, from: Double, until: Double, fadesFrom: Double? = nil, flies: Double? = nil,
+                under: Bool = false, meets: Bool = false) {
         self.camera = camera
         self.lens = lens
         self.from = from
         self.until = until
         self.fadesFrom = fadesFrom ?? from
         self.flies = flies ?? until
+        self.under = under
+        self.meets = meets
     }
+
+    /// Metres of ground per point of the picture, as a measure: smaller is nearer and sharper.
+    public var coarseness: Double { camera.distance / lens.height }
 }
 
-/// Where a `FilmGroundShot` lies on the screen for the film's camera: from a point of the picture (from its top left corner)
-/// to the screen, `x' = (a x + b y + c) / (g x + h y + 1)`, `y' = (d x + e y + f) / (g x + h y + 1)`.
-public struct FilmGroundPlace: Hashable, Sendable {
-    public var a, b, c, d, e, f, g, h: Double
-    /// How much larger than taken the picture shows in the middle of the screen.
-    public var scale: Double
+/// A picture as `TripFlight.groundShots` picks it: from where, how large, and in which moments it covers the screen.
+private struct FilmGroundPick {
+    /// Whether it covers the screen, or lies over the ones that do where Apple's map and they go into one another: as the flight
+    /// sets off, as it lands, and where the map comes late.
+    enum Role { case covers, setsOff, lands, landsLate }
 
-    /// The strip at the picture's foot that is never shown: Apple draws its logo and legal link there.
-    public static let foot = 44.0
+    var camera: FilmCamera
+    var lens: FilmLens
+    /// The first and the last moment it covers.
+    var first: Int
+    var last: Int
+    var role = Role.covers
+    var coarseness: Double { camera.distance / lens.height }
 
-    /// `shot`'s place for `camera`; nil where a corner of the screen lies more than `beyond` points outside of the picture.
-    public init?(shot: FilmCamera, taken: FilmLens, camera: FilmCamera, lens: FilmLens, beyond: Double = 0) {
-        let corners = [(0.0, 0.0), (lens.width, 0.0), (lens.width, lens.height), (0.0, lens.height)]
-        var at: [(x: Double, y: Double)] = []
-        for corner in corners {
-            guard let spot = Self.spot(of: corner, on: shot, taken: taken, camera: camera, lens: lens),
-                  spot.x >= -beyond, spot.x <= taken.width + beyond, spot.y >= -beyond,
-                  spot.y <= taken.height - Self.foot + beyond else { return nil }
-            at.append(spot)
-        }
-        // From the screen (its four corners) to the picture, then the other way round.
-        let dx1 = at[1].x - at[2].x, dx2 = at[3].x - at[2].x, sx = at[0].x - at[1].x + at[2].x - at[3].x
-        let dy1 = at[1].y - at[2].y, dy2 = at[3].y - at[2].y, sy = at[0].y - at[1].y + at[2].y - at[3].y
-        let under = dx1 * dy2 - dx2 * dy1
-        guard abs(under) > 1e-9 else { return nil }
-        let gu = (sx * dy2 - dx2 * sy) / under, hv = (dx1 * sy - sx * dy1) / under
-        let m = [(at[1].x - at[0].x + gu * at[1].x) / lens.width, (at[3].x - at[0].x + hv * at[3].x) / lens.height, at[0].x,
-                 (at[1].y - at[0].y + gu * at[1].y) / lens.width, (at[3].y - at[0].y + hv * at[3].y) / lens.height, at[0].y,
-                 gu / lens.width, hv / lens.height, 1]
-        let one = m[0] * m[4] - m[1] * m[3]
-        guard abs(one) > 1e-12 else { return nil }
-        a = (m[4] - m[5] * m[7]) / one
-        b = (m[2] * m[7] - m[1]) / one
-        c = (m[1] * m[5] - m[2] * m[4]) / one
-        d = (m[5] * m[6] - m[3]) / one
-        e = (m[0] - m[2] * m[6]) / one
-        f = (m[2] * m[3] - m[0] * m[5]) / one
-        g = (m[3] * m[7] - m[4] * m[6]) / one
-        h = (m[1] * m[6] - m[0] * m[7]) / one
-        scale = 1
-        let middle = (x: lens.width / 2, y: lens.height / 2)
-        guard let one = Self.spot(of: middle, on: shot, taken: taken, camera: camera, lens: lens),
-              let beside = Self.spot(of: (middle.x + 1, middle.y), on: shot, taken: taken, camera: camera, lens: lens) else { return nil }
-        scale = 1 / max(hypot(beside.x - one.x, beside.y - one.y), 1e-9)
-    }
-
-    /// Where in `shot`'s picture the ground at the screen's `point` lies.
-    private static func spot(of point: (Double, Double), on shot: FilmCamera, taken: FilmLens,
-                             camera: FilmCamera, lens: FilmLens) -> (x: Double, y: Double)? {
-        guard let ground = lens.ground(x: point.0, y: point.1, camera: camera) else { return nil }
-        return taken.project(ground, height: camera.aim, camera: shot)
-    }
-
-    /// The same for a picture Apple took `zoom` times larger around its middle than the film's lens says, and that much
-    /// beside it (`FilmSnapshotGround` measures both on the picture itself).
-    public func adjusted(zoom: Double, beside: (x: Double, y: Double), taken: FilmLens) -> Self {
-        guard zoom > 0 else { return self }
-        let one = 1 / zoom
-        let x = taken.width / 2 - (taken.width / 2 + beside.x) * one, y = taken.height / 2 - (taken.height / 2 + beside.y) * one
-        let depth = g * x + h * y + 1
-        guard depth > 0 else { return self }
-        var place = self
-        place.c = (a * x + b * y + c) / depth
-        place.f = (d * x + e * y + f) / depth
-        place.a = a * one / depth
-        place.b = b * one / depth
-        place.d = d * one / depth
-        place.e = e * one / depth
-        place.g = g * one / depth
-        place.h = h * one / depth
-        place.scale = scale * one
-        return place
-    }
-
-    public func callAsFunction(x: Double, y: Double) -> (x: Double, y: Double) {
-        let depth = g * x + h * y + 1
-        return ((a * x + b * y + c) / depth, (d * x + e * y + f) / depth)
-    }
-}
-
-extension FilmLens {
-    /// The ground at the screen's point, at the height the camera looks at; nil in the sky.
-    public func ground(x: Double, y: Double, camera: FilmCamera) -> GeoCoordinate? {
-        let frame = CameraFrame(camera), focal = height / Self.extentPerDistance
-        let ray = (frame.forward + frame.right * ((x - width / 2) / focal) + frame.up * ((height / 2 - y) / focal)).normalized
-        let radius = GeoMath.earthRadiusMeters + camera.aim, along = frame.eye.dot(ray)
-        // The square root's two parts as a product: from low above the ground their squares are nearly alike.
-        let far = (frame.eye - ray * along).length
-        guard along < 0, far < radius else { return nil }
-        let p = frame.eye + ray * (-along - ((radius - far) * (radius + far)).squareRoot())
-        return GeoCoordinate(latitude: asin(min(max(p.z / p.length, -1), 1)) * 180 / .pi, longitude: atan2(p.y, p.x) * 180 / .pi)
+    /// Whether it lies under the one before: it was taken from farther away.
+    func lies(under before: FilmGroundPick) -> Bool {
+        before.role == .setsOff || role == .covers && coarseness / before.coarseness > TripFlight.groundNests
     }
 }
 
@@ -131,90 +69,157 @@ extension TripFlight {
     /// Going down, the flight ends here: from here to the ground Apple's own map stood sharp at every landing (recording
     /// 50943558792), sharper than any picture that grows with the zoom.
     static let groundLands = 4_000.0
-    /// How much larger than taken a picture may show: little while the camera glides, more the faster it zooms (Fuchs
-    /// 22.12.2026: „Manchmal ist es beim hinzoome oder rauszoomen verschwommen“, then up to 5 and more).
-    static let groundScale = 1.4
+    /// How much larger than taken a picture may show where it covers the screen alone: little while the camera glides, more
+    /// the faster it zooms, as a nearer one then lies in its middle.
+    static let groundScale = 1.7
     static let groundScalePerZoom = 0.45
     static let groundLargestScale = 3.0
+    /// Where Apple's map and the pictures go into one another, one from the film's own camera then lies over them, taken from
+    /// hardly farther away: from farther, hills and houses lie elsewhere in it and show twice (recording 51004133288, at 1.4 to
+    /// 1.8 times the distance: Florence and Montepulciano for 0.15 s). It leaves the screen's edges to the one around it.
+    static let groundMeets = 1.05
+    private static let groundMeetsShape = (1.25, 1.1)
+    /// From farther up than this, hills and houses lie where the flat ground has them, to a point or two.
+    static let groundStandsUp = 40_000.0
+    /// The middle of going over to Apple's map after the flight (`FilmGroundCover`), if it stands drawn at once and if it comes late.
+    static let groundHandsOver = FilmGroundCover.settles + FilmGroundCover.leaves / 2
+    static let groundHandsOverLate = FilmGroundCover.longestStay + FilmGroundCover.leaves / 2
+    /// Coming down faster than this (halvings a second) each of the two has its own picture; else one between them fits both.
+    static let groundFastLanding = 1.2
+    /// This long after a flight's start and before its end a picture may show at its largest: the one from the film's own
+    /// camera lies over it.
+    static let groundAround = 0.4
+    /// A picture this much coarser or finer than the one before lies around it or in its middle.
+    static let groundNests = 1.3
+    /// A nearer picture lies in the middle of the one around it while it shows at least this large (of its own size).
+    static let groundSmallest = 0.5
+    /// Landing, the one that meets Apple's map comes smaller, so it is there wholly before the map shows through: in 3D the camera
+    /// sinks by a tenth in 0.05 s.
+    static let groundLandsSmallest = 0.36
+    /// A picture comes small in the middle or from beyond the screen's edge, and leaves the same way, so two never go into one
+    /// another all over the screen; this many moments at most.
+    static let groundLongestBeside = 60
+    /// The work a picture is: its area to this power (the snapshotter takes 0.5 s for a screen, 1.3 for three of them; more
+    /// than its area, as larger ones also lie unpacked longer).
+    static let groundPower = 1.1
+    /// Gliding (`GroundMoment.scale` up to here) two pictures may cover the screen side by side.
+    static let groundGlides = 2.0
     static let groundStep = 1.0 / 20
-    static let groundMargin = 1.04
-    private static let groundShortest = 10
+    /// The moments a picture takes to come or go.
+    static let groundSoftly = Int((FilmGroundCover.fade / groundStep).rounded())
+    static let groundMargin = 1.03
+    /// The pictures' areas in screens: its own with the strip at the foot, a wider one, along the way, and all round.
+    private static let groundShapes = [(1.0, 1.1), (1.25, 1.35), (1.5, 1.5), (1.1, 2.1), (1.75, 1.75)]
+    private static let groundWider = [1.03, 1.1, 1.25, 1.35, 1.5, 1.7, 2.0, 2.4, 2.9, 3.5, 4.3]
 
     /// The pictures of the ground for all of the film's flights, in the order the film needs them: each covers the screen as
-    /// long as it can, then the next one does.
-    public func groundShots() -> [FilmGroundShot] {
+    /// long as it can, then the next one does; and each shows longer than that in the middle of a coarser one. `fans`: the stops
+    /// whose photos lie over the map as the fan (`fans(_:photos:)`): the flight after one sets off turned (`openCamera`).
+    public func groundShots(fans: Set<Int> = []) -> [FilmGroundShot] {
         guard edition == .journey, !calm else { return [] }
-        var shots: [FilmGroundShot] = []
-        let moments = groundMoments()
-        var index = 0
+        let way = FilmGroundWay(self, fans: fans), moments = way.moments()
+        var picks: [FilmGroundPick] = [], index = 0
         while index < moments.count {
-            guard let now = moments[index], let best = bestShot(from: index, of: moments) else { index += 1; continue }
-            // Not before the one before it shows alone: never three at once.
-            let earlier = max(now.time - FilmGroundCover.fade, shots.last.map { $0.from } ?? 0, 0)
-            let fits = groundPlace(best.camera, taken: best.lens, at: camera(at: earlier)) != nil
-            let follows = shots.last.map { now.time - $0.until < Self.groundStep } ?? false
+            let before = picks.last.flatMap { $0.last + 1 >= index ? $0 : nil }
+            guard moments[index] != nil, let best = bestShot(from: index, of: moments, beside: before) else { index += 1; continue }
+            picks.append(best)
             // The next one takes over at the last moment this one covers: no gap in between.
-            let next = max(best.last, index + 1), until = Double(next) * Self.groundStep
-            shots.append(FilmGroundShot(camera: best.camera, lens: best.lens, from: now.time, until: until,
-                                        fadesFrom: follows && fits ? earlier : now.time,
-                                        flies: min((moments[min(best.last, moments.count - 1)] ?? now).flies, until)))
-            index = best.last + 1 < moments.count && moments[best.last + 1] != nil ? next : best.last + 1
+            index = best.last + 1 < moments.count && moments[best.last + 1] != nil ? max(best.last, index + 1) : best.last + 1
         }
-        return shots
+        picks = meeting(picks, way, moments: moments)
+        return picks.indices.map { shot($0, of: picks, moments: moments) }
     }
 
-    private struct GroundMoment {
-        var time: Double
-        var camera: FilmCamera
-        var scale: Double
-        /// When its flight ends.
-        var flies: Double
-    }
-
-    private struct GroundPick {
-        var camera: FilmCamera
-        var lens: FilmLens
-        /// The last moment it covers.
-        var last: Int
-    }
-
-    /// The film's cameras in its flights, every `groundStep`, and as long after each as a picture may stay; nil in between.
-    private func groundMoments() -> [GroundMoment?] {
-        let speeds = (0...Int(duration / Self.groundStep)).map { groundSpeed(at: Double($0) * Self.groundStep) }
-        let stays = Int(((FilmGroundCover.longestStay + FilmGroundCover.leaves) / Self.groundStep).rounded(.up))
-        var ends: [Double?] = Array(repeating: nil, count: speeds.count), start = 0
-        while start < speeds.count {
-            var end = start
-            while end < speeds.count, (speeds[end] == nil) == (speeds[start] == nil) { end += 1 }
-            // A short turn at a stop is no flight.
-            if speeds[start] != nil, end - start >= Self.groundShortest {
-                for index in start..<min(end + stays, speeds.count) { ends[index] = Double(end) * Self.groundStep }
+    /// The picks with those from the film's own camera where the pictures come over Apple's map and where they go again.
+    private func meeting(_ picks: [FilmGroundPick], _ way: FilmGroundWay, moments: [FilmGroundWay.Moment?]) -> [FilmGroundPick] {
+        let (wide, tall) = Self.groundMeetsShape
+        func pick(at index: Int, _ role: FilmGroundPick.Role, first: Int, last: Int) -> FilmGroundPick? {
+            guard moments.indices.contains(index), let then = moments[index], then.camera.distance < Self.groundStandsUp else { return nil }
+            let taken = seen.picture(wide, tall)
+            return FilmGroundPick(camera: Self.groundCamera(then.camera, wider: Self.groundMeets), lens: taken, first: first, last: last, role: role)
+        }
+        var met: [FilmGroundPick] = []
+        for (index, one) in picks.enumerated() {
+            var one = one
+            let isFirst = one.first == 0 || moments[one.first - 1] == nil
+            if isFirst, let start = pick(at: one.first + Self.groundSoftly / 2, .setsOff, first: one.first, last: one.first) {
+                met.append(start)
+                one.first += 1
+                one.last = max(one.last, one.first)
             }
-            start = end
+            met.append(one)
+            // The flight's last one: Apple's map takes over a moment after it.
+            guard index + 1 == picks.count || picks[index + 1].first > one.last + 1, let flies = moments[one.last]?.flies else { continue }
+            func lands(after seconds: Double, _ role: FilmGroundPick.Role) {
+                let hands = min(Int(((flies + seconds) / Self.groundStep).rounded()), one.last)
+                guard Double(hands) * Self.groundStep > flies, let lands = pick(at: hands, role, first: hands, last: one.last) else { return }
+                // One that covers only from then on would lie there for nothing.
+                if let before = met.last, before.first >= hands, before.role == .covers, !isFirst { met.removeLast() }
+                if met.last.map({ $0.first < hands }) ?? true { met.append(lands) }
+            }
+            if way.zoomSpeed(at: Int(((flies + Self.groundHandsOver) / Self.groundStep).rounded())) > Self.groundFastLanding {
+                lands(after: Self.groundHandsOver, .lands)
+                lands(after: Self.groundHandsOverLate, .landsLate)
+            } else {
+                lands(after: (Self.groundHandsOver + Self.groundHandsOverLate) / 2, .lands)
+            }
         }
-        return speeds.indices.map { index in
-            let time = Double(index) * Self.groundStep
-            guard let flies = ends[index], canShowGround(at: time) else { return nil }
-            // After the flight it only fades away: no picture of its own for that.
-            let scale = time < flies ? Self.groundScale + Self.groundScalePerZoom * (speeds[index] ?? 0) : Self.groundLargestScale
-            return GroundMoment(time: time, camera: camera(at: time), scale: min(scale, Self.groundLargestScale), flies: flies)
-        }
+        return met
     }
 
-    /// The picture that covers the screen longest from the moment `index` on, for the work it takes.
-    private func bestShot(from index: Int, of moments: [GroundMoment?]) -> GroundPick? {
-        var best: GroundPick?, most = 0.0
+    /// Pick `index` with its times: how long before it covers the screen it already shows, and how long after.
+    private func shot(_ index: Int, of picks: [FilmGroundPick], moments: [FilmGroundWay.Moment?]) -> FilmGroundShot {
+        let pick = picks[index], from = Double(pick.first) * Self.groundStep, until = Double(max(pick.last, pick.first + 1)) * Self.groundStep
+        var shot = FilmGroundShot(camera: pick.camera, lens: pick.lens, from: from, until: until,
+                                  flies: min((moments[min(pick.last, moments.count - 1)] ?? moments[pick.first])?.flies ?? until, until),
+                                  meets: pick.role != .covers)
+        if index > 0, picks[index - 1].last + 1 >= pick.first {
+            shot.under = pick.lies(under: picks[index - 1])
+            var first = pick.first
+            // Over the one before: from when it shows small in its middle or comes in from the edge. Under it: as long as it takes to
+            // come. The one for a late map: when that is late.
+            let late = Int(((Self.groundHandsOverLate - FilmGroundCover.longestStay) / Self.groundStep).rounded(.down)) + Self.groundSoftly
+            let ahead = shot.under ? Self.groundSoftly : pick.role == .landsLate ? late : Self.groundLongestBeside
+            while first > 0, pick.first - first < ahead, let earlier = moments[first - 1],
+                  shot.under ? groundPlace(pick.camera, taken: pick.lens, at: earlier.camera) != nil : stays(pick, at: earlier.camera) { first -= 1 }
+            shot.fadesFrom = Double(first) * Self.groundStep
+        }
+        if index + 1 < picks.count, picks[index + 1].first <= pick.last + 1 {
+            let next = picks[index + 1]
+            var last = next.first
+            // Side by side the two cover the screen until the next one does alone.
+            while last < pick.last + 40, last < moments.count, let later = moments[last],
+                  groundPlace(next.camera, taken: next.lens, at: later.camera) == nil { last += 1 }
+            // Over the next one: until it is small in its middle or beyond the edge.
+            while next.lies(under: pick), last + 1 < moments.count, last - next.first < Self.groundLongestBeside, let later = moments[last + 1],
+                  stays(pick, at: later.camera) { last += 1 }
+            shot.until = Double(last) * Self.groundStep
+        }
+        return shot
+    }
+
+    /// The picture that covers the screen longest from the moment `index` on, for the work it takes; as long as the one before
+    /// still shows, with that one beside it.
+    private func bestShot(from index: Int, of moments: [FilmGroundWay.Moment?], beside: FilmGroundPick?) -> FilmGroundPick? {
+        var best: FilmGroundPick?, most = 0.0
+        let power = Self.groundPower
         for ahead in stride(from: 0, through: 120, by: 5) {
             guard index + ahead < moments.count, let then = moments[index + ahead] else { break }
-            for (wide, tall) in [(1.0, 1.0), (1.0, 2.0), (1.7, 1.7)] {
-                let taken = FilmLens(width: lens.width * wide, height: lens.height * tall)
-                for wider in [1.12, 1.25, 1.4, 1.6, 1.85, 2.2, 2.7, 3.3, 4.0] {
+            for (wide, tall) in Self.groundShapes {
+                let taken = seen.picture(wide, tall)
+                for wider in Self.groundWider {
                     let camera = Self.groundCamera(then.camera, wider: wider * tall)
                     var last = index - 1
-                    while last + 1 < moments.count, let next = moments[last + 1],
-                          let place = groundPlace(camera, taken: taken, at: next.camera), place.scale <= next.scale { last += 1 }
-                    let worth = Double(last - index) / pow(wide * tall, 0.8)
-                    if worth > most { best = GroundPick(camera: camera, lens: taken, last: last); most = worth }
+                    while last + 1 < moments.count, let next = moments[last + 1] {
+                        if let place = groundPlace(camera, taken: taken, at: next.camera) {
+                            guard place.scale <= next.scale else { break }
+                        } else {
+                            guard let beside, together(beside, FilmGroundPick(camera: camera, lens: taken, first: index, last: index), at: next) else { break }
+                        }
+                        last += 1
+                    }
+                    let worth = Double(last - index) / pow(wide * tall, power)
+                    if worth > most { best = FilmGroundPick(camera: camera, lens: taken, first: index, last: last); most = worth }
                 }
             }
         }
@@ -226,9 +231,51 @@ extension TripFlight {
     private func groundPlace(_ shot: FilmCamera, taken: FilmLens, at camera: FilmCamera) -> FilmGroundPlace? {
         var wider = camera
         wider.distance *= Self.groundMargin
-        guard FilmGroundPlace(shot: shot, taken: taken, camera: wider, lens: lens) != nil else { return nil }
-        return FilmGroundPlace(shot: shot, taken: taken, camera: camera, lens: lens)
+        guard FilmGroundPlace(shot: shot, taken: taken, camera: wider, lens: seen) != nil else { return nil }
+        return FilmGroundPlace(shot: shot, taken: taken, camera: camera, lens: seen)
     }
+
+    /// Whether the two pictures side by side cover the screen, both sharp enough: every point of its edge lies in one of them
+    /// (then every point inside does too: where neither reaches, a wedge would be open to the edge).
+    private func together(_ one: FilmGroundPick, _ other: FilmGroundPick, at moment: FilmGroundWay.Moment) -> Bool {
+        guard moment.scale <= Self.groundGlides, let first = place(one, at: moment.camera), let second = place(other, at: moment.camera),
+              max(first.scale, second.scale) <= moment.scale else { return false }
+        return Self.groundEdges.allSatisfy { x, y in
+            max(first.opacity(x: x * lens.width, y: y * lens.height, taken: one.lens),
+                second.opacity(x: x * lens.width, y: y * lens.height, taken: other.lens)) > 0.98
+        }
+    }
+
+    /// Whether the pick still shows beside another one: not too small, not far larger than taken (the camera comes down again: the
+    /// picture from up there would lie there at hundreds of times its size), and on the screen.
+    private func stays(_ pick: FilmGroundPick, at camera: FilmCamera) -> Bool {
+        guard let place = place(pick, at: camera) else { return false }
+        let smallest = pick.role == .lands || pick.role == .landsLate ? Self.groundLandsSmallest : Self.groundSmallest
+        return (smallest...Self.groundLargestScale).contains(place.scale) && shows(pick, place)
+    }
+
+    /// Whether anything of the pick still lies on the screen: gliding, the film leaves it behind.
+    private func shows(_ pick: FilmGroundPick, _ place: FilmGroundPlace) -> Bool {
+        for size in [1, 0.5] {
+            for (x, y) in Self.groundEdges {
+                let at = (x: 0.5 + (x - 0.5) * size, y: 0.5 + (y - 0.5) * size)
+                if place.opacity(x: at.x * lens.width, y: at.y * lens.height, taken: pick.lens) > 0.02 { return true }
+            }
+        }
+        return false
+    }
+
+    private static let groundEdges: [(Double, Double)] = stride(from: -0.02, through: 1.03, by: 0.13).flatMap { at in
+        [(at, -0.02), (at, 1.02), (-0.02, at), (1.02, at)]
+    }
+
+    /// Where the pick lies, also where the screen reaches beyond it.
+    private func place(_ pick: FilmGroundPick, at camera: FilmCamera) -> FilmGroundPlace? {
+        FilmGroundPlace(shot: pick.camera, taken: pick.lens, camera: camera, lens: seen, beyond: .infinity)
+    }
+
+    /// The screen as Apple's map shows it: the pictures lie on that map, and Apple takes them with the same lens.
+    private var seen: FilmLens { lens.apple }
 
     /// The film's camera `wider` times farther away, tilted no more than Apple's map tilts there.
     private static func groundCamera(_ camera: FilmCamera, wider: Double) -> FilmCamera {
@@ -236,26 +283,5 @@ extension TripFlight {
         camera.distance *= wider
         camera.pitch = min(camera.pitch, max(FilmLens.maximumPitch(at: camera.distance) - 1, 0))
         return camera
-    }
-
-    /// How fast the camera zooms at `time`, in halvings or doublings per second, while it flies over a map that shows, high
-    /// enough for pictures of the ground (`groundFrom`) and not yet landing (`groundLands`); nil else.
-    func groundSpeed(at time: Double) -> Double? {
-        guard canShowGround(at: time) else { return nil }
-        let step = 0.05, now = camera(at: time)
-        let before = camera(at: time - step), after = camera(at: time + step)
-        let rises = log2(after.distance / before.distance) / (2 * step)
-        let along = GeoMath.distance(before.center, after.center) / (now.distance * FilmLens.extentPerDistance) / (2 * step)
-        if now.distance < Self.groundLands, rises < 0.15, lands(at: time) { return nil }
-        return abs(rises) > 0.15 || along > 0.05 ? abs(rises) : nil
-    }
-
-    /// Whether the camera came down to where it is from above `groundLands` within the last seconds.
-    private func lands(at time: Double) -> Bool {
-        stride(from: 0.0, through: 4, by: 0.25).contains { camera(at: time - $0).distance > max(camera(at: time).distance * 1.3, Self.groundLands) }
-    }
-
-    private func canShowGround(at time: Double) -> Bool {
-        (Self.groundFrom...FilmLens.headingLimit).contains(camera(at: time).distance) && frame(at: time).mapShows
     }
 }

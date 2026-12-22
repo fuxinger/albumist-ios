@@ -46,8 +46,7 @@ struct FilmGateSourceTests {
     @Test func theStartPagesFilmsAskTheGate() throws {
         let sections = try AppSource.read("App/Albumist/Views/Start/StartSections.swift")
         let play = AppSource.code(try #require(AppSource.body(of: "private func play(_ id: AlbumistID)", in: sections)))
-        #expect(play.contains("guard let request = travel.film(id) else { return }"))
-        #expect(play.contains("travel.films.start(request, purchases: purchases, play: playFilm)"))
+        #expect(play.contains("travel.films.start({ await travel.film(id, in: model) }, purchases: purchases, play: playFilm)"))
         #expect(AppSource.code(sections).contains(".filmGate(travel.films, play: playFilm)"))
         // `playFilm` is handed only to the gate, never called on its own.
         #expect(AppSource.calls(of: "playFilm(", in: sections).isEmpty)
@@ -62,8 +61,11 @@ struct FilmGateSourceTests {
         #expect(film.contains(".filmGate(films) { request = $0 }"))
 
         let gate = try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift")
-        let start = AppSource.code(try #require(AppSource.body(of: "func start(_ request: FilmRequest, purchases: Purchases,", in: gate)))
+        let known = AppSource.code(try #require(AppSource.body(of: "func start(_ request: FilmRequest, purchases: Purchases,", in: gate)))
+        #expect(known.contains("start({ request }, purchases: purchases, play: play)"))
+        let start = AppSource.code(try #require(AppSource.body(of: "func start(_ ask:", in: gate)))
         #expect(start.contains("guard !starting else { return }"))
+        #expect(start.contains("guard let request = await ask() else { return }"))
         #expect(start.contains("switch await FilmStart.decide(request, purchases: purchases) {"))
         #expect(start.contains("case .play(let request): play(request)"))
         #expect(start.contains("case .unlock(let request): unlock = request"))
@@ -142,10 +144,9 @@ struct FilmGateSourceTests {
     @Test func theTripPagesFilmAsksTheGate() throws {
         let words = try AppSource.read("App/Albumist/Views/Start/TripWords.swift")
         let page = AppSource.code(try #require(AppSource.body(of: "struct TripPageFilm: ViewModifier", in: words)))
-        #expect(page.contains("guard let request = model.travel.film(id) else { return }"))
-        #expect(page.contains("films.start(request, purchases: purchases) { film = $0 }"))
+        #expect(page.contains("films.start({ await model.travel.film(id, in: model) }, purchases: purchases, play: { film = $0 })"))
         #expect(page.contains(".filmGate(films) { film = $0 }"))
-        #expect(page.contains("StartFilm(request: request, again: { model.travel.film($0) }, onClose: { film = nil })"))
+        #expect(page.contains("StartFilm(request: request, again: { model.travel.film($0, home: model.homes) }, onClose: { film = nil })"))
         #expect(try Self.assignments(to: "film", in: page) == ["$0", "$0", "nil"])
         #expect(page.components(separatedBy: "$film").count == 2, "the film set by something else than the gate")
         // The page only names its trip; the bar and the photo show the lock where a tap shows the purchase sheet.

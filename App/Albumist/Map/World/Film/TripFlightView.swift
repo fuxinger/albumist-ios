@@ -115,6 +115,14 @@ struct TripFlightView: View {
     /// (the new film has no calm version of its own).
     private var edition: FilmEdition { request.resolvedProfile(reduceMotion: reduceMotion).edition }
 
+    /// How far under the screen's middle Apple's map shows the point its camera looks at (`FilmLens.below`): in the middle of
+    /// its safe area.
+    private static var mapMiddle: Double {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let insets = scenes.compactMap(\.keyWindow).first?.safeAreaInsets ?? .zero
+        return Double(insets.top - insets.bottom) / 2
+    }
+
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
         let titleSince = CACurrentMediaTime()
@@ -126,22 +134,26 @@ struct TripFlightView: View {
         }
         let titles = titlesTop.map { Double($0 - screenTop) }
         let size = screen, calm = reduceMotion, stops = request.stops, home = request.home
+        let below = Self.mapMiddle
         let accessibilityText = typeSize.isAccessibilitySize
         let journey = resolved.edition == .journey
         let postcards = journey ? request.postcardLines(count: stops.count) : []
         let passing = plan?.passing ?? []
+        let fanCounts = request.fanCounts(plan)
         let postcardLengths = Dictionary(uniqueKeysWithValues: passing.filter { postcards.indices.contains($0) }.map { ($0, postcards[$0].joined().count) })
         let enrichedStops = await FilmLookAroundProbe.enrich(
             stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
         )
         guard !Task.isCancelled, player == nil else { return }
         let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops] in
-            let lens = FilmLens(width: size.width, height: size.height)
+            let lens = FilmLens(width: size.width, height: size.height, below: below)
             let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
                                              postcardLengths: postcardLengths, accessibilityText: accessibilityText)
-            return (flight, journey ? flight.lightSupports() : [], flight.groundShots())
+            let fans = Set(fanCounts.indices.filter { flight.fans($0, photos: fanCounts[$0]) })
+            return (flight, journey ? flight.lightSupports() : [], flight.groundShots(fans: fans))
         }.value
-        guard !Task.isCancelled, player == nil else { return }
+        // Closed meanwhile: nothing is taken any more, `close` has cleared the pictures already.
+        guard !Task.isCancelled, player == nil, !closing else { return }
         #if DEBUG
         FilmSnapshotGround.shared.log = log
         #endif

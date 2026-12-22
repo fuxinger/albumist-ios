@@ -93,7 +93,10 @@ extension FilmProofTests {
         FilmPlayer.proofSpeed = Self.slowly
         let wait = FilmPictures.openingWait
         FilmPictures.openingWait = .seconds(12)
+        // The film as it plays with everything loaded; the log tells how long the simulator took (`FILM_GROUND`).
+        FilmPlayer.longestLoad = 60
         defer {
+            FilmPlayer.longestLoad = FilmTimeline.longestLoad
             FilmPlayer.proofSpeed = 1
             FilmPictures.openingWait = wait
         }

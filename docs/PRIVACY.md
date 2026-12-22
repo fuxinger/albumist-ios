@@ -201,7 +201,9 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   für seine Flüge, dieselben Ausschnitte mit etwas Rand (Apples Kartenschnappschüsse), und fragt vor dem Start für eine,
   höchstens zwei Stationen, an denen er landet, Apples Dienst „Umsehen“ (Look Around), ob es dort 3D-Ansichten gibt.
   Dafür schickt er den genauen Aufnahmeort des Fotos, das er
-  dort zeigt: nur Koordinaten, nie ein Foto oder einen Namen (Reisefilm-Update; Fuchs 21.12.2026). Beginnt die Reise zu Hause,
+  dort zeigt: nur Koordinaten, nie ein Foto oder einen Namen (Reisefilm-Update; Fuchs 21.12.2026). Liegt der nahe an deinem
+  heutigen Zuhause oder zeichnet die Karte das Foto nicht, schickt er stattdessen den Aufnahmeort eines anderen Fotos dieser
+  Station oder den Ort der Station. Beginnt die Reise zu Hause,
   zeigt er zuerst die Gegend um dein Zuhause, auf etwa 10 km gerundet (`MapHome.gridMeters`, wie das Haus
   auf der Karte). Fotos, Album- und Ortsnamen und die
   Stecknadeln gehen nicht dorthin: Die Stecknadeln, Wege und Zahlen zeichnet das iPhone selbst über

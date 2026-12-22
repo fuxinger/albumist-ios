@@ -123,7 +123,7 @@ final class FilmPlayer {
     /// picture, by which the recording is set back to the film's own pace.
     static var proofSpeed = 1.0
     @ObservationIgnored var onFrame: (@MainActor (Double) -> Void)?
-    @ObservationIgnored var proofEpoch: Double?
+    @ObservationIgnored var proofClock: FilmProofClock?
     /// The marker the Mac proof follows (`noteMarker`).
     @ObservationIgnored var marking: FilmMarking?
     #endif
@@ -146,7 +146,7 @@ final class FilmPlayer {
         self.postcardLines = postcardLines
         self.pictures = pictures
         map = FilmMap(flight: flight, supports: supports, pictures: pictures, size: size, mapLook: mapLook)
-        playback = FilmPlayback(flight, titleSince: titleSince)
+        playback = FilmPlayback(flight, titleSince: titleSince, longestLoad: Self.longestLoad)
         measurement = FilmMeasurement(stops: flight.stops.count, calm: flight.calm, length: flight.duration - flight.start)
         // The new film's switch only: which film really plays and on which map (second check of #120, K4: with Reduce
         // Motion today's calm version, never „journey“); today's film's report stays as main's.
@@ -231,7 +231,8 @@ final class FilmPlayer {
         let focus = map.focusBelow()
         if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }
         // Beginning A starts once the paper's line has its place on the map (`mayStart`); today's film at once, as main.
-        let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan)
+        let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan,
+                                   grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)
         if playback.isWarm {
             if !isWarm {
                 isWarm = true
@@ -328,7 +329,7 @@ extension FilmPlayer {
         announce(frame.photo)
         let waits = screenTime.map { playback.waitsUnderTitle(at: $0) > Self.titleWaitShown } ?? false
         if waits != waitsForMap { waitsForMap = waits }
-        let share = (playback.loaded * 20).rounded(.down) / 20
+        let share = (playback.loaded(grounds: FilmSnapshotGround.shared.share) * 20).rounded(.down) / 20
         if share != loaded { loaded = share }
     }
 

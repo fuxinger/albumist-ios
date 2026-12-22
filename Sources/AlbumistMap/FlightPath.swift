@@ -171,6 +171,12 @@ public struct FlightPath: Sendable {
         return -pathLength * rho * tanh(rho * s + r0)
     }
 
+    /// How fast the ground runs through the view as the path ends, in view heights per share of the path.
+    var lastPan: Double {
+        let step = 1e-4
+        return (1 - at(1 - step).along) * length / toWidth / step
+    }
+
     /// Whether the camera glides level over the middle of the way (`cruise`), and over which shares of the path.
     public var glideShares: ClosedRange<Double>? {
         guard let glide, pathLength > 0 else { return nil }
@@ -190,6 +196,12 @@ public struct FlightPath: Sendable {
         if let glide { return glide.width }
         guard let share = apexShare else { return max(fromWidth, toWidth) }
         return at(share).width
+    }
+
+    /// The same flight between `from` and `to`.
+    func leading(from: GeoCoordinate, to: GeoCoordinate) -> FlightPath {
+        guard from != self.from || to != self.to else { return self }
+        return FlightPath(from: from, width: fromWidth, to: to, width: toWidth, rho: rho, cruise: cruise)
     }
 
     /// The same flight over a way `way` metres long (`init(from:width:to:width:rho:cruise:way:)`), gliding at `cruise`.

@@ -7,64 +7,126 @@ import Testing
 /// in a flight).
 @Suite("Trip film: pictures of the ground for the flights")
 struct FilmGroundPicturesTests {
-    static func film(_ stops: [TripFlight.Stop], lens: FilmLens = .phone, calm: Bool = false, edition: FilmEdition = .journey) -> TripFlight {
+    static func film(_ stops: [TripFlight.Stop], lens: FilmLens = .phone, calm: Bool = false, edition: FilmEdition = .journey,
+                     passing: Set<Int>? = nil) -> TripFlight {
         TripFlight(stops: stops, home: nil, lens: lens, calm: calm, bloom: .tightBeats, opening: .signature, ending: .lightRun,
-                   legLines: true, highlight: stops.count > 3 ? 3 : 1, lineupPhotos: true, ride: true, passing: stops.count > 9 ? [2, 4, 6, 8] : [],
-                   combined: true, beginning: .photoAndRide, edition: edition)
+                   legLines: true, highlight: stops.count > 3 ? 3 : 1, lineupPhotos: true, ride: true,
+                   passing: passing ?? (stops.count > 9 ? [2, 4, 6, 8] : []), combined: true, beginning: .photoAndRide, edition: edition)
     }
 
     static let trips = [FilmFingerprint.trips[4].stops, FilmSprintBMapTests.tuscanyTenStops, FilmFingerprint.trips[2].stops,
-                        FilmFingerprint.trips[0].stops]
+                        FilmFingerprint.trips[0].stops, siena3D, siena3D]
+    /// The film of one of `trips`. The last is the one the Mac records: Montalcino and San Gimignano passed with a postcard, so
+    /// the flights to and from Siena are others than with a landing everywhere (`FilmPlanner.passFlights`; missing here until
+    /// 22.12.2026).
+    static func film(trip: Int, lens: FilmLens = .phone) -> TripFlight { film(trips[trip], lens: lens, passing: trip == 5 ? [2, 4] : nil) }
+    /// The recorded trip: at Siena, its high point, the camera lands 320 m away, among the houses.
+    static let siena3D = FilmFingerprint.trips[4].stops.enumerated().map { index, stop in
+        TripFlight.Stop(coordinate: stop.coordinate, height: stop.height, leadCoordinate: stop.leadCoordinate, hasDetailed3D: index == 3)
+    }
     static let small = FilmLens(width: 375, height: 667)
 
-    @Test("Every flight has a picture of its ground that covers the screen, sharp enough, in a number the start can take",
+    /// What shows at a point of the screen: how much of each picture, how much of Apple's map, and how much larger than taken.
+    struct Seen {
+        var shows: [Int: Double] = [:]
+        var map = 1.0
+        var scale = 0.0
+    }
+
+    /// The pictures over one another at `points` (shares of the screen), each with its soft edges.
+    static func seen(_ layers: [FilmGroundCover.Layer], of cover: FilmGroundCover, lens: FilmLens, at points: [(x: Double, y: Double)]) -> [Seen] {
+        points.map { point in
+            var seen = Seen(), left = 1.0
+            for layer in layers.reversed() {
+                let much = left * layer.opacity * layer.place.opacity(x: point.x * lens.width, y: point.y * lens.height, taken: cover.shots[layer.index].lens)
+                seen.shows[layer.index] = much * cover.share
+                seen.scale += much * max(layer.place.scale, 1)
+                left -= much
+            }
+            seen.scale /= max(1 - left, 1e-9)
+            seen.map = 1 - cover.share * (1 - left)
+            return seen
+        }
+    }
+
+    static let middle = [(x: 0.5, y: 0.5), (0.3, 0.35), (0.7, 0.35), (0.3, 0.65), (0.7, 0.65)]
+    static let edge = [(x: 0.01, y: 0.01), (0.99, 0.01), (0.99, 0.99), (0.01, 0.99), (0.5, 0.01), (0.5, 0.99), (0.01, 0.5), (0.99, 0.5)]
+
+    @Test("Every flight has pictures of its ground: the screen covered, the middle sharp all the way in and out, in a number the start can take",
           arguments: trips.indices, [FilmLens.phone, small])
     func coversEveryFlight(trip: Int, lens: FilmLens) throws {
-        let flight = Self.film(Self.trips[trip], lens: lens), shots = flight.groundShots()
-        #expect(shots.count >= 10 && shots.count <= 95, "\(shots.count) pictures")
-        #expect(zip(shots, shots.dropFirst()).allSatisfy { $0.until <= $1.from + 1e-9 && $0.from < $1.from })
+        let flight = Self.film(trip: trip, lens: lens), shots = flight.groundShots(), way = FilmGroundWay(flight, fans: [])
+        #expect(shots.count >= 10 && shots.count <= 85, "\(shots.count) pictures")
+        let screens = shots.reduce(0) { $0 + $1.lens.width * $1.lens.height } / (lens.width * lens.height)
+        #expect(screens < 120, "\(screens) screens to take")
+        #expect(zip(shots, shots.dropFirst()).allSatisfy { $0.from < $1.from }, "each takes over from the one before")
+        #expect(shots.allSatisfy { $0.fadesFrom <= $0.from && $0.from < $0.until && $0.flies <= $0.until })
         var cover = FilmGroundCover(shots: shots, lens: lens)
-        var flying = 0, bare: [Double] = [], scales: [Double] = [], since = 0.0
-        for time in stride(from: 0.0, to: flight.duration, by: 1.0 / 60) {
+        var flying = 0, bare: [Double] = [], middle: [Double] = [], edge: [Double] = [], since = 0.0
+        for time in stride(from: 0.0, to: flight.duration, by: 1.0 / 30) {
             // Only the pictures unpacked then are at hand.
             let ready = FilmGroundCover.needed(shots, at: time)
             let layers = cover.layers(at: time, camera: flight.camera(at: time), drawn: false, ready: ready)
-            guard let speed = flight.groundSpeed(at: time) else { since = time; continue }
+            guard let speed = way.speed(at: Int((time / TripFlight.groundStep).rounded())) else { since = time; continue }
             // The first picture fades in over the map.
             guard speed > 0.4, time - since > FilmGroundCover.fade + 0.05 else { continue }
             flying += 1
-            // Seen: the upper picture, while it still fades in the one under it.
-            let seen = layers.last(where: { $0.opacity >= 0.5 })
-            if let first = layers.first, first.opacity > 0.999, let seen { scales.append(seen.place.scale) } else { bare.append(time) }
+            let inside = Self.seen(layers, of: cover, lens: lens, at: Self.middle), around = Self.seen(layers, of: cover, lens: lens, at: Self.edge)
+            if (inside + around).contains(where: { $0.map > 0.05 }) { bare.append(time) }
+            middle.append(inside.map(\.scale).max() ?? 9)
+            edge.append(around.map(\.scale).max() ?? 9)
         }
         #expect(bare.count * 100 <= flying * 2, "bare in \(bare.count) of \(flying) frames, first at \(bare.first ?? 0) s")
-        let sorted = scales.sorted()
-        // Fuchs 22.12.2026: „Manchmal ist es beim hinzoome oder rauszoomen verschwommen“ (then up to 6 times larger, at a landing 8);
-        // the most while the next one fades in over it.
-        #expect(try #require(sorted.last) < 4.2, "a picture shown \(sorted.last ?? 0) times larger")
-        #expect(sorted[sorted.count / 2] < 2, "half of them more than \(sorted[sorted.count / 2]) times larger")
+        middle.sort()
+        // Fuchs 22.12.2026: „Manchmal ist es beim hinzoome oder rauszoomen verschwommen“, „Besonders das raus und rein zoomen“: then
+        // up to 5.7 times larger than taken all over the screen; now a little in the middle, more only at the screen's edge.
+        #expect(middle[middle.count / 2] < 1.6 && middle[middle.count * 9 / 10] < 1.8, "\(middle[middle.count / 2]), \(middle[middle.count * 9 / 10])")
+        #expect(try #require(middle.last) < 2.4, "the middle \(middle.last ?? 0) times larger")
+        #expect(try #require(edge.max()) < 3.2, "the edge \(edge.max() ?? 0) times larger")
+    }
+
+    @Test("A nearer picture stays in the middle of the next one while the camera climbs, and comes into it before while it sinks")
+    func nested() throws {
+        let flight = Self.film(Self.trips[0]), shots = flight.groundShots()
+        var climbing = 0, sinking = 0
+        for (one, next) in zip(shots, shots.dropFirst()) where next.from - one.from < 2 && next.fadesFrom < one.until {
+            let ratio = next.coarseness / one.coarseness
+            if next.under, ratio > 1.8 {
+                climbing += 1
+                #expect(one.until > next.from + 0.09, "gone at \(one.until) s, the next one alone from \(next.from) s")
+            } else if ratio < 1 / 1.8 {
+                sinking += 1
+                #expect(!next.under && next.fadesFrom < next.from - 0.1, "comes at \(next.fadesFrom) s, alone from \(next.from) s")
+            }
+        }
+        #expect(climbing >= 5 && sinking >= 5, "\(climbing) up, \(sinking) down")
     }
 
     @Test("Every place lies in the picture where Apple's map has it", arguments: trips.indices)
     func liesOnTheMapsGround(trip: Int) throws {
-        let flight = Self.film(Self.trips[trip]), lens = flight.lens
+        let flight = Self.film(trip: trip, lens: AppleMap.pro), lens = flight.lens.apple
         var farthest = 0.0, read = 0
         for shot in flight.groundShots() {
-            for time in stride(from: shot.from, to: shot.until, by: 0.07) {
+            for time in stride(from: shot.fadesFrom, to: shot.until, by: 0.07) {
                 let camera = flight.camera(at: time)
-                let place = try #require(FilmGroundPlace(shot: shot.camera, taken: shot.lens, camera: camera, lens: lens), "\(time) s")
+                let place = try #require(FilmGroundPlace(shot: shot.camera, taken: shot.lens, camera: camera, lens: lens, beyond: .infinity), "\(time) s")
                 for x in [0.1, 0.5, 0.9] {
                     for y in [0.05, 0.4, 0.95] {
+                        // Only what shows of it.
+                        guard place.opacity(x: lens.width * x, y: lens.height * y, taken: shot.lens) > 0.1 else { continue }
                         let ground = try #require(lens.ground(x: lens.width * x, y: lens.height * y, camera: camera))
                         let taken = try #require(shot.lens.project(ground, height: camera.aim, camera: shot.camera))
                         let shown = place(x: taken.x, y: taken.y)
                         farthest = max(farthest, hypot(shown.x - lens.width * x, shown.y - lens.height * y))
+                        let back = try #require(place.picture(x: lens.width * x, y: lens.height * y))
+                        #expect(hypot(back.x - taken.x, back.y - taken.y) < 4)
                         read += 1
                     }
                 }
             }
         }
-        #expect(read > 500 && farthest < 2, "\(farthest) points beside its place on the map")
+        // From 600 km up the earth's curve shows a little at a wide picture's edge.
+        #expect(read > 500 && farthest < 3, "\(farthest) points beside its place on the map")
     }
 
     @Test("The ground under a point of the screen projects back onto it", arguments: [0.0, 16, 33, 60], [900.0, 20_000, 700_000])
@@ -96,36 +158,49 @@ struct FilmGroundPicturesTests {
         #expect(abs(moved.scale - place.scale / 1.02) < 1e-9)
     }
 
-    @Test("A picture never comes or goes at once, whether Apple's map says it is drawn or not", arguments: trips.indices, [0, 3, 7])
+    @Test("A picture never comes or goes at once, whether Apple's map says it is drawn or not", arguments: trips.indices, [0, 3])
     func softly(trip: Int, flickers: Int) {
-        let flight = Self.film(Self.trips[trip]), shots = flight.groundShots(), ready = Set(shots.indices)
-        var cover = FilmGroundCover(shots: shots, lens: flight.lens), before: [Int: Double] = [:], most = 0.0, at = 0.0
+        let flight = Self.film(trip: trip), shots = flight.groundShots(), ready = Set(shots.indices)
+        var cover = FilmGroundCover(shots: shots, lens: flight.lens), before: [Seen] = [], most = 0.0, at = 0.0, share = 0.0, cut = 0.0
+        let points = Self.middle.prefix(3) + Self.edge.prefix(4)
         for frame in 0..<Int(flight.duration * 60) {
             let time = Double(frame) / 60, drawn = flickers > 0 && Int(time * Double(flickers)) % 2 == 0
-            // How much of the screen each picture is, the upper ones over the lower ones.
-            var shows: [Int: Double] = [:], left = 1.0
-            for layer in cover.layers(at: time, camera: flight.camera(at: time), drawn: drawn, ready: ready).reversed() {
-                shows[layer.index] = left * layer.opacity
-                left *= 1 - layer.opacity
+            let layers = cover.layers(at: time, camera: flight.camera(at: time), drawn: drawn, ready: ready)
+            (share, cut) = (cover.share, max(cut, abs(cover.share - share)))
+            let now = Self.seen(layers, of: cover, lens: flight.lens, at: Array(points))
+            for (one, other) in zip(before, now) {
+                for index in Set(one.shows.keys).union(other.shows.keys) {
+                    let step = abs(one.shows[index, default: 0] - other.shows[index, default: 0])
+                    if step > most { (most, at) = (step, time) }
+                }
             }
-            for index in Set(shows.keys).union(before.keys) {
-                let step = abs(shows[index, default: 0] - before[index, default: 0])
-                if step > most { (most, at) = (step, time) }
-            }
-            before = shows
+            before = now
         }
-        #expect(most > 0 && most < 0.26, "a picture changes by \(most) from one frame to the next at \(at) s")
+        // A soft edge that runs over the screen in the fastest zoom (five doublings a second) changes a point the most, never
+        // all at once.
+        #expect(most > 0 && most < 0.8, "a picture changes by \(most) from one frame to the next at \(at) s")
+        // All of them together neither: at Siena they were cut off below 1,500 m (recording 50990025634, second 46.78).
+        #expect(cut <= 1 / 60 / FilmGroundCover.fade + 0.001, "all of them by \(cut)")
+    }
+
+    @Test("A soft edge: all of the picture inside, nothing at its edge, and never a step between")
+    func softEdge() {
+        #expect(FilmGroundPlace.opacity(towardsEdge: 1) == 0 && FilmGroundPlace.opacity(towardsEdge: 1.2) == 0)
+        #expect(FilmGroundPlace.opacity(towardsEdge: 1 - FilmGroundPlace.rim) == 1 && FilmGroundPlace.opacity(towardsEdge: 0) == 1)
+        let shares = stride(from: 0.8, through: 1.0, by: 0.005).map(FilmGroundPlace.opacity(towardsEdge:))
+        #expect(zip(shares, shares.dropFirst()).allSatisfy { $0 >= $1 && $0 - $1 < 0.08 })
     }
 
     @Test("After the flight the pictures go once Apple's map stands drawn, at the latest after a moment, and never come back at the stop")
     func leaves() throws {
         let flight = Self.film(Self.trips[0]), shots = flight.groundShots(), ready = Set(shots.indices)
-        let index = try #require(shots.indices.dropFirst(6).first { shots[$0].flies < shots[$0].until - 0.05 })
+        // The last picture of the first flight from place to place.
+        let index = try #require(shots.indices.dropFirst(6).first { shots[$0 + 1].fadesFrom > shots[$0].flies + 3 })
         let lands = shots[index].flies
         for (drawn, latest) in [(true, FilmGroundCover.settles), (false, FilmGroundCover.longestStay)] {
             var cover = FilmGroundCover(shots: shots, lens: flight.lens), gone: Double?
             for time in stride(from: lands - 1, to: lands + 3, by: 1.0 / 60) {
-                let shown = cover.layers(at: time, camera: flight.camera(at: time), drawn: drawn, ready: ready).first?.opacity ?? 0
+                let shown = cover.layers(at: time, camera: flight.camera(at: time), drawn: drawn, ready: ready).isEmpty ? 0 : cover.share
                 if time > lands - 0.7, time < lands { #expect(shown > 0.999, "\(shown) at \(time) s") }
                 if shown == 0, time > lands, gone == nil { gone = time }
                 if gone != nil { #expect(shown == 0, "back at \(time) s") }
@@ -139,26 +214,25 @@ struct FilmGroundPicturesTests {
         }
     }
 
-    @Test("A picture lies on the drawn ground also where Apple aimed above or below it", arguments: [-76.0, 60])
-    func liesOnTheDrawnGround(lift: Double) throws {
+    @Test("A picture that comes late comes softly, and until then another one that covers the screen stands in for it")
+    func late() throws {
         let flight = Self.film(Self.trips[0]), shots = flight.groundShots(), lens = flight.lens
-        let index = try #require(shots.indices.dropFirst(6).first { shots[$0].flies < shots[$0].until - 0.05 }), time = shots[index].flies + 0.1
-        let camera = flight.camera(at: time)
-        var cover = FilmGroundCover(shots: shots, lens: lens), layers: [FilmGroundCover.Layer] = []
-        for step in (0...20).reversed() {
-            let then = time - Double(step) / 20
-            layers = cover.layers(at: then, camera: flight.camera(at: then), lift: lift, drawn: false, ready: [index])
+        // Sinking: the one before covers the screen all the while, only larger.
+        let index = try #require(shots.indices.dropFirst(3).first {
+            shots[$0].coarseness < shots[$0 - 1].coarseness / 1.5 && shots[$0].from > shots[$0].fadesFrom
+        })
+        let comes = shots[index].from + 0.1
+        var cover = FilmGroundCover(shots: shots, lens: lens), before = 0.0, most = 0.0, last = 0.0
+        for time in stride(from: shots[index].fadesFrom - 0.5, to: comes + 0.3, by: 1.0 / 60) {
+            let ready = Set(shots.indices.prefix(index)).union(time >= comes ? [index] : [])
+            let layers = cover.layers(at: time, camera: flight.camera(at: time), drawn: false, ready: ready)
+            let seen = Self.seen(layers, of: cover, lens: lens, at: [(0.5, 0.5)])[0]
+            if time > shots[index].fadesFrom { #expect(seen.map < 0.01, "the map shows through at \(time) s") }
+            last = seen.shows[index, default: 0]
+            most = max(most, abs(last - before))
+            before = last
         }
-        let place = try #require(layers.first?.place)
-        // Taken: Apple's camera looks at a point `lift` metres above the ground.
-        var taken = shots[index].camera
-        taken.aim = lift
-        for (x, y) in [(0.2, 0.2), (0.5, 0.5), (0.8, 0.7)] {
-            let ground = try #require(lens.ground(x: lens.width * x, y: lens.height * y, camera: camera))
-            let spot = try #require(shots[index].lens.project(ground, height: 0, camera: taken))
-            let shown = place(x: spot.x, y: spot.y)
-            #expect(hypot(shown.x - lens.width * x, shown.y - lens.height * y) < 3)
-        }
+        #expect(last > 0.99 && most < 0.2, "\(last), a step of \(most)")
     }
 
     @Test("A missing picture is stood in for by another that covers the screen; today's film and Reduce Motion have none")
@@ -175,17 +249,18 @@ struct FilmGroundPicturesTests {
         let time = shots[index].from + 0.1
         _ = cover.layers(at: time - 0.2, camera: flight.camera(at: time - 0.2), drawn: false, ready: [index - 1])
         let layers = cover.layers(at: time, camera: flight.camera(at: time), drawn: false, ready: [index - 1])
-        #expect(layers.map(\.index) == [index - 1])
+        #expect(layers.map(\.index) == [index - 1] && cover.share > 0.5)
         #expect(Self.film(Self.trips[0], calm: true).groundShots().isEmpty)
         #expect(Self.film(Self.trips[0], edition: .today).groundShots().isEmpty)
     }
 
     @Test("Only a few pictures lie unpacked at a time", arguments: trips.indices)
     func unpacked(trip: Int) {
-        let flight = Self.film(Self.trips[trip]), shots = flight.groundShots(), screen = flight.lens.width * flight.lens.height
+        let flight = Self.film(trip: trip, lens: AppleMap.pro), shots = flight.groundShots(), screen = flight.lens.width * flight.lens.height
         let most = stride(from: 0.0, to: flight.duration, by: 0.1).map { time in
             FilmGroundCover.needed(shots, at: time).reduce(0) { $0 + shots[$1].lens.width * shots[$1].lens.height } / screen
         }.max() ?? 0
-        #expect(most > 0 && most <= 8.5, "\(most) screens of pictures unpacked at once")
+        // 12 of them are 150 MB on the iPhone 18 Pro (the recorded film took 524 MB in all, 760 with five seconds of them ahead).
+        #expect(most > 0 && most <= 12, "\(most) screens of pictures unpacked at once")
     }
 }

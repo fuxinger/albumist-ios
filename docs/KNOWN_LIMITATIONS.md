@@ -407,7 +407,7 @@
   Foto erreicht; Screenshots erkennt Albumist auch ohne Analyse und zeigt sie nie. Ziel: solche Fotos vor dem Film
   gezielt auf dem iPhone prüfen (Fuchs 4.12.2026, E30-42, „möglichst“).
 - Ohne Internet (etwa im Flugmodus) zeichnet Apples Karte nichts. Der Film wartet dann am
-  Vorspann bis zu 10 s und an jedem Foto bis zu 4 s und läuft danach über einer grauen Karte,
+  Vorspann bis zu 15 s und an jedem Foto bis zu 4 s und läuft danach über einer grauen Karte,
   ohne Hinweis (Zweitprüfung 2.12.2026, K5). Ein Hinweis wie „Die Karte braucht Internet“ gilt
   für die ganze Karte und braucht einen Entwurf (Befunde-Liste).
 - Feinabgleich der Kamera: Liegt ein Ort unter etwa 900 m und zielt Apples Karte dort etwas zu
@@ -426,11 +426,17 @@
   (Zweitprüfung 2.12.2026, K1; Befunde-Liste).
 - Beim schnellen Herabfliegen kann die Linie hinter dem Stift kurz breit und eckig aussehen, solange
   Apples Karte noch Kacheln lädt (auf dem Cloud-Mac gesehen, Befunde-Liste Z105); am iPhone zu prüfen.
-- Der neue Film hinter dem versteckten Test-Schalter (E30-42) ist auf Linux und in einem kurzen Bedienungslauf
-  geprüft; Bildrate, Speicher, Wärme und Ladezeit der gezeichneten und der Satellitenkarte misst Fuchs mit eigenen
-  Reisen auf dem iPhone (Diagnosebericht). Er nimmt alle Orte der Reise, die Startseite zählt sie wie der heutige
-  Film (höchstens 14 Stationen); mit „Bewegung reduzieren“ zeigt er die ruhige Fassung von heute über alle seine
-  Orte.
+- Bildrate, Speicher, Wärme und Ladezeit des Films (Satellitenkarte, fertige Bilder des Bodens unter jedem Flug) lassen
+  sich nur auf einem iPhone messen: Der Diagnosebericht nennt sie nach jedem Film (Z386). Der Film lädt am Anfang
+  höchstens 15 s vor; was dann noch fehlt, kommt während des Films, und wo ein Bild nicht rechtzeitig da ist, zeigt er
+  das nächstbeste oder Apples Karte. Lange Reisen brauchen bis zu 138 Bilder (200 Zufallsreisen, 22.12.2026; meist
+  rund 60).
+- Auf Zufallsreisen gerechnet, noch nicht behoben und klein (Z398): Häuser am Bildrand liegen beim Wechsel zur echten Karte
+  bis 0,1 s bis zu 12 Punkte doppelt, wenn eine 3D-Landung auf einen kurzen Flug folgt; am Anfang sehr kleiner Reisen
+  neigt sich die Karte schnell (bis 54° pro Sekunde); an einer Bildecke kann 0,07 s lang ein Rest von Apples Karte
+  zu sehen sein (1 von 48 Reisen).
+- Reisen an nur einem Ort haben noch keinen Film (E30-102, kommt später).
+- Mit „Bewegung reduzieren“ zeigt der Film die ruhige Fassung über alle seine Orte.
 
 ## Häufige Orte
 

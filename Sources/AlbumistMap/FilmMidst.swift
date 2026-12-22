@@ -101,7 +101,7 @@ extension FilmPlanner {
     /// at the first stop along the first leg, from low and tilted down to nearer, lower and less tilted, setting off
     /// under the paper and landing at `TripFlight.midstLanding`.
     mutating func midstFlight() -> FilmFlight {
-        let first = stops[0]
+        let first = landed(0)
         let path = FlightPath(from: first.coordinate, width: Film.midstStartDistance * FilmLens.extentPerDistance, to: first.coordinate,
                               width: Film.midstLandDistance * FilmLens.extentPerDistance, rho: Film.firstRho)
         let pitch = PitchPlan(low: Film.midstLandPitch, high: Film.midstStartPitch, lowDistance: Film.midstLandDistance,

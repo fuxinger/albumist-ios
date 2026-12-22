@@ -117,6 +117,8 @@ final class FilmSnapshotGround {
         /// How much larger than the film's lens says Apple took it, and how far beside its middle, points.
         let zoom: Double
         let beside: CGVector
+        /// In small, for its colours beside the others' (`FilmGroundTone`).
+        let small: FilmGroundTone.Small?
     }
 
     static let timeLimit: Duration = .seconds(10)
@@ -131,11 +133,14 @@ final class FilmSnapshotGround {
     private var time = 0.0
     private var asked: [Int: Int] = [:]
     private var unpacking: Set<Int> = []
+    private var tones: [Int: SIMD3<Double>] = [:]
     private var running: [Int: MKMapSnapshotter] = [:]
     private var drawn = false
     private var scale = 1.0
     /// Counts up with every new film: what comes for the one before is dropped.
     private var round = 0
+    /// How long the pictures took together, seconds.
+    private var spent = 0.0
     #if DEBUG
     var log: (@MainActor (String) -> Void)?
     private(set) var started = 0.0
@@ -144,6 +149,13 @@ final class FilmSnapshotGround {
     private init() {
         MemoryPressure.shared.register("filmSnapshot", owner: self) { $0.clear() }
     }
+
+    /// Every picture is taken, or did not come twice: the film may set off (`FilmPlayback.frame`).
+    var isComplete: Bool { running.isEmpty && !shots.indices.contains(where: isOpen) }
+    /// How many of them are there, 0 ... 1 (`FilmPlayback.loaded`).
+    var share: Double { shots.isEmpty ? 1 : Double(pictures.count) / Double(shots.count) }
+    /// How long one took on average, for the diagnostics; nil without any.
+    var seconds: Double? { pictures.isEmpty ? nil : spent / Double(pictures.count) }
 
     func clear() {
         round += 1
@@ -155,6 +167,8 @@ final class FilmSnapshotGround {
         ready = []
         asked = [:]
         unpacking = []
+        tones = [:]
+        spent = 0
     }
 
     /// Begins to take `shots`; those of the same film taken before stay („Nochmal“).
@@ -188,9 +202,9 @@ final class FilmSnapshotGround {
         for index in FilmGroundCover.needed(shots, at: time) {
             guard images[index] == nil, !unpacking.contains(index), let data = pictures[index]?.data else { continue }
             unpacking.insert(index)
-            let round = self.round
+            let round = self.round, foot = FilmGroundPlace.foot / shots[index].lens.height, tone = tone(index)
             Task {
-                let image = await Self.unpacked(data)
+                let image = await FilmSoftPicture.unpacked(data, foot: foot, tone: tone)
                 guard round == self.round else { return }
                 unpacking.remove(index)
                 if let image {
@@ -201,14 +215,28 @@ final class FilmSnapshotGround {
         }
     }
 
-    @concurrent private static func unpacked(_ data: Data) async -> CGImage? {
-        UIImage(data: data)?.preparingForDisplay()?.cgImage
+    /// The tone of picture `index`: worked out for its whole flight once, when the first one of it is unpacked.
+    private func tone(_ index: Int) -> SIMD3<Double> {
+        if let tone = tones[index] { return tone }
+        guard let flight = FilmGroundTone.flights(shots).first(where: { $0.contains(index) }) else { return .zero }
+        for (shot, tone) in zip(flight, FilmGroundTone.tones(shots, flight: flight, small: pictures.compactMapValues(\.small))) {
+            tones[shot] = tone
+            #if DEBUG
+            log?(String(format: "FILM_TONE shot=%ld red=%.2f green=%.2f blue=%.2f", shot, tone.x, tone.y, tone.z))
+            #endif
+        }
+        return tones[index] ?? .zero
     }
 
-    /// Takes the next pictures the film still needs, each at most twice.
+    /// The film still needs picture `index`, and it was asked for less than twice.
+    private func isOpen(_ index: Int) -> Bool {
+        pictures[index] == nil && running[index] == nil && asked[index, default: 0] < 2 && shots[index].until > time + 0.5
+    }
+
+    /// Takes the next pictures the film still needs.
     private func next() {
         while running.count < Self.atOnce {
-            let open = shots.indices.filter { pictures[$0] == nil && running[$0] == nil && asked[$0, default: 0] < 2 && shots[$0].until > time + 0.5 }
+            let open = shots.indices.filter(isOpen)
             guard let index = open.min(by: { (asked[$0, default: 0], $0) < (asked[$1, default: 0], $1) }) else { return }
             asked[index, default: 0] += 1
             capture(index)
@@ -232,10 +260,7 @@ final class FilmSnapshotGround {
         }
         let snapshotter = MKMapSnapshotter(options: options)
         running[index] = snapshotter
-        let round = self.round
-        #if DEBUG
-        let began = CACurrentMediaTime()
-        #endif
+        let round = self.round, began = CACurrentMediaTime()
         Task {
             let answer = FilmFirstAnswer<Picture?>()
             let picture: Picture? = await withCheckedContinuation { continuation in
@@ -251,9 +276,12 @@ final class FilmSnapshotGround {
             }
             guard round == self.round else { return }
             running[index] = nil
-            if let picture { pictures[index] = picture }
-            #if DEBUG
             let now = CACurrentMediaTime()
+            if let picture {
+                pictures[index] = picture
+                spent += now - began
+            }
+            #if DEBUG
             log?(String(format: "FILM_GROUND shot=%ld taken=%d ms=%.0f since=%.1f kb=%ld zoom=%.4f beside=%.1f,%.1f film=%.1f mem=%ld", index,
                         picture == nil ? 0 : 1, (now - began) * 1_000, now - started, (picture?.data.count ?? 0) / 1_024, picture?.zoom ?? 0,
                         picture?.beside.dx ?? 0, picture?.beside.dy ?? 0, time, FilmMemory.megabytes() ?? 0))
@@ -266,18 +294,22 @@ final class FilmSnapshotGround {
     /// The picture with its zoom and middle as Apple took it, read from two points of its ground beside the middle.
     nonisolated private static func picture(_ snapshot: MKMapSnapshotter.Snapshot, of shot: FilmGroundShot) -> Picture? {
         guard let data = snapshot.image.jpegData(compressionQuality: 0.9) else { return nil }
-        let lens = shot.lens
+        let lens = shot.lens, small = snapshot.image.cgImage.flatMap(FilmSoftPicture.small)
         func point(_ x: Double) -> CGPoint? {
             lens.ground(x: x, y: lens.height / 2, camera: shot.camera).map {
                 snapshot.point(for: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
             }
         }
-        guard let left = point(lens.width / 4), let right = point(lens.width * 3 / 4) else { return Picture(data: data, zoom: 1, beside: .zero) }
+        guard let left = point(lens.width / 4), let right = point(lens.width * 3 / 4) else {
+            return Picture(data: data, zoom: 1, beside: .zero, small: small)
+        }
         let zoom = Double(hypot(right.x - left.x, right.y - left.y)) / (lens.width / 2)
         let beside = CGVector(dx: Double(left.x + right.x) / 2 - lens.width / 2, dy: Double(left.y + right.y) / 2 - lens.height / 2)
         // Anything else is no lens but a mistake: then the film's own.
-        guard zoom.isFinite, abs(zoom - 1) < 0.1, hypot(beside.dx, beside.dy) < 40 else { return Picture(data: data, zoom: 1, beside: .zero) }
-        return Picture(data: data, zoom: zoom, beside: beside)
+        guard zoom.isFinite, abs(zoom - 1) < 0.1, hypot(beside.dx, beside.dy) < 40 else {
+            return Picture(data: data, zoom: 1, beside: .zero, small: small)
+        }
+        return Picture(data: data, zoom: zoom, beside: beside, small: small)
     }
 }
 

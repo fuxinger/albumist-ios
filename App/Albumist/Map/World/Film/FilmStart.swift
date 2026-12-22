@@ -253,10 +253,17 @@ final class FilmStarter {
     var waitNote = false
 
     func start(_ request: FilmRequest, purchases: Purchases, play: @escaping @MainActor (FilmRequest) -> Void) {
+        start({ request }, purchases: purchases, play: play)
+    }
+
+    /// `ask`: the film once it is there (`StartTravel.film(_:in:)`), nil for none; another tap meanwhile does nothing.
+    func start(_ ask: @escaping @MainActor () async -> FilmRequest?, purchases: Purchases,
+               play: @escaping @MainActor (FilmRequest) -> Void) {
         guard !starting else { return }
         starting = true
         Task {
             defer { starting = false }
+            guard let request = await ask() else { return }
             switch await FilmStart.decide(request, purchases: purchases) {
             case .play(let request): play(request)
             case .unlock(let request): unlock = request

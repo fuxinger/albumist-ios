@@ -30,6 +30,9 @@ struct PhotoViewer: View {
         var ids: [AssetID] = []
         /// Opened from the search: why its photos were found (`SearchResult.reasons`).
         var reasons: [SearchToken] = []
+        /// Opened from the search: the thumbnail tapped, out of which the photo grows (a photo can be in the best hits and in the
+        /// grid). It comes with the photo: a cover reads a `@State` as it was before the tap (F18).
+        var source = ""
     }
 
     var ids: [AssetID]

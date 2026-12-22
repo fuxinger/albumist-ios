@@ -42,7 +42,7 @@ struct SearchReasonsTests {
     /// places that open a photo show none.
     @Test func thePhotoViewShowsThemAfterASearchOnly() throws {
         let search = AppSource.code(try AppSource.read("App/Albumist/Views/SearchView.swift"), keepStrings: true)
-        #expect(search.contains("viewing = PhotoViewer.Start(id: id, ids: ids, reasons: result.reasons)"))
+        #expect(search.contains("viewing = PhotoViewer.Start(id: id, ids: ids, reasons: result.reasons, source: key)"))
         #expect(search.contains("PhotoViewer(ids: start.ids, current: start.id, showsInfo: true, found: start.reasons)"))
         let pages = AppSource.code(try AppSource.read("App/Albumist/Views/PhotoViewer+Pages.swift"), keepStrings: true)
         let notes = try #require(AppSource.body(of: "private var notes: some View", in: pages))

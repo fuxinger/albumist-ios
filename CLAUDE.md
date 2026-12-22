@@ -198,7 +198,10 @@ die Zahl der Runden; braucht eine Änderung keine Zweitprüfung, nennt er den Gr
 Jede Zweitprüfung dauert höchstens 30 Minuten je Runde, bei gleicher Qualität, auch eine, die schon läuft (Fuchs
 22.12.2026, E30-115; vorher bei Fable 60 Minuten, E30-67). Dafür bereitet der Strang sie vor: eine fertig gebaute eigene Kopie samt
 Befehl, der die passenden Tests sofort startet, die geltenden Regeln und Sollwerte mit Fundstelle und die Fälle der
-Prüfliste. Das Riskanteste zuerst, Befunde laufend in die Berichtsdatei; nach 30 Minuten stoppt der Strang den Prüfer.
+Prüfliste. Das Riskanteste zuerst, Befunde laufend in die Berichtsdatei. Eine zweite Runde, die nur Korrekturen nachprüft,
+dauert höchstens 15 Minuten und bleibt bei diesen Korrekturen (22.12.2026, 21:10; Fuchs: „2 Änderungen brauchen eine Prüfung
+von einer Stunde?“). Die Grenze steht mit der Startzeit im Auftrag, damit der Prüfer von selbst aufhört: Solange er läuft,
+liest der Strang meist keine Nachrichten und kann ihn nicht stoppen.
 Bleibt etwas ungeprüft, das einen schweren Fund verbergen könnte (Definition oben), wird nicht gemergt: Ein frischer
 Prüfer prüft nur diesen Rest, wieder höchstens 30 Minuten. Anderes Ungeprüftes nennt der PR. Länger nur, wenn Fuchs es
 auf Nachfrage mit Grund freigibt (E30-24). Bei den Toren der Bau-Strecke gilt die volle Zweitprüfung nach

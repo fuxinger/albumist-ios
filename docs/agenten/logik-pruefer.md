@@ -14,6 +14,9 @@ Zeit (Fuchs 22.12.2026, E30-115: 30 statt 60 Minuten „bei gleich Qualität“)
 - Merke dir zu Beginn die Uhrzeit (`date`). Eine Runde dauert höchstens 30 Minuten.
 - Das Riskanteste zuerst. Schreibe jeden Befund sofort in die Berichtsdatei, die der Auftrag nennt (sonst
   `/tmp/logik-<commit>.md`), damit nichts verloren geht, wenn der Strang dich nach 30 Minuten stoppt.
+- Prüfst du in Runde 2 nur Korrekturen nach, gelten 15 Minuten: Halten sie, und machen sie nichts anderes kaputt? Keine neuen
+  Randfälle außerhalb dieser Korrekturen; was dir dort auffällt, nennst du in einem Satz.
+- Sieh vor jedem längeren Schritt mit `date` nach, wie viel Zeit bleibt.
 - Nutze die gebaute Kopie und den Testbefehl aus dem Auftrag, statt selbst neu zu bauen. Fehlt beides, sage es im Bericht.
 - Nach etwa 25 Minuten schließt du ab und nennst, was ungeprüft blieb. Trenne dabei, was Fotos, Alben, Zählung oder Käufe
   falsch machen könnte: Diesen Rest prüft danach ein frischer Prüfer. Rate nie, um fertig zu werden.

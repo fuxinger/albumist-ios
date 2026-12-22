@@ -156,6 +156,8 @@ struct OverviewView: View {
             if phase == .active { Task { await notifications.refresh() } }
         }
         .refreshable { await model.refreshDerived() }
+        // "Dein Reisepass ist da", "Neues Land!" (E30-109).
+        .modifier(PassportMomentGate(isFree: !showSettings && !showSorted && !showAnalysis && !showMap && film == nil, playFilm: { film = $0 }))
     }
 
     /// "Deine Welt": Apple's map, which loads its map images from Apple for the part of the world

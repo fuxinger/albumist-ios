@@ -13,6 +13,8 @@ extension ScreenImageTests {
     enum PassportState: String, CaseIterable, Sendable {
         case start, overview, map, stamps, country, transferCountry, next, onlyHome, empty
         case countries, places, trips, home, transfer, share, place
+        /// „Dein Reisepass ist da“ while it stamps itself and at its words; „Neues Land!“ at its words.
+        case momentStamps, momentFirst, momentNew
 
         /// What only this state shows, as `Screen.expected`.
         var expected: [String] {
@@ -22,6 +24,8 @@ extension ScreenImageTests {
             case .place: ["passport.photos"]
             case .overview, .map, .stamps, .country, .transferCountry, .next, .onlyHome: ["passport.close"]
             case .countries, .places, .trips, .home, .transfer, .share: ["passport.sheet.close"]
+            case .momentStamps: ["passport.moment.skip"]
+            case .momentFirst, .momentNew: ["passport.moment.done"]
             }
         }
 
@@ -67,9 +71,18 @@ extension ScreenImageTests {
             switch self {
             case .start: return (AnyView(ScreenTabs(selected: 0) { OverviewView() }), model)
             case .empty: return (AnyView(ScreenTabs(selected: 0) { PassportView() }), model)
+            case .momentStamps, .momentFirst, .momentNew: return (AnyView(moment(passport)), model)
             case .place: return (AnyView(ScreenTabs(selected: 0) { PassportPlaceView(country: "IT", place: "Rom") }), model)
             default: return (AnyView(ScreenTabs(selected: 0) { PassportScreen(passport: passport, opensAt: page) }), model)
             }
+        }
+
+        /// The moment as it stands on the dark stage; the stage itself needs Photos.
+        @MainActor
+        private func moment(_ passport: Passport) -> some View {
+            let show = PassportMomentShow(self == .momentNew ? .newCountry("IS") : .firstStamps, passport: passport, fades: false, speaks: false)
+            show.standForTesting(words: self != .momentStamps)
+            return PassportMomentView(show: show, filmIsLocked: self == .momentNew ? false : nil, tile: { nil }, onClose: { _ in })
         }
     }
 

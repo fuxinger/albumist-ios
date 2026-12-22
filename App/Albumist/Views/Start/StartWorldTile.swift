@@ -11,7 +11,11 @@ struct StartWorldTile: View {
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var zoom
+    @State private var moment = PassportMomentStore.shared
     var onOpen: () -> Void
+
+    /// Where the start page scrolls to while a new country is stamped (`PassportMomentGate`).
+    static let place = "startPage.world"
 
     var body: some View {
         let passport = Passport(count: model.travelCount)
@@ -40,7 +44,7 @@ struct StartWorldTile: View {
     private func tiles(_ passport: Passport) -> some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Spacing.m))
             : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Spacing.m))
-        let all = passport.overview(), countries = passport.countries.count
+        let all = passport.overview(), countries = moment.countBefore ?? passport.countries.count
         return layout {
             if model.settings.privacy.allowOnlineGeocoding {
                 WorldTile(title: Text("Karte"), hint: Text("Öffnet die Karte"),
@@ -55,6 +59,9 @@ struct StartWorldTile: View {
                           : [String(localized: "\(countries) Länder"), all.sinceYear.map { String(localized: "seit \(String($0))") }],
                       action: { Navigator.push(.passport(PassportEntry(zoom: zoom)), on: navigator) }, picture: {
                 PassportObject(newest: passport.countries.last, since: all.sinceYear)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { moment.tile = $0 }
+                    // On its way: the moment's own book lands here.
+                    .opacity(moment.countBefore == nil ? 1 : 0)
                     .padding(.top, 9)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .background(EllipticalGradient(colors: [PassportStyle.deskCentre, PassportStyle.deskEdge], center: UnitPoint(x: 0.3, y: 0.1),

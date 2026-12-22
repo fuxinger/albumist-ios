@@ -65,6 +65,10 @@ public struct StampDrawing: Sendable, Equatable {
         public var x: Double
         public var y: Double
         public var angle: Double
+
+        public init(x: Double, y: Double, angle: Double) {
+            (self.x, self.y, self.angle) = (x, y, angle)
+        }
     }
 
     public var lines: [Line]

@@ -87,7 +87,7 @@ private struct MapFrame: ViewModifier, Animatable {
     /// Seen at `to`; the other one at `from`.
     var appears: Bool
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { progress }
         set { progress = newValue }
     }

@@ -30,6 +30,8 @@ struct PassportPageView: View {
     var isShared = false
     /// The cover still lies on it: the overview's number counts up once it has opened.
     var isCovered = false
+    /// On the back of the opened cover, left of the spine.
+    var isLeft = false
     /// The hint how to light the photo up, until it was done once.
     var showsLightHint = false
     var onLight: () -> Void = {}
@@ -38,7 +40,7 @@ struct PassportPageView: View {
     var body: some View {
         content
             .frame(width: PassportStyle.page.width, height: PassportStyle.page.height, alignment: .topLeading)
-            .background { PassportPaper(pattern: paper) }
+            .background { PassportPaper(pattern: paper, mirrored: isLeft) }
             .overlay(alignment: .bottomTrailing) {
                 if let number {
                     Text(verbatim: String(number)).font(.system(size: 11, weight: .semibold)).tracking(0.7).monospacedDigit()
@@ -259,19 +261,21 @@ private struct PassportStampsPage: View {
     var isShared: Bool
     var act: (PassportAction) -> Void
 
+    @Environment(\.passportPrinting) private var printing
+
     /// The middle of each stamp: two columns, four rows, each a little off (draft 3).
     static let places = [CGPoint(x: 90, y: 108), CGPoint(x: 262, y: 92), CGPoint(x: 96, y: 224), CGPoint(x: 242, y: 208),
                          CGPoint(x: 104, y: 326), CGPoint(x: 246, y: 312), CGPoint(x: 104, y: 426), CGPoint(x: 246, y: 428)]
 
     var body: some View {
-        let stamps = passport.stamps(on: index)
+        let stamps = printing?.page ?? passport.stamps(on: index), count = printing?.count ?? passport.countries.count
         ZStack(alignment: .topLeading) {
-            PassportPageHead(title: Text("Stempel"), side: stamps.isEmpty || isShared ? nil : Text("\(passport.countries.count) Stempel"))
+            PassportPageHead(title: Text("Stempel"), side: stamps.isEmpty || isShared && printing == nil ? nil : Text("\(count) Stempel"))
             ForEach(Array(stamps.enumerated()), id: \.element.id) { place, country in
                 let middle = Self.places[place]
                 Group {
                     if isShared {
-                        StampView(country: country)
+                        StampView(country: country).modifier(StampLanding(code: country.code))
                     } else {
                         Button { act(.country(country.code)) } label: { StampView(country: country).contentShape(Rectangle()) }
                             .buttonStyle(.plain)
@@ -313,6 +317,7 @@ private struct PassportCountryPage: View {
     var showsLightHint: Bool
     var onLight: () -> Void
     @State private var geography = PassportGeography.shared
+    @Environment(\.passportPrinting) private var printing
 
     var body: some View {
         let stamp = PassportStamp(country: country.code), ink = PassportStyle.color(stamp.ink), size = stamp.size
@@ -321,11 +326,12 @@ private struct PassportCountryPage: View {
             PassportPageHead(title: Text("Dein \(PassportWords.ordinal(country.number)) Land"),
                              side: country.continent.map { Text(verbatim: PassportStyle.words.continentName($0)) })
                 .offset(y: -4)
-            if !isShared, !country.isStopover { watermark(ink) }
+            if !isShared, !country.isStopover { watermark(ink).opacity(printing?.words ?? 1) }
             PassportPicture(country: country, showsOutline: isShared || country.isStopover,
                             stamp: CGRect(x: x - 20, y: y - 36, width: size.width, height: size.height), onLight: onLight)
                 .offset(x: 20, y: 36)
             StampView(country: country)
+                .modifier(StampLanding(code: country.code, isBig: true))
                 .rotationEffect(.degrees(stamp.tilt > 0 ? -3 : 3))
                 .offset(x: x, y: y)
             VStack(alignment: .leading, spacing: 0) {
@@ -344,6 +350,7 @@ private struct PassportCountryPage: View {
                 }
             }
             .accessibilityElement(children: .combine)
+            .opacity(printing?.words ?? 1)
             .onPage(x: 24, y: 286, width: 299, height: 165)
             if showsLightHint, !isShared, !country.isStopover, country.cover != nil {
                 PassportWords.lightHint.font(.system(size: 12.5)).foregroundStyle(PassportStyle.note)

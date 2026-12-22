@@ -56,6 +56,31 @@ struct PassportTests {
         #expect(home.machineLines(words: Self.words)[0].hasPrefix("P<<ALBUMIST<<SEIT<2024<<1<REISE<<"))
     }
 
+    /// „Dein Reisepass ist da“ once, from three countries on; then „Neues Land!“ for the country one has just come back from, and
+    /// for nothing else: not on every start, not for old photos read late, not for a change of planes, not for many at once.
+    @Test func theMomentsComeOnce() {
+        let today = LocalDay(year: 2024, month: 10, day: 1), two = [Fixture.rome, Fixture.porto, Fixture.lisbon]
+        let luxembourg = Fixture.trip("luxembourg", ["2024-02-03", "2024-02-04"], at: Places.luxembourg, "LU", "Luxemburg")
+        func next(_ trips: [(Trip, [AssetFacts])], _ stamped: Set<String>?, _ day: LocalDay = today) -> (moment: PassportMoment?, stamped: Set<String>?) {
+            PassportMoment.next(Self.passport(trips), stamped: stamped, today: day)
+        }
+        #expect(next([], nil).stamped == nil && next([], nil).moment == nil, "nothing counted yet decides nothing")
+        #expect(next([], ["IT"]).stamped == ["IT"])
+        let first = next(two + [luxembourg], nil)
+        #expect(first.moment == .firstStamps && first.stamped == ["IT", "PT", "LU"])
+        #expect(next(two + [luxembourg], first.stamped).moment == nil, "only once")
+        let few = next(two, nil)
+        #expect(few.moment == nil && few.stamped == ["IT", "PT"])
+        // Rome is the newest country, visited in September 2024.
+        let new = next(two, ["PT"])
+        #expect(new.moment == .newCountry("IT") && new.stamped == ["IT", "PT"])
+        #expect(next(two, ["PT"], LocalDay(year: 2025, month: 6, day: 1)).moment == nil, "read long after the trip")
+        #expect(next(two + [luxembourg], ["IT", "PT"]).moment == nil, "an older trip found late: no homecoming")
+        let atHome = Fixture.trip("munich", ["2024-05-03", "2024-05-04"], at: Places.munich, "DE", "München")
+        #expect(next([atHome], nil).stamped == [] && next([atHome, Fixture.rome], []).moment == .newCountry("IT"), "the first country abroad")
+        #expect(Self.passport(two + [luxembourg]).stampedAtFirst.map(\.code) == ["PT", "LU", "IT"])
+    }
+
     /// Behind each number stands exactly what it counted.
     @Test func theListsHoldWhatTheNumbersCount() {
         let munich = Fixture.trip("munich", ["2024-05-03", "2024-05-04"], at: Places.munich, "DE", "München")

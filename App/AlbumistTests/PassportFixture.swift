@@ -41,6 +41,9 @@ enum PassportFixture {
         Stay(trip: "island", day: "2026-06-16", days: 4, code: "IS", town: "Vík", latitude: 63.4186, longitude: -19.0060),
     ]
 
+    /// Trips that stand on the start page of `ScreenFixture` too, by their place there: their cards get the small stamp.
+    private static let cards = ["rom": 0, "lissabon": 1, "kopenhagen": 2]
+
     private static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
@@ -75,7 +78,7 @@ enum PassportFixture {
         let shown = stays.filter { names?.contains($0.trip) ?? true }
         var facts: [AssetFacts] = [], trips: [Trip] = []
         for name in Set(shown.map(\.trip)).sorted() {
-            let id = AlbumistID("passport-\(name)")
+            let id = AlbumistID(cards[name].map { "screen-fixture-trip-\($0)" } ?? "passport-\(name)")
             var photos: [AssetFacts] = []
             for (part, stay) in shown.enumerated() where stay.trip == name {
                 for photo in 0..<stay.days * stay.photosADay {

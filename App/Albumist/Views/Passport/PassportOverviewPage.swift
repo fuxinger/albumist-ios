@@ -10,9 +10,10 @@ struct PassportOverviewPage: View {
     /// The cover still lies on it: the number counts up once it has opened.
     var isCovered: Bool
     var act: (PassportAction) -> Void
+    @Environment(\.passportPrinting) private var printing
 
     var body: some View {
-        let shown = passport.overview(year: year), countries = shown.countryCodes.count
+        let shown = passport.overview(year: year), countries = printing?.count ?? shown.countryCodes.count
         ZStack(alignment: .topLeading) {
             PassportPageHead(title: year == nil ? Text("Übersicht") : Text("Mein Reisejahr"), side: Text(verbatim: "Albumist"))
             PassportGlobeView(countries: shown.countryCodes, home: isShared ? nil : passport.homeCountry)
@@ -46,7 +47,7 @@ struct PassportOverviewPage: View {
                     .accessibilityAddTraits(.isHeader)
             } else {
                 // A year without a country abroad counts its trips instead of showing a big 0.
-                let onlyTrips = countries == 0, number = onlyTrips ? shown.tripCount : countries
+                let onlyTrips = countries == 0 && printing == nil, number = onlyTrips ? shown.tripCount : countries
                 let word = onlyTrips ? String(localized: "\(number) Reisen im Pass") : String(localized: "\(number) Länder im Pass")
                 let block = VStack(alignment: .leading, spacing: 0) {
                     PassportCount(value: isCovered ? 0 : Double(number), onlyTrips: onlyTrips, opens: !isShared)

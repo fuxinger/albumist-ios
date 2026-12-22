@@ -1,6 +1,7 @@
 import SwiftUI
 import AlbumistCore
 import AlbumistEngine
+import AlbumistMap
 
 /// The start page "Reisen" under what needs the user first, as `StartPage` decides it (Entwurf A „Plakat“, Fuchs
 /// 21.12.2026, E30-100, tidied up with A159, points 1 and 2): the photo mosaic of the first analysis, the big trip with the
@@ -184,6 +185,7 @@ struct StartSections<Ring: View>: View {
         case .world:
             StartWorldTile(onOpen: openMap)
                 .padding(.horizontal, Theme.Spacing.l)
+                .id(StartWorldTile.place)
         case .hero(let hero):
             heroCard(hero, proposal: proposals[hero.trip], alone: page.shelf == nil)
         case .shelf(let shelf):
@@ -277,6 +279,7 @@ extension StartSections {
     private func shelf(_ shelf: StartPage.Shelf, page: StartPage, proposals: [AlbumistID: AlbumProposal]) -> some View {
         let trips = shelf.trips.compactMap { proposals[$0] }
         let shown = typeSize.isAccessibilitySize ? Array(trips.prefix(Self.shelfLimitAtLargestText)) : trips
+        let countries = shelf.finding ? [:] : Passport(count: model.travelCount).countriesByFirstTrip
         return VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             StartSectionHeader(title: shelf.finding ? Text("Schon gefunden") : Text("Deine Reisen"), showsAll: shelf.showsAll,
                                identifier: "startPage.all.trips") {
@@ -288,7 +291,7 @@ extension StartSections {
                     if shelf.finding {
                         foundTrip(proposal)
                     } else {
-                        trip(proposal, made: page.made.contains(proposal.id) || shelf.done.contains(proposal.id))
+                        trip(proposal, made: page.made.contains(proposal.id) || shelf.done.contains(proposal.id), country: countries[proposal.id])
                     }
                 }
             }
@@ -309,7 +312,8 @@ extension StartSections {
     }
 
     /// A trip of the shelf (`StartTripCard`). `made`: its album was made here in this visit, or is in Photos already.
-    private func trip(_ proposal: AlbumProposal, made: Bool) -> some View {
+    /// `country`: the one it brought into the passport.
+    private func trip(_ proposal: AlbumProposal, made: Bool, country: Passport.Country?) -> some View {
         let text = model.proposalCard(for: proposal)
         let creating = model.quickCreating
         return StartTripCard(
@@ -318,8 +322,9 @@ extension StartSections {
             working: creating == proposal.id || previewing == proposal.id,
             // One album at a time (`createNow`): the other cards wait meanwhile.
             waits: (creating != nil && creating != proposal.id) || (previewing != nil && previewing != proposal.id),
-            plays: travel.plays(proposal.id), free: travel.freeFilm(proposal.id),
-            onOpen: { open(proposal) }, onPlay: { play(proposal.id) }, onAlbum: { perform(text.action, on: proposal) })
+            plays: travel.plays(proposal.id), free: travel.freeFilm(proposal.id), country: country,
+            onOpen: { open(proposal) }, onPlay: { play(proposal.id) },
+            onCountry: { Navigator.push(.passport(PassportEntry(country: country?.code)), on: navigator) }, onAlbum: { perform(text.action, on: proposal) })
         .quickCreateMomentSource(proposal, aspectRatio: Self.tripAspect) // Design W2 H6: moment source
     }
 

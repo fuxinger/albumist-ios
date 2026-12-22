@@ -37,6 +37,12 @@ enum PassportPictures {
         return picture
     }
 
+    /// The photo behind the moments: small, blurred and a little dark; nil when Photos has nothing of it on this iPhone.
+    static func stage(for id: AssetID, from source: any CoverSource = ThumbnailCache.shared) async -> Image? {
+        guard case .image(let image, _) = await source.cover(for: id, pixels: pixels) else { return nil }
+        return await Task.detached(priority: .userInitiated) { FilmPictureCut.soft(image) }.value.map { Image(uiImage: $0) }
+    }
+
     #if DEBUG
     /// AlbumistTests only: a drawn photo in place of one from Photos, so a page shows its engraving (no photo is in the simulator).
     static func keepForTesting(_ image: UIImage, for id: AssetID) {
@@ -95,16 +101,18 @@ struct PassportPicture: View {
     @State private var geography = PassportGeography.shared
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.passportPrinting) private var printing
 
     var body: some View {
         let ink = PassportStyle.color(PassportStamp(country: country.code).ink), size = PassportPictures.size
         ZStack {
             if showsOutline || missing || country.cover == nil {
-                outline(ink)
+                outline(ink).modifier(EngravingPress(printed: printing?.engraved ?? 1, ink: ink))
             } else if let picture {
                 picture.engraving.resizable()
                     .foregroundStyle(ink)
-                    .mask { givesWay }
+                    .mask { if printing?.stamp(country.code) == .above { Rectangle() } else { givesWay } }
+                    .modifier(EngravingPress(printed: printing?.engraved ?? 1, ink: ink))
                 picture.photo.resizable()
                     .mask { lightSpot(in: size) }
                     .opacity(light == nil && !whole ? 0 : 1)

@@ -125,6 +125,17 @@
         }
       }
     },
+    "Dein Reisepass ist da" : {
+      "comment" : "Title of the moment after the first analysis: the passport has stamped itself",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your passport is here"
+          }
+        }
+      }
+    },
     "Dein Zuhause steht im Pass, zählt aber nicht als bereistes Land." : {
       "localizations" : {
         "en" : {
@@ -296,6 +307,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "in %@"
+          }
+        }
+      }
+    },
+    "%@ im Reisepass, erster Besuch %@" : {
+      "comment" : "VoiceOver: the stamp on the photo of the trip that brought a country into the passport; country, month and year",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in your passport, first visit %@"
           }
         }
       }
@@ -1087,6 +1109,17 @@
         }
       }
     },
+    "Neues Land" : {
+      "comment" : "Title of the moment after a trip to a new country",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New country"
+          }
+        }
+      }
+    },
     "Neuestes Land" : {
       "localizations" : {
         "en" : {
@@ -1319,6 +1352,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Undo"
+          }
+        }
+      }
+    },
+    "seit %@, aus deinen Fotos" : {
+      "comment" : "A year: under the number of countries",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "since %@, from your photos"
           }
         }
       }

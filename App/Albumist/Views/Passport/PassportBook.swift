@@ -163,7 +163,8 @@ struct PassportBook<Page: View>: View {
         return ZStack(alignment: .topLeading) {
             ForEach(Array(PassportTurn.leaves(at: shown, last: turner.last)), id: \.self) { index in
                 face(index)
-                    .modifier(LeafTurn(angle: turner.angle(of: index), size: PassportStyle.page, isDark: scheme == .dark))
+                    .modifier(LeafTurn(angle: turner.angle(of: index), size: PassportStyle.page, isDark: scheme == .dark,
+                                       back: PassportPaper(pattern: .plain, mirrored: true)))
                     .zIndex(turner.lifted == index ? 1 : Double(-index))
                     .allowsHitTesting(index == shown && turner.lifted == nil)
                     .accessibilityElement(children: .contain)
@@ -206,11 +207,12 @@ enum PassportBookShape {
     static let page = UnevenRoundedRectangle(cornerRadii: .init(topLeading: 3, bottomLeading: 3, bottomTrailing: 10, topTrailing: 10))
 }
 
-/// A leaf turned around the spine at its left edge, with its shade and the shadow it throws; past the middle its blank back shows.
-private struct LeafTurn: ViewModifier, Animatable {
+/// A leaf turned around the spine at its left edge, with its shade and the shadow it throws; past the middle its back shows.
+struct LeafTurn<Back: View>: ViewModifier, Animatable {
     var angle: Double
     var size: CGSize
     var isDark: Bool
+    var back: Back
 
     nonisolated var animatableData: Double {
         get { angle }
@@ -227,7 +229,8 @@ private struct LeafTurn: ViewModifier, Animatable {
                 .allowsHitTesting(false)
             ZStack {
                 content.opacity(isOver ? 0 : 1)
-                if isOver { PassportPaper(pattern: .plain).clipShape(PassportBookShape.page) }
+                // Mirrored, because the leaf shows it turned over.
+                if isOver { back.scaleEffect(x: -1).clipShape(PassportBookShape.page) }
                 LinearGradient(colors: [dark(0.05), dark(0.42)], startPoint: .leading, endPoint: .trailing)
                     .clipShape(PassportBookShape.page)
                     .opacity(PassportTurn.shade(at: angle))

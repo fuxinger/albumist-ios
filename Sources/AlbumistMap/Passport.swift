@@ -34,6 +34,8 @@ public struct Passport: Sendable, Equatable {
         public var isStopover: Bool
 
         public var id: String { code }
+        /// The trip that brought it into the passport; nil for a change of planes.
+        public var firstTrip: AlbumistID? { isStopover ? nil : tripIDs.last }
         public var continent: Continent? { Continent.forCountryCode(code) }
 
         /// A moment in the month its stamp says, for a date's words.
@@ -41,6 +43,11 @@ public struct Passport: Sendable, Equatable {
             let day = DateComponents(year: firstDay.year, month: firstDay.month, day: 15, hour: 12)
             return Calendar(identifier: .gregorian).date(from: day) ?? .distantPast
         }
+    }
+
+    /// The countries by the trip that brought them; of several on one trip the newest.
+    public var countriesByFirstTrip: [AlbumistID: Country] {
+        Dictionary(countries.compactMap { country in country.firstTrip.map { ($0, country) } }, uniquingKeysWith: { $1 })
     }
 
     /// The pages in their order; the first is page 1.

@@ -51,7 +51,7 @@ extension LibraryKindTests {
         /// Photos of somebody far away, visit by visit: they stay suggested as trips (E30-76).
         var foreign: [Set<AssetID>] = []
         /// When and where the user was away, and the days the library covers.
-        var away: [Maker.Moments] = []
+        var away: [Away] = []
         var days: ClosedRange<Date> = .distantPast ... .distantPast
 
         /// Where the user could take a photo at home then, nil while away or on the way.
@@ -62,11 +62,18 @@ extension LibraryKindTests {
     }
 
     /// Whether the user can have been at a place then: on no trip, with the time for the journey and two hours more.
-    static func isPossible(at place: GeoCoordinate, _ date: Date, away: [Maker.Moments]) -> Bool {
+    static func isPossible(at place: GeoCoordinate, _ date: Date, away: [Away]) -> Bool {
         away.allSatisfy { stay in
             let journey = LibraryRuleTests.travelTime(place, stay.place) + 2 * 3_600
             return date.addingTimeInterval(journey) < stay.first || date > stay.last.addingTimeInterval(journey)
         }
+    }
+
+    /// When and where the user was away: the first and the last photo there.
+    struct Away {
+        var first: Date
+        var last: Date
+        var place: GeoCoordinate
     }
 
     /// One planned trip: its first day and the destination of each day, nil for a day without a photo.
@@ -87,8 +94,6 @@ extension LibraryKindTests {
 
     /// Makes one library.
     struct Maker {
-        typealias Moments = (first: Date, last: Date, place: GeoCoordinate)
-
         let kind: Kind
         var random: RandomLibraryTests.Seeded
         var photos = LibraryBuilder()
@@ -101,7 +106,7 @@ extension LibraryKindTests {
         let firstDay: Date
         var moveDay = Int.max
         /// When and where the user was away, for the photos from home.
-        var away: [Moments] = []
+        var away: [Away] = []
 
         init(kind: Kind, seed: Int) {
             self.kind = kind
@@ -174,29 +179,39 @@ extension LibraryKindTests {
             var plans: [Plan] = []
             var day = number(20...60)
             while day < totalDays - 70 {
-                let place = places.randomElement(using: &random) ?? summer
-                let plan: Plan = switch kind {
-                case .clock, .sparse, .move, .foreign, .twoHomes: stay(place, 3...11, from: day)
-                case .wrongClock: stay(place, 4...11, from: day)
-                case .bursts: chance(0.5) ? stay(place, 1...3, from: day, shots: number(3...7)) : stay(place, 3...8, from: day)
-                case .backToBack: stay(farFromLast(plans, among: places) ?? place, 3...11, from: day)
-                case .weekends: stay(favourites.randomElement(using: &random) ?? place, 2...3, from: day)
-                case .years: stay(day % 365 < 90 ? summer : place, 4...14, from: day)
-                case .route: roundTrip(from: place, among: places, start: day)
-                case .long: longTrip(from: place, among: places, start: day)
-                }
-                plans.append(plan)
-                let pause: ClosedRange<Int> = switch kind {
-                case .weekends: 11...30
-                case .backToBack: plans.count.isMultiple(of: 2) ? 60...150 : 1...3
-                case .sparse: 50...140
-                case .long: 90...200
-                case .years: 60...200
-                default: 35...160
-                }
-                day = plan.end + number(pause)
+                let next = plan(summer: summer, favourites: favourites, among: places, after: plans.last, from: day)
+                plans.append(next)
+                day = next.end + number(pause(after: plans.count))
             }
             return plans
+        }
+
+        /// The next trip of this kind of library.
+        mutating func plan(summer: Destination, favourites: [Destination], among places: [Destination], after last: Plan?,
+                           from day: Int) -> Plan {
+            let place = places.randomElement(using: &random) ?? summer
+            return switch kind {
+            case .clock, .sparse, .move, .foreign, .twoHomes: stay(place, 3...11, from: day)
+            case .wrongClock: stay(place, 4...11, from: day)
+            case .bursts: chance(0.5) ? stay(place, 1...3, from: day, shots: number(3...7)) : stay(place, 3...8, from: day)
+            case .backToBack: stay(far(from: last, among: places) ?? place, 3...11, from: day)
+            case .weekends: stay(favourites.randomElement(using: &random) ?? place, 2...3, from: day)
+            case .years: stay(day % 365 < 90 ? summer : place, 4...14, from: day)
+            case .route: roundTrip(from: place, among: places, start: day)
+            case .long: longTrip(from: place, among: places, start: day)
+            }
+        }
+
+        /// The days at home after this many trips.
+        func pause(after trips: Int) -> ClosedRange<Int> {
+            switch kind {
+            case .weekends: 11...30
+            case .backToBack: trips.isMultiple(of: 2) ? 60...150 : 1...3
+            case .sparse: 50...140
+            case .long: 90...200
+            case .years: 60...200
+            default: 35...160
+            }
         }
 
         mutating func stay(_ place: Destination, _ days: ClosedRange<Int>, from day: Int, shots: Int? = nil) -> Plan {
@@ -205,8 +220,8 @@ extension LibraryKindTests {
 
         /// Not the same place twice in a row: two stays there with a short time at home between are one trip until a whole
         /// day at home was possible (E30-91, R17).
-        mutating func farFromLast(_ plans: [Plan], among places: [Destination]) -> Destination? {
-            guard let last = plans.last?.first else { return nil }
+        mutating func far(from last: Plan?, among places: [Destination]) -> Destination? {
+            guard let last = last?.first else { return nil }
             return places.filter { $0.city.distance(to: last.city) > 400_000 }.randomElement(using: &random)
         }
 
@@ -277,8 +292,8 @@ extension LibraryKindTests {
                 }
             }
             guard let first = dates.min(), let last = dates.max() else { return nil }
-            away.append((first, last, destination.city.place))
-            if let final = plan.days.last??.city.place, final != destination.city.place { away.append((first, last, final)) }
+            away.append(Away(first: first, last: last, place: destination.city.place))
+            if let final = plan.days.last??.city.place, final != destination.city.place { away.append(Away(first: first, last: last, place: final)) }
             let start = firstDay.addingTimeInterval(Double(plan.start) * 86_400)
             return .init(start: start, days: plan.days.count, destination: destination.city.place, photos: ids)
         }

@@ -2,35 +2,37 @@ import Foundation
 import AlbumistCore
 import AlbumistTestSupport
 
+/// A town with the names a geocoder gives it, in German.
+struct TripTown: Decodable, Hashable, Sendable {
+    let id: Int
+    let name: String
+    let region: String
+    let country: String
+    let code: String
+    let latitude: Double
+    let longitude: Double
+    let zone: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, region, country, code
+        case name = "de", latitude = "lat", longitude = "lon", zone = "tz"
+    }
+
+    var place: GeoCoordinate { GeoCoordinate(latitude: latitude, longitude: longitude) }
+    var timeZone: TimeZone { TimeZone(identifier: zone) ?? Fixture.utc }
+
+    func distance(to other: TripTown) -> Double { GeoMath.distance(place, other.place) }
+
+    var components: PlaceComponents {
+        PlaceComponents(isoCountryCode: code, country: country, administrativeArea: region, locality: name, timeZoneIdentifier: zone)
+    }
+}
+
 /// The places of `LibraryKindTests`: 40 towns all over the world, each with three places next to it, eleven of them at
 /// a border and six pairs of the same name (`Fixtures/TripPlaces/places-v1.json`, GeoNames, CC BY 4.0; made for this test
 /// from the rules and the map data only, research `kampagnen/linux/orte`).
 extension LibraryKindTests {
-    /// A town with the names a geocoder gives it, in German.
-    struct Town: Decodable, Hashable, Sendable {
-        let id: Int
-        let name: String
-        let region: String
-        let country: String
-        let code: String
-        let latitude: Double
-        let longitude: Double
-        let zone: String
-
-        enum CodingKeys: String, CodingKey {
-            case id, region, country, code
-            case name = "de", latitude = "lat", longitude = "lon", zone = "tz"
-        }
-
-        var place: GeoCoordinate { GeoCoordinate(latitude: latitude, longitude: longitude) }
-        var timeZone: TimeZone { TimeZone(identifier: zone) ?? Fixture.utc }
-
-        func distance(to other: Town) -> Double { GeoMath.distance(place, other.place) }
-
-        var components: PlaceComponents {
-            PlaceComponents(isoCountryCode: code, country: country, administrativeArea: region, locality: name, timeZoneIdentifier: zone)
-        }
-    }
+    typealias Town = TripTown
 
     /// Where a trip goes: a town and the places next to it, 3 to 50 km away.
     struct Destination: Decodable, Hashable, Sendable {

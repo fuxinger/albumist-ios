@@ -52,7 +52,7 @@ extension LibraryKindTests.Maker {
                     dates.append(date)
                 }
             }
-            if let first = dates.min(), let last = dates.max() { away.append((first, last, other.place)) }
+            if let first = dates.min(), let last = dates.max() { away.append(LibraryKindTests.Away(first: first, last: last, place: other.place)) }
         }
     }
 

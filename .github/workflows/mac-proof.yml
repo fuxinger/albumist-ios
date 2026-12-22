@@ -90,7 +90,7 @@ jobs:
     # on a slower Mac the night after (run 47227838491, cut off at 75 min).
     # All screen images need 17 min in English alone; with the German pass after it the run was cut off at 25 min (runs
     # 50982318635 and 50988489640, 22.12.2026).
-    timeout-minutes: ${{ inputs.mode == 'film' && 120 || inputs.german == 'false' && 25 || 40 }}
+    timeout-minutes: 80 # TEMP passport
     env:
       # The trip film's probes (App/AlbumistTests/FilmProof) skip themselves without it: they run only here, as
       # only_testing names them, never in CI, the UI runs, the night or TestFlight (FilmProofGate in the tests).
@@ -146,7 +146,7 @@ jobs:
       - name: Build and run the proof
         if: ${{ inputs.mode != 'film' }}
         env:
-          JOB_MINUTES: ${{ inputs.german == 'false' && 25 || 40 }}
+          JOB_MINUTES: 54 # TEMP passport
         run: |
           set +e
           # It ends itself four minutes before the job does: a cancelled step prints nothing of what the tests drew and said
@@ -155,12 +155,14 @@ jobs:
             python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[2:], timeout=max(60, int(sys.argv[1]))).returncode)' \
               "$(( START + (JOB_MINUTES - 4) * 60 - $(date +%s) ))" "$@"
           }
+          ONLY_ARGS=()
+          for test in $ONLY_TESTING; do ONLY_ARGS+=("-only-testing:$test"); done
           cd App
           within xcodebuild test \
             -project Albumist.xcodeproj \
             -scheme Albumist \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:"$ONLY_TESTING" \
+            "${ONLY_ARGS[@]}" \
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
           status=$?
@@ -171,7 +173,7 @@ jobs:
               -project Albumist.xcodeproj \
               -scheme Albumist \
               -destination "id=${{ steps.sim.outputs.udid }}" \
-              -only-testing:"$ONLY_TESTING" \
+              "${ONLY_ARGS[@]}" \
               -testLanguage de -testRegion DE \
               COMPILER_INDEX_STORE_ENABLE=NO \
               CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
@@ -180,7 +182,7 @@ jobs:
           cd ..
           # The log is public: Apple's camera values stay in the encrypted marks of mode film only (decision 12, 4.12.2026).
           grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" \
-            | sed -E 's/ apple=[^ ]*//g' | head -400
+            | sed -E 's/ apple=[^ ]*//g' | head -900
           if [ "$status" != 0 ]; then
             # A test host that crashed or hung reports no ✘ line of its own: what it said last.
             grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
@@ -202,6 +204,29 @@ jobs:
             tail -40 proof-log.txt | sed -E 's/ apple=[^ ]*//g'
           fi
           exit $status
+      - name: TEMP the short UI test of the passport (scheme AlbumistUI, on the same Mac)
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          BEGAN=$(date +%s)
+          UI_UDID=$(python3 .github/scripts/ui_tests.py pick --device pro)
+          xcrun simctl shutdown all > /dev/null 2>&1
+          python3 .github/scripts/ui_tests.py boot --udid "$UI_UDID" --ready-file sim-ready > sim-boot.log 2>&1
+          tail -5 sim-boot.log
+          [ "$(cat sim-ready 2>/dev/null)" = ok ] || { echo "UI_SHORT the simulator did not boot"; exit 1; }
+          (cd App && xcodebuild build-for-testing -project Albumist.xcodeproj -scheme AlbumistUI -destination "id=$UI_UDID" \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO > ../ui-build-log.txt 2>&1)
+          grep -aE "error:|\*\* " ui-build-log.txt | grep -v "/SourcePackages/" | head -40
+          XCTESTRUN=$(find ~/Library/Developer/Xcode/DerivedData -path '*Build/Products/*' -name 'AlbumistUI*.xctestrun' | head -1)
+          echo "UI_SHORT built after $(( $(date +%s) - BEGAN )) s: $XCTESTRUN"
+          [ -n "$XCTESTRUN" ] || exit 1
+          echo "UI_SHORT booted after $(( $(date +%s) - BEGAN )) s"
+          mkdir -p build
+          PYTHONUNBUFFERED=1 python3 .github/scripts/ui_tests.py run --udid "$UI_UDID" --name proof --xctestrun "$XCTESTRUN" \
+            --only "WorldMapUITests/testWorldMapFromTheStartPage" --deadline "$((START + 74 * 60))" 2>&1 | tee build/ui-tests-out.txt
+          status=${PIPESTATUS[0]}
+          echo "UI_SHORT status=$status after $(( $(date +%s) - BEGAN )) s"
+          exit "$status"
       - name: Build, record and run the proof
         # Mode film (Karte, 2.12.2026: the trip film in the app, Fuchs: „Am besten dann gleich in die App“; the film
         # review of 4.12.2026): the simulator's screen is recorded while the tests of only_testing run, in German; the

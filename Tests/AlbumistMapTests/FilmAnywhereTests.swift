@@ -61,6 +61,25 @@ struct FilmAnywhereTests {
         #expect(soft.much < 2.6, "\(soft.much) times larger than taken at \(soft.at) s")
         #expect(cut < 1.01 / 30 / FilmGroundCover.fade, "\(cut) of the pictures within one frame")
     }
+
+    @Test("Flying round the places on a line, the camera stays beside it, also across the date line", arguments: [178.4, 10])
+    func roundsItsPlaces(longitude: Double) {
+        // From one island over a second, where the line turns by 90°, to a third: 600 km.
+        var way: [GeoCoordinate] = []
+        for index in 0...200 {
+            let north = -17 + 0.02 * Double(min(index, 200 - index)), east = longitude + 0.02 * Double(index)
+            way.append(GeoCoordinate(latitude: north, longitude: east.remainder(dividingBy: 360)))
+        }
+        let flown = TripFlight.rounded(way)
+        #expect(flown.count == way.count && GeoMath.distance(flown[0], way[0]) < 1 && GeoMath.distance(flown[200], way[200]) < 1)
+        var beside = 0.0, longest = 0.0
+        for (index, point) in flown.enumerated() {
+            beside = max(beside, way.map { GeoMath.distance(point, $0) }.min() ?? .infinity)
+            if index > 0 { longest = max(longest, GeoMath.distance(flown[index - 1], point)) }
+        }
+        #expect(beside > 5_000 && beside < 40_000, "\(beside) m beside the line")
+        #expect(longest < 4_000, "one step \(longest) m long")
+    }
 }
 
 /// A trip by chance, and its film as the app plans it (`FilmDirection`, `FilmLookAroundProbe.candidateIndices`,

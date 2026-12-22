@@ -6,6 +6,8 @@ extension TripFlight {
     static let flightZoom = 2.2
     /// The last, longest zoom, up to the whole journey: as fast as the first one down (four doublings a second).
     static let longZoom = 2.75
+    /// Faster than this over the ground (view heights a second) the film's last flight does not end, as there the camera stands.
+    static let endPan = 0.05
     static let trackTries = 6
     static let multiViaCruiseLift = 1.30
     static let singleViaCruiseLift = 1.16
@@ -25,10 +27,12 @@ extension TripFlight {
     /// Each point the middle of those around it: more and more of them from each end on, up to `roundedReach`, without a step.
     private static func smoothed(_ points: [GeoCoordinate]) -> [GeoCoordinate] {
         let reach = roundedReach * Double(points.count)
-        var north = [0.0], east = [0.0]
+        var north = [0.0], east = [0.0], longitude = points[0].longitude
         for point in points {
+            // On past 180°, where the way crosses the date line.
+            longitude += (point.longitude - longitude).remainder(dividingBy: 360)
             north.append(north[north.count - 1] + point.latitude)
-            east.append(east[east.count - 1] + point.longitude)
+            east.append(east[east.count - 1] + longitude)
         }
         func sum(_ sums: [Double], upTo end: Double) -> Double {
             let index = min(max(Int(end), 0), sums.count - 2)
@@ -38,7 +42,7 @@ extension TripFlight {
             let near = min(Double(min(index, points.count - 1 - index)) / (2 * reach), 1), side = reach * near * (2 - near)
             let low = Double(index) - side, high = Double(index + 1) + side
             return GeoCoordinate(latitude: (sum(north, upTo: high) - sum(north, upTo: low)) / (high - low),
-                                 longitude: (sum(east, upTo: high) - sum(east, upTo: low)) / (high - low))
+                                 longitude: ((sum(east, upTo: high) - sum(east, upTo: low)) / (high - low)).remainder(dividingBy: 360))
         }
     }
 
@@ -82,9 +86,7 @@ extension FilmPlanner {
     func keepZoom(_ flight: inout FilmFlight, pace: (FlightPath, Double) -> FlightPace) {
         guard edition == .journey else { return }
         for _ in 0..<Film.trackTries {
-            // Rising, its way comes to rest before the zoom does (`FlightPath.settles`), so it runs a little faster until then.
-            let ground = flight.role == .rise ? flight.fastestGround(lens: lens) / Film.trackGround : 0
-            let over = max(flight.fastestZoom() / Film.longZoom, ground)
+            let over = flight.fastestZoom() / Film.longZoom
             guard over > 1 else { break }
             flight.duration *= over * 1.002
             flight.pace = pace(flight.path, flight.duration)

@@ -330,11 +330,10 @@ struct FilmPlanner {
         let lastIndex = stops.count - 1
         let stop = landed(lastIndex)
         let fromWidth = stopLandingWidth(lastIndex)
-        var path = Film.underApplesReach(rho: Film.firstRho) {
+        let path = Film.underApplesReach(rho: Film.firstRho) {
             FlightPath(from: stop.coordinate, width: fromWidth, to: finale.target,
                        width: finale.distance * FilmLens.extentPerDistance, rho: $0)
         }
-        path.settles = edition == .journey
         // As `descent`: rising over a trip in one town, the picture tipped by up to 54° a second at the end.
         let tilted = edition == .journey ? max(finale.distance / 8, Film.landingDistance * 1.05) : finale.distance / 2
         var pitch = PitchPlan(low: Film.landingPitch, high: finale.pitch, lowDistance: min(Film.pitchLowDistance, tilted),
@@ -347,9 +346,16 @@ struct FilmPlanner {
             pitch.closeLow = Film.highlightLandingPitch
         }
         let time = ending == .lightRun ? min(max(path.pathLength / Film.risePace, Film.riseSeconds), Film.longestRise) : seconds(path)
-        var flight = FilmFlight(role: .rise, path: path, pace: Film.pace(path, seconds: time, endRate: Film.endGlideRate), start: start,
-                                duration: time, fromHeight: stop.height, toHeight: 0, heading: 0, pitch: pitch)
-        keepZoom(&flight) { Film.pace($0, seconds: $1, endRate: Film.endGlideRate) }
+        func pace(_ path: FlightPath, _ seconds: Double) -> FlightPace {
+            let glides = Film.pace(path, seconds: seconds, endRate: Film.endGlideRate), pan = path.lastPan * glides.endSpeed / seconds
+            // Up over half the world it hardly widens at its end: to glide on at that rate, the ground ran as fast as ever when the
+            // camera got there, and stood within one frame (22.12.2026, random trips). There it glides on more slowly.
+            guard edition == .journey, pan > Film.endPan else { return glides }
+            return Film.pace(path, seconds: seconds, endRate: Film.endGlideRate * Film.endPan / pan)
+        }
+        var flight = FilmFlight(role: .rise, path: path, pace: pace(path, time), start: start, duration: time, fromHeight: stop.height,
+                                toHeight: 0, heading: 0, pitch: pitch)
+        keepZoom(&flight, pace: pace)
         if home != nil {
             plan.lines.append(Film.returnGrowth(flight, leg: route.legs[plan.lines.count], lens: lens, homeInView: finale.showsHome,
                                                 onGround: edition == .journey))

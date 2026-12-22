@@ -28,7 +28,8 @@ public struct FilmJourney: Hashable, Sendable {
         visitWindows = stationVisits.map(\.window)
         let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
         let rawShown = photos.best(ofStations: places.map(\.placeIndices))
-        let shown = FilmRoundTrip.scopedPhotos(visits: stationVisits, baseShown: rawShown, looks: photos.looks)
+        let shown = zip(FilmRoundTrip.scopedPhotos(visits: stationVisits, baseShown: rawShown, looks: photos.looks), points)
+            .map { FilmLead.ordered($0, at: $1, photos: photos) }
         let allLooks = shown.map { ids in ids.map { photos.looks[$0] } }
         let directed = places.indices.map { index in
             let looks = allLooks[index]

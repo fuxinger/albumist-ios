@@ -49,7 +49,8 @@ enum FilmLookAroundProbe {
         highlight: Int?,
         enabled: Bool
     ) async -> [TripFlight.Stop] {
-        guard enabled, !stops.isEmpty else { return stops }
+        // Known already (the Mac proof's trip): nothing to ask.
+        guard enabled, !stops.isEmpty, !stops.contains(where: \.hasDetailed3D) else { return stops }
         let candidates = candidateIndices(stops: stops, passing: passing, highlight: highlight)
         guard !candidates.isEmpty else { return stops }
 

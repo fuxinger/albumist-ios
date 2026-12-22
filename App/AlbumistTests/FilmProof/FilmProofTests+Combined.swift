@@ -63,18 +63,30 @@ extension FilmProofTests {
         try await playCombined(label: "anfang-kombiniert", until: 7)
     }
 
+    /// The six places as the film gets them from a trip whose best photos of Siena and Florence were taken at the cathedral and on the
+    /// Ponte Vecchio: it lands right there. Florence is one of the towns Apple has in 3D (`TripFlight.Stop.hasDetailed3D`), set by
+    /// hand here.
+    static let landings = stops.indices.map { index in
+        var stop = stops[index]
+        if index == 3 { stop.leadCoordinate = GeoCoordinate(latitude: 43.3177, longitude: 11.3289) }
+        if index == 5 { stop.leadCoordinate = GeoCoordinate(latitude: 43.7680, longitude: 11.2531) }
+        stop.hasDetailed3D = index == 5
+        return stop
+    }
+
     private func playCombined(label: String, typeSize: DynamicTypeSize? = nil, beginning: FilmBeginning = .photoAndRide,
                               until: Double? = nil) async throws {
-        let photos = Self.photoNames.map { Self.photo(named: $0) }
+        // Florence begins with the photo taken at its sight, where the camera lands (`Self.landings`), not with the sunset.
+        let photos = (Self.photoNames.dropLast() + ["florenz-ponte-vecchio"]).map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
         let first = try XCTUnwrap(photos[1]), second = try XCTUnwrap(Self.photo(named: "san-quirico-zypressen"))
-        var request = FilmRequest(title: Self.title, when: Self.when, facts: Self.magazineFacts, stops: Self.stops, home: nil,
+        var request = FilmRequest(title: Self.title, when: Self.when, facts: Self.magazineFacts, stops: Self.landings, home: nil,
                                   captions: Self.captions, given: photos, days: Self.days)
         request.bloom = .tightBeats
         request.pairs = [1: PhotoPair(first: Double(first.size.width / first.size.height), second: Double(second.size.width / second.size.height))]
         request.givenSeconds = [1: second]
         // The fan's further photos of the landings (film update v2, 22.12.2026): the app takes them from the trip's photos.
-        request.givenMontage = [0: ["monticchiello", "pienza"], 1: ["asciano"], 3: ["siena-dom", "castellina"], 5: ["florenz-ponte-vecchio"]]
+        request.givenMontage = [0: ["monticchiello", "pienza"], 1: ["asciano"], 3: ["siena-dom", "castellina"], 5: ["florenz"]]
             .mapValues { $0.compactMap { Self.photo(named: $0) } }
         XCTAssertEqual(request.givenMontage.values.map(\.count).reduce(0, +), 6)
         request.opening = .signature

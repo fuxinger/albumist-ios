@@ -82,6 +82,12 @@ extension FilmMap {
         return Double(point.y - middle.y)
     }
 
+    /// The flights' ground lies right under the markers of the map's own view (`FilmFlightGroundView`); false until the map
+    /// shows one of them.
+    func lieFlightGround() -> Bool {
+        flightGround.lie(in: view, under: stops.lazy.compactMap { self.view.view(for: $0) }.first)
+    }
+
     #if DEBUG
     /// Where MapKit puts stop `index` on the screen by its coordinate alone, not its marker (the Mac proof compares it
     /// with `point(ofStop:)`).

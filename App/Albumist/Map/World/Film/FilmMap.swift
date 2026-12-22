@@ -14,6 +14,8 @@ final class FilmMap: NSObject {
     let pictures: FilmPictures
     let atmosphere = FilmAtmosphereView(frame: .zero)
     let light = FilmLightView(frame: .zero)
+    /// The pictures of the ground for the flights, inside the map's view under its markers (the new film only).
+    let flightGround = FilmFlightGroundView(frame: .zero)
     let supports: FilmLightSupports
     let editorialFinale: FilmEditorialFinale
     private let stemRanks: [Int: Int]
@@ -298,6 +300,7 @@ final class FilmMap: NSObject {
     func end() {
         guard !ended else { return }
         ended = true
+        flightGround.removeFromSuperview()
         FilmWarmMapPool.shared.release(view, owner: self, forReplay: keepMapWarm)
     }
 }

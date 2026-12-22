@@ -135,13 +135,17 @@ struct TripFlightView: View {
             stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
         )
         guard !Task.isCancelled, player == nil else { return }
-        let (flight, supports) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops] in
+        let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops] in
             let lens = FilmLens(width: size.width, height: size.height)
             let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
                                              postcardLengths: postcardLengths, accessibilityText: accessibilityText)
-            return (flight, journey ? flight.lightSupports() : [])
+            return (flight, journey ? flight.lightSupports() : [], flight.groundShots())
         }.value
         guard !Task.isCancelled, player == nil else { return }
+        #if DEBUG
+        FilmSnapshotGround.shared.log = log
+        #endif
+        FilmSnapshotGround.shared.take(shots, scale: displayScale, drawn: plan?.mapLook == .drawn)
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let tonesLine = plan?.lineTones == true
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs,
@@ -251,7 +255,6 @@ private struct FilmStage: View {
             // The new film's layers (E30-42) only: today's film shows main's layers alone.
             let journey = player.flight.edition == .journey
             if journey {
-                FilmSnapshotGroundLayer(player: player)
                 FilmAtmosphereLayer(map: player.map)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)

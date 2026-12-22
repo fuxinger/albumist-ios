@@ -1,5 +1,4 @@
 import MapKit
-import SwiftUI
 import Synchronization
 import UIKit
 import AlbumistCore
@@ -105,104 +104,181 @@ enum FilmLookAroundProbe {
     }
 }
 
-/// The trip's last view as one soft picture (`MKMapSnapshotter`), taken in the background once the film runs (`M6`):
-/// `FilmSnapshotGroundLayer` lays it over ground Apple's map has not drawn yet. Kept for „Nochmal“ (one trip, `M3c`),
-/// gone on close and on `MemoryPressure`.
-@MainActor @Observable
+/// The pictures of the ground for the film's flights (`TripFlight.groundShots`), taken by Apple's `MKMapSnapshotter` in the
+/// background from the title card on, in the order the film needs them (`FilmFlightGroundView` shows them). Kept small
+/// (JPEG) and unpacked only shortly before their flight; kept for „Nochmal“ (one trip, `M3c`), gone on close and on
+/// `MemoryPressure`.
+@MainActor
 final class FilmSnapshotGround {
     static let shared = FilmSnapshotGround()
 
-    struct Overview: Sendable {
-        let image: UIImage
-        let picture: FilmOverviewBridge.Picture
+    struct Picture: Sendable {
+        let data: Data
+        /// How much larger than the film's lens says Apple took it, and how far beside its middle, points.
+        let zoom: Double
+        let beside: CGVector
     }
 
-    /// The picture is for the film's end: it may take its time (2 s were too short in the recording of 22.12.2026, and
-    /// nothing asked again: the grey stayed).
-    static let timeLimit: Duration = .seconds(20)
+    static let timeLimit: Duration = .seconds(10)
+    /// This many at once.
+    static let atOnce = 2
+    /// Unpacked this long before the film needs it.
+    static let unpacksAhead = 5.0
 
-    private(set) var overview: Overview?
-    @ObservationIgnored private var cachedKey: String?
-    @ObservationIgnored private var activeSnapshotter: MKMapSnapshotter?
-    @ObservationIgnored private var activeTask: Task<Void, Never>?
+    private(set) var shots: [FilmGroundShot] = []
+    private(set) var pictures: [Int: Picture] = [:]
+    /// The unpacked pictures: those of the flight now and next.
+    private(set) var images: [Int: CGImage] = [:]
+    private(set) var ready: Set<Int> = []
+    private var time = 0.0
+    private var asked: [Int: Int] = [:]
+    private var unpacking: Set<Int> = []
+    private var running: [Int: MKMapSnapshotter] = [:]
+    private var drawn = false
+    private var scale = 1.0
+    /// Counts up with every new film: what comes for the one before is dropped.
+    private var round = 0
+    #if DEBUG
+    var log: (@MainActor (String) -> Void)?
+    private(set) var started = 0.0
+    #endif
 
     private init() {
         MemoryPressure.shared.register("filmSnapshot", owner: self) { $0.clear() }
     }
 
     func clear() {
-        activeTask?.cancel()
-        activeTask = nil
-        activeSnapshotter?.cancel()
-        activeSnapshotter = nil
-        overview = nil
-        cachedKey = nil
+        round += 1
+        running.values.forEach { $0.cancel() }
+        running = [:]
+        shots = []
+        pictures = [:]
+        images = [:]
+        ready = []
+        asked = [:]
+        unpacking = []
     }
 
-    /// Asks for the picture unless it is there or on its way: once the film runs, and again at each landing.
-    func schedule(last: FilmCamera, lens: FilmLens, drawn: Bool) {
-        guard let ground = FilmOverviewBridge.ground(of: last, lens: lens) else { return }
-        let key = String(format: "%@:%.3f,%.3f,%.0f:%.0fx%.0f", drawn ? "d" : "s", ground.center.latitude, ground.center.longitude,
-                         ground.width, lens.width, lens.height)
-        if cachedKey == key, overview != nil { return }
-        if cachedKey != key {
-            cachedKey = key
-            overview = nil
+    /// Begins to take `shots`; those of the same film taken before stay („Nochmal“).
+    func take(_ shots: [FilmGroundShot], scale: Double, drawn: Bool) {
+        time = 0
+        if self.shots != shots || self.drawn != drawn || self.scale != scale { clear() }
+        self.shots = shots
+        self.scale = scale
+        self.drawn = drawn
+        asked = asked.filter { pictures[$0.key] != nil || running[$0.key] != nil }
+        #if DEBUG
+        started = CACurrentMediaTime()
+        #endif
+        next()
+        unpack()
+    }
+
+    /// The film is at `time`: the pictures it needs soon are unpacked, those behind it packed away.
+    func follow(_ time: Double) {
+        guard !shots.isEmpty else { return }
+        self.time = time
+        for index in images.keys where shots[index].until + FilmGroundCover.longestStay < time || shots[index].from - 2 * Self.unpacksAhead > time {
+            images[index] = nil
+            ready.remove(index)
         }
-        guard activeTask == nil else { return }
-        activeTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            defer { self.activeTask = nil }
-            await self.capture(ground, key: key, lens: lens, drawn: drawn)
+        unpack()
+    }
+
+    private func unpack() {
+        for index in shots.indices where shots[index].from - Self.unpacksAhead <= time && shots[index].until >= time {
+            guard images[index] == nil, !unpacking.contains(index), let data = pictures[index]?.data else { continue }
+            unpacking.insert(index)
+            let round = self.round
+            Task {
+                let image = await Self.unpacked(data)
+                guard round == self.round else { return }
+                unpacking.remove(index)
+                if let image {
+                    images[index] = image
+                    ready.insert(index)
+                }
+            }
         }
     }
 
-    private func capture(_ ground: FilmOverviewBridge.Ground, key: String, lens: FilmLens, drawn: Bool) async {
-        activeSnapshotter?.cancel()
-        let center = CLLocationCoordinate2D(latitude: ground.center.latitude, longitude: ground.center.longitude)
+    @concurrent private static func unpacked(_ data: Data) async -> CGImage? {
+        UIImage(data: data)?.preparingForDisplay()?.cgImage
+    }
+
+    /// Takes the next pictures the film still needs, each at most twice.
+    private func next() {
+        while running.count < Self.atOnce {
+            let open = shots.indices.filter { pictures[$0] == nil && running[$0] == nil && asked[$0, default: 0] < 2 && shots[$0].until > time + 0.5 }
+            guard let index = open.min(by: { (asked[$0, default: 0], $0) < (asked[$1, default: 0], $1) }) else { return }
+            asked[index, default: 0] += 1
+            capture(index)
+        }
+    }
+
+    private func capture(_ index: Int) {
+        let shot = shots[index], camera = shot.camera
         let options = MKMapSnapshotter.Options()
-        options.region = MKCoordinateRegion(center: center, latitudinalMeters: ground.height, longitudinalMeters: ground.width)
-        options.size = CGSize(width: lens.width, height: lens.height)
-        // One pixel per point: shown larger it is soft by itself, needs no blur on every frame and few tiles.
-        options.scale = 1
+        options.camera = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(latitude: camera.center.latitude, longitude: camera.center.longitude),
+                                     fromDistance: camera.distance, pitch: CGFloat(camera.pitch), heading: camera.heading)
+        options.size = CGSize(width: shot.lens.width, height: shot.lens.height)
+        options.scale = scale
         if drawn {
-            let cfg = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
-            cfg.pointOfInterestFilter = .excludingAll
-            options.preferredConfiguration = cfg
+            let look = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
+            look.pointOfInterestFilter = .excludingAll
+            options.preferredConfiguration = look
             options.traitCollection = UITraitCollection(userInterfaceStyle: .light)
         } else {
             options.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
         }
-
         let snapshotter = MKMapSnapshotter(options: options)
-        activeSnapshotter = snapshotter
-        let answer = FilmFirstAnswer<Overview?>()
-        let taken: Overview? = await withCheckedContinuation { continuation in
-            answer.wait(continuation)
-            snapshotter.start(with: .global(qos: .userInitiated)) { snapshot, _ in
-                answer.give(snapshot.flatMap { Self.overview($0, center: ground.center) })
+        running[index] = snapshotter
+        let round = self.round
+        #if DEBUG
+        let began = CACurrentMediaTime()
+        #endif
+        Task {
+            let answer = FilmFirstAnswer<Picture?>()
+            let picture: Picture? = await withCheckedContinuation { continuation in
+                answer.wait(continuation)
+                snapshotter.start(with: .global(qos: .userInitiated)) { snapshot, _ in
+                    answer.give(snapshot.flatMap { Self.picture($0, of: shot) })
+                }
+                Task { @MainActor in
+                    try? await Task.sleep(for: Self.timeLimit)
+                    // A cancelled Swift task does not stop the snapshotter: the time limit cancels it (second check M6).
+                    if answer.give(nil) { snapshotter.cancel() }
+                }
             }
-            Task { @MainActor in
-                try? await Task.sleep(for: Self.timeLimit)
-                // A cancelled Swift task does not stop the snapshotter: the time limit cancels it (second check M6).
-                if answer.give(nil) { snapshotter.cancel() }
-            }
+            guard round == self.round else { return }
+            running[index] = nil
+            if let picture { pictures[index] = picture }
+            #if DEBUG
+            let now = CACurrentMediaTime()
+            log?(String(format: "FILM_GROUND shot=%ld taken=%d ms=%.0f since=%.1f kb=%ld zoom=%.4f beside=%.1f,%.1f film=%.1f", index,
+                        picture == nil ? 0 : 1, (now - began) * 1_000, now - started, (picture?.data.count ?? 0) / 1_024, picture?.zoom ?? 0,
+                        picture?.beside.dx ?? 0, picture?.beside.dy ?? 0, time))
+            #endif
+            unpack()
+            next()
         }
-        if activeSnapshotter === snapshotter { activeSnapshotter = nil }
-        if let taken, cachedKey == key { overview = taken }
     }
 
-    /// The picture with its size and scale as Apple drew them (the region asked for is only fitted into it).
-    nonisolated private static func overview(_ snapshot: MKMapSnapshotter.Snapshot, center: GeoCoordinate) -> Overview? {
-        let image = snapshot.image
-        let north = GeoCoordinate(latitude: center.latitude + 0.05, longitude: center.longitude)
-        let middle = snapshot.point(for: CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude))
-        let above = snapshot.point(for: CLLocationCoordinate2D(latitude: north.latitude, longitude: north.longitude))
-        let points = Double(hypot(above.x - middle.x, above.y - middle.y))
-        guard points.isFinite, points > 0.01 else { return nil }
-        return Overview(image: image.preparingForDisplay() ?? image,
-                        picture: .init(center: center, width: Double(image.size.width), height: Double(image.size.height),
-                                       metersPerPoint: GeoMath.distance(center, north) / points))
+    /// The picture with its zoom and middle as Apple took it, read from two points of its ground beside the middle.
+    nonisolated private static func picture(_ snapshot: MKMapSnapshotter.Snapshot, of shot: FilmGroundShot) -> Picture? {
+        guard let data = snapshot.image.jpegData(compressionQuality: 0.9) else { return nil }
+        let lens = shot.lens
+        func point(_ x: Double) -> CGPoint? {
+            lens.ground(x: x, y: lens.height / 2, camera: shot.camera).map {
+                snapshot.point(for: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
+            }
+        }
+        guard let left = point(lens.width / 4), let right = point(lens.width * 3 / 4) else { return Picture(data: data, zoom: 1, beside: .zero) }
+        let zoom = Double(hypot(right.x - left.x, right.y - left.y)) / (lens.width / 2)
+        let beside = CGVector(dx: Double(left.x + right.x) / 2 - lens.width / 2, dy: Double(left.y + right.y) / 2 - lens.height / 2)
+        // Anything else is no lens but a mistake: then the film's own.
+        guard zoom.isFinite, abs(zoom - 1) < 0.1, hypot(beside.dx, beside.dy) < 40 else { return Picture(data: data, zoom: 1, beside: .zero) }
+        return Picture(data: data, zoom: zoom, beside: beside)
     }
 }
 
@@ -249,37 +325,6 @@ final class FilmWarmMapPool {
             warmView.removeAnnotations(warmView.annotations)
         }
         warmView = nil
-    }
-}
-
-/// The overview picture (`FilmSnapshotGround`) over ground Apple's map has not drawn yet, exactly on that ground
-/// (`FilmOverviewBridge`), and never over Apple's logo and legal link.
-struct FilmSnapshotGroundLayer: View {
-    let player: FilmPlayer
-
-    static let opacity = 0.75
-
-    var body: some View {
-        if let overview = FilmSnapshotGround.shared.overview, let place = player.motion.bridge {
-            let clear = player.map.view.safeAreaInsets.bottom + FilmAtmosphereView.attributionClearance
-            Image(uiImage: overview.image)
-                .interpolation(.high)
-                .accessibilityIgnoresInvertColors()
-                .scaleEffect(x: place.scale, y: place.scale * place.flatten)
-                .offset(x: place.x, y: place.y)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .mask {
-                    VStack(spacing: 0) {
-                        Color.black
-                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 36)
-                        Color.clear.frame(height: clear)
-                    }
-                }
-                .animation(.easeOut(duration: 0.22)) { $0.opacity(player.motion.bridgeShows ? Self.opacity : 0) }
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
     }
 }
 

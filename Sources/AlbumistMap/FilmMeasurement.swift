@@ -101,7 +101,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     public var pairsShown: Int?
     public var memoryPeak: Int?
     /// Film update v2 (22.12.2026), counts only: how many photos opened the film, at how many stops the photos stood as a
-    /// fan, and how long the overview picture lay over a map not drawn yet, seconds (`FilmOverviewBridge`).
+    /// fan, and how long the flights' pictures of the ground lay over Apple's map, seconds (`FilmGroundCover`).
     public var openingPhotos: Int?
     public var fans: Int?
     public var bridged: Double?
@@ -199,7 +199,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         longestDrawingSeen = max(longestDrawingSeen ?? 0, drawingStretch)
     }
 
-    /// Whether the overview picture lay over the map from the film's second `time` on.
+    /// Whether pictures of the ground lay over the map from the film's second `time` on.
     public mutating func bridge(at time: Double, shows: Bool) {
         if let lastBridge { bridged = (bridged ?? 0) + min(max(time - lastBridge, 0), 1) }
         lastBridge = shows ? time : nil

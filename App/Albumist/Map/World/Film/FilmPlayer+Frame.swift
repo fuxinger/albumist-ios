@@ -57,27 +57,22 @@ extension FilmPlayer {
         guard flight.edition == .journey, !flight.calm else { return }
         pictures.hasOpened = true
         measurement.openingPhotos = max(pictures.coldTrio.count, 1)
-        askForOverview()
     }
 
-    private func askForOverview() {
-        guard flight.edition == .journey, !flight.calm else { return }
-        FilmSnapshotGround.shared.schedule(last: flight.camera(at: flight.duration), lens: flight.lens, drawn: map.isLight)
-    }
-
-    /// The overview picture shows only while the map is seen, is not drawn and the picture lies on the same ground.
+    /// In a flight the pictures of the ground lie over Apple's map (`FilmGroundCover`); at the stops the map shows itself.
     func syncMapDrawBridge(_ frame: FilmFrame) {
-        let seen = isWarm && frame.mapShows && !playback.isVisiting
-        let bridge = seen ? FilmSnapshotGround.shared.overview.flatMap {
-            FilmOverviewBridge($0.picture, camera: map.shownCamera ?? frame.camera, lens: flight.lens)
-        } : nil
-        let shows = bridge != nil && !map.isDrawn
-        if motion.bridge != bridge { motion.bridge = bridge }
-        measurement.bridge(at: playback.time, shows: shows)
-        guard motion.bridgeShows != shows else { return }
-        motion.bridgeShows = shows
+        guard !flight.calm else { return }
+        let ground = map.flightGround
+        FilmSnapshotGround.shared.follow(playback.time)
+        var covers = false
+        if isWarm, frame.mapShows, !playback.isVisiting, map.lieFlightGround() {
+            covers = ground.show(at: playback.time, camera: map.shownCamera ?? frame.camera, lens: flight.lens, drawn: map.isDrawn)
+        } else {
+            ground.hide()
+        }
+        measurement.bridge(at: playback.time, shows: covers)
         #if DEBUG
-        log?(String(format: "FILM_BRIDGE t=%.2f shows=%d scale=%.2f", playback.time, shows ? 1 : 0, bridge?.scale ?? 0))
+        if let note = ground.change { log?(String(format: "FILM_BRIDGE t=%.2f shows=%@ drawn=%d", playback.time, note, map.isDrawn ? 1 : 0)) }
         #endif
     }
 
@@ -94,10 +89,6 @@ extension FilmPlayer {
         let fans = canFan(photo.stop)
         fanShows[photo.stop] = fans
         if fans { measurement.fans = (measurement.fans ?? 0) + 1 }
-        #if DEBUG
-        log?("FILM_BRIDGE picture=\(FilmSnapshotGround.shared.overview == nil ? 0 : 1) stop=\(photo.stop)")
-        #endif
-        askForOverview()
     }
 
     private func canFan(_ stop: Int) -> Bool {

@@ -75,6 +75,8 @@ public struct OfflineWorldMap: Sendable {
     private let ringBoxes: [(Int64, Int64, Int64, Int64)]
     private let pointStream: [UInt8]
     private let regionsByCountry: [Int: [Int]]
+    /// The map's country of each code (`country(code:)`), as its index in `regions`.
+    private let countryOfCode: [String: Int]
 
     public init(data: Data, borderMarginMeters: Double = 1_500) throws {
         var reader = ByteReader(bytes: [UInt8](data))
@@ -147,6 +149,7 @@ public struct OfflineWorldMap: Sendable {
         self.ringOffsets = offsets
         self.ringCounts = counts
         self.regionsByCountry = byCountry
+        self.countryOfCode = Self.countryOfCode(in: regions)
         self.borderMarginMeters = borderMarginMeters
     }
 
@@ -255,10 +258,14 @@ public struct OfflineWorldMap: Sendable {
     /// the most of the map: "FR" was Clipperton Island, "AU" the Ashmore and Cartier Islands, "KZ" Baikonur and "SO"
     /// Somaliland, so a photo on the beach of Nizza lay in „Clipperton-Insel“.
     public func country(code: String) -> Region? {
-        let upper = code.uppercased()
-        let matches = regions.filter { $0.level == .country && $0.isoCode.uppercased() == upper }
-        let undisputed = matches.filter { DisputedAreas.area(mapCountry: $0.nameEN, mapRegion: nil) == nil }
-        return (undisputed.isEmpty ? matches : undisputed).max { ($0.span, $1.index) < ($1.span, $0.index) }
+        countryOfCode[code.uppercased()].map { regions[$0] }
+    }
+
+    private static func countryOfCode(in regions: [Region]) -> [String: Int] {
+        Dictionary(grouping: regions.filter { $0.level == .country }) { $0.isoCode.uppercased() }.compactMapValues { matches in
+            let undisputed = matches.filter { DisputedAreas.area(mapCountry: $0.nameEN, mapRegion: nil) == nil }
+            return (undisputed.isEmpty ? matches : undisputed).max { ($0.span, $1.index) < ($1.span, $0.index) }?.index
+        }
     }
 
     /// Changes when `country(code:)` names countries differently: stored places are then named once more

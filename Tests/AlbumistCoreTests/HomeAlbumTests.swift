@@ -248,6 +248,17 @@ struct HomeAlbumTests {
         #expect(frequent(analysis).map(\.id) == [AlbumistID("fp-park")])
     }
 
+    /// Also when they photograph a studio two kilometres away on many more days: the studio is the suggestion, not the flat.
+    @Test(arguments: [12, 60, 90])
+    func theChosenHomeIsTheOneAtItsSpot(days: Int) {
+        let flat = Self.facts("flat", at: Self.flat, days: days, every: 2, hour: 10)
+        let studio = Self.facts("studio", at: Self.park, days: 60, every: 3, hour: 14)
+        var analysis = AnalysisSnapshot(facts: flat + studio, frequentPlaces: [Self.place("fp-flat", at: Self.flat, flat),
+                                                                               Self.place("fp-studio", at: Self.park, studio)])
+        analysis.home = HomeSettings().choosing(HomePlace(center: Self.flat, components: Self.munich), from: nil, date: Fixture.date("2025-11-16"))
+        #expect(frequent(analysis).map(\.id) == [AlbumistID("fp-studio")])
+    }
+
     /// Two homes far apart, one for the week and one for the weekend: neither is suggested, though the evenings at the
     /// other one make each hold less than half of all (BEFUNDE Z373).
     @Test func ofTwoHomesFarApartNoneIsSuggested() {

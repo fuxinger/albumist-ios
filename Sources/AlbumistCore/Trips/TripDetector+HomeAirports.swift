@@ -10,7 +10,7 @@ extension TripDetector {
     /// photo after an evening flight often comes the next day), and not sooner than the flight takes: a photo sent from
     /// the airport at home is not the user's way (R5). A photo elsewhere at home ends the row, and so does the user's
     /// split. On the way back the same, mirrored. Between two trips a photo goes to the one nearer in time. No photo of
-    /// someone who lives at the airport: there it says nothing about a trip.
+    /// someone who lives at this airport: there it says nothing about a trip.
     func homeAirports(of trips: [ClosedRange<Int>], in photos: [AssetSnapshot], home: HomeReference,
                       breaks: [Date]) -> [(out: [Int], back: [Int])?] {
         func isAtHomeAirport(_ index: Int) -> Bool {
@@ -18,7 +18,7 @@ extension TripDetector {
             guard home.isAtHome(coordinate, at: date), let airport = Airports.airport(at: coordinate) else { return false }
             let toAirport = GeoMath.distance(coordinate, Airports.all[airport])
             return home.referenceCenters(at: date).allSatisfy {
-                Airports.airport(at: $0) == nil && GeoMath.distance($0, coordinate) > toAirport
+                Airports.airport(at: $0) != airport && GeoMath.distance($0, coordinate) > toAirport
             }
         }
         /// The row of such photos next to `edge`, the trip's first (`step` -1) or last photo (`step` 1), nearest first.

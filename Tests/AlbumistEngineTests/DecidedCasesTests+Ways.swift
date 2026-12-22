@@ -51,6 +51,46 @@ extension DecidedCasesTests {
         #expect(told.placeAlbums.allSatisfy { Set($0.assetIDs).isDisjoint(with: airport) }, "\(told.text)")
     }
 
+    /// The other side of rule 5: a day in a town is a visit, however near its airport it lies and however far home is
+    /// (second check of 22.12.2026, S1: Austria was missing after a day in Salzburg's old town, 3.2 km from the airport). At
+    /// the airport itself it is one from more than six hours on. The expected countries were written down before the rule
+    /// was narrowed (sortly-review/bau-z313/REGELN.md).
+    @Test(arguments: [
+        TownDay("Salzburg's old town", 47.7981, 13.0467, hours: 5.5, home: berlin, country: "AT"),
+        TownDay("Salzburg's old town", 47.7981, 13.0467, hours: 5.5, home: munich, country: "AT"),
+        TownDay("Innsbruck's old town", 47.2687, 11.3933, hours: 5.5, home: berlin, country: "AT"),
+        TownDay("Billund's Legoland", 55.7353, 9.1265, hours: 5.5, home: berlin, country: "DK"),
+        TownDay("Oslo's airport", 60.1939, 11.1004, hours: 5.5, home: munich, country: nil),
+        TownDay("Oslo's airport", 60.1939, 11.1004, hours: 7, home: munich, country: "NO"),
+    ])
+    func aDayInATownNextToItsAirportIsAVisit(day: TownDay) async throws {
+        var life = Life()
+        life.stay(day.home, 0...19, perDay: 2)
+        for index in 0..<12 {
+            life.builder.photo(at: Life.moment(20, 10 + Double(index) * day.hours / 11, Self.munich.timeZone), day.place, jitterMeters: 100)
+        }
+        life.stay(day.home, 21...50, perDay: 2)
+        let analysis = try Self.analysis(life)
+        try await analysis.pipeline.setHomeSettings(Self.home(day.home))
+        let told = try await Self.told(analysis)
+        #expect(told.count.countryCodes == Set([day.country].compactMap { $0 }), "\(day.name): \(told.count.countryCodes)")
+        #expect(told.tripAlbums.map(\.count) == [12], "\(told.text)")
+    }
+
+    struct TownDay: Sendable {
+        let name: String, place: GeoCoordinate, hours: Double, home: Town
+        /// The country that counts as visited.
+        let country: String?
+
+        init(_ name: String, _ latitude: Double, _ longitude: Double, hours: Double, home: Town, country: String?) {
+            self.name = name
+            place = GeoCoordinate(latitude: latitude, longitude: longitude)
+            self.hours = hours
+            self.home = home
+            self.country = country
+        }
+    }
+
     /// Rule 7: the date of scanned photos is changed in Apple Photos and Albumist takes it over. Scans of an old holiday all
     /// have the day of the scan first; with their real days, those with a place belong to its trip, and those without one
     /// are offered with it („Vielleicht passend“, E30-90 point 11).

@@ -211,6 +211,9 @@ public struct TripDetector: Sendable {
 
             if isAway {
                 if var seg = current {
+                    // The photos belong to `seg` alone: held here too, each `append` below copied the whole trip, 53 s
+                    // for one trip of 50,000 photos (a life on the road, E30-106 rule 1).
+                    current = nil
                     let gap = date.timeIntervalSince(seg.lastAway)
                     let farApart = GeoMath.distance(coordinate, seg.lastCoordinate) >= configuration.farApartMeters
                     let bothFarFromHome = distanceHome > configuration.farAwayMeters

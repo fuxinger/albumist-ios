@@ -119,9 +119,12 @@ struct LibraryKindTests {
 
     static func brokenByTheDetection(_ library: Library, in scene: Scene, only rule: String?) -> Violation? {
         let seed = scene.seed
+        // The airports do not turn with the world.
+        var away = library
+        away.assets.removeAll { asset in scene.atTheAirport.contains { $0.id == asset.id } }
         let checks: [(String, () -> String?)] = [
             ("F2", { LibraryRuleTests.hoursLater(library, seed: seed, unsettled: scene.unsettled) }),
-            ("F13a", { LibraryRuleTests.turnedWorld(library, seed: seed, unsettled: scene.unsettled) }),
+            ("F13a", { LibraryRuleTests.turnedWorld(away, seed: seed, unsettled: scene.unsettled) }),
             ("F13b", { LibraryRuleTests.otherLibrary(library, seed: seed, unsettled: scene.unsettled, home: scene.homePlace) }),
             ("F13c", { LibraryRuleTests.anyOrder(library, seed: seed) }),
         ]
@@ -134,6 +137,7 @@ struct LibraryKindTests {
     static func brokenRules(_ result: Result, count: TravelCount, in scene: Scene, night: Bool, only rule: String?) -> Violation? {
         let checks: [(String, (Result) -> String?)] = [
             ("F1", LibraryRuleTests.everyTripHasAnAlbum), ("K1", everyPlannedTripIsFound), ("K2", { sentPhotosStaySuggested($0, in: scene) }),
+            ("R4", { airportPhotosAreInTheTrip($0, in: scene) }),
             ("F3", LibraryRuleTests.homeIsHome), ("F4", LibraryRuleTests.oneTripWhole), ("F7", LibraryRuleTests.standInsHoldTheirPhotos),
             ("F12", LibraryRuleTests.namesAndDatesFit), ("C", { countriesFit(count, $0, in: scene, night: night) }), ("N", { namesFit($0, night: night) }),
         ]

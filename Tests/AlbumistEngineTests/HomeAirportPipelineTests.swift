@@ -50,7 +50,7 @@ struct HomeAirportPipelineTests {
         #expect(geometry.photoCount == 20 && geometry.places.count == 1 && geometry.places.allSatisfy { $0.photoCount == 18 })
         #expect(geometry.firstDay.day == 9 && geometry.lastDay.day == 13)
         let photos = TripPhotos.collect(geometry: geometry, facts: facts)
-        #expect(Set(photos.all) == album && Set(photos.byPlace.flatMap { $0 }) == Set(there))
+        #expect(Set(photos.all) == album && Set(photos.byPlace.flatMap { $0 }) == Set(there) && Set(photos.film) == Set(there))
         // Nor does the map draw them or the film fly there (`DrawnPhotos`).
         let made = MapSummary.make(MapInput(facts: facts, trips: trips))
         #expect(Set(TripPhotos.locations(of: own, drawn: made.drawn).keys) == Set(there))

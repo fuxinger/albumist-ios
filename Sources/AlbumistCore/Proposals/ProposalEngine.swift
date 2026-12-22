@@ -856,8 +856,9 @@ public struct ProposalEngine: Sendable {
     ///
     /// A home the user chose, with no place around it photographed on enough evenings, is told by its days instead: who
     /// takes photos at home only by day got „Häufiger Ort in München“ for the flat they had confirmed as their home (BEFUNDE
-    /// Z362). The same shares count, of all days with photos there. Only for a home they chose: without it the place could
-    /// as well be where they work.
+    /// Z362). It is the place at the spot they chose (`chosenHomeMeters`), however many more days they photograph at the
+    /// studio next door. With no place there (they chose the town, whose middle is elsewhere), the same shares count as for
+    /// evenings, of all days with photos. Only for a home they chose: without it the place could as well be where they work.
     static func homePlaces(_ places: [FrequentPlace], facts: [AssetFacts], home: HomeSettings = HomeSettings(), calendar: Calendar,
                            radius: Double) -> Set<AlbumistID> {
         guard !places.isEmpty else { return [] }
@@ -870,10 +871,17 @@ public struct ProposalEngine: Sendable {
         }
         if !onlyByDay.isEmpty {
             let days = HomeDays(facts, calendar: calendar, onlyEvenings: false)
-            let byDay = homeCandidates(places, days: days).filter { candidate in
-                onlyByDay.contains { GeoMath.distance(places[candidate.index].centroid, $0.center) <= radius }
+            let candidates = homeCandidates(places, days: days)
+            for chosen in onlyByDay {
+                let near = candidates.map { (candidate: $0, meters: GeoMath.distance(places[$0.index].centroid, chosen.center)) }
+                    .filter { $0.meters <= radius }
+                if let nearest = near.min(by: { $0.meters < $1.meters }), nearest.meters <= chosenHomeMeters {
+                    homes.append(nearest.candidate)
+                } else {
+                    let byDay = near.map(\.candidate)
+                    homes += byDay.filter { isHome($0, among: byDay, places: places, days: days, radius: radius) }
+                }
             }
-            homes += byDay.filter { isHome($0, among: byDay, places: places, days: days, radius: radius) }
         }
         return joiningSplitHomes(homes, candidates: byEvening, places: places)
     }
@@ -997,6 +1005,8 @@ public struct ProposalEngine: Sendable {
     /// is part of it (a home split in two clusters).
     static let sameHomeMeters = 200.0
     static let sameHomeSharedEvenings = 0.8
+    /// A place this close to the spot of a home the user chose is that home.
+    static let chosenHomeMeters = 500.0
 
     /// The name the user gave a frequent place in the settings (nil: none yet).
     func frequentPlaceName(_ place: FrequentPlace) -> String? {

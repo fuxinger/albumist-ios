@@ -32,6 +32,9 @@ public struct TravelCount: Sendable, Equatable {
         public var transferSeconds = AirportStay.seconds
         /// How near an airport a photo is taken there (`Airports.radiusMeters`; P4-R5 U1).
         public var airportMeters = Airports.radiusMeters
+        /// The same for a trip that was nowhere else, and how long it lasted at most (E30-106 rule 5, `AirportStay`).
+        public var aloneMeters = AirportStay.aloneMeters
+        public var aloneSeconds = AirportStay.aloneSeconds
         /// P4-R5 U2 (A15; DEC Z167, E30-50: „an denselben Ort (5 km)“): no two photos of a change of planes farther apart.
         public var onePlaceMeters = AirportStay.onePlaceMeters
         /// P4-R5 S2 (A11; DEC Z67: „über Land 250 km/h“): the fastest way by land. Quicker than that between a stay and the
@@ -52,10 +55,12 @@ public struct TravelCount: Sendable, Equatable {
 
         public init() {}
 
-        /// Whether a photo at `coordinate` was taken at an airport (P4-R5 U1): within `airportMeters` of one.
-        func isAtAirport(_ coordinate: GeoCoordinate) -> Bool {
-            guard let airports else { return Airports.airport(at: coordinate, within: airportMeters) != nil }
-            return airports.contains { GeoMath.distance(coordinate, $0) <= airportMeters }
+        /// Whether a photo at `coordinate` was taken at an airport (P4-R5 U1): within `airportMeters` of one, on a trip
+        /// that was nowhere else (`alone`) within `aloneMeters`.
+        func isAtAirport(_ coordinate: GeoCoordinate, alone: Bool) -> Bool {
+            let meters = alone ? aloneMeters : airportMeters
+            guard let airports else { return Airports.airport(at: coordinate, within: meters) != nil }
+            return airports.contains { GeoMath.distance(coordinate, $0) <= meters }
         }
     }
 

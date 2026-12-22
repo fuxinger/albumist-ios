@@ -22,20 +22,22 @@ extension LibraryRuleTests {
     /// The same photos some hours later give the same trips (F2): where midnight falls must not decide whether there is a
     /// trip. Always one hour (Central Europe against UTC) and one of 2, 5, 7, 11, 17 or 23 hours for the seed. Whole days
     /// (R-M4) never move midnight. Fable found seed 188395 so (Z231, fixed with Z255): one hour later two trips were gone.
-    /// Only Fuchs' day count may change them, on a pair at its limit (`dayBoundary`).
+    /// Only Fuchs' day count may change them, on a pair at its limit (`dayBoundary`); the stays in a second home (`unsettled`)
+    /// may be trips on one clock and none on the other, on their own or with the trip before or after them.
     static func hoursLater(_ library: Library, seed: Int, unsettled: Set<AssetID> = []) -> String? {
         var random = LibraryPropertyTests.random(seed, 0xA148_F002)
-        let before = trips(library.assets)
+        let settled = { (trips: Set<Set<AssetID>>) in Set(trips.map { $0.subtracting(unsettled) }.filter { !$0.isEmpty }) }
+        let before = settled(trips(library.assets))
         for hours in [1, [2, 5, 7, 11, 17, 23].randomElement(using: &random) ?? 2] {
             let shift = TimeInterval(hours) * 3_600
-            let later = trips(library.assets.map { asset in
+            let later = settled(trips(library.assets.map { asset in
                 var asset = asset
                 asset.creationDate = asset.creationDate?.addingTimeInterval(shift)
                 return asset
-            })
+            }))
             guard later != before else { continue }
             let boundary = dayBoundary(library, shift: shift, unsettled: unsettled)
-            if before.symmetricDifference(later).allSatisfy({ !$0.isDisjoint(with: boundary) || $0.isSubset(of: unsettled) }) { continue }
+            if before.symmetricDifference(later).allSatisfy({ !$0.isDisjoint(with: boundary) }) { continue }
             return "\(hours) hours later: " + compare(before, later)
         }
         return nil

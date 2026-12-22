@@ -12,18 +12,22 @@ struct TripDecidedRulesTests {
     static let work = GeoCoordinate(latitude: 48.3705, longitude: 10.8978)
     let detector = TripDetector(calendar: Fixture.calendar)
 
-    /// Photos at home at 8:00 from January to June 2025 (1 January is a Wednesday), and `perDay` photos from 10:00 on at
-    /// `place` on the days `isThere` names (0 is Monday).
-    func asked(perDay: Int, at place: GeoCoordinate = work, on isThere: (_ day: Int, _ weekday: Int) -> Bool) -> Int {
+    /// Photos at home from January to June 2025 (1 January is a Wednesday) at 8:00 or, with `evenings`, at 7:00 and 21:00,
+    /// and `perDay` photos from 10:00 on at `place` on the days `isThere` names (0 is Monday): the trips and the questions.
+    func analysed(perDay: Int, at place: GeoCoordinate, evenings: Bool, on isThere: (_ day: Int, _ weekday: Int) -> Bool) -> (trips: Int, asked: Int) {
         var lib = LibraryBuilder()
         for day in 0..<180 {
             let start = Fixture.date("2025-01-01").addingTimeInterval(Double(day) * 86_400)
-            for minute in [0, 40] { _ = lib.photo(at: start.addingTimeInterval(8 * 3_600 + Double(minute) * 60), Self.home) }
+            for hour in evenings ? [7, 21] : [8, 8 + 2.0 / 3] { _ = lib.photo(at: start.addingTimeInterval(hour * 3_600), Self.home) }
             guard isThere(day, (day + 2) % 7) else { continue }
             for photo in 0..<perDay { _ = lib.photo(at: start.addingTimeInterval(Double(10 + photo) * 3_600), place) }
         }
         let analysis = detector.analyse(in: lib.assets)
-        return RecurringPlaceReport(analysis, trips: analysis.trips, answers: .init()).candidates.count
+        return (analysis.trips.count, RecurringPlaceReport(analysis, trips: analysis.trips, answers: .init()).candidates.count)
+    }
+
+    func asked(perDay: Int, on isThere: (_ day: Int, _ weekday: Int) -> Bool) -> Int {
+        analysed(perDay: perDay, at: Self.work, evenings: false, on: isThere).asked
     }
 
     /// R7: „Du pendelst täglich zur Arbeit an denselben Ort … keine Frage“, however many photos a day.
@@ -31,6 +35,17 @@ struct TripDecidedRulesTests {
     func noQuestionAboutACommute(perDay: Int) {
         #expect(asked(perDay: perDay) { _, weekday in weekday < 5 } == 0)
         #expect(asked(perDay: perDay) { _, weekday in weekday < 3 } == 0)
+    }
+
+    /// The same for a few weeks only, where the place is no everyday place and each day there is a trip: only the rule about
+    /// commuting keeps the question away. With one day less a week it is asked.
+    @Test func noQuestionAboutAFewWeeksOfCommuting() {
+        let threeWeeks = analysed(perDay: 6, at: Self.work, evenings: true) { day, weekday in weekday < 5 && (40..<61).contains(day) }
+        #expect(threeWeeks == (15, 0))
+        let threeDays = analysed(perDay: 6, at: Self.work, evenings: true) { day, weekday in weekday < 3 && (40..<82).contains(day) }
+        #expect(threeDays == (18, 0))
+        let twoDays = analysed(perDay: 6, at: Self.work, evenings: true) { day, weekday in weekday < 2 && (40..<82).contains(day) }
+        #expect(twoDays == (12, 1))
     }
 
     /// Not a commute: every Saturday at the lake, also with one week of holidays with four days there; every other
@@ -67,6 +82,30 @@ struct TripDecidedRulesTests {
         }
         let (kind, stops) = TripDetector.classify(dates: photos.map(\.0), coordinates: photos.map(\.1), calendar: Fixture.calendar)
         #expect(kind == .roadTrip && stops == 4)
+    }
+
+    /// A life on the road is one trip however many photos it has (E30-106 rule 1), and finding it takes time in step with
+    /// them: every photo copied the whole trip so far, 53 s for 50,000 (second check of 22.12.2026, M2). The same days with
+    /// more photos a day, because the destinations of a stay compare each of its days with each (`RecurringPlaces.places`).
+    @Test func aLifeOnTheRoadTakesTimeInStepWithItsPhotos() {
+        func seconds(perDay: Int) -> Double {
+            var lib = LibraryBuilder()
+            let start = Fixture.date("2015-01-01 09:00")
+            for photo in 0..<500 * perDay {
+                let day = photo / perDay
+                let place = GeoCoordinate(latitude: 40 + Double(day % 40) * 0.4, longitude: Double(day / 40 % 5) * 0.6)
+                _ = lib.photo(at: start.addingTimeInterval(Double(day) * 86_400 + Double(photo % perDay) * 300), place)
+            }
+            let noHome = HomeSettings().withoutHome(date: start), clock = ContinuousClock(), begin = clock.now
+            let trips = detector.analyse(in: lib.assets, home: noHome).trips
+            let seconds = (clock.now - begin) / .seconds(1)
+            #expect(trips.count == 1 && trips.first?.geotaggedAssetIDs.count == 500 * perDay)
+            return seconds
+        }
+        // Four times the photos took fourteen times as long.
+        let short = seconds(perDay: 20), long = seconds(perDay: 80)
+        print("LIFE_ON_THE_ROAD \(short) s for 10,000 photos, \(long) s for 40,000")
+        #expect(long < short * 8, "\(short) s for 10,000 photos, \(long) s for 40,000")
     }
 
     static func moved(_ place: GeoCoordinate, north: Double, east: Double) -> GeoCoordinate {

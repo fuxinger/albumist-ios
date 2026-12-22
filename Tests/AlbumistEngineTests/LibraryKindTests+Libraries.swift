@@ -50,6 +50,8 @@ extension LibraryKindTests {
         var unsettled = Set<AssetID>()
         /// Photos of somebody far away, visit by visit: they stay suggested as trips (E30-76).
         var foreign: [Set<AssetID>] = []
+        /// Photos at the airport near home before and after the trips (`airportPhotos`).
+        var atTheAirport: [AirportPhoto] = []
         /// When and where the user was away, and the days the library covers.
         var away: [Away] = []
         var days: ClosedRange<Date> = .distantPast ... .distantPast
@@ -156,6 +158,7 @@ extension LibraryKindTests {
                 _ = photos.photo(at: firstDay.addingTimeInterval(Double(number(0...totalDays)) * 86_400), nil, subtypes: .screenshot)
             }
             if moveDay != .max { scene.moved = (other, firstDay.addingTimeInterval(Double(moveDay) * 86_400)) }
+            airportPhotos(trips, &scene)
             scene.library.assets = photos.assets.map { asset in
                 var asset = asset
                 asset.burstIdentifier = bursts[asset.id]

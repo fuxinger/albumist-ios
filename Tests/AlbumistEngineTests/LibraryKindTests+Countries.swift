@@ -18,11 +18,11 @@ extension LibraryKindTests {
         let today = scene.moved?.home.code ?? scene.home.code
         if count.homeCountry == nil, !night, !Spot((scene.moved?.home ?? scene.home).place).mapIsCertain { return nil }
         if count.homeCountry != today { return "today's home country is \(count.homeCountry ?? "none"), not \(today)" }
-        let counted = Dictionary(count.trips.map { ($0.id, $0) }) { first, _ in first }
+        let counted = Dictionary(count.trips.map { ($0.id, $0) }) { first, _ in first }, hurried = hurried(result)
         for trip in result.tripSuggestions {
             let text = "„\(trip.title)“ with \(trip.assetIDs.count) photos"
             guard let read = counted[trip.id] else { return text + " is not counted" }
-            let photos = PhotosPerCountry(of: trip.assetIDs, result, night: night)
+            let photos = PhotosPerCountry(of: trip.assetIDs.subtracting(scene.atTheAirport.map(\.id)), result, night: night, hurried: hurried)
             if let fault = photos.missing(in: read, homes: [today, scene.home.code]) ?? photos.tooMany(in: read, today: today) { return text + fault }
         }
         return nil
@@ -34,8 +34,7 @@ extension LibraryKindTests {
         var clear: [String: Int] = [:], possible: [String: Int] = [:]
         var notAtAnAirport = Set<String>(), nearABorder = Set<String>()
 
-        init(of ids: Set<AssetID>, _ result: Result, night: Bool) {
-            let hurried = LibraryKindTests.hurried(ids, result)
+        init(of ids: Set<AssetID>, _ result: Result, night: Bool, hurried: Set<AssetID>) {
             for id in ids {
                 guard let spot = result.places[id].map(Spot.init) else { continue }
                 let codes = Set([spot.name?.isoCountryCode, spot.map?.isoCountryCode].compactMap { $0 })
@@ -67,16 +66,14 @@ extension LibraryKindTests {
         }
     }
 
-    /// The photos with a way of more than 100 km/h to the photo before or after them: the libraries take the photos of a day
-    /// at any moment, now and then in two places minutes apart.
-    private static func hurried(_ ids: Set<AssetID>, _ result: Result) -> Set<AssetID> {
+    /// The photos with a way of more than 100 km/h to the photo before or after them, at home too: the first one after the
+    /// flight, and the libraries take the photos of a day at any moment, now and then in two places minutes apart.
+    private static func hurried(_ result: Result) -> Set<AssetID> {
         struct Photo {
             let id: AssetID, date: Date, place: GeoCoordinate
         }
-        let photos = ids.compactMap { id -> Photo? in
-            guard let date = result.dates[id], let place = result.places[id] else { return nil }
-            return Photo(id: id, date: date, place: place)
-        }.sorted { $0.date < $1.date }
+        let photos = result.places.compactMap { id, place in result.dates[id].map { Photo(id: id, date: $0, place: place) } }
+            .sorted { $0.date < $1.date }
         return zip(photos, photos.dropFirst()).reduce(into: []) { hurried, way in
             let kilometers = GeoMath.distance(way.0.place, way.1.place) / 1_000
             let hours = max(way.1.date.timeIntervalSince(way.0.date), 1) / 3_600

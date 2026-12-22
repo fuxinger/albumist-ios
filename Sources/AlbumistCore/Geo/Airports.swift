@@ -7,8 +7,8 @@ import Foundation
 /// question leaves the iPhone for it.
 public enum Airports {
     /// A photo this near to an airport's reference point was taken at that airport. The terminals of the largest lie
-    /// within it (Frankfurt's Terminal 1 is 2.9 km from its reference point, London Heathrow's Terminal 5 1.8 km), the
-    /// town next to one mostly not (Innsbruck's centre is 4.6 km from its airport).
+    /// within it (Frankfurt's Terminal 1 is 2.9 km from its reference point, London Heathrow's Terminal 5 1.8 km), and so
+    /// do some old towns (Innsbruck's, 3.8 km): a trip that was nowhere else is judged closer (`AirportStay.aloneMeters`).
     public static let radiusMeters = 4_000.0
 
     /// The airport a photo at `coordinate` was taken at: the nearest one within `meters` of it, as its number in the
@@ -77,6 +77,10 @@ public enum Airports {
 /// A few hours at one airport between two flights: „reines Umsteigen“ (Fuchs 17.12.2026, E30-90 point 4), and the same for
 /// work and back (Fuchs 22.12.2026, E30-106 rule 5: „nicht besucht, kein Stadtalbum“). `TravelCount` judges every stay of
 /// a trip by these numbers (rule P4-R5, sortly-review/a159-sollwerte/t1/P4-R5-NEU.md); here is the whole trip.
+///
+/// A trip that went nowhere else is judged closer (`aloneMeters`, `aloneSeconds`): no other place shows that the airport was
+/// only on the way, and old towns lie within `Airports.radiusMeters` of theirs (Salzburg's 3.2 km, Innsbruck's 3.8 km). A
+/// day there from Berlin would be no visit to Austria. Better a day at an airport counted than a visit left out.
 public enum AirportStay {
     /// Shorter than this it held no night (T1-F8 a, P4-R5 U3).
     public static let seconds: TimeInterval = 24 * 3_600
@@ -85,12 +89,18 @@ public enum AirportStay {
     /// From this far from home on, a flight is quicker than the fastest way by land (2250/13 km, P4-R5 S3).
     public static let homeFlightMeters = 2_250_000.0 / 13
 
-    /// Whether a trip away from home, `homeMeters` from it, was nothing but such a stay. Never without a known home
-    /// (`Trip.maxDistanceFromHomeMeters` is then the largest number).
+    /// So near the airport's reference point is every photo of a trip that was only there: most terminals are (Oslo 0.4 km,
+    /// Hamburg 1.3 km, Zürich 1.4 km), and hardly a town (Reykjavík's middle and Billund's Legoland are 2 km from theirs).
+    public static let aloneMeters = 1_500.0
+    /// And so long at most from its first photo to its last: „ein paar Stunden“ (E30-106 rule 5).
+    public static let aloneSeconds: TimeInterval = 6 * 3_600
+
+    /// Whether a trip away from home, `homeMeters` from it, was nothing but a few hours at an airport. Never without a known
+    /// home (`Trip.maxDistanceFromHomeMeters` is then the largest number).
     static func isAll(of dates: [Date], at coordinates: [GeoCoordinate], homeMeters: Double) -> Bool {
-        guard let first = dates.min(), let last = dates.max(), last.timeIntervalSince(first) < seconds,
+        guard let first = dates.min(), let last = dates.max(), last.timeIntervalSince(first) <= aloneSeconds,
               homeMeters > homeFlightMeters, homeMeters < .greatestFiniteMagnitude,
-              coordinates.allSatisfy({ Airports.airport(at: $0) != nil }) else { return false }
+              coordinates.allSatisfy({ Airports.airport(at: $0, within: aloneMeters) != nil }) else { return false }
         return coordinates.indices.allSatisfy { i in
             coordinates[i...].allSatisfy { GeoMath.distance($0, coordinates[i]) <= onePlaceMeters }
         }

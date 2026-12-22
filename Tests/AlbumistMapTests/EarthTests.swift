@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import AlbumistCore
+import AlbumistWorldMap
 @testable import AlbumistMap
 
 /// „Deine Welt“ as our own globe (E30-111): its camera, how it frames the earth, and when which country gets its colour.
@@ -153,5 +154,143 @@ struct EarthStoryTests {
         #expect(last > whole && EarthStory.reach(after: 0.85, whole: whole) == nil && EarthStory.reach(after: -1, whole: whole) == 0.004)
         #expect(EarthStory.duration(whole: 1.05) > EarthStory.duration(whole: whole))
         #expect(EarthStory.whole(from: .init(latitude: 0, longitude: 0), rings: []) == 0.3)
+    }
+}
+
+struct EarthMotionTests {
+    static let frame = EarthFrameTests.screens[0]
+    static let start = frame.opening(over: EarthFrameTests.europe), there = frame.trip(at: EarthViewTests.kyoto)
+
+    /// Pictures until it stands still.
+    static func pictures(_ motion: inout EarthMotion, limit: Int = 600) -> Int {
+        for picture in 1...limit where !motion.advance(by: 1.0 / 60) { return picture }
+        return limit
+    }
+
+    @Test func aFlightArrivesAndThenNeedsNoPictures() {
+        var motion = EarthMotion(frame: Self.frame, aim: Self.start)
+        let idle = motion.advance(by: 1)
+        #expect(!idle && !motion.isMoving)
+        motion.fly(to: Self.there)
+        #expect(motion.isFlying)
+        let pictures = Self.pictures(&motion)
+        #expect((38...110).contains(pictures) && motion.aim == Self.there && !motion.isMoving && motion.showsPhotos)
+        motion.fly(to: Self.there)
+        #expect(!motion.isMoving)
+    }
+
+    @Test func theCardsPullTheEarthAlong() {
+        var motion = EarthMotion(frame: Self.frame, aim: Self.start)
+        motion.follow(Self.there)
+        let pictures = Self.pictures(&motion)
+        #expect(pictures < 200 && motion.aim == Self.there)
+        let half = EarthMotion.between(Self.start, Self.there, at: 0.5)
+        #expect(half.radius < Self.start.radius)
+    }
+
+    @Test func aPushRunsOutAndASlowOneDoesNotStart() {
+        var motion = EarthMotion(frame: Self.frame, aim: Self.start)
+        motion.coast(x: -900, y: 0)
+        let pictures = Self.pictures(&motion)
+        #expect(pictures < 200 && motion.aim.middle.longitude > Self.start.middle.longitude + 20)
+        motion.coast(x: 10, y: 5)
+        #expect(!motion.isMoving)
+        motion.coast(x: 900, y: 0)
+        motion.turn(byX: 1, y: 0)
+        #expect(!motion.isMoving)
+    }
+
+    @Test func twoFingersStayWithinTheSizesAndTheEarthComesBack() {
+        var motion = EarthMotion(frame: Self.frame, aim: Self.start)
+        motion.zoom(to: 10_000)
+        #expect(motion.aim.radius == Self.frame.closest && motion.isClosest)
+        motion.zoom(to: 1)
+        #expect(motion.aim.radius == Self.frame.smallest && motion.showsAll)
+        motion.endZoom()
+        _ = Self.pictures(&motion)
+        #expect(motion.aim.radius == Self.frame.whole)
+    }
+
+    @Test func aLongPauseIsNoJump() {
+        var motion = EarthMotion(frame: Self.frame, aim: Self.start)
+        motion.fly(to: Self.there)
+        let moves = motion.advance(by: 30)
+        #expect(moves && motion.isFlying)
+    }
+}
+
+struct EarthColoursTests {
+    static let italy = EarthStory.Visit(code: "IT", number: 1, year: 2011, place: EarthViewTests.rome)
+
+    @Test func aColourWaitsRunsAndStays() throws {
+        var colours = EarthColours(full: ["DE"])
+        colours.start(Self.italy, whole: 0.13, after: 0.2)
+        #expect(colours.codes == ["DE"] && colours.ink("IT") == nil && colours.ink("DE") == .init() && colours.ink("FR") == nil)
+        let runs = colours.advance(by: 0.3)
+        #expect(runs)
+        let ink = try #require(colours.ink("IT"))
+        #expect(ink.start == EarthViewTests.rome && (ink.reach ?? 0) > 0.004 && colours.codes == ["DE", "IT"])
+        let stillRuns = colours.advance(by: 1)
+        #expect(!stillRuns && colours.ink("IT") == .init() && colours.codes == ["DE", "IT"])
+    }
+
+    @Test func stoppingShowsEverythingAtOnce() {
+        var colours = EarthColours()
+        colours.start(Self.italy, whole: 0.13, after: 5)
+        colours.finish()
+        #expect(!colours.isRunning && colours.codes == ["IT"])
+        colours.set([])
+        let runs = colours.advance(by: 1)
+        #expect(colours.codes.isEmpty && !runs)
+    }
+}
+
+struct EarthShowTests {
+    static func show(_ years: [Int], home: Bool = true, calm: Bool = false) -> EarthShow {
+        EarthShow(story: EarthStory(visits: EarthStoryTests.visits(years)), home: home ? GeoCoordinate(latitude: 51, longitude: 10) : nil, since: 2011,
+                  frame: EarthMotionTests.frame, calm: calm) { _ in 0.08 }
+    }
+
+    /// Every event with the second it came.
+    static func all(_ show: EarthShow) -> [(Double, EarthShow.Event)] {
+        var show = show, events: [(Double, EarthShow.Event)] = [], clock = 0.0
+        while !show.isOver, clock < 120 {
+            events += show.advance(by: 1.0 / 60).map { (clock, $0) }
+            clock += 1.0 / 60
+        }
+        return events
+    }
+
+    @Test(arguments: [false, true])
+    func itTellsEveryCountryInOrderAndEndsWithTheNumber(calm: Bool) {
+        let events = Self.all(Self.show([2011, 2013, 2024], calm: calm)).map(\.1)
+        #expect(events.first == .home(year: 2011) && events.suffix(2) == [.total(countries: 3, since: 2011), .end])
+        let told = events.compactMap { event -> [String]? in if case .step(let step) = event { step.visits.map(\.code) } else { nil } }
+        #expect(told == [["C0"], ["C1"], ["C2"]])
+        // With Reduce Motion no flight: the pictures fade.
+        let flights = events.compactMap { event -> Double? in if case .fly(_, let seconds) = event { seconds } else { nil } }
+        #expect(flights.count == 5 && flights.allSatisfy { calm ? $0 == 0 : $0 > 0.5 })
+    }
+
+    @Test func manyYearsStayShort() {
+        // 34 countries in 14 years: under half a minute.
+        let years = (0..<34).map { 2011 + $0 * 14 / 34 }
+        #expect(Self.show(years).seconds < 30 && Self.show([2011, 2012]).seconds < 8)
+    }
+
+    @Test func withoutAHomeOrACountryItStillEnds() {
+        #expect(Self.all(Self.show([2015], home: false)).map(\.1).contains(.total(countries: 1, since: 2011)))
+        var empty = EarthShow(story: EarthStory(visits: []), home: nil, since: nil, frame: EarthMotionTests.frame, calm: false) { _ in 0.1 }
+        let events = empty.advance(by: 0)
+        #expect(events == [.end] && empty.isOver)
+    }
+}
+
+struct EarthCountriesTests {
+    /// The mask is painted from the same shapes: each code of theirs has its number, and none is the one nobody colours.
+    @Test func theMaskKnowsEveryCountryOfTheMap() throws {
+        let codes = Set(AtlasShapes.make(from: try WorldMapResource.load()).map(\.code)).subtracting([""])
+        #expect(Set(EarthCountries.codes) == codes && EarthCountries.codes.count < EarthCountries.nobody)
+        #expect(EarthCountries.numbers["AD"] == 1 && EarthCountries.numbers.count == EarthCountries.codes.count)
     }
 }

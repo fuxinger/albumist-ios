@@ -58,7 +58,7 @@ enum EarthShader {
                                   texture2d<float> shallows [[texture(3)]],
                                   texture2d<float> border [[texture(4)]],
                                   texture2d<float> country [[texture(5)]],
-                                  texture2d<float> ground [[texture(6)]]) {
+                                  texture2d<float> coverage [[texture(6)]]) {
         constexpr sampler s(filter::linear, mip_filter::linear, s_address::repeat, t_address::clamp_to_edge, max_anisotropy(4));
         float2 px = float2(in.q.x, -in.q.y) * u.size * 0.5 + u.size * 0.5;
         float2 d = (px - u.middle) / u.radius;
@@ -94,7 +94,7 @@ enum EarthShader {
         gradient2d way(gx, gy);
         float3 c = day.sample(s, uv, way).rgb;
         float raised = relief.sample(s, uv, way).r, shallow = shallows.sample(s, uv, way).r;
-        float away = border.sample(s, uv, way).r, solid = ground.sample(s, uv, way).r;
+        float away = border.sample(s, uv, way).r, solid = coverage.sample(s, uv, way).r;
 
         float2 cells = float2(country.get_width(), country.get_height());
         uint id = uint(country.read(uint2(float2(fract(uv.x), clamp(uv.y, 0.0, 0.9999)) * cells)).r * 255.0 + 0.5);

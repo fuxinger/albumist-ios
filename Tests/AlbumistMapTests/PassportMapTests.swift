@@ -74,15 +74,14 @@ struct PassportMapTests {
         #expect(try shape("US") > 1.4 && shape("PT") < 0.7 && shape("IT") < 1.1 && (0.8...1.3).contains(shape("FR")))
     }
 
-    /// Réunion, Martinique, Svalbard and the other lands with a code of their own have their outline and their place on the map (Z349).
-    /// Only Tokelau is too small for it: a dot in a ring stands for it (`PassportGeography.tinyIsland`, Z392 K4). And the disputed
-    /// areas have none, they are nobody's country.
-    @Test func everyCodeHasAnOutlineButTokelau() throws {
+    /// Réunion, Martinique, Svalbard, Tokelau and the other lands with a code of their own have their outline and their place on the
+    /// map (Z349): a stamp or a page from there had an empty frame (Z392 K4). Only the disputed areas have none, they are nobody's
+    /// country.
+    @Test func everyCodeHasAnOutlineAndAPlace() throws {
         let without = CountryTimeZones.table.keys.filter { CountryOutline.silhouette(of: $0, in: Self.map) == nil }.sorted()
-        #expect(without == ["EH", "TK", "TW", "XK"], "\(without)")
-        #expect(Self.map.country(code: "TK") == nil && ["EH", "TW", "XK"].allSatisfy { Self.map.country(code: $0) != nil })
+        #expect(without == ["EH", "TW", "XK"], "\(without)")
         let drawn = PassportMap(shapes: Self.shapes, width: 700, height: 364)
-        for code in ["RE", "GF", "GP", "MQ", "YT", "SJ", "BQ", "CX", "CC"] { #expect(drawn.lands[code] != nil, "\(code)") }
+        for code in ["RE", "GF", "GP", "MQ", "YT", "SJ", "BQ", "CX", "CC", "TK"] { #expect(drawn.lands[code] != nil, "\(code)") }
         let island = try #require(drawn.lands["RE"]), place = drawn.projection.point(GeoCoordinate(latitude: -21.1, longitude: 55.5))
         #expect(island.isSmall() && hypot(island.middle.x - place.x, island.middle.y - place.y) < 2)
     }

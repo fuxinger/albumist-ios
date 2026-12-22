@@ -156,11 +156,13 @@ jobs:
               "$(( START + (JOB_MINUTES - 4) * 60 - $(date +%s) ))" "$@"
           }
           cd App
+          ONLY_ARGS=()
+          for test in $ONLY_TESTING; do ONLY_ARGS+=("-only-testing:$test"); done
           within xcodebuild test \
             -project Albumist.xcodeproj \
             -scheme Albumist \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:"$ONLY_TESTING" \
+            "${ONLY_ARGS[@]}" \
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
           status=$?
@@ -171,7 +173,7 @@ jobs:
               -project Albumist.xcodeproj \
               -scheme Albumist \
               -destination "id=${{ steps.sim.outputs.udid }}" \
-              -only-testing:"$ONLY_TESTING" \
+              "${ONLY_ARGS[@]}" \
               -testLanguage de -testRegion DE \
               COMPILER_INDEX_STORE_ENABLE=NO \
               CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
@@ -180,7 +182,7 @@ jobs:
           cd ..
           # The log is public: Apple's camera values stay in the encrypted marks of mode film only (decision 12, 4.12.2026).
           grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" \
-            | sed -E 's/ apple=[^ ]*//g' | head -400
+            | sed -E 's/ apple=[^ ]*//g' | head -20000
           if [ "$status" != 0 ]; then
             # A test host that crashed or hung reports no ✘ line of its own: what it said last.
             grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \

@@ -2203,6 +2203,26 @@ class MacQueueTests(unittest.TestCase):
         self.assertEqual(gh_expr("!a && format('q-{0}', n)", {"n": 3}), "q-3")
 
 
+class LightCheckoutTests(unittest.TestCase):
+    """The repository's history holds 6.7 GB of old test photos and pictures: a job that needs every commit takes them
+    without the large files (BEFUNDE Z364, 22.12.2026: the plan's checkout 78 → 5 seconds, same plan and verdict)."""
+
+    def test_every_checkout_with_the_whole_history_leaves_the_large_files_out(self):
+        heavy, light = [], 0
+        for path in WORKFLOWS:
+            text = "\n".join(strip_comment(line) for line in read(path).splitlines())
+            for step in re.split(r"\n(?= +- )", text):
+                if "uses: actions/checkout@" not in step or "fetch-depth: 0" not in step:
+                    continue
+                # A sparse checkout takes no file contents at all (actions/checkout: --filter=blob:none).
+                if re.search(r"\n +(filter: blob:limit=256k|sparse-checkout: )", step):
+                    light += 1
+                else:
+                    heavy.append(f"{os.path.basename(path)}: {step.strip().splitlines()[0]}")
+        self.assertEqual(heavy, [])
+        self.assertGreaterEqual(light, 8)
+
+
 class PinnedActionTests(unittest.TestCase):
     """Every action runs at a fixed commit, not a tag its owner can move (ChatGPT's pipeline
     review 27.11. found four floating tags in pages.yml)."""

@@ -56,7 +56,6 @@ let package = Package(
             dependencies: ["AlbumistCore"],
             swiftSettings: strictSettings
         ),
-        .executableTarget(name: "z368probe", dependencies: ["AlbumistCore", "AlbumistMap"]), // MESSUNG, removed before the PR
         .target(
             name: "AlbumistTestSupport",
             dependencies: ["AlbumistCore"],

@@ -24,17 +24,6 @@
       "since": "2026-12-12 Film (Regel 29.11., Bau-Strang informiert)"
     },
     {
-      "test": "AlbumistFlowUITests/test6_AnalysisKeepsGoingThroughBackgroundAndTabs",
-      "failure": "check again: no \"Neu prüfen\" in the sheet \"Analyse\"",
-      "jobs": [
-        150560017042,
-        154437053804
-      ],
-      "finding": "Z305 (Blatt „Analyse“ ohne „Neu prüfen“ nach dem Tipp auf „Analyse fertig“, zum zweiten Mal an dieser Stelle: 12.12. vor dem Fix von Z172, 17.12. obwohl die Zeile vor dem Tipp 24 s unverändert stand; beide Male lief die Analyse ganz durch (alle 247 Fotos), Mac-Last sehr hoch; #178 ändert weder das Blatt noch die Nachprüfung der App; der Bau-Strang forscht weiter)",
-      "evidence": "PR #118 Lauf 48951481847 Job 150560017042 (12.12.2026, Z172: die Nachprüfung der App begann genau beim Tipp) und PR #178 Lauf 50087889153 Job 154437053804 (17.12.2026: „Analyse fertig, 13 Vorschläge warten auf dich.“ stand 24 s, Tipp gegen 16:10:29 UTC, Fehler 16:10:44 UTC; Mac-Last load(1m) 277 eine halbe Minute vor dem Tipp)",
-      "since": "2026-12-17 Bau (Regel 29.11., zweites Mal an derselben Stelle)"
-    },
-    {
       "test": "WorldMapUITests/testWorldMapDesignDraftsShowTheTrips",
       "failure": "Not within 30 s: draft a trip page (largest)",
       "jobs": [
@@ -43,17 +32,6 @@
       ],
       "finding": "Z308 (Entwurf A „Plakat“, größte Schrift: der Tipp auf das Foto der großen Reise öffnet die Reise nicht; beide Male war das Titelbild ein Hochformat, im grünen Lauf ein Querformat; vermutlich liegt der Tipp-Punkt von XCTest wegen des über den Streifen hinausragenden Fotos auf dem Namen darunter; App-Schuld nicht belegt, Mac-Beweis und Korrektur beim Design-Strang; #178 ändert weder die Startseite noch das Titelbild)",
       "evidence": "PR #178 Lauf 50030528168 Job 154263213043 (cfa1700, 17.12.2026, Tipp 12:54:54 UTC) und Lauf 50106653127 Job 154515009727 (de23ed7, 17.12.2026, Tipp 18:26:49 UTC, Bild vor und 30 s nach dem Tipp gleich); grün mit derselben App in Lauf 50087889153 (44fd73b, Querformat, Reise nach 0,6 s offen)",
-      "since": "2026-12-17 Bau (Regel 29.11., zweites Mal an derselben Stelle)"
-    },
-    {
-      "test": "AlbumistFlowUITests/test1d_TripWorkshop",
-      "failure": "Not within 5 s: Keine Reise? closed without an answer",
-      "jobs": [
-        141112874677,
-        154614431187
-      ],
-      "finding": "Z314 (die Frage „Keine Reise?“ schließt nach dem Tipp neben das Popover nicht binnen 5 s; beide Male unter sehr hoher Mac-Last (load 360–625, Test 467 und 688 s), mit derselben App heute zweimal grün bei Last 55–98, geschlossen nach 0,2 s; Bild nach 5 s: Popover offen an seinem Platz, die Mitte des Bildschirms frei; App-Schuld nicht belegt; #178 ändert die Frage und ihr Schließen nicht)",
-      "evidence": "PR #39 Lauf 46187668736 Job 141112874677 (28.11.2026, Befund Z11, damals Tipp auf die Statusleiste, danach geändert) und PR #178 Lauf 50136168250 Job 154614431187 (de945fc, 17.12.2026, Tipp auf die Fläche um das Popover 19:56:5x UTC); grün mit derselben App (f286ddeb12bc) in den Läufen 50087889153 und 50106653127",
       "since": "2026-12-17 Bau (Regel 29.11., zweites Mal an derselben Stelle)"
     }
   ]

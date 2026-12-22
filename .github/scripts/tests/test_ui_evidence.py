@@ -375,6 +375,41 @@ class PrefetchTests(unittest.TestCase):
         for sha in self.merges:
             self.assertIsNotNone(verifier.app(sha))
 
+    def light_clone(self):
+        """A checkout as the plan's (ui.yml, `filter`): whole history without the larger files that are not checked out."""
+        for key in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
+            self.git(self.origin, "config", key, "true")
+        light = os.path.join(self.root, "light")
+        self.git(self.root, "clone", "--quiet", "--no-local", "--no-tags", "--filter=blob:limit=4",
+                 "file://" + self.origin, light)
+        return light
+
+    def test_a_light_checkout_asks_what_it_has_without_fetching_and_finds_the_same(self):
+        """BEFUNDE Z364, 22.12.2026: in a partial clone git fetches every object it is only asked about, one call each;
+        the first plan with such a checkout took minutes instead of 20 seconds."""
+        full = ui_evidence.Verifier(cwd=self.clone)
+        full.prefetch(self.merges)
+        light = self.light_clone()
+        trace = os.path.join(self.root, "trace")
+        verifier = ui_evidence.Verifier(cwd=light)
+        with mock.patch.dict(os.environ, {"GIT_TRACE": trace}):
+            self.assertEqual(verifier._missing(self.merges), self.merges)
+        with open(trace, encoding="utf-8") as f:
+            self.assertNotIn("fetch", f.read())
+        self.assertEqual(verifier.prefetch(self.merges), 3)
+        self.assertEqual([verifier.app(sha) for sha in self.merges], [full.app(sha) for sha in self.merges])
+        # One commit that no batch asked for: one fetch, as before.
+        self.assertEqual(ui_evidence.Verifier(cwd=light).app(self.merges[0]), full.app(self.merges[0]))
+
+    def test_a_file_the_light_checkout_cannot_get_is_an_error_not_a_missing_file(self):
+        light = self.light_clone()
+        self.git(light, "fetch", "--quiet", "--no-tags", "origin", self.merges[0])
+        tree = ui_evidence.ui_groups.GitTree(self.merges[0], cwd=light)
+        self.assertIsNone(tree.read("no-such-file"))
+        self.git(light, "remote", "set-url", "origin", "file:///nowhere")
+        with self.assertRaisesRegex(ValueError, "App.swift of .* unreadable"):
+            tree.read("App.swift")
+
     def test_a_commit_the_remote_no_longer_has_is_found_alone_and_never_fetched_again(self):
         gone = "d" * 40
         verifier = ui_evidence.Verifier(cwd=self.clone)

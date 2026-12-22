@@ -717,6 +717,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # Whole history, but no version of a file above 256 KB that is not checked out (the repository's old test photos
+          # and pictures are 6.7 GB): 5 instead of 78 seconds, same plan and verdict (measured 22.12.2026, TESTFLIGHT.md).
+          filter: blob:limit=256k
           persist-credentials: false
       - name: UI groups green for this app and test code
         id: gate

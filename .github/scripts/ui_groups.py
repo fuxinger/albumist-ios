@@ -447,7 +447,7 @@ class GitTree:
         out = subprocess.run(["git", "ls-tree", "-r", "-z", "--full-tree", commit], cwd=cwd, capture_output=True)
         if out.returncode != 0:
             raise ValueError(f"no commit {commit}: {out.stderr.decode(errors='replace').strip()}")
-        self._files = {}
+        self._files, self._submodules = {}, set()
         for entry in out.stdout.decode("utf-8", errors="surrogateescape").split("\0"):
             if not entry:
                 continue
@@ -457,13 +457,14 @@ class GitTree:
                 self._files[path] = blob
             elif kind == "commit":  # a submodule: its commit id stands for its content
                 self._files[path] = blob
+                self._submodules.add(path)
 
     def files(self) -> dict[str, str]:
         return self._files
 
     def read(self, path: str) -> str | None:
         blob = self._files.get(path)
-        if blob is None:
+        if blob is None or path in self._submodules:
             return None
         out = subprocess.run(["git", "cat-file", "blob", blob], cwd=self.cwd, capture_output=True)
         if out.returncode != 0:

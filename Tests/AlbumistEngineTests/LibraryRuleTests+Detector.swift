@@ -49,14 +49,17 @@ extension LibraryRuleTests {
     /// before the shift and four after it, or the other way round (`TripDetector.photoFreeDays`): two places far away and
     /// far apart stay one trip „solange höchstens drei Tage ohne Foto dazwischen liegen“ (E30-69 (2), Z290). The rule
     /// counts days, so moving midnight may move such a pair across its limit; a changed trip without one is still F2.
-    /// Without a home every place is far away, as for the detection. `move`: the photos somewhere else instead
-    /// (`turnedWorld`), where the sun gives other days.
+    /// Without a home every place is far away, as for the detection. A photo at an airport on no trip lies on the way and is
+    /// passed over, as the detection does: Geneva, the airport of home and Kyoto in the evening (first campaign of the new
+    /// kinds, 22.12.2026: backToBack 1201). `move`: the photos somewhere else instead (`turnedWorld`), where the sun gives
+    /// other days.
     static func dayBoundary(_ library: Library, shift: TimeInterval = 0, unsettled: Set<AssetID> = [],
                             move: (GeoCoordinate) -> GeoCoordinate = { $0 }) -> Set<AssetID> {
         let configuration = TripDetector.Configuration(), onTrips = Set(library.trips.flatMap(\.photos)).union(unsettled)
         let home = TripDetector(calendar: Fixture.calendar).detectedHome(in: library.assets)?.center
         let farAway = { (place: GeoCoordinate) in home.map { GeoMath.distance(place, $0) > configuration.farAwayMeters } ?? true }
-        let located = library.assets.filter { $0.creationDate != nil && $0.location != nil }
+        let onTheWay = { (asset: AssetSnapshot) in !onTrips.contains(asset.id) && asset.location.flatMap { Airports.airport(at: $0) } != nil }
+        let located = library.assets.filter { $0.creationDate != nil && $0.location != nil && !onTheWay($0) }
             .sorted { ($0.creationDate ?? .distantPast) < ($1.creationDate ?? .distantPast) }
         var boundary = Set<AssetID>()
         for (a, b) in zip(located, located.dropFirst()) {
@@ -79,7 +82,8 @@ extension LibraryRuleTests {
 
     /// `dayBoundary` lets only the limit of the day count pass, home in Munich: Florence and Rome (230 km) with three days
     /// without a photo between them, four an hour later; not two hours later (three on both clocks), not Rome and L'Aquila
-    /// (90 km), not Innsbruck (100 km from home) and Rome, not with a photo between them, not with one off the trip.
+    /// (90 km), not Innsbruck (100 km from home) and Rome, not with a photo between them, not with one off the trip; but with
+    /// one at the airport of home between them.
     @Test func onlyTheDayLimitMayMoveATrip() {
         func boundary(_ shots: [DayShot], hours: Double) -> Int {
             var builder = LibraryBuilder()
@@ -99,6 +103,9 @@ extension LibraryRuleTests {
         #expect(boundary([DayShot(at: florence.at, place: innsbruck), rome], hours: 1) == 0)
         #expect(boundary([florence, DayShot(at: "2025-05-03 12:00", place: Fixture.Places.florence), rome], hours: 1) == 0)
         #expect(boundary([florence, DayShot(at: rome.at, place: rome.place, onTrip: false)], hours: 1) == 0)
+        func between(_ place: GeoCoordinate) -> [DayShot] { [florence, DayShot(at: "2025-05-05 12:00", place: place, onTrip: false), rome] }
+        #expect(boundary(between(DecidedCasesTests.munichAirport), hours: 1) == 2)
+        #expect(boundary(between(Fixture.Places.munichHome), hours: 1) == 0)
     }
 
     // MARK: F13 another world, another library

@@ -148,6 +148,7 @@ struct FilmPlanner {
             plan.endButtons = plan.endCard + Film.endButtonsDelay
         }
         plan.duration = end + Film.endGlideSeconds
+        if combined, edition == .journey { Film.loadAhead(&plan.preloads) }
         plan.reveals = (plan.reveals + plan.visits.filter { $0.pass == nil }.map(\.fall)).sorted()
         return plan
     }

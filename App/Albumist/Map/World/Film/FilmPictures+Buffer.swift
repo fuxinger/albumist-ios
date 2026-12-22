@@ -13,6 +13,14 @@ struct FilmDecodedPrint: @unchecked Sendable {
 
 extension FilmPictures {
     static let fanPrintPixelCap: CGFloat = 1_280
+    /// How long the film's start waits for its first photos at most (`preloadInitialBuffer`).
+    #if DEBUG
+    /// The Mac proof waits longer: the simulator had only one of the opening's three photos ready in this time, so the
+    /// recording did not show the opening an iPhone shows (22.12.2026).
+    static var openingWait: Duration = .milliseconds(1_400)
+    #else
+    static let openingWait: Duration = .milliseconds(1_400)
+    #endif
 
     /// Filtered fan companion prints for `stop`, dynamically excluding `leadAssetID[stop]` so a fallback change of the
     /// lead photo (`choice[stop]`) can never show the same photo twice in one stop fan (`M4`).
@@ -147,7 +155,7 @@ extension FilmPictures {
     }
 
     /// Bounded startup warm-up (`M2`, `K6`): triggers tracked loads once without duplicate tasks and polls up to a real
-    /// `1.4 s` wall-clock cap so `prepare()` never hangs on slow storage or Vision queues.
+    /// `1.4 s` wall-clock cap (`openingWait`) so `prepare()` never hangs on slow storage or Vision queues.
     func preloadInitialBuffer() async {
         let count = max(ids.count, given?.count ?? 0)
         let initial = Array(0..<min(count, 2))
@@ -156,7 +164,7 @@ extension FilmPictures {
         startColdTrioLoadIfNeeded()
         startFinaleLoadIfNeeded()
 
-        let deadline = ContinuousClock.now + .milliseconds(1_400)
+        let deadline = ContinuousClock.now + Self.openingWait
         while ContinuousClock.now < deadline, !Task.isCancelled {
             let stop0Ready = initial.isEmpty || large[0] != nil || missing.contains(0)
             // The opening's three photos too, not only its first (22.12.2026): later they would no longer show.

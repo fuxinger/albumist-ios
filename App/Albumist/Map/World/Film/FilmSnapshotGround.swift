@@ -117,6 +117,10 @@ final class FilmSnapshotGround {
         let picture: FilmOverviewBridge.Picture
     }
 
+    /// The picture is for the film's end: it may take its time (2 s were too short in the recording of 22.12.2026, and
+    /// nothing asked again: the grey stayed).
+    static let timeLimit: Duration = .seconds(20)
+
     private(set) var overview: Overview?
     @ObservationIgnored private var cachedKey: String?
     @ObservationIgnored private var activeSnapshotter: MKMapSnapshotter?
@@ -135,7 +139,8 @@ final class FilmSnapshotGround {
         cachedKey = nil
     }
 
-    func scheduleAfterWarmUp(last: FilmCamera, lens: FilmLens, drawn: Bool) {
+    /// Asks for the picture unless it is there or on its way: once the film runs, and again at each landing.
+    func schedule(last: FilmCamera, lens: FilmLens, drawn: Bool) {
         guard let ground = FilmOverviewBridge.ground(of: last, lens: lens) else { return }
         let key = String(format: "%@:%.3f,%.3f,%.0f:%.0fx%.0f", drawn ? "d" : "s", ground.center.latitude, ground.center.longitude,
                          ground.width, lens.width, lens.height)
@@ -178,7 +183,7 @@ final class FilmSnapshotGround {
                 answer.give(snapshot.flatMap { Self.overview($0, center: ground.center) })
             }
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(2_000))
+                try? await Task.sleep(for: Self.timeLimit)
                 // A cancelled Swift task does not stop the snapshotter: the time limit cancels it (second check M6).
                 if answer.give(nil) { snapshotter.cancel() }
             }

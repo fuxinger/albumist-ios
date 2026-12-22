@@ -22,6 +22,10 @@ enum FilmBox {
         guard !started else { return }
         started = true
         do {
+            // The first film after a launch loses a stretch of the recording at its first flight near the ground (13 s of the
+            // opening and the first landing on 22.12.2026, run 50935063795): this short one takes it. It has no film clock,
+            // so the recording's cut leaves it out (`retime.py`).
+            try await FilmProofTests().testAAWarmUp()
             try await FilmProofTests().testGesamtfilmSatellit()
         } catch {
             FilmBoxChecks.failures.append("\(error)")

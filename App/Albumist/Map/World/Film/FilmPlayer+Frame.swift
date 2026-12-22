@@ -57,7 +57,12 @@ extension FilmPlayer {
         guard flight.edition == .journey, !flight.calm else { return }
         pictures.hasOpened = true
         measurement.openingPhotos = max(pictures.coldTrio.count, 1)
-        FilmSnapshotGround.shared.scheduleAfterWarmUp(last: flight.camera(at: flight.duration), lens: flight.lens, drawn: map.isLight)
+        askForOverview()
+    }
+
+    private func askForOverview() {
+        guard flight.edition == .journey, !flight.calm else { return }
+        FilmSnapshotGround.shared.schedule(last: flight.camera(at: flight.duration), lens: flight.lens, drawn: map.isLight)
     }
 
     /// The overview picture shows only while the map is seen, is not drawn and the picture lies on the same ground.
@@ -79,6 +84,9 @@ extension FilmPlayer {
     /// Whether the stop's photos show as the fan over the map: as decided when its photo began (`decideFan`).
     func usesOrbitFan(for stop: Int) -> Bool { fanShows[stop] ?? false }
 
+    /// The stop whose fan lies over the map now: the map stays with the film behind it (`FilmPlayback.frame`).
+    var openFan: Int? { photo.flatMap { usesOrbitFan(for: $0.stop) ? $0.stop : nil } }
+
     /// Decides once per landing, as its photo begins to show, whether the fan shows it: photos that arrive later never swap
     /// the photo on the screen for the fan, and a fan never ends in the full-screen photo (review of update v2, 22.12.2026).
     func decideFan(_ photo: FilmPhoto?) {
@@ -86,6 +94,10 @@ extension FilmPlayer {
         let fans = canFan(photo.stop)
         fanShows[photo.stop] = fans
         if fans { measurement.fans = (measurement.fans ?? 0) + 1 }
+        #if DEBUG
+        log?("FILM_BRIDGE picture=\(FilmSnapshotGround.shared.overview == nil ? 0 : 1) stop=\(photo.stop)")
+        #endif
+        askForOverview()
     }
 
     private func canFan(_ stop: Int) -> Bool {

@@ -157,7 +157,7 @@ struct FilmSwitchSourceTests {
     /// Each frame: today's film starts at once and shows none of the new film's parts; its report stays main's.
     @Test func todaysFramesAndReportAreMains() throws {
         let player = try Self.code(Self.film + "FilmPlayer.swift")
-        #expect(player.contains("let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart)"))
+        #expect(player.contains("let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan)"))
         let show = try #require(AppSource.body(of: "private func show(_ frame: FilmFrame, screenTime: Double?)", in: player))
         #expect(show.contains("if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }"))
         #expect(show.contains("if newFilm { measureMemory() }"))

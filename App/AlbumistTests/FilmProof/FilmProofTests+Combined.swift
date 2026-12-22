@@ -91,7 +91,12 @@ extension FilmProofTests {
         request.busiestStop = 3
         request.beginning = beginning
         FilmPlayer.proofSpeed = Self.slowly
-        defer { FilmPlayer.proofSpeed = 1 }
+        let wait = FilmPictures.openingWait
+        FilmPictures.openingWait = .seconds(12)
+        defer {
+            FilmPlayer.proofSpeed = 1
+            FilmPictures.openingWait = wait
+        }
         try await play(request, label: label, clock: true, typeSize: typeSize, until: until)
     }
 }

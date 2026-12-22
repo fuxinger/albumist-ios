@@ -362,8 +362,9 @@ jobs:
   film-box:
     # The fast lane for recordings of the trip film (A164; Fuchs 22.12.2026: „Kann man für den Reise Film eine Ultra schnelle
     # Strecke bauen?“, „Ich brauch die nur um wenigstens die Aufnahme zu sehen“, and always the whole film). Mode film took
-    # 14.7 min to build and record 4.9 min of video (run 50904982543): here only the film is built (film_box.py), the
-    # simulator starts while Xcode builds, and nothing is encoded on the Mac. No gate. The recording and the marks leave the
+    # 14.7 min to build and record 4.9 min of video (run 50904982543): here only the film is built (film_box.py), each
+    # module at once, and nothing is encoded on the Mac. The simulator starts after the build: beside it (run
+    # 50937209256) this small build took 10.7 min, longer than the whole app's without one. No gate. The recording and the marks leave the
     # Mac only encrypted, as in mode film. Each step's time is in the run's own list of steps.
     name: Film recording (film box)
     if: ${{ inputs.mode == 'filmbox' }}
@@ -380,12 +381,6 @@ jobs:
           persist-credentials: false
       - name: Select pinned Xcode
         run: python3 .github/scripts/toolchain.py xcode --runtime
-      - name: Start the simulator beside the build
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          nohup bash -c 'xcrun simctl boot "$0"; xcrun simctl bootstatus "$0" -b; echo "BOX_BOOTED $(date +%s)"' "$UDID" \
-            > "$RUNNER_TEMP/boot.log" 2>&1 &
       - name: Make the film box
         run: |
           python3 .github/scripts/toolchain.py xcodegen
@@ -394,19 +389,24 @@ jobs:
           cd "$BOX" && xcodegen generate --quiet
       - name: Build the film box
         run: |
-          status=0
+          # Each line with its second: where the time goes.
+          set +e
           xcodebuild build -project "$BOX/FilmBox.xcodeproj" -scheme FilmBox -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$BOX/DD" -showBuildTimingSummary ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO \
-            > build-log.txt 2>&1 || status=$?
+            SWIFT_COMPILATION_MODE=wholemodule 2>&1 | perl -ne 'BEGIN { $| = 1; $s = time } printf "%4d %s", time - $s, $_' > build-log.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          grep -E "^ *[0-9]+ (SwiftDriver|SwiftEmitModule|SwiftCompile|Ld) " build-log.txt | cut -c1-90 | sort -u -k1,2 | head -40 || true
           grep -E "error:|BUILD SUCCEEDED|BUILD FAILED" build-log.txt | sort -u | head -80
           sed -n '/Build Timing Summary/,$p' build-log.txt | head -30
           [ "$status" = 0 ] || tail -30 build-log.txt
           exit $status
-      - name: Install it on the started simulator
+      - name: Start the simulator and install it
         timeout-minutes: 8
         run: |
+          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$UDID" -b > /dev/null
-          grep BOX_BOOTED "$RUNNER_TEMP/boot.log" || true
           xcrun simctl install "$UDID" "$BOX/DD/Build/Products/Debug-iphonesimulator/FilmBox.app"
           # The home screen can still be loading (run 46879681186): a system app is started and ended first, as in mode film.
           for attempt in 1 2 3; do

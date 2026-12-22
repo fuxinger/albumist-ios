@@ -10,6 +10,8 @@ import Foundation
 /// - While the title card or a full-screen photo hides the map, the map shows the view the hidden map visits; else
 ///   always the film's own camera, with the point it looks at kept in the middle as the map draws it (`FilmFollow`),
 ///   the correction standing still under a time jump's veil (`FilmJump`).
+/// - While a stop's photos lie over the map without hiding it (the photo fan, `openAt`), the map stays with the film: no
+///   hidden visits, no wait at the reveal, and the camera passes on without a cut (`TripFlight.openCamera`).
 public struct FilmPlayback: Sendable {
     public let flight: TripFlight
     public private(set) var timeline: FilmTimeline
@@ -29,6 +31,8 @@ public struct FilmPlayback: Sendable {
     /// The view the hidden map stays on for the aim: its marker settling, or the map drawing the camera the aim just
     /// changed (`FilmPreloader.longestHold`).
     private var heldView: FilmCamera?
+    /// The last stop whose photos left the map in sight: its turn to the next flight can go on after them.
+    private var openStop: Int?
 
     /// `titleSince`: the screen's time the title card appeared (`FilmTimeline`).
     public init(_ flight: TripFlight, titleSince: Double? = nil) {
@@ -48,11 +52,18 @@ public struct FilmPlayback: Sendable {
 
     /// The frame shown at `now` (the screen's clock, seconds). `drawn`: the map has drawn everything of the camera it
     /// was given last. `ready`: the film may start (beginning A: the paper's line has its place on the map,
-    /// `FilmTimeline.longestReady`).
-    public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true) -> FilmFrame {
-        let time = timeline.advance(to: now, mapDrawn: drawn && !preloader.isBusy, ready: ready)
+    /// `FilmTimeline.longestReady`). `openAt`: the stop whose photos leave the map in sight now, if any.
+    public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true, openAt: Int? = nil) -> FilmFrame {
+        let time = timeline.advance(to: now, mapDrawn: openAt != nil || (drawn && !preloader.isBusy), ready: ready)
         var frame = flight.frame(at: time)
-        if timeline.isWarm,
+        if let openAt {
+            openStop = openAt
+            frame.mapDim = 0
+        }
+        if let openStop, let view = flight.openCamera(after: openStop, at: time) { frame.camera = view }
+        if openAt != nil {
+            isVisiting = false
+        } else if timeline.isWarm,
            let view = preloader.camera(at: time, now: now, drawn: drawn, left: timeline.waitLeft(at: now), hold: heldView) {
             frame.camera = view
             isVisiting = true

@@ -13,12 +13,18 @@ public struct FilmPreload: Hashable, Sendable {
     /// In the order the map visits them: the flight's start, its end, then along the flight, last the start again, the
     /// view at `reveal` (or, for the new film's final rise, monotonically from `end` through intermediate heights to `0`).
     public var views: [FilmCamera]
+    /// How many of `views`, right before the last one, are of the film's later flights (`TripFlight.loadAhead`).
+    public var ahead = 0
 
-    public init(start: Double, reveal: Double, views: [FilmCamera]) {
+    public init(start: Double, reveal: Double, views: [FilmCamera], ahead: Int = 0) {
         self.start = start
         self.reveal = reveal
         self.views = views
+        self.ahead = ahead
     }
+
+    /// Whether the view at `index` is one of a later flight.
+    func isAhead(_ index: Int) -> Bool { index < views.count - 1 && index >= views.count - 1 - ahead }
 }
 
 /// Takes the hidden map through each window's views (`TripFlight.preloads`) in the app: on to the next one as soon as
@@ -41,6 +47,9 @@ public struct FilmPreloader: Sendable {
     /// changed) does not count as the view's, up to this much (second check 2.12.2026, N3: with a map taking 1.2 s a
     /// picture, views it had drawn timed out, and fewer of the next flight's views were loaded).
     public static let longestHold = 2.0
+    /// After this many views of later flights left undrawn it leaves the others out: without a network, or with a very
+    /// slow one, the film does not stand still for pictures that do not come.
+    public static let mostUndrawnAhead = 2
 
     public let windows: [FilmPreload]
     /// Views the map had drawn when the hidden map moved on, views it left undrawn after `longestView`, and views it
@@ -58,6 +67,7 @@ public struct FilmPreloader: Sendable {
     private var lastNow: Double?
     /// How long the aim held the current view so far, of `longestHold`.
     private var heldFor = 0.0
+    private var undrawnAhead = 0
 
     public init(_ windows: [FilmPreload]) {
         self.windows = windows.filter { !$0.views.isEmpty }
@@ -81,6 +91,7 @@ public struct FilmPreloader: Sendable {
             step = 0
             since = now
             heldFor = 0
+            undrawnAhead = 0
         } else {
             if let last = lastNow, now - last > Self.standstill {
                 since += now - last
@@ -89,15 +100,15 @@ public struct FilmPreloader: Sendable {
                 heldFor += held
                 since += held
             }
-            move(now: now, drawn: mapDrawn, left: left, views: views)
+            move(now: now, drawn: mapDrawn, left: left, window: windows[current])
         }
         return views[order[step]]
     }
 
     /// On to the next view when the map has drawn this one or it had `longestView`, or to the last one at once when
     /// the film has `lastViewTime` left.
-    private mutating func move(now: Double, drawn mapDrawn: Bool, left: Double?, views: [FilmCamera]) {
-        let last = order.count - 1
+    private mutating func move(now: Double, drawn mapDrawn: Bool, left: Double?, window: FilmPreload) {
+        let views = window.views, last = order.count - 1
         guard step < last else { return }
         let shown = now - since
         let isMonotoneRise = views.count >= 3
@@ -114,12 +125,19 @@ public struct FilmPreloader: Sendable {
                 drawn += 1
             } else {
                 timedOut += 1
-                // Once more before the last view, if this was its first visit and it is not the last view itself.
-                if order.firstIndex(of: order[step]) == step, views[order[step]] != views[order[last]] {
-                    order.insert(order[step], at: last)
+                if window.isAhead(order[step]) {
+                    undrawnAhead += 1
+                } else if order.firstIndex(of: order[step]) == step, views[order[step]] != views[order[last]] {
+                    // Once more before the last view (and those of later flights), if this was its first visit and it is
+                    // not the last view itself.
+                    order.insert(order[step], at: order.firstIndex(where: window.isAhead) ?? last)
                 }
             }
             step += 1
+            if undrawnAhead >= Self.mostUndrawnAhead, window.isAhead(order[step]) {
+                skipped += order.count - 1 - step
+                step = order.count - 1
+            }
             since = now
             heldFor = 0
         }

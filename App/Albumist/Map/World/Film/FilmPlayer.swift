@@ -231,7 +231,7 @@ final class FilmPlayer {
         let focus = map.focusBelow()
         if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }
         // Beginning A starts once the paper's line has its place on the map (`mayStart`); today's film at once, as main.
-        let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart)
+        let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan)
         if playback.isWarm {
             if !isWarm {
                 isWarm = true

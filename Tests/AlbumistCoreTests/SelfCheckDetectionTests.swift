@@ -92,6 +92,19 @@ struct SelfCheckDetectionTests {
         #expect(try Self.detection.difference(after: change, from: fewer, homeMayChange: true).new == [rome])
     }
 
+    /// Fuchs' limit of three days without a photo between two far places counts days (E30-69 (2)): four such days make two
+    /// trips, an hour later the last evening in Rome is the next day and three are left. That is the rule, no fault of it.
+    @Test func aPairOnTheLimitOfDaysMayMove() throws {
+        var builder = LibraryBuilder()
+        builder.daily(from: "2025-01-01", to: "2025-12-30", at: Fixture.Places.munichHome, skipping: [("2025-05-01", "2025-05-14")])
+        builder.daily(from: "2025-05-03", to: "2025-05-05", at: Fixture.Places.rome, perDay: 5)
+        builder.photo(at: Fixture.date("2025-05-05 22:30"), Fixture.Places.rome)
+        for hour in 0..<30 { builder.photo(at: Fixture.date("2025-05-10 02:00").addingTimeInterval(Double(hour) * 3_600), Fixture.Places.sydney) }
+        let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
+        let moved = try detection.difference(after: .hoursLater(1), from: try detection.baseline())
+        #expect(moved.before == 2 && moved.after == 1 && moved.isEmpty, "\(moved)")
+    }
+
     /// Every night one hour, a further one, a world, an order and every photo twice; twelve nights have seen all of them.
     @Test func theNightsTakeTurns() {
         let nights = (0..<12).map { SelfCheckDetection.changes(ofNight: 20_000 + $0) }

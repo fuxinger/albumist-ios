@@ -1,0 +1,103 @@
+import Foundation
+import SwiftUI
+import Testing
+import AlbumistCore
+import AlbumistEngine
+import AlbumistTestSupport
+@testable import Albumist
+
+/// "Selbsttest" in the settings (A157, E30-112) in each of its states, in the suite "Screen images" (serialized: one window
+/// drawn at a time): the pictures of the PR (`PREVIEW_JPEG screen-selfcheck-…`), checked as every screen.
+extension ScreenImageTests {
+    enum SelfCheckState: String, CaseIterable {
+        case first, fine, hints, trip, future, fault, never
+
+        /// What only this state shows.
+        var expected: [String] {
+            switch self {
+            case .trip: ["selfCheck.openTrip", "selfCheck.confirm"]
+            case .future: ["selfCheck.confirm"]
+            case .hints: ["selfCheck.trip", "selfCheck.photos"]
+            case .fault: ["diagnostics.share"]
+            case .first, .fine, .never: ["selfCheck.topic.sameAgain"]
+            }
+        }
+    }
+
+    @Test(arguments: ScreenVariant.forThisRun)
+    func theSelfCheckInEachState(_ variant: ScreenVariant) async throws {
+        for state in SelfCheckState.allCases {
+            let (model, trip) = try Self.selfCheckModel(state)
+            let view = NavigationRoot {
+                switch state {
+                case .trip: SelfCheckTripView(ref: ProposalRef(trip))
+                case .future: SelfCheckPhotosView()
+                default: SelfCheckView()
+                }
+            }
+            let name = "selfcheck-\(state.rawValue)-\(variant.name)"
+            let small = try await ScreenRendering.render(view, variant, model: model, expecting: state.expected)
+            ScreenRendering.emit("screen-\(name)", small)
+            small.close()
+            let shown = try await ScreenRendering.render(view, variant, height: 2_600, model: model, expecting: state.expected)
+            defer { shown.close() }
+            let elements = shown.elements()
+            print("SCREEN_TREE \(name): \(elements.map { "'\($0.label)' #\($0.identifier) \($0.frame)" })")
+            for id in state.expected { #expect(elements.contains { $0.identifier == id }, "\(name): \(id) was not read back") }
+            let ticks = elements.filter { $0.identifier.hasPrefix("selfCheck.topic.") && ($0.label.contains("Geprüft") || $0.label.contains("Checked")) }.count
+            switch state {
+            case .first, .fault: #expect(ticks == 4, "\(name): \(ticks) ticks")
+            case .fine: #expect(ticks == 5, "\(name): \(ticks) ticks")
+            case .never: #expect(ticks == 0, "\(name): \(ticks) ticks")
+            case .hints, .trip, .future: break
+            }
+            let findings = ScreenChecks.findings(in: elements, screen: shown.bounds, english: variant.english, fonts: ScreenRendering.lineFonts(variant))
+            for finding in findings {
+                print("SCREEN_FAIL \(name) | \(finding)")
+                Issue.record("\(name): \(finding)")
+            }
+            if findings.isEmpty { print("SCREEN_OK \(name)") }
+        }
+    }
+
+    /// The screens' library with photos at home during two of its trips, and a record in this state; the trip is one of the two.
+    static func selfCheckModel(_ state: SelfCheckState) throws -> (AppModel, AlbumProposal) {
+        let model = ScreenFixture.model()
+        var facts = model.facts
+        let trips = model.proposals.prefix(2).map { proposal in
+            let taken = facts.filter { proposal.assetIDs.contains($0.id) }
+            let dates = taken.compactMap(\.asset.creationDate)
+            return Trip(id: proposal.id, start: dates.min() ?? .now, end: dates.max() ?? .now, geotaggedAssetIDs: taken.map(\.id), inferredAssetIDs: [],
+                        centroid: taken.first?.asset.location ?? Fixture.Places.rome, maxDistanceFromHomeMeters: 700_000, distinctStops: 1, kind: .shortTrip)
+        }
+        for trip in trips {
+            for (index, hours) in [9.0, 32, 33, 34, 35, 36].enumerated() {
+                let asset = AssetSnapshot(id: AssetID("home-\(trip.id.rawValue)-\(index)"), creationDate: trip.start.addingTimeInterval(hours * 3_600),
+                                          location: Fixture.Places.munichHome)
+                facts.append(AssetFacts(asset: asset, atHome: true))
+            }
+        }
+        model.setFactsForTesting(facts)
+        model.setTripsForTesting(trips)
+        model.snapshot?.datedAfterwards = Set(facts.suffix(3).map(\.id))
+        var record = SelfCheckRecord()
+        if state != .never {
+            var day = SelfCheckFindings()
+            for kind in SelfCheckKind.allCases where !kind.isAtNight { day.note(kind, count: 0) }
+            day.skip([.secondRunDiffers], .nothingToCompare)
+            if [.hints, .trip, .future].contains(state) {
+                day.note(.photosAtHomeDuringTrip, at: trips.map(\.id))
+                day.note(.datedAfterTheAnalysis, count: 3)
+            }
+            if state == .fault { day.note(.unsortedListDiffers, count: 2) }
+            record.add(day, pass: .init(build: "1.0 (1)", photos: facts.count, seconds: 0.4, date: .now.addingTimeInterval(-7_200)))
+        }
+        if [.fine, .fault, .hints, .trip, .future].contains(state) {
+            var night = SelfCheckFindings()
+            for kind in SelfCheckKind.night { night.note(kind, count: 0) }
+            record.add(night, pass: .init(build: "1.0 (1)", photos: facts.count, seconds: 4, date: .now.addingTimeInterval(-3_600)), atNight: true)
+        }
+        model.selfCheck.showForTesting(record)
+        return (model, try #require(model.proposals.first))
+    }
+}

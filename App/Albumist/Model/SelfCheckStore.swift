@@ -10,6 +10,10 @@ import AlbumistEngine
 final class SelfCheckStore {
     /// What it found so far (`SelfCheckRecord`); empty until `load`.
     private(set) var record = SelfCheckRecord()
+    /// The hints the user answered with „Stimmt“.
+    private(set) var confirmed = SelfCheckSummary.Confirmed()
+    /// Whether the stored results were read: before, the settings say nothing instead of „Noch nicht geprüft“.
+    private(set) var isLoaded = false
 
     /// What the user had set and decided as the run began (`AnalysisPipeline.selfCheckUserState`).
     @ObservationIgnored private var userState: UInt64?
@@ -18,9 +22,33 @@ final class SelfCheckStore {
     /// What that refresh showed, held only until the pass has begun.
     @ObservationIgnored private var overview: SelfCheckInput?
     @ObservationIgnored private var pass: Task<Void, Never>?
+    /// Where the answers are stored; known once the settings showed the row (`load`).
+    @ObservationIgnored private var pipeline: AnalysisPipeline?
 
     func load(_ pipeline: AnalysisPipeline?) async {
-        if let pipeline { record = await pipeline.selfCheckRecord() }
+        guard let pipeline else { return }
+        self.pipeline = pipeline
+        // An answer that cannot be read asks once more, it hides nothing.
+        confirmed = (try? await pipeline.selfCheckConfirmed()) ?? confirmed
+        record = await pipeline.selfCheckRecord()
+        isLoaded = true
+    }
+
+    #if DEBUG
+    /// AlbumistTests only: the results as `load` reads them.
+    func showForTesting(_ record: SelfCheckRecord, confirmed: SelfCheckSummary.Confirmed = .init()) {
+        self.record = record
+        self.confirmed = confirmed
+        isLoaded = true
+    }
+    #endif
+
+    /// Stores the user's answers; false, and nothing changes on screen, when there is nothing to store them in.
+    func store(_ answers: SelfCheckSummary.Confirmed) async throws -> Bool {
+        guard let pipeline else { return false }
+        try await pipeline.setSelfCheckConfirmed(answers)
+        confirmed = answers
+        return true
     }
 
     /// A run begins: a pass still looking at the result before it ends, and what it found so far is dropped.

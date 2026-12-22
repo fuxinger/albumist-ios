@@ -5156,7 +5156,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There’s nothing to do in this area right now."
+            "value" : "There's nothing to do in this area right now."
           }
         }
       }
@@ -5286,7 +5286,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There’s nothing in this area right now."
+            "value" : "There's nothing in this area right now."
           }
         }
       }
@@ -17897,6 +17897,576 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“Refine places online” is off now. You can turn it on in Settings."
+          }
+        }
+      }
+    },
+    "Fehler in Albumist" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error in Albumist"
+          }
+        }
+      }
+    },
+    "Albumist hat einen Fehler gemacht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist made a mistake"
+          }
+        }
+      }
+    },
+    "Nach der nächsten vollständigen Analyse prüft Albumist sich von allein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist checks itself after the next complete analysis."
+          }
+        }
+      }
+    },
+    "Schau dir diese Fotos kurz an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a quick look at these photos."
+          }
+        }
+      }
+    },
+    "Schau dir diese Reisen kurz an. Vielleicht hat jemand anderes fotografiert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a quick look at these trips. Someone else may have taken the photos."
+          }
+        }
+      }
+    },
+    "Deine Fotos sind unverändert. Du musst nichts tun." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your photos are unchanged. There’s nothing you need to do."
+          }
+        }
+      }
+    },
+    "Noch nicht geprüft" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not checked yet"
+          }
+        }
+      }
+    },
+    "Alles in Ordnung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All good"
+          }
+        }
+      }
+    },
+    "Bisher in Ordnung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Good so far"
+          }
+        }
+      }
+    },
+    "Keine gefundene Reise geht verloren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No trip it found gets lost"
+          }
+        }
+      }
+    },
+    "Kein Foto steckt in zwei Reisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No photo is in two trips"
+          }
+        }
+      }
+    },
+    "Zeitraum und Titelbild stimmen, kein Name ist doppelt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dates and covers fit, no name is used twice"
+          }
+        }
+      }
+    },
+    "Übersicht, Listen und Suche zählen gleich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview, lists, and search show the same numbers"
+          }
+        }
+      }
+    },
+    "Eine zweite Analyse ergibt dasselbe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A second analysis gives the same result"
+          }
+        }
+      }
+    },
+    "Kommt nachts beim Laden dran" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs at night while charging"
+          }
+        }
+      }
+    },
+    "Kommt nach der nächsten vollständigen Analyse dran" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs after the next complete analysis"
+          }
+        }
+      }
+    },
+    "Der Bereich Reisen ist ausgeschaltet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Trips area is turned off"
+          }
+        }
+      }
+    },
+    "Geht nur mit der ganzen Mediathek" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works only with the whole library"
+          }
+        }
+      }
+    },
+    "Eine Reise oder einige ihrer Fotos fehlen gerade." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A trip or some of its photos are missing right now."
+          }
+        }
+      }
+    },
+    "Einige Fotos stecken gerade in zwei Reisen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some photos are in two trips right now."
+          }
+        }
+      }
+    },
+    "Zeitraum, Titelbild oder Name passt gerade nicht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dates, a cover, or a name don’t fit right now."
+          }
+        }
+      }
+    },
+    "Übersicht und Listen zählen gerade verschieden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview and lists show different numbers right now."
+          }
+        }
+      }
+    },
+    "Eine zweite Analyse ergab etwas anderes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A second analysis gave a different result."
+          }
+        }
+      }
+    },
+    "Zu wenig Zeit für den Weg von zu Hause." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough time to get there from home."
+          }
+        }
+      }
+    },
+    "Am selben Tag gibt es davor und danach Fotos von zu Hause." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are photos from home before and after it on the same day."
+          }
+        }
+      }
+    },
+    "An mehreren Tagen gibt es auch Fotos von zu Hause." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are also photos from home on several days."
+          }
+        }
+      }
+    },
+    "Fotos mit Datum in der Zukunft" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos dated in the future"
+          }
+        }
+      }
+    },
+    "Vielleicht hat jemand anderes fotografiert (geteilte Mediathek) oder eine Kamerauhr ging falsch." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Someone else may have taken the photos (shared library), or a camera clock was wrong."
+          }
+        }
+      }
+    },
+    "Auf der Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the trip"
+          }
+        }
+      }
+    },
+    "Zu Hause" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At home"
+          }
+        }
+      }
+    },
+    "Gehört die Reise nicht dir, öffne sie und wähle dort „Nicht jetzt“." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If this isn’t your trip, open it and choose “Not Now”."
+          }
+        }
+      }
+    },
+    "An dieser Reise ist nichts mehr auffällig." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing about this trip looks unusual anymore."
+          }
+        }
+      }
+    },
+    "Reise öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Trip"
+          }
+        }
+      }
+    },
+    "Das Datum kannst du in der Fotos-App ändern." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change the date in the Photos app."
+          }
+        }
+      }
+    },
+    "%@ bis %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "Selbsttest" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Self-check"
+          }
+        }
+      }
+    },
+    "Alles andere ist in Ordnung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything else is fine"
+          }
+        }
+      }
+    },
+    "Das prüft Albumist" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What Albumist checks"
+          }
+        }
+      }
+    },
+    "Läuft von allein, nachts beim Laden besonders gründlich. An deinen Fotos und Alben ändert er nichts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs by itself, most thoroughly at night while charging. It changes nothing in your photos and albums."
+          }
+        }
+      }
+    },
+    "Mit der Diagnose lässt sich der Fehler finden. Von allein wird nichts gesendet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The diagnostics help find the mistake. Nothing is sent by itself."
+          }
+        }
+      }
+    },
+    "Geprüft" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked"
+          }
+        }
+      }
+    },
+    "Fehler" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error"
+          }
+        }
+      }
+    },
+    "Albumist prüft nach jeder vollständigen Analyse sein eigenes Ergebnis." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist checks its own result after every complete analysis."
+          }
+        }
+      }
+    },
+    "Kein Hinweis mehr zu „%@“" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is no longer flagged"
+          }
+        }
+      }
+    },
+    "Kein Hinweis mehr zu diesen Fotos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These photos are no longer flagged"
+          }
+        }
+      }
+    },
+    "%lld %@ Hinweise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ to check"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ to check"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Hinweis"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Hinweise"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "An %lld %@ Tagen gibt es auch Fotos von zu Hause." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "There are also photos from home on %2$@ day."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "There are also photos from home on %2$@ days."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "An %2$@ Tag gibt es auch Fotos von zu Hause."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "An %2$@ Tagen gibt es auch Fotos von zu Hause."
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

@@ -9,6 +9,7 @@ public struct SelfCheckSuspicions: Sendable {
     static let farMeters = TripDetector.Configuration().farAwayMeters
 
     private struct Shot {
+        let id: AssetID
         let date: Date
         let place: GeoCoordinate
         /// The day on the clock where it was taken (`LocalTime`).
@@ -28,7 +29,7 @@ public struct SelfCheckSuspicions: Sendable {
         for f in facts {
             let onTrip = onTrips.contains(f.id)
             guard onTrip || f.atHome, let date = f.asset.creationDate, let place = f.asset.usableLocation else { continue }
-            let shot = Shot(date: date, place: place, day: LocalTime.day(LocalTime.wallClock(date, in: f.timeZone ?? zone)))
+            let shot = Shot(id: f.id, date: date, place: place, day: LocalTime.day(LocalTime.wallClock(date, in: f.timeZone ?? zone)))
             if onTrip { shots[f.id] = shot } else { home.append(shot) }
         }
         self.shots = shots
@@ -36,9 +37,15 @@ public struct SelfCheckSuspicions: Sendable {
     }
 
     /// The kinds V1, V2 and V3 this trip has; a day trip can have both V1 and V2.
-    public func kinds(of trip: Trip) -> [SelfCheckKind] {
+    public func kinds(of trip: Trip) -> [SelfCheckKind] { evidence(of: trip).kinds }
+
+    /// The photos at home that make this trip suspicious, in time order: of a day trip those of its day, of a longer one
+    /// those taken during it. Empty for a trip without a kind.
+    public func photosAtHome(during trip: Trip) -> [AssetID] { evidence(of: trip).home.map(\.id) }
+
+    private func evidence(of trip: Trip) -> (kinds: [SelfCheckKind], home: [Shot]) {
         let taken = trip.albumAssetIDs.compactMap { shots[$0] }.sorted { $0.date < $1.date }
-        guard let first = taken.first, let last = taken.last, !home.isEmpty else { return [] }
+        guard let first = taken.first, let last = taken.last, !home.isEmpty else { return ([], []) }
         let days = last.day - first.day + 1
         if days <= 1 {
             // Two days around are enough: no clock is more than a day from another.
@@ -49,11 +56,11 @@ public struct SelfCheckSuspicions: Sendable {
             if let before, after != nil, GeoMath.distance(trip.centroid, before.place) > Self.farMeters {
                 found.append(.farDayTripBetweenPhotosAtHome)
             }
-            return found
+            return (found, found.isEmpty ? [] : sameDay)
         }
         let between = homeShots(from: first.date, to: last.date).filter { $0.date > first.date && $0.date < last.date }
         let daysAtHome = Set(between.map(\.day)).count
-        return daysAtHome >= 2 && daysAtHome * 3 >= days ? [.photosAtHomeDuringTrip] : []
+        return daysAtHome >= 2 && daysAtHome * 3 >= days ? ([.photosAtHomeDuringTrip], between) : ([], [])
     }
 
     /// Whether the user can have got from the last photo of the trip before `shot` to it and on to the next one

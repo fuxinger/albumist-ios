@@ -2,7 +2,7 @@ import Foundation
 import AlbumistCore
 import AlbumistStore
 
-/// Reads and stores for the self-check (A157). It only reads what the analysis stored and writes two values of its own
+/// Reads and stores for the self-check (A157). It only reads what the analysis stored and writes three values of its own
 /// (`SelfCheckKey`); photos, albums, suggestions and decisions stay as they are.
 extension AnalysisPipeline {
     /// Results of the analysis like the trips: „Analyse neu aufbauen“ drops them, and the safety copy leaves them out. Under
@@ -11,11 +11,23 @@ extension AnalysisPipeline {
     enum SelfCheckKey {
         static let record = "analysis.selfCheck"
         static let lastRun = "analysis.selfCheckRun"
+        /// What the user answered with „Stimmt“: a decision, so it stays when the analysis is rebuilt, and the safety copy has it.
+        static let confirmed = "user.selfCheckConfirmed"
     }
 
     /// What the self-check found so far; empty before the first pass and when this build cannot read it.
     public nonisolated func selfCheckRecord() async -> SelfCheckRecord {
         (try? await store.value(SelfCheckRecord.self, forKey: SelfCheckKey.record)) ?? SelfCheckRecord()
+    }
+
+    /// The hints the user answered with „Stimmt“.
+    public nonisolated func selfCheckConfirmed() async throws -> SelfCheckSummary.Confirmed {
+        try await store.value(SelfCheckSummary.Confirmed.self, forKey: SelfCheckKey.confirmed) ?? .init()
+    }
+
+    /// Stores the answers; it changes no trip, no album and no photo, and the next check still counts the case.
+    public nonisolated func setSelfCheckConfirmed(_ confirmed: SelfCheckSummary.Confirmed) async throws {
+        try await store.setValue(confirmed, forKey: SelfCheckKey.confirmed)
     }
 
     /// A digest of all the user set and decided; not the clock of a home the analysis found itself (`SelfCheckRun.library`).
@@ -71,7 +83,7 @@ extension AnalysisPipeline {
         }
         let result = await withTaskCancellationHandler { await pass.value } onCancel: { pass.cancel() }
         guard let result, !Task.isCancelled else { return nil }
-        return await add(result.findings, .init(build: build, photos: input.facts.count, seconds: started.duration(to: .now).inSeconds),
+        return await add(result.findings, .init(build: build, photos: input.facts.count, seconds: started.duration(to: .now).inSeconds, date: Date()),
                          atNight: false, lastRun: .some(result.run))
     }
 
@@ -96,7 +108,7 @@ extension AnalysisPipeline {
         } catch {
             found.skip(SelfCheckKind.night, .failed)
         }
-        return await add(found, .init(build: build, photos: photos, seconds: started.duration(to: .now).inSeconds), atNight: true, lastRun: nil)
+        return await add(found, .init(build: build, photos: photos, seconds: started.duration(to: .now).inSeconds, date: Date()), atNight: true, lastRun: nil)
     }
 
     /// The library and all the trips were found with, and the trips stored; nil when trips are off.

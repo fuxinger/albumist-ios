@@ -133,7 +133,10 @@ struct SelfCheckViews {
         views.ignored = lists[.ignored].count
         let searched = LibraryStatus.searchStatuses(facts: facts, states: states, resolver: resolver, scope: scope, calendar: calendar)
         let open = Set(searched.filter { [.partiallyOrganized, .unorganized, .pending].contains($0.value) }.keys)
-        views.searchedOtherwise = open.symmetricDifference(unsorted).count
+        views.searchedOtherwise = Self.apart(searched: open, listed: unsorted)
         return views
     }
+
+    /// Photos only one of the two finds as not sorted.
+    static func apart(searched: Set<AssetID>, listed: Set<AssetID>) -> Int { searched.symmetricDifference(listed).count }
 }

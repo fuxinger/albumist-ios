@@ -228,6 +228,12 @@ struct SettingsView: View {
             #endif
 
             Section {
+                SelfCheckRow()
+            } footer: {
+                Text("Albumist prüft nach jeder vollständigen Analyse sein eigenes Ergebnis.")
+            }
+
+            Section {
                 // Where the app speaks of itself: its own sign (the Glass Stack, as on the
                 // welcome page and in the purchase sheet; DS-11), never on content.
                 HStack(spacing: Theme.Spacing.m) { // Design W3 H13: app icon

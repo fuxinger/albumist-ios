@@ -644,6 +644,8 @@ final class AppModel {
     private(set) var tripChangeLedger = TripChangeLedger()
     /// The self-check after every complete analysis and at night (A157).
     let selfCheck = SelfCheckStore()
+    /// The stored results, for the settings.
+    func loadSelfCheck() async { await selfCheck.load(pipeline) }
     /// `TripChangeLedger.State` for the workshop.
     var tripChangeState: TripChangeLedger.State { tripChangeLedger.state }
     /// The user's answers to "Bist du hier öfter?", for the settings.
@@ -807,6 +809,9 @@ final class AppModel {
         self.facts = facts
         factsIndex = FactsByID(facts)
     }
+
+    /// AlbumistTests only: the stored trips the suggestions were made from (`tripsOfCount`).
+    func setTripsForTesting(_ trips: [Trip]) { tripsOfCount = trips }
     #endif
 
     private func load() async {

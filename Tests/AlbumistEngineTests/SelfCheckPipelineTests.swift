@@ -125,6 +125,28 @@ struct SelfCheckPipelineTests {
     }
 
     /// Everything the run left, as one digest.
+    /// „Stimmt“ is a decision of the user: it survives „Analyse neu aufbauen“ and is in the safety copy, and the next check
+    /// still counts the case for the report.
+    @Test func whatTheUserConfirmedStays() async throws {
+        let analysis = try Self.analysis()
+        try await Self.run(analysis)
+        #expect(try await analysis.pipeline.selfCheckConfirmed() == .init())
+        let before = try await Self.stored(analysis), record = await analysis.pipeline.selfCheckRecord()
+        var confirmed = SelfCheckSummary.Confirmed()
+        confirmed.trips = [AlbumistID("a trip")]
+        confirmed.photos = ["a photo"]
+        try await analysis.pipeline.setSelfCheckConfirmed(confirmed)
+        #expect(try await Self.stored(analysis) == before)
+        #expect(await analysis.pipeline.selfCheckRecord() == record)
+
+        let restored = try AlbumistStore(url: nil)
+        #expect(try await restored.restore(try await analysis.store.safetyBackup(), includingLibraryState: false))
+        #expect(try await restored.value(SelfCheckSummary.Confirmed.self, forKey: "user.selfCheckConfirmed") == confirmed)
+        try await analysis.store.resetAnalysis()
+        #expect(try await analysis.pipeline.selfCheckConfirmed() == confirmed)
+        #expect(await analysis.pipeline.selfCheckRecord().afterRun == nil)
+    }
+
     static func stored(_ analysis: Analysis) async throws -> UInt64 {
         SelfCheckDigest.of([
             try await analysis.pipeline.latestProposals() as Any, try await analysis.store.value([Trip].self, forKey: AnalysisPipeline.Key.trips) as Any,
@@ -173,8 +195,23 @@ struct SelfCheckPipelineTests {
         var left = limit
         let found = AnalysisPipeline.findings(of: detection, stored: trips, night: 3) { left -= 1; return left < 0 }
         #expect(found.counts == [.tripsChangeWithMidnight: 0], "\(found)")
-        #expect(Set(found.skipped.keys) == [.tripsChangeInAnotherWorld, .tripsChangeWithTheOrder, .tripsChangeWithEveryPhotoTwice])
+        #expect(Set(found.skipped.keys) == [.tripsChangeInAnotherWorld, .tripsChangeWithTheOrder, .tripsChangeWithEveryPhotoTwice, .tripsDependOnTheHome])
         #expect(found.skipped.values.allSatisfy { $0 == .stopped })
+    }
+
+    /// Weekends in a second home are a hint and no fault at night: every other weekend from Saturday evening on is no trip as
+    /// two days each and one as one day (`SelfCheckDetectionTests.aSecondHomeIsNoFault`).
+    @Test func aSecondHomeIsOnlyAHint() throws {
+        var builder = LibraryBuilder()
+        builder.daily(from: "2025-01-02", to: "2025-12-30", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 3)
+        for weekend in 0..<26 {
+            let saturday = Fixture.date("2025-01-04 19:00").addingTimeInterval(Double(weekend) * 14 * 86_400)
+            for hour in [0.0, 1, 2, 11, 12] { _ = builder.photo(at: saturday.addingTimeInterval(hour * 3_600), Fixture.Places.gardaLake) }
+        }
+        let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
+        let night = try #require((0..<12).first { SelfCheckDetection.changes(ofNight: $0).contains(.hoursLater(7)) })
+        let found = AnalysisPipeline.findings(of: detection, stored: try detection.baseline().trips, night: night) { false }
+        #expect(found.counts[.tripsChangeWithMidnight] == 0 && found.counts[.tripsDependOnTheHome] == 26, "\(found)")
     }
 
     // MARK: The digest of a library

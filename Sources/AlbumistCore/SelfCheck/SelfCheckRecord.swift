@@ -42,16 +42,19 @@ public struct SelfCheckRecord: Hashable, Sendable, Codable {
         public var sinceBuild: String? { builds.reversed().prefix { $0.most > 0 }.last?.build }
     }
 
-    /// One pass: its build, how many photos it saw and how long it took.
+    /// One pass: its build, how many photos it saw, how long it took and when it ended.
     public struct Pass: Hashable, Sendable, Codable {
         public var build: String
         public var photos: Int
         public var seconds: Double
+        /// For „Zuletzt geprüft“ in the settings only; the diagnostic report does not say it.
+        public var date: Date?
 
-        public init(build: String, photos: Int, seconds: Double) {
+        public init(build: String, photos: Int, seconds: Double, date: Date? = nil) {
             self.build = build
             self.photos = photos
             self.seconds = seconds
+            self.date = date
         }
     }
 
@@ -93,6 +96,14 @@ public struct SelfCheckRecord: Hashable, Sendable, Codable {
             entries[kind.rawValue] = entry
         }
         if night { atNight = pass } else { afterRun = pass }
+    }
+
+    /// Whether the last number of `kind` is from the build of its last pass: after an update a fault of the build before
+    /// counts no more until this build looked itself.
+    public func isCurrent(_ kind: SelfCheckKind) -> Bool {
+        guard let build = self[kind].builds.last?.build, let afterRun else { return false }
+        guard kind.isAtNight, let atNight else { return build == afterRun.build }
+        return build == atNight.build && (build == afterRun.build || (atNight.date ?? .distantPast) > (afterRun.date ?? .distantPast))
     }
 
     /// The kinds of `class` with a number above 0, in the order of the codes.

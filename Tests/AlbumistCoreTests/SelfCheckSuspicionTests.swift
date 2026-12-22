@@ -79,8 +79,8 @@ struct SelfCheckSuspicionTests {
             .each(10...14) { $0.taking($1, "09:00", to: "20:00", count: 5, at: far) },
     ]
 
-    /// The trips the detection finds and the kinds of each.
-    static func found(_ test: Case, answers: RecurringPlaceAnswers = .init()) -> [(trip: Trip, kinds: [SelfCheckKind])] {
+    /// The trips the detection finds, the kinds of each and the photos at home behind them.
+    static func found(_ test: Case, answers: RecurringPlaceAnswers = .init()) -> [(trip: Trip, kinds: [SelfCheckKind], atHome: [AssetID])] {
         var builder = LibraryBuilder()
         let first = Fixture.date("2025-04-15"), june = Fixture.date("2025-06-01"), day = 86_400.0
         let caseDays = test.days.map { june.addingTimeInterval(Double($0 - 1) * day) }
@@ -96,7 +96,7 @@ struct SelfCheckSuspicionTests {
         let analysis = TripDetector(calendar: Fixture.calendar).analyse(in: builder.assets, places: answers)
         let facts = builder.assets.map { AssetFacts(asset: $0, atHome: analysis.atHome.contains($0.id), timeZone: Fixture.utc) }
         let suspicions = SelfCheckSuspicions(facts: facts, trips: analysis.trips, zone: Fixture.utc)
-        return analysis.trips.map { ($0, suspicions.kinds(of: $0)) }
+        return analysis.trips.map { ($0, suspicions.kinds(of: $0), suspicions.photosAtHome(during: $0)) }
     }
 
     @Test(arguments: cases)
@@ -113,9 +113,24 @@ struct SelfCheckSuspicionTests {
         #expect(shared.map { Self.found($0, answers: answers).isEmpty } == true)
     }
 
-    /// The number of days, not of photos: ten photos at home on one evening of four days are one day; on two evenings of six
-    /// days a third, of seven days less.
-    @Test(arguments: [(4, [12, 12, 12], false), (6, [12, 13], true), (7, [12, 13], false)])
+    /// What the target values leave out, each edge alone: a day trip far away with photos at home only the days around it, one
+    /// that cannot be left in time, one that cannot be reached in time, and one just within the limit of „fern“.
+    static let edges: [Case] = [
+        Case(name: "at home the days around", days: 10...10, wanted: []).taking(10, "10:00", to: "17:00", count: 8, at: far),
+        Case(name: "back too soon", days: 10...10, wanted: [.jumpOnOneDay])
+            .taking(10, "09:00", to: "12:00", count: 8, at: far).atHome(10, "12:05"),
+        Case(name: "there too soon", days: 10...10, wanted: [.jumpOnOneDay])
+            .atHome(10, "08:55").taking(10, "09:00", to: "12:00", count: 8, at: far),
+        Case(name: "not far", days: 10...10, wanted: [])
+            .atHome(10, "06:00", "21:00").taking(10, "10:00", to: "17:00", count: 10, at: GeoCoordinate(latitude: 22.5, longitude: 10)),
+    ]
+
+    @Test(arguments: edges)
+    func eachEdgeCountsAlone(_ test: Case) throws { try theTargetValuesHold(test) }
+
+    /// One evening is too little however short the trip. The number of days, not of photos: ten photos at home on one evening
+    /// of four days are one day; on two evenings of six days a third, of seven days less.
+    @Test(arguments: [(3, [11], false), (4, [12, 12, 12], false), (6, [12, 13], true), (7, [12, 13], false)])
     func aThirdOfTheDaysCounts(days: Int, evenings: [Int], suspicious: Bool) throws {
         let start = Case(name: "days", days: 10...(9 + days), wanted: [])
             .each(10...(9 + days)) { $0.taking($1, "09:00", to: "20:00", count: 5, at: Self.far) }

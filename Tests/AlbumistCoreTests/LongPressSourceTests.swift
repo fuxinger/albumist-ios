@@ -214,7 +214,7 @@ struct LongPressSourceTests {
         // With its note and "Rückgängig" (A159 point 13), as the open suggestion's answer.
         #expect(flows.contains("model.notATrip(current)"))
         // The question's words are the open suggestion's.
-        let message = "Aufenthalte an diesem Ort werden keine Reisen mehr, auch bei jeder neuen Analyse."
+        let message = "Für Besuche hier schlägt Albumist ab jetzt ein gemeinsames Album vor, keine Reisen mehr."
         #expect(flows.contains(message) && detail.contains(message))
     }
 

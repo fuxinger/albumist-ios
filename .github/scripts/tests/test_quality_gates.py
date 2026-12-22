@@ -94,9 +94,9 @@ class HangReportTests(unittest.TestCase):
         self.assertIn("::error title=UI g hangs::4 hang(s)", out)
 
     def test_known_places_do_not_count_as_new(self):
-        (new, total), out, _ = self.run_report(gate(hangs="fail", known_hangs=[{"stack": "PlanReviewView.order()", "why": "N-09"}]))
+        (new, total), out, _ = self.run_report(gate(hangs="fail", known_hangs=[{"stack": "PlanReviewView.order()", "up_to_ms": 60000, "why": "N-09"}]))
         self.assertEqual((new, total), (3, 4))
-        self.assertIn("(known: N-09)", out)
+        self.assertIn("(known up to 60000 ms: N-09)", out)
 
     def test_no_log_means_nothing_found(self):
         out = io.StringIO()
@@ -159,6 +159,10 @@ class GateTests(unittest.TestCase):
             for entry in data[key]["known"]:
                 self.assertTrue(entry.get("why"), entry)
                 self.assertTrue(entry.get("stack") or entry.get("api"), entry)
+                if key == "hangs":
+                    # Z169: no entry without its own upper limit, and none that would let Z158 (53 minutes) pass.
+                    self.assertIs(type(entry.get("up_to_ms")), int, entry)
+                    self.assertLessEqual(entry["up_to_ms"], 2 * data["hangs"]["fail_ms"], entry)
 
     def test_a_broken_gate_file_only_reports(self):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:

@@ -212,7 +212,7 @@ struct PhotoGrid: View {
                 .font(.title3)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .symbolRenderingMode(.palette)
-                .foregroundStyle(.white, isSelected ? Theme.accent : Color.black.opacity(0.25))
+                .foregroundStyle(.white, isSelected ? Theme.accent : Theme.OnPhoto.tick)
                 .padding(5)
                 .accessibilityHidden(true)
         }

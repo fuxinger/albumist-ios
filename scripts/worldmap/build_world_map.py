@@ -72,6 +72,25 @@ REGION_NAMES = {
     "England": ("England", "England"), "Northern Ireland": ("Nordirland", "Northern Ireland"), "Scotland": ("Schottland", "Scotland"), "Wales": ("Wales", "Wales"),
 }
 
+# Areas with a country code of their own (ISO 3166-1) that Natural Earth draws as a part of another country: in Albumist an
+# area with its own code is a country of its own (E30-92), and Apple's geocoder names it by that code, which the map then
+# took for a neighbour's answer (BEFUNDE Z349). Code, German and English name (as iOS names it), and where it lies: the
+# country in Natural Earth and a box (minLat, minLon, maxLat, maxLon) that holds all its land and none of anyone else's.
+TERRITORIES = [
+    ("GP", "Guadeloupe", "Guadeloupe", [("FRA", (15.7, -62.0, 16.7, -60.9))]),
+    ("MQ", "Martinique", "Martinique", [("FRA", (14.3, -61.4, 15.0, -60.7))]),
+    ("GF", "Französisch-Guayana", "French Guiana", [("FRA", (2.0, -54.7, 5.9, -51.5))]),
+    ("RE", "Réunion", "Réunion", [("FRA", (-21.5, 55.1, -20.8, 55.95))]),
+    ("YT", "Mayotte", "Mayotte", [("FRA", (-13.1, 44.9, -12.5, 45.4))]),
+    ("BQ", "Karibische Niederlande", "Caribbean Netherlands", [("NLD", (11.9, -68.6, 12.4, -68.1)), ("NLD", (17.4, -63.35, 17.7, -62.9))]),
+    ("SJ", "Spitzbergen und Jan Mayen", "Svalbard and Jan Mayen", [("NOR", (74.0, 10.0, 81.0, 35.0)), ("NOR", (70.7, -9.2, 71.3, -7.8))]),
+    ("CC", "Kokosinseln", "Cocos (Keeling) Islands", [("IOA", (-12.3, 96.7, -11.7, 97.0))]),
+    ("CX", "Weihnachtsinsel", "Christmas Island", [("IOA", (-10.7, 105.4, -10.3, 105.8))]),
+    ("TK", "Tokelau", "Tokelau", [("NZL", (-9.5, -172.7, -8.4, -171.1))]),
+]
+# The one region Natural Earth draws across two of these: Jan Mayen is a part of Nordland there.
+SPLIT_REGIONS = {("SJ", "Nordland"): ("NO-22", "Jan Mayen", "Jan Mayen")}
+
 
 def simplify(points, tol):
     if len(points) < 4:
@@ -120,6 +139,23 @@ def polygons(geometry):
     return []
 
 
+def territory(a3, polygon):
+    """The code of the territory of country `a3` that holds the whole polygon, or None."""
+    for code, _, _, boxes in TERRITORIES:
+        for parent, (south, west, north, east) in boxes:
+            if parent == a3 and all(west <= lon <= east and south <= lat <= north for lon, lat in polygon[0]):
+                return code
+    return None
+
+
+def by_territory(a3, geometry):
+    """{territory or None: geometry}: a country's or region's polygons, those of each territory apart."""
+    parts = {}
+    for polygon in polygons(geometry):
+        parts.setdefault(territory(a3, polygon), []).append(polygon)
+    return {code: {"type": "MultiPolygon", "coordinates": found} for code, found in parts.items()}
+
+
 def zigzag(n):
     return (n << 1) ^ (n >> 63)
 
@@ -150,7 +186,7 @@ class Writer:
     def add_region(self, level, parent, iso, name_de, name_en, geometry):
         return self.add_region_parts(level, parent, iso, name_de, name_en, [geometry])
 
-    def add_region_parts(self, level, parent, iso, name_de, name_en, geometries):
+    def add_region_parts(self, level, parent, iso, name_de, name_en, geometries, keep_small=False):
         first_ring = len(self.rings)
         lats, lons = [], []
         all_polygons = [poly for g in geometries for poly in polygons(g)]
@@ -160,7 +196,7 @@ class Writer:
                 if pts and pts[0] == pts[-1]:
                     pts = pts[:-1]
                 # Keep every exterior ring of a tiny island? Only if it is the region's only land.
-                if ring_area(pts) < MIN_RING_AREA and not (ring_index == 0 and len(all_polygons) == 1):
+                if ring_area(pts) < MIN_RING_AREA and not (ring_index == 0 and (keep_small or len(all_polygons) == 1)):
                     continue
                 simplified = simplify(pts + [pts[0]], TOLERANCE)[:-1]
                 # Tiny areas (Vatican, Monaco, small islands) keep their full outline.
@@ -214,37 +250,53 @@ def main(admin0_path, admin1_path, out_path):
     admin0 = json.load(open(admin0_path, encoding="utf-8"))
     admin1 = json.load(open(admin1_path, encoding="utf-8"))
     w = Writer()
-    country_by_a3 = {}
+    country_by_a3, territories = {}, {}
     for feature in sorted(admin0["features"], key=lambda f: f["properties"]["ADM0_A3"]):
         p = feature["properties"]
         iso = p.get("ISO_A2_EH") or p.get("ISO_A2")
         if not iso or iso == "-99":
             iso = ISO_FALLBACK.get(p.get("NAME") or "", "")
-        index = w.add_region(0, -1, iso, p.get("NAME_DE") or p.get("NAME"), p.get("NAME_EN") or p.get("NAME"), feature["geometry"])
+        parts = by_territory(p["ADM0_A3"], feature["geometry"])
+        for code, geometry in parts.items():
+            if code:
+                territories.setdefault(code, []).append(geometry)
+        if None not in parts:
+            continue  # nothing left of it (Australia's Indian Ocean Territories)
+        index = w.add_region(0, -1, iso, p.get("NAME_DE") or p.get("NAME"), p.get("NAME_EN") or p.get("NAME"), parts[None])
         if index is not None:
             country_by_a3[p["ADM0_A3"]] = index
+    territory_index = {}
+    for code, name_de, name_en, _ in TERRITORIES:
+        # Every island counts here, however small: Tokelau is three atolls.
+        index = w.add_region_parts(0, -1, code, name_de, name_en, territories.get(code, []), keep_small=True)
+        if index is None:
+            sys.exit(f"{code}: no land in the box, look at TERRITORIES")
+        territory_index[code] = index
     skipped = 0
     dissolved = {}
     for feature in sorted(admin1["features"], key=lambda f: (f["properties"].get("adm0_a3") or "", f["properties"].get("adm1_code") or "")):
         p = feature["properties"]
-        parent = country_by_a3.get(p.get("adm0_a3"))
-        if parent is None:
-            skipped += 1
-            continue
-        field = DISSOLVE_FIELD.get(p.get("adm0_a3"))
-        if field and p.get(field):
-            dissolved.setdefault((p["adm0_a3"], p[field]), (parent, []))[1].append(feature["geometry"])
-            continue
         name = p.get("name") or ""
         iso = (p.get("iso_3166_2") or "").replace("~", "")
-        if w.add_region(1, parent, iso, p.get("name_de") or name, p.get("name_en") or name, feature["geometry"]) is None:
-            skipped += 1
+        for code, geometry in sorted(by_territory(p.get("adm0_a3"), feature["geometry"]).items(), key=lambda part: part[0] or ""):
+            parent = territory_index[code] if code else country_by_a3.get(p.get("adm0_a3"))
+            if parent is None:
+                skipped += 1
+                continue
+            field = DISSOLVE_FIELD.get(p.get("adm0_a3"))
+            if field and p.get(field):
+                dissolved.setdefault((p["adm0_a3"], p[field]), (parent, []))[1].append(geometry)
+                continue
+            names = SPLIT_REGIONS.get((code, name)) or (iso, p.get("name_de") or name, p.get("name_en") or name)
+            if w.add_region_parts(1, parent, *names, [geometry], keep_small=code is not None) is None:
+                skipped += 1
     for (a3, region), (parent, geometries) in sorted(dissolved.items()):
         de, en = REGION_NAMES.get(region, (region, region))
         if w.add_region_parts(1, parent, "", de, en, geometries) is None:
             skipped += 1
     size = w.write(out_path)
-    print(f"{len(country_by_a3)} countries, {len(w.regions) - len(country_by_a3)} regions, {len(w.rings)} rings, "
+    countries = len(country_by_a3) + len(territory_index)
+    print(f"{countries} countries, {len(w.regions) - countries} regions, {len(w.rings)} rings, "
           f"{len(w.points)} points, {size / 1e6:.1f} MB (skipped {skipped})")
 
 

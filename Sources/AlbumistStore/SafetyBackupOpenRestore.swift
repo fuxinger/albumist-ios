@@ -116,8 +116,9 @@ extension AlbumistStore {
     /// (`PrivacySettings.keepingStricterChoices`): settings stored while the restore was open hold what
     /// the user chose meanwhile, and the copy never makes such a choice less private, so nothing goes to
     /// Apple that the user said no to last (second review of PRIV-14, S4). Settings of the copy this build
-    /// cannot read never replace readable ones of the database, they are kept aside unchanged; readable
-    /// ones of the copy replace unreadable ones (the start sets an unreadable value aside, `StartValues`).
+    /// cannot read never replace readable ones of the database, they are kept aside unchanged, only a more
+    /// private choice they still show comes in (`PrivacySettings.readable`); readable ones of the copy
+    /// replace unreadable ones (the start sets an unreadable value aside, `StartValues`).
     func keepingStricterPrivacy(_ backup: SafetyBackup) throws -> SafetyBackup {
         guard let index = backup.values.firstIndex(where: { $0.key == Self.userSettingsKey }),
               let stored = try db.query("SELECT payload FROM settings WHERE key = ?", [.text(Self.userSettingsKey)]).first?["payload"]?.data,
@@ -127,6 +128,11 @@ extension AlbumistStore {
             // Kept aside unchanged, as a start keeps a value it cannot read (`setAsideIfUnreadable`):
             // in the database and the next copy, read by no one (round 2, N6).
             merged.values[index].key = Self.setAsideKey(for: Self.userSettingsKey, now: Date())
+            if let choices = PrivacySettings.readable(in: backup.values[index].payload) {
+                var kept = current
+                kept.privacy = current.privacy.keepingStricterChoices(of: choices)
+                merged.values.append(SafetyBackup.Row(key: Self.userSettingsKey, payload: try encoder.encode(kept)))
+            }
             return merged
         }
         let privacy = settings.privacy.keepingStricterChoices(of: current.privacy)
@@ -134,6 +140,15 @@ extension AlbumistStore {
         settings.privacy = privacy
         merged.values[index].payload = try encoder.encode(settings)
         return merged
+    }
+
+    /// The settings of a start whose copy cannot be read (`OrganizationSettings.afterUnreadable`); the
+    /// ones the database holds stay. Not written: this start goes by them all the same (`AppModel`).
+    func startWithMostPrivateChoices() {
+        do {
+            guard try db.query("SELECT 1 AS x FROM settings WHERE key = ?", [.text(Self.userSettingsKey)]).isEmpty else { return }
+            try setValue(OrganizationSettings.afterUnreadable(nil), forKey: Self.userSettingsKey)
+        } catch {}
     }
 
     /// Settings read the way the app reads them (the fields added since from the defaults); nil when

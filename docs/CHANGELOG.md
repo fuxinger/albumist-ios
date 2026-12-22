@@ -2,6 +2,40 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 22.12. Reisen, Orte und Vorschläge nach Fuchs' Regeln (E30-91, E30-106) und den Befunden des Dauertests: Fotos am
+  Flughafen nahe zu Hause gehören auf Hin- und Rückweg ins Reise-Album (R4); ein Foto zu Hause trennt zwei Reisen in weit
+  entfernte Orte auch kurz vor der nächsten Abreise (R11, Z294, Z374); keine Frage „Bist du hier öfter?“ beim täglichen
+  Pendeln (R7); das Leben im Wohnmobil ohne Zuhause ist eine Reise (Z360); ein paar Stunden am Flughafen sind kein
+  bereistes Land und geben kein Stadtalbum (Z361); kein „Häufiger Ort“ für das bestätigte Zuhause (Z362) und für zwei
+  Zuhause weit auseinander (Z373); eine Reise in eine Stadt heißt nach ihr, nicht „Roadtrip“ (Z348); ein Besuch in der
+  Zweitwohnung ist ganz oder gar nicht auf einer Reise (Z379). Fotos auf offenem Meer bleiben nicht mehr für immer offen
+  (Z313), zehn Überseegebiete sind eigene Länder (Z349), und Fotos an der Küste oder Grenze heißen nach ihrem Land
+  („Frankreich“, vorher „Clipperton-Insel“).
+- 21.12. Immer mit Städten: Der erste Start fragt nicht mehr „Mit Städten“ oder „Nur Länder und Regionen“ (E30-98, Fuchs:
+  „mach immer mit Städten“; ersetzt E30-20). Auf der Seite zum Fotozugriff steht vor der ersten Analyse ein Satz, was
+  dafür an Apple geht: „Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der
+  Ortsnamen) an Apples Kartendienst.“, derselbe in Einstellungen, Datenschutzseite, Website und Store. Ausschalten geht
+  weiter in den Einstellungen („Orte online genauer bestimmen“), dort steht jetzt, was dann fehlt; wer es ausgeschaltet
+  hatte, behält das.
+- 21.12. Öffnet man ein Foto aus der Suche, steht darunter, womit es gefunden wurde (Ort, Monat, Motiv) und in welchem
+  Album es ist (Fuchs 17.12.: „Mehr Infos wenn ich ein Foto nach einer Suche aufrufe“).
+- 21.12. A159, Punkte 8, 9, 10, 13 und 19 (E30-90): Jedes Blatt liegt auf festem Grund statt auf Glas (graue Schrift war
+  schlecht lesbar); eine Gruppe auf der Karte sagt „5 Länder“ statt „2 Weltgegenden“; ein noch nicht freier Film behält
+  sein Abspiel-Zeichen mit einem kleinen Schloss daran, das Kaufblatt sagt „deine Reisen als Film“; „Andere Orte“ zeigt
+  jeden Ort auf einer kleinen Karte aus der mitgelieferten Offline-Karte; ohne Fotozugriff ist „Einstellungen öffnen“
+  so groß wie „Weiter“, darunter ein Bild der Zeile, um die es geht. „Bist du öfter in …?“: Die beiden Antworten stehen
+  untereinander und ganz da (Fuchs 17.12.: „Beim rechten Button ist der Text abgeschnitten“).
+- 22.12. Aus der Design-Prüfung der ganzen App (A162): Eine Reise hat auf der Startseite, in den Listen, auf ihrer Seite
+  und auf der Karte dasselbe Titelbild (vorher bis zu drei verschiedene). Das Titelfoto beginnt auf jeder Seite unter der
+  Leiste, so sind Uhr und Knöpfe auch über hellen Fotos lesbar (vorher 1,3 bis 2,7 zu 1). „2 ausgewählt“ in „Unsortiert“
+  steht ganz da statt „2 a…“. Das Kaufblatt ist so hoch wie sein Text, der letzte Satz wird nicht mehr abgeschnitten.
+  Die Bilder einer Reihe im Tab „Alben“ sind gleich hoch. Die Rückfragen „Keine Reise?“ und „Diese Änderungen rückgängig
+  machen?“ zeigen auf den Knopf, der sie stellt. Dazu gleiche Abstände, eine Knopfhöhe und bei „Bewegung reduzieren“ ein
+  kurzes Überblenden statt der Bewegung.
+- 22.12. Aus der Zweitprüfung zu E30-98: Lassen sich die Einstellungen nicht lesen (nach dem Wechsel auf eine ältere
+  Fassung oder bei einem Schaden), bleibt ein ausgeschaltetes „Orte online genauer bestimmen“ aus; ist es gar nicht mehr
+  lesbar, ist es aus, und die App sagt es (vorher stand es wieder auf „an“, und der nächste Lauf fragte Apple). Unter dem
+  Schalter steht, was wirklich geschieht: Es geht kein Ort mehr an Apple, gefundene Städte bleiben.
 - 21.12. Entwurf A „Plakat“ ist das Design der Startseite „Reisen“ und der Seite einer Reise (E30-100, Fuchs: „Es wird
   Entwurf A“); Entwurf B und der versteckte Schalter „Entwurf (Test)“ sind weg. Die Startseite ist dabei aufgeräumt
   (A159, Punkte 1, 2 und 18): eine große Reise mit genau einem Knopf („Film abspielen“, ohne Film „Reise ansehen“), dann

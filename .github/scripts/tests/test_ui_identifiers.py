@@ -43,7 +43,7 @@ TEXT_NOTE = "// text:"
 # counted (a wording test, the English texts, an alert of iOS that has no identifier of ours).
 CEILING = {
     "AccessibilityUITests.swift": 15,
-    "AlbumistFlowUITests.swift": 95,
+    "AlbumistFlowUITests.swift": 94,
     "AlbumistLockedUITests.swift": 23,
     "DeviceConditionUITests.swift": 65,
     "WorldMapUITests.swift": 11,

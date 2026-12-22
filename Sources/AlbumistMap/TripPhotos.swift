@@ -52,13 +52,14 @@ public struct TripPhotos: Hashable, Sendable {
         let sorted = ownFacts.sorted(by: takenFirst)
         var byPlace = Array(repeating: [AssetID](), count: geometry.places.count)
         let places = geometry.places.enumerated().filter { $0.element.coordinate.isPlausible }
-        for fact in sorted {
+        // A photo at home (at the airport there, `Trip.homeAirport`) is at none of the trip's places.
+        for fact in sorted where !fact.atHome {
             guard let location = fact.asset.location, location.isPlausible else { continue }
             let nearest = places.min { GeoMath.distance($0.element.coordinate, location) < GeoMath.distance($1.element.coordinate, location) }
             if let nearest { byPlace[nearest.offset].append(fact.asset.id) }
         }
         return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted),
-                          film: showingOrder(sorted, rankOrder: filmOrder), looks: withLooks ? looks(ofSorted: sorted) : [:])
+                          film: showingOrder(sorted.filter { !$0.atHome }, rankOrder: filmOrder), looks: withLooks ? looks(ofSorted: sorted) : [:])
     }
 
     /// Where each of `ownFacts` was taken, in one linear pass: only photos the map draws (`drawn`), none out of a plane

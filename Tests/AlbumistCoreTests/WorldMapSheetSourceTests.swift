@@ -56,7 +56,7 @@ struct WorldMapPlayFromListSourceTests {
         let buttons = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet+Play.swift"), keepStrings: true)
         let play = try #require(AppSource.body(of: "func rowPlayButton(_ trip: MapTrip, locked: Bool)", in: buttons))
         #expect(play.contains("onPlay(trip)"))
-        #expect(play.contains("Label(\"Abspielen\", systemImage: locked ? \"lock.fill\" : \"play.fill\")"))
+        #expect(play.contains("Label { Text(\"Abspielen\") } icon: { FilmPlayGlyph(locked: locked) }"))
         #expect(play.contains(".accessibilityIdentifier(\"worldmap.trip.play\")"))
         // Two buttons side by side, not one inside the other; under each other at the large sizes.
         #expect(row.contains("typeSize.isAccessibilitySize ? AnyLayout(VStackLayout"))

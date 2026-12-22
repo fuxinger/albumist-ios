@@ -249,7 +249,7 @@ struct AlbumScreen: View {
         }
         // "Rückgängig" after "Ignorieren" from a photo's long press, as in "Unsortiert".
         .safeAreaInset(edge: .bottom) { IgnoreUndoBar() }
-        .animation(.snappy, value: model.lastIgnored)
+        .animation(.calmSnappy, value: model.lastIgnored)
     }
 
     /// Albumist's record of the album while something of Albumist's is in it (an album of the

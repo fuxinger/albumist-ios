@@ -52,9 +52,11 @@ struct EmptyLibraryCard: View {
         ContentUnavailableView {
             Label(title, systemImage: symbol)
         } description: {
-            VStack(spacing: Theme.Spacing.s) {
+            // One short sentence, and what Albumist needs as a picture instead of a second paragraph (A159 point 8,
+            // Fuchs 17.12.2026, E30-90; E30-88 „Es muss viel mehr ohne Text funktionieren“).
+            VStack(spacing: Theme.Spacing.m) {
                 Text(explanation)
-                Text("Albumist braucht Fotos mit Datum und Ort, zum Beispiel von Reisen. Daraus schlägt es Alben für Reisen und Städte vor.")
+                PhotoNeedsPicture()
             }
         } actions: {
             VStack(spacing: Theme.Spacing.s) {
@@ -129,14 +131,53 @@ struct EmptyLibraryCard: View {
         case .nothingShared:
             "Du hast Albumist noch keine Fotos freigegeben. Gib oben Fotos frei."
         case .emptyTrialYear(let year):
-            "Albumist arbeitet nur mit Fotos aus \(String(year)). Nimm die ganze Mediathek dazu."
+            // "Ganze Mediathek dazunehmen" below says the way on.
+            "Albumist arbeitet nur mit Fotos aus \(String(year))."
         case .fewPhotos(let count):
             "Albumist sieht erst \(count) Fotos. Für ein Album braucht es mehr Fotos von einem Ort oder einer Reise."
         case .noPlaces:
             "Keines deiner Fotos hat einen Aufnahmeort. Damit die Kamera ihn speichert: Einstellungen › Datenschutz & Sicherheit › Ortungsdienste › Kamera."
         case .nothingFound:
-            "Albumist hat noch keinen Ort und keine Reise mit genug Fotos für ein eigenes Album gefunden. Neue Fotos prüft es von selbst."
+            "Noch kein Ort und keine Reise hat genug Fotos für ein Album."
         }
+    }
+}
+
+/// What Albumist needs, as a picture (A159 point 8): a photo, its date and its place, side by side, each with its one word;
+/// it stands for the sentence "Albumist braucht Fotos mit Datum und Ort", which VoiceOver reads. At the accessibility text
+/// sizes one under the other.
+private struct PhotoNeedsPicture: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Theme.Spacing.xs))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Spacing.s))
+        layout {
+            need("photo", Text("Foto"))
+            plus
+            need("calendar", Text("Datum"))
+            plus
+            need("mappin.and.ellipse", Text("Ort"))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Albumist braucht Fotos mit Datum und Ort."))
+        .accessibilityIdentifier("overview.libraryHint.needs")
+    }
+
+    private var plus: some View {
+        Image(systemName: "plus")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.noteText)
+            .padding(.top, typeSize.isAccessibilitySize ? 0 : 12)
+    }
+
+    private func need(_ symbol: String, _ word: Text) -> some View {
+        VStack(spacing: Theme.Spacing.xs) {
+            IconTile(systemName: symbol, tint: Theme.accent)
+            word.font(.footnote.weight(.semibold)).foregroundStyle(.primary)
+        }
+        .frame(minWidth: 52)
     }
 }
 

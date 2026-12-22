@@ -28,12 +28,19 @@ struct PhotoViewer: View {
         /// The photos to swipe through, fixed when the viewer opens (a photo ignored from its
         /// details must not reshuffle the pages under the user's finger).
         var ids: [AssetID] = []
+        /// Opened from the search: why its photos were found (`SearchResult.reasons`).
+        var reasons: [SearchToken] = []
+        /// Opened from the search: the thumbnail tapped, out of which the photo grows (a photo can be in the best hits and in the
+        /// grid). It comes with the photo: a cover reads a `@State` as it was before the tap (F18).
+        var source = ""
     }
 
     var ids: [AssetID]
     @State var current: AssetID
     /// Shows the "i" button with the photo's details, album and ignore actions.
     var showsInfo: Bool
+    /// Opened from the search: why its photos were found, shown under them with their album (`FoundPhotoNote`); nil elsewhere.
+    var found: [SearchToken]?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -83,10 +90,11 @@ struct PhotoViewer: View {
     @State var unavailablePictures: Set<AssetID> = []
     @Environment(\.scenePhase) var scenePhase
 
-    init(ids: [AssetID], current: AssetID, showsInfo: Bool = false) {
+    init(ids: [AssetID], current: AssetID, showsInfo: Bool = false, found: [SearchToken]? = nil) {
         self.ids = ids
         _current = State(initialValue: current)
         self.showsInfo = showsInfo
+        self.found = found
         _window = State(initialValue: PageWindow(around: ids.firstIndex(of: current) ?? 0, count: ids.count))
     }
 

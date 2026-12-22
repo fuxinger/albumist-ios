@@ -29,19 +29,21 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Große Reise: „Film abspielen“ zeigt den Film „Durch deine Augen“. Zuerst lädt sie dich einmal zum Film deiner Reise mit den meisten Lieblingsfotos ein. Nach dem ersten Film oder beim dritten Öffnen der App, seit du sie zum ersten Mal gesehen hast, ist die Einladung weg, dann steht dort deine neueste Reise. Stimmt das bei dir?
 - Erste Analyse: Das Mosaik und „Schon gefunden“ zeigen die Reisen, die schon gefunden sind. Springt etwas unter deinem Finger, während neue dazukommen?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
-- Karte: Das Blatt „Deine Reisen“ lässt sich bis auf den oberen Rand herunterziehen, die Welt ist dann fast ganz frei. Ein Tipp auf eine Stecknadel holt es wieder hoch.
-- Karte: Verdecken oben „Deine Welt“ oder eine Gruppe wie „2 Weltgegenden“ noch ein Schild? Steht der Monat einer Reise nur einmal da?
-- Karte: Unten links über dem Blatt stehen jetzt Apples Logo und „Rechtl. Informationen“. Öffnet ein Tipp darauf Apples Hinweise? Nennt das Blatt so viele Länder wie „Deine Welt“ auf der Startseite?
+- Karte: Das Blatt „Deine Welt“ lässt sich bis auf den oberen Rand herunterziehen, die Welt ist dann fast ganz frei. Ein Tipp auf eine Stecknadel holt es wieder hoch.
+- Karte: Verdecken oben „Deine Welt“ oder eine Gruppe wie „5 Länder“ noch ein Schild?
+- Karte: Unten links über dem Blatt stehen Apples Logo und „Rechtl. Informationen“. Öffnet ein Tipp darauf Apples Hinweise? Nennt das Blatt so viele Länder wie „Deine Welt“ auf der Startseite?
 - Einstellungen › „Städte als eigene Alben“: Verstehst du den Text darunter auf Anhieb?
+- Suche: Unter einem geöffneten Foto steht, womit es gefunden wurde. Hilft das?
 - Größte Schrift, dunkles Aussehen und VoiceOver auf der Startseite: Ist alles lesbar und jeder Knopf erreichbar?
-- Analyse pausieren und wieder „Fortsetzen“: Bewegt sich die Anzeige gleich wieder? Bei vielen Fotos steht kurz „Vorher noch: …“ darunter.
-- Fotos eines Vorschlags auswählen und mit einem Wisch seitwärts mehrere abhaken: Werden sie abgehakt, ohne dass die Seite zurückspringt? Vom linken Rand aus soll es weiter zurückgehen.
+- Analyse pausieren und wieder „Fortsetzen“: Bewegt sich die Anzeige gleich wieder?
+- In einem Vorschlag mit einem Wisch seitwärts mehrere Fotos abhaken: Bleibt die Seite dabei stehen? Vom linken Rand aus soll es weiter zurückgehen.
 - Ein Foto öffnen und langsam nach unten ziehen, gleich nach dem Öffnen der App: Schließt es jedes Mal?
-- Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Seltenere Besuche bleiben eigene Reisen. Stimmt das bei dir?
+- Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Seltenere bleiben eigene Reisen. Stimmt das bei dir?
+- Flugreise: Sind auch die Fotos vom Flughafen zu Hause im Album, hin und zurück?
 - Urlaube am selben Ort, viermal kurz hintereinander: Ist jeder eine Reise mit „Bist du hier öfter?“? Bleiben sie nach „Nein, das sind Reisen“ Reisen? Reisen ab 5 Fotos haben ein Album.
-- Ein Foto teilen, auch gleich nachdem Albumist viele Alben angelegt hat: Öffnet „Teilen“ das Teilen-Blatt wie gewohnt?
+- Ein Foto teilen, auch gleich nach dem Anlegen vieler Alben: Kommt das Teilen-Blatt wie gewohnt?
 - Rückgängig machen, nachdem du eigene Fotos in ein Album von Albumist gelegt hast: Das Album bleibt. Sagt der Beleg „Rückgängig gemacht, 1 Album bleibt“ und nennt er das Album und warum?
-- Alles andere sollte wie im letzten Build funktionieren.
+- Alles andere sollte wie zuvor funktionieren.
 
 Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.
 <!-- testflight:end -->
@@ -67,7 +69,7 @@ Danke fürs Testen! Dieser Build bringt das neue Aussehen von Albumist: große F
 - Zuhause: Deine Wohnung wird nicht mehr als „Häufiger Ort in …“ vorgeschlagen. Unter Einstellungen › Dein Zuhause gibt es „Album fürs Zuhause vorschlagen“, falls du es doch willst.
 - Karte „Deine Welt“: Sie steht jetzt auf der Startseite unter den Reisen, ein Tipp öffnet sie. Heißen deine Reisen dort wie ihre Alben? „Alle Länder als Liste“ führt zum Reise-Atlas.
 - „Reise abspielen“ ist jetzt der Film „Durch deine Augen“: Vorspann mit den Zahlen deiner Reise, Start über deinem Zuhause, Flug über die 3D-Karte, an jedem Ort dein Foto, am Ende ein Abspann. Läuft er flüssig? Ist die Karte fertig geladen? Liegt jeder Ort beim Ankommen in der Mitte, dreht die Kamera kurz davor leicht in Reiserichtung? Hat ein Foto beim Aufgehen schwarze Ränder? Danach bitte „Diagnose teilen“.
-- Karte: Schließt das X oben links mit einem Tipp, auch wenn du nicht genau das Kreuz triffst? Lässt sich das Blatt „Deine Reisen“ überall hoch- und herunterziehen, nicht nur am Griff?
+- Karte: Schließt das X oben links mit einem Tipp, auch wenn du nicht genau das Kreuz triffst? Lässt sich das Blatt „Deine Welt“ überall hoch- und herunterziehen, nicht nur am Griff?
 - Abspielen direkt aus der Liste: Neben jeder Reise, die sich abspielen lässt, steht „Abspielen“. Im Reise-Atlas öffnen „Reisen“, „längste Reise“ und „unterwegs seit“ die Karte. Führt jede Kachel dorthin, wo du sie erwartest?
 - Kürzere Hinweise (Datenschutz, „Sortiert“, „Dein Zuhause wurde geändert“), der Rest steht hinter „Mehr erfahren“. Verstehst du sie auf Anhieb?
 - „Anpassen“ bei einem Vorschlag: Deine Wahl hat ein Häkchen, „Fertig“ übernimmt sie, „Abbrechen“ lässt alles. Stimmt die Zahl unter deinem Album mit dem Knopf danach überein?

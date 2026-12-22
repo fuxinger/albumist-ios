@@ -102,14 +102,11 @@ struct TripPhotoFreeDaysTests {
         #expect(Self.trips(world.assets, touching: world.first + world.second) == [Set(world.first + world.second)])
     }
 
-    /// Up to 72 hours a photo at home counts only when the next photo comes more than `homeInterludeTolerance` after
-    /// it, as before E30-69 (Fable review of Z290, S1, „Abgrenzung“): C with a photo at home six hours before the
-    /// second place stays one trip. F4 b of the random tests asks for two (BEFUNDE Z294).
+    /// Within 72 hours too any photo at home the user can have taken parts two places far apart, however soon the next one
+    /// comes (Fuchs 17.12.2026, E30-91 R11, BEFUNDE Z294 and Z374): C with a photo at home six hours before the second place.
     @Test func aPhotoAtHomeSoonBeforeTheSecondPlaceWithinThreeDays() {
         let world = Self.library(last: "2025-01-01 23:04", next: "2025-01-04 00:00", atHome: ["2025-01-03 18:00"])
-        withKnownIssue("Z294: within 72 hours a photo at home 10 hours or less before the next place keeps one trip") {
-            #expect(Self.trips(world.assets, touching: world.first + world.second) == [Set(world.first), Set(world.second)])
-        }
+        #expect(Self.trips(world.assets, touching: world.first + world.second) == [Set(world.first), Set(world.second)])
     }
 
     /// The same place again after three days without a photo stays a trip of its own, as before: Monday to Thursday at

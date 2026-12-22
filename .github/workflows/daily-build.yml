@@ -54,6 +54,9 @@ jobs:
         with:
           # Every commit and the build-<number> tags: the app fingerprints of uploaded builds.
           fetch-depth: 0
+          # Whole history, but no version of a file above 1 MB that is not checked out (the repository's old test photos
+          # and pictures are 6.7 GB): 7 instead of 78 seconds, same plan and verdict (measured 22.12.2026, TESTFLIGHT.md).
+          filter: blob:limit=1m
           persist-credentials: false
       - name: Something new for TestFlight
         id: decide

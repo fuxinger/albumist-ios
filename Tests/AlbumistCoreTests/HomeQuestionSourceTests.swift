@@ -116,6 +116,22 @@ struct HomeQuestionSourceTests {
         #expect(squeezed.contains("model.skipPlaceQuestion(candidate)}label:{Text(\"Überspringen\").frame(minHeight:44,alignment:.leading)"))
     }
 
+    /// „Bist du öfter in …?“: its two answers under each other at every size, each as wide as the card, as on the trip
+    /// card (Fuchs 17.12.2026 on his iPhone: „Beim rechten Button ist der Text abgeschnitten“): side by side „Nein, das
+    /// sind Reisen“ did not fit on one line even at the standard size. That nothing on the card is cut, the screen check
+    /// draws (`ScreenImageTests.thePlaceQuestionKeepsItsAnswersWhole`).
+    @Test func theAnswersAboutAPlaceStandUnderEachOther() throws {
+        let card = Self.squeezed(try Self.code(Self.card, keepStrings: true))
+        let start = try #require(card.range(of: "privatestructHomeQuestionPlaceCard:View{"))
+        let end = try #require(card.range(of: "privatestructHomeQuestionWorking:View{"))
+        let place = String(card[start.upperBound..<end.lowerBound])
+        #expect(place.contains("privatefuncanswers(_name:String)->someView{VStack(alignment:.leading,spacing:Theme.Spacing.s){"
+                               + "VStack(spacing:Theme.Spacing.s){Button(\"Ja,dabinichöfter\")"))
+        #expect(place.contains(".accessibilityIdentifier(\"homeQuestion.oftenHere.no\")}.buttonStyle(CardActionButtonStyle())"
+                               + ".environment(\\.cardActionFillsWidth,true)"))
+        #expect(!place.contains("HStackLayout") && !place.contains("HStack("))
+    }
+
     /// A place is asked about by its town, never by the region alone ("Bist du öfter in Bayern?" would ask about a
     /// whole region): places without a town's name stay on their trips.
     @Test func placesOnlyByTheirTown() throws {

@@ -15,6 +15,10 @@ enum CoverLoader {
     /// shown again.
     static let retryDelays: [Duration] = [.seconds(1), .seconds(2), .seconds(2)]
 
+    /// Which photo the covers of this launch show where the first candidate is not sharp on the iPhone: the pins and small
+    /// rows, which have room for one photo, show the same.
+    static var choices = CoverChoices()
+
     struct Request: Equatable, Sendable {
         var ids: [AssetID]
         /// The drawn size in pixels.
@@ -59,6 +63,7 @@ enum CoverLoader {
                 if Task.isCancelled { break candidates }
                 if ThumbnailRequest.isSharp(image, for: request.pixels) {
                     let crop = Self.focus(imageSize: image.size, screenshot: screenshot, target: request.pixels)
+                    choices.note(id, of: request.ids, width: request.pixels.width)
                     return Loaded(ids: request.ids, shown: .photo(image, focus: crop), counted: index == 0 ? .sharp : .sharpLater)
                 }
                 if blurry == nil { blurry = image }

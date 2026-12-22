@@ -555,6 +555,21 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   braucht. Solange der letzte Commit `[skip ci]` trägt, hat der PR keine Prüfungen, und GitHub startet auch bei
   „Ready for review“ nichts: „Ready“ also erst auf einem Commit ohne `[skip ci]`. Das Merge-Tor bleibt der volle Lauf,
   und vor „Ready“ ist alles Prüfbare auf Linux oder im Mac-Kurzbeweis grün (`CLAUDE.md`, Punkt 9).
+- **Linux-Prüfungen ohne Mac: `[linux]`** (Bau-Strang nach E30-63, 22.12.2026, Befund Z364): Trägt die Nachricht des
+  letzten Commits eines Entwurfs `[linux]`, laufen Regeln, SwiftLint und Kerntests, aber weder der Mac-Job von CI noch
+  der Rauchtest. Danach „Ready“: Der volle Lauf prüft alles, was die beiden prüfen. Dasselbe gilt ohne die Marke, wenn der
+  PR „Ready“ ist, bevor der Entwurf seinen Mac bestellt: `mac_needed.py` fragt GitHub direkt davor (CI: Job „Mac still
+  needed for this draft“ nach den Linux-Prüfungen; `ui.yml`: Schritt „Smoke test still needed?“). Ist etwas unklar oder
+  nicht lesbar, läuft der Mac wie bisher. Kein Tor zählt das Übersprungene als getestet: Das Merge-Tor bleibt „UI verdict
+  (full)“, `main` und TestFlight fragen nie. Anlass: In den Läufen seit 15.12. waren 14 von 20 fertigen Mac-Jobs von CI auf
+  PRs doppelt (619 von 960 Mac-Minuten), in 6 davon war der PR schon „Ready“, bevor der Job seinen Mac bestellte.
+- **Auschecken ohne die alten Bilder** (Bau-Strang, 22.12.2026): Die Geschichte des Repositorys ist 6,7 GB groß, fast alles
+  alte Testfotos und Bilder. Jobs, die jeden Commit brauchen (Plan und Urteil von `ui.yml` und `ui-stress.yml`, das
+  UI-Tor von TestFlight, der Tagesbuild), holen sie mit `filter: blob:limit=1m`: alle Commits, von den Dateien über 1 MB
+  nur die des eigenen Stands. Gemessen: 7 statt 78 Sekunden (Lauf 50981675416), 104 MB statt 6,7 GB, Plan und Tor Zeichen
+  für Zeichen gleich (Lauf 50982299263). Die größte Datei, die ein Fingerabdruck liest, hat 188 KB; ab 500 KB wird
+  `test_ui_groups.py` rot. Braucht ein Schritt doch eine alte große Datei, holt git sie nach; bekommt er sie nicht, gilt
+  der Commit als nicht lesbar (nichts wird übernommen), nie als „Datei gibt es nicht“ (`ui_groups.GitTree.read`).
 - **Zeitgrenzen hart vor dem Merge** (Regel 26.11., Koordinator für Fuchs): Auf einem Pull
   Request melden Zeitgrenzen auf der Wanduhr nur (`TimingLimit`, `TIMING_OVER`, gezählt). Der
   volle Lauf prüft sie hart: Job „Core and app tests hard (macOS)“ (macOS-Core-Tests, seit
@@ -683,7 +698,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Testlauf hängt vor dem ersten Test (`test runner hung before the tests`) | einmal; hängt er wieder: rot | Zusammenfassung, Anmerkung | ja |
 | Kontrastprüfung hängt zweimal, die drei anderen Prüfarten werden fertig (Koordinator 27.11.) | genau einmal nur die Kontrastprüfung, nachdem die App im Hintergrund war und zurückkam (derselbe Bildschirm), `UI_FLAKY_RETRY` (`AccessibilityUITests.contrastHangRetry`); hängt sie wieder: echter Befund. Wird sie fertig und findet etwas: nie wiederholt | Log, Zusammenfassung | ja, in der Tageskennzahl ausgewiesen |
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
-| Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
+| Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal); seit 22.12.2026 (Bau-Strang nach E30-63, mit Zweitprüfung): die Zeile „Analyse fertig“ zog genau beim Tipp in die Analyse-Karte um, weil die Nachprüfung der App begann (Z305: nur wenn sie binnen 3 s nach dem Tipp weg ist, noch ein Tipp an ihrem neuen Platz), Tipp neben ein Popover ohne Wirkung nach 5 s (Z314: noch einer, nur solange Popover und freie Fläche unverändert dastehen) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
 | Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur Versuch 1, eine Welle, genau der Eintrag des Plans); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 2 Neustarts je Lauf, `ui-requeue.yml`; ein Ersatz zählt als einer davon | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
 | Nachtlauf wich einem PR-Lauf (E30-22, Fuchs 2.12.2026) | Neustart im Fenster des Termins, höchstens 2-mal, `CONDUCTOR_DISPATCH … restart: run N was cancelled (k of 2)`; ein Rot vor dem Abbruch bleibt rot (`CONDUCTOR_NIGHT_RED`) | Lauf des Taktgebers | ja, im Log des Taktgebers |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
@@ -1419,11 +1434,21 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
   die beendete App) aus der Datei des Starts als `UI_FACT UI_STALL_THREADS …` (Z107, 13.12.2026: der Weg über das System-Log verlor eine ganze
   Lesung; fehlt sie in beiden, nennt die Kopfzeile aus der Datei wenigstens den Zeitpunkt). Wartet der Hauptfaden auf einen anderen Faden oder eine
   Sperre, ist das ein Fehler der App: beheben, mit Test. Rechnet er nur langsam auf einem überlasteten Mac, kommt die
-  Stelle mit ihrem Befund in `known` (Feld `stack`: ein Teil der Stapelzeile, Feld `why`: Befund), oder `fail_ms` wird
+  Stelle mit ihrem Befund in `known` (Feld `stack`: ein Teil der Stapelzeile, Feld `why`: Befund, Feld `up_to_ms`:
+  Obergrenze in Millisekunden, höchstens das Doppelte von `fail_ms`), oder `fail_ms` wird
   mit Beleg in einem eigenen PR angehoben (Plan A110: dann 20 s statt 10 s). Z158 steht absichtlich nicht in `known`: kommt
   er wieder, ist die Gruppe rot und die Lesung aller Fäden zeigt die Ursache. Ein roter Lauf wird nicht wiederholt
-  (die Sperre auf den Fingerabdruck gilt wie für jeden roten Test). Ein Eintrag in `known` gilt für jede Länge, auch
-  für 53 Minuten (Befund Z169): Er kommt nur mit Beleg aus `UI_STALL_THREADS` hinein, dass die Stelle nur rechnet.
+  (die Sperre auf den Fingerabdruck gilt wie für jeden roten Test). Ein Eintrag in `known` gilt nur bis
+  zu seiner Obergrenze `up_to_ms` (Z169, seit 22.12.2026); darüber zählt dieselbe Stelle wieder („known up to … ms: …; 1x
+  longer“), und ohne ganze Zahl dort gilt der Eintrag gar nicht (mit Warnung). `stack` nennt die Stelle ab dem innersten
+  Rahmen ihrer Zeile, damit andere Arbeit an derselben Ansicht rot bleibt. Ein Eintrag kommt nur mit Beleg aus
+  `UI_STALL_THREADS` hinein, dass die Stelle nur rechnet, und jeder angenommene Hänger ab `fail_ms` ist eine Warnung am Lauf.
+- **Bekannte Stellen (Stand 22.12.2026, eine):** Z395, erster Aufbau der Startseite (`MainTabs.init` aus `RootView.body`), bis
+  15 s. Im vollen Lauf 51024167950 von #206 (Gerätegruppe, Job 157589944545) stand der Hauptfaden dort 11,8 s, in 1 von
+  35 Starts. Dieser Start war schon vor dem ersten Code der App langsam: 30,8 s bis dahin (die anderen 34: 4,6 bis 8,8 s),
+  dann 15,2 s Laden bei 1,85 s Rechenzeit (die anderen 0,6 bis 1,7 s bei 0,9 bis 2,3 s). Steht die Warnung an einem Lauf,
+  diese Zahlen des Starts vergleichen (`UI_FACT app process …`, `UI_FACT app load …`): War er nicht langsam, ist es ein
+  Befund der App. Die Last `load(1m)` taugt dafür nicht: Bei 567 und 648 starteten andere normal.
 - **Rot bleibt rot, auch bei Technik-Fehlern:** Scheitert zusätzlich jeder Durchgang der Gruppe am Simulator oder an
   XCTest, ist die Gruppe trotzdem rot und nicht „kein Ergebnis“: Der gemessene Hänger ist ein Messwert der App, wie die
   SwiftUI-Warnungen aus demselben Log. Vorher hätte ein grüner zweiter Versuch per „Re-run failed jobs“ ihn verloren

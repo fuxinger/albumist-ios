@@ -68,9 +68,9 @@ struct LibraryPropertyTests {
         }
 
         /// A run from its parts: a start of the app again keeps the photos, the clock and the throttle's time and
-        /// opens the database anew (`restarted`).
+        /// opens the database anew (`restarted`). `geocoder`: who names the places (`LibraryKindTests` knows more towns).
         init(reader: InMemoryLibraryReader, store: AlbumistStore, conditions: FakeConditions, time: ManualTime, clock: Clock,
-             calendar: Calendar) {
+             calendar: Calendar, geocoder: any ReverseGeocoding = FakeGeocoder()) {
             self.reader = reader
             self.store = store
             self.conditions = conditions
@@ -79,10 +79,20 @@ struct LibraryPropertyTests {
             pipeline = AnalysisPipeline(
                 store: store, reader: reader,
                 analyzer: FakeContentAnalyzer(labels: { _ in [] }, text: { _ in "" }),
-                geocoder: FakeGeocoder(), map: DecisionLifecycleTests.map, conditions: conditions,
+                geocoder: geocoder, map: DecisionLifecycleTests.map, conditions: conditions,
                 settings: Self.settings, calendar: calendar, time: time.source, batchSize: 200,
                 now: { clock.now.withLock { $0 } }
             )
+        }
+
+        /// An analysis made elsewhere, for the rules (`WorldExportTests`).
+        init(pipeline: AnalysisPipeline, reader: InMemoryLibraryReader, store: AlbumistStore, clock: Date) {
+            self.pipeline = pipeline
+            self.reader = reader
+            self.store = store
+            conditions = FakeConditions(pauseAfterChecks: nil)
+            time = ManualTime()
+            self.clock = Clock(clock)
         }
 
         /// The suggestions after the last run.

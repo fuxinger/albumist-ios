@@ -92,8 +92,8 @@ extension WorldExportTests {
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(Set(object.keys) == ["schema", "data_class", "app_commit", "case", "fixture_sha256", "base", "run", "home", "core_trips",
                                      "home_ids", "proposals", "lookups", "local_days", "all_ids", "questions", "evaluation_clock",
-                                     "bursts_sha256", "night"])
-        #expect(object["bursts_sha256"] is NSNull && object["night"] is NSNull)
+                                     "bursts_sha256", "night", "rules"])
+        #expect(object["bursts_sha256"] is NSNull && object["night"] is NSNull && object["rules"] is NSNull)
         #expect(object["evaluation_clock"] as? String == "2026-12-17T00:00:00Z")
         let base = try #require(object["base"] as? [String: Any])
         #expect(base["schema"] as? String == "a137-result/1" && base["producer"] as? String == "swift")

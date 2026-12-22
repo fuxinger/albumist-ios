@@ -18,7 +18,7 @@ extension PhotoViewer {
             .statusBarHidden(!chrome.isShown)
             .persistentSystemOverlays(chrome.isShown ? .automatic : .hidden)
             .overlay(alignment: .bottom) { notes }
-            .animation(.snappy, value: model.lastIgnored)
+            .animation(.calmSnappy, value: model.lastIgnored)
             .animation(.easeInOut(duration: 0.2), value: video.availability)
             .onChange(of: assistive, initial: true) { _, running in chrome.assistiveTechnology(running: running) }
             .task(id: current) { await lookAtCurrent() }
@@ -188,12 +188,16 @@ extension PhotoViewer {
         }
     }
 
-    /// Under the photo, on a solid ground: why it cannot be shared, which goes with the bars, a
-    /// video's controls or why it does not play, which go with the bars too (DS-16), and
+    /// Under the photo, on a solid ground: after a search why it was found and in which album it is,
+    /// why it cannot be shared, a video's controls or why it does not play (DS-16), which all go with the bars, and
     /// "Rückgängig" after ignoring the photo from its details (design review D4), which stays for
     /// its time even when a tap hides the bars (review D, L7).
     private var notes: some View {
         VStack(spacing: 0) {
+            if chrome.isShown, let found {
+                FoundPhotoNote(reasons: found, albums: model.albumTitles(of: current))
+                    .transition(.opacity)
+            }
             if chrome.isShown && shareState == .onlyInICloud && isImage {
                 ShareInICloudNote()
                     .transition(.opacity)

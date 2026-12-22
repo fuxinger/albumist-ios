@@ -253,14 +253,17 @@ struct ScreenTabs<Content: View>: View {
 /// a container's children, a view's subviews.
 @MainActor
 enum ScreenTree {
-    static func elements(in root: UIView) -> [ScreenChecks.Element] {
-        var found: [ScreenChecks.Element] = []
+    static func elements(in root: UIView) -> [ScreenChecks.Element] { objects(in: root).map(element) }
+
+    /// The accessibility elements themselves (a probe taps one).
+    static func objects(in root: UIView) -> [NSObject] {
+        var found: [NSObject] = []
         var seen = Set<ObjectIdentifier>()
         func visit(_ object: NSObject, depth: Int) {
             guard depth < 80, seen.insert(ObjectIdentifier(object)).inserted, !object.accessibilityElementsHidden else { return }
             if let view = object as? UIView, view.isHidden || view.alpha < 0.01 { return }
             if object.isAccessibilityElement {
-                found.append(element(object))
+                found.append(object)
                 return
             }
             for child in children(of: object) { visit(child, depth: depth + 1) }
@@ -299,7 +302,7 @@ enum ScreenTree {
         return ScreenChecks.Element(kind, object.accessibilityLabel ?? "", identifier: identifier(of: object), frame: object.accessibilityFrame)
     }
 
-    private static func identifier(of object: NSObject) -> String {
+    static func identifier(of object: NSObject) -> String {
         if let identified = object as? any UIAccessibilityIdentification {
             return identified.accessibilityIdentifier ?? ""
         }

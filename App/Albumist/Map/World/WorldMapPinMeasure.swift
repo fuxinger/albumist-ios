@@ -21,7 +21,7 @@ enum WorldMapPinLayout {
 }
 
 /// How large a pin of the map is on screen, for `MapPins.onScreen`, which groups the pins whose marks would cover each
-/// other (Fuchs' iPhone, 4.12.2026: "2 Weltgegenden" covered a region's pin; the old grouping kept only the pins' middles
+/// other (Fuchs' iPhone, 4.12.2026: a group's name covered a region's pin; the old grouping kept only the pins' middles
 /// 44 points apart, while their names are 120 to 180 points wide). Counted from the pin's own parts
 /// (`WorldMapPinLayout`), its text as large as the pin's, which stops growing at the largest normal text size.
 /// Widths are kept per text: the map groups its pins anew after every move.
@@ -31,10 +31,10 @@ final class WorldMapPinMeasure {
     private var captionFont = UIFont.systemFont(ofSize: 12, weight: .semibold)
     private var widths: [String: Double] = [:]
 
-    /// The size of `pin`'s mark standing for `members` pins, at the text size `typeSize`.
-    func size(_ pin: MapPin, members: Int, typeSize: DynamicTypeSize) -> (width: Double, height: Double) {
+    /// The size of `pin`'s mark standing for `members` pins with `total` as their counts added up, at the text size `typeSize`.
+    func size(_ pin: MapPin, members: Int, total: Int, typeSize: DynamicTypeSize) -> (width: Double, height: Double) {
         useFonts(for: typeSize)
-        let text = WorldMapPinText.shownName(of: pin, members: members)
+        let text = WorldMapPinText.shownName(of: pin, members: members, total: total)
         typealias Parts = WorldMapPinLayout
         switch pin.level {
         case .worldRegion, .country:

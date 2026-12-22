@@ -199,9 +199,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("actions/cache", job)
         self.assertNotIn("continue-on-error", job)
         # Nothing waited for it while it only reported (21.11.); since A71 (30.11.2026, no long red
-        # runs) CI's Mac job does, and only that job: a release has no SwiftLint job and keeps it.
-        self.assertEqual(re.findall(r"\n    needs: \[[^\]\n]*swiftlint[^\]\n]*\]", text),
-                         ["\n    needs: [changes, lint, swiftlint, core-linux]"])
+        # runs) CI's Mac job does, and the question right before it whether a draft still needs that Mac (BEFUNDE Z364);
+        # nothing else does: a release has no SwiftLint job and keeps its Mac job.
+        self.assertEqual(re.findall(r"\n  ([\w-]+):\n(?:(?!\n  [\w-]+:\n).)*?\n    needs: \[[^\]\n]*swiftlint[^\]\n]*\]", text, re.S),
+                         ["mac-needed", "ios"])
         self.assertIn("(needs.swiftlint.result == 'success' || inputs.release)", text)
         self.assertIn("persist-credentials: false", job)
         self.assertIn("| tee -a \"$GITHUB_STEP_SUMMARY\"", job)

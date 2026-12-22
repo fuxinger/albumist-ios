@@ -571,6 +571,25 @@ class FingerprintTests(unittest.TestCase):
         self.assertEqual(ui_groups.fingerprints(base)["groups"], ui_groups.fingerprints(after)["groups"])
         self.assertNotIn(".github/ui-groups.json", ui_groups.harness_files(ui_groups.GitTree("HEAD")))
 
+    def test_every_file_a_fingerprint_reads_is_far_below_the_light_checkouts_limit(self):
+        """The plan's checkout leaves out versions of files above 1 MB (ui.yml, `filter`). A file a fingerprint reads must
+        never come near it: every commit of earlier results would then fetch it over the network."""
+        tree, sizes = ui_groups.GitTree("HEAD"), {}
+        real = tree.read
+
+        def read(path):
+            text = real(path)
+            sizes[path] = len((text or "").encode())
+            return text
+
+        tree.read = read
+        ui_groups.app_fingerprint(tree)
+        ui_groups.core_fingerprint(tree)
+        ui_groups.Groups(tree).fingerprints()
+        largest = max(sizes, key=sizes.get)
+        self.assertGreater(len(sizes), 100)
+        self.assertLess(sizes[largest], 500_000, largest)
+
     def test_unsure_counts_every_script_and_workflow(self):
         # Fails toward "harness changed": without a UI workflow, or one that reaches no runner,
         # every script and workflow is harness again.

@@ -184,8 +184,20 @@ struct PassportStampTests {
         #expect(Self.contrast(ink.dark, Self.darkPage) >= 4.5)
     }
 
-    static let lightPage: UInt32 = 0xF4EFE3
-    static let darkPage: UInt32 = 0x2A2622
+    /// The small print is thinner: as drawn it keeps about nine tenths of its contrast (5.2 : 1 became 4.6 : 1, Mac run 51105347887), so it
+    /// needs more. With "Increase Contrast" the page is plain, and it keeps 7 : 1.
+    @Test func theSmallPrintIsReadableAsItIsDrawn() {
+        #expect(Self.contrast(PassportPrint.light, Self.lightPage) >= 5.5)
+        #expect(Self.contrast(PassportPrint.dark, Self.darkPage) >= 5.5)
+        #expect(Self.contrast(PassportPrint.strongLight, 0xF6F2E9) >= 7)
+        #expect(Self.contrast(PassportPrint.strongDark, 0x2A2722) >= 7)
+        #expect(Self.contrast(0x675E51, Self.lightPage) < 5.5, "the colour the audit failed")
+    }
+
+    /// The pages as drawn, with their waves and grain: the darkest of the light ones (the stamps) and the lightest dark one, measured in
+    /// the pictures of `ScreenImageTests` (Mac run 51105347887). Plain paper is 0xF7F2E8 and 0x2B2621.
+    static let lightPage: UInt32 = 0xE9E4DA
+    static let darkPage: UInt32 = 0x322F2A
 
     static func contrast(_ a: UInt32, _ b: UInt32) -> Double {
         let (high, low) = (max(luminance(a), luminance(b)), min(luminance(a), luminance(b)))

@@ -17,6 +17,10 @@ public struct AnalysisSnapshot: Sendable {
     /// Suggestions the user named in the app (`user.titles`) or chose to create (an accepted
     /// decision): kept like a suggestion that has its album.
     public var chosen: Set<AlbumistID> = []
+    /// The trips that visited nothing abroad but airports, each with the photos there (`TravelCount.airportStays`,
+    /// AlbumistMap: the count of countries judges them, so suggestions and count agree). They make no album of the town
+    /// there (Fuchs 22.12.2026, E30-106 rule 5, BEFUNDE Z361, Z389), and however often they come each stays a trip of its own.
+    public var airportStays: [AlbumistID: AirportHours] = [:]
 
     public init(facts: [AssetFacts], trips: [Trip] = [], frequentPlaces: [FrequentPlace] = [], groups: [ObservationGroup] = [],
                 recurringPlaces: [RecurringPlace] = [], home: HomeSettings = HomeSettings()) {
@@ -63,8 +67,7 @@ public struct ProposalEngine: Sendable {
         var standIns: [StandIn] = []
         var withheld: [AlbumProposal] = []
         let areas = settings.enabledAreas
-        let atAirports = Set(Self.airportStays(analysis.trips, facts: usable).flatMap(\.geotaggedAssetIDs))
-        if stop() { return none }
+        let atAirports = analysis.airportStays.values.reduce(into: Set<AssetID>()) { $0.formUnion($1.photos) }
         if areas.contains(.places) {
             let places = placeSuggestions(atAirports.isEmpty ? usable : usable.filter { !atAirports.contains($0.id) }, profile: profile)
             result += places.shown
@@ -72,7 +75,8 @@ public struct ProposalEngine: Sendable {
         }
         if stop() { return none }
         if areas.contains(.trips) {
-            result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home, overrides: overrides, routineVisits: &standIns)
+            result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home, overrides: overrides,
+                                    airportStays: analysis.airportStays, routineVisits: &standIns)
         }
         if stop() { return none }
         let users = analysis.applied.union(analysis.chosen)
@@ -293,14 +297,20 @@ public struct ProposalEngine: Sendable {
     /// - Parameters:
     ///   - home: whether a region or country is home at the trip's date (no trip is named after it).
     ///   - overrides: the photos the user excluded or ignored, which do not count for a trip's own album.
+    ///   - airportStays: the trips with photos that make no album of a place (`AnalysisSnapshot.airportStays`). One they are
+    ///     most of is no visit anywhere; any other is one as if it did not have them: a weekend with the parents stays that
+    ///     with an hour at the airport one changed planes at.
     ///   - routineVisits: gets, per routine visit, the album of the place visited that stands
     ///     for it (a routine visit is not a trip of its own).
     func tripProposals(_ trips: [Trip], facts: [AssetFacts], profile: LibraryProfile, home: HomeContext,
-                       overrides: OverrideSet = OverrideSet(), routineVisits: inout [StandIn]) -> [AlbumProposal] {
+                       overrides: OverrideSet = OverrideSet(), airportStays: [AlbumistID: AirportHours] = [:],
+                       routineVisits: inout [StandIn]) -> [AlbumProposal] {
         let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let collections = settings.trips.placeCollectionForRepeatedTrips
-        let airportStays = Set(Self.airportStays(trips, facts: facts).map(\.id))
-        let regular = collections ? regularDestinations(trips.filter { !airportStays.contains($0.id) }, facts: byID) : RegularDestinations()
+        let visits = trips.filter { airportStays[$0.id]?.isMostOfTheTrip != true }
+        var awayFromAirports = byID
+        for id in airportStays.values.flatMap(\.photos) { awayFromAirports[id] = nil }
+        let regular = collections ? regularDestinations(visits, facts: awayFromAirports) : RegularDestinations()
         // One album per place the user goes to again and again (Scenario B): every routine
         // visit there, and the longer trips there too.
         let routine = routineAlbums(regular, profile: profile, home: home, facts: byID, overrides: overrides)
@@ -386,7 +396,7 @@ public struct ProposalEngine: Sendable {
         // limit while a trip gets an album of its own from `minShots` on (E30-58, R2: „andere
         // Schwellen unverändert“; two weekends of 8 photos are no town album of 16, E30-23).
         var tripsPerPlace: [PlaceKey: [Draft]] = [:]
-        for d in drafts where d.trip.kind != .dayTrip && d.shots >= settings.trips.minPhotos && !airportStays.contains(d.trip.id) {
+        for d in drafts where d.trip.kind != .dayTrip && d.shots >= settings.trips.minPhotos && airportStays[d.trip.id]?.isMostOfTheTrip != true {
             if let key = d.key { tripsPerPlace[key, default: []].append(d) }
         }
         for (key, repeated) in tripsPerPlace where repeated.count >= 2 && gathersAlbum(key) {
@@ -396,20 +406,6 @@ public struct ProposalEngine: Sendable {
             result.append(collection(id: id, name: repeated[0].name, key: key, members: members, facts: byID))
         }
         return result.sorted(by: Self.byStart)
-    }
-
-    /// The trips that were only a few hours at an airport and back (`AirportStay`): they make no album of the town there
-    /// (Fuchs 22.12.2026, E30-106 rule 5, BEFUNDE Z361), and however often they come each stays a trip of its own.
-    static func airportStays(_ trips: [Trip], facts: [AssetFacts]) -> [Trip] {
-        let short = trips.filter { Airports.airport(at: $0.centroid) != nil }
-        guard !short.isEmpty else { return [] }
-        let wanted = Set(short.flatMap(\.geotaggedAssetIDs))
-        let taken = Dictionary(facts.lazy.filter { wanted.contains($0.id) }.map { ($0.id, $0.asset) }, uniquingKeysWith: { first, _ in first })
-        return short.filter { trip in
-            let photos = trip.geotaggedAssetIDs.compactMap { taken[$0] }
-            let located = photos.compactMap { photo in photo.creationDate.flatMap { date in photo.usableLocation.map { (date, $0) } } }
-            return !located.isEmpty && AirportStay.isAll(of: located.map(\.0), at: located.map(\.1), homeMeters: trip.maxDistanceFromHomeMeters)
-        }
     }
 
     /// The albums of the regular destinations, and the routine visits each one stands for (a

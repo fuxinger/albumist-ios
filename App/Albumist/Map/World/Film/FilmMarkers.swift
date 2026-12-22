@@ -30,20 +30,17 @@ final class FilmHouseAnnotation: NSObject, MKAnnotation {
     }
 }
 
-final class FilmStopView: MKAnnotationView {
-    static let reuse = "film.stop"
+/// How a place's marker looks: the dot, the round photo, the photo on its stem. On Apple's map (`FilmStopView`) and in a flight
+/// on the pictures of the ground over it (`FilmGroundMarks`).
+final class FilmStopMark: UIView {
     private let dot = UIView()
     private let photo = UIImageView()
     private let stem = UIView()
 
-    override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
-        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+    init() {
         let side = FilmPictures.roundSide
-        frame = CGRect(x: 0, y: 0, width: side, height: side)
-        displayPriority = .required
-        collisionMode = .none
-        canShowCallout = false
-        isEnabled = false
+        super.init(frame: CGRect(x: 0, y: 0, width: side, height: side))
+        isUserInteractionEnabled = false
         dot.frame = CGRect(x: (side - 12) / 2, y: (side - 12) / 2, width: 12, height: 12)
         dot.backgroundColor = FilmStyle.warmLine
         dot.layer.cornerRadius = 6
@@ -133,6 +130,24 @@ final class FilmStopView: MKAnnotationView {
     static let stemWidth: CGFloat = 1.5
 }
 
+final class FilmStopView: MKAnnotationView {
+    static let reuse = "film.stop"
+    let mark = FilmStopMark()
+
+    override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = mark.bounds
+        displayPriority = .required
+        collisionMode = .none
+        canShowCallout = false
+        isEnabled = false
+        addSubview(mark)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+}
+
 final class FilmPenView: MKAnnotationView {
     static let reuse = "film.pen"
 
@@ -155,16 +170,11 @@ final class FilmPenView: MKAnnotationView {
     required init?(coder: NSCoder) { nil }
 }
 
-final class FilmHouseView: MKAnnotationView {
-    static let reuse = "film.house"
-
-    override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
-        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        frame = CGRect(x: 0, y: 0, width: 22, height: 22)
-        displayPriority = .required
-        collisionMode = .none
-        canShowCallout = false
-        isEnabled = false
+/// How the home looks, on the map and on the pictures of the ground, as `FilmStopMark` does.
+final class FilmHouseMark: UIView {
+    init() {
+        super.init(frame: CGRect(x: 0, y: 0, width: 22, height: 22))
+        isUserInteractionEnabled = false
         backgroundColor = FilmStyle.warmWhiteLine
         layer.cornerRadius = 11
         layer.shadowColor = UIColor.black.cgColor
@@ -177,6 +187,24 @@ final class FilmHouseView: MKAnnotationView {
         symbol.contentMode = .center
         symbol.frame = bounds
         addSubview(symbol)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+}
+
+final class FilmHouseView: MKAnnotationView {
+    static let reuse = "film.house"
+    let mark = FilmHouseMark()
+
+    override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = mark.bounds
+        displayPriority = .required
+        collisionMode = .none
+        canShowCallout = false
+        isEnabled = false
+        addSubview(mark)
     }
 
     @available(*, unavailable)

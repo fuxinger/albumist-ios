@@ -12,13 +12,11 @@ extension FilmMap {
     /// would lie in the valley under it).
     func leadPoint(ofStop index: Int) -> CGPoint? {
         guard flight.stops.indices.contains(index) else { return nil }
-        let lead = flight.stops[index].focusCoordinate
-        if GeoMath.distance(lead, flight.stops[index].coordinate) < 15, let pt = point(ofStop: index) {
-            return pt
-        }
+        let lead = flight.stops[index].landing
+        if GeoMath.distance(lead, flight.stops[index].coordinate) < 15 { return point(ofStop: index) }
         let cl = CLLocationCoordinate2D(latitude: lead.latitude, longitude: lead.longitude)
         let pt = view.convert(cl, toPointTo: view)
-        return pt.x.isFinite && pt.y.isFinite ? pt : point(ofStop: index)
+        return held(lead, apple: pt.x.isFinite && pt.y.isFinite ? pt : nil) ?? point(ofStop: index)
     }
 
     /// Computes the convex free-side normal in screen coordinates at a passed side-place so the Boomerang swings into
@@ -49,13 +47,17 @@ extension FilmMap {
         return normal
     }
 
+    /// Whether the print of a passed side place hovers above it, found once like its side (`passFreeNormal`).
+    func passHoversAbove(ofStop index: Int, origin: CGPoint, screen: CGSize) -> Bool {
+        if let known = passesAbove[index] { return known }
+        let above = FilmStopFanLayout.hoversAbove(Double(origin.y), width: Double(screen.width), top: FilmPostcardLayer.top)
+        passesAbove[index] = above
+        return above
+    }
+
     func point(ofStop index: Int) -> CGPoint? {
         guard stops.indices.contains(index) else { return nil }
-        if let marker = view.view(for: stops[index]), marker.superview != nil {
-            return view.convert(marker.center, from: marker.superview)
-        }
-        let point = view.convert(stops[index].coordinate, toPointTo: view)
-        return point.x.isFinite && point.y.isFinite ? point : nil
+        return held(flight.stops[index].coordinate, apple: applePoint(stops[index]))
     }
 
     /// How far below the point Apple's camera looks at the map draws the point the film's camera looks at, in points
@@ -82,10 +84,33 @@ extension FilmMap {
         return Double(point.y - middle.y)
     }
 
+    /// How this map shows the film's camera (`FilmLens.apple`), the point it looks at in the middle of the safe area: for
+    /// whatever has to lie on the map without the map placing it.
+    var lens: FilmLens {
+        var lens = flight.lens
+        lens.below = Double(view.safeAreaInsets.top - view.safeAreaInsets.bottom) / 2
+        return lens.apple
+    }
+
+    /// How far `lens` is off the map itself, in points: at two places on the ground beside the middle (the diagnosis report
+    /// tells it of every iPhone: the pictures of the ground lie by that lens).
+    func lensOff() -> Double? {
+        guard let camera = shownCamera else { return nil }
+        let lens = self.lens, y = lens.height / 2
+        return [0.25, 0.75].compactMap { share -> Double? in
+            let x = lens.width * share
+            guard let place = lens.ground(x: x, y: y, camera: camera) else { return nil }
+            let shown = view.convert(CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude), toPointTo: view)
+            return shown.x.isFinite && shown.y.isFinite ? hypot(Double(shown.x) - x, Double(shown.y) - y) : nil
+        }.max()
+    }
+
     /// The flights' ground lies right under the markers of the map's own view (`FilmFlightGroundView`); false until the map
     /// shows one of them.
     func lieFlightGround() -> Bool {
-        flightGround.lie(in: view, under: stops.lazy.compactMap { self.view.view(for: $0) }.first)
+        guard flightGround.lie(in: view, under: stops.lazy.compactMap({ self.view.view(for: $0) }).first) else { return false }
+        marks.lie(over: flightGround)
+        return true
     }
 
     #if DEBUG
@@ -117,9 +142,7 @@ extension FilmMap {
     /// Where stop `index`'s photo stands on the screen (the map's points, the screen's): its middle and side; nil while
     /// the map has no view for it.
     func standingPhoto(_ index: Int) -> FilmStand? {
-        guard stops.indices.contains(index), let marker = view.view(for: stops[index]) as? FilmStopView, marker.superview != nil else {
-            return nil
-        }
+        guard let marker = mark(ofStop: index) else { return nil }
         let frame = view.convert(marker.photoFrame, from: marker)
         return FilmStand(side: Double(frame.width), x: Double(frame.midX), y: Double(frame.midY), lean: 0)
     }

@@ -15,7 +15,7 @@ enum PassportStyle {
     static let edge = adaptive(0xECE3D2, 0x221E1A)
     static let ink = adaptive(0x2B2722, 0xF0E9DD)
     /// Small print.
-    static let note = adaptive(0x675E51, 0xB9AE9E, contrastLight: 0x4A4237, contrastDark: 0xDDD3C3)
+    static let note = adaptive(PassportPrint.light, PassportPrint.dark, contrastLight: PassportPrint.strongLight, contrastDark: PassportPrint.strongDark)
     static let petrol = adaptive(0x0D4A52, 0x8FD0D4)
     static let deskCentre = adaptive(0xEEE9E1, 0x171513)
     static let deskEdge = adaptive(0xDCD4C7, 0x0A0908)

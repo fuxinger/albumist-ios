@@ -92,7 +92,7 @@ struct PassportMomentGate: ViewModifier {
         PassportMomentStore.shared.ended()
         guard let film else { return }
         self.film = nil
-        if let request = model.travel.film(film) { model.travel.films.start(request, purchases: purchases, play: playFilm) }
+        model.travel.films.start({ await model.travel.film(film, in: model) }, purchases: purchases, play: playFilm)
     }
 
     private func withoutMotion(_ change: () -> Void) {

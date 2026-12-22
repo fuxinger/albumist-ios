@@ -213,17 +213,20 @@
   zählt dann nur noch ein Ort, an dem man mindestens zwei Monate und die Hälfte der Zeit war. Reichen die Fotos selbst
   noch keine zwei Monate zurück, ist darum auch der Alltag eine Reise. Wer das nicht will, teilt oder verbindet in der
   Reise-Werkstatt.
-- Ein paar Stunden am Flughafen und zurück (E30-106 Regel 5, Befund Z361) zählen weder als Land noch als Stadt und geben
-  kein Stadtalbum: wenn alle Fotos höchstens 1,5 km vom Mittelpunkt des Flughafens und innerhalb von sechs Stunden
-  entstanden und das Zuhause mehr als 173 km entfernt ist. Die Altstadt neben dem Flughafen (Salzburg, Innsbruck) bleibt so
-  ein Besuch. Dafür zählt ein Tag an vielen großen Flughäfen weiter als Besuch, weil ihr Terminal weiter vom Mittelpunkt
-  liegt (Frankfurt, Madrid, Hongkong, Stuttgart), und wer für wenige Stunden in eine Stadt fliegt, die noch näher an ihrem
-  Flughafen liegt (Gibraltar), tippt das Land auf der Karte an. Gibt es auf der Reise ein Foto mehr als 300 km entfernt, zum
-  Beispiel am Abflughafen, wenn er weiter als 30 km von zu Hause liegt, gilt der Tag wie jeder Umstieg im weiteren Umkreis
-  von 4 km: Auch die Altstadt neben dem Flughafen zählt dann nicht (Befund Z383), und ab dem dritten Mal gibt es für die
-  Stunden am Flughafen doch ein Stadtalbum (Befund Z384). Ab fünf Fotos schlägt Albumist den Tag weiter als eigene
-  Reise vor. Wer auf einer längeren Reise
-  umsteigt, kann für die Stadt am Flughafen selten noch ein Stadtalbum bekommen.
+- Ein paar Stunden am Flughafen und zurück (E30-106 Regel 5, Befunde Z361, Z388, Z389) zählen weder als Land noch als
+  Stadt und geben kein Stadtalbum, auch im Heimatland: wenn alle Fotos dort höchstens 1,5 km vom Mittelpunkt des
+  Flughafens und innerhalb von sechs Stunden entstanden und das Zuhause mehr als 173 km entfernt ist. Ein Tag in der
+  Altstadt neben dem Flughafen (Salzburg, Innsbruck) bleibt so ein Besuch. Das gilt für jede Reise, die in keinem dritten
+  Land war. Fotos im Heimatland, zum Beispiel am Abflughafen, Fotos aus dem Flugzeug und Stunden an einem Flughafen im
+  Ausland ändern daran nichts. Der Preis: Ein Tag an vielen großen Flughäfen zählt als Besuch, weil ihr Terminal weiter vom
+  Mittelpunkt liegt (Frankfurt, Madrid, Hongkong, Stuttgart), auch ein langer Umstieg dort auf einer Reise, die sonst nur im
+  Heimatland oder an Flughäfen war. Wer für wenige Stunden in eine Stadt fliegt, die noch näher an ihrem Flughafen liegt
+  (Gibraltar), tippt das Land im Reisepass an. War die Reise auch in einem dritten Land, gilt der Halt als Umstieg, wenn
+  alle Fotos dort höchstens 4 km vom Flughafen und innerhalb eines Tages entstanden: Auch ein Tag in Salzburgs Altstadt
+  zwischen zwei Flügen zählt dann erst nach einem Tipp. Ab fünf Fotos schlägt Albumist den Tag am Flughafen weiter als
+  eigene Reise vor, auch wenn bis zur Hälfte seiner Fotos im Heimatland abseits eines Flughafens entstand. Mit weniger Fotos
+  ist er keine Reise, und die Fotos zählen für das Album ihres Orts wie andere. Wer auf einer längeren Reise umsteigt, kann
+  für die Stadt am Flughafen selten noch ein Stadtalbum bekommen.
 - Fotos ohne Ort einer Reise („Vielleicht passend“) in eigenen Alben (A160 F13, Befund Z297): Sie zählen in einem Album
   nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
   (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die
@@ -403,7 +406,7 @@
   Foto erreicht; Screenshots erkennt Albumist auch ohne Analyse und zeigt sie nie. Ziel: solche Fotos vor dem Film
   gezielt auf dem iPhone prüfen (Fuchs 4.12.2026, E30-42, „möglichst“).
 - Ohne Internet (etwa im Flugmodus) zeichnet Apples Karte nichts. Der Film wartet dann am
-  Vorspann bis zu 10 s und an jedem Foto bis zu 4 s und läuft danach über einer grauen Karte,
+  Vorspann bis zu 15 s und an jedem Foto bis zu 4 s und läuft danach über einer grauen Karte,
   ohne Hinweis (Zweitprüfung 2.12.2026, K5). Ein Hinweis wie „Die Karte braucht Internet“ gilt
   für die ganze Karte und braucht einen Entwurf (Befunde-Liste).
 - Feinabgleich der Kamera: Liegt ein Ort unter etwa 900 m und zielt Apples Karte dort etwas zu
@@ -422,11 +425,21 @@
   (Zweitprüfung 2.12.2026, K1; Befunde-Liste).
 - Beim schnellen Herabfliegen kann die Linie hinter dem Stift kurz breit und eckig aussehen, solange
   Apples Karte noch Kacheln lädt (auf dem Cloud-Mac gesehen, Befunde-Liste Z105); am iPhone zu prüfen.
-- Der neue Film hinter dem versteckten Test-Schalter (E30-42) ist auf Linux und in einem kurzen Bedienungslauf
-  geprüft; Bildrate, Speicher, Wärme und Ladezeit der gezeichneten und der Satellitenkarte misst Fuchs mit eigenen
-  Reisen auf dem iPhone (Diagnosebericht). Er nimmt alle Orte der Reise, die Startseite zählt sie wie der heutige
-  Film (höchstens 14 Stationen); mit „Bewegung reduzieren“ zeigt er die ruhige Fassung von heute über alle seine
-  Orte.
+- Bildrate, Speicher, Wärme und Ladezeit des Films (Satellitenkarte, fertige Bilder des Bodens unter jedem Flug) lassen
+  sich nur auf einem iPhone messen: Der Diagnosebericht nennt sie nach jedem Film (Z386). Der Film lädt am Anfang
+  höchstens 15 s vor; was dann noch fehlt, kommt während des Films, und wo ein Bild nicht rechtzeitig da ist, zeigt er
+  das nächstbeste oder Apples Karte. Lange Reisen brauchen bis zu 138 Bilder (200 Zufallsreisen, 22.12.2026; meist
+  rund 60).
+- Apples Satellitenkarte ist aus Luftaufnahmen verschiedener Tage und Jahreszeiten zusammengesetzt. Den blassen Schleier
+  und die Naht nimmt der Film nur im Flug weg, wo seine eigenen Bilder des Bodens liegen. An den Orten zeigt Apples
+  Karte sich selbst, mit ihrem Schleier und ihrer Naht. Die Schärfe der Aufnahmen bleibt verschieden: Rund um Siena ist
+  die Stadt scharf, das Umland weicher (22.12.2026). Aus mehr als 150 km Höhe bleiben Apples Farben ganz, wie sie sind.
+- Auf Zufallsreisen gerechnet, noch nicht behoben und klein (Z398): Häuser am Bildrand liegen beim Wechsel zur echten Karte
+  bis 0,1 s bis zu 12 Punkte doppelt, wenn eine 3D-Landung auf einen kurzen Flug folgt; am Anfang sehr kleiner Reisen
+  neigt sich die Karte schnell (bis 54° pro Sekunde); an einer Bildecke kann 0,07 s lang ein Rest von Apples Karte
+  zu sehen sein (1 von 48 Reisen).
+- Reisen an nur einem Ort haben noch keinen Film (E30-102, kommt später).
+- Mit „Bewegung reduzieren“ zeigt der Film die ruhige Fassung über alle seine Orte.
 
 ## Häufige Orte
 

@@ -85,6 +85,8 @@ enum TravelReference {
         var breite: Double?
         var laenge: Double?
         var flughafen = false
+        /// Am Flughafen (U1), aber nicht am Gebäude: weiter als 1,5 km von seiner Mitte (Regel 5 aus E30-106)
+        var nurUmkreis = false
         var imFlugzeug = false
         var zuHause = false
 

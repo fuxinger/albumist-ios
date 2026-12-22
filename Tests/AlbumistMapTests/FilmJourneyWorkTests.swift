@@ -19,7 +19,7 @@ struct FilmJourneyWorkTests {
     }
 
     /// `items` in a random order (Fisher and Yates).
-    static func shuffle(_ items: inout [AssetID], _ random: inout SplitMix64) {
+    static func shuffle<T>(_ items: inout [T], _ random: inout SplitMix64) {
         for index in stride(from: items.count - 1, to: 0, by: -1) { items.swapAt(index, Int(random.next() % UInt64(index + 1))) }
     }
 
@@ -127,6 +127,54 @@ struct FilmJourneyWorkTests {
         #expect(made.places.count == 300 && made.direction.bigTrip && made.best.count == made.direction.stops.count)
         // Linux, debug: 0.15 s (before: about 9 s); the Macs of the cloud are slower.
         #expect(TimingLimit.holds(took, under: .seconds(2), "the new film's direction of 50,000 photos"))
+    }
+
+    /// Z376 (second check of 221f45a, 22.12.2026): the first tap on a film places the trip's photos on the main thread, for
+    /// 50,000 photos at 299 places 1.25 s while each of the 15 million pairs took the distance along the ground. Measured
+    /// against that way in the same moment, a part of the photos at a time: a busy machine slows both.
+    @Test("Photos find the nearest of 299 places in well under the time the distance along the ground takes")
+    func placesQuickly() {
+        let (geometry, _) = Self.longTrip(places: 299, photos: 1, atOnePlace: 0)
+        let clock = ContinuousClock()
+        let shares: [Double] = (0..<9).map { round in
+            let facts = geometry.places.indices.flatMap { index in
+                FilmJourneyTests.facts("p\(round)-\(index)", 8, at: geometry.places[index].coordinate, day: index / 3, trip: geometry.id)
+            }
+            var photos: TripPhotos?, along: [Int?] = []
+            let took = clock.measure { photos = TripPhotos.collect(geometry: geometry, ownFacts: facts) }
+            let before = clock.measure {
+                along = facts.map { fact in
+                    guard let at = fact.asset.location else { return nil }
+                    return geometry.places.indices.min {
+                        GeoMath.distance(geometry.places[$0].coordinate, at) < GeoMath.distance(geometry.places[$1].coordinate, at)
+                    }
+                }
+            }
+            #expect(photos?.byPlace.map(\.count) == Array(repeating: 8, count: 299) && along.compactMap { $0 }.count == facts.count)
+            return took / before
+        }
+        // Linux, debug: about a sixth, with its sorting.
+        #expect(shares.sorted()[4] < 0.6, "\(shares)")
+    }
+
+    @Test("The nearest place by the straight line is the nearest along the ground, also across the date line and at the poles")
+    func nearestAsAlongTheGround() {
+        var random = SplitMix64(seed: 12)
+        for centre in [GeoCoordinate(latitude: 43.1, longitude: 11.7), .init(latitude: -17, longitude: 179.98), .init(latitude: 89.6, longitude: 20)] {
+            func near(_ metres: Double) -> GeoCoordinate {
+                AzimuthalEquidistantProjection(center: centre).unproject(x: (random.nextUnit() * 2 - 1) * metres, y: (random.nextUnit() * 2 - 1) * metres)
+            }
+            let geometry = PlaybackFixture.geometry((0..<12).map { (near(60_000), $0 / 3) })
+            let facts = (0..<400).map { FilmJourneyTests.facts("q\($0)", 1, at: near(90_000), day: 1, trip: geometry.id)[0] }
+            let photos = TripPhotos.collect(geometry: geometry, ownFacts: facts)
+            for fact in facts {
+                guard let at = fact.asset.location else { continue }
+                let nearest = geometry.places.indices.min {
+                    GeoMath.distance(geometry.places[$0].coordinate, at) < GeoMath.distance(geometry.places[$1].coordinate, at)
+                }
+                #expect(photos.byPlace.firstIndex { $0.contains(fact.asset.id) } == nearest)
+            }
+        }
     }
 
     /// The new film adds each photo's look to the photos the trip's sheet has placed (`WorldMapData.lookedPhotos`,

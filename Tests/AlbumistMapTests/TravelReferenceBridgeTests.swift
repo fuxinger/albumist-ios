@@ -50,7 +50,9 @@ struct TravelReferenceBridgeTests {
             let key = "\(foto.land ?? foto.gebiet ?? "?")/\(foto.ort ?? "?")"
             let spot = foto.punkt.map { at($0.breite, $0.laenge) } ?? (foto.flughafen ? airports[key] : spots[key])
             if foto.hatOrt { try #require(spot != nil, "no spot for \(key)") }
-            if foto.flughafen, let spot { airportSpots.append(spot) }
+            // The one town next to its airport in the cases is Salzburg.
+            let airport = foto.nurUmkreis ? TravelReference.ortAus("SZG").punkt : nil
+            if foto.flughafen, let spot = airport.map({ at($0.breite, $0.laenge) }) ?? spot { airportSpots.append(spot) }
             let place = foto.hatOrt
                 ? PlaceComponents(isoCountryCode: foto.land, country: foto.land ?? foto.gebiet, locality: foto.ort,
                                   timeZoneIdentifier: foto.zone, disputedArea: foto.land == nil ? foto.gebiet : nil)
@@ -73,6 +75,7 @@ struct TravelReferenceBridgeTests {
         for (foto, fact) in zip(eingabe.fotos, facts) where !foto.imFlugzeug {
             guard let spot = fact.asset.location else { continue }
             try #require(rules.isAtAirport(spot, alone: false) == foto.flughafen, "\(foto.id): „am Flughafen“ \(foto.flughafen) needs other spots")
+            try #require(rules.isAtAirport(spot, alone: true) == (foto.flughafen && !foto.nurUmkreis), "\(foto.id): „nur Umkreis“ \(foto.nurUmkreis)")
         }
         return TravelCountInput(facts: facts, trips: trips, countedTrips: suggested, homeSettings: try homeSettings(eingabe.zuhause),
                                 countedTransfers: eingabe.angetippteUmstiege, altitudes: altitudes,

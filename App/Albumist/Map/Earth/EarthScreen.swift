@@ -88,7 +88,7 @@ struct EarthScreen: View {
         .accessibilityAction(.escape) { if earth.telling != nil { earth.skip() } else { dismiss() } }
         .filmGate(films) { film = $0 }
         .fullScreenCover(item: $film) { request in
-            StartFilm(request: request, again: { model.travel.film($0) }, onClose: { film = nil })
+            StartFilm(request: request, again: { model.travel.film($0, home: model.homes) }, onClose: { film = nil })
         }
         .fullScreenCover(item: $map, onDismiss: mapClosed) { request in
             WorldMapView(onCountryList: { listAsked = true }, start: request.start)
@@ -99,7 +99,14 @@ struct EarthScreen: View {
         .onAppear { earth.needsPicture() }
         .onChange(of: film != nil || map != nil) { _, isCovered in earth.isCovered = isCovered }
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
-        .task(id: model.travelCount) { await load() }
+        .task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init))) { await load() }
+    }
+
+    /// What the globe shows: again for every new count, and once the map made for it is there, with which the cards say their days and
+    /// places and the house stands at the new home (second check, round 2, M1).
+    private struct Moment: Equatable {
+        var count: TravelCount
+        var map: ObjectIdentifier?
     }
 
     /// What the earth's place on the screen depends on.
@@ -244,7 +251,6 @@ struct EarthScreen: View {
     }
 
     private func play(_ id: AlbumistID) {
-        guard let request = model.travel.film(id) else { return }
-        films.start(request, purchases: purchases) { film = $0 }
+        films.start({ await model.travel.film(id, in: model) }, purchases: purchases, play: { film = $0 })
     }
 }

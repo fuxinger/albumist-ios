@@ -153,7 +153,7 @@ struct PassportScreen: View {
         }
         .filmGate(films) { film = $0 }
         .fullScreenCover(item: $film) { request in
-            StartFilm(request: request, again: { model.travel.film($0) }, onClose: { film = nil })
+            StartFilm(request: request, again: { model.travel.film($0, home: model.homes) }, onClose: { film = nil })
         }
         .task(id: passport.countries.map(\.code)) {
             await geography.load(from: model.worldMap, countries: passport.countries.map(\.code))
@@ -367,7 +367,6 @@ struct PassportScreen: View {
     }
 
     private func play(_ id: AlbumistID) {
-        guard let request = model.travel.film(id) else { return }
-        films.start(request, purchases: purchases) { film = $0 }
+        films.start({ await model.travel.film(id, in: model) }, purchases: purchases, play: { film = $0 })
     }
 }

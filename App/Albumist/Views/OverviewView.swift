@@ -136,7 +136,7 @@ struct OverviewView: View {
         }
         // A trip's film over the whole screen, as from the map's sheet; "Nochmal" plays it again.
         .fullScreenCover(item: $film) { request in
-            StartFilm(request: request, again: { model.travel.film($0) }, onClose: { film = nil })
+            StartFilm(request: request, again: { model.travel.film($0, home: model.homes) }, onClose: { film = nil })
         }
         // Which trips play as a film and their favourites: once the first analysis went through, again when the
         // suggestions are made anew or the switch for the map changes.

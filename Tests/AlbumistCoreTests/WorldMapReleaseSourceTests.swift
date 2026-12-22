@@ -73,7 +73,21 @@ struct WorldMapReleaseSourceTests {
         #expect(off.lowerBound < first.lowerBound)
         let drop = AppSource.code(try #require(AppSource.body(of: "private func dropMap()", in: travel)))
         #expect(drop.contains("running?.task.cancel()") && drop.contains("(map, places, loadedFor) = (nil, [:], nil)"))
-        #expect(drop.contains("playsAsFilm: false)"))
+        #expect(drop.contains("playsAsFilm: false)") && drop.contains("if running?.key.online == true {"))
+        // The globe asks for it itself, for a key that knows the switch, and with it off no map is made.
+        #expect(code.contains(".task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }"))
+        #expect(code.components(separatedBy: "WorldMapView(").count == 2)
+        let key = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Start.swift"))
+        #expect(key.contains("online: settings.privacy.allowOnlineGeocoding,"))
+        let work = AppSource.code(try #require(AppSource.body(of: "private func work(_ model: AppModel, for key: Key) async", in: travel)))
+        let online = try #require(work.range(of: "if key.online {")), made = try #require(work.range(of: "WorldMapData()"))
+        #expect(online.upperBound < made.lowerBound && work.components(separatedBy: "WorldMapData()").count == 2)
+        // One asked for before the switch went off and let play after it closes before the map is there.
+        let film = AppSource.code(try #require(AppSource.body(of: ["struct StartFilm", "var body: some View"], in: travel)))
+        #expect(film.contains("let isAllowed = model.settings.privacy.allowOnlineGeocoding"))
+        #expect(film.contains(".task(id: isAllowed) { if !isAllowed { onClose() } }"))
+        let shown = try #require(film.range(of: "if isAllowed {")), flight = try #require(film.range(of: "TripFlightView("))
+        #expect(shown.upperBound < flight.lowerBound && film.components(separatedBy: "TripFlightView(").count == 2)
         let bar = try #require(AppSource.body(of: "private var bar: some ToolbarContent", in: source))
         #expect(bar.contains("if !earth.content.isEmpty, earth.telling == nil, model.settings.privacy.allowOnlineGeocoding {"))
         #expect(AppSource.code(bar, keepStrings: true).contains("\"world.map\"") && code.components(separatedBy: "\"world.map\"").count == 2)
@@ -97,7 +111,8 @@ struct WorldMapReleaseSourceTests {
         let load = try #require(AppSource.body(of: "private func load() async", in: screen))
         #expect(!load.contains("travelCount") && load.contains("PassportTrip.make(trips.reversed(), model: model)"))
         // Again for every new count, and what an earlier one still loads is dropped wherever it waited.
-        #expect(AppSource.code(screen).contains(".task(id: model.travelCount) { await load() }"))
+        #expect(AppSource.code(screen).contains(
+            ".task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init))) { await load() }"))
         #expect(load.contains("guard let (content, trips) = await content(), !Task.isCancelled else { return }"))
         #expect(load.contains("guard !Task.isCancelled, let geography else { return }"))
         #expect(load.components(separatedBy: "await ").count == 3, "a new wait needs its own look at the cancellation")

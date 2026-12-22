@@ -123,7 +123,7 @@ final class FilmPlayer {
     /// picture, by which the recording is set back to the film's own pace.
     static var proofSpeed = 1.0
     @ObservationIgnored var onFrame: (@MainActor (Double) -> Void)?
-    @ObservationIgnored var proofEpoch: Double?
+    @ObservationIgnored var proofClock: FilmProofClock?
     /// The marker the Mac proof follows (`noteMarker`).
     @ObservationIgnored var marking: FilmMarking?
     #endif
@@ -146,7 +146,7 @@ final class FilmPlayer {
         self.postcardLines = postcardLines
         self.pictures = pictures
         map = FilmMap(flight: flight, supports: supports, pictures: pictures, size: size, mapLook: mapLook)
-        playback = FilmPlayback(flight, titleSince: titleSince)
+        playback = FilmPlayback(flight, titleSince: titleSince, longestLoad: Self.longestLoad)
         measurement = FilmMeasurement(stops: flight.stops.count, calm: flight.calm, length: flight.duration - flight.start)
         // The new film's switch only: which film really plays and on which map (second check of #120, K4: with Reduce
         // Motion today's calm version, never „journey“); today's film's report stays as main's.
@@ -231,7 +231,8 @@ final class FilmPlayer {
         let focus = map.focusBelow()
         if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }
         // Beginning A starts once the paper's line has its place on the map (`mayStart`); today's film at once, as main.
-        let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan)
+        let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan,
+                                   grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)
         if playback.isWarm {
             if !isWarm {
                 isWarm = true
@@ -306,9 +307,10 @@ final class FilmPlayer {
 
 extension FilmPlayer {
     private func show(_ frame: FilmFrame, screenTime: Double?) {
+        // The new film's parts (E30-42); today's film has none of them, as main.
+        if flight.edition == .journey { syncMapDrawBridge(frame) }
         map.show(frame, camera: playback.appleCamera, time: playback.time)
         showCards(frame)
-        // The new film's parts (E30-42); today's film has none of them, as main.
         if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
@@ -328,7 +330,7 @@ extension FilmPlayer {
         announce(frame.photo)
         let waits = screenTime.map { playback.waitsUnderTitle(at: $0) > Self.titleWaitShown } ?? false
         if waits != waitsForMap { waitsForMap = waits }
-        let share = (playback.loaded * 20).rounded(.down) / 20
+        let share = (playback.loaded(grounds: FilmSnapshotGround.shared.share) * 20).rounded(.down) / 20
         if share != loaded { loaded = share }
     }
 
@@ -346,7 +348,6 @@ extension FilmPlayer {
     /// What only the new film shows in `frame` (E30-42): the row at the end, the lines and cards, the paper's route, the
     /// postcards and the names on the way in, and what VoiceOver says of them.
     private func showJourney(_ frame: FilmFrame, screenTime: Double?) {
-        syncMapDrawBridge(frame)
         lineup.update(frame, flight: flight, map: map, time: playback.time)
         showLines(frame)
         updateColdOpenAppear()

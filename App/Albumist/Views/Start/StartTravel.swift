@@ -16,6 +16,21 @@ final class StartTravel {
         /// "Orte online genauer bestimmen".
         var online: Bool
         var analysedOnce: Bool
+        var home: Homes
+    }
+
+    /// The home a map is drawn for: near it the map draws no photo, and no film lands (`film`). While none is set in "Dein
+    /// Zuhause" it is the one Albumist found, and a new analysis may move that without any change in the settings.
+    struct Homes: Hashable {
+        var set: HomeSettings
+        var found: GeoCoordinate?
+        var since: Date?
+
+        init(set: HomeSettings, found: DetectedHome?) {
+            self.set = set
+            self.found = found?.center
+            since = found?.since
+        }
     }
 
     /// The map's data, for the films; nil with the switch off and before the first load.
@@ -103,14 +118,22 @@ final class StartTravel {
     #endif
 
     /// The film of a trip, as the map plays it; nil when it plays no film (no map, or all at one place). It plays only
-    /// through the gate of the free films (`FilmStart`).
-    func film(_ id: AlbumistID) -> FilmRequest? {
-        guard let map, let trip = map.trip(id) else { return nil }
+    /// through the gate of the free films (`FilmStart`). `home`: as it is now; right after a change the map still draws the
+    /// photos near the new one, and the film could land there (Z377): then none until the map is made anew.
+    func film(_ id: AlbumistID, home: Homes) -> FilmRequest? {
+        guard let map, loadedFor?.home == home, let trip = map.trip(id) else { return nil }
         let film = map.film(trip)
         guard film.kind == .film else { return nil }
         // E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“): the new film on the satellite map, for everyone, through
         // the one gate.
         return FilmRequest(journey: trip, photos: map.lookedPhotos(trip), map: .satellite, free: map.freeFilm(trip))
+    }
+
+    /// The film for a tap on "Film abspielen": right after the home changed the map is made anew first, so the tap plays the
+    /// film a moment later instead of doing nothing.
+    func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest? {
+        if loadedFor?.home != model.homes { await load(model, for: model.startTravelKey) }
+        return film(id, home: model.homes)
     }
 
     /// The trip as the free films count it (the start page's counter and lock); nil without the map.
@@ -128,19 +151,25 @@ final class StartTravel {
 /// A trip's film from the start page over the whole screen (A92), as the map plays it: "Nochmal" plays the trip as it
 /// is now again, through the gate of the free films (`FilmStarter`): a trip that took its free film plays again for
 /// good; one that found none left when it counted shows the purchase sheet in the film. It closes when the trip plays
-/// no film any more (a new analysis meanwhile).
+/// no film any more (a new analysis meanwhile). It flies over Apple's map: with "Orte online genauer bestimmen" turned off while a
+/// tap still waited for the App Store, it closes before the map is there (second check of the globe, round 2, M2).
 struct StartFilm: View {
     @State var request: FilmRequest
     var again: (AlbumistID) -> FilmRequest?
     var onClose: () -> Void
+    @Environment(AppModel.self) private var model
     @Environment(Purchases.self) private var purchases
     @State private var films = FilmStarter()
 
     var body: some View {
+        let isAllowed = model.settings.privacy.allowOnlineGeocoding
         ZStack {
-            TripFlightView(request: request, onClose: onClose, onAgain: playAgain)
-                .id(request.id)
+            if isAllowed {
+                TripFlightView(request: request, onClose: onClose, onAgain: playAgain)
+                    .id(request.id)
+            }
         }
+        .task(id: isAllowed) { if !isAllowed { onClose() } }
         .filmGate(films) { request = $0 }
     }
 

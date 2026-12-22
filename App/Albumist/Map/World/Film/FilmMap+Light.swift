@@ -125,8 +125,10 @@ extension FilmMap {
         let normal = passFreeNormal(ofStop: card.stop, origin: origin, preferLeft: card.left, screen: view.bounds.size)
         let pose = FilmStopFanLayout.boomerangPose(
             progress: card.progress,
+            into: card.into,
             origin: (Double(origin.x), Double(origin.y)),
             freeNormal: normal,
+            above: passHoversAbove(ofStop: card.stop, origin: origin, screen: view.bounds.size),
             screen: (Double(view.bounds.width), Double(view.bounds.height)),
             clear: (top: FilmPostcardLayer.top, bottom: bottomClear)
         )
@@ -278,7 +280,7 @@ extension FilmMap {
             guard markers[index].kind == .photo, markers[index].opacity > 0.3,
                   constellationShare(index) < 0.65,
                   !isAway(index) || stemShows(index) > 0.15,
-                  let marker = view.view(for: stops[index]) as? FilmStopView, marker.superview != nil else { return nil }
+                  let marker = mark(ofStop: index) else { return nil }
             let clearance = CGFloat(FilmLight.photoClearance)
             let box = light.convert(marker.photoFrame, from: marker).insetBy(dx: -clearance, dy: -clearance)
             guard light.bounds.insetBy(dx: -40, dy: -40).intersects(box) else { return nil }
@@ -294,7 +296,7 @@ extension FilmMap {
         stops.indices.compactMap { index in
             let marker = markers[index]
             guard hasMapStem(index), marker.kind == .photo, marker.lift > 0,
-                  let stop = view.view(for: stops[index]) as? FilmStopView, stop.superview != nil else { return nil }
+                  let stop = mark(ofStop: index) else { return nil }
             let remains = flight.lineupFades ? stemShows(index) : (1 - (leaving.indices.contains(index) ? leaving[index] : 0))
             return FilmFoot(point: light.convert(stop.footPoint, from: stop), strength: min(marker.lift, 1) * marker.opacity * remains)
         }
@@ -304,7 +306,7 @@ extension FilmMap {
         guard let head = ridePoint(ride.head, camera: camera) else { return nil }
         var shift = CGPoint.zero
         if let landing = flight.openingDescent?.upperBound, let first = flight.stops.first, let marker = point(ofStop: 0),
-           let seen = flight.lens.project(first.coordinate, height: first.height, camera: camera) {
+           let seen = lens.project(first.coordinate, height: first.height, camera: camera) {
             let x = min(max((time - landing + Self.rideSettle) / Self.rideSettle, 0), 1)
             let k = x * x * (3 - 2 * x)
             shift = CGPoint(x: (Double(marker.x) - seen.x) * k, y: (Double(marker.y) - seen.y) * k)
@@ -324,15 +326,21 @@ extension FilmMap {
     static let rideSettle = 0.45
 
     private func ridePoint(_ spot: FilmRideLight.Spot, camera: FilmCamera) -> CGPoint? {
-        flight.lens.project(spot.coordinate, height: spot.height, camera: camera).map { CGPoint(x: $0.x, y: $0.y) }
+        lens.project(spot.coordinate, height: spot.height, camera: camera).map { CGPoint(x: $0.x, y: $0.y) }
     }
 
     func spot(_ coordinate: GeoCoordinate, lift: FilmLight.Lift, share: Double, camera: FilmCamera) -> FilmLightTrace.Point? {
         guard flight.lens.isAheadOfNearPlane(coordinate, height: camera.aim, camera: camera),
-              flight.lens.project(coordinate, camera: camera) != nil else { return nil }
+              flight.lens.project(coordinate, camera: camera) != nil,
+              let point = held(coordinate, apple: lifted(coordinate, by: lift)), point.y > -view.bounds.height * 0.42 else { return nil }
+        return FilmLightTrace.Point(share: share, x: Double(point.x), y: Double(point.y))
+    }
+
+    /// Where Apple's map has a point of the line, lifted onto its ground.
+    private func lifted(_ coordinate: GeoCoordinate, by lift: FilmLight.Lift) -> CGPoint? {
         let point = view.convert(CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude), toPointTo: view)
-        guard point.x.isFinite, point.y.isFinite, point.y > -Double(view.bounds.height) * 0.42 else { return nil }
-        return FilmLightTrace.Point(share: share, x: Double(point.x) + lift.x, y: Double(point.y) + lift.y)
+        guard point.x.isFinite, point.y.isFinite else { return nil }
+        return CGPoint(x: Double(point.x) + lift.x, y: Double(point.y) + lift.y)
     }
 
     private func markerRadius(_ stop: Int?, frame: FilmFrame) -> Double {

@@ -1,21 +1,24 @@
 import SwiftUI
 import UIKit
 
-/// The film's clock in the recording (the film played `FilmProofTests.slowly`): its time in hundredths of a second, with
-/// 100 s added, as 16 white or black squares at the top edge, from the highest bit; before them a white and a black one
+/// The film's clock in the recording (the film played `FilmProofTests.slowly`): its time in thousandths of a second, with
+/// 100 s added, as 18 white or black squares at the top edge, from the highest bit; before them a white and a black one
 /// to read them by, after them a check square (white when the count of white ones is odd) and a white one. Read back by
 /// the thread's script, which sets the recording to the film's own pace and counts what the recording left out.
 @MainActor
 final class FilmClockStrip: UIView {
     static let side: CGFloat = 6
     static let left: CGFloat = 30
+    /// The time's bits, and the squares with the two before and after them.
+    static let bits = 18
+    static let count = bits + 4
     private var squares: [CALayer] = []
 
     init() {
-        super.init(frame: CGRect(x: Self.left, y: 0, width: Self.side * 20, height: Self.side))
+        super.init(frame: CGRect(x: Self.left, y: 0, width: Self.side * CGFloat(Self.count), height: Self.side))
         isUserInteractionEnabled = false
         isAccessibilityElement = false
-        for index in 0..<20 {
+        for index in 0..<Self.count {
             let square = CALayer()
             square.frame = CGRect(x: CGFloat(index) * Self.side, y: 0, width: Self.side, height: Self.side)
             square.actions = ["backgroundColor": NSNull()]
@@ -29,8 +32,8 @@ final class FilmClockStrip: UIView {
     required init?(coder: NSCoder) { nil }
 
     func show(_ time: Double) {
-        let value = min(max(Int(((time + 100) * 100).rounded()), 0), 0xFFFF)
-        let data = (0..<16).map { (value >> (15 - $0)) & 1 == 1 }
+        let value = min(max(Int(((time + 100) * 1_000).rounded()), 0), (1 << Self.bits) - 1)
+        let data = (0..<Self.bits).map { (value >> (Self.bits - 1 - $0)) & 1 == 1 }
         let bits = [true, false] + data + [data.filter { $0 }.count % 2 == 1, true]
         CATransaction.begin()
         CATransaction.setDisableActions(true)

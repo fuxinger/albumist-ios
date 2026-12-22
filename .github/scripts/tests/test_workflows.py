@@ -962,26 +962,89 @@ class HangLimitTests(unittest.TestCase):
                                     "\n" + text.split(f"- name: {build}\n", 1)[1].split("\n      - ", 1)[0]).group(1))
         self.assertLessEqual(build_limit + limit + 5, job, "setup, build and tests fit into the job's limit")
 
+    @staticmethod
+    def selected(select):
+        """Whether `swift test <select>` runs a test: one of its --filter patterns (none: any) and no --skip pattern
+        matches the test's name, anywhere in it."""
+        words = select.split(" ")
+        assert len(words) % 2 == 0 and set(words[::2]) <= {"--filter", "--skip"}, select
+        pairs = list(zip(words[::2], words[1::2]))
+        wanted = [pattern for option, pattern in pairs if option == "--filter"]
+        skipped = [pattern for option, pattern in pairs if option == "--skip"]
+        return lambda test: ((not wanted or any(re.search(p, test) for p in wanted))
+                             and not any(re.search(p, test) for p in skipped))
+
+    @staticmethod
+    def types(folder):
+        """The names of all types declared at the start of a line in the Swift files of a test target."""
+        return {name for path in glob.glob(os.path.join(folder, "**", "*.swift"), recursive=True)
+                for name in re.findall(r"(?m)^(?:@.* )?(?:public |private |fileprivate |final )*(?:struct|class|actor|enum) (\w+)",
+                                       read(path))}
+
+    @unittest.skipIf(yaml is None, "needs PyYAML")
+    def test_the_thread_sanitizer_says_when_a_part_grows_long(self):
+        # BEFUNDE Z402: the engine's part had grown from 17 to over 60 min unseen, until the watchdog stopped it before an
+        # upload. From 30 min on (a slow runner takes twice as long) the step says so; the watchdog's status stays what the step ends with.
+        text = read(os.path.join(ROOT, ".github", "workflows", "sanitize.yml"))
+        steps = {step.get("name"): step for step in yaml.safe_load(text)["jobs"]["linux"]["steps"]}
+        run = steps["Tests with Thread Sanitizer"]["run"]
+        command = re.search(r"docker exec swift .*?\$SELECT\n", run, re.S).group(0)
+        for seconds, status, warns in ((1740, 0, False), (1800, 0, True), (3600, 124, True), (60, 1, False)):
+            with tempfile.TemporaryDirectory() as folder:
+                output = os.path.join(folder, "output")
+                stand_in = f"SECONDS={seconds}; (exit {status})\n"
+                done = subprocess.run(["bash", "-e", "-c", run.replace(command, stand_in)], capture_output=True, text=True,
+                                      env={**os.environ, "GITHUB_OUTPUT": output, "LOG": "tsan-engine.log", "SELECT": "--skip x"})
+                self.assertEqual(done.returncode, status, done.stderr)
+                self.assertEqual(read(output), f"status={status}\n")
+                self.assertEqual("::warning title=Thread Sanitizer::tsan-engine.log: the tests took" in done.stdout, warns, done.stdout)
+
     @unittest.skipIf(yaml is None, "needs PyYAML")
     def test_the_thread_sanitizer_parts_are_every_test(self):
         # BEFUNDE Z302 (17.12.2026): in one job the six test programs needed more than the watchdog's 60 min on a slow
-        # runner, and the core's tests were cut off. Two jobs side by side: the engine's tests (--filter) and all
-        # others (--skip the same pattern), so together they are every test. Each part reports its own log, with the
-        # watchdog's exit status, and keeps its own artifacts.
+        # runner, and the core's tests were cut off; so the engine's tests got a job of their own. BEFUNDE Z402
+        # (22.12.2026, TestFlight 51078660110): the engine's 881 tests alone were cut off after 60 min, so now three
+        # jobs for them. Every test must be in exactly one part, also one of a suite that comes later. Each part reports
+        # its own log, with the watchdog's exit status, and keeps its own artifacts.
         text = read(os.path.join(ROOT, ".github", "workflows", "sanitize.yml"))
         job = yaml.safe_load(text)["jobs"]["linux"]
         self.assertEqual(job["name"], "Thread Sanitizer, ${{ matrix.part }} (Linux)")
+        # Nothing else on the job: a continue-on-error or an if there would keep a red part from the upload's gate, a
+        # second axis or an exclude would change the parts (second review of Z402, K1).
+        self.assertEqual(sorted(job), ["name", "runs-on", "steps", "strategy", "timeout-minutes"])
+        self.assertEqual((sorted(job["strategy"]), sorted(job["strategy"]["matrix"])), (["fail-fast", "matrix"], ["include"]))
         self.assertIs(job["strategy"]["fail-fast"], False)
         parts = job["strategy"]["matrix"]["include"]
-        self.assertEqual(sorted(part["part"] for part in parts), ["core", "engine"])
-        selects = {part["part"]: part["select"].split(" ") for part in parts}
-        self.assertEqual((selects["engine"][0], selects["core"][0]), ("--filter", "--skip"))
-        self.assertEqual(len(selects["engine"]), 2)
-        self.assertEqual(selects["engine"][1:], selects["core"][1:])
-        # The pattern names one test target of the package, as Swift Testing names its tests ("Module.Suite/test()").
+        self.assertEqual(sorted(part["part"] for part in parts), ["core", "engine", "engine cases", "engine libraries"])
+        chosen = {part["part"]: self.selected(part["select"]) for part in parts}
+        # No pattern that the shell would split or expand ($SELECT stands without quotes on purpose).
+        for part in parts:
+            self.assertNotRegex(part["select"], r"""[*?\[\]'"$`]""", part["part"])
+        # Every type of every test target, as Swift Testing names its tests ("Module.Suite/test()"), and one of each
+        # target that nobody has written yet.
         targets = re.findall(r'testTarget\(\s*name: "(\w+)"', read(os.path.join(ROOT, "Package.swift")))
         self.assertIn("AlbumistCoreTests", targets)
-        self.assertEqual([t for t in targets if re.match(selects["engine"][1], t + ".Suite/test()")], ["AlbumistEngineTests"])
+        self.assertIn("AlbumistEngineTests", targets)
+        suites = {target: self.types(os.path.join(ROOT, "Tests", target)) for target in targets}
+        self.assertGreater(len(suites["AlbumistEngineTests"]), 100)
+        self.assertGreater(len(suites["AlbumistCoreTests"]), 100)
+        members = {name: set() for name in chosen}
+        for target in targets:
+            for test in [f"{suite}/test()" for suite in suites[target] | {"ASuiteThatComesLaterTests"}] + ["aTestWithoutASuite()"]:
+                runs = [name for name, runs in chosen.items() if runs(f"{target}.{test}")]
+                self.assertEqual(len(runs), 1, f"{target}.{test} runs in {runs or 'no part'}")
+                self.assertEqual(runs[0] == "core", target != "AlbumistEngineTests", f"{target}.{test}")
+                members[runs[0]].add(test.split("/")[0])
+        self.assertIn("ASuiteThatComesLaterTests", members["engine"])
+        # The suites with a part of their own are there under these names (a renamed one would quietly go back to
+        # the engine's part) and are what took the time: the random libraries and the kinds of libraries.
+        for part in ("engine libraries", "engine cases"):
+            pattern = next(p["select"] for p in parts if p["part"] == part).split(" ")[1]
+            names = re.fullmatch(r"\^AlbumistEngineTests\\\.\(([\w|\\+]+)\)Tests/", pattern).group(1).split("|")
+            for name in names:
+                self.assertTrue([m for m in members[part] if re.fullmatch(name + "Tests", m)], f"{part}: {name}")
+        self.assertLessEqual({"RandomLibraryTests", "LibraryPropertyTests", "LibraryRuleTests"}, members["engine libraries"])
+        self.assertIn("LibraryKindTests", members["engine cases"])
         for key in ("log", "artifact", "kurzbefund"):
             self.assertEqual(len({part[key] for part in parts}), len(parts), key)
         # The core part keeps the names from before the split (its log, artifact and job name).
@@ -993,8 +1056,10 @@ class HangLimitTests(unittest.TestCase):
         self.assertIn('--log "$LOG" --', tests["run"])
         self.assertIn("swift test --sanitize=thread --skip-build --parallel $SELECT\n", tests["run"])
         self.assertTrue(tests["run"].startswith("set +e\n"))
-        self.assertIn('status=$?\necho "status=$status" >> "$GITHUB_OUTPUT"\nexit $status', tests["run"])
+        self.assertIn('status=$?\necho "status=$status" >> "$GITHUB_OUTPUT"\n', tests["run"])
+        self.assertTrue(tests["run"].endswith("exit $status\n"))
         report = steps["Thread Sanitizer reports"]
+        self.assertEqual(report["if"], "${{ !cancelled() && steps.tests.outcome != 'skipped' }}")
         self.assertEqual(report["env"], {"TESTS": "${{ steps.tests.outcome }}", "STATUS": "${{ steps.tests.outputs.status }}",
                                          "LOG": "${{ matrix.log }}"})
         self.assertIn('sanitizer_report.py --tests "$TESTS" --status "$STATUS" "$LOG"', report["run"])

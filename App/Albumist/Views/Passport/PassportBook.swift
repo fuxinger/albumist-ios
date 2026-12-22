@@ -169,6 +169,7 @@ struct PassportBook<Page: View>: View {
                     .allowsHitTesting(index == shown && turner.lifted == nil)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(index == 0 ? Text("Reisepass, geschlossen") : label(index))
+                    .accessibilityIdentifier("passport.page")
                     .accessibilityHidden(index != shown)
                     .transition(.identity)
             }

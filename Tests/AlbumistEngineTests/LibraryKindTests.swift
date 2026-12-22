@@ -121,7 +121,8 @@ struct LibraryKindTests {
         let seed = scene.seed
         // The airports do not turn with the world.
         var away = library
-        away.assets.removeAll { asset in scene.atTheAirport.contains { $0.id == asset.id } }
+        let fixed = scene.airportDays.reduce(into: Set(scene.atTheAirport.map(\.id))) { $0.formUnion($1.there.union($1.way)) }
+        away.assets.removeAll { fixed.contains($0.id) }
         let checks: [(String, () -> String?)] = [
             ("F2", { LibraryRuleTests.hoursLater(library, seed: seed, unsettled: scene.unsettled) }),
             ("F13a", { LibraryRuleTests.turnedWorld(away, seed: seed, unsettled: scene.unsettled) }),
@@ -139,7 +140,8 @@ struct LibraryKindTests {
             ("F1", LibraryRuleTests.everyTripHasAnAlbum), ("K1", everyPlannedTripIsFound), ("K2", { sentPhotosStaySuggested($0, in: scene) }),
             ("R4", { airportPhotosAreInTheTrip($0, in: scene) }),
             ("F3", LibraryRuleTests.homeIsHome), ("F4", LibraryRuleTests.oneTripWhole), ("F7", LibraryRuleTests.standInsHoldTheirPhotos),
-            ("F12", LibraryRuleTests.namesAndDatesFit), ("C", { countriesFit(count, $0, in: scene, night: night) }), ("N", { namesFit($0, night: night) }),
+            ("F12", LibraryRuleTests.namesAndDatesFit), ("C", { countriesFit(count, $0, in: scene, night: night) }),
+            ("A", { airportDaysAreJudged(count, $0, in: scene) }), ("N", { namesFit($0, night: night) }),
         ]
         for (name, check) in checks {
             let name = night ? name + "n" : name

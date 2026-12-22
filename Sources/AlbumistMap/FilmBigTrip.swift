@@ -4,10 +4,47 @@ import AlbumistCore
 extension TripFlight {
     static let trackGround = 0.5
     static let flightZoom = 2.2
+    /// The last, longest zoom, up to the whole journey: as fast as the first one down (four doublings a second).
+    static let longZoom = 2.75
+    /// Faster than this over the ground (view heights a second) the film's last flight does not end, as there the camera stands.
+    static let endPan = 0.05
     static let trackTries = 6
     static let multiViaCruiseLift = 1.30
     static let singleViaCruiseLift = 1.16
     static let bridgePaceBoost = 1.12
+    /// How far to each side the camera's way is rounded (`rounded(_:)`), as a share of the leg.
+    static let roundedReach = 0.09
+
+    /// The camera's way through the places of a leg: the line keeps each place's corner, the camera flies round it. Riding on the
+    /// line itself, the picture turned about from one frame to the next at such a place, by up to 16 points (22.12.2026, random
+    /// trips: every third; the recorded trip has no place on its line). `points` lie evenly along the way; its ends stay.
+    static func rounded(_ points: [GeoCoordinate]) -> [GeoCoordinate] {
+        guard points.count > 4 else { return points }
+        // Twice: once still leaves a corner in its speed.
+        return smoothed(smoothed(points))
+    }
+
+    /// Each point the middle of those around it: more and more of them from each end on, up to `roundedReach`, without a step.
+    private static func smoothed(_ points: [GeoCoordinate]) -> [GeoCoordinate] {
+        let reach = roundedReach * Double(points.count)
+        var north = [0.0], east = [0.0], longitude = points[0].longitude
+        for point in points {
+            // On past 180°, where the way crosses the date line.
+            longitude += (point.longitude - longitude).remainder(dividingBy: 360)
+            north.append(north[north.count - 1] + point.latitude)
+            east.append(east[east.count - 1] + longitude)
+        }
+        func sum(_ sums: [Double], upTo end: Double) -> Double {
+            let index = min(max(Int(end), 0), sums.count - 2)
+            return sums[index] + (sums[index + 1] - sums[index]) * (end - Double(index))
+        }
+        return points.indices.map { index in
+            let near = min(Double(min(index, points.count - 1 - index)) / (2 * reach), 1), side = reach * near * (2 - near)
+            let low = Double(index) - side, high = Double(index + 1) + side
+            return GeoCoordinate(latitude: (sum(north, upTo: high) - sum(north, upTo: low)) / (high - low),
+                                 longitude: ((sum(east, upTo: high) - sum(east, upTo: low)) / (high - low)).remainder(dividingBy: 360))
+        }
+    }
 
     public static func canPass(_ stops: [GeoCoordinate], at p: Int) -> Bool {
         FilmPlanner.pass(at: p, stops: stops.map { Stop(coordinate: $0) }, landingWidth: landingDistance * FilmLens.extentPerDistance) != nil
@@ -20,15 +57,40 @@ extension FilmPlanner {
         return route.legs.indices.contains(leg) ? route.legs[leg] : nil
     }
 
-    func follow(_ flight: inout FilmFlight, track: FilmRoute.Leg?, seconds: (FlightPath) -> Double,
+    /// Stop `index` where the camera lands at it: in 3D right where its best photo was taken, up to 6 km beside the place the
+    /// line runs to. Every flight there and away uses it: ending at the place itself, it jumped over in one frame, 320 m above
+    /// the ground (second check of 91e068d, M5: 32 of 49 such landings, up to 5 km).
+    func landed(_ index: Int) -> TripFlight.Stop {
+        var stop = stops[index]
+        if hasDetailed3D(index) { stop.coordinate = stop.focusCoordinate }
+        return stop
+    }
+
+    /// Lets the flight from stop `index` to the next one run along the trip's way there, through the places on it.
+    func follow(_ flight: inout FilmFlight, from index: Int, seconds: (FlightPath) -> Double,
                 pace: (FlightPath, Double) -> FlightPace) {
-        guard let track, !track.vias.isEmpty else { return }
+        guard let track = routeLeg(from: index), !track.vias.isEmpty else { return }
         let lift = combined ? (track.vias.count >= 2 ? Film.multiViaCruiseLift : Film.singleViaCruiseLift) : 1.0
         let cruise = flight.path.cruise.map { max($0, Film.cruiseHeight * lift * track.length * FilmLens.extentPerDistance) }
         flight.path = flight.path.over(way: track.length, cruise: cruise)
         flight.duration = seconds(flight.path)
         flight.pace = pace(flight.path, flight.duration)
-        flight.arc = FilmRideArc(points: track.points, start: flight.start - 1, catching: 0.5)
+        let way = edition == .journey ? Film.rounded(track.points) : track.points
+        flight.arc = FilmRideArc(points: way, start: flight.start - 1, catching: 0.5)
+            .leading(from: landed(index).coordinate, to: landed(index + 1).coordinate)
+    }
+
+    /// The new film rises from its last stop no faster than it falls onto its first one (`Film.longZoom`): until 22.12.2026 a
+    /// third faster, 8.4 doublings in 2.6 s (Fuchs: „Das muss noch geiler werden. Besonders das raus und rein zoomen“). Falling
+    /// from over a trip round the world neither: 14 doublings in 3.4 s, the globe ran by at 14 points a frame.
+    func keepZoom(_ flight: inout FilmFlight, pace: (FlightPath, Double) -> FlightPace) {
+        guard edition == .journey else { return }
+        for _ in 0..<Film.trackTries {
+            let over = flight.fastestZoom() / Film.longZoom
+            guard over > 1 else { break }
+            flight.duration *= over * 1.002
+            flight.pace = pace(flight.path, flight.duration)
+        }
     }
 
     func keepLimits(_ flight: inout FilmFlight, pace: (FlightPath, Double) -> FlightPace) {

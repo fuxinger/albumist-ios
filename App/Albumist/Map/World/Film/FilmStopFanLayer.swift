@@ -21,6 +21,8 @@ struct FilmStopFanLayer: View {
                 let rawAnchor = player.map.leadPoint(ofStop: stop) ?? player.motion.photoOrigin
                     ?? CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
                 let anchor = (x: Double(rawAnchor.x), y: Double(rawAnchor.y))
+                // Leaving, the lead photo flies into the place's own round photo, where the map shows it.
+                let round = player.map.point(ofStop: stop).flatMap { CGRect(origin: .zero, size: proxy.size).contains($0) ? $0 : nil }
                 let count = player.pictures.fanPhotoCount(for: stop)
                 let showcase3D = player.flight.stops.indices.contains(stop) && player.flight.stops[stop].hasDetailed3D
                 let aspects = player.pictures.fanAspects(for: stop)
@@ -33,6 +35,7 @@ struct FilmStopFanLayer: View {
                     showcase3D: showcase3D,
                     aspects: aspects,
                     anchor: anchor,
+                    marker: round.map { (x: Double($0.x), y: Double($0.y)) },
                     screen: screen
                 ) {
                     let safeBottom = max(proxy.safeAreaInsets.bottom, player.map.view.safeAreaInsets.bottom)
@@ -139,7 +142,7 @@ private struct FilmFanPrintCard: View {
     let card: FilmStopFanCard
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: card.cornerRadius, style: card.round > 0.5 ? .circular : .continuous)
         Group {
             if let image {
                 let placement = CoverLoader.placement(
@@ -162,8 +165,9 @@ private struct FilmFanPrintCard: View {
         .frame(width: card.rect.width, height: card.rect.height)
         .clipped()
         .clipShape(shape)
-        .overlay(shape.strokeBorder(FilmStyle.warmWhite.opacity(0.75), lineWidth: 1.5))
-        .shadow(color: .black.opacity(0.42), radius: 14, y: 7)
+        // As the round photo on the map at the end (`FilmStopView`).
+        .overlay(shape.strokeBorder(FilmStyle.warmWhite.opacity(0.75 + 0.25 * card.round), lineWidth: 1.5 + 0.5 * card.round))
+        .shadow(color: .black.opacity(0.42), radius: 14 - 11 * card.round, y: 7 - 6 * card.round)
         .rotationEffect(.degrees(card.rotationDegrees))
         .opacity(card.opacity)
         .position(x: card.rect.midX, y: card.rect.midY)

@@ -162,6 +162,9 @@ struct TripReading {
     var ground: [GroundPhoto] = []
     /// The photos on the ground with a spot on the map, in time order (`Stop.precedes`).
     var stops: [Stop] = []
+    /// Its stays, in time order: the longest runs of `stops` in one country, with none elsewhere between them (out and back
+    /// are two); photos taken in flight and photos without a spot on the map belong to none and part none.
+    var stays: [ClosedRange<Int>] = []
     /// The trip's photos taken in flight (`FlightJudgement`, P4-R5 S1), away from home.
     var inFlight: [(date: Date, id: AssetID)] = []
     var drawn = false
@@ -194,6 +197,19 @@ struct TripReading {
                                       countryName: place.country, cover: cover))
         }
         stops.sort { Stop.precedes(($0.date, $0.id), ($1.date, $1.id)) }
+        stays = Self.stays(in: stops)
+    }
+
+    private static func stays(in stops: [Stop]) -> [ClosedRange<Int>] {
+        var stays: [ClosedRange<Int>] = []
+        for index in stops.indices {
+            if let stay = stays.last, stops[stay.lowerBound].key == stops[index].key {
+                stays[stays.count - 1] = stay.lowerBound...index
+            } else {
+                stays.append(index...index)
+            }
+        }
+        return stays
     }
 
     /// The trip as counted, or nil when it has no photo on the ground away from home with a location. The countries of
@@ -223,7 +239,8 @@ struct TripReading {
             countries[key] = TravelCount.Visit(date: ground[first].date, year: ground[first].day.year, photos: indices.count)
         }
         let main = MainPlace(ground, byKey: byKey)
-        let towns = towns(leavingOut: Set(transfers), minimum: rules.minimumPhotos)
+        let towns = towns(leavingOut: isWithinHomeAtAnAirport(trip: trip.id, homes: homes, rules: rules) ? home : Set(transfers),
+                          minimum: rules.minimumPhotos)
         var covers: [TravelCount.Town: TravelCount.Cover] = [:]
         for photo in ground {
             guard let cover = photo.cover, let name = photo.town else { continue }
@@ -239,53 +256,67 @@ struct TripReading {
 
     /// A pure change of planes (P4-R5 as the Test strand put it for Fuchs' word, sortly-review/a159-sollwerte/t1/
     /// P4-R5-NEU.md; E30-90 „reines Umsteigen zählt nicht“; F-27: „nur mit Fotos an einem Ort zwischen zwei Flügen“):
-    /// every stay in the country is a change of planes. A stay is
-    /// a longest run of `stops` in the country, with none elsewhere between them (out and back are two); photos taken in
-    /// flight and photos without a spot on the map belong to none and part none. How many photos does not matter.
+    /// every stay in the country (`stays`) is a change of planes. How many photos does not matter.
     ///
-    /// A trip with stops in no other country went there (U5), unless it was only „ein paar Stunden beruflich an einem
-    /// Flughafen und zurück“ (Fuchs 22.12.2026, E30-106 rule 5; BEFUNDE Z361): that is judged closer (`Rules.aloneMeters`,
-    /// `Rules.aloneSeconds`), so a day in Salzburg's old town, 3.2 km from its airport, stays a visit.
+    /// A trip that was nowhere else (`wasElsewhere`) went there (U5), unless it was only „ein paar Stunden beruflich an einem
+    /// Flughafen und zurück“ (Fuchs 22.12.2026, E30-106 rule 5; BEFUNDE Z361): that is judged closer (`isAFewHours`), so a
+    /// day in Salzburg's old town, 3.2 km from its airport, stays a visit.
     func isTransfer(_ key: String, trip: AlbumistID, homes: TravelCount.Homes, rules: TravelCount.Rules) -> Bool {
-        let alone = stops.allSatisfy { $0.key == key }
-        var start = 0
-        var stays = 0
-        while start < stops.count {
-            var end = start
-            while end + 1 < stops.count, stops[end + 1].key == stops[start].key { end += 1 }
-            if stops[start].key == key {
-                guard isChangeOfPlanes(start...end, alone: alone, trip: trip, homes: homes, rules: rules) else { return false }
-                stays += 1
-            }
-            start = end + 1
-        }
-        return stays > 0
+        let there = stays.filter { stops[$0.lowerBound].key == key }
+        guard !there.isEmpty, there.allSatisfy({ isChangeOfPlanes($0, trip: trip, homes: homes, rules: rules) }) else { return false }
+        return wasElsewhere(than: key, home: homes.countries(of: trip), rules: rules) || there.allSatisfy { isAFewHours($0, rules: rules) }
     }
 
-    /// One stay (`stay`: its range in `stops`) is a change of planes: shorter than `Rules.transferSeconds` (U3), every
-    /// photo at an airport (U1), flown to and from (U4, `isFlown`; T1-F11), and at one place (U2: no two photos farther
-    /// apart than `Rules.onePlaceMeters`). So a day trip by land to Gibraltar or a flight out of Salzburg after the drive
-    /// there is a visit, though all its photos are next to an airport. `alone`: the trip was nowhere else (`isTransfer`).
-    private func isChangeOfPlanes(_ stay: ClosedRange<Int>, alone: Bool, trip: AlbumistID, homes: TravelCount.Homes,
-                                  rules: TravelCount.Rules) -> Bool {
-        let first = stops[stay.lowerBound]
-        let last = stops[stay.upperBound]
-        let seconds = last.date.timeIntervalSince(first.date)
-        guard seconds < rules.transferSeconds, !alone || seconds <= rules.aloneSeconds,
-              stay.allSatisfy({ rules.isAtAirport(stops[$0].coordinate, alone: alone) }) else { return false }
+    /// Whether the trip was somewhere else than in the country `key` (U5): in a third country, there for more than hours at
+    /// one airport. Photos in its home country (`home`) do not show that, nor hours at an airport abroad: they are on the
+    /// way there and back, at the airport one flew from or changed planes at. With such a photo a day in Salzburg's old town
+    /// was no visit to Austria (BEFUNDE Z388); now and then a long change of planes counts instead. A photo without a
+    /// country may be anywhere; a disputed area is a place like a country.
+    private func wasElsewhere(than key: String, home: Set<String>, rules: TravelCount.Rules) -> Bool {
+        stays.contains { stay in
+            guard let country = stops[stay.lowerBound].key else { return true }
+            return country != key && !home.contains(country) && !isAtOneAirport(stay, rules: rules)
+        }
+    }
+
+    /// One stay (its range in `stops`) is a change of planes: hours at one airport (`isAtOneAirport`), flown to and from (U4,
+    /// `isFlown`; T1-F11). So a day trip by land to Gibraltar or a flight out of Salzburg after the drive there is a visit,
+    /// though all its photos are next to an airport.
+    private func isChangeOfPlanes(_ stay: ClosedRange<Int>, trip: AlbumistID, homes: TravelCount.Homes, rules: TravelCount.Rules) -> Bool {
+        guard isAtOneAirport(stay, rules: rules) else { return false }
+        let first = stops[stay.lowerBound], last = stops[stay.upperBound]
         let before = stay.lowerBound > 0 ? stops[stay.lowerBound - 1] : nil
         let after = stay.upperBound + 1 < stops.count ? stops[stay.upperBound + 1] : nil
         let flownThere = isFlown(first, neighbour: before, later: false, home: before == nil ? homes.place(at: first.date, trip: trip) : nil,
                                  rules: rules)
         let flownAway = isFlown(last, neighbour: after, later: true, home: after == nil ? homes.place(at: last.date, trip: trip) : nil,
                                 rules: rules)
-        guard rules.flightOnBothSides ? flownThere && flownAway : flownThere || flownAway else { return false }
-        for one in stay {
-            for other in stay where other > one {
-                if GeoMath.distance(stops[one].coordinate, stops[other].coordinate) > rules.onePlaceMeters { return false }
-            }
+        return rules.flightOnBothSides ? flownThere && flownAway : flownThere || flownAway
+    }
+
+    /// Hours at one airport: shorter than `Rules.transferSeconds` (U3), every photo at an airport (U1), and no two photos
+    /// farther apart than `Rules.onePlaceMeters` (U2). Two that are lie not both within half of that of the first photo, so
+    /// only the photos farther from it are measured against the others.
+    private func isAtOneAirport(_ stay: ClosedRange<Int>, rules: TravelCount.Rules) -> Bool {
+        guard seconds(of: stay) < rules.transferSeconds, stay.allSatisfy({ rules.isAtAirport(stops[$0].coordinate, alone: false) }) else {
+            return false
         }
-        return true
+        let first = stops[stay.lowerBound].coordinate
+        return stay.allSatisfy { one in
+            GeoMath.distance(first, stops[one].coordinate) <= rules.onePlaceMeters / 2
+                || stay.allSatisfy { GeoMath.distance(stops[one].coordinate, stops[$0].coordinate) <= rules.onePlaceMeters }
+        }
+    }
+
+    /// „Ein paar Stunden an einem Flughafen“ (E30-106 rule 5): no longer than `Rules.aloneSeconds`, and every photo within
+    /// `Rules.aloneMeters` of an airport.
+    private func isAFewHours(_ stay: ClosedRange<Int>, rules: TravelCount.Rules) -> Bool {
+        seconds(of: stay) <= rules.aloneSeconds && stay.allSatisfy { rules.isAtAirport(stops[$0].coordinate, alone: true) }
+    }
+
+    /// From a stay's first photo to its last.
+    private func seconds(of stay: ClosedRange<Int>) -> TimeInterval {
+        stops[stay.upperBound].date.timeIntervalSince(stops[stay.lowerBound].date)
     }
 
     /// Whether the way between `stop` (a stay's first photo, or with `later` its last) and the photo next to it on that

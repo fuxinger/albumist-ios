@@ -88,6 +88,8 @@ final class AccessibilityUITests: XCTestCase {
     private var framesBeforeAudit: [String: [CGRect]] = [:]
     /// Labelled pictures that contain text (share image preview).
     private var pictureFrames: [CGRect] = []
+    /// The open page of the passport's book on screen (`passport.page`): a drawing 345 points wide, made as wide as the iPhone allows.
+    private var passportPages: [CGRect] = []
     /// Cards that peek in from the side of a shelf, from the tree check, for the audit.
     private var peekingCards: [CGRect] = []
     /// The elements inside the preview's own bar ("plan.bar": promise, "Jetzt anlegen",
@@ -390,7 +392,7 @@ final class AccessibilityUITests: XCTestCase {
             check("\(tag) countries", english: english)
             if accessibilitySize { checkCountryRows(tag) }
             auditPassport(tag, w, english: english, short: short)
-            tap(app.buttons["passport.close"], "\(tag) close the passport", timeout: 10)
+            tap(app.buttons["passport.close"], "\(tag) close the passport", timeout: 5)
             XCTAssertTrue(UITestScreens.World.leave(app), "\(tag): the globe under the passport did not close")
             backOnStartPage(w, "\(tag) passport")
         }
@@ -1110,10 +1112,8 @@ final class AccessibilityUITests: XCTestCase {
                 reason = "inside a labelled picture (share image preview)"
             } else if (type == .contrast || type == .textClipped) && frames.contains(where: { SideShelfCheck.inPeekingCard($0, cards: peekingCards, screen: bounds) }) {
                 reason = "in a card peeking in from the side of a shelf (measured on the part on screen)"
-            } else if type == .textClipped && !accessibilitySize {
-                reason = "text clipped at a standard size (the audit enlarges text; the largest-size run decides)"
-            } else if type == .textClipped && frame.height > Self.wrappedHeight {
-                reason = "text clipped on wrapped text (every line shown in the screenshot)"
+            } else if type == .textClipped, let clipped = clippedReason(frame) {
+                reason = clipped
             } else if frame.minX >= bounds.minX - 1 && frame.maxX <= bounds.maxX + 1
                         && (frame.minY < bounds.minY || frame.maxY > bounds.maxY) {
                 reason = "cut by the top or bottom edge of the screen (scrolled)"
@@ -1132,6 +1132,15 @@ final class AccessibilityUITests: XCTestCase {
             print("A11Y_DETAIL \(screen) | \(String(issue.detailedDescription.prefix(400)))")
             auditFailures.append("\(Self.name(of: type)) '\(label.prefix(40))'")
         }
+    }
+
+    /// Why "Text clipped" on this frame is no failure; nil: it is one.
+    private func clippedReason(_ frame: CGRect) -> String? {
+        if !accessibilitySize { return "text clipped at a standard size (the audit enlarges text; the largest-size run decides)" }
+        if passportPages.contains(where: { $0.contains(frame) }) {
+            return "print in the passport's book, scaled with the whole page (at the largest text its words are rows under it: passportStates)"
+        }
+        return frame.height > Self.wrappedHeight ? "text clipped on wrapped text (every line shown in the screenshot)" : nil
     }
 
     /// What XCTest keeps of a finding without an element (start page of the daily build,
@@ -1211,6 +1220,7 @@ final class AccessibilityUITests: XCTestCase {
         var seen = 0
         framesBeforeAudit = [:]
         pictureFrames = []
+        passportPages = []
         peekingCards = []
         // Texts off the side and the shelves' cards off the side, decided once the whole tree is
         // read: the tree may list a card's texts beside the card (`SideShelfCheck`).
@@ -1235,6 +1245,7 @@ final class AccessibilityUITests: XCTestCase {
             if type == .image && !label.isEmpty && frame.width >= 80 && frame.height >= 80 {
                 pictureFrames.append(frame)
             }
+            if node.identifier == "passport.page" { passportPages.append(frame) }
             if visible {
                 if label.contains("%lld") || label.contains("%@") || label.contains("%ld") {
                     fail("format placeholder", label, frame)
@@ -1311,6 +1322,11 @@ final class AccessibilityUITests: XCTestCase {
     /// The passport from its list of countries on: a country's page with its photos, those at home, and the picture to share. `short`: the page alone.
     private func auditPassport(_ tag: String, _ w: Words, english: Bool, short: Bool) {
         let country = app.buttons.matching(identifier: "passport.country").matching(NSPredicate(format: "label BEGINSWITH %@", w.country)).firstMatch
+        // The list keeps only rows near the screen in the tree, and at the largest text a screen holds two: the row was "Missing"
+        // while it lay further down (UI run 51105347887).
+        var swipes = 0
+        while accessibilitySize, !country.exists, swipes < 8 { app.swipeUp(velocity: .slow); swipes += 1 }
+        if swipes > 0 { print("UI_FACT \(tag) the row of \(w.country) after \(swipes) swipe(s): \(country.exists ? "there" : "not there")") }
         guard tap(country, "\(tag) open the country's page", timeout: 10) else {
             tap(app.buttons["passport.sheet.close"], "\(tag) close the countries", timeout: 5)
             return

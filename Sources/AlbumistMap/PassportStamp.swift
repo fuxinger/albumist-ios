@@ -1,5 +1,17 @@
 import Foundation
 
+/// The small print on the passport's paper (`PassportStyle.note` in the app), 0xRRGGBB: here, so that Linux measures it against the page.
+///
+/// Darker than the plain page needs: its waves and grain take from the paper, and strokes this thin are drawn paler than their
+/// colour. 0x675E51 had 5.7 : 1 on plain paper and 4.6 : 1 as printed, and Apple's audit failed three lines (Mac run 51105347887).
+public enum PassportPrint {
+    public static let light: UInt32 = 0x574F44
+    public static let dark: UInt32 = 0xB9AE9E
+    /// With "Increase Contrast", on the plain page.
+    public static let strongLight: UInt32 = 0x3A342B
+    public static let strongDark: UInt32 = 0xDDD3C3
+}
+
 /// How a country's stamp looks (draft 3, E30-109): its form, its ink and how crooked it sits. It hangs on the country's code
 /// alone, so a stamp never changes when older photos bring a country before it or one leaves.
 public struct PassportStamp: Sendable, Equatable {

@@ -7,8 +7,9 @@ import AlbumistWorldMap
 /// The passport's own world map and the outlines of its countries (E30-109).
 @Suite("The passport's map")
 struct PassportMapTests {
-    // swiftlint:disable:next force_try
-    static let map: OfflineWorldMap = try! WorldMapResource.load()
+    static let map: OfflineWorldMap = {
+        do { return try WorldMapResource.load() } catch { fatalError("The bundled world map does not load: \(error)") }
+    }()
     static let shapes = AtlasShapes.make(from: map, minimumStepDegrees: 0.12)
     static let projection = NaturalEarthProjection(width: 305, height: 168)
 

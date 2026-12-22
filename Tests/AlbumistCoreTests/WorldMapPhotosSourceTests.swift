@@ -57,8 +57,11 @@ struct WorldMapFilmSourceTests {
         // Linux; Mac run 47211920293: placed from the map's first picture, the line moved 6.7 points as the light drew it).
         // The combined film (film review 4.12.2026) also waits for its first photo, which opens it (`mayStart`). Today's
         // film starts at once, as main (E30-42).
-        let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan)"
+        let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan,"
         #expect(tick.contains(worked))
+        // Under its title it also waits for the pictures of its flights' ground (Fuchs 22.12.2026: „Von mir aus kann es auch
+        // 10-15 Sekunden am Anfang vorladen“; at most `FilmTimeline.longestLoad`).
+        #expect(tick.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)"))
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
         let mayStart = try #require(AppSource.body(of: "var mayStart: Bool", in: frames))
         // Sprint A: the first photo may be the cold open's own; a photo the iPhone could not give does not hold the film.
@@ -131,7 +134,7 @@ struct WorldMapFilmSourceTests {
     @Test func theFilmIsWorkedOutForThisScreenAndPausesInTheBackground() throws {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         // Sprint A: the film's plan comes from its profile (`FilmProfile.makeFlight`), for this screen.
-        #expect(view.contains("let lens = FilmLens(width: size.width, height: size.height)"))
+        #expect(view.contains("let lens = FilmLens(width: size.width, height: size.height, below: below)"))
         #expect(view.contains("let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,"))
         let profile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmProfile.swift"))
         #expect(profile.contains("bloom: plan.bloom,") && profile.contains("pairs: plan.pairs,") && profile.contains("titles: titles,"))

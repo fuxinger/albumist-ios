@@ -57,6 +57,32 @@ struct CountedTransferTests {
         #expect(other.travelCount == before.travelCount)
     }
 
+    /// Three days with a few hours at Oslo's airport, no visits (E30-106 rule 5): the tap counts Norway, and the suggestions of the
+    /// next analysis are those of before, each day its own trip. Judged as visits they would be an album of the airport's town
+    /// and no trips, and Norway would not be counted after all (Z389, review H1).
+    @Test func theNextAnalysisSuggestsTheSameAfterATap() async throws {
+        var lib = LibraryBuilder()
+        let days = ["2026-01-20", "2026-02-10", "2026-03-03"]
+        _ = lib.daily(from: "2025-11-01", to: "2026-04-30", at: Fixture.Places.munichHome, perDay: 1, skipping: days.map { ($0, $0) })
+        for day in days { _ = lib.daily(from: day, to: day, at: GeoCoordinate(latitude: 60.1939, longitude: 11.1004), perDay: 6, hour: 10) }
+        var suggested: [[Set<AssetID>]] = []
+        for tapped in [Set<String>(), ["NO"]] {
+            var settings = OrganizationSettings()
+            settings.titleLanguage = .german
+            settings.countedTransfers = tapped
+            let library = DerivedRefreshTests.Library(store: try AlbumistStore(url: nil),
+                                                      reader: InMemoryLibraryReader(assets: lib.assets, inventory: CollectionInventory([])),
+                                                      settings: settings, rome: [])
+            _ = try await library.launch().run()
+            let snapshot = try #require(try await library.launch().latestProposals())
+            suggested.append(snapshot.proposals.map { Set($0.assetIDs) })
+            #expect(snapshot.proposals.count { $0.kind == .trip } == 3, "\(tapped): \(snapshot.proposals.map(\.title))")
+            let count = try await derived(library, library.launch(), tapped: tapped).travelCount
+            #expect(count.countryCodes == tapped && count.transferCountries == (tapped.isEmpty ? ["NO"] : []))
+        }
+        #expect(suggested[0] == suggested[1])
+    }
+
     /// Kept over a restart; settings stored before it read as none counted, with every other choice as it was.
     @Test func theTapIsKept() async throws {
         let store = try AlbumistStore(url: nil), key = "user.settings"

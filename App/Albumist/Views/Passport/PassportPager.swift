@@ -20,7 +20,7 @@ struct PassportPager: View {
                 .fixedSize()
                 .opacity(position == 0 ? 0 : 1)
             } else {
-                (position == 0 ? Text(verbatim: " ") : Text("\(position) von \(last)"))
+                (position == 0 ? Text(verbatim: " ") : Text("\(position.formatted()) von \(last.formatted())"))
                     .font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(PassportStyle.deskNote)
                     .frame(minWidth: 92, minHeight: 44)
                     .accessibilityElement()

@@ -195,6 +195,22 @@ struct ScreenChecksTests {
         #expect(ScreenChecks.countryRowAllowedHeight(label: "Italien, Mai 2013", nameLine: 64, stamp: 48, underneath: 58) == 48 + 2 * 64 + 58 + 16)
     }
 
+    /// The passport's overview as the Mac drew it (run 51079186577): the way to the home country lay on the number of continents.
+    @Test func textsOnOneAnotherAreFound() {
+        let home = ScreenChecks.Element(.button, "Zuhause: Deutschland", frame: CGRect(x: 154, y: 207, width: 181, height: 44))
+        let continents = ScreenChecks.Element(.button, "Kontinente, 3 von 7", frame: CGRect(x: 183, y: 220, width: 143, height: 48))
+        #expect(ScreenChecks.overlaps(in: [home, continents], screen: screen).count == 1)
+        // Where the draft has it: the areas a finger may tap touch, the words do not.
+        var there = home
+        there.frame.origin.y = 179
+        #expect(ScreenChecks.overlaps(in: [there, continents], screen: screen).isEmpty)
+        // A button on its card belongs there.
+        let card = ScreenChecks.Element(.button, "Italien", frame: CGRect(x: 0, y: 200, width: 375, height: 200))
+        #expect(ScreenChecks.overlaps(in: [card, continents], screen: screen).isEmpty)
+        // "9 von 195" stood in the English passport.
+        #expect(ScreenChecks.germanWord(in: "Countries of the world, 9 von 195") == "von")
+    }
+
     /// "+…" instead of "+24" (P3-18): a count narrower than it needs even at half its size.
     @Test func theMosaicsCountIsShownInFull() {
         #expect(!ScreenChecks.countShownInFull(width: 18, neededAtHalfSize: 30))

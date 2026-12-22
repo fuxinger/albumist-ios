@@ -173,7 +173,7 @@ public enum ScreenChecks {
     public static let germanWords: Set<String> = [
         "und", "oder", "nicht", "der", "die", "das", "Der", "Die", "Das", "dein", "deine", "deinen", "deiner", "deinem",
         "Dein", "Deine", "mit", "für", "Alle", "alle",
-        "werden", "wird", "ist", "sind", "jetzt", "noch", "Fotos", "Alben", "Aufnahmen", "Vorschläge", "Vorschlag",
+        "werden", "wird", "ist", "sind", "jetzt", "noch", "von", "Fotos", "Alben", "Aufnahmen", "Vorschläge", "Vorschlag",
         "Einstellungen", "Übersicht", "Mediathek", "Unsortiert", "Startpaket", "Reisen", "Länder", "Orte", "Städte", "anlegen", "prüfen",
         "Zurück", "Fertig", "Weiter", "Abbrechen", "Schließen", "Analyse", "sortiert", "Sortiert", "Jahre", "Tage",
     ]
@@ -205,6 +205,20 @@ public enum ScreenChecks {
     }
 
     // MARK: Layout
+
+    /// Texts and buttons that lie on one another by more than `slack` points both ways, neither inside the other: „Zuhause: Deutschland“
+    /// lay on „Kontinente“ in the passport (Mac run 51079186577), and nothing else here noticed. For pages whose parts have fixed places.
+    public static func overlaps(in elements: [Element], screen: CGRect, slack: Double = 12) -> [String] {
+        let shown = elements.filter { [.text, .header, .button, .link].contains($0.kind) && !$0.frame.isEmpty && $0.frame.intersects(screen) }
+        return shown.indices.flatMap { first in
+            shown[(first + 1)...].compactMap { other -> String? in
+                let one = shown[first], both = one.frame.intersection(other.frame)
+                guard !both.isNull, Double(both.width) > slack, Double(both.height) > slack,
+                      !one.frame.contains(other.frame), !other.frame.contains(one.frame) else { return nil }
+                return "'\(one.label.prefix(40))' and '\(other.label.prefix(40))' share \(Int(both.width)) x \(Int(both.height)) pt"
+            }
+        }
+    }
 
     /// Runs off the left or right side of the screen by more than a point, and is not in a view
     /// that scrolls sideways (its middle within the shelf's height).

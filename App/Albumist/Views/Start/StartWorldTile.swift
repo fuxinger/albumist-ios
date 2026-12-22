@@ -106,11 +106,6 @@ private struct WorldTile<Picture: View>: View {
                         .foregroundStyle(.noteText)
                         .contentTransition(.numericText())
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: Theme.Spacing.s)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .accessibilityHidden(true)
                 }
                 .padding(Theme.Spacing.m)
                 .frame(maxWidth: .infinity, alignment: .leading)

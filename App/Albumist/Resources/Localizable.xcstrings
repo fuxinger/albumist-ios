@@ -317,7 +317,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Most photographed trip"
+            "value" : "Most photos"
           }
         }
       }
@@ -910,28 +910,6 @@
         }
       }
     },
-    "Land im Pass" : {
-      "comment" : "Under the passport's big number, which stands there on its own",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "country in your passport"
-          }
-        }
-      }
-    },
-    "Länder im Pass" : {
-      "comment" : "Under the passport's big number, which stands there on its own",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "countries in your passport"
-          }
-        }
-      }
-    },
     "%lld neue Länder" : {
       "localizations" : {
         "de" : {
@@ -1028,28 +1006,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens the globe"
-          }
-        }
-      }
-    },
-    "Reise im Pass" : {
-      "comment" : "Under the passport's big number, which stands there on its own",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "trip in your passport"
-          }
-        }
-      }
-    },
-    "Reisen im Pass" : {
-      "comment" : "Under the passport's big number, which stands there on its own",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "trips in your passport"
           }
         }
       }

@@ -24,10 +24,11 @@ struct FilmGroundPicturesTests {
         #expect(shots.count >= 10 && shots.count <= 95, "\(shots.count) pictures")
         #expect(zip(shots, shots.dropFirst()).allSatisfy { $0.until <= $1.from + 1e-9 && $0.from < $1.from })
         var cover = FilmGroundCover(shots: shots, lens: lens)
-        let ready = Set(shots.indices)
         var flying = 0, bare: [Double] = [], scales: [Double] = []
         for time in stride(from: 0.0, to: flight.duration, by: 1.0 / 60) {
-            let camera = flight.camera(at: time), layers = cover.layers(at: time, camera: camera, drawn: false, ready: ready)
+            // Only the pictures unpacked then are at hand.
+            let ready = FilmGroundCover.needed(shots, at: time)
+            let layers = cover.layers(at: time, camera: flight.camera(at: time), drawn: false, ready: ready)
             guard let speed = flight.groundSpeed(at: time), speed > 0.4 else { continue }
             flying += 1
             // Seen: the upper picture, while it still fades in the one under it.
@@ -127,5 +128,14 @@ struct FilmGroundPicturesTests {
         #expect(layers.map(\.index) == [index - 1])
         #expect(Self.film(Self.trips[0], calm: true).groundShots().isEmpty)
         #expect(Self.film(Self.trips[0], edition: .today).groundShots().isEmpty)
+    }
+
+    @Test("Only a few pictures lie unpacked at a time", arguments: trips.indices)
+    func unpacked(trip: Int) {
+        let flight = Self.film(Self.trips[trip]), shots = flight.groundShots(), screen = flight.lens.width * flight.lens.height
+        let most = stride(from: 0.0, to: flight.duration, by: 0.1).map { time in
+            FilmGroundCover.needed(shots, at: time).reduce(0) { $0 + shots[$1].lens.width * shots[$1].lens.height } / screen
+        }.max() ?? 0
+        #expect(most > 0 && most <= 8, "\(most) screens of pictures unpacked at once")
     }
 }

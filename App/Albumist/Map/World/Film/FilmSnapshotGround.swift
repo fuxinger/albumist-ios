@@ -122,8 +122,6 @@ final class FilmSnapshotGround {
     static let timeLimit: Duration = .seconds(10)
     /// This many at once.
     static let atOnce = 2
-    /// Unpacked this long before the film needs it.
-    static let unpacksAhead = 5.0
 
     private(set) var shots: [FilmGroundShot] = []
     private(set) var pictures: [Int: Picture] = [:]
@@ -178,7 +176,8 @@ final class FilmSnapshotGround {
     func follow(_ time: Double) {
         guard !shots.isEmpty else { return }
         self.time = time
-        for index in images.keys where shots[index].until + FilmGroundCover.longestStay < time || shots[index].from - 2 * Self.unpacksAhead > time {
+        let needed = FilmGroundCover.needed(shots, at: time)
+        for index in images.keys where !needed.contains(index) {
             images[index] = nil
             ready.remove(index)
         }
@@ -186,7 +185,7 @@ final class FilmSnapshotGround {
     }
 
     private func unpack() {
-        for index in shots.indices where shots[index].from - Self.unpacksAhead <= time && shots[index].until >= time {
+        for index in FilmGroundCover.needed(shots, at: time) {
             guard images[index] == nil, !unpacking.contains(index), let data = pictures[index]?.data else { continue }
             unpacking.insert(index)
             let round = self.round
@@ -255,9 +254,9 @@ final class FilmSnapshotGround {
             if let picture { pictures[index] = picture }
             #if DEBUG
             let now = CACurrentMediaTime()
-            log?(String(format: "FILM_GROUND shot=%ld taken=%d ms=%.0f since=%.1f kb=%ld zoom=%.4f beside=%.1f,%.1f film=%.1f", index,
+            log?(String(format: "FILM_GROUND shot=%ld taken=%d ms=%.0f since=%.1f kb=%ld zoom=%.4f beside=%.1f,%.1f film=%.1f mem=%ld", index,
                         picture == nil ? 0 : 1, (now - began) * 1_000, now - started, (picture?.data.count ?? 0) / 1_024, picture?.zoom ?? 0,
-                        picture?.beside.dx ?? 0, picture?.beside.dy ?? 0, time))
+                        picture?.beside.dx ?? 0, picture?.beside.dy ?? 0, time, FilmMemory.megabytes() ?? 0))
             #endif
             unpack()
             next()

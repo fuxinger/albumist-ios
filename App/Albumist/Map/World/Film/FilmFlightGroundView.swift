@@ -81,7 +81,6 @@ final class FilmFlightGroundView: UIView {
         layer.anchorPoint = .zero
         layer.position = .zero
         layer.contentsGravity = .resize
-        layer.minificationFilter = .trilinear
         self.layer.addSublayer(layer)
         layers.append((layer, nil))
     }
@@ -112,7 +111,8 @@ final class FilmFlightGroundView: UIView {
         let now = shown.map(\.index)
         guard now != noted else { return nil }
         noted = now
-        return now.isEmpty ? "none" : shown.map { String(format: "%ld*%.2f@%.2f", $0.index, $0.place.scale, $0.opacity) }.joined(separator: ",")
+        let pictures = now.isEmpty ? "none" : shown.map { String(format: "%ld*%.2f@%.2f", $0.index, $0.place.scale, $0.opacity) }.joined(separator: ",")
+        return "\(pictures) mem=\(FilmMemory.megabytes() ?? 0)"
     }
     #endif
 }

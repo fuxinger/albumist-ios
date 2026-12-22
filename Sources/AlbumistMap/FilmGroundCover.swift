@@ -65,6 +65,19 @@ public struct FilmGroundCover: Sendable {
         return layers
     }
 
+    /// The shots whose pictures lie unpacked at the film's `time`: those that show now and within `unpacksAhead`. Unpacked, one
+    /// is 12 MB and more on an iPhone (recording of 22.12.2026: 760 MB with five seconds of them ahead, 362 MB without any).
+    public static func needed(_ shots: [FilmGroundShot], at time: Double) -> Set<Int> {
+        Set(shots.indices.filter { index in
+            // In a flight the next one takes over; after it the last one stays until Apple's map is drawn.
+            let follows = index + 1 < shots.count && shots[index + 1].from - shots[index].until < fade
+            return shots[index].fadesFrom - unpacksAhead <= time && time <= shots[index].until + (follows ? 2 * fade : longestStay + leaves)
+        })
+    }
+
+    /// Unpacking takes a few hundredths of a second; a second and a half ahead held a third more pictures.
+    public static let unpacksAhead = 1.0
+
     private mutating func gone() -> [Layer] {
         share = 0
         return []

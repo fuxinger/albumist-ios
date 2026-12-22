@@ -325,6 +325,15 @@ class ValidAnswerTests(unittest.TestCase):
         self.assertIn("::error title=Red in attempt 1::UI other flows, purchase and search", log)
         self.assertEqual(log.count("::warning title=Re-run after attempt 1::"), 6)
 
+    def test_the_red_linux_core_tests_of_a_real_run_block_on_their_own(self):
+        # A176 (22.12.2026): ui.yml's verdict asks for "Core tests (Linux)" by name; run 48251522500 had it red.
+        listed = real("earlier/ui-48251522500.json", 48251522500, 1)
+        self.assertEqual(earlier_attempts.valid_answer(listed, 1, 48251522500), "")
+        code, log, _, _ = self.main_of(48251522500, [listed], 2, "--job", "Core tests (Linux)")
+        self.assertEqual(code, 1)
+        self.assertEqual(log.count("::error title=Red in attempt 1::"), 1)
+        self.assertIn("::error title=Red in attempt 1::Core tests (Linux)", log)
+
     def test_an_answer_cut_short_or_changed_is_not_readable(self):
         listed = real("earlier/testflight-46803029597.json", 46803029597, 1)
         jobs = listed["jobs"]

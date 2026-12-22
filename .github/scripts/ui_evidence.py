@@ -86,8 +86,8 @@ fingerprint) is green AND there is no red result for that key at all. Both rules
 In `plan` a group with such a red runs again when asked (auto runs it too), so its result is
 seen, but the gate does not take that green.
 
-The macOS core and app tests (ui.yml, job core-macos; A75, 1.12.2026: the same is not tested
-twice). Its job carries its key in its name like a group, "[core app ... tests ...]" (the pseudo
+The app's own tests on the Mac (ui.yml, job core-macos; A75, 1.12.2026: the same is not tested
+twice; until A176, 22.12.2026, with the core tests, which core-linux runs in the same run). Its job carries its key in its name like a group, "[core app ... tests ...]" (the pseudo
 group ui_groups.CORE_GROUP; tests: ui_groups.core_fingerprint). `plan --late` (core-macos runs in
 this run) writes core=reuse when the choice is auto, a green of that job exists for exactly this
 key (recomputed from git, as for a group) and no red at all; otherwise core=run. A red blocks only
@@ -158,11 +158,14 @@ JOB_NAME = re.compile(r"\[([a-z0-9-]+) app ([0-9a-f]{12}) tests ([0-9a-f]{12})\]
 # checks the names against ui.yml. "Load test, hard limits" left the job with A100 1e (2.12.2026):
 # a green of an older job that ran it still counts (it has every step here), and a red there
 # stays red (no machinery step, classify_core).
+# "Build the core and its tests (macOS)" and "Core tests (macOS), hard limits" left it with A176 (22.12.2026) the same
+# way: the core tests run on Linux in every run (core-linux, hard in the full run), at night and before an upload on the
+# Mac. An older job's red in one of these steps stays red: every failed step that is no machinery is one, whatever this
+# list names.
 # RELEASE_BUILD_STEP since Z185 (13.12.2026): main did not build in Release and the day's upload failed; a green of an
 # older job without it no longer counts (its app was never built for Release before the merge).
 RELEASE_BUILD_STEP = "Build for testing (Release, as in TestFlight)"
-CORE_TEST_STEPS = ("Build app and its tests", "App icon compiled", "Build the core and its tests (macOS)",
-                   "Core tests (macOS), hard limits", "Build and test app", "Screen images in German",
+CORE_TEST_STEPS = ("Build app and its tests", "App icon compiled", "Build and test app", "Screen images in German",
                    RELEASE_BUILD_STEP)
 # timeout-minutes of core-macos in ui.yml (test_workflows.py checks it): a job still running then is a hang.
 # 65 since Z185 (the Release build after the tests, 7.5-9 min); a job of the older ui.yml ran with 50 (core_time_limit).

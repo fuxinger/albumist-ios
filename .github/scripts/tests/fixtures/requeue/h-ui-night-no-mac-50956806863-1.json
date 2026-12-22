@@ -1,0 +1,483 @@
+{
+ "what": "UI flow at night, started by the clock (conductor.yml) on main: UI build got no Mac, 02:46-03:04 UTC, no result for the night",
+ "source": [
+  "GitHub REST API of fuxinger/albumist-ios, read on 22.12.2026 at about 19:50 UTC, after the event:",
+  "run 50956806863 as of attempt 1 (GET actions/runs/50956806863/attempts/1),",
+  "the jobs of its attempts, the annotations of the red jobs of that attempt, the newest runs of its workflow on its branch;",
+  "each answer cut to the fields the guard reads (times, runner, labels, steps: red jobs only)"
+ ],
+ "answers": {
+  "actions/runs/50956806863": {
+   "id": 50956806863,
+   "path": ".github/workflows/ui.yml",
+   "workflow_id": 417922234,
+   "run_number": 822,
+   "run_attempt": 1,
+   "event": "workflow_dispatch",
+   "status": "completed",
+   "conclusion": "failure",
+   "head_sha": "25389692af6783dfd3f05a397396bd03a14ebcff",
+   "head_branch": "main",
+   "head_repository": {
+    "full_name": "fuxinger/albumist-ios"
+   },
+   "repository": {
+    "full_name": "fuxinger/albumist-ios"
+   },
+   "pull_requests": [],
+   "created_at": "2026-12-22T02:45:04Z",
+   "updated_at": "2026-12-22T03:07:09Z",
+   "display_title": "UI flow"
+  },
+  "actions/runs/50956806863/attempts/1/jobs": {
+   "total_count": 13,
+   "jobs": [
+    {
+     "id": 157309427401,
+     "name": "UI plan (which groups run)",
+     "status": "completed",
+     "conclusion": "success",
+     "runner_id": 1000013550
+    },
+    {
+     "id": 157309429248,
+     "name": "Dependabot: UI by hand",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 157309932859,
+     "name": "UI build",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 0,
+     "started_at": "2026-12-22T02:46:05Z",
+     "completed_at": "2026-12-22T03:04:17Z",
+     "runner_name": "",
+     "labels": [
+      "xcode-27"
+     ],
+     "steps": []
+    },
+    {
+     "id": 157309932888,
+     "name": "Core tests (Linux)",
+     "status": "completed",
+     "conclusion": "success",
+     "runner_id": 1000013554
+    },
+    {
+     "id": 157309932903,
+     "name": "UI build has a Mac",
+     "status": "completed",
+     "conclusion": "failure",
+     "runner_id": 1000013553,
+     "started_at": "2026-12-22T02:46:07Z",
+     "completed_at": "2026-12-22T03:04:47Z",
+     "runner_name": "GitHub Actions 1000013553",
+     "labels": [
+      "ubuntu-24.04"
+     ],
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T02:46:08Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T02:46:09Z"
+      },
+      {
+       "name": "Wait until the UI build has a Mac",
+       "status": "completed",
+       "conclusion": "failure",
+       "started_at": "2026-12-22T02:46:10Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:04:46Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:04:46Z"
+      }
+     ]
+    },
+    {
+     "id": 157309935972,
+     "name": "Core and app tests hard (macOS) [core app ${{ needs.plan.outputs.core_app }} tests ${{ needs.plan.outputs.core_tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 157309936237,
+     "name": "UI known red (verdict will be red)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 157318854749,
+     "name": "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 157319107970,
+     "name": "UI verdict (night)",
+     "status": "completed",
+     "conclusion": "failure",
+     "runner_id": 1000013570,
+     "started_at": "2026-12-22T03:04:50Z",
+     "completed_at": "2026-12-22T03:07:08Z",
+     "runner_name": "GitHub Actions 1000013570",
+     "labels": [
+      "ubuntu-24.04"
+     ],
+     "steps": [
+      {
+       "name": "Set up job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:04:51Z"
+      },
+      {
+       "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:04:54Z"
+      },
+      {
+       "name": "Plan ran",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:06:22Z"
+      },
+      {
+       "name": "macOS core tests with hard time limits",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-22T03:06:22Z"
+      },
+      {
+       "name": "Documentation only (no Mac job)",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-22T03:06:22Z"
+      },
+      {
+       "name": "Core tests (Linux) green",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:06:22Z"
+      },
+      {
+       "name": "Smoke test green (draft)",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-22T03:06:22Z"
+      },
+      {
+       "name": "Test output kept by the groups",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:06:22Z"
+      },
+      {
+       "name": "UI groups green for this app and test code",
+       "status": "completed",
+       "conclusion": "failure",
+       "started_at": "2026-12-22T03:06:23Z"
+      },
+      {
+       "name": "Merge content same as this commit",
+       "status": "completed",
+       "conclusion": "skipped",
+       "started_at": "2026-12-22T03:07:00Z"
+      },
+      {
+       "name": "Download the Kurzbefunde of the run (only when red)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:07:00Z"
+      },
+      {
+       "name": "Upload Kurzbefund of the run (only when red)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:07:01Z"
+      },
+      {
+       "name": "Upload the Kurzbefund of the run as an artifact (only when red)",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:07:03Z"
+      },
+      {
+       "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:07:05Z"
+      },
+      {
+       "name": "Complete job",
+       "status": "completed",
+       "conclusion": "success",
+       "started_at": "2026-12-22T03:07:06Z"
+      }
+     ]
+    },
+    {
+     "id": 157319107978,
+     "name": "UI groups without a Mac (replace once, Z28)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 157319108945,
+     "name": "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 157319109060,
+     "name": "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 157319110992,
+     "name": "UI summary (retries and flaky tests)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    }
+   ]
+  },
+  "check-runs/157309932859/annotations": [
+   {
+    "annotation_level": "failure",
+    "title": "",
+    "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+   }
+  ],
+  "check-runs/157309932903/annotations": [
+   {
+    "annotation_level": "failure",
+    "title": "",
+    "message": "Process completed with exit code 1."
+   },
+   {
+    "annotation_level": "failure",
+    "title": "UI build",
+    "message": "UI build ended cancelled, no runner: no test ran here. The job \"UI build\" of this run says why; a build that got no runner is restarted with this job (ui-requeue.yml)."
+   }
+  ],
+  "check-runs/157319107970/annotations": [
+   {
+    "annotation_level": "failure",
+    "title": "Kurzbefund UI verdict",
+    "message": "### Kurzbefund: UI verdict (2 red jobs)\n- Steps of this job not passed: groups (failure)\n- Red without a Kurzbefund: UI build; UI build has a Mac (Wait until the UI build has a Mac (failure))"
+   },
+   {
+    "annotation_level": "failure",
+    "title": "",
+    "message": "Process completed with exit code 1."
+   },
+   {
+    "annotation_level": "failure",
+    "title": "UI large-library",
+    "message": "no green full result for this app and this test code"
+   },
+   {
+    "annotation_level": "warning",
+    "title": "UI report only expired",
+    "message": "AlbumistFlowUITests/test1b_AtlasLibrarySearch (Z179 (Flick in der Foto-Ansicht ohne Seitenwechsel, zweimal seit dem Fix von Z38 am 2.12.: 9.12. Flick 1, 12.12. Flick 2; beide Male kam der Wisch in der App an (Marke „viewer gesture pull asked to begin“ bei -93,0 bzw. -3,0, abgelehnt, weil seitwärts), die Seite wechselte nicht; Mac-Last hoch, kein Stau des Hauptthreads der App; die Foto-Ansicht ist in #120 nicht geändert; der Bau-Strang forscht weiter)): reported only since 2026-12-12, expired after 2026-12-18; its test is hard again. Remove the entry from .github/ui-report-only.json (or the owner extends it: extended_until, extended_by)"
+   },
+   {
+    "annotation_level": "warning",
+    "title": "UI report only expired",
+    "message": "AlbumistFlowUITests/test1b_AtlasLibrarySearch (Z179 (Flick in der Foto-Ansicht ohne Seitenwechsel, zweimal seit dem Fix von Z38 am 2.12.: 9.12. Flick 1, 12.12. Flick 2; beide Male kam der Wisch in der App an (Marke „viewer gesture pull asked to begin“ bei -93,0 bzw. -3,0, abgelehnt, weil seitwärts), die Seite wechselte nicht; Mac-Last hoch, kein Stau des Hauptthreads der App; die Foto-Ansicht ist in #120 nicht geändert; der Bau-Strang forscht weiter)): reported only since 2026-12-12, expired after 2026-12-18; its test is hard again. Remove the entry from .github/ui-report-only.json (or the owner extends it: extended_until, extended_by)"
+   }
+  ],
+  "actions/workflows/417922234/runs": {
+   "total_count": 30,
+   "workflow_runs": [
+    {
+     "id": 50956806863,
+     "run_number": 822,
+     "status": "completed",
+     "head_sha": "25389692af6783dfd3f05a397396bd03a14ebcff",
+     "created_at": "2026-12-22T02:45:04Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 50712336532,
+     "run_number": 801,
+     "status": "completed",
+     "head_sha": "64edf883fa8dfefe1f29b909dee421df225c8c17",
+     "created_at": "2026-12-21T02:10:03Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 50568818934,
+     "run_number": 799,
+     "status": "completed",
+     "head_sha": "64edf883fa8dfefe1f29b909dee421df225c8c17",
+     "created_at": "2026-12-20T02:10:03Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 50429863548,
+     "run_number": 796,
+     "status": "completed",
+     "head_sha": "962d4df2c83222b22dc7930390b8c9fe8ff32204",
+     "created_at": "2026-12-19T02:10:03Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 50207149265,
+     "run_number": 792,
+     "status": "completed",
+     "head_sha": "962d4df2c83222b22dc7930390b8c9fe8ff32204",
+     "created_at": "2026-12-18T02:10:04Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 49961190397,
+     "run_number": 749,
+     "status": "completed",
+     "head_sha": "af9d74c1e928fc36654b0d3a766aadcaed537427",
+     "created_at": "2026-12-17T02:40:04Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 49956928985,
+     "run_number": 747,
+     "status": "completed",
+     "head_sha": "af9d74c1e928fc36654b0d3a766aadcaed537427",
+     "created_at": "2026-12-17T02:10:03Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 49723431857,
+     "run_number": 710,
+     "status": "completed",
+     "head_sha": "6ce03e51d6237f0f6fa847302bc8eefc88707f96",
+     "created_at": "2026-12-16T05:05:06Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 49716693007,
+     "run_number": 705,
+     "status": "completed",
+     "head_sha": "ad53a7e3729a5f325b317c4742cdc2ea28004763",
+     "created_at": "2026-12-16T04:15:06Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 49702791241,
+     "run_number": 699,
+     "status": "completed",
+     "head_sha": "c60ca765a682ca4a779dbaf3d35f3a82f38cb371",
+     "created_at": "2026-12-16T02:35:04Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 49444449025,
+     "run_number": 680,
+     "status": "completed",
+     "head_sha": "07cfa17df6fdce7524d2f4817301207b960b1f10",
+     "created_at": "2026-12-15T02:10:03Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 49196538603,
+     "run_number": 663,
+     "status": "completed",
+     "head_sha": "cca53fa7dd995fa752735da4bbf5031a0b49564a",
+     "created_at": "2026-12-14T02:10:04Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 49054902896,
+     "run_number": 656,
+     "status": "completed",
+     "head_sha": "ebec0db5359ecc6636508b43f45c11d92e71de35",
+     "created_at": "2026-12-13T02:10:04Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 48917475131,
+     "run_number": 644,
+     "status": "completed",
+     "head_sha": "eea90c81b6ca70930d5e60a1664202263d718447",
+     "created_at": "2026-12-12T02:10:03Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 48695976634,
+     "run_number": 643,
+     "status": "completed",
+     "head_sha": "eea90c81b6ca70930d5e60a1664202263d718447",
+     "created_at": "2026-12-11T02:10:04Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 48473046176,
+     "run_number": 632,
+     "status": "completed",
+     "head_sha": "07e66d965081ef1f1410a32cbbc51a5abee5a9bc",
+     "created_at": "2026-12-10T04:35:04Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 48460942484,
+     "run_number": 630,
+     "status": "completed",
+     "head_sha": "07e66d965081ef1f1410a32cbbc51a5abee5a9bc",
+     "created_at": "2026-12-10T03:00:04Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 48210837545,
+     "run_number": 584,
+     "status": "completed",
+     "head_sha": "6b3646546a98bddc542591f2c8f9427b814389b4",
+     "created_at": "2026-12-09T02:10:03Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 47968584243,
+     "run_number": 583,
+     "status": "completed",
+     "head_sha": "6b3646546a98bddc542591f2c8f9427b814389b4",
+     "created_at": "2026-12-08T02:10:04Z",
+     "display_title": "UI flow"
+    },
+    {
+     "id": 47733734432,
+     "run_number": 582,
+     "status": "completed",
+     "head_sha": "6b3646546a98bddc542591f2c8f9427b814389b4",
+     "created_at": "2026-12-07T02:10:04Z",
+     "display_title": "UI flow"
+    }
+   ]
+  }
+ }
+}

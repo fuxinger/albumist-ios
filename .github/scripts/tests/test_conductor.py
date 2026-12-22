@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -343,13 +344,66 @@ class ApiTests(unittest.TestCase):
             os.environ.update(old[2])
 
 
+class JobsWithoutAMacTests(unittest.TestCase):
+    """While it sleeps the clock looks for night runs that got no Mac (requeue_no_runner.sweep; E30-113, 22.12.2026)."""
+
+    def rest(self, seconds, took=0.0):
+        now, naps, looks = [0.0], [], []
+
+        def look():
+            looks.append(now[0])
+            now[0] += took
+        conductor.rest_and_look(look, nap=naps.append, clock=lambda: now[0])(seconds)
+        return looks, naps
+
+    def test_it_looks_every_five_minutes_and_never_makes_a_slot_late(self):
+        self.assertEqual(self.rest(1800), ([0.0], [300]))  # a long sleep is cut: the clock sleeps on until its slot
+        self.assertEqual(self.rest(300, took=40.0), ([0.0], [260.0]))  # while a night run runs: the look is part of the rest
+        self.assertEqual(self.rest(300, took=400.0), ([0.0], [0.0]))
+        self.assertEqual(self.rest(120), ([], [120.0]))  # right before a slot: no look
+        self.assertEqual(self.rest(1), ([], [1.0]))
+
+    def test_the_night_runs_start_as_before(self):
+        # A whole night with the look: the same starts at the same times as without it.
+        def night(looks=None):
+            clock = FakeClock("2026-12-22T01:00:00Z")
+            github = FakeGitHub(clock, None, ())
+            sleep = clock.sleep if looks is None else conductor.rest_and_look(
+                lambda: (looks.append(clock.now), clock.sleep(20)), nap=clock.sleep, clock=lambda: clock.now.timestamp())
+            old, conductor.say = conductor.say, lambda text: None
+            try:
+                conductor.run_clock(t("2026-12-22T00:55:00Z"), clock=clock, sleep=sleep, start=github.start, reader=github.reader,
+                                    hop_minutes=300, waiting=lambda now: (-1, ""), flights=no_testflight)
+            finally:
+                conductor.say = old
+            return github.started
+        looks = []
+        self.assertEqual(night(looks), night())
+        self.assertGreater(len(looks), 40)
+        gaps = [(b - a).total_seconds() for a, b in zip(looks, looks[1:])]
+        self.assertLessEqual(max(gaps), 420)
+
+    def test_the_clock_uses_it_and_may_read_what_it_needs(self):
+        rows, calls = [], []
+        with mock.patch.object(conductor, "run_clock", lambda since, sleep: (sleep(300), (since, 0))[1]), \
+                mock.patch.object(conductor.time, "sleep", rows.append), \
+                mock.patch.object(conductor.requeue_no_runner, "sweep", calls.append), \
+                mock.patch.dict(os.environ, {"GITHUB_OUTPUT": os.devnull}):
+            conductor.main(["run", "--since", "2026-12-01T22:00:00Z"])
+        self.assertEqual((len(rows), calls), (1, [{}]))
+        with open(os.path.join(HERE, "..", "..", "workflows", "conductor.yml"), encoding="utf-8") as f:
+            rights = re.search(r"\n    permissions:\n((?:      .*\n)+)", f.read()).group(1)
+        self.assertEqual(sorted(line.strip() for line in rights.splitlines()),
+                         ["actions: write", "checks: read", "contents: read", "pull-requests: read"])
+
+
 class CommandTests(unittest.TestCase):
     def test_writes_since_for_the_next_run(self):
         out = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"conductor-out-{os.getpid()}")
         old = (conductor.run_clock, os.environ.get("GITHUB_OUTPUT"))
         seen = {}
 
-        def fake(since):
+        def fake(since, sleep):
             seen["since"] = since
             return t("2026-12-02T03:00:00Z"), 0
         conductor.run_clock, os.environ["GITHUB_OUTPUT"] = fake, out

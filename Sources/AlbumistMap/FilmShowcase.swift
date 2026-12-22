@@ -1,9 +1,10 @@
 import Foundation
 import AlbumistCore
 
-/// A landing that takes its time (Fuchs 22.12.2026, a recording to look at): the film's high point, and the places Apple has
-/// in 3D. First the map alone with the place's name written large, then the place's best photo by itself, its subject in front
-/// of the name where the photo carries it (`FilmCutout`), then the fan with the others.
+/// A landing that takes its time (Fuchs 22.12.2026, a recording to look at): the film's high point, the places Apple has in 3D, and
+/// where the first photo shows a sight. The camera goes on down there („Ja immer wenn viel 3D ist oder eine Sehenswürdigkeit/
+/// Highlight kann man runter“). First the map alone with the place's name written large, then the place's best photo by itself, its
+/// subject in front of the name where the photo carries it (`FilmCutout`), then the fan with the others.
 public struct FilmShowcase: Hashable, Sendable {
     /// Seconds from the landing until the photo comes ...
     public var map: Double
@@ -17,7 +18,10 @@ public struct FilmShowcase: Hashable, Sendable {
     /// Over houses in 3D the camera goes on down and round the place (`FilmDive`), and the photo waits for that.
     static let close = FilmShowcase(map: 3.0, alone: 3.5, fan: 3.5, leaves: 3.0)
     /// At a high point without them.
-    static let high = FilmShowcase(map: 1.2, alone: 3.6, fan: 3.8, leaves: 2.4)
+    static let high = FilmShowcase(map: 2.6, alone: 3.6, fan: 3.8, leaves: 3.2)
+    /// At any other sight: a trip may have many, so hardly longer than an ordinary landing, the camera still going down behind the
+    /// photo as it comes.
+    static let sight = FilmShowcase(map: 1.4, alone: 2.4, fan: 3.0, leaves: 2.7)
 
     /// The large name comes as the camera arrives, once the small one over the place has gone (`FilmApproach`).
     static let nameFrom = 0.3
@@ -57,8 +61,8 @@ extension TripFlight {
     }
 }
 
-/// The camera's way on after it landed over houses Apple has in 3D: on down between them and tilted far, while it goes slowly
-/// round the place. It takes up the landing's own speed, so nothing stops in between.
+/// The camera's way on after it landed: on down, over houses Apple has in 3D between them and tilted far, while it goes slowly round
+/// the place. It takes up the landing's own speed, so nothing stops in between.
 struct FilmDive: Sendable {
     struct State: Sendable {
         var distance: Double
@@ -76,6 +80,13 @@ struct FilmDive: Sendable {
     /// Round the place in degrees a second (positive: clockwise), reached after `gathers` seconds.
     var orbit: Double
     static let gathers = 1.2
+
+    /// Where the map is a picture from above on its ground, a cathedral lies flat: down until it just fills the width (Siena's, 90 m,
+    /// at the high point; from 300 m its ends were cut off), and tilted less.
+    static func toSight(orbit: Double) -> FilmDive { FilmDive(distance: 420, pitch: 50, seconds: 4.0, tilts: 3.0, orbit: orbit) }
+    /// At a high point without a sight: open country is less sharp from close by.
+    static func toHighPoint(orbit: Double) -> FilmDive { FilmDive(distance: 600, pitch: 50, seconds: 4.0, tilts: 3.0, orbit: orbit) }
+
     /// So far it goes round the place at least and at most, in degrees (`Drift.circle`).
     static let shortestWay = 30.0, longestWay = 120.0
     /// The landing before it still comes closer this fast (share of its distance a second).
@@ -139,12 +150,19 @@ extension FilmPlanner {
     func showcase(_ index: Int) -> FilmShowcase? {
         guard edition == .journey, combined, wholeFirst != index else { return nil }
         if hasDetailed3D(index) { return .close }
-        return isHighlightStop(index) ? .high : nil
+        return isHighlightStop(index) ? .high : showsSight(index) ? .sight : nil
     }
 
-    /// The pace of a flight to stop `index`: over houses in 3D it does not come to rest, the camera goes on down (`FilmDive`).
+    /// How the camera goes on down at such a landing; `orbit`: which way round.
+    func dive(_ index: Int, orbit: Double) -> FilmDive? {
+        guard showcase(index) != nil else { return nil }
+        if hasDetailed3D(index) { return FilmDive(orbit: orbit) }
+        return showsSight(index) ? .toSight(orbit: orbit) : .toHighPoint(orbit: orbit)
+    }
+
+    /// The pace of a flight to stop `index`: where the camera goes on down (`FilmDive`) it does not come to rest.
     func landingPace(to index: Int) -> (FlightPath, Double) -> FlightPace {
-        let rate = hasDetailed3D(index) && showcase(index) != nil ? FilmDive.landingZoom : TripFlight.landingZoom
+        let rate = showcase(index) != nil ? FilmDive.landingZoom : TripFlight.landingZoom
         return { TripFlight.pace($0, seconds: $1, endRate: rate) }
     }
 }

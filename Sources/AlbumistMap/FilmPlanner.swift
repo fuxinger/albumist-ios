@@ -85,8 +85,12 @@ struct FilmPlanner {
         edition == .journey && stops.indices.contains(index) && stops[index].hasDetailed3D && !passes.keys.contains(index)
     }
 
-    /// Whether the camera comes lower and tilts farther at stop `index`: at the high point and over houses in 3D.
-    func landsLow(_ index: Int) -> Bool { isHighlightStop(index) || hasDetailed3D(index) }
+    /// Whether the camera comes lower and tilts farther at stop `index`: at the high point, at a sight and over houses in 3D.
+    func landsLow(_ index: Int) -> Bool { isHighlightStop(index) || hasDetailed3D(index) || showsSight(index) }
+
+    func showsSight(_ index: Int) -> Bool {
+        edition == .journey && combined && stops.indices.contains(index) && stops[index].showsSight && !passes.keys.contains(index)
+    }
 
     func stopLandingWidth(_ index: Int) -> Double {
         landsLow(index) ? Film.highlightLandingDistance * FilmLens.extentPerDistance : landingWidth
@@ -245,8 +249,7 @@ struct FilmPlanner {
             orbitDegrees: orbitDeg,
             orbitSeconds: orbitSpan,
             pitchGain: max(rawGain - alreadyLifted, 0),
-            dive: visit.show != nil && hasDetailed3D(index)
-                ? FilmDive(orbit: orbitSign).paced(from: distance, tilt: landed.pitch, rate: rate) : nil
+            dive: visit.show.flatMap { _ in dive(index, orbit: orbitSign) }?.paced(from: distance, tilt: landed.pitch, rate: rate)
         )
     }
 

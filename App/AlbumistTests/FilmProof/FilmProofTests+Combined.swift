@@ -64,13 +64,14 @@ extension FilmProofTests {
     }
 
     /// The six places as the film gets them from a trip whose best photos of Siena and Florence were taken at the cathedral and on the
-    /// Ponte Vecchio: it lands right there. Florence is one of the towns Apple has in 3D (`TripFlight.Stop.hasDetailed3D`), set by
-    /// hand here.
+    /// Ponte Vecchio: it lands right there. Florence is one of the towns Apple has in 3D (`TripFlight.Stop.hasDetailed3D`), Siena's
+    /// photo shows a sight (`showsSight`), both set by hand here.
     static let landings = stops.indices.map { index in
         var stop = stops[index]
         if index == 3 { stop.leadCoordinate = GeoCoordinate(latitude: 43.3177, longitude: 11.3289) }
         if index == 5 { stop.leadCoordinate = GeoCoordinate(latitude: 43.7680, longitude: 11.2531) }
         stop.hasDetailed3D = index == 5
+        stop.showsSight = index == 3
         return stop
     }
 

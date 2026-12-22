@@ -3,16 +3,17 @@ import Testing
 @testable import AlbumistCore
 @testable import AlbumistMap
 
-/// Landings that take their time (`FilmShowcase`): the high point and the places Apple has in 3D (Fuchs 22.12.2026, a recording to
-/// look at: „zwei Orte tiefer und schräger anfliegen“).
+/// Landings that take their time (`FilmShowcase`): the high point, the places Apple has in 3D and those with a photo of a sight
+/// (Fuchs 22.12.2026, a recording to look at: „zwei Orte tiefer und schräger anfliegen“, „Ja immer wenn viel 3D ist oder eine
+/// Sehenswürdigkeit/ Highlight kann man runter“).
 @Suite("Trip film: a landing that takes its time goes down to the photo's place, says where it is, then shows its photo")
 struct FilmShowcaseTests {
-    /// Tuscany with its high point at Siena, some places in 3D.
-    static func film(close: Set<Int>, highlight: Int? = 3) -> TripFlight {
+    /// Tuscany with its high point at Siena, some places in 3D, some with a photo of a sight.
+    static func film(close: Set<Int>, highlight: Int? = 3, sights: Set<Int> = []) -> TripFlight {
         let stops = FilmGroundPicturesTests.trips[0].enumerated().map { index, stop in
             TripFlight.Stop(coordinate: stop.coordinate, height: stop.height,
                             leadCoordinate: GeoCoordinate(latitude: stop.coordinate.latitude + 0.004, longitude: stop.coordinate.longitude - 0.003),
-                            hasDetailed3D: close.contains(index))
+                            hasDetailed3D: close.contains(index), showsSight: sights.contains(index))
         }
         return TripFlight(stops: stops, home: nil, bloom: .tightBeats, opening: .signature, ending: .lightRun, legLines: true, highlight: highlight,
                           lineupPhotos: true, ride: true, passing: [2, 4], combined: true, edition: .journey)
@@ -23,15 +24,18 @@ struct FilmShowcaseTests {
     }
 
     @Test("It lands right where the photo was taken, goes on down without a stop, tilts far and circles, and leaves without a jerk",
-          arguments: [Set([3, 5]), [0, 1], [5]])
-    func goesDown(close: Set<Int>) throws {
-        let flight = Self.film(close: close)
-        for stop in close {
+          arguments: [Set([3, 5]), [0, 1], [5], []], [Set<Int>(), [0, 3, 5]])
+    func goesDown(close: Set<Int>, sights: Set<Int>) throws {
+        let flight = Self.film(close: close, sights: sights)
+        #expect(flight.visits.indices.filter { flight.visits[$0].show != nil } == close.union(sights).union([3]).sorted())
+        for stop in close.union(sights).union([3]) {
             let visit = flight.visits[stop], lead = flight.stops[stop].focusCoordinate
-            #expect(visit.show == .close && flight.landing(at: stop) == lead)
-            let landed = flight.camera(at: visit.arrival), low = Self.shown(flight, stop, visit.fanStart)
+            #expect(visit.show == (close.contains(stop) ? .close : stop == 3 ? .high : .sight) && flight.landing(at: stop) == lead)
+            let landed = flight.camera(at: visit.arrival)
+            let low = Self.shown(flight, stop, min(visit.fanStart + 0.4, visit.departs ?? .infinity))
             #expect(GeoMath.distance(landed.center, lead) < 5 && GeoMath.distance(low.center, lead) < 5)
-            #expect(abs(low.distance - 1_000) < 1 && abs(low.pitch - 67) < 0.01)
+            let deep = close.contains(stop) ? (1_000.0, 67.0) : sights.contains(stop) ? (420, 50) : (600, 50)
+            #expect(abs(low.distance - deep.0) < 1 && abs(low.pitch - deep.1) < 0.01, "\(low.distance) m, \(low.pitch)°")
             #expect(abs(FilmCamera.turn(from: landed.heading, to: low.heading)) > 15, "it hardly goes round")
             var before = Self.shown(flight, stop, visit.arrival - 0.5), rates: SIMD3<Double>?
             for time in stride(from: visit.arrival - 0.5 + 1.0 / 60, through: visit.shrink + 0.5, by: 1.0 / 60) {
@@ -40,8 +44,10 @@ struct FilmShowcaseTests {
                 let turn = FilmCamera.turn(from: before.heading, to: now.heading) * 60, rate = SIMD3(zoom, tilt, turn)
                 #expect(now.pitch <= FilmLens.maximumPitch(at: now.distance) - 1, "\(now.pitch)° at \(now.distance) m")
                 if time > visit.arrival + 0.05, time < visit.shrink - 0.05 {
-                    let fastest = time < visit.fanStart ? 16.0 : 33
-                    #expect(abs(zoom) < 0.5 && abs(tilt) < 16 && abs(turn) < fastest, "\(zoom), \(tilt)°, \(turn)° a second at \(time - visit.arrival) s")
+                    // Leaving, behind the photos, it takes up the speed of the flight to come.
+                    let leaves = visit.departs.map { time >= $0 } ?? false, widest = leaves ? 0.9 : 0.5
+                    let fastest = leaves || time >= visit.fanStart ? 33.0 : 16
+                    #expect(abs(zoom) < widest && abs(tilt) < 16 && abs(turn) < fastest, "\(zoom), \(tilt)°, \(turn)° a second at \(time - visit.arrival) s")
                 }
                 if let rates {
                     let jerk = rate - rates
@@ -97,7 +103,8 @@ struct FilmShowcaseTests {
           arguments: [Set([3, 5]), [0, 1], [5]])
     func loadsTheDive(close: Set<Int>) throws {
         let flight = Self.film(close: close), window = try #require(flight.preloads.first), ahead = window.views.dropLast().suffix(window.ahead)
-        for stop in close {
+        let low = close.union([3])
+        for stop in low {
             let visit = flight.visits[stop]
             for time in stride(from: visit.arrival, through: try #require(visit.departs), by: 1.0 / 30) {
                 let view = Self.shown(flight, stop, time)
@@ -105,24 +112,35 @@ struct FilmShowcaseTests {
             }
         }
         // The landings first (`FilmAim`), then where each dive ends; the way there comes last.
-        let landings = flight.visits.filter { $0.pass == nil }.count, without = Self.film(close: []).preloads[0].ahead
+        let landings = flight.visits.filter { $0.pass == nil }.count, without = Self.film(close: [], highlight: nil).preloads[0].ahead
         #expect(ahead.prefix(landings - 1).allSatisfy { $0.distance > 1_400 && $0.distance < 2_100 }, "\(ahead.map(\.distance))")
-        #expect(ahead.dropFirst(landings - 1).prefix(close.count).allSatisfy { $0.pitch > 60 && $0.distance < 1_010 })
-        #expect(ahead.count <= without + close.count * 9, "\(ahead.count) instead of \(without)")
+        #expect(ahead.dropFirst(landings - 1).prefix(low.count).allSatisfy { $0.pitch > 45 && $0.distance < 1_010 })
+        #expect(ahead.count <= without + low.count * 9, "\(ahead.count) instead of \(without)")
     }
 
-    @Test("At the high point without houses in 3D it stays where it is and turns a little; every other landing is as before")
+    @Test("At the high point without a sight it stays higher up, the country is less sharp from close by; every other landing is as before")
     func high() throws {
         let flight = Self.film(close: []), visit = flight.visits[3], landed = flight.camera(at: visit.arrival)
         #expect(visit.show == .high && flight.landing(at: 3) == flight.stops[3].focusCoordinate && GeoMath.distance(landed.center, flight.landing(at: 3)) < 5)
         let late = Self.shown(flight, 3, visit.fanStart)
-        #expect(late.distance > 1_200 && late.pitch > landed.pitch + 5 && late.pitch < 56)
+        #expect(abs(late.distance - 600) < 1 && late.pitch > landed.pitch + 5 && late.pitch < 56)
         for stop in [0, 1, 5] {
             #expect(flight.visits[stop].show == nil && flight.landing(at: stop) == flight.stops[stop].coordinate)
             #expect(flight.visits[stop].fanStart == flight.visits[stop].open + FilmStopFanLayout.stageOneSeconds)
             #expect(flight.visits[stop].largeName(at: flight.visits[stop].open, stays: true) == 0)
             #expect(flight.visits[stop].captionBesideName(at: flight.visits[stop].open) == 1)
         }
+    }
+
+    /// Siena's cathedral is 90 m long, its façade in the west: all of it shows over the photo's place, and hardly more than it.
+    @Test("At a sight the camera comes so near that a cathedral fills the width of the screen, before the photo covers it")
+    func cathedralFillsTheWidth() throws {
+        let flight = Self.film(close: [], sights: [3]), visit = flight.visits[3], camera = Self.shown(flight, 3, visit.standing)
+        let metre = FilmRoute.Leg.scale(camera, lens: flight.lens)
+        #expect((90...200).contains(flight.lens.width * metre), "\(flight.lens.width * metre) m across as the photo stands")
+        #expect(flight.duration - Self.film(close: []).duration < 0.5, "a sight at the high point takes no longer")
+        let more = Self.film(close: [], sights: [0, 3, 5]).duration - flight.duration
+        #expect(more < 4, "\(more) s longer for two sights more")
     }
 
     @Test("The large name comes as the small one goes, stands until the others join the photo, and then the line below says it")

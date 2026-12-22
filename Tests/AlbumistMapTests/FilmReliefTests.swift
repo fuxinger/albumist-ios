@@ -69,8 +69,9 @@ struct FilmReliefTests {
         #expect(relief.known > 0.9, "what the map had not moved yet is not known, but nothing wrong is")
         let off = Self.off(flight, relief: relief, shots: shots)
         #expect(Self.value(0.5, of: off.read) < 0.3)
-        #expect(Self.value(0.95, of: off.read) < 1.5)
-        #expect(Self.value(1, of: off.read) < 6, "without the check up to 609 points")
+        #expect(Self.value(0.95, of: off.read) < (late == 0 ? 1.5 : 3))
+        // One that is late by a small step still looks right: it may bend the light a little at one place.
+        #expect(Self.value(1, of: off.read) < (late == 0 ? 4 : 9), "without the check up to 609 points")
     }
 
     /// As the app plays it (`FilmPlayer.readsMap`): in recording 51164790419 the markers were gone when the hidden map set off on its

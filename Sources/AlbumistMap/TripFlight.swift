@@ -36,23 +36,27 @@ public struct TripFlight: Sendable {
         public var leadCoordinate: GeoCoordinate?
         /// True when this stop is selected as a detailed 3D Flyover / LookAround showcase stop.
         public var hasDetailed3D: Bool
+        /// The lead photo shows a sight (`FilmLead`): the camera goes down close to it there too.
+        public var showsSight: Bool
 
         public var focusCoordinate: GeoCoordinate { leadCoordinate ?? coordinate }
-        /// Where the camera lands: right at the lead photo's place where it goes close in 3D (and at the high point,
-        /// `TripFlight.landing(at:)`), else at the place itself. The photos grow out of there: out of the lead photo's place at
+        /// Where the camera lands: right at the lead photo's place where it goes down close (over 3D, at a sight, and at the high
+        /// point, `TripFlight.landing(at:)`), else at the place itself. The photos grow out of there: out of the lead photo's place at
         /// every stop they came from beyond the screen's edge (second check 22.12.2026, M2).
-        public var landing: GeoCoordinate { hasDetailed3D ? focusCoordinate : coordinate }
+        public var landing: GeoCoordinate { hasDetailed3D || showsSight ? focusCoordinate : coordinate }
 
         public init(
             coordinate: GeoCoordinate,
             height: Double = 0,
             leadCoordinate: GeoCoordinate? = nil,
-            hasDetailed3D: Bool = false
+            hasDetailed3D: Bool = false,
+            showsSight: Bool = false
         ) {
             self.coordinate = coordinate
             self.height = min(max(height, -450), 6_000)
             self.leadCoordinate = leadCoordinate
             self.hasDetailed3D = hasDetailed3D
+            self.showsSight = showsSight
         }
     }
 

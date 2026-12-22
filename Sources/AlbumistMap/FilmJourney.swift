@@ -14,6 +14,8 @@ public struct FilmJourney: Hashable, Sendable {
     /// Where the film lands exactly at each stop (it asks Apple for „Umsehen“ there): where the first of the stop's best
     /// photos the map draws (`TripPhotos.locations`) was taken, at most `leadReach` from the stop; else the stop itself.
     public var leadCoordinates: [GeoCoordinate]
+    /// Whether a stop's first photo shows a sight: the camera goes down close to it (`TripFlight.Stop.showsSight`).
+    public var sights: [Bool]
     public var stopMoments: [Date?]
     private var visitWindows: [ClosedRange<Date>?]
 
@@ -85,6 +87,7 @@ public struct FilmJourney: Hashable, Sendable {
             let stop = points[place]
             return ids.lazy.compactMap { photos.locations[$0] }.first { GeoMath.distance($0, stop) <= Self.leadReach } ?? stop
         }
+        sights = zip(direction.stops, best).map { place, ids in ids.first.map { FilmLead.isSight($0, at: points[place], photos: photos) } ?? false }
         stopMoments = direction.stops.map { place in
             Self.representativeMoment(of: allLooks[place])
         }

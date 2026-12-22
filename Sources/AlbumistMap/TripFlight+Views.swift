@@ -245,19 +245,22 @@ extension TripFlight {
         stops(of: film.stations, geometry: geometry)
     }
 
-    /// The stops of `stations` (the new film's, `FilmJourney`), optionally carrying each stop's exact lead-photo GPS spot.
+    /// The stops of `stations` (the new film's, `FilmJourney`), optionally carrying each stop's exact lead-photo GPS spot and whether
+    /// that photo shows a sight.
     public static func stops(
         of stations: [TripFilmStation],
         geometry: TripGeometry,
-        leadCoordinates: [GeoCoordinate?] = []
+        leadCoordinates: [GeoCoordinate?] = [],
+        sights: [Bool] = []
     ) -> [Stop] {
         stations.enumerated().map { index, station in
             let lead = leadCoordinates.indices.contains(index) ? leadCoordinates[index] : nil
+            let sight = sights.indices.contains(index) && sights[index]
             guard geometry.places.indices.contains(station.mainPlaceIndex) else {
-                return Stop(coordinate: station.coordinate, leadCoordinate: lead)
+                return Stop(coordinate: station.coordinate, leadCoordinate: lead, showsSight: sight)
             }
             let place = geometry.places[station.mainPlaceIndex]
-            return Stop(coordinate: place.coordinate, height: place.altitude ?? 0, leadCoordinate: lead)
+            return Stop(coordinate: place.coordinate, height: place.altitude ?? 0, leadCoordinate: lead, showsSight: sight)
         }
     }
 }

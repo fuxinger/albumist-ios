@@ -142,7 +142,7 @@ struct Drift: Sendable {
     var orbitDegrees = 0.0
     var orbitSeconds = 2.0
     var pitchGain = 0.0
-    /// Over houses in 3D the camera goes on down instead (`FilmDive`).
+    /// Where the landing takes its time the camera goes on down instead (`FilmDive`).
     var dive: FilmDive?
 
     static let seconds = 1.2

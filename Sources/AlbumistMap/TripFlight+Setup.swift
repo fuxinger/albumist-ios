@@ -42,7 +42,7 @@ struct FilmAsk {
     mutating func land(high: Int?) {
         guard edition == .journey, !calm else { return }
         for index in stops.indices where !passing.contains(index) {
-            if stops[index].hasDetailed3D || (combined && index == high) { stops[index].coordinate = stops[index].focusCoordinate }
+            if stops[index].hasDetailed3D || stops[index].showsSight || (combined && index == high) { stops[index].coordinate = stops[index].focusCoordinate }
         }
     }
 }

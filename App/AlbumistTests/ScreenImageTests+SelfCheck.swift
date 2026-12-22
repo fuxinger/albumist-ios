@@ -56,7 +56,8 @@ extension ScreenImageTests {
             for id in state.expected { #expect(elements.contains { $0.identifier == id }, "\(name): \(id) was not read back") }
             let ticks = elements.filter { $0.identifier.hasPrefix("selfCheck.topic.") && ($0.label.contains("Geprüft") || $0.label.contains("Checked")) }.count
             if let wanted = state.ticks { #expect(ticks == wanted, "\(name): \(ticks) ticks") }
-            let findings = ScreenChecks.findings(in: elements, screen: shown.bounds, english: variant.english, fonts: ScreenRendering.lineFonts(variant))
+            let findings = ScreenChecks.findings(in: elements, screen: shown.bounds, english: variant.english, bars: shown.bars(),
+                                                 fonts: ScreenRendering.lineFonts(variant))
             for finding in findings {
                 print("SCREEN_FAIL \(name) | \(finding)")
                 Issue.record("\(name): \(finding)")
@@ -87,8 +88,9 @@ extension ScreenImageTests {
         let trips = model.proposals.prefix(2).map { proposal in
             let taken = facts.filter { proposal.assetIDs.contains($0.id) }
             let dates = taken.compactMap(\.asset.creationDate)
-            return Trip(id: proposal.id, start: dates.min() ?? .now, end: dates.max() ?? .now, geotaggedAssetIDs: taken.map(\.id), inferredAssetIDs: [],
-                        centroid: taken.first?.asset.location ?? Fixture.Places.rome, maxDistanceFromHomeMeters: 700_000, distinctStops: 1, kind: .shortTrip)
+            let profile = Trip.Profile(centroid: taken.first?.asset.location ?? Fixture.Places.rome, maxDistanceFromHomeMeters: 700_000,
+                                       distinctStops: 1, kind: .shortTrip)
+            return Trip.make(id: proposal.id, start: dates.min() ?? .now, end: dates.max() ?? .now, geotaggedAssetIDs: taken.map(\.id), profile: profile)
         }
         for trip in trips {
             for (index, hours) in [9.0, 32, 33, 34, 35, 36].enumerated() {

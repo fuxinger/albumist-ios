@@ -893,8 +893,10 @@ class TestFlightTwinTests(unittest.TestCase):
         self.assertFalse("TestFlight".startswith(conductor.NO_STRESS_PASS))
         job = flight.split("\n  stress:\n", 1)[1].split("\n  tsan:\n", 1)[0]
         self.assertIn("name: Stress pass\n", job)
-        self.assertIn("if: ${{ needs.check.outputs.gate != 'fast' }}", job)
-        self.assertIn("needs: [check, tests]", job)  # the owner gate runs no tests job, so no pass either
+        # Neither the fast nor the owner gate runs a pass (since A166, 22.12.2026, beside CI, so its own rule says so).
+        self.assertIn("if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'fast' && "
+                      "needs.check.outputs.gate != 'owner' }}", job)
+        self.assertIn("\n    needs: check\n", job)
         self.assertIn("if: needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner'",
                       flight.split("\n  tests:\n", 1)[1].split("\n  ui:\n", 1)[0])
         self.assertIn("name: Stress plan (key, reuse)\n", stress)

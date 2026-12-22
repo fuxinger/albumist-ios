@@ -122,14 +122,14 @@ Actions > **TestFlight feedback** > Run workflow.
 - Die Bundle-ID `app.albumist.ios` lässt sich nach dem ersten Hochladen nicht mehr ändern.
 - Ablauf in GitHub (ein Lauf, Profi-Analyse, 17.11.2026): Actions > **TestFlight** > Run workflow
   auf `main` (oder `gh workflow run testflight.yml --ref main`). Der Lauf prüft genau diesen Commit
-  selbst: erst CI (Regeln, Kern-Tests, iOS-Tests auf einem Mac), dann nebeneinander die UI-Tests
-  (kleines Tor: nur zwei Gruppen, Abschnitt „Zwei Tore“), den kleinen Härtetest und den
-  Release-Kurztest (unten), bei beiden Toren. Nur wenn alles grün ist (seit 19.11.2026 ohne Klick, `docs/launch/FREIGABE_EINRICHTEN.md`),
+  selbst: nebeneinander CI (Regeln, Kern-Tests, iOS-Tests auf einem Mac), den kleinen Härtetest (seit A166,
+  22.12.2026, daneben statt danach) und den Release-Kurztest (unten), nach CI die UI-Tests
+  (kleines Tor: nur zwei Gruppen, Abschnitt „Zwei Tore“), bei beiden Toren. Nur wenn alles grün ist (seit 19.11.2026 ohne Klick, `docs/launch/FREIGABE_EINRICHTEN.md`),
   baut ein Mac das Archiv, prüft es, signiert es beim Export, lädt es hoch und setzt „Was testen“;
   danach bekommt der Commit das Git-Tag `build-<Nummer>`. Zwei bis zweieinhalb Stunden bis zum
-  Upload-Job, wenn alle UI-Gruppen laufen (die UI-Tests allein 75–100 Minuten); laufen nur einzelne
-  Gruppen oder keine (Abschnitt „UI-Tests: nur betroffene Gruppen“), bestimmt der Härtetest (rund 45
-  Minuten) die Dauer, ebenso beim kleinen Tor: rund 70 Minuten bis zum Upload-Job. Dann
+  Upload-Job, wenn alle UI-Gruppen laufen (die UI-Tests allein 75–100 Minuten); läuft keine
+  (Abschnitt „UI-Tests: nur betroffene Gruppen“), bestimmt der langsamere von CI und Härtetest die
+  Dauer, bei beiden Toren: 50–67 Minuten bis zum UI-Tor (A166, Abschnitt „Härtetest neben CI“). Dann
   15–20 Minuten bis zum Hochladen, „Was testen“ setzt derselbe Job meist wenige Minuten danach
   (höchstens 20). Kein Teil wartet auf andere Läufe. Ein zweiter TestFlight-Lauf wartet, bis der
   erste ganz fertig ist. Wiederholungen nach einem
@@ -140,16 +140,16 @@ Actions > **TestFlight feedback** > Run workflow.
   „Release build smoke test (UI)“ baut die UI-Tests mit `-configuration Release` und lässt einen
   Test laufen (`App/AlbumistUITests/ReleaseSmokeUITests.swift`): Einführung, Beispiel-Mediathek und
   Analyse, empfohlene Vorschläge, ein Plan in den Gratis-Alben, in Fotos angelegt, ohne
-  Test-Schalter wie bei einem neuen Nutzer. Bei beiden Toren, neben UI-Tests und Härtetest (rund
+  Test-Schalter wie bei einem neuen Nutzer. Bei beiden Toren, neben CI und Härtetest (rund
   15–20 Minuten, kürzer als der Härtetest; der Simulator startet erst nach dem Release-Bau, seit 4.12.2026: daneben
   brauchte der Bau auf dem Mac mit 3 Kernen und 7 GB 22–29 statt 8–9 Minuten und einmal über 75, Lauf 47415575827),
   und er muss grün sein, sonst wird nicht hochgeladen; ein
   übersprungener Test zählt als Fehler. Nie mehr als fünf Macs zugleich: im TestFlight-Lauf laufen
   höchstens drei UI-Gruppen gleichzeitig, die längste (Gerätebedingungen) zuerst; die zwei kurzen
   warten auf einen Mac und sind trotzdem vor ihr fertig, der Lauf dauert also nicht länger.
-  Ein roter Release-Kurztest gilt wie ein roter Härtetest nur für seinen Lauf: „Re-run failed
+  Ein roter Release-Kurztest gilt nur für seinen Lauf: „Re-run failed
   jobs“ macht ihn nicht grün, ein neuer Lauf auf derselben App startet ihn aber neu (anders als
-  eine UI-Gruppe, deren Rot das UI-Tor für diese App und diesen Testcode behält). Der tägliche
+  eine UI-Gruppe und der Härtetest, deren Rot das UI-Tor für diese App und diesen Testcode behält). Der tägliche
   Build startet keinen neuen Lauf auf einem Commit, der schon in einem TestFlight-Lauf war (oder
   nur Doku dazu bringt); von Hand erst die Ursache beheben. **Ungeprüft bis zum ersten Lauf auf einem Mac.**
 - Kein Push und kein Merge in `main` startet einen Build (16.11.: das Zusammenführen der
@@ -193,7 +193,7 @@ Actions > **TestFlight feedback** > Run workflow.
 - Härtetest (Regel Fuchs, 17.11.2026, und Entscheidung 4): vor jedem TestFlight-Build, mit beiden
   Toren, der kleine Durchgang mit 10.000 Fotos und 15 Minuten Messung (rund 45 Minuten); auch vor
   dem täglichen Build mit kleinem Tor, denn er lädt auch hoch. Er
-  läuft im TestFlight-Lauf neben den UI-Tests und muss grün sein, sonst wird nicht hochgeladen;
+  läuft im TestFlight-Lauf neben CI (A166, 22.12.2026; vorher erst danach) und muss grün sein, sonst wird nicht hochgeladen;
   grün heißt, test12 ist durchgelaufen (ein übersprungener test12 zählt als Fehler). Von Hand:
   Actions > **UI stress** > Run workflow, Vorgaben unverändert lassen (oder `gh workflow run
   ui-stress.yml --ref <Zweig>`). Der volle Durchgang mit 50.000 Fotos läuft nur wöchentlich nachts
@@ -477,7 +477,7 @@ Umgesetzt (18.11.):
 | Änderung | Ersparnis |
 |---|---|
 | Nur betroffene UI-Gruppen (oben) | Teständerung nur in `AccessibilityUITests.swift`: rund 37 statt 73 Minuten; Änderung nur in `AlbumistFlowUITests.swift`: zwei statt fünf Gruppen, rund 115 Mac-Minuten weniger (die Dauer bestimmt dann „übrige Abläufe“, rund 62 Minuten) |
-| TestFlight ohne Änderung an App und Tests seit dem letzten grünen UI-Lauf | UI-Tests rund 2 statt 75–100 Minuten; der Lauf dauert dann etwa CI 20 + Härtetest 45 + Hochladen 15 Minuten |
+| TestFlight ohne Änderung an App und Tests seit dem letzten grünen UI-Lauf | UI-Tests rund 2 statt 75–100 Minuten; der Lauf dauert dann etwa CI 20 + Härtetest 45 + Hochladen 15 Minuten (seit A166, 22.12.2026, laufen CI und Härtetest nebeneinander) |
 | TestFlight: die Kern-Tests unter Linux laufen nicht zweimal (CI hat sie für denselben Commit gerade bestanden) | rund 5 Minuten bis zum UI-Bau |
 | CodeQL Swift nicht mehr bei jedem Pull Request, sondern nachts, und nur das Kernpaket | 26 Mac-Minuten je Push; im gemessenen Lauf hätte Barrierefreiheit 14 Minuten früher begonnen |
 
@@ -599,8 +599,8 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Grün für genau diesen Inhalt (nach Stufe 1 meist keine), das UI-Tor prüft alle Gruppen wie
   bisher. Härtetest, Release-Kurztest, frühere Versuche, Upload-Bedingungen und Freigabe bleiben
   unverändert. Großes Tor dann rund 85–90 statt 129–156 Minuten (CI rund 30, Härtetest rund 45
-  neben dem Release-Kurztest, Hochladen rund 10); letzter Push bis Upload rund 2,5 statt 3,5–4
-  Stunden. Unterscheidet sich der Inhalt doch (etwas kam nach dem vollen Lauf auf `main`),
+  neben dem Release-Kurztest, Hochladen rund 10; seit A166, 22.12.2026, läuft der Härtetest neben CI);
+  letzter Push bis Upload rund 2,5 statt 3,5–4 Stunden. Unterscheidet sich der Inhalt doch (etwas kam nach dem vollen Lauf auf `main`),
   laufen die betroffenen Gruppen im TestFlight-Lauf wie bisher: langsamer, nie ungeprüft.
 - (Stand vor dem 26.11.2026; seitdem hat jeder PR eine eigene Gruppe, siehe oben, und ein anderer
   PR verdrängt keinen wartenden vollen Lauf mehr.) Achtung Mac-Warteschlange: der volle Lauf wartet in `mac-queue`; ein neuer Push auf
@@ -1608,11 +1608,11 @@ Jobs davor brauchen sie nicht.
 |---|---|---|
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
-| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander und neben dem Härtetest; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
+| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander, nach CI; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
 | UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu ist `.github/ui-report-only.json` leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
-| Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben den zwei Gruppen | ja |
+| Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben CI (A166, 22.12.2026) | ja |
 | Release-Kurztest | ja (P5-03: die Release-Fassung einmal gestartet), daneben | ja |
-| Bis zum Upload-Job | rund 70 Minuten (CI rund 20, dann bestimmt der Härtetest mit rund 45 die Dauer) | 2–2,5 Stunden (ohne UI-Gruppen rund 65–70 Minuten wie das kleine Tor) |
+| Bis zum UI-Tor, ohne Warten auf Macs | 50–67 Minuten (A166: CI und Härtetest nebeneinander; vorher 85–133), wenn beide UI-Gruppen übernommen sind | 2–2,5 Stunden (ohne UI-Gruppen wie das kleine Tor) |
 | Hochladen | von selbst, wenn alles grün ist (seit 19.11.2026; jeden Tag, an dem sich die App geändert hat) | von selbst, wenn alles grün ist (seit 19.11.2026) |
 | Erkennbar an | Laufname „TestFlight daily build (small gate, only for the owner)“, Nachricht des Tags, letzte Zeile von „Was testen“ | Laufname „TestFlight“ |
 | Für wen | nur dich (interne Tests); App Store Connect sperrt ihn für externe Tester und die Einreichung (seit 1.12.2026, A85) | Tester und App Store |
@@ -1729,10 +1729,20 @@ TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte in *
 - **Nicht in `nightly.yml`**: dessen Jobs sind seit 18.11. bewusst unverändert der Vergleichslauf
   für den StoreKit-Fall („no product“), und ein TestFlight-Build braucht die Laufnummern von
   `testflight.yml` (Build-Nummer) und dessen Gruppe `testflight`.
-- **Kleines Tor = CI + `flow-full` + `contrast` + Härtetest + Release-Kurztest**, rund 70 Minuten
-  bis zum Upload-Job. Den Härtetest verlangen deine Regel vom 17.11. und Entscheidung 4 vor jedem
-  Upload, und auch der tägliche Build lädt hoch. Die Dauer bestimmt darum der Härtetest (rund 45
-  Minuten nach CI), nicht die UI-Tests; die Fable-Analyse (P6-02) wünschte höchstens 20 Minuten.
+- **Kleines Tor = CI + `flow-full` + `contrast` + Härtetest + Release-Kurztest**, 50–67 Minuten
+  bis zum UI-Tor, wenn beide UI-Gruppen übernommen sind. Den Härtetest verlangen deine Regel vom 17.11. und
+  Entscheidung 4 vor jedem Upload, und auch der tägliche Build lädt hoch. Die Dauer bestimmt darum der
+  langsamere von CI und Härtetest; die Fable-Analyse (P6-02) wünschte höchstens 20 Minuten.
+- **Härtetest neben CI** (A166, Fuchs 22.12.2026: „Sofort bauen und übernehmen wenn möglich und sinnvoll“, auf seine
+  Frage „Und wieso wird der iPhone Build immer länger?“): Bis dahin begann der Härtetest erst nach CI, obwohl er nichts
+  von CI braucht. Gemessen an zehn Tagesbuilds vom 15. bis 18.12. (72 bis 86), ohne das Warten auf Macs: CI auf dem Mac
+  29–54, Härtetest 33–63 Minuten; bis zum UI-Tor nacheinander 85–133 (im Mittel rund 105), nebeneinander 50–67 (im
+  Mittel rund 57, aus denselben Zeiten gerechnet). Hochgeladen wird weiter nur, wenn beide grün sind. Der Preis: Ist CI
+  rot, lief der Härtetest umsonst (ein Mac, 33–63 Minuten), und der Lauf endet erst mit ihm; so lange warten ein
+  Neustart und der nächste TestFlight-Lauf. Sein Ergebnis zählt für genau diese App und diesen Testcode trotzdem weiter.
+  Einen solchen Lauf nicht von Hand abbrechen: Speichert GitHub das Log des abgebrochenen Härtetests nicht, zählt er
+  für diese App rot (`ui_evidence.red_in_log`). Neben CI laufen höchstens drei Macs (CI, Härtetest, Release-Kurztest);
+  mit den UI-Gruppen danach ändert sich nichts. Das schnelle Tor und das Tor `owner` haben weiter keinen Härtetest.
 
 ### Versteckte Schalter nur für Fuchs: nie in einem Build für Tester (E30-42; Prüfung seit 12.12.2026)
 

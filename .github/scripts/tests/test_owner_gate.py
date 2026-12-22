@@ -802,6 +802,26 @@ class OwnerConditionTests(unittest.TestCase):
                 red = self.simulate("failure", gate=gate)
                 self.assertEqual({result for job, result in red.items() if job != "check"}, {"skipped"})
 
+    def test_the_stress_pass_runs_beside_ci_and_the_upload_needs_both(self):
+        # A166 (22.12.2026): the stress pass no longer waits for CI. A red or cancelled CI does not skip it any more, and
+        # nothing is judged or uploaded then; nor with a green CI and a stress pass that is red or cancelled (no Mac, its
+        # time limit).
+        for gate in ("big", "small"):
+            for tests, stress in itertools.product(("success", "failure", "cancelled"), repeat=2):
+                with self.subTest(gate=gate, tests=tests, stress=stress):
+                    results = self.simulate("success", gate=gate, ran={"tests": tests, "stress": stress})
+                    self.assertEqual(results["stress"], stress)  # it ran, whatever CI says
+                    self.assertEqual(results["ui"] == "skipped", tests != "success")  # the UI flow still waits for CI
+                    uploads = tests == stress == "success"
+                    self.assertEqual([results[job] == "success" for job in ("ui-gate", "release", "tag")], [uploads] * 3)
+                    if not uploads:
+                        self.assertEqual([results[job] for job in ("ui-gate", "release", "tag")], ["skipped"] * 3)
+        # A setup that is not ready, or not on main (the job check is skipped there), starts no Mac for it.
+        for check, ready in (("success", "false"), ("skipped", ""), ("cancelled", "true")):
+            for gate in ("big", "small", "fast", "owner"):
+                self.assertEqual(self.simulate(check, ready, gate=gate)["stress"], "skipped", (check, ready, gate))
+        self.assertEqual(self.simulate("success", gate="fast")["stress"], "skipped")
+
 
 # ---------------------------------------------------------------------------------------------
 # The tag, "Was testen" (K4) and the wiring

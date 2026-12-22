@@ -12,8 +12,8 @@ import AlbumistTestSupport
 @Suite("Long press in the app (source)")
 struct LongPressSourceTests {
     static let start = "App/Albumist/Views/Start/StartSections.swift"
-    static let startCard = "App/Albumist/Views/Start/StartProposalCard.swift"
-    /// The start page's other cards ("Dein Startpaket", the quiet card, "Alle Vorschläge"),
+    static let startCard = "App/Albumist/Views/Start/StartTripCard.swift"
+    /// The start page's other cards ("Deine ersten Alben", the quiet card, "Weitere Alben"),
     /// once in `StartSections.swift`.
     static let startCards = "App/Albumist/Views/Start/StartPageCards.swift"
     static let suggestions = "App/Albumist/Views/ProposalViews.swift"
@@ -91,35 +91,35 @@ struct LongPressSourceTests {
 
     // MARK: Suggestion cards
 
-    /// The start page's cards: `PhotoCard`'s own long press (`menu:`), which lifts the card
+    /// The start page's trips: `PhotoCard`'s own long press (`menu:`), which lifts the card
     /// itself (review C of design wave 2, M2), no second mechanism, each part a typed property of
     /// its own (Xcode gave up on long expressions with several trailing closures, CI 44847306162).
     @Test func startCardsHaveTheMenuAndTheLiftedCard() throws {
-        let card = try Self.body(["struct StartProposalCard"], in: Self.startCard)
-        let body = Self.squeezed(try Self.body(["struct StartProposalCard", "var body: some View"], in: Self.startCard))
+        let card = try Self.body(["struct StartTripCard"], in: Self.startCard)
+        let body = Self.squeezed(try Self.body(["struct StartTripCard", "var body: some View"], in: Self.startCard))
         #expect(body == "{photoCard.accessibilityIdentifier(identifier)}", "the body is short: \(body)")
-        let shown = Self.squeezed(try Self.body(["struct StartProposalCard", "private var photoCard: some View"], in: Self.startCard))
+        let shown = Self.squeezed(try Self.body(["struct StartTripCard", "private var photoCard: some View"], in: Self.startCard))
         #expect(shown.contains("}menu:{menuItems}.menuOffered("), "\(shown)")
         #expect(!shown.contains("preview:"), "a second card lifted: \(shown)")
         #expect(shown.contains("aspectRatio:aspectRatio,") && !shown.contains("?"), "no condition in the card's call: \(shown)")
-        #expect(card.contains("private var aspectRatio: CGFloat"))
         #expect(card.contains("private var identifier: String"))
         #expect(card.contains("private var menuItems: SuggestionMenuItems"))
-        // No menu at all once it is made or while it works (an empty menu closure, M4), and for
-        // VoiceOver the items without the card's word (its own button, L3).
+        // No menu at all once it is made or while it works (an empty menu closure, M4). For VoiceOver the items with the
+        // album's word: a trip of the shelf has no button for it (Entwurf A, E30-100), so without it VoiceOver, Switch
+        // Control and Voice Control could not make its album from here.
         #expect(shown.contains(".menuOffered(SuggestionMenu.isOffered(made:made,working:working,selecting:false))"), "\(shown)")
         #expect(shown.contains(".menuAccessibilityActions(voiceOverItems)"), "\(shown)")
-        let spoken = Self.squeezed(try Self.body(["struct StartProposalCard", "private var voiceOverItems: SuggestionMenuItems"], in: Self.startCard))
-        #expect(spoken.contains("forVoiceOver:true") && spoken.contains("act:onAction"), "\(spoken)")
-        let items = Self.squeezed(try Self.body(["struct StartProposalCard", "private var menuItems"], in: Self.startCard))
-        // The word does what the card's button does (`perform`, `quickCreateAtOnce`, the
-        // purchase sheet), in the card's state.
-        #expect(items.contains("act:onAction"), "\(items)")
+        let spoken = Self.squeezed(try Self.body(["struct StartTripCard", "private var voiceOverItems: SuggestionMenuItems"], in: Self.startCard))
+        #expect(spoken.contains("forVoiceOver:true,cardHasButton:false,act:onAlbum"), "\(spoken)")
+        let items = Self.squeezed(try Self.body(["struct StartTripCard", "private var menuItems"], in: Self.startCard))
+        // The word goes the page's way (`perform`, `quickCreateAtOnce`, the purchase sheet), in the card's state.
+        #expect(items.contains("act:onAlbum"), "\(items)")
         #expect(items.contains("model:model,openFlow:openFlow"), "handed in by the card: \(items)")
         #expect(items.contains("made:made") && items.contains("working:working") && items.contains("waits:waits"))
         // The page gives its cards no covers while their photos are hidden.
-        let page = Self.squeezed(try Self.body(["private func card("], in: Self.start))
+        let page = Self.squeezed(try Self.body(["private func trip("], in: Self.start))
         #expect(page.contains("covers:text.hidesPreview?[]:model.proposalCoverIDs(for:proposal)"), "\(page)")
+        #expect(page.contains("onAlbum:{perform(text.action,on:proposal)}"), "\(page)")
         // The page shows what the menu opens ("Anpassen", the trip workshop, "Keine Reise?"): on
         // its scroll view, so the question comes from the screen, not from the middle of all the
         // cards (review C of design wave 2, M1).
@@ -214,7 +214,7 @@ struct LongPressSourceTests {
         // With its note and "Rückgängig" (A159 point 13), as the open suggestion's answer.
         #expect(flows.contains("model.notATrip(current)"))
         // The question's words are the open suggestion's.
-        let message = "Aufenthalte an diesem Ort werden keine Reisen mehr, auch bei jeder neuen Analyse."
+        let message = "Für Besuche hier schlägt Albumist ab jetzt ein gemeinsames Album vor, keine Reisen mehr."
         #expect(flows.contains(message) && detail.contains(message))
     }
 

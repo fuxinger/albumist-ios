@@ -30,6 +30,8 @@ extension WorldExportTests {
         var dataClass = "synthetic"
         /// The night's refinement after the first analysis (`WorldExportTests.night`), or nil.
         var night: Night?
+        /// The sharp rules on this library (`WorldExportTests.rules`), or nil.
+        var rules: RuleReport?
 
         var proposals: [AlbumProposal] { snapshot?.proposals ?? [] }
 
@@ -48,7 +50,7 @@ extension WorldExportTests {
                 "run": run(), "home": homeJSON(), "core_trips": coreTrips(), "home_ids": ids(facts.filter(\.atHome).map(\.id)),
                 "proposals": proposals.map(proposal), "lookups": lookups.map(lookup), "local_days": localDays(),
                 "all_ids": ids(inventory), "questions": questionsJSON(), "evaluation_clock": Self.instant(clock),
-                "bursts_sha256": row.burstsSha256 ?? NSNull(), "night": nightJSON(),
+                "bursts_sha256": row.burstsSha256 ?? NSNull(), "night": nightJSON(), "rules": rules.map(\.json) ?? NSNull(),
             ]
             return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         }
@@ -76,8 +78,19 @@ extension WorldExportTests {
         /// The night's run as `run`, with the days and trips it left (`local_days`, `core_trips`); null without one.
         func nightJSON() -> Any {
             guard let night else { return NSNull() }
-            return ["run": run(night.report, facts: night.facts), "local_days": localDays(night.facts),
+            let run = run(night.report, facts: night.facts).merging(["other_country": otherCountry(night.facts)]) { first, _ in first }
+            return ["run": run, "local_days": localDays(night.facts),
                     "core_trips": coreTrips(night.facts)] as [String: Any]
+        }
+
+        /// Photos the app keeps in another country than the library's own place lookup says: where its map is certain it takes
+        /// no town of another country and asks again every night (`PlaceResolution.merge`).
+        func otherCountry(_ facts: [AssetFacts]) -> Int {
+            let told = Dictionary(library.assets.map { (AssetID($0.id), $0.location?.country) }) { first, _ in first }
+            return facts.filter { fact in
+                guard let told = told[fact.id] ?? nil, let kept = fact.place?.isoCountryCode else { return false }
+                return told.count == 2 && told != kept
+            }.count
         }
 
         func homeJSON() -> [String: Any] {

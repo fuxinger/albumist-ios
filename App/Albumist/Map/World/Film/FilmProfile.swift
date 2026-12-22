@@ -9,6 +9,9 @@ struct FilmJourneyProfile: Hashable, Sendable {
     var pairs: [Int: PhotoPair] = [:]
     var seconds: [Int: AssetID] = [:]
     var coldOpenPhoto: AssetID? = nil
+    var coldOpenPhotos: [AssetID] = []
+    var fanPhotos: [[AssetID]] = []
+    var finalePhotos: [Int: AssetID] = [:]
     var solarAnchors: [FilmSolar.Anchor] = []
     var opening: FilmOpening = .titleCard
     var ending: FilmEnding = .closingTitles
@@ -26,14 +29,22 @@ struct FilmJourneyProfile: Hashable, Sendable {
     var mostPhotos: Int?
     var directed = false
 
-    static func directed(from journey: FilmJourney, geometry: TripGeometry, map: FilmMapLook) -> FilmJourneyProfile {
+    static func directed(
+        from journey: FilmJourney,
+        geometry: TripGeometry,
+        map: FilmMapLook,
+        photos: TripPhotos? = nil
+    ) -> FilmJourneyProfile {
         let direction = journey.direction
-        return FilmJourneyProfile(
+        var made = FilmJourneyProfile(
             mapLook: map,
             bloom: FilmDirection.bloom,
             pairs: journey.pairs,
             seconds: journey.seconds,
             coldOpenPhoto: journey.coldOpenPhoto,
+            coldOpenPhotos: journey.coldOpenPhotos,
+            fanPhotos: journey.fanPhotos,
+            finalePhotos: journey.finalePhotos,
             solarAnchors: journey.solarAnchors(geometry: geometry),
             opening: FilmDirection.opening,
             ending: FilmDirection.ending,
@@ -51,6 +62,10 @@ struct FilmJourneyProfile: Hashable, Sendable {
             mostPhotos: direction.mostPhotos,
             directed: true
         )
+        if let photos, !photos.locations.isEmpty {
+            made.vias = journey.routeWaypoints(geometry: geometry, photos: photos)
+        }
+        return made
     }
 }
 

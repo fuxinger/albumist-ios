@@ -1,0 +1,2137 @@
+{
+ "source": "GeoNames · https://download.geonames.org/export/dump/ · cities1000.zip, AQ.zip, alternateNamesV2.zip, admin1CodesASCII.txt · 22.12.2026 · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · Auswahl, deutsche Ländernamen und Gruppierung. Ohne Exonym gilt der lokale Name. id = GeoNames ID.",
+ "destinations": [
+  {
+   "city": {
+    "id": 2643743,
+    "de": "London",
+    "en": "London",
+    "region": "England",
+    "regionEn": "England",
+    "country": "Vereinigtes Königreich",
+    "code": "GB",
+    "lat": 51.50853,
+    "lon": -0.12574,
+    "tz": "Europe/London"
+   },
+   "neighbors": [
+    {
+     "id": 2646003,
+     "de": "Islington",
+     "en": "Islington",
+     "region": "England",
+     "regionEn": "England",
+     "country": "Vereinigtes Königreich",
+     "code": "GB",
+     "lat": 51.53622,
+     "lon": -0.10304,
+     "tz": "Europe/London"
+    },
+    {
+     "id": 2656333,
+     "de": "Barking",
+     "en": "Barking",
+     "region": "England",
+     "regionEn": "England",
+     "country": "Vereinigtes Königreich",
+     "code": "GB",
+     "lat": 51.53333,
+     "lon": 0.08333,
+     "tz": "Europe/London"
+    },
+    {
+     "id": 2636503,
+     "de": "Sutton",
+     "en": "Sutton",
+     "region": "England",
+     "regionEn": "England",
+     "country": "Vereinigtes Königreich",
+     "code": "GB",
+     "lat": 51.35,
+     "lon": -0.2,
+     "tz": "Europe/London"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 6058560,
+    "de": "London",
+    "en": "London",
+    "region": "Ontario",
+    "regionEn": "Ontario",
+    "country": "Kanada",
+    "code": "CA",
+    "lat": 42.98339,
+    "lon": -81.23304,
+    "tz": "America/Toronto"
+   },
+   "neighbors": [
+    {
+     "id": 6158357,
+     "de": "St. Thomas",
+     "en": "St. Thomas",
+     "region": "Ontario",
+     "regionEn": "Ontario",
+     "country": "Kanada",
+     "code": "CA",
+     "lat": 42.77361,
+     "lon": -81.18038,
+     "tz": "America/Toronto"
+    },
+    {
+     "id": 5983175,
+     "de": "Ingersoll",
+     "en": "Ingersoll",
+     "region": "Ontario",
+     "regionEn": "Ontario",
+     "country": "Kanada",
+     "code": "CA",
+     "lat": 43.03339,
+     "lon": -80.88302,
+     "tz": "America/Toronto"
+    },
+    {
+     "id": 5941761,
+     "de": "Dorchester",
+     "en": "Dorchester",
+     "region": "Ontario",
+     "regionEn": "Ontario",
+     "country": "Kanada",
+     "code": "CA",
+     "lat": 42.98339,
+     "lon": -81.06643,
+     "tz": "America/Toronto"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2988507,
+    "de": "Paris",
+    "en": "Paris",
+    "region": "Île-de-France",
+    "regionEn": "Île-de-France",
+    "country": "Frankreich",
+    "code": "FR",
+    "lat": 48.85341,
+    "lon": 2.3488,
+    "tz": "Europe/Paris"
+   },
+   "neighbors": [
+    {
+     "id": 12278193,
+     "de": "Marne-la-Vallée",
+     "en": "Marne-la-Vallée",
+     "region": "Île-de-France",
+     "regionEn": "Île-de-France",
+     "country": "Frankreich",
+     "code": "FR",
+     "lat": 48.83584,
+     "lon": 2.64241,
+     "tz": "Europe/Paris"
+    },
+    {
+     "id": 8533870,
+     "de": "Saint-Quentin-en-Yvelines",
+     "en": "Saint-Quentin-en-Yvelines",
+     "region": "Île-de-France",
+     "regionEn": "Île-de-France",
+     "country": "Frankreich",
+     "code": "FR",
+     "lat": 48.77186,
+     "lon": 2.01891,
+     "tz": "Europe/Paris"
+    },
+    {
+     "id": 2992090,
+     "de": "Montreuil-sous-Bois",
+     "en": "Montreuil",
+     "region": "Île-de-France",
+     "regionEn": "Île-de-France",
+     "country": "Frankreich",
+     "code": "FR",
+     "lat": 48.86415,
+     "lon": 2.44322,
+     "tz": "Europe/Paris"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 4717560,
+    "de": "Paris",
+    "en": "Paris",
+    "region": "Texas",
+    "regionEn": "Texas",
+    "country": "USA",
+    "code": "US",
+    "lat": 33.66094,
+    "lon": -95.55551,
+    "tz": "America/Chicago"
+   },
+   "neighbors": [
+    {
+     "id": 4722241,
+     "de": "Reno",
+     "en": "Reno",
+     "region": "Texas",
+     "regionEn": "Texas",
+     "country": "USA",
+     "code": "US",
+     "lat": 33.66316,
+     "lon": -95.46245,
+     "tz": "America/Chicago"
+    },
+    {
+     "id": 4707478,
+     "de": "Lone Star",
+     "en": "Lone Star",
+     "region": "Texas",
+     "regionEn": "Texas",
+     "country": "USA",
+     "code": "US",
+     "lat": 33.78566,
+     "lon": -95.38773,
+     "tz": "America/Chicago"
+    },
+    {
+     "id": 4675059,
+     "de": "Blossom",
+     "en": "Blossom",
+     "region": "Texas",
+     "regionEn": "Texas",
+     "country": "USA",
+     "code": "US",
+     "lat": 33.6615,
+     "lon": -95.38579,
+     "tz": "America/Chicago"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2517117,
+    "de": "Granada",
+    "en": "Granada",
+    "region": "Andalusien",
+    "regionEn": "Andalusia",
+    "country": "Spanien",
+    "code": "ES",
+    "lat": 37.18817,
+    "lon": -3.60667,
+    "tz": "Europe/Madrid"
+   },
+   "neighbors": [
+    {
+     "id": 2521590,
+     "de": "Armilla",
+     "en": "Armilla",
+     "region": "Andalusien",
+     "regionEn": "Andalusia",
+     "country": "Spanien",
+     "code": "ES",
+     "lat": 37.14386,
+     "lon": -3.62534,
+     "tz": "Europe/Madrid"
+    },
+    {
+     "id": 2514176,
+     "de": "Maracena",
+     "en": "Maracena",
+     "region": "Andalusien",
+     "regionEn": "Andalusia",
+     "country": "Spanien",
+     "code": "ES",
+     "lat": 37.20764,
+     "lon": -3.63493,
+     "tz": "Europe/Madrid"
+    },
+    {
+     "id": 2509305,
+     "de": "La Zubia",
+     "en": "La Zubia",
+     "region": "Andalusien",
+     "regionEn": "Andalusia",
+     "country": "Spanien",
+     "code": "ES",
+     "lat": 37.11906,
+     "lon": -3.584,
+     "tz": "Europe/Madrid"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3619136,
+    "de": "Granada",
+    "en": "Granada",
+    "region": "Granada",
+    "regionEn": "Granada Department",
+    "country": "Nicaragua",
+    "code": "NI",
+    "lat": 11.93062,
+    "lon": -85.95368,
+    "tz": "America/Managua"
+   },
+   "neighbors": [
+    {
+     "id": 3617723,
+     "de": "Masaya",
+     "en": "Masaya",
+     "region": "Masaya",
+     "regionEn": "Masaya Department",
+     "country": "Nicaragua",
+     "code": "NI",
+     "lat": 11.97316,
+     "lon": -86.09587,
+     "tz": "America/Managua"
+    },
+    {
+     "id": 3618926,
+     "de": "Jinotepe",
+     "en": "Jinotepe",
+     "region": "Carazo",
+     "regionEn": "Carazo Department",
+     "country": "Nicaragua",
+     "code": "NI",
+     "lat": 11.84828,
+     "lon": -86.19916,
+     "tz": "America/Managua"
+    },
+    {
+     "id": 3616682,
+     "de": "San Marcos",
+     "en": "San Marcos",
+     "region": "Carazo",
+     "regionEn": "Carazo Department",
+     "country": "Nicaragua",
+     "code": "NI",
+     "lat": 11.90949,
+     "lon": -86.20351,
+     "tz": "America/Managua"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3621849,
+    "de": "San José",
+    "en": "San José",
+    "region": "San José",
+    "regionEn": "San José",
+    "country": "Costa Rica",
+    "code": "CR",
+    "lat": 9.93388,
+    "lon": -84.08489,
+    "tz": "America/Costa_Rica"
+   },
+   "neighbors": [
+    {
+     "id": 3624955,
+     "de": "Alajuela",
+     "en": "Alajuela",
+     "region": "Alajuela",
+     "regionEn": "Alajuela Province",
+     "country": "Costa Rica",
+     "code": "CR",
+     "lat": 10.01723,
+     "lon": -84.21275,
+     "tz": "America/Costa_Rica"
+    },
+    {
+     "id": 3622547,
+     "de": "Paraíso",
+     "en": "Paraíso",
+     "region": "Cartago",
+     "regionEn": "Cartago Province",
+     "country": "Costa Rica",
+     "code": "CR",
+     "lat": 9.83847,
+     "lon": -83.86655,
+     "tz": "America/Costa_Rica"
+    },
+    {
+     "id": 3623977,
+     "de": "Curridabat",
+     "en": "Curridabat",
+     "region": "San José",
+     "regionEn": "San José",
+     "country": "Costa Rica",
+     "code": "CR",
+     "lat": 9.9139,
+     "lon": -84.03595,
+     "tz": "America/Costa_Rica"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 5392171,
+    "de": "San José",
+    "en": "San Jose",
+    "region": "Kalifornien",
+    "regionEn": "California",
+    "country": "USA",
+    "code": "US",
+    "lat": 37.33939,
+    "lon": -121.89496,
+    "tz": "America/Los_Angeles"
+   },
+   "neighbors": [
+    {
+     "id": 5350734,
+     "de": "Fremont",
+     "en": "Fremont",
+     "region": "Kalifornien",
+     "regionEn": "California",
+     "country": "USA",
+     "code": "US",
+     "lat": 37.54827,
+     "lon": -121.98857,
+     "tz": "America/Los_Angeles"
+    },
+    {
+     "id": 5400075,
+     "de": "Sunnyvale",
+     "en": "Sunnyvale",
+     "region": "Kalifornien",
+     "regionEn": "California",
+     "country": "USA",
+     "code": "US",
+     "lat": 37.36883,
+     "lon": -122.03635,
+     "tz": "America/Los_Angeles"
+    },
+    {
+     "id": 5393015,
+     "de": "Santa Clara",
+     "en": "Santa Clara",
+     "region": "Kalifornien",
+     "regionEn": "California",
+     "country": "USA",
+     "code": "US",
+     "lat": 37.35411,
+     "lon": -121.95524,
+     "tz": "America/Los_Angeles"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 6174041,
+    "de": "Victoria",
+    "en": "Victoria",
+    "region": "British Columbia",
+    "regionEn": "British Columbia",
+    "country": "Kanada",
+    "code": "CA",
+    "lat": 48.4359,
+    "lon": -123.35155,
+    "tz": "America/Vancouver"
+   },
+   "neighbors": [
+    {
+     "id": 5795104,
+     "de": "Friday Harbor",
+     "en": "Friday Harbor",
+     "region": "Washington",
+     "regionEn": "Washington",
+     "country": "USA",
+     "code": "US",
+     "lat": 48.53427,
+     "lon": -123.01712,
+     "tz": "America/Los_Angeles"
+    },
+    {
+     "id": 6136944,
+     "de": "Saanich",
+     "en": "Saanich",
+     "region": "British Columbia",
+     "regionEn": "British Columbia",
+     "country": "Kanada",
+     "code": "CA",
+     "lat": 48.54964,
+     "lon": -123.36931,
+     "tz": "America/Vancouver"
+    },
+    {
+     "id": 6049388,
+     "de": "Langford",
+     "en": "Langford",
+     "region": "British Columbia",
+     "regionEn": "British Columbia",
+     "country": "Kanada",
+     "code": "CA",
+     "lat": 48.44963,
+     "lon": -123.50261,
+     "tz": "America/Vancouver"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2562619,
+    "de": "Victoria",
+    "en": "Victoria",
+    "region": "Gozo",
+    "regionEn": "Gozo",
+    "country": "Malta",
+    "code": "MT",
+    "lat": 36.04473,
+    "lon": 14.24118,
+    "tz": "Europe/Malta"
+   },
+   "neighbors": [
+    {
+     "id": 2562541,
+     "de": "St Paul's Bay",
+     "en": "San Pawl il-Bahar",
+     "region": "Malta",
+     "regionEn": "Malta",
+     "country": "Malta",
+     "code": "MT",
+     "lat": 35.95064,
+     "lon": 14.41561,
+     "tz": "Europe/Malta"
+    },
+    {
+     "id": 2563191,
+     "de": "Birkirkara",
+     "en": "Birkirkara",
+     "region": "Malta",
+     "regionEn": "Malta",
+     "country": "Malta",
+     "code": "MT",
+     "lat": 35.89706,
+     "lon": 14.46115,
+     "tz": "Europe/Malta"
+    },
+    {
+     "id": 2562704,
+     "de": "Mosta",
+     "en": "Mosta",
+     "region": "Malta",
+     "regionEn": "Malta",
+     "country": "Malta",
+     "code": "MT",
+     "lat": 35.90942,
+     "lon": 14.42566,
+     "tz": "Europe/Malta"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2661604,
+    "de": "Basel",
+    "en": "Basel",
+    "region": "Basel-Stadt",
+    "regionEn": "Basel-City",
+    "country": "Schweiz",
+    "code": "CH",
+    "lat": 47.55839,
+    "lon": 7.57327,
+    "tz": "Europe/Zurich"
+   },
+   "neighbors": [
+    {
+     "id": 2991214,
+     "de": "Mülhausen",
+     "en": "Mulhouse",
+     "region": "Grand Est",
+     "regionEn": "Grand Est",
+     "country": "Frankreich",
+     "code": "FR",
+     "lat": 47.75205,
+     "lon": 7.32866,
+     "tz": "Europe/Paris"
+    },
+    {
+     "id": 2875881,
+     "de": "Lörrach",
+     "en": "Loerrach",
+     "region": "Baden-Württemberg",
+     "regionEn": "Baden-Wurttemberg",
+     "country": "Deutschland",
+     "code": "DE",
+     "lat": 47.61497,
+     "lon": 7.66457,
+     "tz": "Europe/Berlin"
+    },
+    {
+     "id": 2847639,
+     "de": "Rheinfelden",
+     "en": "Rheinfelden",
+     "region": "Baden-Württemberg",
+     "regionEn": "Baden-Wurttemberg",
+     "country": "Deutschland",
+     "code": "DE",
+     "lat": 47.56013,
+     "lon": 7.78715,
+     "tz": "Europe/Berlin"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2660646,
+    "de": "Genf",
+    "en": "Geneva",
+    "region": "Genf",
+    "regionEn": "Geneva",
+    "country": "Schweiz",
+    "code": "CH",
+    "lat": 46.20222,
+    "lon": 6.14569,
+    "tz": "Europe/Zurich"
+   },
+   "neighbors": [
+    {
+     "id": 3037538,
+     "de": "Annemasse",
+     "en": "Annemasse",
+     "region": "Auvergne-Rhône-Alpes",
+     "regionEn": "Auvergne-Rhône-Alpes",
+     "country": "Frankreich",
+     "code": "FR",
+     "lat": 46.19439,
+     "lon": 6.23775,
+     "tz": "Europe/Paris"
+    },
+    {
+     "id": 2981077,
+     "de": "Saint-Claude",
+     "en": "Saint-Claude",
+     "region": "Bourgogne-Franche-Comté",
+     "regionEn": "Bourgogne-Franche-Comté",
+     "country": "Frankreich",
+     "code": "FR",
+     "lat": 46.38679,
+     "lon": 5.86473,
+     "tz": "Europe/Paris"
+    },
+    {
+     "id": 3031679,
+     "de": "Bonneville",
+     "en": "Bonneville",
+     "region": "Auvergne-Rhône-Alpes",
+     "regionEn": "Auvergne-Rhône-Alpes",
+     "country": "Frankreich",
+     "code": "FR",
+     "lat": 46.0802,
+     "lon": 6.40726,
+     "tz": "Europe/Paris"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2973783,
+    "de": "Straßburg",
+    "en": "Strasbourg",
+    "region": "Grand Est",
+    "regionEn": "Grand Est",
+    "country": "Frankreich",
+    "code": "FR",
+    "lat": 48.58392,
+    "lon": 7.74553,
+    "tz": "Europe/Paris"
+   },
+   "neighbors": [
+    {
+     "id": 2857798,
+     "de": "Offenburg",
+     "en": "Offenburg",
+     "region": "Baden-Württemberg",
+     "regionEn": "Baden-Wurttemberg",
+     "country": "Deutschland",
+     "code": "DE",
+     "lat": 48.47377,
+     "lon": 7.94495,
+     "tz": "Europe/Berlin"
+    },
+    {
+     "id": 2881885,
+     "de": "Lahr/Schwarzwald",
+     "en": "Lahr",
+     "region": "Baden-Württemberg",
+     "regionEn": "Baden-Wurttemberg",
+     "country": "Deutschland",
+     "code": "DE",
+     "lat": 48.34042,
+     "lon": 7.86886,
+     "tz": "Europe/Berlin"
+    },
+    {
+     "id": 2891951,
+     "de": "Kehl",
+     "en": "Kehl",
+     "region": "Baden-Württemberg",
+     "regionEn": "Baden-Wurttemberg",
+     "country": "Deutschland",
+     "code": "DE",
+     "lat": 48.57297,
+     "lon": 7.81523,
+     "tz": "Europe/Berlin"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2766824,
+    "de": "Salzburg",
+    "en": "Salzburg",
+    "region": "Salzburg",
+    "regionEn": "Salzburg",
+    "country": "Österreich",
+    "code": "AT",
+    "lat": 47.79941,
+    "lon": 13.04399,
+    "tz": "Europe/Vienna"
+   },
+   "neighbors": [
+    {
+     "id": 2953371,
+     "de": "Bad Reichenhall",
+     "en": "Bad Reichenhall",
+     "region": "Bayern",
+     "regionEn": "Bavaria",
+     "country": "Deutschland",
+     "code": "DE",
+     "lat": 47.72947,
+     "lon": 12.87819,
+     "tz": "Europe/Berlin"
+    },
+    {
+     "id": 2925080,
+     "de": "Freilassing",
+     "en": "Freilassing",
+     "region": "Bayern",
+     "regionEn": "Bavaria",
+     "country": "Deutschland",
+     "code": "DE",
+     "lat": 47.84085,
+     "lon": 12.98114,
+     "tz": "Europe/Berlin"
+    },
+    {
+     "id": 2958831,
+     "de": "Ainring",
+     "en": "Ainring",
+     "region": "Bayern",
+     "regionEn": "Bavaria",
+     "country": "Deutschland",
+     "code": "DE",
+     "lat": 47.81311,
+     "lon": 12.94048,
+     "tz": "Europe/Berlin"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2885679,
+    "de": "Konstanz",
+    "en": "Konstanz",
+    "region": "Baden-Württemberg",
+    "regionEn": "Baden-Wurttemberg",
+    "country": "Deutschland",
+    "code": "DE",
+    "lat": 47.66033,
+    "lon": 9.17582,
+    "tz": "Europe/Berlin"
+   },
+   "neighbors": [
+    {
+     "id": 2660727,
+     "de": "Frauenfeld",
+     "en": "Frauenfeld",
+     "region": "Thurgau",
+     "regionEn": "Thurgau",
+     "country": "Schweiz",
+     "code": "CH",
+     "lat": 47.55776,
+     "lon": 8.89893,
+     "tz": "Europe/Zurich"
+    },
+    {
+     "id": 2657996,
+     "de": "Wil SG",
+     "en": "Wil",
+     "region": "St. Gallen",
+     "regionEn": "Saint Gallen",
+     "country": "Schweiz",
+     "code": "CH",
+     "lat": 47.46152,
+     "lon": 9.04552,
+     "tz": "Europe/Zurich"
+    },
+    {
+     "id": 2660549,
+     "de": "Gossau SG",
+     "en": "Gossau",
+     "region": "St. Gallen",
+     "regionEn": "Saint Gallen",
+     "country": "Schweiz",
+     "code": "CH",
+     "lat": 47.41551,
+     "lon": 9.25482,
+     "tz": "Europe/Zurich"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2751283,
+    "de": "Maastricht",
+    "en": "Maastricht",
+    "region": "Limburg",
+    "regionEn": "Limburg",
+    "country": "Niederlande",
+    "code": "NL",
+    "lat": 50.84833,
+    "lon": 5.68889,
+    "tz": "Europe/Amsterdam"
+   },
+   "neighbors": [
+    {
+     "id": 3247449,
+     "de": "Aachen",
+     "en": "Aachen",
+     "region": "Nordrhein-Westfalen",
+     "regionEn": "North Rhine-Westphalia",
+     "country": "Deutschland",
+     "code": "DE",
+     "lat": 50.77664,
+     "lon": 6.08342,
+     "tz": "Europe/Berlin"
+    },
+    {
+     "id": 2792413,
+     "de": "Lüttich",
+     "en": "Liège",
+     "region": "Wallonien",
+     "regionEn": "Wallonia",
+     "country": "Belgien",
+     "code": "BE",
+     "lat": 50.63373,
+     "lon": 5.56749,
+     "tz": "Europe/Brussels"
+    },
+    {
+     "id": 2796491,
+     "de": "Hasselt",
+     "en": "Hasselt",
+     "region": "Flandern",
+     "regionEn": "Flanders",
+     "country": "Belgien",
+     "code": "BE",
+     "lat": 50.93106,
+     "lon": 5.33781,
+     "tz": "Europe/Brussels"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3178229,
+    "de": "Como",
+    "en": "Como",
+    "region": "Lombardei",
+    "regionEn": "Lombardy",
+    "country": "Italien",
+    "code": "IT",
+    "lat": 45.80819,
+    "lon": 9.0832,
+    "tz": "Europe/Rome"
+   },
+   "neighbors": [
+    {
+     "id": 2659836,
+     "de": "Lugano",
+     "en": "Lugano",
+     "region": "Tessin",
+     "regionEn": "Ticino",
+     "country": "Schweiz",
+     "code": "CH",
+     "lat": 46.01008,
+     "lon": 8.96004,
+     "tz": "Europe/Zurich"
+    },
+    {
+     "id": 2659689,
+     "de": "Mendrisio",
+     "en": "Mendrisio",
+     "region": "Tessin",
+     "regionEn": "Ticino",
+     "country": "Schweiz",
+     "code": "CH",
+     "lat": 45.87019,
+     "lon": 8.9816,
+     "tz": "Europe/Zurich"
+    },
+    {
+     "id": 2661176,
+     "de": "Chiasso",
+     "en": "Chiasso",
+     "region": "Tessin",
+     "regionEn": "Ticino",
+     "country": "Schweiz",
+     "code": "CH",
+     "lat": 45.83203,
+     "lon": 9.03119,
+     "tz": "Europe/Zurich"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2761369,
+    "de": "Wien",
+    "en": "Vienna",
+    "region": "Wien",
+    "regionEn": "Vienna",
+    "country": "Österreich",
+    "code": "AT",
+    "lat": 48.20849,
+    "lon": 16.37208,
+    "tz": "Europe/Vienna"
+   },
+   "neighbors": [
+    {
+     "id": 2782067,
+     "de": "Baden bei Wien",
+     "en": "Baden bei Wien",
+     "region": "Niederösterreich",
+     "regionEn": "Lower Austria",
+     "country": "Österreich",
+     "code": "AT",
+     "lat": 48.007,
+     "lon": 16.234,
+     "tz": "Europe/Vienna"
+    },
+    {
+     "id": 2771335,
+     "de": "Mödling",
+     "en": "Mödling",
+     "region": "Niederösterreich",
+     "regionEn": "Lower Austria",
+     "country": "Österreich",
+     "code": "AT",
+     "lat": 48.08605,
+     "lon": 16.28921,
+     "tz": "Europe/Vienna"
+    },
+    {
+     "id": 2764279,
+     "de": "Stockerau",
+     "en": "Stockerau",
+     "region": "Niederösterreich",
+     "regionEn": "Lower Austria",
+     "country": "Österreich",
+     "code": "AT",
+     "lat": 48.38333,
+     "lon": 16.21667,
+     "tz": "Europe/Vienna"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3067696,
+    "de": "Prag",
+    "en": "Prague",
+    "region": "Prag",
+    "regionEn": "Prague",
+    "country": "Tschechien",
+    "code": "CZ",
+    "lat": 50.08804,
+    "lon": 14.42076,
+    "tz": "Europe/Prague"
+   },
+   "neighbors": [
+    {
+     "id": 3073699,
+     "de": "Kladno",
+     "en": "Kladno",
+     "region": "Mittelböhmen",
+     "regionEn": "Central Bohemia",
+     "country": "Tschechien",
+     "code": "CZ",
+     "lat": 50.14734,
+     "lon": 14.10285,
+     "tz": "Europe/Prague"
+    },
+    {
+     "id": 3065112,
+     "de": "Stodůlky",
+     "en": "Stodůlky",
+     "region": "Prag",
+     "regionEn": "Prague",
+     "country": "Tschechien",
+     "code": "CZ",
+     "lat": 50.05,
+     "lon": 14.31667,
+     "tz": "Europe/Prague"
+    },
+    {
+     "id": 3077700,
+     "de": "Chodov",
+     "en": "Chodov",
+     "region": "Prag",
+     "regionEn": "Prague",
+     "country": "Tschechien",
+     "code": "CZ",
+     "lat": 50.03669,
+     "lon": 14.50444,
+     "tz": "Europe/Prague"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3169070,
+    "de": "Rom",
+    "en": "Rome",
+    "region": "Latium",
+    "regionEn": "Lazio",
+    "country": "Italien",
+    "code": "IT",
+    "lat": 41.89193,
+    "lon": 12.51133,
+    "tz": "Europe/Rome"
+   },
+   "neighbors": [
+    {
+     "id": 6691831,
+     "de": "Vatikanstadt",
+     "en": "Vatican City",
+     "region": "Vatikanstadt",
+     "regionEn": "Vatican City",
+     "country": "Vatikanstadt",
+     "code": "VA",
+     "lat": 41.90268,
+     "lon": 12.45414,
+     "tz": "Europe/Vatican"
+    },
+    {
+     "id": 3183539,
+     "de": "Acilia-Castel Fusano-Ostia Antica",
+     "en": "Acilia-Castel Fusano-Ostia Antica",
+     "region": "Latium",
+     "regionEn": "Lazio",
+     "country": "Italien",
+     "code": "IT",
+     "lat": 41.76337,
+     "lon": 12.33078,
+     "tz": "Europe/Rome"
+    },
+    {
+     "id": 6534228,
+     "de": "Guidonia Montecelio",
+     "en": "Guidonia Montecelio",
+     "region": "Latium",
+     "regionEn": "Lazio",
+     "country": "Italien",
+     "code": "IT",
+     "lat": 41.99362,
+     "lon": 12.72238,
+     "tz": "Europe/Rome"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3109256,
+    "de": "Segovia",
+    "en": "Segovia",
+    "region": "Kastilien und León",
+    "regionEn": "Castille and León",
+    "country": "Spanien",
+    "code": "ES",
+    "lat": 40.94808,
+    "lon": -4.11839,
+    "tz": "Europe/Madrid"
+   },
+   "neighbors": [
+    {
+     "id": 3124798,
+     "de": "Collado Mediano",
+     "en": "Collado Mediano",
+     "region": "Madrid",
+     "regionEn": "Madrid",
+     "country": "Spanien",
+     "code": "ES",
+     "lat": 40.69326,
+     "lon": -4.0228,
+     "tz": "Europe/Madrid"
+    },
+    {
+     "id": 3125408,
+     "de": "Cercedilla",
+     "en": "Cercedilla",
+     "region": "Madrid",
+     "regionEn": "Madrid",
+     "country": "Spanien",
+     "code": "ES",
+     "lat": 40.74101,
+     "lon": -4.05644,
+     "tz": "Europe/Madrid"
+    },
+    {
+     "id": 3128415,
+     "de": "Becerril de la Sierra",
+     "en": "Becerril de la Sierra",
+     "region": "Madrid",
+     "regionEn": "Madrid",
+     "country": "Spanien",
+     "code": "ES",
+     "lat": 40.71699,
+     "lon": -3.98858,
+     "tz": "Europe/Madrid"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 1857910,
+    "de": "Kyōto",
+    "en": "Kyoto",
+    "region": "Kyōto",
+    "regionEn": "Kyoto",
+    "country": "Japan",
+    "code": "JP",
+    "lat": 35.02107,
+    "lon": 135.75385,
+    "tz": "Asia/Tokyo"
+   },
+   "neighbors": [
+    {
+     "id": 1862540,
+     "de": "Hirakata",
+     "en": "Hirakata",
+     "region": "Osaka",
+     "regionEn": "Osaka",
+     "country": "Japan",
+     "code": "JP",
+     "lat": 34.81352,
+     "lon": 135.64914,
+     "tz": "Asia/Tokyo"
+    },
+    {
+     "id": 1850910,
+     "de": "Takatsuki",
+     "en": "Takatsuki",
+     "region": "Osaka",
+     "regionEn": "Osaka",
+     "country": "Japan",
+     "code": "JP",
+     "lat": 34.84833,
+     "lon": 135.61678,
+     "tz": "Asia/Tokyo"
+    },
+    {
+     "id": 1853574,
+     "de": "Ōtsu",
+     "en": "Ōtsu",
+     "region": "Shiga",
+     "regionEn": "Shiga",
+     "country": "Japan",
+     "code": "JP",
+     "lat": 35.0,
+     "lon": 135.86667,
+     "tz": "Asia/Tokyo"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 1835848,
+    "de": "Seoul",
+    "en": "Seoul",
+    "region": "Seoul",
+    "regionEn": "Seoul",
+    "country": "Südkorea",
+    "code": "KR",
+    "lat": 37.566,
+    "lon": 126.9784,
+    "tz": "Asia/Seoul"
+   },
+   "neighbors": [
+    {
+     "id": 1843564,
+     "de": "Incheon",
+     "en": "Incheon",
+     "region": "Incheon",
+     "regionEn": "Incheon",
+     "country": "Südkorea",
+     "code": "KR",
+     "lat": 37.45646,
+     "lon": 126.70515,
+     "tz": "Asia/Seoul"
+    },
+    {
+     "id": 1842485,
+     "de": "Goyang-si",
+     "en": "Goyang-si",
+     "region": "Gyeonggi-do",
+     "regionEn": "Gyeonggi-do",
+     "country": "Südkorea",
+     "code": "KR",
+     "lat": 37.65639,
+     "lon": 126.835,
+     "tz": "Asia/Seoul"
+    },
+    {
+     "id": 1897000,
+     "de": "Seongnam-si",
+     "en": "Seongnam-si",
+     "region": "Gyeonggi-do",
+     "regionEn": "Gyeonggi-do",
+     "country": "Südkorea",
+     "code": "KR",
+     "lat": 37.43861,
+     "lon": 127.13778,
+     "tz": "Asia/Seoul"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 1609350,
+    "de": "Bangkok",
+    "en": "Bangkok",
+    "region": "Bangkok",
+    "regionEn": "Bangkok",
+    "country": "Thailand",
+    "code": "TH",
+    "lat": 13.75398,
+    "lon": 100.50144,
+    "tz": "Asia/Bangkok"
+   },
+   "neighbors": [
+    {
+     "id": 1606590,
+     "de": "Samut Prakan",
+     "en": "Mueang Samut Prakan",
+     "region": "Samut Prakan",
+     "regionEn": "Samut Prakan",
+     "country": "Thailand",
+     "code": "TH",
+     "lat": 13.5976,
+     "lon": 100.5972,
+     "tz": "Asia/Bangkok"
+    },
+    {
+     "id": 1608133,
+     "de": "Mueang Nonthaburi",
+     "en": "Nonthaburi",
+     "region": "Nonthaburi",
+     "regionEn": "Nonthaburi",
+     "country": "Thailand",
+     "code": "TH",
+     "lat": 13.86075,
+     "lon": 100.51477,
+     "tz": "Asia/Bangkok"
+    },
+    {
+     "id": 1607508,
+     "de": "Phra Pradaeng",
+     "en": "Amphoe Phra Pradaeng",
+     "region": "Samut Prakan",
+     "regionEn": "Samut Prakan",
+     "country": "Thailand",
+     "code": "TH",
+     "lat": 13.65855,
+     "lon": 100.53362,
+     "tz": "Asia/Bangkok"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 1880252,
+    "de": "Singapur",
+    "en": "Singapore",
+    "region": "Singapur",
+    "regionEn": "Singapore",
+    "country": "Singapur",
+    "code": "SG",
+    "lat": 1.28967,
+    "lon": 103.85007,
+    "tz": "Asia/Singapore"
+   },
+   "neighbors": [
+    {
+     "id": 6295587,
+     "de": "Batam",
+     "en": "Batam",
+     "region": "Riau",
+     "regionEn": "Riau",
+     "country": "Indonesien",
+     "code": "ID",
+     "lat": 1.14937,
+     "lon": 104.02491,
+     "tz": "Asia/Jakarta"
+    },
+    {
+     "id": 1732752,
+     "de": "Johor Bahru",
+     "en": "Johor Bahru",
+     "region": "Johor",
+     "regionEn": "Johor",
+     "country": "Malaysia",
+     "code": "MY",
+     "lat": 1.4655,
+     "lon": 103.7578,
+     "tz": "Asia/Kuala_Lumpur"
+    },
+    {
+     "id": 1732747,
+     "de": "Pelentong",
+     "en": "Pelentong",
+     "region": "Johor",
+     "regionEn": "Johor",
+     "country": "Malaysia",
+     "code": "MY",
+     "lat": 1.5243,
+     "lon": 103.824,
+     "tz": "Asia/Kuala_Lumpur"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 1732752,
+    "de": "Johor Bahru",
+    "en": "Johor Bahru",
+    "region": "Johor",
+    "regionEn": "Johor",
+    "country": "Malaysia",
+    "code": "MY",
+    "lat": 1.4655,
+    "lon": 103.7578,
+    "tz": "Asia/Kuala_Lumpur"
+   },
+   "neighbors": [
+    {
+     "id": 1880252,
+     "de": "Singapur",
+     "en": "Singapore",
+     "region": "Singapur",
+     "regionEn": "Singapore",
+     "country": "Singapur",
+     "code": "SG",
+     "lat": 1.28967,
+     "lon": 103.85007,
+     "tz": "Asia/Singapore"
+    },
+    {
+     "id": 1880159,
+     "de": "Ulu Bedok",
+     "en": "Ulu Bedok",
+     "region": "Singapur",
+     "regionEn": "Singapore",
+     "country": "Singapur",
+     "code": "SG",
+     "lat": 1.33333,
+     "lon": 103.93333,
+     "tz": "Asia/Singapore"
+    },
+    {
+     "id": 1884382,
+     "de": "Bedok New Town",
+     "en": "Bedok New Town",
+     "region": "Singapur",
+     "regionEn": "Singapore",
+     "country": "Singapur",
+     "code": "SG",
+     "lat": 1.32639,
+     "lon": 103.94167,
+     "tz": "Asia/Singapore"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 360630,
+    "de": "Kairo",
+    "en": "Cairo",
+    "region": "Kairo",
+    "regionEn": "Cairo",
+    "country": "Ägypten",
+    "code": "EG",
+    "lat": 30.06263,
+    "lon": 31.24967,
+    "tz": "Africa/Cairo"
+   },
+   "neighbors": [
+    {
+     "id": 360995,
+     "de": "Gizeh",
+     "en": "Giza",
+     "region": "Gizeh",
+     "regionEn": "Giza",
+     "country": "Ägypten",
+     "code": "EG",
+     "lat": 30.00944,
+     "lon": 31.20861,
+     "tz": "Africa/Cairo"
+    },
+    {
+     "id": 349076,
+     "de": "Shubrā al Khaymah",
+     "en": "Shubrā al Khaymah",
+     "region": "Qalyubia",
+     "regionEn": "Qalyubia",
+     "country": "Ägypten",
+     "code": "EG",
+     "lat": 30.12511,
+     "lon": 31.25053,
+     "tz": "Africa/Cairo"
+    },
+    {
+     "id": 360890,
+     "de": "Al Khuşūş",
+     "en": "Al Khuşūş",
+     "region": "Qalyubia",
+     "regionEn": "Qalyubia",
+     "country": "Ägypten",
+     "code": "EG",
+     "lat": 30.15293,
+     "lon": 31.31501,
+     "tz": "Africa/Cairo"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3369157,
+    "de": "Kapstadt",
+    "en": "Cape Town",
+    "region": "Westkap",
+    "regionEn": "Western Cape",
+    "country": "Südafrika",
+    "code": "ZA",
+    "lat": -33.92584,
+    "lon": 18.42322,
+    "tz": "Africa/Johannesburg"
+   },
+   "neighbors": [
+    {
+     "id": 3365083,
+     "de": "Kraaifontein",
+     "en": "Kraaifontein",
+     "region": "Westkap",
+     "regionEn": "Western Cape",
+     "country": "Südafrika",
+     "code": "ZA",
+     "lat": -33.84808,
+     "lon": 18.71723,
+     "tz": "Africa/Johannesburg"
+    },
+    {
+     "id": 3368254,
+     "de": "Durbanville",
+     "en": "Durbanville",
+     "region": "Westkap",
+     "regionEn": "Western Cape",
+     "country": "Südafrika",
+     "code": "ZA",
+     "lat": -33.83079,
+     "lon": 18.6486,
+     "tz": "Africa/Johannesburg"
+    },
+    {
+     "id": 3364937,
+     "de": "Kuils River",
+     "en": "Kuils River",
+     "region": "Westkap",
+     "regionEn": "Western Cape",
+     "country": "Südafrika",
+     "code": "ZA",
+     "lat": -33.94208,
+     "lon": 18.70663,
+     "tz": "Africa/Johannesburg"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 184745,
+    "de": "Nairobi",
+    "en": "Nairobi",
+    "region": "Nairobi",
+    "regionEn": "Nairobi County",
+    "country": "Kenia",
+    "code": "KE",
+    "lat": -1.28333,
+    "lon": 36.81667,
+    "tz": "Africa/Nairobi"
+   },
+   "neighbors": [
+    {
+     "id": 181032,
+     "de": "Ruiru",
+     "en": "Ruiru",
+     "region": "Kiambu",
+     "regionEn": "Kiambu County",
+     "country": "Kenia",
+     "code": "KE",
+     "lat": -1.14665,
+     "lon": 36.96087,
+     "tz": "Africa/Nairobi"
+    },
+    {
+     "id": 192126,
+     "de": "Kikuyu",
+     "en": "Kikuyu",
+     "region": "Kiambu",
+     "regionEn": "Kiambu County",
+     "country": "Kenia",
+     "code": "KE",
+     "lat": -1.24627,
+     "lon": 36.66291,
+     "tz": "Africa/Nairobi"
+    },
+    {
+     "id": 193624,
+     "de": "Karuri",
+     "en": "Karuri",
+     "region": "Kiambu",
+     "regionEn": "Kiambu County",
+     "country": "Kenia",
+     "code": "KE",
+     "lat": -1.17641,
+     "lon": 36.7564,
+     "tz": "Africa/Nairobi"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3435910,
+    "de": "Buenos Aires",
+    "en": "Buenos Aires",
+    "region": "Autonome Stadt Buenos Aires",
+    "regionEn": "Buenos Aires F.D.",
+    "country": "Argentinien",
+    "code": "AR",
+    "lat": -34.61315,
+    "lon": -58.37723,
+    "tz": "America/Argentina/Buenos_Aires"
+   },
+   "neighbors": [
+    {
+     "id": 7535637,
+     "de": "Avellaneda",
+     "en": "Avellaneda",
+     "region": "Buenos Aires",
+     "regionEn": "Buenos Aires",
+     "country": "Argentinien",
+     "code": "AR",
+     "lat": -34.66018,
+     "lon": -58.36744,
+     "tz": "America/Argentina/Buenos_Aires"
+    },
+    {
+     "id": 3429652,
+     "de": "Quilmes",
+     "en": "Quilmes",
+     "region": "Buenos Aires",
+     "regionEn": "Buenos Aires",
+     "country": "Argentinien",
+     "code": "AR",
+     "lat": -34.72065,
+     "lon": -58.25454,
+     "tz": "America/Argentina/Buenos_Aires"
+    },
+    {
+     "id": 3432555,
+     "de": "Laferrere",
+     "en": "Laferrere",
+     "region": "Buenos Aires",
+     "regionEn": "Buenos Aires",
+     "country": "Argentinien",
+     "code": "AR",
+     "lat": -34.75049,
+     "lon": -58.58464,
+     "tz": "America/Argentina/Buenos_Aires"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3451190,
+    "de": "Rio de Janeiro",
+    "en": "Rio de Janeiro",
+    "region": "Rio de Janeiro",
+    "regionEn": "Rio de Janeiro",
+    "country": "Brasilien",
+    "code": "BR",
+    "lat": -22.90642,
+    "lon": -43.18223,
+    "tz": "America/Sao_Paulo"
+   },
+   "neighbors": [
+    {
+     "id": 3464374,
+     "de": "Duque de Caxias",
+     "en": "Duque de Caxias",
+     "region": "Rio de Janeiro",
+     "regionEn": "Rio de Janeiro",
+     "country": "Brasilien",
+     "code": "BR",
+     "lat": -22.78556,
+     "lon": -43.31167,
+     "tz": "America/Sao_Paulo"
+    },
+    {
+     "id": 3470142,
+     "de": "Belford Roxo",
+     "en": "Belford Roxo",
+     "region": "Rio de Janeiro",
+     "regionEn": "Rio de Janeiro",
+     "country": "Brasilien",
+     "code": "BR",
+     "lat": -22.76417,
+     "lon": -43.39944,
+     "tz": "America/Sao_Paulo"
+    },
+    {
+     "id": 3456283,
+     "de": "Niterói",
+     "en": "Niterói",
+     "region": "Rio de Janeiro",
+     "regionEn": "Rio de Janeiro",
+     "country": "Brasilien",
+     "code": "BR",
+     "lat": -22.88333,
+     "lon": -43.10361,
+     "tz": "America/Sao_Paulo"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3936456,
+    "de": "Lima",
+    "en": "Lima",
+    "region": "Provinz Lima",
+    "regionEn": "Lima Province",
+    "country": "Peru",
+    "code": "PE",
+    "lat": -12.04318,
+    "lon": -77.02824,
+    "tz": "America/Lima"
+   },
+   "neighbors": [
+    {
+     "id": 3946083,
+     "de": "Callao",
+     "en": "Callao",
+     "region": "Callao",
+     "regionEn": "Callao",
+     "country": "Peru",
+     "code": "PE",
+     "lat": -12.05162,
+     "lon": -77.13452,
+     "tz": "America/Lima"
+    },
+    {
+     "id": 12157007,
+     "de": "Santa Anita - Los Ficus",
+     "en": "Santa Anita - Los Ficus",
+     "region": "Region Lima",
+     "regionEn": "Lima region",
+     "country": "Peru",
+     "code": "PE",
+     "lat": -12.05048,
+     "lon": -76.97335,
+     "tz": "America/Lima"
+    },
+    {
+     "id": 12157013,
+     "de": "San Francisco De Borja",
+     "en": "San Francisco De Borja",
+     "region": "Region Lima",
+     "regionEn": "Lima region",
+     "country": "Peru",
+     "code": "PE",
+     "lat": -12.08911,
+     "lon": -76.99876,
+     "tz": "America/Lima"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3871336,
+    "de": "Santiago",
+    "en": "Santiago",
+    "region": "Región Metropolitana",
+    "regionEn": "Santiago Metropolitan",
+    "country": "Chile",
+    "code": "CL",
+    "lat": -33.45694,
+    "lon": -70.64827,
+    "tz": "America/Santiago"
+   },
+   "neighbors": [
+    {
+     "id": 3875024,
+     "de": "Puente Alto",
+     "en": "Puente Alto",
+     "region": "Región Metropolitana",
+     "regionEn": "Santiago Metropolitan",
+     "country": "Chile",
+     "code": "CL",
+     "lat": -33.61169,
+     "lon": -70.57577,
+     "tz": "America/Santiago"
+    },
+    {
+     "id": 3880980,
+     "de": "Maipú",
+     "en": "Maipú",
+     "region": "Región Metropolitana",
+     "regionEn": "Santiago Metropolitan",
+     "country": "Chile",
+     "code": "CL",
+     "lat": -33.51421,
+     "lon": -70.7651,
+     "tz": "America/Santiago"
+    },
+    {
+     "id": 3872348,
+     "de": "San Bernardo",
+     "en": "San Bernardo",
+     "region": "Región Metropolitana",
+     "regionEn": "Santiago Metropolitan",
+     "country": "Chile",
+     "code": "CL",
+     "lat": -33.59217,
+     "lon": -70.6996,
+     "tz": "America/Santiago"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 3492914,
+    "de": "Santiago de los Caballeros",
+    "en": "Santiago de los Caballeros",
+    "region": "Santiago",
+    "regionEn": "Santiago Province",
+    "country": "Dominikanische Republik",
+    "code": "DO",
+    "lat": 19.45036,
+    "lon": -70.69085,
+    "tz": "America/Santo_Domingo"
+   },
+   "neighbors": [
+    {
+     "id": 3496331,
+     "de": "Moca",
+     "en": "Moca",
+     "region": "Espaillat",
+     "regionEn": "Espaillat Province",
+     "country": "Dominikanische Republik",
+     "code": "DO",
+     "lat": 19.39289,
+     "lon": -70.52347,
+     "tz": "America/Santo_Domingo"
+    },
+    {
+     "id": 3493283,
+     "de": "Salcedo",
+     "en": "Salcedo",
+     "region": "Hermanas Mirabal",
+     "regionEn": "Hermanas Mirabal",
+     "country": "Dominikanische Republik",
+     "code": "DO",
+     "lat": 19.37766,
+     "lon": -70.41719,
+     "tz": "America/Santo_Domingo"
+    },
+    {
+     "id": 3491948,
+     "de": "Villa Bisonó",
+     "en": "Villa Bisonó",
+     "region": "Santiago",
+     "regionEn": "Santiago Province",
+     "country": "Dominikanische Republik",
+     "code": "DO",
+     "lat": 19.56378,
+     "lon": -70.87582,
+     "tz": "America/Santo_Domingo"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2147714,
+    "de": "Sydney",
+    "en": "Sydney",
+    "region": "New South Wales",
+    "regionEn": "New South Wales",
+    "country": "Australien",
+    "code": "AU",
+    "lat": -33.86785,
+    "lon": 151.20732,
+    "tz": "Australia/Sydney"
+   },
+   "neighbors": [
+    {
+     "id": 2159851,
+     "de": "Liverpool",
+     "en": "Liverpool",
+     "region": "New South Wales",
+     "regionEn": "New South Wales",
+     "country": "Australien",
+     "code": "AU",
+     "lat": -33.91938,
+     "lon": 150.92588,
+     "tz": "Australia/Sydney"
+    },
+    {
+     "id": 7281840,
+     "de": "Parramatta",
+     "en": "Parramatta",
+     "region": "New South Wales",
+     "regionEn": "New South Wales",
+     "country": "Australien",
+     "code": "AU",
+     "lat": -33.8178,
+     "lon": 151.00348,
+     "tz": "Australia/Sydney"
+    },
+    {
+     "id": 2163137,
+     "de": "Hornsby",
+     "en": "Hornsby",
+     "region": "New South Wales",
+     "regionEn": "New South Wales",
+     "country": "Australien",
+     "code": "AU",
+     "lat": -33.70244,
+     "lon": 151.09931,
+     "tz": "Australia/Sydney"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2193733,
+    "de": "Auckland",
+    "en": "Auckland",
+    "region": "Auckland",
+    "regionEn": "Auckland",
+    "country": "Neuseeland",
+    "code": "NZ",
+    "lat": -36.84853,
+    "lon": 174.76349,
+    "tz": "Pacific/Auckland"
+   },
+   "neighbors": [
+    {
+     "id": 2187404,
+     "de": "Manukau City",
+     "en": "Manukau",
+     "region": "Auckland",
+     "regionEn": "Auckland",
+     "country": "Neuseeland",
+     "code": "NZ",
+     "lat": -36.99282,
+     "lon": 174.87986,
+     "tz": "Pacific/Auckland"
+    },
+    {
+     "id": 6232008,
+     "de": "Papatoetoe",
+     "en": "Papatoetoe",
+     "region": "Auckland",
+     "regionEn": "Auckland",
+     "country": "Neuseeland",
+     "code": "NZ",
+     "lat": -36.9682,
+     "lon": 174.84019,
+     "tz": "Pacific/Auckland"
+    },
+    {
+     "id": 6232064,
+     "de": "Manurewa",
+     "en": "Manurewa",
+     "region": "Auckland",
+     "regionEn": "Auckland",
+     "country": "Neuseeland",
+     "code": "NZ",
+     "lat": -37.0182,
+     "lon": 174.88019,
+     "tz": "Pacific/Auckland"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2063523,
+    "de": "Perth",
+    "en": "Perth",
+    "region": "Western Australia",
+    "regionEn": "Western Australia",
+    "country": "Australien",
+    "code": "AU",
+    "lat": -31.95224,
+    "lon": 115.8614,
+    "tz": "Australia/Perth"
+   },
+   "neighbors": [
+    {
+     "id": 2066756,
+     "de": "Maylands",
+     "en": "Maylands",
+     "region": "Western Australia",
+     "regionEn": "Western Australia",
+     "country": "Australien",
+     "code": "AU",
+     "lat": -31.93097,
+     "lon": 115.89486,
+     "tz": "Australia/Perth"
+    },
+    {
+     "id": 6695255,
+     "de": "Joondalup",
+     "en": "Joondalup",
+     "region": "Western Australia",
+     "regionEn": "Western Australia",
+     "country": "Australien",
+     "code": "AU",
+     "lat": -31.74445,
+     "lon": 115.76835,
+     "tz": "Australia/Perth"
+    },
+    {
+     "id": 2065710,
+     "de": "Mosman Park",
+     "en": "Mosman Park",
+     "region": "Western Australia",
+     "regionEn": "Western Australia",
+     "country": "Australien",
+     "code": "AU",
+     "lat": -32.00538,
+     "lon": 115.7638,
+     "tz": "Australia/Perth"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 2640358,
+    "de": "Perth",
+    "en": "Perth",
+    "region": "Schottland",
+    "regionEn": "Scotland",
+    "country": "Vereinigtes Königreich",
+    "code": "GB",
+    "lat": 56.39522,
+    "lon": -3.43139,
+    "tz": "Europe/London"
+   },
+   "neighbors": [
+    {
+     "id": 2650752,
+     "de": "Dundee",
+     "en": "Dundee",
+     "region": "Schottland",
+     "regionEn": "Scotland",
+     "country": "Vereinigtes Königreich",
+     "code": "GB",
+     "lat": 56.46913,
+     "lon": -2.97489,
+     "tz": "Europe/London"
+    },
+    {
+     "id": 2648438,
+     "de": "Glenrothes",
+     "en": "Glenrothes",
+     "region": "Schottland",
+     "regionEn": "Scotland",
+     "country": "Vereinigtes Königreich",
+     "code": "GB",
+     "lat": 56.19514,
+     "lon": -3.17316,
+     "tz": "Europe/London"
+    },
+    {
+     "id": 2651698,
+     "de": "Cupar",
+     "en": "Cupar",
+     "region": "Schottland",
+     "regionEn": "Scotland",
+     "country": "Vereinigtes Königreich",
+     "code": "GB",
+     "lat": 56.31876,
+     "lon": -3.01204,
+     "tz": "Europe/London"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 5318313,
+    "de": "Tucson",
+    "en": "Tucson",
+    "region": "Arizona",
+    "regionEn": "Arizona",
+    "country": "USA",
+    "code": "US",
+    "lat": 32.22174,
+    "lon": -110.92648,
+    "tz": "America/Phoenix"
+   },
+   "neighbors": [
+    {
+     "id": 5288661,
+     "de": "Casas Adobes",
+     "en": "Casas Adobes",
+     "region": "Arizona",
+     "regionEn": "Arizona",
+     "country": "USA",
+     "code": "US",
+     "lat": 32.32341,
+     "lon": -110.9951,
+     "tz": "America/Phoenix"
+    },
+    {
+     "id": 5288786,
+     "de": "Catalina Foothills",
+     "en": "Catalina Foothills",
+     "region": "Arizona",
+     "regionEn": "Arizona",
+     "country": "USA",
+     "code": "US",
+     "lat": 32.29785,
+     "lon": -110.9187,
+     "tz": "America/Phoenix"
+    },
+    {
+     "id": 5307540,
+     "de": "Oro Valley",
+     "en": "Oro Valley",
+     "region": "Arizona",
+     "regionEn": "Arizona",
+     "country": "USA",
+     "code": "US",
+     "lat": 32.39091,
+     "lon": -110.96649,
+     "tz": "America/Phoenix"
+    }
+   ]
+  },
+  {
+   "city": {
+    "id": 745044,
+    "de": "Istanbul",
+    "en": "Istanbul",
+    "region": "Istanbul",
+    "regionEn": "Istanbul",
+    "country": "Türkei",
+    "code": "TR",
+    "lat": 41.01384,
+    "lon": 28.94966,
+    "tz": "Europe/Istanbul"
+   },
+   "neighbors": [
+    {
+     "id": 747323,
+     "de": "Esenyurt",
+     "en": "Esenyurt",
+     "region": "Istanbul",
+     "regionEn": "Istanbul",
+     "country": "Türkei",
+     "code": "TR",
+     "lat": 41.02697,
+     "lon": 28.67732,
+     "tz": "Europe/Istanbul"
+    },
+    {
+     "id": 742394,
+     "de": "Küçükçekmece",
+     "en": "Küçükçekmece",
+     "region": "Istanbul",
+     "regionEn": "Istanbul",
+     "country": "Türkei",
+     "code": "TR",
+     "lat": 40.99104,
+     "lon": 28.77123,
+     "tz": "Europe/Istanbul"
+    },
+    {
+     "id": 751324,
+     "de": "Bağcılar",
+     "en": "Bağcılar",
+     "region": "Istanbul",
+     "regionEn": "Istanbul",
+     "country": "Türkei",
+     "code": "TR",
+     "lat": 41.03903,
+     "lon": 28.85671,
+     "tz": "Europe/Istanbul"
+    }
+   ]
+  }
+ ],
+ "antarcticSettlement": {
+  "city": {
+   "id": 9072762,
+   "de": "Villa Las Estrellas",
+   "en": "The Stars Village",
+   "region": "King George Island",
+   "regionEn": "King George Island",
+   "country": "Antarktika",
+   "code": "AQ",
+   "lat": -62.20001,
+   "lon": -58.96109,
+   "tz": "Antarctica/Palmer"
+  },
+  "neighbors": [
+   {
+    "id": 13526707,
+    "de": "Machu-Picchu-Station",
+    "en": "Machu Picchu Research Station",
+    "region": "King George Island",
+    "regionEn": "King George Island",
+    "country": "Antarktika",
+    "code": "AQ",
+    "lat": -62.0915,
+    "lon": -58.4699,
+    "tz": "Antarctica/Palmer"
+   },
+   {
+    "id": 13526692,
+    "de": "Collins Station",
+    "en": "Collins Base",
+    "region": "King George Island",
+    "regionEn": "King George Island",
+    "country": "Antarktika",
+    "code": "AQ",
+    "lat": -62.16925,
+    "lon": -58.85185,
+    "tz": "Antarctica/Palmer"
+   },
+   {
+    "id": 13513011,
+    "de": "Refuge Pe. Balduino Rambo",
+    "en": "Refuge Pe. Balduino Rambo",
+    "region": "King George Island",
+    "regionEn": "King George Island",
+    "country": "Antarktika",
+    "code": "AQ",
+    "lat": -62.0953,
+    "lon": -58.5753,
+    "tz": "Antarctica/Palmer"
+   }
+  ]
+ }
+}

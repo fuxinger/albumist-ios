@@ -10,7 +10,8 @@ import Foundation
 ///   hidden map has visited the next flight's views and drawn its picture (`FilmPreloader`), at most `longestWait`:
 ///   the photo stays a little longer instead of the map showing grey tiles (blind check 6, S3; Fuchs 2.12.2026: "3D
 ///   baut sich nicht schnell genug auf"). The title card at the start stays until the map is drawn, at most
-///   `longestTitle` in all (Fuchs 2.12.2026: "am Anfang ist noch nicht alles fertig geladen").
+///   `longestTitle` in all (Fuchs 2.12.2026: "am Anfang ist noch nicht alles fertig geladen"). The new film loads its
+///   whole way there (`TripFlight.loadAhead`), at most `longestLoad` from its first frame.
 /// - A late frame never makes the film jump: the film moves on by at most `longestStep` per frame, so after a hitch
 ///   it goes on from where it was (Fuchs 2.12.2026: "es ruckelt noch etwas").
 /// - Paused, it stands still; going on carries on from the same moment.
@@ -23,6 +24,11 @@ public struct FilmTimeline: Sendable {
     /// The longest the title card stays (until the reveal at 0 or before), from when it appeared, pauses not counted:
     /// the trip's numbers show meanwhile.
     public static let longestTitle = 10.0
+    /// The longest the new film loads its whole way at the start, from its first frame, pauses not counted (Fuchs
+    /// 22.12.2026: „Es muss einfach flüssig laufen. Von mir aus kann es auch 10-15 Sekunden am Anfang vorladen“). Its
+    /// beginning plays meanwhile. Not from the tap: in Mac run 50935063795 working the film out took 7 of the 10 s, and
+    /// the hidden map left out all seven views.
+    public static let longestLoad = 15.0
     /// The most the film moves on in one frame (two frames at 30 a second).
     public static let longestStep = 1.0 / 15
     /// The film starts after this many frames in a row, each within `FilmMeasurement.hitch` of the one before ...
@@ -45,6 +51,8 @@ public struct FilmTimeline: Sendable {
     /// Beginning A's drawing of the route (the film's times, `TripFlight.drawingWindow`), where the film runs slower
     /// while the map loads; nil in every other film.
     public let slowWindow: ClosedRange<Double>?
+    /// The film loads its whole way at the start: at most `longestLoad` from its first frame, not `longestTitle`.
+    public let loadsAhead: Bool
     /// The film's time now.
     public private(set) var time: Double
     /// How fast the film's time runs now against the screen's: 1, or slower in `slowWindow` while the map loads.
@@ -68,6 +76,8 @@ public struct FilmTimeline: Sendable {
     /// The screen's time the title card appeared, if before the first frame (paused before it: when it went on).
     private var titleSince: Double?
     private var hasStarted = false
+    /// How long the title card had shown at the film's first frame.
+    private var titleBefore = 0.0
     /// Frames in a row so far within `FilmMeasurement.hitch` of the one before, until the film is warm.
     private var smoothFrames = 0
     /// The screen's time of the last frame (nil before the first one and after a pause).
@@ -81,18 +91,20 @@ public struct FilmTimeline: Sendable {
 
     /// `titleSince`: the screen's time the title card appeared, before the film's first frame (the film was worked
     /// out and its map built meanwhile).
-    public init(start: Double, end: Double, reveals: [Double], titleSince: Double? = nil, slowWindow: ClosedRange<Double>? = nil) {
+    public init(start: Double, end: Double, reveals: [Double], titleSince: Double? = nil, slowWindow: ClosedRange<Double>? = nil,
+                loadsAhead: Bool = false) {
         self.start = start
         self.end = max(end, start)
         self.reveals = reveals.filter { $0 > start }.sorted()
         self.titleSince = titleSince
         self.slowWindow = slowWindow
+        self.loadsAhead = loadsAhead
         time = start
     }
 
     public init(_ flight: TripFlight, titleSince: Double? = nil) {
         self.init(start: flight.start, end: flight.duration, reveals: flight.reveals, titleSince: titleSince,
-                  slowWindow: flight.drawingWindow)
+                  slowWindow: flight.drawingWindow, loadsAhead: flight.preloads.contains { $0.ahead > 0 })
     }
 
     public var isFinished: Bool { time >= end }
@@ -104,10 +116,15 @@ public struct FilmTimeline: Sendable {
     /// How long the film has stood at the current reveal, at `now`.
     public func waited(at now: Double) -> Double { waitingSince.map { max(now - $0, 0) } ?? 0 }
 
+    /// The most the title card still stays: the rest of `longestTitle`, or of `longestLoad`.
+    private var titleLeft: Double {
+        max(loadsAhead ? Self.longestLoad - (titleSeconds - titleBefore) : Self.longestTitle - titleSeconds, 0)
+    }
+
     /// The most the film still waits for the map at `now` before it shows what is there: under the title card the
-    /// rest of `longestTitle`, at a photo's reveal once it waits there the rest of `longestWait`; nil before that.
+    /// rest of its time (`titleLeft`), at a photo's reveal once it waits there the rest of `longestWait`; nil before that.
     public func waitLeft(at now: Double) -> Double? {
-        if isUnderTitle { return max(Self.longestTitle - titleSeconds, 0) }
+        if isUnderTitle { return titleLeft }
         guard let since = waitingSince else { return nil }
         return max(Self.longestWait - (now - since), 0)
     }
@@ -122,6 +139,7 @@ public struct FilmTimeline: Sendable {
         }
         let gap = lastNow.map { max(now - $0, 0) }
         if isUnderTitle { titleSeconds += gap ?? (hasStarted ? 0 : max(now - (titleSince ?? now), 0)) }
+        if !hasStarted { titleBefore = titleSeconds }
         hasStarted = true
         lastNow = now
         guard isWarm else {
@@ -130,7 +148,7 @@ public struct FilmTimeline: Sendable {
         }
         if let since = waitingSince {
             let waited = max(now - since, 0)
-            let over = isUnderTitle ? titleSeconds >= Self.longestTitle : waited >= Self.longestWait
+            let over = isUnderTitle ? titleLeft <= 0 : waited >= Self.longestWait
             guard mapDrawn || over else { return time }
             waits.append(Wait(seconds: waited, mapDrawn: mapDrawn))
             waitingSince = nil

@@ -21,6 +21,8 @@ extension LibraryPropertyTests {
         private var applied: [ChangePlan] = []
         /// The checks of the first whole run: the scale of the shares of a pause, an end and a full disk.
         private(set) var checksOfAWholeRun: Int?
+        /// The disturbances after which other trips were remembered (`TripIdentity`), by their place in the sequence.
+        private(set) var remembered: Set<Int> = []
         private let lifecycle = DecisionLifecycleTests()
 
         init(_ library: Library, seed: Int, file: DatabaseFolder?) throws {
@@ -49,10 +51,21 @@ extension LibraryPropertyTests {
         func perform(_ step: SequenceStep, base: Int) async throws {
             var random = LibraryPropertyTests.random(seed &* 1_000 &+ step.number, 0xA148_000E)
             if step.event.disturbs {
+                let trips = try await rememberedTrips()
                 try await disturb(step.event, base: base, using: &random)
+                if try await rememberedTrips() != trips { remembered.insert(step.number) }
             } else {
                 try await change(step.event, using: &random)
             }
+        }
+
+        private func rememberedTrips() async throws -> [TripIdentity]? {
+            try await analysis.store.value([TripIdentity].self, forKey: AnalysisPipeline.Key.tripIdentities)
+        }
+
+        /// One undisturbed run over the photos there now.
+        func analyse() async throws {
+            guard try await run() else { throw SequenceFailure(text: "a run without a disturbance did not finish") }
         }
 
         private func disturb(_ event: SequenceEvent, base: Int, using random: inout RandomLibraryTests.Seeded) async throws {
@@ -148,7 +161,9 @@ extension LibraryPropertyTests {
         }
 
         /// The analysis finishes with all photos, the hour passes (a run soon after a stop does not ask Apple for the towns
-        /// it cut off, `pauseMatters`), and one more run gives the suggestions. None may hold a photo that is not there.
+        /// it cut off, `pauseMatters`), and one more run gives the suggestions. None may hold a photo that is not there, and
+        /// yet another run over the same photos and albums changes nothing, neither the suggestions with their albums nor
+        /// the trips remembered (Z326: two trips handed one album back and forth with every run).
         func settle() async throws -> Outcome {
             await analysis.reader.set(access: .full)
             await analysis.reader.set(selection: nil)
@@ -162,6 +177,14 @@ extension LibraryPropertyTests {
             analysis.later(by: AnalysisPipeline.foregroundOnlineCooldown + 60)
             guard try await run(), let outcome = try await analysis.outcome() else {
                 throw SequenceFailure(text: "the run after the hour did not finish")
+            }
+            let trips = try await rememberedTrips()
+            guard try await run(), let again = try await analysis.outcome() else {
+                throw SequenceFailure(text: "one more run over the same photos did not finish")
+            }
+            let changes = outcome.differences(from: again) + (try await rememberedTrips() == trips ? [] : ["the remembered trips differ"])
+            guard changes.isEmpty else {
+                throw SequenceFailure(text: "one more run over the same photos and albums changes the result: \(changes.joined(separator: "; "))")
             }
             let stray = outcome.proposals.values.filter { !$0.assetIDs.isSubset(of: present) }.map(\.title).sorted()
             if let title = stray.first { throw SequenceFailure(text: "„\(title)“ holds photos that are no longer there") }

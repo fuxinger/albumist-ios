@@ -3,7 +3,7 @@ import UserNotifications
 import AlbumistCore
 import AlbumistEngine
 
-/// The card at the top of "Vorschläge" (overview draft B, 19.11.; design wave 1, E1 and E6): rows
+/// The card at the end of "Alben in Fotos" (overview draft B, 19.11.; design wave 1, E1 and E6): rows
 /// under each other with a line between them, the ring on top, the analysis below, then
 /// "Bescheid sagen, wenn fertig" while it may be asked. Each row brings its own margins, so a
 /// row that opens something is highlighted edge to edge.

@@ -38,19 +38,19 @@ Einstellungen; die Einstellungen öffnet das Zahnrad oben rechts auf der Startse
 Albumist finds the trips, places, and other themes in the user’s own photo library and, after showing a preview, creates real albums for them in the Photos app. There is no account and no developer server.
 
 See everything in about one minute:
-1. Launch the app, tap “Let’s Go”, choose “With Cities, Map and Trip Movies” (the map and trip movies need it), then tap “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
+1. Launch the app, tap “Let’s Go”, then tap “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
 2. If the analysis finds nothing to suggest (for example, too few photos or none with location data), the start page (“Suggestions”) says so (for example “Not Enough Photos Yet” or “Photos Without a Place”) and offers “Try It with Sample Photos”. First, the app explains that the sample photos are really added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
-3. After a few seconds, the start page shows suggestions as photo cards. Tap the starter set “View N Albums”, review the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a single card creates that one new album right away, with “Undo”; changes to the user’s own albums always show the preview first.
+3. After a few seconds, the start page shows the trips, newest first. Under “Your First Albums”, tap “View Albums”, review the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a card in a list (“See All”) creates that one new album right away, with “Undo”; changes to the user’s own albums always show the preview first.
 4. “Undo” on the result card takes back what was created and added; Albums › “History and Undo” lists every change.
 5. Settings (the gear on the start page) › “Remove Sample Photos” deletes only the app’s own sample photos (found by their stored identifiers, including edited ones and ones added to other albums) and the albums made only from them. iOS asks for confirmation; the photos then stay in Recently Deleted for 30 days. This needs full photo access and isn’t possible while albums are being created.
 
 Purchase: The first 3 trips played as movies and the first 10 albums are free; sample trips never count. A one-time, non-consumable in-app purchase (“Unlock Albumist”) removes both limits; it is submitted with this version. “Restore Purchase” and “Redeem Code” are in Settings › “Full Version”.
 
-Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (chosen at first launch, nothing is preselected), coordinates and the language for place names are sent to Apple’s geocoding service to name places; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
+Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (on from the start; the app says so before the first analysis), coordinates and the language for place names are sent to Apple’s map service for place names and trip movies; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
 
 Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can continue after the user leaves the app; iOS shows its progress on the Lock Screen and can stop it at any time. The local “Analysis complete” notification comes only if notifications are allowed. Nothing runs on a server.
 
-Map (“Your World”): The map and trip replay use the photos’ own locations. Map images come from Apple, only for the areas the map and trip replay show; no photos, album names, or trips are sent. With Settings › “Refine places online” off, “Your World” opens the Travel Atlas with its offline map of countries. With the sample photos, “Your World” lists the trip of February 2025 (three stops in the Dolomites) under “Your Trips”; tap “Play”.
+Map (“Your World”): The map and trip replay use the photos’ own locations. Map images come from Apple, only for the areas the map and trip replay show; no photos, album names, or trips are sent. With Settings › “Refine places online” off, “Your World” opens the Travel Atlas with its offline map of countries. With the sample photos, “Your World” lists the trip of February 2025 (three stops in the Dolomites); tap “Play”.
 
 Siri and Shortcuts: “Sort new photos with Albumist” starts an analysis of new photos; Spotlight lists countries and pending suggestions.
 
@@ -64,8 +64,7 @@ einer Vorschau echte Alben in der Fotos-App an. Es gibt kein Konto und keinen Se
 Entwicklers.
 
 **Alles in etwa einer Minute sehen**
-1. App starten, auf „Los geht’s“ tippen, „Mit Städten, Karte und Reise-Filmen“ wählen (Karte und Film brauchen es),
-   dann „Weiter“. Wenn iOS nach dem Fotozugriff fragt,
+1. App starten, auf „Los geht’s“ tippen, dann auf „Weiter“. Wenn iOS nach dem Fotozugriff fragt,
    „Vollen Zugriff erlauben“ wählen (Alben lassen sich nur mit vollem Zugriff anlegen). Die Analyse
    beginnt gleich.
 2. Findet die Analyse nichts vorzuschlagen (etwa weil das Gerät nur wenige Fotos hat oder keine mit
@@ -75,10 +74,10 @@ Entwicklers.
    anlegen). Die Bilder erzeugt
    die App selbst: 78 Bilder aus dem Alltag zu Hause und von vier Reisen (Rom, Dolomiten,
    Lissabon, Kopenhagen), jedes mit Datum und Ort.
-3. Nach wenigen Sekunden zeigt die Startseite Vorschläge als Fotokarten. Auf das Startpaket
-   „… Alben ansehen“ tippen, die Vorschau ansehen (vor dem Bestätigen ändert sich nichts)
+3. Nach wenigen Sekunden zeigt die Startseite die Reisen, die neueste groß. Unter „Alben in Fotos“ bei
+   „Deine ersten Alben“ auf „Alben ansehen“ tippen, die Vorschau ansehen (vor dem Bestätigen ändert sich nichts)
    und auf „Jetzt anlegen“ tippen. Die Alben stehen in Fotos unter Sammlungen › Alben. „Anlegen“
-   auf einer einzelnen Karte legt dieses eine neue Album sofort an, mit „Rückgängig“; Änderungen an
+   auf einer einzelnen Karte einer Liste („Alle anzeigen“, „Weitere Alben“) legt dieses eine neue Album sofort an, mit „Rückgängig“; Änderungen an
    eigenen Alben des Nutzers zeigen immer zuerst die Vorschau.
 4. „Rückgängig machen“ auf der Ergebniskarte nimmt zurück, was angelegt und ergänzt wurde; Alben ›
    „Verlauf und Rückgängig“ zeigt jede Änderung.
@@ -94,8 +93,8 @@ er wird mit dieser Version eingereicht. „Kauf
 wiederherstellen“ und „Code einlösen“ unter Einstellungen › Vollversion.
 
 **Datenschutz:** Fotos werden nie hochgeladen, die Analyse läuft auf dem Gerät. Ist „Orte online
-genauer bestimmen“ an (beim ersten Start gewählt, ohne Vorbelegung), gehen Koordinaten und die Sprache der Ortsnamen an Apples
-Kartendienst, um Orte zu benennen; an mich geht nichts. Originalfotos werden nie
+genauer bestimmen“ an (von Anfang an; die App sagt es vor der ersten Analyse), gehen Koordinaten und die Sprache der Ortsnamen an Apples
+Kartendienst, für Ortsnamen und Reise-Filme; an mich geht nichts. Originalfotos werden nie
 verändert. Nach der Bestätigung legt die App Alben an und ergänzt vorhandene passende Alben;
 „Rückgängig machen“ entfernt die angelegten Alben und die hinzugefügten Fotos wieder. Fotos löscht
 sie nur, wenn es ihre eigenen Beispielfotos sind (Schritt 5).
@@ -109,8 +108,8 @@ Mitteilung „Analyse fertig“ kommt nur, wenn Mitteilungen erlaubt sind. Auf k
 Kartenbilder kommen von Apple, nur für die Gegenden, die Karte und Film zeigen (den nächsten Ort lädt
 der Film schon, während ein Foto den Bildschirm füllt); Fotos, Albumnamen und Reisen
 gehen nicht dorthin. Ist Einstellungen › „Orte online genauer bestimmen“ aus, öffnet „Deine Welt“
-den Reise-Atlas mit der Offline-Karte der Länder. Mit den Beispielfotos zeigt „Deine Welt“ unter
-„Deine Reisen“ die Reise vom Februar 2025 (drei Stationen in den Dolomiten); auf „Abspielen“ tippen.
+den Reise-Atlas mit der Offline-Karte der Länder. Mit den Beispielfotos zeigt „Deine Welt“
+die Reise vom Februar 2025 (drei Stationen in den Dolomiten); auf „Abspielen“ tippen.
 
 **Siri und Kurzbefehle:** „Neue Fotos sortieren mit Albumist“ startet die Analyse neuer Fotos;
 Spotlight findet Länder und offene Vorschläge.
@@ -151,10 +150,10 @@ löschen und neu installieren, Nicht-Stören an, keine privaten Fotos im Bild, d
 | Zeit | Bild | Was zu sehen sein muss |
 |---|---|---|
 | 0–8 s | Start mit App-Symbol und Versprechen, „Los geht’s“ | Das Versprechen: Fotos werden nicht hochgeladen |
-| 8–15 s | „Mit Städten, Karte und Reise-Filmen“, „Weiter“, Zugriff „Vollen Zugriff erlauben“, die Analyse beginnt | Der iOS-Dialog für vollen Zugriff |
+| 8–15 s | „Weiter“, Zugriff „Vollen Zugriff erlauben“, die Analyse beginnt | Der iOS-Dialog für vollen Zugriff |
 | 15–30 s | Startseite während der Analyse | Fortschritt, die eigenen Fotos im Mosaik, die ersten Reisen |
 | 30–40 s | Eine Reise-Karte öffnen, Fotos nach Tagen, Fotos wischen | Echte Reisen mit Ort und Datum |
-| 40–50 s | Startpaket, Vorschau, „Jetzt anlegen“ | Vorschau vor dem Anlegen, Fotos fliegen in Alben |
+| 40–50 s | „Deine ersten Alben“, Vorschau, „Jetzt anlegen“ | Vorschau vor dem Anlegen, Fotos fliegen in Alben |
 | 50–55 s | „Fotos-App öffnen“, Sammlungen › Alben | Die neuen Alben in Fotos |
 | 55–60 s | Zurück, „Rückgängig machen“ | Die neuen Alben verschwinden wieder |
 | 60–70 s | Startseite, auf „Deine Welt“ tippen („Karte öffnen“), eine Stecknadel antippen, „Reise abspielen“ | Die Karte mit den eigenen Reisen; der Film startet erst auf Tippen |

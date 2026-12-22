@@ -25,9 +25,9 @@ extension ScreenImageTests {
         let bar = VStack(spacing: 16) {
             Text(verbatim: hint).font(.footnote).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("access.chooseFirst")
+                .accessibilityIdentifier("bar.hint")
             Text(verbatim: cut).font(.footnote).lineLimit(1).frame(width: 200, alignment: .leading)
-                .accessibilityIdentifier("access.notStored")
+                .accessibilityIdentifier("bar.failure")
         }
         .pinnedBar()
         .padding(Theme.Spacing.l)
@@ -35,11 +35,12 @@ extension ScreenImageTests {
         let shown = try await ScreenRendering.render(bar, variant, model: AppModel())
         defer { shown.close() }
         let elements = shown.elements()
-        let wrapped = try #require(elements.first { $0.identifier == "access.chooseFirst" }, "the hint was not read back by its identifier")
+        let wrapped = try #require(elements.first { $0.identifier == "bar.hint" }, "the hint was not read back by its identifier")
         let fonts = ScreenRendering.lineFonts(variant)
         let pinned = ScreenRendering.lineFonts(variant, upTo: .accessibilityMedium)
         let found = ScreenChecks.findings(in: elements, screen: shown.bounds, english: variant.english, shelves: shown.shelves(),
-                                          bars: shown.bars(), fonts: fonts, pinnedFonts: pinned)
+                                          bars: shown.bars(), fonts: fonts, pinnedFonts: pinned,
+                                          pinnedTexts: ["bar.hint", "bar.failure"])
         let unpinned = ScreenChecks.findings(in: elements, screen: shown.bounds, english: variant.english, fonts: fonts)
         print("SCREEN_PROOF pinned bar \(variant.name): hint \(wrapped.frame), \(found.map(\.description));"
               + " at the screen's size \(unpinned.map(\.description))")

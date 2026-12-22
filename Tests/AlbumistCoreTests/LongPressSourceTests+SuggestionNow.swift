@@ -170,14 +170,16 @@ extension LongPressSourceTests {
         for path in AppSource.swiftFiles(under: "App/Albumist") where path != Self.photoCard {
             if !AppSource.calls(of: "menuOffered(", in: try AppSource.read(path)).isEmpty { switched.append(path) }
         }
-        #expect(switched == [Self.suggestions, Self.startCard], "\(switched)")
+        #expect(Set(switched) == [Self.suggestions, Self.startCard], "\(switched)")
         let actions = Self.squeezed(try Self.body(["struct PhotoCard<", "private func describedAsBody("], in: Self.photoCard))
         #expect(actions.contains("described.accessibilityActions{ifisMenuOffered{accessibilityMenuItems??menuItems}}"), "\(actions)")
         let code = try Self.code(Self.photoCard)
         #expect(code.contains("func menuOffered(_ offered: Bool) -> Self {"))
         #expect(code.contains("func menuAccessibilityActions(_ items: MenuItems) -> Self {"))
-        // For VoiceOver the items say what can be done beside the card's button, nothing that waits.
+        // For VoiceOver the items say what can be done beside the card's button, nothing that waits; the word itself too
+        // where the card has no button (`SuggestionMenu.itemsWithoutButton`).
         let items = try Self.body(["struct SuggestionMenuItems", "var body: some View"], in: Self.suggestionItems)
-        #expect(items.contains("if forVoiceOver {") && items.contains("menu.accessibilityItems"), "\(items)")
+        #expect(items.contains("if forVoiceOver {") && items.contains("menu.accessibilityItems")
+                && items.contains("menu.itemsWithoutButton"), "\(items)")
     }
 }

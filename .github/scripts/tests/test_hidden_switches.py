@@ -229,7 +229,7 @@ class JudgeTests(unittest.TestCase):
         self.assertTrue(app_mentions(*UNLOCK_WORDS), "the app as it stands holds the switch")
 
     def test_every_switch_in_the_app_is_named(self):
-        # The real list with every entry (E30-84 drafts, E30-86 test unlock): the gate big refuses with one error per switch,
+        # The real list with every entry (today the test unlock of E30-86 alone): the gate big refuses with one error per switch,
         # the owner's gates go on with one notice each; the test unlock's error says what it is and what to do.
         if not app_mentions(*UNLOCK_WORDS):
             self.skipTest("the test unlock of E30-86 is out of the app")
@@ -550,25 +550,6 @@ class RepositoryTests(unittest.TestCase):
             with self.subTest(gate=gate):
                 code, notes_, _ = hs.judge(gate, read)
                 self.assertEqual(code, 0 if gate in hs.OWNER_GATES else 1, notes_)
-
-    def test_the_design_draft_switch_stops_the_gate_big_while_it_is_in_the_app(self):
-        # E30-84 (17.12.2026): draft A or B of "Reisen" and a trip's page behind „Entwurf (Test)“, only in the owner's builds.
-        # While its section or store is in the app the list names it: the gate big refuses with both switches named, the
-        # owner's gates go on. Deleting its entry instead of the switch turns this red.
-        section, store = "App/Albumist/Views/DesignDraftSection.swift", "App/Albumist/Model/DesignDraftStore.swift"
-        if not any(real(path) for path in (section, store)) and "DesignDraft" not in (real(SETTINGS) or ""):
-            self.skipTest("the design draft switch of E30-84 is out of the app")
-        switches = hs.load(the_list())[0]
-        self.assertEqual([s.decision for s in switches if s.name == "Entwurf (Test)"], ["E30-84"])
-        read = hs.reader(None, ROOT)
-        for gate in GATES:
-            with self.subTest(gate=gate):
-                code, notes_, _ = hs.judge(gate, read)
-                self.assertEqual(code, 0 if gate in hs.OWNER_GATES else 1, notes_)
-                if gate == "big":
-                    said = " ".join(str(note) for note in notes_)
-                    self.assertIn("Entwurf (Test)", said)
-                    self.assertIn("Vollversion (Test)", said)
 
 
 if __name__ == "__main__":

@@ -100,7 +100,16 @@ struct SettingsView: View {
 
             Section {
                 Toggle("Ausgeblendete Fotos einbeziehen", isOn: $model.settings.privacy.includeHiddenAssets)
-                Toggle("Orte online genauer bestimmen", isOn: $model.settings.privacy.allowOnlineGeocoding)
+                // What is missing without it, under the switch: the access page of the first start asks nothing about places
+                // any more (E30-98), so this is the place that says it.
+                Toggle(isOn: $model.settings.privacy.allowOnlineGeocoding) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Orte online genauer bestimmen")
+                        Text("Für Städte, Karte und Reise-Filme. Ausgeschaltet geht kein Ort an Apple, gefundene Städte bleiben.")
+                            .font(.footnote)
+                            .foregroundStyle(.noteText)
+                    }
+                }
                 // What it loads, under the switch it belongs to (U-08: nine lines in the footer).
                 Toggle(isOn: $model.settings.privacy.allowNetworkForAnalysis) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -119,7 +128,7 @@ struct SettingsView: View {
                 // One line on every iPhone, the whole sentence behind "Mehr erfahren" (I-01, Fuchs'
                 // iPhone 2.12.: "zu lange und unverständlich"; decision 8A).
                 LearnMore(short: Text("Kein Foto wird hochgeladen."),
-                          full: Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt."),
+                          full: Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt."),
                           title: Text("Datenschutz"))
             }
 
@@ -231,7 +240,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.about.app") // Design W3 H13: UI test 4 finds the row by it
                 NavigationLink("Datenschutz") { PrivacyView() }
                 LabeledContent("Version", value: AppInfo.version)
-                    .modifier(HiddenSettingsHold()) // five taps or a hold show the hidden sections below
+                    .modifier(HiddenSettingsHold()) // five taps or a hold show the hidden section below
                     .accessibilityIdentifier("settings.about.version")
                 DiagnosticShareRow()
                 Text("Kartendaten: Natural Earth (gemeinfrei). Ortsnamen online: Apple.")
@@ -242,10 +251,8 @@ struct SettingsView: View {
                 Text("Die Diagnose hilft bei Problemen. Sie enthält nur Zustände und Zahlen, keine Fotos, Albumnamen oder Orte, und du siehst sie vor dem Senden.")
             }
 
-            // Hidden (E30-86): the test unlock of Fuchs' own builds; its film switch went with E30-94.
+            // Hidden (E30-86): the test unlock of Fuchs' own builds; the film's switch went with E30-94, the drafts' with E30-100.
             TestUnlockSection()
-            // Hidden too (Fuchs 17.12.2026): draft A or B of "Reisen" and a trip's page, after the version row was held.
-            DesignDraftSection()
         }
         // The trip reset greys and its note comes and goes with the run, without a jump.
         .animation(reduceMotion ? nil : .smooth, value: model.tripChangeWait)
@@ -670,7 +677,7 @@ struct PrivacyView: View {
                 Text("Ausweise und medizinische Dokumente werden nicht als Text gespeichert. IBANs und Kartennummern werden unkenntlich gemacht.")
             }
             Section("Was dein Gerät verlässt") {
-                Text("Für Ortsnamen schickt iOS einzelne Aufnahmeorte, etwa einen pro Gegend (nur Koordinaten und die Sprache der Ortsnamen), an Apples Kartendienst. Das wählst du beim ersten Start und kannst es unter „Orte online genauer bestimmen“ ändern. Albumist lädt keine Fotos hoch.")
+                Text("Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst. Das schaltest du unter „Orte online genauer bestimmen“ aus. Albumist lädt keine Fotos hoch.")
                 // The map images from Apple (R-04, Z47), as the website and PRIVACY.md say; "die Ausschnitte", because the
                 // trip film loads the next flight's areas a little earlier (second check of the film 2.12.2026, K7).
                 Text("""

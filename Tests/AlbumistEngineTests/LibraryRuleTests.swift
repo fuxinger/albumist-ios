@@ -51,12 +51,19 @@ struct LibraryRuleTests {
         let dates: [AssetID: Date]
         /// Where each photo was taken.
         let places: [AssetID: GeoCoordinate]
+        /// Photos of which the library does not say whether they are everyday life or a trip (`LibraryKindTests`: photos
+        /// of somebody else, a second home); none in the random libraries.
+        let unsettled: Set<AssetID>
 
         static func of(_ library: Library) async throws -> Result? {
             let analysis = try Analysis(library.assets, albums: library.albums)
-            guard try await analysis.pipeline.run().isComplete, let snapshot = try await analysis.pipeline.latestProposals() else {
-                return nil
-            }
+            guard try await analysis.pipeline.run().isComplete else { return nil }
+            return try await left(by: analysis, in: library)
+        }
+
+        /// What the last run of `analysis` left; nil without suggestions.
+        static func left(by analysis: Analysis, in library: Library, unsettled: Set<AssetID> = []) async throws -> Result? {
+            guard let snapshot = try await analysis.pipeline.latestProposals() else { return nil }
             let store = analysis.store
             let derived = DerivedLibraryStatus.derive(
                 facts: try await analysis.pipeline.currentFacts(), snapshot: snapshot, settings: Analysis.settings,
@@ -69,11 +76,20 @@ struct LibraryRuleTests {
                 library: library, snapshot: snapshot, trips: trips, derived: derived, analysis: analysis,
                 located: Set(located.map(\.id)), travelled: Set(library.trips.flatMap(\.photos)),
                 dates: Dictionary(library.assets.compactMap { asset in asset.creationDate.map { (asset.id, $0) } }) { first, _ in first },
-                places: Dictionary(located.compactMap { asset in asset.usableLocation.map { (asset.id, $0) } }) { first, _ in first })
+                places: Dictionary(located.compactMap { asset in asset.usableLocation.map { (asset.id, $0) } }) { first, _ in first },
+                unsettled: unsettled)
         }
 
         /// The everyday photos: with a place, not on a trip (the libraries take them at home).
-        var everyday: Set<AssetID> { located.subtracting(travelled) }
+        var everyday: Set<AssetID> { located.subtracting(travelled).subtracting(unsettled) }
+
+        /// How many shots these photos are: a burst counts once (E30-58, R2).
+        func shots(in ids: some Sequence<AssetID>) -> Int { Self.shots(in: ids, of: library) }
+
+        static func shots(in ids: some Sequence<AssetID>, of library: Library) -> Int {
+            let wanted = Set(ids), photos = library.assets.filter { wanted.contains($0.id) }
+            return photos.filter { $0.burstIdentifier == nil }.count + Set(photos.compactMap(\.burstIdentifier)).count
+        }
 
         var tripSuggestions: [AlbumProposal] { snapshot.proposals.filter { $0.kind == .trip }.sorted { $0.title < $1.title } }
     }

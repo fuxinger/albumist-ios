@@ -4,8 +4,8 @@ public enum TripKind: String, Sendable, Codable, CaseIterable {
     case dayTrip, weekendTrip, shortTrip, vacation, roadTrip
 }
 
-/// A detected trip (prompt §4.2). The date range is the span of the photos, not a proven
-/// arrival/departure.
+/// A detected trip (prompt §4.2). The date range is the span of the photos (`albumAssetIDs`), not
+/// a proven arrival/departure.
 public struct Trip: Hashable, Sendable, Codable, Identifiable {
     public var id: AlbumistID
     public var start: Date
@@ -16,11 +16,28 @@ public struct Trip: Hashable, Sendable, Codable, Identifiable {
     public var inferredAssetIDs: [AssetID]
     public var centroid: GeoCoordinate
     public var maxDistanceFromHomeMeters: Double
-    /// Number of distinct overnight areas (~25 km cells with photos on ≥1 evening).
+    /// Number of distinct overnight areas (about 25 km apart, with photos on ≥1 evening).
     public var distinctStops: Int
     public var kind: TripKind
+    /// The photos at the airport near home on the way out and back (`TripDetector.homeAirports`). Nil when there are
+    /// none, and in trips stored by earlier builds.
+    public var homeAirport: HomeAirport?
 
-    public var allAssetIDs: [AssetID] { geotaggedAssetIDs + inferredAssetIDs }
+    /// „Fotos am Flughafen nahe zu Hause auf Hin- und Rückweg gehören ins Reise-Album“ (Fuchs 17.12.2026, E30-91 R4).
+    /// They are taken at home (`AssetFacts.atHome`): they are in the trip's album and its count and days, and nothing else
+    /// goes by them, not its name, its kind, its place on the map or whether it is a trip at all.
+    public struct HomeAirport: Hashable, Sendable, Codable {
+        /// Before the trip's first photo away and after its last one, each in time order.
+        public var out: [AssetID]
+        public var back: [AssetID]
+    }
+
+    /// The photos with a location that belong to its album, in time order.
+    public var albumAssetIDs: [AssetID] {
+        guard let homeAirport else { return geotaggedAssetIDs }
+        return homeAirport.out + geotaggedAssetIDs + homeAirport.back
+    }
+    public var allAssetIDs: [AssetID] { albumAssetIDs + inferredAssetIDs }
 }
 
 /// User corrections that survive re-analysis because they are expressed in time,
@@ -158,9 +175,13 @@ public struct TripDetector: Sendable {
             var lastCoordinate: GeoCoordinate
             /// Photos at home since the trip's last photo.
             var home: [(date: Date, coordinate: GeoCoordinate)] = []
+            /// The places of its first and last photo in `geotagged`.
+            var span: ClosedRange<Int>
         }
 
         var segments: [[AssetSnapshot]] = []
+        /// Per segment: `Segment.span`.
+        var spans: [ClosedRange<Int>] = []
         /// Per segment: it starts where the user split a trip (Reise-Werkstatt).
         var splitBefore: [Bool] = []
         var current: Segment?
@@ -201,18 +222,18 @@ public struct TripDetector: Sendable {
                         : twoFarPlaces ? Self.photoFreeDays(from: seg.lastAway, at: seg.lastCoordinate, to: date, at: coordinate)
                             > configuration.maxPhotoFreeDays
                         : gap > configuration.maxGap
-                    // Kept together by the days alone (longer than `maxGap`): any photo at home the user can have taken
-                    // in between shows they were home (Fable review of Z290, S1).
+                    // On to another place: any photo at home the user can have taken in between shows they were home.
                     let cameHome = cameHome(after: seg.lastAway, from: seg.lastCoordinate, photos: seg.home, before: date, at: coordinate,
-                                            resuming: bothFar, anyPhotoEndsIt: twoFarPlaces && gap > configuration.maxGap)
+                                            resuming: bothFar, anyPhotoEndsIt: farApart)
                         || wentHomeUnseen(from: seg.lastCoordinate, at: seg.lastAway, to: coordinate, at: date, home: home)
                     let protected = joinProtects(seg.lastAway, date)
                     let mustBreak = forcedBreakBetween(seg.lastAway, date)
                     let naturalBreak = !protected && (tooLong || cameHome || movedOnBetween(seg.lastAway, date))
                     if mustBreak || naturalBreak {
                         segments.append(seg.members)
+                        spans.append(seg.span)
                         splitBefore.append(currentSplit)
-                        current = Segment(members: [asset], lastAway: date, lastCoordinate: coordinate)
+                        current = Segment(members: [asset], lastAway: date, lastCoordinate: coordinate, span: index...index)
                         // Only the user's split made two parts here.
                         currentSplit = mustBreak && !naturalBreak
                     } else {
@@ -220,10 +241,11 @@ public struct TripDetector: Sendable {
                         seg.lastAway = date
                         seg.lastCoordinate = coordinate
                         seg.home = []
+                        seg.span = seg.span.lowerBound...index
                         current = seg
                     }
                 } else {
-                    current = Segment(members: [asset], lastAway: date, lastCoordinate: coordinate)
+                    current = Segment(members: [asset], lastAway: date, lastCoordinate: coordinate, span: index...index)
                     currentSplit = false
                 }
             } else if var seg = current {
@@ -233,6 +255,7 @@ public struct TripDetector: Sendable {
         }
         if let seg = current {
             segments.append(seg.members)
+            spans.append(seg.span)
             splitBefore.append(currentSplit)
         }
         progress(geotagged.count, geotagged.count)
@@ -275,6 +298,13 @@ public struct TripDetector: Sendable {
                 trips.append(makeTrip(members, home: home, nonGeo: nonGeo, breaks: breaks))
             }
             stays.append(stay)
+        }
+        let flown = homeAirports(of: spans.indices.filter { keep[$0] }.map { spans[$0] }, in: geotagged, home: home, breaks: breaks)
+        for (index, airport) in zip(trips.indices, flown) {
+            guard let airport else { continue }
+            trips[index].homeAirport = Trip.HomeAirport(out: airport.out.map { geotagged[$0].id }, back: airport.back.map { geotagged[$0].id })
+            if let first = airport.out.first { trips[index].start = geotagged[first].creationDate! }
+            if let last = airport.back.last { trips[index].end = geotagged[last].creationDate! }
         }
         // Where the user lives: never a place album of its own, so these photos do not count
         // for "Länder und Orte" (decision Fuchs 15.11.: the home town and its surroundings, not
@@ -353,10 +383,11 @@ public struct TripDetector: Sendable {
     /// falls. Calendar days of the detection's clock decided that before (photos at home on two
     /// days, or on a day between two days of the trip), so the same photos some hours later made
     /// one trip of two (A148 F2, Z296). A stay of `longStayAtHome` from its first photo ends it too.
-    /// Where only the days keep two places far apart together (`anyPhotoEndsIt`, more than `maxGap` between them), any
-    /// such photo ends the trip, however soon the next one comes: „… und nichts zeigt, dass man zu Hause war“ (E30-69
-    /// (2)); a photo at home on the morning of leaving, hours before the first photo at the second place, kept two trips
-    /// in one album (Fable review of Z290, S1).
+    /// Between two places far apart (`anyPhotoEndsIt`, `farApartMeters`) any such photo ends the trip, however soon the next
+    /// one comes: „… und nichts zeigt, dass man zu Hause war“ (E30-69 (2)), and one photo at home less than ten hours before
+    /// leaving again parts two trips (Fuchs 17.12.2026, E30-91 R11): three photos at home on the morning of the next flight
+    /// kept Rom and Basel in one album (BEFUNDE Z374). Not a photo at the airport next to home, where one changes planes
+    /// too: it needs the ten hours.
     func cameHome(after lastAway: Date, from last: GeoCoordinate, photos: [(date: Date, coordinate: GeoCoordinate)],
                   before next: Date, at coordinate: GeoCoordinate, resuming: Bool, anyPhotoEndsIt: Bool = false) -> Bool {
         let possible = photos.filter { photo in
@@ -364,7 +395,7 @@ public struct TripDetector: Sendable {
                 && next.timeIntervalSince(photo.date) >= Self.minimumTravelTime(meters: GeoMath.distance(photo.coordinate, coordinate))
         }
         guard let first = possible.first else { return false }
-        if anyPhotoEndsIt { return true }
+        if anyPhotoEndsIt, possible.contains(where: { Airports.airport(at: $0.coordinate) == nil }) { return true }
         guard next.timeIntervalSince(first.date) > configuration.homeInterludeTolerance else { return false }
         guard resuming else { return true }
         // Rome on Friday and Sunday with photos at home only on the Saturday is two trips (third
@@ -543,24 +574,13 @@ public struct TripDetector: Sendable {
     /// hours a day has when the clocks change (Z190).
     public static func classify(dates: [Date], coordinates: [GeoCoordinate], calendar: Calendar) -> (kind: TripKind, stops: Int) {
         guard let start = dates.first, let end = dates.last else { return (.dayTrip, 1) }
-        // Distinct stops: ~25 km cells where photos were taken in the evening/night.
-        // The cell the 180th meridian cuts is one cell on both sides of it: a stay on Taveuni
-        // (Fiji) is one stop, not cells at opposite ends of the grid (second review 19.11.). Every
-        // other photo keeps its usual cell, also on a trip across the Pacific (third review).
-        func cell(_ c: GeoCoordinate) -> GeoCell {
-            let usual = GeoCell(c, sizeMeters: 25_000)
-            guard c.longitude < 0 else { return usual }
-            let across = GeoCell(GeoCoordinate(latitude: c.latitude, longitude: c.longitude + 360), sizeMeters: 25_000)
-            let cut = GeoCell(GeoCoordinate(latitude: c.latitude, longitude: 180), sizeMeters: 25_000)
-            return across == cut ? across : usual
-        }
-        var nights: [GeoCell: Set<Date>] = [:]
-        for (date, c) in zip(dates, coordinates) {
+        // Distinct stops: places about 25 km apart where photos were taken in the evening or at night.
+        let (place, places) = Self.stops(of: coordinates)
+        var nights: [Int: Set<Date>] = [:]
+        for (index, date) in dates.enumerated() {
             let hour = calendar.component(.hour, from: date)
-            if hour >= 18 || hour < 6 { nights[cell(c), default: []].insert(calendar.startOfDay(for: date)) }
+            if hour >= 18 || hour < 6 { nights[place[index], default: []].insert(calendar.startOfDay(for: date)) }
         }
-        let stopCells = Set(nights.keys)
-        let allCells = Set(coordinates.map(cell))
         // A stay at one place with a few excursions (a semester with weekend trips, a holiday
         // flat with a night elsewhere) is not a road trip: one stop holds most evenings.
         let eveningCount = nights.values.reduce(0) { $0 + $1.count }
@@ -582,7 +602,7 @@ public struct TripDetector: Sendable {
         let kind: TripKind
         if dayCount == 1 {
             kind = .dayTrip
-        } else if stopCells.count >= 3 && allCells.count >= 4 && dayCount >= 3 && mainStopShare < 0.5 {
+        } else if nights.count >= 3 && places >= 4 && dayCount >= 3 && mainStopShare < 0.5 {
             kind = .roadTrip
         } else if dayCount <= 3 && (startDay...endDay).containsWeekend(wall) {
             kind = .weekendTrip
@@ -591,7 +611,30 @@ public struct TripDetector: Sendable {
         } else {
             kind = .vacation
         }
-        return (kind, max(stopCells.count, 1))
+        return (kind, max(nights.count, 1))
+    }
+
+    /// Photos this near to a stop are at it: a town and its outskirts, the next town not.
+    static let stopRadiusMeters = 25_000.0
+
+    /// The stop of each of `coordinates` (in time order), numbered as they come, and how many there are. A photo farther
+    /// than `stopRadiusMeters` from every stop so far is the next one; every other belongs to the nearest. By distance, not
+    /// by the cells of a fixed grid: a town on the corner of four cells was four stops, so a week in Kapstadt became a
+    /// „Westkap-Roadtrip“ (10 of 163 towns with photos up to 5 km around their centre, BEFUNDE Z348).
+    static func stops(of coordinates: [GeoCoordinate]) -> (stop: [Int], count: Int) {
+        var centers: [GeoCoordinate] = []
+        let reach = stopRadiusMeters / GeoMath.metersPerDegreeLatitude
+        let stop = coordinates.map { c -> Int in
+            var nearest: (index: Int, meters: Double)?
+            for (index, center) in centers.enumerated() where abs(center.latitude - c.latitude) <= reach {
+                let meters = GeoMath.distance(center, c)
+                if meters <= stopRadiusMeters, meters < nearest?.meters ?? .infinity { nearest = (index, meters) }
+            }
+            if let nearest { return nearest.index }
+            centers.append(c)
+            return centers.count - 1
+        }
+        return (stop, centers.count)
     }
 
     /// The trips with kind and stops counted in their destination's time zone (the most
@@ -687,6 +730,8 @@ struct HabitualArea: Sendable {
     /// at for weeks to the next without coming back in between (digital nomad, a long
     /// journey with long stops). Each such stay is its own trip.
     private(set) var movedOn: [Date] = []
+    /// Per place of the area its photo days (`stays`), those of a stay away too.
+    private var allClusterDays: [[Date]] = []
 
     /// A place only counts as home when its photo days inside the window lie at least this
     /// far apart. A burst of holiday days (one trip, even a long one) never makes a place
@@ -733,7 +778,7 @@ struct HabitualArea: Sendable {
         clusterCentroids = result.clusters.map(\.centroid)
         tripClusters = Self.clusters(of: clusterCentroids, near: tripPlaces)
         days = dayPoints.enumerated().map { Day(day: $1.0, number: Self.dayNumber($1.0, in: calendar), coordinate: $1.1, cluster: labels[$0]) }
-        var allClusterDays = [[Date]](repeating: [], count: result.clusters.count)
+        allClusterDays = [[Date]](repeating: [], count: result.clusters.count)
         for d in days where d.cluster >= 0 { allClusterDays[d.cluster].append(d.day) }
         // Spread is only demanded once some place shows it; a library of a few weeks keeps
         // the plain majority rule (otherwise its home would turn into one long trip).
@@ -750,7 +795,8 @@ struct HabitualArea: Sendable {
             findHabitualDays()
         }
         makeLongStaysWhole(allClusterDays)
-        movedOn = findMovedOn(allClusterDays)
+        makeVisitsWhole()
+        movedOn = movedOn(after: Self.minimumHomeSpread) { distanceToHome($0, at: $1) <= homeRadius }
     }
 
     /// The days that count for their place, the global home and the habitual places of every
@@ -789,27 +835,6 @@ struct HabitualArea: Sendable {
             let lower = d.day.addingTimeInterval(-window), upper = d.day.addingTimeInterval(window)
             let candidates = perCluster.filter { $0.value > 0 && isSpread($0.key, from: lower, to: upper) }
             homesByDay[d.day] = Self.select(counts: candidates, total: hi - lo, returnedTo: returnHomes(at: d.day), fallback: globalHome)
-        }
-    }
-
-    /// A long stay is either where the user lived or time away, never half of each. The window
-    /// is cut off at the ends of the library, so the last weeks of the nomad's last city looked
-    /// habitual while the weeks before did not. The majority of the stay's days decides.
-    private mutating func makeLongStaysWhole(_ allClusterDays: [[Date]]) {
-        for (cluster, list) in allClusterDays.enumerated() {
-            for stay in longStays(of: cluster, in: list) {
-                let stayDays = stay.days.map { days[$0].day }
-                let habitual = stayDays.filter { homesByDay[$0]?.contains(cluster) == true }.count
-                guard habitual > 0, habitual < stayDays.count else { continue }
-                let keep = habitual * 2 >= stayDays.count
-                for day in stayDays {
-                    var homes = homesByDay[day] ?? []
-                    if keep, !homes.contains(cluster) { homes.append(cluster) }
-                    if !keep { homes.removeAll { $0 == cluster } }
-                    if homes.isEmpty, let globalHome { homes = [globalHome] }
-                    homesByDay[day] = homes.sorted()
-                }
-            }
         }
     }
 
@@ -979,12 +1004,12 @@ struct HabitualArea: Sendable {
         return (whole, visits)
     }
 
-    /// The day after each long stay away that is followed by another long stay elsewhere,
-    /// with no day at the habitual area in between.
-    private func findMovedOn(_ allClusterDays: [[Date]]) -> [Date] {
+    /// The day after each stay away of at least `minimum` that is followed by another one elsewhere,
+    /// with no day at home (`isHome`) in between.
+    private func movedOn(after minimum: TimeInterval, isHome: (GeoCoordinate, Date) -> Bool) -> [Date] {
         var settled: [(cluster: Int, start: Date, end: Date)] = []
         for (cluster, list) in allClusterDays.enumerated() {
-            for stay in longStays(of: cluster, in: list) where distanceToHome(clusterCentroids[cluster], at: stay.start) > homeRadius {
+            for stay in stays(of: cluster, in: list, length: { $0 >= minimum }) where !isHome(clusterCentroids[cluster], stay.start) {
                 settled.append((cluster, stay.start, stay.end))
             }
         }
@@ -992,11 +1017,117 @@ struct HabitualArea: Sendable {
         var result: [Date] = []
         for (a, b) in zip(settled, settled.dropFirst()) where a.end < b.start && a.cluster != b.cluster {
             let between = dayIndices(from: a.end.addingTimeInterval(1), to: b.start.addingTimeInterval(-1))
-            guard !between.contains(where: { distanceToHome(days[$0].coordinate, at: days[$0].day) <= homeRadius }),
+            guard !between.contains(where: { isHome(days[$0].coordinate, days[$0].day) }),
                   let next = calendar.date(byAdding: .day, value: 1, to: a.end) else { continue }
             result.append(next)
         }
         return result
+    }
+}
+
+// MARK: - Stays and visits as a whole
+
+private extension HabitualArea {
+    /// A long stay is either where the user lived or time away, never half of each. The window
+    /// is cut off at the ends of the library, so the last weeks of the nomad's last city looked
+    /// habitual while the weeks before did not. The majority of the stay's days decides.
+    mutating func makeLongStaysWhole(_ allClusterDays: [[Date]]) {
+        for (cluster, list) in allClusterDays.enumerated() {
+            for stay in longStays(of: cluster, in: list) {
+                makeWhole(stay.days.map { days[$0].day }, at: cluster)
+            }
+        }
+    }
+
+    /// The same for every visit, photo days at one place with none elsewhere between them: whether a second home counts
+    /// was decided day by day, so of a weekend there without an answer to „Bist du hier öfter?“ Friday and Saturday could
+    /// be a trip and Sunday not (3 of 5,009 stays in 100 random libraries, BEFUNDE Z379).
+    mutating func makeVisitsWhole() {
+        var start = 0
+        while start < days.count {
+            let cluster = days[start].cluster
+            var end = start
+            while end + 1 < days.count, days[end + 1].cluster == cluster,
+                  days[end + 1].day.timeIntervalSince(days[end].day) <= Self.stayGap { end += 1 }
+            if cluster >= 0, end > start { makeWhole(days[start...end].map(\.day), at: cluster) }
+            start = end + 1
+        }
+    }
+
+    /// `cluster` is habitual on all of `stayDays` or on none of them, as on most of them.
+    mutating func makeWhole(_ stayDays: [Date], at cluster: Int) {
+        let habitual = stayDays.filter { homesByDay[$0]?.contains(cluster) == true }.count
+        guard habitual > 0, habitual < stayDays.count else { return }
+        let keep = habitual * 2 >= stayDays.count
+        for day in stayDays {
+            var homes = homesByDay[day] ?? []
+            if keep, !homes.contains(cluster) { homes.append(cluster) }
+            if !keep { homes.removeAll { $0 == cluster } }
+            if homes.isEmpty, let globalHome { homes = [globalHome] }
+            homesByDay[day] = homes.sorted()
+        }
+    }
+}
+
+// MARK: - Where someone without a home lived (Z360)
+
+extension HabitualArea {
+    /// Two months: „monatelang an einem Ort“. A shorter stop of a life on the road is part of the journey.
+    static let livedDays = 60.0
+
+    /// Where the user lived all the same who said „Kein Zuhause“, and when.
+    struct Lived: Sendable {
+        fileprivate var spans: [Int: [ClosedRange<Date>]] = [:]
+        /// `HabitualArea.movedOn` for them: from one place they lived at to the next.
+        fileprivate(set) var movedOn: [Date] = []
+    }
+
+    /// Life in a camper without a fixed home is one trip (Fuchs 22.12.2026, E30-106 rule 1), but the place with the most
+    /// days on it was habitual all the same: 16 of 40 days in Granada were on no trip (BEFUNDE Z360). Everyday life at one
+    /// address, by someone who only keeps it to themselves, must not become one long trip either. What tells them apart is
+    /// the time at the place: at least half of the months around (`windowDays` on each side), and `livedDays` of them. A
+    /// photo day stands for the time to the middle of the way to the next one, so few photos at home weigh as much as many
+    /// on a journey. Around such a time the place counts as far as the window reaches, wherever it is habitual then.
+    func lived() -> Lived {
+        let time = days.indices.map { i -> Double in
+            let before = i > 0 ? Double(days[i].number - days[i - 1].number) / 2 : 0.5
+            let after = i + 1 < days.count ? Double(days[i + 1].number - days[i].number) / 2 : 0.5
+            return before + after
+        }
+        var result = Lived()
+        let window = Double(windowDays) * 86_400
+        var lo = 0, hi = 0, total = 0.0
+        var perCluster: [Int: Double] = [:]
+        for d in days {
+            while hi < days.count, days[hi].day <= d.day.addingTimeInterval(window) {
+                total += time[hi]
+                perCluster[days[hi].cluster, default: 0] += time[hi]
+                hi += 1
+            }
+            while lo < hi, days[lo].day < d.day.addingTimeInterval(-window) {
+                total -= time[lo]
+                perCluster[days[lo].cluster, default: 0] -= time[lo]
+                lo += 1
+            }
+            guard d.cluster >= 0, let here = perCluster[d.cluster], here >= Self.livedDays, here * 2 >= total else { continue }
+            let span = d.day.addingTimeInterval(-window)...d.day.addingTimeInterval(window)
+            var spans = result.spans[d.cluster] ?? []
+            if let last = spans.last, last.upperBound >= span.lowerBound {
+                spans[spans.count - 1] = last.lowerBound...span.upperBound
+            } else {
+                spans.append(span)
+            }
+            result.spans[d.cluster] = spans
+        }
+        result.movedOn = movedOn(after: Self.livedDays * 86_400) { coordinate, date in
+            centers(at: date, of: result).contains { GeoMath.distance($0, coordinate) <= homeRadius }
+        }
+        return result
+    }
+
+    /// The centres of the habitual area at `date` the user also lived at (`lived`).
+    func centers(at date: Date, of lived: Lived) -> [GeoCoordinate] {
+        homeClusters(at: date).filter { cluster in lived.spans[cluster]?.contains { $0.contains(date) } ?? false }.map { clusterCentroids[$0] }
     }
 }
 
@@ -1223,21 +1354,40 @@ extension HabitualArea.Presence {
 
 /// What trips and the ring are judged against, date by date: the home the user chose for the
 /// date (`HomeSettings.home(at:)`), otherwise the habitual area. "Kein Zuhause" means no photo
-/// is at home; trips are still told from everyday life by where the user usually is at the
-/// time, or every everyday photo would be on one long trip.
+/// is at home; trips are still told from everyday life where the user lived for months at one
+/// place (`HabitualArea.lived`), or every everyday photo would be on one long trip. Without such
+/// a place their life is one trip, which they can split (E30-106 rule 1).
 struct HomeReference: Sendable {
     let detection: HabitualArea
     let settings: HomeSettings
     let radius: Double
     /// Places the user is often at: stays there are not trips.
     let extraHomes: [GeoCoordinate]
+    /// Where the user lived, for the dates of "Kein Zuhause".
+    private let lived: HabitualArea.Lived
+    /// Where a long time away is split (`HabitualArea.movedOn`).
+    let movedOn: [Date]
 
-    var movedOn: [Date] { detection.movedOn }
+    init(detection: HabitualArea, settings: HomeSettings, radius: Double, extraHomes: [GeoCoordinate]) {
+        self.detection = detection
+        self.settings = settings
+        self.radius = radius
+        self.extraHomes = extraHomes
+        let saysNoHome = settings.currentMode == .none
+        let lived = saysNoHome ? detection.lived() : HabitualArea.Lived()
+        self.lived = lived
+        movedOn = saysNoHome
+            ? detection.movedOn.filter { settings.home(at: $0) != .none } + lived.movedOn.filter { settings.home(at: $0) == .none }
+            : detection.movedOn
+    }
 
     /// Where trips start from at `date`.
     func referenceCenters(at date: Date) -> [GeoCoordinate] {
-        if case .chosen(let place) = settings.home(at: date) { return [place.center] }
-        return detection.centers(at: date)
+        switch settings.home(at: date) {
+        case .chosen(let place): [place.center]
+        case .none: detection.centers(at: date, of: lived)
+        case .detected: detection.centers(at: date)
+        }
     }
 
     /// Distance to the home of `date` alone, without the places the user is often at.

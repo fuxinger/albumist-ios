@@ -19,12 +19,17 @@ enum WorldMapSelection: Hashable {
 final class WorldMapData {
     private(set) var summary: MapSummary?
     private(set) var loaded = false
-    @ObservationIgnored private var factsByTrip: [AlbumistID: [AssetFacts]] = [:]
+    /// The facts of each trip's photos.
+    @ObservationIgnored private(set) var factsByTrip: [AlbumistID: [AssetFacts]] = [:]
     @ObservationIgnored private var films: [AlbumistID: TripFilm] = [:]
     @ObservationIgnored private var photos: [AlbumistID: TripPhotos] = [:]
     /// The same with each photo's look, for the new film only (E30-42, `FilmJourney`): kept in memory like `photos`.
     @ObservationIgnored private var looked: [AlbumistID: TripPhotos] = [:]
+    /// Which photos the map draws (`MapSummary.make`): the new film lands at no other photo's place (S1, 22.12.2026).
+    @ObservationIgnored private var drawn: DrawnPhotos?
     @ObservationIgnored private(set) var pinsByID: [String: MapPin] = [:]
+    /// The photo each trip shows on the start page and on its own page.
+    @ObservationIgnored private var covers: [AlbumistID: AssetID] = [:]
     /// The trips as the free films count them (`FilmTrips.analysed`, E30-21), from the same facts.
     @ObservationIgnored private(set) var filmTrips = FilmTrips([])
 
@@ -36,10 +41,13 @@ final class WorldMapData {
              FilmTrips.analysed(facts, name: PhotoFileName.read))
         }.value
         let made = await model.mapSummary()
-        if let made { WorldMapDiagnostics.store(summary: made.summary, buildMilliseconds: made.milliseconds) }
+        if let made { WorldMapDiagnostics.store(summary: made.work.summary, buildMilliseconds: made.milliseconds) }
+        // Each trip with the photo it has on every other screen (`SuggestionCovers`).
+        covers = await model.proposalCovers()
         (factsByTrip, filmTrips) = await grouped
-        summary = made?.summary
-        pinsByID = Dictionary((made?.summary.pins ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        summary = made?.work.summary.showing(covers)
+        drawn = made?.work.drawn
+        pinsByID = Dictionary((summary?.pins ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         loaded = true
     }
 
@@ -57,6 +65,11 @@ final class WorldMapData {
         return film
     }
 
+    /// The photo of a trip's row: the one its card shows; for a trip without a suggestion one of its own.
+    func cover(_ trip: MapTrip) -> AssetID? {
+        covers[trip.id] ?? photos(trip).preview.first ?? trip.geometry.places.first?.coverCandidates.first
+    }
+
     func photos(_ trip: MapTrip) -> TripPhotos {
         if let made = photos[trip.id] { return made }
         let made = TripPhotos.collect(geometry: trip.geometry, ownFacts: factsByTrip[trip.id] ?? [])
@@ -70,6 +83,7 @@ final class WorldMapData {
     func lookedPhotos(_ trip: MapTrip) -> TripPhotos {
         if let made = looked[trip.id] { return made }
         var made = photos(trip)
+        if let drawn { made.locations = TripPhotos.locations(of: factsByTrip[trip.id] ?? [], drawn: drawn) }
         made.looks = TripPhotos.looks(of: factsByTrip[trip.id] ?? [])
         looked[trip.id] = made
         return made

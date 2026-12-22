@@ -218,6 +218,15 @@ struct SuggestionMenuTests {
         #expect(Self.menu(.create, selecting: true).accessibilityItems.isEmpty)
     }
 
+    /// A trip on the start page has no button of its own (E30-100), so its word is an action too, first; not while it waits.
+    @Test func aCardWithoutAButtonGivesAssistiveTechnologiesItsWordToo() {
+        #expect(Self.menu(.create, canReshape: true, offersNotATrip: true).itemsWithoutButton
+                == [.action(.create), .adjust, .reshapeTrip, .notATrip, .notNow])
+        #expect(Self.menu(.create, waits: true).itemsWithoutButton == [.adjust, .notNow])
+        #expect(Self.menu(.look, setAside: true).itemsWithoutButton == [.action(.look), .adjust])
+        #expect(Self.menu(.create, made: true).itemsWithoutButton.isEmpty)
+    }
+
     // MARK: Read only what the menu shows (review C of design wave 2, M5)
 
     /// Nothing is read for a card without a menu, and whether "Keine Reise" can be answered (the

@@ -57,7 +57,7 @@ struct ScreenImageTests {
             switch self {
             case .onboarding: return ["onboarding.letsGo"]
             case .onboardingAccess: return ["access.continue", "access.settings", "onboarding.start"]
-            case .start: return trips + ["analysis.summary", "overview.sorted", "overview.suggestionsReady"]
+            case .start: return trips + ["startPage.hero"]
             case .restoreNotYet: return ["overview.restoredFromBackup.retry"]
             case .suggestions, .suggestion: return trips
             case .atlas: return ["atlas.country"]
@@ -104,7 +104,7 @@ struct ScreenImageTests {
             let shown = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines, plans: plans), variant, model: model,
                                                          expecting: screen.expected)
             ScreenRendering.emit("screen-\(screen.rawValue)-\(variant.name)", shown)
-            if screen == .sortingShow { checkSkipInReach(shown) }
+            checkInReach(screen, shown)
             shown.close()
 
             let page = try await ScreenRendering.render(Self.view(screen, model: model, outlines: outlines, plans: plans), variant,

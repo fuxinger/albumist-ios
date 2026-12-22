@@ -9,8 +9,6 @@ import AlbumistCore
 struct FilmOfferSeen: ViewModifier {
     /// What the page shows now (`StartSections`).
     var page: StartPage
-    /// Its big trip is on screen: draft B's bookmark waits beside an interrupted plan (`BookSections`, E30-84).
-    var shown = true
     @Environment(AppModel.self) private var model
     @Environment(Navigator.self) private var navigator: Navigator?
 
@@ -24,7 +22,6 @@ struct FilmOfferSeen: ViewModifier {
             .onChange(of: page.hero) { seen() }
             .onChange(of: onTop) { seen() }
             .onChange(of: model.isOnScreen) { seen() }
-            .onChange(of: shown) { seen() }
     }
 
     /// The page is on top of its stack and the stack on screen: its tab chosen (`Navigator.showing`, which the stack
@@ -32,7 +29,7 @@ struct FilmOfferSeen: ViewModifier {
     private var onTop: Bool { navigator.map { $0.showing && $0.path.isEmpty } ?? true }
 
     private func seen() {
-        guard model.isOnScreen, onTop, shown else { return }
+        guard model.isOnScreen, onTop else { return }
         FilmOfferStore.shared.saw(page)
     }
 }

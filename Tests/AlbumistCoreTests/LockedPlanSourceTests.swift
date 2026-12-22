@@ -68,8 +68,8 @@ struct LockedPlanSourceTests {
     }
 
     /// While the purchase is not read (KAUF-02) nothing says what is left or free, so a buyer never reads "noch 0 von 3"
-    /// (Fable 9.12.2026 F3): Settings › Vollversion says it asks the App Store, "Dein Startpaket" is not cut to the free
-    /// albums and its button never says "kostenlos": it opens the preview ("N Alben ansehen", A159 point 20), whose button
+    /// (Fable 9.12.2026 F3): Settings › Vollversion says it asks the App Store, "Deine ersten Alben" is not cut to the free
+    /// albums and its button never says "kostenlos": it opens the preview ("Alben ansehen", A159 point 20), whose button
     /// says what is free. The gates themselves wait (`FilmGateSourceTests`).
     @Test func whileThePurchaseIsNotReadNothingSaysFreeOrUsedUp() throws {
         let settings = AppSource.code(try AppSource.read("App/Albumist/Views/SettingsView.swift"), keepStrings: true)

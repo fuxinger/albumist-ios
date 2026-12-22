@@ -2,24 +2,21 @@ import SwiftUI
 import AlbumistCore
 import AlbumistMap
 
-/// "Deine Welt" on top of the page (draft 1): the tile of the map with the user's countries and its numbers, opening
+/// "Deine Welt" under the trips (E30-71): the tile of the map with the user's countries and its numbers, opening
 /// Apple's map (A43); with "Orte online genauer bestimmen" off it is the travel atlas, as before. The passport's tile
-/// beside it comes with A93 (paused). Before the first trip abroad a calm line says what will come here.
+/// beside it comes with A93 (paused). Before the first trip a calm line says what will come here; trips in the home country
+/// alone are trips too, with their towns and no country (P4-R4; second check 22.12.2026, M11).
 struct StartWorldTile: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var outlines: [AtlasOutlines.Country] = []
-    /// Draft B „Reisebuch“ (E30-84) sets its own heading in the book's form above the tile.
-    var showsHeader = true
     var onOpen: () -> Void
 
     var body: some View {
         let atlas = model.travelAtlas()
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            if showsHeader {
-                StartSectionHeader(title: Text("Deine Welt"))
-            }
-            if atlas.countryCodes.isEmpty {
+            StartSectionHeader(title: Text("Deine Welt"))
+            if atlas.isEmpty {
                 Label {
                     Text("Die Karte füllt sich mit deiner ersten Reise.")
                         .fixedSize(horizontal: false, vertical: true)
@@ -42,8 +39,10 @@ struct StartWorldTile: View {
 
     private func tile(_ atlas: TravelAtlas) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous)
-        let numbers = Counted.join([String(localized: "\(atlas.tripCount) Reisen"), String(localized: "\(atlas.countryCodes.count) Länder"),
-                                    String(localized: "\(atlas.cityCount) Städte")])
+        let countries = atlas.countryCodes.count
+        let numbers = Counted.join([String(localized: "\(atlas.tripCount) Reisen"),
+                                    countries > 0 ? String(localized: "\(countries) Länder") : nil,
+                                    atlas.cityCount > 0 ? String(localized: "\(atlas.cityCount) Städte") : nil].compactMap { $0 })
         return Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 0) {
                 AtlasMap(outlines: outlines, highlighted: atlas.countryCodes)
@@ -51,20 +50,18 @@ struct StartWorldTile: View {
                     .frame(maxWidth: .infinity)
                     .background(Theme.accent.opacity(0.06))
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: Theme.Spacing.xs) {
-                        (opensMap ? Text("Karte") : Text("Reise-Atlas"))
-                            .font(.headline)
-                            .foregroundStyle(Color.primary)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
-                    }
+                // The numbers alone, no second name: the heading above says "Deine Welt", and the tile said "Karte" (A159
+                // point 9: the map had three names).
+                HStack(spacing: Theme.Spacing.xs) {
                     Text(verbatim: numbers)
-                        .font(.subheadline)
-                        .foregroundStyle(.noteText)
+                        .font(.headline)
+                        .foregroundStyle(Color.primary)
                         .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: Theme.Spacing.s)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
                 .padding(Theme.Spacing.l)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,7 +78,7 @@ struct StartWorldTile: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(opensMap ? Text("Karte, \(numbers)") : Text("Reise-Atlas, \(numbers)"))
+        .accessibilityLabel(Text("Deine Welt, \(numbers)"))
         .accessibilityHint(opensMap ? Text("Öffnet die Karte") : Text("Öffnet den Reise-Atlas"))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("startPage.atlas")

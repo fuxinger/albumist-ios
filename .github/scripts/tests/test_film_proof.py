@@ -10,6 +10,7 @@ Run: python3 -m unittest discover -s .github/scripts/tests -v
 import glob
 import os
 import re
+import subprocess
 import tempfile
 import unittest
 
@@ -144,9 +145,10 @@ class MacProofFilmModeTests(unittest.TestCase):
             with self.subTest(step=name):
                 self.assertIn("inputs.mode == 'film'", self.steps[name]["if"])
         self.assertEqual(self.steps["Build and run the proof"]["if"], "${{ inputs.mode != 'film' }}")
-        self.assertEqual(self.data["jobs"]["proof"]["if"], "${{ (inputs.mode || 'unit') != 'ui' }}")
+        self.assertEqual(self.data["jobs"]["proof"]["if"], "${{ (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' }}")
         self.assertEqual(self.data["jobs"]["ui-proof"]["if"], "${{ inputs.mode == 'ui' }}")
-        self.assertEqual(self.data["jobs"]["proof"]["timeout-minutes"], "${{ inputs.mode == 'film' && 120 || 25 }}")
+        self.assertEqual(self.data["jobs"]["proof"]["timeout-minutes"], 
+                         "${{ inputs.mode == 'film' && 120 || inputs.german == 'false' && 25 || 40 }}")
         record = self.steps["Build, record and run the proof"]["run"]
         self.assertIn('xcrun simctl io "$UDID" recordVideo', record)
         self.assertIn("-testLanguage de -testRegion DE", record)
@@ -169,6 +171,24 @@ class MacProofFilmModeTests(unittest.TestCase):
         key = read(os.path.join(ROOT, ".github", "station-proof-key.pem"))
         self.assertTrue(key.startswith("-----BEGIN PUBLIC KEY-----\n"))
         self.assertNotIn("PRIVATE", key)
+
+    def test_the_mac_does_not_encode_a_recording_it_can_pass_on(self):
+        """22.12.2026: ffmpeg's installation and the encoding took 9 of 25 Mac minutes (run 50904982543)."""
+        run = self.steps["Trim and compress the recording"]["run"]
+        with tempfile.TemporaryDirectory() as folder:
+            for name, body in (("stat", 'echo "$FAKE_BYTES"'), ("ffmpeg", 'echo small > station.mp4'), ("ffprobe", "echo probe"),
+                               ("brew", "exit 1")):
+                path = os.path.join(folder, name)
+                with open(path, "w", encoding="utf-8") as tool:
+                    tool.write("#!/bin/bash\n" + body + "\n")
+                os.chmod(path, 0o755)
+            for size, kept in ((400_000_000, "recording"), (1_500_000_001, "small")):
+                with self.subTest(size=size), open(os.path.join(folder, "station.mov"), "w", encoding="utf-8") as movie:
+                    movie.write("recording\n")
+                    movie.close()
+                    env = {**os.environ, "PATH": folder + os.pathsep + os.environ["PATH"], "FAKE_BYTES": str(size)}
+                    subprocess.run(["bash", "-e", "-c", run], cwd=folder, env=env, check=True, capture_output=True)
+                    self.assertEqual(read(os.path.join(folder, "station.mp4")).strip(), kept)
 
     def test_the_public_log_is_without_apples_camera_values(self):
         for name in ("Build and run the proof", "Build, record and run the proof", "Minutes and result"):

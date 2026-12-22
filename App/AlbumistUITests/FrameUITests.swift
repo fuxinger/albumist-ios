@@ -168,17 +168,12 @@ final class FrameUITests: XCTestCase {
 
     // MARK: 3 Anlegen on a card
 
-    /// The card after `skipped` others that offers "Anlegen": on the start page, else in an
-    /// area's list ("Alle N"; once open, the next tries stay in it). Nil when neither has one.
+    /// The card after `skipped` others that offers "Anlegen", in a list of suggestions (once open,
+    /// the next tries stay in it): the start page's cards have no such button (Entwurf A, E30-100).
+    /// Nil when the list has none.
     private func cardThatCreates(skipping skipped: Int) -> XCUIElement? {
         let inList = UITestScreens.SuggestionList.cards(app).containing(UITestScreens.Cards.saying("anlegen"))
         if !UITestScreens.SuggestionList.cards(app).firstMatch.exists {
-            let onPage = UITestScreens.Cards.cards(app, action: "create")
-            if onPage.firstMatch.waitUntilExists(timeout: 10)
-                || UITestScreens.Cards.first(app, action: "create", swipes: 4, timeout: 1) != nil {
-                let card = onPage.element(boundBy: skipped)
-                if card.exists { return card }
-            }
             guard UITestScreens.StartPage.openList(app, "a list for a card with Anlegen", timeout: 5) else { return nil }
         }
         var swipes = 0
@@ -195,9 +190,10 @@ final class FrameUITests: XCTestCase {
     /// the next tap elsewhere (A159 point 20, Fuchs 17.12.2026, E30-90): a tap on its own text
     /// keeps it. "Rückgängig" takes the album back: iOS asks before Albumist deletes the album it
     /// made (answered "Löschen"), the banner goes, nothing is left to report, and the suggestion
-    /// offers "Anlegen" again. Made once more, the tap on the card "✓ Angelegt" is the next tap
-    /// elsewhere: it ends the banner and opens the made suggestion's page (`checkTheMadePage`);
-    /// the history then takes that album back, so later tests find the suggestion open. A
+    /// offers "Anlegen" again. Then a trip of the start page is made by its long press (Entwurf A,
+    /// E30-100: its card has no button): the tap on that card, "Angelegt" now, is the next tap
+    /// elsewhere, ends the banner and opens the made trip's page (`checkTheMadePage`); the history
+    /// then takes that album back, so later tests find the suggestion open. A
     /// suggestion that has to be looked at first opens its page or its preview instead; then
     /// the next card is tried (at most three).
     func test3_CreateFromCardThenUndo() {
@@ -207,7 +203,7 @@ final class FrameUITests: XCTestCase {
         guard let made = makeFromACard(banner: banner) else {
             print("UI_STEP_MISSING a card made at once")
             shot("x-no-card-made")
-            XCTFail("No card on the start page or in a list made its album at once with \"Anlegen\" (three tried)")
+            XCTFail("No card in a list made its album at once with \"Anlegen\" (three tried)")
             return
         }
         print("UI_STEP_OK banner after Anlegen on '\(made.name)'")
@@ -215,10 +211,9 @@ final class FrameUITests: XCTestCase {
         let named = banner.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH %@", "angelegt")).firstMatch
         XCTAssertTrue(named.exists, "The banner does not say \"„Name“ angelegt\"")
         // Meanwhile the card says so where its button was, "✓ Angelegt" („Name“ angelegt for
-        // VoiceOver): on the start page as `suggestion.card.made`, in a list on its button.
+        // VoiceOver).
         let saysMade = UITestWait.holds(timeout: 10) {
-            app.descendants(matching: .any)["suggestion.card.made"].exists
-                || UITestScreens.SuggestionList.cards(app).containing(UITestScreens.Cards.saying("angelegt")).firstMatch.exists
+            UITestScreens.SuggestionList.cards(app).containing(UITestScreens.Cards.saying("angelegt")).firstMatch.exists
         }
         print(saysMade ? "UI_STEP_OK the card says Angelegt" : "UI_STEP_MISSING the card says Angelegt")
         XCTAssertTrue(saysMade, "While the banner shows, the card '\(made.name)' does not say \"Angelegt\"")
@@ -228,7 +223,8 @@ final class FrameUITests: XCTestCase {
             let stays = UITestWait.never("the banner goes after a tap on its own text", for: 2) { !banner.exists }
             XCTAssertTrue(stays, "A tap on the banner's text took the banner away")
         }
-        guard undoTheMadeAlbum(made, banner: banner), makeAgain(made, banner: banner) else { return }
+        guard undoTheMadeAlbum(made, banner: banner),
+              makeOnTheStartPage(banner: banner) || makeAgain(made, banner: banner) else { return }
         checkTheMadePage(banner: banner)
         let back = UITestScreens.Albums.takeBackNewestPlans(app, limit: 1, "test3")
         XCTAssertEqual(back, 1, "The history did not take back the album made a second time")
@@ -267,9 +263,12 @@ final class FrameUITests: XCTestCase {
         return nil
     }
 
-    /// `test3`, after "Rückgängig": "Anlegen" once more on the same card makes the album again,
-    /// with its banner.
+    /// `test3`, when no trip of the start page was made by its long press: "Anlegen" once more on
+    /// the same card of the list makes the album again, with its banner.
     private func makeAgain(_ made: MadeCard, banner: XCUIElement) -> Bool {
+        if !UITestScreens.SuggestionList.cards(app).firstMatch.exists {
+            guard UITestScreens.StartPage.openList(app, "the list again for Anlegen once more", timeout: 5) else { return false }
+        }
         let again = UITestScreens.Cards.card(app, identifier: made.identifier, titled: made.title)
         guard UITestScreens.Cards.tapAction(of: again, in: app, "Anlegen once more on '\(made.name)'") else { return false }
         let shown = UITestWait.appears(banner, "banner after Anlegen once more", timeout: 30)

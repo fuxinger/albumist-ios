@@ -320,7 +320,7 @@ extension AtlasView {
     private func yearChip(_ value: Int?) -> some View {
         let selected = value == year
         return Button {
-            withAnimation(.snappy) { year = value }
+            withAnimation(.calmSnappy) { year = value }
         } label: {
             Group {
                 if let value { Text(verbatim: String(value)) } else { Text("Alle Jahre") }

@@ -87,7 +87,7 @@ struct NavigatorTests {
         #expect(left.count == 1)
     }
 
-    /// A second tap on "N Alben anlegen" or "Dein Startpaket" picks anew, but opens no second
+    /// A second tap on "N Alben anlegen" or "Deine ersten Alben" picks anew, but opens no second
     /// preview over the first: two previews of picks are the same screen (each carries its own
     /// picks, so they are not equal).
     @Test func aSecondPreviewOfPicksIsNotPushed() {

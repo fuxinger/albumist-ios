@@ -29,7 +29,8 @@ on:
       mode:
         description: >-
           unit: one test class of the app (above). ui: a UI group's machinery on a fresh simulator, the tests of only_testing as
-          one pass (Class/test, space-separated). film: as unit, in German, the screen recorded (encrypted attachment, 5 days)
+          one pass (Class/test, space-separated). film: as unit, in German, the screen recorded (encrypted attachment, 5 days).
+          filmbox: only the trip film in a small app of its own (film_box.py), the whole film recorded once
         default: unit
       products_run:
         description: "mode ui: the UI run whose build products (artifact ui-products, kept 3 days) are tested"
@@ -51,9 +52,14 @@ on:
         default: 'a'
       role:
         description: >-
-          modes unit and film: the simulator, by its role in .github/toolchain.json (default = iPhone 17e, pro = iPhone 18 Pro,
+          modes unit, film and filmbox: the simulator, by its role in .github/toolchain.json (default = iPhone 17e, pro = iPhone 18 Pro,
           small = a new iPhone SE)
         default: 'default'
+      waits:
+        description: >-
+          mode filmbox: the Mac is taken now and boots its simulator, then waits up to 15 minutes for a commit on this branch
+          whose message has "Film bereit", and records that one
+        default: 'false'
 
 permissions:
   contents: read
@@ -77,12 +83,14 @@ env:
 jobs:
   proof:
     name: Mac proof (one test class)
-    if: ${{ (inputs.mode || 'unit') != 'ui' }}
+    if: ${{ (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' }}
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
     # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min
     # on a slower Mac the night after (run 47227838491, cut off at 75 min).
-    timeout-minutes: ${{ inputs.mode == 'film' && 120 || 25 }}
+    # All screen images need 17 min in English alone; with the German pass after it the run was cut off at 25 min (runs
+    # 50982318635 and 50988489640, 22.12.2026).
+    timeout-minutes: ${{ inputs.mode == 'film' && 120 || inputs.german == 'false' && 25 || 40 }}
     env:
       # The trip film's probes (App/AlbumistTests/FilmProof) skip themselves without it: they run only here, as
       # only_testing names them, never in CI, the UI runs, the night or TestFlight (FilmProofGate in the tests).
@@ -305,6 +313,14 @@ jobs:
         if: ${{ always() && inputs.mode == 'film' }}
         run: |
           [ -s station.mov ] || { echo "STATION_NO_VIDEO"; exit 0; }
+          # Made smaller where it is watched, not on the Mac: installing ffmpeg (3 min) and encoding (6 min) took 9 of
+          # 25 Mac minutes (run 50904982543, 21.12.2026). Only a recording too large to pass on is encoded here.
+          BYTES=$(stat -f %z station.mov)
+          if [ "$BYTES" -le 1500000000 ]; then
+            mv station.mov station.mp4
+            echo "STATION_RAW bytes=$BYTES"
+            exit 0
+          fi
           command -v ffmpeg > /dev/null || brew install --quiet ffmpeg > brew-log.txt 2>&1 || tail -20 brew-log.txt
           # Not trimmed by the clock: the first recording began about 7 s later than its start mark,
           # so the parts are cut at the black slates the test shows between them (Karte container).
@@ -348,6 +364,130 @@ jobs:
           name: proof-out-${{ github.run_id }}
           path: ${{ runner.temp }}/proof-out
           retention-days: 5
+          if-no-files-found: ignore
+
+  film-box:
+    # The fast lane for recordings of the trip film (A164; Fuchs 22.12.2026: „Kann man für den Reise Film eine Ultra schnelle
+    # Strecke bauen?“, „Ich brauch die nur um wenigstens die Aufnahme zu sehen“, and always the whole film). Mode film took
+    # 14.7 min to build and record 4.9 min of video (run 50904982543): here only the film is built (film_box.py), each
+    # module at once, and nothing is encoded on the Mac. The simulator boots before the build or after it, never beside: that
+    # took 7.5 min for the build instead of 1.6 (run 50961707574; 50937209256 before). No gate. The recording and the marks leave the
+    # Mac only encrypted, as in mode film. Each step's time is in the run's own list of steps.
+    name: Film recording (film box)
+    if: ${{ inputs.mode == 'filmbox' }}
+    runs-on: xcode-27
+    timeout-minutes: ${{ inputs.waits == 'true' && 45 || 30 }}
+    env:
+      # simctl hands these to the app it starts, without the prefix (FilmProofGate).
+      SIMCTL_CHILD_ALBUMIST_FILM_PROOF: '1'
+      BOX: ${{ github.workspace }}/FilmBox
+      BUNDLE: app.albumist.filmbox
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select pinned Xcode
+        run: python3 .github/scripts/toolchain.py xcode --runtime
+      - name: Choose the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+      - name: Boot the simulator while there is nothing to build yet
+        if: ${{ inputs.waits == 'true' }}
+        timeout-minutes: 8
+        run: xcrun simctl bootstatus "$UDID" -b > /dev/null
+      # Fuchs 22.12.2026: „Kann man den Mac schon vor reservieren?“ The commit before waited 17 minutes for a Mac.
+      - name: Wait for the finished commit
+        if: ${{ inputs.waits == 'true' }}
+        timeout-minutes: 16
+        run: |
+          for _ in $(seq 1 180); do
+            if git fetch --quiet --depth 1 origin "$GITHUB_REF" && git log -1 --format=%B FETCH_HEAD | grep -q "Film bereit"; then
+              git checkout --quiet FETCH_HEAD
+              echo "BOX_COMMIT $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error title=Film box::no commit with \"Film bereit\" came within 15 minutes"
+          exit 1
+      - name: Make the film box
+        run: |
+          python3 .github/scripts/toolchain.py xcodegen
+          PATH="$(tail -1 "$GITHUB_PATH"):$PATH"
+          python3 .github/scripts/film_box.py "$BOX"
+          cd "$BOX" && xcodegen generate --quiet
+      - name: Build the film box
+        run: |
+          # Each line with its second: where the time goes.
+          set +e
+          xcodebuild build -project "$BOX/FilmBox.xcodeproj" -scheme FilmBox -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$BOX/DD" -showBuildTimingSummary ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO \
+            SWIFT_COMPILATION_MODE=wholemodule 2>&1 | perl -ne 'BEGIN { $| = 1; $s = time } printf "%4d %s", time - $s, $_' > build-log.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          grep -E "^ *[0-9]+ (SwiftDriver|SwiftEmitModule|SwiftCompile|Ld) " build-log.txt | cut -c1-90 | sort -u -k1,2 | head -40 || true
+          grep -E "error:|BUILD SUCCEEDED|BUILD FAILED" build-log.txt | sort -u | head -80
+          sed -n '/Build Timing Summary/,$p' build-log.txt | head -30
+          [ "$status" = 0 ] || tail -30 build-log.txt
+          exit $status
+      - name: Start the simulator and install it
+        timeout-minutes: 8
+        run: |
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl install "$UDID" "$BOX/DD/Build/Products/Debug-iphonesimulator/FilmBox.app"
+          # The home screen can still be loading (run 46879681186): a system app is started and ended first, as in mode film.
+          for attempt in 1 2 3; do
+            if python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=60).returncode)' \
+              xcrun simctl launch --terminate-running-process "$UDID" com.apple.Preferences; then break; fi
+            echo "BOX_WARM attempt=$attempt failed"
+            sleep 10
+          done
+          xcrun simctl terminate "$UDID" com.apple.Preferences || true
+      - name: Record the whole film once
+        timeout-minutes: 12
+        run: |
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force station.mov > rec-log.txt 2>&1 &
+          REC=$!
+          for _ in $(seq 1 40); do grep -q "Recording started" rec-log.txt && break; sleep 0.25; done
+          # It waits until the film's app ends by itself, 9 minutes at most.
+          python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=540).returncode)' \
+            xcrun simctl launch --console-pty "$UDID" "$BUNDLE" -AppleLanguages "(de)" -AppleLocale de_DE > film-log.txt 2>&1 || true
+          kill -INT "$REC"
+          wait "$REC" || true
+          echo "BOX_VIDEO bytes=$(stat -f %z station.mov 2>/dev/null || echo 0)"
+          # The log is public: Apple's camera values stay in the encrypted marks only (decision 12, 4.12.2026).
+          grep -E "STATION_PROOF|FILM_|error" film-log.txt | grep -v "STATION_PROOF state" | sed -E 's/ apple=[^ ]*//g' | head -300
+          grep -q "FILM_BOX end failures=0" film-log.txt || { tail -40 film-log.txt | sed -E 's/ apple=[^ ]*//g'; exit 1; }
+      - name: Encrypt the recording and the marks
+        if: always()
+        run: |
+          OUT="$RUNNER_TEMP/proof-out"
+          rm -rf "$OUT"; mkdir -p "$OUT"
+          seal() {
+            KEY=$(openssl rand -hex 32)
+            IV=$(openssl rand -hex 16)
+            openssl enc -aes-256-cbc -K "$KEY" -iv "$IV" -in "$1" -out "$OUT/$2.enc"
+            printf '%s %s' "$KEY" "$IV" | openssl pkeyutl -encrypt -pubin -inkey .github/station-proof-key.pem -out "$OUT/$2.key.enc"
+          }
+          grep -E "STATION_PROOF|FILM_" film-log.txt > marks.txt || true
+          if [ -s marks.txt ]; then seal marks.txt marks.txt; fi
+          if [ -s station.mov ]; then
+            seal station.mov station.mp4
+            split -b 90m "$OUT/station.mp4.enc" "$OUT/station.mp4.enc.part"
+            rm -f "$OUT/station.mp4.enc"
+            mv "$OUT/station.mp4.key.enc" "$OUT/station.key.enc"
+          fi
+          rm -f station.mov marks.txt
+          ls -la "$OUT"
+      - name: Keep them as a short-lived attachment of this run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proof-out-${{ github.run_id }}
+          path: ${{ runner.temp }}/proof-out
+          retention-days: 5
+          compression-level: 0
           if-no-files-found: ignore
 
   ui-proof:

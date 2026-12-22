@@ -54,6 +54,15 @@
   und keine Sehenswürdigkeit, die Reisenamen und Ortsschlüssel brauchen (Apples Dokumentation zum SDK von Xcode 27.2,
   geprüft 1.12.2026; Apple rät bis dahin zu `CLPlacemark`). Ziel: Der Wächter A81 meldet neue Felder je Xcode-Version,
   dann folgt der Umstieg.
+- Fotos auf offenem Meer (E30-106 Regel 4, Befund Z313): Mindestens 3 km vor jeder Küste der Karte gilt eine Antwort der
+  Ortssuche ohne Land und ohne Namen an Land als endgültig, das Foto hat dann kein Land. Näher an der Küste wird weiter
+  gefragt, denn die Küstenlinie der Karte ist vereinfacht (Häfen liegen bis 2,2 km davor). Rockall und Helgoland stehen
+  nicht auf der Karte: Nennt die Suche dort nur ein Meer, gilt auch das. Was Apple auf dem Meer antwortet, ist am iPhone
+  noch nicht geprüft.
+- Überseegebiete mit eigenem Ländercode (Befund Z349): Guadeloupe, Martinique, Französisch-Guayana, Réunion, Mayotte,
+  Bonaire mit Saba und Sint Eustatius, Spitzbergen mit Jan Mayen, die Kokos- und Weihnachtsinseln und Tokelau sind
+  eigene Länder wie Aruba oder Grönland, gleich ob Apple dort den eigenen Code oder den des Mutterlands nennt. Fotos, die
+  vor dem Update schon einen Ort hatten, behalten ihn.
 - Umstrittene Gebiete (Entscheidung Fuchs 18.11., `DisputedAreas`): Krim, Westsahara, Kaschmir,
   Nordzypern, Kosovo, Taiwan, Golanhöhen und Abchasien heißen mit ihrem eigenen Namen statt eines
   Landes, ihr Vorschlag ist „Unsicher“. Die Umrisse von Westsahara, Golanhöhen und Aksai Chin
@@ -186,8 +195,24 @@
   von drei zu vier Tagen entscheidet die Uhrzeit, so will es die Regel (die Regel F2 der Zufallstests hat dort eine
   Ausnahme). Sonst bleiben 72 Stunden: bei Orten unter 150 km auseinander und bei Orten näher als 300 km an zu Hause,
   wo sonst lange Wochenenden mit Tagen zu Hause ohne Foto dazwischen eine einzige Reise würden (Leseart des Bau-Strangs
-  nach der Fable-Prüfung, M5, bis Fuchs anders entscheidet). Noch offen (Befund Z294): Bis 72 Stunden trennt ein Foto zu
-  Hause nur, wenn das nächste Reisefoto mehr als 10 Stunden danach kommt. Die Reise-Werkstatt korrigiert beides.
+  nach der Fable-Prüfung, M5, bis Fuchs anders entscheidet). Zwischen zwei Orten, die mindestens 150 km auseinanderliegen,
+  trennt seit 22.12.2026 jedes Foto zu Hause, das auf dem Hin- und Rückweg möglich war, auch kurz vor der nächsten
+  Abreise (E30-91 R11, Befunde Z294, Z374). Liegen beide Orte näher beieinander oder ist das Foto am Flughafen nahe zu
+  Hause entstanden, wo man auch umsteigt, bleibt es bei den 10 Stunden. Die Reise-Werkstatt korrigiert beides.
+- Fotos am Flughafen nahe zu Hause (E30-91 R4, `Trip.homeAirport`): Im Reise-Album und in seinen Tagen sind die letzten
+  Fotos vor und die ersten nach der Reise, wenn sie im Umkreis von 4 km um einen Flughafen und näher an ihm als am
+  Zuhause entstanden, der Weg zum nächsten Reisefoto ein Flug sein kann (ab 173 km) und höchstens ein Tag und die
+  Flugzeit dazwischen liegen. Wer jemanden abholt, danach zu Hause kein Foto macht und am nächsten Tag weit wegfährt, hat
+  das Foto vom Abholen im Album; wer am Flughafen wohnt, hat dort keins. Auf Karte und Film stehen diese Fotos nicht
+  (Fotos zu Hause werden nie gezeichnet), in der Fotozahl der Reise schon.
+- Tägliches Pendeln (E30-91 R7): Keine Frage „Bist du hier öfter?“, wenn die meisten Besuche an einem Ort an einem Tag
+  beginnen und enden, in Wochen mit mindestens drei solchen Tagen. Wer nur an zwei Tagen je Woche pendelt, wird gefragt.
+- „Kein Zuhause“ (E30-106 Regel 1, Befund Z360): Das Leben im Wohnmobil ist eine Reise, die man teilen kann. Als Zuhause
+  zählt dann nur noch ein Ort, an dem man mindestens zwei Monate am Stück und die Hälfte der Zeit war; wer das nicht
+  will, teilt oder verbindet in der Reise-Werkstatt.
+- Ein paar Stunden am Flughafen und zurück (E30-106 Regel 5, Befund Z361) zählen weder als Land noch als Stadt und geben
+  kein Stadtalbum. Ab fünf Fotos schlägt Albumist den Tag weiter als eigene Reise vor. Wer auf einer längeren Reise
+  umsteigt, kann für die Stadt am Flughafen selten noch ein Stadtalbum bekommen.
 - Fotos ohne Ort einer Reise („Vielleicht passend“) in eigenen Alben (A160 F13, Befund Z297): Sie zählen in einem Album
   nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
   (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die
@@ -294,9 +319,15 @@
   Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Darum gilt auch, was
   für einen einzelnen Besuch gilt: Besuche mit weniger als 5 Aufnahmen mit Ort (E30-58), und Tagesausflüge, solange
   sie aus sind, stehen in keinem Vorschlag. Ein Besuch, der zum größten Teil (60 %) an einem benannten Ziel mit Album war, bleibt dessen
-  Routine-Besuch; seine wenigen Fotos am Ort ohne Namen (zwei Fotos von der Fähre) stehen dann wie Fotos unterwegs in
-  keinem Vorschlag (Zweitprüfung Z251, M1). Ebenso die Fotos eines Routine-Besuchs an einem zweiten regelmäßigen Ziel,
-  das für ein eigenes Album zu wenige Fotos hat (unter 10 über alle Besuche).
+  Routine-Besuch; seine wenigen Fotos am Ort ohne Namen (zwei Fotos von der Fähre) kommen mit in dessen Album, ebenso die
+  an einem zweiten regelmäßigen Ziel, das für ein eigenes Album zu wenige Fotos hat (Z330; vorher in keinem Vorschlag).
+- Ein Foto in zwei Ortsalben (Z330): Hat der Nachbarort ein eigenes Album (20 Fotos ab Werk, oder selbst öfter besucht),
+  steht ein Foto von dort, aufgenommen während eines Besuchs in der Stadt, in beiden Alben: im Album der Stadt, weil es
+  die Besuche ganz hält (E30-50), und im Album des Orts, an dem es entstand. So ist es auch bei einer Reise und dem
+  Album ihrer Stadt. Mit „Länder als eigene Alben“ (nicht ab Werk) kann das Album der Stadt nach dem Dazunehmen dieselben
+  Fotos halten wie das seines Landes; beide bleiben stehen.
+- Fotos ohne Ort während eines Routine-Besuchs: Eine Reise nennt sie („… Fotos ohne Ort passen zeitlich dazu und
+  sind nur vorgeschlagen.“), das Album eines Ortes aus mehreren Besuchen nicht (gefunden bei Z330, bisher schon so).
 - „Seit wann wohnst du dort?“ schlägt den ersten Einzug vor, auch nach einer Zeit woanders und zurück (E30-77), aber
   nur nach höchstens einem Jahr woanders, an derselben Grenze, an der die Analyse eine Zeit weg von einem Umzug
   unterscheidet. Nach mehr als einem Jahr ist die Rückkehr der Vorschlag, sonst würden die Jahre woanders nach „Stimmt“

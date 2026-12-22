@@ -21,7 +21,7 @@ struct PlanReviewView: View {
     @Environment(Purchases.self) private var purchases
     /// A plan built elsewhere (an album merge, a removal, one suggestion right away).
     var prebuilt: ChangePlan?
-    /// Otherwise the picks the preview plans ("Dein Startpaket", "N Alben anlegen", "Ergänzen …"
+    /// Otherwise the picks the preview plans ("Deine ersten Alben", "N Alben anlegen", "Ergänzen …"
     /// in a list): exactly these (`AppModel.buildPlan(for:)`); leaving gives them back.
     var selection: AppModel.PreviewSelection?
     /// The plan this preview shows: its own, so a preview opened on another tab (a removal
@@ -1285,14 +1285,16 @@ struct UnlockCard: View {
                 Text("Die übrigen Vorschläge bleiben offen und laufen dir nicht weg.")
                     .font(.footnote).foregroundStyle(.noteText)
             } else {
-                Text("Tipp: Du kannst auch weniger Vorschläge auf einmal auswählen.")
+                // Not "weniger auswählen" (A159 point 10): without the shortcut above no free album is left, or the plan is
+                // one suggestion's own, so fewer picks would not help. What stays is what the user needs to know.
+                Text("Die Vorschläge bleiben offen und laufen dir nicht weg.")
                     .font(.footnote).foregroundStyle(.noteText)
             }
         }
         .sheet(isPresented: $buying) {
             // Closes by itself once Albumist is unlocked; the preview then offers its button.
             UnlockSheet(reason: .preview(needed: albumsInPlan))
-                .sheetSize(.short)
+                .sheetSize(.fitted)
         }
         // The price comes from StoreKit: loaded before the sheet asks for it, and again with
         // growing pauses while there is none (offline when the card appeared), for the button.

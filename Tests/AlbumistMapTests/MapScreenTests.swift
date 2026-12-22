@@ -37,10 +37,15 @@ struct MapScreenTests {
     static let newYork = MapFixture.at(40.7128, -74.0060)
 
     /// A name's mark as the map draws a region's or country's pin: photo 34, gaps, the name at about 8.6 points a letter
-    /// (subheadline, semibold), 44 high; a group says "3 Weltgegenden".
-    static func mark(_ pin: MapPin, _ members: Int) -> (width: Double, height: Double) {
-        let name = members > 1 ? "\(members) Weltgegenden" : (pin.title ?? pin.id)
+    /// (subheadline, semibold), 44 high; a group of regions says how many countries all of them have, "5 Länder".
+    static func mark(_ pin: MapPin, _ members: Int, _ total: Int) -> (width: Double, height: Double) {
+        let name = members > 1 ? "\(pin.level == .worldRegion ? total : members) Länder" : (pin.title ?? pin.id)
         return (5 + 34 + 8 + Double(name.count) * 8.6 + 12, 44)
+    }
+
+    /// A group's members' counts added up, as `MapPins.onScreen` gives them to the mark.
+    static func total(of group: MapPinGroup, _ pins: [MapPin]) -> Int {
+        pins.filter { group.memberIDs.contains($0.id) }.map(\.count).reduce(0, +)
     }
 
     static func region(_ name: String, _ coordinate: GeoCoordinate, count: Int) -> MapPin {
@@ -123,7 +128,7 @@ struct MapScreenTests {
         #expect(!groups.isEmpty)
         for group in groups {
             let p = MapScreen.point(of: group.pin.coordinate, in: rect, frame: frame)
-            let height = Self.mark(group.pin, group.memberIDs.count).height
+            let height = Self.mark(group.pin, group.memberIDs.count, Self.total(of: group, pins)).height
             #expect(p.y - height / 2 >= frame.top && p.y + height / 2 <= frame.height - frame.bottom, "\(group.id) at \(Int(p.y))")
         }
     }
@@ -165,7 +170,7 @@ struct MapScreenTests {
         #expect(grouped.count == groups.flatMap(\.memberIDs).count)
         let marks = groups.map { group in
             let p = MapScreen.point(of: group.pin.coordinate, in: rect, frame: frame)
-            let size = Self.mark(group.pin, group.memberIDs.count)
+            let size = Self.mark(group.pin, group.memberIDs.count, Self.total(of: group, pins))
             return Mark(id: group.id, x: p.x, y: p.y, width: size.width, height: size.height)
         }
         for (i, a) in marks.enumerated() {
@@ -196,8 +201,8 @@ struct MapScreenTests {
         #expect(MapPins.onScreen(stacked, in: rect, frame: frame, size: Self.mark).count == 2)
     }
 
-    /// A group's mark grows with its number ("2 Weltgegenden" is wider than "Nord"): when it then touches another group,
-    /// the two become one, and the one with the most is shown.
+    /// A group's mark grows with its number ("6 Länder" is wider than "Nord"): when it then touches another group, the two
+    /// become one, and the one with the most is shown.
     @Test func aGrowingMarkTakesInTheGroupItNowTouches() {
         let frame = MapScreen.Frame(width: 600, height: 800, top: 0, bottom: 0)
         let rect = MapScreen.Rect(x: 0.4, y: 0.3, width: 0.3, height: 0.4)
@@ -205,13 +210,33 @@ struct MapScreenTests {
         func at(_ x: Double, _ y: Double) -> GeoCoordinate {
             MapFixture.at(MapScreen.latitude(worldY: rect.y + y / frame.height * rect.height), (rect.x + x / frame.width * rect.width) * 360 - 180)
         }
-        // "Nord" is 93 wide alone, 179 as "2 Weltgegenden"; "Ost" (more photos than "Mitte", so grouped before it) 120
-        // points to the right is clear of the first, not of the second, which "Mitte" just below "Nord" makes.
-        let pins = [Self.region("Nord", at(200, 400), count: 5), Self.region("Ost", at(320, 400), count: 3),
+        // "Nord" is 93 wide alone, 128 as "6 Länder"; "Ost" (85 wide, more than "Mitte", so grouped before it) 100 points
+        // to the right is clear of the first, not of the second, which "Mitte" just below "Nord" makes.
+        let pins = [Self.region("Nord", at(200, 400), count: 5), Self.region("Ost", at(300, 400), count: 3),
                     Self.region("Mitte", at(200, 430), count: 1)]
         let groups = MapPins.onScreen(pins, in: rect, frame: frame, gap: 0, size: Self.mark)
         #expect(groups.count == 1, "\(groups.map(\.memberIDs))")
         #expect(groups.first?.pin.id == "region:Nord")
+    }
+
+    /// A159 point 9: a group's mark is told its members' counts added up, so a group of world regions says how many
+    /// countries all of them have ("3 Länder" for "Westeuropa" with 2 and "Südeuropa" with 1), not "2 Weltgegenden".
+    @Test func aGroupsMarkGetsItsMembersCountsAddedUp() {
+        let frame = MapScreen.Frame(width: 400, height: 800, top: 0, bottom: 0)
+        let rect = MapScreen.Rect(x: 0.4, y: 0.3, width: 0.3, height: 0.6)
+        func at(_ x: Double, _ y: Double) -> GeoCoordinate {
+            MapFixture.at(MapScreen.latitude(worldY: rect.y + y / frame.height * rect.height), (rect.x + x / frame.width * rect.width) * 360 - 180)
+        }
+        let side = [Self.region("Westeuropa", at(170, 400), count: 2), Self.region("Südeuropa", at(230, 400), count: 1),
+                    Self.region("Nordafrika", at(200, 700), count: 4)]
+        var told: [String: Int] = [:]
+        let groups = MapPins.onScreen(side, in: rect, frame: frame) { pin, members, total in
+            if members > 1 { told[pin.id] = total }
+            return Self.mark(pin, members, total)
+        }
+        #expect(groups.map(\.memberIDs) == [["region:Nordafrika"], ["region:Westeuropa", "region:Südeuropa"]])
+        #expect(told == ["region:Westeuropa": 3], "\(told)")
+        #expect(groups.map { Self.total(of: $0, side) } == [4, 3])
     }
 
     @Test func neverMoreThanTheLimit() {

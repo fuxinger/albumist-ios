@@ -292,7 +292,7 @@ struct ThumbnailGrid: View {
                         .aspectRatio(portrait ? 0.75 : 1, contentMode: .fill)
                         .overlay {
                             if index == shown.count - 1, let more = PreviewPicker.moreCount(total: all, shown: shown.count) {
-                                Color.black.opacity(0.45)
+                                Theme.OnPhoto.more
                                 // Shown in full at every size (review P3-18: "+…" instead of
                                 // "+24" at the largest text, in a quarter of the small iPhone's
                                 // width). Like a badge on a photo it stops growing at the first

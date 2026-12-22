@@ -99,4 +99,33 @@ struct ReachPlanTests {
         #expect(ReachPlan.tapPoint(for: CGRect(x: 16, y: 300, width: 370, height: 10), top: 116, bottom: 793, left: 0, right: 402) != nil)
         #expect(ReachPlan.tapPoint(for: CGRect(x: 16, y: 111, width: 370, height: 10), top: 116, bottom: 793, left: 0, right: 402) == nil)
     }
+
+    /// UI run 50941872334 (22.12.2026): the shelf "Deine Reisen" began at y 560 under a tall hero, its lower part under the
+    /// tab bar; one swipe took it to the navigation bar. A drag goes just the way it lacks, both ways, and then rests.
+    @Test func aDragBringsAnElementBetweenTheBars() throws {
+        let top: CGFloat = 116, bottom: CGFloat = 791
+        for start in [CGFloat(560), 700, 1_100, 30, -139, -600] {
+            var frame = CGRect(x: 0, y: start, width: 402, height: 255)
+            var drags = 0
+            while let way = ReachPlan.drag(for: frame, top: top, bottom: bottom) {
+                #expect(abs(way) <= (bottom - top) * 0.7 && way != 0)
+                frame.origin.y += way
+                drags += 1
+                try #require(drags <= 3, "from \(start) it does not come to rest: \(frame)")
+            }
+            #expect(frame.minY >= top - ReachPlan.near && frame.maxY <= bottom + ReachPlan.near, "from \(start) to \(frame)")
+            #expect(ReachPlan.tapPoint(for: frame, top: top, bottom: bottom, left: 0, right: 402) != nil)
+        }
+    }
+
+    /// An element between the bars, or within a finger's slop of them, is not dragged; nor one without a size. One taller
+    /// than the band comes in until its other edge would leave, and rests there.
+    @Test func aDragStopsWhereNothingIsWon() {
+        #expect(ReachPlan.drag(for: CGRect(x: 0, y: 300, width: 402, height: 255), top: 116, bottom: 791) == nil)
+        #expect(ReachPlan.drag(for: CGRect(x: 0, y: 546, width: 402, height: 255), top: 116, bottom: 791) == nil)
+        #expect(ReachPlan.drag(for: .zero, top: 116, bottom: 791) == nil)
+        var tall = CGRect(x: 0, y: 400, width: 402, height: 900)
+        while let way = ReachPlan.drag(for: tall, top: 116, bottom: 791) { tall.origin.y += way }
+        #expect(tall.minY == 116)
+    }
 }

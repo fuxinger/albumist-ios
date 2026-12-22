@@ -58,11 +58,8 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
     private var accessibilityMenuItems: MenuItems?
     /// Ticked in a list that selects (`selected(_:)`).
     private var isSelected = false
-    /// A small button on the cover's lower corner (`coverAccessory(_:)`).
+    /// A small button on the cover's upper corner (`coverAccessory(_:)`).
     private var coverAccessory: AnyView?
-    /// Its corner: the lower one; draft A „Plakat“ (E30-84, critique 1, K6) the upper one, so the tab bar's glass never
-    /// lies over it on the iPhone SE.
-    private var coverAccessoryCorner: Alignment = .bottomTrailing
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
@@ -155,7 +152,7 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
         return VStack(alignment: .leading, spacing: 0) {
             face(cover)
                 // In front of the cover, outside `face`: a real button that takes its own touches.
-                .overlay(alignment: coverAccessoryCorner) {
+                .overlay(alignment: .topTrailing) {
                     if let coverAccessory {
                         coverAccessory.padding(Theme.Spacing.xs)
                     }
@@ -255,7 +252,7 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
                 CardBadgeLabel(badge: badge)
             }
             CardTextLayout(limitsLines: !typeSize.isAccessibilitySize,
-                           reservesLines: style == .compact && !typeSize.isAccessibilitySize, spacing: 2) {
+                           reservesLines: style != .large && !typeSize.isAccessibilitySize, spacing: 2) {
                 title
                     .font(titleFont)
                     .foregroundStyle(.primary)
@@ -352,13 +349,12 @@ extension PhotoCard {
         return card
     }
 
-    /// A small button on the cover's lower trailing corner, such as "▶" on a trip of the start page that plays its
-    /// film: a button of its own, after the card's body for assistive technologies. Cards of the `.tile` style have
-    /// none.
-    func coverAccessory(_ accessory: AnyView?, corner: Alignment = .bottomTrailing) -> Self {
+    /// A small button on the cover's upper trailing corner, such as "▶" on a trip of the start page that plays its
+    /// film: up there the tab bar's glass never lies over it on the iPhone SE (E30-84, critique 1, K6); a button of its
+    /// own, after the card's body for assistive technologies. Cards of the `.tile` style have none.
+    func coverAccessory(_ accessory: AnyView?) -> Self {
         var card = self
         card.coverAccessory = accessory
-        card.coverAccessoryCorner = corner
         return card
     }
 }

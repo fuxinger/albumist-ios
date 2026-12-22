@@ -13,9 +13,14 @@ struct StartPageSourceTests {
         try AppSource.read("App/Albumist/Views/Start/StartSections.swift")
     }
 
-    /// The file of a suggestion's card on the page (`StartProposalCard`).
+    /// The file of a trip's card on the shelf (`StartTripCard`).
     static func startCard() throws -> String {
-        try AppSource.read("App/Albumist/Views/Start/StartProposalCard.swift")
+        try AppSource.read("App/Albumist/Views/Start/StartTripCard.swift")
+    }
+
+    /// The code of the big trip's card (`TravelHeroCard`), its comments blanked.
+    static func heroCard() throws -> String {
+        AppSource.code(try AppSource.read("App/Albumist/Views/Start/TravelHeroCard.swift"), keepStrings: true)
     }
 
     /// The body of `StartSections`, its comments blanked.
@@ -33,17 +38,17 @@ struct StartPageSourceTests {
         let covers = AppSource.code(try #require(AppSource.body(of: "func proposalCoverIDs(", in: model)), keepStrings: true)
         let cached = try #require(covers.range(of: "CoverCandidatesCache.shared.candidates("),
                                   "worked out again at every call")
-        #expect(!covers[..<cached.lowerBound].contains("PreviewPicker.coverCandidates("), "worked out before the cache is asked")
+        #expect(!covers[..<cached.lowerBound].contains("SuggestionCovers("), "worked out before the cache is asked")
         #expect(covers[cached.lowerBound...].contains("MainThreadWatch.shared.section(\"cover candidates\")"))
-        #expect(covers[cached.lowerBound...].contains("PreviewPicker.coverCandidates("))
+        #expect(covers[cached.lowerBound...].contains("SuggestionCovers(dates: dates, ranks: ranks, facts: facts).candidates(of: proposal"))
         let page = AppSource.code(try #require(AppSource.body(of: ["struct StartSections", "var body: some View"],
                                                               in: try Self.startSections())), keepStrings: true)
         #expect(page.contains("MainThreadWatch.shared.count(\"start page body\")"))
     }
 
     /// Finding 4: a swipe back shows the page at its start, while the preview is still on the
-    /// path and its picks still chosen; a visit begun then had no "Dein Startpaket" and showed
-    /// "Neue Reisen" until the swipe ended. A visit begins only when the stack is back at the
+    /// path and its picks still chosen; a visit begun then had no "Deine ersten Alben" until the
+    /// swipe ended. A visit begins only when the stack is back at the
     /// page: on appearing at the top, and when the path empties.
     @Test func aVisitBeginsWhenThePageIsBackOnTop() throws {
         let body = try Self.startBody()
@@ -90,12 +95,17 @@ struct StartPageSourceTests {
     }
 
     /// Finding 7: while its album is made (or its preview prepared), a card's button said
-    /// "„Kyoto, Oktober 2024“ anlegen", dimmed, and nothing about the work. It says what the
-    /// suggestion list says then.
+    /// "„Kyoto, Oktober 2024“ anlegen", dimmed, and nothing about the work. The card says what the
+    /// suggestion list says then: a trip of the shelf has no button (Entwurf A, E30-100), its
+    /// turning ring stands where "▶" was and says it.
     @Test func aWorkingCardSaysWhatRuns() throws {
         let file = AppSource.code(try Self.startCard(), keepStrings: true)
-        let card = try #require(AppSource.body(of: "struct StartProposalCard", in: file))
-        #expect(card.contains(".accessibilityLabel(working ? workingLabel : text.spokenAction)"))
+        let card = try #require(AppSource.body(of: "struct StartTripCard", in: file))
+        #expect(card.contains(".coverAccessory(corner)"))
+        let corner = try #require(AppSource.body(of: "private var corner", in: card))
+        #expect(corner.contains("if working { return AnyView(TripWorkingRing(spoken: workingLabel)) }"), "\(corner)")
+        let ring = try #require(AppSource.body(of: "private struct TripWorkingRing", in: file))
+        #expect(ring.contains("ProgressView()") && ring.contains(".accessibilityLabel(spoken)"), "\(ring)")
         let label = try #require(AppSource.body(of: "private var workingLabel", in: card))
         #expect(label.contains("Text(\"Album wird angelegt\")"))
         #expect(label.contains("Text(\"Wird vorbereitet\")"))
@@ -104,16 +114,94 @@ struct StartPageSourceTests {
         #expect(list.contains("\"Wird vorbereitet\""), "the list's words")
     }
 
-    /// Review B of design wave 1, 5, on the start page: a card's status line is the list's
-    /// (`ProposalCardText.styledSubtitle`): "🔒 Persönlicher Inhalt" first, the count below it is
-    /// what a two-line name cuts, and VoiceOver hears the status in words (`spokenStatus`), never
-    /// the lock's symbol. The page built a line of its own, count first.
-    @Test func aCardsStatusLineIsTheLists() throws {
+    /// A trip on the page shows the trip, not an album's order (Entwurf A, E30-100; D-2 of A144): one line with its time,
+    /// days, places and photos (`TripWords`), the same words on the shelf, on the big trip, in "Schon gefunden" and on the
+    /// trip's own page, never an album's status put together here. No card of the page has a button of its own but the big
+    /// trip, "Deine ersten Alben" and "Weitere Alben" (A159, point 2).
+    @Test func aTripShowsOneLineOfFacts() throws {
         let file = AppSource.code(try Self.startCard(), keepStrings: true)
-        let card = try #require(AppSource.body(of: "struct StartProposalCard", in: file))
-        #expect(card.contains("subtitle: text.styledSubtitle"), "a status line of the page's own")
+        let card = try #require(AppSource.body(of: "struct StartTripCard", in: file))
+        #expect(card.contains("subtitle: Text(verbatim: words.line)"), "another line than the trip's")
         #expect(!card.contains("lock.fill"), "the lock drawn by the page")
-        #expect(!card.contains("subtitleParts"), "the status line's parts put together by the page")
+        #expect(!card.contains("subtitleParts") && !card.contains("styledSubtitle"), "an album's status on the trip")
+        #expect(AppSource.calls(of: "Button(", in: card).isEmpty && !card.contains("CardActionButtonStyle"), "a button on the trip's card")
+        let sections = AppSource.code(try Self.startSections(), keepStrings: true)
+        #expect(sections.components(separatedBy: "model.tripWords(for: proposal, card: text)").count - 1 == 3)
+        let page = AppSource.code(try AppSource.read("App/Albumist/Views/ProposalViews.swift"), keepStrings: true)
+        #expect(page.contains("Text(verbatim: model.tripWords(for: proposal, card: card).line)"))
+        // Its photos are the card's count, the same in every view: a photo taken out of the suggestion is not counted
+        // (`proposal.assetIDs` still holds it).
+        let words = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TripWords.swift"))
+        #expect(words.contains("let photos = card.photoCount") && !words.contains("proposal.assetIDs"), "\(words)")
+        // Its days and places are the map's and its film's, never the iPhone's clock or another count (second check
+        // 22.12.2026, M1 and M5): by the trip's geometry, before the map by its photos' own days.
+        #expect(words.contains("(geometry.firstDay, geometry.lastDay)") && words.contains("places[proposal.id]"), "\(words)")
+        #expect(!words.contains("Calendar.current") && !words.contains("dateRange") && !words.contains("FilmFacts("), "\(words)")
+        let travel = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTravel.swift"))
+        #expect(AppSource.calls(of: "FilmJourney.placeCount(", in: travel)
+                    == ["geometry: trip.geometry, ownFacts: ownFacts[trip.id] ?? [], choices: FilmPictures.choices"])
+        let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Start.swift"))
+        #expect(model.contains("travel.words(for: proposal, card: card, days: factsByID.tripDays[proposal.id])"))
+        // One place works the words out.
+        var makers: [String] = []
+        for path in AppSource.swiftFiles(under: "App/Albumist") where !AppSource.calls(of: "TripWords(", in: try AppSource.read(path)).isEmpty {
+            makers.append(path)
+        }
+        #expect(makers == ["App/Albumist/Views/Start/TripWords.swift"], "\(makers)")
+    }
+
+    /// One thing, one number (A159, point 1; Entwurf A, E30-100): the page itself writes the number of open suggestions
+    /// once, on "Weitere Alben". "Deine ersten Alben" shows its photos instead of a number (VoiceOver hears how many), and
+    /// neither the ring card nor "Analyse fertig" counts suggestions or photos again.
+    @Test func thePageWritesOneNumberOfSuggestions() throws {
+        let cards = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartPageCards.swift"), keepStrings: true)
+        let more = try #require(AppSource.body(of: "struct StartMoreAlbumsRow", in: cards))
+        #expect(more.contains("Text(more.openCount.formatted())"), "\(more)")
+        let starter = try #require(AppSource.body(of: ["struct StarterSetCard", "var body: some View"], in: cards))
+        #expect(starter.contains("StarterSetMosaic(albums: StarterCovers.make(set.map { model.proposalCoverIDs(for: $0) }))"), "\(starter)")
+        #expect(starter.components(separatedBy: "set.count").count - 1 == 2, "a number on the card: \(starter)")
+        #expect(starter.contains(#".accessibilityLabel(Text("\(set.count) \(set.count.formatted()) Alben ansehen"))"#))
+        let sections = AppSource.code(try Self.startSections(), keepStrings: true)
+        #expect(!sections.contains("openCount") && !sections.contains(".formatted()"), "a number of the page's own")
+        let overview = AppSource.code(try AppSource.read("App/Albumist/Views/OverviewView.swift"), keepStrings: true)
+        #expect(!overview.contains("Vorschläge bereit"), "the number of suggestions a second time")
+        let finished = AppSource.code(try AppSource.read("App/Albumist/Views/AnalysisProgressCard.swift"), keepStrings: true)
+        let card = try #require(AppSource.body(of: "struct AnalysisFinishedView", in: finished))
+        #expect(!card.contains(".formatted()") && !card.contains("Fotos analysiert"), "\(card)")
+    }
+
+    /// The big trip is the page's one main card and always has its one action (A159, points 2 and 18): its film, or the
+    /// trip where it has none. At the accessibility sizes the name and the button come before the photo, so the button
+    /// is on screen without scrolling, on the iPhone SE too.
+    @Test func theBigTripAlwaysHasItsOneAction() throws {
+        let hero = try Self.heroCard()
+        let button = try #require(AppSource.body(of: "private func mainButton(", in: hero))
+        #expect(button.contains("if plays {") && button.contains("} else {"), "\(button)")
+        #expect(button.contains("\"Film abspielen\"") && button.contains("action: onPlay"), "\(button)")
+        #expect(button.contains("\"Reise ansehen\"") && button.contains("action: onOpen"), "\(button)")
+        for layout in ["private func wordsOnPhoto(", "private func largestText("] {
+            let drawn = try #require(AppSource.body(of: layout, in: hero))
+            #expect(drawn.components(separatedBy: "mainButton(").count == 2, "\(layout): \(drawn)")
+        }
+        let poster = try #require(AppSource.body(of: "private func poster(", in: hero))
+        #expect(poster.components(separatedBy: "wordsOnPhoto(").count == 2, "\(poster)")
+        let large = try #require(AppSource.body(of: "private func largestText(", in: hero))
+        let action = try #require(large.range(of: "mainButton("))
+        let photo = try #require(large.range(of: "photo(aspectRatio:"))
+        #expect(action.upperBound < photo.lowerBound, "the photo pushes the button down: \(large)")
+        let body = try #require(AppSource.body(of: ["struct TravelHeroCard", "var body: some View"], in: hero))
+        #expect(body.contains("if typeSize.isAccessibilitySize {"), "\(body)")
+    }
+
+    /// "Alben in Fotos" never stands alone, and the ring card, which asks for nothing, closes the page (E30-100).
+    @Test func theRingCardClosesThePage() throws {
+        let body = AppSource.code(try #require(AppSource.body(of: ["struct StartSections", "var body: some View"],
+                                                              in: try Self.startSections())), keepStrings: true)
+        #expect(body.contains("if split != nil, showsRing || !albums.isEmpty {"))
+        let title = try #require(body.range(of: "StartSectionHeader(title: Text(\"Alben in Fotos\"))"))
+        let cards = try #require(body.range(of: "ForEach(albums)"))
+        let ring = try #require(body.range(of: "if showsRing { ring }"))
+        #expect(title.upperBound < cards.lowerBound && cards.upperBound < ring.lowerBound)
     }
 
     /// Finding 8: at the largest text sizes on a small iPhone "Was heißt sortiert?" is taller
@@ -162,10 +250,9 @@ struct StartPageSourceTests {
         #expect(header.contains(".accessibilityLabel(spokenAll)"))
         #expect(header.contains(".accessibilityInputLabels([Text(\"Alle anzeigen\"), spokenAll])"))
         #expect(header.contains("Text(\"\\(title), alle anzeigen\")"))
-        let row = AppSource.code(try #require(AppSource.body(of: ["struct StartSections", "private func row("], in: file)),
-                                 keepStrings: true)
-        #expect(row.contains("StartSectionHeader(title: Text(row.area.title), showsAll: row.showsAll,"))
-        #expect(!row.contains("openCount"), "the row's number reaches the page again")
+        let shelf = AppSource.code(try #require(AppSource.body(of: "private func shelf(", in: file)), keepStrings: true)
+        #expect(shelf.contains(#"StartSectionHeader(title: shelf.finding ? Text("Schon gefunden") : Text("Deine Reisen"), showsAll: shelf.showsAll,"#))
+        #expect(shelf.contains(#"identifier: "startPage.all.trips""#), "\(shelf)")
     }
 }
 
@@ -175,14 +262,11 @@ struct StartPageSourceTests {
     /// eigentlich deine Reisen mit den meisten Lieblingsfotos? Wer soll das wissen?“): why its trip was chosen is the
     /// app's sum. Neither the photo nor VoiceOver says it; which trip is offered is `FilmOfferTests`.
     @Test func theFilmOfferSaysNothingOfWhy() throws {
-        let card = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
-        let code = AppSource.code(card, keepStrings: true)
+        let code = try StartPageSourceTests.heroCard()
         #expect(!code.contains("meisten Lieblingsfotos") && !code.contains("meisten Fotos"))
-        let line = try #require(AppSource.body(of: "private var reasonLine: Text?", in: card))
-        #expect(AppSource.code(line, keepStrings: true).contains("hero.reason.isOffer ? nil : Text(\"Neueste Reise\")"))
-        #expect(code.contains("if let reasonLine { badgeLabel(reasonLine, onPhoto: true)"))
-        #expect(code.contains("if let reasonLine { badgeLabel(reasonLine, onPhoto: false) }"))
-        #expect(code.contains(".accessibilityValue(reasonLine ?? Text(verbatim: \"\"))"))
+        #expect(code.contains("let newestShows = !hero.reason.isOffer") && code.contains("if newestShows { newestOnPhoto }"))
+        #expect(code.components(separatedBy: "newestOnPhoto").count == 3, "the badge shown somewhere else too")
+        #expect(code.contains(".accessibilityValue(hero.reason.isOffer ? Text(verbatim: \"\") : Text(\"Neueste Reise\"))"))
     }
 
 extension StartPageSourceTests {
@@ -247,12 +331,9 @@ extension StartPageSourceTests {
         #expect(body.contains(".onChange(of: page.hero) { seen() }"), "a big trip that changes is not seen")
         #expect(body.contains(".onChange(of: onTop) { seen() }"), "the page back on top or its tab chosen again is not seen")
         #expect(body.contains(".onChange(of: model.isOnScreen) { seen() }"), "Albumist back on screen is not seen")
-        #expect(body.contains(".onChange(of: shown) { seen() }"), "a big trip that comes on screen is not seen")
         #expect(seen.contains("private var onTop: Bool { navigator.map { $0.showing && $0.path.isEmpty } ?? true }"))
         let check = try #require(AppSource.body(of: "private func seen()", in: seen))
-        // `shown`: draft B's bookmark waits beside an interrupted plan (E30-84); today's page always shows its big trip.
-        #expect(check.contains("guard model.isOnScreen, onTop, shown else { return }"), "the offer begins in the background")
-        #expect(seen.contains("var shown = true"), "today's page has to tell what it shows")
+        #expect(check.contains("guard model.isOnScreen, onTop else { return }"), "the offer begins in the background")
         #expect(AppSource.calls(of: "FilmOfferStore.shared.saw(", in: check) == ["page"])
         let store = AppSource.code(try AppSource.read("App/Albumist/Model/FilmOfferStore.swift"))
         #expect(store.contains("func saw(_ page: StartPage) { change { $0.saw(page) } }"))

@@ -75,6 +75,16 @@ struct SafetyBackupPrivacyChoiceTests {
         #expect(kept.values.contains { $0.key.hasPrefix("unreadable.user.settings.") && $0.payload == unreadable })
         #expect(kept.values.contains { $0.key == "user.titles" })
 
+        // A choice on privacy the copy still shows comes in, on top of the database's own settings (22.12.2026, M5).
+        let off = Data(#"{"titleLanguage":42,"privacy":{"allowOnlineGeocoding":false}}"#.utf8)
+        damaged.values[index].payload = off
+        let merged = try await readable.keepingStricterPrivacy(damaged)
+        #expect(merged.values.contains { $0.key.hasPrefix("unreadable.user.settings.") && $0.payload == off })
+        let row = try #require(merged.values.first { $0.key == "user.settings" })
+        var expected = OrganizationSettings()
+        expected.privacy.allowOnlineGeocoding = false
+        #expect(try JSONDecoder().decode(OrganizationSettings.self, from: row.payload) == expected)
+
         let damagedInTheDatabase = try AlbumistStore(url: nil)
         try await damagedInTheDatabase.setRawPayload(unreadable, forKey: "user.settings")
         #expect(try await damagedInTheDatabase.keepingStricterPrivacy(copy) == copy)

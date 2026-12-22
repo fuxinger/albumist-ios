@@ -109,18 +109,6 @@ struct PlanReceiptView: View {
             guard !Task.isCancelled else { return }
             covers = made
         }
-        .confirmationDialog(UndoQuestion.title(rest: partlyUndone), isPresented: $confirmUndo, titleVisibility: .visible) {
-            Button(role: .destructive) {
-                Task {
-                    await model.undo(plan)
-                    await model.refreshDerived()
-                }
-            } label: {
-                UndoQuestion.button(rest: partlyUndone)
-            }
-        } message: {
-            DeleteQuestionNote.message(UndoQuestion.note(rest: partlyUndone), deletes: undoDeletes)
-        }
         .alert("Nichts mehr zu tun", isPresented: $nothingToRetry) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -381,11 +369,11 @@ struct PlanReceiptView: View {
                             .font(.subheadline).foregroundStyle(.noteText)
                     }
                     ReceiptKeptLines(kept: keptByUndos, reasons: undos.flatMap(\.keptReasons))
-                    Button(role: .destructive) { askUndo() } label: {
+                    askingFirst(Button(role: .destructive) { askUndo() } label: {
                         Text("Rest rückgängig machen").checkingBeside(askingUndo)
                     }
                         .disabled(model.execution.isRunning || retrying || askingUndo)
-                        .accessibilityIdentifier("receipt.undoRest")
+                        .accessibilityIdentifier("receipt.undoRest"))
                 } else {
                     if !undo.isSettled {
                         Text("Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist.")
@@ -403,14 +391,30 @@ struct PlanReceiptView: View {
             }
         } else if PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) {
             Section {
-                Button(role: .destructive) { askUndo() } label: {
+                askingFirst(Button(role: .destructive) { askUndo() } label: {
                     Text("Rückgängig machen").checkingBeside(askingUndo)
                 }
                     .disabled(model.execution.isRunning || retrying || askingUndo)
-                    .accessibilityIdentifier("receipt.undo")
+                    .accessibilityIdentifier("receipt.undo"))
             } footer: {
                 Text("Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
             }
+        }
+    }
+
+    /// The question before an undo, on the button that asks it, where its tip points (Z338); the page shows one of the two.
+    private func askingFirst(_ button: some View) -> some View {
+        button.confirmationDialog(UndoQuestion.title(rest: partlyUndone), isPresented: $confirmUndo, titleVisibility: .visible) {
+            Button(role: .destructive) {
+                Task {
+                    await model.undo(plan)
+                    await model.refreshDerived()
+                }
+            } label: {
+                UndoQuestion.button(rest: partlyUndone)
+            }
+        } message: {
+            DeleteQuestionNote.message(UndoQuestion.note(rest: partlyUndone), deletes: undoDeletes)
         }
     }
 

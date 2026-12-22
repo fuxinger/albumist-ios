@@ -10,18 +10,16 @@ speaks as "I"; button names exactly as in the app.
 
 Privacy wording (same as the German page): "Albumist never uploads your photos" or "No photo is
 ever uploaded" (the app's words) and "all analysis happens on your iPhone", never "everything
-stays on your iPhone" or "no photo ever leaves your iPhone". Place-name lookups send coordinates
-and the language for place names to Apple if the user chooses it at first launch (can be changed), the map loads map
-images from Apple, and with iCloud Photos the photos are in iCloud anyway.
+stays on your iPhone" or "no photo ever leaves your iPhone". Place names and trip movies send
+coordinates and the language for place names to Apple (on from the start, can be turned off; E30-98), the map loads
+map images from Apple, and with iCloud Photos the photos are in iCloud anyway.
 
 Wording check in the code: `Tests/AlbumistCoreTests/PromiseWordingTests.swift` compares the
 place-name sentence, "No photo is ever uploaded", and the heading "A FOLDER FOR EVERY COUNTRY" word
 for word with the app, and rejects a few wrong words (listed in the test). Change these only together
 with the test: `.md`-only changes start no tests, so a mismatch would only show up in the next app
-run. With the design package the app says "a sample of photo locations, roughly one per area" (both
-reviewers: "single photo locations" reads as every photo's location). This page, the website, and
-`docs/PRIVACY.md` switch to that sentence in one step with the test, together with the website
-corrections (before submission).
+run. Since 21 Dec 2026 (E30-98) the app, this page, the website, and `docs/PRIVACY.md` say the same sentence about photo
+locations, without a number: the trip movie may ask Apple's map service about a photo's exact place.
 
 Style: US English (organize, favorite, color), serial comma, curly quotes (“ ” ’), Apple's
 spellings and capitalization (iPhone, iPad, Mac, iCloud Photos, Photos app, Lock Screen, Dark
@@ -92,7 +90,7 @@ You also get albums for:
 • Months and years, if you want them
 
 PRIVATE BY DESIGN
-All analysis happens on your iPhone. No photo is ever uploaded, and there’s no account, no tracking, and no ads. For place names, iOS sends single photo locations (only coordinates and the language for place names) to Apple’s map service; you can turn this off in Settings.
+All analysis happens on your iPhone. No photo is ever uploaded, and there’s no account, no tracking, and no ads. For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service; you can turn this off in Settings.
 Map images come from Apple, only for the areas the map and trip movies show. You can turn that off, too.
 
 KEEPS WORKING IN THE BACKGROUND
@@ -139,8 +137,7 @@ After matching the wording check in the code (26 Nov):
 - So countries and cities get their own section before "MORE THAN TRIPS", and privacy is a short
   paragraph instead of a list, because the app's sentence is a full sentence (the lists have no
   periods).
-- Until the switch described above, the place-name sentence still says "single photo locations",
-  as the app does today.
+- The sentence about photo locations is the app's own, word for word.
 
 Same checks as the German page (Voice Control test, Family Sharing is off today, search examples
 "dogs Italy 2023" and "barbecue at Grandma’s last summer" tried with the English demo library, the

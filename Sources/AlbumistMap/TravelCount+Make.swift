@@ -230,12 +230,13 @@ struct TripReading {
     }
 
     /// A pure change of planes (P4-R5 as the Test strand put it for Fuchs' word, sortly-review/a159-sollwerte/t1/
-    /// P4-R5-NEU.md; E30-90 „reines Umsteigen zählt nicht“; F-27: „nur mit Fotos an einem Ort zwischen zwei Flügen“): the
-    /// trip has photos on the ground outside the country too (U5), and every stay in it is a change of planes. A stay is
+    /// P4-R5-NEU.md; E30-90 „reines Umsteigen zählt nicht“; F-27: „nur mit Fotos an einem Ort zwischen zwei Flügen“):
+    /// every stay in the country is a change of planes. A stay is
     /// a longest run of `stops` in the country, with none elsewhere between them (out and back are two); photos taken in
-    /// flight and photos without a spot on the map belong to none and part none. How many photos does not matter.
+    /// flight and photos without a spot on the map belong to none and part none. How many photos does not matter. Nor
+    /// whether the trip went elsewhere too: „Ein paar Stunden beruflich an einem Flughafen und zurück zählen wie ein
+    /// Umstieg“ (Fuchs 22.12.2026, E30-106 rule 5, instead of U5; BEFUNDE Z361).
     func isTransfer(_ key: String, trip: AlbumistID, homes: TravelCount.Homes, rules: TravelCount.Rules) -> Bool {
-        guard stops.contains(where: { $0.key != key }) else { return false }
         var start = 0
         var stays = 0
         while start < stops.count {

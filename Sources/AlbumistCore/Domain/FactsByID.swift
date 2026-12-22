@@ -9,20 +9,38 @@ import Foundation
 public struct FactsByID: Sendable {
     public let facts: [AssetFacts]
     private let positions: [AssetID: Int]
+    /// Per trip (`AssetFacts.tripID`) the first and the last day of its dated photos, each on its own clock
+    /// (`LocalTime.day` of `AssetFacts.wallClock`): the start page and a trip's page say its months and days by them until
+    /// the map is made, and without it (second check 22.12.2026, M5: by the iPhone's clock a trip to New York that ended on
+    /// 31 August at 20:30 was one in "August – September", a day longer than in its film).
+    public let tripDays: [AlbumistID: ClosedRange<Int>]
+    /// The user's favourites, once for the whole library: every cover of a suggestion prefers them (`SuggestionCovers`).
+    public let favorites: Set<AssetID>
 
     public init() {
         facts = []
         positions = [:]
+        tripDays = [:]
+        favorites = []
     }
 
-    public init(_ facts: [AssetFacts]) {
+    /// `zone`: the clock of photos whose facts were made without one.
+    public init(_ facts: [AssetFacts], zone: TimeZone = .current) {
         var positions: [AssetID: Int] = [:]
+        var tripDays: [AlbumistID: ClosedRange<Int>] = [:]
+        var favorites = Set<AssetID>()
         positions.reserveCapacity(facts.count)
         for (index, f) in facts.enumerated() where positions[f.id] == nil {
             positions[f.id] = index
+            if f.asset.isFavorite { favorites.insert(f.id) }
+            guard let trip = f.tripID, let wall = f.wallClock(or: zone) else { continue }
+            let day = LocalTime.day(wall)
+            tripDays[trip] = tripDays[trip].map { min($0.lowerBound, day)...max($0.upperBound, day) } ?? day...day
         }
         self.facts = facts
         self.positions = positions
+        self.tripDays = tripDays
+        self.favorites = favorites
     }
 
     public subscript(id: AssetID) -> AssetFacts? {

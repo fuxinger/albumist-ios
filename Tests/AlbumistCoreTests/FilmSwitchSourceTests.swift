@@ -60,7 +60,7 @@ struct FilmSwitchSourceTests {
         let prepare = try #require(AppSource.body(of: "private func prepare()", in: view))
         #expect(prepare.contains("let resolved = request.resolvedProfile(reduceMotion: reduceMotion)"))
         #expect(prepare.contains("let journey = resolved.edition == .journey"))
-        #expect(prepare.contains("return (flight, journey ? flight.lightSupports() : [])"))
+        #expect(prepare.contains("return (flight, journey ? flight.lightSupports() : [], flight.groundShots())"))
         #expect(prepare.contains("let tonesLine = plan?.lineTones == true") && prepare.contains("readsTones: tonesLine,"))
         #expect(prepare.contains("postcardWords: journey ? request.postcardWords(flight) : []"))
         #expect(prepare.contains("asked: request.edition, mapLook: plan?.mapLook ?? .satellite)"))
@@ -157,7 +157,7 @@ struct FilmSwitchSourceTests {
     /// Each frame: today's film starts at once and shows none of the new film's parts; its report stays main's.
     @Test func todaysFramesAndReportAreMains() throws {
         let player = try Self.code(Self.film + "FilmPlayer.swift")
-        #expect(player.contains("let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart)"))
+        #expect(player.contains("let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan)"))
         let show = try #require(AppSource.body(of: "private func show(_ frame: FilmFrame, screenTime: Double?)", in: player))
         #expect(show.contains("if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }"))
         #expect(show.contains("if newFilm { measureMemory() }"))
@@ -197,7 +197,7 @@ struct FilmSwitchSourceTests {
     }
 
     /// E30-94: the switch „Reisefilm (Test)“ is gone, with its store and its words; the version row opens only the hidden
-    /// sections that remain (`HiddenSettingsHold`, test unlock E30-86 and drafts E30-84), known to this session alone.
+    /// section that remains (`HiddenSettingsHold`, test unlock E30-86), known to this session alone.
     @Test func theFilmHasNoSwitchAnyMore() throws {
         for gone in ["App/Albumist/Model/FilmSwitchStore.swift", "App/Albumist/Views/FilmSwitchSection.swift"] {
             #expect(!FileManager.default.fileExists(atPath: AppSource.root.appendingPathComponent(gone).path), "\(gone)")
@@ -206,7 +206,7 @@ struct FilmSwitchSourceTests {
         #expect(store.contains("var revealed = false") && !store.contains("forKey:") && !store.contains("UserDefaults"))
         let settings = Self.squeezed(try Self.code("App/Albumist/Views/SettingsView.swift", keepStrings: true))
         #expect(settings.contains("LabeledContent(\"Version\",value:AppInfo.version).modifier(HiddenSettingsHold())"))
-        #expect(settings.contains("TestUnlockSection()DesignDraftSection()") && !settings.contains("FilmSwitch"))
+        #expect(settings.contains("TestUnlockSection()") && !settings.contains("FilmSwitch"))
         let hold = try Self.code("App/Albumist/Views/HiddenSettingsHold.swift", keepStrings: true)
         #expect(hold.contains(".onLongPressGesture(minimumDuration: Self.holdSeconds) { HiddenSettingsStore.shared.revealed = true }"))
         // Z233: five taps in a row open it too (the hold alone did not on Fuchs' iPhone), and the iPhone taps back once.
@@ -243,6 +243,12 @@ struct FilmSwitchSourceTests {
         #expect(looked.contains("ifletmade=looked[trip.id]{returnmade}varmade=photos(trip)"))
         #expect(looked.contains("made.looks=TripPhotos.looks(of:factsByTrip[trip.id]??[])looked[trip.id]=made"))
         #expect(!looked.contains("collect("))
+        // Where they were taken comes only from the map's own work: no photo near today's home or out of a plane window
+        // (second check of the film update, 22.12.2026, S1); without it the film lands at its stops' places.
+        #expect(looked.contains("ifletdrawn{made.locations=TripPhotos.locations(of:factsByTrip[trip.id]??[],drawn:drawn)}"))
+        #expect(looked.components(separatedBy: "locations").count == 3)
+        let load = Self.squeezed(try #require(AppSource.body(of: "func load(_ model: AppModel) async", in: data)))
+        #expect(load.contains("letmade=awaitmodel.mapSummary()") && load.contains("summary=made?.work.summary.showing(covers)drawn=made?.work.drawn"))
     }
 
     /// The UI test's short pass: the new film opens on its paper, which only it has, plays a few seconds and closes; the

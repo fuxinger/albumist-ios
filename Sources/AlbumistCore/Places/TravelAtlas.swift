@@ -30,6 +30,9 @@ public struct TravelAtlas: Hashable, Sendable {
     public var countryCodes: Set<String> = []
     public var cityCount = 0
     public var tripCount = 0
+    /// Nothing travelled yet: the start page says the map fills with the first trip. Trips in the home country alone count
+    /// (P4-R4): they have towns and no country (second check 22.12.2026, M11).
+    public var isEmpty: Bool { tripCount == 0 && countryCodes.isEmpty }
     public var sinceYear: Int?
     public var longestTripDays: Int?
     /// The longest trip itself, so the atlas can say where it went (Fuchs 15.11.: "Bei der
@@ -130,9 +133,10 @@ public struct TravelAtlas: Hashable, Sendable {
                     tripSpans[trip] = (min(span.0, date), max(span.1, date))
                 }
             }
-            if f.tripID != nil, let city = place.locality { tripCities[city, default: 0] += 1 }
-            if let trip = f.tripID {
-                tripPhotos[trip, default: 0] += 1
+            if let trip = f.tripID { tripPhotos[trip, default: 0] += 1 }
+            // A photo at the airport at home belongs to the trip (`Trip.homeAirport`), not to where it went.
+            if !f.atHome, let trip = f.tripID {
+                if let city = place.locality { tripCities[city, default: 0] += 1 }
                 tripCountries[trip, default: [:]][key, default: 0] += 1
                 tripPlaces[trip, default: [:]][place.locality ?? place.country ?? key, default: 0] += 1
             }
@@ -141,9 +145,10 @@ public struct TravelAtlas: Hashable, Sendable {
         atlas.countryCodes = Set(perCountry.filter { $0.value >= minimumPhotosPerCountry }.keys)
         atlas.firstVisits = firstVisit.filter { atlas.countryCodes.contains($0.key) }
         atlas.cityCount = cities.count
-        atlas.tripCount = tripSpans.count
+        atlas.tripCount = tripPlaces.count
         atlas.sinceYear = firstDate.map { calendar.component(.year, from: $0) }
-        atlas.longestTripDays = tripSpans.values.map { LocalTime.days(from: $0.0, to: $0.1, in: calendar.timeZone) + 1 }.max()
+        atlas.longestTripDays = tripSpans.filter { tripPlaces[$0.key] != nil }.values
+            .map { LocalTime.days(from: $0.0, to: $0.1, in: calendar.timeZone) + 1 }.max()
         func top(_ counts: [String: Int]?) -> String? { counts?.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key }
         atlas.trips = tripSpans.compactMap { id, span -> TripSummary? in
             guard let place = top(tripPlaces[id]), let key = top(tripCountries[id]) else { return nil }

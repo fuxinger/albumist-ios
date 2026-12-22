@@ -108,6 +108,11 @@ extension MapSummary {
     }
 
     public static func build(_ input: MapInput, previous: MapSummary? = nil) -> MapSummary {
+        make(input, previous: previous).summary
+    }
+
+    /// `build`, and which photos it draws (`DrawnPhotos`), for the new film: judged once for both.
+    public static func make(_ input: MapInput, previous: MapSummary? = nil) -> MapWork {
         let zone = input.calendar.timeZone
         // A photo listed twice counts once, everywhere: one photo three times would make a place.
         let facts = uniqueFacts(input.facts)
@@ -116,18 +121,13 @@ extension MapSummary {
         let flights = AirborneFilter.judge(facts.map(\.asset), altitudes: input.altitudes)
         let airborne = flights.airborne, maybeInFlight = flights.maybeInFlight
 
-        // Today's home exactly, in memory only: a trip's photo nearer to it than the house's
-        // rounding is drawn as little as one taken at home (a visit to the flat before moving in
-        // would otherwise put a pin on it, as exact as the house is not).
-        let homeToday = exactHomeToday(input)
+        // Today's home exactly, in memory only: a trip's photo near it counts as taken at home (`DrawnPhotos`).
+        let drawn = DrawnPhotos(homeToday: exactHomeToday(input), flights: flights)
         var membersByTrip: [AlbumistID: [AssetFacts]] = [:]
         for fact in facts {
             guard let trip = fact.tripID else { continue }
             var member = fact
-            if !member.atHome, let homeToday, let location = member.asset.usableLocation,
-               GeoMath.distance(location, homeToday) <= MapHome.maximumRoundingMeters {
-                member.atHome = true
-            }
+            if !member.atHome, drawn.isNearTodaysHome(member) { member.atHome = true }
             membersByTrip[trip, default: []].append(member)
         }
         let homes = MapHome.homes(for: input.trips, facts: facts, settings: input.homeSettings, detected: input.detectedHome)
@@ -158,7 +158,7 @@ extension MapSummary {
                                            analysisRunning: input.analysisRunning)
         if input.analysisRunning { numbers = numbers.holdingHighs(over: previous?.numbers, trips: trips, countries: countries) }
 
-        return MapSummary(
+        let summary = MapSummary(
             computedAt: input.now,
             home: MapHome.current(facts: facts, settings: input.homeSettings, detected: input.detectedHome, now: input.now),
             trips: trips,
@@ -170,6 +170,7 @@ extension MapSummary {
             focus: MapPins.focus(on: trips.map(\.geometry.destination)),
             transferCountries: count.transferCountries
         )
+        return MapWork(summary: summary, drawn: drawn)
     }
 
     /// A photo the map draws (as `TripGeometry.build` takes them): a usable location and a date,

@@ -172,7 +172,7 @@ struct SkySearchTests {
         #expect(callers.isSuperset(of: ["Sources/AlbumistCore/Planning/PlanCovers.swift", "Sources/AlbumistCore/Planning/ResultCoverStack.swift",
                                         "Sources/AlbumistCore/Design/SortingShowStage.swift",
                                         "Sources/AlbumistCore/Search/SearchStartingPoints.swift",
-                                        "App/Albumist/Model/AppModel+ProposalCard.swift", "App/Albumist/Model/AppModel+History.swift",
+                                        "Sources/AlbumistCore/Proposals/SuggestionCovers.swift", "App/Albumist/Model/AppModel+History.swift",
                                         "App/Albumist/Model/AppModel+Moments.swift", "App/Albumist/Model/AppModel+SortingShow.swift",
                                         "App/Albumist/Views/Albums/AlbumTabCache.swift", "App/Albumist/Views/Albums/AlbumTiles.swift"]))
         // The receipt's albums go through `PlanCovers.cover(of:)` itself.
@@ -183,7 +183,10 @@ struct SkySearchTests {
         // longer the suggestion's own.
         let rows = try AppSource.read("App/Albumist/Views/ProposalViews.swift")
         let row = try #require(AppSource.body(of: ["struct ProposalRow", "var body"], in: rows))
-        #expect(AppSource.code(row).contains("CoverThumbnail(id: model.proposalCoverIDs(for: proposal).first ?? model.coverID(for: proposal)"))
+        #expect(AppSource.code(row).contains("CoverThumbnail(id: model.proposalRowCover(for: proposal)"))
+        let model = try AppSource.read("App/Albumist/Model/AppModel+ProposalCard.swift")
+        let cover = try #require(AppSource.body(of: ["func proposalRowCover"], in: model))
+        #expect(AppSource.code(cover).contains("proposalCoverIDs(for: proposal).first.map(CoverLoader.choices.shown(for:)) ?? coverID(for: proposal)"))
     }
 
     @Test func poorlyRatedMeansBelowTheMiddle() {

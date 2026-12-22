@@ -22,7 +22,10 @@ struct WorldMapPhotosSourceTests {
         #expect(load.contains("self.choice[stop] = index + 1") && load.contains("self.unanswered.insert(stop)"))
 
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
-        #expect(sheet.contains("data.photos(trip).preview.first"))
+        // The photo of the trip's card; for a trip without a suggestion the best of its own (`SuggestionCovers`).
+        #expect(sheet.contains("data.cover(trip)"))
+        let data = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapData.swift"))
+        #expect(data.contains("covers[trip.id] ?? photos(trip).preview.first ?? trip.geometry.places.first?.coverCandidates.first"))
         #expect(!sheet.contains(".all.first"))
         #expect(sheet.contains("grid(photos.preview, all: photos.all)"))
         #expect(sheet.contains("grid(photos.shown(ofPlaces: [index]), all: own)"))
@@ -54,7 +57,7 @@ struct WorldMapFilmSourceTests {
         // Linux; Mac run 47211920293: placed from the map's first picture, the line moved 6.7 points as the light drew it).
         // The combined film (film review 4.12.2026) also waits for its first photo, which opens it (`mayStart`). Today's
         // film starts at once, as main (E30-42).
-        let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart)"
+        let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan)"
         #expect(tick.contains(worked))
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
         let mayStart = try #require(AppSource.body(of: "var mayStart: Bool", in: frames))

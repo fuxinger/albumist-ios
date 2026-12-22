@@ -154,6 +154,15 @@ public struct RecurringPlaceCandidate: Hashable, Sendable, Codable, Identifiable
     /// The trips with a stay here, also those that were here for one of their destinations (Z266); the question is
     /// shown on them, on such a trip by the place's name (`RecurringPlaceReport.isMainPlace`).
     public var tripIDs: [AlbumistID]
+
+    public init(id: AlbumistID, center: GeoCoordinate, stayCount: Int, firstVisit: Date, lastVisit: Date, tripIDs: [AlbumistID]) {
+        self.id = id
+        self.center = center
+        self.stayCount = stayCount
+        self.firstVisit = firstVisit
+        self.lastVisit = lastVisit
+        self.tripIDs = tripIDs
+    }
 }
 
 /// A place the user said they are often at, with the photos taken there: one album
@@ -317,7 +326,8 @@ public enum RecurringPlaces {
             // A trip with a stay here, and a stay mostly here: a place that is only one destination of others, like the
             // evening at a stopover on the way to each holiday, is not asked about (Fable review of Z266, M1).
             guard group.members.contains(where: \.isMain), group.members.contains(where: { $0.trip != nil }),
-                  answers.answer(near: group.center) == nil, isRecurring(arrivals) else { return nil }
+                  answers.answer(near: group.center) == nil, isRecurring(arrivals),
+                  !isCommute(group.members.map { ($0.start, $0.end) }, at: group.center) else { return nil }
             return RecurringPlaceCandidate(
                 id: .stable("recurring-place", String(format: "%.3f,%.3f", group.center.latitude, group.center.longitude)),
                 center: group.center,

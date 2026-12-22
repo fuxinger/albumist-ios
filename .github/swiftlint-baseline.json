@@ -14,6 +14,9 @@
   "App/Albumist/Map/World/Film/FilmAtmosphereView.swift": {
    "function_body_length": 1
   },
+  "App/Albumist/Map/World/Film/FilmColdOpenLayer.swift": {
+   "function_body_length": 1
+  },
   "App/Albumist/Map/World/Film/FilmDepthExtractor.swift": {
    "function_parameter_count": 1,
    "type_body_length": 1
@@ -54,6 +57,7 @@
   },
   "App/Albumist/Map/World/Film/FilmPictures.swift": {
    "cyclomatic_complexity": 1,
+   "function_body_length": 1,
    "type_body_length": 1
   },
   "App/Albumist/Map/World/Film/FilmPlayer+Frame.swift": {
@@ -63,6 +67,9 @@
   "App/Albumist/Map/World/Film/FilmProfile.swift": {
    "function_parameter_count": 1,
    "implicit_optional_initialization": 1
+  },
+  "App/Albumist/Map/World/Film/FilmSnapshotGround.swift": {
+   "function_parameter_count": 1
   },
   "App/Albumist/Map/World/Film/TripFlightView.swift": {
    "function_body_length": 1
@@ -547,7 +554,8 @@
    "function_parameter_count": 1
   },
   "Sources/AlbumistMap/FilmJourney.swift": {
-   "cyclomatic_complexity": 1
+   "cyclomatic_complexity": 1,
+   "function_body_length": 1
   },
   "Sources/AlbumistMap/FilmPhotoFraming.swift": {
    "function_body_length": 1
@@ -555,8 +563,20 @@
   "Sources/AlbumistMap/FilmPlanner.swift": {
    "type_body_length": 1
   },
+  "Sources/AlbumistMap/FilmRoundTrip.swift": {
+   "cyclomatic_complexity": 1,
+   "function_body_length": 1,
+   "function_parameter_count": 1,
+   "large_tuple": 1,
+   "type_body_length": 1
+  },
   "Sources/AlbumistMap/FilmShot.swift": {
    "implicit_optional_initialization": 1
+  },
+  "Sources/AlbumistMap/FilmStopFan.swift": {
+   "function_body_length": 1,
+   "function_parameter_count": 1,
+   "large_tuple": 2
   },
   "Sources/AlbumistStore/AlbumistStore.swift": {
    "file_length": 1,

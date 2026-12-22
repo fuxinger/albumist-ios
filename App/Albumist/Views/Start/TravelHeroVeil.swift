@@ -8,11 +8,14 @@ import AlbumistCore
 struct TravelHeroVeil: View {
     /// The words over the photo with their padding, as measured; 0 before the first measure (then draft 1's veil).
     var wordsHeight: CGFloat
+    /// The padding round the words, a part of `wordsHeight`: the veil is at full strength from their first line on, the
+    /// small golden one.
+    var padding: CGFloat
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         GeometryReader { proxy in
-            let top = proxy.size.height > 0 && wordsHeight > 0 ? Double(1 - wordsHeight / proxy.size.height) : 0.45
+            let top = proxy.size.height > 0 && wordsHeight > 0 ? Double(1 - (wordsHeight - padding) / proxy.size.height) : 0.5
             let stops = TravelHero.veil(wordsTop: top, stronger: contrast == .increased)
             LinearGradient(stops: stops.map { Gradient.Stop(color: .black.opacity($0.opacity), location: CGFloat($0.location)) },
                            startPoint: .top, endPoint: .bottom)

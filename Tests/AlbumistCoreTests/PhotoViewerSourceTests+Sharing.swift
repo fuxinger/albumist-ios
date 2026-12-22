@@ -168,7 +168,8 @@ extension PhotoViewerSourceTests {
         let viewer = AppSource.code(try Self.viewer(), keepStrings: true)
         for kept in ["PageWindow(around:", "window.following(", "MagnifyGesture()", ".accessibilityZoomAction",
                      "\"viewer.close\"", "\"viewer.info\"", "IgnoreUndoBar()", ".accessibilityAction(.escape)",
-                     "AssetDetailView(facts:", "AddToAlbumSheet(assets:", "init(ids: [AssetID], current: AssetID, showsInfo: Bool = false)",
+                     "AssetDetailView(facts:", "AddToAlbumSheet(assets:",
+                     "init(ids: [AssetID], current: AssetID, showsInfo: Bool = false, found: [SearchToken]? = nil)",
                      "Text(\"Foto wird geladen\")", "\"viewer.unavailable\"", "ThumbnailCache.shared.largeImage(for:",
                      "PullDownToClose(isEnabled:", "onClose()", ".tabViewStyle(.page(indexDisplayMode: .never))"] {
             #expect(viewer.contains(kept), "\(kept) is gone")

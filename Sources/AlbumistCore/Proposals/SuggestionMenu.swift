@@ -138,13 +138,15 @@ public struct SuggestionMenu: Equatable, Sendable {
     /// a photo leaves out "Ansehen"); an item that waits is left out, it could not be done
     /// (review C of design wave 2, L1, L3).
     public var accessibilityItems: [Item] {
-        entries.filter { entry in
-            guard entry.isEnabled else { return false }
-            if case .action = entry.item { return false }
+        itemsWithoutButton.filter { item in
+            if case .action = item { return false }
             return true
         }
-        .map(\.item)
     }
+
+    /// The same for a card without a button of its own (a trip on the start page, E30-100): the word too, first, or
+    /// VoiceOver could not make the album from there as the long press does.
+    public var itemsWithoutButton: [Item] { entries.filter(\.isEnabled).map(\.item) }
 
     /// The menu of a card, reading the suggestion's facts only where the menu shows what they
     /// decide (review C of design wave 2, M5): nothing for a card without a menu, and whether

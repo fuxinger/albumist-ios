@@ -89,10 +89,7 @@ private struct SuggestionMenuFlows: ViewModifier {
                 Button("Keine Reise, hier bin ich öfter") { answer(proposal) }
             } message: { _ in
                 // The way back is the note with "Rückgängig" right after it (A159 point 13), and "Dein Zuhause" later.
-                Text("""
-                    Aufenthalte an diesem Ort werden keine Reisen mehr, auch bei jeder neuen Analyse. \
-                    Albumist schlägt stattdessen ein Album für den Ort vor.
-                    """)
+                Text("Für Besuche hier schlägt Albumist ab jetzt ein gemeinsames Album vor, keine Reisen mehr.")
             }
     }
 

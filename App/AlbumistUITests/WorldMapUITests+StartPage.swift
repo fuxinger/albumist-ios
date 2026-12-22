@@ -25,6 +25,8 @@ extension WorldMapUITests {
         guard UITestWait.appears(page("worldmap.film.close"), "film from the start page", timeout: 15) else { return }
         shot("s2-start-film")
         tap(page("worldmap.film.close"), "close the film from the start page")
+        // The first film ends the offer: the big trip is the newest from here on and may play none. The film from a trip's
+        // own page is `AlbumistLockedUITests.test9`'s part, on the page of the trip that plays (UI run 50941872334).
         UITestWait.appears(hero, "start page after the film", timeout: 15)
     }
 }

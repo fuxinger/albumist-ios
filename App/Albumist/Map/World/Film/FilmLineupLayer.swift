@@ -76,7 +76,10 @@ struct FilmLineupLayer: View {
             GeometryReader { _ in
                 ForEach(prints, id: \.order) { slot in
                     let alpha = player.lineup.editorialOpacities[slot.order] ?? 0
-                    if let image = player.pictures.gallery[slot.stop] ?? player.pictures.round[slot.stop] {
+                    if alpha > 0.02,
+                       let image = player.pictures.finalePrints[slot.stop]
+                        ?? player.pictures.gallery[slot.stop]
+                        ?? player.pictures.round[slot.stop] {
                         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
                         Image(uiImage: image)
                             .resizable()
@@ -85,8 +88,8 @@ struct FilmLineupLayer: View {
                             .scaledToFill()
                             .frame(width: CGFloat(slot.width), height: CGFloat(slot.height))
                             .clipShape(shape)
-                            .overlay(shape.strokeBorder(FilmStyle.paper, lineWidth: 1.75))
-                            .shadow(color: .black.opacity(0.45), radius: 8, y: 3)
+                            .overlay(shape.strokeBorder(FilmStyle.paper.opacity(alpha), lineWidth: 1.75))
+                            .shadow(color: .black.opacity(0.42 * alpha * alpha), radius: 8, y: 3)
                             .opacity(alpha)
                             .offset(y: CGFloat(6 * (1 - alpha)))
                             .position(x: slot.x, y: slot.y)

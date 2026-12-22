@@ -96,6 +96,10 @@ extension PhotoGridUITests {
         if !counted {
             let shown = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " ausgewählt")).firstMatch
             print("UI_FACT \(test): the bar says '\(shown.exists ? shown.label : "nothing")'")
+        } else {
+            // Its whole width, not "2 a…" (Z335): the label says the words either way, the frame does not.
+            let width = selectedCount(ticked).frame.width
+            XCTAssertGreaterThan(width, 80, "\(test): \"\(ticked) ausgewählt\" is cut short: \(Int(width)) pt wide")
         }
         // Ticked as the bar says: the range and nothing else on screen (the drag held still at
         // its end, away from the edges, so the page did not scroll).

@@ -134,17 +134,18 @@ struct ContrastAndAccessibilitySourceTests {
 
     /// The badge of the big trip stays inside its ground at every size: a rounded rectangle instead of a capsule,
     /// whose round ends cut the first and last letters of four lines at AX5 ("D" black on the dark card, 1.3:1),
-    /// no bigger than AX1 as the cards' badges, and under the photo (on the card) in the card's own colours.
+    /// no bigger than AX1 as the cards' badges, black on solid white. At the accessibility sizes, where the name and the
+    /// button come first (Entwurf A, E30-100), only VoiceOver hears it, as the photo's value.
     @Test func theBigTripsBadgeStaysInsideItsGround() throws {
-        let travel = try Self.code("App/Albumist/Views/Start/StartTravel.swift")
-        let badge = try Self.body(["struct TravelHeroCard", "private func badgeLabel(_ text: Text, onPhoto: Bool)"], in: travel)
+        let hero = try Self.code("App/Albumist/Views/Start/TravelHeroCard.swift")
+        let badge = try Self.body(["struct TravelHeroCard", "private var newest: some View"], in: hero)
         #expect(!badge.contains("Capsule()"), "\(badge)")
         #expect(badge.contains("in: RoundedRectangle(cornerRadius:"), "\(badge)")
         #expect(badge.contains(".dynamicTypeSize(...DynamicTypeSize.accessibility1)"), "\(badge)")
-        #expect(badge.contains(".foregroundStyle(onPhoto ? Color.black : Color.primary)"), "\(badge)")
-        #expect(badge.contains(".background(onPhoto ? Color.white : Color(uiColor: .tertiarySystemFill),"), "\(badge)")
-        let card = try Self.body(["struct TravelHeroCard", "var body: some View"], in: travel)
-        #expect(card.contains("badgeLabel(reasonLine, onPhoto: false)") && card.contains("badgeLabel(reasonLine, onPhoto: true)"), "\(card)")
+        #expect(badge.contains(".foregroundStyle(Color.black)") && badge.contains(".background(Color.white,"), "\(badge)")
+        #expect(badge.contains(".fixedSize(horizontal: false, vertical: true)"), "\(badge)")
+        let large = try Self.body(["struct TravelHeroCard", "private func largestText("], in: hero)
+        #expect(!large.contains("newest"), "\(large)")
     }
 
     // MARK: D-42 The sorting show on the small iPhone

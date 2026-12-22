@@ -28,7 +28,8 @@ extension OrganizationArea {
         switch self {
         case .places: "mappin.and.ellipse"
         case .trips: "airplane"
-        case .frequentPlaces: "house"
+        // Its own sign, not the house of "Dein Zuhause" (A159 point 9, E1-34): places one comes back to.
+        case .frequentPlaces: "repeat"
         case .peopleAndPets: "pawprint"
         case .messenger: "bubble.left.and.bubble.right"
         case .screenshots: "rectangle.dashed"

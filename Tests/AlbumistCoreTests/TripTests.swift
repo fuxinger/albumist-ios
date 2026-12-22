@@ -104,8 +104,10 @@ struct TripTests {
         #expect(found.count == 12)
         #expect(found.allSatisfy { $0.maxDistanceFromHomeMeters > 250_000 })
         let tripPhotos: Int = found.reduce(0) { $0 + $1.allAssetIDs.count }
-        let expectedPhotos: Int = trips.reduce(0) { $0 + $1.5 }
-        #expect(tripPhotos == expectedPhotos)
+        // One of the twelve photos near Munich is taken at its airport the afternoon before the first one in Geiranger: on
+        // the way there (E30-91 R4).
+        let expectedPhotos: Int = trips.reduce(1) { $0 + $1.5 }
+        #expect(tripPhotos == expectedPhotos && found.compactMap(\.homeAirport).map { $0.out.count + $0.back.count } == [1])
     }
 
     /// A brand-new library (two weeks at home, then a weekend away) keeps its home: the

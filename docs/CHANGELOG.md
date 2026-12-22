@@ -2,9 +2,54 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 22.12. Reisen, Orte und Vorschläge nach Fuchs' Regeln (E30-91, E30-106) und den Befunden des Dauertests: Fotos am
+  Flughafen nahe zu Hause gehören auf Hin- und Rückweg ins Reise-Album (R4); ein Foto zu Hause trennt zwei Reisen in weit
+  entfernte Orte auch kurz vor der nächsten Abreise (R11, Z294, Z374); keine Frage „Bist du hier öfter?“ beim täglichen
+  Pendeln (R7); das Leben im Wohnmobil ohne Zuhause ist eine Reise (Z360); ein paar Stunden am Flughafen sind kein
+  bereistes Land und geben kein Stadtalbum (Z361); kein „Häufiger Ort“ für das bestätigte Zuhause (Z362) und für zwei
+  Zuhause weit auseinander (Z373); eine Reise in eine Stadt heißt nach ihr, nicht „Roadtrip“ (Z348); ein Besuch in der
+  Zweitwohnung ist ganz oder gar nicht auf einer Reise (Z379). Fotos auf offenem Meer bleiben nicht mehr für immer offen
+  (Z313), zehn Überseegebiete sind eigene Länder (Z349), und Fotos an der Küste oder Grenze heißen nach ihrem Land
+  („Frankreich“, vorher „Clipperton-Insel“).
+- 21.12. Immer mit Städten: Der erste Start fragt nicht mehr „Mit Städten“ oder „Nur Länder und Regionen“ (E30-98, Fuchs:
+  „mach immer mit Städten“; ersetzt E30-20). Auf der Seite zum Fotozugriff steht vor der ersten Analyse ein Satz, was
+  dafür an Apple geht: „Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der
+  Ortsnamen) an Apples Kartendienst.“, derselbe in Einstellungen, Datenschutzseite, Website und Store. Ausschalten geht
+  weiter in den Einstellungen („Orte online genauer bestimmen“), dort steht jetzt, was dann fehlt; wer es ausgeschaltet
+  hatte, behält das.
+- 21.12. Öffnet man ein Foto aus der Suche, steht darunter, womit es gefunden wurde (Ort, Monat, Motiv) und in welchem
+  Album es ist (Fuchs 17.12.: „Mehr Infos wenn ich ein Foto nach einer Suche aufrufe“).
+- 21.12. A159, Punkte 8, 9, 10, 13 und 19 (E30-90): Jedes Blatt liegt auf festem Grund statt auf Glas (graue Schrift war
+  schlecht lesbar); eine Gruppe auf der Karte sagt „5 Länder“ statt „2 Weltgegenden“; ein noch nicht freier Film behält
+  sein Abspiel-Zeichen mit einem kleinen Schloss daran, das Kaufblatt sagt „deine Reisen als Film“; „Andere Orte“ zeigt
+  jeden Ort auf einer kleinen Karte aus der mitgelieferten Offline-Karte; ohne Fotozugriff ist „Einstellungen öffnen“
+  so groß wie „Weiter“, darunter ein Bild der Zeile, um die es geht. „Bist du öfter in …?“: Die beiden Antworten stehen
+  untereinander und ganz da (Fuchs 17.12.: „Beim rechten Button ist der Text abgeschnitten“).
+- 22.12. Aus der Design-Prüfung der ganzen App (A162): Eine Reise hat auf der Startseite, in den Listen, auf ihrer Seite
+  und auf der Karte dasselbe Titelbild (vorher bis zu drei verschiedene). Das Titelfoto beginnt auf jeder Seite unter der
+  Leiste, so sind Uhr und Knöpfe auch über hellen Fotos lesbar (vorher 1,3 bis 2,7 zu 1). „2 ausgewählt“ in „Unsortiert“
+  steht ganz da statt „2 a…“. Das Kaufblatt ist so hoch wie sein Text, der letzte Satz wird nicht mehr abgeschnitten.
+  Die Bilder einer Reihe im Tab „Alben“ sind gleich hoch. Die Rückfragen „Keine Reise?“ und „Diese Änderungen rückgängig
+  machen?“ zeigen auf den Knopf, der sie stellt. Dazu gleiche Abstände, eine Knopfhöhe und bei „Bewegung reduzieren“ ein
+  kurzes Überblenden statt der Bewegung.
+- 22.12. Aus der Zweitprüfung zu E30-98: Lassen sich die Einstellungen nicht lesen (nach dem Wechsel auf eine ältere
+  Fassung oder bei einem Schaden), bleibt ein ausgeschaltetes „Orte online genauer bestimmen“ aus; ist es gar nicht mehr
+  lesbar, ist es aus, und die App sagt es (vorher stand es wieder auf „an“, und der nächste Lauf fragte Apple). Unter dem
+  Schalter steht, was wirklich geschieht: Es geht kein Ort mehr an Apple, gefundene Städte bleiben.
+- 21.12. Entwurf A „Plakat“ ist das Design der Startseite „Reisen“ und der Seite einer Reise (E30-100, Fuchs: „Es wird
+  Entwurf A“); Entwurf B und der versteckte Schalter „Entwurf (Test)“ sind weg. Die Startseite ist dabei aufgeräumt
+  (A159, Punkte 1, 2 und 18): eine große Reise mit genau einem Knopf („Film abspielen“, ohne Film „Reise ansehen“), dann
+  „Deine Reisen“, „Deine Welt“ und „Alben in Fotos“ mit den Titelbildern der ersten Alben und einer Zeile „Weitere
+  Alben“, der einzigen Zahl zu Vorschlägen; „N Vorschläge bereit“ und die Reihen je Bereich sind weg. Bei größter Schrift
+  steht der Knopf der großen Reise über ihrem Foto, auch auf dem iPhone SE ohne Scrollen. Auf der Seite einer Reise
+  stehen Film und Album nebeneinander, „Nicht jetzt“ im Menü; ist das Album angelegt, öffnet der Knopf es („Album
+  ansehen“). Behoben: Die Seite einer Reise zählte herausgenommene Fotos noch mit. Startseite und Reise-Seite nennen so
+  viele Orte wie der Film (über 14 Orte stand dort eine kleinere Zahl), und Monat und Tage gehen nach der Uhr am Reiseort,
+  nicht nach der des iPhones (eine Reise nach New York bis 31. August hieß „August – September“). Eine Seite mit Reisen nur
+  im eigenen Land zeigt die Karte mit Reisen und Städten statt „Die Karte füllt sich mit deiner ersten Reise“.
 - 19.12. Der neue Reisefilm ist der Film jeder Reise, auf der Satellitenkarte (E30-94, Fuchs 18.12.: „Neuer Film wird
   Standard“; Karte: Satellit). Der versteckte Schalter „Reisefilm (Test)“ ist weg; die Zeile „Version“ (fünfmal tippen
-  oder halten) öffnet weiter „Kauf (Test)“ und „Entwurf (Test)“. Mit „Bewegung reduzieren“ läuft die ruhige Fassung des
+  oder halten) öffnet weiter „Kauf (Test)“. Mit „Bewegung reduzieren“ läuft die ruhige Fassung des
   bisherigen Films. Darin die Pakete des externen Film-Prüfers bis v6.3 (Licht in Metal, Tiefe der Fotos, Licht der
   Tageszeit, Abspann als Fotoreihe, Stadttag-Film); der Film dauert bei der Probe-Reise rund 86 s bis zu den Knöpfen.
 - 17.12. Nur für Fuchs: Hinter dem versteckten Schalter „Entwurf (Test)“ (Einstellungen, die Zeile „Version“ fünfmal
@@ -664,6 +709,23 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 22.12. Der Film einer Reise läuft ruhiger (Paket v2): Er lädt am Anfang bis zu 15 Sekunden vor, und unter jedem Flug
+  liegen fertige Bilder der Karte in voller Auflösung. Vorher blieben beim Zoomen mitten im Flug graue Felder stehen, weil
+  Apples Karte ihre Kacheln wegwirft, bevor die nächsten da sind. An den Landungen geht das Bild weich in die echte Karte
+  über. Bekannt: In einzelnen Orten ist beim Übergang rund 0,2 Sekunden ein leicht versetztes Doppelbild zu sehen (Z365).
+- 22.12. Eine Reise behält ihr Album und deine Entscheidungen auch nach Störungen (Z326, gefunden vom Dauertest): Waren
+  zwei Reisen einmal eine gemeinsame (zum Beispiel, während erst ein Teil der Fotos da war) und wieder zwei, konnten sie
+  ihre Kennung und damit ihr Album bei jeder Analyse tauschen oder verlieren. Jetzt erkennt Albumist eine Reise an der
+  früheren, der sie am ähnlichsten ist; ändert sich nichts, bleibt alles, wie es war. Fotos und Alben in der Mediathek
+  waren nie betroffen: Es ging nur darum, welcher Vorschlag zu welchem Album gehört.
+- 22.12. Das Album einer Stadt, in die man öfter kurz fährt, hält alle Fotos dieser Besuche (Z330, Regel E30-50: „ihre
+  Fotos kommen ins Ortsalbum“), auch die aus dem Nachbarort und von unterwegs. Vorher standen sie in keinem Vorschlag:
+  Bei drei Wochenenden in Mailand mit einem Abstecher nach Sesto San Giovanni fehlten 12 von 60 Fotos. Das Album der
+  Besuche nahm nur Fotos im Umkreis von 5 km, und es wich dem Album der Stadt gleichen Namens, ohne ihm seine übrigen
+  Fotos zu geben. Außerdem zählt für einen Besuch jetzt jedes Foto, das dort entstand: Ein Wochenende in Wien, dessen
+  Samstag überwiegend im Nachbarort lag, blieb eine eigene Reise neben dem Stadtalbum, obwohl 5 von 7 Fotos aus Wien
+  waren. Der Ordner bleibt der des Orts, auch wenn ein Ausflug über die Grenze ging. Ausgeschlossene und ignorierte
+  Fotos bleiben draußen. Geprüft mit 30 Sollfällen, die vor der Korrektur feststanden (E30-51).
 - 17.12. „Bist du hier öfter?“ zählt jedes Ziel einer Reise mit zwei Zielen (Z266, Fuchs 16.12., E30-73: „Jeder
   eigenständige Zielaufenthalt zählt … einmal, auch wenn er Teil einer gemeinsamen Reise ist“): Fünf Tage in Tokio und
   fünf in Barcelona ohne Foto zu Hause dazwischen sind eine Reise, und für die Frage zählte nur ihr Hauptort, der Ort mit

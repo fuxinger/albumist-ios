@@ -53,7 +53,57 @@ extension FilmPictures {
 }
 
 extension FilmPlayer {
+    func noteBecameWarm() {
+        guard flight.edition == .journey, !flight.calm else { return }
+        pictures.hasOpened = true
+        measurement.openingPhotos = max(pictures.coldTrio.count, 1)
+    }
+
+    /// In a flight the pictures of the ground lie over Apple's map (`FilmGroundCover`); at the stops the map shows itself.
+    func syncMapDrawBridge(_ frame: FilmFrame) {
+        guard !flight.calm else { return }
+        let ground = map.flightGround
+        FilmSnapshotGround.shared.follow(playback.time)
+        var covers = false
+        if isWarm, frame.mapShows, !playback.isVisiting, map.lieFlightGround() {
+            covers = ground.show(at: playback.time, camera: frame.camera, lift: playback.lift, lens: flight.lens, drawn: map.isDrawn)
+        } else {
+            ground.hide()
+        }
+        measurement.bridge(at: playback.time, shows: covers)
+        #if DEBUG
+        if let note = ground.change { log?(String(format: "FILM_BRIDGE t=%.2f shows=%@ drawn=%d", playback.time, note, map.isDrawn ? 1 : 0)) }
+        #endif
+    }
+
+    /// Whether the stop's photos show as the fan over the map: as decided when its photo began (`decideFan`).
+    func usesOrbitFan(for stop: Int) -> Bool { fanShows[stop] ?? false }
+
+    /// The stop whose fan lies over the map now: the map stays with the film behind it (`FilmPlayback.frame`).
+    var openFan: Int? { photo.flatMap { usesOrbitFan(for: $0.stop) ? $0.stop : nil } }
+
+    /// Decides once per landing, as its photo begins to show, whether the fan shows it: photos that arrive later never swap
+    /// the photo on the screen for the fan, and a fan never ends in the full-screen photo (review of update v2, 22.12.2026).
+    func decideFan(_ photo: FilmPhoto?) {
+        guard let photo, fanShows[photo.stop] == nil else { return }
+        let fans = canFan(photo.stop)
+        fanShows[photo.stop] = fans
+        if fans { measurement.fans = (measurement.fans ?? 0) + 1 }
+    }
+
+    private func canFan(_ stop: Int) -> Bool {
+        guard flight.edition == .journey,
+              flight.wholeFirst != stop,
+              flight.visits.indices.contains(stop),
+              flight.visits[stop].pass == nil
+        else { return false }
+        let count = pictures.fanPhotoCount(for: stop)
+        if count >= 2 { return true }
+        return count == 1 && flight.stops.indices.contains(stop) && flight.stops[stop].hasDetailed3D
+    }
+
     var coldPhotoAvailable: Bool {
+        if !pictures.coldTrio.isEmpty { return true }
         if pictures.coldLarge != nil { return true }
         if !pictures.hasDedicatedColdOpen || pictures.coldFailed {
             return pictures.large[0] != nil
@@ -112,8 +162,9 @@ extension FilmPlayer {
         }
         let stop = photo.stop
         if pairShows[stop] == nil, second?.stop == stop {
-            pairShows[stop] = pictures.second[stop] != nil && (pair.form == .print || pictures.whole[stop] != nil)
-                && !pictures.showsOtherThanBest(stop)
+            // The fan already holds the second photo (`FilmPictures.startFanLoadIfNeeded`): never the same photo twice.
+            pairShows[stop] = !usesOrbitFan(for: stop) && pictures.second[stop] != nil
+                && (pair.form == .print || pictures.whole[stop] != nil) && !pictures.showsOtherThanBest(stop)
         }
         guard pairShows[stop] == true else {
             photo.pair = 0
@@ -145,19 +196,14 @@ extension FilmPlayer {
         lineupPhotos: Bool,
         keepsMapInFinale: Bool = false
     ) -> [Int] {
-        let count = closedTimes.count
-        let next = closedTimes.firstIndex { time < $0 } ?? count
-        if next == count {
-            return lineupPhotos && !keepsMapInFinale && count > 0 ? [count - 1] : []
-        }
-        var kept = [next]
-        if next + 1 < count { kept.append(next + 1) }
-        if edition == .journey,
-           let nextLanding = (0..<count).dropFirst(next + 1).first(where: { !passing.contains($0) }),
-           !kept.contains(nextLanding) {
-            kept.append(nextLanding)
-        }
-        return kept
+        FilmRoundTrip.keptStops(
+            closedTimes: closedTimes,
+            passing: passing,
+            at: time,
+            edition: edition,
+            lineupPhotos: lineupPhotos,
+            keepsMapInFinale: keepsMapInFinale
+        )
     }
 
     func updateColdOpenAppear() {

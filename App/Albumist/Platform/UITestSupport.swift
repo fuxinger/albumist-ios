@@ -62,11 +62,6 @@ enum UITestSupport {
     /// `-AlbumistUITestSlowAnalysis`: every photo takes a little longer, so a UI test can leave
     /// the app and switch tabs while the analysis is still busy (first device test 15.11.).
     static let slowsAnalysis: Bool = isRunning && ProcessInfo.processInfo.arguments.contains("-AlbumistUITestSlowAnalysis")
-
-    /// Which design the start page "Reisen" and a trip's page show (Fuchs' hidden switch „Entwurf (Test)“, 17.12.2026):
-    /// `-AlbumistUITestDesignDraft a` or `b`; without it today's design. Never read from or kept in the user defaults.
-    static let designDraft: DesignDraft = isRunning
-        ? DesignDraft(arguments: ProcessInfo.processInfo.arguments, flag: "-AlbumistUITestDesignDraft") : .today
 }
 
 // MARK: Locked purchase (free-album limit and unlock card)

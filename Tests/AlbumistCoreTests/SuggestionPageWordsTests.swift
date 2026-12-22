@@ -42,7 +42,10 @@ struct SuggestionPageWordsTests {
         let spoken = try Self.body(["private func spokenMain("], in: Self.views)
         #expect(spoken.contains(#"previewFirst(card) ? Text("Vorschau für „\(card.title)“ ansehen") : card.spokenMainAction ?? Text(primaryTitle(card))"#))
         let tripBar = try Self.body(["private func tripBar("], in: Self.views)
-        #expect(tripBar.contains("spokenAlbum: creating || preparing ? albumWord(card) : spokenMain(card)"))
+        #expect(tripBar.contains("TripPageBar(album: tripAlbum(card)"))
+        let album = try Self.body(["private func tripAlbum("], in: Self.views)
+        #expect(album.contains("spoken: runs ?? spokenMain(card), named: word"), "\(album)")
+        #expect(album.contains("opensPreview: runs == nil && previewFirst(card)"), "\(album)")
         #expect(main.contains(".accessibilityLabel(spoken)"))
         #expect(main.contains(".accessibilityInputLabels([Text(word), named])"))
         let notNow = try Self.body(["private func notNowButton("], in: Self.views)
@@ -123,7 +126,13 @@ struct SuggestionPageWordsTests {
         // Not while photos are picked: the bar is gone then too.
         let inPage = try #require(page.range(of: "if typeSize.isAccessibilitySize && !needsFullAccess && !selecting {"),
                                   "\"Nicht jetzt\" is not in the page at the accessibility sizes")
-        #expect(page[inPage.upperBound...].prefix(80).contains("notNowButton(card, beside: false)"))
+        let own = page[inPage.upperBound...].prefix(400)
+        #expect(own.contains("if !isTrip {") && own.contains("notNowButton(card, beside: false)"), "\(own)")
+        // A trip that plays keeps its film in the bar (`TripPageBar`); its album is here, "Nicht jetzt" in the page's menu.
+        #expect(own.contains("} else if playsAsFilm {") && own.contains("tripAlbum(card).inPage"), "\(own)")
+        let tripBar = AppSource.code(try AppSource.read("App/Albumist/Views/TripPageBar.swift"), keepStrings: true)
+        let alone = try #require(AppSource.body(of: "if plays && typeSize.isAccessibilitySize", in: tripBar), "the film alone in the bar")
+        #expect(alone.contains("film") && !alone.contains("TripAlbumButton("), "\(alone)")
         // After what the page says about the album, before its photos.
         let album = try #require(page.range(of: "albumCard"))
         let photos = try #require(page.range(of: "ProposalPhotosView("))

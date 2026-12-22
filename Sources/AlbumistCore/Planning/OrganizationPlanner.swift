@@ -337,7 +337,7 @@ extension ProposalDecision {
         return .createNew(title: (title?.isEmpty ?? true) ? nil : title, folderPath: nil)
     }
 
-    /// Whether a suggestion may be accepted without the user looking at it ("Dein Startpaket",
+    /// Whether a suggestion may be accepted without the user looking at it ("Deine ersten Alben",
     /// "Empfohlene auswählen"): at least likely, nothing sensitive, no name needed, a clear
     /// action, and no similar album of the user that only possibly fits (review 16.11.).
     /// An album that already holds everything is no action: "15 empfohlene auswählen" turned

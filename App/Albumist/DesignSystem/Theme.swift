@@ -26,6 +26,19 @@ enum Theme {
         static let photoTile: CGFloat = 14
     }
 
+    /// The dark glass of small signs over photos, one strength each (Z342: six before, 0.25 to 0.62).
+    enum OnPhoto {
+        /// Under "▶", "X" and the ring that turns: white on it reads 4.5:1 and more on a white photo.
+        static let circle = Color.black.opacity(0.62)
+        /// In the empty ring of a photo or card to tick.
+        static let tick = Color.black.opacity(0.3)
+        /// Over the last photo of a preview, under its "+24".
+        static let more = Color.black.opacity(0.45)
+    }
+
+    /// The height of a page's or a card's big button (Z342: 46, 48 and 50 before).
+    static let buttonHeight: CGFloat = 50
+
     /// Named asset instead of `Color.accentColor`, so off-screen renders (share image) keep the teal too.
     /// The asset has Increase Contrast variants (a deeper teal in light mode, a lighter one in
     /// dark mode). WCAG 2 contrast ratios (sRGB, alpha composited):
@@ -201,6 +214,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 private struct PrimaryButtonBody: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.sideBySideButtons) private var sideBySide
 
     var body: some View {
         configuration.label
@@ -209,9 +223,11 @@ private struct PrimaryButtonBody: View {
             .fixedSize(horizontal: false, vertical: true)
             // Disabled: the system's grey fill and secondary text, like a disabled filled button.
             .foregroundStyle(isEnabled ? Theme.onAccent : Color(uiColor: .secondaryLabel))
-            .padding(.horizontal, Theme.Spacing.xl)
+            .padding(.horizontal, sideBySide ? Theme.Spacing.m : Theme.Spacing.xl)
             .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .frame(maxWidth: .infinity, minHeight: Theme.buttonHeight)
+            // Never shorter than its words, however little height is offered (`CardActionButtonStyle`).
+            .fixedSize(horizontal: false, vertical: true)
             .background(isEnabled ? Theme.accent : Color(uiColor: .tertiarySystemFill), in: Theme.buttonShape)
             .contentShape(Theme.buttonShape)
             .opacity(configuration.isPressed ? 0.78 : 1)
@@ -285,6 +301,7 @@ private struct SecondaryButtonBody: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.sideBySideButtons) private var sideBySide
 
     var body: some View {
         configuration.label
@@ -292,9 +309,11 @@ private struct SecondaryButtonBody: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
-            .padding(.horizontal, Theme.Spacing.l)
+            .padding(.horizontal, sideBySide ? Theme.Spacing.m : Theme.Spacing.l)
             .padding(.vertical, 13)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: Theme.buttonHeight)
+            // Never shorter than its words, however little height is offered (`CardActionButtonStyle`).
+            .fixedSize(horizontal: false, vertical: true)
             .background(Color(uiColor: .secondarySystemFill), in: Theme.buttonShape)
             .overlay {
                 if contrast == .increased {

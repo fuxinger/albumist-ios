@@ -139,7 +139,7 @@ struct SearchTabSourceTests {
         // The page asks for the field where its own field was, between the undo bar's animation
         // and the starting points' task, inside its stack (the stack's bar draws it on iOS 27).
         let page = Self.squeezed(try Self.body(["struct SearchView", "var body: some View"], in: Self.search))
-        #expect(page.contains(".animation(.snappy,value:model.lastIgnored).searchField(input,on:.page).task(id:model.factsVersion){"), "\(page)")
+        #expect(page.contains(".animation(.calmSnappy,value:model.lastIgnored).searchField(input,on:.page).task(id:model.factsVersion){"), "\(page)")
         #expect(!page.contains(".searchable("), "a field of the page's own besides the modifier")
         #expect(!page.contains(".onAppear"), "the page focuses its field by hand besides the modifier")
     }

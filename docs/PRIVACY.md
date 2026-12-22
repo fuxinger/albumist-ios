@@ -2,9 +2,10 @@
 
 ## Datenverarbeitung
 Alle Analysen laufen auf dem Gerät. Kein Foto wird hochgeladen; Albumist hat keinen Server, kein
-Konto, keine Werbung, kein Tracking und keine Analyse-SDKs. Für Ortsnamen schickt iOS einzelne
-Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst; ob das
-geschieht, wählt der Nutzer beim ersten Start, und es ist in den Einstellungen änderbar (siehe „Externe Dienste“).
+Konto, keine Werbung, kein Tracking und keine Analyse-SDKs. Für Ortsnamen und Reise-Filme
+schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst; das
+ist von Anfang an so, die App sagt es vor der ersten Analyse, und der Nutzer kann es in den
+Einstellungen ausschalten (siehe „Externe Dienste“).
 
 Albumist liest die Mediathek, um Alben vorzuschlagen, und schreibt erst, wenn der Nutzer es antippt:
 Ein neues Album legt „Anlegen“ auf einem Vorschlag sofort an, mit „Rückgängig“ gleich danach
@@ -59,7 +60,7 @@ es). Bis alles zurück ist, wird die Kopie nicht überschrieben, und Albumist le
 übernehmen, wartet auch jede Analyse, die nächtliche eingeschlossen; jeder Start, jede Rückkehr in
 die App und „Erneut versuchen“ auf der Übersicht versuchen es wieder. Warten nur die Alben-Einträge
 und der Verlauf darauf, dass Albumist alle Fotos sehen darf, läuft die Analyse schon. Hat der Nutzer
-inzwischen eine Datenschutz-Einstellung strenger gestellt (etwa „Nur Länder und Regionen“), bleibt
+inzwischen eine Datenschutz-Einstellung strenger gestellt (etwa „Orte online genauer bestimmen“ ausgeschaltet), bleibt
 sie es, auch wenn die Kopie sie lockerer hatte. Kann Albumist die Kopie gar nicht lesen (beschädigt
 oder von einer neueren Version), legt es sie unverändert daneben ab
 (`decisions-unreadable-<Zeit>.json`, gleicher Ordner, gleicher Dateischutz, weiter Teil des
@@ -127,7 +128,7 @@ iPhone-Test Build 36: der Vorschlag „Häufiger Ort in Musterstadt“ zeigte un
 Vorschaufotos eine Bankkarte mit lesbarer Nummer). Was die Analyse nicht erkennen kann, steht in
 [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) („Vorschauen und Titelbilder“). Im Zweifel wird ein
 Bild ausgeblendet. Das gilt für die Vorschaufotos und den Farbschein eines Vorschlags, die
-Titelbilder in den Listen (Vorschläge, Startpaket, Alben, „Schon gefunden“, Tage der
+Titelbilder in den Listen (Vorschläge, „Deine ersten Alben“, Alben, „Schon gefunden“, Tage der
 Reise-Werkstatt), die Vorschau und den Beleg eines Plans, die Sortier-Show, das Mosaik der
 ersten Analyse, „Gerade angesehen“ in den Details der Analyse-Karte, den Farbschein eines
 Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
@@ -167,7 +168,7 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   antippt („Anlegen“ für ein neues Album, sonst der Knopf unter der Vorschau), und nur mit vollem
   Zugriff. Ohne Zugriff funktioniert die App nicht. Der Berechtigungstext
   (`NSPhotoLibraryUsageDescription`, Deutsch in `App/project.yml`, Englisch in
-  `App/Albumist/Resources/InfoPlist.xcstrings`) nennt beides.
+  `App/Albumist/Resources/InfoPlist.xcstrings`) nennt beides in einem Satz: aus den Fotos (Lesen) werden Alben (Schreiben).
 - Keine Standortberechtigung: Orte stammen aus den GPS-Daten der Fotos.
 - Hintergrundverarbeitung (nachts beim Laden) und Fortsetzen der Analyse im Hintergrund mit
   Fortschritt auf dem Sperrbildschirm (`BGContinuedProcessingTask`, vom Nutzer gestartet).
@@ -176,15 +177,16 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
 
 ## Externe Dienste
 - **Apple-Geocoder**: Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten
-  (eine pro Rasterzelle, keine Fotos) und die Sprache der Ortsnamen (`preferredLocale`, die Sprache
+  (genau, wie sie im Foto stehen, keine Fotos) und die Sprache der Ortsnamen (`preferredLocale`, die Sprache
   der Albumnamen) an Apples Kartendienst gesendet; wie bei jedem Internetdienst sieht Apple dabei
-  die IP-Adresse des Geräts. Keine Vorbelegung (Entscheidung Fuchs 1.12.2026, E30-20; ersetzt
-  „ab Werk an“ vom 18.11.): Die Zugriffs-Seite des Onboardings fragt „Wie genau sollen deine Orte
-  sein?“ mit „Mit Städten, Karte und Reise-Filmen“ oder „Nur Länder und Regionen“, und „Weiter“
-  wartet auf die Wahl; sie gilt schon für die erste Analyse. Danach steht der Schalter „Orte online
-  genauer bestimmen“ in den Einstellungen unter „Datenschutz“. Wer die App vor dieser Frage
-  eingerichtet hat, behält seine Einstellung. Ausgeschaltet: nur Offline-Karte (Länder und Regionen, keine
-  Städte). Albumist liest den Schalter direkt vor jeder Anfrage, auch nach jeder Wartezeit und vor jeder
+  die IP-Adresse des Geräts. Von Anfang an eingeschaltet, ohne Frage beim ersten Start (Entscheidung Fuchs
+  21.12.2026, E30-98; ersetzt die Wahl vom 1.12.2026, E30-20): Die Zugriffs-Seite des Onboardings sagt es
+  vor „Weiter“ und damit vor der ersten Analyse, und wo es sich ausschalten lässt. Der Schalter „Orte online
+  genauer bestimmen“ steht in den Einstellungen unter „Datenschutz“. Wer ihn ausgeschaltet oder früher „Nur
+  Länder und Regionen“ gewählt hat, behält das, auch nach einer Wiederherstellung;
+  lassen sich die Einstellungen oder ihre Sicherung nicht mehr lesen, zählt die Wahl, soweit sie noch lesbar ist, sonst
+  ist der Schalter aus, und die App sagt es. Ausgeschaltet: keine Anfrage mehr; neue Fotos bekommen nur Länder und Regionen
+  aus der Offline-Karte, schon gefundene Städte bleiben, bis die Analyse neu aufgebaut wird. Albumist liest den Schalter direkt vor jeder Anfrage, auch nach jeder Wartezeit und vor jeder
   Wiederholung: Ist er aus, geht keine Anfrage mehr hinaus; nur eine, die schon unterwegs war, kann
   noch eine Antwort bringen (Prüfung 9.12.2026; Grenzen in `KNOWN_LIMITATIONS.md`). Namen, die du
   Orten gibst, und Suchbegriffe gehen nie dorthin: Die Suche nach einem selbst benannten Ort liest
@@ -192,10 +194,14 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
 - **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, nur für die
   Ausschnitte, die sie zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des
   Geräts. Weil die Karte deine Reisen zeigt, liegt dieser Ausschnitt meist um deine Reiseziele:
-  Apple erfährt daraus ungefähr die Gegend, wie beim Geocoder. Der Reise-Film zeigt auf dieser Karte
+  Apple erfährt daraus ungefähr die Gegend. Der Reise-Film zeigt auf dieser Karte
   nacheinander die Orte einer Reise; die Ausschnitte des nächsten Flugs lädt er schon verdeckt, unter dem Vorspann
   und während ein Foto den Bildschirm füllt, damit er nicht auf die Karte warten muss (Karte, 2.12.2026). Es sind
-  dieselben Ausschnitte, die der Film danach zeigt, nur früher. Beginnt die Reise zu Hause,
+  dieselben Ausschnitte, die der Film danach zeigt, nur früher. Dazu lädt er ab dem Vorspann Bilder des Bodens
+  für seine Flüge, dieselben Ausschnitte mit etwas Rand (Apples Kartenschnappschüsse), und fragt vor dem Start für eine,
+  höchstens zwei Stationen, an denen er landet, Apples Dienst „Umsehen“ (Look Around), ob es dort 3D-Ansichten gibt.
+  Dafür schickt er den genauen Aufnahmeort des Fotos, das er
+  dort zeigt: nur Koordinaten, nie ein Foto oder einen Namen (Reisefilm-Update; Fuchs 21.12.2026). Beginnt die Reise zu Hause,
   zeigt er zuerst die Gegend um dein Zuhause, auf etwa 10 km gerundet (`MapHome.gridMeters`, wie das Haus
   auf der Karte). Fotos, Album- und Ortsnamen und die
   Stecknadeln gehen nicht dorthin: Die Stecknadeln, Wege und Zahlen zeichnet das iPhone selbst über

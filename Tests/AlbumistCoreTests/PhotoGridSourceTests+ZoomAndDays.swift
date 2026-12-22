@@ -290,6 +290,13 @@ extension PhotoGridSourceTests {
                               + "}action:{edgesinscroller.reported(safeArea:edges)}"), "\(host)")
         let seen = Self.squeezed(try Self.body(["final class PhotoGridScroller", "var seenArea:"], in: Self.scrolling))
         #expect(seen.contains("PhotoGridAutoScroll.seenArea(height:Double(geometry.containerSize.height),"), "\(seen)")
+        // The scroll view's own space is the part inside its insets, all of it: where a zoom step's photo is lined up, and
+        // where the content ends (Z363: the insets were taken off twice).
+        let visible = Self.squeezed(try Self.body(["final class PhotoGridScroller", "var visibleArea:"], in: Self.scrolling))
+        #expect(visible == "{guardletheight,height>0else{returnnil}return0...height}", "\(visible)")
+        let step = Self.squeezed(try Self.body(["final class PhotoGridScroller", "func scroll(by step: Double)"], in: Self.scrolling))
+        #expect(step.contains("letrange=PhotoGridAutoScroll.offsets(content:Double(geometry.contentSize.height),"
+                              + "height:Double(geometry.containerSize.height),insetTop:insetTop)"), "\(step)")
         let scroller = try Self.code(Self.scrolling)
         #expect(scroller.contains("@ObservationIgnored private var geometry: ScrollGeometry?"), "every frame of scrolling observed")
         #expect(scroller.contains("@ObservationIgnored private var safeArea = PhotoGridSafeEdges()"), "the safe area observed")

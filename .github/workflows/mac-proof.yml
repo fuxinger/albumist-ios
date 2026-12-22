@@ -55,6 +55,11 @@ on:
           modes unit, film and filmbox: the simulator, by its role in .github/toolchain.json (default = iPhone 17e, pro = iPhone 18 Pro,
           small = a new iPhone SE)
         default: 'default'
+      waits:
+        description: >-
+          mode filmbox: the Mac is taken now and boots its simulator, then waits up to 15 minutes for a commit on this branch
+          whose message has "Film bereit", and records that one
+        default: 'false'
 
 permissions:
   contents: read
@@ -369,7 +374,7 @@ jobs:
     name: Film recording (film box)
     if: ${{ inputs.mode == 'filmbox' }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: ${{ inputs.waits == 'true' && 45 || 30 }}
     env:
       # simctl hands these to the app it starts, without the prefix (FilmProofGate).
       SIMCTL_CHILD_ALBUMIST_FILM_PROOF: '1'
@@ -381,18 +386,35 @@ jobs:
           persist-credentials: false
       - name: Select pinned Xcode
         run: python3 .github/scripts/toolchain.py xcode --runtime
+      - name: Boot the simulator
+        run: |
+          # It boots beside the build, 1.6 min since it builds each module at once (run 50943558792: then 4.5 min for the
+          # simulator alone).
+          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          (xcrun simctl boot "$UDID" > /dev/null 2>&1 || true) &
+          disown
+      # Fuchs 22.12.2026: „Kann man den Mac schon vor reservieren?“ The commit before waited 17 minutes for a Mac.
+      - name: Wait for the finished commit
+        if: ${{ inputs.waits == 'true' }}
+        timeout-minutes: 16
+        run: |
+          for _ in $(seq 1 180); do
+            if git fetch --quiet --depth 1 origin "$GITHUB_REF" && git log -1 --format=%B FETCH_HEAD | grep -q "Film bereit"; then
+              git checkout --quiet FETCH_HEAD
+              echo "BOX_COMMIT $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error title=Film box::no commit with \"Film bereit\" came within 15 minutes"
+          exit 1
       - name: Make the film box
         run: |
           python3 .github/scripts/toolchain.py xcodegen
           PATH="$(tail -1 "$GITHUB_PATH"):$PATH"
           python3 .github/scripts/film_box.py "$BOX"
           cd "$BOX" && xcodegen generate --quiet
-          # The simulator boots beside the build, 1.6 min since it builds each module at once (run 50943558792: then 4.5 min
-          # for the simulator alone).
-          UDID=$(xcrun simctl list devices available -j | python3 "$GITHUB_WORKSPACE/.github/scripts/pick_simulator.py" --role "$ROLE")
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          (xcrun simctl boot "$UDID" > /dev/null 2>&1 || true) &
-          disown
       - name: Build the film box
         run: |
           # Each line with its second: where the time goes.

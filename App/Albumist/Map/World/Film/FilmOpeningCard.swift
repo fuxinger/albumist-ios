@@ -182,18 +182,10 @@ private struct FilmPaperLine: View {
                         Self.drawLight(at: tip, radius: riding ? 26 : 16, opacity: frame.light, line: line, hot: riding, in: context)
                     }
                 }
-                // The name flashing into light where it stands, its ring opening; the map's light under the paper comes
-                // through as the paper goes.
+                // The name flashing into light where it stands, without a ring: opening over the trip's name it looked like a
+                // target on it (film review 22.12.2026). The map's light under the paper comes through as the paper goes.
                 if let flash = frame.flash, let flashAt {
-                    let at = flashAt
-                    if let opened = flash.burst {
-                        var ring = context
-                        ring.opacity = 0.9 * (1 - opened)
-                        let radius = CGFloat(12 + 90 * (1 - pow(1 - opened, 3)))
-                        let circle = CGRect(x: at.x - radius, y: at.y - radius, width: radius * 2, height: radius * 2)
-                        ring.stroke(Path(ellipseIn: circle), with: .color(FilmStyle.hot), lineWidth: 3.5)
-                    }
-                    Self.drawLight(at: at, radius: CGFloat(17 * flash.size), opacity: flash.light, line: line, hot: true, in: context)
+                    Self.drawLight(at: flashAt, radius: CGFloat(17 * flash.size), opacity: flash.light, line: line, hot: true, in: context)
                 }
             }
         }

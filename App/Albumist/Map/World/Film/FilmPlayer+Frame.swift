@@ -53,6 +53,14 @@ extension FilmPictures {
 }
 
 extension FilmPlayer {
+    #if DEBUG
+    /// The Mac proof's recording waits for everything: the simulator takes the pictures of the ground several times slower
+    /// than it plays the film, and the recording leaves the waiting out.
+    static var longestLoad = FilmTimeline.longestLoad
+    #else
+    static let longestLoad = FilmTimeline.longestLoad
+    #endif
+
     func noteBecameWarm() {
         guard flight.edition == .journey, !flight.calm else { return }
         pictures.hasOpened = true

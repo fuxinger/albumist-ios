@@ -51,8 +51,10 @@ public struct FilmTimeline: Sendable {
     /// Beginning A's drawing of the route (the film's times, `TripFlight.drawingWindow`), where the film runs slower
     /// while the map loads; nil in every other film.
     public let slowWindow: ClosedRange<Double>?
-    /// The film loads its whole way at the start: at most `longestLoad` from its first frame, not `longestTitle`.
+    /// The film loads its whole way at the start: at most `loads` from its first frame, not `longestTitle`.
     public let loadsAhead: Bool
+    /// `longestLoad`; longer only where a recording shall show the film as it plays with everything loaded.
+    private let loads: Double
     /// The film's time now.
     public private(set) var time: Double
     /// How fast the film's time runs now against the screen's: 1, or slower in `slowWindow` while the map loads.
@@ -92,19 +94,20 @@ public struct FilmTimeline: Sendable {
     /// `titleSince`: the screen's time the title card appeared, before the film's first frame (the film was worked
     /// out and its map built meanwhile).
     public init(start: Double, end: Double, reveals: [Double], titleSince: Double? = nil, slowWindow: ClosedRange<Double>? = nil,
-                loadsAhead: Bool = false) {
+                loadsAhead: Bool = false, longestLoad: Double = Self.longestLoad) {
         self.start = start
         self.end = max(end, start)
         self.reveals = reveals.filter { $0 > start }.sorted()
         self.titleSince = titleSince
         self.slowWindow = slowWindow
         self.loadsAhead = loadsAhead
+        loads = longestLoad
         time = start
     }
 
-    public init(_ flight: TripFlight, titleSince: Double? = nil) {
+    public init(_ flight: TripFlight, titleSince: Double? = nil, longestLoad: Double = Self.longestLoad) {
         self.init(start: flight.start, end: flight.duration, reveals: flight.reveals, titleSince: titleSince,
-                  slowWindow: flight.drawingWindow, loadsAhead: flight.preloads.contains { $0.ahead > 0 })
+                  slowWindow: flight.drawingWindow, loadsAhead: flight.preloads.contains { $0.ahead > 0 }, longestLoad: longestLoad)
     }
 
     public var isFinished: Bool { time >= end }
@@ -118,7 +121,7 @@ public struct FilmTimeline: Sendable {
 
     /// The most the title card still stays: the rest of `longestTitle`, or of `longestLoad`.
     private var titleLeft: Double {
-        max(loadsAhead ? Self.longestLoad - (titleSeconds - titleBefore) : Self.longestTitle - titleSeconds, 0)
+        max(loadsAhead ? loads - (titleSeconds - titleBefore) : Self.longestTitle - titleSeconds, 0)
     }
 
     /// The most the film still waits for the map at `now` before it shows what is there: under the title card the

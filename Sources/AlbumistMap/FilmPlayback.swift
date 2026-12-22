@@ -39,9 +39,9 @@ public struct FilmPlayback: Sendable {
     private var openStop: Int?
 
     /// `titleSince`: the screen's time the title card appeared (`FilmTimeline`).
-    public init(_ flight: TripFlight, titleSince: Double? = nil) {
+    public init(_ flight: TripFlight, titleSince: Double? = nil, longestLoad: Double = FilmTimeline.longestLoad) {
         self.flight = flight
-        timeline = FilmTimeline(flight, titleSince: titleSince)
+        timeline = FilmTimeline(flight, titleSince: titleSince, longestLoad: longestLoad)
         preloader = FilmPreloader(flight.preloads)
         aim = FilmAim(stops: flight.stops)
         follow = FilmFollow(scalesResponse: flight.edition == .journey)
@@ -56,9 +56,12 @@ public struct FilmPlayback: Sendable {
 
     /// The frame shown at `now` (the screen's clock, seconds). `drawn`: the map has drawn everything of the camera it
     /// was given last. `ready`: the film may start (beginning A: the paper's line has its place on the map,
-    /// `FilmTimeline.longestReady`). `openAt`: the stop whose photos leave the map in sight now, if any.
-    public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true, openAt: Int? = nil) -> FilmFrame {
-        let time = timeline.advance(to: now, mapDrawn: openAt != nil || (drawn && !preloader.isBusy), ready: ready)
+    /// `FilmTimeline.longestReady`). `openAt`: the stop whose photos leave the map in sight now, if any. `grounds`: the
+    /// flights' pictures of the ground are taken; the film sets off with all of them, so none is taken while it plays (it
+    /// stuttered in its first second and a half while the last six came, recording 50961707574).
+    public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true, openAt: Int? = nil, grounds: Bool = true) -> FilmFrame {
+        let isLoaded = drawn && !preloader.isBusy && (grounds || !timeline.isUnderTitle)
+        let time = timeline.advance(to: now, mapDrawn: openAt != nil || isLoaded, ready: ready)
         var frame = flight.frame(at: time)
         if let openAt {
             openStop = openAt

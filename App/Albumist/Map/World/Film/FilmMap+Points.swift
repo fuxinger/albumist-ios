@@ -12,10 +12,8 @@ extension FilmMap {
     /// would lie in the valley under it).
     func leadPoint(ofStop index: Int) -> CGPoint? {
         guard flight.stops.indices.contains(index) else { return nil }
-        let lead = flight.stops[index].focusCoordinate
-        if GeoMath.distance(lead, flight.stops[index].coordinate) < 15, let pt = point(ofStop: index) {
-            return pt
-        }
+        let lead = flight.stops[index].landing
+        if GeoMath.distance(lead, flight.stops[index].coordinate) < 15 { return point(ofStop: index) }
         let cl = CLLocationCoordinate2D(latitude: lead.latitude, longitude: lead.longitude)
         let pt = view.convert(cl, toPointTo: view)
         return pt.x.isFinite && pt.y.isFinite ? pt : point(ofStop: index)

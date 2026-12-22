@@ -145,6 +145,9 @@ final class FilmSnapshotGround {
         MemoryPressure.shared.register("filmSnapshot", owner: self) { $0.clear() }
     }
 
+    /// Every picture is taken, or did not come twice: the film may set off (`FilmPlayback.frame`).
+    var isComplete: Bool { running.isEmpty && shots.indices.allSatisfy { pictures[$0] != nil || asked[$0, default: 0] >= 2 } }
+
     func clear() {
         round += 1
         running.values.forEach { $0.cancel() }
@@ -188,9 +191,9 @@ final class FilmSnapshotGround {
         for index in FilmGroundCover.needed(shots, at: time) {
             guard images[index] == nil, !unpacking.contains(index), let data = pictures[index]?.data else { continue }
             unpacking.insert(index)
-            let round = self.round
+            let round = self.round, foot = FilmGroundPlace.foot / shots[index].lens.height
             Task {
-                let image = await Self.unpacked(data)
+                let image = await FilmSoftPicture.unpacked(data, foot: foot)
                 guard round == self.round else { return }
                 unpacking.remove(index)
                 if let image {
@@ -199,10 +202,6 @@ final class FilmSnapshotGround {
                 }
             }
         }
-    }
-
-    @concurrent private static func unpacked(_ data: Data) async -> CGImage? {
-        UIImage(data: data)?.preparingForDisplay()?.cgImage
     }
 
     /// Takes the next pictures the film still needs, each at most twice.

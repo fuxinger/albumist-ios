@@ -3,6 +3,11 @@ import AlbumistCore
 
 /// Which pictures of the ground (`FilmGroundShot`) lie over Apple's map in each frame, and how much each shows: in a flight
 /// always, so nothing flickers between sharp, blurred and grey; after it until Apple's map has stood drawn for a moment.
+///
+/// They lie in one another: the nearer, sharper one over the middle of the coarser one, its edges soft (`FilmGroundPlace.rim`).
+/// So the middle of the picture is sharp all the way in and out, and nothing pulses between sharp and blurred (Fuchs
+/// 22.12.2026: „Das muss noch geiler werden. Besonders das raus und rein zoomen und die Übergänge“; until then the coarser one
+/// came over the sharp one, up to 5.7 times larger than taken).
 public struct FilmGroundCover: Sendable {
     public struct Layer: Hashable, Sendable {
         /// The shot's index.
@@ -11,7 +16,7 @@ public struct FilmGroundCover: Sendable {
         public var opacity: Double
     }
 
-    /// One picture fades in over the other, and the first over the map, this long; over the map again a little longer.
+    /// A picture comes and goes this long, and all of them together over the map; over the map again a little longer.
     public static let fade = 0.2
     public static let leaves = 0.35
     /// Apple's map shows again once it has stood drawn this long, ...
@@ -30,11 +35,16 @@ public struct FilmGroundCover: Sendable {
     static let lifting = 0.3
 
     public let shots: [FilmGroundShot]
+    /// How much all the pictures together show over Apple's map now, 0 ... 1.
+    public private(set) var share = 0.0
     private let lens: FilmLens
-    private var share = 0.0
     private var drawnFor = 0.0
     private var isLeaving = false
     private var last: Double?
+    /// Per shot shown, since when it shows: it comes softly also where it was taken late.
+    private var since: [Int: Double] = [:]
+    /// Whether the pictures covered the screen in the last frame, none of them half transparent.
+    private var isCovered = false
     /// Per shot shown, the metres Apple aimed above the ground it drew when it took the picture.
     private var lifts: [Int: Double] = [:]
 
@@ -43,51 +53,84 @@ public struct FilmGroundCover: Sendable {
         self.lens = lens
     }
 
-    /// The pictures over the map at the film's `time`, the lowest first; none where the map shows alone. `camera`: the film's
-    /// own; `lift`: the metres Apple aims above the ground it draws in a picture of that place (`FilmPlayback.lift`). `drawn`: Apple's map has
-    /// drawn all of its picture. `ready`: the shots that are taken.
+    /// The pictures over the map at the film's `time`, the lowest first, all of them together `share` of it; none where the map
+    /// shows alone. `camera`: the film's own; `lift`: the metres Apple aims above the ground it draws in a picture of that place
+    /// (`FilmPlayback.lift`). `drawn`: Apple's map has drawn all of its picture. `ready`: the shots that are taken.
     ///
     /// A picture always comes and goes softly (Fuchs 22.12.2026: „teilweise noch ruckeln drin. Liegt das am Übergang von
     /// echter zur geladenen Karte?“: at four landings it was cut off at once, as it no longer covered the screen).
     public mutating func layers(at time: Double, camera: FilmCamera, lift: Double = 0, drawn: Bool, ready: Set<Int>) -> [Layer] {
         let step = last.map { time - $0 } ?? 0
         last = time
-        if step < 0 || step > 1 {
-            share = 0
-            lifts = [:]
-        }
+        if step < 0 || step > 1 { _ = gone() }
         guard let now = shots.lastIndex(where: { $0.from <= time }) else { return gone() }
         let shot = shots[now], view = View(camera: camera, lift: lift, step: max(step, 0))
-        if time < shot.flies {
+        let isFlying = time < shot.flies
+        if isFlying {
             drawnFor = 0
             isLeaving = false
-            share = min(share + max(step, 0) / Self.fade, 1)
         } else {
-            drawnFor = drawn ? drawnFor + max(step, 0) : 0
+            drawnFor = drawn ? drawnFor + view.step : 0
             // Once it goes it goes: half gone, the ground would show twice.
             if drawnFor >= Self.settles || time - shot.flies > Self.longestStay || place(now, view, ready: ready) == nil { isLeaving = true }
-            if isLeaving { share -= max(step, 0) / Self.leaves }
         }
-        guard share > 0 else { return gone() }
-        // Its own picture shows even where the screen reaches beyond it: Apple's map shows there.
-        guard let ground = place(now, view, ready: ready, beyond: .infinity) else {
-            // Its picture did not come in time: the sharpest other one that covers the screen.
-            let others = ready.compactMap { index in place(index, view, ready: ready).map { Layer(index: index, place: $0, opacity: share) } }
-            guard let best = others.min(by: { $0.place.scale < $1.place.scale }), best.place.scale <= Self.largestScale else { return gone() }
-            return [best]
+        let layers = stack(at: time, view, ready: ready, isFlying: isFlying)
+        guard !layers.isEmpty else { return gone() }
+        share = isLeaving ? share - view.step / Self.leaves : min(share + (isFlying ? view.step / Self.fade : 0), 1)
+        return share > 0 ? layers : gone()
+    }
+
+    /// The pictures that show at `time`, the lowest first, as if they covered the map wholly.
+    private mutating func stack(at time: Double, _ view: View, ready: Set<Int>, isFlying: Bool) -> [Layer] {
+        // The first ones come with all of them together (`share`).
+        let isFirst = since.isEmpty, wasCovered = isCovered
+        var layers: [Layer] = [], covered = false
+        for index in shots.indices where shots[index].fadesFrom <= time && time < shots[index].until + Self.fade {
+            guard isDue(index, at: time, ready: ready, isFlying: isFlying), let place = place(index, view, ready: ready, beyond: .infinity) else { continue }
+            hold(index, view)
+            let shot = shots[index], opacity = comes(index, at: time, isFirst: isFirst, planned: shot.fadesFrom, view)
+            // One that the next lies around goes softly, small in the middle; one the next lies over is hidden by then.
+            let goes = index + 1 < shots.count && shots[index + 1].under ? min(max((shot.until - time) / Self.fade, 0), 1) : 1
+            covered = covered || (opacity >= 1 && goes >= 1 && self.place(index, view, ready: ready) != nil)
+            layers.insert(Layer(index: index, place: place, opacity: min(opacity, goes)), at: shot.under ? 0 : layers.count)
         }
-        hold(now, view)
-        var layers = [Layer(index: now, place: ground, opacity: share)]
-        if now + 1 < shots.count, time > shots[now + 1].fadesFrom, let next = place(now + 1, view, ready: ready) {
-            hold(now + 1, view)
-            let coming = shots[now + 1]
-            layers.append(Layer(index: now + 1, place: next, opacity: share * min((time - coming.fadesFrom) / (coming.from - coming.fadesFrom), 1)))
-        } else if now > 0, shot.fadesFrom == shot.from, time < shot.from + Self.fade, shot.from - shots[now - 1].until < Self.fade,
-                  let before = place(now - 1, view, ready: ready, beyond: .infinity) {
-            layers[0].opacity = share * (time - shot.from) / Self.fade
-            layers.insert(Layer(index: now - 1, place: before, opacity: share), at: 0)
+        if !covered, isFlying {
+            // Its picture did not come in time: the sharpest other one that covers the screen lies under them.
+            let others = ready.compactMap { index in
+                layers.contains { $0.index == index } ? nil : place(index, view, ready: ready).map { Layer(index: index, place: $0, opacity: 1) }
+            }
+            if var best = others.min(by: { $0.place.scale < $1.place.scale }), best.place.scale <= Self.largestScale {
+                hold(best.index, view)
+                let opacity = comes(best.index, at: time, isFirst: isFirst, planned: time, view)
+                // Under one that covered the screen until now it lies at once: else the map would show through both.
+                if wasCovered { since[best.index] = -.infinity }
+                best.opacity = wasCovered ? 1 : opacity
+                covered = best.opacity >= 1
+                layers.insert(best, at: 0)
+            }
         }
+        isCovered = covered
+        let shown = Set(layers.map(\.index))
+        since = since.filter { shown.contains($0.key) }
+        lifts = lifts.filter { shown.contains($0.key) }
         return layers
+    }
+
+    /// Whether shot `index` still shows after its time: until the one over it has come in wholly, or the flight's last one goes.
+    private func isDue(_ index: Int, at time: Double, ready: Set<Int>, isFlying: Bool) -> Bool {
+        guard time >= shots[index].until else { return true }
+        // After the flight only what showed at its end.
+        guard isFlying else { return since[index] != nil }
+        let next = index + 1
+        guard next < shots.count, shots[next].fadesFrom <= time, !shots[next].under, ready.contains(next) else { return false }
+        return since[next].map { time - $0 < Self.fade } ?? true
+    }
+
+    /// How far shot `index` has come in: from when the film wants it (`planned`), or from when it is there.
+    private mutating func comes(_ index: Int, at time: Double, isFirst: Bool, planned: Double, _ view: View) -> Double {
+        let from = since[index] ?? (isFirst ? -.infinity : time - planned <= view.step + 1e-9 ? planned : time)
+        since[index] = from
+        return min(max((time - from) / Self.fade, 0), 1)
     }
 
     /// What the film shows in a frame.
@@ -110,6 +153,8 @@ public struct FilmGroundCover: Sendable {
 
     private mutating func gone() -> [Layer] {
         share = 0
+        isCovered = false
+        since = [:]
         lifts = [:]
         return []
     }

@@ -7,8 +7,9 @@ import AlbumistMap
 /// own view, over its ground and under its photos and markers.
 @MainActor
 final class FilmFlightGroundView: UIView {
-    /// The layers from the lowest up, each with the shot it holds.
-    private var layers: [(layer: CALayer, shot: Int?)] = []
+    /// The layer of each picture that shows: it keeps it as long as it does, whatever comes over or under it.
+    private var layers: [Int: CALayer] = [:]
+    private var spare: [CALayer] = []
     private var cover: FilmGroundCover?
     private var shown: [FilmGroundCover.Layer] = []
     #if DEBUG
@@ -51,41 +52,52 @@ final class FilmFlightGroundView: UIView {
         self.cover = cover
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        while layers.count < shown.count { addLayer() }
-        for index in layers.indices {
-            let layer = layers[index].layer
-            guard index < shown.count, let image = ground.images[shown[index].index], let picture = ground.pictures[shown[index].index] else {
-                layer.isHidden = true
-                layer.contents = nil
-                layers[index].shot = nil
+        for index in layers.keys where !shown.contains(where: { $0.index == index }) { put(away: index) }
+        for (order, one) in shown.enumerated() {
+            guard let image = ground.images[one.index], let picture = ground.pictures[one.index] else {
+                put(away: one.index)
                 continue
             }
-            let one = shown[index], taken = cover.shots[one.index].lens
+            let taken = cover.shots[one.index].lens
             let place = one.place.adjusted(zoom: picture.zoom, beside: (Double(picture.beside.dx), Double(picture.beside.dy)), taken: taken)
-            if layers[index].shot != one.index {
-                layers[index].shot = one.index
-                layer.contents = image
-                // Without the strip at the foot, where the picture has Apple's logo: the map shows its own.
-                let shows = taken.height - FilmGroundPlace.foot
-                layer.contentsRect = CGRect(x: 0, y: 0, width: 1, height: shows / taken.height)
-                layer.bounds = CGRect(x: 0, y: 0, width: taken.width, height: shows)
-            }
-            layer.isHidden = false
+            let layer = layers[one.index] ?? layer(of: one.index, showing: image, taken: taken)
+            layer.zPosition = CGFloat(order)
             layer.transform = Self.transform(place)
             layer.opacity = Float(one.opacity)
         }
+        // All of them together come over the map and go: one alone half gone would show the coarser one under it.
+        alpha = CGFloat(cover.share)
         isHidden = shown.isEmpty
         CATransaction.commit()
-        return shown.first.map { $0.opacity > 0.5 } ?? false
+        return !shown.isEmpty && cover.share > 0.5
     }
 
-    private func addLayer() {
-        let layer = CALayer()
-        layer.anchorPoint = .zero
-        layer.position = .zero
-        layer.contentsGravity = .resize
-        self.layer.addSublayer(layer)
-        layers.append((layer, nil))
+    private func layer(of index: Int, showing image: CGImage, taken: FilmLens) -> CALayer {
+        let layer = spare.popLast() ?? newLayer()
+        layer.contents = image
+        // Without the strip at the foot, where the picture has Apple's logo: the map shows its own.
+        let shows = taken.height - FilmGroundPlace.foot
+        layer.contentsRect = CGRect(x: 0, y: 0, width: 1, height: shows / taken.height)
+        layer.bounds = CGRect(x: 0, y: 0, width: taken.width, height: shows)
+        layer.isHidden = false
+        layers[index] = layer
+        return layer
+    }
+
+    private func newLayer() -> CALayer {
+        let new = CALayer()
+        new.anchorPoint = .zero
+        new.position = .zero
+        new.contentsGravity = .resize
+        layer.addSublayer(new)
+        return new
+    }
+
+    private func put(away index: Int) {
+        guard let layer = layers.removeValue(forKey: index) else { return }
+        layer.isHidden = true
+        layer.contents = nil
+        spare.append(layer)
     }
 
     func hide() {
@@ -93,10 +105,7 @@ final class FilmFlightGroundView: UIView {
         isHidden = true
         cover = nil
         shown = []
-        for index in layers.indices {
-            layers[index].layer.contents = nil
-            layers[index].shot = nil
-        }
+        for index in Array(layers.keys) { put(away: index) }
     }
 
     /// `FilmGroundPlace` as Core Animation takes it: rows times columns, the depth in the fourth.
@@ -115,7 +124,7 @@ final class FilmFlightGroundView: UIView {
         guard now != noted else { return nil }
         noted = now
         let pictures = now.isEmpty ? "none" : shown.map { String(format: "%ld*%.2f@%.2f", $0.index, $0.place.scale, $0.opacity) }.joined(separator: ",")
-        return "\(pictures) mem=\(FilmMemory.megabytes() ?? 0)"
+        return String(format: "%@ share=%.2f mem=%ld", pictures, cover?.share ?? 0, FilmMemory.megabytes() ?? 0)
     }
     #endif
 }

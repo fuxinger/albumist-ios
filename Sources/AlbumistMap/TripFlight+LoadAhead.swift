@@ -12,20 +12,38 @@ extension TripFlight {
     static let aheadTurn = 40.0
     static let aheadTilt = 20.0
 
-    /// Puts the later windows' views into the first one, before its last: the rise to the whole trip first (its grey
-    /// showed longest: 1 s, Mac run 50935063795), then flight by flight. Short of time, the hidden map leaves out the
-    /// last ones (`FilmPreloader`).
+    /// Farther away than this the flights' own pictures of the ground lie over Apple's map (`groundShots`): the hidden map
+    /// needs no view there, but the whole trip's at the end, where it shows itself.
+    static let aheadFarthest = 5_200.0
+
+    /// Puts the later windows' views into the first one, before its last: every flight's landing first, as the app reads there
+    /// how high Apple aims (`FilmAim`; recording 50961707574 came to 16 of 33 views, never to Siena's, and the picture of its
+    /// ground lay 13 points beside the map's: „Doppelbild“), then the whole trip at the end, then flight by flight. Short of
+    /// time, the hidden map leaves out the last ones (`FilmPreloader`).
     static func loadAhead(_ windows: inout [FilmPreload]) {
         guard windows.count > 1, let reveal = windows[0].views.last else { return }
         var seen = windows[0].views, ahead: [FilmCamera] = []
+        func add(_ view: FilmCamera) {
+            seen.append(view)
+            ahead.append(view)
+        }
+        for window in windows.dropFirst().dropLast() {
+            // The lowest view away from where the flight begins, also behind a place it only passes over.
+            guard let begins = window.views.first,
+                  let landing = window.views.filter({ !looksAlike($0, begins) }).min(by: { $0.distance < $1.distance }) else { continue }
+            if landing.distance <= aheadFarthest, !seen.contains(where: { isNear($0, landing) && looksAlike($0, landing) }) { add(landing) }
+        }
+        if let whole = windows[windows.count - 1].views.first, !seen.contains(where: { isNear($0, whole) }) { add(whole) }
         for window in [windows[windows.count - 1]] + windows.dropFirst().dropLast() {
-            for view in window.views where !seen.contains(where: { isNear($0, view) }) {
-                seen.append(view)
-                ahead.append(view)
-            }
+            for view in window.views where view.distance <= aheadFarthest && !seen.contains(where: { isNear($0, view) }) { add(view) }
         }
         windows[0].views = windows[0].views.dropLast() + ahead + [reveal]
         windows[0].ahead = ahead.count
+    }
+
+    /// Whether both look at the same point, as near as the app needs to read a stop's height (`FilmAim.looks(at:camera:)`).
+    private static func looksAlike(_ one: FilmCamera, _ other: FilmCamera) -> Bool {
+        GeoMath.distance(one.center, other.center) <= 0.002 * min(one.distance, other.distance) * FilmLens.extentPerDistance
     }
 
     static func isNear(_ one: FilmCamera, _ other: FilmCamera) -> Bool {

@@ -23,14 +23,24 @@ public struct FilmStopFanCard: Hashable, Sendable {
     public var opacity: Double
     public var scale: Double
     public var rotationDegrees: Double
+    /// How far the print has become the place's round photo on the map: 0 the print, 1 the marker (`roundSide`).
+    public var round: Double
 
-    public init(index: Int, rect: PhotoPair.Rect, opacity: Double, scale: Double, rotationDegrees: Double) {
+    public init(index: Int, rect: PhotoPair.Rect, opacity: Double, scale: Double, rotationDegrees: Double, round: Double = 0) {
         self.index = index
         self.rect = rect
         self.opacity = opacity
         self.scale = scale
         self.rotationDegrees = rotationDegrees
+        self.round = round
     }
+
+    /// The side of a place's round photo on the map, in points.
+    public static let roundSide = 34.0
+    private static let corner = 12.0
+
+    /// The print's corner: a circle at the end.
+    public var cornerRadius: Double { min(Self.corner + (Self.roundSide / 2 - Self.corner) * round, min(rect.width, rect.height) / 2) }
 }
 
 /// Two-stage spatial photo fan at a landing stop:
@@ -56,6 +66,9 @@ public enum FilmStopFanLayout {
     public static let fanSpreadSeconds = 0.48
     public static let trioStagger = 0.42
     public static let routeClearancePoints = 24.0
+    /// Leaving, the further photos set off first and the lead photo last; each flies this share of the time.
+    static let gatherShare = 0.62
+    static let gatherStagger = 0.10
 
     /// Evaluates up to 3 staggered prints during `FilmColdOpen` (`since` in `0 ... 2.3+ s` from the film's first frame).
     public static func openingTrio(
@@ -100,6 +113,11 @@ public enum FilmStopFanLayout {
 
     /// Evaluates the two-stage spatial fan at a landing stop (`availableCount >= 2`, or `availableCount == 1 && showcase3D`),
     /// guaranteeing continuous visibility across the entire `motion.photo` window (`O6`).
+    ///
+    /// The prints never stand half transparent over the map: the lead grows out of the place, and leaving they all fly into it
+    /// as they are, the lead last, where it becomes the place's round photo (`marker`: the middle of that; nil where the map
+    /// shows none, then into `anchor`, going softly at the very end). Until 22.12.2026 they faded where they stood (Fuchs: „Das
+    /// muss noch geiler werden. Besonders das raus und rein zoomen und die Übergänge“).
     public static func evaluateStop(
         stop: Int,
         time: Double,
@@ -109,6 +127,7 @@ public enum FilmStopFanLayout {
         showcase3D: Bool = false,
         aspects: [Double],
         anchor: (x: Double, y: Double),
+        marker: (x: Double, y: Double)? = nil,
         screen: (width: Double, height: Double)
     ) -> FilmStopFanState? {
         let qualifies = availableCount >= 2 || (availableCount == 1 && showcase3D)
@@ -132,48 +151,69 @@ public enum FilmStopFanLayout {
         let stage1MidY = min(max(anchor.y - 34 - stage1Size.h / 2, 92 + stage1Size.h / 2), h * 0.48)
 
         let slots = ensembleSlots(count: count, screen: (w, h), aspects: aspects)
+        let leaving = (time - visit.shrink) / max(visit.closed - visit.shrink, 0.25)
+        func gathered(_ index: Int) -> Double {
+            let from = index == 0 ? 1 - gatherShare : Double(index - 1) * gatherStagger
+            return FlightPace.smootherstep((leaving - from) / gatherShare)
+        }
         var cards: [FilmStopFanCard] = []
         for idx in 0..<count {
             let target = slots[idx]
+            let card: FilmStopFanCard
             if idx == 0 {
+                // Out of the place, opaque as soon as it is more than a point of it.
+                let grown = min(max(max(timeAppear, min(max(photoGrowth, 0), 1) * 0.15), 0), 1), side = FilmStopFanCard.roundSide
                 let mx = stage1MidX + (target.midX - stage1MidX) * fanShare
                 let my = stage1MidY + (target.midY - stage1MidY) * fanShare
-                let cw = stage1Size.w + (target.width - stage1Size.w) * fanShare
-                let ch = stage1Size.h + (target.height - stage1Size.h) * fanShare
-                let growW = 34.0 + (cw - 34.0) * alive
-                let growH = 34.0 + (ch - 34.0) * alive
-                let gx = anchor.x * (1 - alive) + mx * alive
-                let gy = anchor.y * (1 - alive) + my * alive
+                let growW = side + (stage1Size.w + (target.width - stage1Size.w) * fanShare - side) * grown
+                let growH = side + (stage1Size.h + (target.height - stage1Size.h) * fanShare - side) * grown
+                let gx = anchor.x * (1 - grown) + mx * grown
+                let gy = anchor.y * (1 - grown) + my * grown
                 let breath = 1.0 + 0.032 * FlightPace.smoothstep((time - visit.open) / max(visit.shrink - visit.open, 1))
-                let tilt = count == 1 ? 0.0 : -1.6 * fanShare
-                cards.append(FilmStopFanCard(
+                card = FilmStopFanCard(
                     index: 0,
                     rect: PhotoPair.Rect(x: gx - growW / 2, y: gy - growH / 2, width: growW, height: growH),
-                    opacity: alive,
+                    opacity: FlightPace.smoothstep(grown / 0.08),
                     scale: breath,
-                    rotationDegrees: tilt
-                ))
+                    rotationDegrees: count == 1 ? 0.0 : -1.6 * fanShare,
+                    round: 1 - min(grown / 0.25, 1)
+                )
             } else {
                 let stagger = Double(idx - 1) * 0.16
                 let localFan = FlightPace.smootherstep((time - (fanStart + stagger)) / fanSpreadSeconds)
-                let cardAlpha = localFan * timeShrink
-                guard cardAlpha > 0.005 else { continue }
+                guard localFan > 0.005 else { continue }
                 let startX = stage1MidX + (idx.isMultiple(of: 2) ? -18.0 : 18.0)
                 let mx = startX + (target.midX - startX) * localFan
                 let my = (stage1MidY + 14.0) + (target.midY - (stage1MidY + 14.0)) * localFan
                 let cw = target.width * (0.84 + 0.16 * localFan)
                 let ch = target.height * (0.84 + 0.16 * localFan)
                 let angle = (idx.isMultiple(of: 2) ? -2.2 : 2.4) * localFan
-                cards.append(FilmStopFanCard(
+                card = FilmStopFanCard(
                     index: idx,
                     rect: PhotoPair.Rect(x: mx - cw / 2, y: my - ch / 2, width: cw, height: ch),
-                    opacity: cardAlpha,
+                    opacity: FlightPace.smoothstep(localFan / 0.3),
                     scale: 1.0 + 0.025 * localFan,
                     rotationDegrees: angle
-                ))
+                )
             }
+            let share = gathered(idx)
+            // The further ones are gone once they are in it: the lead photo is the one that stays.
+            guard idx == 0 || share < 0.999 else { continue }
+            cards.append(gather(card, into: marker ?? anchor, share: share, stays: idx == 0 && marker != nil))
         }
         return FilmStopFanState(stop: stop, anchorOpacity: anchorAlpha, mapVeilOpacity: veil, cards: cards)
+    }
+
+    /// `card` on its way into the place, `share` of it: smaller, rounder and straight, as it is there (`stays`: it becomes the
+    /// place's photo on the map; else it goes softly in the last bit, when it is hardly larger than that).
+    private static func gather(_ card: FilmStopFanCard, into place: (x: Double, y: Double), share: Double, stays: Bool) -> FilmStopFanCard {
+        guard share > 0 else { return card }
+        let side = FilmStopFanCard.roundSide, left = 1 - share
+        let w = side + (card.rect.width - side) * left, h = side + (card.rect.height - side) * left
+        let x = place.x + (card.rect.midX - place.x) * left, y = place.y + (card.rect.midY - place.y) * left
+        return FilmStopFanCard(index: card.index, rect: PhotoPair.Rect(x: x - w / 2, y: y - h / 2, width: w, height: h),
+                               opacity: card.opacity * (stays ? 1 : FlightPace.smoothstep(left / 0.12)), scale: 1 + (card.scale - 1) * left,
+                               rotationDegrees: card.rotationDegrees * left, round: max(card.round, share * share))
     }
 
     private static func fittedBox(aspect: Double, maxW: Double, maxH: Double) -> (w: Double, h: Double) {

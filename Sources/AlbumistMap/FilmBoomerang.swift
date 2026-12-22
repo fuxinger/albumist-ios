@@ -126,7 +126,8 @@ extension FilmStopFanLayout {
             return BoomerangPhase(share: 1, shrink: 1, arc: sin(held * .pi) * 5, opacity: 1, bank: 1.8 - 0.8 * held, tilt: 0, tether: 0.65)
         }
         let r = FlightPace.smootherstep((u - hoverEnd) / (1 - hoverEnd))
-        let opacity = 1 - FlightPace.smoothstep((u - 0.88) / 0.12) * 0.85
+        // Gone at its end, not a rest of it cut off at once.
+        let opacity = 1 - FlightPace.smoothstep((u - 0.88) / 0.12)
         return BoomerangPhase(share: 1 - r, shrink: 1, arc: -sin(r * .pi) * 20, opacity: opacity,
                               bank: 1 + 2.2 * r, tilt: 24 * r, tether: (0.65 + 0.25 * r) * opacity)
     }

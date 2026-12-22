@@ -99,9 +99,7 @@ struct LibraryKindTests {
             return Violation(rule: "F0", text: "the analysis did not finish")
         }
         if let found = brokenRules(first, count: try await visited(analysis), in: scene, night: false, only: rule) { return found }
-        if rule == nil || rule == "A157", let text = try await SelfCheckProbe.faults(analysis.pipeline, settings: Analysis.settings) {
-            return Violation(rule: "A157", text: text)
-        }
+        if let alarm = try await selfCheck(analysis, as: "A157", only: rule) { return alarm }
         if rule == nil || rule == "F5", let text = try await LibraryRuleTests.secondRunInFull(first) {
             return Violation(rule: "F5", text: text)
         }
@@ -111,10 +109,14 @@ struct LibraryKindTests {
               let refined = try await Result.left(by: analysis, in: library, unsettled: scene.unsettled) else {
             return Violation(rule: "F0n", text: "the night's refinement did not finish")
         }
-        if rule == nil || rule == "A157n", let text = try await SelfCheckProbe.faults(analysis.pipeline, settings: Analysis.settings) {
-            return Violation(rule: "A157n", text: text)
-        }
-        return brokenRules(refined, count: try await visited(analysis), in: scene, night: true, only: rule)
+        let count = try await visited(analysis), alarm = try await selfCheck(analysis, as: "A157n", only: rule)
+        return alarm ?? brokenRules(refined, count: count, in: scene, night: true, only: rule)
+    }
+
+    /// A false alarm of the self-check (A157) on a library that breaks no other rule.
+    static func selfCheck(_ analysis: Analysis, as name: String, only rule: String?) async throws -> Violation? {
+        guard rule == nil || rule == name else { return nil }
+        return try await SelfCheckProbe.faults(analysis.pipeline, settings: Analysis.settings).map { Violation(rule: name, text: $0) }
     }
 
     /// The trips and countries visited, as the overview, the atlas and the passport show them.

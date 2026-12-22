@@ -195,30 +195,31 @@ public struct SelfCheckDetection: Sendable {
     /// or with every photo twice in a library without a fault moved by this, always with a second home).
     public func difference(after change: Change, from baseline: Baseline, ignoring: Set<AssetID> = [], onTrips: Set<AssetID>? = nil,
                            homeMayChange: Bool = false, stoppingWhen stop: () -> Bool = { false }) throws -> Difference {
-        guard case .world(let world) = change else {
-            return try compared(after: change, from: baseline, ignoring: ignoring, onTrips: onTrips, homeMayChange: homeMayChange, stoppingWhen: stop)
+        var side = self, before = baseline
+        if case .world(let world) = change {
+            // The airports do not turn with the world, and a photo at one is judged otherwise (E30-91 R4): without those there
+            // are here and there.
+            side.assets.removeAll { asset in
+                asset.location.map { Airports.airport(at: $0) != nil || Airports.airport(at: world.moving($0)) != nil } ?? false
+            }
+            if side.assets.count != assets.count { before = try side.baseline(stoppingWhen: stop) }
         }
-        // The airports do not turn with the world, and a photo at one is judged otherwise (E30-91 R4): without those there are
-        // here and there.
-        var elsewhere = self
-        elsewhere.assets.removeAll { asset in
-            asset.location.map { Airports.airport(at: $0) != nil || Airports.airport(at: world.moving($0)) != nil } ?? false
+        let analysis = try side.changed(by: change).analysis(stoppingWhen: stop)
+        var found = side.compared(Self.trips(analysis), after: change, from: before, ignoring: ignoring, onTrips: onTrips)
+        if homeMayChange {
+            let home = change == .everyPhotoTwice ? Self.withCopies(before.atHome) : before.atHome
+            found.leaveOut(movedBy: home.symmetricDifference(analysis.atHome))
         }
-        let before = elsewhere.assets.count == assets.count ? baseline : try elsewhere.baseline(stoppingWhen: stop)
-        return try elsewhere.compared(after: change, from: before, ignoring: ignoring, onTrips: onTrips, homeMayChange: homeMayChange, stoppingWhen: stop)
+        return found
     }
 
-    private func compared(after change: Change, from baseline: Baseline, ignoring: Set<AssetID>, onTrips: Set<AssetID>?, homeMayChange: Bool,
-                          stoppingWhen stop: () -> Bool) throws -> Difference {
-        let analysis = try changed(by: change).analysis(stoppingWhen: stop)
-        let after = Self.trips(analysis)
+    private static func withCopies(_ photos: Set<AssetID>) -> Set<AssetID> { photos.union(photos.map(copy)) }
+
+    private func compared(_ after: Trips, after change: Change, from baseline: Baseline, ignoring: Set<AssetID>, onTrips: Set<AssetID>?) -> Difference {
         if case .everyPhotoTwice = change {
             // Every trip holds both copies of its photos.
-            let both = { (photos: Set<AssetID>) in photos.union(photos.map(Self.copy)) }
-            let wanted = Set(baseline.trips.filter { !$0.isSubset(of: ignoring) }.map(both))
-            var found = Difference(gone: wanted.subtracting(after), new: [], before: baseline.trips.count, after: after.count)
-            if homeMayChange { found.leaveOut(movedBy: both(baseline.atHome).symmetricDifference(analysis.atHome)) }
-            return found
+            let wanted = Set(baseline.trips.filter { !$0.isSubset(of: ignoring) }.map(Self.withCopies))
+            return Difference(gone: wanted.subtracting(after), new: [], before: baseline.trips.count, after: after.count)
         }
         let settled = { (trips: Trips) in Set(trips.map { $0.subtracting(ignoring) }.filter { !$0.isEmpty }) }
         let old = settled(baseline.trips), new = settled(after)
@@ -228,9 +229,7 @@ public struct SelfCheckDetection: Sendable {
             gone = gone.filter { $0.isDisjoint(with: limit) }
             added = added.filter { $0.isDisjoint(with: limit) }
         }
-        var found = Difference(gone: gone, new: added, before: old.count, after: new.count)
-        if homeMayChange { found.leaveOut(movedBy: baseline.atHome.symmetricDifference(analysis.atHome)) }
-        return found
+        return Difference(gone: gone, new: added, before: old.count, after: new.count)
     }
 
     /// The photos of the pairs that Fuchs' day count splits on one clock and keeps together on the other: two photos one

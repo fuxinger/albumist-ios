@@ -71,6 +71,11 @@ struct SelfCheckSummaryTests {
         stopped.skip(SelfCheckKind.night, .stopped)
         record.add(stopped, pass: Self.pass("1", hours: 30), atNight: true)
         #expect(SelfCheckSummary(record).state == .fineSoFar)
+        // Half a night is no tick either.
+        var half = Self.night()
+        half.skip([.tripsChangeWithTheOrder], .stopped)
+        record.add(half, pass: Self.pass("1", hours: 40), atNight: true)
+        #expect(SelfCheckSummary(record).marks[.sameAgain] == .open(atNight: true))
     }
 
     /// A second analysis of the same library is the fifth line itself; it needs no night.
@@ -117,6 +122,20 @@ struct SelfCheckSummaryTests {
         #expect(SelfCheckSummary(record).state == .fine)
         record.add(Self.night([.tripsChangeWithTheOrder: 1]), pass: Self.pass("3", hours: 4), atNight: true)
         #expect(SelfCheckSummary(record).state == .fault)
+    }
+
+    /// Neither do its ticks of the night and its hints, when the new build could not look yet.
+    @Test func theHintsOfTheOldBuildCountNoMore() {
+        var found = Self.day()
+        found.note(.photosAtHomeDuringTrip, at: Self.trips)
+        found.note(.datedAfterTheAnalysis, count: 2)
+        var record = SelfCheckRecord()
+        record.add(found, pass: Self.pass("1"))
+        record.add(Self.night(), pass: Self.pass("1", hours: 1), atNight: true)
+        #expect(SelfCheckSummary(record, offered: Self.trips, futurePhotos: ["x"]).hints == 4)
+        record.add(SelfCheckFindings(), pass: Self.pass("2", hours: 2))
+        let summary = SelfCheckSummary(record, offered: Self.trips, futurePhotos: ["x"])
+        #expect(summary.hints == 0 && summary.state == .fineSoFar && summary.marks[.sameAgain] == .open(atNight: true))
     }
 
     /// Trips off, or only a year analysed: the line says why, and the rest can still be fine.
@@ -179,6 +198,18 @@ struct SelfCheckSummaryTests {
         #expect(SelfCheckSummary(future, confirmed: confirmed, futurePhotos: ["x"]).state == .fine)
         // Not looked at in this build: no hint either.
         #expect(SelfCheckSummary(SelfCheckRecord(), futurePhotos: ["x"]).hints == 0)
+    }
+
+    /// „Rückgängig“ takes back what this „Stimmt“ added, trips and photos, and no answer of before.
+    @Test func whatOneAnswerAdded() {
+        var before = SelfCheckSummary.Confirmed(), after = before
+        before.trips = [Self.trips[0]]
+        before.photos = ["x"]
+        after.trips = [Self.trips[0], Self.trips[1]]
+        after.photos = ["x", "y"]
+        let added = after.minus(before)
+        #expect(added.trips == [Self.trips[1]] && added.photos == ["y"])
+        #expect(after.minus(added) == before)
     }
 
     /// Places without a country, places that cannot be and the second home are for the diagnostic report only.

@@ -18021,12 +18021,12 @@
         }
       }
     },
-    "Übersicht, Listen und Suche zählen gleich" : {
+    "Jede Zahl ist überall gleich" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Overview, lists, and search show the same numbers"
+            "value" : "Every number is the same everywhere"
           }
         }
       }
@@ -18111,12 +18111,12 @@
         }
       }
     },
-    "Übersicht und Listen zählen gerade verschieden." : {
+    "Auf zwei Seiten stehen gerade verschiedene Zahlen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Overview and lists show different numbers right now."
+            "value" : "Two pages show different numbers right now."
           }
         }
       }

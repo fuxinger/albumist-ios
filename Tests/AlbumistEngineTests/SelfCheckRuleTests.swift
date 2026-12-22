@@ -148,6 +148,24 @@ struct SelfCheckRuleTests {
         #expect(Self.misfits(namesCountry: false) { $0.folderPath = ["Reisen", "Italien", "Rom"] } == [.folderDoesNotFit])
     }
 
+    /// The folder of a country is made from the photos of the trip away from home: one at home, at the airport on the way out
+    /// (E30-91 R4), names none, and the trip lies in „Reisen“ itself.
+    @Test func aPhotoAtHomeNamesNoCountry() throws {
+        func misfits(atHome: Bool) throws -> Int? {
+            var photos = Self.photos(10)
+            photos[0].place = PlaceComponents(isoCountryCode: "DE", country: "Deutschland", locality: "München")
+            photos[0].placeSource = .gpsReverseGeocoded
+            photos[0].atHome = atHome
+            var album = Self.album("trip", Set(photos.map(\.id)))
+            album.folderPath = [Labels(OrganizationSettings.default.titleLanguage).folder(for: .trips)]
+            var input = SelfCheckInput(DerivedLibrary(), snapshot: Self.snapshot([album]), settings: .default)
+            input.facts = photos
+            return try #require(SelfCheck.findings(in: input)).counts[.folderDoesNotFit]
+        }
+        #expect(try misfits(atHome: false) == 1)
+        #expect(try misfits(atHome: true) == 0)
+    }
+
     /// Both ends of the dates and both numbers count, each alone.
     @Test func everyDateAndNumberCounts() {
         let (start, end, hour) = (Self.start, Self.start.addingTimeInterval(9 * 3_600), 3_600.0)
@@ -203,7 +221,7 @@ struct SelfCheckRuleTests {
         #expect(try found([rome]) == ["1"] && found([]) == ["2"])
         #expect(try found([rome, other, Self.album("more", ["p3"])]) == ["1", "more"])
         var changed = rome
-        changed.coverAssetID = "p1"
+        changed.coverAssetID = rome.coverAssetID == "p1" ? "p0" : "p1"
         #expect(try found([changed, other]) == ["0"])
         changed.assetIDs = ["p0"]
         #expect(try found([changed, other]) == ["1", "rome"])

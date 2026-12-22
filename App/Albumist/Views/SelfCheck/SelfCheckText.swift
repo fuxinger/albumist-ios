@@ -42,7 +42,7 @@ enum SelfCheckText {
         case .noTripIsLost: String(localized: "Keine gefundene Reise geht verloren")
         case .noPhotoInTwoTrips: String(localized: "Kein Foto steckt in zwei Reisen")
         case .detailsFit: String(localized: "Zeitraum und Titelbild stimmen, kein Name ist doppelt")
-        case .sameNumberEverywhere: String(localized: "Übersicht, Listen und Suche zählen gleich")
+        case .sameNumberEverywhere: String(localized: "Jede Zahl ist überall gleich")
         case .sameAgain: String(localized: "Eine zweite Analyse ergibt dasselbe")
         }
     }
@@ -64,7 +64,7 @@ enum SelfCheckText {
         case .noTripIsLost: String(localized: "Eine Reise oder einige ihrer Fotos fehlen gerade.")
         case .noPhotoInTwoTrips: String(localized: "Einige Fotos stecken gerade in zwei Reisen.")
         case .detailsFit: String(localized: "Zeitraum, Titelbild oder Name passt gerade nicht.")
-        case .sameNumberEverywhere: String(localized: "Übersicht und Listen zählen gerade verschieden.")
+        case .sameNumberEverywhere: String(localized: "Auf zwei Seiten stehen gerade verschiedene Zahlen.")
         case .sameAgain: String(localized: "Eine zweite Analyse ergab etwas anderes.")
         }
     }

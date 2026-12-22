@@ -13,6 +13,15 @@ struct SelfCheckSuspicionTests {
     static let near = GeoCoordinate(latitude: 21.2, longitude: 10)
     static let middle = GeoCoordinate(latitude: 23.6, longitude: 10)
 
+    struct Shot: Sendable {
+        let day: Int, time: String, place: GeoCoordinate
+    }
+
+    /// A trip the detection finds, its kinds and the photos at home behind them.
+    struct Finding {
+        let trip: Trip, kinds: [SelfCheckKind], atHome: [AssetID]
+    }
+
     /// A case: 120 days of daily life at home around it, without those days of June 2025 the case itself is about.
     struct Case: CustomTestStringConvertible, Sendable {
         let name: String
@@ -20,27 +29,27 @@ struct SelfCheckSuspicionTests {
         var days: ClosedRange<Int>
         /// Home on every day of the 120, also on those of the case (case 1).
         var daily = false
-        var photos: [(day: Int, time: String, place: GeoCoordinate)] = []
+        var photos: [Shot] = []
         let wanted: Set<SelfCheckKind>
         var testDescription: String { name }
 
-        func burst(_ day: Int, _ from: String, to: String, count: Int, at place: GeoCoordinate) -> [(Int, String, GeoCoordinate)] {
+        func burst(_ day: Int, _ from: String, to: String, count: Int, at place: GeoCoordinate) -> [Shot] {
             let start = SelfCheckSuspicionTests.minutes(from), end = SelfCheckSuspicionTests.minutes(to)
             return (0..<count).map { i in
                 let m = count == 1 ? start : start + (end - start) * i / (count - 1)
-                return (day, String(format: "%02d:%02d", m / 60, m % 60), place)
+                return Shot(day: day, time: String(format: "%02d:%02d", m / 60, m % 60), place: place)
             }
         }
 
         func taking(_ day: Int, _ from: String, to: String, count: Int, at place: GeoCoordinate) -> Case {
             var next = self
-            next.photos += burst(day, from, to: to, count: count, at: place).map { (day: $0.0, time: $0.1, place: $0.2) }
+            next.photos += burst(day, from, to: to, count: count, at: place)
             return next
         }
 
         func atHome(_ day: Int, _ times: String...) -> Case {
             var next = self
-            next.photos += times.map { (day: day, time: $0, place: SelfCheckSuspicionTests.home) }
+            next.photos += times.map { Shot(day: day, time: $0, place: SelfCheckSuspicionTests.home) }
             return next
         }
 
@@ -79,8 +88,7 @@ struct SelfCheckSuspicionTests {
             .each(10...14) { $0.taking($1, "09:00", to: "20:00", count: 5, at: far) },
     ]
 
-    /// The trips the detection finds, the kinds of each and the photos at home behind them.
-    static func found(_ test: Case, answers: RecurringPlaceAnswers = .init()) -> [(trip: Trip, kinds: [SelfCheckKind], atHome: [AssetID])] {
+    static func found(_ test: Case, answers: RecurringPlaceAnswers = .init()) -> [Finding] {
         var builder = LibraryBuilder()
         let first = Fixture.date("2025-04-15"), june = Fixture.date("2025-06-01"), day = 86_400.0
         let caseDays = test.days.map { june.addingTimeInterval(Double($0 - 1) * day) }
@@ -96,7 +104,7 @@ struct SelfCheckSuspicionTests {
         let analysis = TripDetector(calendar: Fixture.calendar).analyse(in: builder.assets, places: answers)
         let facts = builder.assets.map { AssetFacts(asset: $0, atHome: analysis.atHome.contains($0.id), timeZone: Fixture.utc) }
         let suspicions = SelfCheckSuspicions(facts: facts, trips: analysis.trips, zone: Fixture.utc)
-        return analysis.trips.map { ($0, suspicions.kinds(of: $0), suspicions.photosAtHome(during: $0)) }
+        return analysis.trips.map { Finding(trip: $0, kinds: suspicions.kinds(of: $0), atHome: suspicions.photosAtHome(during: $0)) }
     }
 
     @Test(arguments: cases)
@@ -136,6 +144,13 @@ struct SelfCheckSuspicionTests {
             .each(10...(9 + days)) { $0.taking($1, "09:00", to: "20:00", count: 5, at: Self.far) }
         let test = evenings.enumerated().reduce(start) { $0.atHome($1.element, "19:0\($1.offset)") }
         #expect(try #require(Self.found(test).first).kinds == (suspicious ? [.photosAtHomeDuringTrip] : []))
+    }
+
+    /// During the trip means after its first photo and before its last, not in the same second.
+    @Test func thePhotosAtBothEndsAreNotDuringTheTrip() throws {
+        let trip = Case(name: "ends", days: 10...15, wanted: []).each(10...15) { $0.taking($1, "09:00", to: "20:00", count: 5, at: Self.far) }
+        #expect(try #require(Self.found(trip.atHome(10, "09:00").atHome(15, "20:00")).first).kinds.isEmpty)
+        #expect(try #require(Self.found(trip.atHome(10, "09:01").atHome(15, "19:59")).first).kinds == [.photosAtHomeDuringTrip])
     }
 
     /// Without a home (no photo taken there) nothing is suspicious, and an empty library has no trips.

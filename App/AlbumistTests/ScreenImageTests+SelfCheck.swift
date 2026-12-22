@@ -12,6 +12,16 @@ extension ScreenImageTests {
     enum SelfCheckState: String, CaseIterable {
         case first, fine, hints, trip, future, fault, never
 
+        /// How many of the five lines have a tick, where the page shows them.
+        var ticks: Int? {
+            switch self {
+            case .first, .fault: 4
+            case .fine: 5
+            case .never: 0
+            case .hints, .trip, .future: nil
+            }
+        }
+
         /// What only this state shows.
         var expected: [String] {
             switch self {
@@ -45,12 +55,7 @@ extension ScreenImageTests {
             print("SCREEN_TREE \(name): \(elements.map { "'\($0.label)' #\($0.identifier) \($0.frame)" })")
             for id in state.expected { #expect(elements.contains { $0.identifier == id }, "\(name): \(id) was not read back") }
             let ticks = elements.filter { $0.identifier.hasPrefix("selfCheck.topic.") && ($0.label.contains("Geprüft") || $0.label.contains("Checked")) }.count
-            switch state {
-            case .first, .fault: #expect(ticks == 4, "\(name): \(ticks) ticks")
-            case .fine: #expect(ticks == 5, "\(name): \(ticks) ticks")
-            case .never: #expect(ticks == 0, "\(name): \(ticks) ticks")
-            case .hints, .trip, .future: break
-            }
+            if let wanted = state.ticks { #expect(ticks == wanted, "\(name): \(ticks) ticks") }
             let findings = ScreenChecks.findings(in: elements, screen: shown.bounds, english: variant.english, fonts: ScreenRendering.lineFonts(variant))
             for finding in findings {
                 print("SCREEN_FAIL \(name) | \(finding)")

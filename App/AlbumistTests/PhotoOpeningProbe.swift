@@ -52,10 +52,13 @@ struct PhotoOpeningProbe {
               + "safe area \(window.safeAreaInsets.top) / \(window.safeAreaInsets.bottom)")
 
         let hit = try #require(Self.hit(label, in: window), "\(name): the hit went with the keyboard")
+        let slow = await SlowMotion.begin(window)
+        defer { slow.end() }
+        print("SCREEN_FACT opening \(name): slow motion \(slow.told)")
         let recorder = MotionRecorder(window: window, keyboard: keyboard)
         recorder.start()
         let tapped = hit.accessibilityActivate()
-        try? await Task.sleep(for: .milliseconds(2_500))
+        try? await Task.sleep(for: .seconds(12))
         recorder.stop()
         print("SCREEN_FACT opening \(name): tapped \(tapped), \(recorder.frames.count) frames")
         for line in recorder.moves() { print("SCREEN_MOTION \(name) \(line)") }
@@ -92,6 +95,52 @@ struct PhotoOpeningProbe {
             color.setFill()
             context.fill(CGRect(origin: .zero, size: size))
         }
+    }
+}
+
+/// The simulator's own "Slow Animations", ten times slower: a picture of the screen takes a tenth of a second there, so at
+/// full speed the opening had four frames, and none of its first fifth of a second (Mac proof 50982321454). Where UIKit does
+/// not take the switch, the window's layers run slower instead. UIKit's names are looked up, so nothing of it is linked.
+@MainActor
+struct SlowMotion {
+    private static let name = "com.apple.UIKit.SimulatorSlowMotionAnimationState"
+    private typealias Register = @convention(c) (UnsafePointer<CChar>, UnsafeMutablePointer<Int32>) -> UInt32
+    private typealias SetState = @convention(c) (Int32, UInt64) -> UInt32
+    private typealias Post = @convention(c) (UnsafePointer<CChar>) -> UInt32
+    private typealias Drag = @convention(c) () -> Float
+
+    let window: UIWindow
+    let told: String
+
+    static func begin(_ window: UIWindow) async -> SlowMotion {
+        let status = switchTo(1)
+        // UIKit hears of it on the main queue.
+        try? await Task.sleep(for: .milliseconds(300))
+        let drag = coefficient()
+        if let drag, drag > 1 { return SlowMotion(window: window, told: "UIKit x\(drag)") }
+        window.layer.speed = 0.1
+        return SlowMotion(window: window, told: "layers x10 (switch \(status), UIKit \(drag ?? -1))")
+    }
+
+    func end() {
+        _ = Self.switchTo(0)
+        window.layer.speed = 1
+    }
+
+    private static func switchTo(_ state: UInt64) -> String {
+        guard let register = function("notify_register_check", Register.self), let set = function("notify_set_state", SetState.self),
+              let post = function("notify_post", Post.self) else { return "not there" }
+        var token: Int32 = 0
+        return "\(register(name, &token)) \(set(token, state)) \(post(name))"
+    }
+
+    private static func coefficient() -> Float? {
+        function("UIAnimationDragCoefficient", Drag.self)?()
+    }
+
+    private static func function<Function>(_ name: String, _ type: Function.Type) -> Function? {
+        // RTLD_DEFAULT: every library the app has loaded.
+        dlsym(UnsafeMutableRawPointer(bitPattern: -2), name).map { unsafeBitCast($0, to: type) }
     }
 }
 
@@ -194,11 +243,16 @@ final class MotionRecorder: NSObject {
                       height: CGFloat(bottom - top + 1) / scale)
     }
 
-    /// The safe area of the page on top, whose change moves what is centred in it.
+    /// The safe area under the bar of the page on top, whose change moves what is centred in it.
     private func topInset() -> CGFloat {
         var top = window.rootViewController
         while let next = top?.presentedViewController { top = next }
-        return top?.view.safeAreaInsets.top ?? 0
+        while let page = top {
+            if let bar = page as? UINavigationController { return bar.topViewController?.viewIfLoaded?.safeAreaInsets.top ?? 0 }
+            guard let next = page.children.first else { return page.viewIfLoaded?.safeAreaInsets.top ?? 0 }
+            top = next
+        }
+        return 0
     }
 
     /// A line for each frame in which the photo, the safe area or the keyboard moved.
@@ -217,9 +271,10 @@ final class MotionRecorder: NSObject {
 
     /// Up to 24 frames of the opening side by side, from the tap to the photo at rest.
     func strip() -> UIImage? {
-        let moving = frames.prefix { $0.time < 1.6 }
+        let still = frames.lastIndex { $0.photo != frames.last?.photo } ?? 0
+        let moving = frames.prefix(still + 2)
         guard !moving.isEmpty else { return nil }
-        let step = max(1, moving.count / 24)
+        let step = max(1, (moving.count + 23) / 24)
         let shown = moving.enumerated().filter { $0.offset % step == 0 }.map(\.element).prefix(24)
         let size = CGSize(width: 100, height: 100 * window.bounds.height / window.bounds.width)
         let format = UIGraphicsImageRendererFormat()

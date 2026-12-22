@@ -132,8 +132,8 @@ struct FilmJourneyWorkTests {
     /// The new film adds each photo's look to the photos the trip's sheet has placed (`WorldMapData.lookedPhotos`,
     /// second check of #120, round 2, M1) instead of placing them all again at the tap: the same photos, places and looks
     /// as one `collect` with looks, also for photos without a date or a place, a screenshot and a photo listed twice.
-    /// Since the film update of 21.12.2026 the sheet's photos also get each photo's place (`TripPhotos.locations`), as
-    /// `lookedPhotos` does.
+    /// Neither knows where the photos were taken: only the map says which of them it draws (`TripPhotos.locations(of:drawn:)`,
+    /// `FilmExactPlaceTests`).
     @Test("The looks added to the placed photos are what placing them with their looks gives")
     func looksAddedAsCollected() {
         let tuscany = FilmJourneyTests.tuscany
@@ -151,9 +151,8 @@ struct FilmJourneyWorkTests {
         var placed = TripPhotos.collect(geometry: geometry, ownFacts: facts)
         #expect(placed.looks.isEmpty)
         placed.looks = TripPhotos.looks(of: facts)
-        placed.locations = TripPhotos.locations(of: facts)
         let collected = TripPhotos.collect(geometry: geometry, ownFacts: facts, looks: true)
-        #expect(placed == collected)
+        #expect(placed == collected && collected.locations.isEmpty)
         #expect(collected.looks.count == 69 && collected.looks[AssetID("e-0")]?.taken == nil)
     }
 }

@@ -15,6 +15,7 @@ struct AlbumistApp: App {
     init() {
         // UI runs only: a full console pipe held the main thread (see the function).
         UITestSupport.moveConsoleToFile()
+        UITestSupport.takeAwayWhatADeletedAppLoses()
         BackgroundWork.register()
         UITestSupport.prepareLaunch()
         // Before launch ends, so the tap on "Analyse fertig" that opened the app arrives.
@@ -81,6 +82,7 @@ struct AlbumistApp: App {
                     let assertion = BackgroundAssertion(name: "Albumist decisions copy")
                     Task {
                         await model.writeSafetyBackupNow()
+                        await model.albumMemory?.sync()
                         assertion.end()
                     }
                 }

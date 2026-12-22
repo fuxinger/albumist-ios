@@ -341,6 +341,8 @@ public actor AnalysisPipeline {
         static let textMaskVersion = "analysis.textMaskVersion"
         /// The language the stored places' countries and regions are named in (review P1-12).
         static let placesLanguage = "analysis.placesLanguage"
+        /// The language the stored suggestions are named in (Z425), written with them.
+        static let suggestionsLanguage = "analysis.suggestionsLanguage"
         /// The `TownNames.version` the stored places' towns are named by (`renameTowns`).
         static let townNamesVersion = "analysis.townNamesVersion"
         /// The `OfflineWorldMap.countryNamesVersion` the stored places' countries are named by (`renameCountries`).
@@ -554,10 +556,12 @@ public actor AnalysisPipeline {
     /// - "Album fürs Zuhause vorschlagen" (review P1-10),
     /// - "Städte als eigene Alben" (finding U-15: the towns are known already for the trips, so no
     ///   run comes, and the city albums waited for the next one),
-    /// - "Länder als eigene Alben" (E30-23: the countries are known already for the trips' folders).
+    /// - "Länder als eigene Alben" (E30-23: the countries are known already for the trips' folders),
+    /// - an area switched on or off ("Reisen", finding Z426: switched off and on again, its
+    ///   suggestions came back only with the next analysis).
     /// When the change needs a run as well (`settingsChangeNeedsRun`), the run makes them.
     public static func settingsChangeRemakesSuggestions(from old: OrganizationSettings, to new: OrganizationSettings) -> Bool {
-        old.frequentPlaces.suggestHome != new.frequentPlaces.suggestHome || old.places != new.places
+        old.frequentPlaces.suggestHome != new.frequentPlaces.suggestHome || old.places != new.places || old.enabledAreas != new.enabledAreas
     }
 
     /// The settings a run read for its work, each at the point where it read it
@@ -2589,7 +2593,9 @@ public actor AnalysisPipeline {
         snapshot.homePlaces = suggestions.homePlaces
         snapshot.withheld = suggestions.withheld
         snapshot.datedAfterwards = Set(facts.filter { ($0.asset.creationDate ?? .distantPast) > snapshot.generatedAt }.map(\.id))
-        var values: [String: any Encodable & Sendable] = [Key.proposals: snapshot, Key.heldSuggestions: held]
+        var values: [String: any Encodable & Sendable] = [
+            Key.proposals: snapshot, Key.heldSuggestions: held, Key.suggestionsLanguage: engine.settings.titleLanguage,
+        ]
         var removing: Set<String> = []
         if let pending {
             let heldIDs = Set(held.map(\.id))
@@ -2760,6 +2766,8 @@ public actor AnalysisPipeline {
     /// change. Waits for a run in progress, like a run does.
     /// `always`: also without a pending home change, for a setting that only changes which
     /// suggestions are made ("Album fürs Zuhause vorschlagen", review P1-10).
+    /// After a change of the language of album names the stored countries and regions are named
+    /// again first, as a run does it (Z425).
     public func resuggest(always: Bool = false) async throws -> HomeChangeNotice? {
         await beginRun()
         defer { endRun() }
@@ -2768,6 +2776,7 @@ public actor AnalysisPipeline {
         guard always || pending != nil else { return try await homeChangeNotice() }
         // Before the trips are detected: a change stored while they are stays pending.
         let homeChange = homeGeneration
+        if await suggestionsAreInAnotherLanguage() { try await renamePlaces(to: settings.titleLanguage) }
         let all = try await store.allAssets()
         var (trips, frequent) = try await detectPatterns(all: all)
         trips = try await inDestinationTime(trips, all: all)
@@ -2775,6 +2784,17 @@ public actor AnalysisPipeline {
         _ = try await makeProposals(all: all, inventory: try await store.loadInventory(), trips: trips, frequent: frequent,
                                     groups: groups, scope: previous.scope, early: previous.isEarly, homeChange: homeChange)
         return try await homeChangeNotice()
+    }
+
+    /// The suggestions are named in another language than the settings ask for: until the user
+    /// changes a setting, the language of album names is the iPhone's, and that one was changed
+    /// since (Z425). The next run names them again, but a paused or long one leaves the old names
+    /// ("Kyoto, October 2024" in the German app) on the cards and in new albums until its end:
+    /// the app makes them again at its start (`resuggest(always: true)`).
+    /// Suggestions of a build that did not store their language wait for the run.
+    public func suggestionsAreInAnotherLanguage() async -> Bool {
+        let language = try? await store.value(TitleLanguage.self, forKey: Key.suggestionsLanguage)
+        return language != nil && language != settings.titleLanguage
     }
 
     /// "Analyse neu aufbauen": the stored analysis is deleted (`AlbumistStore.resetAnalysis`)

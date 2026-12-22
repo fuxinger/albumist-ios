@@ -1,0 +1,193 @@
+{
+ "what": "Mac proof by hand on claude/project-thread-wypc3x: no Mac in attempts 1 to 4, 17:38-19:14 UTC, each restarted by hand",
+ "source": [
+  "GitHub REST API of fuxinger/albumist-ios, read on 22.12.2026 at about 19:50 UTC, after the event:",
+  "run 51125411496 as of attempt 4 (GET actions/runs/51125411496/attempts/4),",
+  "the jobs of its attempts, the annotations of the red jobs of that attempt, the newest runs of its workflow on its branch;",
+  "each answer cut to the fields the guard reads (times, runner, labels, steps: red jobs only)"
+ ],
+ "answers": {
+  "actions/runs/51125411496": {
+   "id": 51125411496,
+   "path": ".github/workflows/mac-proof.yml",
+   "workflow_id": 435148345,
+   "run_number": 244,
+   "run_attempt": 4,
+   "event": "workflow_dispatch",
+   "status": "completed",
+   "conclusion": "failure",
+   "head_sha": "614da479101b0180cedaa13407be74901c74f053",
+   "head_branch": "claude/project-thread-wypc3x",
+   "head_repository": {
+    "full_name": "fuxinger/albumist-ios"
+   },
+   "repository": {
+    "full_name": "fuxinger/albumist-ios"
+   },
+   "pull_requests": [],
+   "created_at": "2026-12-22T18:59:18Z",
+   "updated_at": "2026-12-22T19:14:20Z",
+   "display_title": "Mac proof"
+  },
+  "actions/runs/51125411496/attempts/4/jobs": {
+   "total_count": 3,
+   "jobs": [
+    {
+     "id": 157943021313,
+     "name": "Mac proof (one test class)",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 0,
+     "started_at": "2026-12-22T18:59:19Z",
+     "completed_at": "2026-12-22T19:14:19Z",
+     "runner_name": "",
+     "labels": [
+      "xcode-27"
+     ],
+     "steps": []
+    },
+    {
+     "id": 157943023967,
+     "name": "Mac proof (UI machinery)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 157943024385,
+     "name": "Film recording (film box)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    }
+   ]
+  },
+  "actions/runs/51125411496/attempts/1/jobs": {
+   "total_count": 3,
+   "jobs": [
+    {
+     "id": 157881765423,
+     "name": "Mac proof (one test class)",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 0,
+     "started_at": "2026-12-22T17:38:24Z",
+     "completed_at": "2026-12-22T17:53:25Z",
+     "runner_name": "",
+     "labels": [
+      "xcode-27"
+     ],
+     "steps": []
+    },
+    {
+     "id": 157881768265,
+     "name": "Film recording (film box)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 157881769190,
+     "name": "Mac proof (UI machinery)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    }
+   ]
+  },
+  "actions/runs/51125411496/attempts/2/jobs": {
+   "total_count": 3,
+   "jobs": [
+    {
+     "id": 157902007246,
+     "name": "Mac proof (one test class)",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 0,
+     "started_at": "2026-12-22T18:04:56Z",
+     "completed_at": "2026-12-22T18:25:21Z",
+     "runner_name": "",
+     "labels": [
+      "xcode-27"
+     ],
+     "steps": []
+    },
+    {
+     "id": 157902010268,
+     "name": "Mac proof (UI machinery)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 157902010596,
+     "name": "Film recording (film box)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    }
+   ]
+  },
+  "actions/runs/51125411496/attempts/3/jobs": {
+   "total_count": 3,
+   "jobs": [
+    {
+     "id": 157921814984,
+     "name": "Mac proof (one test class)",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 0,
+     "started_at": "2026-12-22T18:30:55Z",
+     "completed_at": "2026-12-22T18:45:56Z",
+     "runner_name": "",
+     "labels": [
+      "xcode-27"
+     ],
+     "steps": []
+    },
+    {
+     "id": 157921818238,
+     "name": "Mac proof (UI machinery)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 157921818766,
+     "name": "Film recording (film box)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    }
+   ]
+  },
+  "check-runs/157943021313/annotations": [
+   {
+    "annotation_level": "failure",
+    "title": "",
+    "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+   }
+  ],
+  "actions/workflows/435148345/runs": {
+   "total_count": 2,
+   "workflow_runs": [
+    {
+     "id": 51125411496,
+     "run_number": 244,
+     "status": "completed",
+     "head_sha": "614da479101b0180cedaa13407be74901c74f053",
+     "created_at": "2026-12-22T17:38:22Z",
+     "display_title": "Mac proof"
+    },
+    {
+     "id": 51096780748,
+     "run_number": 241,
+     "status": "completed",
+     "head_sha": "7f1425f2e218d4e9affa7ccb0addf1ae37b3bed1",
+     "created_at": "2026-12-22T15:31:45Z",
+     "display_title": "Mac proof"
+    }
+   ]
+  }
+ }
+}

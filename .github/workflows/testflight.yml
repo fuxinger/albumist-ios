@@ -48,7 +48,7 @@ run-name: >-
 #     (.github/scripts/owner_gate.py): the full flow (flow-full) and the stress pass of 10,000
 #     photos green for their test code; CI, Thread Sanitizer and the Release smoke test green in an
 #     earlier TestFlight run of this app; and nothing of this app red: no UI group, no core-macos,
-#     no CI, Thread Sanitizer or Release smoke test outside the machinery. A red or a missing
+#     no "Core tests (Linux)" of a UI run (core-linux), no CI, Thread Sanitizer or Release smoke test outside the machinery. A red or a missing
 #     green passes only when he names it in owner_accepts (never flow-full or the stress pass);
 #     the summary, the tag and "Was testen" name it. Internal only, like the fast gate.
 #   The stress pass belongs to the big and the small gate: the owner's rule 17.11. and his decision 4 want it
@@ -190,7 +190,7 @@ on:
       owner_accepts:
         description: >-
           Only with the gate owner, on the owner's word: what he accepts although it is not green for this app,
-          separated by spaces: UI groups by name, core-macos, ci, tsan, release-smoke (these three also when their
+          separated by spaces: UI groups by name, core-macos, core-linux, ci, tsan, release-smoke (the last three also when their
           earlier green is missing). Never flow-full or the stress pass. A word that accepts nothing is an error; the
           summary, the tag and "Was testen" name each one
         type: string

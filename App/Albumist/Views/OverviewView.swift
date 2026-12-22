@@ -710,7 +710,7 @@ struct RestoredFromBackupCard: View {
             case .waiting:
                 Text("Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \(date) übernommen. Die Alben von Albumist und der Verlauf folgen, sobald Albumist alle Fotos sehen darf.")
             case .otherLibrary:
-                Text("Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \(date) übernommen. Die Sicherung stammt aus einer anderen Mediathek, darum beginnt der Verlauf hier neu. Deine Alben in Fotos bleiben, wie sie sind.")
+                Text("Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \(date) übernommen. Die Alben von Albumist sind in dieser Mediathek gerade nicht zu sehen, darum beginnt der Verlauf hier neu. Tauchen sie wieder auf, kommt er zurück. Deine Alben in Fotos bleiben, wie sie sind.")
             }
         }
         .font(.subheadline).foregroundStyle(.noteText)

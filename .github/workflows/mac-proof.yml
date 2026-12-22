@@ -1,4 +1,9 @@
 name: Mac proof
+# Which proof this is, the same inputs as the concurrency group: a proof without a Mac is restarted unless a newer run of
+# the same proof has replaced it (requeue_no_runner.py, rule 4; E30-113).
+run-name: >-
+  Mac proof ${{ inputs.mode || 'unit' }} ${{ inputs.only_testing }} stall=${{ inputs.stall_proof }} times=${{ inputs.iterations }}
+  ${{ inputs.role }} ${{ inputs.lane }}
 
 # The Mac proof of a new test approach (rule of 30.11.2026, CLAUDE.md "Prüfen nach Risiko",
 # BEFUNDE Z21): before a new kind of test or test machinery is built out, one screen or one case
@@ -30,7 +35,8 @@ on:
         description: >-
           unit: one test class of the app (above). ui: a UI group's machinery on a fresh simulator, the tests of only_testing as
           one pass (Class/test, space-separated). film: as unit, in German, the screen recorded (encrypted attachment, 5 days).
-          filmbox: only the trip film in a small app of its own (film_box.py), the whole film recorded once
+          filmbox: only the trip film in a small app of its own (film_box.py), the whole film recorded once.
+          keychain: whether an app's keychain items outlive the app on this iOS (keychain_proof.py, A173)
         default: unit
       products_run:
         description: "mode ui: the UI run whose build products (artifact ui-products, kept 3 days) are tested"
@@ -83,7 +89,7 @@ env:
 jobs:
   proof:
     name: Mac proof (one test class)
-    if: ${{ (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' }}
+    if: ${{ (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' }}
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
     # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min
@@ -516,6 +522,50 @@ jobs:
           retention-days: 5
           compression-level: 0
           if-no-files-found: ignore
+
+  keychain:
+    # Albumist remembers its own albums in the keychain (A173, E30-108): after the app was deleted and installed again, the
+    # history and undo are there. Apple never promised that keychain items outlive an app, so each new iOS shows it here, with a
+    # small app of its own (keychain_proof.py), signed for this Mac only: without a signature an app has no keychain. No gate.
+    name: Mac proof (keychain outlives the app)
+    if: ${{ inputs.mode == 'keychain' }}
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      BOX: ${{ github.workspace }}/KeychainProof
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select pinned Xcode
+        run: python3 .github/scripts/toolchain.py xcode --runtime
+      - name: Build the small app
+        run: |
+          python3 .github/scripts/toolchain.py xcodegen
+          PATH="$(tail -1 "$GITHUB_PATH"):$PATH"
+          python3 .github/scripts/keychain_proof.py make "$BOX"
+          cd "$BOX" && xcodegen generate --quiet
+          set +e
+          xcodebuild build -project KeychainProof.xcodeproj -scheme KeychainProof -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath DD ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO > build-log.txt 2>&1
+          status=$?
+          grep -E "error:|BUILD SUCCEEDED|BUILD FAILED" build-log.txt | sort -u | head -40
+          [ "$status" = 0 ] || tail -30 build-log.txt
+          exit $status
+      - name: Start the simulator
+        timeout-minutes: 8
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+      - name: Fill, delete the app, install it again, read
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          python3 .github/scripts/keychain_proof.py run "$UDID" "$BOX/DD/Build/Products/Debug-iphonesimulator/KeychainProof.app" | tee proof.txt
+      - name: Summary
+        if: always()
+        run: grep -hE "KEYCHAIN_" proof.txt | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
 
   ui-proof:
     # Test machinery that only a UI group runs, measured on a Mac (A100 plan, 2.12.2026): boot

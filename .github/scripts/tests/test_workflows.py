@@ -812,9 +812,10 @@ class HangLimitTests(unittest.TestCase):
                     # The watchdog reports (and gives the backtrace a minute) before GitHub kills.
                     self.assertLessEqual(minutes + 2, int(limit.group(1)))
                     watched += 1
-        # ci: core and load (Linux), macOS core; ui: core (Linux), macOS core (merge gate). The macOS load
-        # test left core-macos with A100 1e (2.12.2026); it runs at night (nightly.yml) and in CI on Linux.
-        self.assertEqual(watched, 5)
+        # ci: core and load (Linux), macOS core; ui: core (Linux, the merge gate). The macOS load test left core-macos with
+        # A100 1e (2.12.2026), the macOS core tests with A176 (22.12.2026); both run on the Mac at night (nightly.yml), the
+        # core tests also before every upload (ci.yml, called by testflight.yml).
+        self.assertEqual(watched, 4)
         # 26.11.2026 (runs 45903536608, 45906029051): the Linux build is a step of its own, so the
         # watchdog times the tests alone and a slow build never stops tests that passed.
         for text in (ci, ui):
@@ -826,14 +827,11 @@ class HangLimitTests(unittest.TestCase):
                 self.assertLess(names.index("Build the core and its tests"), names.index("Build and test"))
                 self.assertIn("swift test --skip-build --parallel", runs["Build and test"])
         # The same on the Mac (A39 review): the core's build before the watched tests.
-        for text, job in ((ci, "ios"), (ui, "core-macos")):
-            steps = job_steps(text, job)
-            names = [name for name, _, _ in steps]
-            with self.subTest(macos=job):
-                build = names.index("Build the core and its tests (macOS)")
-                watched = [i for i, (_, _, run) in enumerate(steps) if "swift_test_watch.py" in run and "swift test" in run]
-                self.assertTrue(watched and build < watched[0])
-                self.assertIn("swift test --skip-build --parallel", steps[watched[0]][2])
+        steps = job_steps(ci, "ios")
+        build = [name for name, _, _ in steps].index("Build the core and its tests (macOS)")
+        watched = [i for i, (_, _, run) in enumerate(steps) if "swift_test_watch.py" in run and "swift test" in run]
+        self.assertTrue(watched and build < watched[0])
+        self.assertIn("swift test --skip-build --parallel", steps[watched[0]][2])
         # The Linux container installs python3 for it.
         for text in (ci, ui):
             self.assertIn("apt_install.sh libsqlite3-dev python3", text)
@@ -978,7 +976,7 @@ class HangLimitTests(unittest.TestCase):
     def types(folder):
         """The names of all types declared at the start of a line in the Swift files of a test target."""
         return {name for path in glob.glob(os.path.join(folder, "**", "*.swift"), recursive=True)
-                for name in re.findall(r"(?m)^(?:@\w+(?:\(.*\))? )*(?:public |private |fileprivate |final )*(?:struct|class|actor|enum) (\w+)",
+                for name in re.findall(r"(?m)^(?:@.* )?(?:public |private |fileprivate |final )*(?:struct|class|actor|enum) (\w+)",
                                        read(path))}
 
     @unittest.skipIf(yaml is None, "needs PyYAML")
@@ -1189,6 +1187,7 @@ class ReadyPullRequestTests(unittest.TestCase):
         core = {name: (rule, run) for name, rule, run in job_steps(self.ui, "core-macos")}
         build = "\n".join(run for _, _, run in job_steps(self.ui, "build"))
         full = "\n".join(run for _, run in core.values())
+        linux = "\n".join(run for _, _, run in job_steps(self.ui, "core-linux"))
         covered = 0
         for name, _, run in steps:
             if not run or name in self.NOT_TESTS:
@@ -1200,7 +1199,8 @@ class ReadyPullRequestTests(unittest.TestCase):
                     self.assertRegex(where.replace("\\\n", " "), rf"xcodebuild\s+{action}\s[^\n]*?-scheme\s+{scheme}\b")
                     covered += 1
                 for command in re.findall(r"swift test[^\n]*", run):
-                    self.assertIn(command, full)
+                    # The core tests: the same command on Linux in the same run since A176 (22.12.2026).
+                    self.assertIn(command, linux)
                     covered += 1
         self.assertGreaterEqual(covered, 4)  # app build, UI build, core tests, app tests
         # A test action without "run:" would slip past the loop above: only checkout and uploads.
@@ -1213,10 +1213,12 @@ class ReadyPullRequestTests(unittest.TestCase):
             with self.subTest(same=name):
                 self.assertIn(name, core)
                 self.assertEqual(core[name][1], ci_runs[name])
-        # The strings export is the one step left out (no test; main's CI uploads it).
+        # The strings export is the one step left out (no test; main's CI uploads it). The UI tests are built in the
+        # UI build, the core tests run in core-linux (HardTimeLimitTests: with the hard limits, never re-run to green).
         left_out = {name for name, _, run in steps if run and name not in core and name not in self.NOT_TESTS}
-        self.assertEqual(left_out, {"Build UI tests", "Core tests (macOS)"})
-        self.assertIn("Core tests (macOS), hard limits", core)
+        self.assertEqual(left_out, {"Build UI tests", "Build the core and its tests (macOS)", "Core tests (macOS)"})
+        self.assertNotIn("swift test", full)
+        self.assertNotIn("swift build", full)
         self.assertIn("ALBUMIST_TIMING: hard", job_blocks(self.ui)["core-macos"])
         # Second review 27.11.: a red load test does not hide the app tests (as in CI).
         for name in ("Fresh simulator (erased and booted)", "Build and test app"):
@@ -1234,6 +1236,187 @@ class ReadyPullRequestTests(unittest.TestCase):
         self.assertIn('earlier_attempts.py --attempt "$ATTEMPT" --job "$CORE_JOB" "${answers[@]}"', verdict)
         self.assertIn("ATTEMPT: ${{ github.run_attempt }}", verdict)
         self.assertIn("/attempts/$n/jobs?per_page=100", verdict)
+
+
+class HardTimeLimitTests(unittest.TestCase):
+    """A176 (Fuchs 22.12.2026, 18:12Z: "Bau das aus was Linux machen kann"): the core tests of the merge gate run on Linux
+    only (ui.yml core-linux), so its time limits are hard there, its job is never left out of a run, and a red in an
+    earlier attempt stays red. The Mac keeps the same tests at night and before every upload."""
+
+    LINUX, STEP = "Core tests (Linux)", "Core tests (Linux) green"
+    FIXTURES = os.path.join(ROOT, ".github", "scripts", "tests", "fixtures")
+
+    def setUp(self):
+        self.ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        self.verdict = {name: (rule, run) for name, rule, run in job_steps(self.ui, "verdict")}
+
+    def timing(self, context, docs_only="false"):
+        """ALBUMIST_TIMING of core-linux as GitHub sets it: the job's own value goes before the workflow's."""
+        value = re.search(r"\n    env:\s+ALBUMIST_TIMING: \$\{\{ (.*) \}\}\n",
+                          job_blocks(self.ui)["core-linux"]).group(1)
+        return gh_expr(value, dict(context, needs={"plan": {"result": "success", "outputs": {"docs_only": docs_only}}}))
+
+    def test_the_limits_are_hard_wherever_the_mac_job_ran_them(self):
+        core = ReadyPullRequestTests.condition(self.ui, "core-macos")
+        contexts = {"ready": pr_context(), "draft": pr_context(draft=True),
+                    "hand": dispatch_context("refs/heads/claude/x"), "main": dispatch_context("refs/heads/main"),
+                    "quick": dict(dispatch_context("refs/heads/claude/x"), inputs={"quick": True}),
+                    "schedule": dispatch_context("refs/heads/main", event="schedule")}
+        hard = {"ready", "hand", "main", "quick", "schedule"}
+        for kind, context in contexts.items():
+            for docs_only in ("false", "true"):
+                with self.subTest(kind=kind, docs_only=docs_only):
+                    needs = {"plan": {"result": "success", "outputs": {"docs_only": docs_only}}}
+                    expected = "hard" if kind in hard and not (kind == "ready" and docs_only == "true") else "report"
+                    self.assertEqual(self.timing(context, docs_only), expected)
+                    if gh_expr(core, dict(context, needs=needs)):
+                        self.assertEqual(self.timing(context, docs_only), "hard")
+        # A plan that wrote no answer leaves them hard (TimingLimit: only "report" loosens).
+        self.assertEqual(self.timing(pr_context(), docs_only=None), "hard")
+
+    def test_the_job_runs_in_every_run_with_a_verdict(self):
+        # GitHub counts a skipped required job as passed; the verdict takes only "success" of core-linux.
+        rule = ReadyPullRequestTests.condition(self.ui, "core-linux")
+        for docs_only in ("false", "true"):
+            for kind, context in {"ready": pr_context(), "draft": pr_context(draft=True),
+                                  "hand": dispatch_context("refs/heads/claude/x")}.items():
+                with self.subTest(kind=kind, docs_only=docs_only):
+                    needs = {"plan": {"result": "success", "outputs": {"docs_only": docs_only, "core": "reuse"}}}
+                    self.assertTrue(gh_expr(rule, dict(context, needs=needs)))
+        self.assertEqual(self.verdict[self.STEP][0], "")  # no condition: checked in every verdict
+
+    def test_the_merge_gate_reads_the_other_runs_of_its_commit(self):
+        # Second review of A176, round 2 (A): a new run of the same commit must not hide a red of the hard limits.
+        name = "Core tests (Linux) not red in another run of this commit"
+        rule, run = self.verdict[name]
+        self.assertEqual(run, 'python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA" --other-runs "$GITHUB_RUN_ID"')
+        block = re.split(r"\n      - ", job_blocks(self.ui)["verdict"].split("- name: " + name, 1)[1])[0]
+        self.assertNotIn("continue-on-error", block)
+        self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}", block)
+        hand = dispatch_context("refs/heads/claude/x")
+        # In every verdict with the merge gate's name, documentation only too; a night on the same main judges itself alone.
+        for kind, context, runs in (("ready", pr_context(), True), ("hand", hand, True), ("draft", pr_context(draft=True), False),
+                                    ("quick", dict(hand, inputs={"quick": True}), False), ("night", dict(hand, inputs={"night": True}), False),
+                                    ("schedule", dispatch_context("refs/heads/main", event="schedule"), False)):
+            with self.subTest(kind=kind):
+                verdict = re.search(r"\n    name: UI verdict \(\$\{\{ (.*) \}\}\)\n", job_blocks(self.ui)["verdict"]).group(1)
+                self.assertEqual(gh_expr(verdict, dict(context, needs={"plan": {"result": "success", "outputs": {}}})) == "full", runs)
+                self.assertEqual(bool(gh_expr(rule.replace("${{", "").replace("}}", ""), context)), runs)
+
+    def judge(self, result, attempts, run_id=1):
+        """The verdict's step as bash runs it, with GitHub's answers for the earlier attempts (None: no answer)."""
+        with tempfile.TemporaryDirectory() as folder:
+            for number, answer in enumerate(attempts, 1):
+                if answer is not None:
+                    with open(os.path.join(folder, f"answer-{number}.json"), "w", encoding="utf-8") as f:
+                        json.dump(answer, f)
+            stub = ('curl() { local url out; while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift;; http*) url="$1";; esac; '
+                    'shift; done; url="${url#*/attempts/}"; cp "$ANSWERS/answer-${url%%/*}.json" "$out"; }\n')
+            env = dict(os.environ, CORE_LINUX=result, ATTEMPT=str(len(attempts) + 1), GH_TOKEN="x", RUNNER_TEMP=folder,
+                       ANSWERS=folder, GITHUB_API_URL="https://api", GITHUB_REPOSITORY="o/r", GITHUB_RUN_ID=str(run_id),
+                       GITHUB_STEP_SUMMARY=os.path.join(folder, "summary"), GITHUB_OUTPUT=os.path.join(folder, "output"))
+            return subprocess.run(["bash", "-e", "-c", stub + self.verdict[self.STEP][1]], env=env, cwd=ROOT,
+                                  capture_output=True, text=True)
+
+    @staticmethod
+    def job(conclusion, failed=None, how="failure", start="2026-12-22T10:00:00Z", name="Core tests (Linux)"):
+        """A job of core-linux with its real steps (ui.yml), `failed` ending `how`."""
+        steps, over = [], False
+        for step in ("Set up job", "Initialize containers", "Run actions/checkout@v7", "Install SQLite headers",
+                     "Build the core and its tests", "Build and test", "Time limits reported", "Complete job"):
+            end = how if step == failed else "skipped" if over else "success"
+            if over and step == "Time limits reported":  # it always runs; python3 comes with "Install SQLite headers"
+                end = "failure" if failed in ("Initialize containers", "Install SQLite headers") else "success"
+            over = over or step == failed
+            steps.append({"name": step, "status": "completed", "conclusion": end, "started_at": start})
+        return {"name": name, "status": "completed", "conclusion": conclusion, "started_at": start, "runner_id": 5,
+                "completed_at": start.replace("T10", "T11"), "steps": steps, "html_url": "https://example/job/1"}
+
+    @staticmethod
+    def attempts(*lists):
+        """The answers of GitHub for attempts with these jobs."""
+        return [{"total_count": len(jobs), "jobs": [dict(job, id=100 * number + i, run_id=1, run_attempt=number)
+                                                    for i, job in enumerate(jobs)]} for number, jobs in enumerate(lists, 1)]
+
+    def test_a_red_core_test_is_never_re_run_to_green(self):
+        green = self.job("success", start="2026-12-22T12:00:00Z")
+        not_green, red = "::error title=Core tests (Linux)::", "::error title=Red in attempt 1::Core tests (Linux)"
+        again = "::warning title=Re-run after attempt 1::Core tests (Linux)"
+        cases = {
+            "first attempt green": ("success", [], 0, "core-linux: success"),
+            "first attempt red": ("failure", [], 1, not_green),
+            "no runner, cancelled": ("cancelled", [], 1, not_green),
+            "left out": ("skipped", [], 1, not_green),
+            "carried over green": ("success", [[green]], 0, "core-linux: success"),
+            "a red test, green in attempt 2": ("success", [[self.job("failure", "Build and test")]], 1, red),
+            "a red test, green in attempt 3": ("success", [[self.job("failure", "Build and test")], [green]], 1, red),
+            "a core that did not build": ("success", [[self.job("failure", "Build the core and its tests")]], 1, red),
+            "stopped in the tests": ("success", [[self.job("cancelled", "Build and test", "cancelled")]], 1, red),
+            "apt": ("success", [[self.job("failure", "Install SQLite headers")]], 0, again),
+            "the container": ("success", [[self.job("failure", "Initialize containers")]], 0, again),
+            "no runner before": ("success", [[dict(self.job("cancelled"), steps=[], runner_id=0)]], 0, again),
+            "another job's red": ("success", [[green, self.job("failure", "Build and test", name="Other")]], 0,
+                                  "core-linux: success"),
+        }
+        for what, (result, lists, code, says) in cases.items():
+            with self.subTest(what=what):
+                done = self.judge(result, self.attempts(*lists))
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                self.assertIn(says, done.stdout + done.stderr)
+        done = self.judge("success", [None])
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("the jobs of attempt 1 could not be read", done.stdout)
+
+    def test_a_missing_download_can_be_re_run(self):
+        # Second review of A176, M1: three real jobs stopped in their container or in apt, "Time limits reported" red after
+        # it (no python3). Until then attempt 2 stayed red, and only a new full run on five Macs helped.
+        with open(os.path.join(self.FIXTURES, "earlier", "core-linux-no-python.json"), encoding="utf-8") as f:
+            jobs = json.load(f)["jobs"]
+        self.assertEqual(len(jobs), 3)
+        for job in jobs:
+            with self.subTest(run=job["run_id"]):
+                self.assertIn(("Time limits reported", "failure"), [(s["name"], s["conclusion"]) for s in job["steps"]])
+                done = self.judge("success", [{"total_count": 1, "jobs": [job]}], job["run_id"])
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertIn("::warning title=Re-run after attempt 1::Core tests (Linux)", done.stdout + done.stderr)
+
+    def test_no_red_step_of_the_merge_gates_tests_is_let_through(self):
+        # Second review of A176, K5: continue-on-error would turn a red test into a green job. Only steps that keep or
+        # report something may have it.
+        for job in ("core-linux", "core-macos", "build", "ui", "ui-late", "verdict"):
+            block = job_blocks(self.ui)[job]
+            with self.subTest(job=job):
+                self.assertNotRegex(block, r"\n    continue-on-error:")
+                for step in block.split("\n      - ")[1:]:
+                    if "continue-on-error" in step:
+                        self.assertRegex(step.split("\n", 1)[0], r"^(name: (Upload |Keep |Wait |Download the Kurzbefunde |Deprecated APIs |Test output kept )|uses: )")
+
+    def test_a_real_red_run_stays_red(self):
+        # Run 48251522500 (GitHub's own answer): "Core tests (Linux)" red in "Build and test", core-macos red in the step
+        # that left it with A176. Neither goes away: the verdict's two checks still read both.
+        with open(os.path.join(self.FIXTURES, "earlier", "ui-48251522500.json"), encoding="utf-8") as f:
+            answer = json.load(f)["answers"]["actions/runs/48251522500/attempts/1/jobs"]
+        done = self.judge("success", [answer], 48251522500)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("::error title=Red in attempt 1::Core tests (Linux)", done.stdout + done.stderr)
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import ui_evidence
+        core = next(job for job in answer["jobs"] if job["name"].startswith("Core and app tests hard (macOS)"))
+        self.assertEqual([s["name"] for s in core["steps"] if s["conclusion"] == "failure"], ["Core tests (macOS), hard limits"])
+        self.assertEqual(ui_evidence.classify_core(core), "red")
+
+    def test_the_mac_keeps_the_core_tests_at_night_and_before_every_upload(self):
+        ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        nightly = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
+        testflight = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        before_upload = {name: (rule, run) for name, rule, run in job_steps(ci, "ios")}
+        self.assertIn("swift test --skip-build --parallel", before_upload["Core tests (macOS)"][1])
+        self.assertNotIn("inputs.release", before_upload["Core tests (macOS)"][0])
+        self.assertIn("uses: ./.github/workflows/ci.yml", job_blocks(testflight)["tests"])
+        at_night = {name: run for name, _, run in job_steps(nightly, "macos")}
+        self.assertIn("swift test --skip-build --parallel", at_night["Core tests"])
+        for text in (ci, nightly):
+            self.assertNotRegex(text, r"ALBUMIST_TIMING: report")
 
 
 class CoreReuseWorkflowTests(unittest.TestCase):
@@ -2022,6 +2205,26 @@ class LinuxGateWiringTests(unittest.TestCase):
         """The gate step as written in the plan job (comments left out)."""
         return job_blocks(self.ui)["plan"].split(f"- name: {self.STEP}\n", 1)[1].split("\n      - ", 1)[0]
 
+    def test_a_full_run_by_hand_stops_at_red_core_tests_of_its_commit(self):
+        # Second review of A176, M3: its verdict is "UI verdict (full)" too, and the hard time limits are on Linux now.
+        text = self.step_text()
+        self.assertNotIn("continue-on-error", text)
+        expr = re.search(r"if: \$\{\{ (.*) \}\}", text).group(1)
+        env = dict(re.findall(r"          ([A-Z_]+): \$\{\{ (.*) \}\}", text))
+
+        def step(event="workflow_dispatch", **inputs):
+            context = dispatch_context("refs/heads/claude/x", event=event) if event != "pull_request" else pr_context()
+            context["inputs"], context["steps"] = inputs, {"docs": {"outputs": {}}, "draft": {"outputs": {}}}
+            return bool(gh_expr(expr, context)), gh_expr(env["BY_HAND"], context)
+        for inputs in ({}, {"quick": False, "night": False, "release": False}):
+            self.assertEqual(step(**inputs), (True, "true"))
+        self.assertEqual(step("pull_request"), (True, ""))
+        for left_out in ({"quick": True}, {"night": True}, {"release": True}, {"event": "schedule"}):
+            with self.subTest(left_out=left_out):
+                self.assertFalse(step(**left_out)[0])
+        self.assertEqual(env["HEAD_SHA"], "github.event.pull_request.head.sha || github.sha")
+        self.assertIn('linux_gate.py --sha "$HEAD_SHA" ${BY_HAND:+--wait 0 --core-only}\n', text + "\n")
+
     def test_the_gate_runs_after_the_plan_and_before_every_mac_job(self):
         names = [name for name, _, _ in job_steps(self.ui, "plan")]
         # B2: after the plan, whose minute covers most of the wait for the quick checks; then the
@@ -2057,7 +2260,6 @@ class LinuxGateWiringTests(unittest.TestCase):
         code = {"docs": {"outputs": {"docs_only": "false"}}}
         cases = {"draft": (pr_context(draft=True), code, True), "ready": (pr_context(), code, True),
                  "documentation only": (pr_context(), {"docs": {"outputs": {"docs_only": "true"}}}, False),
-                 "by hand": (dispatch_context("refs/heads/claude/x"), {}, False),
                  "night": (dispatch_context("refs/heads/main", event="schedule"), {}, False),
                  "TestFlight": (dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call"), {}, False)}
         for kind, (ctx, steps, runs) in cases.items():
@@ -2070,7 +2272,7 @@ class LinuxGateWiringTests(unittest.TestCase):
 
     def test_the_gate_reads_the_head_commit_with_checks_read(self):
         step = self.step_text()
-        self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha }}", step)
+        self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}", step)
         self.assertIn("GH_TOKEN: ${{ github.token }}", step)
         self.assertIn("checks: read", job_blocks(self.ui)["plan"])
         # testflight.yml calls ui.yml: a called workflow gets no more than its caller grants.
@@ -2566,9 +2768,9 @@ class ReleaseBuildBeforeTheMergeTests(unittest.TestCase):
         self.assertRegex(core, r"- name: Build for testing \(Release, as in TestFlight\)\n(?:(?:        .*)?\n)*?        id: releasebuild\n")
 
     def test_it_runs_last_and_alone(self):
-        # After every step that measures time (hard limits, app tests, screen images), and with the simulator shut down:
+        # After every step that measures time (app tests, screen images), and with the simulator shut down:
         # beside a booting simulator the same build took 27 instead of 7.5 min (testflight.yml).
-        for earlier in ("Core tests (macOS), hard limits", "Fresh simulator (erased and booted)", "Build and test app",
+        for earlier in ("Build app and its tests", "Fresh simulator (erased and booted)", "Build and test app",
                         "Screen images in German"):
             with self.subTest(step=earlier):
                 self.assertLess(self.names.index(earlier), self.names.index(self.STEP))
@@ -2590,7 +2792,7 @@ class ReleaseBuildBeforeTheMergeTests(unittest.TestCase):
 
     def test_its_log_is_kept_and_explained(self):
         core = job_blocks(self.ui)["core-macos"]
-        self.assertRegex(core, r"logs: build-log\.txt build/core-macos\.log screen-images-de\.txt release-build-log\.txt\n")
+        self.assertRegex(core, r"logs: build-log\.txt screen-images-de\.txt release-build-log\.txt\n")
         upload = core.split("name: core-app-macos-log", 1)[1]
         self.assertIn("            release-build-log.txt\n", upload)
 
@@ -2674,7 +2876,9 @@ class ConductorTests(unittest.TestCase):
     def test_no_secret_and_only_what_it_needs(self):
         self.assertIn("\npermissions: {}\n", self.code)
         job = job_blocks(self.text)["clock"]
-        self.assertIn("    permissions:\n      contents: read\n      actions: write\n    steps:", job)
+        # checks and pull-requests: only read, for the night runs that got no Mac (requeue_no_runner.sweep, E30-113).
+        self.assertIn("    permissions:\n      contents: read\n      actions: write\n      checks: read\n"
+                      "      pull-requests: read\n    steps:", job)
         self.assertNotRegex(self.code, r"secrets[.\[]|secrets:\s*inherit")
         self.assertIn("persist-credentials: false", job)
 

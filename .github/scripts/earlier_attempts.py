@@ -13,8 +13,9 @@ that was stopped did not pass). A job that never ran a step (no runner) counts a
   python3 .github/scripts/earlier_attempts.py --attempt 3 jobs-1.json jobs-2.json
   python3 .github/scripts/earlier_attempts.py --attempt 2 --job "Core and app tests hard (macOS)" jobs-1.json
 
-Also ui.yml's verdict (since 27.11.), for its job "Core and app tests hard (macOS)" only: a red
-app or core test there is never re-run to green either.
+Also ui.yml's verdict (since 27.11.), for its job "Core and app tests hard (macOS)" and, since A176
+(22.12.2026), its job "Core tests (Linux)" with the hard time limits: a red app or core test there is
+never re-run to green either.
 
 Each file is the answer of GET /repos/{repo}/actions/runs/{run_id}/attempts/{n}/jobs for one
 earlier attempt, in order (testflight.yml fetches them with curl). Prints a warning for each
@@ -36,6 +37,10 @@ import sys
 MACHINERY_STEPS = {
     "Set up job", "Initialize containers", "Stop containers", "Complete job",
     "Install SQLite headers", "Install XcodeGen",
+    # Core tests (Linux) in ui.yml and ci.yml: writes the reported limits into the summary, always exits 0 and finds no
+    # test red. It runs after a failure too, and python3 comes with "Install SQLite headers": without that step it is
+    # red as well (runs 50212986655, 49743260217, 49199910766), which is the same missing download.
+    "Time limits reported",
     # sanitize.yml: the host setting TSan needs and the container its tests run in.
     "Address space for TSan", "Start the swift container",
     "Boot simulator (in the background)", "Wait for the simulator",
@@ -108,6 +113,20 @@ def failed_steps(job: dict) -> list[str]:
     ran are "skipped" or not listed, and a job that never started has no steps (CI 43763857204)."""
     return [s.get("name", "?") for s in job.get("steps") or []
             if s.get("conclusion") not in PASSED_STEP and (s.get("conclusion") or s.get("started_at"))]
+
+
+def red_steps(job: dict) -> list[str]:
+    """The steps outside the machinery that make a job a red of its commit, for a reader of other runs: every one it did
+    not pass; of a cancelled job only a failed one. A newer push cancels the runs of older commits, and the step it stops
+    ends "cancelled" (48 of the last 500 "Core tests (Linux)", 22.12.2026, not one of them red); a step at its own time
+    limit and one the job's limit stopped end "failure" (ui_evidence.classify_core), so a hang stays red."""
+    if job.get("conclusion") in ("failure", "timed_out"):
+        steps = failed_steps(job)
+    elif job.get("conclusion") == "cancelled":
+        steps = [s.get("name", "?") for s in job.get("steps") or [] if s.get("conclusion") == "failure"]
+    else:
+        return []
+    return [step for step in steps if not is_machinery(step)]
 
 
 def valid_answer(answer, attempt: int, run_id: int | None = None) -> str:

@@ -32,6 +32,35 @@ struct CitySwitchTests {
         #expect(!AnalysisPipeline.settingsChangeRemakesSuggestions(from: off, to: language))
     }
 
+    /// Z426: an area switched off and on again ("Reisen") brought its suggestions back only with
+    /// the next analysis. The photos are known, so the suggestions are made again at once.
+    @Test func anAreaSwitchedOffAndOnBringsItsSuggestionsBackWithoutARun() async throws {
+        let s = try HomePipelineTests().setup(HomePipelineTests.munichAndRome)
+        #expect(try await s.pipeline.run().isComplete)
+        func trips() async throws -> [String] {
+            (try await s.pipeline.latestProposals()?.proposals ?? []).filter { $0.kind == .trip }.map(\.title).sorted()
+        }
+        let before = try await trips()
+        #expect(!before.isEmpty)
+        let readsBefore = (await s.reader.wholeReads, await s.reader.photosRead)
+
+        var off = s.settings
+        off.enabledAreas.remove(.trips)
+        var previous = await s.pipeline.update(settings: off)
+        #expect(!AnalysisPipeline.settingsChangeNeedsRun(from: previous, to: off))
+        #expect(AnalysisPipeline.settingsChangeRemakesSuggestions(from: previous, to: off))
+        _ = try await s.pipeline.resuggest(always: true)
+        #expect(try await trips().isEmpty, "an area switched off suggests nothing")
+
+        previous = await s.pipeline.update(settings: s.settings)
+        #expect(!AnalysisPipeline.settingsChangeNeedsRun(from: previous, to: s.settings), "the towns are known already")
+        #expect(AnalysisPipeline.settingsChangeRemakesSuggestions(from: previous, to: s.settings))
+        _ = try await s.pipeline.resuggest(always: true)
+        #expect(try await trips() == before)
+        let readsAfter = (await s.reader.wholeReads, await s.reader.photosRead)
+        #expect(readsAfter == readsBefore, "no photo is read again")
+    }
+
     /// The towns' own albums. The album of the two Rome trips is there without towns too: with
     /// countries off by default (E30-23) no album "Italien" holds the same photos.
     static func cityTitles(_ snapshot: ProposalSnapshot?) -> [String] {

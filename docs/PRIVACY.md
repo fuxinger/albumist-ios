@@ -93,6 +93,14 @@ iCloud-Schlüsselbund, und bleiben dort auch, wenn du die App löschst, damit ei
 Gratis-Alben oder Gratis-Filme schenkt (Sicherheitsprüfung K4, 30.11.2026; E30-21). Die Marke des iPhones ist
 eine Zufallskennung in einem eigenen Eintrag, der sich nie auf ein anderes iPhone übertragen lässt, auch nicht
 mit einem Backup; ein neues iPhone hat so drei eigene Gratis-Filme (E30-28).
+Damit Albumist seine Alben nach dem Löschen und Neuinstallieren wiederfindet (Verlauf und Rückgängig, ohne Frage;
+Fuchs 22.12.2026, E30-108), merkt es sie sich ebenfalls im Schlüsselbund, je Änderung und Album in einem eigenen
+Eintrag: die Kennung des Albums oder Ordners in Fotos, die Kennung und die Zeiten der Änderung, ob Albumist es angelegt
+oder nur ergänzt hat, die Kennungen der Vorschläge dahinter und je hinzugefügtem Foto einen Prüfwert von 6 Bytes, der
+nur für dieses Album gilt. Keine Namen, keine Orte, keine Fotos und keine Foto-Kennungen. Diese Einträge sind nur auf
+diesem iPhone lesbar, nie im iCloud-Schlüsselbund und auch nicht mit einem Backup auf einem anderen iPhone. Was
+Albumist rückgängig macht, verschwindet auch dort; Einträge zu Alben, die Fotos nicht mehr zeigt, bleiben liegen,
+weil ein Album auch nur eine Weile fehlen kann.
 Für Spotlight und Siri legt Albumist im lokalen Spotlight-Index des iPhones nur Ländernamen mit
 Fotoanzahl und die Titel offener Vorschläge ab (kein erkannter Text, keine Bilder, keine
 Koordinaten). Der Index wird nach jeder Analyse ersetzt und ist nach „Analyse neu aufbauen“ leer.

@@ -51,6 +51,11 @@ not give way to pull requests (second review M1, 9.12.2026): no hold, and no can
 none (a pass that runs after all is cancelled as any night run). Past that wait without a green pass it gives way as
 any night run. An unreadable TestFlight list holds nothing. The Sunday pass of 50,000 photos is another key, never waits.
 
+Jobs without a Mac (E30-113, Fuchs 22.12.2026). GitHub starts ui-requeue.yml for no run that this clock or another
+workflow started, so a night run that got no Mac stayed without a result. While the clock sleeps it looks for such runs
+every RETRY_MINUTES and restarts them under the same rules (requeue_no_runner.sweep). That look never raises and never
+counts as a problem of the clock.
+
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY.
 """
 from __future__ import annotations
@@ -71,6 +76,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kurzbefund  # noqa: E402
 import mac_queue  # noqa: E402
+import requeue_no_runner  # noqa: E402
 import ui_evidence  # noqa: E402
 
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
@@ -82,6 +88,11 @@ HOP_MINUTES = 290
 # Second review R1 (2): after a red check or an unreadable run list the clock looks again this soon,
 # not only at the next slot.
 RETRY_MINUTES = 5
+# rest_and_look: the seconds a look for jobs without a Mac may need, its own SWEEP_SECONDS (60) and one last answer of
+# GitHub's at its slowest (ui_evidence.api: three tries of 60 s each and 15 s between them). If the restart after such an
+# answer takes its whole minute as well, a night run starts up to 45 s late (its window is hours). Under RETRY_MINUTES,
+# so it also looks while a night run runs.
+LOOK_NEEDS = 270
 # Second review R1 (9): catching up after a broken chain starts one slot later than this at a time
 # (the next after RETRY_MINUTES), so five Mac workflows (six Mac jobs) do not ask for the account's
 # five Macs at once.
@@ -612,6 +623,18 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
             sleep(min(1800.0, max(1.0, (wake - clock()).total_seconds())))
 
 
+def rest_and_look(look, nap=None, clock=time.monotonic):
+    """The clock's sleep: `look`, then at most RETRY_MINUTES of rest less what the look took (run_clock sleeps on until its
+    next slot). With less than LOOK_NEEDS seconds to the next slot nothing is looked at: a look and one very slow answer
+    fit into them (LOOK_NEEDS)."""
+    def rest(seconds: float) -> None:
+        begun = clock()
+        if seconds >= LOOK_NEEDS:
+            look()
+        (nap or time.sleep)(max(0.0, min(seconds, RETRY_MINUTES * 60) - (clock() - begun)))
+    return rest
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -632,7 +655,8 @@ def main(argv=None) -> int:
             since = parse_time(args.since)
         except ValueError:
             say(f"::warning::since '{args.since}' unreadable; checking the last day")
-    checked, problems = run_clock(since)
+    seen: dict = {}
+    checked, problems = run_clock(since, sleep=rest_and_look(lambda: requeue_no_runner.sweep(seen)))
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as f:

@@ -23,7 +23,7 @@ struct RestoreCardWordsTests {
         #expect(card.contains("Albumist hat deine Entscheidungen, Einstellungen, Alben und den Verlauf aus der Sicherung vom \\(date) übernommen."))
         #expect(card.contains("Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom \\(date) übernommen. Die Analyse"))
         #expect(card.contains("Die Alben von Albumist und der Verlauf folgen, sobald Albumist alle Fotos sehen darf."))
-        #expect(card.contains("Die Sicherung stammt aus einer anderen Mediathek, darum beginnt der Verlauf hier neu."))
+        #expect(card.contains("Die Alben von Albumist sind in dieser Mediathek gerade nicht zu sehen, darum beginnt der Verlauf hier neu."))
         for outcome in ["case .included:", "case .noAlbums:", "case .waiting:", "case .otherLibrary:"] {
             #expect(card.contains(outcome), "\(outcome)")
         }

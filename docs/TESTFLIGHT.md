@@ -249,8 +249,8 @@ allein: der letzte Lauf von #53 (46487845723) plante nur `contrast` und wartete 
 Mac-Job, während ein einziger Mac arbeitete. Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
 von CI mehr („iOS build and tests (macOS)“, rund 29 Min.): alles, was er testet, testet der
 volle Lauf selbst (App bauen und ihre Unit-Tests mit StoreKit in „Core and app tests hard
-(macOS)“, UI-Tests bauen in „UI build“; `test_workflows.py` `ReadyPullRequestTests` prüft es
-Schritt für Schritt). Vorher fragte so ein Push sechs Macs an, und `contrast` wartete 22 Min.
+(macOS)“, UI-Tests bauen in „UI build“, die Kerntests seit A176 in „Core tests (Linux)“;
+`test_workflows.py` `ReadyPullRequestTests` prüft es Schritt für Schritt). Vorher fragte so ein Push sechs Macs an, und `contrast` wartete 22 Min.
 (Lauf 46048374332). Entwürfe, `main`, Läufe von Hand und TestFlight behalten den CI-Mac-Job; auf `main` seit A75
 nur, wenn der volle Lauf des Pull Requests nicht schon genau diesen Inhalt getestet hat (Abschnitt „Gleiches nicht
 doppelt prüfen“). Den Text-Export für Übersetzungen (kein Test) gibt es seit E30-33 (3) nur noch im TestFlight-Lauf
@@ -572,9 +572,28 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   der Commit als nicht lesbar (nichts wird übernommen), nie als „Datei gibt es nicht“ (`ui_groups.GitTree.read`).
 - **Zeitgrenzen hart vor dem Merge** (Regel 26.11., Koordinator für Fuchs): Auf einem Pull
   Request melden Zeitgrenzen auf der Wanduhr nur (`TimingLimit`, `TIMING_OVER`, gezählt). Der
-  volle Lauf prüft sie hart: Job „Core and app tests hard (macOS)“ (macOS-Core-Tests, seit
-  27.11. auch App-Bau und App-Unit-Tests). „UI verdict (full)“ ist nur grün, wenn „Core and app tests hard (macOS)“
-  grün ist. Nur diese fehlenden Teile, keine zweite UI-Gruppe; zweiter App-Bau nur der Release-Bau (unten, Z185).
+  volle Lauf prüft sie hart: seit A176 (22.12.2026) im Job „Core tests (Linux)“ von `ui.yml` (vorher
+  dieselben Kerntests auf dem Mac), dazu App-Bau und App-Unit-Tests im Job „Core and app tests hard (macOS)“.
+  „UI verdict (full)“ ist nur grün, wenn beide Jobs grün sind. Nur ein Entwurf (Rauchtest) und ein reiner
+  Doku-Pull-Request melden weiter nur.
+- **Kerntests nur noch auf Linux** (A176, Fuchs 22.12.2026: „Bau das aus was Linux machen kann“): Der volle Lauf eines
+  Pull Requests baut und testet das Paket nicht mehr auf dem Mac. Dieselben Tests laufen im selben Lauf auf Linux, das
+  Urteil verlangt sie dort grün, und zwar über alle Versuche des Laufs: Ein roter Linux-Kerntest eines früheren Versuchs
+  bleibt rot, auch nach „Re-run failed jobs“ (`earlier_attempts.py --job "Core tests (Linux)"`). Auch ein neuer Lauf auf
+  demselben Commit hilft nicht: Das Urteil eines vollen Laufs liest den Job in jedem anderen Lauf und Versuch desselben
+  Commits (`linux_gate.py --other-runs`, ohne Antwort von GitHub rot), und meist endet der Lauf schon beim Planen
+  (`linux_gate.py`, seit A176 auch für einen vollen Lauf von Hand und je Lauf gezählt, weil CI auf Pull Requests die
+  Zeitgrenzen nur meldet). Hat ihn nur ein neuer Push abgebrochen, zählt er nicht. Fehlte nur ein Download (Container, apt), darf der Job neu laufen. Gemessen: Im Lauf
+  51058112858 kosteten Bau und Kerntests 14,6 der 49,9 Mac-Minuten dieses Jobs. Die Grenzen tragen auf Linux: In den 155
+  Linux-Jobs von `ui.yml` seit dem 14.12. (12 davon schon hart) gab es keine einzige überschrittene Zeitgrenze.
+  Auf dem Mac laufen die Kerntests weiter jede Nacht (`nightly.yml`), in jedem TestFlight-Lauf, in CI auf Entwürfen und
+  von Hand; auf `main` nur, wenn der volle Lauf nicht schon genau diesen Inhalt geprüft hat (`changes.py`). **Was so vor dem Merge nur noch die App-Tests sehen**: Stellen des Pakets, die nur Apples
+  Systeme übersetzen (`#if canImport(Darwin)`): `AppleOnlyCoreTests` (App-Tests) prüft sie, und `PlatformBranchTests`
+  (Linux) wird rot, sobald eine neue dazukommt. Ein Kerntest, der nur auf dem Mac nicht baut oder nur dort rot ist,
+  zeigt sich in der Nacht oder im TestFlight-Lauf, nicht mehr vor dem Merge. Ein Owner-Build, bei dem Fuchs `ci`
+  annimmt, hat für seine App keine Kerntests auf dem Mac mehr, nur die auf Linux; ein Rot dort nennt das Tor seit A176
+  und hält an (Wort `core-linux`, „Viertes Tor“).
+- **Zweiter App-Bau und Lasttest**: Der zweite App-Bau des Mac-Jobs ist nur der Release-Bau (unten, Z185).
   Den Lasttest (20.000 und 100.000 Fotos) hat der volle Lauf seit 2.12.2026 nicht mehr (A100 1e, Entscheidung Fuchs
   „Nur den Lasttest weglassen“, E30-27): Er kostete 5,7 der 41,5 Minuten dieses Jobs (Median aus 8 Läufen, 1.–2.12.;
   wie lang der Job ohne ihn ist, zeigen die ersten Läufe mit 1e), und seine 3 Rots nur auf dem Mac seit 20.11. waren
@@ -699,7 +718,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Kontrastprüfung hängt zweimal, die drei anderen Prüfarten werden fertig (Koordinator 27.11.) | genau einmal nur die Kontrastprüfung, nachdem die App im Hintergrund war und zurückkam (derselbe Bildschirm), `UI_FLAKY_RETRY` (`AccessibilityUITests.contrastHangRetry`); hängt sie wieder: echter Befund. Wird sie fertig und findet etwas: nie wiederholt | Log, Zusammenfassung | ja, in der Tageskennzahl ausgewiesen |
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
 | Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal); seit 22.12.2026 (Bau-Strang nach E30-63, mit Zweitprüfung): die Zeile „Analyse fertig“ zog genau beim Tipp in die Analyse-Karte um, weil die Nachprüfung der App begann (Z305: nur wenn sie binnen 3 s nach dem Tipp weg ist, noch ein Tipp an ihrem neuen Platz), Tipp neben ein Popover ohne Wirkung nach 5 s (Z314: noch einer, nur solange Popover und freie Fläche unverändert dastehen) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
-| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur Versuch 1, eine Welle, genau der Eintrag des Plans); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 2 Neustarts je Lauf, `ui-requeue.yml`; ein Ersatz zählt als einer davon | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
+| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30; sechs statt zwei Neustarts seit 22.12., E30-113) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur Versuch 1, eine Welle, genau der Eintrag des Plans); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, Härtetest, seit 22.12.2026 auch Mac-Probe, CodeQL und Code checks, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 6 Neustarts je Lauf, sofort (E30-113, Fuchs 22.12.2026; vorher 2), `ui-requeue.yml`, für Läufe des Taktgebers dieser selbst; ein Ersatz zählt als einer davon. Nur Jobs, die keinen Schritt liefen, nie ein roter Test, nie ein überholter Stand (ein neuerer Lauf desselben Ablaufs; bei einem Pull Request auch ein neuerer Commit) | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
 | Nachtlauf wich einem PR-Lauf (E30-22, Fuchs 2.12.2026) | Neustart im Fenster des Termins, höchstens 2-mal, `CONDUCTOR_DISPATCH … restart: run N was cancelled (k of 2)`; ein Rot vor dem Abbruch bleibt rot (`CONDUCTOR_NIGHT_RED`) | Lauf des Taktgebers | ja, im Log des Taktgebers |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
@@ -831,7 +850,7 @@ ist (etwa `TEST_COVERAGE_MAP.txt`), startete dagegen den vollen Lauf mit allen M
   Merge-Commit gegenüber seiner Basis (erster Elternteil) nur Doku (`*.md`, `docs/`), und sind der
   App-Fingerabdruck, jeder Gruppen-Fingerabdruck (voll und schnell) und der des Rauchtests gleich
   (`ui_groups.docs_only`), dann laufen weder Plan noch „UI build“, Gruppen, „UI late“ oder
-  „Core and app tests hard (macOS)“. Das Urteil prüft nur „Core tests (Linux)“ (der Linux-Job liest
+  „Core and app tests hard (macOS)“. Das Urteil prüft nur „Core tests (Linux)“ (Zeitgrenzen nur gemeldet; der Linux-Job liest
   `docs/PRIVACY.md` wortgleich, `PromiseWordingTests`) und ist grün. Jeder Fehler, jede andere Datei
   (auch eine `.md` in `App/`, die ändert den App-Fingerabdruck) heißt: Lauf wie bisher.
 - `ci.yml`: Der Job „Changes“ (`changes.py`) setzt bei so einem Pull Request `code=false`, auch wenn
@@ -926,14 +945,29 @@ Seitdem startet `ui-requeue.yml` (Regeln in `.github/scripts/requeue_no_runner.p
 sobald ein beobachteter Lauf rot endet. **Das wirkt erst ab main**: GitHub startet `workflow_run` nur aus der Fassung
 der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut sie nichts.
 
-- **Beobachtet**: UI flow, CI, TestFlight (auch der Tagesbuild), Nightly, UI stress. Nicht: Mac proof, Code checks,
-  CodeQL und Thread Sanitizer für sich (von Hand oder nur Bericht); Gründe im Kopf von `ui-requeue.yml`. Die einmalige
+- **Beobachtet**: UI flow, CI, TestFlight (auch der Tagesbuild), Nightly, UI stress und seit dem 22.12.2026 (E30-113,
+  Fuchs: „Ja“) auch Mac proof, CodeQL und Code checks, also jeder Ablauf mit einem eigenen Mac-Job. Nicht: Thread
+  Sanitizer für sich (von Hand); Gründe im Kopf von `ui-requeue.yml`. Mac-Proben eines Zweigs laufen nebeneinander:
+  Eine Probe gilt nur dann als überholt, wenn ein neuerer Lauf denselben Namen trägt (`run-name` in `mac-proof.yml`,
+  dieselben Eingaben wie die Concurrency-Gruppe). Die einmalige
   Simulator-Probe (`sim-snapshot-probe.yml`, Messung vom 28.11.: rund 80 s je Gruppe, nicht gebaut) ist seit A84 entfernt.
 - **Nur wenn alles stimmt**, sonst kein Neustart: Ein Job des letzten Versuchs lief keinen Schritt und trägt GitHubs
   Satz; jeder andere rote Job urteilt, sammelt oder wartet nur (etwa „UI verdict (full)“, „UI build has a Mac“); der Lauf kommt aus diesem
   Repository; bei einem Pull Request ist der offen und sein Kopf noch der Commit des Laufs; kein neuerer Lauf desselben
   Workflows auf dem Zweig (TestFlight und Nightly: auf keinem Zweig); der Lauf wurde nicht als Ganzes abgebrochen (von
-  Hand, durch Concurrency oder `ui-supersede.yml`); höchstens zwei Neustarts je Lauf (nach Versuch 1 und 2).
+  Hand, durch Concurrency oder `ui-supersede.yml`); höchstens sechs Neustarts je Lauf (nach Versuch 1 bis 6), sofort
+  und ohne Pause (seit 22.12.2026, E30-113; vorher zwei). Grund: Am 22.12. bekamen 39 Jobs keinen Mac; der Härtetest
+  von #207 (51105415535) bekam erst im vierten Versuch einen, eine Mac-Probe (51125411496) erst im fünften, jeweils
+  von Hand gestartet. Wer wartet, steht bei GitHub nicht in der Schlange. Rot auf einem Job mit Mac beendet es immer.
+- **Läufe, die ein Ablauf gestartet hat** (seit 22.12.2026, E30-113): GitHub startet `ui-requeue.yml` nicht für Läufe,
+  die der Taktgeber oder ein anderer Ablauf mit dem eigenen Token gestartet hat. Vom 10. bis 22.12. kam keiner von 57
+  Nachtläufen, Tagesbuilds und nächtlichen Durchgängen beim Wächter an; am 22.12. blieb der nächtliche UI-Lauf
+  50956806863 so ohne Ergebnis („UI build“ ohne Mac um 03:04 UTC). Darum sieht der Taktgeber (`conductor.py`,
+  `requeue_no_runner.sweep`), während er schläft, alle 5 Minuten selbst nach: rote Läufe des Tokens aus den letzten 24
+  Stunden, deren Versuch höchstens 60 Minuten her ist, jeder Versuch einmal, nach genau denselben Regeln. Der Blick
+  hält keinen Nachtlauf auf (nach einer Minute fragt er nichts mehr, und unter viereinhalb Minuten vor einem Termin
+  entfällt er; antwortet GitHub so langsam wie gerade noch erlaubt, sind es höchstens 45 Sekunden) und macht den Taktgeber
+  nie rot.
 - **TestFlight-Tor nur wegen Jobs ohne Mac rot (Z77, 2.12.2026):** Das Tor zählt beim Neustart nur dann als „urteilt
   nur“, wenn jeder seiner Fehler nur nennt, was die Jobs ohne Mac ohne Ergebnis ließen (`check_gate`). Ist es aus einem
   anderen Grund rot (ein älteres Rot einer Gruppe, ein Eintrag in `ui-report-only.json` vor einem Build für Tester),
@@ -959,24 +993,25 @@ der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut 
   SwiftLint, die beim Planen noch liefen und erst danach rot wurden, sieht er nicht.
 
 **Gezählt und sichtbar**: Jeder Neustart schreibt `RUNNER_NOT_ACQUIRED_REQUEUE <Workflow> run <id> attempt <n>: <Jobs>`
-ins Log, in die Zusammenfassung des Wächter-Jobs und als Warnung. Ohne Neustart steht dort eine Zeile
+ins Log, in die Zusammenfassung des Wächter-Jobs (bei Nachtläufen: des Taktgebers) und als Warnung. Ohne Neustart steht dort eine Zeile
 `NO_REQUEUE <Workflow> run <id> attempt <n>: <Grund>`. Lehnt GitHub den Neustart ab: `REQUEUE_FAILED …`, der Wächter-Job
 ist rot, dann von Hand „Re-run failed jobs“. Fehlt eine Antwort der API: `NO_REQUEUE run … no decision (…)`, rot, dann
 den Wächter-Job neu starten. Die Tageskennzahl (`flaky_history.py`) liest das noch nicht: Sie gehört zum UI-Harness, und
 jede Änderung dort ließe alle grünen Gruppen neu laufen. Zählen (im Klon; eine Zeile je Neustart seit dem Datum):
 
 ```sh
-gh api "repos/{owner}/{repo}/actions/workflows/ui-requeue.yml/runs?created=>=2026-12-01&per_page=100" --paginate \
-  --jq '.workflow_runs[].id' | while read -r run; do
+for flow in ui-requeue.yml conductor.yml; do
+  gh api "repos/{owner}/{repo}/actions/workflows/$flow/runs?created=>=2026-12-01&per_page=100" --paginate --jq '.workflow_runs[].id'
+done | while read -r run; do
   gh api "repos/{owner}/{repo}/actions/runs/$run/jobs" --jq '.jobs[].id' | while read -r job; do
     gh api "repos/{owner}/{repo}/check-runs/$job/annotations" --jq '.[].message | select(startswith("RUNNER_NOT_ACQUIRED_REQUEUE"))'
   done
 done
 ```
 
-Erst auf main zu sehen: ob GitHub den Wächter auch nach einem Lauf startet, den das Token eines Workflows begonnen oder
-neu gestartet hat (so startet der Tagesbuild TestFlight, so startet der Wächter Versuch 2). Fehlt er nach Versuch 2,
-bleibt es bei einem Neustart je Lauf; fehlt er nach dem Tagesbuild, hilft dort weiter nur die Hand.
+Gemessen am 22.12.2026: Nach einem Versuch, den der Wächter selbst gestartet hat, startet GitHub ihn wieder (Härtetest
+51105415535, Versuche 2 und 3). Nach einem Lauf, den das Token eines Ablaufs begonnen hat, nie (oben: der Taktgeber
+sieht selbst nach).
 
 ### Ersatz im selben Lauf (Fuchs 2.12.2026, 15:26: „Ja, kleine Lösung bauen“, E30-30)
 
@@ -1071,15 +1106,15 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
 
 - **Kerntests übernehmen** (`ui_evidence.py plan` und `gate --core`, `ui_groups.core_fingerprint`): Der Job „Core
   and app tests hard (macOS)“ trägt wie die UI-Gruppen seine Fingerabdrücke im Namen, „Core and app tests hard
-  (macOS) [core app <App> tests <Tests>]“. Zum Test-Fingerabdruck gehören die Kerntests (`Tests/**`), die
-  Unit-Tests der App (`App/AlbumistTests/**`), die Dateien außerhalb der App, die die Unit-Tests der App oder ein
-  Kerntest mit Plattform-Bedingung (`#if os(…)`, `#if canImport(…)`) lesen (heute keine), und alles, worüber jede
-  UI-Gruppe läuft (Workflows und Skripte, oben). Hat ein früherer voller Lauf genau diesen Schlüssel grün getestet
+  (macOS) [core app <App> tests <Tests>]“. Zum Test-Fingerabdruck gehören die
+  Unit-Tests der App (`App/AlbumistTests/**`), die Dateien außerhalb der App, die sie lesen (heute keine), und alles,
+  worüber jede UI-Gruppe läuft (Workflows und Skripte, oben); die Kerntests (`Tests/**`) nicht mehr, seit sie nur noch
+  auf Linux laufen (A176, 22.12.2026): Ändert ein Pull Request nur Kerntests, übernimmt er das Grün dieses Jobs. Hat ein früherer voller Lauf genau diesen Schlüssel grün getestet
   (jeder Testschritt grün, `ui_evidence.CORE_TEST_STEPS`) und gibt es für ihn kein Rot, startet der Job nicht; das
   Urteil prüft dieses Grün noch einmal. Ein Rot wird nie übernommen: dann läuft der Job, und sein eigenes Ergebnis
   zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (65 Minuten seit
   Z185, vorher 50; `ui_evidence.core_time_limit`) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
-  (Job 141422545063). Was nur die übrigen Kerntests lesen (`docs/PRIVACY.md`
+  (Job 141422545063). Was nur die Kerntests lesen (`docs/PRIVACY.md`
   für `PromiseWordingTests`, die Quelltexte der UI-Tests für die Quelltext-Tests), gehört nicht zum Schlüssel: Diese
   Tests laufen in jedem Lauf auch auf Linux („Core tests (Linux)“, jedes Urteil verlangt sie grün), und der
   TestFlight-Lauf lässt alle Kerntests für den hochgeladenen Commit auf dem Mac laufen. Belegt an der Messung: Zwei
@@ -1344,6 +1379,10 @@ Mac, während der frühere 46748528487 auch noch wartete.
   UI-Testklasse, keine Tore. Der Beweis schaut dem frisch gestarteten Simulator feste Minuten zu (`SIM_WATCH`-Zeilen mit
   den fleißigsten Prozessen), lässt die Tests laufen und kann danach (Eingabe `control`) den Simulator löschen, neu
   starten und gleich lange zuschauen.
+- **Überlebt der Schlüsselbund das Löschen der App?** (`mac-proof.yml`, Modus `keychain`; `keychain_proof.py`): eine kleine
+  App mit genau den Schlüsselbund-Aufrufen von Albumist (`AlbumMemoryItems.swift`) schreibt 500 Einträge, wird gelöscht und
+  neu installiert und liest sie wieder; rund 7 Minuten auf einem Mac. Apple verspricht es nicht, darum mit jeder neuen
+  iOS-Version einmal (A173).
 - **Versucht und verworfen: Dienste im Simulator abschalten** (Widgets über `com.apple.chronod`, Push über
   `com.apple.apsd`, Sperrbildschirm-Motive über `com.apple.PosterBoard`, die nach dem Start zu den fleißigsten Prozessen
   gehören). Von innen nach dem Start antwortete `launchctl list` über `simctl spawn` nicht binnen 30 s (Mac-Beweis
@@ -1713,13 +1752,16 @@ TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte in *
   liest nur frühere Ergebnisse genau dieser App (ihr Fingerabdruck) und lässt „Archive and upload to TestFlight“ nur
   zu, wenn
   - der volle Ablauf (`flow-full`) und der Härtetest mit 10.000 Fotos für ihren Testcode grün und nie rot waren;
-  - keine andere UI-Gruppe für ihren Testcode rot war und `core-macos` nicht rot war (eine Gruppe ganz ohne Ergebnis
-    sperrt nicht, die Zusammenfassung nennt sie);
+  - keine andere UI-Gruppe für ihren Testcode rot war und `core-macos` nicht rot war, auch nicht mit älterem Testcode,
+    solange es für den heutigen kein Grün hat (eine Gruppe ganz ohne Ergebnis sperrt nicht, die Zusammenfassung nennt sie);
+  - „Core tests (Linux)“ (`core-linux`) in keinem UI-Lauf dieser App mit denselben Kerntests rot war (seit A176,
+    22.12.2026: die einzige Stelle vor dem Merge, die sie mit harten Zeitgrenzen prüft);
   - CI (jeder Job „Tests / …“), Thread Sanitizer und der Release-Kurztest in einem früheren TestFlight-Lauf dieser App
     grün waren und in keinem TestFlight-Lauf dieser App rot (ein Job, der ohne Mac keinen Schritt lief, zählt nicht
     als rot, ein abgebrochener Test schon).
 - **Annehmen nur auf Fuchs' Wort** (Eingabe **owner_accepts**, nur mit `owner`): Ein Rot oder ein fehlendes Grün geht
-  nur durch, wenn Fuchs es mit Namen annimmt, durch Leerzeichen getrennt: UI-Gruppen, `core-macos`, `ci`, `tsan`,
+  nur durch, wenn Fuchs es mit Namen annimmt, durch Leerzeichen getrennt: UI-Gruppen, `core-macos`, `core-linux` (seit
+  A176: „Core tests (Linux)“ der UI-Läufe, die einzige Stelle vor dem Merge mit den Kerntests), `ci`, `tsan`,
   `release-smoke`. Nie `flow-full`, den Härtetest oder einen roten Rauchtest: Auf ihnen steht der Build. Ein Wort, das
   nichts annimmt, ist ein Fehler (Tippfehler). Vorher nennt der Strang Fuchs jedes Rot dieser App; eingetragen wird
   nur, was er ausdrücklich annimmt. Zusammenfassung, Tag und „Was testen“ nennen jedes angenommene Wort.

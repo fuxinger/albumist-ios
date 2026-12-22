@@ -304,6 +304,11 @@ unabhängiger Agent. Was nur für ChatGPT da war, ruht (Wissensspiegel A131, Kli
 `GEMEINSAM.md` §0a „Bei Fuchs“ bleibt die Liste der offenen Entscheidungen. Die Regeln unten bleiben als Wortlaut stehen,
 bis Fuchs ChatGPT zurückholt oder sie streicht.
 
+Gelockert seit 22.12.2026 (Fuchs, E30-105: „Chatgpt kann auch immer wieder kleinere oder mittel große Aufgaben
+übernehmen“): ChatGPT bekommt wieder kleine und mittlere Aufgaben, vor allem Recherche, Sollwerte und Zählungen. Claude
+bleibt Lead für alles und stellt die Aufgaben als Liste in `handoffs/` im Research-Repo. Jede Lieferung, die in Tests
+geht, rechnet ein Claude-Strang nach; zusammengeführt wird sie danach auf Fuchs' Wort.
+
 - Einziges gemeinsames Register ist `GEMEINSAM.md` auf `main` von `fuxinger/Albumist-Research`. Claude schreibt dort nur
   seine eigenen Teile, sonst nur auf `claude/*`-Zweige, nie in die Oracle-Queue (dort startet nur ChatGPTs Dispatcher).
 - Alles, was geteilt wird, steht in Git (E30-46). Freigeben kann nur Fuchs, mit eigenem Wort im Kanal der Seite, die

@@ -57,6 +57,25 @@ struct AlbumLetGoTests {
         #expect(try await world.albums() == ["Rom": [3, 9]])
     }
 
+    /// The clock of the iPhone was set back between the change and "Album entfernen" (Fable, round 2, N1): the removal carries
+    /// the earlier time and still came later.
+    @Test(arguments: [-3600.0, 0], [false, true])
+    func anAlbumRemovedWithTheClockSetBackIsTheUsers(clock: TimeInterval, isInstalledAgain: Bool) async throws {
+        let world = try await ReinstallWorld()
+        let change = try await world.make([Album("Rom", Array(0..<10)), Album("Paris", [20, 21])])
+        try await world.userAdds([50], to: "Rom")
+        try await world.userTakesOut([9], of: "Rom")
+        await world.setClock(off: clock)
+        let removal = try #require(try await world.remove("Rom"))
+        #expect(try await world.store.plan(removal)?.letGo == [try await world.find("Rom"): [change]])
+        try await world.userTakesOut([50], of: "Rom")
+        try await world.userAdds([3, 4], to: "Rom")
+        if isInstalledAgain { try await reinstall(world) }
+        #expect(try await world.ownAlbums() == ["Paris"])
+        try await world.undo(change)
+        #expect(try await world.albums() == ["Rom": [3, 4]])
+    }
+
     /// The last photos of Albumist's went with the undo of another change, right after the user took out those of the first one.
     @Test func anAlbumLetGoWithAnotherChangeIsTheUsers() async throws {
         let world = try await ReinstallWorld()
@@ -154,12 +173,15 @@ struct AlbumLetGoTests {
         #expect(try await world.albums() == ["Rom": [3, 9, 50]])
     }
 
-    /// Albumist put photos in again after "Album entfernen", and then Photos does not show the album for a while.
-    @Test func anAlbumFilledAgainIsNotForgottenWhileItIsMissing() async throws {
+    /// Albumist put photos in again after "Album entfernen", and then Photos does not show the album for a while. Also when the
+    /// clock was set back in between, so that the later change carries the earlier time.
+    @Test(arguments: [-3600.0, 0])
+    func anAlbumFilledAgainIsNotForgottenWhileItIsMissing(clock: TimeInterval) async throws {
         let world = try await ReinstallWorld()
         _ = try await world.make([Album("Rom", Array(0..<10))])
         try await world.userAdds([50], to: "Rom")
         try await world.remove("Rom")
+        await world.setClock(off: clock)
         let newer = try await world.add([11, 12], to: "Rom")
         try await world.photosHides("Rom", true)
         for _ in 0..<2 { try await world.open() }
@@ -190,14 +212,14 @@ struct AlbumLetGoTests {
     /// The album list is stored twice for one change (the app ended in between): what it let go of stays known.
     @Test func resultsStoredASecondTimeKeepWhatWasLetGo() async throws {
         let world = try await ReinstallWorld()
-        _ = try await world.make([Album("Rom", [1, 2])])
+        let change = try await world.make([Album("Rom", [1, 2])])
         try await world.userAdds([50], to: "Rom")
         let rome = try await world.find("Rom"), removal = try #require(try await world.remove("Rom"))
         var plan = try #require(try await world.store.plan(removal))
-        #expect(plan.letGo == [rome])
+        #expect(plan.letGo == [rome: [change]])
         plan.letGo = nil
         try await world.store.finalize(plan, managedAlbums: try await world.store.managedAlbums(), values: [:])
-        #expect(try await world.store.plan(removal)?.letGo == [rome])
+        #expect(try await world.store.plan(removal)?.letGo == [rome: [change]])
     }
 
     // MARK: Late

@@ -15,8 +15,8 @@ public struct AlbumMemory: Sendable {
     /// The photos "Album entfernen" took out of an album, and when, unless that was taken back: they are no longer those of an
     /// earlier change, also when a later one put them in again (as `UndoPlanner.keptForOthers` sees it).
     private let removals: [CollectionID: [(at: Date, photos: Set<AssetID>)]]
-    /// When a change of Albumist's that was not taken back let go of an album (`ChangePlan.letGo`).
-    private let letGo: [CollectionID: Date]
+    /// The albums changes of Albumist's that were not taken back let go of, each with those that stood for it (`ChangePlan.letGo`).
+    private let letGo: [CollectionID: Set<AlbumistID>]
     /// Albums and folders a change stands for that surely made them.
     private let settled: Set<CollectionID>
 
@@ -25,10 +25,10 @@ public struct AlbumMemory: Sendable {
         self.undone = undone
         self.awaiting = awaiting
         var deleted = Set<CollectionID>(), settled = Set<CollectionID>()
-        var removals: [CollectionID: [(at: Date, photos: Set<AssetID>)]] = [:], letGo: [CollectionID: Date] = [:]
+        var removals: [CollectionID: [(at: Date, photos: Set<AssetID>)]] = [:], letGo: [CollectionID: Set<AlbumistID>] = [:]
         for plan in plans {
             let isInForce = !undone.contains(plan.id)
-            for album in plan.letGo ?? [] where isInForce { letGo[album] = max(plan.createdAt, letGo[album] ?? .distantPast) }
+            if isInForce { letGo.merge(plan.letGo ?? [:]) { $0.union($1) } }
             for step in plan.steps {
                 switch step.operation {
                 case .createAlbum(let key, _, _), .createFolder(let key, _, _):
@@ -48,7 +48,8 @@ public struct AlbumMemory: Sendable {
         self.letGo = letGo
     }
 
-    /// Of the photos `plan` put into `album` or wants there, those that are still its own.
+    /// Of the photos `plan` put into `album` or wants there, those that are still its own. By the time of the changes, as
+    /// `UndoPlanner.keptForOthers` goes by it: both say the same.
     private func still(_ photos: Set<AssetID>, of plan: ChangePlan, in album: CollectionID) -> Set<AssetID> {
         (removals[album] ?? []).filter { $0.at > plan.createdAt }.reduce(photos) { $0.subtracting($1.photos) }
     }
@@ -81,7 +82,7 @@ public struct AlbumMemory: Sendable {
             var added = still(touched.added, of: plan, in: touched.id)
             if isRecorded {
                 // An album Albumist let go of is the user's with all that is in it; empty, it still goes with the undo.
-                guard record != nil || letGo[touched.id].map({ $0 > plan.createdAt }) == true else {
+                guard record != nil || letGo[touched.id]?.contains(plan.id) == true else {
                     part.untouched.insert(AlbumMemoryEntry.account(plan.id, touched.id))
                     continue
                 }
@@ -155,6 +156,19 @@ public struct AlbumMemory: Sendable {
         let known = Set((old.record?.maybeCreated.values).map(Array.init) ?? []).union(old.record?.earlierMaybeCreated ?? [])
         let noted = Set((new.record?.maybeCreated.values).map(Array.init) ?? []).union(new.record?.earlierMaybeCreated ?? [])
         return ids.union(noted.subtracting(known)).union(Set(new.resolvedKeys.values).subtracting(old.resolvedKeys.values))
+    }
+}
+
+extension ChangePlan {
+    /// Writes down that the records of `albums` ended with this change, and which of the finished changes `plans` stood for them.
+    public mutating func noteLetGo(of albums: Set<CollectionID>, from plans: [ChangePlan]) {
+        guard !albums.isEmpty else { return }
+        var letGo = letGo ?? [:]
+        for album in albums { letGo[album] = letGo[album] ?? [] }
+        for plan in plans where plan.reverts == nil && plan.id != id {
+            for touched in Touched.all(of: plan, only: albums) { letGo[touched.id]?.insert(plan.id) }
+        }
+        self.letGo = letGo
     }
 }
 

@@ -31,6 +31,8 @@ struct ReinstallCampaignTests {
         case remove(String, isTakenBack: Bool)
         case userMakes(String, [String], [Int]), userAdds([Int], String), userTakesOut([Int], String), userRenames(String, String)
         case userMoves(String, String?), userDeletes(String), userDeletesPhotos([Int])
+        /// The clock of the iPhone is put this many hours off: a later change can then carry an earlier time.
+        case clock(Int)
 
         var description: String {
             switch self {
@@ -46,6 +48,7 @@ struct ReinstallCampaignTests {
             case .userMoves(let path, let f): "user moves \(path) to \(f ?? "the top")"
             case .userDeletes(let path): "user deletes \(path)"
             case .userDeletesPhotos(let p): "user deletes photos \(p.sorted())"
+            case .clock(let hours): "clock \(hours) h off"
             }
         }
     }
@@ -58,7 +61,7 @@ struct ReinstallCampaignTests {
             }
         }
         for _ in 0..<20 {
-            switch Int.random(in: 0..<24, using: &rng) {
+            switch Int.random(in: 0..<26, using: &rng) {
             case 0..<5: return .make(new(&rng))
             case 5: return .interrupted(new(&rng), Int.random(in: 0...6, using: &rng), rng.pick(HidingLibrary.Death.allCases))
             case 6..<9 where !albums.isEmpty: return .add(rng.photos(1...14), rng.pick(albums))
@@ -71,6 +74,7 @@ struct ReinstallCampaignTests {
             case 21: if !(albums + folders).isEmpty { return .userDeletes(rng.pick(albums + folders)) }
             case 22: return .userDeletesPhotos(rng.photos(1...3))
             case 23: if !albums.isEmpty { return .remove(rng.pick(albums), isTakenBack: Int.random(in: 0..<3, using: &rng) == 0) }
+            case 24, 25: return .clock(Int.random(in: -48...48, using: &rng))
             default: continue
             }
         }
@@ -94,6 +98,7 @@ struct ReinstallCampaignTests {
         case .userMoves(let path, let folder): try await world.userMoves(path, to: folder)
         case .userDeletes(let path): try await world.userDeletes(path)
         case .userDeletesPhotos(let photos): try await world.userDeletesPhotos(photos)
+        case .clock(let hours): await world.setClock(off: TimeInterval(hours) * 3600)
         }
         return nil
     }

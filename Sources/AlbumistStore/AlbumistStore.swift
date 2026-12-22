@@ -757,10 +757,14 @@ public actor AlbumistStore: PlanJournal {
             try db.durably {
                 try db.transaction {
                     var plan = plan
-                    let ended = Set(try self.managedAlbums().map(\.albumID)).subtracting(managedAlbums.map(\.albumID))
                     // Stored a second time, the records are gone already.
-                    let letGo = ended.union(try self.plan(plan.id)?.letGo ?? [])
-                    if !letGo.isEmpty { plan.letGo = letGo }
+                    plan.letGo = try self.plan(plan.id)?.letGo ?? plan.letGo
+                    let ended = Set(try self.managedAlbums().map(\.albumID)).subtracting(managedAlbums.map(\.albumID))
+                    if !ended.isEmpty {
+                        // One whose own results are still to come did not stand for an album yet.
+                        let open = Set(try plansAwaitingFinalization().map(\.id))
+                        plan.noteLetGo(of: ended, from: try finishedPlans().filter { !open.contains($0.id) })
+                    }
                     try insertPlan(plan)
                     try replaceManagedAlbums(managedAlbums)
                     for (key, value) in values.sorted(by: { $0.key < $1.key }) {
@@ -1171,9 +1175,13 @@ public actor AlbumistStore: PlanJournal {
     /// has want there (review P2-09, `UndoPlanner.keptForOthers`): from every finished plan of
     /// the journal, not one page of it.
     public func keptForOthers(undoing executed: ChangePlan) throws -> [CollectionID: Set<AssetID>] {
-        let plans = try db.query("SELECT payload FROM plans WHERE status IN ('completed', 'completedWithErrors') ORDER BY created_at")
+        UndoPlanner.keptForOthers(undoing: executed, plans: try finishedPlans(), undone: try undoneTargets())
+    }
+
+    /// Every finished plan of the journal, the oldest first.
+    private func finishedPlans() throws -> [ChangePlan] {
+        try db.query("SELECT payload FROM plans WHERE status IN ('completed', 'completedWithErrors') ORDER BY created_at")
             .compactMap { try loadPlan($0["payload"]) }
-        return UndoPlanner.keptForOthers(undoing: executed, plans: plans, undone: try undoneTargets())
     }
 
     /// Plans that a completed undo took back, over the whole journal (not one page of it).

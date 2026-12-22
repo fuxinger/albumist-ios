@@ -34,6 +34,9 @@ actor ReinstallWorld {
     /// Whether the app opened as it does with access to all photos; nothing is made or taken back without.
     private var access = LibraryAccess.full
     private var suggestions = 0
+    /// How far the clock of the iPhone was put off: the user may set it back between two changes.
+    private var clock: TimeInterval = 0
+    private var now: Date { Date(timeIntervalSinceNow: clock) }
 
     init(photos: Int = 400) async throws {
         library = InMemoryPhotoLibrary(assets: Set((0..<photos).map(Self.photo)))
@@ -63,7 +66,7 @@ actor ReinstallWorld {
                                                              folderPath: [], assetIDs: Set(photos.map(Self.photo))),
                                      decision: .extendExisting(album))
         let inventory = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access).inventory
-        return OrganizationPlanner(rootFolderTitle: "").makePlan(from: [item], inventory: inventory)
+        return OrganizationPlanner(rootFolderTitle: "").makePlan(from: [item], inventory: inventory, now: now)
     }
 
     /// The app dies during the change, after `afterWrites` writes to Photos, at the next one (`HidingLibrary.Death`); with fewer
@@ -84,7 +87,7 @@ actor ReinstallWorld {
     }
 
     private func cutOff(_ plan: ChangePlan, afterWrites: Int, at death: HidingLibrary.Death) async throws -> AlbumistID {
-        let plan = Self.confirmed(plan)
+        let plan = confirmed(plan)
         try await store.setValue([plan.id], forKey: AlbumistStore.pendingFinalizationKey)
         await photosApp.die(afterWrites: afterWrites, at: death)
         let executor = ChangeExecutor(library: photosApp, store: RememberingPlanStore(store: store, keeper: keeper))
@@ -122,7 +125,7 @@ actor ReinstallWorld {
         return UndoPlanner().undoPlan(for: executed, albums: checked.managedAlbums, current: checked.inventory,
                                       foldersByAlbumist: try await store.collectionsMadeByAlbumist(),
                                       keptForOthers: try await store.keptForOthers(undoing: executed),
-                                      earlierUndos: try await store.reverts(of: change))
+                                      earlierUndos: try await store.reverts(of: change), now: now)
     }
 
     /// "Album entfernen" (`AppModel.removalPlan`); nil when Albumist keeps no record of the album or has nothing in it.
@@ -130,7 +133,7 @@ actor ReinstallWorld {
         let album = try await find(path)
         let checked = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access)
         guard let record = checked.managedAlbums.first(where: { $0.albumID == album }) else { return nil }
-        let plan = ManagedAlbumTracker().removalPlan(for: record, current: checked.inventory)
+        let plan = ManagedAlbumTracker().removalPlan(for: record, current: checked.inventory, now: now)
         return plan.steps.isEmpty ? nil : try await run(plan, on: photosApp)
     }
 
@@ -142,12 +145,12 @@ actor ReinstallWorld {
                                      decision: .createNew(title: nil, folderPath: nil))
         }
         let inventory = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access).inventory
-        return OrganizationPlanner(rootFolderTitle: "").makePlan(from: items, inventory: inventory)
+        return OrganizationPlanner(rootFolderTitle: "").makePlan(from: items, inventory: inventory, now: now)
     }
 
-    private static func confirmed(_ plan: ChangePlan) -> ChangePlan {
+    private func confirmed(_ plan: ChangePlan) -> ChangePlan {
         var plan = plan
-        plan.confirmedAt = Date()
+        plan.confirmedAt = now
         plan.status = .confirmed
         return plan
     }
@@ -155,7 +158,7 @@ actor ReinstallWorld {
     /// `AppModel.run` and `finalize`.
     private func run(_ plan: ChangePlan, on library: any PhotoLibraryWriting) async throws -> AlbumistID {
         let executor = ChangeExecutor(library: library, store: RememberingPlanStore(store: store, keeper: keeper))
-        let plan = Self.confirmed(plan)
+        let plan = confirmed(plan)
         try await store.setValue([plan.id], forKey: AlbumistStore.pendingFinalizationKey)
         let done = try await executor.execute(plan)
         try await finalize(done)
@@ -165,7 +168,7 @@ actor ReinstallWorld {
 
     private func finalize(_ plan: ChangePlan) async throws {
         var done = plan
-        done.finalizedAt = Date()
+        done.finalizedAt = now
         let states = ManagedAlbumTracker().record(done, into: try await store.managedAlbums(), inventory: try await photosApp.currentInventory())
         try await store.finalize(done, managedAlbums: states, values: [AlbumistStore.pendingFinalizationKey: [AlbumistID]()])
     }
@@ -188,6 +191,8 @@ actor ReinstallWorld {
         if access.canRead { _ = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access) }
         await keeper.sync()
     }
+
+    func setClock(off seconds: TimeInterval) { clock = seconds }
 
     // MARK: In Photos
 

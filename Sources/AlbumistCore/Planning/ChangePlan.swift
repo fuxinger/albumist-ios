@@ -152,6 +152,11 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
     /// the later undo of that one takes them. Nil in plans of older versions and in undo,
     /// removal and retry plans: what they added stands for what they want (`wantedMembers`).
     public var wanted: [AlbumWish]?
+    /// Albums whose record ended with this change, each with the changes that stood for it until then (never compared by time:
+    /// the clock of the iPhone may have been set back). It took out the last photos that were Albumist's and left the user's own
+    /// ("Album entfernen", an undo), or deleted the album. Set when its results are stored (`AlbumistStore.finalize`). The
+    /// record of an album Photos does not show ends as well, but that one may come back (`AlbumMemory`).
+    public var letGo: [CollectionID: Set<AlbumistID>]?
 
     public var summary: PlanSummary { PlanSummary(self) }
 
@@ -269,6 +274,24 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
         let succeeded: Bool = if case .succeeded = step.state { true } else { false }
         if record?.unverified.contains(step.id) == true { return [] }
         return record?.media[step.id] ?? (succeeded ? planned : [])
+    }
+
+    /// The photos Photos confirmed this change took out of albums that are still there, also out of one it was to delete and kept
+    /// for the user's photos (`ManagedAlbumTracker.record`).
+    public var takenOut: [CollectionID: Set<AssetID>] {
+        var result: [CollectionID: Set<AssetID>] = [:]
+        for step in steps {
+            let taken: (album: CollectionID, photos: [AssetID])
+            switch step.operation {
+            case .removeAssets(let album, _): taken = (album, confirmedMedia(of: step))
+            case .deleteCollection(let album, _):
+                if case .succeeded = step.state { continue }
+                taken = (album, record?.unverified.contains(step.id) == true ? [] : record?.media[step.id] ?? [])
+            default: continue
+            }
+            if !taken.photos.isEmpty { result[taken.album, default: []].formUnion(taken.photos) }
+        }
+        return result
     }
 }
 
@@ -582,12 +605,12 @@ extension ChangePlan {
     /// Per album, the photos this plan wants there (`wanted`, resolved through `resolvedKeys`).
     /// Plans without `wanted` (older versions, undo, removal and retry plans): what their adds
     /// put in, as the record says (planned media of a step that succeeded, for plans without
-    /// a record).
-    public func wantedMembers() -> [CollectionID: Set<AssetID>] {
-        if let wanted { return wishedMembers(wanted) }
+    /// a record). `albums`: just these.
+    public func wantedMembers(in albums: Set<CollectionID>? = nil) -> [CollectionID: Set<AssetID>] {
+        if let wanted { return wishedMembers(wanted, in: albums) }
         var result: [CollectionID: Set<AssetID>] = [:]
         for step in steps {
-            guard case .addAssets(let ref, let assets) = step.operation, let album = resolved(ref) else { continue }
+            guard case .addAssets(let ref, let assets) = step.operation, let album = resolved(ref), albums?.contains(album) ?? true else { continue }
             let added: [AssetID]
             if let media = record?.media[step.id] {
                 added = media
@@ -613,18 +636,18 @@ extension ChangePlan {
     /// there, and whether one was carried out. A wish whose adds all failed or were skipped
     /// wants nothing (second review of P2-09: its plan finished because of another
     /// suggestion); one that needed no add (everything was there already) holds.
-    private func wishedMembers(_ wanted: [AlbumWish]) -> [CollectionID: Set<AssetID>] {
+    private func wishedMembers(_ wanted: [AlbumWish], in albums: Set<CollectionID>?) -> [CollectionID: Set<AssetID>] {
         func key(_ source: AlbumistID?, _ album: CollectionID) -> String { "\(source?.rawValue ?? "")|\(album.rawValue)" }
         var hadAdds = Set<String>(), carriedOut = Set<String>()
         for step in steps {
-            guard case .addAssets(let ref, _) = step.operation, let album = resolved(ref) else { continue }
+            guard case .addAssets(let ref, _) = step.operation, let album = resolved(ref), albums?.contains(album) ?? true else { continue }
             hadAdds.insert(key(step.sourceID, album))
             let done: Bool = if case .succeeded = step.state { true } else { !(record?.media[step.id] ?? []).isEmpty }
             if done { carriedOut.insert(key(step.sourceID, album)) }
         }
         var result: [CollectionID: Set<AssetID>] = [:]
         for wish in wanted {
-            guard let album = resolved(wish.album) else { continue }
+            guard let album = resolved(wish.album), albums?.contains(album) ?? true else { continue }
             guard !hadAdds.contains(key(wish.sourceID, album)) || carriedOut.contains(key(wish.sourceID, album)) else { continue }
             result[album, default: []].formUnion(wish.assets)
         }

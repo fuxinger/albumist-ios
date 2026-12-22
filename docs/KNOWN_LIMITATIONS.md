@@ -782,9 +782,37 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   zum Zeitpunkt der Ausführung.
 - Die Sicherung der Entscheidungen (I12) erkennt eine andere Mediathek an den Album-Kennungen.
   Mit iCloud-Fotos auf einem neuen iPhone können die Kennungen abweichen; dann kommen nur die
-  Entscheidungen zurück, nicht Alben und Verlauf. Mit eingeschränktem Fotozugriff wartet die
-  Prüfung, bis Albumist alle Fotos sehen darf. Auf echten Geräten (Backup und Wiederherstellen)
-  ist das noch ungetestet.
+  Entscheidungen zurück, nicht Alben und Verlauf. Seit PRIV-15 (22.12.2026) entscheidet nicht mehr eine
+  einzige Albumliste: Fehlende Alben werden einzeln erfragt, die Liste zweimal gelesen, und was dann noch
+  nicht passt, bleibt neben der Sicherung liegen (`AlbumsAside`) und kommt von selbst zurück, sobald
+  mindestens die Hälfte seiner Alben da ist. Grenze: Kommen sie dann erst nach und nach, gelten die noch
+  fehlenden wie sonst als gelöscht. Mit eingeschränktem Fotozugriff wartet die Prüfung, bis Albumist alle
+  Fotos sehen darf. Auf echten Geräten (Backup und Wiederherstellen) ist das noch ungetestet.
+- Albumist gelöscht und neu installiert (A173, E30-108): Alben, Verlauf und Rückgängig kommen ohne Frage zurück,
+  sobald Albumist alle Fotos sehen darf (`AlbumMemoryKeeper`; Schlüsselbund dieses iPhones). Was nicht zurückkommt:
+  - Änderungen, die schon rückgängig gemacht sind, und Änderungen, deren Alben der Nutzer alle selbst gelöscht hat,
+    stehen nicht mehr im Verlauf (Rückgängig täte dort nichts). Der Verlauf nennt die heutigen Albumnamen, denn das
+    Merkbuch enthält keine Namen.
+  - Das Rückgängig von „Album entfernen“ und vom Umbenennen oder Verschieben bestehender Alben, und andere eigene
+    Entscheidungen (Regeln, Ausnahmen, Einstellungen, eigene Namen): Sie gehen mit der App verloren.
+  - Ein neues iPhone: Die Einträge bleiben auf dem alten, und die Album-Kennungen können dort andere sein. Möglicher
+    nächster Schritt: `PHCloudIdentifier` in der Sicherung.
+  - Ein Foto, das der Nutzer aus dem Album nahm und selbst wieder hineinlegte, ohne dass Albumist dazwischen offen war,
+    ist von einem Foto von Albumist nicht zu unterscheiden: Rückgängig nimmt es aus dem Album (das Foto bleibt in der
+    Mediathek). Und nahm der Nutzer ein Foto heraus, das eine spätere Änderung wieder hineinlegte, gehört es danach nur
+    noch zu dieser.
+  - Dass Einträge im Schlüsselbund das Löschen der App überleben, verspricht Apple nicht; es ist seit Jahren so und auf
+    dem Simulator mit iOS 27.2 gemessen (500 von 500, Lauf 51075704229). Mit jeder neuen iOS-Version prüft es
+    `mac-proof.yml`, Modus `keychain`, und Fuchs einmal am iPhone.
+  - Zeigt Fotos ein Album schon, aber noch nicht alle seine Fotos (iCloud lädt), gelten die fehlenden als vom Nutzer
+    herausgenommen, wie ohne Neuinstallation: Rückgängig lässt sie später im Album.
+  - Fehlt ein Album von Albumist gerade überall in Fotos und nimmt ein Rückgängig alles andere aus seinem Ordner,
+    sieht der Ordner leer aus und geht mit, wie ohne Neuinstallation.
+  - Ein Eintrag bleibt, solange sein Album fehlt, auch für immer; in der App gibt es keinen Knopf, der das Merkbuch
+    löscht (vor dem App Store prüfen).
+- Ein Album, das erst in Fotos erscheint, nachdem seine Änderung zurückgenommen wurde (Fotos hatte nicht geantwortet;
+  N-02), steht seit 22.12.2026 als eigene Zeile im Verlauf und lässt sich dort zurücknehmen. Es zählt nicht als
+  Gratis-Album (zugunsten des Nutzers).
 - Reise-Werkstatt (I07): Teilen und Zusammenlegen geht nur, solange Albumist das Reise-Album
   noch nicht angelegt hat (sonst erst rückgängig machen). Tage richten sich nach der Zeitzone des
   Geräts, nicht nach der am Reiseort.

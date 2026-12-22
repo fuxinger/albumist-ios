@@ -684,6 +684,8 @@ final class AppModel {
     /// What the start page "Reisen" and a trip's page know of the trips: which play as a film, their words, their films.
     let travel = StartTravel()
     private(set) var store: AlbumistStore?
+    /// What outlives the app when it is deleted (A173, `AppModel+AlbumMemory`); nil in UI runs that do not test it.
+    @ObservationIgnored private(set) var albumMemory: AlbumMemoryKeeper?
     /// Offline country outlines, also used for the shareable travel atlas.
     private(set) var worldMap: OfflineWorldMap?
     private var pipeline: AnalysisPipeline?
@@ -809,6 +811,7 @@ final class AppModel {
             let url = UITestSupport.databaseURL(real)
             let store = try await Task.detached(priority: .userInitiated) { try AlbumistStore(url: url) }.value
             self.store = store
+            albumMemory = UITestSupport.albumMemory.map { AlbumMemoryKeeper(store: store, library: library, memory: $0) }
             step("store")
             // Where the analysis got to (UserDefaults, restored by a device backup) belongs to
             // this database only; the database folder is not backed up (review of 9f0bc40).
@@ -824,7 +827,8 @@ final class AppModel {
                 AnalysisMarker.reset()
             }
             restorePause()
-            access = await library.access()
+            // A UI run installed again: iOS forgot the access with the app (`UITestSupport.isReinstalled`).
+            access = UITestSupport.isReinstalled ? .notDetermined : await library.access()
             // A rebuilt (or newly restored) database gets the user's decisions back first.
             await restoreFromBackupIfNeeded(store)
             step("restore")
@@ -867,6 +871,8 @@ final class AppModel {
             homeSettings = (try? await pipeline?.homeSettings()) ?? HomeSettings()
             analysisScope = (try? await pipeline?.storedScope()) ?? .all
             step("pipeline")
+            // Deleted and installed again: Albumist's albums and history come back, before anything compares them (A173).
+            _ = await bringBackAlbums()
             // A plan that finished right before the app was closed stores its results now,
             // before the album check in `refreshDerived` compares: what the plan changed is not
             // the user's doing (plugin review W2).
@@ -877,6 +883,8 @@ final class AppModel {
             // A plan that stopped half way (app closed during "Jetzt umsetzen") is offered
             // on the overview: continue or take back.
             interruptedPlan = try? await store.openInterruptedPlan()
+            // The first start after the update remembers every album the database knows.
+            rememberAlbums()
             // Photo access taken away after the introduction: a screen of its own, not the
             // introduction again, whose "Analyse starten" would replace the part of the library
             // chosen before (plugin review W4).
@@ -1081,6 +1089,10 @@ final class AppModel {
     /// Album records and history of the copy wait for photo access (`SafetyBackupRestore.Albums.waiting`).
     /// The database marks them as open, so the copy keeps them, also for a later start.
     @ObservationIgnored private var libraryRestoreWaits = false
+    /// What a copy held about albums that were not there when it was restored (`bringBackAlbums`).
+    @ObservationIgnored var albumsAside: AlbumsAside?
+    /// The copy is settled and no change runs: what the memory of the albums holds may come back (`bringBackAlbums`).
+    var mayBringBackAlbums: Bool { restoreChecked && restoreFailed == nil && !libraryRestoreWaits && !execution.isRunning }
     /// An analysis asked for while what of the copy did not come back held every run: it starts once
     /// everything is in, with what was asked for (`startAnalysisAfterRestore`).
     @ObservationIgnored private var analysisAfterRestore: QueuedAnalysis?
@@ -1113,7 +1125,7 @@ final class AppModel {
         libraryRestoreWaits = outcome.albums == .waiting
         if outcome.albums == .otherLibrary {
             // Another library (new iPhone with new album identifiers): the old album records
-            // would read as "deleted by you". The copy is renewed without them.
+            // would read as "deleted by you". The copy is renewed without them; they are kept beside it (`AlbumsAside`).
             saveSafetyBackup(immediately: true)
         }
         // What the overview's card says (AppModelRestoreCardTests).
@@ -1258,12 +1270,8 @@ final class AppModel {
     /// Nil while that cannot be told yet: no photo access, or limited access that may hide
     /// the albums.
     private func belongsToThisLibrary(_ backup: SafetyBackup) async -> Bool? {
-        // The rule for full, limited and no access is `SafetyBackup.belongsToLibrary` (tested).
-        var visible: Set<CollectionID>?
-        if !backup.managedAlbums.isEmpty && access.canRead, let inventory = try? await library.currentInventory() {
-            visible = Set(inventory.albums.map(\.id))
-        }
-        return backup.belongsToLibrary(access: access, visibleAlbums: visible)
+        // The rule for full, limited and no access is `SafetyBackup.belongsToLibrary` (tested), asked of more than one list.
+        await backup.belongs(to: library, access: access)
     }
 
     /// A change to Photos was refused because the copy is not all back (`claimExecution`): the access
@@ -1313,6 +1321,7 @@ final class AppModel {
     func requestAccess() async {
         access = await library.requestAccess()
         await restoreWaitingLibraryState()
+        await bringBackAlbumsAfterAccessChange()
         followAccess()
     }
 
@@ -1323,6 +1332,7 @@ final class AppModel {
         let current = await library.access()
         if access != current { access = current }
         await restoreWaitingLibraryState()
+        await bringBackAlbumsAfterAccessChange()
         followAccess()
     }
 
@@ -3404,7 +3414,7 @@ final class AppModel {
         // No auto-lock in the middle of a plan, and a little time to finish a step if the
         // user switches away (see `ExecutionGuard`).
         let keepAwake = ExecutionGuard()
-        let executor = ChangeExecutor(library: library, store: store)
+        let executor = ChangeExecutor(library: library, store: changeJournal(store))
         // For the App Store rating question: how this run ended (`ReviewPrompt`).
         var ended: ChangePlan?
         var resultsStored = false
@@ -3561,6 +3571,7 @@ final class AppModel {
             managedAlbums = states
             if let undone { undonePlans.insert(undone) }
             saveSafetyBackup()
+            rememberAlbums()
             SpotlightIndex.scheduleUpdate(self)
             // Suggestions see the new albums at once (e.g. "Album vollständig").
             if let rematched = try await pipeline?.rematch() { snapshot = rematched }
@@ -3675,8 +3686,13 @@ final class AppModel {
             // lacks is looked up on its own first (W3). The list that comes back is the one
             // everything works with. See `ManagedAlbumCheck`.
             let checked = try await ManagedAlbumCheck(store: store, library: library).run(access: await library.access())
-            if checked.foundChanges { saveSafetyBackup() }
+            if checked.foundChanges {
+                saveSafetyBackup()
+                rememberAlbums()
+            }
             managedAlbums = checked.managedAlbums
+            // An album that was missing when Albumist was installed again is there now (A173).
+            _ = await bringBackAlbums(visible: checked.inventory)
             return checked.inventory
         } catch {
             // Fails closed (audit 2, 1.5): without knowing what the user changed in Photos,
@@ -3976,6 +3992,7 @@ final class AppModel {
         // The passport (E30-109): how many, never which.
         lines.append("passport countries \(travelCount.countries.count), trips \(travelCount.trips.count), towns \(travelCount.towns.count), changes of "
                      + "planes counted \(settings.countedTransfers.count), countries seen stamped \(PassportMomentStore.shared.seen)")
+        lines.append(await albumMemoryLine())
         return lines.joined(separator: "\n")
     }
 

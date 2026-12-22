@@ -157,35 +157,15 @@ extension UndoPlanner {
         let finished = plans.filter { $0.status == .completed || $0.status == .completedWithErrors }
         var retriedFrom: [AlbumistID: AlbumistID] = [:]
         for plan in plans { if let r = plan.retries { retriedFrom[plan.id] = r } }
-        let removals = Self.removals(in: finished, albums: albums, undone: undone)
+        // A wish from before "Album entfernen" no longer holds for the photos it took out (second review of P2-09).
+        let removals = AlbumRemovals(in: finished, undone: undone)
         var result: [CollectionID: Set<AssetID>] = [:]
         for plan in finished where plan.reverts == nil && !undone.contains(plan.id) && !executed.isSameChange(as: plan, retriedFrom: retriedFrom) {
             for (album, assets) in plan.wantedMembers() where albums.contains(album) {
-                var still = assets
-                for removal in removals where removal.album == album && removal.at > plan.createdAt { still.subtract(removal.assets) }
+                let still = removals.still(assets, of: plan, in: album)
                 if !still.isEmpty { result[album, default: []].formUnion(still) }
             }
         }
         return result
-    }
-
-    /// Photos a later change took out of an album ("Album entfernen", not taken back): a wish
-    /// from before it no longer holds for them (second review of P2-09).
-    private struct Removal {
-        let at: Date
-        let album: CollectionID
-        let assets: Set<AssetID>
-    }
-
-    private static func removals(in finished: [ChangePlan], albums: Set<CollectionID>, undone: Set<AlbumistID>) -> [Removal] {
-        var removals: [Removal] = []
-        for plan in finished where plan.reverts == nil && !undone.contains(plan.id) {
-            for step in plan.steps {
-                guard case .removeAssets(let album, _) = step.operation, albums.contains(album) else { continue }
-                let taken = plan.confirmedMedia(of: step)
-                if !taken.isEmpty { removals.append(Removal(at: plan.createdAt, album: album, assets: Set(taken))) }
-            }
-        }
-        return removals
     }
 }

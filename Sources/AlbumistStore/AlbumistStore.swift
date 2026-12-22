@@ -731,16 +731,20 @@ public actor AlbumistStore: PlanJournal {
     ///   are different by now (a plan finished and stored its albums while the slow comparison
     ///   with Photos ran, plugin review N7), nothing is written: the older list would overwrite
     ///   the plan's fresh records. Nil writes in any case.
+    /// - Parameter plans: changes that stand for albums which landed after their own was taken back (`landedLate`).
     /// - Returns: whether the reconciliation was stored.
     @discardableResult
-    public func applyReconciliation(overrides: [UserOverride], managedAlbums: [ManagedAlbumState],
+    public func applyReconciliation(overrides: [UserOverride], managedAlbums: [ManagedAlbumState], plans: [ChangePlan] = [],
                                     expected: [ManagedAlbumState]? = nil) throws -> Bool {
-        try db.durably {
-            try db.transaction {
-                if let expected, try self.managedAlbums() != expected { return false }
-                for o in overrides { try insertOverride(o) }
-                try replaceManagedAlbums(managedAlbums)
-                return true
+        try journaling(plans.map(\.id)) {
+            try db.durably {
+                try db.transaction {
+                    if let expected, try self.managedAlbums() != expected { return false }
+                    for o in overrides { try insertOverride(o) }
+                    for plan in plans { try insertPlan(plan) }
+                    try replaceManagedAlbums(managedAlbums)
+                    return true
+                }
             }
         }
     }
@@ -752,6 +756,11 @@ public actor AlbumistStore: PlanJournal {
         try journaling([plan.id]) {
             try db.durably {
                 try db.transaction {
+                    var plan = plan
+                    // Stored a second time, the records are gone already.
+                    plan.letGo = try self.plan(plan.id)?.letGo ?? plan.letGo
+                    let ended = Set(try self.managedAlbums().map(\.albumID)).subtracting(managedAlbums.map(\.albumID))
+                    if !ended.isEmpty { plan.noteLetGo(of: ended, from: try finishedPlans()) }
                     try insertPlan(plan)
                     try replaceManagedAlbums(managedAlbums)
                     for (key, value) in values.sorted(by: { $0.key < $1.key }) {
@@ -853,7 +862,7 @@ public actor AlbumistStore: PlanJournal {
         try db.durably { try db.transaction { try replaceManagedAlbums(states) } }
     }
 
-    private func replaceManagedAlbums(_ states: [ManagedAlbumState]) throws {
+    func replaceManagedAlbums(_ states: [ManagedAlbumState]) throws {
         try db.execute("DELETE FROM managed_albums")
         for s in states {
             try db.execute("INSERT INTO managed_albums (album_id, source_id, payload) VALUES (?, ?, ?)", [.text(s.albumID.rawValue), .text(s.sourceID.rawValue), try json(s)])
@@ -955,9 +964,9 @@ public actor AlbumistStore: PlanJournal {
 
     /// If a write fails (and its transaction is rolled back), what is known to be on disk for
     /// these plans is forgotten: the next save writes them in full again.
-    func journaling(_ ids: [AlbumistID], _ write: () throws -> Void) throws {
+    func journaling<T>(_ ids: [AlbumistID], _ write: () throws -> T) throws -> T {
         do {
-            try write()
+            return try write()
         } catch {
             for id in ids { journalCache[id] = nil; headerCache[id] = nil }
             throw error
@@ -1101,23 +1110,42 @@ public actor AlbumistStore: PlanJournal {
             .compactMap { try loadPlan($0["payload"]) }
     }
 
-    /// Of the latest `limit` finished plans, the albums and folders each asked Photos for whose
+    /// Albums and folders plans asked Photos for whose request got no answer.
+    public struct LateCreates: Sendable {
+        /// Those of the plans in the history.
+        public var plans: [(plan: AlbumistID, ids: [CollectionID])] = []
+        /// Those of plans that were taken back or dropped, and that no later change stands for (audit N-02).
+        public var takenBack: Set<CollectionID> = []
+    }
+
+    /// Of the latest `limit` plans that ended, the albums and folders each asked Photos for whose
     /// request got no answer and that may land next to the one the plan settled on
     /// (`ExecutionRecord.mayStillLand`): read from the plans' headers only, without their steps
     /// (round-3 review of the PhotoKit limits, L3).
-    public func lateCreates(limit: Int = 50) throws -> [(plan: AlbumistID, ids: [CollectionID])] {
+    public func lateCreates(limit: Int = 50) throws -> LateCreates {
         struct Header: Decodable {
             var id: AlbumistID
+            var status: PlanStatus
             var resolvedKeys: [String: CollectionID]?
             var record: ExecutionRecord?
         }
-        return try db.query("SELECT payload FROM plans WHERE status IN ('completed', 'completedWithErrors') ORDER BY created_at DESC LIMIT ?",
-                            [.integer(Int64(limit))])
-            .compactMap { row -> (plan: AlbumistID, ids: [CollectionID])? in
-                guard let header = try decode(Header.self, row["payload"]),
-                      let ids = header.record?.mayStillLand(resolved: header.resolvedKeys ?? [:]), !ids.isEmpty else { return nil }
-                return (header.id, ids)
+        let undone = try undoneTargets()
+        var late = LateCreates()
+        var settled = Set<CollectionID>()
+        for row in try db.query("""
+            SELECT payload FROM plans WHERE status IN ('completed', 'completedWithErrors', 'cancelled') ORDER BY created_at DESC LIMIT ?
+            """, [.integer(Int64(limit))]) {
+            guard let header = try decode(Header.self, row["payload"]) else { continue }
+            settled.formUnion((header.resolvedKeys ?? [:]).values)
+            guard let ids = header.record?.mayStillLand(resolved: header.resolvedKeys ?? [:]), !ids.isEmpty else { continue }
+            if header.status == .cancelled || undone.contains(header.id) {
+                late.takenBack.formUnion(ids)
+            } else {
+                late.plans.append((header.id, ids))
             }
+        }
+        late.takenBack.subtract(settled)
+        return late
     }
 
     /// The finished undo plans that took back `id`, newest first (for the change receipt).
@@ -1143,9 +1171,13 @@ public actor AlbumistStore: PlanJournal {
     /// has want there (review P2-09, `UndoPlanner.keptForOthers`): from every finished plan of
     /// the journal, not one page of it.
     public func keptForOthers(undoing executed: ChangePlan) throws -> [CollectionID: Set<AssetID>] {
-        let plans = try db.query("SELECT payload FROM plans WHERE status IN ('completed', 'completedWithErrors') ORDER BY created_at")
+        UndoPlanner.keptForOthers(undoing: executed, plans: try finishedPlans(), undone: try undoneTargets())
+    }
+
+    /// Every finished plan of the journal, the oldest first.
+    private func finishedPlans() throws -> [ChangePlan] {
+        try db.query("SELECT payload FROM plans WHERE status IN ('completed', 'completedWithErrors') ORDER BY created_at")
             .compactMap { try loadPlan($0["payload"]) }
-        return UndoPlanner.keptForOthers(undoing: executed, plans: plans, undone: try undoneTargets())
     }
 
     /// Plans that a completed undo took back, over the whole journal (not one page of it).

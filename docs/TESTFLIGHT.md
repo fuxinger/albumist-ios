@@ -580,9 +580,10 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Pull Requests baut und testet das Paket nicht mehr auf dem Mac. Dieselben Tests laufen im selben Lauf auf Linux, das
   Urteil verlangt sie dort grün, und zwar über alle Versuche des Laufs: Ein roter Linux-Kerntest eines früheren Versuchs
   bleibt rot, auch nach „Re-run failed jobs“ (`earlier_attempts.py --job "Core tests (Linux)"`). Auch ein neuer Lauf auf
-  demselben Commit hilft nicht: Er endet schon beim Planen, wenn „Core tests (Linux)“ dort in irgendeinem Lauf rot ist
+  demselben Commit hilft nicht: Das Urteil eines vollen Laufs liest den Job in jedem anderen Lauf und Versuch desselben
+  Commits (`linux_gate.py --other-runs`, ohne Antwort von GitHub rot), und meist endet der Lauf schon beim Planen
   (`linux_gate.py`, seit A176 auch für einen vollen Lauf von Hand und je Lauf gezählt, weil CI auf Pull Requests die
-  Zeitgrenzen nur meldet). Fehlte nur ein Download (Container, apt), darf der Job neu laufen. Gemessen: Im Lauf
+  Zeitgrenzen nur meldet). Hat ihn nur ein neuer Push abgebrochen, zählt er nicht. Fehlte nur ein Download (Container, apt), darf der Job neu laufen. Gemessen: Im Lauf
   51058112858 kosteten Bau und Kerntests 14,6 der 49,9 Mac-Minuten dieses Jobs. Die Grenzen tragen auf Linux: In den 155
   Linux-Jobs von `ui.yml` seit dem 14.12. (12 davon schon hart) gab es keine einzige überschrittene Zeitgrenze.
   Auf dem Mac laufen die Kerntests weiter jede Nacht (`nightly.yml`), in jedem TestFlight-Lauf, in CI auf Entwürfen und
@@ -965,7 +966,8 @@ der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut 
   `requeue_no_runner.sweep`), während er schläft, alle 5 Minuten selbst nach: rote Läufe des Tokens aus den letzten 24
   Stunden, deren Versuch höchstens 60 Minuten her ist, jeder Versuch einmal, nach genau denselben Regeln. Der Blick
   hält keinen Nachtlauf auf (nach einer Minute fragt er nichts mehr, und unter viereinhalb Minuten vor einem Termin
-  entfällt er) und macht den Taktgeber nie rot.
+  entfällt er; antwortet GitHub so langsam wie gerade noch erlaubt, sind es höchstens 45 Sekunden) und macht den Taktgeber
+  nie rot.
 - **TestFlight-Tor nur wegen Jobs ohne Mac rot (Z77, 2.12.2026):** Das Tor zählt beim Neustart nur dann als „urteilt
   nur“, wenn jeder seiner Fehler nur nennt, was die Jobs ohne Mac ohne Ergebnis ließen (`check_gate`). Ist es aus einem
   anderen Grund rot (ein älteres Rot einer Gruppe, ein Eintrag in `ui-report-only.json` vor einem Build für Tester),

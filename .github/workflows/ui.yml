@@ -456,8 +456,8 @@ jobs:
       # no longer in core-macos: hard in the full run of a ready pull request, as in every run by hand; only reported in a
       # draft's smoke run and for a pull request with documentation only (no code of it could have changed a time).
       # Measured before: no limit was exceeded in 155 of these jobs since 14.12. (143 of them only reported). A red here
-      # is never re-run to green: from attempt 2 on the verdict reads the job's earlier attempts, and a new run of the
-      # same commit stops in its plan (linux_gate.py).
+      # is never re-run to green: from attempt 2 on the verdict reads the job's earlier attempts, and that of a full run
+      # reads the other runs of the same commit too (linux_gate.py --other-runs; its plan stops at a red it sees).
       ALBUMIST_TIMING: ${{ (github.event_name == 'pull_request' && (github.event.pull_request.draft || needs.plan.outputs.docs_only == 'true')) && 'report' || 'hard' }}
     # Hang limits as in CI's "Core tests (Linux)" (the watchdog names the tests still running,
     # swift_test_watch.py). This job, 61 green since 16.11.: p95 5.6, longest 7.0 min; 25 (40 since 26.11.: apt 11.6 + build step 20 + watchdog 10; 45 since 22.12. with the watchdog's 15, as in CI) leaves
@@ -1360,6 +1360,19 @@ jobs:
             answers+=("$RUNNER_TEMP/linux-jobs-$n.json")
           done
           python3 .github/scripts/earlier_attempts.py --attempt "$ATTEMPT" --job "Core tests (Linux)" "${answers[@]}"
+      - name: Core tests (Linux) not red in another run of this commit
+        id: core_linux_others
+        # Second review of A176 (22.12.2026): the merge gate's hard time limits are in the job above, so a red of it in
+        # another run of this commit (a run by hand, two runs at once, a re-run) stays one, as its earlier attempts do.
+        # The plan's look at the checks cannot see all of them (linux_gate.py). Only in the merge gate's verdict.
+        if: >-
+          ${{ !inputs.quick && github.event_name != 'schedule' && !inputs.night
+          && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA" --other-runs "$GITHUB_RUN_ID"
       - name: Smoke test green (draft)
         id: smoke
         # Stage 1 (26.11.2026): a draft runs only the smoke test; the merge check is the full run

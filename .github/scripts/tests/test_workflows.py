@@ -1285,6 +1285,24 @@ class HardTimeLimitTests(unittest.TestCase):
                     self.assertTrue(gh_expr(rule, dict(context, needs=needs)))
         self.assertEqual(self.verdict[self.STEP][0], "")  # no condition: checked in every verdict
 
+    def test_the_merge_gate_reads_the_other_runs_of_its_commit(self):
+        # Second review of A176, round 2 (A): a new run of the same commit must not hide a red of the hard limits.
+        name = "Core tests (Linux) not red in another run of this commit"
+        rule, run = self.verdict[name]
+        self.assertEqual(run, 'python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA" --other-runs "$GITHUB_RUN_ID"')
+        block = re.split(r"\n      - ", job_blocks(self.ui)["verdict"].split("- name: " + name, 1)[1])[0]
+        self.assertNotIn("continue-on-error", block)
+        self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}", block)
+        hand = dispatch_context("refs/heads/claude/x")
+        # In every verdict with the merge gate's name, documentation only too; a night on the same main judges itself alone.
+        for kind, context, runs in (("ready", pr_context(), True), ("hand", hand, True), ("draft", pr_context(draft=True), False),
+                                    ("quick", dict(hand, inputs={"quick": True}), False), ("night", dict(hand, inputs={"night": True}), False),
+                                    ("schedule", dispatch_context("refs/heads/main", event="schedule"), False)):
+            with self.subTest(kind=kind):
+                verdict = re.search(r"\n    name: UI verdict \(\$\{\{ (.*) \}\}\)\n", job_blocks(self.ui)["verdict"]).group(1)
+                self.assertEqual(gh_expr(verdict, dict(context, needs={"plan": {"result": "success", "outputs": {}}})) == "full", runs)
+                self.assertEqual(bool(gh_expr(rule.replace("${{", "").replace("}}", ""), context)), runs)
+
     def judge(self, result, attempts, run_id=1):
         """The verdict's step as bash runs it, with GitHub's answers for the earlier attempts (None: no answer)."""
         with tempfile.TemporaryDirectory() as folder:

@@ -24,7 +24,8 @@ the rules of the second review of that evening (E30-36): no red of this app pass
           run), the summary names it;
         - "Core tests (Linux)" (core-linux) of the UI runs of this app is not red in a step outside the machinery: since
           A176 it is the only place before the merge that runs the core tests, with the hard time limits. A red
-          of a commit with other core tests is named, not counted; one whose commit git cannot read counts;
+          of a commit with other core tests counts only without a green for these; one whose commit git cannot
+          read counts; a job a newer push stopped is no result (earlier_attempts.red_steps);
         - CI (every job "Tests / ..."), Thread Sanitizer and the Release build smoke test of the TestFlight runs
           of this app: none red in a step outside the machinery (earlier_attempts.failed_steps and
           is_machinery: a stopped test did not pass either), and each of them green in one TestFlight run whose
@@ -264,8 +265,8 @@ def linux_core_state(history: list[tuple[dict, list[dict]]], app: str, tests: st
         theirs = verifier.linux_core(sha) if known is not None else None
         for job in mine:
             key = (run.get("id"), job.get("started_at"), job.get("completed_at"))
-            steps = [s for s in earlier_attempts.failed_steps(job) if not earlier_attempts.is_machinery(s)]
-            if job.get("conclusion") in earlier_attempts.NOT_PASSED and steps and key not in seen:
+            steps = earlier_attempts.red_steps(job)
+            if steps and key not in seen:
                 seen.add(key)
                 (reds if theirs in (None, tests) else older).append(
                     {"run": run, "job": job, "steps": steps, "known": theirs is not None})
@@ -411,6 +412,14 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
                   f"{LINUX_WORD} in owner_accepts")
     elif linux["state"] == "green":
         parts.append(f"{LINUX_WORD} green in run {linux['green'].get('id')}")
+    elif linux["older"]:
+        what = ("red in a UI run of this app with other core tests: " + "; ".join(red_text(r) for r in linux["older"])
+                + ", and not green since for its core tests now")
+        if LINUX_WORD in accepted:
+            take(LINUX_WORD, "red with other core tests", what)
+        else:
+            block(f"Owner gate: {LINUX_JOB}", f"{what}: a full UI run of this app, or the owner names {LINUX_WORD} in "
+                  "owner_accepts")
     for s in checks:
         if s["state"] == "green":
             parts.append(f"{s['word']} green in run {s['green'].get('id')} ({(s['green'].get('head_sha') or '')[:7]})")

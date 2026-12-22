@@ -23,7 +23,7 @@ extension LibraryRuleTests {
     /// trip. Always one hour (Central Europe against UTC) and one of 2, 5, 7, 11, 17 or 23 hours for the seed. Whole days
     /// (R-M4) never move midnight. Fable found seed 188395 so (Z231, fixed with Z255): one hour later two trips were gone.
     /// Only Fuchs' day count may change them, on a pair at its limit (`dayBoundary`).
-    static func hoursLater(_ library: Library, seed: Int) -> String? {
+    static func hoursLater(_ library: Library, seed: Int, unsettled: Set<AssetID> = []) -> String? {
         var random = LibraryPropertyTests.random(seed, 0xA148_F002)
         let before = trips(library.assets)
         for hours in [1, [2, 5, 7, 11, 17, 23].randomElement(using: &random) ?? 2] {
@@ -35,7 +35,7 @@ extension LibraryRuleTests {
             })
             guard later != before else { continue }
             let boundary = dayBoundary(library, shift: shift)
-            if before.symmetricDifference(later).allSatisfy({ !$0.isDisjoint(with: boundary) }) { continue }
+            if before.symmetricDifference(later).allSatisfy({ !$0.isDisjoint(with: boundary) || $0.isSubset(of: unsettled) }) { continue }
             return "\(hours) hours later: " + compare(before, later)
         }
         return nil
@@ -126,41 +126,44 @@ extension LibraryRuleTests {
     /// Another library made from this one, with the trips known beforehand (F13 b to d), one for each seed: one trip less
     /// leaves the other trips as they are; a photo from home on every day without a photo with a place takes no photo out
     /// of the trips and brings no everyday photo in; every photo twice puts both copies into the same trip.
-    static func otherLibrary(_ library: Library, seed: Int) -> String? {
+    static func otherLibrary(_ library: Library, seed: Int, unsettled: Set<AssetID> = [],
+                             home: ((Date) -> GeoCoordinate?)? = nil) -> String? {
         var random = LibraryPropertyTests.random(seed, 0xA148_F13B)
         switch Int.random(in: 0..<3, using: &random) {
-        case 0: return oneTripLess(library, random: &random)
-        case 1: return moreAtHome(library)
+        case 0: return oneTripLess(library, random: &random, unsettled: unsettled)
+        case 1: return moreAtHome(library, unsettled: unsettled, home: home)
         default: return everyPhotoTwice(library)
         }
     }
 
     /// One trip of the library taken away: every trip of the detection that had none of its photos stays as it was.
-    static func oneTripLess(_ library: Library, random: inout RandomLibraryTests.Seeded) -> String? {
+    static func oneTripLess(_ library: Library, random: inout RandomLibraryTests.Seeded, unsettled: Set<AssetID> = []) -> String? {
         guard let gone = library.trips.randomElement(using: &random) else { return nil }
         let removed = Set(gone.photos)
         let before = trips(library.assets), after = trips(library.assets.filter { !removed.contains($0.id) })
-        let changed = before.filter { $0.isDisjoint(with: removed) }.subtracting(after)
+        let changed = before.filter { $0.isDisjoint(with: removed) && !$0.isSubset(of: unsettled) }.subtracting(after)
         guard !changed.isEmpty else { return nil }
         return "without the trip from \(RandomLibraryTests.iso(gone.start)), \(changed.count) trips without its photos changed: "
             + compare(before, after)
     }
 
     /// A photo from home at six in the evening on every day without a photo with a place, between the first and the last
-    /// everyday photo: no photo leaves the trips, and no everyday photo joins them.
-    static func moreAtHome(_ library: Library) -> String? {
-        let travelled = Set(library.trips.flatMap(\.photos))
+    /// everyday photo: no photo leaves the trips, and no everyday photo joins them. `home`: where home is at a moment, nil
+    /// while nobody can be there (a trip with days without a photo, a second home).
+    static func moreAtHome(_ library: Library, unsettled: Set<AssetID> = [], home: ((Date) -> GeoCoordinate?)? = nil) -> String? {
+        let travelled = Set(library.trips.flatMap(\.photos)).union(unsettled)
         let everyday = library.assets.filter { $0.usableLocation != nil && !$0.isScreenshotLike && !travelled.contains($0.id) }
         let days = everyday.compactMap(\.creationDate)
-        guard let home = everyday.first?.usableLocation, let first = days.min(), let last = days.max() else { return nil }
+        guard let place = everyday.first?.usableLocation, let first = days.min(), let last = days.max() else { return nil }
         let calendar = Fixture.calendar
         let busy = Set(library.assets.filter { $0.usableLocation != nil }.compactMap { $0.creationDate.map(calendar.startOfDay(for:)) })
         var extra: [AssetSnapshot] = []
         var day = calendar.startOfDay(for: first)
         while day <= last {
-            if !busy.contains(day) {
+            let evening = day.addingTimeInterval(18 * 3_600)
+            if !busy.contains(day), let place = home.map({ $0(evening) }) ?? place {
                 extra.append(AssetSnapshot(id: AssetID("a148-home-\(extra.count)"), kind: .image, subtypes: [],
-                                           creationDate: day.addingTimeInterval(18 * 3_600), location: home, pixelWidth: 4_032,
+                                           creationDate: evening, location: place, pixelWidth: 4_032,
                                            pixelHeight: 3_024, originalFilename: nil))
             }
             day = day.addingTimeInterval(86_400)

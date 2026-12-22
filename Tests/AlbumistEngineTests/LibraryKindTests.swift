@@ -1,0 +1,182 @@
+import Foundation
+import Testing
+@testable import AlbumistEngine
+import AlbumistCore
+import AlbumistStore
+import AlbumistTestSupport
+
+/// Twelve kinds of libraries that `RandomLibraryTests` never builds, through the rules of `LibraryRuleTests` (Fuchs
+/// 21.12.2026, E30-101: „Danach prüfen neue Arten von Mediatheken und strengere Regeln auf echten Verläufen“). Over a
+/// million libraries of the old kind had found nothing new since 400,000 of them; 82 of new kinds found within minutes
+/// that photos of repeated weekends were in no album (BEFUNDE Z330), because every trip there stays at one point.
+///
+/// On each library: every planned trip is found (K1), the rules F1, F3, F4, F7 and F12 after the first analysis and again
+/// after the night's refinement with every town known (F1n …), F5 for a second analysis, F2 and F13 for the trip
+/// detection, and the names (`LibraryKindTests+Names`). A red library is made smaller while the same rule stays red.
+///
+/// Every run checks one library per kind; campaigns check more (`ALBUMIST_KINDS=route,weekends`,
+/// `ALBUMIST_KINDS_FIRST_SEED=1000 ALBUMIST_KINDS_SEEDS=200`). A suite of its own on purpose: the campaigns pick
+/// `RandomLibraryTests`, `LibraryPropertyTests` and `LibraryRuleTests` by name and count their cases.
+@Suite("Kinds of libraries (E30-101)")
+struct LibraryKindTests {
+    typealias Library = RandomLibraryTests.Library
+    typealias Violation = LibraryRuleTests.Violation
+    typealias Result = LibraryRuleTests.Result
+    typealias Analysis = LibraryPropertyTests.Analysis
+
+    static let environment = ProcessInfo.processInfo.environment
+    static let seeds: [Int] = {
+        let first = environment["ALBUMIST_KINDS_FIRST_SEED"].flatMap(Int.init) ?? 1
+        return Array(first..<(first + (environment["ALBUMIST_KINDS_SEEDS"].flatMap(Int.init) ?? 1)))
+    }()
+    static let kinds: [Kind] = environment["ALBUMIST_KINDS"].map { $0.split(separator: ",").compactMap { Kind(rawValue: String($0)) } }
+        ?? Kind.allCases
+
+    /// The moment of every analysis here, some weeks after the last photo.
+    static let now = Fixture.date("2026-07-01 12:00")
+
+    // MARK: One library
+
+    static func analysis(_ library: Library) throws -> Analysis {
+        try Analysis(reader: InMemoryLibraryReader(assets: library.assets, inventory: CollectionInventory(library.albums)),
+                     store: AlbumistStore(url: nil), conditions: FakeConditions(pauseAfterChecks: nil), time: ManualTime(),
+                     clock: LibraryPropertyTests.Clock(now), calendar: Fixture.calendar, geocoder: TownGeocoder())
+    }
+
+    /// „Dein Zuhause“ as the user confirms it when the app takes a holiday place for home: with few photos at home it does
+    /// until the question after the first analysis is answered (E30-91, R10). Nil when the app finds home on its own.
+    static func answer(_ library: Library, in scene: Scene) -> HomeSettings? {
+        let home = scene.moved?.home ?? scene.home
+        let detected = TripDetector(calendar: Fixture.calendar).detectedHome(in: library.assets)?.center
+        if let detected, GeoMath.distance(detected, home.place) < 20_000 { return nil }
+        let since = scene.moved?.day ?? library.assets.compactMap(\.creationDate).min().map { Fixture.calendar.startOfDay(for: $0) }
+        let place = HomePlace(id: AlbumistID("kinds-home"), center: home.place, components: home.components)
+        return HomeSettings(mode: .confirmed, confirmed: place, confirmedFrom: since)
+    }
+
+    /// The first rule the library breaks, or nil; `only`: just this rule (a library made smaller must break the same one).
+    static func broken(_ library: Library, in scene: Scene, only rule: String? = nil) async throws -> Violation? {
+        if rule == nil || ["F2", "F13a", "F13b", "F13c"].contains(rule) {
+            if let found = brokenByTheDetection(library, in: scene, only: rule) { return found }
+            if rule != nil { return nil }
+        }
+        let analysis = try analysis(library)
+        if let home = answer(library, in: scene) { try await analysis.pipeline.setHomeSettings(home) }
+        guard try await analysis.pipeline.run().isComplete,
+              let first = try await Result.left(by: analysis, in: library, unsettled: scene.unsettled) else {
+            return Violation(rule: "F0", text: "the analysis did not finish")
+        }
+        if let found = brokenRules(first, in: scene, night: false, only: rule) { return found }
+        if rule == nil || rule == "F5", let text = try await LibraryRuleTests.secondRunInFull(first) {
+            return Violation(rule: "F5", text: text)
+        }
+        guard rule == nil || rule?.hasSuffix("n") == true else { return nil }
+        // The night looks up what the first analysis had no requests left for (40 a minute), so every town is known.
+        guard try await analysis.pipeline.run(mode: .refinement).isComplete,
+              let refined = try await Result.left(by: analysis, in: library, unsettled: scene.unsettled) else {
+            return Violation(rule: "F0n", text: "the night's refinement did not finish")
+        }
+        return brokenRules(refined, in: scene, night: true, only: rule)
+    }
+
+    static func brokenByTheDetection(_ library: Library, in scene: Scene, only rule: String?) -> Violation? {
+        let seed = scene.seed
+        let checks: [(String, () -> String?)] = [
+            ("F2", { LibraryRuleTests.hoursLater(library, seed: seed, unsettled: scene.unsettled) }), ("F13a", { LibraryRuleTests.turnedWorld(library, seed: seed) }),
+            ("F13b", { LibraryRuleTests.otherLibrary(library, seed: seed, unsettled: scene.unsettled, home: scene.homePlace) }), ("F13c", { LibraryRuleTests.anyOrder(library, seed: seed) }),
+        ]
+        for (name, check) in checks where rule == nil || rule == name {
+            if let text = check() { return Violation(rule: name, text: text) }
+        }
+        return nil
+    }
+
+    static func brokenRules(_ result: Result, in scene: Scene, night: Bool, only rule: String?) -> Violation? {
+        let checks: [(String, (Result) -> String?)] = [
+            ("F1", LibraryRuleTests.everyTripHasAnAlbum), ("K1", everyPlannedTripIsFound), ("K2", { sentPhotosStaySuggested($0, in: scene) }),
+            ("F3", LibraryRuleTests.homeIsHome), ("F4", LibraryRuleTests.oneTripWhole), ("F7", LibraryRuleTests.standInsHoldTheirPhotos),
+            ("F12", LibraryRuleTests.namesAndDatesFit), ("N", { namesFit($0, night: night) }),
+        ]
+        for (name, check) in checks {
+            let name = night ? name + "n" : name
+            if rule == nil || rule == name, let text = check(result) { return Violation(rule: name, text: text) }
+        }
+        return nil
+    }
+
+    // MARK: K1 every planned trip is found
+
+    /// Every planned trip of five shots or more with a place (E30-58, R2) is a trip suggestion with at least 80 % of these
+    /// photos, or, as the third or later stay of up to three days at one place within a year (E30-50), in the album of the
+    /// place that stands for them. A trip of fewer shots is no trip suggestion. As rule 3 of `RandomLibraryTests`.
+    static func everyPlannedTripIsFound(_ result: Result) -> String? {
+        let library = result.library, open = Set(result.snapshot.proposals.map(\.id))
+        let albums = result.snapshot.standIns.filter { $0.reason == .routineVisit && open.contains($0.suggestion) }.map(\.assetIDs)
+        for trip in library.trips {
+            let photos = Set(trip.photos).intersection(result.located)
+            let shots = result.shots(in: photos)
+            let text = "the trip from \(RandomLibraryTests.iso(trip.start)) (\(trip.days) days, \(photos.count) photos with a place, "
+                + "\(shots) shots)"
+            guard shots >= OrganizationSettings().trips.minShots else {
+                let alone = result.tripSuggestions.first { !$0.assetIDs.isDisjoint(with: photos) && $0.assetIDs.isSubset(of: trip.photos) }
+                if let alone { return text + " is too small for „\(alone.title)“" }
+                continue
+            }
+            let holders = result.tripSuggestions.map(\.assetIDs) + (isRoutineVisit(trip, in: library) ? albums : [])
+            let best = holders.map { $0.intersection(photos).count }.max() ?? 0
+            if best * 5 < photos.count * 4 { return text + " is found with only \(best) of them" }
+        }
+        return nil
+    }
+
+    /// One of three stays of up to three days at one place that begin within a year (a day more, the app counts the days on
+    /// the photos' clocks).
+    static func isRoutineVisit(_ trip: RandomLibraryTests.PlannedTrip, in library: Library) -> Bool {
+        guard trip.days <= 3 else { return false }
+        let year: TimeInterval = 366 * 86_400
+        let starts = library.trips.filter { $0.days <= 3 && GeoMath.distance($0.destination, trip.destination) <= 5_000 }.map(\.start)
+        return starts.contains { first in
+            first <= trip.start && trip.start.timeIntervalSince(first) <= year
+                && starts.filter { $0 >= first && $0.timeIntervalSince(first) <= year }.count >= 3
+        }
+    }
+
+    // MARK: K2 photos of somebody else
+
+    /// Photos taken far away while the user takes photos at home stay suggested as trips until the user says otherwise
+    /// (E30-76). A day of photos from home between them may split them (E30-91, R6), so all the trips together count.
+    static func sentPhotosStaySuggested(_ result: Result, in scene: Scene) -> String? {
+        for visit in scene.foreign {
+            let photos = visit.intersection(result.located)
+            guard photos.count >= OrganizationSettings().trips.minShots else { continue }
+            let held = result.tripSuggestions.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }.intersection(photos)
+            if held.count * 5 < photos.count * 4 {
+                return "of \(photos.count) photos somebody sent from far away only \(held.count) are in a trip suggestion"
+            }
+        }
+        return nil
+    }
+
+    // MARK: Tests
+
+    @Test(arguments: kinds, seeds)
+    func everyKindOfLibraryKeepsTheRules(kind: Kind, seed: Int) async throws {
+        let scene = Self.scene(kind, seed: seed), start = ContinuousClock.now
+        let found = try await Self.broken(scene.library, in: scene)
+        if Self.environment["ALBUMIST_KINDS_LOG"] == "1" {
+            let seconds = (ContinuousClock.now - start).components.seconds
+            let asked = Self.answer(scene.library, in: scene) == nil ? "home found" : "home asked"
+            print("KIND|\(kind)|\(seed)|\(found?.rule ?? "ok")|\(seconds) s|\(asked)|\(scene.library.description)|\(found?.text ?? "")")
+        }
+        guard let found else { return }
+        let again = "ALBUMIST_KINDS=\(kind) ALBUMIST_KINDS_FIRST_SEED=\(seed) ALBUMIST_KINDS_SEEDS=1 swift test --filter LibraryKindTests"
+        try await LibraryPropertyTests.expect(seed: seed, "\(kind) keeps rule \(found.rule)", library: scene.library, again: again) { smaller in
+            try await Self.broken(smaller, in: scene, only: found.rule)?.line
+        }
+    }
+
+    @Test func thePlacesAreThere() {
+        #expect(Self.destinations.count == 40 && Self.destinations.allSatisfy { $0.neighbors.count == 3 })
+        #expect(Set(Self.towns.map(\.id)).count == Self.towns.count && Self.towns.allSatisfy { TimeZone(identifier: $0.zone) != nil })
+    }
+}

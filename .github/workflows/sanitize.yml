@@ -68,7 +68,7 @@ jobs:
         # Aim: the longest part under 40 min also on a slow runner.
         # The engine part skips exactly the patterns of the other two, the core part the whole engine, so the four are
         # all tests, each once (test_workflows.py checks it on the suites in Tests/). A new suite that analyses many
-        # made-up libraries belongs in one of the two named lists: over 40 min of tests the job says so (below).
+        # made-up libraries belongs in one of the two named lists: from 30 min of tests on the job says so (below).
         include:
           - part: engine
             select: --filter ^AlbumistEngineTests\. --skip ^AlbumistEngineTests\.(RandomLibrary|LibraryProperty|LibraryRule)Tests/ --skip ^AlbumistEngineTests\.(LibraryKind|DecidedCases|AnsweredCases|SmallestCases|SeaAndOverseas|LocalMidnight|\w+Export)Tests/
@@ -114,7 +114,8 @@ jobs:
       - name: Tests with Thread Sanitizer
         id: tests
         continue-on-error: true
-        # About one and a half times a part's need on a slow runner (above): 40 min, over it a warning.
+        # A slow runner takes up to twice as long (1.93 times, nights 50924204912 and 50955304783, the same 801 tests):
+        # from 30 min on the step says so, before a slow runner meets the watchdog.
         timeout-minutes: 62
         env:
           SELECT: ${{ matrix.select }}
@@ -129,7 +130,7 @@ jobs:
           echo "status=$status" >> "$GITHUB_OUTPUT"
           # Only says so (BEFUNDE Z402: the part had grown unseen until the watchdog stopped it before an upload).
           minutes=$((SECONDS / 60))
-          [ "$minutes" -lt 40 ] || echo "::warning title=Thread Sanitizer::$LOG: the tests took $minutes min, the watchdog stops them at 60 - move suites to another part (sanitize.yml)"
+          [ "$minutes" -lt 30 ] || echo "::warning title=Thread Sanitizer::$LOG: the tests took $minutes min, the watchdog stops them at 60 - move suites to another part (sanitize.yml)"
           exit $status
       - name: Thread Sanitizer reports
         # Not when the tests never started (a cancelled job, a failed step before): no log, and

@@ -984,12 +984,12 @@ class HangLimitTests(unittest.TestCase):
     @unittest.skipIf(yaml is None, "needs PyYAML")
     def test_the_thread_sanitizer_says_when_a_part_grows_long(self):
         # BEFUNDE Z402: the engine's part had grown from 17 to over 60 min unseen, until the watchdog stopped it before an
-        # upload. From 40 min on the step says so; the watchdog's status stays what the step ends with.
+        # upload. From 30 min on (a slow runner takes twice as long) the step says so; the watchdog's status stays what the step ends with.
         text = read(os.path.join(ROOT, ".github", "workflows", "sanitize.yml"))
         steps = {step.get("name"): step for step in yaml.safe_load(text)["jobs"]["linux"]["steps"]}
         run = steps["Tests with Thread Sanitizer"]["run"]
         command = re.search(r"docker exec swift .*?\$SELECT\n", run, re.S).group(0)
-        for seconds, status, warns in ((2340, 0, False), (2400, 0, True), (3600, 124, True), (60, 1, False)):
+        for seconds, status, warns in ((1740, 0, False), (1800, 0, True), (3600, 124, True), (60, 1, False)):
             with tempfile.TemporaryDirectory() as folder:
                 output = os.path.join(folder, "output")
                 stand_in = f"SECONDS={seconds}; (exit {status})\n"
@@ -1009,6 +1009,10 @@ class HangLimitTests(unittest.TestCase):
         text = read(os.path.join(ROOT, ".github", "workflows", "sanitize.yml"))
         job = yaml.safe_load(text)["jobs"]["linux"]
         self.assertEqual(job["name"], "Thread Sanitizer, ${{ matrix.part }} (Linux)")
+        # Nothing else on the job: a continue-on-error or an if there would keep a red part from the upload's gate, a
+        # second axis or an exclude would change the parts (second review of Z402, K1).
+        self.assertEqual(sorted(job), ["name", "runs-on", "steps", "strategy", "timeout-minutes"])
+        self.assertEqual((sorted(job["strategy"]), sorted(job["strategy"]["matrix"])), (["fail-fast", "matrix"], ["include"]))
         self.assertIs(job["strategy"]["fail-fast"], False)
         parts = job["strategy"]["matrix"]["include"]
         self.assertEqual(sorted(part["part"] for part in parts), ["core", "engine", "engine cases", "engine libraries"])
@@ -1055,6 +1059,7 @@ class HangLimitTests(unittest.TestCase):
         self.assertIn('status=$?\necho "status=$status" >> "$GITHUB_OUTPUT"\n', tests["run"])
         self.assertTrue(tests["run"].endswith("exit $status\n"))
         report = steps["Thread Sanitizer reports"]
+        self.assertEqual(report["if"], "${{ !cancelled() && steps.tests.outcome != 'skipped' }}")
         self.assertEqual(report["env"], {"TESTS": "${{ steps.tests.outcome }}", "STATUS": "${{ steps.tests.outputs.status }}",
                                          "LOG": "${{ matrix.log }}"})
         self.assertIn('sanitizer_report.py --tests "$TESTS" --status "$STATUS" "$LOG"', report["run"])

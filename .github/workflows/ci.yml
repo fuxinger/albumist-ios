@@ -172,12 +172,13 @@ jobs:
     # Hang limits (20.11.2026: the core tests hung 30 min, until this job's limit of 30), from the
     # green jobs since 16.11. (fourth review: at least the longest seen + 50 % and twice the 95th
     # percentile): this job (97 in CI) p95 9.7, longest 18.9 min (11.6 of it apt during the mirror
-    # outage), so 30 for the container, apt's retries and both test steps (45 since 26.11.: apt 11.6 + build step 20 + watchdog 10 + summary, so the watchdog still reports before the job limit); "Build and test" (158
-    # jobs) p95 4.7, longest 5.8: watchdog 10, step 12; load test p95 3.2, longest 3.3: watchdog
+    # outage), so 30 for the container, apt's retries and both test steps (45 since 26.11.: apt 11.6 + build step 20 + watchdog 10 + summary, so the watchdog still reports before the job limit; 50 since 22.12. with the watchdog's 15); "Build and test" (158
+    # jobs) p95 4.7, longest 5.8: watchdog 10, step 12; since 22.12.2026 watchdog 15, step 17: with the kinds of libraries
+    # (#206) the tests took 9.3 to 9.5 min in three green jobs; the longest + 50 %, until they are split (BEFUNDE Z413); load test p95 3.2, longest 3.3: watchdog
     # 7, step 9. swift_test_watch.py stops a step's tests before its timeout-minutes and names the
     # tests still running (TEST_HANG), so the log says which test hung; a hang is red like any
     # failing test, never re-run.
-    timeout-minutes: 45
+    timeout-minutes: 50
     defaults:
       run:
         shell: bash
@@ -189,12 +190,12 @@ jobs:
         # Since 26.11.2026 a step of its own (Design strand's finding, runs 45903536608 and
         # 45906029051): the watchdog counted the build, which takes 5-7 min since the boundary
         # tests, and on a slow runner stopped tests that all passed. The build cannot hang a
-        # test; the watchdog below now times the tests alone (153-228 s measured).
+        # test; the watchdog below now times the tests alone (153-228 s measured then, up to 9.5 min on 22.12.2026).
         timeout-minutes: 20
         run: swift build --build-tests
       - name: Build and test
-        timeout-minutes: 12
-        run: python3 .github/scripts/swift_test_watch.py --minutes 10 --log core-linux.log -- swift test --skip-build --parallel
+        timeout-minutes: 17
+        run: python3 .github/scripts/swift_test_watch.py --minutes 15 --log core-linux.log -- swift test --skip-build --parallel
       - name: Load test (20,000 and 100,000 photos, time and memory limits)
         timeout-minutes: 9
         run: |

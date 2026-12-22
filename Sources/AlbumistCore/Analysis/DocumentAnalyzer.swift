@@ -15,7 +15,7 @@ public enum DocumentSensitivity: String, Sendable, Codable, Comparable {
     case medical
 
     /// A `switch`, no table: `PreviewRank` compares this for every photo of the library, and a dictionary made anew for each
-    /// comparison took half of its time (BEFUNDE Z368, `DocumentSensitivityTests`).
+    /// comparison was more than a third of its work (BEFUNDE Z368; `DocumentTests.sensitivityHasItsOrder`).
     private var rank: Int {
         switch self {
         case .normal: 0

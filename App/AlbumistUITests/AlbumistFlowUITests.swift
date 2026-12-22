@@ -109,6 +109,7 @@ final class AlbumistFlowUITests: XCTestCase {
     /// hangs from the "…" at the top, and the old tap at 4 % of the height lands on the status
     /// bar, not around it (Z11, UI run 46187668736: still open 5 s later, which way was not
     /// logged). Which way it closed, and what was still there when it did not, goes to the log.
+    /// A tap around the popover that the busy simulator lost is made once more, counted (`tapAroundPopover`).
     @discardableResult
     private func closeDialog(_ title: XCUIElement, _ what: String) -> Bool {
         let cancel = app.buttons["Abbrechen"]
@@ -119,7 +120,7 @@ final class AlbumistFlowUITests: XCTestCase {
             cancel.tap()
         } else if around.exists {
             way = "the region around the popover"
-            around.tap()
+            tapAroundPopover(until: title)
         } else {
             let upper = title.exists && title.frame.midY < app.frame.midY
             way = upper ? "a tap low on the screen" : "a tap high on the screen"
@@ -132,6 +133,21 @@ final class AlbumistFlowUITests: XCTestCase {
             shot("x-dialog-stays")
         }
         return closed
+    }
+
+    /// A tap on the region around the open popover, which only closes it. Where popover and region still stand 5 s
+    /// later, the tap never reached the app and is made once more, with a counted retry line (Z314, UI run 50136168250,
+    /// job 154614431187, 17.12.2026, Mac load 360–625): the pictures 12 s before and 18 s after the tap were the same
+    /// to the last pixel, while in the 24 other recorded runs the question went within 0.1 to 0.3 s. A popover that
+    /// stays open after the second tap stays a failure (`closeDialog`).
+    private func tapAroundPopover(until gone: XCUIElement) {
+        let around = app.otherElements["PopoverDismissRegion"]
+        around.tap()
+        guard !UITestWait.holds(timeout: 5, { !gone.exists }), around.exists else { return }
+        print("UI_FLAKY_RETRY \(UITestWait.testID(self)) popover still open 5 s after the tap around it, tapped again")
+        shot("x-popover-stays")
+        around.tap()
+        _ = UITestWait.holds(timeout: 5) { !gone.exists }
     }
 
     /// Taps an item of the open menu where it is: `tap(_:_:)` swipes to bring an element into
@@ -2185,9 +2201,8 @@ final class AlbumistFlowUITests: XCTestCase {
         }
         let around = app.otherElements["PopoverDismissRegion"]
         if around.exists {
-            around.tap()
             // The popover has gone (not asserted: the sweep goes on).
-            _ = UITestWait.holds(timeout: 5) { !around.exists }
+            tapAroundPopover(until: around)
             return true
         }
         return false

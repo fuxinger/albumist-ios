@@ -902,6 +902,12 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
     return history
 
 
+def no_lazy_fetch() -> dict[str, str]:
+    """The environment for a question about what git has. In a checkout without the large files (ui.yml, plan: a partial
+    clone) git would fetch every commit it is asked about and does not have, one call each; `prefetch` gets them together."""
+    return {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+
+
 class Verifier:
     """Recomputes the fingerprints of commits from git (fetching a missing one once)."""
 
@@ -924,7 +930,7 @@ class Verifier:
             return False
         if sha in self.present or sha in self.gone:
             return True
-        if subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=self.cwd,
+        if subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=self.cwd, env=no_lazy_fetch(),
                           capture_output=True).returncode != 0:
             subprocess.run(["git", "fetch", "--quiet", "--no-tags", "origin", sha], cwd=self.cwd, capture_output=True)
         return True
@@ -932,7 +938,7 @@ class Verifier:
     def _missing(self, shas: list[str]) -> list[str]:
         """Those of `shas` git does not have (one `git cat-file --batch-check` for all)."""
         out = subprocess.run(["git", "cat-file", "--batch-check"], cwd=self.cwd, capture_output=True, text=True,
-                             input="".join(f"{sha}\n" for sha in shas))
+                             env=no_lazy_fetch(), input="".join(f"{sha}\n" for sha in shas))
         if out.returncode != 0:
             return list(shas)
         return [line.split()[0] for line in out.stdout.splitlines() if line.endswith(" missing")]

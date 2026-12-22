@@ -466,7 +466,11 @@ class GitTree:
         if blob is None:
             return None
         out = subprocess.run(["git", "cat-file", "blob", blob], cwd=self.cwd, capture_output=True)
-        return out.stdout.decode("utf-8", errors="replace") if out.returncode == 0 else None
+        if out.returncode != 0:
+            # The tree has the file: its text cannot be read (a file left out of the checkout that GitHub did not hand
+            # out now). Never as if the commit had no such file: its fingerprint would be another one, without a word.
+            raise ValueError(f"{path} of {self.commit} unreadable: {out.stderr.decode(errors='replace').strip()[:200]}")
+        return out.stdout.decode("utf-8", errors="replace")
 
 
 class DictTree:

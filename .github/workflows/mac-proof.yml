@@ -88,7 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        filter: ['', 'blob:limit=256k', 'blob:limit=1m']
+        filter: ['', 'blob:limit=256k', 'blob:limit=1m', 'blob:limit=64k']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,7 +102,7 @@ jobs:
           git --version; du -sh .git; git config --get-regexp 'remote.origin.*'
           export GITHUB_OUTPUT=$RUNNER_TEMP/out.txt GITHUB_STEP_SUMMARY=$RUNNER_TEMP/sum.txt GIT_TRACE=$RUNNER_TEMP/trace.txt
           time python3 .github/scripts/ui_evidence.py plan --groups auto --pr --late > $RUNNER_TEMP/plan.txt 2>&1 || true
-          echo "FETCHES $(grep -c 'run_command: git remote-https' $GIT_TRACE)"; sha256sum $RUNNER_TEMP/out.txt; tail -5 $RUNNER_TEMP/plan.txt | cut -c1-300
+          echo "FETCHES $(grep -c 'run_command: git remote-https' $GIT_TRACE)"; grep -A6 'fetch.negotiationAlgorithm' $GIT_TRACE | head -20 | cut -c1-200; grep -B40 'fetch.negotiationAlgorithm' $GIT_TRACE | grep built-in | cut -c30-150 | sort | uniq -c | sort -rn | head -5; sha256sum $RUNNER_TEMP/out.txt; tail -5 $RUNNER_TEMP/plan.txt | cut -c1-300
           : > $GIT_TRACE
           time python3 .github/scripts/ui_evidence.py gate --pr --core > $RUNNER_TEMP/gate.txt 2>&1 || true
           echo "FETCHES $(grep -c 'run_command: git remote-https' $GIT_TRACE)"; sha256sum $RUNNER_TEMP/gate.txt; tail -5 $RUNNER_TEMP/gate.txt | cut -c1-300

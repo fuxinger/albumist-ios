@@ -1078,6 +1078,11 @@ class ReadyPullRequestTests(unittest.TestCase):
                 self.assertEqual(bool(gh_expr(ios, dict(ctx, needs=green))), expected[kind])
         # Wherever CI's macOS job is left out, the full UI run's macOS job runs, and the verdict
         # (the merge check) needs it green.
+        # 22.12.2026: nor for a draft that needs no Mac (job mac-needed); an answer that is missing leaves it in.
+        for needed, runs in (("false", False), ("true", True), ("", True)):
+            with self.subTest(needed=needed):
+                asked = dict(green, **{"mac-needed": {"outputs": {"needed": needed}}})
+                self.assertEqual(bool(gh_expr(ios, dict(pr_context(draft=True), needs=asked))), runs)
         core = self.condition(self.ui, "core-macos")
         ready = dict(pr_context(), needs={"plan": {"result": "success"}})
         self.assertTrue(gh_expr(core, ready))
@@ -1090,6 +1095,29 @@ class ReadyPullRequestTests(unittest.TestCase):
         # pull requests get the checks too, without a Mac (DocsOnlyPullRequestTests).
         for text in (self.ci, self.ui):
             self.assertNotIn("paths-ignore", text.split("  pull_request:\n", 1)[1].split("\n  workflow_dispatch:", 1)[0])
+
+    def test_only_a_draft_asks_whether_it_still_needs_a_mac(self):
+        # 22.12.2026 (mac_needed.py): CI asks after the Linux checks and before its Mac job, the smoke run in its plan.
+        # Every other run never asks: a full run, main, a run by hand and TestFlight cannot leave a Mac out this way.
+        self.assertIn("mac-needed", job_field(self.ci, "ios", "needs"))
+        asks = self.condition(self.ci, "mac-needed")
+        green = {"changes": {"outputs": {"code": "true"}}, "core-linux": {"result": "success"}}
+        plan = {name: (rule, run) for name, rule, run in job_steps(self.ui, "plan")}
+        rule = plan["Smoke test still needed?"][0].replace("${{", "").replace("}}", "").strip()
+        code = {"docs": {"outputs": {"docs_only": "false"}}}
+        for kind, ctx in self.contexts().items():
+            with self.subTest(kind=kind):
+                self.assertEqual(bool(gh_expr(asks, dict(ctx, needs=green))), kind in ("draft", "dependabot"))
+                self.assertEqual(bool(gh_expr(rule, dict(ctx, steps=code))), kind in ("draft", "dependabot"))
+        call = 'python3 .github/scripts/mac_needed.py --pr "$PR_NUMBER" --sha "$HEAD_SHA"'
+        self.assertIn(call, plan["Smoke test still needed?"][1])
+        self.assertIn(call, dict((name, run) for name, _, run in job_steps(self.ci, "mac-needed"))["Ask once more"])
+        self.assertIn("ubuntu", job_field(self.ci, "mac-needed", "runs-on"))
+        # A smoke run without a Mac plans no group, asks for no other check and says why in its verdict.
+        for step in ("Plan the UI groups", "Linux checks of this commit"):
+            self.assertIn("steps.draft.outputs.needed != 'false'", plan[step][0])
+        verdict = {name: run for name, _, run in job_steps(self.ui, "verdict")}
+        self.assertIn("$NO_MAC; no smoke test ran", verdict["Documentation only (no Mac job)"])
 
     def test_every_test_of_the_ci_mac_job_is_in_the_full_run(self):
         steps = job_steps(self.ci, "ios")
@@ -1525,7 +1553,8 @@ class DocsOnlyPullRequestTests(unittest.TestCase):
         self.assertIn("github.event_name == 'pull_request'", rule)
         self.assertIn("ui_evidence.py docs-only --base HEAD^1 --head HEAD", run)
         self.assertIn("steps.docs.outputs.docs_only != 'true'", steps["Plan the UI groups"][0])
-        self.assertIn("docs_only: ${{ steps.docs.outputs.docs_only }}", job_blocks(self.ui)["plan"])
+        self.assertIn("docs_only: ${{ (steps.docs.outputs.docs_only == 'true' || steps.draft.outputs.needed == 'false') "
+                      "&& 'true' || 'false' }}", job_blocks(self.ui)["plan"])
         names = [name for name, _, _ in job_steps(self.ui, "plan")]
         self.assertLess(names.index("Documentation only?"), names.index("Plan the UI groups"))
 
@@ -2311,7 +2340,7 @@ class FullRunQueueWiringTests(unittest.TestCase):
             name = re.match(r"(?:name|uses): (.*)", chunk).group(1)
             limit[name] = int(self.field(chunk, "timeout-minutes") or 0)
         self.assertNotIn(0, limit.values(), limit)
-        self.assertEqual(len(limit), 6)
+        self.assertEqual(len(limit), 7)
         self.assertEqual(limit["Plan the UI groups"], 10)  # the job's limit before A100, each
         self.assertEqual(limit["Linux checks of this commit"], 10)
         queue = next(name for name in limit if name.startswith(self.mac_queue.QUEUE_STEP))

@@ -282,7 +282,10 @@ jobs:
       late_count: ${{ steps.plan.outputs.late_count }}
       known_red: ${{ steps.plan.outputs.known_red }}
       known_red_text: ${{ steps.plan.outputs.known_red_text }}
-      docs_only: ${{ steps.docs.outputs.docs_only }}
+      # No Mac job and only the Linux core tests in the verdict: documentation only, or a draft whose smoke test is no
+      # longer needed (no_mac says why; only ever in a draft's run, whose verdict is no merge check).
+      docs_only: ${{ (steps.docs.outputs.docs_only == 'true' || steps.draft.outputs.needed == 'false') && 'true' || 'false' }}
+      no_mac: ${{ steps.draft.outputs.needed == 'false' && steps.draft.outputs.why || '' }}
       # core-macos (A75): its key for its job name, and reuse when its green for exactly that key
       # stands for this run (ui_evidence.py plan --late).
       core: ${{ steps.plan.outputs.core }}
@@ -304,11 +307,24 @@ jobs:
         id: docs
         if: ${{ github.event_name == 'pull_request' }}
         # Seconds as a rule (git only); see the job's limit.
-        timeout-minutes: 5
+        timeout-minutes: 3
         run: python3 .github/scripts/ui_evidence.py docs-only --base HEAD^1 --head HEAD
+      - name: Smoke test still needed?
+        # Z364 (22.12.2026): a push and "Ready for review" in the same second started the smoke test beside the full run
+        # of the same commit. mac_needed.py asks GitHub how the pull request stands now, and reads the mark [linux].
+        id: draft
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && steps.docs.outputs.docs_only != 'true' }}
+        # Two short reads; without an answer the smoke test runs as before.
+        timeout-minutes: 2
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/scripts/mac_needed.py --pr "$PR_NUMBER" --sha "$HEAD_SHA"
       - name: Plan the UI groups
         id: plan
-        if: ${{ steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ steps.docs.outputs.docs_only != 'true' && steps.draft.outputs.needed != 'false' }}
         # The job's limit before A100 (the job has 135 min for the Mac queue now).
         timeout-minutes: 10
         env:
@@ -321,7 +337,7 @@ jobs:
         # quick ones are awaited up to 4 min, the core tests count when done; open or unreadable
         # never blocks (linux_gate.py). After the plan, whose minute or two covers most of that
         # wait (second review of A71, B2: 24 plan jobs, 41 s on average before it, 20 s after).
-        if: ${{ github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true' }}
+        if: ${{ github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true' && steps.draft.outputs.needed != 'false' }}
         # The job's limit before A100, as above.
         timeout-minutes: 10
         env:
@@ -1302,7 +1318,14 @@ jobs:
         # tests changed, so no group is checked; the Linux core tests below still are (they read
         # docs/PRIVACY.md word for word, PromiseWordingTests).
         if: ${{ needs.plan.outputs.docs_only == 'true' }}
-        run: echo "::notice title=Documentation only::no app or test code changed; no Mac job ran, only the Linux core tests count."
+        env:
+          NO_MAC: ${{ needs.plan.outputs.no_mac }}
+        run: |
+          if [ -n "$NO_MAC" ]; then
+            echo "::notice title=No Mac for this draft::$NO_MAC; no smoke test ran, only the Linux core tests count here."
+          else
+            echo "::notice title=Documentation only::no app or test code changed; no Mac job ran, only the Linux core tests count."
+          fi
       - name: Core tests (Linux) green
         id: core_linux
         # The UI build no longer waits for them (27.11.); every verdict does, also when no group

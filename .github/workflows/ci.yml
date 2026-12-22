@@ -226,6 +226,34 @@ jobs:
           status: ${{ job.status }}
           steps: ${{ toJSON(steps) }}
 
+  mac-needed:
+    # The event still says "draft" when the pull request was marked ready while the Linux checks ran; the Mac job below
+    # would then test for 40 minutes what the full UI run tests (mac_needed.py: why, and the mark [linux]).
+    name: Mac still needed for this draft
+    needs: [changes, lint, swiftlint, core-linux]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.draft
+      && needs.changes.outputs.code != 'false' && needs.core-linux.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      needed: ${{ steps.ask.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Ask once more
+        id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/scripts/mac_needed.py --pr "$PR_NUMBER" --sha "$HEAD_SHA"
+
   ios:
     name: iOS build and tests (macOS)
     # Fast first, then expensive (Fuchs 15.11.): the Mac job starts only when the Linux core
@@ -245,13 +273,16 @@ jobs:
     # run by hand (E30-33 (3), 2.12.2026). Not on main either when the merged pull request's
     # full UI run passed for exactly this tree (A75, 1.12.2026, changes.py): the same content
     # again would test nothing new. When main moved before the merge, the trees differ and it runs.
-    needs: [changes, lint, swiftlint, core-linux]
+    needs: [changes, lint, swiftlint, core-linux, mac-needed]
     # Not for a Dependabot pull request: a version bump uses no Mac by itself; its UI run by hand
-    # before the merge builds and tests the app (ui.yml, "concurrency").
+    # before the merge builds and tests the app (ui.yml, "concurrency"). Not for a draft that is ready by now or asks
+    # for Linux only (job mac-needed, 22.12.2026); a job left out counts for GitHub's merge rule, but never as tested
+    # (changes.py, ci_gate.py: only success).
     if: >-
       ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.lint.result == 'success'
       && (needs.swiftlint.result == 'success' || inputs.release)
-      && needs.core-linux.result == 'success' && github.event.pull_request.user.login != 'dependabot[bot]'
+      && needs.core-linux.result == 'success' && needs.mac-needed.outputs.needed != 'false'
+      && github.event.pull_request.user.login != 'dependabot[bot]'
       && !(github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
     runs-on: xcode-27
     # Z261 (16.12.2026): Build 76 (TestFlight run 49759657287) ran into the old 50 minutes in its last step, the

@@ -208,7 +208,7 @@ actor ReinstallWorld {
     }
 
     /// An album or folder by its path, hidden or not.
-    private func find(_ path: String) async throws -> CollectionID {
+    func find(_ path: String) async throws -> CollectionID {
         let inventory = try await library.currentInventory()
         guard let id = inventory.collections.keys.sorted().first(where: { Self.path($0, inventory) == path }) else { throw Missing(what: path) }
         return id

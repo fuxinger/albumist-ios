@@ -41,17 +41,19 @@ public struct AlbumMemoryRecall: Sendable {
         for (change, entries) in found {
             var plan = plansByID[change] ?? Self.empty(change, entries[0])
             Self.append(entries, to: &plan, inventory: inventory)
-            // A row in the history only for a change whose undo would do something with an album; folders alone go with the
-            // next undo that finds them empty (E30-23).
+            // A row in the history only for a change whose undo would do something with an album, or that wants photos of
+            // Albumist's there another change put in: the undo of that one has to leave them (P2-09). Folders alone go with
+            // the next undo that finds them empty (E30-23).
+            let isWanting = plan.wanted?.contains { !$0.assets.isEmpty } == true
             let undo = UndoPlanner().undoPlan(for: plan, current: inventory, owned: owned)
-            let isUndoable = !undone.contains(change) && entries.contains { !$0.isClosed } && undo.steps.contains { step in
+            let counts = !undone.contains(change) && entries.contains { !$0.isClosed } && (isWanting || undo.steps.contains { step in
                 switch step.operation {
                 case .removeAssets: true
                 case .deleteCollection(let id, _): inventory[id]?.kind == .userAlbum
                 default: false
                 }
-            }
-            if plan.status == .draft || plan.status == .cancelled { plan.status = isUndoable ? .completed : .cancelled }
+            })
+            if plan.status == .draft || plan.status == .cancelled { plan.status = counts ? .completed : .cancelled }
             plansByID[change] = plan
             plans.append(plan)
         }
@@ -127,10 +129,8 @@ public struct AlbumMemoryRecall: Sendable {
                 let step = add(.addAssets(album: album, assets: added), entry)
                 plan.record?.media[step] = added
             }
-            if let wanted = entry.wanted {
-                let all = Set(added).union(wanted.matching(node.assetIDs, in: node.id)).sorted()
-                plan.wanted = (plan.wanted ?? []) + [AlbumWish(album: album, assets: all, sourceID: entry.sources.first)]
-            }
+            let wanted = Set(added).union(entry.wanted?.matching(node.assetIDs, in: node.id) ?? []).sorted()
+            plan.wanted = (plan.wanted ?? []) + [AlbumWish(album: album, assets: wanted, sourceID: entry.sources.first)]
         }
         var record = plan.record ?? ExecutionRecord()
         record.recordNames(of: plan, inventory: inventory)

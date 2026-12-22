@@ -55,7 +55,7 @@ public struct AlbumMemory: Sendable {
         let isClosed = plan.status == .cancelled || undone.contains(plan.id)
         let isStored = (plan.status == .completed || plan.status == .completedWithErrors) && !awaiting.contains(plan.id)
         var part = Part()
-        let wishes = plan.wanted == nil || isClosed ? nil : plan.wantedMembers()
+        let wishes = isClosed ? [:] : plan.wantedMembers()
         for touched in Touched.all(of: plan) where only?.contains(touched.id) ?? true {
             guard !deleted.contains(touched.id) else { continue }
             if isClosed && !(touched.isFolder && touched.origin == .made) { continue }
@@ -72,8 +72,8 @@ public struct AlbumMemory: Sendable {
                 }
                 added.formIntersection(record.addedByAlbumist)
             }
-            let wanted = wishes.map { ($0[touched.id] ?? []).intersection(record?.addedByAlbumist ?? []).subtracting(added) }
-            if touched.origin == .extended && added.isEmpty && wanted?.isEmpty ?? true { continue }
+            let wanted = (wishes[touched.id] ?? []).intersection(record?.addedByAlbumist ?? []).subtracting(added)
+            if touched.origin == .extended && added.isEmpty && wanted.isEmpty { continue }
             let isMade = touched.origin == .made || touched.origin == .late
             part.entries.append(AlbumMemoryEntry(
                 change: plan.id, createdAt: plan.createdAt, confirmedAt: plan.confirmedAt, retries: plan.retries,
@@ -81,7 +81,7 @@ public struct AlbumMemory: Sendable {
                 isOwn: isStored && !touched.isFolder ? record?.createdByAlbumist ?? false : isMade || record?.createdByAlbumist ?? false,
                 isClosed: isClosed, countsElsewhere: plan.albumsFromRetriedPlan?.contains(touched.id) ?? false, order: touched.order,
                 sources: touched.sources, added: PhotoMarks(added, in: touched.id),
-                wanted: touched.isFolder ? nil : wanted.map { PhotoMarks($0, in: touched.id) }))
+                wanted: wanted.isEmpty ? nil : PhotoMarks(wanted, in: touched.id)))
         }
         return part
     }
@@ -91,7 +91,7 @@ public struct AlbumMemory: Sendable {
     public func unnamed(besides plans: [ChangePlan]) -> [AlbumMemoryEntry] {
         var named: [CollectionID: Set<AssetID>] = [:]
         for plan in plans where plan.reverts == nil && plan.status != .draft && plan.status != .cancelled && !undone.contains(plan.id) {
-            let wishes = plan.wanted == nil ? [:] : plan.wantedMembers()
+            let wishes = plan.wantedMembers()
             for touched in Touched.all(of: plan) where !touched.isFolder {
                 named[touched.id, default: []].formUnion(touched.added.union(wishes[touched.id] ?? []))
             }
@@ -159,6 +159,10 @@ struct Touched {
                 continue
             }
             if let source = step.sourceID, byID[id]?.sources.contains(source) == false { byID[id]?.sources.append(source) }
+        }
+        // Everything the change wants was there already: no step names the album, but the photos stay wanted (P2-09).
+        for wished in plan.wantedMembers().keys.sorted() {
+            touch(wished) { Touched(id: wished, isFolder: false, origin: .extended, order: plan.steps.count) }
         }
         for late in plan.record?.mayStillLand(resolved: plan.resolvedKeys) ?? [] {
             // Whether it is a folder shows only when it is there (`AlbumMemoryRecall`).

@@ -217,6 +217,7 @@ struct FilmPlanner {
             if flight.fastestGround(lens: lens) > max(Film.arcGround, straight) { flight.arc = nil }
         }
         if highFirst || close3D { keepLimits(&flight) { Film.landingPace($0, seconds: $1) } }
+        if combined { keepZoom(&flight) { Film.landingPace($0, seconds: $1) } }
         plan.arc = flight.arc
         turning(&flight, at: 0)
         return flight
@@ -329,11 +330,14 @@ struct FilmPlanner {
         let lastIndex = stops.count - 1
         let stop = landed(lastIndex)
         let fromWidth = stopLandingWidth(lastIndex)
-        let path = Film.underApplesReach(rho: Film.firstRho) {
+        var path = Film.underApplesReach(rho: Film.firstRho) {
             FlightPath(from: stop.coordinate, width: fromWidth, to: finale.target,
                        width: finale.distance * FilmLens.extentPerDistance, rho: $0)
         }
-        var pitch = PitchPlan(low: Film.landingPitch, high: finale.pitch, lowDistance: min(Film.pitchLowDistance, finale.distance / 2),
+        path.settles = edition == .journey
+        // As `descent`: rising over a trip in one town, the picture tipped by up to 54° a second at the end.
+        let tilted = edition == .journey ? max(finale.distance / 8, Film.landingDistance * 1.05) : finale.distance / 2
+        var pitch = PitchPlan(low: Film.landingPitch, high: finale.pitch, lowDistance: min(Film.pitchLowDistance, tilted),
                               highDistance: min(Film.pitchHighDistance, finale.distance))
         if hasDetailed3D(lastIndex) {
             pitch.closeLow = Film.detailed3DLandingPitch

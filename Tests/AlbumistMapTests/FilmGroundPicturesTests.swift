@@ -260,6 +260,7 @@ struct FilmGroundPicturesTests {
         let most = stride(from: 0.0, to: flight.duration, by: 0.1).map { time in
             FilmGroundCover.needed(shots, at: time).reduce(0) { $0 + shots[$1].lens.width * shots[$1].lens.height } / screen
         }.max() ?? 0
-        #expect(most > 0 && most <= 11, "\(most) screens of pictures unpacked at once")
+        // 12 of them are 150 MB on the iPhone 18 Pro (the recorded film took 524 MB in all, 760 with five seconds of them ahead).
+        #expect(most > 0 && most <= 12, "\(most) screens of pictures unpacked at once")
     }
 }

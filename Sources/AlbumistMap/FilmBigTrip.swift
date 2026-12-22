@@ -10,6 +10,37 @@ extension TripFlight {
     static let multiViaCruiseLift = 1.30
     static let singleViaCruiseLift = 1.16
     static let bridgePaceBoost = 1.12
+    /// How far to each side the camera's way is rounded (`rounded(_:)`), as a share of the leg.
+    static let roundedReach = 0.09
+
+    /// The camera's way through the places of a leg: the line keeps each place's corner, the camera flies round it. Riding on the
+    /// line itself, the picture turned about from one frame to the next at such a place, by up to 16 points (22.12.2026, random
+    /// trips: every third; the recorded trip has no place on its line). `points` lie evenly along the way; its ends stay.
+    static func rounded(_ points: [GeoCoordinate]) -> [GeoCoordinate] {
+        guard points.count > 4 else { return points }
+        // Twice: once still leaves a corner in its speed.
+        return smoothed(smoothed(points))
+    }
+
+    /// Each point the middle of those around it: more and more of them from each end on, up to `roundedReach`, without a step.
+    private static func smoothed(_ points: [GeoCoordinate]) -> [GeoCoordinate] {
+        let reach = roundedReach * Double(points.count)
+        var north = [0.0], east = [0.0]
+        for point in points {
+            north.append(north[north.count - 1] + point.latitude)
+            east.append(east[east.count - 1] + point.longitude)
+        }
+        func sum(_ sums: [Double], upTo end: Double) -> Double {
+            let index = min(max(Int(end), 0), sums.count - 2)
+            return sums[index] + (sums[index + 1] - sums[index]) * (end - Double(index))
+        }
+        return points.indices.map { index in
+            let near = min(Double(min(index, points.count - 1 - index)) / (2 * reach), 1), side = reach * near * (2 - near)
+            let low = Double(index) - side, high = Double(index + 1) + side
+            return GeoCoordinate(latitude: (sum(north, upTo: high) - sum(north, upTo: low)) / (high - low),
+                                 longitude: (sum(east, upTo: high) - sum(east, upTo: low)) / (high - low))
+        }
+    }
 
     public static func canPass(_ stops: [GeoCoordinate], at p: Int) -> Bool {
         FilmPlanner.pass(at: p, stops: stops.map { Stop(coordinate: $0) }, landingWidth: landingDistance * FilmLens.extentPerDistance) != nil
@@ -40,12 +71,14 @@ extension FilmPlanner {
         flight.path = flight.path.over(way: track.length, cruise: cruise)
         flight.duration = seconds(flight.path)
         flight.pace = pace(flight.path, flight.duration)
-        flight.arc = FilmRideArc(points: track.points, start: flight.start - 1, catching: 0.5)
+        let way = edition == .journey ? Film.rounded(track.points) : track.points
+        flight.arc = FilmRideArc(points: way, start: flight.start - 1, catching: 0.5)
             .leading(from: landed(index).coordinate, to: landed(index + 1).coordinate)
     }
 
     /// The new film rises from its last stop no faster than it falls onto its first one (`Film.longZoom`): until 22.12.2026 a
-    /// third faster, 8.4 doublings in 2.6 s (Fuchs: „Das muss noch geiler werden. Besonders das raus und rein zoomen“).
+    /// third faster, 8.4 doublings in 2.6 s (Fuchs: „Das muss noch geiler werden. Besonders das raus und rein zoomen“). Falling
+    /// from over a trip round the world neither: 14 doublings in 3.4 s, the globe ran by at 14 points a frame.
     func keepZoom(_ flight: inout FilmFlight, pace: (FlightPath, Double) -> FlightPace) {
         guard edition == .journey else { return }
         for _ in 0..<Film.trackTries {

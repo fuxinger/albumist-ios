@@ -119,12 +119,14 @@ struct FilmFlight: Sendable {
         let height = fromHeight + (toHeight - fromHeight) * spot.along
         let maxPitch = FilmLens.maximumPitch(at: distance)
         var p = min(pitch.pitch(at: distance), maxPitch)
-        if smoothShortHorizon, role == .leg, distance < 2_520.0, p < 41.5 {
+        if smoothShortHorizon, role == .leg, distance < 2_520.0 {
             let apexDistance = path.at(0.5).width / FilmLens.extentPerDistance
             if apexDistance < 2_520.0 {
                 let rise = FlightPace.smoothstep(timeShare(t) / 0.68)
                 let lowFactor = FlightPace.smoothstep((2_520.0 - distance) / 620.0)
-                p = min(p + (41.5 - p) * rise * lowFactor, max(maxPitch - 1.2, p))
+                // Softly up to 41.5° and past it: stopping there at once, the tilt set off again within one frame (22.12.2026).
+                let missing = 41.5 - p, lift = (missing + (missing * missing + 4).squareRoot()) / 2
+                p = min(p + lift * rise * lowFactor, max(maxPitch - 1.2, p))
             }
         }
         return TripFlight.camera(looking: spot.center, height: height, distance: distance,

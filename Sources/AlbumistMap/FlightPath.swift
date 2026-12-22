@@ -30,6 +30,9 @@ public struct FlightPath: Sendable {
     public let pathLength: Double
     /// The width asked for the glide (`cruise`), kept for the same flight over a longer way (`over(way:)`).
     let cruise: Double?
+    /// Whether its way comes to rest before the zoom does: up over the whole trip, where the picture then only widens on. With both
+    /// at once the ground still ran at its fastest there and stood within one frame (22.12.2026, random trips: over half the globe).
+    var settles = false
 
     private let projection: AzimuthalEquidistantProjection
     /// The ends on the projection: a straight line through its centre.
@@ -147,14 +150,16 @@ public struct FlightPath: Sendable {
             }
             return Spot(center: point(along: min(max(along, 0), 1)), width: width, along: min(max(along, 0), 1))
         }
+        // Its way comes to rest: a little ahead of the zoom, and softly to its end.
+        let way = settles ? k + (1 - k) * k * k * k * k : k
         if curved {
             let w0 = fromWidth
             width = w0 * cosh(r0) / cosh(rho * s + r0)
-            let u = w0 / (rho * rho) * (cosh(r0) * tanh(rho * s + r0) - sinh(r0))
+            let u = w0 / (rho * rho) * (cosh(r0) * tanh(rho * way * pathLength + r0) - sinh(r0))
             along = min(max(u / length, 0), 1)
         } else {
             width = fromWidth * exp(log(toWidth / fromWidth) * k)
-            along = k
+            along = way
         }
         return Spot(center: point(along: along), width: width, along: along)
     }

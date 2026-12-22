@@ -52,16 +52,23 @@ struct FilmGroundWay {
         }
         return speeds.indices.map { index in
             let time = Double(index) * step
-            // Landing close, the last one still goes softly where the camera is already lower than any picture is taken from.
-            guard let flight = flights[index], canShow(at: index) || (time >= flight.end && shows[index] && lands(at: index)) else { return nil }
+            // Landing close, the last one still goes softly where the camera is already lower than any picture is taken from, also
+            // after a hop that never got far up (cut off within one frame until 22.12.2026).
+            guard let flight = flights[index], canShow(at: index) || (time >= flight.end && shows[index]) else { return nil }
             let sinceStart = time - flight.start, toHandOver = flight.end + TripFlight.groundHandsOver - time
             var scale = TripFlight.groundLargestScale
-            // Beside its start and its end the one from the film's own camera lies over it.
-            if sinceStart > TripFlight.groundAround, toHandOver > TripFlight.groundAround {
+            // Beside its start and its end the one from the film's own camera lies over it. Far up there is none: past a place at
+            // 65 km up the flight set off with a picture 2.8 times larger than taken (22.12.2026, random trips).
+            if sinceStart > TripFlight.groundAround || standsFarUp(at: flight.start),
+               toHandOver > TripFlight.groundAround || standsFarUp(at: flight.end + TripFlight.groundHandsOver) {
                 scale = min(TripFlight.groundScale + TripFlight.groundScalePerZoom * zoomSpeed(at: index), scale)
             }
             return Moment(time: time, camera: cameras[index], scale: scale, flies: flight.end)
         }
+    }
+
+    private func standsFarUp(at time: Double) -> Bool {
+        cameras[min(max(Int((time / TripFlight.groundStep).rounded()), 0), cameras.count - 1)].distance >= TripFlight.groundStandsUp
     }
 
     /// How fast the camera zooms at the moment `index`, in halvings or doublings per second, while it flies over a map that shows,

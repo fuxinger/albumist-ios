@@ -85,7 +85,7 @@ struct PhotoStoryView: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundStyle(.white).frame(width: buttonSide, height: buttonSide)
-                    .background(Color.black.opacity(0.4), in: Circle())
+                    .background(Theme.OnPhoto.circle, in: Circle())
             }
             .accessibilityLabel(Text("Schließen"))
             .accessibilityIdentifier("worldmap.story.close")

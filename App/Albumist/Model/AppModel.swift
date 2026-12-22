@@ -477,18 +477,10 @@ final class AppModel {
     }
 
     /// The suggestion's own cover, which its card tries first (`proposalCoverIDs`, which puts it
-    /// after the others when Vision rates it poorly, I-07): its own cover unless that is a
-    /// document or screenshot while it has ordinary photos, never a sensitive document
-    /// (`PreviewPicker.cover`). `nil` when it has no photo to show.
+    /// after the others when Vision rates it poorly, I-07; `SuggestionCovers.own`). `nil` when it
+    /// has no photo to show.
     func coverID(for proposal: AlbumProposal) -> AssetID? {
-        let removed = removedFromProposals[proposal.id] ?? []
-        let ranks = previewRanks
-        // The usual case, without going through the suggestion's photos: its cover is an
-        // ordinary photo that is still in it.
-        if let cover = proposal.coverAssetID, ranks[cover] == nil, !removed.contains(cover), proposal.assetIDs.contains(cover) {
-            return cover
-        }
-        return PreviewPicker.cover(proposal.assetIDs.subtracting(removed), preferred: proposal.coverAssetID, proposal: proposal.id, ranks: ranks)
+        SuggestionCovers.own(of: proposal, removed: removedFromProposals[proposal.id] ?? [], ranks: previewRanks)
     }
 
     /// Every photo of the suggestion is a sensitive document: its preview is the tile "Vorschau

@@ -141,7 +141,7 @@ struct TripCoverPlay: View {
                 .font(.title2.weight(.bold))
                 .foregroundStyle(Color.white)
                 .frame(width: min(side, 96), height: min(side, 96))
-                .background(Color.black.opacity(0.55), in: Circle())
+                .background(Theme.OnPhoto.circle, in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
                 // The lock at the play symbol's edge, not in its place (A159 point 10).
                 .overlay(alignment: .bottomTrailing) { if purchases.filmBadge(free).isLocked { FilmLockBadge() } }

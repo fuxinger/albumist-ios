@@ -94,7 +94,10 @@ struct OnboardingView: View {
 
     private var access: some View {
         OnboardingPage {
-            IconTile(systemName: "photo.on.rectangle", tint: Theme.accent).scaleEffect(1.4).padding(.bottom, Theme.Spacing.s)
+            IconTile(systemName: "photo.on.rectangle", tint: Theme.accent)
+                // Larger from its leading edge, so it stands in line with the words under it (Z339).
+                .scaleEffect(1.4, anchor: .bottomLeading)
+                .padding(.top, Theme.Spacing.s)
                 .hiddenAtAccessibilitySizes()
             Text("Zugriff auf deine Fotos").font(.title.weight(.bold))
                 .fixedSize(horizontal: false, vertical: true)

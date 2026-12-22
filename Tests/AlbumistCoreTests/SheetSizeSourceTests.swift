@@ -35,19 +35,22 @@ struct SheetSizeSourceTests {
         String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }.map(Character.init))
     }
 
-    /// The rule: two sizes, and the heights each allows at a text size, which the modifier reads
-    /// from the environment, so a sheet follows the text size even while it is open.
+    /// The rule: three sizes, and the heights each allows at a text size, which the modifier reads
+    /// from the environment, so a sheet follows the text size even while it is open. The fitted one is as high as its content
+    /// says, at half height until then.
     @Test func theRuleIsOnePlaceThatReadsTheTextSize() throws {
         let rule = try Self.code(Self.rule)
         let sizes = Self.squeezed(try #require(AppSource.body(of: ["enum SheetSize"], in: rule)))
-        #expect(sizes.hasPrefix("{caseshortcasepage"), "\(sizes)")
-        let declaration = "func detents(at typeSize: DynamicTypeSize) -> Set<PresentationDetent>"
+        #expect(sizes.hasPrefix("{caseshortcasefittedcasepage"), "\(sizes)")
+        let declaration = "func detents(at typeSize: DynamicTypeSize, content: CGFloat = 0) -> Set<PresentationDetent>"
         let detents = Self.squeezed(try #require(AppSource.body(of: ["enum SheetSize", declaration], in: rule)))
-        #expect(detents == "{ifself==.page||typeSize.isAccessibilitySize{return[.large]}return[.medium,.large]}", "\(detents)")
+        #expect(detents == "{ifself==.page||typeSize.isAccessibilitySize{return[.large]}"
+            + "ifself==.fitted,content>0{return[.height(content),.large]}return[.medium,.large]}", "\(detents)")
         let modifier = try #require(AppSource.body(of: ["private struct SheetSizeModifier"], in: rule))
         #expect(modifier.contains("@Environment(\\.dynamicTypeSize) private var typeSize"), "\(modifier)")
         let body = Self.squeezed(try #require(AppSource.body(of: ["private struct SheetSizeModifier", "func body(content: Content)"], in: rule)))
-        #expect(body == "{content.presentationDetents(size.detents(at:typeSize)).presentationBackground(Theme.background)}", "\(body)")
+        #expect(body == "{content.environment(\\.fitSheet,{fitted=$0}).presentationDetents(size.detents(at:typeSize,content:fitted))"
+            + ".presentationBackground(Theme.background)}", "\(body)")
         let entry = Self.squeezed(try #require(AppSource.body(of: ["func sheetSize(_ size: SheetSize) -> some View"], in: rule)))
         #expect(entry == "{modifier(SheetSizeModifier(size:size))}", "\(entry)")
     }
@@ -74,12 +77,13 @@ struct SheetSizeSourceTests {
     }
 
     /// A sheet at half height scrolls its content, so nothing is cut there: the view of every
-    /// `.short` sheet is a scroll view, a list or a form.
+    /// `.short` sheet is a scroll view, a list or a form. The purchase sheet, as high as its content, scrolls too: on a small
+    /// iPhone its content may be higher than the screen, and it is what `fitsSheet()` measures.
     @Test func everyShortSheetScrolls() throws {
         var short: Set<String> = []
         for path in Self.files {
             let code = try Self.code(path)
-            for content in Self.sheetContents(in: code) where Self.sizes(in: content) == [".short"] {
+            for content in Self.sheetContents(in: code) where Self.sizes(in: content) != [".page"] && !Self.sizes(in: content).isEmpty {
                 short.insert(try #require(Self.shownView(in: content, file: code), "\(path): \(content)"))
             }
         }

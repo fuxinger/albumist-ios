@@ -142,7 +142,7 @@ struct ProposalListView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 // "Abbrechen", not "Fertig": it drops the ticks and makes nothing ("Fertig" read as "make them", Fuchs 17.12.2026, A160 F2).
                 Button(selecting ? "Abbrechen" : "Auswählen") {
-                    withAnimation(.snappy) {
+                    withAnimation(.calmSnappy) {
                         selecting.toggle()
                         selected = []
                     }
@@ -273,7 +273,7 @@ struct ProposalListView: View {
     /// list's order; the ticks go with the list.
     private func createTicked(from shown: [AlbumProposal]) {
         let items = shown.filter { selected.contains($0.id) }
-        withAnimation(.snappy) {
+        withAnimation(.calmSnappy) {
             selecting = false
             selected = []
         }
@@ -414,7 +414,7 @@ private struct ProposalListCard: View {
         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
             .font(.title2)
             .symbolRenderingMode(.palette)
-            .foregroundStyle(.white, isSelected ? Theme.accent : Color.black.opacity(0.3))
+            .foregroundStyle(.white, isSelected ? Theme.accent : Theme.OnPhoto.tick)
             .padding(Theme.Spacing.s)
             .allowsHitTesting(false)
             .accessibilityLabel(card.spokenTick)
@@ -550,7 +550,6 @@ struct ProposalDetailView: View {
     /// The cover shows a sharp photo, not the calm placeholder: the status bar and the bar's
     /// buttons are light on it until it has scrolled away.
     @State private var coverIsPhoto = false
-    @State private var pastCover = false
     /// The calm colour of the cover on screen (DS-11, `PhotoTint`): the page's ground, under the
     /// header, the photos and the bar. Nil while not known or without one: the grouped background.
     @State private var tint: PhotoTint? // Design W3 H13: photo tint
@@ -626,19 +625,18 @@ struct ProposalDetailView: View {
     /// the album would be made, as the preview does, instead of an alert after the tap.
     private var needsFullAccess: Bool { model.access == .limited && !UITestSupport.isRunning }
 
-    /// Its photos by day and its cover's candidates, made again only when what they are made of
-    /// changes (`ProposalPageCache`), not at every letter of a name or tick of a photo.
+    /// Its photos by day, made again only when what they are made of changes (`ProposalPageCache`),
+    /// not at every letter of a name or tick of a photo, and its cover's candidates, the same as
+    /// on every other screen (kept by `CoverCandidatesCache`).
     private func pagePhotos() -> (days: [PhotoDay], coverIDs: [AssetID]) {
         let key = ProposalPageCache.Key(id: proposal.id, photos: proposal.assetIDs,
                                         removed: model.removedFromProposals[proposal.id] ?? [],
-                                        cover: proposal.coverAssetID, words: model.proposalWords,
+                                        words: model.proposalWords,
                                         analysis: model.snapshot?.generatedAt, facts: model.facts.count)
         cache.update(for: key) {
             model.proposalPhotoDays(for: proposal)
-        } coverIDs: {
-            model.proposalCoverIDs(for: proposal, favorites: model.proposalFavorites(for: proposal))
         }
-        return (cache.days, cache.coverIDs)
+        return (cache.days, model.proposalCoverIDs(for: proposal))
     }
 
     /// The page's ground: the cover's calm colour, else the grouped background; Increase Contrast
@@ -651,7 +649,7 @@ struct ProposalDetailView: View {
     private func takeOutSelected() {
         guard isCurrent else { return }
         let chosen = selected
-        withAnimation(.snappy) {
+        withAnimation(.calmSnappy) {
             selected = []
             selecting = false
         }
@@ -758,8 +756,6 @@ struct ProposalDetailView: View {
         // left empty after, it stayed over the page's own bar, which showed and could not be
         // tapped (UI runs 45567033486 and 45603459548).
         .toolbarVisibility(selecting ? .visible : .hidden, for: .bottomBar)
-        // A trip's bar keeps the system's look, its photo begins under it (A144 E1, M4: white on light glass, 2.1:1).
-        .toolbarColorScheme(coverIsPhoto && !pastCover && !isTrip ? ColorScheme.dark : nil, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(verbatim: card.title)
@@ -771,7 +767,7 @@ struct ProposalDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 // "Abbrechen", not "Fertig": it drops the ticks and makes nothing ("Fertig" read as "make them", Fuchs 17.12.2026, A160 F2).
                 Button(selecting ? "Abbrechen" : "Auswählen") {
-                    withAnimation(.snappy) {
+                    withAnimation(.calmSnappy) {
                         selecting.toggle()
                         selected = []
                     }
@@ -798,14 +794,6 @@ struct ProposalDetailView: View {
                     .accessibilityIdentifier("proposalPhotos.remove")
                 }
             }
-        }
-        // Asked for by "Keine Reise, hier bin ich öfter" in the menu; on the screen, because the
-        // menu is gone once its item is tapped.
-        .confirmationDialog("Keine Reise?", isPresented: $confirmOftenHere, titleVisibility: .visible) {
-            Button("Keine Reise, hier bin ich öfter") { answerOftenHere(true) }
-        } message: {
-            // The way back is the note with "Rückgängig" right after it (A159 point 13), and "Dein Zuhause" later.
-            Text("Für Besuche hier schlägt Albumist ab jetzt ein gemeinsames Album vor, keine Reisen mehr.")
         }
         .onAppear {
             // A name given before is where the field starts. A name typed here stays while
@@ -870,24 +858,11 @@ struct ProposalDetailView: View {
         // Its calm colour, once a sharp photo shows: never of "Vorschau ausgeblendet" or the
         // placeholder.
         .coverTint(of: ids, aspectRatio: ratio, sharp: coverIsPhoto, hidden: card.hidesPreview, into: $tint) // Design W3 H13: photo tint
-        // The status bar and the bar's buttons stay readable on a bright sky; only on a photo.
-        .overlay(alignment: .top) {
-            if coverIsPhoto && !isTrip {
-                LinearGradient(colors: [Color.black.opacity(0.32), Color.black.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 120)
-                    .allowsHitTesting(false)
-            }
-        }
-        .onGeometryChange(for: Bool.self) { proxy in
-            GeometryCycleWatch.noteTransform("ProposalViews.pastCover", proxy.frame(in: .scrollView).maxY < barBottom)
-        } action: { gone in
-            GeometryCycleWatch.note("ProposalViews.pastCover", gone)
-            pastCover = gone
-        }
         .overlay { coverPlay }
         .accessibilityHidden(true)
-        // A trip's cover starts under the bar, so no edge of the bar cuts its photo (A144 E1, M4).
-        .padding(.top, isTrip ? max(0, barBottom - 7) : 0)
+        // The cover starts under the bar, which keeps the system's look: over a bright photo the clock and the buttons were
+        // white on light glass, 1.3 to 2.7:1 (a trip since A144 E1, M4; every page since the design review of 22.12.2026).
+        .padding(.top, max(0, barBottom - 7))
     }
 
     /// The sign, the name, the count with the days and where the album goes (draft E2), then
@@ -1594,6 +1569,14 @@ struct ProposalDetailView: View {
             Label("Weitere Aktionen", systemImage: "ellipsis")
         }
         .accessibilityIdentifier("proposal.more")
+        // Asked for by "Keine Reise, hier bin ich öfter" in the menu: on the button that opened it, where the question's tip
+        // points (Z338: on the page it pointed at nothing); the menu's items are gone once one is tapped.
+        .confirmationDialog("Keine Reise?", isPresented: $confirmOftenHere, titleVisibility: .visible) {
+            Button("Keine Reise, hier bin ich öfter") { answerOftenHere(true) }
+        } message: {
+            // The way back is the note with "Rückgängig" right after it (A159 point 13), and "Dein Zuhause" later.
+            Text("Für Besuche hier schlägt Albumist ab jetzt ein gemeinsames Album vor, keine Reisen mehr.")
+        }
     }
 
     /// "Keine Reise, hier bin ich öfter": the same answer without being asked, for a place

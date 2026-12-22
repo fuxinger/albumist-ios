@@ -22,7 +22,10 @@ struct WorldMapPhotosSourceTests {
         #expect(load.contains("self.choice[stop] = index + 1") && load.contains("self.unanswered.insert(stop)"))
 
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
-        #expect(sheet.contains("data.photos(trip).preview.first"))
+        // The photo of the trip's card; for a trip without a suggestion the best of its own (`SuggestionCovers`).
+        #expect(sheet.contains("data.cover(trip)"))
+        let data = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapData.swift"))
+        #expect(data.contains("covers[trip.id] ?? photos(trip).preview.first ?? trip.geometry.places.first?.coverCandidates.first"))
         #expect(!sheet.contains(".all.first"))
         #expect(sheet.contains("grid(photos.preview, all: photos.all)"))
         #expect(sheet.contains("grid(photos.shown(ofPlaces: [index]), all: own)"))

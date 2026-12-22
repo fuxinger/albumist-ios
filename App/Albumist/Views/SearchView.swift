@@ -103,7 +103,7 @@ struct SearchView: View {
         }
         // "Rückgängig" after ignoring a photo from its detail (design review D4).
         .safeAreaInset(edge: .bottom) { IgnoreUndoBar() }
-        .animation(.snappy, value: model.lastIgnored)
+        .animation(.calmSnappy, value: model.lastIgnored)
         // The field here, under the page's title, on iOS 27 (`MainTabs.searchField`); on iOS 26
         // it sits on the tab view and this page reads what is typed there.
         .searchField(input, on: .page)

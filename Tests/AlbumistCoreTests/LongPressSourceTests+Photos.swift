@@ -162,11 +162,11 @@ extension LongPressSourceTests {
         #expect(lifted.contains("AssetThumbnail(id: id, side: side)"), "gone from memory: as large as its cell, asked for again")
         #expect(!lifted.contains("CoverPhoto"), "a placeholder where the cell shows a photo, a lift counted as a cover")
         #expect(!lifted.contains("@Environment(AppModel"), "the system draws the lifted photo apart: everything handed in")
-        // `largeImage`: only what is on the iPhone (`ThumbnailRequest`: no network), never kept.
+        // `largeImage`: only what is on the iPhone (`ThumbnailRequest`: no network), never kept; the Mac's probe hands its own in.
         let thumbnails = AppSource.code(try ThumbnailSource.read(), keepStrings: true)
         let large = Self.squeezed(try #require(AppSource.body(of: "func largeImage(for id: AssetID, pixels: CGSize) async -> UIImage?",
                                                               in: thumbnails)))
-        #expect(large == "{guardletasset=awaitphotoAsset(for:id)else{returnnil}"
+        #expect(large == "{ifletgiven=testLargeImages[id.rawValue]{returngiven}guardletasset=awaitphotoAsset(for:id)else{returnnil}"
                 + "returnawaitThumbnailRequest.load(asset,size:pixels,manager:manager,contentMode:.aspectFit)}", "\(large)")
         #expect(thumbnails.contains("options.isNetworkAccessAllowed = false"))
         // The window of the active window scene (an iPhone app on a Mac is smaller than its
@@ -297,7 +297,7 @@ extension LongPressSourceTests {
         // The selection ends as the photos leave the page, before the suggestion is matched
         // again: the selection's bar stayed over 5 s while that ran (UI run 45567033486).
         #expect(several == "{guardisCurrentelse{return}letchosen=selected"
-                + "withAnimation(.snappy){selected=[]selecting=false}"
+                + "withAnimation(.calmSnappy){selected=[]selecting=false}"
                 + "Task{awaitmodel.takeOut(chosen,of:proposal)}}", "\(several)")
         #expect(detail.contains("Button{takeOutSelected()}label:{"), "\(detail)")
         let one = try #require(detail.range(of: "}takeOut:{idin"), "\(detail)")

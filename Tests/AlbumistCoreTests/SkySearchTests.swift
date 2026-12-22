@@ -172,7 +172,7 @@ struct SkySearchTests {
         #expect(callers.isSuperset(of: ["Sources/AlbumistCore/Planning/PlanCovers.swift", "Sources/AlbumistCore/Planning/ResultCoverStack.swift",
                                         "Sources/AlbumistCore/Design/SortingShowStage.swift",
                                         "Sources/AlbumistCore/Search/SearchStartingPoints.swift",
-                                        "App/Albumist/Model/AppModel+ProposalCard.swift", "App/Albumist/Model/AppModel+History.swift",
+                                        "Sources/AlbumistCore/Proposals/SuggestionCovers.swift", "App/Albumist/Model/AppModel+History.swift",
                                         "App/Albumist/Model/AppModel+Moments.swift", "App/Albumist/Model/AppModel+SortingShow.swift",
                                         "App/Albumist/Views/Albums/AlbumTabCache.swift", "App/Albumist/Views/Albums/AlbumTiles.swift"]))
         // The receipt's albums go through `PlanCovers.cover(of:)` itself.

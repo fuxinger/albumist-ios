@@ -1294,7 +1294,7 @@ struct UnlockCard: View {
         .sheet(isPresented: $buying) {
             // Closes by itself once Albumist is unlocked; the preview then offers its button.
             UnlockSheet(reason: .preview(needed: albumsInPlan))
-                .sheetSize(.short)
+                .sheetSize(.fitted)
         }
         // The price comes from StoreKit: loaded before the sheet asks for it, and again with
         // growing pauses while there is none (offline when the card appeared), for the button.

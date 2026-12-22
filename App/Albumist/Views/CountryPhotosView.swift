@@ -67,7 +67,7 @@ struct CountryPhotosView: View {
         }
         // "Rückgängig" stays in reach after the viewer closed (design review D4).
         .safeAreaInset(edge: .bottom) { IgnoreUndoBar() }
-        .animation(.snappy, value: model.lastIgnored)
+        .animation(.calmSnappy, value: model.lastIgnored)
     }
 
     private func header(_ country: CountryPhotos) -> some View {

@@ -73,12 +73,14 @@ struct UnlockSheet: View {
                             .font(.footnote).foregroundStyle(.noteText)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("unlock.reassurance")
                     }
                 }
                 .padding(.horizontal, Theme.Spacing.xl)
                 .padding(.bottom, Theme.Spacing.xl)
                 .frame(maxWidth: .infinity)
             }
+            .fitsSheet()
             .accessibilityIdentifier("unlock.sheet")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

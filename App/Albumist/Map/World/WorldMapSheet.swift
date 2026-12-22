@@ -181,7 +181,7 @@ struct WorldMapSheet: View {
         } label: {
             HStack(spacing: Theme.Spacing.m) {
                 Group {
-                    if let cover = data.photos(trip).preview.first ?? trip.geometry.places.first?.coverCandidates.first {
+                    if let cover = data.cover(trip) {
                         AssetThumbnail(id: cover, side: 112).environment(\.thumbnailShowsVideoLength, false)
                     } else {
                         Rectangle().fill(Color(uiColor: .tertiarySystemFill))
@@ -224,7 +224,7 @@ struct WorldMapSheet: View {
                         .overlay {
                             if offset == shown.count - 1 && ids.count > shown.count {
                                 ZStack {
-                                    Color.black.opacity(0.45)
+                                    Theme.OnPhoto.more
                                     Text(verbatim: "+\(ids.count - shown.count + 1)").font(.title3.weight(.bold)).foregroundStyle(.white)
                                 }
                             }

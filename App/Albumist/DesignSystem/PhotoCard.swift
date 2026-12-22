@@ -252,7 +252,7 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
                 CardBadgeLabel(badge: badge)
             }
             CardTextLayout(limitsLines: !typeSize.isAccessibilitySize,
-                           reservesLines: style == .compact && !typeSize.isAccessibilitySize, spacing: 2) {
+                           reservesLines: style != .large && !typeSize.isAccessibilitySize, spacing: 2) {
                 title
                     .font(titleFont)
                     .foregroundStyle(.primary)

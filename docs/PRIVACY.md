@@ -128,7 +128,7 @@ iPhone-Test Build 36: der Vorschlag „Häufiger Ort in Musterstadt“ zeigte un
 Vorschaufotos eine Bankkarte mit lesbarer Nummer). Was die Analyse nicht erkennen kann, steht in
 [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) („Vorschauen und Titelbilder“). Im Zweifel wird ein
 Bild ausgeblendet. Das gilt für die Vorschaufotos und den Farbschein eines Vorschlags, die
-Titelbilder in den Listen (Vorschläge, Startpaket, Alben, „Schon gefunden“, Tage der
+Titelbilder in den Listen (Vorschläge, „Deine ersten Alben“, Alben, „Schon gefunden“, Tage der
 Reise-Werkstatt), die Vorschau und den Beleg eines Plans, die Sortier-Show, das Mosaik der
 ersten Analyse, „Gerade angesehen“ in den Details der Analyse-Karte, den Farbschein eines
 Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.

@@ -28,6 +28,8 @@ final class WorldMapData {
     /// Which photos the map draws (`MapSummary.make`): the new film lands at no other photo's place (S1, 22.12.2026).
     @ObservationIgnored private var drawn: DrawnPhotos?
     @ObservationIgnored private(set) var pinsByID: [String: MapPin] = [:]
+    /// The photo each trip shows on the start page and on its own page.
+    @ObservationIgnored private var covers: [AlbumistID: AssetID] = [:]
     /// The trips as the free films count them (`FilmTrips.analysed`, E30-21), from the same facts.
     @ObservationIgnored private(set) var filmTrips = FilmTrips([])
 
@@ -40,10 +42,12 @@ final class WorldMapData {
         }.value
         let made = await model.mapSummary()
         if let made { WorldMapDiagnostics.store(summary: made.work.summary, buildMilliseconds: made.milliseconds) }
+        // Each trip with the photo it has on every other screen (`SuggestionCovers`).
+        covers = await model.proposalCovers()
         (factsByTrip, filmTrips) = await grouped
-        summary = made?.work.summary
+        summary = made?.work.summary.showing(covers)
         drawn = made?.work.drawn
-        pinsByID = Dictionary((made?.work.summary.pins ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        pinsByID = Dictionary((summary?.pins ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         loaded = true
     }
 
@@ -59,6 +63,11 @@ final class WorldMapData {
         let film = TripFilm(geometry: trip.geometry)
         films[trip.id] = film
         return film
+    }
+
+    /// The photo of a trip's row: the one its card shows; for a trip without a suggestion one of its own.
+    func cover(_ trip: MapTrip) -> AssetID? {
+        covers[trip.id] ?? photos(trip).preview.first ?? trip.geometry.places.first?.coverCandidates.first
     }
 
     func photos(_ trip: MapTrip) -> TripPhotos {

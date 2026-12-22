@@ -18,7 +18,7 @@ extension PhotoViewer {
             .statusBarHidden(!chrome.isShown)
             .persistentSystemOverlays(chrome.isShown ? .automatic : .hidden)
             .overlay(alignment: .bottom) { notes }
-            .animation(.snappy, value: model.lastIgnored)
+            .animation(.calmSnappy, value: model.lastIgnored)
             .animation(.easeInOut(duration: 0.2), value: video.availability)
             .onChange(of: assistive, initial: true) { _, running in chrome.assistiveTechnology(running: running) }
             .task(id: current) { await lookAtCurrent() }

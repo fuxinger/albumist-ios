@@ -154,7 +154,7 @@ struct TripPlayButton: View {
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(Color.white)
                 .frame(width: min(side, 48), height: min(side, 48))
-                .background(Color.black.opacity(0.62), in: Circle())
+                .background(Theme.OnPhoto.circle, in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
                 // The lock at the play symbol's edge, not in its place (A159 point 10).
                 .overlay(alignment: .bottomTrailing) { if locked { FilmLockBadge() } }

@@ -236,7 +236,7 @@ struct TravelHeroCard: View {
                     .font(.headline)
                     .foregroundStyle(Color.black)
                     .padding(.horizontal, Theme.Spacing.l)
-                    .frame(minHeight: 46)
+                    .frame(minHeight: Theme.buttonHeight)
                     .background(Color.white, in: Capsule())
                     .contentShape(Capsule())
             }

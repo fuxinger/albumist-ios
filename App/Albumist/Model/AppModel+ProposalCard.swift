@@ -44,37 +44,35 @@ extension AppModel {
         return UserTitle.stored(typedTitle) == nil ? nil : .createNew(title: nil, folderPath: folderPath)
     }
 
-    /// The photos a cover of `proposal` tries, best first (`PreviewPicker.coverCandidates`): its
-    /// own cover, then favourites (`favorites`), then the newest analysed photos, those Vision
-    /// rates poorly (dark, blurred) after the others; never a
+    /// The photos a cover of `proposal` tries, best first, by the one rule of every screen
+    /// (`SuggestionCovers`): its own cover, then favourites, then the newest analysed photos,
+    /// those Vision rates poorly (dark, blurred) after the others; never a
     /// screenshot, a document or a sensitive photo, and none it no longer holds. Kept per
     /// suggestion until its photos, its cover or the photos' facts change
     /// (`CoverCandidatesCache`): the start page and the list ask for every card in each pass of
     /// their body, and working them out goes once over all photos of the suggestion (review A of
     /// design wave 1). The work is a marked section of the main thread (`MainThreadWatch`).
-    func proposalCoverIDs(for proposal: AlbumProposal, favorites: Set<AssetID> = []) -> [AssetID] {
+    func proposalCoverIDs(for proposal: AlbumProposal) -> [AssetID] {
         let removed = removedFromProposals[proposal.id] ?? []
         let dates = creationDates
         let ranks = previewRanks
+        let facts = factsByID
         let source = CoverCandidatesCache.Source(photos: proposal.assetIDs, removed: removed,
-                                                 cover: proposal.coverAssetID, favorites: favorites)
+                                                 cover: proposal.coverAssetID, favorites: facts.favorites)
         return CoverCandidatesCache.shared.candidates(of: proposal.id, from: source, dates: dates, ranks: ranks) {
             MainThreadWatch.shared.section("cover candidates") {
-                // A dark or blurred photo only when no better one is there (I-07).
-                let facts = factsByID
-                return PreviewPicker.coverCandidates(proposal.assetIDs.subtracting(removed), cover: coverID(for: proposal),
-                                                     dates: dates, ranks: ranks, favorites: favorites,
-                                                     poorlyRated: { PreviewPicker.isPoorlyRated(facts[$0]) })
+                SuggestionCovers(dates: dates, ranks: ranks, facts: facts).candidates(of: proposal, removed: removed)
             }
         }
     }
 
-    /// The favourites among the photos of `proposal`, for its big cover on its own page (one
-    /// suggestion: cheap; the cards of a list leave them out).
-    func proposalFavorites(for proposal: AlbumProposal) -> Set<AssetID> {
-        let facts = factsByID
-        let removed = removedFromProposals[proposal.id] ?? []
-        return Set(proposal.assetIDs.lazy.filter { !removed.contains($0) && facts[$0]?.asset.isFavorite == true })
+    /// The photo each suggestion shows first, by the same rule, for the map's pins and rows: worked out off the main thread.
+    func proposalCovers() async -> [AlbumistID: AssetID] {
+        guard !facts.isEmpty else { return [:] }
+        await makeDatesAndRanksOffMain()
+        let covers = SuggestionCovers(dates: creationDates, ranks: previewRanks, facts: factsByID)
+        let proposals = proposals, removed = removedFromProposals
+        return await Task.detached(priority: .userInitiated) { covers.first(of: proposals, removed: removed) }.value
     }
 
     /// The photos of `proposal` by day, as Photos shows its days: each photo on the day of the

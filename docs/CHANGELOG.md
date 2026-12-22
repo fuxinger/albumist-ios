@@ -16,6 +16,13 @@
   jeden Ort auf einer kleinen Karte aus der mitgelieferten Offline-Karte; ohne Fotozugriff ist „Einstellungen öffnen“
   so groß wie „Weiter“, darunter ein Bild der Zeile, um die es geht. „Bist du öfter in …?“: Die beiden Antworten stehen
   untereinander und ganz da (Fuchs 17.12.: „Beim rechten Button ist der Text abgeschnitten“).
+- 22.12. Aus der Design-Prüfung der ganzen App (A162): Eine Reise hat auf der Startseite, in den Listen, auf ihrer Seite
+  und auf der Karte dasselbe Titelbild (vorher bis zu drei verschiedene). Das Titelfoto beginnt auf jeder Seite unter der
+  Leiste, so sind Uhr und Knöpfe auch über hellen Fotos lesbar (vorher 1,3 bis 2,7 zu 1). „2 ausgewählt“ in „Unsortiert“
+  steht ganz da statt „2 a…“. Das Kaufblatt ist so hoch wie sein Text, der letzte Satz wird nicht mehr abgeschnitten.
+  Die Bilder einer Reihe im Tab „Alben“ sind gleich hoch. Die Rückfragen „Keine Reise?“ und „Diese Änderungen rückgängig
+  machen?“ zeigen auf den Knopf, der sie stellt. Dazu gleiche Abstände, eine Knopfhöhe und bei „Bewegung reduzieren“ ein
+  kurzes Überblenden statt der Bewegung.
 - 21.12. Entwurf A „Plakat“ ist das Design der Startseite „Reisen“ und der Seite einer Reise (E30-100, Fuchs: „Es wird
   Entwurf A“); Entwurf B und der versteckte Schalter „Entwurf (Test)“ sind weg. Die Startseite ist dabei aufgeräumt
   (A159, Punkte 1, 2 und 18): eine große Reise mit genau einem Knopf („Film abspielen“, ohne Film „Reise ansehen“), dann

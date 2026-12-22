@@ -465,8 +465,7 @@ struct AnalysisProgressCard: View {
                 .accessibilityIdentifier("analysis.showDone")
             }
             row
-                .padding(.leading, Theme.Spacing.m)
-                .padding(.trailing, Theme.Spacing.xs)
+                .padding(.horizontal, Theme.Spacing.m)
                 .padding(.vertical, 2)
                 .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }

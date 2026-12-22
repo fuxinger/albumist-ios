@@ -91,6 +91,7 @@ private struct NamedNumber: View {
 
 /// „Alle Länder“, the newest first, each with its small stamp; the quick way to a country, also with VoiceOver.
 private struct PassportCountryList: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     var passport: Passport
     @Binding var year: Int?
     var act: (PassportAction) -> Void
@@ -135,8 +136,11 @@ private struct PassportCountryList: View {
         .navigationTitle(year.map { Text("Länder \(String($0))") } ?? Text("Alle Länder"))
     }
 
+    /// At the accessibility sizes the stamp stands over the name, so a long name keeps its words whole (P3-11).
     private func row(_ country: Passport.Country) -> some View {
-        HStack(spacing: Theme.Spacing.m) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.s))
+            : AnyLayout(HStackLayout(spacing: Theme.Spacing.m))
+        return layout {
             // The stamp as on its page, on a piece of paper.
             StampView(country: country, scale: 0.34)
                 .frame(width: 52, height: 48)

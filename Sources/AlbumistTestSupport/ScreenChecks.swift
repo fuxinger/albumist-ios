@@ -242,15 +242,14 @@ public enum ScreenChecks {
         width + 2 >= needed || height >= 1.8 * lineHeight
     }
 
-    /// A country row of the atlas at the largest text size (P3-11 / G3-01): at most the line of
-    /// flag and arrow, one line per word of the name and one more (a single word wider than the
-    /// small iPhone may still break once), the year's line and the padding. A name broken into
-    /// syllables needs more ("Ver-ei-nig-te Sta-a-ten" over six lines, about 400 pt). `label`:
-    /// "Vereinigte Staaten, 2011", the name before the year.
-    public static func atlasRowAllowedHeight(label: String, bodyLine: Double, flagLine: Double) -> Double {
+    /// A row of the passport's „Alle Länder“ at the largest text size (P3-11 / G3-01): at most the stamp, one line per word of the
+    /// name and one more (a single word wider than the small iPhone may still break once), the line under it at the height it
+    /// needs, and the space between them. A name broken into syllables needs more ("Ver-ei-nig-te Sta-a-ten" over six lines).
+    /// `label`: "Vereinigte Staaten, seit Mai 2011 · 2 Reisen", the name first.
+    public static func countryRowAllowedHeight(label: String, nameLine: Double, stamp: Double, underneath: Double) -> Double {
         let name = label.components(separatedBy: ", ").first ?? label
         let words = max(1, name.split(whereSeparator: { $0 == " " || $0 == "-" }).count)
-        return flagLine + Double(words + 2) * bodyLine + 2 * 10 + 2 * 4 + 8
+        return stamp + Double(words + 1) * nameLine + underneath + 2 * 8
     }
 
     /// The mosaic's "+N" (P3-18): its width holds the whole count at half the size its line's

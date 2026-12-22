@@ -335,34 +335,6 @@ final class AppModel {
     /// The stored trips `travelCount` was made from (`DerivedLibrary.trips`): the map draws them with it, so its trips
     /// and countries come from one state (Fable B1-W1). Nil until the first refresh.
     @ObservationIgnored private(set) var tripsOfCount: [Trip]?
-    /// The atlas is shown on the overview, which redraws often during an analysis.
-    @ObservationIgnored private var atlasCache: TravelAtlas?
-    @ObservationIgnored private var atlasYearsCache: [Int]?
-    /// The atlas of each year the year picker asked for, made from the count (`travelAtlas(year:)`).
-    @ObservationIgnored private var yearAtlasCache: [Int: TravelAtlas] = [:]
-
-    /// Travel atlas of all years (the overview's teaser, the atlas). Made off the main thread with
-    /// the count and handed over with it by `refreshDerived` (review P4-09); before the first
-    /// refresh there is nothing counted. Kept through memory warnings (a few KB).
-    func travelAtlas() -> TravelAtlas {
-        // Cache hits must still register the dependency, or views would never see a new count.
-        access(keyPath: \.travelCount)
-        return atlasCache ?? TravelAtlas()
-    }
-
-    /// Travel atlas of one calendar year (the atlas's year picker, „Mein Reisejahr“): the counted
-    /// trips that began in that year (`TravelAtlas(count:year:)`), made from the count when the
-    /// picker asks and kept until the count changes. Only a filter of the counted trips, never a
-    /// pass over the photos (before A159 point 4, the atlas of every year was one pass over all
-    /// photos off the main thread: 240 ms at 50,000 photos, second review of P4-09, SHOULD-1). A
-    /// year without trips has an empty atlas. Never nil any more; kept through memory warnings.
-    func travelAtlas(year: Int) -> TravelAtlas? {
-        access(keyPath: \.travelCount)
-        if let made = yearAtlasCache[year] { return made }
-        let made = TravelAtlas(count: travelCount, year: year)
-        yearAtlasCache[year] = made
-        return made
-    }
 
     /// A screen asked for something made only on demand from the facts (the places of "Dein
     /// Zuhause", the name of the detected home), and it is made or being made: a refresh whose
@@ -370,12 +342,6 @@ final class AppModel {
     /// `refreshDerived`).
     private var keepsOnDemand: Bool {
         homeCandidatesCache != nil || homeCandidatesTask != nil || detectedHomePlaceCache != nil || detectedHomeNameTask != nil
-    }
-
-    /// The years the atlas offers (years with counted trips), handed over with the count like the atlas.
-    var atlasYears: [Int] {
-        access(keyPath: \.travelCount)
-        return atlasYearsCache ?? []
     }
 
     @ObservationIgnored private var countryCache: [String: CountryPhotos] = [:]
@@ -533,26 +499,19 @@ final class AppModel {
         return true
     }
 
-    /// The photos of one atlas country (all years, or those of the trips that began in one year), newest first. Its
-    /// trips and its first visit are those of the one count (A159 point 4), as the atlas shows them.
-    func countryPhotos(_ code: String, year: Int? = nil) -> CountryPhotos {
-        let key = "\(code)|\(year ?? 0)"
+    /// The photos of one country, newest first. Its trips and its first visit are those of the one count (A159 point 4), as the
+    /// passport shows them.
+    func countryPhotos(_ code: String) -> CountryPhotos {
         access(keyPath: \.facts)
         access(keyPath: \.travelCount)
-        if let cached = countryCache[key] { return cached }
-        // The atlas of a year holds the trips that began in it (A159 point 4): their photos in the country, of any year.
-        let upper = code.uppercased()
-        let yearCount = year.map { travelCount.only(year: $0) }
-        let yearTrips = yearCount.map { Set($0.trips.map(\.id)) }
+        if let cached = countryCache[code] { return cached }
         var photos = MainThreadWatch.shared.section("country photos") {
-            CountryPhotos.collect(countryCode: code, facts: facts, trips: yearTrips)
+            CountryPhotos.collect(countryCode: code, facts: facts)
         }
-        let counted = travelCount.countries.first { $0.code == upper }
-        var inYear = counted
-        if let yearCount { inYear = yearCount.countries.first { $0.code == upper } }
-        photos.tripCount = inYear?.tripIDs.count ?? 0
+        let counted = travelCount.countries.first { $0.code == code.uppercased() }
+        photos.tripCount = counted?.tripIDs.count ?? 0
         photos.firstVisit = counted?.firstVisit.date ?? photos.firstVisit
-        countryCache[key] = photos
+        countryCache[code] = photos
         return photos
     }
 
@@ -806,9 +765,9 @@ final class AppModel {
         factsIndex = FactsByID(facts)
     }
 
-    /// AlbumistTests only: the one count and the atlas made from it, as a refresh hands them over (the passport's screens).
+    /// AlbumistTests only: the one count, as a refresh hands it over (the passport's screens).
     func setTravelCountForTesting(_ count: TravelCount) {
-        (travelCount, atlasCache, atlasYearsCache) = (count, TravelAtlas(count: count), count.years)
+        travelCount = count
     }
     #endif
 
@@ -2521,12 +2480,9 @@ final class AppModel {
             }
             // The one count (A159 point 4) follows the stored trips, the suggestions and the home
             // as well as the facts, so it comes with every refresh; only a count that changed is
-            // assigned: the atlas is not drawn again for nothing, nor loses VoiceOver's focus.
-            if derived.travelCount != travelCount || atlasCache == nil {
+            // assigned: the passport is not drawn again for nothing, nor loses VoiceOver's focus.
+            if derived.travelCount != travelCount {
                 travelCount = derived.travelCount
-                atlasCache = derived.atlas
-                atlasYearsCache = derived.atlasYears
-                yearAtlasCache = [:]
                 countryCache = [:]
             }
             tripsOfCount = derived.trips

@@ -55,13 +55,14 @@ final class PassportGeography {
         while let running = loading { await running.value }
         let missing = countries.filter { outlines[$0] == nil }
         guard world == nil || !missing.isEmpty else { return }
-        let known = source ?? given, needsWorld = world == nil
+        let known = source ?? given, drawn = world?.shapes, needsWorld = world == nil
         let task = Task {
             let made = await Task.detached(priority: .userInitiated) { () -> Loaded? in
                 guard let map = known ?? (try? WorldMapResource.load()) else { return nil }
-                let outlines = Dictionary(missing.compactMap { code in CountryOutline.silhouette(of: code, in: map).map { (code, Self.path($0)) } },
+                let new = needsWorld ? Self.world(of: map) : nil, shapes = new?.shapes ?? drawn ?? []
+                let outlines = Dictionary(missing.compactMap { code in Self.outline(of: code, in: map, shapes: shapes).map { (code, Self.path($0)) } },
                                           uniquingKeysWith: { first, _ in first })
-                return Loaded(source: map, world: needsWorld ? Self.world(of: map) : nil, outlines: outlines)
+                return Loaded(source: map, world: new, outlines: outlines)
             }.value
             guard let made else { return }
             source = made.source
@@ -89,7 +90,12 @@ final class PassportGeography {
         func middle(_ code: String) -> GeoCoordinate? { (world.map.lands[code]?.middle).flatMap { world.map.projection.place(at: $0) } }
         let globe = PassportGlobe(over: (countries.isEmpty ? [home].compactMap { $0 } : countries).compactMap(middle), radius: radius)
         let lands = world.shapes.filter { !$0.isNeutral }, known = Set(countries)
-        let visited = lands.filter { known.contains($0.code) }.flatMap { globe.rings(CountryOutline.filled($0.rings)) }
+        // A disputed area is nobody's country (Fuchs 18.11.2026): cut out of what the visit fills, as on the map.
+        var visited = path(lands.filter { known.contains($0.code) }.flatMap { globe.rings(CountryOutline.filled($0.rings)) })
+        for area in world.shapes where !area.neutralOver.isDisjoint(with: known) {
+            let hole = path(globe.rings(area.rings))
+            if !hole.isEmpty { visited = visited.subtracting(hole) }
+        }
         var graticule = Path()
         for line in globe.graticule { graticule.addLines(line.map { CGPoint(x: $0.x, y: $0.y) }) }
         let start = home.flatMap(middle)
@@ -101,7 +107,7 @@ final class PassportGeography {
             if let start { ways.addLines(globe.arc(from: start, to: place).map { CGPoint(x: $0.x, y: $0.y) }) }
         }
         let homePoint = start.map(globe.point).flatMap { $0.isInFront ? CGPoint(x: $0.point.x, y: $0.point.y) : nil }
-        return Globe(land: path(lands.flatMap { globe.rings($0.rings) }), visited: path(visited), graticule: graticule, places: places, home: homePoint,
+        return Globe(land: path(lands.flatMap { globe.rings($0.rings) }), visited: visited, graticule: graticule, places: places, home: homePoint,
                      ways: ways)
     }
 
@@ -120,6 +126,37 @@ final class PassportGeography {
             return (code, areas[code].map { whole.subtracting($0, eoFill: true) } ?? whole)
         }
         return World(map: drawn, shapes: shapes, land: land, visited: Dictionary(uniqueKeysWithValues: visited))
+    }
+
+    /// The outline of a country for the square with the side 1, without the disputed areas over it (Fuchs 18.11.2026): Morocco without
+    /// Western Sahara. What is left of it fills the square; slivers along the border go.
+    nonisolated static func outline(of code: String, in map: OfflineWorldMap, shapes: [AtlasShape]) -> [[NaturalEarthProjection.Point]]? {
+        CountryOutline.squared(land(of: code, in: map, shapes: shapes))
+    }
+
+    nonisolated static func land(of code: String, in map: OfflineWorldMap, shapes: [AtlasShape]) -> [[NaturalEarthProjection.Point]] {
+        let land = CountryOutline.flat(of: code, in: map), areas = CountryOutline.disputed(over: code, in: shapes)
+        guard !areas.isEmpty else { return land }
+        let whole = path(land), least = whole.boundingRect.width * whole.boundingRect.height * 0.002
+        let left = rings(of: areas.reduce(whole) { $0.subtracting(path($1)) }).filter { ring in
+            let xs = ring.map(\.x), ys = ring.map(\.y)
+            return ((xs.max() ?? 0) - (xs.min() ?? 0)) * ((ys.max() ?? 0) - (ys.min() ?? 0)) > least
+        }
+        return left.isEmpty ? land : left
+    }
+
+    nonisolated private static func rings(of path: Path) -> [[NaturalEarthProjection.Point]] {
+        var rings: [[NaturalEarthProjection.Point]] = []
+        path.forEach { element in
+            switch element {
+            case .move(let to): rings.append([.init(x: to.x, y: to.y)])
+            case .line(let to), .quadCurve(let to, _), .curve(let to, _, _):
+                guard !rings.isEmpty else { return }
+                rings[rings.count - 1].append(.init(x: to.x, y: to.y))
+            case .closeSubpath: break
+            }
+        }
+        return rings
     }
 
     nonisolated private static func path(_ rings: [[NaturalEarthProjection.Point]]) -> Path {

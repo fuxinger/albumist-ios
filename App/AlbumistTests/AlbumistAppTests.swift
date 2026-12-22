@@ -7,6 +7,8 @@ import SwiftUI
 import UIKit
 import AlbumistCore
 import AlbumistEngine
+import AlbumistMap
+import AlbumistWorldMap
 @testable import Albumist
 
 @Suite("Platform mapping")
@@ -80,26 +82,9 @@ struct TextTests {
     }
 }
 
-@Suite("Atlas rendering")
+@Suite("The passport's map and the pictures of the tests")
 @MainActor
 struct AtlasRenderingTests {
-    static func sampleAtlas() -> TravelAtlas {
-        var atlas = TravelAtlas()
-        let codes = ["AT", "IT", "FR", "ES", "PT", "HR", "GR", "GB", "NL", "US", "TH", "JP", "MA", "NO", "IS", "CH", "CZ", "DK", "MX", "AU", "EG", "TR", "DE"]
-        atlas.countryCodes = Set(codes)
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        for (i, code) in codes.enumerated() {
-            atlas.firstVisits[code] = calendar.date(from: DateComponents(year: 2012 + i / 2, month: 1 + i % 12, day: 10))
-        }
-        atlas.cityCount = 61
-        atlas.tripCount = 48
-        atlas.sinceYear = 2012
-        atlas.longestTripDays = 16
-        atlas.favoriteTripCity = "Rom"
-        return atlas
-    }
-
     /// CI logs drop very long lines, so the image is printed in numbered chunks.
     /// `data` is nil when the simulator's JPEG encoder fails ("session write failed", seen on
     /// CI once): the preview is skipped instead of crashing the whole test run.
@@ -146,97 +131,45 @@ struct AtlasRenderingTests {
         }
     }
 
-    /// Renders the share card and the atlas screen and prints them as JPEG (base64) into
-    /// the CI log, so the design can be reviewed without a Mac.
-    @Test func renderPreviews() async throws {
-        let outlines = await AtlasOutlines.shared.load(from: nil)
-        #expect(outlines.count > 200)
-        let atlas = Self.sampleAtlas()
-
-        for (name, cover) in [("sharecard", Self.sampleCover()), ("sharecard-nophoto", nil)] as [(String, UIImage?)] {
-            let card = ImageRenderer(content: ShareCard(atlas: atlas, sortedPhotos: 12_480, outlines: outlines, cover: cover))
-            card.scale = 1
-            let cardImage = try #require(card.uiImage)
-            #expect(cardImage.size == CGSize(width: 720, height: 1280))
-            Self.emit(name, cardImage.jpegData(compressionQuality: 0.8))
+    /// A disputed area is never filled with a visited country (decision Fuchs 18.11.2026): with Russia visited no spot of the Crimea
+    /// is in what the passport's map and the start page's globe fill, not at its coast either, and it is still land. Moscow is the
+    /// control. The box keeps out Taman (east of 36.2° E) and mainland Ukraine (north of 45.6° N). Until E30-109 the pixels of the
+    /// old atlas were asked (BEFUNDE Z120).
+    @Test func crimeaStaysLandWithRussiaVisited() async throws {
+        let geography = PassportGeography.shared
+        await geography.load(from: nil, countries: ["RU", "UA"])
+        let world = try #require(geography.world)
+        func spot(_ latitude: Double, _ longitude: Double) -> CGPoint {
+            let point = world.map.projection.point(GeoCoordinate(latitude: latitude, longitude: longitude))
+            return CGPoint(x: point.x, y: point.y)
         }
-
-        for scheme in [ColorScheme.light, .dark] {
-            let screen = ImageRenderer(content:
-                AtlasContent(atlas: atlas, outlines: outlines, revealed: 14)
-                    .padding(16)
-                    .frame(width: 393)
-                    .background(Theme.background)
-                    .environment(\.colorScheme, scheme)
-            )
-            screen.scale = 2
-            let screenImage = try #require(screen.uiImage)
-            Self.emit(scheme == .light ? "atlas" : "atlas-dark", screenImage.jpegData(compressionQuality: 0.7))
-        }
-    }
-
-    /// A disputed area is never filled with a visited country (decision Fuchs 18.11.2026;
-    /// second review of bundle-i), not even its edge: with Russia visited, every pixel of the
-    /// Crimea and the sea round it is land, background or a blend of the two, in light and dark.
-    /// Painting land over the visited fill (before b376999) left a line of the visited colour
-    /// round the coast, where both fills only partly cover a pixel; the map's simplified Russia
-    /// and Crimea regions left strips of it (review of b376999). Moscow is the control. The box
-    /// keeps out Taman (east of 36.2° E) and mainland Ukraine (north of 45.6° N). The map is
-    /// drawn straight into the test's own pixels (`render`), not through `cgImage`: that image is
-    /// filled later by an image provider, which on an overloaded Mac timed out and left every
-    /// pixel black (core job of UI run 48373833730 and the nightly 47590748455, BEFUNDE Z120).
-    @Test(arguments: [ColorScheme.light, .dark])
-    func crimeaStaysLandWithRussiaVisited(scheme: ColorScheme) async throws {
-        let outlines = await AtlasOutlines.shared.load(from: nil)
-        let width = 1440.0, height = width * 139 / 360
-        let renderer = ImageRenderer(content: AtlasMap(outlines: outlines, highlighted: ["RU"])
-            .frame(width: width, height: height)
-            .background(Color(uiColor: .systemBackground))
-            .environment(\.colorScheme, scheme))
-        let traits = UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
-        let land = Self.rgb(UIColor.systemGray5.resolvedColor(with: traits))
-        let background = Self.rgb(UIColor.systemBackground.resolvedColor(with: traits))
-        let visited = Self.rgb(try #require(UIColor(named: "AccentColor")).resolvedColor(with: traits))
-        let scale = 3.0, w = Int(width * scale), h = Int((height * scale).rounded())
-        var data = [UInt8](repeating: 0, count: w * h * 4)
-        var drawn = false
-        renderer.render(rasterizationScale: scale) { _, draw in
-            drawn = data.withUnsafeMutableBytes { bytes -> Bool in
-                guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                      let context = CGContext(data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                              space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-                context.scaleBy(x: scale, y: scale)
-                draw(context)
-                return true
+        let russia = try #require(world.visited["RU"])
+        #expect(russia.contains(spot(55.7558, 37.6173), eoFill: false), "Moskau")
+        #expect(world.land.contains(spot(44.9521, 34.1024), eoFill: false), "Simferopol is no land")
+        for latitude in stride(from: 44.3, through: 45.6, by: 0.05) {
+            for longitude in stride(from: 32.4, through: 36.2, by: 0.05) {
+                #expect(!russia.contains(spot(latitude, longitude), eoFill: false), "Russia is filled at \(latitude), \(longitude)")
             }
         }
-        try #require(drawn)
-        func x(_ lon: Double) -> Int { Int((lon + 180) / 360 * Double(w)) }
-        func y(_ lat: Double) -> Int { Int((83 - lat) / 139 * Double(h)) }
-        func pixel(_ x: Int, _ y: Int) -> [Double] { (0..<3).map { Double(data[(y * w + x) * 4 + $0]) / 255 } }
-        func distance(_ a: [Double], _ b: [Double]) -> Double { sqrt(zip(a, b).map { ($0 - $1) * ($0 - $1) }.reduce(0, +)) }
-        /// How far a colour is from every blend of land and background.
-        func offBlend(_ p: [Double]) -> Double {
-            let ab = zip(land, background).map { $1 - $0 }, ap = zip(p, background).map { $0 - $1 }
-            let t = max(0, min(1, zip(ab, ap).map { -$0 * $1 }.reduce(0, +) / ab.map { $0 * $0 }.reduce(0, +)))
-            return distance(p, zip(background, land).map { $0 + t * ($1 - $0) })
-        }
-        // Nothing drawn leaves every pixel transparent: that is said as such, not as a Crimea in the wrong colour.
-        try #require(data[(y(-10) * w + x(-25)) * 4 + 3] == 255, "the map was not drawn: the South Atlantic is transparent")
-        var tinted: [String] = []
-        for py in y(45.6)...y(44.3) {
-            for px in x(32.4)...x(36.2) where offBlend(pixel(px, py)) > 0.08 { tinted.append("\(px),\(py) \(pixel(px, py))") }
-        }
-        #expect(tinted.isEmpty, "\(tinted.count) pixels: \(tinted.prefix(5))")
-        let simferopol = pixel(x(34.1024), y(44.9521)), moscow = pixel(x(37.6173), y(55.7558))
-        #expect(distance(simferopol, land) < min(distance(simferopol, background), distance(simferopol, visited)), "Simferopol \(simferopol)")
-        #expect(distance(moscow, visited) < distance(moscow, land), "Moskau \(moscow)")
     }
 
-    static func rgb(_ color: UIColor) -> [Double] {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        color.getRed(&r, green: &g, blue: &b, alpha: &a)
-        return [r, g, b].map(Double.init)
+    /// Nor is it on a stamp: Morocco's outline ends where Western Sahara begins, and still holds Marrakesh.
+    @Test func noDisputedAreaOnAStamp() throws {
+        let map = try WorldMapResource.load(), shapes = AtlasShapes.make(from: map, minimumStepDegrees: 0.12)
+        func holds(_ code: String, _ latitude: Double, _ longitude: Double) -> Bool {
+            let y = -log(tan(.pi / 4 + latitude * .pi / 360)), x = longitude * .pi / 180
+            var land = Path()
+            for ring in PassportGeography.land(of: code, in: map, shapes: shapes) {
+                land.addLines(ring.map { CGPoint(x: $0.x, y: $0.y) })
+                land.closeSubpath()
+            }
+            return land.contains(CGPoint(x: x, y: y))
+        }
+        #expect(holds("MA", 31.63, -7.99) && !holds("MA", 24.5, -13.5) && !holds("MA", 27.0, -11.5), "Marokko")
+        #expect(holds("IN", 28.61, 77.21) && !holds("IN", 34.1, 74.8), "Indien")
+        #expect(holds("IL", 31.77, 34.9) && !holds("IL", 33.0, 35.8), "Israel")
+        #expect(holds("GE", 41.72, 44.79) && !holds("GE", 43.0, 41.0), "Georgien")
+        #expect(holds("IT", 41.9, 12.5), "Italien")
     }
 }
 

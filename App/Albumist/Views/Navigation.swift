@@ -40,9 +40,9 @@ enum AppScreen: Hashable {
     /// away, "Fehlendes erneut versuchen", "Zu Album hinzufügen".
     case prebuiltPlan(PlanToken)
     case receipt(PlanToken)
-    /// The travel atlas as a passport (E30-109).
+    /// The passport (E30-109), which took the place of the travel atlas.
     case passport(PassportEntry)
-    case country(code: String, year: Int?)
+    case country(code: String)
     /// The photos of one place, from the passport's „Orte“.
     case passportPlace(country: String, place: String)
     /// Where Siri, Shortcuts, Spotlight or a card's button wants to go (`AppModel.route`).
@@ -86,9 +86,9 @@ enum AppScreen: Hashable {
         case .plan(let selection), .starterPlan(let selection): PlanReviewView(selection: selection)
         case .prebuiltPlan(let token): PlanReviewView(prebuilt: token.plan)
         case .receipt(let token): PlanReceiptView(plan: token.plan)
-        case .passport(let entry): PassportView(country: entry.country, zoom: entry.zoom)
+        case .passport(let entry): PassportView(country: entry.country, listsCountries: entry.listsCountries, zoom: entry.zoom)
         case .passportPlace(let country, let place): PassportPlaceView(country: country, place: place)
-        case .country(let code, let year): CountryPhotosView(code: code, year: year)
+        case .country(let code): CountryPhotosView(code: code)
         case .route(let route): RouteDestination(route: route)
         case .managedAlbums: ManagedAlbumsView()
         case .history: HistoryView()
@@ -122,13 +122,15 @@ struct ProposalRef: Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(proposal.id) }
 }
 
-/// The passport on a path: open at the page of `country` when a trip's stamp asked for it.
+/// The passport on a path: open at the page of `country` when a trip's stamp asked for it, or with the list of all countries over it
+/// when the map's „Alle Länder als Liste“ did.
 struct PassportEntry: Hashable {
     var country: String?
+    var listsCountries = false
     /// The start page's tile the passport comes out of and goes back into; not part of which screen it is.
     var zoom: Namespace.ID?
 
-    static func == (a: PassportEntry, b: PassportEntry) -> Bool { a.country == b.country }
+    static func == (a: PassportEntry, b: PassportEntry) -> Bool { a.country == b.country && a.listsCountries == b.listsCountries }
     func hash(into hasher: inout Hasher) { hasher.combine(country) }
 }
 

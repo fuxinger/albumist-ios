@@ -47,17 +47,6 @@ extension ContrastAndAccessibilitySourceTests {
         // The main button with a symbol of its own (`FilmPlayGlyph`, A159 point 10); the one with a symbol's name hands on to it.
         let main = try Self.body(["func mainButton<Icon: View>("], in: try Self.code("App/Albumist/Map/World/WorldMapSheet+Play.swift"))
         #expect(main.contains(".labelStyle(WholeWordsLabelStyle())"), "\(main)")
-        let atlas = try Self.code("App/Albumist/Views/Atlas.swift", keepStrings: true)
-        let content = try Self.body(["struct AtlasContent", "var body: some View"], in: atlas)
-        let oneLine = /HStack\([^)]*\)\s*\{\s*countryCount\(shown\.count\)\s*\}/
-        let twoLines = /VStack\([^)]*\)\s*\{\s*countryCount\(shown\.count\)\s*\}/
-        let fits = try #require(content.firstRange(of: "ViewThatFits(in: .horizontal) {"), "\(content)")
-        let choices = String(content[fits.upperBound...])
-        let first = try #require(choices.firstRange(of: oneLine), "\(choices)")
-        let second = try #require(choices.firstRange(of: twoLines), "\(choices)")
-        #expect(first.lowerBound < second.lowerBound, "\(choices)")
-        let count = try Self.body(["struct AtlasContent", "private func countryCount("], in: atlas)
-        #expect(count.contains(".lineLimit(1)"), "\(count)")
     }
 
     // MARK: D-69 Rows at the largest sizes
@@ -72,70 +61,11 @@ extension ContrastAndAccessibilitySourceTests {
 
     // MARK: D-37 The share picture's preview
 
-    static func atlas(year: Int? = nil, new: Set<String> = []) -> TravelAtlas {
-        var atlas = TravelAtlas()
-        atlas.countryCodes = ["IT", "FR", "ES", "JP", "US"]
-        atlas.cityCount = 61
-        atlas.tripCount = 48
-        atlas.longestTripDays = 16
-        atlas.favoriteTripCity = "Rom"
-        atlas.year = year
-        atlas.newCountryCodes = new
-        return atlas
-    }
-
-    /// VoiceOver hears what would be shared, from the numbers the card shows, not only "Vorschau des Teilen-Bilds".
-    @Test func thePreviewSaysWhatIsShared() {
-        let german = Self.atlas().spokenShare(sortedPhotos: 1234, words: .german)
-        #expect(german.hasPrefix("Mein Reise-Atlas: 5 Länder, "), "\(german)")
-        for part in ["der Welt", "3 von 7 Kontinenten", "61 Städte", "48 Reisen", "16 Tage am Stück", "Lieblingsziel: Rom"] {
-            #expect(german.contains(part), "\(part): \(german)")
-        }
-        let english = Self.atlas().spokenShare(sortedPhotos: 1234, words: .english)
-        #expect(english.hasPrefix("My Travel Atlas: 5 Countries, "), "\(english)")
-        for part in ["of the world", "3 of 7 continents", "61 Cities", "48 Trips", "16 days in a row", "Favorite destination: Rom"] {
-            #expect(english.contains(part), "\(part): \(english)")
-        }
-        let year = Self.atlas(year: 2024, new: ["JP", "US"]).spokenShare(sortedPhotos: 0, words: .german)
-        #expect(year.hasPrefix("Mein Reisejahr 2024: 5 Länder, davon 2 zum ersten Mal, "), "\(year)")
-        #expect(!year.contains("der Welt"), "\(year)")
-        var one = TravelAtlas()
-        one.countryCodes = ["IT"]
-        one.cityCount = 1
-        one.tripCount = 1
-        one.longestTripDays = 1
-        let share = one.worldShare.formatted(TravelAtlas.worldShareStyle.locale(ProposalWords.german.locale))
-        let spoken = one.spokenShare(sortedPhotos: 3, words: .german)
-        #expect(spoken == "Mein Reise-Atlas: 1 Land, \(share) der Welt, 1 von 7 Kontinenten, 1 Stadt, 1 Reise", "\(spoken)")
-        #expect(TravelAtlas().spokenShare(sortedPhotos: 1234, words: .german) == "Mein Reise-Atlas: 1.234 Fotos sortiert")
-        #expect(TravelAtlas().spokenShare(sortedPhotos: 1234, words: .english) == "My Travel Atlas: 1,234 Photos sorted")
-    }
-
-    /// The preview keeps its name and says the numbers as its value, in the App's words.
-    @Test func thePreviewOfTheSheetSaysTheNumbers() throws {
-        let atlas = try Self.code("App/Albumist/Views/Atlas.swift", keepStrings: true)
-        let sheet = try Self.body(["struct ShareCardSheet", "var body: some View"], in: atlas)
-        #expect(sheet.contains(".accessibilityLabel(Text(\"Vorschau des Teilen-Bilds\"))"), "\(sheet)")
-        #expect(sheet.contains(".accessibilityValue(Text(verbatim: atlas.spokenShare(sortedPhotos: sortedPhotos, words: Self.words)))"),
-                "\(sheet)")
-    }
-
-    /// The words of the sentence are the card's, word for word in both languages (the catalog's English).
-    @Test func thePreviewsWordsAreTheCatalogs() throws {
-        let data = try Data(contentsOf: AppSource.root.appendingPathComponent("App/Albumist/Resources/Localizable.xcstrings"))
-        let strings = try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["strings"] as? [String: Any])
-        func english(_ key: String) -> String? {
-            let entry = strings[key] as? [String: Any]
-            let unit = ((entry?["localizations"] as? [String: Any])?["en"] as? [String: Any])?["stringUnit"] as? [String: Any]
-            return unit?["value"] as? String
-        }
-        let pairs = ["Mein Reise-Atlas": "My Travel Atlas", "Mein Reisejahr %@": "My Travel Year %@", "Land": "Country",
-                     "Länder": "Countries", "Stadt": "City", "Städte": "Cities", "Reise": "Trip", "Reisen": "Trips",
-                     "Tage am Stück": "days in a row", "Lieblingsziel: %@": "Favorite destination: %@",
-                     "Fotos sortiert": "Photos sorted"]
-        for (german, words) in pairs {
-            #expect(english(german) == words, "\(german)")
-        }
+    /// VoiceOver hears which page would be shared, not only "Vorschau des Teilen-Bilds" (the passport's sheet, E30-109).
+    @Test func thePreviewOfTheSheetSaysThePage() throws {
+        let share = try Self.code("App/Albumist/Views/Passport/PassportShareView.swift", keepStrings: true)
+        #expect(share.contains(".accessibilityLabel(Text(\"Vorschau des Teilen-Bilds\"))"), "\(share)")
+        #expect(share.contains(".accessibilityValue(Text(verbatim: name(shared)))"), "\(share)")
     }
 
     // MARK: D-65 What it costs and what stays safe

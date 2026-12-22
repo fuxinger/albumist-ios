@@ -31,7 +31,6 @@ struct HitTargetSourceTests {
         #expect(sites.sorted() == [
             "AlbumsView.swift: Button",
             "AlbumsView.swift: Button",
-            "Atlas.swift: Button",
             "LibraryView.swift: Button",
             "SettingsView.swift: Button",
             "SettingsView.swift: Button",

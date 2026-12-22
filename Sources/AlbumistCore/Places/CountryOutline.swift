@@ -52,23 +52,41 @@ public enum CountryOutline {
         return kept.map(\.ring)
     }
 
-    /// The outline for a square with the side 1, north up, in the middle of it; nil for a code the map does not know.
+    /// The outline for a square with the side 1, north up, in the middle of it; nil for a code the map does not know. Disputed areas
+    /// over the country are still in it (`disputed(over:in:)`).
     public static func silhouette(of code: String, in map: OfflineWorldMap) -> [[NaturalEarthProjection.Point]]? {
+        squared(flat(of: code, in: map))
+    }
+
+    /// The main land in the Mercator projection, which keeps the shape people know, in radians, north at the smaller y.
+    public static func flat(of code: String, in map: OfflineWorldMap) -> [[NaturalEarthProjection.Point]] {
         let code = code.uppercased()
         // Some countries are two on the map (France and an atoll in the Pacific): all of them, the largest land is the country.
         let countries = map.regions.filter { $0.level == .country && $0.isoCode.prefix(2).uppercased() == code
             && DisputedAreas.area(mapCountry: $0.nameEN, mapRegion: nil) == nil }
-        let rough = mainLand(countries.flatMap { map.outline(of: $0) })
-        guard !rough.isEmpty else { return nil }
-        // The Mercator projection keeps the shape people know; the longitudes of one side of the date line.
-        let middle = rough[0].reduce(0) { $0 + $1.longitude } / Double(rough[0].count)
+        return flat(mainLand(countries.flatMap { map.outline(of: $0) }))
+    }
+
+    /// The disputed areas over a country, each for itself, laid out as `flat(of:in:)`: they are nobody's country (Fuchs 18.11.2026).
+    public static func disputed(over code: String, in shapes: [AtlasShape]) -> [[[NaturalEarthProjection.Point]]] {
+        shapes.filter { $0.neutralOver.contains(code.uppercased()) }.map { flat($0.rings) }
+    }
+
+    /// The longitudes of one side of the date line.
+    private static func flat(_ rings: [[GeoCoordinate]]) -> [[NaturalEarthProjection.Point]] {
+        guard let first = rings.first, !first.isEmpty else { return [] }
+        let middle = first.reduce(0) { $0 + $1.longitude } / Double(first.count)
         func turned(_ longitude: Double) -> Double { longitude - middle > 180 ? longitude - 360 : middle - longitude > 180 ? longitude + 360 : longitude }
-        let flat = rough.map { ring in
+        return rings.map { ring in
             ring.map { place -> NaturalEarthProjection.Point in
                 let latitude = min(84, max(-84, place.latitude)) * .pi / 180
                 return NaturalEarthProjection.Point(x: turned(place.longitude) * .pi / 180, y: -log(tan(.pi / 4 + latitude / 2)))
             }
         }
+    }
+
+    /// Laid out in the middle of a square with the side 1, without what nobody sees there; nil without land.
+    public static func squared(_ flat: [[NaturalEarthProjection.Point]]) -> [[NaturalEarthProjection.Point]]? {
         let all = flat.joined()
         guard let west = all.map(\.x).min(), let east = all.map(\.x).max(), let top = all.map(\.y).min(), let bottom = all.map(\.y).max() else { return nil }
         let side = max(east - west, bottom - top, 1e-9)

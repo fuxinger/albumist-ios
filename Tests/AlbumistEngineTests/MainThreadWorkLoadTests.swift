@@ -173,10 +173,8 @@ extension LoadTests {
         let (lookupTook, found) = MainThreadWork.fastest { ids.reduce(0) { $0 + (byID[$1] == nil ? 0 : 1) } }
         #expect(found == ids.count)
         note("FactsByID 1,000 lookups", lookupTook, where: "on the main actor")
-        // The one count of trips, countries and towns and the atlas of all years made from it (A159 point 4,
-        // `DerivedLibrary`, off the main actor with every refresh); the atlas of a year made from the count on the
-        // main actor when the atlas's year picker asks (`AppModel.travelAtlas(year:)`). Before: the atlas of every year
-        // in one pass over all photos off the main actor (`DerivedLibrary.yearAtlases`, measured 277-349 / 482-716 ms).
+        // The one count of trips, countries and towns (A159 point 4, `DerivedLibrary`, off the main actor with every refresh)
+        // and what a year of it takes on the main actor when the passport's year is chosen (`Passport.overview(year:)`).
         let input = TravelCountInput(facts: facts, trips: MainThreadWork.trips(of: facts))
         let (countTook, count) = MainThreadWork.fastest { () -> TravelCount in
             let count = TravelCount.make(input)

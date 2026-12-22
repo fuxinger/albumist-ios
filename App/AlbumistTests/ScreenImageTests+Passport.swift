@@ -101,7 +101,27 @@ extension ScreenImageTests {
             #expect(ScreenTree.shows(elements, state.expected), "\(name) \(variant.name): none of \(state.expected) read back, the state did not draw")
             #expect(page.overflow() <= 1, "\(name) \(variant.name): the page runs \(Int(page.overflow())) pt past \(Int(Self.pageHeight))")
             Self.check(name, variant, elements: elements, in: page, fonts: ScreenRendering.lineFonts(variant))
+            if state == .countries, variant.largest { checkCountryRows(elements, variant) }
         }
+    }
+
+    /// At the largest size a row of „Alle Länder“ holds the country's name in whole words (P3-11 / G3-01).
+    private func checkCountryRows(_ elements: [ScreenChecks.Element], _ variant: ScreenVariant) {
+        let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        let name = Double(UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traits).lineHeight)
+        let small = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+        let rows = elements.filter { $0.identifier == "passport.country" }
+        #expect(!rows.isEmpty, "countries \(variant.name): no country row (passport.country) read back")
+        for row in rows {
+            // The chevron and its space beside the words.
+            let width = row.frame.width - 60, words = row.label.components(separatedBy: ", ").dropFirst().joined(separator: ", ")
+            let underneath = (words as NSString).boundingRect(with: CGSize(width: width, height: 2_000), options: .usesLineFragmentOrigin,
+                                                              attributes: [.font: small], context: nil).height
+            let allowed = ScreenChecks.countryRowAllowedHeight(label: row.label, nameLine: name, stamp: 48, underneath: Double(underneath))
+            #expect(Double(row.frame.height) <= allowed,
+                    "countries \(variant.name): the row '\(row.label)' is \(Int(row.frame.height)) pt tall, more than \(Int(allowed)): broken mid-word")
+        }
+        print("SCREEN_FACT countries \(variant.name): \(rows.count) country rows measured")
     }
 
     /// The pictures people share: the whole page, at three times its points, and no name of a town in what a shared page says.

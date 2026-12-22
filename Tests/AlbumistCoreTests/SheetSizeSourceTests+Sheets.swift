@@ -134,7 +134,6 @@ extension SheetSizeSourceTests {
     static let everySheet = [
         "AlbumsView.swift: AddToAlbumSheet .page",
         "AnalysisProgressCard.swift: AnalysisDetailsSheet .short",
-        "Atlas.swift: ShareCardSheet (the map's own)",
         "FilmStart.swift: UnlockSheet .fitted",
         "HomeQuestionCard.swift: HomePlacePicker .page",
         "HomeSettingsView.swift: HomeSinceSheet (the map's own)",

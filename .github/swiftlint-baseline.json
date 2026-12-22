@@ -153,10 +153,6 @@
    "implicit_optional_initialization": 1,
    "line_length": 1
   },
-  "App/Albumist/Views/Atlas.swift": {
-   "file_length": 1,
-   "implicit_optional_initialization": 3
-  },
   "App/Albumist/Views/EmptyLibraryCard.swift": {
    "line_length": 3
   },

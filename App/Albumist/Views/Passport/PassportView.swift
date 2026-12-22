@@ -3,10 +3,11 @@ import AlbumistCore
 import AlbumistMap
 
 /// „Reisepass“ (draft 3, „So bauen“, Fuchs 22.12.2026, E30-109): the travel atlas as a passport to turn the pages of. It opens
-/// from „Deine Welt“ and from a trip's stamp, there at the page of `country`.
+/// from „Deine Welt“, from a trip's stamp, there at the page of `country`, and from the map's „Alle Länder als Liste“, with that list.
 struct PassportView: View {
     @Environment(AppModel.self) private var model
     var country: String?
+    var listsCountries = false
     var zoom: Namespace.ID?
     static let zoomSource = "passport"
 
@@ -27,7 +28,8 @@ struct PassportView: View {
                 .navigationTitle("Reisepass")
                 .navigationBarTitleDisplayMode(.inline)
         } else {
-            PassportScreen(passport: passport, opensAt: country.map(Passport.Page.country))
+            PassportScreen(passport: passport, opensAt: listsCountries ? .overview : country.map(Passport.Page.country),
+                           lists: listsCountries ? .countries : nil)
         }
     }
 }
@@ -101,8 +103,9 @@ struct PassportScreen: View {
     /// A plain reference: scrolling draws nothing again.
     private final class Offset { var y = 0.0 }
 
-    init(passport: Passport, opensAt asked: Passport.Page? = nil) {
+    init(passport: Passport, opensAt asked: Passport.Page? = nil, lists: PassportSheet? = nil) {
         self.passport = passport
+        _sheet = State(initialValue: lists)
         func position(_ page: Passport.Page?) -> Int? { page.flatMap { passport.pages.firstIndex(of: $0) }.map { $0 + 1 } }
         let start = position(asked) ?? position(PassportVisit.lastPage)
             ?? (PassportVisit.wasOpened || UIAccessibility.isReduceMotionEnabled ? 1 : 0)
@@ -317,7 +320,7 @@ struct PassportScreen: View {
         case .countries, .continents, .places, .trips, .home, .transfer: sheet = PassportSheet(action)
         case .photos(let country, let place):
             sheet = nil
-            Navigator.push(place.map { .passportPlace(country: country, place: $0) } ?? .country(code: country, year: nil), on: navigator)
+            Navigator.push(place.map { .passportPlace(country: country, place: $0) } ?? .country(code: country), on: navigator)
         case .trip(let id):
             sheet = nil
             guard let proposal = model.proposals.first(where: { $0.id == id }) else { return }

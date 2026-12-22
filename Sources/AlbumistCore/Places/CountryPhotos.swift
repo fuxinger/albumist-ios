@@ -44,12 +44,8 @@ public struct CountryPhotos: Hashable, Sendable {
 
     public var assetIDs: Set<AssetID> { Set(years.flatMap { $0.photos.map(\.id) }) }
 
-    /// Collects the photos taken in `countryCode`, optionally only those of one calendar year
-    /// (same filter as `TravelAtlas.compute(facts:year:)`, so the numbers match the atlas), or only
-    /// those of some trips (`trips`: the atlas of a year holds the trips that began in it, A159
-    /// point 4, so a trip over New Year shows its photos of both years there).
-    public static func collect(countryCode: String, facts: [AssetFacts], year: Int? = nil, trips only: Set<AlbumistID>? = nil,
-                               calendar: Calendar = .current) -> CountryPhotos {
+    /// Collects the photos taken in `countryCode`.
+    public static func collect(countryCode: String, facts: [AssetFacts], calendar: Calendar = .current) -> CountryPhotos {
         var result = CountryPhotos(countryCode: countryCode)
         var byYear: [Int?: [AssetFacts]] = [:]
         var places: [String: Int] = [:]
@@ -58,8 +54,6 @@ public struct CountryPhotos: Hashable, Sendable {
         for f in facts {
             guard let place = f.place, place.isoCountryCode?.uppercased() == code else { continue }
             let photoYear = f.asset.creationDate.map { calendar.component(.year, from: $0) }
-            if let year, photoYear != year { continue }
-            if let only, !(f.tripID.map(only.contains) ?? false) { continue }
             byYear[photoYear, default: []].append(f)
             if let date = f.asset.creationDate {
                 result.firstVisit = min(result.firstVisit ?? date, date)

@@ -195,37 +195,3 @@ public struct TravelAtlas: Hashable, Sendable {
         return counts.filter { $0.value.values.contains { $0 >= minimumPhotosPerCountry } }.keys.sorted(by: >)
     }
 }
-
-extension TravelAtlas {
-    /// What the share picture of the atlas shows (`ShareCard`), as one sentence for VoiceOver on its preview: before,
-    /// VoiceOver heard only "Vorschau des Teilen-Bilds" and not what would be shared (design review A144, D-37). Its
-    /// title, the countries with the share of the world (in a year: how many for the first time), the continents, the
-    /// towns, the trips, the longest trip and the favourite destination, from the same numbers and in the catalog's words
-    /// of the card; without countries the sorted photos, as the card has them. The flags and the footer stay out.
-    public func spokenShare(sortedPhotos: Int, words: ProposalWords) -> String {
-        let title = year.map { words.t("Mein Reisejahr \(String($0))", "My Travel Year \(String($0))") }
-            ?? words.t("Mein Reise-Atlas", "My Travel Atlas")
-        let countries = countryCodes.count
-        guard countries > 0 else {
-            return "\(title): \(words.number(sortedPhotos)) \(words.t("Fotos sortiert", "Photos sorted"))"
-        }
-        var parts = ["\(words.number(countries)) " + (countries == 1 ? words.t("Land", "Country") : words.t("Länder", "Countries"))]
-        let continentCount = words.t("\(continents.count) von 7 Kontinenten", "\(continents.count) of 7 continents")
-        if year != nil && !newCountryCodes.isEmpty {
-            parts.append(words.t("davon \(newCountryCodes.count) zum ersten Mal", "\(newCountryCodes.count) of them for the first time"))
-        } else {
-            let share = worldShare.formatted(Self.worldShareStyle.locale(words.locale))
-            parts.append(words.t("\(share) der Welt", "\(share) of the world"))
-        }
-        parts.append(continentCount)
-        parts.append("\(words.number(cityCount)) " + (cityCount == 1 ? words.t("Stadt", "City") : words.t("Städte", "Cities")))
-        parts.append("\(words.number(tripCount)) " + (tripCount == 1 ? words.t("Reise", "Trip") : words.t("Reisen", "Trips")))
-        if let days = longestTripDays, days > 1 {
-            parts.append("\(words.number(days)) " + words.t("Tage am Stück", "days in a row"))
-        }
-        if let city = favoriteTripCity {
-            parts.append(words.t("Lieblingsziel: \(city)", "Favorite destination: \(city)"))
-        }
-        return "\(title): " + parts.joined(separator: ", ")
-    }
-}

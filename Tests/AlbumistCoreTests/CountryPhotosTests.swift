@@ -19,24 +19,6 @@ struct CountryPhotosTests {
         )
     }
 
-    /// A159 point 4 (Fable B1-W2): the country page of a year's atlas shows the photos of the trips that began in that
-    /// year, also those taken in the next one (a trip over New Year), and no photo of another trip or of none.
-    @Test func onlyThePhotosOfSomeTrips() {
-        let winter = AlbumistID("winter"), summer = AlbumistID("summer")
-        let facts = [
-            photo("w1", "FR", "Paris", year: 2023, day: 30, trip: winter),
-            photo("w2", "FR", "Paris", year: 2024, day: 2, trip: winter),
-            photo("s1", "FR", "Nizza", year: 2024, day: 9, trip: summer),
-            photo("x1", "FR", "Paris", year: 2024, day: 3),
-            photo("r1", "IT", "Rom", year: 2023, day: 28, trip: winter),
-        ]
-        let france = CountryPhotos.collect(countryCode: "FR", facts: facts, trips: [winter], calendar: utc)
-        #expect(france.assetIDs == ["w1", "w2"] && france.years.map(\.year) == [2024, 2023])
-        #expect(france.tripCount == 1 && france.topPlaces == ["Paris"])
-        #expect(CountryPhotos.collect(countryCode: "FR", facts: facts, trips: [], calendar: utc).photoCount == 0)
-        #expect(CountryPhotos.collect(countryCode: "FR", facts: facts, calendar: utc).photoCount == 4)
-    }
-
     /// The passport's country page (E30-109) narrows the photos to a town or to those without one: every photo is in
     /// exactly one part, and the parts are as many as all together. With one part there is nothing to choose.
     @Test func thePhotosCanBeNarrowedToAPlace() {
@@ -75,19 +57,6 @@ struct CountryPhotosTests {
         #expect(italy.firstVisit == utc.date(from: DateComponents(year: 2023, month: 6, day: 2, hour: 12)))
         #expect(italy.lastVisit == utc.date(from: DateComponents(year: 2025, month: 6, day: 9, hour: 12)))
         #expect(italy.assetIDs == ["r1", "r2", "r3", "v1", "n1"])
-    }
-
-    @Test func yearFilterMatchesTheAtlasYear() {
-        let facts = [
-            photo("a", "FR", "Paris", year: 2022),
-            photo("b", "FR", "Paris", year: 2024),
-            photo("c", "FR", "Nizza", year: 2024),
-            photo("d", "FR", nil, year: nil),
-        ]
-        let year = CountryPhotos.collect(countryCode: "FR", facts: facts, year: 2024, calendar: utc)
-        #expect(year.photoCount == 2)
-        #expect(year.years.map(\.year) == [2024])
-        #expect(Set(year.topPlaces) == ["Paris", "Nizza"])
         #expect(CountryPhotos.collect(countryCode: "ES", facts: facts, calendar: utc).years.isEmpty)
     }
 }

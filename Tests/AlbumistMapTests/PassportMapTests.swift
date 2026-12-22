@@ -74,6 +74,29 @@ struct PassportMapTests {
         #expect(try shape("US") > 1.4 && shape("PT") < 0.7 && shape("IT") < 1.1 && (0.8...1.3).contains(shape("FR")))
     }
 
+    /// A disputed area is nobody's country (Fuchs 18.11.2026), on a stamp neither: the areas the app cuts out of an outline
+    /// (`PassportGeography`) are there for the countries whose main land holds one, in the outline's own coordinates.
+    @Test func disputedAreasCanBeCutOutOfAnOutline() throws {
+        func holds(_ rings: [[NaturalEarthProjection.Point]], _ latitude: Double, _ longitude: Double) -> Bool {
+            let y = -log(tan(.pi / 4 + latitude * .pi / 360)), x = longitude * .pi / 180
+            return rings.contains { ring in
+                var inside = false, last = ring[ring.count - 1]
+                for point in ring {
+                    if (point.y > y) != (last.y > y), x < (last.x - point.x) * (y - point.y) / (last.y - point.y) + point.x { inside.toggle() }
+                    last = point
+                }
+                return inside
+            }
+        }
+        for (code, latitude, longitude) in [("MA", 24.5, -13.5), ("IN", 34.1, 74.8), ("IL", 33.0, 35.8), ("GE", 43.0, 41.0)] {
+            let land = CountryOutline.flat(of: code, in: Self.map), areas = CountryOutline.disputed(over: code, in: Self.shapes)
+            #expect(holds(land, latitude, longitude) && areas.contains { holds($0, latitude, longitude) }, "\(code)")
+        }
+        // The Crimea is too small to be on Russia's stamp, and most countries have nothing to cut out.
+        #expect(!holds(CountryOutline.flat(of: "RU", in: Self.map), 44.95, 34.1))
+        #expect(CountryOutline.disputed(over: "IT", in: Self.shapes).isEmpty)
+    }
+
     /// The numbers and rings on the map: on the country, for a small one beside it.
     @Test func everyCountryHasItsPlaceOnTheMap() throws {
         let map = PassportMap(shapes: Self.shapes, width: 305, height: 168)

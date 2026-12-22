@@ -39,11 +39,11 @@ struct CountedTransferTests {
         // With the facts on screen, as the app asks: the count kept from before must not come back.
         let tapped = try await derived(library, pipeline, tapped: ["QA"], shown: before.facts)
         #expect(tapped.factsOnScreen && tapped.travelCount.countryCodes == ["QA", "TH"] && tapped.travelCount.transferCountries.isEmpty)
-        #expect(tapped.atlas.countryCodes == ["QA", "TH"])
+        #expect(tapped.travelCount.countryCodes == ["QA", "TH"])
         #expect(Passport(count: tapped.travelCount).country("QA")?.isStopover == true)
         #expect(tapped.travelCount.trips.count == before.travelCount.trips.count)
         let undone = try await derived(library, pipeline, tapped: [], shown: before.facts)
-        #expect(undone.travelCount == before.travelCount && undone.atlas == before.atlas)
+        #expect(undone.travelCount == before.travelCount)
     }
 
     /// The tap starts no analysis and makes no suggestion anew; a country never travelled to changes nothing.

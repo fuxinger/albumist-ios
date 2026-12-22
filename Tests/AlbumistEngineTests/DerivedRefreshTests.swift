@@ -187,10 +187,10 @@ struct DerivedRefreshTests {
         let dates = Dictionary(facts.compactMap { f in f.asset.creationDate.map { (f.id, $0) } }, uniquingKeysWith: { first, _ in first })
         #expect(!dates.isEmpty && derived.creationDates == dates)
         // A159 point 4 (rule P4-R1): the one count of the facts, the stored trips, the trips Albumist suggests (shown or
-        // set aside, T1-F1) and the home, and the atlas of all years made from it.
+        // set aside, T1-F1) and the home.
         let count = try await Self.count(facts, snapshot, pipeline, store)
-        #expect(!count.trips.isEmpty && derived.travelCount == count && derived.atlas == TravelAtlas(count: count))
-        #expect(derived.atlas.countryCodes.contains("IT") && derived.atlasYears == count.years && !count.years.isEmpty)
+        #expect(!count.trips.isEmpty && derived.travelCount == count)
+        #expect(derived.travelCount.countryCodes.contains("IT") && !count.years.isEmpty)
         // P4-09, the rest: the facts by id (a dictionary made on the main thread at the first
         // lookup).
         let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -294,7 +294,7 @@ struct DerivedRefreshTests {
         #expect(DerivedLibrary.sameFacts(again.library.facts, shown), "unchanged facts come as a new copy")
         #expect(passes == ["sameFacts", "status", "merges"], "unchanged facts still run \(passes.sorted())")
         #expect(again.library.status.states == first.library.status.states)
-        #expect(again.library.travelCount == first.library.travelCount && again.library.atlas == first.library.atlas)
+        #expect(again.library.travelCount == first.library.travelCount)
         // Without the facts on screen (the first refresh), or with others: new ones, and all passes.
         let fresh = try await pipeline.derivedRefresh(settings: settings, managed: [], scope: .all, historyLimit: 50, once: .nothing)
         #expect(fresh.library.facts == shown && !DerivedLibrary.sameFacts(fresh.library.facts, shown))
@@ -353,9 +353,9 @@ struct DerivedRefreshTests {
         #expect(home == nil, "a cancelled name of the home is handed out")
     }
 
-    /// ...and what the screens get when they ask (`AppModel.travelAtlas(year:)` and
+    /// ...and what the screens get when they ask (a year of the passport and
     /// `AppModel.detectedHomePlace`), made from what the refresh handed over (its count, its facts,
-    /// its detected home): each year's atlas holds the counted trips that began in that year
+    /// its detected home): each year holds the counted trips that began in it
     /// (A159 point 4, `TravelAtlas(count:year:)`), a year without trips is empty, and the home has
     /// its town.
     @Test func whatTheScreensAskForIsRightWhenTheyAsk() async throws {
@@ -365,7 +365,7 @@ struct DerivedRefreshTests {
         let facts = refreshed.library.facts
         #expect(facts == (try await library.launch().currentFacts()))
         let count = refreshed.library.travelCount
-        #expect(refreshed.library.atlasYears == count.years && !count.years.isEmpty)
+        #expect(!count.years.isEmpty)
         for year in count.years {
             let atlas = TravelAtlas(count: count, year: year)
             let began = count.trips.filter { $0.firstPhoto.year == year }
@@ -412,22 +412,21 @@ struct DerivedRefreshAppTests {
     }
 
     /// P4-09: what the first screens make from all photos at their first draw after a refresh (the
-    /// capture dates of the previews, the atlas of all years and its years) was made on the main
+    /// capture dates of the previews) was made on the main
     /// thread there; the engine makes it off the main thread and the refresh hands it over with
     /// the facts (after them: a new value of the facts empties these caches).
     @Test func refreshDerivedHandsOverWhatTheFirstDrawMadeOnTheMainThread() throws {
         let body = try Self.refreshBody()
         let facts = try #require(body.range(of: "(?<![A-Za-z0-9_.])facts = ", options: .regularExpression), "refreshDerived assigns no facts")
-        for cache in ["previewRanksCache = ", "datesCache = ", "atlasCache = ", "atlasYearsCache = ", "factsIndex = "] {
+        for cache in ["previewRanksCache = ", "datesCache = ", "factsIndex = "] {
             let handed = body.range(of: cache, options: .backwards).map { $0.lowerBound > facts.lowerBound } ?? false
             #expect(handed, "refreshDerived does not hand over \(cache)…: the first draw makes it on the main thread")
         }
     }
 
     /// A159 point 4 (rule P4-R1, one source): the app counts trips, countries and towns only with the one count the
-    /// refresh hands over (`DerivedLibrary.travelCount`). No screen counts photos itself, the atlas of a year is made
-    /// from the count, the map gets the same count, and a count is assigned only when it changed (no new draw of the
-    /// atlas, no lost VoiceOver focus).
+    /// refresh hands over (`DerivedLibrary.travelCount`). No screen counts photos itself, the map gets the same count, and a
+    /// count is assigned only when it changed (no new draw of the passport, no lost VoiceOver focus).
     @Test func theAppCountsWithTheOneCount() throws {
         let files = AppSource.swiftFiles(under: "App/Albumist")
         #expect(files.count > 50, "the app's files were not found: \(files.count)")
@@ -438,19 +437,15 @@ struct DerivedRefreshAppTests {
             }
         }
         let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel.swift"))
-        let year = AppSource.code(AppSource.body(of: "func travelAtlas(year: Int) -> TravelAtlas?", in: model) ?? "")
-        #expect(year.contains("TravelAtlas(count: travelCount, year: year)"), "the atlas of a year is not made from the count")
         let body = try Self.refreshBody()
-        #expect(body.contains("if derived.travelCount != travelCount || atlasCache == nil {"), "every refresh assigns the count anew")
+        #expect(body.contains("if derived.travelCount != travelCount {"), "every refresh assigns the count anew")
         let map = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Map.swift"))
         #expect(map.contains("let given = tripsOfCount.map { (trips: $0, count: travelCount) }"), "the map reads other trips than the count's")
         #expect(map.contains("countedTrips: counted, countedTransfers: settings.countedTransfers,") && map.contains("count: given?.count)"),
                 "the map counts by itself")
         #expect(body.contains("tripsOfCount = derived.trips"), "the trips of the count are not kept with it")
-        let country = AppSource.code(AppSource.body(of: "func countryPhotos(_ code: String, year: Int? = nil) -> CountryPhotos", in: model) ?? "")
+        let country = AppSource.code(AppSource.body(of: "func countryPhotos(_ code: String) -> CountryPhotos", in: model) ?? "")
         #expect(country.contains("photos.tripCount = ") && country.contains("photos.firstVisit = "), "a country page counts its trips itself")
-        #expect(country.contains("CountryPhotos.collect(countryCode: code, facts: facts, trips: yearTrips)"),
-                "the country page of a year shows other photos than the trips of its atlas")
     }
 
     /// What only one screen needs from all photos, and how the app makes it: the getter the
@@ -624,7 +619,7 @@ struct DerivedRefreshAppTests {
                                  "refreshDerived shows a package without what the facts make")
         #expect(stale.lowerBound < skip.lowerBound && String(body[stale.upperBound...].prefix(60)).contains("refreshAgain()"))
         let branch = String(body[skip.upperBound..<assign.lowerBound])
-        #expect(branch.contains("return") && !branch.contains("factsIndex") && !branch.contains("atlasCache") && !branch.contains("previewRanksCache"),
+        #expect(branch.contains("return") && !branch.contains("factsIndex") && !branch.contains("previewRanksCache"),
                 "unchanged facts still empty or replace what is made from them: \(branch)")
     }
 
@@ -641,22 +636,6 @@ struct DerivedRefreshAppTests {
         #expect(picker.contains(".disabled(busy || proposing != nil)"), "the other choices take taps meanwhile")
         let ask = AppSource.code(AppSource.body(of: "private func askSince(", in: view) ?? "")
         #expect(ask.contains("guard proposing == nil else { return }"), "a second tap asks twice")
-    }
-
-    /// Delta review of the second review, S1: the atlas share sheet read the atlas live, so a
-    /// refresh that emptied the atlas of each year switched an open sheet's card and "Teilen" to
-    /// the atlas of all years for a moment. The sheet gets the atlas (and the count) captured
-    /// when "Teilen" is tapped (`.sheet(item:)`), never the model's.
-    @Test func theShareSheetSharesTheAtlasAsItWasWhenTapped() throws {
-        let view = try AppSource.read("App/Albumist/Views/Atlas.swift")
-        let screen = AppSource.code(try #require(AppSource.body(of: "struct AtlasView", in: view)))
-        #expect(screen.contains(".sheet(item: $sharing)"), "the share sheet is not opened with a captured value")
-        let sheet = AppSource.calls(of: "ShareCardSheet(", in: screen)
-        #expect(sheet.count == 1)
-        let captured = sheet.allSatisfy { $0.hasPrefix("atlas: shared.atlas, sortedPhotos: shared.sortedPhotos,") && !$0.contains("model.travelAtlas") }
-        #expect(captured, "the share sheet reads the atlas live: \(sheet)")
-        let tap = screen.contains("sharing = SharedAtlas(atlas: atlas, sortedPhotos: model.progress.fully)")
-        #expect(tap, "Teilen does not capture the atlas shown")
     }
 
     /// The line of `source` at a position in Unicode scalars, trimmed.
@@ -682,8 +661,7 @@ struct DerivedRefreshAppTests {
             let inRefresh = refresh.matches(of: pattern).count
             #expect(everywhere == 1 && inRefresh == 1, "\(name) is assigned \(everywhere) times, \(inRefresh) of them in refreshDerived")
         }
-        for getter in ["func travelAtlas() -> TravelAtlas", "func travelAtlas(year: Int) -> TravelAtlas?", "var atlasYears: [Int]",
-                       "var factsByID: FactsByID", "var detectedHomePlace: HomePlace?"] {
+        for getter in ["var factsByID: FactsByID", "var detectedHomePlace: HomePlace?"] {
             let body = AppSource.code(AppSource.body(of: getter, in: model) ?? "")
             #expect(!body.isEmpty, "no \(getter)")
             let makes = Self.passesOverAllPhotos.contains { !AppSource.calls(of: $0, in: body).filter { !$0.isEmpty }.isEmpty }

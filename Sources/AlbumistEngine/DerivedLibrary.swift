@@ -20,10 +20,9 @@ import AlbumistStore
 /// thread at the first lookup after every refresh).
 ///
 /// A159 point 4 (rule P4-R1, one source): the one count of trips, countries and towns
-/// (`TravelCount`), the atlas of all years and the years it offers come with every refresh, made
-/// from the facts, the trips the last analysis stored, the trips Albumist suggests and the home;
-/// the atlas of a year is made from the count when the atlas's year picker asks
-/// (`AppModel.travelAtlas(year:)`, a filter of the counted trips, no pass over the photos).
+/// (`TravelCount`) comes with every refresh, made from the facts, the trips the last analysis
+/// stored, the trips Albumist suggests and the home; a year of the passport is made from the
+/// count when it is chosen (`Passport.overview(year:)`, no pass over the photos).
 ///
 /// Not what only one screen needs (second review of P4-09, SHOULD-1): the places "Dein Zuhause"
 /// offers and the name of the detected home (only "Dein Zuhause" and the settings; 299 and
@@ -43,15 +42,11 @@ public struct DerivedLibrary: Sendable {
     public var status = DerivedLibraryStatus()
     /// `creationDates(of: facts)`.
     public var creationDates: [AssetID: Date] = [:]
-    /// The one count of trips, countries and towns (A159 point 4, `TravelCount.make`), the atlas of
-    /// all years made from it (`TravelAtlas(count:)`) and the years with counted trips, newest first
-    /// (`TravelCount.years`). Made at every refresh, for facts on screen too: the count follows the
-    /// stored trips, the suggestions and the home as well as the facts.
+    /// The one count of trips, countries and towns (A159 point 4, `TravelCount.make`). Made at every refresh, for facts on
+    /// screen too: the count follows the stored trips, the suggestions and the home as well as the facts.
     public var travelCount = TravelCount()
     /// The stored trips `travelCount` was made from: the map draws them with it (Fable B1-W1).
     public var trips: [Trip] = []
-    public var atlas = TravelAtlas()
-    public var atlasYears: [Int] = []
     /// The facts by photo id (`FactsByID`).
     public var factsByID = FactsByID()
     /// `facts` are the facts on screen (`derivedLibrary(shown:)`): what only they make (preview
@@ -182,9 +177,6 @@ extension AnalysisPipeline {
         result.travelCount = await travel.value
         result.trips = trips
         if kept == nil { await keep(result.travelCount, madeFrom: countInput) }
-        // From the counted trips only (a few KB), not from the photos.
-        result.atlas = TravelAtlas(count: result.travelCount)
-        result.atlasYears = result.travelCount.years
         if let byID { result.factsByID = await byID.value }
         result.merges = await merges.value
         return result

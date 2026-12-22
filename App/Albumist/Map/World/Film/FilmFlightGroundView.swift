@@ -42,12 +42,12 @@ final class FilmFlightGroundView: UIView {
         return true
     }
 
-    /// The pictures for this frame; true while they cover the map.
-    func show(at time: Double, camera: FilmCamera, lens: FilmLens, drawn: Bool) -> Bool {
+    /// The pictures for this frame (`FilmGroundCover.layers`); true while they cover the map.
+    func show(at time: Double, camera: FilmCamera, lift: Double, lens: FilmLens, drawn: Bool) -> Bool {
         let ground = FilmSnapshotGround.shared
         var cover = cover ?? FilmGroundCover(shots: ground.shots, lens: lens)
         if cover.shots != ground.shots { cover = FilmGroundCover(shots: ground.shots, lens: lens) }
-        shown = cover.layers(at: time, camera: camera, drawn: drawn, ready: ground.ready)
+        shown = cover.layers(at: time, camera: camera, lift: lift, drawn: drawn, ready: ground.ready)
         self.cover = cover
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -65,7 +65,10 @@ final class FilmFlightGroundView: UIView {
             if layers[index].shot != one.index {
                 layers[index].shot = one.index
                 layer.contents = image
-                layer.bounds = CGRect(x: 0, y: 0, width: taken.width, height: taken.height)
+                // Without the strip at the foot, where the picture has Apple's logo: the map shows its own.
+                let shows = taken.height - FilmGroundPlace.foot
+                layer.contentsRect = CGRect(x: 0, y: 0, width: 1, height: shows / taken.height)
+                layer.bounds = CGRect(x: 0, y: 0, width: taken.width, height: shows)
             }
             layer.isHidden = false
             layer.transform = Self.transform(place)

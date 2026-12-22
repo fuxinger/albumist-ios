@@ -66,7 +66,7 @@ extension FilmPlayer {
         FilmSnapshotGround.shared.follow(playback.time)
         var covers = false
         if isWarm, frame.mapShows, !playback.isVisiting, map.lieFlightGround() {
-            covers = ground.show(at: playback.time, camera: map.shownCamera ?? frame.camera, lens: flight.lens, drawn: map.isDrawn)
+            covers = ground.show(at: playback.time, camera: frame.camera, lift: playback.lift, lens: flight.lens, drawn: map.isDrawn)
         } else {
             ground.hide()
         }

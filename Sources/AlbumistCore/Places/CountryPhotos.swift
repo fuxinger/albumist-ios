@@ -11,6 +11,20 @@ public struct CountryPhotos: Hashable, Sendable {
         public var id: Int { year ?? 0 }
     }
 
+    /// A city or town and how many photos it has.
+    public struct PlaceCount: Hashable, Sendable, Identifiable {
+        public var name: String
+        public var count: Int
+        public var id: String { name }
+    }
+
+    /// What of the country's photos is shown.
+    public enum Part: Hashable, Sendable {
+        case all
+        case place(String)
+        case withoutPlace
+    }
+
     public var countryCode: String
     public var years: [YearGroup] = []
     public var photoCount = 0
@@ -18,6 +32,11 @@ public struct CountryPhotos: Hashable, Sendable {
     public var lastVisit: Date?
     /// Cities and towns by number of photos, most photographed first (at most five).
     public var topPlaces: [String] = []
+    /// Every city and town with its number of photos, most photographed first: what the photos can be narrowed to
+    /// (`only(place:)`, the passport's country page, E30-109).
+    public var places: [PlaceCount] = []
+    /// Photos in the country whose town is not known.
+    public var withoutPlace = 0
     public var tripCount = 0
     /// The photo whose colours glow behind the country: its newest photo that suits a cover
     /// (`PreviewRank`: an ordinary photo when there is one, never a sensitive document).
@@ -54,11 +73,31 @@ public struct CountryPhotos: Hashable, Sendable {
         }
         .sorted { ($0.year ?? Int.min) > ($1.year ?? Int.min) }
         result.photoCount = byYear.values.reduce(0) { $0 + $1.count }
-        result.topPlaces = places.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(5).map(\.key)
+        result.places = places.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map { PlaceCount(name: $0.key, count: $0.value) }
+        result.withoutPlace = result.photoCount - places.values.reduce(0, +)
+        result.topPlaces = result.places.prefix(5).map(\.name)
         result.tripCount = trips.count
         let byDate = result.years.flatMap(\.photos)
         result.cover = PreviewPicker.firstSuited(byDate.map(\.id), count: 1, ranks: PreviewRank.ranks(of: byDate)).first
         return result
+    }
+
+    /// The parts the photos can be narrowed to, all first; none when there is nothing to choose between.
+    public var parts: [Part] {
+        let parts = places.map { Part.place($0.name) } + (withoutPlace > 0 ? [.withoutPlace] : [])
+        return parts.count > 1 ? [.all] + parts : []
+    }
+
+    /// The years with the photos of `part` alone; a year without any goes.
+    public func years(of part: Part) -> [YearGroup] {
+        guard part != .all else { return years }
+        return years.compactMap { group in
+            let photos = group.photos.filter { photo in
+                let town = photo.place?.locality
+                return if case .place(let name) = part { town == name } else { town == nil }
+            }
+            return photos.isEmpty ? nil : YearGroup(year: group.year, photos: photos)
+        }
     }
 
     private static func newestFirst(_ a: AssetFacts, _ b: AssetFacts) -> Bool {

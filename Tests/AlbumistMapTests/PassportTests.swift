@@ -1,0 +1,146 @@
+import Foundation
+import Testing
+@testable import AlbumistCore
+@testable import AlbumistMap
+import AlbumistTestSupport
+
+/// The passport (draft 3, „So bauen“, E30-109): its pages, numbers and stamps from the one count (`TravelCount`), so
+/// they are those of the start page, the map and a film's end.
+@Suite("The passport's pages, numbers and stamps")
+struct PassportTests {
+    typealias Fixture = TravelCountTests
+    typealias Places = MapFixture.Places
+
+    static func passport(_ trips: [(Trip, [AssetFacts])]) -> Passport { Passport(count: TravelCount.make(Fixture.input(trips))) }
+
+    static let words = ProposalWords(language: .german)
+
+    @Test func thePagesFollowTheFirstVisits() {
+        let passport = Self.passport([Fixture.rome, Fixture.porto, Fixture.lisbon])
+        #expect(passport.pages == [.overview, .map, .stamps(0), .country("PT"), .country("IT"), .next])
+        #expect(passport.countries.map(\.number) == [1, 2] && passport.homeCountry == "DE")
+        let portugal = passport.country("PT")
+        #expect(portugal?.firstDay == LocalDay(year: 2023, month: 6, day: 10))
+        #expect(portugal?.tripIDs == [AlbumistID("porto"), AlbumistID("lisbon")], "newest first")
+        #expect(portugal?.days == 4 && portugal?.isStopover == false)
+        #expect(portugal?.towns.sorted() == ["Lissabon", "Porto"])
+    }
+
+    /// The same numbers as the atlas and the map's count, of all years and of each (limit: „Dieselbe Zahl ist in allen
+    /// Ansichten gleich“).
+    @Test func theNumbersAreThoseOfTheOneCount() {
+        let count = TravelCount.make(Fixture.input([Fixture.lisbon, Fixture.porto, Fixture.rome]))
+        let passport = Passport(count: count)
+        for year in [nil] + count.years.map(Optional.init) + [1999] {
+            let atlas = TravelAtlas(count: count, year: year), shown = passport.overview(year: year)
+            #expect(Set(shown.countryCodes) == atlas.countryCodes && shown.stateCount == atlas.stateCount)
+            #expect(shown.tripCount == atlas.tripCount && shown.townCount == atlas.cityCount)
+            #expect(shown.continents == atlas.continents && shown.sinceYear == atlas.sinceYear)
+            #expect(Set(shown.newCountryCodes) == atlas.newCountryCodes)
+            #expect(passport.countries(year: year).map(\.code) == shown.countryCodes)
+        }
+        let all = passport.overview()
+        #expect(all.days == 6 && all.photoCount == 48 && all.sinceYear == 2023)
+        #expect(all.longestTrip?.place == "Rom", "of trips as long the most recent one, as on the atlas")
+        #expect(passport.overview(year: 2024).newCountryCodes == ["IT"])
+        // A country keeps its number in a year.
+        #expect(passport.countries(year: 2024).map(\.number) == [1, 2] && passport.countries(year: 2023).map(\.number) == [1])
+    }
+
+    @Test func withoutATripThereIsNoPassportAndWithoutACountryItWaits() {
+        #expect(Self.passport([]).isEmpty)
+        let munich = Fixture.trip("munich", ["2024-05-03", "2024-05-04"], at: Places.munich, "DE", "München")
+        let home = Self.passport([munich])
+        #expect(!home.isEmpty && home.countries.isEmpty && home.pages == [.overview, .stamps(0)])
+        #expect(home.overview().tripCount == 1 && home.overview().countryCodes.isEmpty && !home.opensOnEurope())
+        #expect(home.machineLines(words: Self.words)[0].hasPrefix("P<<ALBUMIST<<SEIT<2024<<1<REISE<<"))
+    }
+
+    /// 30 countries: eight stamps a page, every country on exactly one, and every page is found again.
+    @Test func manyCountriesFillTheirPages() {
+        let codes = ["FR", "AT", "PT", "US", "DK", "JP", "IT", "IS", "ES", "GR", "NL", "BE", "CH", "NO", "SE", "FI", "PL", "CZ", "HU", "HR", "IE",
+                     "GB", "TR", "MA", "TH", "VN", "AU", "NZ", "CA", "MX"]
+        var count = TravelCount()
+        for (index, code) in codes.enumerated() {
+            let day = LocalDay(year: 1990 + index, month: 7, day: 1 + index % 28)
+            let visit = TravelCount.Visit(date: Date(timeIntervalSince1970: Double(index) * 31_000_000 + 640_000_000), year: day.year, photos: 9)
+            count.trips.append(TravelCount.CountedTrip(
+                id: AlbumistID("trip-\(code)"), start: visit.date, countries: [code: visit], transfers: [], countryDays: [code: day...day],
+                towns: [TravelCount.Town(country: code, name: "Ort \(code)"): 9], firstDay: day, lastDay: day, firstPhoto: visit, mainCountry: code,
+                mainPlace: "Ort \(code)", areaName: nil, photoCount: 9))
+        }
+        count.gatherCountries()
+        let passport = Passport(count: count)
+        let pages = (0..<4).map { passport.stamps(on: $0).map(\.code) }
+        #expect(pages.map(\.count) == [8, 8, 8, 6] && pages.flatMap { $0 } == codes)
+        #expect(passport.pages.count == 2 + 4 + 30 + 1 && Set(passport.pages).count == passport.pages.count)
+        #expect(passport.nearest(to: .country("MX")) == .country("MX"))
+        #expect(passport.nearest(to: .country("DE")) == .overview && passport.nearest(to: .stamps(4)) == .overview)
+        #expect(passport.opensOnEurope(), "20 of 30 lie in Europe")
+        #expect(!passport.opensOnEurope(year: 1993), "only the USA that year")
+        #expect(passport.machineLines(words: Self.words) == [
+            "P<<ALBUMIST<<SEIT<1990<<30<LAENDER<<<<<<<<<<",
+            "FRA<AUT<PRT<USA<DNK<JPN<ITA<ISL<ESP<GRC<NLD<",
+        ])
+    }
+
+    /// Each line of the foot has 44 characters, letters, digits and „<“ alone, whatever the year and the language say.
+    @Test(arguments: [ProposalWords(language: .german), ProposalWords(language: .english)])
+    func theMachineLinesFit(words: ProposalWords) {
+        let passport = Self.passport([Fixture.lisbon, Fixture.porto, Fixture.rome])
+        for year in [nil, 2023, 2024, 1999] {
+            let lines = passport.machineLines(year: year, words: words)
+            #expect(lines.count == 2)
+            for line in lines {
+                #expect(line.count == 44 && line.allSatisfy { $0 == "<" || $0.isASCII && ($0.isNumber || $0.isUppercase) }, "\(line)")
+                #expect(!line.contains("DEU"), "a shared picture has these lines too and never tells the home")
+            }
+        }
+        #expect(passport.machineLines(words: words)[1].hasPrefix("PRT<ITA<<"))
+    }
+}
+
+/// A stamp hangs on its country alone.
+@Suite("The passport's stamps")
+struct PassportStampTests {
+    @Test func theSameCountryAlwaysGetsTheSameStamp() {
+        // Values read once: another build or device must give them again.
+        let stamp = PassportStamp(country: "ES")
+        #expect(stamp == PassportStamp(country: "es") && stamp == PassportStamp(country: "ES"))
+        #expect(PassportStamp(country: "FR") == PassportStamp(form: .circle, ink: .plum, tilt: -8))
+    }
+
+    /// Over all countries every form and ink comes up, none much more often than the others, and no stamp sits straight.
+    @Test func theStampsAreMixed() {
+        let codes = Set(Continent.allCountryCodes)
+        #expect(codes.count > 240)
+        let stamps = codes.map { PassportStamp(country: $0) }
+        for form in PassportStamp.Form.allCases { #expect((25...80).contains(stamps.filter { $0.form == form }.count), "\(form)") }
+        for ink in PassportStamp.Ink.allCases { #expect((12...50).contains(stamps.filter { $0.ink == ink }.count), "\(ink)") }
+        #expect(stamps.allSatisfy { (4...10).contains(abs($0.tilt)) })
+        #expect(stamps.contains { $0.tilt < 0 } && stamps.contains { $0.tilt > 0 })
+    }
+
+    /// Month, year and country stay readable: 4.5 : 1 for every ink on the light page and its bright kind on the dark one.
+    @Test(arguments: PassportStamp.Ink.allCases)
+    func theInksAreReadable(ink: PassportStamp.Ink) {
+        #expect(Self.contrast(ink.light, Self.lightPage) >= 4.5)
+        #expect(Self.contrast(ink.dark, Self.darkPage) >= 4.5)
+    }
+
+    static let lightPage: UInt32 = 0xF4EFE3
+    static let darkPage: UInt32 = 0x2A2622
+
+    static func contrast(_ a: UInt32, _ b: UInt32) -> Double {
+        let (high, low) = (max(luminance(a), luminance(b)), min(luminance(a), luminance(b)))
+        return (high + 0.05) / (low + 0.05)
+    }
+
+    private static func luminance(_ color: UInt32) -> Double {
+        let parts = [16, 8, 0].map { shift -> Double in
+            let value = Double((color >> UInt32(shift)) & 0xFF) / 255
+            return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+    }
+}

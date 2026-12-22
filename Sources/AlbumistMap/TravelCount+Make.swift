@@ -206,13 +206,20 @@ struct TripReading {
         for (index, photo) in ground.enumerated() { byKey[photo.key, default: []].append(index) }
         var countries: [String: TravelCount.Visit] = [:]
         var transfers: [String] = []
+        var countedTransfers: Set<String> = []
+        var countryDays: [String: ClosedRange<LocalDay>] = [:]
         for (key, indices) in byKey where !key.hasPrefix(MapCountries.disputedPrefix) && !home.contains(key) {
             guard indices.count >= rules.minimumPhotos else { continue }
-            if !input.countedTransfers.contains(key) && isTransfer(key, trip: trip.id, homes: homes, rules: rules) {
-                transfers.append(key)
-                continue
+            if isTransfer(key, trip: trip.id, homes: homes, rules: rules) {
+                guard input.countedTransfers.contains(key) else {
+                    transfers.append(key)
+                    continue
+                }
+                countedTransfers.insert(key)
             }
             let first = indices.min { ground[$0].date < ground[$1].date } ?? indices[0]
+            let day = ground[first].day
+            countryDays[key] = day...max(day, indices.map { ground[$0].day }.max() ?? day)
             countries[key] = TravelCount.Visit(date: ground[first].date, year: ground[first].day.year, photos: indices.count)
         }
         let main = MainPlace(ground, byKey: byKey)
@@ -224,7 +231,8 @@ struct TripReading {
             if towns[town] != nil, covers[town].map({ $0 < cover }) ?? true { covers[town] = cover }
         }
         return TravelCount.CountedTrip(
-            id: trip.id, start: firstPhoto.date, countries: countries, transfers: transfers.sorted(), towns: towns, covers: covers,
+            id: trip.id, start: firstPhoto.date, countries: countries, transfers: transfers.sorted(), countedTransfers: countedTransfers,
+            countryDays: countryDays, towns: towns, covers: covers,
             firstDay: firstDay, lastDay: lastDay, firstPhoto: TravelCount.Visit(date: firstPhoto.date, year: firstPhoto.day.year, photos: 1),
             mainCountry: main.country, mainPlace: main.place, areaName: main.area, photoCount: photoCount)
     }

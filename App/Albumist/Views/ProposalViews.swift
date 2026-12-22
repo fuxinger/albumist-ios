@@ -912,7 +912,7 @@ struct ProposalDetailView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if isTrip {
                     // The trip's one line, as on the start page and in its film (A144 E1, M6).
-                    Text(verbatim: model.travel.words(for: proposal, card: card).line)
+                    Text(verbatim: model.tripWords(for: proposal, card: card).line)
                         .accessibilityIdentifier("proposal.tripLine")
                 } else {
                     // "16 Fotos · 12. bis 16. Oktober", "Kommt als neues Album in „Reisen › 2024“".
@@ -2131,7 +2131,7 @@ extension ProposalDetailView {
     private func tripAlbum(_ card: ProposalCardText) -> TripPageAlbum {
         if case .alreadyIn(let album, _) = card.outcome {
             let look = Text("Album ansehen")
-            return TripPageAlbum(word: look, spoken: look, named: look, enabled: !busy, inPhotos: true) {
+            return TripPageAlbum(word: look, spoken: look, named: look, enabled: !busy, state: nil) {
                 Navigator.push(.album(album), on: navigator)
             }
         }
@@ -2140,7 +2140,7 @@ extension ProposalDetailView {
         return TripPageAlbum(word: runs ?? word, spoken: runs ?? spokenMain(card), named: word,
                              opensPreview: runs == nil && previewFirst(card),
                              enabled: !(busy || model.quickCreating != nil || !canAct(card) || !isCurrent),
-                             inPhotos: false) { primaryAction(card) }
+                             state: ProposalDetailText.albumState(of: card.outcome, words: model.proposalWords)) { primaryAction(card) }
     }
 
     private func tripBar(_ card: ProposalCardText) -> some View {

@@ -130,6 +130,9 @@ public struct ProposalWords: Equatable, Sendable {
             : t("\(german) kommt in \(quoted(folder(path)))", "\(english) moves to \(quoted(folder(path)))")
     }
 
+    /// Over the album's button on a trip's page.
+    var noAlbumYet: String { t("Noch kein Album in Fotos", "No album in Photos yet") }
+
     /// The sign under the cover: it is a suggestion, nothing of it is in Photos yet (E2).
     var notInPhotosYet: String { t("Vorschlag · noch nicht in Fotos", "Suggestion · not in Photos yet") }
     /// The album is the user's own and exists: its photos are not in it yet.

@@ -67,6 +67,23 @@ extension AlbumistLockedUITests {
         XCTAssertTrue(anything("Reise-Filme sind abgespielt").exists, "The purchase sheet does not say the free films are played")
         UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet of a film (locked)", price: Self.price)
         UITestWait.never("a film plays after the purchase sheet was closed", for: 3) { close.exists }
+        expectTheTripPageAsksToo(title: title, close: close, sheet: sheet)
+    }
+
+    /// The trip's own page with no free film left: its "Film abspielen" shows the lock and opens the purchase sheet too
+    /// (`TripPageFilm`, second check 22.12.2026, M10). Its card lies on the screen: its "▶" was just tapped.
+    private func expectTheTripPageAsksToo(title: String, close: XCUIElement, sheet: XCUIElement) {
+        let named = NSPredicate(format: "label BEGINSWITH %@", title) // text: the trip's name picks its card
+        let card = app.element(id: "startPage.trips").buttons.matching(identifier: "photoCard.body").matching(named).firstMatch
+        guard tap(card, "open the locked trip's page (locked)") else { return }
+        let play = app.element(id: "proposal.play")
+        guard UITestWait.appears(play, "the trip page's film with none left (locked)", timeout: 15) else { return }
+        shot("79d-locked-trip-page")
+        XCTAssertTrue(play.label.contains("Vollversion"), "The trip's page shows no lock with no free film left: '\(play.label)'")
+        guard tap(play, "play the locked film from the trip's page (locked)") else { return }
+        UITestWait.appears(sheet, "purchase sheet from the trip's page (locked)", timeout: 15)
+        UITestScreens.Purchase.expectOffersAndClose(app, "purchase sheet of the trip's page (locked)", price: Self.price)
+        UITestWait.never("a film plays from the trip's page after the purchase sheet was closed", for: 3) { close.exists }
     }
 
     /// The trip's name in the label of its "Film abspielen" or "▶" ("Island, August 2023 als Film abspielen", with the

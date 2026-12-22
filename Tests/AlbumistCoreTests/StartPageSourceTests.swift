@@ -126,13 +126,22 @@ struct StartPageSourceTests {
         #expect(!card.contains("subtitleParts") && !card.contains("styledSubtitle"), "an album's status on the trip")
         #expect(AppSource.calls(of: "Button(", in: card).isEmpty && !card.contains("CardActionButtonStyle"), "a button on the trip's card")
         let sections = AppSource.code(try Self.startSections(), keepStrings: true)
-        #expect(sections.components(separatedBy: "travel.words(for: proposal, card: text)").count - 1 == 3)
+        #expect(sections.components(separatedBy: "model.tripWords(for: proposal, card: text)").count - 1 == 3)
         let page = AppSource.code(try AppSource.read("App/Albumist/Views/ProposalViews.swift"), keepStrings: true)
-        #expect(page.contains("Text(verbatim: model.travel.words(for: proposal, card: card).line)"))
+        #expect(page.contains("Text(verbatim: model.tripWords(for: proposal, card: card).line)"))
         // Its photos are the card's count, the same in every view: a photo taken out of the suggestion is not counted
         // (`proposal.assetIDs` still holds it).
         let words = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TripWords.swift"))
         #expect(words.contains("let photos = card.photoCount") && !words.contains("proposal.assetIDs"), "\(words)")
+        // Its days and places are the map's and its film's, never the iPhone's clock or another count (second check
+        // 22.12.2026, M1 and M5): by the trip's geometry, before the map by its photos' own days.
+        #expect(words.contains("(geometry.firstDay, geometry.lastDay)") && words.contains("places[proposal.id]"), "\(words)")
+        #expect(!words.contains("Calendar.current") && !words.contains("dateRange") && !words.contains("FilmFacts("), "\(words)")
+        let travel = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTravel.swift"))
+        #expect(AppSource.calls(of: "FilmJourney.placeCount(", in: travel)
+                    == ["geometry: trip.geometry, ownFacts: ownFacts[trip.id] ?? [], choices: FilmPictures.choices"])
+        let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Start.swift"))
+        #expect(model.contains("travel.words(for: proposal, card: card, days: factsByID.tripDays[proposal.id])"))
         // One place works the words out.
         var makers: [String] = []
         for path in AppSource.swiftFiles(under: "App/Albumist") where !AppSource.calls(of: "TripWords(", in: try AppSource.read(path)).isEmpty {
@@ -170,10 +179,12 @@ struct StartPageSourceTests {
         #expect(button.contains("if plays {") && button.contains("} else {"), "\(button)")
         #expect(button.contains("\"Film abspielen\"") && button.contains("action: onPlay"), "\(button)")
         #expect(button.contains("\"Reise ansehen\"") && button.contains("action: onOpen"), "\(button)")
-        for layout in ["private func poster(", "private func largestText("] {
+        for layout in ["private func wordsOnPhoto(", "private func largestText("] {
             let drawn = try #require(AppSource.body(of: layout, in: hero))
             #expect(drawn.components(separatedBy: "mainButton(").count == 2, "\(layout): \(drawn)")
         }
+        let poster = try #require(AppSource.body(of: "private func poster(", in: hero))
+        #expect(poster.components(separatedBy: "wordsOnPhoto(").count == 2, "\(poster)")
         let large = try #require(AppSource.body(of: "private func largestText(", in: hero))
         let action = try #require(large.range(of: "mainButton("))
         let photo = try #require(large.range(of: "photo(aspectRatio:"))
@@ -253,8 +264,8 @@ struct StartPageSourceTests {
     @Test func theFilmOfferSaysNothingOfWhy() throws {
         let code = try StartPageSourceTests.heroCard()
         #expect(!code.contains("meisten Lieblingsfotos") && !code.contains("meisten Fotos"))
-        #expect(code.contains("if !hero.reason.isOffer { newest.padding(Theme.Spacing.m) }"))
-        #expect(code.components(separatedBy: "{ newest").count == 2, "the badge shown somewhere else too")
+        #expect(code.contains("let newestShows = !hero.reason.isOffer") && code.contains("if newestShows { newestOnPhoto }"))
+        #expect(code.components(separatedBy: "newestOnPhoto").count == 3, "the badge shown somewhere else too")
         #expect(code.contains(".accessibilityValue(hero.reason.isOffer ? Text(verbatim: \"\") : Text(\"Neueste Reise\"))"))
     }
 

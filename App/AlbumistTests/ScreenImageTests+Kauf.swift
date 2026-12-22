@@ -113,7 +113,7 @@ extension ScreenImageTests {
     /// The start page's big trip as `StartSections` draws it, at the top of the page, with a long name.
     private static func heroView(_ hero: PurchaseHero, english: Bool, proposal: AlbumProposal) -> some View {
         let title = english ? "Dolomites and Lake Garda" : "Dolomiten und Gardasee"
-        let words = TripWords(when: english ? "July 2025" : "Juli 2025", rest: english ? "12 days · 9 places" : "12 Tage · 9 Orte")
+        let words = TripWords(when: english ? "July 2025" : "Juli 2025", rest: english ? "12 days · 9 places · 214 photos" : "12 Tage · 9 Orte · 214 Fotos")
         let trip = FilmTrip(id: proposal.id, assets: ScreenFixture.photoIDs(trip: 0))
         return VStack(spacing: 0) {
             TravelHeroCard(hero: TravelHero(trip: proposal.id, reason: hero.reason), title: title, words: words,

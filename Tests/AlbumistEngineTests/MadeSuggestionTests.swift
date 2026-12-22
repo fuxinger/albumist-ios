@@ -191,7 +191,7 @@ struct MadeSuggestionPageSourceTests {
         let code = try Self.page()
         let album = Self.squeezed(try #require(AppSource.body(of: "private func tripAlbum(", in: code)))
         #expect(album.hasPrefix("{ifcase.alreadyIn(letalbum,_)=card.outcome{letlook=Text(\"Albumansehen\")"), "\(album)")
-        #expect(album.contains("inPhotos:true){Navigator.push(.album(album),on:navigator)}"), "\(album)")
+        #expect(album.contains("state:nil){Navigator.push(.album(album),on:navigator)}"), "\(album)")
         #expect(album.contains("enabled:!(busy||model.quickCreating!=nil||!canAct(card)||!isCurrent)"), "\(album)")
         #expect(Self.squeezed(code).contains(".disabled(busy||!isCurrent).accessibilityIdentifier(\"proposal.more.notNow\")"))
     }

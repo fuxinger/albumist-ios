@@ -3,7 +3,7 @@ import AlbumistCore
 import AlbumistMap
 
 extension FilmRequest {
-    /// The new film of `trip` (`E30-42`, behind Fuchs' hidden switch, `FilmSwitchStore`), assembled into a single
+    /// The new film of `trip` (`E30-42`, the standard since E30-94), assembled into a single
     /// `FilmProfile.journey` value (`A9`).
     init(journey trip: MapTrip, photos: TripPhotos, map: FilmMapLook, free: FreeFilm?) {
         let journey = FilmJourney(geometry: trip.geometry, photos: photos, choices: FilmPictures.choices)

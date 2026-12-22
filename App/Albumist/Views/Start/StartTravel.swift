@@ -22,6 +22,8 @@ final class StartTravel {
     private(set) var map: WorldMapData?
     /// Per trip: its favourites and whether it plays as a film (`StartPage.Input.tripFacts`); nil until worked out.
     private(set) var facts: [AlbumistID: StartPage.TripFacts]?
+    /// Per trip on the map how many places its film counts (`FilmJourney.placeCount`); empty until worked out.
+    private(set) var places: [AlbumistID: Int] = [:]
     /// The page's taps on a film, through the gate of the free films (`FilmStarter`).
     let films = FilmStarter()
     @ObservationIgnored private var loadedFor: Key?
@@ -50,29 +52,39 @@ final class StartTravel {
             data = made
         }
         guard !Task.isCancelled else { return }
-        let mapTrips = data?.summary?.trips ?? []
+        let mapTrips = data?.summary?.trips ?? [], ownFacts = data?.factsByTrip ?? [:]
         // About linear in the photos and the trips' route points: off the main thread.
-        let worked = await Task.detached(priority: .userInitiated) { () -> [AlbumistID: StartPage.TripFacts] in
+        let worked = await Task.detached(priority: .userInitiated) { () -> ([AlbumistID: StartPage.TripFacts], [AlbumistID: Int]) in
             let wanted = Set(trips)
             var favourites: [AlbumistID: Int] = [:]
             for fact in allFacts where fact.asset.isFavorite {
                 if let trip = fact.tripID, wanted.contains(trip) { favourites[trip, default: 0] += 1 }
             }
-            var films: [AlbumistID: Bool] = [:]
+            var films: [AlbumistID: Bool] = [:], places: [AlbumistID: Int] = [:]
             for trip in mapTrips where wanted.contains(trip.id) && films[trip.id] == nil {
                 films[trip.id] = TripFilm(geometry: trip.geometry).kind == .film
+                places[trip.id] = FilmJourney.placeCount(geometry: trip.geometry, ownFacts: ownFacts[trip.id] ?? [], choices: FilmPictures.choices)
             }
             var facts: [AlbumistID: StartPage.TripFacts] = [:]
             for id in trips where facts[id] == nil {
                 facts[id] = StartPage.TripFacts(favorites: favourites[id] ?? 0, playsAsFilm: films[id] ?? false)
             }
-            return facts
+            return (facts, places)
         }.value
         guard !Task.isCancelled else { return }
         map = data
-        facts = worked
+        (facts, places) = worked
         loadedFor = key
     }
+
+    #if DEBUG
+    /// AlbumistTests only: which trips play, as a load gives it, without the map and its films: the screen images draw "Film
+    /// abspielen" with it. No load for `key` comes after it.
+    func setFactsForTesting(_ facts: [AlbumistID: StartPage.TripFacts], for key: Key) {
+        self.facts = facts
+        loadedFor = key
+    }
+    #endif
 
     /// The film of a trip, as the map plays it; nil when it plays no film (no map, or all at one place). It plays only
     /// through the gate of the free films (`FilmStart`).

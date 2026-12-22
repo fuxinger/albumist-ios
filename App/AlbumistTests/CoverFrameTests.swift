@@ -15,7 +15,7 @@ import AlbumistTestSupport
 @MainActor
 struct CoverFrameTests {
     /// A 4:1 strip with a portrait and with a landscape photo, as the big trip's photo at the largest text
-    /// (`PosterHeroCard`, `TravelHeroCard`): the button's frame is the strip's, ±1 pt. Printed beside it (`COVER_FRAME`)
+    /// (`TravelHeroCard`): the button's frame is the strip's, ±1 pt. Printed beside it (`COVER_FRAME`)
     /// the same button around the cover as it was drawn before Z308, for the PR.
     @Test(arguments: [CGSize(width: 600, height: 900), CGSize(width: 900, height: 600)])
     func theCoversButtonIsWhereItsPhotoIsSeen(_ photo: CGSize) async throws {

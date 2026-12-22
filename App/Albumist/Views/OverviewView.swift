@@ -50,7 +50,7 @@ struct OverviewView: View {
         let empty = EmptyLibraryCard.state(for: model)
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                VStack(spacing: Theme.Spacing.m) {
+                StackIfAny(spacing: Theme.Spacing.m, margin: Theme.Spacing.l) {
                     if let interrupted = model.interruptedPlan {
                         InterruptedPlanCard(plan: interrupted)
                     }
@@ -81,7 +81,6 @@ struct OverviewView: View {
                         }
                     }
                 }
-                .padding(.horizontal, Theme.Spacing.l)
                 // The cards read plain values from here: the analysis' many changes redraw the
                 // ring card, not every suggestion.
                 StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,

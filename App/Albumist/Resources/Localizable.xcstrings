@@ -17911,16 +17911,6 @@
         }
       }
     },
-    "Noch kein Album in Fotos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No album in Photos yet"
-          }
-        }
-      }
-    },
     "Heute" : {
       "localizations" : {
         "en" : {

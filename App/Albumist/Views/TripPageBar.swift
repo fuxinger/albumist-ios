@@ -31,6 +31,7 @@ struct TripPageBar: View {
                             .buttonStyle(SecondaryButtonStyle())
                         film
                     }
+                    .environment(\.sideBySideButtons, true)
                 } else {
                     TripAlbumButton(album: album)
                         .buttonStyle(PrimaryButtonStyle())
@@ -67,8 +68,9 @@ struct TripPageAlbum {
     /// The preview comes first: the arrow says so (A159, point 20).
     var opensPreview = false
     var enabled: Bool
-    /// The trip is an album in Photos already.
-    var inPhotos: Bool
+    /// Where the album stands ("Noch kein Album in Fotos", or what happens to the user's own one,
+    /// `ProposalDetailText.albumState`); nil once the trip is an album in Photos.
+    var state: String?
     var action: () -> Void
 
     /// In the page under the trip's words, where the bar keeps only the film (`TripPageBar`).
@@ -82,13 +84,13 @@ struct TripPageAlbum {
     }
 }
 
-/// "Noch kein Album in Fotos" over the album's button, until there is one.
+/// Where the album stands, over its button, until every photo is in it.
 private struct TripAlbumState: View {
     var album: TripPageAlbum
 
     var body: some View {
-        if !album.inPhotos {
-            Label("Noch kein Album in Fotos", systemImage: "rectangle.stack.badge.plus")
+        if let state = album.state {
+            Label(state, systemImage: "rectangle.stack.badge.plus")
                 .font(.footnote)
                 .foregroundStyle(.noteText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -146,6 +148,12 @@ struct TripCoverPlay: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("proposal.cover.play")
     }
+}
+
+extension EnvironmentValues {
+    /// Two buttons share a row (`TripBarLayout`): less room beside their words (12 pt), so both fit at the default size (design
+    /// review 22.12.2026, Z336: "Film abspielen" stood over "Album anlegen" on the iPhone 18 Pro).
+    @Entry var sideBySideButtons = false
 }
 
 /// A trip's two buttons side by side at equal widths while both words fit on one line, else one above the other with the

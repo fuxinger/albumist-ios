@@ -66,19 +66,31 @@ public struct TravelHero: Hashable, Sendable {
         public var location: Double
     }
 
-    /// The veil over the big trip's photo (draft 1 of A95) for words whose top stands at `wordsTop` (a fraction of the
-    /// card's height from its top, the words' padding included): clear down to a sixth of the card above the words, at
-    /// full strength a sixth below their top, a little darker to the bottom; darker with Increase Contrast (`stronger`).
-    /// Draft 1 drew it for words near the middle (clear to 0.28, full at 0.62), and it is never lighter than that. A
-    /// taller block of words, the free films' line under "Film abspielen" or larger text, takes the veil up with it: the
-    /// line put the title on the clear part, about 1.8:1 on a bright photo (second check of the purchase screens
-    /// 9.12.2026, K5, Mac proof 48258193589).
+    /// The veil over the big trip's photo (draft 1 of A95) for words whose first line begins at `wordsTop` (a fraction of
+    /// the card's height from its top, without the words' padding): at full strength from that line on, since it is the
+    /// small golden line of the time (4.5:1 on a white photo; the veil reached its strength only a sixth of the card below,
+    /// and the line read 2.3 to 4:1: second check 22.12.2026, M9), clear down to `veilRise` of the card above it, a
+    /// little darker to the bottom; darker with Increase Contrast (`stronger`). Words that begin low keep draft 1's veil
+    /// (clear to 0.28, full at 0.62): it is never lighter than that. A taller block of words takes the veil up with it
+    /// (second check of the purchase screens 9.12.2026, K5).
     public static func veil(wordsTop: Double, stronger: Bool) -> [VeilStop] {
-        let top = wordsTop.isFinite ? min(max(wordsTop, 0), 1) : 0.45
-        let clear = min(max(top - 0.17, 0), 0.28)
-        let full = min(max(top + 0.17, clear + 0.1), 0.62)
+        let top = wordsTop.isFinite ? min(max(wordsTop, 0), 1) : 0.5
+        let full = min(max(top, 0.02), 0.62)
+        let clear = min(max(full - veilRise, 0), 0.28)
         return [VeilStop(opacity: 0, location: clear), VeilStop(opacity: stronger ? 0.82 : 0.68, location: full),
                 VeilStop(opacity: stronger ? 0.9 : 0.8, location: 1)]
+    }
+
+    /// How far above the words the veil begins, as a fraction of the card's height.
+    static let veilRise = 0.3
+
+    /// The shape of the big trip's photo (its width by its height): 4:3 (D-16), higher where "Neueste Reise" at its top
+    /// and the words at its bottom need more, which is at large text on a small iPhone: there the golden line ran into the
+    /// badge (second check 22.12.2026, M8). `words` and `badge`: their heights with their padding, 0 before they are
+    /// measured or without a badge.
+    public static func posterAspect(width: Double, words: Double, badge: Double) -> Double {
+        guard width.isFinite, width > 0, words.isFinite, badge.isFinite else { return 4.0 / 3.0 }
+        return width / max(width * 3 / 4, max(words, 0) + max(badge, 0))
     }
 
     /// `a` ranks below `b`: fewer of `count`, else the older one (ties: the smaller id).

@@ -8,19 +8,24 @@ import AlbumistTestSupport
 @testable import Albumist
 
 /// The start page "Reisen" in each of its states (Entwurf A „Plakat“, Fuchs 21.12.2026: „Es wird Entwurf A“, E30-100): the
-/// many trips are `mainScreens` (`.start`); here one trip, the first albums under the trips, the first analysis while it
-/// runs, an empty library and no access to the photos. Each is drawn and checked as every main screen is; where the page
-/// has a big trip, its one button lies above the tab bar without scrolling, at the largest text and on the small iPhone
-/// too (A159, point 18).
+/// many trips are `mainScreens` (`.start`); here one trip, one that plays as a film under a long name, the first albums
+/// under the trips, albums without a trip, the first analysis while it runs, an empty library and no access to the photos.
+/// Each is drawn and checked as every main screen is; where the page has a big trip, its one button lies above the tab bar
+/// without scrolling, at the largest text and on the small iPhone too (A159, point 18).
 extension ScreenImageTests {
     enum StartState: String, CaseIterable, Sendable {
-        case oneTrip, albums, analysis, empty, noAccess
+        case oneTrip, film, albums, noTrips, analysis, empty, noAccess
+
+        /// Three lines at the largest text on the small iPhone, where the button stood under the tab bar (second check
+        /// 22.12.2026, M6).
+        static let longName = "Dolomiten und Gardasee"
 
         /// What only this state shows, as `Screen.expected`.
         var expected: [String] {
             switch self {
             case .oneTrip: [ScreenFixture.trips[2].title]
-            case .albums: ["startPage.starterSet", "starterSet.create"]
+            case .film: ["startPage.hero.play"]
+            case .albums, .noTrips: ["startPage.starterSet", "starterSet.create"]
             case .analysis: ["analysis.progress", "analysis.pause"]
             case .empty: ["Noch keine Fotos", "No Photos Yet"]
             case .noAccess: ["access.settings"]
@@ -28,19 +33,32 @@ extension ScreenImageTests {
         }
 
         /// The page's first card is the big trip: its button is to be reached without scrolling.
-        var startsWithATrip: Bool { self == .oneTrip || self == .albums }
+        var startsWithATrip: Bool { self == .oneTrip || self == .film || self == .albums }
+
+        /// Suggestions that are no trips: "Weitere Alben" counts them.
+        var hasAlbums: Bool { self == .albums || self == .noTrips }
 
         /// The fixture's model, brought to this state.
         @MainActor
         func model() -> AppModel {
             let model = ScreenFixture.model()
             switch self {
-            case .oneTrip:
-                let trip = model.proposals.filter { $0.title == ScreenFixture.trips[2].title }
+            case .oneTrip, .film:
+                var trip = model.proposals.filter { $0.title == ScreenFixture.trips[2].title }
+                if self == .film {
+                    trip = trip.map { proposal in
+                        var named = proposal
+                        named.title = Self.longName
+                        return named
+                    }
+                }
                 let photos = trip.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }
                 model.setFactsForTesting(model.facts.filter { photos.contains($0.asset.id) })
                 model.snapshot = ProposalSnapshot(generatedAt: .now, scope: .all, proposals: trip, matches: [:])
                 model.analysisCounts = AppModel.AnalysisCounts(photos: photos.count, analyzed: photos.count)
+                if self == .film { Self.playAll(model) }
+            case .noTrips:
+                model.snapshot = ProposalSnapshot(generatedAt: .now, scope: .all, proposals: Self.cities, matches: [:])
             case .albums:
                 model.snapshot = ProposalSnapshot(generatedAt: .now, scope: .all, proposals: model.proposals + Self.cities, matches: [:])
             case .analysis:
@@ -60,6 +78,13 @@ extension ScreenImageTests {
                 model.access = .denied
             }
             return model
+        }
+
+        /// Every trip of the model plays as a film.
+        @MainActor
+        static func playAll(_ model: AppModel) {
+            let facts = model.proposals.map { ($0.id, StartPage.TripFacts(favorites: 0, playsAsFilm: true)) }
+            model.travel.setFactsForTesting(Dictionary(facts, uniquingKeysWith: { first, _ in first }), for: model.startTravelKey)
         }
 
         /// The cities of the fixture's trips as albums of their own: suggestions that are no trips.
@@ -86,6 +111,7 @@ extension ScreenImageTests {
             let shown = try await ScreenRendering.render(state.view(), variant, model: model, expecting: state.expected)
             ScreenRendering.emit("screen-\(name)-\(variant.name)", shown)
             if state.startsWithATrip { checkTripButtonInReach(name, shown) }
+            if state == .noTrips { checkFirstAlbumsOnTop(name, shown) }
             shown.close()
 
             let page = try await ScreenRendering.render(state.view(), variant, height: Self.pageHeight, model: model, expecting: state.expected)
@@ -97,7 +123,7 @@ extension ScreenImageTests {
             Self.check(name, variant, elements: elements, in: page, fonts: ScreenRendering.lineFonts(variant))
             // One number per thing (A159, point 1): only "Weitere Alben" counts suggestions, and only where some are no trips.
             let counted = elements.filter { $0.identifier == "startPage.all.more" }
-            #expect(counted.count == (state == .albums ? 1 : 0), "\(name) \(variant.name): \(counted.map(\.label)) count suggestions")
+            #expect(counted.count == (state.hasAlbums ? 1 : 0), "\(name) \(variant.name): \(counted.map(\.label)) count suggestions")
         }
     }
 
@@ -119,8 +145,49 @@ extension ScreenImageTests {
             Issue.record("\(name) \(shown.variant.name): the big trip has no button (startPage.hero.play, .look)")
             return
         }
-        let reach = ScreenChecks.inReach(button.frame, screen: shown.bounds, topBar: shown.navigationBar(), bottomBar: shown.tabBar())
+        // With the lock, which is a little higher than "▶" (6 pt at the largest text), it is still in reach.
+        let frame = button.identifier == "startPage.hero.play" ? button.frame.insetBy(dx: 0, dy: -4).offsetBy(dx: 0, dy: 3) : button.frame
+        let reach = ScreenChecks.inReach(frame, screen: shown.bounds, topBar: shown.navigationBar(), bottomBar: shown.tabBar())
         print("SCREEN_FACT \(name) \(shown.variant.name): '\(button.label)' at \(button.frame), tab bar \(String(describing: shown.tabBar()))")
         #expect(reach, "\(name) \(shown.variant.name): the big trip's button '\(button.label)' out of reach at \(button.frame)")
+        // One space over the big trip, not two (design review 22.12.2026, Z337: 49 pt over it).
+        guard !shown.variant.typeSize.isAccessibilitySize, let bar = shown.navigationBar(),
+              let photo = elements.first(where: { $0.identifier == "startPage.hero.open" }) else { return }
+        let space = photo.frame.minY - bar.maxY
+        print("SCREEN_FACT \(name) \(shown.variant.name): \(Int(space.rounded())) pt over the big trip")
+        #expect(space <= Theme.Spacing.xl + 8, "\(name) \(shown.variant.name): \(Int(space.rounded())) pt over the big trip")
+    }
+
+    /// Without a trip the page starts with "Deine ersten Alben" and its button; "Deine Welt" stands under them (second check
+    /// 22.12.2026, M7). At the largest text its photos and words are higher than the small iPhone: said, not judged.
+    private func checkFirstAlbumsOnTop(_ name: String, _ shown: RenderedScreen) {
+        guard let button = shown.elements().first(where: { $0.identifier == "starterSet.create" }) else {
+            Issue.record("\(name) \(shown.variant.name): no button of the first albums (starterSet.create)")
+            return
+        }
+        let reach = ScreenChecks.inReach(button.frame, screen: shown.bounds, topBar: shown.navigationBar(), bottomBar: shown.tabBar())
+        print("SCREEN_FACT \(name) \(shown.variant.name): '\(button.label)' at \(button.frame), in reach \(reach)")
+        #expect(reach || shown.variant.typeSize.isAccessibilitySize, "\(name) \(shown.variant.name): '\(button.label)' out of reach at \(button.frame)")
+    }
+
+    /// A trip's page that plays: "Album anlegen" and "Film abspielen" side by side at the default size, as wide as each other
+    /// (design review 22.12.2026, Z336: one over the other on the iPhone 18 Pro); at the largest text the film alone.
+    @Test(arguments: ScreenVariant.forThisRun)
+    func tripPageButtons(_ variant: ScreenVariant) async throws {
+        let model = ScreenFixture.model()
+        StartState.playAll(model)
+        let trip = try #require(model.proposals.first { $0.title == ScreenFixture.trips[2].title })
+        let view = ScreenTabs(selected: 0) { ProposalDetailView(proposal: trip) }
+        let shown = try await ScreenRendering.render(view, variant, model: model, expecting: ["proposal.play"])
+        defer { shown.close() }
+        let elements = shown.elements()
+        let film = try #require(elements.first { $0.identifier == "proposal.play" }, "\(variant.name): no film in the bar")
+        let album = elements.first { $0.identifier == "proposal.create" }
+        print("SCREEN_FACT trip page \(variant.name): film \(film.frame), album \(String(describing: album?.frame))")
+        #expect(ScreenChecks.inReach(film.frame, screen: shown.bounds, topBar: shown.navigationBar(), bottomBar: shown.tabBar()))
+        guard !variant.typeSize.isAccessibilitySize else { return }
+        let button = try #require(album, "\(variant.name): no album in the bar")
+        #expect(abs(button.frame.midY - film.frame.midY) <= 1 && button.frame.maxX < film.frame.minX, "\(variant.name): not side by side")
+        #expect(abs(button.frame.width - film.frame.width) <= 1, "\(variant.name): \(button.frame.width) and \(film.frame.width) pt wide")
     }
 }

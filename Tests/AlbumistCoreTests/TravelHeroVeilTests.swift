@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import AlbumistTestSupport
 @testable import AlbumistCore
@@ -16,49 +17,76 @@ struct TravelHeroVeilTests {
         return stops.last?.opacity ?? 0
     }
 
-    @Test func wordsAsInDraftOneKeepItsVeil() {
-        // Draft 1: the name on two lines, its time and "Film abspielen" without the line under it; a shorter block too.
-        for top in [0.45, 0.5, 0.7, 1.0] {
+    /// The contrast of a colour (sRGB) on a white photo under black of `opacity`, as WCAG 2 has it.
+    static func contrast(of colour: [Double], under opacity: Double) -> Double {
+        func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+        func luminance(_ colour: [Double]) -> Double { zip([0.2126, 0.7152, 0.0722], colour).reduce(0) { $0 + $1.0 * linear($1.1) } }
+        return (luminance(colour) + 0.05) / (luminance(Array(repeating: 1 - opacity, count: 3)) + 0.05)
+    }
+
+    @Test func lowWordsKeepDraftOnesVeil() {
+        // Never lighter than draft 1's, also for a short block of words.
+        for top in [0.62, 0.7, 1.0] {
             let stops = TravelHero.veil(wordsTop: top, stronger: false)
             #expect(stops.map(\.location) == [0.28, 0.62, 1], "words from \(top)")
             #expect(stops.map(\.opacity) == [0, 0.68, 0.8], "words from \(top)")
         }
-        #expect(TravelHero.veil(wordsTop: 0.45, stronger: true).map(\.opacity) == [0, 0.82, 0.9])
+        #expect(TravelHero.veil(wordsTop: 0.7, stronger: true).map(\.opacity) == [0, 0.82, 0.9])
     }
 
-    @Test func tallerWordsTakeTheVeilUp() {
-        // The SE at xxxLarge with the lock's line on two lines: the words began at about 0.23 of the card.
-        let stops = TravelHero.veil(wordsTop: 0.23, stronger: false)
-        #expect(abs(stops[0].location - 0.06) < 0.001 && abs(stops[1].location - 0.40) < 0.001, "\(stops)")
-        // Where the title's first line stands (about a tenth below the words' top, the padding included) the veil is
-        // at least half dark for words anywhere from the top of the card down to draft 1's place: about 3.3:1 for the
-        // large white title on a white photo, as in draft 1.
-        for step in 0...12 {
+    /// The first line is the small golden time, then the name and the facts in warm white: each at least 4.5:1 on a white
+    /// photo from its top on, wherever the words begin (M9: 2.3 to 4:1 before), and 7:1 with Increase Contrast.
+    @Test func theSmallGoldenLineReadsOnAWhitePhoto() throws {
+        let style = try AppSource.read("App/Albumist/Map/World/Film/FilmStyle.swift")
+        #expect(style.contains("static let warm = Color(red: 1.0, green: 0.80, blue: 0.52)"))
+        #expect(style.contains("static let warmWhite = Color(red: 1.0, green: 0.95, blue: 0.88)"))
+        for step in 1...20 {
             let top = Double(step) * 0.05
-            let title = Self.opacity(at: top + 0.1, TravelHero.veil(wordsTop: top, stronger: false))
-            #expect(title >= (top < 0.17 ? 0.39 : 0.5), "words from \(top): the title stands on \(title)")
+            for (stronger, least) in [(false, 4.5), (true, 7.0)] {
+                let stops = TravelHero.veil(wordsTop: top, stronger: stronger)
+                for line in [top, top + 0.05, min(top + 0.3, 1)] {
+                    let read = Self.contrast(of: [1, 0.80, 0.52], under: Self.opacity(at: line, stops))
+                    #expect(read >= least, "words from \(top): \(read):1 at \(line), stronger \(stronger)")
+                }
+            }
         }
+        // The photo over the words stays clear: its top without the veil.
+        #expect(Self.opacity(at: 0.1, TravelHero.veil(wordsTop: 0.43, stronger: false)) == 0)
     }
 
     @Test func theVeilStaysOnTheCardInOrder() {
         for step in -5...25 {
             let stops = TravelHero.veil(wordsTop: Double(step) / 20, stronger: step.isMultiple(of: 2))
             let locations = stops.map(\.location)
-            #expect(locations == locations.sorted() && locations[0] >= 0 && locations[2] == 1, "\(stops)")
-            #expect(locations[1] - locations[0] >= 0.1 - 1e-9, "\(stops)")
+            #expect(locations == locations.sorted() && locations[0] >= 0 && locations[1] > locations[0] && locations[2] == 1, "\(stops)")
         }
-        #expect(TravelHero.veil(wordsTop: .nan, stronger: false).map(\.location) == [0.28, 0.62, 1])
+        #expect(TravelHero.veil(wordsTop: .nan, stronger: false) == TravelHero.veil(wordsTop: 0.5, stronger: false))
+    }
+
+    /// The photo is 4:3 and grows where the badge at its top and the words at its bottom need more (M8): the iPhone SE at
+    /// xxxLarge, where the golden line ran 35 pt into "Neueste Reise".
+    @Test func thePhotoHoldsTheBadgeAndTheWords() {
+        let small = 343.0
+        #expect(TravelHero.posterAspect(width: small, words: 180, badge: 40) == 4.0 / 3.0)
+        #expect(TravelHero.posterAspect(width: small, words: 0, badge: 0) == 4.0 / 3.0, "not measured yet")
+        for (words, badge) in [(247.0, 45.0), (300, 0), (257.25, 0.5)] {
+            let height = small / TravelHero.posterAspect(width: small, words: words, badge: badge)
+            #expect(abs(height - (words + badge)) < 0.001, "\(words) + \(badge): \(height) pt")
+        }
+        for width in [0, -1, Double.nan, .infinity] {
+            #expect(TravelHero.posterAspect(width: width, words: 200, badge: 40) == 4.0 / 3.0)
+        }
     }
 
     /// The card measures its words and draws this veil with them; nothing else draws one.
     @Test func theCardDrawsTheVeilOfItsMeasuredWords() throws {
         let source = try AppSource.read("App/Albumist/Views/Start/TravelHeroCard.swift")
         let travel = AppSource.code(source)
-        #expect(travel.contains(".overlay { TravelHeroVeil(wordsHeight: wordsHeight) }"))
-        #expect(source.contains("GeometryCycleWatch.note(\"TravelHeroCard.words\", $0)\n                    wordsHeight = $0"))
+        #expect(travel.contains(".overlay { TravelHeroVeil(wordsHeight: wordsHeight, padding: Theme.Spacing.l) }"))
+        #expect(source.contains("GeometryCycleWatch.note(\"TravelHeroCard.words\", $0)\n            wordsHeight = $0"))
         #expect(!travel.contains("LinearGradient("), "a veil of its own on the card")
         let veil = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TravelHeroVeil.swift"))
         #expect(veil.contains("TravelHero.veil(wordsTop: top, stronger: contrast == .increased)"))
-        #expect(veil.contains("let top = proxy.size.height > 0 && wordsHeight > 0 ? Double(1 - wordsHeight / proxy.size.height) : 0.45"))
+        #expect(veil.contains("Double(1 - (wordsHeight - padding) / proxy.size.height) : 0.5"))
     }
 }

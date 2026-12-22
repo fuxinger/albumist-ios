@@ -40,7 +40,7 @@ Albumist finds the trips, places, and other themes in the user’s own photo lib
 See everything in about one minute:
 1. Launch the app, tap “Let’s Go”, choose “With Cities, Map and Trip Movies” (the map and trip movies need it), then tap “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
 2. If the analysis finds nothing to suggest (for example, too few photos or none with location data), the start page (“Suggestions”) says so (for example “Not Enough Photos Yet” or “Photos Without a Place”) and offers “Try It with Sample Photos”. First, the app explains that the sample photos are really added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
-3. After a few seconds, the start page shows suggestions as photo cards. Tap the starter set “View N Albums”, review the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a single card creates that one new album right away, with “Undo”; changes to the user’s own albums always show the preview first.
+3. After a few seconds, the start page shows the trips, newest first. Under “Your First Albums”, tap “View Albums”, review the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a card in a list (“See All”) creates that one new album right away, with “Undo”; changes to the user’s own albums always show the preview first.
 4. “Undo” on the result card takes back what was created and added; Albums › “History and Undo” lists every change.
 5. Settings (the gear on the start page) › “Remove Sample Photos” deletes only the app’s own sample photos (found by their stored identifiers, including edited ones and ones added to other albums) and the albums made only from them. iOS asks for confirmation; the photos then stay in Recently Deleted for 30 days. This needs full photo access and isn’t possible while albums are being created.
 
@@ -75,10 +75,10 @@ Entwicklers.
    anlegen). Die Bilder erzeugt
    die App selbst: 78 Bilder aus dem Alltag zu Hause und von vier Reisen (Rom, Dolomiten,
    Lissabon, Kopenhagen), jedes mit Datum und Ort.
-3. Nach wenigen Sekunden zeigt die Startseite Vorschläge als Fotokarten. Auf das Startpaket
-   „… Alben ansehen“ tippen, die Vorschau ansehen (vor dem Bestätigen ändert sich nichts)
+3. Nach wenigen Sekunden zeigt die Startseite die Reisen, die neueste groß. Unter „Alben in Fotos“ bei
+   „Deine ersten Alben“ auf „Alben ansehen“ tippen, die Vorschau ansehen (vor dem Bestätigen ändert sich nichts)
    und auf „Jetzt anlegen“ tippen. Die Alben stehen in Fotos unter Sammlungen › Alben. „Anlegen“
-   auf einer einzelnen Karte legt dieses eine neue Album sofort an, mit „Rückgängig“; Änderungen an
+   auf einer einzelnen Karte einer Liste („Alle anzeigen“, „Weitere Alben“) legt dieses eine neue Album sofort an, mit „Rückgängig“; Änderungen an
    eigenen Alben des Nutzers zeigen immer zuerst die Vorschau.
 4. „Rückgängig machen“ auf der Ergebniskarte nimmt zurück, was angelegt und ergänzt wurde; Alben ›
    „Verlauf und Rückgängig“ zeigt jede Änderung.
@@ -154,7 +154,7 @@ löschen und neu installieren, Nicht-Stören an, keine privaten Fotos im Bild, d
 | 8–15 s | „Mit Städten, Karte und Reise-Filmen“, „Weiter“, Zugriff „Vollen Zugriff erlauben“, die Analyse beginnt | Der iOS-Dialog für vollen Zugriff |
 | 15–30 s | Startseite während der Analyse | Fortschritt, die eigenen Fotos im Mosaik, die ersten Reisen |
 | 30–40 s | Eine Reise-Karte öffnen, Fotos nach Tagen, Fotos wischen | Echte Reisen mit Ort und Datum |
-| 40–50 s | Startpaket, Vorschau, „Jetzt anlegen“ | Vorschau vor dem Anlegen, Fotos fliegen in Alben |
+| 40–50 s | „Deine ersten Alben“, Vorschau, „Jetzt anlegen“ | Vorschau vor dem Anlegen, Fotos fliegen in Alben |
 | 50–55 s | „Fotos-App öffnen“, Sammlungen › Alben | Die neuen Alben in Fotos |
 | 55–60 s | Zurück, „Rückgängig machen“ | Die neuen Alben verschwinden wieder |
 | 60–70 s | Startseite, auf „Deine Welt“ tippen („Karte öffnen“), eine Stecknadel antippen, „Reise abspielen“ | Die Karte mit den eigenen Reisen; der Film startet erst auf Tippen |

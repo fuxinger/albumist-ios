@@ -153,16 +153,17 @@ extension StartPageTests {
 
     // MARK: "Weitere Alben" at the end
 
-    /// The page ends with "Weitere Alben" whenever there is a suggestion besides the trips, also when each is decided, and
-    /// says "Wird neu berechnet" while the suggestions are made anew.
+    /// "Weitere Alben" closes the albums whenever there is a suggestion besides the trips, also when each is decided, and
+    /// says "Wird neu berechnet" while the suggestions are made anew. Only a page without a trip has "Deine Welt" under it.
     @Test func weitereAlbenClosesThePage() {
         let all = [Self.kyoto, Self.rome, Self.italy, Self.lindau]
         #expect(Self.page(all, open: [Self.rome]).sections.last == .moreAlbums(.init(openCount: 0, withTrips: true)),
                 "Kyoto and Split are set aside: only this line leads to them")
-        #expect(Self.page(all, open: [], rebuilding: true).sections.last
-            == .moreAlbums(.init(openCount: 0, withTrips: true, rebuilding: true)))
-        for page in [Self.page([Self.italy]), Self.page(all, analysedOnce: false), Self.page(all, open: [])] {
-            #expect(page.sections.last?.id == "moreAlbums")
+        #expect(Self.page(all, open: [], rebuilding: true).sections.suffix(2)
+            == [.moreAlbums(.init(openCount: 0, withTrips: true, rebuilding: true)), .world])
+        #expect(Self.page(all, analysedOnce: false).sections.last?.id == "moreAlbums")
+        for page in [Self.page([Self.italy]), Self.page(all, open: [])] {
+            #expect(Self.names(page).suffix(2) == ["moreAlbums", "world"], "no trip above: the albums come first")
         }
         #expect(Self.page([]).moreAlbums == nil)
     }

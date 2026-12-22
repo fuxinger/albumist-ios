@@ -263,10 +263,12 @@ public struct StartPage: Equatable, Sendable {
         var sections: [Section] = []
         if input.showsMosaic { sections.append(.mosaic) }
 
-        // The trips: the big one, the shelf with the others, "Deine Welt".
+        // The trips: the big one, the shelf with the others, "Deine Welt". Without a trip "Deine Welt" comes last: the page
+        // starts with the albums, the only thing to do there is (A159, point 2: one main card on top in every state).
         let trips = areas.contains(.trips) ? self.trips(input, made: made) : []
         let parts = tripSections(input, trips: trips, made: made)
-        sections += parts.sections
+        let worldLast = trips.isEmpty
+        sections += parts.sections.filter { !worldLast || $0 != .world }
         let tripsShown = Set((parts.shelf?.trips ?? []) + (parts.hero.map { [$0.trip] } ?? []))
 
         // "Alben in Fotos": the first albums, then the one line to everything else.
@@ -274,10 +276,12 @@ public struct StartPage: Equatable, Sendable {
         let starter = starterSet(input, made: made)
         if !starter.isEmpty { sections.append(.starterSet(starter)) }
         let more = moreAlbums(input, tripsShown: tripsShown, showsAllTrips: parts.shelf?.showsAll == true)
-        // Nothing open: why, in one calm card above the line.
-        let nothingOpen = tripsShown.isDisjoint(with: input.open) && starter.isEmpty && (more?.openCount ?? 0) == 0
+        // Nothing open: why, in one calm card above the line. Every trip counts, not only those shown: with the newest
+        // eleven made and older ones open the page said "Alles erledigt" (second check 22.12.2026, M4).
+        let nothingOpen = !trips.contains { input.open.contains($0.id) } && starter.isEmpty && (more?.openCount ?? 0) == 0
         if nothingOpen, let why = nothingOpenCard(input) { sections.append(why) }
         if let more { sections.append(.moreAlbums(more)) }
+        if worldLast, parts.sections.contains(.world) { sections.append(.world) }
         return StartPage(sections: sections, made: made.intersection(tripsShown),
                          seenDone: visit.awaitingDone.subtracting(input.open))
     }

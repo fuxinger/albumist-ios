@@ -6,13 +6,15 @@ import AlbumistMap
 /// wird Entwurf A“; E1 of A144, version 2): the film's title card on the page, the only place of the page with words on a
 /// photo (a moment to show, CLAUDE.md, "Maßstab"). The photo 4:3 (D-16: photo, name and button above the tab bar when the
 /// page opens, also on the iPhone SE); on it the time in the film's gold, the name large, the facts in small capitals and
-/// "Film abspielen"; the free films' line under the photo, so the veil darkens only behind the words (M9). A trip without
+/// "Film abspielen"; the free films' line under the photo, so the veil darkens only behind the words (M9). At large text the
+/// photo grows as high as "Neueste Reise" and the words need (`TravelHero.posterAspect`). A trip without
 /// a film (the map off, or all at one place) says "Reise ansehen" there, so the card always has its one button (A159,
 /// point 2). "Neueste Reise" over the newest trip, nothing over the film offer: why its trip was chosen is the app's sum
 /// (Fuchs 17.12.2026: „Warum eigentlich deine Reisen mit den meisten Lieblingsfotos? Wer soll das wissen?“).
 ///
 /// At the accessibility sizes the name and the button come first and the photo under them (A159, point 18: „die Hauptaktion
-/// … oben über dem Foto“), so the button is above the tab bar on the iPhone SE too.
+/// … oben über dem Foto“), so the button is above the tab bar on the iPhone SE too; the name takes two lines at most
+/// there, smaller where it is long: a third line pushed the button under the tab bar (second check 22.12.2026, M6).
 struct TravelHeroCard: View {
     var hero: TravelHero
     var title: String
@@ -29,8 +31,11 @@ struct TravelHeroCard: View {
     @Environment(Purchases.self) private var purchases
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
-    /// The words over the photo with their padding, measured for the veil (`TravelHeroVeil`).
+    /// The words over the photo with their padding, measured for the veil (`TravelHeroVeil`) and the photo's shape.
     @State private var wordsHeight: CGFloat = 0
+    /// "Neueste Reise" with its padding, and the card's width, for the photo's shape (`TravelHero.posterAspect`).
+    @State private var badgeHeight: CGFloat = 0
+    @State private var width: CGFloat = 0
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous)
@@ -59,26 +64,43 @@ struct TravelHeroCard: View {
 
     /// The photo with the words and the button on it.
     private func poster(_ badge: FilmBadge) -> some View {
-        photo(aspectRatio: 4.0 / 3.0)
-            .overlay { TravelHeroVeil(wordsHeight: wordsHeight) }
+        let newestShows = !hero.reason.isOffer
+        return photo(aspectRatio: TravelHero.posterAspect(width: width, words: wordsHeight, badge: newestShows ? badgeHeight : 0))
+            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("TravelHeroCard.width", $0.size.width) } action: {
+                GeometryCycleWatch.note("TravelHeroCard.width", $0)
+                width = $0
+            }
+            .overlay { TravelHeroVeil(wordsHeight: wordsHeight, padding: Theme.Spacing.l) }
             .overlay(alignment: .topLeading) {
-                if !hero.reason.isOffer { newest.padding(Theme.Spacing.m) }
+                if newestShows { newestOnPhoto }
             }
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        when(words.when)
-                        name(onPhoto: true)
-                        facts(words.rest, onPhoto: true)
-                    }
-                    mainButton(onPhoto: true, locked: badge.isLocked)
-                }
-                .padding(Theme.Spacing.l)
-                .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("TravelHeroCard.words", $0.size.height) } action: {
-                    GeometryCycleWatch.note("TravelHeroCard.words", $0)
-                    wordsHeight = $0
-                }
+            .overlay(alignment: .bottomLeading) { wordsOnPhoto(locked: badge.isLocked) }
+    }
+
+    /// The badge with its space over and beside it; the words bring the space under it with their own padding.
+    private var newestOnPhoto: some View {
+        newest
+            .padding([.top, .leading], Theme.Spacing.m)
+            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("TravelHeroCard.badge", $0.size.height) } action: {
+                GeometryCycleWatch.note("TravelHeroCard.badge", $0)
+                badgeHeight = $0
             }
+    }
+
+    private func wordsOnPhoto(locked: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+            VStack(alignment: .leading, spacing: 4) {
+                when(words.when)
+                name(onPhoto: true)
+                facts(words.rest, onPhoto: true)
+            }
+            mainButton(onPhoto: true, locked: locked)
+        }
+        .padding(Theme.Spacing.l)
+        .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("TravelHeroCard.words", $0.size.height) } action: {
+            GeometryCycleWatch.note("TravelHeroCard.words", $0)
+            wordsHeight = $0
+        }
     }
 
     /// At the accessibility sizes: the name, the button, then the photo as a low strip, the free films and the facts.
@@ -153,8 +175,8 @@ struct TravelHeroCard: View {
     private func name(onPhoto: Bool) -> some View {
         Text(verbatim: title)
             .font(onPhoto ? Font.largeTitle.weight(.bold) : Font.title.weight(.bold))
-            .lineLimit(onPhoto ? 2 : nil)
-            .minimumScaleFactor(onPhoto ? 0.7 : 1)
+            .lineLimit(2)
+            .minimumScaleFactor(onPhoto ? 0.7 : 0.6)
             .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(onPhoto ? FilmStyle.warmWhite : Color.primary)
             .accessibilityHidden(true)
@@ -197,6 +219,8 @@ struct TravelHeroCard: View {
                 .accessibilityIdentifier("startPage.hero.play")
         } else {
             button("Reise ansehen", symbol: nil, onPhoto: onPhoto, action: onOpen)
+                .accessibilityLabel(Text("„\(title)“ ansehen"))
+                .accessibilityInputLabels([Text("Reise ansehen"), Text("„\(title)“ ansehen")])
                 .accessibilityIdentifier("startPage.hero.look")
         }
     }

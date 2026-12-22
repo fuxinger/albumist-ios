@@ -30,8 +30,10 @@ extension StartPage {
         let showsWorld = input.analysedOnce && !input.libraryHint
         let hero = showsWorld ? self.hero(input, trips: trips) : nil
         if let hero { sections.append(.hero(hero)) }
+        // While the first analysis runs the found trips themselves open nothing: "Alle anzeigen" is their way, also for
+        // one alone, so an album can be made from them before the analysis ends (second check 22.12.2026, M2).
         let shelf = self.shelf(input, trips: trips.filter { $0.id != hero?.trip }, made: made,
-                               showsAll: input.analysedOnce && trips.count > 1)
+                               showsAll: !input.analysedOnce || trips.count > 1)
         if let shelf { sections.append(.shelf(shelf)) }
         if showsWorld { sections.append(.world) }
         return TripSections(sections: sections, hero: hero, shelf: shelf)

@@ -19,7 +19,8 @@ enum WorldMapSelection: Hashable {
 final class WorldMapData {
     private(set) var summary: MapSummary?
     private(set) var loaded = false
-    @ObservationIgnored private var factsByTrip: [AlbumistID: [AssetFacts]] = [:]
+    /// The facts of each trip's photos.
+    @ObservationIgnored private(set) var factsByTrip: [AlbumistID: [AssetFacts]] = [:]
     @ObservationIgnored private var films: [AlbumistID: TripFilm] = [:]
     @ObservationIgnored private var photos: [AlbumistID: TripPhotos] = [:]
     /// The same with each photo's look, for the new film only (E30-42, `FilmJourney`): kept in memory like `photos`.

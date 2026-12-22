@@ -37,7 +37,7 @@ weniger als 0,15 Punkte auseinander, gilt „mehrere passende Alben“.
 |---|---|
 | Schon vollständig vorhanden | Album so lassen (zählt als sortiert) |
 | Vorhandenes Album wird ergänzt | fehlende Fotos hinzufügen |
-| Ähnliches Album gefunden (passt vermutlich) | **neues Album**; das vorhandene bleibt unverändert und wird unter „Anpassen“ angeboten; zählt nicht als sortiert, nicht im Startpaket |
+| Ähnliches Album gefunden (passt vermutlich) | **neues Album**; das vorhandene bleibt unverändert und wird unter „Anpassen“ angeboten; zählt nicht als sortiert, nicht in „Deine ersten Alben“ |
 | Mehrere passende Alben | Nutzer wählt unter „Anpassen“ |
 | Gleicher Name, anderer Inhalt | nur noch, wenn das Album des Namens nicht in Frage kommt (nicht bearbeitbar, vom Nutzer unter „Anpassen“ abgelehnt, Album eines anderen Vorschlags): neues Album, Konflikt wird angezeigt. Sonst wird das Album des Namens ergänzt |
 | Neues Album | anlegen im Ordner unter dem Hauptordner |
@@ -53,7 +53,7 @@ nicht als sortiert. Unklar heißt nicht erledigt.
 „Mehrere passende Alben“ nur Alben, die zu ≥ 80 % aus dem Vorschlag bestehen (das beste und
 die gleich guten). „Ähnliches Album gefunden“ und nicht bearbeitbare Alben zählen nie.
 
-**„Dein Startpaket“ und „Empfohlene auswählen“** nehmen dieselben Vorschläge
+**„Deine ersten Alben“ und „Empfohlene auswählen“** nehmen dieselben Vorschläge
 (`ProposalDecision.isSafeToAcceptUnseen`): mindestens wahrscheinlich, nicht persönlich, kein
 Name nötig, klare Aktion, kein „Ähnliches Album gefunden“.
 
@@ -63,7 +63,7 @@ stark wächst („2026“ im Januar angelegt): Es wird ergänzt, nie ein zweites
 **Gespeicherte Ergebnisse** tragen die Version der Regeln (`AlbumMatcher.version`). Sind sie
 älter, gleicht die App beim Start einmal neu ab. Eine ausgewählte, noch nicht ausgeführte
 Entscheidung, die ein Album ergänzen würde, das nach den neuen Regeln nicht mehr sicher passt
-(z. B. „ergänzen“ aus dem Startpaket auf jetzt nur „Ähnliches Album gefunden“), ist danach
+(z. B. „ergänzen“ aus „Deine ersten Alben“ auf jetzt nur „Ähnliches Album gefunden“), ist danach
 wieder offen. Die Übersicht sagt es: „N Vorschläge neu geprüft: bitte noch einmal ansehen“.
 Wieder offen ist auch, was gegen „Gleicher Name gewinnt“ geht, einmal beim ersten Abgleich
 nach Ergebnissen älter als Version 5 (zweite Prüfung 19.11.2026; nie bei späteren Versionen,

@@ -13,50 +13,29 @@ struct TripWords: Equatable {
 
     /// The one line: "Oktober · 3 Tage · 1 Ort · 14 Fotos".
     var line: String { Counted.join([when, rest].filter { !$0.isEmpty }) }
-
-    /// The time of a trip from `start` to its last moment `last`, as the name `title` leaves it to say.
-    static func when(start: Date, last: Date, title: String, calendar: Calendar) -> String {
-        let first = (year: calendar.component(.year, from: start), month: calendar.component(.month, from: start))
-        let end = (year: calendar.component(.year, from: last), month: calendar.component(.month, from: last))
-        let startFull = start.formatted(.dateTime.month(.wide).year())
-        let lastFull = last.formatted(.dateTime.month(.wide).year())
-        let said = NameSaysWhen.check(title, months: NameSaysWhen.months(from: first, to: end))
-            || title.localizedStandardContains(startFull) || title.localizedStandardContains(lastFull)
-        guard !said else { return "" }
-        let startMonth = start.formatted(.dateTime.month(.wide))
-        let lastMonth = last.formatted(.dateTime.month(.wide))
-        let yearSaid = title.contains(String(first.year)) && title.contains(String(end.year))
-        if first == end { return yearSaid ? startMonth : startFull }
-        if first.year == end.year { return yearSaid ? "\(startMonth) – \(lastMonth)" : "\(startMonth) – \(lastFull)" }
-        return "\(startFull) – \(lastFull)"
-    }
 }
 
 extension StartTravel {
-    /// The words of a trip: its days and places as its film counts them (`FilmFacts`); without the map the days of its
-    /// photos and no places. `card`: its card's words, for its name and its photos as every other place counts them (a photo
-    /// taken out of the suggestion is not counted).
-    func words(for proposal: AlbumProposal, card: ProposalCardText) -> TripWords {
-        let calendar = Calendar.current
-        var when = ""
+    /// The words of a trip, all by the clocks where its photos were taken (`TripTime`): with the map its days as the map
+    /// and its film have them and its places as its film counts them (`FilmJourney.placeCount`); before the map is made, or
+    /// without it, the days of its photos (`FactsByID.tripDays`) and no places. `card`: its card's words, for its name and
+    /// its photos as every other place counts them (a photo taken out of the suggestion is not counted). `days`: the first
+    /// and the last day of its photos (`AppModel.factsByID`).
+    func words(for proposal: AlbumProposal, card: ProposalCardText, days: ClosedRange<Int>?) -> TripWords {
+        let span: (first: LocalDay, last: LocalDay)? = if let geometry = map?.trip(proposal.id)?.geometry {
+            (geometry.firstDay, geometry.lastDay)
+        } else if let days {
+            (LocalDay(wallDay: days.lowerBound), LocalDay(wallDay: days.upperBound))
+        } else {
+            nil
+        }
         var parts: [String] = []
-        if let range = proposal.dateRange {
-            let last = max(range.start, range.end.addingTimeInterval(-1))
-            when = TripWords.when(start: range.start, last: last, title: card.title, calendar: calendar)
-        }
-        if let map, let trip = map.trip(proposal.id) {
-            let facts = FilmFacts(trip: trip, film: map.film(trip))
-            if facts.days > 0 { parts.append(String(localized: "\(facts.days) Tage")) }
-            if facts.places > 0 { parts.append(String(localized: "\(facts.places) \(facts.places.formatted()) Orte")) }
-        } else if let range = proposal.dateRange {
-            // From its first to its last day on the wall clock, at least one: an evening flight home still counts.
-            let last = max(range.start, range.end.addingTimeInterval(-1))
-            let days = max(1, LocalTime.days(from: range.start, to: last, in: calendar.timeZone) + 1)
-            parts.append(String(localized: "\(days) Tage"))
-        }
+        if let span { parts.append(String(localized: "\(span.first.days(to: span.last) + 1) Tage")) }
+        if let count = places[proposal.id], count > 0 { parts.append(String(localized: "\(count) \(count.formatted()) Orte")) }
         let photos = card.photoCount
         if photos > 0 { parts.append(String(localized: "\(photos) \(photos.formatted()) Fotos")) }
-        return TripWords(when: when, rest: Counted.join(parts.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }))
+        return TripWords(when: span.map { TripTime.words(from: $0.first, to: $0.last, title: card.title) } ?? "",
+                         rest: Counted.join(parts.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }))
     }
 }
 

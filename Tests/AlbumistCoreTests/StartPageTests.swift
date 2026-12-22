@@ -71,14 +71,15 @@ struct StartPageTests {
 
     // MARK: The first analysis
 
-    /// "Analyse läuft": the mosaic, then "Schon gefunden" with every trip found so far, newest first and without "Alle
+    /// "Analyse läuft": the mosaic, then "Schon gefunden" with every trip found so far, newest first and with "Alle
     /// anzeigen"; no "Deine Welt" and no big trip yet (no film before the analysis went through), the albums as they
     /// come below.
     @Test func theFirstAnalysisShowsTheMosaicAndTheTripsFoundSoFar() {
         let all = [Self.rome, Self.kyoto, Self.split, Self.lisbon, Self.italy]
         let page = Self.page(all, analysedOnce: false, mosaic: true, starterSet: 4, facts: Self.facts(all), offering: true)
         #expect(Self.names(page) == ["mosaic", "shelf", "suggestions", "moreAlbums"])
-        #expect(page.shelf == StartPage.Shelf(trips: [Self.kyoto.id, Self.split.id, Self.rome.id, Self.lisbon.id], finding: true))
+        #expect(page.shelf == StartPage.Shelf(trips: [Self.kyoto.id, Self.split.id, Self.rome.id, Self.lisbon.id],
+                                                 finding: true, showsAll: true))
         #expect(page.hero == nil)
         #expect(page.moreAlbums == .init(openCount: 1), "the trips are above, and they never count here")
         // No "Deine ersten Alben" before the analysis went through, also with enough albums.
@@ -129,10 +130,10 @@ struct StartPageTests {
         let offer = Self.page(all, facts: Self.facts(all, favorites: [Self.rome.id: 4, Self.split.id: 2]), offering: true)
         #expect(offer.hero == TravelHero(trip: Self.rome.id, reason: .mostFavorites))
         #expect(offer.shelf?.trips == [Self.kyoto.id, Self.split.id], "the shelf keeps its order")
-        // Without the trips area no shelf and no big trip; "Deine Welt" stays, and the trips are reached from "Weitere
-        // Alben" without counting there.
+        // Without the trips area no shelf and no big trip; "Deine Welt" stays, last on the page, and the trips are reached
+        // from "Weitere Alben" without counting there.
         let noTrips = Self.page(all, areas: Self.areas.filter { $0 != .trips }, facts: Self.facts(all), offering: true)
-        #expect(Self.names(noTrips) == ["world", "suggestions", "moreAlbums"])
+        #expect(Self.names(noTrips) == ["suggestions", "moreAlbums", "world"])
         #expect(noTrips.moreAlbums == .init(openCount: 1, withTrips: true))
     }
 
@@ -275,13 +276,13 @@ extension StartPageTests {
     /// come. With the card for an empty library, that card explains it.
     @Test func nothingOpenSaysWhy() {
         let decided = [Self.kyoto, Self.italy]
-        #expect(Self.names(Self.page(decided, open: [])) == ["world", "suggestions", "caughtUp", "moreAlbums"])
-        #expect(Self.page([]).sections == [.world, .suggestions, .noSuggestionsYet(analysing: false)])
-        #expect(Self.page([], analysing: true).sections == [.world, .suggestions, .noSuggestionsYet(analysing: true)])
-        #expect(Self.names(Self.page(decided, open: [], rebuilding: true)) == ["world", "suggestions", "rebuilding", "moreAlbums"])
-        #expect(Self.names(Self.page([], rebuilding: true)) == ["world", "suggestions", "rebuilding"])
-        #expect(Self.names(Self.page([], rebuilding: true, analysing: true)) == ["world", "suggestions", "rebuilding"])
-        #expect(Self.names(Self.page(decided, open: [], analysing: true)) == ["world", "suggestions", "moreAlbums"])
+        #expect(Self.names(Self.page(decided, open: [])) == ["suggestions", "caughtUp", "moreAlbums", "world"])
+        #expect(Self.page([]).sections == [.suggestions, .noSuggestionsYet(analysing: false), .world])
+        #expect(Self.page([], analysing: true).sections == [.suggestions, .noSuggestionsYet(analysing: true), .world])
+        #expect(Self.names(Self.page(decided, open: [], rebuilding: true)) == ["suggestions", "rebuilding", "moreAlbums", "world"])
+        #expect(Self.names(Self.page([], rebuilding: true)) == ["suggestions", "rebuilding", "world"])
+        #expect(Self.names(Self.page([], rebuilding: true, analysing: true)) == ["suggestions", "rebuilding", "world"])
+        #expect(Self.names(Self.page(decided, open: [], analysing: true)) == ["suggestions", "moreAlbums", "world"])
         #expect(Self.names(Self.page([], libraryHint: true)).isEmpty)
         #expect(Self.names(Self.page([], libraryHint: true, rebuilding: true)).isEmpty)
     }
@@ -292,7 +293,7 @@ extension StartPageTests {
         #expect(Self.names(trip) == ["hero", "world", "suggestions"])
         #expect(trip.moreAlbums == nil, "no line to nothing")
         let place = Self.page([Self.italy])
-        #expect(Self.names(place) == ["world", "suggestions", "moreAlbums"])
+        #expect(Self.names(place) == ["suggestions", "moreAlbums", "world"])
         #expect(place.moreAlbums == .init(openCount: 1))
         // Two trips: the other one alone on the shelf, "Alle anzeigen" leads to both.
         let two = Self.page([Self.kyoto, Self.rome])
@@ -330,8 +331,7 @@ extension StartPageTests {
     }
 
     /// Every suggestion is reached from the page: the trips above the line and behind "Alle anzeigen", the others behind it;
-    /// a trip nothing else leads to is in its list too, uncounted (set aside beside a single trip, past the shelf's ten
-    /// while the first analysis runs).
+    /// a trip nothing else leads to is in its list too, uncounted (set aside beside a single trip).
     @Test func everySuggestionIsReachedFromThePage() {
         let two = Self.page([Self.kyoto, Self.rome, Self.italy], open: [Self.kyoto, Self.italy], nothingMade: false)
         #expect(two.shelf == nil && two.hero?.trip == Self.kyoto.id)
@@ -341,8 +341,8 @@ extension StartPageTests {
         #expect(three.moreAlbums == .init(openCount: 1), "\"Alle anzeigen\" leads to Rom")
         let many = (0..<14).map { Self.trip("Reise \($0)", daysAgo: Double($0 + 1)) }
         let running = Self.page(many, analysedOnce: false)
-        #expect(running.shelf?.trips.count == StartPage.shelfLimit && running.shelf?.showsAll == false)
-        #expect(running.moreAlbums == .init(openCount: 0, withTrips: true))
+        #expect(running.shelf?.trips.count == StartPage.shelfLimit && running.shelf?.showsAll == true)
+        #expect(running.moreAlbums == nil, "\"Alle anzeigen\" leads to all fourteen")
     }
 
     /// The section ids are unique, so the app can use them as identities.

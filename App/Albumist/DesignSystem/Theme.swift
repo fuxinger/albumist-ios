@@ -201,6 +201,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 private struct PrimaryButtonBody: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.sideBySideButtons) private var sideBySide
 
     var body: some View {
         configuration.label
@@ -209,7 +210,7 @@ private struct PrimaryButtonBody: View {
             .fixedSize(horizontal: false, vertical: true)
             // Disabled: the system's grey fill and secondary text, like a disabled filled button.
             .foregroundStyle(isEnabled ? Theme.onAccent : Color(uiColor: .secondaryLabel))
-            .padding(.horizontal, Theme.Spacing.xl)
+            .padding(.horizontal, sideBySide ? Theme.Spacing.m : Theme.Spacing.xl)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 50)
             .background(isEnabled ? Theme.accent : Color(uiColor: .tertiarySystemFill), in: Theme.buttonShape)
@@ -285,6 +286,7 @@ private struct SecondaryButtonBody: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.sideBySideButtons) private var sideBySide
 
     var body: some View {
         configuration.label
@@ -292,7 +294,7 @@ private struct SecondaryButtonBody: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
-            .padding(.horizontal, Theme.Spacing.l)
+            .padding(.horizontal, sideBySide ? Theme.Spacing.m : Theme.Spacing.l)
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(Color(uiColor: .secondarySystemFill), in: Theme.buttonShape)

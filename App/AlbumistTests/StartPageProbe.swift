@@ -39,7 +39,10 @@ struct StartPageProbe {
         @MainActor
         func model() -> AppModel {
             if case .state(let state) = self { return state.model() }
-            return ScreenFixture.model()
+            let model = ScreenFixture.model()
+            // A trip's page as most trips have it: with its film.
+            if self == .trip { ScreenImageTests.StartState.playAll(model) }
+            return model
         }
 
         @MainActor
@@ -104,17 +107,18 @@ struct StartPageProbe {
     static func looks(english: Bool) -> [(variant: ScreenVariant, pages: [Page])] {
         let host = hostSize()
         let language = english ? "en" : "de"
-        func variant(_ name: String, small: Bool, dark: Bool = false, largest: Bool = false) -> ScreenVariant {
+        func variant(_ name: String, small: Bool, dark: Bool = false, largest: Bool = false, largestNormal: Bool = false) -> ScreenVariant {
             ScreenVariant(name: "\(language)-\(name)", width: small ? 375 : host.size.width, height: small ? 667 : host.size.height,
                           top: small ? 20 : host.insets.top, bottom: small ? 0 : host.insets.bottom, dark: dark, largest: largest,
-                          english: english)
+                          largestNormal: largestNormal, english: english)
         }
-        let full: [Page] = [.state(.albums), .trip]
+        let full: [Page] = [.state(.albums), .state(.film), .trip]
         return [
             (variant("pro-light", small: false), Page.all),
             (variant("se-light", small: true), Page.all),
             (variant("pro-dark", small: false, dark: true), full),
             (variant("pro-xxxl", small: false, largest: true), full),
+            (variant("se-xxxlarge", small: true, largestNormal: true), full),
             (variant("se-dark-xxxl", small: true, dark: true, largest: true), full),
         ]
     }

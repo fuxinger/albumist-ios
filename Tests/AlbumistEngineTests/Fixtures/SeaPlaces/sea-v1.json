@@ -1,0 +1,577 @@
+{
+  "version": 2,
+  "stand": "2026-12-22",
+  "status": "Vorschlag, Nr. 11, 14–17 und 22–24 von Claude korrigiert (22.12.2026)",
+  "punkte": [
+    {
+      "id": 1,
+      "art": "meer",
+      "ort": "Atlantik",
+      "lat": 0.0,
+      "lon": -30.0,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=0&mlon=-30#map=12/0/-30",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "ohne",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 2,
+      "art": "meer",
+      "ort": "Südpazifik",
+      "lat": -32.0,
+      "lon": -130.0,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=-32&mlon=-130#map=12/-32/-130",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "ohne",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 3,
+      "art": "meer",
+      "ort": "Indischer Ozean",
+      "lat": -20.0,
+      "lon": 80.0,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=-20&mlon=80#map=12/-20/80",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "ohne",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 4,
+      "art": "meer",
+      "ort": "Nordsee",
+      "lat": 57.0,
+      "lon": 3.0,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=57&mlon=3#map=12/57/3",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "ohne",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 5,
+      "art": "meer",
+      "ort": "Ionisches Meer",
+      "lat": 36.0,
+      "lon": 18.0,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=36&mlon=18#map=12/36/18",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "ohne",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 6,
+      "art": "meer",
+      "ort": "Karibik",
+      "lat": 15.0,
+      "lon": -70.0,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=15&mlon=-70#map=12/15/-70",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "ohne",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 7,
+      "art": "flug",
+      "ort": "Nordatlantik",
+      "lat": 50.0,
+      "lon": -30.0,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=50&mlon=-30#map=12/50/-30",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "ohne",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 8,
+      "art": "flug",
+      "ort": "Datumsgrenze Westseite",
+      "lat": 32.0,
+      "lon": 179.99,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=32&mlon=179.99#map=12/32/179.99",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "ohne",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 9,
+      "art": "flug",
+      "ort": "Datumsgrenze Ostseite",
+      "lat": 32.0,
+      "lon": -179.99,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=32&mlon=-179.99#map=12/32/-179.99",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "ohne",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 10,
+      "art": "plattform",
+      "ort": "Ekofisk ENLE",
+      "lat": 56.533,
+      "lon": 3.2167,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=56.533&mlon=3.2167#map=12/56.533/3.2167",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "ohne",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 11,
+      "art": "faehre",
+      "ort": "Dover Hafenausfahrt",
+      "lat": 51.119,
+      "lon": 1.338,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=51.119&mlon=1.338#map=12/51.119/1.338",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "mit",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": "GB",
+        "sicher": true,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 12,
+      "art": "faehre",
+      "ort": "Calais vor der Hafeneinfahrt",
+      "lat": 50.997,
+      "lon": 1.847,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=50.997&mlon=1.847#map=12/50.997/1.847",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "wiederholen",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 13,
+      "art": "faehre",
+      "ort": "Konstanz vor Staad",
+      "lat": 47.668,
+      "lon": 9.205,
+      "karte": "See",
+      "quelle": "https://www.openstreetmap.org/?mlat=47.668&mlon=9.205#map=12/47.668/9.205",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "wiederholen",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": "DE",
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 14,
+      "art": "hafen",
+      "ort": "Hamburg Landungsbrücken",
+      "lat": 53.544,
+      "lon": 9.97,
+      "karte": "Land",
+      "quelle": "https://www.openstreetmap.org/?mlat=53.544&mlon=9.97#map=12/53.544/9.97",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "mit",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": "DE",
+        "sicher": true,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 15,
+      "art": "hafen",
+      "ort": "Marseille Alter Hafen",
+      "lat": 43.295,
+      "lon": 5.374,
+      "karte": "Land",
+      "quelle": "https://www.openstreetmap.org/?mlat=43.295&mlon=5.374#map=12/43.295/5.374",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "mit",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": "FR",
+        "sicher": true,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 16,
+      "art": "mole",
+      "ort": "Warnemünde Westmole Umfeld",
+      "lat": 54.182,
+      "lon": 12.086,
+      "karte": "Land",
+      "quelle": "https://www.openstreetmap.org/?mlat=54.182&mlon=12.086#map=12/54.182/12.086",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "mit",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": "DE",
+        "sicher": true,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 17,
+      "art": "mole",
+      "ort": "Porto Douromündung",
+      "lat": 41.141,
+      "lon": -8.678,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=41.141&mlon=-8.678#map=12/41.141/-8.678",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "mit",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": "PT",
+        "sicher": true,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 18,
+      "art": "insel",
+      "ort": "Rockall",
+      "lat": 57.596306,
+      "lon": -13.687306,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=57.596306&mlon=-13.687306#map=12/57.596306/-13.687306",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "wiederholen",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 19,
+      "art": "insel",
+      "ort": "Düne bei Helgoland, Randbereich",
+      "lat": 54.185,
+      "lon": 7.885,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=54.185&mlon=7.885#map=12/54.185/7.885",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "wiederholen",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 20,
+      "art": "see",
+      "ort": "Bodensee",
+      "lat": 47.6,
+      "lon": 9.4,
+      "karte": "See",
+      "quelle": "https://www.openstreetmap.org/?mlat=47.6&mlon=9.4#map=12/47.6/9.4",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "wiederholen",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": "DE",
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 21,
+      "art": "see",
+      "ort": "Genfersee",
+      "lat": 46.45,
+      "lon": 6.5,
+      "karte": "See",
+      "quelle": "https://www.openstreetmap.org/?mlat=46.45&mlon=6.5#map=12/46.45/6.5",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "wiederholen",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": "FR",
+        "sicher": false,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 22,
+      "art": "see",
+      "ort": "Ontariosee",
+      "lat": 43.6,
+      "lon": -78.5,
+      "karte": "See",
+      "quelle": "https://www.openstreetmap.org/?mlat=43.6&mlon=-78.5#map=12/43.6/-78.5",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "mit",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": "US",
+        "sicher": true,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 23,
+      "art": "eis",
+      "ort": "Antarktis Inland",
+      "lat": -89.0,
+      "lon": 0.0,
+      "karte": "Land",
+      "quelle": "https://www.openstreetmap.org/?mlat=-89&mlon=0#map=12/-89/0",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "mit",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": "AQ",
+        "sicher": true,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 24,
+      "art": "eis",
+      "ort": "Antarktis Rossregion",
+      "lat": -79.0,
+      "lon": 160.0,
+      "karte": "Land",
+      "quelle": "https://www.openstreetmap.org/?mlat=-79&mlon=160#map=12/-79/160",
+      "soll": {
+        "mitLand": "mit",
+        "ohneLand": "mit",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": "AQ",
+        "sicher": true,
+        "umstritten": false
+      }
+    },
+    {
+      "id": 25,
+      "art": "unsicher",
+      "ort": "Krim",
+      "lat": 44.495,
+      "lon": 34.166,
+      "karte": "Land",
+      "quelle": "https://www.openstreetmap.org/?mlat=44.495&mlon=34.166#map=12/44.495/34.166",
+      "soll": {
+        "mitLand": "unsicher",
+        "ohneLand": "unsicher",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": true,
+        "umstritten": true
+      }
+    },
+    {
+      "id": 26,
+      "art": "unsicher",
+      "ort": "Westsahara",
+      "lat": 27.15,
+      "lon": -13.2,
+      "karte": "Land",
+      "quelle": "https://www.openstreetmap.org/?mlat=27.15&mlon=-13.2#map=12/27.15/-13.2",
+      "soll": {
+        "mitLand": "unsicher",
+        "ohneLand": "unsicher",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": true,
+        "umstritten": true
+      }
+    },
+    {
+      "id": 27,
+      "art": "unsicher",
+      "ort": "Taiwan",
+      "lat": 25.04,
+      "lon": 121.56,
+      "karte": "Land",
+      "quelle": "https://www.openstreetmap.org/?mlat=25.04&mlon=121.56#map=12/25.04/121.56",
+      "soll": {
+        "mitLand": "unsicher",
+        "ohneLand": "unsicher",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": true,
+        "umstritten": true
+      }
+    },
+    {
+      "id": 28,
+      "art": "unsicher",
+      "ort": "Kosovo",
+      "lat": 42.66,
+      "lon": 21.16,
+      "karte": "Land",
+      "quelle": "https://www.openstreetmap.org/?mlat=42.66&mlon=21.16#map=12/42.66/21.16",
+      "soll": {
+        "mitLand": "unsicher",
+        "ohneLand": "unsicher",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": true,
+        "umstritten": true
+      }
+    },
+    {
+      "id": 29,
+      "art": "unsicher",
+      "ort": "Nordzypern",
+      "lat": 35.337,
+      "lon": 33.32,
+      "karte": "Land",
+      "quelle": "https://www.openstreetmap.org/?mlat=35.337&mlon=33.32#map=12/35.337/33.32",
+      "soll": {
+        "mitLand": "unsicher",
+        "ohneLand": "unsicher",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": true,
+        "umstritten": true
+      }
+    },
+    {
+      "id": 30,
+      "art": "unsicher",
+      "ort": "vor Jalta (Umriss angenommen)",
+      "lat": 44.46,
+      "lon": 34.17,
+      "karte": "Lücke",
+      "quelle": "https://www.openstreetmap.org/?mlat=44.46&mlon=34.17#map=12/44.46/34.17",
+      "soll": {
+        "mitLand": "unsicher",
+        "ohneLand": "unsicher",
+        "ausfall": "wiederholen"
+      },
+      "appKarte": {
+        "land": null,
+        "sicher": true,
+        "umstritten": true
+      }
+    }
+  ]
+}

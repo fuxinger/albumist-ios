@@ -17,28 +17,40 @@ struct DecidedCasesTests {
 
     // MARK: Places
 
-    static func town(_ id: Int, _ name: String, _ country: String, _ code: String, _ latitude: Double, _ longitude: Double,
-                     _ zone: String) -> Town {
-        Town(id: id, name: name, region: name, country: country, code: code, latitude: latitude, longitude: longitude, zone: zone)
-    }
-
-    static let munich = town(1, "München", "Deutschland", "DE", 48.13743, 11.57549, "Europe/Berlin")
-    static let granada = town(2, "Granada", "Spanien", "ES", 37.18817, -3.60667, "Europe/Madrid")
-    static let segovia = town(3, "Segovia", "Spanien", "ES", 40.94808, -4.11839, "Europe/Madrid")
-    static let bordeaux = town(4, "Bordeaux", "Frankreich", "FR", 44.84044, -0.5805, "Europe/Paris")
-    static let lyon = town(5, "Lyon", "Frankreich", "FR", 45.74906, 4.84789, "Europe/Paris")
-    static let strasbourg = town(6, "Straßburg", "Frankreich", "FR", 48.58342, 7.74296, "Europe/Paris")
-    static let valletta = town(7, "Valletta", "Malta", "MT", 35.89968, 14.5148, "Europe/Malta")
-    static let heraklion = town(8, "Heraklion", "Griechenland", "GR", 35.32787, 25.14341, "Europe/Athens")
-    static let tokyo = town(9, "Tokio", "Japan", "JP", 35.6895, 139.69171, "Asia/Tokyo")
-    static let losAngeles = town(10, "Los Angeles", "USA", "US", 34.05223, -118.24368, "America/Los_Angeles")
-    static let apia = town(11, "Apia", "Samoa", "WS", -13.83333, -171.76666, "Pacific/Apia")
-    static let pagoPago = town(12, "Pago Pago", "Amerikanisch-Samoa", "AS", -14.27806, -170.7025, "Pacific/Pago_Pago")
-    static let london = town(13, "London", "Vereinigtes Königreich", "GB", 51.50853, -0.12574, "Europe/London")
-    static let newYork = town(14, "New York", "USA", "US", 40.71427, -74.00597, "America/New_York")
-    static let oslo = town(15, "Gardermoen", "Norwegen", "NO", 60.19755, 11.10042, "Europe/Oslo")
-    static let towns = [munich, granada, segovia, bordeaux, lyon, strasbourg, valletta, heraklion, tokyo, losAngeles, apia, pagoPago,
-                        london, newYork, oslo]
+    static let munich = Town(id: 1, name: "München", region: "München", country: "Deutschland", code: "DE", latitude: 48.13743,
+                              longitude: 11.57549, zone: "Europe/Berlin")
+    static let granada = Town(id: 2, name: "Granada", region: "Granada", country: "Spanien", code: "ES", latitude: 37.18817,
+                              longitude: -3.60667, zone: "Europe/Madrid")
+    static let segovia = Town(id: 3, name: "Segovia", region: "Segovia", country: "Spanien", code: "ES", latitude: 40.94808,
+                              longitude: -4.11839, zone: "Europe/Madrid")
+    static let bordeaux = Town(id: 4, name: "Bordeaux", region: "Bordeaux", country: "Frankreich", code: "FR", latitude: 44.84044,
+                              longitude: -0.5805, zone: "Europe/Paris")
+    static let lyon = Town(id: 5, name: "Lyon", region: "Lyon", country: "Frankreich", code: "FR", latitude: 45.74906,
+                              longitude: 4.84789, zone: "Europe/Paris")
+    static let strasbourg = Town(id: 6, name: "Straßburg", region: "Straßburg", country: "Frankreich", code: "FR", latitude: 48.58342,
+                              longitude: 7.74296, zone: "Europe/Paris")
+    static let valletta = Town(id: 7, name: "Valletta", region: "Valletta", country: "Malta", code: "MT", latitude: 35.89968,
+                              longitude: 14.5148, zone: "Europe/Malta")
+    static let heraklion = Town(id: 8, name: "Heraklion", region: "Heraklion", country: "Griechenland", code: "GR", latitude: 35.32787,
+                              longitude: 25.14341, zone: "Europe/Athens")
+    static let tokyo = Town(id: 9, name: "Tokio", region: "Tokio", country: "Japan", code: "JP", latitude: 35.6895,
+                              longitude: 139.69171, zone: "Asia/Tokyo")
+    static let losAngeles = Town(id: 10, name: "Los Angeles", region: "Los Angeles", country: "USA", code: "US", latitude: 34.05223,
+                              longitude: -118.24368, zone: "America/Los_Angeles")
+    static let apia = Town(id: 11, name: "Apia", region: "Apia", country: "Samoa", code: "WS", latitude: -13.83333,
+                              longitude: -171.76666, zone: "Pacific/Apia")
+    static let pagoPago = Town(id: 12, name: "Pago Pago", region: "Pago Pago", country: "Amerikanisch-Samoa", code: "AS", latitude: -14.27806,
+                              longitude: -170.7025, zone: "Pacific/Pago_Pago")
+    static let london = Town(id: 13, name: "London", region: "London", country: "Vereinigtes Königreich", code: "GB", latitude: 51.50853,
+                              longitude: -0.12574, zone: "Europe/London")
+    static let newYork = Town(id: 14, name: "New York", region: "New York", country: "USA", code: "US", latitude: 40.71427,
+                              longitude: -74.00597, zone: "America/New_York")
+    static let oslo = Town(id: 15, name: "Gardermoen", region: "Gardermoen", country: "Norwegen", code: "NO", latitude: 60.19755,
+                              longitude: 11.10042, zone: "Europe/Oslo")
+    static let berlin = Town(id: 16, name: "Berlin", region: "Berlin", country: "Deutschland", code: "DE", latitude: 52.52437,
+                              longitude: 13.41053, zone: "Europe/Berlin")
+    static let towns = [munich, berlin, AnsweredCasesTests.augsburg, granada, segovia, bordeaux, lyon, strasbourg, valletta,
+                        heraklion, tokyo, losAngeles, apia, pagoPago, london, newYork, oslo]
     /// Open sea between Malta and Crete, more than 150 km from both.
     static let ionianSea = [GeoCoordinate(latitude: 36.0, longitude: 18.0), GeoCoordinate(latitude: 35.6, longitude: 20.5)]
 
@@ -62,7 +74,8 @@ struct DecidedCasesTests {
             return noon.addingTimeInterval((hour - 12) * 3_600 - Double(zone.secondsFromGMT(for: noon)))
         }
 
-        /// `perDay` photos on every `every`th of these days, from 9 in the morning on.
+        /// `perDay` photos (two or more) on every `every`th of these days, from 9 in the morning to 9 in the evening: the
+        /// evenings show where home is (`ProposalEngine.homePlaces`).
         @discardableResult
         mutating func stay(_ town: Town, _ days: ClosedRange<Int>, perDay: Int = 4, every: Int = 1) -> [AssetID] {
             stay(at: town.place, town.timeZone, days, perDay: perDay, every: every)
@@ -71,7 +84,7 @@ struct DecidedCasesTests {
         @discardableResult
         mutating func stay(at place: GeoCoordinate?, _ zone: TimeZone, _ days: ClosedRange<Int>, perDay: Int = 4, every: Int = 1) -> [AssetID] {
             stride(from: days.lowerBound, through: days.upperBound, by: every).flatMap { day in
-                (0..<perDay).map { builder.photo(at: Self.moment(day, 9 + Double($0) * 10 / Double(perDay), zone), place, jitterMeters: 400) }
+                (0..<perDay).map { builder.photo(at: Self.moment(day, 9 + Double($0) * 12 / Double(perDay - 1), zone), place, jitterMeters: 400) }
             }
         }
     }
@@ -91,10 +104,10 @@ struct DecidedCasesTests {
         var text: String { snapshot.proposals.map { "\($0.kind) „\($0.title)“ \($0.assetIDs.count)" }.sorted().joined(separator: ", ") }
     }
 
-    static func analysis(_ life: Life) throws -> Analysis {
+    static func analysis(_ life: Life, geocoder: any ReverseGeocoding = Geocoder()) throws -> Analysis {
         try Analysis(reader: InMemoryLibraryReader(assets: life.builder.assets), store: AlbumistStore(url: nil),
                      conditions: FakeConditions(pauseAfterChecks: nil), time: ManualTime(),
-                     clock: LibraryPropertyTests.Clock(LibraryKindTests.now), calendar: Fixture.calendar, geocoder: Geocoder())
+                     clock: LibraryPropertyTests.Clock(LibraryKindTests.now), calendar: Fixture.calendar, geocoder: geocoder)
     }
 
     /// Runs the analysis (once more after every change) and reads what the screens show.

@@ -243,6 +243,12 @@ struct FilmSwitchSourceTests {
         #expect(looked.contains("ifletmade=looked[trip.id]{returnmade}varmade=photos(trip)"))
         #expect(looked.contains("made.looks=TripPhotos.looks(of:factsByTrip[trip.id]??[])looked[trip.id]=made"))
         #expect(!looked.contains("collect("))
+        // Where they were taken comes only from the map's own work: no photo near today's home or out of a plane window
+        // (second check of the film update, 22.12.2026, S1); without it the film lands at its stops' places.
+        #expect(looked.contains("ifletdrawn{made.locations=TripPhotos.locations(of:factsByTrip[trip.id]??[],drawn:drawn)}"))
+        #expect(looked.components(separatedBy: "locations").count == 3)
+        let load = Self.squeezed(try #require(AppSource.body(of: "func load(_ model: AppModel) async", in: data)))
+        #expect(load.contains("letmade=awaitmodel.mapSummary()") && load.contains("summary=made?.work.summarydrawn=made?.work.drawn"))
     }
 
     /// The UI test's short pass: the new film opens on its paper, which only it has, plays a few seconds and closes; the

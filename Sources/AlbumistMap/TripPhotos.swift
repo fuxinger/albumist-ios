@@ -26,6 +26,8 @@ public struct TripPhotos: Hashable, Sendable {
     /// the analysis saw in it, its shape, favourite and beauty. Only from what is on the iPhone, only in its memory, and
     /// only for the new film (`collect(geometry:ownFacts:looks:)`); empty for today's film.
     public var looks: [AssetID: PhotoPair.Look]
+    /// Where the photos the map draws were taken (`locations(of:drawn:)`): the new film's exact landings and its line
+    /// between two stops. Empty (`collect`): it lands at its stops' places.
     public var locations: [AssetID: GeoCoordinate]
 
     public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil, film: [AssetID]? = nil,
@@ -56,16 +58,17 @@ public struct TripPhotos: Hashable, Sendable {
             if let nearest { byPlace[nearest.offset].append(fact.asset.id) }
         }
         return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted),
-                          film: showingOrder(sorted, rankOrder: filmOrder), looks: withLooks ? looks(ofSorted: sorted) : [:],
-                          locations: withLooks ? locations(of: sorted) : [:])
+                          film: showingOrder(sorted, rankOrder: filmOrder), looks: withLooks ? looks(ofSorted: sorted) : [:])
     }
 
-    /// Usable GPS coordinates by asset id in one linear pass for exact lead-photo anchors and coastal/mountain route curves.
-    public static func locations(of ownFacts: [AssetFacts]) -> [AssetID: GeoCoordinate] {
+    /// Where each of `ownFacts` was taken, in one linear pass: only photos the map draws (`drawn`), none out of a plane
+    /// window and none near today's home. For the new film's exact landings (`FilmJourney.leadCoordinates`) and its line
+    /// along coasts and passes (`FilmJourney.routeWaypoints`).
+    public static func locations(of ownFacts: [AssetFacts], drawn: DrawnPhotos) -> [AssetID: GeoCoordinate] {
         var map: [AssetID: GeoCoordinate] = [:]
         map.reserveCapacity(ownFacts.count)
-        for fact in ownFacts where !fact.atHome && !fact.asset.isScreenshotLike {
-            if let loc = fact.asset.usableLocation { map[fact.asset.id] = loc }
+        for fact in ownFacts {
+            if let location = drawn.location(of: fact) { map[fact.asset.id] = location }
         }
         return map
     }

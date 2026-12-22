@@ -11,9 +11,16 @@ public struct FilmJourney: Hashable, Sendable {
     public var coldOpenPhoto: AssetID?
     public var coldOpenPhotos: [AssetID]
     public var finalePhotos: [Int: AssetID]
-    public var leadCoordinates: [GeoCoordinate?]
+    /// Where the film lands exactly at each stop (it asks Apple for „Umsehen“ there): where the first of the stop's best
+    /// photos the map draws (`TripPhotos.locations`) was taken, at most `leadReach` from the stop; else the stop itself.
+    public var leadCoordinates: [GeoCoordinate]
     public var stopMoments: [Date?]
     private var visitWindows: [ClosedRange<Date>?]
+
+    /// How far from its stop a photo may have been taken for the film to land at it: about as far as two days' photos of
+    /// one place of the trip lie apart (`TripGeometry.placeRadiusMeters`). A photo farther away belongs to its nearest
+    /// place however far that is (`TripPhotos.byPlace`): the film would land in another town under the stop's name.
+    public static let leadReach = 2 * TripGeometry.placeRadiusMeters
 
     public init(geometry: TripGeometry, photos: TripPhotos, choices: Int) {
         let stationVisits = FilmRoundTrip.visitStations(of: geometry)
@@ -73,9 +80,9 @@ public struct FilmJourney: Hashable, Sendable {
             stops: direction.stops, seconds: direction.seconds, highlight: direction.highlight,
             shown: shown, looks: allLooks
         )
-        leadCoordinates = best.enumerated().map { stopIdx, ids in
-            ids.compactMap { photos.locations[$0] }.first { $0.isPlausible }
-                ?? (direction.stops.indices.contains(stopIdx) ? points[direction.stops[stopIdx]] : nil)
+        leadCoordinates = zip(direction.stops, best).map { place, ids in
+            let stop = points[place]
+            return ids.lazy.compactMap { photos.locations[$0] }.first { GeoMath.distance($0, stop) <= Self.leadReach } ?? stop
         }
         stopMoments = direction.stops.map { place in
             Self.representativeMoment(of: allLooks[place])

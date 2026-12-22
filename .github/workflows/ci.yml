@@ -248,6 +248,9 @@ jobs:
           sparse-checkout: .github/scripts
       - name: Ask once more
         id: ask
+        # No answer orders the Mac as before; it never turns this run red (as in ui.yml, "Smoke test still needed?").
+        timeout-minutes: 2
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}

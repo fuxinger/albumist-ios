@@ -297,6 +297,19 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(sorted(r["id"] for r, _ in history), [4, 9])
         self.assertEqual(info["older_skipped"], 3)
 
+    def test_a_run_whose_test_code_cannot_be_read_is_never_passed_over(self):
+        """Its reds may be this content's: read like the run of an unknown commit, also when the calls run out."""
+        unread = FakeVerifier(dict(VERIFIER.commits, **{"o" * 40: (APP, {g: "0" * 64 for g in NAMES}), "u" * 40: (APP, {}, {})}))
+        runs = [run(i, "o" * 40, [job("device", tests="0" * 64, job_id=i)], created=f"2026-11-19T0{i}:00:00Z") for i in range(2, 5)]
+        runs += [run(1, "u" * 40, [job("device", job_id=1)], created="2026-11-19T01:00:00Z"), run(9, "a" * 40, [job("device", job_id=9)])]
+        keys, info, saved = ui_evidence.keys(ui_groups.Groups(HEAD)), {}, ui_evidence.MAX_CALLS
+        # Three listings, runs 9 and 1; no call is left for the runs with older test code.
+        ui_evidence.MAX_CALLS = ui_evidence.RESERVED_CALLS + 5
+        self.addCleanup(setattr, ui_evidence, "MAX_CALLS", saved)
+        history = ui_evidence.fetch_history(APP, None, unread, call=fake_api(runs), now=NOW, keys=keys, info=info)
+        self.assertEqual(sorted(r["id"] for r, _ in history), [1, 9])
+        self.assertEqual(info["older_skipped"], 3)
+
     def test_the_call_budget(self):
         runs = [run(i, "a" * 40, [job("device", job_id=i)]) for i in range(1, 6)]
         call = ui_evidence.counted(fake_api(runs), limit=3)
@@ -394,12 +407,21 @@ class PrefetchTests(unittest.TestCase):
         verifier = ui_evidence.Verifier(cwd=light)
         with mock.patch.dict(os.environ, {"GIT_TRACE": trace}):
             self.assertEqual(verifier._missing(self.merges), self.merges)
+            # A tree git does not have is an error at once, not a fetch.
+            with self.assertRaisesRegex(ValueError, "no commit"):
+                ui_groups.GitTree(self.merges[0], cwd=light)
         with open(trace, encoding="utf-8") as f:
             self.assertNotIn("fetch", f.read())
         self.assertEqual(verifier.prefetch(self.merges), 3)
         self.assertEqual([verifier.app(sha) for sha in self.merges], [full.app(sha) for sha in self.merges])
-        # One commit that no batch asked for: one fetch, as before.
-        self.assertEqual(ui_evidence.Verifier(cwd=light).app(self.merges[0]), full.app(self.merges[0]))
+        # A commit that no batch asked for: git's own fetch (negotiationAlgorithm) never comes before the one that is made.
+        alone = os.path.join(self.root, "alone")
+        with mock.patch.dict(os.environ, {"GIT_TRACE": alone}):
+            self.assertTrue(ui_evidence.Verifier(cwd=light)._have("d" * 40))
+        with open(alone, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("built-in: git fetch --quiet --no-tags origin " + "d" * 40, text)
+        self.assertNotIn("negotiationAlgorithm", text)
 
     def test_a_file_the_light_checkout_cannot_get_is_an_error_not_a_missing_file(self):
         light = self.light_clone()
@@ -1450,6 +1472,11 @@ class MergeContentTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as log:
                 self.assertEqual(ui_evidence.merge_content("main", cwd=folder), 1)
             self.assertIn("does not merge cleanly", log.getvalue())
+            # git could not do the merge at all (a file it cannot get): red too, but no advice to merge anything.
+            with contextlib.redirect_stdout(io.StringIO()) as log:
+                self.assertEqual(ui_evidence.merge_content("no-such-branch", cwd=folder), 1)
+            self.assertIn("git could not try the merge into no-such-branch", log.getvalue())
+            self.assertNotIn("does not merge cleanly", log.getvalue())
 
 
 STRESS = ui_evidence.stress_keys(ui_groups.Groups(HEAD))

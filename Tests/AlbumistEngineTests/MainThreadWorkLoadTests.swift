@@ -247,7 +247,9 @@ extension LoadTests {
         // the limit was 1.4 times the first Linux measurement, not three times, and the first night with the count was red on
         // the Mac). There half of it is `AirborneFilter.judge`, and the profile shows only the debug build's copies of the
         // facts: the same work takes 389-402 ms at 100,000 photos as the app is built, off the main actor.
-        #expect(TimingLimit.holds(countTook, under: .milliseconds(2_000) * scale, "TravelCount.make"), "TravelCount.make took \(countTook)")
+        // On a Mac the room its runners need (`machinePace`).
+        #expect(TimingLimit.holds(countTook, under: .milliseconds(2_000) * scale * LoadTests.machinePace, "TravelCount.make"),
+                "TravelCount.make took \(countTook)")
         // measured 0.5 / 0.8 ms, on the main actor
         #expect(TimingLimit.holds(yearTook, under: .milliseconds(10), "TravelAtlas(count:year:)"), "TravelAtlas(count:year:) took \(yearTook)")
         // measured 149 / 226 ms

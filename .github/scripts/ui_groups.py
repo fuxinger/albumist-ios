@@ -439,12 +439,20 @@ QUICK_SWITCH = "ALBUMIST_UI_QUICK"
 # Trees: the files of one commit (git) or of a test
 
 
+def no_lazy_fetch() -> dict[str, str]:
+    """The environment for a question about what git has. In a checkout without the large files (ui.yml, plan: a partial
+    clone) git would fetch every commit it is asked about and does not have, one call each; ui_evidence.Verifier.prefetch
+    gets them together."""
+    return {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+
+
 class GitTree:
     """The tracked files of one commit: {path: blob id} and their text."""
 
     def __init__(self, commit: str = "HEAD", cwd: str = ROOT):
         self.commit, self.cwd = commit, cwd
-        out = subprocess.run(["git", "ls-tree", "-r", "-z", "--full-tree", commit], cwd=cwd, capture_output=True)
+        out = subprocess.run(["git", "ls-tree", "-r", "-z", "--full-tree", commit], cwd=cwd, capture_output=True,
+                             env=no_lazy_fetch())
         if out.returncode != 0:
             raise ValueError(f"no commit {commit}: {out.stderr.decode(errors='replace').strip()}")
         self._files, self._submodules = {}, set()

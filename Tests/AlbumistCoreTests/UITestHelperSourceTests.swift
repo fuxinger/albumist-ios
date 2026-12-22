@@ -315,12 +315,16 @@ struct UITestHelperSourceTests {
 
     /// Z305 (UI run 50087889153, job 154437053804): the line had stood 24 s, and the app's own check began at the very tap,
     /// which landed where the line had just stood. The wait cannot rule that out, so `openSheet` taps the line in its
-    /// new place: only when "Analyse fertig" stood before the tap and is gone after it with no sheet open, once,
+    /// new place: only when "Analyse fertig" stood before the tap and is gone within 3 s after it with no sheet open, once,
     /// counted. A line still there after a tap that opened nothing stays a failure.
     @Test func aFinishedLineThatWentAtTheTapIsTappedInItsNewPlaceOnce() throws {
         let screens = try AppSource.read("App/AlbumistUITests/UITestScreens+Analysis.swift")
         let open = try #require(AppSource.body(of: "static func openSheet(", in: screens))
-        let only = try #require(open.range(of: "guard stoodOnTop, !done.exists, !finished.exists else { return done.exists }"),
+        let gone = try #require(open.range(of: "UITestWait.holds(timeout: 3) { done.exists || !finished.exists }"), "the line may go at any time")
+        let same = try #require(open.range(of: "let went = stoodOnTop && settledOrGone && !done.exists"))
+        let waited = try #require(open.range(of: "if tapped, done.waitUntilExists(timeout: timeout) { return true }"))
+        #expect(gone.lowerBound < same.lowerBound && same.lowerBound < waited.lowerBound, "asked only after the sheet's wait: \(open)")
+        let only = try #require(open.range(of: "guard went, !done.exists, !finished.exists else { return done.exists }"),
                                 "tapped again without the line gone")
         let settled = try #require(open.range(of: "guard settle(app) else { return false }"), "the new line is tapped while it still moves")
         let counted = try #require(open.range(of: "UI_FLAKY_RETRY \\(StallReportAtTestEnd.running)"), "the second tap is not counted")
@@ -336,7 +340,8 @@ struct UITestHelperSourceTests {
         let body = try #require(AppSource.body(of: "private func tapAroundPopover(", in: flow))
         let only = try #require(body.range(of: "guard !UITestWait.holds(timeout: 5, { !gone.exists }), around.exists else { return }"), "\(body)")
         let counted = try #require(body.range(of: "UI_FLAKY_RETRY \\(UITestWait.testID(self))"), "the second tap is not counted")
-        #expect(only.lowerBound < counted.lowerBound)
+        let again = try #require(body.range(of: "guard around.exists else { return }"), "the second tap may find nothing: a hard failure")
+        #expect(only.lowerBound < counted.lowerBound && counted.lowerBound < again.lowerBound)
         #expect(flow.components(separatedBy: "around.tap()").count == 3, "a tap around a popover beside the helper, or a third one")
         let close = try #require(AppSource.body(of: "private func closeDialog(", in: flow))
         #expect(close.contains("tapAroundPopover(until: title)") && close.contains("UITestWait.disappears(title, what, timeout: 5)"), "\(close)")

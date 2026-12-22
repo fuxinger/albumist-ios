@@ -23,12 +23,31 @@ Environment: GH_TOKEN (contents and pull-requests: read), GITHUB_REPOSITORY, GIT
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
-
-from ui_supersede import api
+import time
+import urllib.request
 
 MARK = "[linux]"
+
+
+def api(path: str):
+    """JSON of a REST call on this repository: twice at most, 20 s each, so that both questions end within the step's 2
+    minutes. Its own call: importing another script would make every change of that script a change of the UI tests'
+    harness (ui_groups.harness_files), with full Mac runs for it."""
+    url = f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
+    request = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+        "Authorization": f"Bearer {os.environ['GH_TOKEN']}"})
+    for last in (False, True):
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                return json.loads(response.read())
+        except (OSError, ValueError):
+            if last:
+                raise
+            time.sleep(5)
 
 
 def decide(pull: dict, commit: dict, sha: str) -> tuple[bool, str]:

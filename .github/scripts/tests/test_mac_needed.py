@@ -11,10 +11,10 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import mac_needed  # noqa: E402
-from ui_supersede import ApiError  # noqa: E402
 
 HEAD = "76f99024" + "0" * 32
 PULL = {"number": 204, "state": "open", "draft": False, "head": {"sha": HEAD, "ref": "claude/project-thread-s40xiv"}}
@@ -57,7 +57,7 @@ class DecideTests(unittest.TestCase):
 
 class MainTests(unittest.TestCase):
     def run_main(self, answers):
-        def call(path, method="GET", **params):
+        def call(path):
             answer = answers[path]
             if isinstance(answer, Exception):
                 raise answer
@@ -79,7 +79,7 @@ class MainTests(unittest.TestCase):
 
     def test_an_unreadable_answer_never_leaves_a_test_out(self):
         for path in ("pulls/204", f"commits/{HEAD}"):
-            answers = {"pulls/204": PULL, f"commits/{HEAD}": COMMIT, path: ApiError("503\nneeded=false")}
+            answers = {"pulls/204": PULL, f"commits/{HEAD}": COMMIT, path: OSError("503\nneeded=false")}
             with self.subTest(path=path):
                 status, out, output = self.run_main(answers)
                 self.assertEqual(status, 0)
@@ -87,6 +87,18 @@ class MainTests(unittest.TestCase):
                 # One line each, so an answer's text cannot set the output itself.
                 self.assertEqual(output.splitlines()[0], "needed=true")
                 self.assertEqual(len(output.splitlines()), 2)
+
+    def test_the_question_is_asked_twice_at_most(self):
+        env = {"GITHUB_REPOSITORY": "o/r", "GH_TOKEN": "t"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(mac_needed.time, "sleep"), \
+                mock.patch.object(mac_needed.urllib.request, "urlopen", side_effect=OSError("down")) as asked:
+            with self.assertRaises(OSError):
+                mac_needed.api("pulls/204")
+            self.assertEqual(asked.call_count, 2)
+            self.assertEqual(asked.call_args.kwargs, {"timeout": 20})
+        with mock.patch.dict(os.environ, env), mock.patch.object(mac_needed.time, "sleep"), \
+                mock.patch.object(mac_needed.urllib.request, "urlopen", side_effect=[OSError("reset"), io.BytesIO(b'{"a": 1}')]):
+            self.assertEqual(mac_needed.api("pulls/204"), {"a": 1})
 
 
 if __name__ == "__main__":

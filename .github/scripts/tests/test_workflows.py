@@ -2205,7 +2205,7 @@ class MacQueueTests(unittest.TestCase):
 
 class LightCheckoutTests(unittest.TestCase):
     """The repository's history holds 6.7 GB of old test photos and pictures: a job that needs every commit takes them
-    without the large files (BEFUNDE Z364, 22.12.2026: the plan's checkout 78 → 5 seconds, same plan and verdict)."""
+    without the large files (BEFUNDE Z364, 22.12.2026: the plan's checkout 78 → 7 seconds, same plan and verdict)."""
 
     def test_every_checkout_with_the_whole_history_leaves_the_large_files_out(self):
         heavy, light = [], 0
@@ -2215,7 +2215,7 @@ class LightCheckoutTests(unittest.TestCase):
                 if "uses: actions/checkout@" not in step or "fetch-depth: 0" not in step:
                     continue
                 # A sparse checkout takes no file contents at all (actions/checkout: --filter=blob:none).
-                if re.search(r"\n +(filter: blob:limit=256k|sparse-checkout: )", step):
+                if re.search(r"\n +(filter: blob:limit=1m|sparse-checkout: )", step):
                     light += 1
                 else:
                     heavy.append(f"{os.path.basename(path)}: {step.strip().splitlines()[0]}")

@@ -146,6 +146,8 @@ final class AlbumistFlowUITests: XCTestCase {
         guard !UITestWait.holds(timeout: 5, { !gone.exists }), around.exists else { return }
         print("UI_FLAKY_RETRY \(UITestWait.testID(self)) popover still open 5 s after the tap around it, tapped again")
         shot("x-popover-stays")
+        // It may have gone while the picture was taken: late, counted, and nothing left to tap.
+        guard around.exists else { return }
         around.tap()
         _ = UITestWait.holds(timeout: 5) { !gone.exists }
     }

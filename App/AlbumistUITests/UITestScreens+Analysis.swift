@@ -50,12 +50,16 @@ extension UITestScreens {
             settleBeforeTap(app)
             let finished = app.buttons["analysis.finished"]
             let stoodOnTop = finished.exists
-            if tapLine(row, in: app), done.waitUntilExists(timeout: timeout) { return true }
-            // Z305: "Analyse fertig" went at the very tap, for the app's own check. Only then, and once.
-            guard stoodOnTop, !done.exists, !finished.exists else { return done.exists }
+            let tapped = tapLine(row, in: app)
+            // Z305: "Analyse fertig" went at the very tap, for the app's own check (0.2 s after it there). Only a line gone
+            // within 3 s, and once: one that stands and opens nothing stays a failure, also when a check moves it later.
+            let settledOrGone = UITestWait.holds(timeout: 3) { done.exists || !finished.exists }
+            let went = stoodOnTop && settledOrGone && !done.exists
+            if tapped, done.waitUntilExists(timeout: timeout) { return true }
+            guard went, !done.exists, !finished.exists else { return done.exists }
             guard settle(app) else { return false }
-            print("UI_FLAKY_RETRY \(StallReportAtTestEnd.running) \"Analyse fertig\" went as it was tapped (the app's own check), "
-                  + "its new line in the ring card tapped")
+            print("UI_FLAKY_RETRY \(StallReportAtTestEnd.running) \"Analyse fertig\" went \(tapped ? "as it was tapped" : "before the tap") "
+                  + "(the app's own check), its new line in the ring card tapped")
             return tapLine(row, in: app) && done.waitUntilExists(timeout: timeout)
         }
 

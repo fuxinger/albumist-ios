@@ -886,7 +886,8 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
             must.append(run)
         elif app[:ui_groups.SHORT] != target_app[:ui_groups.SHORT]:
             continue
-        elif keys is None or (verifier.test_keys(sha, core=True) if core else verifier.test_keys(sha)) & keys:
+        elif keys is None or not (own := verifier.test_keys(sha, core=True) if core else verifier.test_keys(sha)) or own & keys:
+            # No key at all: its test code could not be read, so its reds may be this content's (as an unknown commit).
             must.append(run)
         else:
             may.append(run)
@@ -900,12 +901,6 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
     if info is not None:
         info["older_skipped"] = skipped
     return history
-
-
-def no_lazy_fetch() -> dict[str, str]:
-    """The environment for a question about what git has. In a checkout without the large files (ui.yml, plan: a partial
-    clone) git would fetch every commit it is asked about and does not have, one call each; `prefetch` gets them together."""
-    return {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
 
 
 class Verifier:
@@ -930,15 +925,15 @@ class Verifier:
             return False
         if sha in self.present or sha in self.gone:
             return True
-        if subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=self.cwd, env=no_lazy_fetch(),
-                          capture_output=True).returncode != 0:
+        if subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=self.cwd,
+                          env=ui_groups.no_lazy_fetch(), capture_output=True).returncode != 0:
             subprocess.run(["git", "fetch", "--quiet", "--no-tags", "origin", sha], cwd=self.cwd, capture_output=True)
         return True
 
     def _missing(self, shas: list[str]) -> list[str]:
         """Those of `shas` git does not have (one `git cat-file --batch-check` for all)."""
         out = subprocess.run(["git", "cat-file", "--batch-check"], cwd=self.cwd, capture_output=True, text=True,
-                             env=no_lazy_fetch(), input="".join(f"{sha}\n" for sha in shas))
+                             env=ui_groups.no_lazy_fetch(), input="".join(f"{sha}\n" for sha in shas))
         if out.returncode != 0:
             return list(shas)
         return [line.split()[0] for line in out.stdout.splitlines() if line.endswith(" missing")]
@@ -1615,6 +1610,13 @@ def merge_content(base: str, cwd: str = ui_groups.ROOT) -> int:
     """The full pass before the merge (decision 20.11.2026): this commit's greens stand for the
     merge only when the merge into `base` has the same keys (content_differences)."""
     merged = subprocess.run(["git", "merge-tree", "--write-tree", base, "HEAD"], cwd=cwd, capture_output=True, text=True)
+    if merged.returncode > 1:
+        # 1 is a conflict; above it git could not do the merge at all (128: a file left out of the checkout that GitHub
+        # did not hand out now). Red as well, but there is nothing to merge into the branch.
+        print(earlier_attempts.command("error", "UI merge content",
+                                       f"git could not try the merge into {base} (code {merged.returncode}: "
+                                       f"{merged.stderr.strip()[:300]}): run this job again"))
+        return 1
     if merged.returncode != 0 or not merged.stdout.strip():
         detail = (merged.stdout + merged.stderr).strip().splitlines()[:5]
         print(earlier_attempts.command("error", "UI merge content",

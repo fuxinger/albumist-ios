@@ -21,7 +21,7 @@ extension ScreenImageTests {
             switch self {
             case .start: ["startPage.passport"]
             case .empty: ["Noch keine Reise", "No Trip Yet"]
-            case .place: ["passport.photos"]
+            case .place: ["passport.place"]
             case .overview, .map, .stamps, .country, .transferCountry, .next, .onlyHome: ["passport.close"]
             case .countries, .continents, .places, .trips, .home, .transfer, .share: ["passport.sheet.close"]
             case .momentStamps: ["passport.moment.skip"]
@@ -92,6 +92,11 @@ extension ScreenImageTests {
     /// `pageHeight`: at 14,000 pt every picture of the paper took seconds, and the test ran out of its 40 minutes (Mac proof 51011674284).
     static let passportHeight: CGFloat = 6_000
 
+    /// The start page and a country with its photos are longer than that at the largest text (Mac run 51079186577).
+    private static func height(of state: PassportState, _ variant: ScreenVariant) -> CGFloat {
+        variant.largest && [.start, .country].contains(state) ? pageHeight : passportHeight
+    }
+
     @Test(arguments: ScreenVariant.forThisRun + [.pro])
     func passportStates(_ variant: ScreenVariant) async throws {
         let began = Date()
@@ -105,11 +110,17 @@ extension ScreenImageTests {
             ScreenRendering.emit("screen-\(name)-\(variant.name)", shown)
             shown.close()
 
-            let page = try await ScreenRendering.render(view, variant, height: Self.passportHeight, model: model, expecting: state.expected)
+            let height = Self.height(of: state, variant)
+            let page = try await ScreenRendering.render(view, variant, height: height, model: model, expecting: state.expected)
             defer { page.close() }
             let elements = page.elements()
             #expect(ScreenTree.shows(elements, state.expected), "\(name) \(variant.name): none of \(state.expected) read back, the state did not draw")
-            #expect(page.overflow() <= 1, "\(name) \(variant.name): the page runs \(Int(page.overflow())) pt past \(Int(Self.passportHeight))")
+            #expect(page.overflow() <= 1, "\(name) \(variant.name): the page runs \(Int(page.overflow())) pt past \(Int(height))")
+            // The pages of the book have fixed places; at the largest text their words are rows under the book.
+            if [.overview, .map, .next, .onlyHome].contains(state) {
+                let overlaps = ScreenChecks.overlaps(in: elements, screen: CGRect(x: 0, y: 0, width: variant.width, height: height))
+                #expect(overlaps.isEmpty, "\(name) \(variant.name): \(overlaps.joined(separator: "; "))")
+            }
             Self.check(name, variant, elements: elements, in: page, fonts: ScreenRendering.lineFonts(variant))
             if state == .countries, variant.largest { checkCountryRows(elements, variant) }
         }
@@ -123,8 +134,9 @@ extension ScreenImageTests {
         let rows = elements.filter { $0.identifier == "passport.country" }
         #expect(!rows.isEmpty, "countries \(variant.name): no country row (passport.country) read back")
         for row in rows {
-            // The chevron and its space beside the words.
-            let width = row.frame.width - 60, words = row.label.components(separatedBy: ", ").dropFirst().joined(separator: ", ")
+            // Beside the words: the chevron and its space, and the list's own margins, which the frame has too ("March 2024" broke at 274 pt,
+            // measured with 283 it stood on one line; Mac run 51079186577).
+            let width = row.frame.width - 92, words = row.label.components(separatedBy: ", ").dropFirst().joined(separator: ", ")
             let underneath = (words as NSString).boundingRect(with: CGSize(width: width, height: 2_000), options: .usesLineFragmentOrigin,
                                                               attributes: [.font: small], context: nil).height
             let allowed = ScreenChecks.countryRowAllowedHeight(label: row.label, nameLine: name, stamp: 48, underneath: Double(underneath))

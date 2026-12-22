@@ -6,12 +6,26 @@ import AlbumistTestSupport
 /// What only the App's sources and texts can say of the passport (second check, 22.12.2026).
 @Suite("The passport in the App's sources")
 struct PassportSourceTests {
-    /// The big number stands above its word: with it in the word too, the page said „12“ and „12 Länder im Pass“ (M1).
+    /// The big number stands above its word: with it in the word too, the page said „12“ and „12 Länder im Pass“ (M1). One word on one
+    /// line, or the lines under it move down onto the fields of the page (Mac run 51079186577).
     @Test func theWordUnderTheBigNumberHasNoNumber() throws {
         let words = try AppSource.read("App/Albumist/Views/Passport/PassportWords.swift")
-        for word in ["Land im Pass", "Länder im Pass", "Reise im Pass", "Reisen im Pass"] {
+        for word in ["Land", "Länder", "Reise", "Reisen"] {
             #expect(words.contains("String(localized: \"\(word)\")"), "\(word)")
         }
+        let page = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportOverviewPage.swift"))
+        #expect(page.contains("PassportWords.unit(number, trips: onlyTrips)).font(PassportStyle.serif(23)).lineLimit(1)"))
+    }
+
+    /// Beside „‹ Übersicht“ the bar has no room for „Reisepass“ (it said „Reisepa…“), and one arrow says that a tile opens (the second one
+    /// stood alone under the numbers; Mac run 51079186577).
+    @Test func theBarAndTheTilesSayThingsOnce() throws {
+        let view = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportView.swift"), keepStrings: true)
+        #expect(view.contains("return trail.last == nil ? Text(\"Reisepass\") : Text(verbatim: \"\")"))
+        #expect(view.contains("if !isDown { Text(verbatim: PassportWords.title(last.page)).lineLimit(1) }"))
+        let tiles = try AppSource.read("App/Albumist/Views/Start/StartWorldTile.swift")
+        let tile = try #require(AppSource.body(of: "private struct WorldTile<Picture: View>: View", in: tiles))
+        #expect(tile.components(separatedBy: "chevron.right").count == 2)
     }
 
     /// Xcode stops the build at a plural that leaves its number out ("Plural variation requires referencing the number in the string",

@@ -96,6 +96,30 @@ class MultiLineLiteralTests(unittest.TestCase):
         self.assertEqual(found(src), [("App/AlbumistTests/SomeTests.swift:5", "Bald fertig")])
 
 
+class TypeOfAnInterpolationTests(unittest.TestCase):
+    """"9 von 195" stood in the English passport (Mac run 51079186577): the catalog had "%@ von %@", the source looked up "%lld von %lld"."""
+
+    KEYS = ["%@ von %@", "Seite %lld von %lld: %@", "%lld Reisen"]
+
+    def missing(self, src):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(f"{root}/App/Albumist")
+            with open(f"{root}/App/Albumist/SomeView.swift", "w") as f:
+                f.write(src)
+            return check_strings.missing_in_app(root, {check_strings.norm(k) for k in self.KEYS}, self.KEYS)
+
+    def test_a_count_does_not_find_the_key_of_a_text(self):
+        for src in ('Text("\\(shown.stateCount) von \\(codes.count)")', 'String(localized: "\\(x.formatted()) von \\(7)")'):
+            self.assertEqual(len(self.missing(src)), 1, src)
+
+    def test_the_right_types_and_unknown_ones_pass(self):
+        src = ('Text("\\(shown.stateCount.formatted()) von \\(codes.count.formatted())")\n'
+               'Text("\\(position) von \\(last)")\n'
+               'Text("Seite \\(position) von \\(pages.count): \\(title(page(at: position)))")\n'
+               'Text("\\(trips.count) Reisen")\n')
+        self.assertEqual(self.missing(src), {})
+
+
 # The footer under "Datenschutz" as Fuchs saw it on his iPhone (I-01, main a7d14272, 2.12.2026).
 OLD_PRIVACY_FOOTER = (
     '            } header: {\n'

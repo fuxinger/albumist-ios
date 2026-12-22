@@ -53,7 +53,32 @@ def key_of(literal):
     return INTERPOLATION.sub('#', literal).replace('\\"', '"')
 
 
-def missing_in_app(root, keys):
+PLACEHOLDER = re.compile(r'%(?:\d+\$)?(lld|@|\.?\d*f)')
+# What a source shows of an interpolation's type. A count is "%lld", formatted text "%@": "%lld von %lld" is another key than
+# "%@ von %@", and iOS shows the key itself when it finds none ("9 von 195" in the English passport, Mac run 51079186577).
+WHOLE_NUMBER = re.compile(r'(?:\bcount|\w+Count|\.count [+-] \d+|^\d+)$')
+SURELY_TEXT = re.compile(r'\.formatted\((?:[^()]|\([^()]*\))*\)$|^String\(')
+
+
+def types_of(literal):
+    """Per interpolation of a Swift literal 'lld', '@', or None where the source does not show it."""
+    inner = (m.group(0)[2:-1].strip() for m in INTERPOLATION.finditer(literal))
+    return ['lld' if WHOLE_NUMBER.search(i) else '@' if SURELY_TEXT.search(i) else None for i in inner]
+
+
+def fits(literal, catalog_keys):
+    """Whether one of the catalog's keys of the same words has the types the literal shows."""
+    types = types_of(literal)
+    for key in catalog_keys:
+        there = PLACEHOLDER.findall(key.replace('%%', ''))
+        if len(there) != len(types) or all(t is None or t == p for t, p in zip(types, there)): return True
+    return False
+
+
+def missing_in_app(root, keys, catalog_keys=()):
+    """`keys`: the catalog's, each interpolation as `#`; `catalog_keys`: as they are, to compare the types too."""
+    of_words = {}
+    for key in catalog_keys: of_words.setdefault(norm(key), []).append(key)
     missing = {}
     for f in glob.glob(f'{root}/App/Albumist/**/*.swift', recursive=True):
         src = one_line(open(f).read())
@@ -63,6 +88,9 @@ def missing_in_app(root, keys):
             k = key_of(lit)
             if norm(k) not in keys:
                 missing.setdefault(k, f.split('/')[-1])
+            # Without a word ("%@ · %lld") the key itself reads right in every language.
+            elif re.search(r'[A-Za-zÄÖÜäöü]', k) and norm(k) in of_words and not fits(lit, of_words[norm(k)]):
+                missing.setdefault(f'{k} with {types_of(lit)}', f.split('/')[-1])
     return missing
 
 
@@ -356,7 +384,7 @@ def long_notes(root):
 def main(root):
     cat = load(root)
     keys = {norm(k): k for k in cat['strings']}
-    missing = missing_in_app(root, keys)
+    missing = missing_in_app(root, keys, cat['strings'])
     for k, f in sorted(missing.items(), key=lambda x: x[1]):
         print(f'MISSING_STRING {f} | {k}')
     in_tests = missing_in_tests(root, set(cat['strings']))

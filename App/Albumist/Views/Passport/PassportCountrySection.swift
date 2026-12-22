@@ -197,6 +197,7 @@ struct PassportPlaceView: View {
                 Text(verbatim: [String(localized: "\(number) \(number.formatted()) Fotos"), PassportStyle.countryName(country)].joined(separator: " · "))
                     .font(.subheadline).foregroundStyle(PassportStyle.deskNote)
                     .padding(.horizontal, Theme.Spacing.l)
+                    .accessibilityIdentifier("passport.place")
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                     ForEach(PassportTrip.make(trips, model: model)) { trip in
                         Button {

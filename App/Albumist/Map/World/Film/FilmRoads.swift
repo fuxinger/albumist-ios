@@ -10,8 +10,9 @@ import AlbumistMap
 enum FilmRoads {
     /// Only the Mac proof's recording asks for them so far; before a build does, docs/PRIVACY.md has to tell it.
     static var isOn = false
-    /// All ways are asked for at once. One that has not come by then runs straight.
-    static let hardTimeout: Duration = .seconds(4)
+    /// All ways are asked for at once. One that has not come by then runs straight. (A simulator just started took 15.6 s for its very
+    /// first answer and 0.14 to 0.8 s for every other, run 51159582144; the Mac proof waits longer.)
+    static var hardTimeout: Duration = .seconds(4)
     /// The last trip's, for „Nochmal“.
     private static var known: [FilmRoadAsk: [GeoCoordinate]] = [:]
 

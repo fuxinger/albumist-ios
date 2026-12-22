@@ -110,9 +110,12 @@ extension FilmProofTests {
         // How much sharper the ground gets when it is taken larger, and how much longer that takes (`FILM_GROUND`).
         FilmSnapshotGround.larger = 1.5
         // Along the roads (Fuchs 22.12.2026: „Kann sich die Leicht Linien nicht durch allen Straßen schlängeln?“).
+        let patience = FilmRoads.hardTimeout
         FilmRoads.isOn = true
+        FilmRoads.hardTimeout = .seconds(30)
         defer {
             FilmRoads.isOn = false
+            FilmRoads.hardTimeout = patience
             FilmSnapshotGround.larger = 1
             FilmPlayer.longestLoad = FilmTimeline.longestLoad
             FilmPlayer.proofSpeed = 1

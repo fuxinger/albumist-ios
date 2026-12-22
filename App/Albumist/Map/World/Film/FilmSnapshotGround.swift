@@ -128,6 +128,9 @@ final class FilmSnapshotGround {
     /// brings finer pictures of the ground for it. 1 until its time is measured; the Mac proof of 22.12.2026 takes 1.5 (Fuchs:
     /// „Nachschärfen kann man den anderen Teil nicht oder?“).
     static var larger = 1.0
+    /// Only those that show at least so long (seconds): on the way down or up each lies there for a third of a second, too short to be
+    /// looked at (23 of the Tuscany film's 59 are left; all of them took 47 instead of 31 s to load, run 51122725380).
+    static let lingers = 1.0
     /// This many at once.
     static let atOnce = 2
 
@@ -266,7 +269,7 @@ final class FilmSnapshotGround {
     }
 
     private func capture(_ index: Int) {
-        let shot = shots[index], camera = shot.camera, larger = Self.larger
+        let shot = shots[index], camera = shot.camera, larger = shot.until - shot.from >= Self.lingers ? Self.larger : 1
         let options = MKMapSnapshotter.Options()
         options.camera = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(latitude: camera.center.latitude, longitude: camera.center.longitude),
                                      fromDistance: camera.distance, pitch: CGFloat(camera.pitch), heading: camera.heading)

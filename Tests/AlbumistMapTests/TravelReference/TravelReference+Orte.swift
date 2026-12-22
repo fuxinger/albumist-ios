@@ -3,7 +3,7 @@ import Foundation
 // A159 T1, Bausteine der Fälle zu P4-R5 (neu): die Tabelle „Orte“ aus P4-R5-NEU.md Abschnitt 5 und Hilfen für die Fälle C4,
 // C4c, C5, C8 und C27–C51 (`TravelReference+CasesUmstieg.swift`, `TravelReference+CasesUmstiegGrenzen.swift`). Jedes Foto
 // dieser Fälle liegt an einem Ort der Tabelle; Land, Zone, `ort`, Koordinaten und „Flughafen“ kommen von dort. Die letzten
-// fünf Orte gehören zu C52–C61 (`TravelReference+CasesNurFlughafen.swift`).
+// fünf Orte gehören zu C52–C62 (`TravelReference+CasesNurFlughafen.swift`).
 
 extension TravelReference {
     /// Ein Ort der Tabelle „Orte“.

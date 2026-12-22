@@ -13,6 +13,10 @@ extension DecidedCasesTests {
     static let zurichAirport = GeoCoordinate(latitude: 47.4582, longitude: 8.5555)
     static let osloAirport = GeoCoordinate(latitude: 60.1939, longitude: 11.1004)
     static let legoland = GeoCoordinate(latitude: 55.7353, longitude: 9.1265)
+    static let taipeiAirport = GeoCoordinate(latitude: 25.0697, longitude: 121.5525)
+    static let taoyuanAirport = GeoCoordinate(latitude: 25.0777, longitude: 121.2328)
+    /// Fukuoka's main station, 2.9 km from its airport.
+    static let fukuokaStation = GeoCoordinate(latitude: 33.5898, longitude: 130.4207)
 
     /// A day somewhere next to an airport, and photos at another airport on the way.
     struct FlownDay: Sendable, CustomTestStringConvertible {
@@ -40,6 +44,11 @@ extension DecidedCasesTests {
                  airport: munichAirport, photosThere: 1, hour: 6, countries: ["NO"], towns: ["Gardermoen"]),
         FlownDay(name: "Oslo's airport for a few hours", home: AnsweredCasesTests.augsburg, place: osloAirport, photos: 6, hours: 2.5,
                  airport: munichAirport, photosThere: 1, hour: 6, countries: [], towns: [], hatched: ["NO"]),
+        // A disputed area has no country that counts, and is a place like a country (second check, round 2, N1).
+        FlownDay(name: "Taipeh, next to the airport one landed at", home: tokyo, place: taipei.place,
+                 airport: taipeiAirport, photosThere: 1, hour: 9.5, countries: [], towns: ["Taipeh"]),
+        FlownDay(name: "Fukuoka, a photo at the airport one flew from in Taiwan", home: taipei, place: fukuokaStation,
+                 airport: taoyuanAirport, photosThere: 1, hour: 5, countries: ["JP"], towns: ["Fukuoka"]),
     ]
 
     /// Z388: a day in a town next to its airport is a visit also when the trip has a photo at another airport: the trip was
@@ -59,6 +68,7 @@ extension DecidedCasesTests {
         let analysis = try Self.analysis(life)
         try await analysis.pipeline.setHomeSettings(Self.home(day.home))
         let told = try await Self.told(analysis)
+        #expect(told.trips.count == 1, "\(told.trips.count)")
         #expect(told.count.countryCodes == day.countries, "\(told.count.countryCodes)")
         #expect(Set(told.count.towns.map(\.name)) == day.towns, "\(told.count.towns)")
         #expect(told.count.transferCountries == day.hatched, "\(told.count.transferCountries)")
@@ -149,22 +159,28 @@ extension DecidedCasesTests {
         #expect(told.count.towns.isEmpty, "\(told.count.towns)")
     }
 
+    struct Visits: Sendable, CustomTestStringConvertible {
+        let visits: Int, days: Int, perDay: Int, atTheAirport: Int
+        var testDescription: String { "\(visits) times \(days) days, \(perDay) photos a day, \(atTheAirport) at the airport" }
+    }
+
     /// Visits in the home country with a change of planes abroad: the hours at that airport take nothing from the visits. As
     /// without them, three weekends make the album of the town, and two weeks its album beside the trips.
-    @Test(arguments: [(visits: 3, days: 2), (visits: 2, days: 7)])
-    func visitsAtHomeKeepTheirAlbumWithAChangeOfPlanesAbroad(visits: Int, days: Int) async throws {
+    @Test(arguments: [Visits(visits: 3, days: 2, perDay: 8, atTheAirport: 3), Visits(visits: 3, days: 2, perDay: 3, atTheAirport: 5),
+                      Visits(visits: 2, days: 7, perDay: 8, atTheAirport: 3)])
+    func visitsAtHomeKeepTheirAlbumWithAChangeOfPlanesAbroad(visits: Visits) async throws {
         func told(changingPlanes: Bool) async throws -> (told: Told, airport: Set<AssetID>) {
             var life = Life()
             var airport: Set<AssetID> = [], day = 0
-            for _ in 0..<visits {
+            for _ in 0..<visits.visits {
                 life.stay(Self.munich, day...(day + 19), perDay: 2)
                 if changingPlanes {
-                    airport.formUnion((0..<3).map { index in
-                        life.builder.photo(at: Life.moment(day + 20, 5 + Double(index) / 2, Self.berlin.timeZone), Self.zurichAirport, jitterMeters: 100)
+                    airport.formUnion((0..<visits.atTheAirport).map { index in
+                        life.builder.photo(at: Life.moment(day + 20, 5 + Double(index) / 4, Self.berlin.timeZone), Self.zurichAirport, jitterMeters: 100)
                     })
                 }
-                life.stay(Self.berlin, (day + 20)...(day + 19 + days), perDay: 8)
-                day += 20 + days
+                life.stay(Self.berlin, (day + 20)...(day + 19 + visits.days), perDay: visits.perDay)
+                day += 20 + visits.days
             }
             life.stay(Self.munich, day...(day + 30), perDay: 2)
             let analysis = try Self.analysis(life)
@@ -173,13 +189,36 @@ extension DecidedCasesTests {
         }
         let direct = try await told(changingPlanes: false).told, (changing, airport) = try await told(changingPlanes: true)
         func titles(_ told: Told) -> [String] {
-            told.snapshot.proposals.filter { [.trip, .placeCollection(.locality)].contains($0.kind) }.map(\.title).sorted()
+            told.snapshot.proposals.filter { $0.kind != .frequentPlace }.map(\.title).sorted()
         }
         #expect(titles(direct).contains("Berlin"), "\(direct.text)")
         #expect(titles(changing) == titles(direct), "\(changing.text)")
         #expect(changing.count.countryCodes.isEmpty, "\(changing.count.countryCodes)")
         // The weekends are no trips of their own then: their album holds every photo of them (E30-50).
-        #expect(changing.snapshot.proposals.contains { airport.isSubset(of: $0.assetIDs) } == (visits == 3), "\(changing.text)")
+        #expect(changing.snapshot.proposals.contains { airport.isSubset(of: $0.assetIDs) } == (visits.visits == 3), "\(changing.text)")
+    }
+
+    /// A weekend in a town, and three times a few hours at an airport abroad with a photo on the way through that town: those
+    /// are no visits there, so the weekend stays a trip.
+    @Test func aPhotoOnTheWayToAnAirportMakesNoVisit() async throws {
+        var life = Life()
+        life.stay(Self.munich, 0...19, perDay: 2)
+        let weekend = Set(life.stay(Self.berlin, 20...21, perDay: 8))
+        var day = 22
+        for _ in 0..<3 {
+            life.stay(Self.munich, day...(day + 19), perDay: 2)
+            _ = life.builder.photo(at: Life.moment(day + 20, 7, Self.oslo.timeZone), Self.berlin.place, jitterMeters: 50)
+            for index in 0..<6 {
+                _ = life.builder.photo(at: Life.moment(day + 20, 11.5 + Double(index) / 2, Self.oslo.timeZone), Self.osloAirport, jitterMeters: 150)
+            }
+            day += 21
+        }
+        life.stay(Self.munich, day...(day + 30), perDay: 2)
+        let analysis = try Self.analysis(life)
+        try await analysis.pipeline.setHomeSettings(Self.home(Self.munich))
+        let told = try await Self.told(analysis)
+        #expect(told.tripAlbums.count == 4, "\(told.text)")
+        #expect(told.tripAlbums.contains { weekend.isSubset(of: $0) }, "\(told.text)")
     }
 
     /// Two trips each with a day in the next town and a few hours at an airport abroad, most photos there: named after the

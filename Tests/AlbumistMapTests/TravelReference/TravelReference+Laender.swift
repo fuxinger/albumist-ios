@@ -78,9 +78,10 @@ extension TravelReference {
             for land in kandidaten {
                 guard let aufenthalte = lage.jeLand[land] else { continue }
                 // U5: Die Reise war auch woanders (sonst war C das Ziel): in einem dritten Land und dort länger als Stunden an
-                // einem Flughafen, oder irgendwo ohne Ländercode. Fotos im Heimatland und Stunden an einem Flughafen im Ausland
+                // einem Flughafen, ebenso in einem Gebiet, oder irgendwo ohne Land und Gebiet. Fotos im Heimatland und Stunden an einem Flughafen im Ausland
                 // liegen auf dem Weg (Auftrag Z388 vom 22.12.2026, vor dem Bau; Regel 5 aus E30-106).
-                let u5 = lage.ohneLand > 0 || lage.jeLand.contains { anderes, dort in
+                let imGebiet = !lage.gebiete.allSatisfy { $0.nurAmFlughafen(antworten.f8) }
+                let u5 = lage.ohneLand > 0 || imGebiet || lage.jeLand.contains { anderes, dort in
                     anderes != land && !heimat.contains(anderes) && !dort.allSatisfy { $0.nurAmFlughafen(antworten.f8) }
                 }
                 for (index, aufenthalt) in aufenthalte.enumerated() {
@@ -93,7 +94,7 @@ extension TravelReference {
                 ergebnis.fotoIds.formUnion(aufenthalte.flatMap(\.fotoIds))
             }
             // Regel 5 aus E30-106 im Heimatland: Eine Reise nur aus ein paar Stunden an einem Flughafen besucht auch dort keine Stadt.
-            if lage.ohneLand == 0, lage.jeLand.count == 1, let (land, aufenthalte) = lage.jeLand.first, heimat == [land],
+            if lage.ohneLand == 0, lage.gebiete.isEmpty, lage.jeLand.count == 1, let (land, aufenthalte) = lage.jeLand.first, heimat == [land],
                reinerUmstieg(aufenthalte, u5: aufenthalte.allSatisfy(\.einPaarStunden)) {
                 ergebnis.fotoIds.formUnion(aufenthalte.flatMap(\.fotoIds))
             }

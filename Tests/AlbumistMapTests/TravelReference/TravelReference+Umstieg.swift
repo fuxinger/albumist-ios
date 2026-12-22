@@ -148,8 +148,10 @@ extension TravelReference {
     struct UmstiegsLage: Sendable {
         /// Land → Aufenthalte in zeitlicher Folge (A9)
         var jeLand: [String: [Aufenthalt]] = [:]
-        /// Bodenfotos der Reise ohne Ländercode (U5)
+        /// Bodenfotos der Reise ohne Ländercode und außerhalb jedes Gebiets (U5)
         var ohneLand = 0
+        /// Aufenthalte in Gebieten ohne Ländercode (U5): zählen für „woanders“ wie die in einem Land
+        var gebiete: [Aufenthalt] = []
         /// Kontrolle: „Reise.Land#n“ (Fotos, U1–U3), „….davor“, „….danach“, „….weiter“ → Text
         var texte: [String: String] = [:]
 
@@ -163,17 +165,20 @@ extension TravelReference {
                 return Bodenfoto(foto: foto, punkt: punkt, land: foto.land.map { karte[$0] ?? $0 })
             }
             let umgebung = Umgebung(boden: boden, flug: alle.filter(\.imFlugzeug), datum: datum, zuhause: zuhause)
-            ohneLand = boden.count { $0.land == nil }
+            ohneLand = boden.count { $0.land == nil && $0.foto.gebiet == nil }
             // A9: Ein Aufenthalt ist eine größte Folge von Bodenfotos in einem Land; Flugzeugfotos und Fotos ohne Koordinaten
             // sind nicht in `boden` und trennen darum keinen.
             var start = 0
             while start < boden.count {
                 var ende = start
-                while ende + 1 < boden.count, boden[ende + 1].land == boden[start].land { ende += 1 }
+                while ende + 1 < boden.count, boden[ende + 1].land == boden[start].land,
+                      boden[start].land != nil || boden[ende + 1].foto.gebiet == boden[start].foto.gebiet { ende += 1 }
                 if let land = boden[start].land {
                     let aufenthalt = umgebung.aufenthalt(land, von: start, bis: ende)
                     jeLand[land, default: []].append(aufenthalt)
                     trage(aufenthalt, "\(reise.id).\(land)#\(jeLand[land]?.count ?? 0)")
+                } else if let gebiet = boden[start].foto.gebiet {
+                    gebiete.append(umgebung.aufenthalt(gebiet, von: start, bis: ende))
                 }
                 start = ende + 1
             }

@@ -74,16 +74,17 @@ public enum Airports {
     }
 }
 
-/// A trip that visited no country and no town at an airport, by its photos there (`TravelCount.airportStays`).
+/// The hours at airports of a trip that visited nothing else abroad (`TravelCount.airportStays`).
 public struct AirportHours: Sendable, Hashable {
-    /// The photos at the airports: they count for no place.
+    /// The photos there: they count for no place.
     public var photos: Set<AssetID>
-    /// Whether all its photos on the ground are at airports, those in the home country too.
-    public var nothingElse: Bool
+    /// Whether at least half of its photos on the ground are at airports, those in the home country too: a trip to an
+    /// airport, and no visit to where the others were taken.
+    public var isMostOfTheTrip: Bool
 
-    public init(photos: Set<AssetID>, nothingElse: Bool) {
+    public init(photos: Set<AssetID>, isMostOfTheTrip: Bool) {
         self.photos = photos
-        self.nothingElse = nothingElse
+        self.isMostOfTheTrip = isMostOfTheTrip
     }
 }
 

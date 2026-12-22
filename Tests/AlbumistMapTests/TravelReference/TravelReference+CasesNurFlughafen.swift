@@ -101,16 +101,30 @@ extension TravelReference {
                     pruefungen: jeAntwort(und(werte("", "", "DE/Frankfurt", "0/195", "keine Zahl"), reisetage("2026-05-05", "2026-05-05", 1)), herleitung: weg))
     }
 
-    /// U5: ein Foto ohne Ländercode zählt als woanders, auch am Flughafen (Zweitprüfung zu Z388, S3): sieben Stunden am
-    /// Flughafen Doha auf dem Weg nach Pristina bleiben ein Umstieg.
-    static func c61() -> Fall {
+    /// Drei Fotos am Flughafen Doha über sieben Stunden, danach drei Fotos in Pristina (Gebiet ohne Ländercode).
+    static func dohaPristina(amFlughafen: Bool) -> Eingabe {
         var pristina = Stelle("Europe/Belgrade", nil, "Pristina")
-        pristina.punkt = Punkt(breite: 42.5728, laenge: 21.0358)
+        pristina.punkt = amFlughafen ? Punkt(breite: 42.5728, laenge: 21.0358) : Punkt(breite: 42.6629, laenge: 21.1655)
+        return eingabe([reise("R1", reiheAm("HIA", "D", 3, "2026-05-05T04:00Z", "2026-05-05T11:00Z")
+            + reihe("K", 3, "2026-05-05T16:00Z", "2026-05-05T16:20Z", pristina, gebiet: "Kosovo", flughafen: amFlughafen))])
+    }
+
+    /// U5: Stunden an einem Flughafen sind auch in einem Gebiet ohne Ländercode kein „woanders“ (Zweitprüfung zu Z388,
+    /// Runde 2, N1): Der lange Umstieg davor zählt als Besuch, der Preis aus E30-110 („mal ein Land zu viel“).
+    static func c61() -> Fall {
         let weg = herleitung("QA#1", "D01–D03 (3): Flughafen ja, 0,0 km, 7 h, 1 Ortsdatum", davor: dohaZuhause,
                              danach: "K01, 3384,4 km, 5 h: Flug S2 S4")
-        let fotos = reiheAm("HIA", "D", 3, "2026-05-05T04:00Z", "2026-05-05T11:00Z")
-            + reihe("K", 3, "2026-05-05T16:00Z", "2026-05-05T16:20Z", pristina, gebiet: "Kosovo", flughafen: true)
-        return Fall(name: "C61", regeln: "P4-R5 (U5)", eingabe: eingabe([reise("R1", fotos)]), pruefungen:
-            jeAntwort(und(werte("", "QA", "Kosovo/Pristina", "0/195", "keine Zahl"), reisetage("2026-05-05", "2026-05-05", 1)), herleitung: weg))
+        let soll = werte("QA", "", "Kosovo/Pristina,QA/Doha", "1/195", "1")
+        return Fall(name: "C61", regeln: "P4-R5 (U5)", eingabe: dohaPristina(amFlughafen: true),
+                    pruefungen: jeAntwort(und(soll, reisetage("2026-05-05", "2026-05-05", 1)), herleitung: weg))
+    }
+
+    /// U5: wie C61, in der Stadt: Die Reise war woanders, Doha bleibt ein Umstieg.
+    static func c62() -> Fall {
+        let weg = herleitung("QA#1", "D01–D03 (3): Flughafen ja, 0,0 km, 7 h, 1 Ortsdatum", davor: dohaZuhause,
+                             danach: "K01, 3379,0 km, 5 h: Flug S2 S4")
+        let soll = werte("", "QA", "Kosovo/Pristina", "0/195", "keine Zahl")
+        return Fall(name: "C62", regeln: "P4-R5 (U5)", eingabe: dohaPristina(amFlughafen: false),
+                    pruefungen: jeAntwort(und(soll, reisetage("2026-05-05", "2026-05-05", 1)), herleitung: weg))
     }
 }

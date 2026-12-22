@@ -225,8 +225,9 @@
   (Gibraltar), tippt das Land auf der Karte an. War die Reise auch in einem dritten Land, gilt der Halt als Umstieg, wenn
   alle Fotos dort höchstens 4 km vom Flughafen und innerhalb eines Tages entstanden: Auch ein Tag in Salzburgs Altstadt
   zwischen zwei Flügen zählt dann erst nach einem Tipp. Ab fünf Fotos schlägt Albumist den Tag am Flughafen weiter als
-  eigene Reise vor. Wer auf einer längeren Reise umsteigt, kann für die Stadt am Flughafen selten noch ein Stadtalbum
-  bekommen.
+  eigene Reise vor, auch wenn bis zur Hälfte seiner Fotos im Heimatland abseits eines Flughafens entstand. Mit weniger Fotos
+  ist er keine Reise, und die Fotos zählen für das Album ihres Orts wie andere. Wer auf einer längeren Reise umsteigt, kann
+  für die Stadt am Flughafen selten noch ein Stadtalbum bekommen.
 - Fotos ohne Ort einer Reise („Vielleicht passend“) in eigenen Alben (A160 F13, Befund Z297): Sie zählen in einem Album
   nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
   (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die

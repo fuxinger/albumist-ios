@@ -81,12 +81,18 @@ struct AirportStayLimitsTests {
         let atTheAirport = Judged([Photo(place: frankfurt, hours: 8, country: "DE", town: "Frankfurt")] + hours, home: Self.munich)
         #expect(atTheAirport.atAirports == Set(1...6))
         #expect(atTheAirport.count.countryCodes.isEmpty && atTheAirport.count.transferCountries == ["NO"])
-        #expect(atTheAirport.nothingElse == true)
+        #expect(atTheAirport.isMostOfTheTrip == true)
         // In a town at home the trip was somewhere, if in no country that counts: the hours at the airport are the same.
         let inTown = Judged([Photo(place: Self.hamburg, hours: 2, country: "DE", town: "Hamburg")] + hours, home: Self.munich)
         #expect(inTown.atAirports == Set(1...6))
-        #expect(inTown.nothingElse == false)
+        #expect(inTown.isMostOfTheTrip == true)
         #expect(inTown.count.countryCodes.isEmpty && inTown.count.transferCountries == ["NO"])
+        // With more photos in a town at home it is a visit there, also in one next to its airport.
+        for place in [Self.hamburg, Self.north(of: frankfurt, meters: 3_000)] {
+            let visit = Judged((0..<7).map { Photo(place: place, hours: 1 + Double($0) / 2, country: "DE", town: "Hamburg") } + hours, home: Self.munich)
+            #expect(visit.atAirports == Set(7...12))
+            #expect(visit.isMostOfTheTrip == false)
+        }
         #expect(atTheAirport.count.towns.isEmpty)
         // A country the user counts all the same is a visit for both.
         let tapped = Judged(hours, home: Self.munich, counted: ["NO"])
@@ -134,8 +140,8 @@ struct AirportStayLimitsTests {
         let count: TravelCount
         /// The numbers of the photos that make no album of a place, nil when the trip was more than hours at airports.
         let atAirports: Set<Int>?
-        /// Whether that trip had no photo on the ground but at airports.
-        let nothingElse: Bool?
+        /// Whether those and the ones at airports at home are at least half of that trip.
+        let isMostOfTheTrip: Bool?
 
         init(_ photos: [Photo], home: GeoCoordinate, counted: Set<String> = []) {
             let start = Fixture.date("2025-03-10 00:00"), id = AlbumistID("t1")
@@ -153,7 +159,7 @@ struct AirportStayLimitsTests {
             count = TravelCount.make(input)
             let stay = TravelCount.airportStays(input)[id]
             atAirports = stay.map { stay in Set(facts.indices.filter { stay.photos.contains(facts[$0].id) }) }
-            nothingElse = stay?.nothingElse
+            isMostOfTheTrip = stay?.isMostOfTheTrip
         }
     }
 

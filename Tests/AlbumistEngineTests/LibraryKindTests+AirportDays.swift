@@ -51,7 +51,8 @@ extension LibraryKindTests {
     }
 
     /// The count and the suggestions agree on every such day: the town is visited and has its trip or album, the hours at an
-    /// airport are no visit and no album. A trip with photos from elsewhere is left to the other rules.
+    /// airport are no visit and no album. A trip with photos from elsewhere is left to the other rules, and so are hours too
+    /// short for a trip (fewer than five photos): the count of trips does not see them, and they count for their place.
     static func airportDaysAreJudged(_ count: TravelCount, _ result: Result, in scene: Scene) -> String? {
         let counted = Dictionary(count.trips.map { ($0.id, $0) }) { first, _ in first }
         for day in scene.airportDays {
@@ -62,7 +63,7 @@ extension LibraryKindTests {
             }
             let holders = result.snapshot.proposals.filter { !day.there.isDisjoint(with: $0.assetIDs) }
             if day.inTown, holders.isEmpty { return day.text + " is in no suggestion" }
-            if !day.inTown, let album = holders.first(where: { $0.kind != .trip }) { return "\(day.text): „\(album.title)“ holds photos of it" }
+            if !day.inTown, !trips.isEmpty, let album = holders.first(where: { $0.kind != .trip }) { return "\(day.text): „\(album.title)“ holds photos of it" }
         }
         return nil
     }

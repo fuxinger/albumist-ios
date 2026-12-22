@@ -2,7 +2,7 @@ import Foundation
 import AlbumistCore
 
 extension TravelCount {
-    /// The trips of `input` that visited nothing but airports (`TripReading.isOnlyAtAirports`), each with its photos that
+    /// The trips of `input` that visited nothing abroad but airports (`TripReading.isOnlyAtAirports`), each with its photos that
     /// count for no place: „Land und Stadt nicht besucht, kein Stadtalbum“, also again and again (Fuchs 22.12.2026, E30-106
     /// rule 5). The suggestions take them from here (`AnalysisSnapshot.airportStays`), so that they and the count judge the
     /// same photos in the same way: with their own look at every photo with a place, a photo out of the window or at the
@@ -36,8 +36,8 @@ extension TravelCount {
                 guard !fact.atHome, fact.asset.usableLocation != nil else { return false }
                 return withinHome || fact.gpsPlace.flatMap(MapCountries.countryKey(of:)).map { !home.contains($0) } ?? true
             }
-            stays[trip.id] = AirportHours(photos: Set(photos.map(\.id)),
-                                          nothingElse: reading.stops.allSatisfy { input.rules.isAtAirport($0.coordinate, alone: false) })
+            let atAirports = reading.stops.count { input.rules.isAtAirport($0.coordinate, alone: true) }
+            stays[trip.id] = AirportHours(photos: Set(photos.map(\.id)), isMostOfTheTrip: 2 * atAirports >= reading.stops.count)
         }
         return stays
     }
@@ -62,7 +62,7 @@ extension TravelCount {
 }
 
 extension TripReading {
-    /// Whether the trip visited nothing but airports: no country counts on it, as every stay abroad was a change of planes
+    /// Whether the trip visited nothing abroad but airports: no country counts on it, as every stay abroad was a change of planes
     /// (`isTransfer`). Where its photos in the home country were taken does not matter, as in the count: one on the way
     /// through the next town gave the town at the airport an album. A trip within the home country: all of it a few hours at
     /// one airport. For the suggestions (`TravelCount.airportStays`).

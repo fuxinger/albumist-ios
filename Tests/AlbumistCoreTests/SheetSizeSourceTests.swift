@@ -7,9 +7,9 @@ import AlbumistTestSupport
 /// navigation (the settings, "Zu Album hinzufügen", the trip workshop) opens at full height; at
 /// the accessibility text sizes every sheet opens at full height only, as half a screen shows
 /// two lines there. The rule lives in one place (`SheetSize`, `DesignSystem/SheetSize.swift`)
-/// and every sheet says its size where it opens. The drag indicator is the system's, and no
-/// sheet has a ground of its own (a sheet at half height is glass in iOS 26), except the photo
-/// view's two solid ones over the black viewer. The App does not build on Linux, so these tests
+/// and every sheet says its size where it opens. The drag indicator is the system's. Every
+/// sheet stands on the app's solid ground (`Theme.background`, set in the same place), as on
+/// iOS 26's glass its words could fall below 4.5:1 over a photo or the map. The App does not build on Linux, so these tests
 /// read its code (`AppSource`).
 @Suite("Sheets: one rule for how tall they open (DS-12b)")
 struct SheetSizeSourceTests {

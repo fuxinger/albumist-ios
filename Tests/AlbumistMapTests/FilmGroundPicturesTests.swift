@@ -7,14 +7,19 @@ import Testing
 /// in a flight).
 @Suite("Trip film: pictures of the ground for the flights")
 struct FilmGroundPicturesTests {
-    static func film(_ stops: [TripFlight.Stop], lens: FilmLens = .phone, calm: Bool = false, edition: FilmEdition = .journey) -> TripFlight {
+    static func film(_ stops: [TripFlight.Stop], lens: FilmLens = .phone, calm: Bool = false, edition: FilmEdition = .journey,
+                     passing: Set<Int>? = nil) -> TripFlight {
         TripFlight(stops: stops, home: nil, lens: lens, calm: calm, bloom: .tightBeats, opening: .signature, ending: .lightRun,
-                   legLines: true, highlight: stops.count > 3 ? 3 : 1, lineupPhotos: true, ride: true, passing: stops.count > 9 ? [2, 4, 6, 8] : [],
-                   combined: true, beginning: .photoAndRide, edition: edition)
+                   legLines: true, highlight: stops.count > 3 ? 3 : 1, lineupPhotos: true, ride: true,
+                   passing: passing ?? (stops.count > 9 ? [2, 4, 6, 8] : []), combined: true, beginning: .photoAndRide, edition: edition)
     }
 
     static let trips = [FilmFingerprint.trips[4].stops, FilmSprintBMapTests.tuscanyTenStops, FilmFingerprint.trips[2].stops,
-                        FilmFingerprint.trips[0].stops, siena3D]
+                        FilmFingerprint.trips[0].stops, siena3D, siena3D]
+    /// The film of one of `trips`. The last is the one the Mac records: Montalcino and San Gimignano passed with a postcard, so
+    /// the flights to and from Siena are others than with a landing everywhere (`FilmPlanner.passFlights`; missing here until
+    /// 22.12.2026).
+    static func film(trip: Int, lens: FilmLens = .phone) -> TripFlight { film(trips[trip], lens: lens, passing: trip == 5 ? [2, 4] : nil) }
     /// The recorded trip: at Siena, its high point, the camera lands 320 m away, among the houses.
     static let siena3D = FilmFingerprint.trips[4].stops.enumerated().map { index, stop in
         TripFlight.Stop(coordinate: stop.coordinate, height: stop.height, leadCoordinate: stop.leadCoordinate, hasDetailed3D: index == 3)
@@ -50,7 +55,7 @@ struct FilmGroundPicturesTests {
     @Test("Every flight has pictures of its ground: the screen covered, the middle sharp all the way in and out, in a number the start can take",
           arguments: trips.indices, [FilmLens.phone, small])
     func coversEveryFlight(trip: Int, lens: FilmLens) throws {
-        let flight = Self.film(Self.trips[trip], lens: lens), shots = flight.groundShots(), way = FilmGroundWay(flight, fans: [])
+        let flight = Self.film(trip: trip, lens: lens), shots = flight.groundShots(), way = FilmGroundWay(flight, fans: [])
         #expect(shots.count >= 10 && shots.count <= 85, "\(shots.count) pictures")
         let screens = shots.reduce(0) { $0 + $1.lens.width * $1.lens.height } / (lens.width * lens.height)
         #expect(screens < 120, "\(screens) screens to take")
@@ -99,7 +104,7 @@ struct FilmGroundPicturesTests {
 
     @Test("Every place lies in the picture where Apple's map has it", arguments: trips.indices)
     func liesOnTheMapsGround(trip: Int) throws {
-        let flight = Self.film(Self.trips[trip], lens: AppleMap.pro), lens = flight.lens.apple
+        let flight = Self.film(trip: trip, lens: AppleMap.pro), lens = flight.lens.apple
         var farthest = 0.0, read = 0
         for shot in flight.groundShots() {
             for time in stride(from: shot.fadesFrom, to: shot.until, by: 0.07) {
@@ -155,7 +160,7 @@ struct FilmGroundPicturesTests {
 
     @Test("A picture never comes or goes at once, whether Apple's map says it is drawn or not", arguments: trips.indices, [0, 3])
     func softly(trip: Int, flickers: Int) {
-        let flight = Self.film(Self.trips[trip]), shots = flight.groundShots(), ready = Set(shots.indices)
+        let flight = Self.film(trip: trip), shots = flight.groundShots(), ready = Set(shots.indices)
         var cover = FilmGroundCover(shots: shots, lens: flight.lens), before: [Seen] = [], most = 0.0, at = 0.0, share = 0.0, cut = 0.0
         let points = Self.middle.prefix(3) + Self.edge.prefix(4)
         for frame in 0..<Int(flight.duration * 60) {
@@ -251,7 +256,7 @@ struct FilmGroundPicturesTests {
 
     @Test("Only a few pictures lie unpacked at a time", arguments: trips.indices)
     func unpacked(trip: Int) {
-        let flight = Self.film(Self.trips[trip], lens: AppleMap.pro), shots = flight.groundShots(), screen = flight.lens.width * flight.lens.height
+        let flight = Self.film(trip: trip, lens: AppleMap.pro), shots = flight.groundShots(), screen = flight.lens.width * flight.lens.height
         let most = stride(from: 0.0, to: flight.duration, by: 0.1).map { time in
             FilmGroundCover.needed(shots, at: time).reduce(0) { $0 + shots[$1].lens.width * shots[$1].lens.height } / screen
         }.max() ?? 0

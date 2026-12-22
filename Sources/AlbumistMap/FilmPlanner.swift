@@ -194,7 +194,10 @@ struct FilmPlanner {
         let toWidth = stopLandingWidth(0)
         let path = FlightPath(from: overview.center, width: overview.distance * FilmLens.extentPerDistance, to: first.coordinate,
                               width: toWidth, rho: Film.firstRho)
-        var pitch = PitchPlan(low: Film.landingPitch, high: 0, lowDistance: min(Film.pitchLowDistance, overview.distance / 2),
+        // Over a trip in one town the film begins only 16 km up: tilted between there and half of it, the picture tipped by 49° a
+        // second (`FilmEvenCameraTests`). An eighth, or down to the landing, is as even as from far up.
+        var pitch = PitchPlan(low: Film.landingPitch, high: 0,
+                              lowDistance: min(Film.pitchLowDistance, max(overview.distance / 8, Film.landingDistance * 1.05)),
                               highDistance: overview.distance)
         if close3D {
             pitch.closeLow = Film.detailed3DLandingPitch

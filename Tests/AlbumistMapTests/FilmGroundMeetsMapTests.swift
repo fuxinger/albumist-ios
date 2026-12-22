@@ -53,7 +53,7 @@ struct FilmGroundMeetsMapTests {
     @Test("Hills and houses never show twice all over the screen, neither from picture to picture nor over Apple's map, also landing in 3D",
           arguments: FilmGroundPicturesTests.trips.indices, [true, false])
     func neverTwice(trip: Int, drawn: Bool) {
-        let flight = FilmGroundPicturesTests.film(FilmGroundPicturesTests.trips[trip], lens: AppleMap.pro)
+        let flight = FilmGroundPicturesTests.film(trip: trip, lens: AppleMap.pro)
         let shots = flight.groundShots(), ready = Set(shots.indices)
         var cover = FilmGroundCover(shots: shots, lens: flight.lens), most = 0.0, at = 0.0, meetings = 0, met = false
         for frame in 0..<Int(flight.duration * 30) {
@@ -73,7 +73,7 @@ struct FilmGroundMeetsMapTests {
 
     @Test("Setting off and landing, the picture over Apple's map is the film's own camera's, or nearly", arguments: FilmGroundPicturesTests.trips.indices)
     func fromTheSamePlace(trip: Int) {
-        let flight = FilmGroundPicturesTests.film(FilmGroundPicturesTests.trips[trip]), shots = flight.groundShots(), ready = Set(shots.indices)
+        let flight = FilmGroundPicturesTests.film(trip: trip), shots = flight.groundShots(), ready = Set(shots.indices)
         var cover = FilmGroundCover(shots: shots, lens: flight.lens), farthest = 1.0, nearest = 1.0, meetings = 0, met = false
         for frame in 0..<Int(flight.duration * 60) {
             let time = Double(frame) / 60, camera = flight.camera(at: time)

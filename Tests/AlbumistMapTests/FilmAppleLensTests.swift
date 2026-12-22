@@ -68,7 +68,7 @@ struct FilmAppleLensTests {
     @Test("Where the pictures come over Apple's map or go, the ground lies at the same place in both, on every trip",
           arguments: FilmGroundPicturesTests.trips.indices, [AppleMap.pro, FilmGroundPicturesTests.small])
     func onTheMap(trip: Int, lens: FilmLens) {
-        let flight = FilmGroundPicturesTests.film(FilmGroundPicturesTests.trips[trip], lens: lens), shots = flight.groundShots()
+        let flight = FilmGroundPicturesTests.film(trip: trip, lens: lens), shots = flight.groundShots()
         for drawn in [true, false] {
             var cover = FilmGroundCover(shots: shots, lens: lens), farthest = 0.0, at = 0.0, read = 0
             for frame in 0..<Int(flight.duration * 30) {

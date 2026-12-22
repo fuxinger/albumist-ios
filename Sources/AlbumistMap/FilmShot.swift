@@ -25,13 +25,18 @@ struct TimedShot: Sendable {
 extension TripFlight {
     static let highlightLandingDistance = 1_450.0
     static let highlightTiltFromDistance = 2_580.0
-    static let highlightLandingPitch = 48.0
+    /// At the high point the camera tilts on: from 33° at 2,580 m (above it Apple's map allows 35°) to this at the landing, and by
+    /// `highlightPitchGain` more while it stands. All 15° between 2,580 and 1,450 m tipped the picture by 44° a second just
+    /// where the zoom runs fastest (`FilmEvenCameraTests`, 22.12.2026).
+    static let highlightLandingPitch = 42.0
     static let highlightOrbitDegrees = 18.0
-    static let highlightPitchGain = 6.0
+    static let highlightPitchGain = 12.0
     static let regularJourneyOrbitDegrees = 8.5
     static let regularJourneyPitchGain = 9.5
     static let detailed3DLandingDistance = 320.0
-    static let detailed3DTiltFromDistance = 1_850.0
+    /// The same landing after or before a small place the film only passes (`FilmPlanner.passPitchPlan`).
+    static let passed3DLandingPitch = 48.0
+    static let detailed3DTiltFromDistance = 2_580.0
     static let detailed3DLandingPitch = 59.0
     static let detailed3DOrbitDegrees = 24.0
     static let detailed3DPitchGain = 4.0

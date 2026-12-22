@@ -23,9 +23,11 @@ public struct FilmGroundShot: Hashable, Sendable {
     public var flies: Double
     /// It lies under the ones before it: the camera climbs, and they were taken from nearer.
     public var under: Bool
+    /// It was taken from the film's own camera where the pictures and Apple's map go into one another: no coarser one lies over it.
+    public var meets: Bool
 
     public init(camera: FilmCamera, lens: FilmLens, from: Double, until: Double, fadesFrom: Double? = nil, flies: Double? = nil,
-                under: Bool = false) {
+                under: Bool = false, meets: Bool = false) {
         self.camera = camera
         self.lens = lens
         self.from = from
@@ -33,6 +35,7 @@ public struct FilmGroundShot: Hashable, Sendable {
         self.fadesFrom = fadesFrom ?? from
         self.flies = flies ?? until
         self.under = under
+        self.meets = meets
     }
 
     /// Metres of ground per point of the picture, as a measure: smaller is nearer and sharper.
@@ -90,6 +93,9 @@ extension TripFlight {
     static let groundNests = 1.3
     /// A nearer picture lies in the middle of the one around it while it shows at least this large (of its own size).
     static let groundSmallest = 0.5
+    /// Landing, the one that meets Apple's map comes smaller, so it is there wholly before the map shows through: in 3D the camera
+    /// sinks by a tenth in 0.05 s.
+    static let groundLandsSmallest = 0.36
     /// A picture comes small in the middle or from beyond the screen's edge, and leaves the same way, so two never go into one
     /// another all over the screen; this many moments at most.
     static let groundLongestBeside = 60
@@ -165,7 +171,8 @@ extension TripFlight {
     private func shot(_ index: Int, of picks: [FilmGroundPick], moments: [FilmGroundWay.Moment?]) -> FilmGroundShot {
         let pick = picks[index], from = Double(pick.first) * Self.groundStep, until = Double(max(pick.last, pick.first + 1)) * Self.groundStep
         var shot = FilmGroundShot(camera: pick.camera, lens: pick.lens, from: from, until: until,
-                                  flies: min((moments[min(pick.last, moments.count - 1)] ?? moments[pick.first])?.flies ?? until, until))
+                                  flies: min((moments[min(pick.last, moments.count - 1)] ?? moments[pick.first])?.flies ?? until, until),
+                                  meets: pick.role != .covers)
         if index > 0, picks[index - 1].last + 1 >= pick.first {
             shot.under = pick.lies(under: picks[index - 1])
             var first = pick.first
@@ -243,7 +250,8 @@ extension TripFlight {
     /// picture from up there would lie there at hundreds of times its size), and on the screen.
     private func stays(_ pick: FilmGroundPick, at camera: FilmCamera) -> Bool {
         guard let place = place(pick, at: camera) else { return false }
-        return (Self.groundSmallest...Self.groundLargestScale).contains(place.scale) && shows(pick, place)
+        let smallest = pick.role == .lands || pick.role == .landsLate ? Self.groundLandsSmallest : Self.groundSmallest
+        return (smallest...Self.groundLargestScale).contains(place.scale) && shows(pick, place)
     }
 
     /// Whether anything of the pick still lies on the screen: gliding, the film leaves it behind.

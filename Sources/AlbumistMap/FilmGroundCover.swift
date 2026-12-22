@@ -86,7 +86,12 @@ public struct FilmGroundCover: Sendable {
             // One that the next lies around goes softly, small in the middle; one the next lies over is hidden by then.
             let goes = index + 1 < shots.count && shots[index + 1].under ? min(max((shot.until - time) / Self.fade, 0), 1) : 1
             covered = covered || (opacity >= 1 && goes >= 1 && self.place(index, view, ready: ready) != nil)
-            layers.insert(Layer(index: index, place: place, opacity: min(opacity, goes)), at: shot.under ? 0 : layers.count)
+            // Never over the one that meets Apple's map, if that is much nearer: leaving a place the film only passes, one from 2.7
+            // times as far away lay there, soft and 6 points beside the map (recording 51034912152, San Gimignano).
+            let nearer = shot.meets ? nil : layers.firstIndex { layer in
+                shots[layer.index].meets && shots[layer.index].coarseness * TripFlight.groundNests < shot.coarseness
+            }
+            layers.insert(Layer(index: index, place: place, opacity: min(opacity, goes)), at: shot.under ? 0 : nearer ?? layers.count)
         }
         if !covered, isFlying {
             // Its picture did not come in time: the sharpest other one that covers the screen lies under them.

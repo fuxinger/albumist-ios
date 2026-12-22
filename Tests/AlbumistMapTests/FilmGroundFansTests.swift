@@ -11,7 +11,7 @@ struct FilmGroundFansTests {
     @Test("The flight after a fan sets off turned, and its pictures cover the screen all the same",
           arguments: FilmGroundPicturesTests.trips.indices, [FilmLens.phone, FilmGroundPicturesTests.small])
     func coversTurned(trip: Int, lens: FilmLens) {
-        let flight = FilmGroundPicturesTests.film(FilmGroundPicturesTests.trips[trip], lens: lens)
+        let flight = FilmGroundPicturesTests.film(trip: trip, lens: lens)
         let fans = Set(flight.visits.indices.filter { flight.fans($0, photos: 4) })
         let shots = flight.groundShots(fans: fans), way = FilmGroundWay(flight, fans: fans)
         #expect(fans.count >= 3 && shots.count <= 95, "\(fans.count) fans, \(shots.count) pictures")

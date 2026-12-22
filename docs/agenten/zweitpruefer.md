@@ -1,6 +1,6 @@
 ---
 name: zweitpruefer
-description: Albumist-Zweitprüfung durch einen frischen, unabhängigen Opus-Prüfer auf Denkstufe max. Nur auf ausdrücklichen Auftrag eines Strangs, wenn CLAUDE.md („Prüfen nach Risiko“) eine Zweitprüfung verlangt und nicht Fable vorgeschrieben ist. Prüft blind, pusht nie, ändert nichts außerhalb seiner eigenen Arbeitskopie.
+description: Albumist-Zweitprüfung durch einen frischen, unabhängigen Opus-Prüfer auf Denkstufe max. Nur auf ausdrücklichen Auftrag eines Strangs, wenn CLAUDE.md („Prüfen nach Risiko“) eine Zweitprüfung verlangt und nicht das Profil logik-pruefer gilt. Prüft blind, pusht nie, ändert nichts außerhalb seiner eigenen Arbeitskopie.
 model: opus
 effort: max
 disallowedTools: Agent, mcp__*

@@ -177,7 +177,7 @@ struct TripFlightView: View {
             await pictures.preloadInitialBuffer()
             guard !Task.isCancelled, player == nil, !closing else { return }
         }
-        let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
+        let made = FilmPlayer(title: request.title, when: request.when, facts: flight.counted(request.facts), flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               postcardWords: journey ? request.postcardWords(flight) : [], postcardLines: postcards, pictures: pictures, size: size,
                               titleSince: titleSince + pausedEarlyFor, asked: request.edition, mapLook: plan?.mapLook ?? .satellite)

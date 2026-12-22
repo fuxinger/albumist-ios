@@ -36,12 +36,10 @@ public struct FilmRoute: Hashable, Sendable {
             vias + (road.map { road in stride(from: 1.0 / 32, to: 1, by: 1.0 / 32).map { road.point($0) } } ?? [])
         }
 
-        /// The way in metres as the film counts it (the light's run, `TripFlight.runShares`) and tells it (the words in a
-        /// flight, `TripFlight.legMeters(from:)`): straight from `from` to `to` (their great circle, as main) without
-        /// places between them, along its points through `vias`; also along a road, as nobody told the film it was driven.
-        public var way: Double { told ?? (vias.isEmpty ? GeoMath.distance(from, to) : length) }
-        /// `way` of the same leg without its road.
-        var told: Double?
+        /// The way in metres as the film counts it (the light's run, `TripFlight.runShares`) and tells it (the words in a flight,
+        /// `TripFlight.legMeters(from:)`): along its road, where the film has one (Fuchs 22.12.2026), else along its points through
+        /// `vias`, without places between them straight from `from` to `to` (their great circle, as main).
+        public var way: Double { isStraight ? GeoMath.distance(from, to) : length }
 
         /// The places of `vias` the line has reached when it is drawn up to `tip` (a share of the way, as
         /// `FilmFrame.lineTips`), by their index in `vias`: the light line over the map shows a small dot at each, as the
@@ -120,7 +118,7 @@ public struct FilmRoute: Hashable, Sendable {
         var shares: [Double] = []
         for via in vias { shares.append(road.nearest(to: via, from: shares.last ?? 0)) }
         return Leg(from: from, to: to, points: points, drawnShares: drawnShares(points), vias: vias, viaShares: shares, length: road.length,
-                   road: road, told: leg(from: from, to: to, through: vias).way)
+                   road: road)
     }
 
     /// The points of a leg along a road lie about this far apart (metres).

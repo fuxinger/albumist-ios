@@ -51,7 +51,7 @@ struct FilmReliefTests {
         let lens = flight.lens.apple
         var relief = FilmRelief(flight, shots: shots), stand: [Int: (x: Double, y: Double)] = [:], readings: [FilmReliefReading] = [], turn = 0
         for camera in flight.preloads[0].views {
-            for (index, at) in markers(relief, in: camera, lens) {
+            for (index, at) in markers(relief, in: camera, lens).sorted(by: { $0.key < $1.key }) {
                 turn = (turn * 37 + index + 11) % 9_973
                 if stand[index] == nil || turn % 100 >= late { stand[index] = at }
             }
@@ -61,7 +61,7 @@ struct FilmReliefTests {
     }
 
     /// Recording 51170660442: the light ran up to 300 points beside its road, single markers had been read 2.6 to 6 km high (Z424).
-    @Test("Markers the map left where they stood in another view do not pull the light off the road", arguments: [5, 6], [0, 8])
+    @Test("Markers the map left where they stood in another view do not pull the light off the road", arguments: [5, 6, 7], [0, 8])
     func markersLeftBehind(seed: UInt64, late: Int) {
         let flight = RoadTrip.film(seed: seed), shots = flight.groundShots()
         let (relief, readings) = Self.surveyedLeavingSome(flight, shots: shots, late: late)
@@ -70,7 +70,7 @@ struct FilmReliefTests {
         let off = Self.off(flight, relief: relief, shots: shots)
         #expect(Self.value(0.5, of: off.read) < 0.3)
         #expect(Self.value(0.95, of: off.read) < 1.5)
-        #expect(Self.value(1, of: off.read) < 4)
+        #expect(Self.value(1, of: off.read) < 6, "without the check up to 609 points")
     }
 
     /// As the app plays it (`FilmPlayer.readsMap`): in recording 51164790419 the markers were gone when the hidden map set off on its

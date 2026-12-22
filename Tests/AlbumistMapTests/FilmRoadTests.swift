@@ -79,14 +79,14 @@ struct FilmRoadTests {
         #expect((0...100).allSatisfy { (-180...180).contains(leg.point(along: Double($0) / 100).longitude) })
     }
 
-    @Test("The leg's line lies on the road; its places come in the trip's order; the words keep the kilometres they told before")
+    @Test("The leg's line lies on the road; its places come in the trip's order; the words tell the road's kilometres")
     func leg() throws {
         let way = InventedRoad.between(Self.from, Self.to, seed: 4), via = [way[way.count / 3], way[way.count * 2 / 3]]
         let straight = FilmRoute([Self.from, Self.to], vias: [via]).legs[0], leg = FilmRoute([Self.from, Self.to], vias: [via], roads: [way]).legs[0]
         let road = try #require(leg.road)
         #expect(!leg.isStraight)
-        #expect(leg.way == straight.way)
-        #expect(leg.length == road.length)
+        #expect(leg.way == road.length && leg.length == road.length)
+        #expect(leg.way > straight.way, "a road is longer than the straight way")
         #expect(leg.viaShares.count == 2 && leg.viaShares[0] < leg.viaShares[1])
         for (place, share) in zip(via, leg.viaShares) { #expect(GeoMath.distance(leg.point(along: share), place) < FilmRoad.spacing) }
         for share in stride(from: 0.0, through: 1, by: 0.01) { #expect(GeoMath.distance(leg.point(along: share), road.point(share)) < 0.01) }

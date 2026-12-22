@@ -62,14 +62,28 @@ struct FilmRoadFilmTests {
         #expect(flight.roadEnd(atStop: nil) == nil && Self.straight.roadEnd(atStop: 3) == nil)
     }
 
-    @Test("A leg without a road runs straight between two along theirs, and the words tell the same kilometres")
+    @Test("A leg without a road runs straight between two along theirs, and the words tell the kilometres of each")
     func mixed() {
         var roads = InventedRoad.all(RoadTrip.stops.map(\.focusCoordinate), seed: 6)
         roads[2] = []
         let flight = RoadTrip.film(roads: roads)
         #expect(flight.route.legs.map(\.isStraight) == [false, false, true, false, false])
-        for index in 0..<5 { #expect(flight.legMeters(from: index) == Self.straight.legMeters(from: index)) }
+        for index in 0..<5 {
+            let road = flight.route.legs[index].road, plain = Self.straight.legMeters(from: index)
+            #expect(flight.legMeters(from: index) == road?.length ?? plain)
+            #expect((flight.legMeters(from: index) > plain) == (road != nil))
+        }
         #expect(abs(flight.duration - Self.straight.duration) < 1)
+    }
+
+    @Test("The closing titles count the kilometres the words in the flights tell, without a road those they had")
+    func closingTitles() {
+        let facts = FilmFacts(days: 9, places: 6, photos: 312, kilometers: 122), flight = RoadTrip.film(seed: 6)
+        let told = (0..<5).map { flight.legMeters(from: $0) / 1_000 }.reduce(0, +)
+        #expect(told > 122)
+        #expect(flight.counted(facts).kilometers == Int(told.rounded()))
+        #expect(Self.straight.counted(facts) == facts)
+        #expect(flight.counted(FilmFacts(days: 9, places: 6, photos: 312)).kilometers == nil, "a film that tells none tells none")
     }
 
     @Test("While the film loads the hidden map sees each road whole, after the landings")

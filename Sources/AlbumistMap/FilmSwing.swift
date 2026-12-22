@@ -72,8 +72,11 @@ public struct FilmSwing: Hashable, Sendable {
     }
 
     /// How far what is `near` (0 to 1) goes aside each way in the photo, in shares of its width.
-    public func goes(_ near: Double) -> Double {
-        aside * Self.lens * Double(max(width, height)) / Double(width) * abs(near - focus) * (1 - 1 / farthest)
+    public func goes(_ near: Double) -> Double { abs(goes(near, at: Pose(x: aside, y: 0, z: 0))) }
+
+    /// ... and how far to the right, with the camera at `pose`.
+    public func goes(_ near: Double, at pose: Pose) -> Double {
+        -pose.x * Self.lens * Double(max(width, height)) / Double(width) * (near - focus) * (1 - 1 / farthest)
     }
 
     /// Where the whole photo lies in a card of this size, from its upper left corner, for the card to show `window` of it (shares of

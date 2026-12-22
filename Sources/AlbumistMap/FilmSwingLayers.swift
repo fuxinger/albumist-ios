@@ -43,7 +43,9 @@ public struct FilmSwingLayers: Sendable {
         width = photo.width
         height = photo.height
         let colors = depth.indices.map { photo.color($0) }
-        let near = Self.crisp(FilmPlane(width: photo.width, height: photo.height, values: depth.map { min(max($0, 0), 1) }))
+        let subject = subject?.count == colors.count ? subject : nil
+        var near = Self.crisp(FilmPlane(width: photo.width, height: photo.height, values: depth.map { min(max($0, 0), 1) }))
+        if let subject { near = Self.whole(near, subject) }
         var cut = Cut(colors: colors, depth: near)
         cut.takeApart()
         quality = Quality(hidden: Double(cut.behind.lazy.filter { $0 }.count) / Double(colors.count),
@@ -56,7 +58,7 @@ public struct FilmSwingLayers: Sendable {
             depths[index * 2 + 1] = UInt16(min(max(cut.groundDepth[index], 0), 1) * 65_535)
         }
         (self.own, self.ground, self.depths) = (own, ground, depths)
-        self.subject = subject.map { $0.count == colors.count ? cut.shared($0) : [] } ?? []
+        self.subject = subject.map { cut.shared($0) } ?? []
     }
 
     private static func write(_ color: SIMD3<Float>, _ opacity: Float, to bytes: inout [UInt8], at index: Int) {
@@ -83,6 +85,26 @@ public struct FilmSwingLayers: Sendable {
         for index in around.indices where around[index] { out.values[index] = steps.middle(at: index) }
         // Away from the steps between two things, each of them is smooth: no small steps of its own.
         return out.calmed(step: jump * 1.6)
+    }
+
+    /// How near the sky and what is as far away reaches, as the subject leaves it.
+    static func sky(_ depth: FilmPlane, _ subject: [UInt8]) -> Float {
+        let sky = subject.indices.filter { subject[$0] == 0 }.map { depth.values[$0] }.sorted()
+        return (sky.isEmpty ? 0 : sky[sky.count * 9 / 10]) + jump
+    }
+
+    /// Thin things before the sky, a pole or the tip of a tower, which the depth does not know but the subject does: they are as near
+    /// as the part of it they stand on. Else they stayed in the sky as all the rest went aside.
+    static func whole(_ depth: FilmPlane, _ subject: [UInt8]) -> FilmPlane {
+        let far = sky(depth, subject), has = subject.indices.map { subject[$0] > 100 }
+        let rest = has.indices.map { has[$0] && depth.values[$0] > far }
+        guard rest.contains(true) else { return depth }
+        let nearest = FilmNearest(rest, width: depth.width, height: depth.height)
+        var out = depth
+        for index in has.indices where has[index] && !rest[index] && nearest.distance[index] < 16 {
+            out.values[index] = depth.values[Int(nearest.index[index])]
+        }
+        return out
     }
 
     static func grown(_ mask: [Bool], _ radius: Int, width: Int, height: Int) -> [Bool] {
@@ -269,10 +291,19 @@ private struct Cut {
     /// `subject` for the photo and for the ground behind it. At an edge the near side's opacity is in the photo's own already.
     func shared(_ subject: [UInt8]) -> [UInt8] {
         let around = plane(subject.map(Float.init)).largest(soft + 1).values
+        // As far away as the sky, or hardly nearer: nothing of that comes before the name.
+        let far = FilmSwingLayers.sky(depth, subject)
+        let ground = subject.indices.map { index -> Float in
+            guard groundDepth[index] > far else { return 0 }
+            return Float(behind[index] ? subject[max(Int(from[index]), 0)] : solid[index] < 1 ? 0 : subject[index])
+        }
+        // (Nor a few points by themselves.)
+        let calm = plane(ground).smallest(4).largest(3).values
         var out = [UInt8](repeating: 0, count: subject.count * 2)
         for index in subject.indices {
-            out[index * 2] = solid[index] < 1 ? UInt8(min(max(around[index], 0), 255)) : subject[index]
-            out[index * 2 + 1] = behind[index] ? subject[max(Int(from[index]), 0)] : solid[index] < 1 ? 0 : subject[index]
+            let its = solid[index] == 1 ? Float(subject[index]) : depth.values[index] > far ? around[index] : 0
+            out[index * 2] = UInt8(min(max(its, 0), 255))
+            out[index * 2 + 1] = UInt8(calm[index])
         }
         return out
     }

@@ -140,6 +140,8 @@ struct FilmSwingTests {
             #expect(abs(focus.x - 0.5) < 0.004 && abs(focus.y - 0.5) < 0.004)
             #expect((near.x - focus.x) * (far.x - focus.x) < 0 && abs(near.x - far.x) > 0.05)
             #expect(abs(abs(near.x - focus.x) - swing.goes(1)) < 0.012)
+            // Where the screen's middle shows the photo farther right, the near thing itself has gone to the left.
+            #expect(abs(near.x - focus.x + swing.goes(1, at: pose)) < 0.012 && abs(far.x - focus.x + swing.goes(0, at: pose)) < 0.012)
         }
     }
 

@@ -392,7 +392,7 @@ private struct PassportNextPage: View {
                 Text("Kommst du aus einem neuen Land zurück, stempelt Albumist es hier ein, sobald die Fotos auf deinem iPhone sind.")
                     .font(.system(size: 15)).lineSpacing(3).foregroundStyle(PassportStyle.note)
             }
-            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center)
             .accessibilityElement(children: .combine)
             .onPage(x: 30, y: 92, width: 285, alignment: .top)
         }

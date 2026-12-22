@@ -92,9 +92,11 @@ extension ScreenImageTests {
     /// `pageHeight`: at 14,000 pt every picture of the paper took seconds, and the test ran out of its 40 minutes (Mac proof 51011674284).
     static let passportHeight: CGFloat = 6_000
 
-    /// The start page and a country with its photos are longer than that at the largest text (Mac run 51079186577).
+    /// The start page and a country with its photos are longer: 14,000 pt at the largest text (Mac run 51079186577), and on the widest
+    /// iPhone, where the photos are larger, a country just over 6,000 (Mac run 51091231789).
     private static func height(of state: PassportState, _ variant: ScreenVariant) -> CGFloat {
-        variant.largest && [.start, .country].contains(state) ? pageHeight : passportHeight
+        guard [.start, .country].contains(state) else { return passportHeight }
+        return variant.largest ? pageHeight : 8_000
     }
 
     @Test(arguments: ScreenVariant.forThisRun + [.pro])

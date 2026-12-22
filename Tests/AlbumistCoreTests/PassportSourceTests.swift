@@ -26,6 +26,16 @@ struct PassportSourceTests {
         let tiles = try AppSource.read("App/Albumist/Views/Start/StartWorldTile.swift")
         let tile = try #require(AppSource.body(of: "private struct WorldTile<Picture: View>: View", in: tiles))
         #expect(tile.components(separatedBy: "chevron.right").count == 2)
+        // A trip's line has its photos already ("3 Tage · 14 Fotos · 14 Fotos", Mac run 51091231789).
+        let row = try #require(AppSource.body(of: "struct PassportTripRow: View", in: try AppSource.read("App/Albumist/Views/Passport/PassportTrips.swift")))
+        #expect(!row.contains("Fotos"))
+    }
+
+    /// "Platz für dein nächst…": the page reads as one element, so the screen images see no cut text there (Mac run 51091231789).
+    @Test func theFreePageShowsItsHeadlineWhole() throws {
+        let pages = try AppSource.read("App/Albumist/Views/Passport/PassportPageView.swift")
+        let page = try #require(AppSource.body(of: "private struct PassportNextPage: View", in: pages))
+        #expect(page.contains(".fixedSize(horizontal: false, vertical: true)"))
     }
 
     /// Xcode stops the build at a plural that leaves its number out ("Plural variation requires referencing the number in the string",

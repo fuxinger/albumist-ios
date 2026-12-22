@@ -275,6 +275,11 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
         if record?.unverified.contains(step.id) == true { return [] }
         return record?.media[step.id] ?? (succeeded ? planned : [])
     }
+
+    /// Whether Photos confirmed that this change took photos out of an album.
+    public var takesOutConfirmed: Bool {
+        steps.contains { if case .removeAssets = $0.operation { !confirmedMedia(of: $0).isEmpty } else { false } }
+    }
 }
 
 extension ChangePlan {

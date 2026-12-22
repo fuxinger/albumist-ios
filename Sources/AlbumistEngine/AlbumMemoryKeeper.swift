@@ -52,6 +52,10 @@ public actor AlbumMemoryKeeper {
     public func sync() async {
         await enter()
         defer { leave() }
+        await bringUpToDate()
+    }
+
+    private func bringUpToDate() async {
         if let running, running.plan.status != .running && running.plan.status != .confirmed { self.running = nil }
         guard let content = try? await store.memoryContent() else { return }
         guard let stored = await memory.list() else {
@@ -104,6 +108,9 @@ public actor AlbumMemoryKeeper {
         if let running, running.plan.id == plan.id { records = running.records } else { records = (try? await store.managedAlbums()) ?? [] }
         let changed = AlbumMemory.changed(from: running?.plan, to: plan)
         running = (plan, records)
+        // "Album entfernen" took photos out: the changes that put them in have to forget them at once, in case the app ends here
+        // and is deleted without having been opened again.
+        if plan.takesOutConfirmed { await bringUpToDate() }
         guard !changed.isEmpty else { return }
         // The results of a change being carried out are not in the records yet.
         for entry in AlbumMemory(plans: [], records: records, undone: [], awaiting: [plan.id]).part(of: plan, only: changed).entries {

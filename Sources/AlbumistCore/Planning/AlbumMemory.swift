@@ -12,9 +12,8 @@ public struct AlbumMemory: Sendable {
     public let awaiting: Set<AlbumistID>
     /// Albums and folders one of Albumist's own changes deleted.
     let deleted: Set<CollectionID>
-    /// The photos "Album entfernen" took out of an album, and when, unless that was taken back: they are no longer those of an
-    /// earlier change, also when a later one put them in again (as `UndoPlanner.keptForOthers` sees it).
-    private let removals: [CollectionID: [(at: Date, photos: Set<AssetID>)]]
+    /// What "Album entfernen" took out of albums.
+    private let removals: AlbumRemovals
     /// The albums changes of Albumist's that were not taken back let go of, each with those that stood for it (`ChangePlan.letGo`).
     private let letGo: [CollectionID: Set<AlbumistID>]
     /// Albums and folders a change stands for that surely made them.
@@ -25,18 +24,15 @@ public struct AlbumMemory: Sendable {
         self.undone = undone
         self.awaiting = awaiting
         var deleted = Set<CollectionID>(), settled = Set<CollectionID>()
-        var removals: [CollectionID: [(at: Date, photos: Set<AssetID>)]] = [:], letGo: [CollectionID: Set<AlbumistID>] = [:]
+        var letGo: [CollectionID: Set<AlbumistID>] = [:]
         for plan in plans {
-            let isInForce = !undone.contains(plan.id)
-            if isInForce { letGo.merge(plan.letGo ?? [:]) { $0.union($1) } }
+            if !undone.contains(plan.id) { letGo.merge(plan.letGo ?? [:]) { $0.union($1) } }
             for step in plan.steps {
                 switch step.operation {
                 case .createAlbum(let key, _, _), .createFolder(let key, _, _):
                     if let made = plan.resolvedKeys[key] { settled.insert(made) }
                 case .deleteCollection(let id, _):
                     if case .succeeded = step.state { deleted.insert(id) }
-                case .removeAssets(let id, _) where plan.reverts == nil && isInForce:
-                    removals[id, default: []].append((plan.createdAt, Set(plan.confirmedMedia(of: step))))
                 default:
                     continue
                 }
@@ -44,14 +40,8 @@ public struct AlbumMemory: Sendable {
         }
         self.deleted = deleted
         self.settled = settled
-        self.removals = removals
+        self.removals = AlbumRemovals(in: plans, undone: undone)
         self.letGo = letGo
-    }
-
-    /// Of the photos `plan` put into `album` or wants there, those that are still its own. By the time of the changes, as
-    /// `UndoPlanner.keptForOthers` goes by it: both say the same.
-    private func still(_ photos: Set<AssetID>, of plan: ChangePlan, in album: CollectionID) -> Set<AssetID> {
-        (removals[album] ?? []).filter { $0.at > plan.createdAt }.reduce(photos) { $0.subtracting($1.photos) }
     }
 
     /// The entries of one change, and the accounts whose stored entry is to stay as it is: an album without a record, unless
@@ -79,7 +69,7 @@ public struct AlbumMemory: Sendable {
             let record = records[touched.id]
             // One that may still land has no record until the album check sees it.
             let isRecorded = isStored && !touched.isFolder && !(touched.origin == .late && record == nil)
-            var added = still(touched.added, of: plan, in: touched.id)
+            var added = removals.still(touched.added, of: plan, in: touched.id)
             if isRecorded {
                 // An album Albumist let go of is the user's with all that is in it; empty, it still goes with the undo.
                 guard record != nil || letGo[touched.id]?.contains(plan.id) == true else {
@@ -88,7 +78,8 @@ public struct AlbumMemory: Sendable {
                 }
                 added.formIntersection(record?.addedByAlbumist ?? [])
             }
-            let wanted = still(wishes[touched.id] ?? [], of: plan, in: touched.id).intersection(record?.addedByAlbumist ?? []).subtracting(added)
+            let wanted = removals.still(wishes[touched.id] ?? [], of: plan, in: touched.id)
+                .intersection(record?.addedByAlbumist ?? []).subtracting(added)
             if touched.origin == .extended && added.isEmpty && wanted.isEmpty { continue }
             let isMade = touched.origin != .extended && touched.origin != .found
             part.entries.append(AlbumMemoryEntry(
@@ -122,7 +113,7 @@ public struct AlbumMemory: Sendable {
         for plan in plans where plan.reverts == nil && plan.status != .draft && plan.status != .cancelled && !undone.contains(plan.id) {
             let wishes = plan.wantedMembers()
             for touched in Touched.all(of: plan) where !touched.isFolder {
-                named[touched.id, default: []].formUnion(touched.added.union(wishes[touched.id] ?? []))
+                named[touched.id, default: []].formUnion(removals.still(touched.added.union(wishes[touched.id] ?? []), of: plan, in: touched.id))
             }
         }
         return records.values.sorted { $0.albumID < $1.albumID }.compactMap { record in
@@ -165,7 +156,7 @@ extension ChangePlan {
         guard !albums.isEmpty else { return }
         var letGo = letGo ?? [:]
         for album in albums { letGo[album] = letGo[album] ?? [] }
-        for plan in plans where plan.reverts == nil && plan.id != id {
+        for plan in plans {
             for touched in Touched.all(of: plan, only: albums) { letGo[touched.id]?.insert(plan.id) }
         }
         self.letGo = letGo

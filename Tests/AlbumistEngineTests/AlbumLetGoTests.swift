@@ -122,15 +122,18 @@ struct AlbumLetGoTests {
     }
 
     /// After "Album entfernen" a later change puts some of the photos in again: they are that one's alone, and its undo takes
-    /// them out, whether Albumist was deleted in between or not.
-    @Test(arguments: [false, true])
-    func photosALaterChangePutInAgainAreThatOnes(isInstalledAgain: Bool) async throws {
+    /// them out, whether Albumist was deleted in between or not, and whether the clock was set back in between or not (N1 of the
+    /// second round: the later change then carries the earlier time).
+    @Test(arguments: [-3600.0, 0], [false, true])
+    func photosALaterChangePutInAgainAreThatOnes(clock: TimeInterval, isInstalledAgain: Bool) async throws {
         let world = try await ReinstallWorld()
         let older = try await world.make([Album("Rom", Array(0..<10))])
         try await world.userAdds([50], to: "Rom")
         try await world.remove("Rom")
+        await world.setClock(off: clock)
         let newer = try await world.add([0, 1, 2], to: "Rom")
         if isInstalledAgain { try await reinstall(world) }
+        #expect(try await world.undoPlan(older)?.steps.isEmpty != false)
         #expect(try await world.history().filter { $0.photos > 0 && $0.change != older }.map(\.change) == [newer])
         try await world.undo(newer)
         #expect(try await world.albums() == ["Rom": [50]])
@@ -153,6 +156,61 @@ struct AlbumLetGoTests {
         #expect(try await world.albums() == ["Rom": [0, 1, 2, 50]])
         try await world.undo(newer)
         #expect(try await world.albums() == ["Rom": [50]])
+    }
+
+    /// Photos put everything back when "Album entfernen" was taken back, but answered with an error (N2 of the second round): the
+    /// photos are those of the first change again, and its undo takes them out.
+    @Test(arguments: [false, true])
+    func photosPutBackDespiteAnErrorAreAlbumistsAgain(isInstalledAgain: Bool) async throws {
+        let world = try await ReinstallWorld()
+        let change = try await world.make([Album("Rom", Array(0..<10)), Album("Paris", [20, 21])])
+        try await world.userAdds([50], to: "Rom")
+        let removal = try #require(try await world.remove("Rom"))
+        await world.library.setFailAfterWrites(0, afterApplying: true)
+        try await world.undo(removal)
+        await world.library.setFailAfterWrites(nil)
+        #expect(try await world.store.reverts(of: removal).map(\.status) == [.completedWithErrors])
+        #expect(try await world.albums()["Rom"]?.count == 11)
+        if isInstalledAgain { try await reinstall(world) }
+        try await world.undo(change)
+        #expect(try await world.albums() == ["Rom": [50]])
+    }
+
+    /// The app ends right after Photos took the photos out for "Album entfernen", and is deleted without having been opened again
+    /// (N3 of the second round).
+    @Test(arguments: [false, true])
+    func anAlbumRemovedRightBeforeTheAppEndedIsTheUsers(isInstalledAgain: Bool) async throws {
+        let world = try await ReinstallWorld()
+        let change = try await world.make([Album("Rom", Array(0..<10)), Album("Paris", [20, 21])])
+        try await world.userAdds([50], to: "Rom")
+        try await world.userTakesOut([9], of: "Rom")
+        try await world.open()
+        try await world.removeInterrupted("Rom")
+        #expect(try await world.albums()["Rom"] == [50])
+        if !isInstalledAgain { try await world.open() }
+        try await world.userTakesOut([50], of: "Rom")
+        try await world.userAdds([3, 4], to: "Rom")
+        if isInstalledAgain { try await reinstall(world) }
+        try await world.undo(change)
+        #expect(try await world.albums() == ["Rom": [3, 4]])
+    }
+
+    /// Removed twice, the second time with the clock set back: what stood for the album by then is let go of as well.
+    @Test func anAlbumRemovedTwiceWithTheClockSetBackIsTheUsers() async throws {
+        let world = try await ReinstallWorld()
+        _ = try await world.make([Album("Rom", Array(0..<10))])
+        try await world.userAdds([50], to: "Rom")
+        try await world.remove("Rom")
+        await world.setClock(off: -3600)
+        let newer = try await world.add([11, 12], to: "Rom")
+        try await world.userTakesOut([12], of: "Rom")
+        await world.setClock(off: -7200)
+        try await world.remove("Rom")
+        try await world.userAdds([12], to: "Rom")
+        try await reinstall(world)
+        #expect(try await world.ownAlbums().isEmpty)
+        if try await world.undoPlan(newer) != nil { try await world.undo(newer) }
+        #expect(try await world.albums() == ["Rom": [12, 50]])
     }
 
     /// Photos refused to take "Album entfernen" back: it still holds, and what the user puts in later is theirs.

@@ -760,11 +760,7 @@ public actor AlbumistStore: PlanJournal {
                     // Stored a second time, the records are gone already.
                     plan.letGo = try self.plan(plan.id)?.letGo ?? plan.letGo
                     let ended = Set(try self.managedAlbums().map(\.albumID)).subtracting(managedAlbums.map(\.albumID))
-                    if !ended.isEmpty {
-                        // One whose own results are still to come did not stand for an album yet.
-                        let open = Set(try plansAwaitingFinalization().map(\.id))
-                        plan.noteLetGo(of: ended, from: try finishedPlans().filter { !open.contains($0.id) })
-                    }
+                    if !ended.isEmpty { plan.noteLetGo(of: ended, from: try finishedPlans()) }
                     try insertPlan(plan)
                     try replaceManagedAlbums(managedAlbums)
                     for (key, value) in values.sorted(by: { $0.key < $1.key }) {

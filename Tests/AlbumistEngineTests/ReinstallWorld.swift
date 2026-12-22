@@ -130,11 +130,22 @@ actor ReinstallWorld {
 
     /// "Album entfernen" (`AppModel.removalPlan`); nil when Albumist keeps no record of the album or has nothing in it.
     @discardableResult func remove(_ path: String) async throws -> AlbumistID? {
+        guard let plan = try await removal(of: path) else { return nil }
+        return try await run(plan, on: photosApp)
+    }
+
+    /// "Album entfernen", and the app dies right after Photos took the photos out, before the results are stored.
+    func removeInterrupted(_ path: String) async throws {
+        guard let plan = try await removal(of: path) else { throw Missing(what: "record") }
+        _ = try await cutOff(plan, afterWrites: 1, at: .before)
+    }
+
+    private func removal(of path: String) async throws -> ChangePlan? {
         let album = try await find(path)
         let checked = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access)
         guard let record = checked.managedAlbums.first(where: { $0.albumID == album }) else { return nil }
         let plan = ManagedAlbumTracker().removalPlan(for: record, current: checked.inventory, now: now)
-        return plan.steps.isEmpty ? nil : try await run(plan, on: photosApp)
+        return plan.steps.isEmpty ? nil : plan
     }
 
     private func plan(_ albums: [NewAlbum]) async throws -> ChangePlan {

@@ -250,6 +250,19 @@ struct FilmSwitchSourceTests {
         #expect(looked.components(separatedBy: "locations").count == 3)
         let load = Self.squeezed(try #require(AppSource.body(of: "func load(_ model: AppModel) async", in: data)))
         #expect(load.contains("letmade=awaitmodel.mapSummary()") && load.contains("summary=made?.work.summarydrawn=made?.work.drawn"))
+        // Each photo in the one state the map draws, should the facts list it twice (R2-K2).
+        #expect(load.contains("Dictionary(grouping:MapSummary.uniqueFacts(facts).filter"))
+    }
+
+    /// Right after the home is changed the map still draws the photos near the new one: no film starts before the map is
+    /// made anew for it (Z377, second check of 221f45a).
+    @Test func noFilmStartsFromAMapMadeForAnotherHome() throws {
+        let travel = try Self.code("App/Albumist/Views/Start/StartTravel.swift")
+        let film = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, home: HomeSettings) -> FilmRequest?", in: travel)))
+        #expect(film.contains("guardletmap,loadedFor?.home==home,lettrip=map.trip(id)else{returnnil}"))
+        let key = Self.squeezed(try #require(AppSource.body(of: "var startTravelKey: StartTravel.Key",
+                                                            in: try Self.code("App/Albumist/Model/AppModel+Start.swift"))))
+        #expect(key.contains("home:homeSettings)"))
     }
 
     /// The UI test's short pass: the new film opens on its paper, which only it has, plays a few seconds and closes; the

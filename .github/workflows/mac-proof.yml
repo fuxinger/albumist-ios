@@ -390,10 +390,14 @@ jobs:
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
           echo "UDID=$UDID" >> "$GITHUB_ENV"
-      - name: Boot the simulator while there is nothing to build yet
+      # A new simulator sets itself up at its first start (4.6 min, run 50951578459), later it starts in seconds. It is shut
+      # down again: even booted before, it slowed the build beside it (run 50990025634).
+      - name: Set the simulator up while there is nothing to build yet
         if: ${{ inputs.waits == 'true' }}
         timeout-minutes: 8
-        run: xcrun simctl bootstatus "$UDID" -b > /dev/null
+        run: |
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl shutdown "$UDID"
       # Fuchs 22.12.2026: „Kann man den Mac schon vor reservieren?“ The commit before waited 17 minutes for a Mac.
       - name: Wait for the finished commit
         if: ${{ inputs.waits == 'true' }}

@@ -35,7 +35,8 @@ final class WorldMapData {
         guard !loaded else { return }
         let facts = model.facts
         async let grouped = Task.detached(priority: .userInitiated) {
-            (Dictionary(grouping: facts.filter { $0.tripID != nil }) { $0.tripID! },
+            // Each photo once, in the state the map draws (`MapSummary.make`): a film knows no other place of it.
+            (Dictionary(grouping: MapSummary.uniqueFacts(facts).filter { $0.tripID != nil }) { $0.tripID! },
              FilmTrips.analysed(facts, name: PhotoFileName.read))
         }.value
         let made = await model.mapSummary()

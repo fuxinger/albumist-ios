@@ -16,6 +16,8 @@ final class StartTravel {
         /// "Orte online genauer bestimmen".
         var online: Bool
         var analysedOnce: Bool
+        /// The home as set now: near it the map draws no photo, and no film lands (`film`).
+        var home: HomeSettings
     }
 
     /// The map's data, for the films; nil with the switch off and before the first load.
@@ -87,9 +89,10 @@ final class StartTravel {
     #endif
 
     /// The film of a trip, as the map plays it; nil when it plays no film (no map, or all at one place). It plays only
-    /// through the gate of the free films (`FilmStart`).
-    func film(_ id: AlbumistID) -> FilmRequest? {
-        guard let map, let trip = map.trip(id) else { return nil }
+    /// through the gate of the free films (`FilmStart`). `home`: as set now; right after a change the map still draws the
+    /// photos near the new one, and the film could land there (Z377): then none until the map is made anew.
+    func film(_ id: AlbumistID, home: HomeSettings) -> FilmRequest? {
+        guard let map, loadedFor?.home == home, let trip = map.trip(id) else { return nil }
         let film = map.film(trip)
         guard film.kind == .film else { return nil }
         // E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“): the new film on the satellite map, for everyone, through

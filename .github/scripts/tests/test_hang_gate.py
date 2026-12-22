@@ -219,7 +219,9 @@ class ThresholdTests(unittest.TestCase):
         self.assertEqual(new, 2)
         self.assertIn("UI_HANG_APP g 2x longest 12541 ms (known up to 12540 ms: Z999; 1x longer) in [unmarked]", out)
         self.assertIn("2 new, 0 known", out)
-        self.assertIn("not in 'known' (longest 12541 ms in [unmarked]: Albumist.debug.dylib Long.stall()", out)
+        self.assertIn("not in 'known' or longer than accepted there (longest 12541 ms in [unmarked]: "
+                      "Albumist.debug.dylib Long.stall()", out)
+        self.assertNotIn("accepted by an entry", out)
         self.assertIn("known up to 12540 ms: Z999; 1x longer", summary)
         self.assertTrue(self.report.red("g", gate(fail_ms=10000, known=[entry]))[0])
 
@@ -233,6 +235,18 @@ class ThresholdTests(unittest.TestCase):
             report.close()
         self.assertEqual((new, total), (1, 4))
         self.assertIn("1 new, 2 known (longest app hang 16000 ms)", out)
+        self.assertIn("::warning title=UI g hangs::2 hang(s) of 10000 ms or more accepted by an entry in 'known' "
+                      "(up to 15000 ms; Z999)", out)
+
+    def test_short_hangs_at_a_known_place_are_no_warning(self):
+        report = Report([PREFIX + "UI_MAIN_HANG 400 ms app in [unmarked]: Albumist.debug.dylib Slow.build()"])
+        try:
+            settings = gate(fail_ms=10000, known=[{"stack": "Slow.build()", "up_to_ms": 15000, "why": "Z999"}])
+            (new, total), out, _ = report.hangs("g", settings)
+        finally:
+            report.close()
+        self.assertEqual((new, total), (0, 1))
+        self.assertNotIn("::warning", out)
 
     def test_an_entry_without_a_whole_number_of_ms_accepts_nothing(self):
         for value in (None, "15000", 15000.5, True, 0, -1):
@@ -487,7 +501,7 @@ class RunGroupTests(unittest.TestCase):
         self.assertTrue(ui_evidence.red_in_log(log, "device"))
         # K2: the error names the place that counted, so the Kurzbefund shows it.
         self.assertIn("::error title=UI device hangs::1 hang(s) of 10000 ms or more in Albumist's own code, not in 'known' "
-                      "(longest 12111 ms in [unmarked]: libRPAC.dylib interposed_dispatch_semaphore_wait | "
+                      "or longer than accepted there (longest 12111 ms in [unmarked]: libRPAC.dylib interposed_dispatch_semaphore_wait | "
                       "Albumist.debug.dylib static Albumist.MainThreadStallProbe.(stall in", log)
 
     def test_shorter_hangs_leave_the_group_green(self):
@@ -602,6 +616,9 @@ class RealMacOutputTests(unittest.TestCase):
         finally:
             report.close()
         self.assertIn("counts from 10000 ms: 0 new, 1 known (longest app hang 11820 ms)", out)
+        # Green, but said: only the readings of the launch show whether the Mac was slow again.
+        self.assertIn("::warning title=UI device hangs::1 hang(s) of 10000 ms or more accepted by an entry in 'known' "
+                      "(up to 15000 ms; Z395", out)
 
     def test_the_same_place_is_red_again_above_its_limit(self):
         # The entry is for a slow Mac, not for a standstill: the real line of Z395 with the length of Z158, and just above 15 s.
@@ -610,6 +627,23 @@ class RealMacOutputTests(unittest.TestCase):
             report = Report(lines)
             try:
                 self.assertTrue(report.red("device", shipped_gate())[0], ms)
+            finally:
+                report.close()
+
+    def test_other_work_at_the_same_view_stays_red(self):
+        # Second check (22.12.2026, M1): the entry named only MainTabs.init and RootView.body, so whatever a start value of
+        # MainTabs might do one day (read a database, wait for a lock) would have passed up to 15 s.
+        real = next(line for line in real_groups(self.Z395)["device"] if "UI_MAIN_HANG 11820 ms" in line)
+        front, stack = real.split("]: ", 1)
+        frames = stack.split(" | ")
+        self.assertTrue(frames[0].startswith("SwiftUICore SwiftUI.LazyState.init"))
+        outer = next(i for i, frame in enumerate(frames) if "Albumist.MainTabs.init()" in frame)
+        for inner in (["Foundation -[NSCondition wait]", "Albumist.debug.dylib Albumist.ExampleStore.readAll()"],
+                      ["libsqlite3.dylib sqlite3_step", "Albumist.debug.dylib Albumist.ExampleStore.count()"],
+                      ["libsystem_kernel.dylib __ulock_wait2"], []):
+            report = Report([front + "]: " + " | ".join(inner + frames[outer:])])
+            try:
+                self.assertTrue(report.red("device", shipped_gate())[0], inner)
             finally:
                 report.close()
 

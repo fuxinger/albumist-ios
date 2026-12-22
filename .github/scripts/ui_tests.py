@@ -2372,6 +2372,12 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
         counts = len(place["counting"]) - accepted
         known += accepted
         new += counts
+        if accepted:
+            # Never silent (second check, 22.12.2026, M2): the entry stands for a slow Mac, and only the readings of
+            # this launch show whether it was one again.
+            print(f"::warning title=UI {name} hangs::{accepted} hang(s) of {fail} ms or more accepted by an entry in "
+                  f"'known' (up to {up_to} ms; {entry.get('why', '')}); longest here {place['longest']} ms: compare this "
+                  "launch with the others (UI_STALL_THREADS, UI_FACT app load; docs/TESTFLIGHT.md, Hänger-Tor)", flush=True)
         if entry is None:
             shorter += place["count"] - counts
         # The longest place that counts goes into the error itself: the Kurzbefund shows the lines before the
@@ -2404,7 +2410,7 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
           flush=True)
     if settings["mode"] == "fail" and new:
         print(f"::error title=UI {name} hangs::{new} hang(s) of {fail} ms or more in Albumist's own code, not in "
-              f"'known' ({worst}UI_HANG_APP lines; .github/hang-gate.json)", flush=True)
+              f"'known' or longer than accepted there ({worst}UI_HANG_APP lines; .github/hang-gate.json)", flush=True)
     elif new:
         print(f"::warning title=UI {name} hangs::{new} hang(s) of {fail} ms or more in Albumist's own "
               "code (report only; UI_HANG_APP lines)", flush=True)

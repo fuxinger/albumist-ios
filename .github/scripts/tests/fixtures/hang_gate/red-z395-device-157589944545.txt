@@ -1,7 +1,7 @@
 # Real job-log lines (time stamps taken off) of the device group in the full UI run 51024167950 (PR #206, 22.12.2026,
 # attempt 3, job 157589944545): Z395, 11,820 ms while the home screen was built the first time, in 1 of 35 launches of the
-# app. The Mac was overloaded: that launch loaded in 15.2 s with 1.85 s of processor time (the others in 0.6-1.7 s with
-# 0.9-2.3 s), load(1m) 389 before and 581 after it. Every test passed.
+# app. That launch was slow before any code of the app ran: 30.8 s until then (the others 4.6-8.8 s) with about the same
+# processor time, then 15.2 s to load with 1.85 s of processor time (the others 0.6-1.7 s with 0.9-2.3 s). Every test passed.
 UI_HANG_COUNT device app 32 (longest 11820 ms, total 33031 ms)
 UI_HANG_COUNT device test 157 (longest 2055 ms, total 53521 ms)
 UI_HANG_COUNT device start 35 (longest 4680 ms, total 32281 ms)

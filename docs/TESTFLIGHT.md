@@ -1439,12 +1439,16 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
   mit Beleg in einem eigenen PR angehoben (Plan A110: dann 20 s statt 10 s). Z158 steht absichtlich nicht in `known`: kommt
   er wieder, ist die Gruppe rot und die Lesung aller Fäden zeigt die Ursache. Ein roter Lauf wird nicht wiederholt
   (die Sperre auf den Fingerabdruck gilt wie für jeden roten Test). Ein Eintrag in `known` gilt nur bis
-  zu seiner Obergrenze `up_to_ms` (Z169, seit 22.12.2026); darüber zählt dieselbe Stelle wieder, und ohne ganze Zahl dort
-  gilt der Eintrag gar nicht (mit Warnung). Er kommt nur mit Beleg aus `UI_STALL_THREADS` hinein, dass die Stelle nur rechnet.
+  zu seiner Obergrenze `up_to_ms` (Z169, seit 22.12.2026); darüber zählt dieselbe Stelle wieder („known up to … ms: …; 1x
+  longer“), und ohne ganze Zahl dort gilt der Eintrag gar nicht (mit Warnung). `stack` nennt die Stelle ab dem innersten
+  Rahmen ihrer Zeile, damit andere Arbeit an derselben Ansicht rot bleibt. Ein Eintrag kommt nur mit Beleg aus
+  `UI_STALL_THREADS` hinein, dass die Stelle nur rechnet, und jeder angenommene Hänger ab `fail_ms` ist eine Warnung am Lauf.
 - **Bekannte Stellen (Stand 22.12.2026, eine):** Z395, erster Aufbau der Startseite (`MainTabs.init` aus `RootView.body`), bis
   15 s. Im vollen Lauf 51024167950 von #206 (Gerätegruppe, Job 157589944545) stand der Hauptfaden dort 11,8 s, in 1 von
-  35 Starts. Der Mac war überlastet: Derselbe Start lud in 15,2 s bei 1,85 s Rechenzeit, die anderen 34 in 0,6 bis 1,7 s
-  bei 0,9 bis 2,3 s. Kommt die Stelle auf einem Mac ohne solche Zahlen vor, ist sie ein Befund der App.
+  35 Starts. Dieser Start war schon vor dem ersten Code der App langsam: 30,8 s bis dahin (die anderen 34: 4,6 bis 8,8 s),
+  dann 15,2 s Laden bei 1,85 s Rechenzeit (die anderen 0,6 bis 1,7 s bei 0,9 bis 2,3 s). Steht die Warnung an einem Lauf,
+  diese Zahlen des Starts vergleichen (`UI_FACT app process …`, `UI_FACT app load …`): War er nicht langsam, ist es ein
+  Befund der App. Die Last `load(1m)` taugt dafür nicht: Bei 567 und 648 starteten andere normal.
 - **Rot bleibt rot, auch bei Technik-Fehlern:** Scheitert zusätzlich jeder Durchgang der Gruppe am Simulator oder an
   XCTest, ist die Gruppe trotzdem rot und nicht „kein Ergebnis“: Der gemessene Hänger ist ein Messwert der App, wie die
   SwiftUI-Warnungen aus demselben Log. Vorher hätte ein grüner zweiter Versuch per „Re-run failed jobs“ ihn verloren

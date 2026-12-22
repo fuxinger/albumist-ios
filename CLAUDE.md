@@ -101,7 +101,8 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
    die ein neuer Commit überholte; Fuchs: „Die Läufe brauchen wir auch alle und immer wieder?“).
    Reine Sicherungs-Pushes tragen `[skip ci]` im Commit-Text und starten keinen Lauf; der letzte Commit vor „Ready“
    trägt es nicht, sonst startet der volle Lauf nicht. Den Rauchtest nur, wenn der Strang ihn braucht
-   (Fuchs 2.12.2026, E30-26).
+   (Fuchs 2.12.2026, E30-26). Wer nur die Linux-Prüfungen eines Entwurfs braucht, schreibt `[linux]` in die Nachricht
+   des letzten Commits: Dann laufen weder der Mac-Job von CI noch der Rauchtest (`docs/TESTFLIGHT.md`, seit 22.12.2026).
 6. Erst messen, dann optimieren, auch bei Tests und Bau-Strecke: Laufzeit vorher und nachher in den PR.
 7. Der Diagnosebericht wächst mit neuen Funktionen mit.
 8. Ein neuer Testansatz (neue Test-Maschinerie, neue Art von Test, neue Testdaten auf dem Mac) bekommt zuerst einen
@@ -145,7 +146,9 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     Logs, große Dateien und breite Suchen liest ein Helfer: Er schreibt alles vollständig in seine Datei und gibt eine
     kurze Zusammenfassung zurück, in der jeder schwere und mittlere Befund ungekürzt steht (die Seitengrenze gilt nur
     für den Rest; Prüfer und Kritiker kürzen ihre Befunde nie; der Strang liest in der Datei nach, was er umsetzt);
-    Ausgaben filtern, nie ein ganzes Log oder eine ganze große Datei in den Verlauf, aber nie allein aus einer
+    Ausgaben filtern (seit 22.12.2026 schneidet die Umgebung jede Befehlsausgabe nach 12.000 Zeichen ab, Versuch A174: Das
+    Ende mit dem Ergebnis steht dann nur in der gespeicherten Datei und wird dort gelesen), nie ein ganzes Log oder eine
+    ganze große Datei in den Verlauf, aber nie allein aus einer
     gefilterten Ausgabe auf „grün“ oder „erledigt“ schließen: Das Gesamtergebnis (Urteil, Fehlercode) wird immer
     mitgelesen, und passt beides nicht zusammen, liest der Strang gezielt nach (Fuchs 16.12.2026: „Das klappt aber
     schon immer auf Spitzen Niveau?“); beim Warten nicht nachsehen, sondern sich zur erwarteten Endzeit wecken lassen;

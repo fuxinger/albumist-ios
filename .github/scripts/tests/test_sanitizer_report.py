@@ -12,6 +12,13 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import sanitizer_report  # noqa: E402
 
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "z302")
+
+
+def read_fixture(name):
+    with open(os.path.join(FIXTURES, name), encoding="utf-8") as f:
+        return f.read()
+
 RACE = """Test Case '-[AlbumistTests.ThumbnailTests testBatch]' started.
 ==================
 WARNING: ThreadSanitizer: Swift access race (pid=4242)
@@ -108,6 +115,112 @@ class ReportTests(unittest.TestCase):
         status, out = self.run_main(["--tests", "failure"], {"core.log": "✘ Test y() failed after 1 seconds with 1 issue.\n"})
         self.assertEqual(status, 1)
         self.assertIn("never reported its end", out)
+
+    def test_a_test_program_that_never_ended_is_red_also_beside_failed_tests(self):
+        # BEFUNDE Z302 (17.12.2026): swift test runs one program per test target; the last one hung to the watchdog's
+        # deadline after five had ended, and the report took any end for the end of all: green with "28 test(s)
+        # failed under TSan".
+        log = ("◇ Test run started.\n✔ Test run with 56 tests in 7 suites passed after 0.03 seconds.\n"
+               "◇ Test run started.\n✘ Test slow() failed after 300 seconds with 1 issue.\n"
+               "✘ Test run with 754 tests in 73 suites failed after 320.1 seconds with 1 issue.\n"
+               "◇ Test run started.\n✘ Test other() failed after 900 seconds with 1 issue.\n")
+        status, out = self.run_main(["--tests", "failure"], {"core.log": log})
+        self.assertEqual(status, 1)
+        self.assertIn("a test run never reported its end: ", out)
+        self.assertIn("3 test run(s) started, 2 reported their end", out)
+        # With the last end the same log is the warning it always was.
+        status, out = self.run_main(["--tests", "failure"], {"core.log": log + "✘ Test run with 2439 tests in 295 suites "
+                                                                              "failed after 699.8 seconds with 45 issues.\n"})
+        self.assertEqual(status, 0)
+        self.assertIn("2 test(s) failed under TSan", out)
+
+    def test_the_watchdogs_deadline_is_red(self):
+        # Exit 124 of swift_test_watch.py: the tests were stopped, whatever the log says.
+        log = ("◇ Test run started.\n✘ Test slow() failed after 300 seconds with 1 issue.\n"
+               "✘ Test run with 4 tests in 1 suite failed after 301 seconds with 1 issue.\n")
+        status, out = self.run_main(["--tests", "failure", "--status", "124"], {"core.log": log})
+        self.assertEqual(status, 1)
+        self.assertIn("the watchdog stopped the tests at its deadline (exit 124", out)
+        self.assertEqual(self.run_main(["--status", "1", "--tests", "failure"], {"core.log": log})[0], 0)
+        # The watchdog's hang lines in a log are red too, also without the status.
+        self.assertEqual(self.run_main(["--tests", "failure"], {"core.log": log + "TEST_HANG x() running for 3597 s\n"})[0], 1)
+
+    def test_a_status_given_and_not_that_of_a_test_run_is_red(self):
+        # Second review of Z302, K2: given but empty (the step's own time limit stopped it before it wrote the status)
+        # or any status but 0, 1 and the watchdog's 124: the command did not end as a test run does, even when the log
+        # looks complete. Not given at all (the macOS job): the log decides, as before.
+        log = ("◇ Test run started.\n✘ Test slow() failed after 300 seconds with 1 issue.\n"
+               "✘ Test run with 4 tests in 1 suite failed after 301 seconds with 1 issue.\n")
+        for status in ("", " ", "2", "125", "137"):
+            with self.subTest(status=status):
+                code, out = self.run_main(["--tests", "failure", "--status", status], {"core.log": log})
+                self.assertEqual(code, 1)
+                self.assertIn(f"the tests ended with exit status {status.strip() or 'unknown'} (a test run ends with 0 or 1)", out)
+        self.assertEqual(self.run_main(["--tests", "failure"], {"core.log": log})[0], 0)
+
+    def test_the_real_logs_of_two_nights(self):
+        # fixtures/z302: the lines of tsan-core.log (artifact tsan-core-log) that start or end a test run, the failed
+        # tests and the last lines. 50073367979 (17.12.2026, BEFUNDE Z302): six runs started, five ended, the watchdog
+        # stopped the core's tests after 60 min (exit 124, its TEST_HANG lines only in the console); the report said
+        # green. 49946572929 (16.12.2026): six runs, six ends, failed tests only (wall-clock limits under TSan).
+        red = read_fixture("tsan-core-50073367979.log")
+        green = read_fixture("tsan-core-49946572929.log")
+        for status in ("124", "1"):
+            with self.subTest(status=status):
+                code, out = self.run_main(["--tests", "failure", "--status", status], {"tsan-core.log": red})
+                self.assertEqual(code, 1)
+                self.assertIn("tsan-core.log: 6 test run(s) started, 5 reported their end", out)
+        code, out = self.run_main(["--tests", "failure", "--status", "1"], {"tsan-core.log": green})
+        self.assertEqual(code, 0)
+        self.assertIn("7 test(s) failed under TSan", out)
+        # A parameterized test is named without its count of cases.
+        self.assertIn("`aBigLibraryDecidesWithoutAWait(photos:)`", out)
+
+    def test_xcodebuild_without_the_end_of_its_tests_is_red(self):
+        # Second review of Z302, M1: the macOS job's log (fixtures/z302: xcodebuild's first lines, the starts and ends
+        # of the runs and its last lines, nightly 49946572929) cut off before Swift Testing's run began, as a hang there
+        # and the step's time limit would leave it: XCTest's run is complete, Swift Testing's never started, and with
+        # a failed XCTest case the report said "1 test(s) failed under TSan", green.
+        real = read_fixture("tsan-app-49946572929.log")
+        failed = "Test Case '-[AlbumistTests.FilmProofTests testTitle]' failed (1.024 seconds).\n"
+        whole = real.replace("** TEST SUCCEEDED **", "** TEST FAILED **")
+        cut = real.split("◇ Test run started.", 1)[0]
+        self.assertEqual(self.run_main(["--tests", "success"], {"tsan-app.log": real, "tsan-app-console.log": ""})[0], 0)
+        code, out = self.run_main(["--tests", "failure"], {"tsan-app.log": failed + whole, "tsan-app-console.log": ""})
+        self.assertEqual(code, 0)
+        self.assertIn("1 test(s) failed under TSan", out)
+        code, out = self.run_main(["--tests", "failure"], {"tsan-app.log": failed + cut, "tsan-app-console.log": ""})
+        self.assertEqual(code, 1)
+        self.assertIn("tsan-app.log: xcodebuild never reported the end of its tests", out)
+        # swift test (Linux) writes no such line and needs none.
+        self.assertNotIn("xcodebuild", read_fixture("tsan-core-49946572929.log"))
+
+    def test_runs_of_xctest_and_swift_testing_in_one_log(self):
+        # xcodebuild (the macOS job): XCTest brackets its run in "All tests", Swift Testing prints its own run.
+        xctest = ("Test Suite 'All tests' started at 2026-12-17 01:10:15.077.\n"
+                  "Test Suite 'FilmProofTests' started at 2026-12-17 01:10:15.080.\n"
+                  "Test Case '-[AlbumistTests.FilmProofTests testA]' failed (1.0 seconds).\n"
+                  "Test Suite 'FilmProofTests' failed at 2026-12-17 01:10:18.429.\n"
+                  "\t Executed 30 tests, with 1 failure (0 unexpected) in 2.914 (3.349) seconds\n")
+        swift_testing = "◇ Test run started.\n✔ Test run with 180 tests in 42 suites passed after 319.953 seconds.\n"
+        ended = "Test Suite 'All tests' failed at 2026-12-17 01:10:18.430.\n"
+        self.assertEqual(self.run_main(["--tests", "failure"], {"app.log": xctest + ended + swift_testing, "console.log": ""})[0], 0)
+        # XCTest's suites each say "Executed", the run ends only with "All tests".
+        status, out = self.run_main(["--tests", "failure"], {"app.log": xctest + swift_testing})
+        self.assertEqual(status, 1)
+        self.assertIn("1 test run(s) started, 0 reported their end", out)
+        self.assertEqual(self.run_main(["--tests", "failure"], {"app.log": xctest + ended + "◇ Test run started.\n"})[0], 1)
+        # A filtered XCTest run ("Selected tests") and a log with only "Executed" (no start at all) end too.
+        selected = xctest.replace("'All tests'", "'Selected tests'") + "Test Suite 'Selected tests' failed at 01:10.\n"
+        self.assertEqual(self.run_main(["--tests", "failure"], {"app.log": selected})[0], 0)
+        self.assertEqual(self.run_main(["--tests", "failure"], {"app.log": xctest.split("\n", 1)[1]})[0], 0)
+
+    def test_the_options_in_any_order(self):
+        self.assertEqual(sanitizer_report.arguments(["--status", "124", "--tests", "failure", "a.log"]),
+                         ("failure", "124", ["a.log"]))
+        self.assertEqual(sanitizer_report.arguments(["--tests", "failure", "a.log", "b.log"]), ("failure", None, ["a.log", "b.log"]))
+        self.assertEqual(sanitizer_report.arguments(["a.log"]), ("success", None, ["a.log"]))
+        self.assertEqual(sanitizer_report.arguments(["--status", " ", "a.log"]), ("success", "", ["a.log"]))
 
     def test_a_race_is_red_even_when_every_test_passed(self):
         status, _ = self.run_main(["--tests", "success"], {"core.log": RACE})

@@ -143,6 +143,16 @@ NOT_IN_TESTFLIGHT = ("Tests / SwiftLint", "Tests / Changes", "Thread Sanitizer /
 JOB_IDS = itertools.count(5000)
 
 
+def expanded_names(job):
+    """A job's names as GitHub shows them: one per entry of its matrix's include list when its name uses the matrix
+    (sanitize.yml's Linux job since BEFUNDE Z302: "Thread Sanitizer, ${{ matrix.part }} (Linux)")."""
+    name = job.get("name") or ""
+    entries = ((job.get("strategy") or {}).get("matrix") or {}).get("include") or []
+    if "${{ matrix." not in name or not entries:
+        return [name]
+    return [re.sub(r"\$\{\{ matrix\.(\w+) \}\}", lambda found: str(entry[found.group(1)]), name) for entry in entries]
+
+
 def tf_job(name, conclusion="success", failed="Run the tests", attempt=1):
     """One job of a TestFlight run. When it did not pass, its step `failed` did not (a cancel or a time limit stops the
     running step: cancelled) and the steps after it were skipped; failed=None: it ended before any step."""
@@ -565,6 +575,23 @@ class GateTests(FilesTestCase):
                 self.assertIn("::error title=Owner gate%3A Tests::no green in a TestFlight run whose commit has this app. "
                               "Needed for an owner build, unless the owner names ci in owner_accepts", log)
 
+    def test_the_thread_sanitizers_engine_part_counts_like_its_core(self):
+        # BEFUNDE Z302 (17.12.2026): sanitize.yml runs the engine's tests in a job of their own. It needs no row of
+        # CHECKS: every job of "Thread Sanitizer" in a run must end green or skipped (passed), and a red one is a red
+        # (check_states); a run from before, without it, stays a green.
+        engine = "Thread Sanitizer / Thread Sanitizer, engine (Linux)"
+        code, log = self.gate([ui_run(), stress_run(), tf_run(extra=(tf_job(engine),))])
+        self.assertEqual(code, 0, log)
+        code, log = self.gate(self.green() + [tf_run(4, extra=(tf_job(engine, "failure"),))])
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=Owner gate%3A Thread Sanitizer::red in a TestFlight run of this app: "
+                      f"{engine}: failure in Run the tests (run 4", log)
+        # Stopped before its tests (a runner lost): no red, but no green either; nothing else stands for it.
+        code, log = self.gate([ui_run(), stress_run(), tf_run(extra=(tf_job(engine, "cancelled", None),))])
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=Owner gate%3A Thread Sanitizer::no green in a TestFlight run whose commit has this app",
+                      log)
+
     def test_only_this_app_counts_and_in_doubt_a_green_does_not(self):
         core = "Tests / Core tests (Linux)"
         # Another app's run: its green does not stand for this app, its red does not block it.
@@ -893,7 +920,7 @@ class WiringTests(unittest.TestCase):
             with self.subTest(word=word):
                 if required:
                     called = yaml.safe_load(tw.read(os.path.join(ROOT, names[name]["uses"])))
-                    self.assertLessEqual(set(required), {job.get("name") for job in called["jobs"].values()})
+                    self.assertLessEqual(set(required), {n for job in called["jobs"].values() for n in expanded_names(job)})
                 else:
                     self.assertNotIn("uses", names[name])
         # GitHub's own lists: run 55 has each of them green under these names, run 57 (owner build) skipped them.

@@ -18,7 +18,7 @@ extension ScreenImageTests {
 
         /// Three lines at the largest text on the small iPhone, where the button stood under the tab bar (second check
         /// 22.12.2026, M6).
-        static let longName = "Dolomiten und Gardasee"
+        static let longName = "Dolomiti, Lago di Garda"
 
         /// What only this state shows, as `Screen.expected`.
         var expected: [String] {
@@ -184,7 +184,8 @@ extension ScreenImageTests {
         let film = try #require(elements.first { $0.identifier == "proposal.play" }, "\(variant.name): no film in the bar")
         let album = elements.first { $0.identifier == "proposal.create" }
         print("SCREEN_FACT trip page \(variant.name): film \(film.frame), album \(String(describing: album?.frame))")
-        #expect(ScreenChecks.inReach(film.frame, screen: shown.bounds, topBar: shown.navigationBar(), bottomBar: shown.tabBar()))
+        // The page hides the tab bar, whose frame the window still knows (proof 50938434414).
+        #expect(ScreenChecks.inReach(film.frame, screen: shown.bounds, topBar: shown.navigationBar()), "\(variant.name): \(film.frame)")
         guard !variant.typeSize.isAccessibilitySize else { return }
         let button = try #require(album, "\(variant.name): no album in the bar")
         #expect(abs(button.frame.midY - film.frame.midY) <= 1 && button.frame.maxX < film.frame.minX, "\(variant.name): not side by side")

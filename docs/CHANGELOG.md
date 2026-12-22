@@ -675,6 +675,10 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 22.12. Der Film einer Reise läuft ruhiger (Paket v2): Er lädt am Anfang bis zu 15 Sekunden vor, und unter jedem Flug
+  liegen fertige Bilder der Karte in voller Auflösung. Vorher blieben beim Zoomen mitten im Flug graue Felder stehen, weil
+  Apples Karte ihre Kacheln wegwirft, bevor die nächsten da sind. An den Landungen geht das Bild weich in die echte Karte
+  über. Bekannt: In einzelnen Orten ist beim Übergang rund 0,2 Sekunden ein leicht versetztes Doppelbild zu sehen (Z365).
 - 22.12. Eine Reise behält ihr Album und deine Entscheidungen auch nach Störungen (Z326, gefunden vom Dauertest): Waren
   zwei Reisen einmal eine gemeinsame (zum Beispiel, während erst ein Teil der Fotos da war) und wieder zwei, konnten sie
   ihre Kennung und damit ihr Album bei jeder Analyse tauschen oder verlieren. Jetzt erkennt Albumist eine Reise an der

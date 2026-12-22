@@ -3,21 +3,25 @@ import AlbumistCore
 import AlbumistMap
 import AlbumistWorldMap
 
-/// The countries whose colour the user has seen come: on the iPhone only, like all settings. Only what is new comes again.
+/// The countries whose colour the user has seen come: on the iPhone only, like all settings. Only what is new comes again. The sample
+/// photos have a memory of their own, as the passport's moments have (`PassportMomentStore`).
 @MainActor
 final class EarthSeen {
-    static let key = "world.seenCountries"
+    static let own = "world.seenCountries", samples = "world.seenCountries.samples"
     private let defaults: UserDefaults
+    private let hasSamples: @MainActor () -> Bool
+    private var key: String { hasSamples() ? Self.samples : Self.own }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, hasSamples: @escaping @MainActor () -> Bool = { SamplePhotos.shared.arePresent }) {
         self.defaults = defaults
+        self.hasSamples = hasSamples
     }
 
-    var codes: Set<String> { Set(defaults.stringArray(forKey: Self.key) ?? []) }
+    var codes: Set<String> { Set(defaults.stringArray(forKey: key) ?? []) }
 
     func add(_ codes: [String]) {
         let all = self.codes.union(codes)
-        if all != self.codes { defaults.set(all.sorted(), forKey: Self.key) }
+        if all != self.codes { defaults.set(all.sorted(), forKey: key) }
     }
 }
 

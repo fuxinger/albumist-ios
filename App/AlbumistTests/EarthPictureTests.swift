@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import MetalKit
 import UIKit
 import AlbumistCore
 import AlbumistMap
@@ -31,6 +32,44 @@ struct EarthPictureTests {
         #expect(model.isReady, "the pictures of the earth did not load within 30 s")
         rest(model)
         return (model, renderer)
+    }
+
+    /// The earth is drawn only while something moves (second check, M5): then the view rests, and it draws again when asked. Without the
+    /// earth in sight a warning of the iPhone about its memory drops the pictures, and they come again with it.
+    @Test func itDrawsOnlyWhileSomethingMovesAndGivesItsMemoryBack() async throws {
+        let (model, renderer) = try await Self.open()
+        // Without a size there is nothing to draw into: here only when it draws counts.
+        let view = MTKView(frame: .zero)
+        renderer.attach(to: view)
+        func rests() async throws -> Bool {
+            for _ in 0..<3_000 {
+                if view.isPaused { return true }
+                renderer.draw(in: view)
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            return false
+        }
+        renderer.needsPicture()
+        #expect(!view.isPaused)
+        #expect(try await rests(), "it draws for ever")
+        model.select(try #require(model.trips.last).id)
+        #expect(!view.isPaused, "a chosen trip asks for no picture")
+        #expect(try await rests() && !model.motion.isMoving)
+
+        func warn() async throws {
+            NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        for _ in 0..<300 where renderer.pictureForTesting(size: Self.size, scale: 1) == nil { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(renderer.pictureForTesting(size: Self.size, scale: 1) != nil)
+        model.isCovered = true
+        try await warn()
+        #expect(renderer.pictureForTesting(size: Self.size, scale: 1) == nil, "covered it keeps 170 MB")
+        model.isCovered = false
+        for _ in 0..<300 where renderer.pictureForTesting(size: Self.size, scale: 1) == nil { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(renderer.pictureForTesting(size: Self.size, scale: 1) != nil && model.problem == nil)
+        renderer.stop()
+        #expect(view.isPaused)
     }
 
     /// Moves the earth on until nothing moves, a minute at most.

@@ -950,6 +950,16 @@
         }
       }
     },
+    "Farbe bekommt sie von Fotos mit einem Aufnahmeort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It gets its color from photos with a location."
+          }
+        }
+      }
+    },
     "Mit deiner ersten Reise bekommt sie Farbe. Dafür brauchen deine Fotos einen Aufnahmeort." : {
       "localizations" : {
         "en" : {

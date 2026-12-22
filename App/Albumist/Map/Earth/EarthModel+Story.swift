@@ -4,15 +4,17 @@ import AlbumistMap
 
 /// „2011 bis heute“ (`EarthShow`): only over its button, and over at any moment.
 extension EarthModel {
-    var canTell: Bool { year == nil && content.story.isWorthTelling && problem == nil }
+    /// Not before the earth is drawn and has its colours: until then a tap would do nothing.
+    var canTell: Bool { year == nil && content.story.isWorthTelling && problem == nil && bloomed }
 
     func tellStory() {
-        guard telling == nil, canTell, isReady else { return }
+        guard telling == nil, canTell else { return }
         tapped = nil
         motion.halt()
         colours.set(Set([content.homeCountry].compactMap { $0 }))
         let half = halfWidths
-        show = EarthShow(story: content.story, home: content.home, since: content.sinceYear, frame: motion.frame, calm: calm) { half[$0] ?? 0.05 }
+        show = EarthShow(story: content.story, home: content.home, since: content.sinceYear, countries: content.countries(year: nil).count,
+                         frame: motion.frame, calm: calm) { half[$0] ?? 0.05 }
         telling = .quiet(year: content.sinceYear ?? content.story.visits.first?.year ?? 0)
         needsPicture()
     }
@@ -48,6 +50,8 @@ extension EarthModel {
         show = nil
         telling = nil
         colours.set(content.coloured(year: year))
+        // Every colour came once more, or was skipped: none of them comes by itself the next time.
+        seen.add(content.story.visits.map(\.code))
         needsPicture()
     }
 

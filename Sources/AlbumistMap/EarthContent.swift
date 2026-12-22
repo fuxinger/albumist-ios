@@ -16,6 +16,11 @@ public struct EarthContent: Hashable, Sendable {
         public var cover: AssetID?
     }
 
+    struct Counted: Hashable, Sendable {
+        var year: Int
+        var countries: Set<String>
+    }
+
     /// What a tap on a country says.
     public enum Land: Hashable, Sendable {
         /// „Italien · 3 Reisen“, „Deutschland · Zuhause · 2 Reisen“
@@ -24,21 +29,24 @@ public struct EarthContent: Hashable, Sendable {
         case transfer(code: String, counted: Bool)
         /// „hier warst du noch nicht“
         case unknown(code: String)
-        /// A disputed area by its own neutral name, nobody's country (Fuchs 18.11.2026).
-        case disputed(id: String)
+        /// A disputed area by its own neutral name, nobody's country (Fuchs 18.11.2026): its key, "disputed-<id>" (`DisputedAreas.area`).
+        case disputed(key: String)
     }
 
     /// Newest first.
     public var trips: [Trip] = []
-    /// Newest first.
+    /// Newest first: the years with a trip to show. One without a place counts in the title, but a year of it alone would be empty.
     public var years: [Int] = []
     public var home: GeoCoordinate?
     public var homeCountry: String?
     /// The countries by their first visit, all years.
     public var story = EarthStory(visits: [])
     public var sinceYear: Int?
-    /// The year of every counted trip, also of one without a place.
-    var tripYears: [Int] = []
+    /// Every counted trip, also one without a place.
+    var counted: [Counted] = []
+    /// By country how many trips led there, as its page of the passport says, and how many stayed in the home country.
+    var visited: [String: Int] = [:]
+    var homeTrips = 0
     var transfers: Set<String> = []
     var countedTransfers: Set<String> = []
 
@@ -54,8 +62,11 @@ public struct EarthContent: Hashable, Sendable {
                      mainCountry: trip.mainCountry.flatMap { $0.count == 2 ? $0 : nil }, cover: map.geometry.places.first?.coverCandidates.first)
             }
         }
-        tripYears = count.trips.map(\.firstPhoto.year)
-        years = count.years
+        counted = count.trips.map { Counted(year: $0.firstPhoto.year, countries: Set($0.countries.keys)) }
+        let shown = Set(trips.map(\.year))
+        years = count.years.filter(shown.contains)
+        visited = Dictionary(passport.countries.map { ($0.code, $0.tripIDs.count) }, uniquingKeysWith: +)
+        homeTrips = passport.homeTrips.count
         home = summary.home?.coordinate
         homeCountry = count.homeCountry
         sinceYear = count.sinceYear
@@ -74,6 +85,7 @@ public struct EarthContent: Hashable, Sendable {
             ?? (trip.destination.isPlausible ? trip.destination : nil)
     }
 
+    /// Nothing to show on the globe. A trip without a place counts all the same (`tripCount`).
     public var isEmpty: Bool { trips.isEmpty }
 
     public func trips(year: Int?) -> [Trip] {
@@ -82,12 +94,13 @@ public struct EarthContent: Hashable, Sendable {
 
     /// How many trips, as on every other screen.
     public func tripCount(year: Int?) -> Int {
-        year.map { year in tripYears.filter { $0 == year }.count } ?? tripYears.count
+        year.map { year in counted.filter { $0.year == year }.count } ?? counted.count
     }
 
     /// The countries visited, without home: what the title counts.
     public func countries(year: Int?) -> Set<String> {
-        year == nil ? Set(story.visits.map(\.code)) : trips(year: year).reduce(into: []) { $0.formUnion($1.countries) }
+        guard let year else { return Set(visited.keys) }
+        return counted.filter { $0.year == year }.reduce(into: []) { $0.formUnion($1.countries) }
     }
 
     /// The countries in colour: those visited, and home, where all began; of one year those of its trips, home when one went there.
@@ -98,20 +111,21 @@ public struct EarthContent: Hashable, Sendable {
         return countries(year: year).union([homeCountry])
     }
 
-    /// What the words over the cards say of `key`, a country's code or a disputed area's id.
+    /// What the words over the cards say of `key`, a country's code or a disputed area's key: what the one count knows of it, never
+    /// what the photos of a trip say besides (two photos on the way are no visit, a change of planes is none).
     public func land(_ key: String) -> Land {
-        guard key.count == 2 else { return .disputed(id: key) }
-        let own = trips.filter { $0.countries.contains(key) || $0.mainCountry == key }.count
+        guard key.count == 2 else { return .disputed(key: key) }
+        if key == homeCountry { return .known(code: key, trips: homeTrips, isHome: true) }
         if countedTransfers.contains(key) { return .transfer(code: key, counted: true) }
-        if own > 0 || key == homeCountry { return .known(code: key, trips: own, isHome: key == homeCountry) }
+        if let trips = visited[key] { return .known(code: key, trips: trips, isHome: false) }
         return transfers.contains(key) ? .transfer(code: key, counted: false) : .unknown(code: key)
     }
 
     /// What a finger on the globe means at `place`: a disputed area by itself, else the country there; beside the coast the nearest
     /// one of the user's within `slack` degrees, for small ones are hard to hit. Nil: the sea.
     public func tapped(_ place: GeoCoordinate, in shapes: [AtlasShape], slack: Double) -> Land? {
-        if let area = AtlasShapes.disputedArea(at: place, in: shapes) { return .disputed(id: area) }
-        let own = Set(story.visits.map(\.code)).union(transfers).union([homeCountry].compactMap { $0 })
+        if let area = AtlasShapes.disputedArea(at: place, in: shapes) { return .disputed(key: "disputed-" + area) }
+        let own = Set(visited.keys).union(transfers).union([homeCountry].compactMap { $0 })
         if let code = AtlasShapes.filledCode(at: place, in: shapes, visited: own)
             ?? AtlasShapes.filledCode(at: place, in: shapes, visited: Set(shapes.map(\.code)))
             ?? AtlasShapes.tappedCode(at: place, in: shapes, visited: own, slackDegrees: slack), code.count == 2 { return land(code) }

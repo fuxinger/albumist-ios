@@ -31,6 +31,10 @@ struct EarthDevice: @unchecked Sendable {
 /// `EarthBlueMarble-5400.jpg` the day, `EarthDetail.jpg` relief, lights and shallow sea, `EarthMask.png` the way to the next border,
 /// the country's number (`EarthCountries`) and land. Plain values, no colour conversion: the shader works on the pictures' own.
 enum EarthImages {
+    /// `load` off the main thread, as a part of the task that asks.
+    @concurrent
+    static func loaded(_ box: EarthDevice) async -> Result<EarthTextures, EarthLoadError> { load(box) }
+
     static func load(_ box: EarthDevice) -> Result<EarthTextures, EarthLoadError> {
         let device = box.device
         do {
@@ -41,8 +45,11 @@ enum EarthImages {
                 .textureUsage: NSNumber(value: MTLTextureUsage.shaderRead.rawValue),
                 .textureStorageMode: NSNumber(value: MTLStorageMode.private.rawValue),
             ])
+            try goOn()
             let detail = try channels(of: "EarthDetail", "jpg", smooth: [true, true, true], device: device)
+            try goOn()
             let mask = try channels(of: "EarthMask", "png", smooth: [true, false, true], device: device)
+            try goOn()
             guard let blit = commands.makeBlitCommandEncoder() else { throw EarthLoadError(message: "Metal blit") }
             for texture in detail + mask {
                 if texture.mipmapLevelCount > 1 { blit.generateMipmaps(for: texture) }
@@ -59,6 +66,11 @@ enum EarthImages {
         } catch {
             return .failure(EarthLoadError(message: error.localizedDescription))
         }
+    }
+
+    /// The page closed meanwhile: nobody needs the pictures any more.
+    private static func goOn() throws {
+        if Task.isCancelled { throw EarthLoadError(message: "closed") }
     }
 
     private static func url(_ name: String, _ type: String) throws -> URL {

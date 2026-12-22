@@ -26,8 +26,9 @@ public struct EarthShow: Hashable, Sendable {
     private var next = 0
 
     /// `home`: a place in the home country, never the home itself; nil without one. `halfWidth`: half a country's width as an angle.
-    /// `calm` with Reduce Motion: the pictures change by fading, so each stays a little longer.
-    public init(story: EarthStory, home: GeoCoordinate?, since: Int?, frame: EarthFrame, calm: Bool, halfWidth: (String) -> Double) {
+    /// `calm` with Reduce Motion: the pictures change by fading, so each stays a little longer. `countries`: how many the one count
+    /// knows, when that is more than the story can show (a country without a place on the map).
+    public init(story: EarthStory, home: GeoCoordinate?, since: Int?, countries: Int? = nil, frame: EarthFrame, calm: Bool, halfWidth: (String) -> Double) {
         var beats: [Beat] = [], clock = 0.0
         guard let first = since ?? story.visits.map(\.year).min() else { self.beats = [Beat(at: 0, event: .end)]; return }
         var from = EarthFrame.Aim(middle: home ?? story.visits.first?.place ?? GeoCoordinate(latitude: 40, longitude: 10), radius: frame.start)
@@ -47,7 +48,7 @@ public struct EarthShow: Hashable, Sendable {
         let all = frame.all(over: story.visits.map(\.place))
         beats += [Beat(at: clock, event: .quiet), Beat(at: clock, event: .fly(all, seconds: calm ? 0 : 1.3))]
         clock += calm ? 0.48 : 1.1
-        beats += [Beat(at: clock, event: .total(countries: story.visits.count, since: first)), Beat(at: clock + 1.5, event: .end)]
+        beats += [Beat(at: clock, event: .total(countries: countries ?? story.visits.count, since: first)), Beat(at: clock + 1.5, event: .end)]
         self.beats = beats
     }
 

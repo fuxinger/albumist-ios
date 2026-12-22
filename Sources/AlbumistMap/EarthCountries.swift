@@ -14,6 +14,9 @@ public enum EarthCountries {
     YE YT ZA ZM ZW
     """.split(whereSeparator: \.isWhitespace).map(String.init)
 
+    /// Too small for a pixel of their own in the picture: a dot stands for their colour however near the earth is.
+    public static let withoutPixel: Set<String> = ["SX", "TV", "VA"]
+
     /// The number of each code.
     public static let numbers = Dictionary(uniqueKeysWithValues: codes.enumerated().map { ($0.element, $0.offset + 1) })
 }

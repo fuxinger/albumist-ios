@@ -36,6 +36,9 @@ final class EarthRenderer: NSObject {
     private var isStopped = false
     private var pipeline: (any MTLRenderPipelineState)?
     private var textures: EarthTextures?
+    /// Reading the pictures and building the shader; ended when the page closes meanwhile.
+    private var loading: Task<Void, Never>?
+    private var warning: (any NSObjectProtocol)?
     private var inks: [any MTLBuffer] = []
     private var slot = 0
     private let gate = DispatchSemaphore(value: picturesInFlight)
@@ -43,7 +46,6 @@ final class EarthRenderer: NSObject {
     private var appear = 0.0
     /// Pictures in a row that found nothing to be drawn into.
     private var misses = 0
-    private let began = CACurrentMediaTime()
 
     /// From the traits of the view.
     var isDark = false { didSet { if isDark != oldValue { needsPicture() } } }
@@ -71,11 +73,18 @@ final class EarthRenderer: NSObject {
         view.enableSetNeedsDisplay = true
         (view.layer as? CAMetalLayer)?.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         self.view = view
+        warning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil,
+                                                         queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.memoryIsShort() }
+        }
         load()
     }
 
     func stop() {
         isStopped = true
+        loading?.cancel()
+        if let warning { NotificationCenter.default.removeObserver(warning) }
+        warning = nil
         view?.isPaused = true
         view?.delegate = nil
         view = nil
@@ -91,12 +100,15 @@ final class EarthRenderer: NSObject {
         }
         guard inks.count == Self.picturesInFlight else { return model.failed("Metal buffer") }
         isStopped = false
-        let box = EarthDevice(device: device)
-        Task { [weak self] in
-            async let drawn = Task.detached(priority: .userInitiated) { EarthImages.load(box) }.value
-            async let built = Task.detached(priority: .userInitiated) { Self.pipeline(box) }.value
+        let box = EarthDevice(device: device), began = CACurrentMediaTime()
+        loading?.cancel()
+        loading = Task { [weak self] in
+            // Off the main thread as parts of this task, so they end with it.
+            async let drawn = EarthImages.loaded(box)
+            async let built = Self.built(box)
             let (textures, pipeline) = await (drawn, built)
-            guard let self, !isStopped else { return }
+            guard let self, !isStopped, !Task.isCancelled else { return }
+            loading = nil
             switch (textures, pipeline) {
             case (.success(let textures), .success(let pipeline)):
                 (self.textures, self.pipeline) = (textures, pipeline.state)
@@ -108,9 +120,18 @@ final class EarthRenderer: NSObject {
         }
     }
 
+    /// About 170 MB lie under the film, Apple's map or another page: they come again when the earth is in sight (`needsPicture`).
+    private func memoryIsShort() {
+        guard model.isCovered || view?.window == nil, textures != nil else { return }
+        (textures, appear) = (nil, 0)
+    }
+
     struct Pipeline: @unchecked Sendable {
         let state: any MTLRenderPipelineState
     }
+
+    @concurrent
+    nonisolated static func built(_ box: EarthDevice) async -> Result<Pipeline, EarthLoadError> { pipeline(box) }
 
     nonisolated static func pipeline(_ box: EarthDevice) -> Result<Pipeline, EarthLoadError> {
         do {
@@ -129,6 +150,7 @@ final class EarthRenderer: NSObject {
 
     func needsPicture() {
         guard let view else { return }
+        if textures == nil, pipeline != nil, loading == nil, !model.isCovered, model.problem == nil { load() }
         view.preferredFramesPerSecond = ProcessInfo.processInfo.isLowPowerModeEnabled ? 60 : view.window?.windowScene?.screen.maximumFramesPerSecond ?? 60
         guard view.isPaused else { return }
         last = nil

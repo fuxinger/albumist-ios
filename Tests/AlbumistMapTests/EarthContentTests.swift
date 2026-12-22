@@ -3,6 +3,7 @@ import Testing
 @testable import AlbumistCore
 import AlbumistWorldMap
 @testable import AlbumistMap
+import AlbumistTestSupport
 
 /// What the globe of „Deine Welt“ shows and says (E30-111), made from the same library as the map's tests.
 struct EarthContentTests {
@@ -52,14 +53,24 @@ struct EarthContentTests {
 
     /// Fuchs 18.11.2026: a disputed area is nobody's country.
     @Test(arguments: [(45.2, 34.3), (24.2, -13.8), (23.7, 121), (35.25, 33.5)])
-    func aDisputedAreaIsNobodysCountry(latitude: Double, longitude: Double) {
+    func aDisputedAreaIsNobodysCountry(latitude: Double, longitude: Double) throws {
         var content = Self.content
         content.homeCountry = "RU"
-        guard case .disputed(let id)? = content.tapped(GeoCoordinate(latitude: latitude, longitude: longitude), in: Self.shapes, slack: 2) else {
+        guard case .disputed(let key)? = content.tapped(GeoCoordinate(latitude: latitude, longitude: longitude), in: Self.shapes, slack: 2) else {
             Issue.record("no disputed area at \(latitude), \(longitude)")
             return
         }
-        #expect(!id.isEmpty && content.land(id) == .disputed(id: id))
+        #expect(content.land(key) == .disputed(key: key))
+        // Its neutral name in both languages, never the technical "crimea" (second check, M2).
+        let area = try #require(DisputedAreas.area(countryKey: key), "\(key) has no name")
+        #expect(!area.nameDE.isEmpty && !area.nameEN.isEmpty && area.nameEN != area.id)
+    }
+
+    /// Whatever area of the map a finger finds has its name.
+    @Test func everyDisputedAreaOfTheMapHasItsName() {
+        let areas = Set(Self.shapes.compactMap(\.disputedArea))
+        #expect(areas == Set(DisputedAreas.all.map(\.id)))
+        for area in areas { #expect(DisputedAreas.area(countryKey: "disputed-" + area) != nil, "\(area)") }
     }
 
     @Test func aChangeOfPlanesIsNoVisit() {
@@ -68,6 +79,80 @@ struct EarthContentTests {
         #expect(content.land("QA") == .transfer(code: "QA", counted: false) && !content.coloured(year: nil).contains("QA"))
         content.countedTransfers = ["AE"]
         #expect(content.land("AE") == .transfer(code: "AE", counted: true) && content.land("FR") == .unknown(code: "FR"))
+    }
+
+    // MARK: What the count does not say, the earth does not say either (second check of the globe, 22.12.2026)
+
+    private static func made(_ id: AlbumistID, _ facts: [AssetFacts]) -> (content: EarthContent, passport: Passport) {
+        let munich = GeoCoordinate(latitude: 48.137, longitude: 11.575)
+        let home = HomePlace(center: munich, components: PlaceComponents(isoCountryCode: "DE", country: "DE", locality: "München",
+                                                                         timeZoneIdentifier: "Europe/Berlin"))
+        let input = MapInput(facts: facts, trips: [MapFixture.trip(id, facts)],
+                             homeSettings: HomeSettings().choosing(home, from: nil, date: Fixture.date("2020-01-01")), calendar: MapFixture.calendar,
+                             now: Fixture.date("2026-12-22"))
+        let count = TravelCount.make(input.countInput)
+        return (EarthContent(count: count, summary: MapSummary.build(input)), Passport(count: count))
+    }
+
+    /// „Ein paar Stunden an einem Flughafen und zurück“ (E30-106 rule 5): Norway has no colour and its words say so.
+    @Test func aTripThatOnlyChangedPlanesSaysNoVisit() throws {
+        let airport = Airports.all[try #require(Airports.airport(at: GeoCoordinate(latitude: 60.1939, longitude: 11.1004)))]
+        let start = Fixture.date("2025-03-10 08:00"), id = AlbumistID("oslo")
+        let (content, passport) = Self.made(id, (0..<6).map {
+            MapFixture.photo("p\($0)", at: start.addingTimeInterval(1_800 * Double($0)), AirportStayLimitsTests.north(of: airport, meters: 300),
+                             country: "NO", town: "Gardermoen", timeZone: "Europe/Oslo", trip: id)
+        })
+        #expect(passport.countries.isEmpty && content.tripCount(year: nil) == 1 && content.trips.count == 1)
+        #expect(content.land("NO") == .transfer(code: "NO", counted: false) && !content.coloured(year: nil).contains("NO"))
+    }
+
+    /// Two photos are no visit (three are): Denmark is unknown, though the trip's card stands there.
+    @Test func twoPhotosOfACountryAreNoVisit() {
+        let id = AlbumistID("aarhus")
+        let (content, passport) = Self.made(id, MapFixture.members(
+            MapFixture.burst("dk", count: 2, at: GeoCoordinate(latitude: 56.15, longitude: 10.2), day: "2024-06-01", country: "DK", town: "Aarhus",
+                             timeZone: "Europe/Copenhagen"), of: id))
+        #expect(passport.countries.isEmpty && content.trips.count == 1)
+        #expect(content.land("DK") == .unknown(code: "DK") && content.coloured(year: nil) == ["DE"])
+    }
+
+    /// The new count on the places of before said Portugal's name without its colour or its trip (S1): both come from one moment.
+    @Test func countAndPlacesOfOneMomentAgree() {
+        let world = Self.world, home = DetectedHome(center: World.home, since: nil, photoDays: 400)
+        func input(without trip: AlbumistID?) -> MapInput {
+            MapInput(facts: world.facts.filter { trip == nil || $0.tripID != trip }, trips: world.trips.filter { $0.id != trip }, detectedHome: home,
+                     calendar: MapFixture.calendar, now: World.now)
+        }
+        for input in [input(without: nil), input(without: World.portugal)] {
+            let count = TravelCount.make(input.countInput), content = EarthContent(count: count, summary: MapSummary.build(input))
+            #expect(content.story.visits.map(\.code) == count.countries.map(\.code) && content.trips.count == count.trips.count)
+            #expect(content.trips.count == content.tripCount(year: nil))
+        }
+        let mixed = EarthContent(count: Self.count, summary: MapSummary.build(input(without: World.portugal)))
+        #expect(mixed.trips.count < mixed.tripCount(year: nil), "the mixture this test is about")
+    }
+
+    /// A trip without a place on the map counts in the title and has no card; a year of such trips alone is not offered (K2, K10).
+    @Test func aTripWithoutAPlaceCountsAndItsYearAloneIsNotOffered() {
+        var summary = MapSummaryTests.summary
+        summary.trips.removeAll { $0.id == World.iceland }
+        let content = EarthContent(count: Self.count, summary: summary)
+        #expect(content.tripCount(year: nil) == Self.count.trips.count && content.trips.count == Self.count.trips.count - 1)
+        #expect(content.tripCount(year: 2023) == 1 && content.trips(year: 2023).isEmpty && content.years == [2024])
+        #expect(content.countries(year: 2023) == ["IS"] && content.land("IS") == .known(code: "IS", trips: 1, isHome: false))
+        summary.trips = []
+        let empty = EarthContent(count: Self.count, summary: summary)
+        #expect(empty.isEmpty && empty.tripCount(year: nil) == Self.count.trips.count && empty.years.isEmpty && empty.coloured(year: nil) == ["IS", "PT"])
+    }
+
+    /// Each colour starts where most photos of the country are, not at the first stop there (K10).
+    @Test func aColourStartsWhereMostPhotosAre() throws {
+        let portugal = try #require(MapSummaryTests.summary.trips.first { $0.id == World.portugal }).geometry
+        let places = portugal.places.filter { $0.countryKey == "PT" }
+        try #require(places.count == 2)
+        let most = try #require(places.max { $0.photoCount < $1.photoCount })
+        #expect(EarthContent.place(in: "PT", on: portugal) == most.coordinate && Self.content.story.visits.last?.place == most.coordinate)
+        #expect(EarthContent.place(in: "XX", on: portugal) == portugal.destination)
     }
 }
 
@@ -98,6 +183,15 @@ struct EarthPinsTests {
             for b in pins.pins where a.id != b.id { #expect(hypot(a.x - b.x, a.y - a.lift - b.y + b.lift) >= (a.side + b.side) / 2) }
         }
         #expect(pins.home != nil)
+    }
+
+    /// The place opposite lies in the middle of the picture too, behind the earth: no photo and no house shine through.
+    @Test func whatIsBehindTheEarthIsNotShown() {
+        let there = Self.trip("Drüben", -41.9, -167.5), over = Self.frame.trip(at: Self.trips[0].place).middle
+        let view = Self.frame.view(of: over, radius: Self.frame.photos + 40)
+        let pins = EarthPins(trips: [there], current: there.id, home: there.place, view: view, frame: Self.frame, sizes: .large)
+        #expect(pins.pins.isEmpty && pins.home == nil)
+        #expect(!EarthPins(trips: [Self.trips[0]], current: nil, home: nil, view: view, frame: Self.frame, sizes: .large).pins.isEmpty)
     }
 
     @Test func theWholeEarthShowsItsColoursOnly() {

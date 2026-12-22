@@ -56,7 +56,12 @@ struct EarthScreen: View {
                             .transition(.opacity)
                     }
                     foot(width: size.width)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footHeight = $0 }
+                        .onGeometryChange(for: CGFloat.self) {
+                            GeometryCycleWatch.noteTransform("EarthScreen.foot", $0.size.height)
+                        } action: { height in
+                            GeometryCycleWatch.note("EarthScreen.foot", height)
+                            footHeight = height
+                        }
                         .opacity(earth.telling == nil ? 1 : 0)
                         .offset(y: earth.telling == nil || reduceMotion ? 0 : 60)
                         .allowsHitTesting(earth.telling == nil)
@@ -91,6 +96,8 @@ struct EarthScreen: View {
         }
         // Back in the app: iOS may have dropped the picture meanwhile.
         .onChange(of: phase) { _, now in if now == .active { earth.needsPicture() } }
+        .onAppear { earth.needsPicture() }
+        .onChange(of: film != nil || map != nil) { _, isCovered in earth.isCovered = isCovered }
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
         .task(id: model.travelCount) { await load() }
     }
@@ -118,9 +125,8 @@ struct EarthScreen: View {
     }
 
     private func load() async {
-        let count = model.travelCount
-        guard let content = await content(of: count), !Task.isCancelled else { return }
-        cards = PassportTrip.make(count.trips.reversed(), model: model)
+        guard let (content, trips) = await content(), !Task.isCancelled else { return }
+        cards = PassportTrip.make(trips.reversed(), model: model)
         // The trips first; the shapes of the countries take longer.
         earth.show(content, geography: nil)
         isLoaded = true
@@ -132,11 +138,14 @@ struct EarthScreen: View {
         earth.show(content, geography: geography)
     }
 
-    private func content(of count: TravelCount) async -> EarthContent? {
-        if let given { return given }
-        var summary = model.travel.map?.summary
-        if summary == nil { summary = await model.mapSummary()?.work.summary }
-        return summary.map { EarthContent(count: count, summary: $0) }
+    /// Count and places of one moment, never the new count on the places of before: the map the start page made only while it was made
+    /// with today's count, for after an analysis it comes later than the count (second check, S1).
+    private func content() async -> (EarthContent, [TravelCount.CountedTrip])? {
+        if let given { return (given, model.travelCount.trips) }
+        if let map = model.travel.map, let summary = map.summary, let count = map.count, count == model.travelCount {
+            return (EarthContent(count: count, summary: summary), count.trips)
+        }
+        return await model.mapSummary().map { (EarthContent(count: $0.count, summary: $0.work.summary), $0.count.trips) }
     }
 
     // MARK: The bar
@@ -148,7 +157,8 @@ struct EarthScreen: View {
                 .accessibilityLabel(Text("Schließen"))
                 .accessibilityIdentifier("world.close")
         }
-        if !earth.content.isEmpty, earth.telling == nil {
+        // With "Orte online genauer bestimmen" off there is no map of Apple's (`show`).
+        if !earth.content.isEmpty, earth.telling == nil, model.settings.privacy.allowOnlineGeocoding {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: openMap) {
                     // As near as the earth goes the button says that the map shows more.
@@ -171,8 +181,14 @@ struct EarthScreen: View {
         if earth.content.isEmpty, isLoaded {
             VStack(spacing: Theme.Spacing.s) {
                 Text("Noch ist die Erde aus Papier.").font(.title3.weight(.semibold))
-                Text("Mit deiner ersten Reise bekommt sie Farbe. Dafür brauchen deine Fotos einen Aufnahmeort.")
-                    .font(.subheadline).foregroundStyle(EarthStyle.note)
+                Group {
+                    if earth.content.tripCount(year: nil) == 0 {
+                        Text("Mit deiner ersten Reise bekommt sie Farbe. Dafür brauchen deine Fotos einen Aufnahmeort.")
+                    } else {
+                        Text("Farbe bekommt sie von Fotos mit einem Aufnahmeort.")
+                    }
+                }
+                .font(.subheadline).foregroundStyle(EarthStyle.note)
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -198,7 +214,7 @@ struct EarthScreen: View {
         if let proposal = model.proposals.first(where: { $0.id == id }) {
             Navigator.push(.proposal(ProposalRef(proposal)), on: navigator)
         } else {
-            map = MapRequest(start: .trip(id))
+            show(.trip(id))
         }
     }
 
@@ -209,7 +225,16 @@ struct EarthScreen: View {
 
     /// Near a trip the map opens at it, else with all of them.
     private func openMap() {
-        map = MapRequest(start: earth.showsPhotos ? earth.current.map(WorldMapView.Start.trip) ?? .home : .home)
+        show(earth.showsPhotos ? earth.current.map(WorldMapView.Start.trip) ?? .home : .home)
+    }
+
+    /// The only way to Apple's map, which loads its pictures from Apple: never with "Orte online genauer bestimmen" off, also when it was
+    /// turned off while the globe stood under another page (docs/PRIVACY.md); the passport lists all countries and trips instead.
+    private func show(_ start: WorldMapView.Start) {
+        guard model.settings.privacy.allowOnlineGeocoding else {
+            return Navigator.push(.passport(PassportEntry(listsCountries: true)), on: navigator)
+        }
+        map = MapRequest(start: start)
     }
 
     private func mapClosed() {

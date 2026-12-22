@@ -66,9 +66,9 @@ public struct EarthMotion: Hashable, Sendable {
         aim.radius = min(frame.closest, max(frame.smallest, radius))
     }
 
-    /// Two fingers let go: an earth smaller than whole comes back.
-    public mutating func endZoom() {
-        if aim.radius < frame.whole { fly(to: Aim(middle: aim.middle, radius: frame.whole), seconds: 0.25, rise: 0) }
+    /// Two fingers let go: an earth smaller than whole comes back, at once with Reduce Motion (`calm`).
+    public mutating func endZoom(calm: Bool = false) {
+        if aim.radius < frame.whole { fly(to: Aim(middle: aim.middle, radius: frame.whole), seconds: calm ? 0 : 0.25, rise: 0) }
     }
 
     public mutating func halt() { way = .still }

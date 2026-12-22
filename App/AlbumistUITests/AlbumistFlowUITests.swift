@@ -1141,8 +1141,8 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
-    /// The passport (E30-109): from the globe (E30-111) to the map, whose "Alle Länder als Liste" opens it with that list, a country turns to its page, under it stand
-    /// its photos, and a page is shared as a picture (the map itself: WorldMapUITests).
+    /// The passport (E30-109): from the globe (E30-111) to the map, whose "Alle Länder als Liste" opens it with that list, a country
+    /// turns to its page, under it stand its photos, and a page is shared as a picture (the map itself: WorldMapUITests).
     private func passportFromTheMap() {
         guard tap(app.buttons["startPage.map"], "open Deine Welt", timeout: 30),
               tap(UITestScreens.World.map(app), "map button of the globe", timeout: 30),

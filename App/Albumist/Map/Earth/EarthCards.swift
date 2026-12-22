@@ -120,6 +120,7 @@ struct EarthCards: View {
             if row.isSent { row.isSent = false } else { earth.cardsRested() }
         }
         .onScrollGeometryChange(for: Double.self) { scroll in
+            // Not for `GeometryCycleWatch`: a finger pulls the row there and back.
             (scroll.contentOffset.x + scroll.contentInsets.leading) / (cardWidth + Self.spacing)
         } action: { _, place in
             if row.phase != .idle, !row.isSent { earth.cardsMoved(to: place) }
@@ -179,7 +180,9 @@ private struct EarthCard: View {
     }
 
     private var words: some View {
-        VStack(alignment: .leading, spacing: 1) {
+        // A copy for the transform, which runs off the main actor (`GeometryCycleWatch.noteTransform`).
+        let id = trip.id
+        return VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: title)
                 .font(size.height < 150 ? .title2.bold() : .title.bold())
                 .lineLimit(typeSize.isAccessibilitySize ? 1 : 2)
@@ -193,7 +196,10 @@ private struct EarthCard: View {
         .multilineTextAlignment(.leading)
         .padding(.horizontal, 18)
         .padding(.vertical, Theme.Spacing.m)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wordsHeight = $0 }
+        .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("EarthCard.words", of: id, $0.size.height) } action: { height in
+            GeometryCycleWatch.note("EarthCard.words", of: id, height)
+            wordsHeight = height
+        }
     }
 }
 

@@ -32,6 +32,8 @@ final class EarthModel {
     var telling: Telling?
     /// The earth cannot be drawn (no Metal, a picture gone): the cards and the map still work.
     private(set) var problem: String?
+    /// The earth is drawn and its colours have come or are on their way.
+    private(set) var bloomed = false
 
     // MARK: In step with the earth
 
@@ -67,19 +69,23 @@ final class EarthModel {
     @ObservationIgnored var reaches: [String: Double] = [:]
     @ObservationIgnored private var isOpen = false
     @ObservationIgnored var isReady = false
-    @ObservationIgnored private var bloomed = false
     @ObservationIgnored private var fades = 0
     /// The finger on the earth ended the story.
     @ObservationIgnored var endsStory = false
+    /// The film or Apple's map covers the earth: its pictures may go when the iPhone runs short of memory.
+    @ObservationIgnored var isCovered = false { didSet { if oldValue, !isCovered { needsPicture() } } }
     /// Asks the renderer to draw until the earth rests.
     @ObservationIgnored var needsPicture: () -> Void = {}
     @ObservationIgnored let seen: EarthSeen
+    /// Asked anew each time: the user can turn Reduce Motion on while the earth is open.
+    @ObservationIgnored private let reducesMotion: @MainActor () -> Bool
 
-    init(seen: EarthSeen = EarthSeen()) {
+    init(seen: EarthSeen = EarthSeen(), reducesMotion: @escaping @MainActor () -> Bool = { UIAccessibility.isReduceMotionEnabled }) {
         self.seen = seen
+        self.reducesMotion = reducesMotion
     }
 
-    var calm: Bool { UIAccessibility.isReduceMotionEnabled }
+    var calm: Bool { reducesMotion() }
 
     // MARK: What the renderer reads
 
@@ -100,12 +106,19 @@ final class EarthModel {
 
     /// The user's trips. The first ones open the earth over the place where most lie; later ones (a new analysis) leave it where it is.
     func show(_ content: EarthContent, geography: EarthGeography?) {
-        guard content != self.content || (geography != nil && shapes.isEmpty) else { return }
+        let isNew = content != self.content, wasEmpty = self.content.isEmpty
+        guard isNew || geography != nil else { return }
         self.content = content
         if let geography { (shapes, halfWidths, reaches) = (geography.shapes, geography.halfWidths, geography.reaches) }
+        // Only the shapes came: what has its colour or is getting it stays as it is.
+        guard isNew || !bloomed else { return needsPicture() }
         if let year, !content.years.contains(year) { self.year = nil }
-        if !trips.contains(where: { $0.id == current }) { current = trips.first?.id }
-        if !isOpen {
+        if !trips.contains(where: { $0.id == current }) {
+            current = trips.first?.id
+            if isOpen, let current { rowTarget = RowTarget(trip: current, isAnimated: false) }
+        }
+        tapped = nil
+        if !isOpen || wasEmpty {
             isOpen = true
             motion.jump(to: motion.frame.opening(over: trips.map(\.place)))
         }
@@ -140,6 +153,7 @@ final class EarthModel {
 
     func failed(_ message: String) {
         problem = message
+        place()
         EarthDiagnostics.store(problem: message)
     }
 
@@ -173,9 +187,12 @@ final class EarthModel {
         change(\.showsPhotos, to: motion.showsPhotos)
         change(\.isClosest, to: motion.isClosest && telling == nil)
         change(\.isVeiled, to: view.radius > frame.width * 1.24)
-        change(\.pins, to: telling == nil ? EarthPins(trips: trips, current: current, home: content.home, view: view, frame: frame, sizes: sizes) : EarthPins())
+        // Without the earth (`problem`) nothing stands in an empty sky; the cards and the lists are there all the same.
+        change(\.pins, to: telling == nil && problem == nil
+            ? EarthPins(trips: trips, current: current, home: content.home, view: view, frame: frame, sizes: sizes) : EarthPins())
         change(\.dots, to: content.story.visits.compactMap { visit in
-            guard (halfWidths[visit.code] ?? 1) * view.radius < 7, colours.codes.contains(visit.code) else { return nil }
+            let isSmall = EarthCountries.withoutPixel.contains(visit.code) || (halfWidths[visit.code] ?? 1) * view.radius < 7
+            guard isSmall, problem == nil, colours.codes.contains(visit.code) else { return nil }
             let (point, front) = view.point(of: visit.place)
             return front > 0.15 ? point : nil
         })

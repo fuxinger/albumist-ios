@@ -7,8 +7,8 @@ import AlbumistMap
 enum EarthWords {
     /// Under the title: „8 Länder · 12 Reisen“; trips at home alone „3 Reisen“.
     static func subtitle(_ content: EarthContent, year: Int?) -> String {
-        guard !content.isEmpty else { return String(localized: "Noch keine Reise") }
         let countries = content.countries(year: year).count, trips = content.tripCount(year: year)
+        guard trips > 0 else { return String(localized: "Noch keine Reise") }
         return Counted.join([countries > 0 ? String(localized: "\(countries) Länder") : nil, String(localized: "\(trips) Reisen")].compactMap { $0 })
     }
 
@@ -38,8 +38,8 @@ enum EarthWords {
             return Land(name: PassportStyle.countryName(code), line: line, country: counted ? code : nil)
         case .unknown(let code):
             return Land(name: PassportStyle.countryName(code), line: String(localized: "hier warst du noch nicht"))
-        case .disputed(let id):
-            return Land(name: PassportStyle.countryName(id), line: String(localized: "Umstrittenes Gebiet"))
+        case .disputed(let key):
+            return Land(name: PassportStyle.countryName(key), line: String(localized: "Umstrittenes Gebiet"))
         }
     }
 

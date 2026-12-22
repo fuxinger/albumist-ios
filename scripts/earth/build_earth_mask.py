@@ -111,6 +111,7 @@ def main(source, picture, table):
     land = (IDS > 0).reshape(half).mean((1, 3))
     red = np.clip(128 + away * 4, 0, 255).round().astype(np.uint8)
     Image.fromarray(np.dstack([red, near, (land * 255).astype(np.uint8)])).save(picture, optimize=True)
+    missing = [c for i, c in enumerate(codes) if not (near == i + 1).any()]
     lines = [" ".join(codes[i:i + 40]) for i in range(0, len(codes), 40)]
     with open(table, "w") as out:
         out.write('''/// The countries of the globe's mask (`EarthMask.png`), by their number in it from 1 on. Written by
@@ -123,11 +124,13 @@ public enum EarthCountries {
     ''' + "\n    ".join(lines) + '''
     """.split(whereSeparator: \\.isWhitespace).map(String.init)
 
+    /// Too small for a pixel of their own in the picture: a dot stands for their colour however near the earth is.
+    public static let withoutPixel: Set<String> = [''' + ", ".join(f'"{c}"' for c in missing) + ''']
+
     /// The number of each code.
     public static let numbers = Dictionary(uniqueKeysWithValues: codes.enumerated().map { ($0.element, $0.offset + 1) })
 }
 ''')
-    missing = [c for i, c in enumerate(codes) if not (near == i + 1).any()]
     print(len(codes), "countries, too small for a pixel of their own:", " ".join(missing) or "none")
 
 

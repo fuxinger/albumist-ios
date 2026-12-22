@@ -88,7 +88,7 @@ extension EarthModel {
 
     func endPinch() {
         guard telling == nil else { return }
-        motion.endZoom()
+        motion.endZoom(calm: calm)
         settle()
         needsPicture()
     }

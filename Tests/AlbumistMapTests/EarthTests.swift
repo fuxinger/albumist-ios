@@ -58,6 +58,9 @@ struct EarthViewTests {
     @Test func theFingerTurnsTheEarthButNeverOverAPole() {
         let view = EarthView(middle: GeoCoordinate(latitude: 10, longitude: 179), radius: 300)
         #expect(view.turned(byX: -60, y: 0).middle.longitude < -160)
+        let west = EarthView(middle: GeoCoordinate(latitude: 10, longitude: -179), radius: 300)
+        #expect((160...180).contains(west.turned(byX: 60, y: 0).middle.longitude))
+        #expect(abs(west.turned(byX: 60, y: 0).turned(byX: -60, y: 0).middle.longitude + 179) < 1e-9)
         #expect(view.turned(byX: 0, y: 5_000).middle.latitude == 80 && view.turned(byX: 0, y: -5_000).middle.latitude == -80)
         // The place under the finger goes with it.
         let before = view.place(at: .init(x: 0, y: 0)), after = view.turned(byX: 20, y: 12)
@@ -213,9 +216,12 @@ struct EarthMotionTests {
         #expect(motion.aim.radius == Self.frame.closest && motion.isClosest)
         motion.zoom(to: 1)
         #expect(motion.aim.radius == Self.frame.smallest && motion.showsAll)
+        var calm = motion
         motion.endZoom()
-        _ = Self.pictures(&motion)
-        #expect(motion.aim.radius == Self.frame.whole)
+        #expect(motion.isMoving && Self.pictures(&motion) > 5 && motion.aim.radius == Self.frame.whole)
+        // With Reduce Motion at once.
+        calm.endZoom(calm: true)
+        #expect(!calm.isMoving && calm.aim.radius == Self.frame.whole)
     }
 
     @Test func aLongPauseIsNoJump() {
@@ -291,6 +297,13 @@ struct EarthShowTests {
         let events = empty.advance(by: 0)
         #expect(events == [.end] && empty.isOver)
     }
+
+    /// The last picture says the number of the title, also when one country has no place the story could fly to.
+    @Test func itEndsWithTheNumberOfTheTitle() {
+        let show = EarthShow(story: EarthStory(visits: EarthStoryTests.visits([2011, 2013])), home: nil, since: 2011, countries: 3,
+                             frame: EarthMotionTests.frame, calm: true) { _ in 0.08 }
+        #expect(Self.all(show).map(\.1).contains(.total(countries: 3, since: 2011)))
+    }
 }
 
 struct EarthCountriesTests {
@@ -299,5 +312,7 @@ struct EarthCountriesTests {
         let codes = Set(AtlasShapes.make(from: try WorldMapResource.load()).map(\.code)).subtracting([""])
         #expect(Set(EarthCountries.codes) == codes && EarthCountries.codes.count < EarthCountries.nobody)
         #expect(EarthCountries.numbers["AD"] == 1 && EarthCountries.numbers.count == EarthCountries.codes.count)
+        // The script numbers them in the order of the alphabet: two swapped here would colour each other's land.
+        #expect(EarthCountries.codes == EarthCountries.codes.sorted() && EarthCountries.withoutPixel.isSubset(of: codes))
     }
 }

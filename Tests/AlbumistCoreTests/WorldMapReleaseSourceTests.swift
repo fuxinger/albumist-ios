@@ -47,7 +47,8 @@ struct WorldMapReleaseSourceTests {
     }
 
     /// The map loads its map images from Apple: it follows the switch "Orte online genauer bestimmen" (docs/PRIVACY.md). With it off the
-    /// globe, the one way to it, has no tile (above), and no other screen shows the map.
+    /// globe, the one way to it, has no tile (above), and no other screen shows the map. A globe that stood open under another page while
+    /// the switch went off has no map button, and whatever asks for the map gets the passport (second check of the globe, 22.12.2026, S2).
     @Test func theMapFollowsTheSwitchForOnlinePlaces() throws {
         let opened = try AppSource.swiftFiles(under: Self.appFolder).filter {
             AppSource.code(try AppSource.read($0), keepStrings: true).contains("WorldMapView(")
@@ -57,11 +58,44 @@ struct WorldMapReleaseSourceTests {
             AppSource.code(try AppSource.read($0), keepStrings: true).contains(".world(WorldEntry(")
         }
         #expect(pushed == ["App/Albumist/Views/Start/StartWorldTile.swift"])
+
+        let source = try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift"), code = AppSource.code(source, keepStrings: true)
+        let show = try #require(AppSource.body(of: "private func show(_ start: WorldMapView.Start)", in: source))
+        #expect(show.contains("guard model.settings.privacy.allowOnlineGeocoding else {"))
+        // The map stands in one function only, after its guard, and the cover shows nothing else.
+        #expect(code.components(separatedBy: "MapRequest(").count == 2 && show.contains("map = MapRequest(start: start)"))
+        #expect(code.components(separatedBy: "map = ").count == 2 + code.components(separatedBy: "let map = ").count - 1)
+        #expect(code.components(separatedBy: "$map").count == 2)
+        let bar = try #require(AppSource.body(of: "private var bar: some ToolbarContent", in: source))
+        #expect(bar.contains("if !earth.content.isEmpty, earth.telling == nil, model.settings.privacy.allowOnlineGeocoding {"))
+        #expect(AppSource.code(bar, keepStrings: true).contains("\"world.map\"") && code.components(separatedBy: "\"world.map\"").count == 2)
+
         let privacy = try AppSource.read("docs/PRIVACY.md")
         #expect(privacy.contains("Apples Karte („Deine Welt“)"))
         #expect(privacy.contains("Die Karte folgt demselben Schalter"))
         // Honest about what the map images tell (second review of A43): the part shown is mostly
         // around the user's trips.
         #expect(privacy.contains("meist um deine Reiseziele"))
+    }
+
+    /// The globe's countries and trips are those of one moment (S1): the map the start page made counts only with today's count, else a
+    /// summary of its own with the count it was made with. What a mixture says is `EarthContentTests.countAndPlacesOfOneMomentAgree`.
+    @Test func theGlobeNeverShowsANewCountOnTheMapOfBefore() throws {
+        let screen = try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift")
+        let content = try #require(AppSource.body(of: "private func content() async", in: screen))
+        #expect(content.contains("let count = map.count, count == model.travelCount {"))
+        #expect(content.contains("return await model.mapSummary().map { (EarthContent(count: $0.count, summary: $0.work.summary), $0.count.trips) }"))
+        #expect(AppSource.code(screen).components(separatedBy: "EarthContent(count:").count == 3)
+        let load = try #require(AppSource.body(of: "private func load() async", in: screen))
+        #expect(!load.contains("travelCount") && load.contains("PassportTrip.make(trips.reversed(), model: model)"))
+        // The count is read once, together with its trips, before anything waits.
+        let made = try #require(AppSource.body(of: "func mapSummary() async -> MadeMap?", in: try AppSource.read("App/Albumist/Model/AppModel+Map.swift")))
+        let code = AppSource.code(made)
+        #expect(code.contains("let count = travelCount, given = tripsOfCount.map { (trips: $0, count: count) }"))
+        #expect(code.components(separatedBy: "travelCount").count == 2 && code.contains("return MadeMap(work: work, count: count,"))
+        let before = code.components(separatedBy: "let count = travelCount")[0]
+        #expect(!before.contains("await"))
+        let data = try #require(AppSource.body(of: "func load(_ model: AppModel) async", in: try AppSource.read("App/Albumist/Map/World/WorldMapData.swift")))
+        #expect(data.contains("count = made?.count") && data.contains("summary = made?.work.summary"))
     }
 }

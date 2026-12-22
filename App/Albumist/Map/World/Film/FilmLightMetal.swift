@@ -239,19 +239,6 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
 }
 
 enum FilmLightMeshBuilder {
-    static func srgbToLinear(_ c: CGFloat) -> Float {
-        let v = Double(max(c, 0))
-        let lin = v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
-        return Float(lin)
-    }
-
-    static func linearRGBA(_ color: UIColor, opacity: Double = 1.0, edrGain: Float = 1.0) -> SIMD4<Float> {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        color.getRed(&r, green: &g, blue: &b, alpha: &a)
-        let alpha = Float(min(max(Double(a) * opacity, 0), 1))
-        return SIMD4<Float>(srgbToLinear(r) * edrGain, srgbToLinear(g) * edrGain, srgbToLinear(b) * edrGain, alpha)
-    }
-
     static func uniforms(size: CGSize, holes: [CGRect], photos: [CGRect], clearMargin: CGFloat,
                          edrHeadroom: Float = 1.0, cometTail: Float = 0.0, cometBoost: Float = 0.0) -> FilmLightUniforms {
         var u = FilmLightUniforms()
@@ -365,6 +352,23 @@ enum FilmLightMeshBuilder {
         }
         appendHalfCap(center: pts[pts.count - 1], tangent: tangents[tangents.count - 1], normal: normals[normals.count - 1],
                       radius: radius, primary: coreColor, secondary: glowColor, params: tipCapParams, into: &out)
+    }
+
+    private static func appendHalfCap(
+        center: SIMD2<Float>, tangent: SIMD2<Float>, normal: SIMD2<Float>, radius: Float,
+        primary: SIMD4<Float>, secondary: SIMD4<Float>, params: SIMD4<Float>, into out: inout [FilmLightVertex]
+    ) {
+        let tip = center + tangent * radius
+        let n = normal * radius
+        let v0 = FilmLightVertex(posAndLocal: SIMD4(center.x + n.x, center.y + n.y, 0, radius),
+                                 primaryColor: primary, secondaryColor: secondary, params: params)
+        let v1 = FilmLightVertex(posAndLocal: SIMD4(center.x - n.x, center.y - n.y, 0, -radius),
+                                 primaryColor: primary, secondaryColor: secondary, params: params)
+        let v2 = FilmLightVertex(posAndLocal: SIMD4(tip.x + n.x, tip.y + n.y, radius, radius),
+                                 primaryColor: primary, secondaryColor: secondary, params: params)
+        let v3 = FilmLightVertex(posAndLocal: SIMD4(tip.x - n.x, tip.y - n.y, radius, -radius),
+                                 primaryColor: primary, secondaryColor: secondary, params: params)
+        out.append(contentsOf: [v0, v1, v2, v2, v1, v3])
     }
 
     static func appendQuad(

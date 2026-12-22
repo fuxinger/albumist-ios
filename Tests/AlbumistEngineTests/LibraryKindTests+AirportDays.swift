@@ -34,10 +34,12 @@ extension LibraryKindTests {
         return code
     }
 
-    /// The airport 35 to 80 km from home, outside the home area, in the same country. Nil where there is none.
+    /// The airport farthest from home up to 80 km, outside the home area (from 35 km), in the same country. Nil where there is
+    /// none. From one nearer by a photo ten hours before the next is no part of the trip: the way led past home, so the
+    /// user may have been there again (`TripDetector.wentHomeUnseen`).
     static func airportOutsideTheHomeArea(of home: Town) -> GeoCoordinate? {
         Airports.all.filter { (35_000...80_000).contains(GeoMath.distance($0, home.place)) && certainCountry(at: $0) == home.code }
-            .min { GeoMath.distance($0, home.place) < GeoMath.distance($1, home.place) }
+            .max { GeoMath.distance($0, home.place) < GeoMath.distance($1, home.place) }
     }
 
     /// The count and the suggestions agree on every such day: the town is visited and has its trip or album, the hours at an
@@ -59,7 +61,8 @@ extension LibraryKindTests {
 }
 
 extension LibraryKindTests.Maker {
-    /// In a third of the libraries one to four such days, all to the same place, with nobody at home. Made last, with a
+    /// In a third of the libraries one to four such days, all to the same place, with nobody at home. In a town two at most:
+    /// from the third on they are in the album of the place, and such a visit counts for no country (T1-F1). Made last, with a
     /// random row of its own: the libraries stay as they were. Only between two planned trips with days at home on both
     /// sides, and not where photos at home are rare, somebody else's or of another time.
     mutating func airportDays(_ plans: [Plan], _ scene: inout Scene) {
@@ -69,7 +72,7 @@ extension LibraryKindTests.Maker {
         let inTown = Bool.random(using: &random)
         guard let place = Self.place(inTown: inTown, from: [home, homeTown(on: totalDays)], &random) else { return }
         var taken: [Int] = []
-        for _ in 0..<Int.random(in: 1...4, using: &random) {
+        for _ in 0..<Int.random(in: 1...(inTown ? 2 : 4), using: &random) {
             let day = Int.random(in: 30..<(totalDays - 30), using: &random)
             guard isFree(day..<(day + 1), of: plans, margin: 8), taken.allSatisfy({ abs($0 - day) > 16 }), abs(day - moveDay) > 60 else { continue }
             taken.append(day)

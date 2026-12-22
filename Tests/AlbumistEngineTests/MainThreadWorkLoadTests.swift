@@ -194,8 +194,11 @@ extension LoadTests {
                        place: PlaceComponents(isoCountryCode: "AR", country: "Argentinien", locality: "Ushuaia"), placeSource: .gpsReverseGeocoded,
                        tripID: AlbumistID("trip-airport"))
         }
-        let withAirport = TravelCountInput(facts: facts + atTheAirport, trips: MainThreadWork.trips(of: facts + atTheAirport))
+        let home = HomePlace(center: munich, components: PlaceComponents(isoCountryCode: "DE", country: "Deutschland", locality: "München"))
+        let withAirport = TravelCountInput(facts: facts + atTheAirport, trips: MainThreadWork.trips(of: facts + atTheAirport),
+                                           homeSettings: HomeSettings().choosing(home, from: nil, date: hours))
         let (airportTook, airportStays) = MainThreadWork.fastest { TravelCount.airportStays(withAirport) }
+        #expect(airportStays[AlbumistID("trip-airport")]?.count == atTheAirport.count)
         note("TravelCount.airportStays (\(airportStays.count) trips)", airportTook)
         let year = try #require(count.years.first)
         let (yearTook, oneYear) = MainThreadWork.fastest { TravelAtlas(count: count, year: year) }
@@ -262,7 +265,7 @@ extension LoadTests {
         // On a Mac the room its runners need (`machinePace`).
         #expect(TimingLimit.holds(countTook, under: .milliseconds(2_000) * scale * LoadTests.machinePace, "TravelCount.make"),
                 "TravelCount.make took \(countTook)")
-        // MEASURED_AIRPORT
+        // measured 667 / 1,978 ms on Linux beside a TravelCount.make of 1,198 / 2,814 ms (22.12.2026)
         #expect(TimingLimit.holds(airportTook, under: .milliseconds(2_000) * scale * LoadTests.machinePace, "TravelCount.airportStays"),
                 "TravelCount.airportStays took \(airportTook)")
         // measured 0.5 / 0.8 ms, on the main actor

@@ -79,19 +79,36 @@ struct FilmPlanner {
         edition == .journey && combined && highlight == index && !passes.keys.contains(index)
     }
 
-    func stopLandingWidth(_ index: Int) -> Double {
-        isHighlightStop(index) ? Film.highlightLandingDistance * FilmLens.extentPerDistance : landingWidth
+    func hasDetailed3D(_ index: Int) -> Bool {
+        edition == .journey && stops.indices.contains(index) && stops[index].hasDetailed3D && !passes.keys.contains(index)
     }
 
-    func legPitchPlan(highlightEndpoint: Bool) -> PitchPlan {
+    func stopLandingWidth(_ index: Int) -> Double {
+        if hasDetailed3D(index) { return Film.detailed3DLandingDistance * FilmLens.extentPerDistance }
+        return isHighlightStop(index) ? Film.highlightLandingDistance * FilmLens.extentPerDistance : landingWidth
+    }
+
+    func legPitchPlan(highlightEndpoint: Bool, detailed3D: Bool = false) -> PitchPlan {
         var plan = legPitch
-        if highlightEndpoint { plan.closeLow = Film.highlightLandingPitch }
+        if detailed3D {
+            plan.closeLow = Film.detailed3DLandingPitch
+            plan.closeLowDistance = Film.detailed3DLandingDistance
+            plan.closeHighDistance = Film.detailed3DTiltFromDistance
+        } else if highlightEndpoint {
+            plan.closeLow = Film.highlightLandingPitch
+        }
         return plan
     }
 
-    func cruisePitchPlan(highlightEndpoint: Bool) -> PitchPlan {
+    func cruisePitchPlan(highlightEndpoint: Bool, detailed3D: Bool = false) -> PitchPlan {
         var plan = cruisePitch
-        if highlightEndpoint { plan.closeLow = Film.highlightLandingPitch }
+        if detailed3D {
+            plan.closeLow = Film.detailed3DLandingPitch
+            plan.closeLowDistance = Film.detailed3DLandingDistance
+            plan.closeHighDistance = Film.detailed3DTiltFromDistance
+        } else if highlightEndpoint {
+            plan.closeLow = Film.highlightLandingPitch
+        }
         return plan
     }
 
@@ -114,9 +131,11 @@ struct FilmPlanner {
             dot = plan.visits[index].shrink
         }
         let end = arriving.end
-        let turn = finale.distance < FilmLens.headingLimit ? Film.endGlideTurn : 0
+        let calmFinale = combined && edition == .journey
+        let turn = calmFinale ? 0 : (finale.distance < FilmLens.headingLimit ? Film.endGlideTurn : 0)
+        let glideRate = calmFinale ? 0 : Film.endZoom(arriving)
         plan.shots.append(TimedShot(start: end, shot: .glide(Glide(start: end, target: finale.target, distance: finale.distance,
-                                                                   pitch: finale.pitch, heading: 0, rate: Film.endZoom(arriving),
+                                                                   pitch: finale.pitch, heading: 0, rate: glideRate,
                                                                    turn: turn))))
         if ending == .lightRun {
             let run = end...(end + Film.runSeconds)
@@ -170,13 +189,20 @@ struct FilmPlanner {
 
     mutating func descent(from overview: FilmCamera) -> FilmFlight {
         let first = stops[0]
-        let highFirst = isHighlightStop(0)
+        let highFirst = isHighlightStop(0), close3D = hasDetailed3D(0)
         let toWidth = stopLandingWidth(0)
-        let path = FlightPath(from: overview.center, width: overview.distance * FilmLens.extentPerDistance, to: first.coordinate,
+        let targetCoord = close3D ? first.focusCoordinate : first.coordinate
+        let path = FlightPath(from: overview.center, width: overview.distance * FilmLens.extentPerDistance, to: targetCoord,
                               width: toWidth, rho: Film.firstRho)
         var pitch = PitchPlan(low: Film.landingPitch, high: 0, lowDistance: min(Film.pitchLowDistance, overview.distance / 2),
                               highDistance: overview.distance)
-        if highFirst { pitch.closeLow = Film.highlightLandingPitch }
+        if close3D {
+            pitch.closeLow = Film.detailed3DLandingPitch
+            pitch.closeLowDistance = Film.detailed3DLandingDistance
+            pitch.closeHighDistance = Film.detailed3DTiltFromDistance
+        } else if highFirst {
+            pitch.closeLow = Film.highlightLandingPitch
+        }
         let sinking = min(max(path.pathLength / Film.descentPace, Film.descentSeconds), Film.approachSeconds)
         let time = ride || combined ? max(sinking, Film.rideSeconds) : sinking
         let times = paperTimes
@@ -187,7 +213,7 @@ struct FilmPlanner {
             flight.arc = arc
             if flight.fastestGround(lens: lens) > max(Film.arcGround, straight) { flight.arc = nil }
         }
-        if highFirst { keepLimits(&flight) { Film.landingPace($0, seconds: $1) } }
+        if highFirst || close3D { keepLimits(&flight) { Film.landingPace($0, seconds: $1) } }
         plan.arc = flight.arc
         turning(&flight, at: 0)
         return flight
@@ -207,18 +233,21 @@ struct FilmPlanner {
             : journeyVisit(index, arrival: arrival, dot: dot)
         plan.visits.append(visit)
         let landed = arriving.camera(at: arrival)
-        let high = isHighlightStop(index)
+        let high = isHighlightStop(index), close3D = hasDetailed3D(index)
         let journeyLanding = edition == .journey && combined && !passes.keys.contains(index)
         let orbitSign = (arriving.turn?.degrees ?? 1) >= 0 ? 1.0 : -1.0
-        let orbitSpan = max(visit.dark - arrival, 0.9)
-        let rawGain = high ? Film.highlightPitchGain : (journeyLanding ? Film.regularJourneyPitchGain : 0)
-        let alreadyLifted = high ? 0 : max(landed.pitch - Film.landingPitch, 0)
+        let orbitSpan = close3D ? max(visit.shrink - arrival, 1.8) : max(visit.dark - arrival, 0.9)
+        let rawGain = close3D ? Film.detailed3DPitchGain : (high ? Film.highlightPitchGain : (journeyLanding ? Film.regularJourneyPitchGain : 0))
+        let alreadyLifted = (high || close3D) ? 0 : max(landed.pitch - Film.landingPitch, 0)
+        let orbitDeg = close3D
+            ? orbitSign * Film.detailed3DOrbitDegrees
+            : (high ? orbitSign * Film.highlightOrbitDegrees : (journeyLanding ? orbitSign * Film.regularJourneyOrbitDegrees : 0))
         plan.shots.append(TimedShot(start: arrival, shot: .drift(Drift(
-            start: arrival, target: stop.coordinate, height: stop.height,
+            start: arrival, target: close3D ? stop.focusCoordinate : stop.coordinate, height: stop.height,
             distance: arriving.spot(at: arrival).width / FilmLens.extentPerDistance,
             pitch: landed.pitch, heading: arriving.baseHeading(at: arrival),
             rate: Film.landingRate(arriving), turn: arriving.turn,
-            orbitDegrees: high ? orbitSign * Film.highlightOrbitDegrees : (journeyLanding ? orbitSign * Film.regularJourneyOrbitDegrees : 0),
+            orbitDegrees: orbitDeg,
             orbitSeconds: orbitSpan,
             pitchGain: max(rawGain - alreadyLifted, 0)
         ))))
@@ -259,20 +288,23 @@ struct FilmPlanner {
         let stop = stops[index], target = stops[index + 1]
         let track = routeLeg(from: index)
         let fromWidth = stopLandingWidth(index), toWidth = stopLandingWidth(index + 1)
-        let hasHighlight = isHighlightStop(index) || isHighlightStop(index + 1)
-        let way = track.flatMap { $0.vias.isEmpty ? nil : $0.length } ?? GeoMath.distance(stop.coordinate, target.coordinate)
+        let close3D = hasDetailed3D(index) || hasDetailed3D(index + 1)
+        let hasHighlight = isHighlightStop(index) || isHighlightStop(index + 1) || close3D
+        let fromCoord = hasDetailed3D(index) ? stop.focusCoordinate : stop.coordinate
+        let toCoord = hasDetailed3D(index + 1) ? target.focusCoordinate : target.coordinate
+        let way = track.flatMap { $0.vias.isEmpty ? nil : $0.length } ?? GeoMath.distance(fromCoord, toCoord)
         let cruise: FlightPath?
         if !hasHighlight {
             cruise = Film.cruisePath(from: stop, to: target, width: landingWidth, way: track.flatMap { $0.vias.isEmpty ? nil : $0.length })
         } else if way < Film.cruiseLongest {
-            let candidate = FlightPath(from: stop.coordinate, width: fromWidth, to: target.coordinate, width: toWidth,
+            let candidate = FlightPath(from: fromCoord, width: fromWidth, to: toCoord, width: toWidth,
                                        rho: Film.cruiseRho, cruise: Film.cruiseHeight * way * FilmLens.extentPerDistance)
             cruise = candidate.glideShares != nil ? candidate : nil
         } else {
             cruise = nil
         }
-        let arcPitch = legPitchPlan(highlightEndpoint: hasHighlight)
-        let lowPitch = cruisePitchPlan(highlightEndpoint: hasHighlight)
+        let arcPitch = legPitchPlan(highlightEndpoint: hasHighlight, detailed3D: close3D)
+        let lowPitch = cruisePitchPlan(highlightEndpoint: hasHighlight, detailed3D: close3D)
         let (path, heading) = cruise.map { ($0, nil) }
             ?? Film.legPath(from: stop, to: target, widths: (fromWidth, toWidth), lens: lens, pitch: arcPitch)
         let pace = Film.cruisePace(stops: stops.count) * (combined ? Film.bridgePaceBoost : 1.0)
@@ -302,7 +334,13 @@ struct FilmPlanner {
         }
         var pitch = PitchPlan(low: Film.landingPitch, high: finale.pitch, lowDistance: min(Film.pitchLowDistance, finale.distance / 2),
                               highDistance: min(Film.pitchHighDistance, finale.distance))
-        if isHighlightStop(lastIndex) { pitch.closeLow = Film.highlightLandingPitch }
+        if hasDetailed3D(lastIndex) {
+            pitch.closeLow = Film.detailed3DLandingPitch
+            pitch.closeLowDistance = Film.detailed3DLandingDistance
+            pitch.closeHighDistance = Film.detailed3DTiltFromDistance
+        } else if isHighlightStop(lastIndex) {
+            pitch.closeLow = Film.highlightLandingPitch
+        }
         let time = ending == .lightRun ? min(max(path.pathLength / Film.risePace, Film.riseSeconds), Film.longestRise) : seconds(path)
         let flight = FilmFlight(role: .rise, path: path, pace: Film.pace(path, seconds: time, endRate: Film.endGlideRate), start: start,
                                 duration: time, fromHeight: stop.height, toHeight: 0, heading: 0, pitch: pitch)

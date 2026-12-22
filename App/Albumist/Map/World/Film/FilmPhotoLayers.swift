@@ -48,7 +48,8 @@ struct FilmPhotoLayer: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if let photo = player.motion.photo {
+            if let photo = player.motion.photo,
+               !(photo.pair == 0 && player.usesOrbitFan(for: photo.stop)) {
                 Group {
                     if photo.pair > 0, let pair = player.flight.visits[photo.stop].pair, let whole = player.pictures.whole[photo.stop] {
                         stacked(photo, pair: pair, whole: whole, screen: proxy.size)
@@ -94,7 +95,15 @@ struct FilmPhotoLayer: View {
                              anchor: isJourney ? active.focus : .center, parallax: activeParallax, bloom: photo.growth)
                 .opacity(beat?.mix ?? 1.0)
         }
-        .overlay { if photo.caption > 0.001 { FilmScrim().opacity(photo.caption) } }
+        .overlay {
+            if photo.caption > 0.001 {
+                if isJourney && !typeSize.isAccessibilitySize {
+                    FilmJourneyBottomScrim().opacity(photo.caption)
+                } else {
+                    FilmScrim().opacity(photo.caption)
+                }
+            }
+        }
         .clipShape(shape)
         .overlay(shape.stroke(FilmStyle.warmWhite.opacity(1 - photo.growth), lineWidth: 2))
         .shadow(color: .black.opacity(0.4 * (1 - photo.growth)), radius: 4 + 6 * photo.lift, y: 1 + 4 * photo.lift)
@@ -233,6 +242,7 @@ struct FilmSecondLayer: View {
 
 struct FilmNameScrim: View {
     let player: FilmPlayer
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let opacity = player.motion.captionOpacity
@@ -241,11 +251,17 @@ struct FilmNameScrim: View {
             let isEditorialPrint = player.flight.visits[stop].pair == nil
                 && player.flight.wholeFirst != stop
                 && player.pictures.presentation[stop] == .editorialPrint
-            if isStacked || isEditorialPrint {
-                FilmScrim()
-                    .opacity(opacity)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+            if (isStacked || isEditorialPrint) && !player.usesOrbitFan(for: stop) {
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        FilmScrim()
+                    } else {
+                        FilmJourneyBottomScrim()
+                    }
+                }
+                .opacity(opacity)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
         }
     }
@@ -314,7 +330,7 @@ struct FilmPhotoContent: View {
                         .scaleEffect(scale, anchor: anchor)
                 }
             } else {
-                Rectangle().fill(Color(white: 0.16))
+                FilmStyle.cover
             }
         }
         .frame(width: size.width, height: size.height)

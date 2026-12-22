@@ -91,11 +91,14 @@ final class FilmPlayer {
     @ObservationIgnored var announcedLeg = -1
     @ObservationIgnored var announcedPostcard = -1
     @ObservationIgnored private var recorded = false
+    @ObservationIgnored private var stopped = false
     /// The stop whose photo the film measured as it began to grow (`FilmMeasurement.landed`).
     @ObservationIgnored var landedStop = -1
     /// Per stop with two photos, whether the second shows: decided as it would begin to glide in, by whether its photo
     /// (and stacked the first one's whole photo) had come. One that had not leaves the first alone on the screen.
     @ObservationIgnored var pairShows: [Int: Bool] = [:]
+    /// Per landing, whether its photos fan out over the map (`decideFan`): once as its photo begins, so none swaps mid-way.
+    @ObservationIgnored var fanShows: [Int: Bool] = [:]
     /// When the memory was last measured (`FilmMemory`).
     @ObservationIgnored var memoryMeasured = -1.0
     /// The switch asked for the new film (E30-42): only then the report counts its pairs and the memory.
@@ -190,6 +193,8 @@ final class FilmPlayer {
 
     /// The film closes (or plays again): the frame clock stops, the photos go, the report keeps how it played.
     func stop() {
+        guard !stopped else { return }
+        stopped = true
         link?.invalidate()
         link = nil
         pictures.stopAll()
@@ -230,6 +235,7 @@ final class FilmPlayer {
         if playback.isWarm {
             if !isWarm {
                 isWarm = true
+                noteBecameWarm()
                 #if DEBUG
                 log?(String(format: "FILM_WARM warmUp=%.2f title=%.2f", playback.timeline.warmUp, playback.timeline.titleSeconds))
                 #endif
@@ -307,6 +313,7 @@ extension FilmPlayer {
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
         if let shown = frame.photo, shown.growth < 1, !playback.isVisiting { follow(shown) }
+        decideFan(frame.photo)
         let (first, next) = paired(frame.photo, frame.second)
         if first?.stop != activePhotoStop { activePhotoStop = first?.stop }
         let captionOpacity = first?.caption ?? 0
@@ -339,6 +346,7 @@ extension FilmPlayer {
     /// What only the new film shows in `frame` (E30-42): the row at the end, the lines and cards, the paper's route, the
     /// postcards and the names on the way in, and what VoiceOver says of them.
     private func showJourney(_ frame: FilmFrame, screenTime: Double?) {
+        syncMapDrawBridge(frame)
         lineup.update(frame, flight: flight, map: map, time: playback.time)
         showLines(frame)
         updateColdOpenAppear()
@@ -372,8 +380,7 @@ extension FilmPlayer {
     }
 }
 
-/// The display link's target: a display link keeps its target alive, so it holds the player weakly, and a player
-/// that went away without `stop()` ends its display link at the next frame (as `DisplayLinkTarget`).
+/// Weak display-link proxy (`DisplayLinkTarget`).
 @MainActor private final class FilmTick: NSObject {
     weak var player: FilmPlayer?
 

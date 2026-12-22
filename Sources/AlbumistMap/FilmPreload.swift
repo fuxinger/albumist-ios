@@ -182,14 +182,15 @@ extension TripFlight {
     static func preloadViews(_ flight: FilmFlight, from: Double? = nil, to: Double? = nil, most: Int? = nil,
                              edition: FilmEdition = .today) -> [FilmCamera] {
         let isJourneyRise = edition == .journey && flight.role == .rise
-        let limit = most ?? (isJourneyRise ? risePreloadMostViews : preloadMostViews)
         let first = max(from ?? flight.start, flight.start), last = min(to ?? flight.end, flight.end)
         // The whole flight exactly as on main (today's film, E30-42): its duration, not `end - start`, which can differ
         // in the last bit.
         let span = from == nil && to == nil ? flight.duration : max(last - first, 0)
         let samples = max(Int((span * 30).rounded(.up)), 2)
         let cameras = (0...samples).map { flight.camera(at: first + span * Double($0) / Double(samples)) }
-        var step = isJourneyRise ? risePreloadStep : preloadStep, along = preloadAlong
+        let startsClose3D = isJourneyRise && (cameras.first?.distance ?? 2_000) < 900
+        let limit = most ?? (startsClose3D ? 15 : (isJourneyRise ? risePreloadMostViews : preloadMostViews))
+        var step = startsClose3D ? 1.68 : (isJourneyRise ? risePreloadStep : preloadStep), along = preloadAlong
         var picked = picks(cameras, step: step, along: along, monotoneFromEnd: isJourneyRise)
         // Fewer views: farther apart in distance, and once that spans the whole flight, farther along too. A low flight
         // (Fable's idea 2, a cruise) goes many views along its way: spacing only the distance never brought it under

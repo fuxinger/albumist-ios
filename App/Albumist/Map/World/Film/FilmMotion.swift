@@ -16,6 +16,10 @@ final class FilmMotion {
     var cover = 1.0
     /// Caption opacity (`0 ... 1`), updated only while fading in or out so `FilmCaption` rests at 0 Hz during holds.
     var captionOpacity = 0.0
+    /// Where the overview picture lies over a map not drawn yet, nil where it does not fit, and whether it shows
+    /// (`FilmSnapshotGroundLayer`).
+    var bridge: FilmOverviewBridge?
+    var bridgeShows = false
 }
 
 /// Structured, cancellation-safe press-and-hold gesture („Finger hält die Zeit an“, `v6.2`): `@GestureState` resets

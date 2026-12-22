@@ -1,14 +1,15 @@
 import SwiftUI
+import UIKit
 import AlbumistMap
 
-/// The combined film's first seconds (`FilmColdOpen`): displays the dedicated decoupled opening photo (`coldLarge`,
-/// falling back to `large[0]` when none exists) and retreats smoothly into the first stop's glowing point on the paper.
+/// The combined film's opening seconds (`FilmColdOpen`): displays a dynamic 3-photo staggered fan collage when at least
+/// two opening highlights are available, retreating smoothly into the first stop's glowing point on the paper.
 struct FilmColdOpenLayer: View {
     let player: FilmPlayer?
 
     static let pointSide: CGFloat = 14
     static let glowRadius: CGFloat = 26
-    static let arrives = 0.3
+    static let arrives = 0.25
 
     var body: some View {
         Group {
@@ -36,16 +37,38 @@ struct FilmColdOpenLayer: View {
         }
         let point = first.map { CGPoint(x: $0.x - origin.x, y: $0.y - origin.y) }
             ?? CGPoint(x: size.width / 2, y: size.height / 2)
-        let back = CGFloat(cold.retreat)
-        let width = size.width + (Self.pointSide - size.width) * back
-        let height = size.height + (Self.pointSide - size.height) * back
-        let hasDedicated = player.pictures.coldLarge != nil
-        let openImage = player.pictures.coldLarge ?? player.pictures.large[0]
-        let openFocus = hasDedicated ? (player.pictures.coldFocus ?? .center) : (player.pictures.focus[0] ?? .center)
+        let trio = player.pictures.coldTrio
         ZStack {
-            if cold.photo > 0 {
+            if trio.count >= 2, cold.photo > 0 {
+                let since = max(player.playback.time - player.flight.start, 0)
+                let cards = FilmStopFanLayout.openingTrio(
+                    count: trio.count,
+                    cold: cold,
+                    since: since,
+                    screen: (width: Double(size.width), height: Double(size.height)),
+                    targetPoint: (x: Double(point.x), y: Double(point.y))
+                )
+                FilmStyle.cover
+                    .opacity(1 - Self.smoothstep((cold.retreat - 0.55) / 0.45))
+                ForEach(cards, id: \.slot) { card in
+                    let img = trio[card.slot]
+                    let foc = player.pictures.coldTrioFocus.indices.contains(card.slot)
+                        ? player.pictures.coldTrioFocus[card.slot] : .center
+                    let back = CGFloat(cold.retreat)
+                    let radius = 14 * (1 - back) + min(CGFloat(card.rect.width), CGFloat(card.rect.height)) / 2 * back
+                    FilmColdOpenTrioCard(image: img, focus: foc, rect: card.rect, scale: card.scale, cornerRadius: radius)
+                        .opacity(card.opacity * max(player.coldOpenAppear, 0.85))
+                }
+            } else if cold.photo > 0 {
+                let back = CGFloat(cold.retreat)
+                let width = size.width + (Self.pointSide - size.width) * back
+                let height = size.height + (Self.pointSide - size.height) * back
+                let hasDedicated = player.pictures.coldLarge != nil
+                let openImage = player.pictures.coldLarge ?? player.pictures.large[0]
+                let openFocus = hasDedicated ? (player.pictures.coldFocus ?? .center) : (player.pictures.focus[0] ?? .center)
                 FilmColdOpenPhoto(image: openImage, focus: openFocus,
-                                  scale: 1 + TripFlight.coldBreath * cold.breath, appear: player.coldOpenAppear)
+                                  scale: 1 + TripFlight.coldBreath * cold.breath,
+                                  appear: player.coldOpenAppear)
                     .frame(width: width, height: height)
                     .clipShape(RoundedRectangle(cornerRadius: min(width, height) / 2 * back, style: .continuous))
                     .position(x: size.width / 2 + (point.x - size.width / 2) * back,
@@ -72,6 +95,33 @@ struct FilmColdOpenLayer: View {
     static func smoothstep(_ x: Double) -> Double {
         let k = min(max(x, 0), 1)
         return k * k * (3 - 2 * k)
+    }
+}
+
+private struct FilmColdOpenTrioCard: View {
+    let image: UIImage
+    let focus: UnitPoint
+    let rect: PhotoPair.Rect
+    let scale: Double
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let box = CGSize(width: max(rect.width, 1), height: max(rect.height, 1))
+        let placement = CoverLoader.placement(imageSize: image.size, focus: focus, filling: box)
+        Image(uiImage: image)
+            .resizable()
+            .interpolation(.high)
+            .accessibilityIgnoresInvertColors()
+            .frame(width: placement.width, height: placement.height)
+            .offset(x: placement.minX, y: placement.minY)
+            .frame(width: box.width, height: box.height, alignment: .topLeading)
+            .scaleEffect(scale, anchor: focus)
+            .clipped()
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(FilmStyle.warmWhite.opacity(0.75), lineWidth: 1.5))
+            .shadow(color: .black.opacity(0.42), radius: 14, y: 6)
+            .position(x: rect.midX, y: rect.midY)
     }
 }
 

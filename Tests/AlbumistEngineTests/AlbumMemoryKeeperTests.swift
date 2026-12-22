@@ -226,7 +226,7 @@ struct AlbumMemoryKeeperTests {
         let items = await world.memory.items
         #expect(items.count == 4)
         for (account, item) in items {
-            let text = account + String(decoding: item.data, as: UTF8.self)
+            let text = account + (try #require(String(bytes: item.data, encoding: .utf8)))
             for word in ["Geburtstag", "Oma", "Reisen", "Italien", "Mein", "Tagebuch", "photo-", "Suggestion"] {
                 #expect(!text.contains(word), "\(word) in \(text)")
             }

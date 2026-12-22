@@ -257,9 +257,11 @@ struct AlbumMemoryGapTests {
         #expect(try await world.store.managedAlbums().isEmpty)
         #expect(try await world.albums() == there)
     }
+}
 
-    // MARK: Beside
+// MARK: - Beside
 
+extension AlbumMemoryGapTests {
     /// A folder found by its name after an interruption may be the user's: it is not remembered, so no undo deletes it.
     @Test func aFolderFoundByItsNameIsNotRemembered() async throws {
         let world = try await ReinstallWorld()

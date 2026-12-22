@@ -53,9 +53,13 @@ struct LateAfterUndoTests {
 
     init() throws { store = try AlbumistStore(url: nil) }
 
+    private struct NewAlbum {
+        var title: String, folders: [String], photos: Set<AssetID>
+    }
+
     /// The change stops where Photos does not answer for `stalls`, the app ends, and "Alles rückgängig machen" follows once the
     /// wait for a late album is over (`AppModel.undoInterruptedPlan`).
-    private func takenBackAfterTheWait(_ albums: [(title: String, folders: [String], photos: Set<AssetID>)],
+    private func takenBackAfterTheWait(_ albums: [NewAlbum],
                                        stalls: String = "Reise") async throws -> (ChangePlan, InterruptedPlanUndo.Outcome) {
         let items = albums.map { album in
             ConfirmedProposal(proposal: AlbumProposal(id: AlbumistID(album.title), kind: .trip, title: album.title, folderPath: album.folders,
@@ -113,7 +117,7 @@ struct LateAfterUndoTests {
     }
 
     @Test func theOnlyAlbumOfTheChangeLandsAndCanBeTakenBack() async throws {
-        let (_, outcome) = try await takenBackAfterTheWait([("Reise", [], ["x", "y"])])
+        let (_, outcome) = try await takenBackAfterTheWait([NewAlbum(title: "Reise", folders: [], photos: ["x", "y"])])
         #expect(outcome == .nothingToTakeBack)
         #expect(try await !check().foundChanges)
         #expect(try await history().isEmpty, "nothing is there, so nothing is shown")
@@ -136,7 +140,10 @@ struct LateAfterUndoTests {
     }
 
     @Test func anAlbumLandsNextToOnesThatWereTakenBack() async throws {
-        let (journal, outcome) = try await takenBackAfterTheWait([("Alpen", ["Berge"], ["r1", "r2"]), ("Reise", [], ["x", "y"])])
+        let (journal, outcome) = try await takenBackAfterTheWait([
+            NewAlbum(title: "Alpen", folders: ["Berge"], photos: ["r1", "r2"]),
+            NewAlbum(title: "Reise", folders: [], photos: ["x", "y"])
+        ])
         #expect(outcome == .undone)
         #expect(try await photos.currentInventory().collections.isEmpty)
         await lands()
@@ -150,7 +157,7 @@ struct LateAfterUndoTests {
 
     /// The user put photos of their own in before they take it back: the album stays, as after every undo (Z204).
     @Test func aLateAlbumTheUserFilledStays() async throws {
-        _ = try await takenBackAfterTheWait([("Reise", [], ["x", "y"])])
+        _ = try await takenBackAfterTheWait([NewAlbum(title: "Reise", folders: [], photos: ["x", "y"])])
         await lands()
         _ = try await check()
         await photos.userEdit { inventory in
@@ -167,7 +174,7 @@ struct LateAfterUndoTests {
 
     /// Filled before Albumist saw it: no photo in it is Albumist's, so it is the user's, also once it is empty again.
     @Test func aLateAlbumTheUserFilledFirstIsTheirs() async throws {
-        _ = try await takenBackAfterTheWait([("Reise", [], ["x", "y"])])
+        _ = try await takenBackAfterTheWait([NewAlbum(title: "Reise", folders: [], photos: ["x", "y"])])
         await photos.userEdit { $0.upsert(CollectionSnapshot(id: Self.late, title: "Reise", kind: .userAlbum, assetIDs: ["r1"])) }
         for isEmpty in [false, true] {
             if isEmpty { await lands() }
@@ -180,7 +187,7 @@ struct LateAfterUndoTests {
 
     /// A folder whose create got no answer, alone and empty.
     @Test func aLateFolderCanBeTakenBack() async throws {
-        let (_, outcome) = try await takenBackAfterTheWait([("Rom", ["Italien"], ["x", "y"])], stalls: "Italien")
+        let (_, outcome) = try await takenBackAfterTheWait([NewAlbum(title: "Rom", folders: ["Italien"], photos: ["x", "y"])], stalls: "Italien")
         #expect(outcome == .nothingToTakeBack)
         await lands("Italien", .folder)
         _ = try await check()
@@ -193,7 +200,10 @@ struct LateAfterUndoTests {
 
     /// Finished ("So lassen"), taken back from the history, and only then it lands.
     @Test func itLandsAfterAnOrdinaryUndo() async throws {
-        let (journal, _) = try await takenBackAfterTheWait([("Alpen", [], ["r1", "r2"]), ("Reise", [], ["x", "y"])])
+        let (journal, _) = try await takenBackAfterTheWait([
+            NewAlbum(title: "Alpen", folders: [], photos: ["r1", "r2"]),
+            NewAlbum(title: "Reise", folders: [], photos: ["x", "y"])
+        ])
         #expect(try await store.plan(journal.id)?.status == .cancelled)
         var kept = try #require(try await store.plan(journal.id))
         kept.status = .completedWithErrors
@@ -210,7 +220,7 @@ struct LateAfterUndoTests {
     /// Both at once: the change is taken back, Albumist is deleted and installed again, and only then the album lands (A173).
     @Test func itLandsAfterAlbumistWasInstalledAgain() async throws {
         let memory = InMemoryAlbumMemory()
-        _ = try await takenBackAfterTheWait([("Reise", [], ["x", "y"])])
+        _ = try await takenBackAfterTheWait([NewAlbum(title: "Reise", folders: [], photos: ["x", "y"])])
         await AlbumMemoryKeeper(store: store, library: photos, memory: memory, pause: .zero).sync()
         #expect(await memory.items.count == 1)
 

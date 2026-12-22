@@ -20,6 +20,7 @@ struct ReinstallCampaignTests {
             return z ^ (z >> 31)
         }
         mutating func pick<T>(_ values: [T]) -> T { values[Int.random(in: 0..<values.count, using: &self)] }
+        mutating func any<T>(_ values: [T]) -> T? { values.randomElement(using: &self) }
         mutating func photos(_ count: ClosedRange<Int>, of all: Int = 60) -> [Int] {
             Array((0..<all).shuffled(using: &self).prefix(Int.random(in: count, using: &self)))
         }
@@ -74,33 +75,30 @@ struct ReinstallCampaignTests {
                                         in: rng.pick([[], ["Reisen"], ["Reisen", "Italien"], ["Orte"]]), rng.photos(1...12))
             }
         }
-        for _ in 0..<20 {
-            switch Int.random(in: 0..<29, using: &rng) {
-            case 0..<5: return .make(new(&rng))
-            case 5: return .interrupted(new(&rng), Int.random(in: 0...6, using: &rng), rng.pick(HidingLibrary.Death.allCases))
-            case 6..<9 where !albums.isEmpty: return .add(rng.photos(1...14), rng.pick(albums))
-            case 9..<14 where !changes.isEmpty: return .undo(rng.pick(changes))
-            case 14: return .userMakes("Mein \(step)", rng.pick([[], ["Reisen"], ["Reisen", "Italien"], ["Privat"]]), rng.photos(0...6))
-            case 15, 16: if !albums.isEmpty { return .userAdds(rng.photos(1...4), rng.pick(albums)) }
-            case 17, 18: if !albums.isEmpty { return .userTakesOut(rng.photos(1...30), rng.pick(albums)) }
-            case 19: if !(albums + folders).isEmpty { return .userRenames(rng.pick(albums + folders), "Neu \(step)") }
-            case 20: if !albums.isEmpty { return .userMoves(rng.pick(albums), folders.isEmpty ? nil : rng.pick(folders)) }
-            case 21: if !(albums + folders).isEmpty { return .userDeletes(rng.pick(albums + folders)) }
-            case 22: return .userDeletesPhotos(rng.photos(1...3))
-            case 23: if !albums.isEmpty { return .remove(rng.pick(albums), isTakenBack: Int.random(in: 0..<3, using: &rng) == 0) }
-            case 24, 25: return .clock(Int.random(in: -48...48, using: &rng))
-            case 26: if !albums.isEmpty { return .removeCutOff(rng.pick(albums), putBack: rng.photos(5...20)) }
-            case 27, 28:
-                if !albums.isEmpty && !changes.isEmpty {
-                    // Not `.applied`: Photos did it, Albumist never heard. Only the app that was not deleted can look, so there the
-                    // two may differ: what is not confirmed is still open after a new installation.
-                    return .undoCutOff(rng.pick(changes), Int.random(in: 0...3, using: &rng), rng.pick([.before, .noted]),
-                                       putBack: rng.photos(5...20), into: rng.pick(albums))
-                }
-            default: continue
-            }
-        }
-        return .make(new(&rng))
+        let album = rng.any(albums), change = rng.any(changes), place = rng.any(albums + folders)
+        // Each with its weight; what there is nothing for yet falls out.
+        let choices: [(weight: Int, act: Act?)] = [
+            (5, .make(new(&rng))),
+            (1, .interrupted(new(&rng), Int.random(in: 0...6, using: &rng), rng.pick(HidingLibrary.Death.allCases))),
+            (3, album.map { .add(rng.photos(1...14), $0) }),
+            (5, change.map { .undo($0) }),
+            (1, .userMakes("Mein \(step)", rng.pick([[], ["Reisen"], ["Reisen", "Italien"], ["Privat"]]), rng.photos(0...6))),
+            (2, album.map { .userAdds(rng.photos(1...4), $0) }),
+            (2, album.map { .userTakesOut(rng.photos(1...30), $0) }),
+            (1, place.map { .userRenames($0, "Neu \(step)") }),
+            (1, album.map { .userMoves($0, rng.any(folders)) }),
+            (1, place.map { .userDeletes($0) }),
+            (1, .userDeletesPhotos(rng.photos(1...3))),
+            (1, album.map { .remove($0, isTakenBack: Int.random(in: 0..<3, using: &rng) == 0) }),
+            (2, .clock(Int.random(in: -48...48, using: &rng))),
+            (1, album.map { .removeCutOff($0, putBack: rng.photos(5...20)) }),
+            // Not `.applied`: Photos did it, Albumist never heard. Only the app that was not deleted can look, so there the two may
+            // differ: what is not confirmed is still open after a new installation.
+            (2, change.flatMap { change in
+                album.map { .undoCutOff(change, Int.random(in: 0...3, using: &rng), rng.pick([.before, .noted]), putBack: rng.photos(5...20), into: $0) }
+            }),
+        ]
+        return rng.pick(choices.flatMap { choice in choice.act.map { Array(repeating: $0, count: choice.weight) } ?? [] })
     }
 
     /// Carries out `act`; returns the change it made.
@@ -110,9 +108,24 @@ struct ReinstallCampaignTests {
         case .interrupted(let albums, let writes, let death):
             return try await world.makeInterrupted(albums, afterWrites: writes, at: death)
         case .add(let photos, let path): return try await world.add(photos, to: path)
-        case .undo(let index): if try await world.undoPlan(changes[index]) != nil { try await world.undo(changes[index]) }
+        case .undo(let index): try await world.undoIfOffered(changes[index])
         case .remove(let path, let isTakenBack):
             if let removal = try await world.remove(path), isTakenBack { try await world.undo(removal) }
+        case .removeCutOff(let path, let photos):
+            try await world.removeInterrupted(path)
+            try await world.userPutsBack(photos, to: path)
+        case .undoCutOff(let index, let writes, let death, let photos, let path):
+            try await world.undoInterrupted(changes[index], afterWrites: writes, at: death)
+            try await world.userPutsBack(photos, to: path)
+        case .clock(let hours): await world.setClock(off: TimeInterval(hours) * 3600)
+        default: try await carryOutByHand(act, in: world)
+        }
+        return nil
+    }
+
+    /// What the user does in Photos.
+    private static func carryOutByHand(_ act: Act, in world: ReinstallWorld) async throws {
+        switch act {
         case .userMakes(let title, let folders, let photos): try await world.userMakes(title, in: folders, photos)
         case .userAdds(let photos, let path): try await world.userAdds(photos, to: path)
         case .userTakesOut(let photos, let path): try await world.userTakesOut(photos, of: path)
@@ -120,15 +133,8 @@ struct ReinstallCampaignTests {
         case .userMoves(let path, let folder): try await world.userMoves(path, to: folder)
         case .userDeletes(let path): try await world.userDeletes(path)
         case .userDeletesPhotos(let photos): try await world.userDeletesPhotos(photos)
-        case .removeCutOff(let path, let photos):
-            if try await world.canRemove(path) { try await world.removeInterrupted(path) }
-            if try await world.albums()[path] != nil { try await world.userAdds(photos, to: path) }
-        case .undoCutOff(let index, let writes, let death, let photos, let path):
-            if try await world.undoPlan(changes[index]) != nil { try await world.undoInterrupted(changes[index], afterWrites: writes, at: death) }
-            if try await world.albums()[path] != nil { try await world.userAdds(photos, to: path) }
-        case .clock(let hours): await world.setClock(off: TimeInterval(hours) * 3600)
+        default: Issue.record("nobody carries out \(act)")
         }
-        return nil
     }
 
     /// What the undo of a change would do to albums, and to folders together with an album: an undo of folders alone is not

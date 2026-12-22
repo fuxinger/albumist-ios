@@ -21,7 +21,7 @@ struct AlbumMemoryEntryTests {
         // The marks are worked out by hand in another language (FNV-1a and the last step of MurmurHash3), not by this code.
         let bytes = Data((#"{"a":"4C1F0A52-0000-0000-0000-000000000001/L0/040","c":800000005,"h":"XjebN68ua8A1rnUk","n":2,"o":"m","#
             + #""p":"change-1","s":["0123456789abcdef"],"t":800000000,"v":1,"w":true}"#).utf8)
-        #expect(String(decoding: try entry.stored(), as: UTF8.self) == String(decoding: bytes, as: UTF8.self))
+        #expect(String(bytes: try entry.stored(), encoding: .utf8) == String(bytes: bytes, encoding: .utf8))
         let read = try #require(AlbumMemoryEntry.read(bytes))
         #expect(read == entry)
         #expect(read.added.matching(photos(0..<100), in: album) == photos(0..<2))

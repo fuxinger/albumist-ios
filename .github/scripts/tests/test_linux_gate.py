@@ -141,10 +141,10 @@ class LinuxGateTests(unittest.TestCase):
         # 51078560594 (717344030, then 747414983). The hard red of ui.yml stays.
         again = dict(ci_run, id=ui_run["id"] + 1000)
         self.assertEqual(self.gate(rest + [ci_run, dict(ui_run, conclusion="failure"), again])[0], 1)
-        # The job itself run again in its own run (the machinery was red, apt): the newer result counts.
+        # The job itself run again in its own run (the machinery was red, apt): the newer result counts. GitHub lists only
+        # that one, so a red test under a re-run is found by the verdict (OtherRunsTests), not here.
         red = dict(ui_run, conclusion="failure")
         self.assertEqual(self.gate(rest + [ci_run, red, dict(ui_run, id=ui_run["id"] + 1000)])[0], 0)
-        self.assertEqual(self.gate(rest + [ci_run, red, dict(red, id=ui_run["id"] + 1000, conclusion="cancelled")])[0], 1)
 
     def test_only_the_core_tests_for_a_full_run_by_hand(self):
         for sha, code in (("be07af56", 1), ("4a10b6f5", 0), ("13725a99", 0), ("87828a0b", 0)):
@@ -171,6 +171,76 @@ class LinuxGateTests(unittest.TestCase):
         status, out, clock = self.gate(broken)
         self.assertEqual((status, clock.slept), (0, []))
         self.assertEqual(out, ["LINUX_GATE unreadable (HTTP 403): the run goes on"])
+
+
+class OtherRunsTests(unittest.TestCase):
+    """Second review of A176, round 2 (A): a red of "Core tests (Linux)" in another run of the commit stays one."""
+    SHA = "5" * 40
+
+    @staticmethod
+    def job(conclusion, steps=(), attempt=1, name="Core tests (Linux)", job_id=1):
+        listed = [{"name": "Install SQLite headers", "conclusion": "success"}] + [{"name": n, "conclusion": c} for n, c in steps]
+        return {"id": job_id, "name": name, "status": "completed", "conclusion": conclusion, "run_attempt": attempt,
+                "started_at": f"2026-12-22T1{attempt}:00:00Z", "steps": listed, "html_url": f"https://example/job/{job_id}"}
+
+    def look(self, others, run_id=1, broken="", **changed):
+        """other_runs of run 1 with `others` {run id: its jobs, every attempt}."""
+        jobs = {1: [self.job("success")], **others}
+        listing = dict({"total_count": len(jobs), "workflow_runs": [{"id": i, "head_sha": self.SHA} for i in jobs]}, **changed)
+        self.asked = []
+
+        def call(path, **params):
+            self.asked.append((path, params))
+            if broken and broken in path:
+                raise linux_gate.ui_evidence.ApiError("HTTP 502")
+            if path == "actions/workflows/ui.yml/runs":
+                return listing
+            found = jobs[int(path.split("/")[2])]
+            return {"total_count": len(found), "jobs": found}
+        status, lines = linux_gate.other_runs(self.SHA, run_id, call)
+        return status, "\n".join(lines)
+
+    def test_a_red_in_any_attempt_of_another_run_blocks(self):
+        red = self.job("failure", [("Build and test", "failure")], job_id=7)
+        for what, jobs in {"attempt 1": [red], "under a green re-run": [red, self.job("success", attempt=2, job_id=8)],
+                           "under a skipped re-run": [red, dict(self.job("skipped", attempt=2, job_id=8), steps=[])],
+                           "stopped by its time limit": [self.job("cancelled", [("Build and test", "failure")], job_id=7)]}.items():
+            with self.subTest(what=what):
+                status, text = self.look({2: jobs})
+                self.assertEqual(status, 1)
+                self.assertRegex(text, r"^::error title=Core tests \(Linux\) red on this commit::run 2, attempt 1: \w+ in Build and "
+                                       r"test \(https://example/job/7\)\. A red test is never run again to green")
+        self.assertEqual(self.asked[0], ("actions/workflows/ui.yml/runs", {"head_sha": self.SHA, "per_page": 100}))
+        self.assertEqual(self.asked[1][1]["filter"], "all")  # every attempt, not only the newest
+
+    def test_what_is_no_red_test_does_not_block(self):
+        for what, jobs in {"green": [self.job("success")], "no job": [], "still going": [dict(self.job(None), status="in_progress")],
+                           "apt": [self.job("failure", [("Time limits reported", "failure")])],
+                           "a newer push": [self.job("cancelled", [("Build and test", "cancelled")])],
+                           "another job": [self.job("failure", [("Build and test app", "failure")], name="UI build")]}.items():
+            with self.subTest(what=what):
+                self.assertEqual(self.look({2: jobs})[0], 0)
+        # The run itself is not read here: its own attempts are the verdict's step before (earlier_attempts.py).
+        self.assertEqual(self.look({}), (0, "OTHER_RUNS 0 other run(s) of 5555555: no red Core tests (Linux)"))
+        self.assertEqual(len(self.asked), 1)
+
+    def test_it_fails_closed(self):
+        green = {2: [self.job("success")]}
+        for what, case in {"no run list": {"broken": "ui.yml"}, "no jobs": {"broken": "runs/2"}, "more runs than listed": {"total_count": 101},
+                           "this run missing": {"run_id": 9}, "no answer": {"workflow_runs": None},
+                           "another commit": {"workflow_runs": [{"id": 1, "head_sha": "6" * 40}, {"id": 2, "head_sha": self.SHA}]}}.items():
+            with self.subTest(what=what):
+                status, text = self.look(green, **case)
+                self.assertEqual(status, 1)
+                self.assertIn("::error title=Other runs of this commit::not readable (", text)
+        self.assertEqual(self.look(green)[0], 0)
+
+    def test_the_command_line(self):
+        with mock.patch.object(linux_gate, "other_runs", return_value=(1, ["red"])) as looked, \
+                mock.patch("sys.stdout", io.StringIO()) as out:
+            self.assertEqual(linux_gate.main(["--sha", "abc", "--other-runs", "12"]), 1)
+        looked.assert_called_once_with("abc", 12)
+        self.assertEqual(out.getvalue(), "red\n")
 
 
 class Page(io.BytesIO):

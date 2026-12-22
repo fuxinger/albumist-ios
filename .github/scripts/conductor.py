@@ -89,8 +89,9 @@ HOP_MINUTES = 290
 # not only at the next slot.
 RETRY_MINUTES = 5
 # rest_and_look: the seconds a look for jobs without a Mac may need, its own SWEEP_SECONDS (60) and one last answer of
-# GitHub's at its slowest (ui_evidence.api: three tries of 60 s each and 15 s between them). Under RETRY_MINUTES, so it
-# also looks while a night run runs.
+# GitHub's at its slowest (ui_evidence.api: three tries of 60 s each and 15 s between them). If the restart after such an
+# answer takes its whole minute as well, a night run starts up to 45 s late (its window is hours). Under RETRY_MINUTES,
+# so it also looks while a night run runs.
 LOOK_NEEDS = 270
 # Second review R1 (9): catching up after a broken chain starts one slot later than this at a time
 # (the next after RETRY_MINUTES), so five Mac workflows (six Mac jobs) do not ask for the account's
@@ -625,7 +626,7 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
 def rest_and_look(look, nap=None, clock=time.monotonic):
     """The clock's sleep: `look`, then at most RETRY_MINUTES of rest less what the look took (run_clock sleeps on until its
     next slot). With less than LOOK_NEEDS seconds to the next slot nothing is looked at: a look and one very slow answer
-    fit into them, so it never makes a night run late."""
+    fit into them (LOOK_NEEDS)."""
     def rest(seconds: float) -> None:
         begun = clock()
         if seconds >= LOOK_NEEDS:

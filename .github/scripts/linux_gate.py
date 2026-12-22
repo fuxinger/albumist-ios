@@ -17,7 +17,9 @@ starts and the verdict is red at once instead of after an hour on the Macs.
 - "Core tests (Linux)" counts per workflow run (check suite), and red in one of them is red (A176, 22.12.2026: ui.yml's
   own holds the merge gate's hard time limits, CI's on a pull request only reports them, so a newer green one of
   CI must not hide a red there). So a red core test of the draft's smoke run also holds back the full run of the
-  same commit: a red test is fixed in a new commit, never re-run to green (CLAUDE.md).
+  same commit: a red test is fixed in a new commit, never re-run to green (CLAUDE.md). It only saves Macs: GitHub
+  gives of each check suite the newest check of a name, so a red under a re-run is missing here, and so is one that
+  comes after the plan. The verdict of a full run therefore reads the other runs itself (`--other-runs`).
 - The quick checks (QUICK, about a minute) are awaited up to WAIT seconds, read every POLL
   seconds; the Linux core tests (8 to 15 min) count only when already done, so a Mac run is
   never held back by them. Open, missing or unreadable checks never block: the run goes on.
@@ -27,7 +29,11 @@ starts and the verdict is red at once instead of after an hour on the Macs.
 - Every page of the check runs is read (B4), at most PAGES; more than that counts as unreadable.
 
 Usage: linux_gate.py --sha <head sha> [--wait seconds] [--core-only]
+       linux_gate.py --sha <head sha> --other-runs <this run's id>
 `--core-only`: only "Core tests (Linux)" (a full run by hand, whose verdict carries the merge gate's name).
+`--other-runs` (step of the verdict, second review of A176): "Core tests (Linux)" in every attempt of every other run of
+ui.yml on this commit; red outside the machinery (earlier_attempts.red_steps) in one of them ends 1, and so does an API that
+does not answer: this one is a gate, it fails closed.
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL (as ui_evidence.py).
 """
 import argparse
@@ -37,6 +43,10 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import earlier_attempts  # noqa: E402
+import ui_evidence  # noqa: E402
 
 LINUX = ("App rules and strings", "SwiftLint", "Core tests (Linux)")
 QUICK = ("App rules and strings", "SwiftLint")
@@ -115,12 +125,39 @@ def check_runs(sha, timeout=READ_TIMEOUT, pages=PAGES):
     raise ValueError(f"more than {pages * 100} check runs")
 
 
+def other_runs(sha, run_id, call=ui_evidence.api):
+    """Exit status and lines to print for the verdict of run `run_id` on `sha` (its own attempts: earlier_attempts.py)."""
+    try:
+        answer = call("actions/workflows/ui.yml/runs", head_sha=sha, per_page=100)
+        runs, total = answer["workflow_runs"], answer["total_count"]
+        if len(runs) != total or any(run["head_sha"] != sha for run in runs) or run_id not in [run["id"] for run in runs]:
+            raise ValueError(f"{len(runs)} of {total} runs listed, this one {'not ' * (run_id not in [r['id'] for r in runs])}among them")
+        others = [run for run in runs if run["id"] != run_id]
+        jobs = [(run, job) for run in others for job in ui_evidence.job_list(call, run) if job.get("name") == CORE]
+    except (ui_evidence.ApiError, KeyError, TypeError, ValueError) as error:
+        return 1, [earlier_attempts.command("error", "Other runs of this commit", f"not readable ({error}); re-run this job "
+                                            "once GitHub's API answers")]
+    red = {(run["id"], job.get("started_at")): (run, job, steps) for run, job in jobs
+           if (steps := earlier_attempts.red_steps(job))}
+    if not red:
+        return 0, [f"OTHER_RUNS {len(others)} other run(s) of {sha[:7]}: no red {CORE}"]
+    return 1, [earlier_attempts.command("error", f"{CORE} red on this commit",
+                                        f"run {run['id']}, attempt {job.get('run_attempt')}: {job['conclusion']} in {', '.join(steps)} "
+                                        f"({job.get('html_url')}). A red test is never run again to green, in no other run either: "
+                                        "fix it in a new commit") for run, job, steps in red.values()]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--sha", required=True)
     parser.add_argument("--wait", type=int, default=WAIT)
     parser.add_argument("--core-only", action="store_true")
+    parser.add_argument("--other-runs", type=int, metavar="RUN_ID")
     args = parser.parse_args(argv)
+    if args.other_runs is not None:
+        status, out = other_runs(args.sha, args.other_runs)
+        print("\n".join(out))
+        return status
     status, out = gate(lambda: [run for run in check_runs(args.sha) if not args.core_only or run.get("name") == CORE], args.wait)
     print("\n".join(out))
     return status

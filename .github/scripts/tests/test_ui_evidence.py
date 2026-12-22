@@ -376,6 +376,30 @@ class PrefetchTests(unittest.TestCase):
             return real(command, *args, **kwargs)
         return calls, run
 
+    def test_the_key_of_the_linux_core_tests_changes_with_them_alone(self):
+        # Second review of A176, round 2 (C): were a document part of it, a red would turn into one "with other core tests".
+        work = os.path.join(self.root, "work")
+
+        def key(path, text):
+            os.makedirs(os.path.dirname(os.path.join(work, path)), exist_ok=True)
+            with open(os.path.join(work, path), "w", encoding="utf-8") as f:
+                f.write(text)
+            self.git(work, "add", path)
+            self.git(work, "commit", "--quiet", "-m", path)
+            sha = self.git(work, "rev-parse", "HEAD")
+            self.git(work, "push", "--quiet", "origin", "HEAD:refs/heads/main")
+            self.git(self.clone, "fetch", "--quiet", "origin", "main")
+            verifier = ui_evidence.Verifier(cwd=self.clone)
+            self.assertEqual(verifier.linux_core(sha), ui_groups.linux_core_fingerprint(ui_groups.GitTree(sha, self.clone)))
+            return verifier.linux_core(sha)
+        first = key("Tests/AlbumistCoreTests/A.swift", "// one")
+        self.assertRegex(first, "^[0-9a-f]{12,}$")
+        for path in ("docs/PRIVACY.md", "Sources/AlbumistCore/A.swift", "App/AlbumistTests/A.swift"):
+            self.assertEqual(key(path, "text"), first, path)
+        self.assertNotEqual(key("Tests/AlbumistCoreTests/A.swift", "// two"), first)
+        self.assertEqual(key("Tests/AlbumistCoreTests/A.swift", "// one"), first)
+        self.assertIsNone(ui_evidence.Verifier(cwd=self.clone).linux_core("d" * 40))
+
     def test_missing_commits_come_in_one_fetch_and_are_not_asked_for_again(self):
         verifier = ui_evidence.Verifier(cwd=self.clone)
         calls, run = self.counting()

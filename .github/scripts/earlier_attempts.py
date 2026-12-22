@@ -115,6 +115,20 @@ def failed_steps(job: dict) -> list[str]:
             if s.get("conclusion") not in PASSED_STEP and (s.get("conclusion") or s.get("started_at"))]
 
 
+def red_steps(job: dict) -> list[str]:
+    """The steps outside the machinery that make a job a red of its commit, for a reader of other runs: every one it did
+    not pass; of a cancelled job only a failed one. A newer push cancels the runs of older commits, and the step it stops
+    ends "cancelled" (48 of the last 500 "Core tests (Linux)", 22.12.2026, not one of them red); a step at its own time
+    limit and one the job's limit stopped end "failure" (ui_evidence.classify_core), so a hang stays red."""
+    if job.get("conclusion") in ("failure", "timed_out"):
+        steps = failed_steps(job)
+    elif job.get("conclusion") == "cancelled":
+        steps = [s.get("name", "?") for s in job.get("steps") or [] if s.get("conclusion") == "failure"]
+    else:
+        return []
+    return [step for step in steps if not is_machinery(step)]
+
+
 def valid_answer(answer, attempt: int, run_id: int | None = None) -> str:
     """Why `answer` is not the whole job list of `attempt` (of run `run_id`) as GitHub gives it; '' when it is (A103,
     reviewer A, B-R3-01, 2.12.2026). Every real answer holds each rule (fixtures/earlier, fixtures/z28): total_count a

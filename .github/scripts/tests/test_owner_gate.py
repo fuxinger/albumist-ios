@@ -183,6 +183,11 @@ def tf_run(run_id=3, sha=THIS, changed=None, extra=()):
     return tue.run(run_id, sha, jobs, workflow="testflight.yml")
 
 
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "earlier", "core-linux-newer-push.json"),
+          encoding="utf-8") as _file:
+    NEWER_PUSH = json.load(_file)
+
+
 def linux_job(conclusion="success", failed="Build and test", job_id=990, attempt=1):
     """"Core tests (Linux)" of ui.yml; when it did not pass, its step `failed` did not and the later ones were skipped,
     except "Time limits reported", which always runs."""
@@ -579,8 +584,8 @@ class GateTests(FilesTestCase):
                 self.assertIn("| core-linux (Core tests (Linux) of the UI runs) | RED | [run 1]", self.read(self.summary))
                 code, log = self.gate(runs, "core-linux")
                 self.assertEqual((code, self.outputs()["accepted"]), (0, "core-linux"), log)
-        # Stopped in the tests, and red in attempt 1 under a green attempt 2: red as well.
-        for jobs in ([linux_job("cancelled")], [linux_job("failure"), dict(linux_job(attempt=2, job_id=991), completed_at="2026-11-19T13:00:00Z")]):
+        # Stopped by its time limit, and red in attempt 1 under a green attempt 2: red as well.
+        for jobs in ([dict(linux_job("failure"), conclusion="cancelled")], [linux_job("failure"), dict(linux_job(attempt=2, job_id=991), completed_at="2026-11-19T13:00:00Z")]):
             self.assertEqual(self.gate(self.green() + [tue.run(7, THIS, jobs)])[0], 1)
 
     def test_a_red_on_linux_that_says_nothing_about_this_app_does_not_block(self):
@@ -589,6 +594,8 @@ class GateTests(FilesTestCase):
             "a missing download": tue.run(7, THIS, [linux_job("failure", failed="Install SQLite headers")]),
             "no runner": tue.run(7, THIS, [dict(linux_job("cancelled"), steps=[], runner_id=0)]),
             "skipped": tue.run(7, THIS, [dict(linux_job("skipped"), steps=[])]),
+            # Round 2 (B): a newer push stopped it in its build, GitHub's own answer (job 157977809907).
+            "a newer push": tue.run(7, THIS, [NEWER_PUSH]),
         }
         for what, run in cases.items():
             with self.subTest(what=what):
@@ -599,12 +606,21 @@ class GateTests(FilesTestCase):
         self.assertEqual(code, 0, log)
         self.assertTrue(self.outputs()["text"].endswith("; no result: core-linux"), self.outputs()["text"])
 
-    def test_a_red_with_other_core_tests_is_named_and_does_not_block(self):
+    def test_a_red_with_other_core_tests_blocks_only_without_a_green_since(self):
         verifier = tue.FakeVerifier(dict(VERIFIER.commits, **{"d" * 40: (tue.APP, dict(ALL_KEYS, **{"core-linux": "0" * 64}))}))
         with mock.patch.dict(globals(), {"VERIFIER": verifier}):
             code, log = self.gate(self.green() + [tue.run(7, "d" * 40, [linux_job("failure")])])
         self.assertEqual(code, 0, log)
         self.assertIn("with other core tests: Core tests (Linux): failure in Build and test (run 7, ddddddd", self.read(self.summary))
+        # No green for the core tests now: it blocks, as an older red of core-macos does (round 2, D).
+        runs = [ui_run(linux=None), stress_run(), tf_run(), tue.run(7, "d" * 40, [linux_job("failure")])]
+        with mock.patch.dict(globals(), {"VERIFIER": verifier}):
+            code, log = self.gate(runs)
+            self.assertEqual(code, 1, log)
+            self.assertIn("::error title=Owner gate%3A Core tests (Linux)::red in a UI run of this app with other core tests: ", log)
+            code, log = self.gate(runs, "core-linux")
+        self.assertEqual(code, 0, log)
+        self.assertIn("core-linux (red with other core tests)", self.outputs()["text"])
 
     def test_a_red_of_ci_tsan_or_the_release_smoke_test_blocks_unless_accepted(self):
         # S2: a TestFlight run of this app with a red outside the machinery.

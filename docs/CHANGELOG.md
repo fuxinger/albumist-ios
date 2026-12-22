@@ -2,6 +2,11 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 22.12. Selbsttest auf dem iPhone (A157, E30-112): Nach jeder vollständigen Analyse und nachts am Strom prüft Albumist sein
+  Ergebnis selbst: Fehlt eine Reise, liegt ein Foto in zwei Reisen, passen Zeit, Ort und Titelbild, stimmen die Zahlen
+  überall überein, kommt beim zweiten Mal dasselbe heraus? Die Einstellungen zeigen das Ergebnis in der Zeile „Selbsttest“,
+  verdächtige Reisen Tag für Tag neben den Fotos von zu Hause. Alles bleibt auf dem iPhone; im Diagnosebericht stehen nur Art
+  und Anzahl.
 - 22.12. Ein Tag in einer Stadt direkt neben ihrem Flughafen (Salzburg, Billund) zählt auch dann als besucht, wenn es auf
   der Reise noch ein Foto am Abflughafen, beim Umsteigen oder aus dem Flugzeug gibt (Z388). Vorschläge und Zählung
   urteilen über Stunden am Flughafen jetzt mit derselben Rechnung: kein Stadtalbum ab dem dritten Mal (Z389), und auch im

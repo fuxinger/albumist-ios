@@ -80,4 +80,22 @@ struct SelfCheckCampaignTests {
         if let home = LibraryKindTests.answer(scene.library, in: scene) { try await analysis.pipeline.setHomeSettings(home) }
         Self.say(test.testDescription, try await Self.alarms(analysis, night: test.seed))
     }
+
+    /// Found by the campaign (22.12.2026): with midnight elsewhere the weekend in the second home is a trip and no longer
+    /// home, or the other way round, but for the photo of its last morning, which was neither; in 102577 one with every photo
+    /// twice. That is no fault either.
+    @Test(arguments: [102_505, 102_523, 102_539, 102_577])
+    func aSecondHomeThatMovesIsNoFault(seed: Int) throws {
+        let scene = LibraryKindTests.scene(.twoHomes, seed: seed)
+        let detection = SelfCheckDetection(assets: scene.library.assets, calendar: Fixture.calendar,
+                                           home: LibraryKindTests.answer(scene.library, in: scene) ?? .init())
+        let baseline = try detection.baseline()
+        var byHome = 0
+        for change in SelfCheckDetection.changes(ofNight: seed) {
+            let difference = try detection.difference(after: change, from: baseline, homeMayChange: true)
+            #expect(difference.isEmpty, "\(change): \(difference)")
+            byHome += difference.byHome
+        }
+        #expect(byHome > 0)
+    }
 }

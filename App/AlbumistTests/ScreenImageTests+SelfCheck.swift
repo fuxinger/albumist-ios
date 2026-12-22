@@ -60,6 +60,21 @@ extension ScreenImageTests {
         }
     }
 
+    /// The report the user can share says nothing of the library, whatever the self-check found: no name of a trip or an album,
+    /// no place, no photo. `SelfCheckRecordTests` holds the lines of the self-check alone; this is the whole report.
+    @Test func theDiagnosticReportNamesNothingOfTheLibrary() async throws {
+        let (model, trip) = try Self.selfCheckModel(.hints)
+        let report = await model.diagnosticReport(device: "iPhone", system: "iOS")
+        #expect(report.contains("Albumist diagnostic report"))
+        var names = Set(model.proposals.flatMap { [$0.title] + $0.folderPath }).union(model.facts.map(\.id.rawValue)).union([trip.id.rawValue])
+        for place in model.facts.compactMap(\.place) {
+            names.formUnion([place.country, place.administrativeArea, place.locality, place.subLocality, place.areaOfInterest].compactMap(\.self))
+        }
+        names.remove("")
+        #expect(names.count > 5, "the library of the screens has names to look for")
+        for name in names { #expect(!report.contains(name), "the report contains '\(name)'") }
+    }
+
     /// The screens' library with photos at home during two of its trips, and a record in this state; the trip is one of the two.
     static func selfCheckModel(_ state: SelfCheckState) throws -> (AppModel, AlbumProposal) {
         let model = ScreenFixture.model()

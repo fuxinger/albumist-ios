@@ -92,6 +92,22 @@ struct SelfCheckDetectionTests {
         #expect(try Self.detection.difference(after: change, from: fewer, homeMayChange: true).new == [rome])
     }
 
+    /// What such a home does to the trips beside it is its doing too: the photo of the last morning, too few for a trip once
+    /// the days before are home; two holidays with a photo there between them. A trip apart from it stays a finding.
+    @Test func whatASecondHomeMovesIsCountedApart() {
+        func left(_ gone: SelfCheckDetection.Trips, _ new: SelfCheckDetection.Trips, homes: Set<AssetID>) -> SelfCheckDetection.Difference {
+            var difference = SelfCheckDetection.Difference(gone: gone, new: new, before: 9, after: 9)
+            difference.leaveOut(movedBy: homes)
+            return difference
+        }
+        let friday = AssetID("friday"), sunday = AssetID("sunday"), before = AssetID("before"), after = AssetID("after"), rome: Set<AssetID> = ["rome"]
+        #expect(left([], [[friday, sunday]], homes: [friday]) == .init(gone: [], new: [], before: 9, after: 9, byHome: 1))
+        #expect(left([[friday, sunday], rome], [[sunday]], homes: [friday]) == .init(gone: [rome], new: [], before: 9, after: 9, byHome: 1))
+        #expect(left([[before, friday, after]], [[before], [after], rome], homes: [friday]) == .init(gone: [], new: [rome], before: 9, after: 9, byHome: 2))
+        #expect(left([[before, friday]], [[before, after], [after, sunday]], homes: [friday]).isEmpty)
+        #expect(left([[friday, sunday]], [], homes: ["elsewhere"]) == .init(gone: [[friday, sunday]], new: [], before: 9, after: 9))
+    }
+
     /// Fuchs' limit of three days without a photo between two far places counts days (E30-69 (2)): four such days make two
     /// trips, an hour later the last evening in Rome is the next day and three are left. That is the rule, no fault of it.
     @Test func aPairOnTheLimitOfDaysMayMove() throws {

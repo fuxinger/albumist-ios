@@ -2005,11 +2005,12 @@ class ReplacementWiringTests(unittest.TestCase):
 
     @staticmethod
     def context(ctx, build="success", first="flow-other", attempt="1", switch=None, plan="success", watch=None,
-                started=None):
+                started=None, groups_from="1"):
         github = dict(ctx["github"], run_attempt=attempt, job="ui-watch")
         # build-started (B3) as the build: green once it has a Mac, so here green or not with it, unless `started`.
+        # `groups_from`: the attempt in which it was green, so in which the groups first started; a restart keeps it.
         needs = {"plan": {"result": plan, "outputs": {}}, "build": {"result": build},
-                 "build-started": {"result": started or build}}
+                 "build-started": {"result": started or build, "outputs": {"attempt": groups_from}}}
         if watch is not None:
             needs["ui-watch"] = watch
         return dict(ctx, github=github, needs=needs, first_group=first, vars={} if switch is None else {"UI_REPLACE_LOST": switch})
@@ -2032,7 +2033,11 @@ class ReplacementWiringTests(unittest.TestCase):
             "documentation only, every group green already, Dependabot (no plan)": (dict(build="skipped"), False),
             "Dependabot": (dict(build="skipped", plan="skipped"), False),
             "every group after core-macos (ui-late)": (dict(first="none"), False),
-            "attempt 2 (a restart by ui-requeue.yml or by hand)": (dict(attempt="2"), False),
+            "attempt 2 (a restart of single groups by ui-requeue.yml or by hand)": (dict(attempt="2"), False),
+            # 51168494683 (22.12.2026): the UI build got no Mac in attempt 1, so the groups first started in attempt 2.
+            "attempt 2, the groups' first": (dict(attempt="2", groups_from="2"), True),
+            "attempt 3 after it": (dict(attempt="3", groups_from="2"), False),
+            "attempt 2, the UI build without a Mac again": (dict(attempt="2", groups_from="", build="cancelled"), False),
             "switched off": (dict(switch="off"), False),
             "switch set otherwise": (dict(switch="on"), True),
         }
@@ -2048,6 +2053,7 @@ class ReplacementWiringTests(unittest.TestCase):
         ready = self.contexts()["ready pull request"][0]
         green = {"result": "success", "outputs": {"count": "3", "matrix": "{}"}}
         self.assertTrue(gh_expr(replace, self.context(ready, watch=green)))
+        self.assertTrue(gh_expr(replace, self.context(ready, watch=green, attempt="2", groups_from="2")))
         for kind, (change, watch) in {
             "nothing replaced": ({}, dict(green, outputs={"count": "0"})),
             "no output (the step failed)": ({}, dict(green, outputs={"count": ""})),
@@ -2055,6 +2061,7 @@ class ReplacementWiringTests(unittest.TestCase):
             "watcher red": ({}, {"result": "failure", "outputs": {"count": "3"}}),
             "watcher cancelled": ({}, {"result": "cancelled", "outputs": {"count": "3"}}),
             "attempt 2": ({"attempt": "2"}, green),
+            "attempt 3 after a replacement in attempt 2": ({"attempt": "3", "groups_from": "2"}, green),
             "UI build not green": ({"build": "cancelled"}, green),
         }.items():
             with self.subTest(kind=kind):
@@ -2072,7 +2079,11 @@ class ReplacementWiringTests(unittest.TestCase):
 
     def test_verdict_and_summary_wait_for_the_replacement(self):
         self.assertEqual(job_field(self.ui, "ui-watch", "needs"), "plan, build, build-started")
-        self.assertEqual(job_field(self.ui, "ui-replace", "needs"), "plan, build, ui-watch")
+        self.assertEqual(job_field(self.ui, "ui-replace", "needs"), "plan, build, build-started, ui-watch")
+        # The attempt they compare is the one that ran build-started: its step writes GitHub's own number.
+        started = job_blocks(self.ui)["build-started"]
+        self.assertIn("      attempt: ${{ steps.started.outputs.attempt }}\n", started)
+        self.assertIn('        id: started\n        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"', started)
         verdict = job_field(self.ui, "verdict", "needs").split(", ")
         self.assertEqual(sorted(verdict), sorted(["plan", "ui", "ui-late", "ui-watch", "ui-replace", "core-macos",
                                                   "core-linux"]))

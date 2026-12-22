@@ -863,6 +863,8 @@ jobs:
     # could else hold the free Macs and wait for a build that waits for a Mac). Linux, no Mac. Red
     # when the build ended otherwise (then no group starts, as before); it only waits, so a build
     # that got no runner is still restarted (requeue_no_runner.py WATCHED).
+    # `attempt`: the attempt in which the groups first started, for ui-watch and ui-replace. "Re-run failed jobs"
+    # keeps a green job with its outputs, so a later restart of single groups reads the old number.
     name: UI build has a Mac
     needs: [plan]
     if: >-
@@ -873,6 +875,8 @@ jobs:
     permissions:
       contents: read
       actions: read
+    outputs:
+      attempt: ${{ steps.started.outputs.attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
@@ -883,6 +887,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/wait_build.py started
+      - name: Name the attempt
+        id: started
+        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
   ui:
     # The group's fingerprints in its name: later runs and the TestFlight gate read them there
@@ -1162,7 +1169,9 @@ jobs:
 
   ui-watch:
     # Z28 (Fuchs 2.12.2026, E30-30; .github/scripts/ui_replace.py has the rules): watches the groups of the job ui
-    # in the full run of a ready pull request of this repository, attempt 1 only, and hands every group GitHub gave
+    # in the full run of a ready pull request of this repository, in the attempt in which the groups first start
+    # (`attempt` of build-started: 1, or a later one when the UI build itself got no Mac before; on 22.12.2026 run
+    # 51168494683 lost its UI build in attempt 1 and three groups in attempt 2), and hands every group GitHub gave
     # no Mac ("not acquired") to ui-replace, once, byte for byte the plan's entry. A healthy run: done in a minute or
     # two (every group has its Mac); no Mac job, and the verdict waits for the groups anyway. Never in a TestFlight
     # run (release), a run by hand (except the Mac proof, input replace_proof), the nightly run, a draft, a fork or a
@@ -1173,7 +1182,7 @@ jobs:
     needs: [plan, build, build-started]
     if: >-
       ${{ !cancelled() && needs.build.result == 'success' && needs.build-started.result == 'success'
-      && vars.UI_REPLACE_LOST != 'off' && github.run_attempt == '1'
+      && vars.UI_REPLACE_LOST != 'off' && needs.build-started.outputs.attempt == github.run_attempt
       && !inputs.release && fromJSON(needs.plan.outputs.matrix).include[0].group != 'none'
       && ((github.event_name == 'pull_request' && !github.event.pull_request.draft && !github.event.pull_request.head.repo.fork)
       || (github.event_name == 'workflow_dispatch' && inputs.replace_proof)) }}
@@ -1209,17 +1218,18 @@ jobs:
         run: python3 .github/scripts/ui_replace.py
 
   ui-replace:
-    # Z28: the groups ui-watch found without a Mac, once, in the same run and attempt (attempt 1 only: after a
-    # restart by ui-requeue.yml the group's own job in ui runs again, never both). Same name, env and steps as ui
-    # (YAML aliases, as ui-late), so ui_evidence.py finds its result like any group's: a green counts, a red blocks
+    # Z28: the groups ui-watch found without a Mac, once, in the same run and attempt (the first of the groups only,
+    # see ui-watch: after a restart of the groups the group's own job in ui runs again, never both). Same name, env
+    # and steps as ui (YAML aliases, as ui-late), so ui_evidence.py finds its result like any group's: a green counts, a red blocks
     # (the lost job has no result). Its matrix is exactly the plan's entries (ui_replace.py, rule 5). At most the
     # groups that got no Mac, so the run never asks for more Macs than its plan did (four groups and core-macos).
     # Skipped (ui-watch skipped, count 0 or ''), its matrix is not read: the documentation-only run 46559118344
     # skipped ui and ui-late with the plan's matrix outputs empty and ended green.
     name: UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]
-    needs: [plan, build, ui-watch]
+    needs: [plan, build, build-started, ui-watch]
     if: >-
-      ${{ !cancelled() && needs.build.result == 'success' && needs.ui-watch.result == 'success' && github.run_attempt == '1'
+      ${{ !cancelled() && needs.build.result == 'success' && needs.ui-watch.result == 'success'
+      && needs.build-started.outputs.attempt == github.run_attempt
       && needs.ui-watch.outputs.count != '' && needs.ui-watch.outputs.count != '0' }}
     runs-on: xcode-27
     # actions: read for the step "Wait for the UI build" of the shared steps (BAU-LISTE B3; here the build is green, one

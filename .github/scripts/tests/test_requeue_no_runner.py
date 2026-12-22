@@ -696,7 +696,7 @@ class ReplacementRequeueTests(unittest.TestCase):
 
     def test_a_replacement_without_a_mac_goes_the_old_way(self):
         # Its group is restarted with "Re-run failed jobs": in attempt 2 the group's own job in ui runs (ui-replace
-        # runs in attempt 1 only). The restart also runs the replaced groups' own jobs again (it takes every cancelled
+        # runs only in the attempt in which the groups first start). The restart also runs the replaced groups' own jobs again (it takes every cancelled
         # job): Decision.replaced names them for the counted line.
         api = self.with_replacement(lost=("contrast",))
         self.assertEqual(decide(api), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (C74,), (FF, FO)))
@@ -761,8 +761,15 @@ class ReplacementRequeueTests(unittest.TestCase):
         self.assertEqual(decide(api, 5).jobs, (C74,))
         api.run["run_attempt"] = 6
         self.assertEqual(decide(api, 6), requeue_no_runner.Decision(
-            False, "UI flow", "attempt 6 after a replacement in attempt 1 (ui-replace): at most 6 automatic starts per "
-                              "run, a replacement counts as one"))
+            False, "UI flow", "attempt 6 after a replacement (ui-replace): at most 6 automatic starts per run, a "
+                              "replacement counts as one"))
+        # As in 51168494683 (22.12.2026): the UI build got no Mac in attempt 1 (here #75's), so the groups first started,
+        # and were replaced, in attempt 2. It counts there too; without any replacement attempt 6 is restarted.
+        api.answers[self.JOBS.format(2)] = api.answers[self.JOBS.format(1)]
+        api.answers[self.JOBS.format(1)] = Api(PR75, folder=Z28).answers["actions/runs/46848285102/attempts/1/jobs"]
+        self.assertIn("after a replacement (ui-replace)", decide(api, 6).reason)
+        api.answers[self.JOBS.format(2)] = copy.deepcopy(second)
+        self.assertEqual(decide(api, 6).jobs, (C74,))
 
     def test_pr75_the_build_without_a_mac_is_restarted_as_before(self):
         # The UI build is never replaced (ui-watch needs it green): ui-requeue.yml restarted the run at 09:57:15.

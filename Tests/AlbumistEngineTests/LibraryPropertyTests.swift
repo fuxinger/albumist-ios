@@ -85,6 +85,16 @@ struct LibraryPropertyTests {
             )
         }
 
+        /// An analysis made elsewhere, for the rules (`WorldExportTests`).
+        init(pipeline: AnalysisPipeline, reader: InMemoryLibraryReader, store: AlbumistStore, clock: Date) {
+            self.pipeline = pipeline
+            self.reader = reader
+            self.store = store
+            conditions = FakeConditions(pauseAfterChecks: nil)
+            time = ManualTime()
+            self.clock = Clock(clock)
+        }
+
         /// The suggestions after the last run.
         func outcome() async throws -> Outcome? {
             try await pipeline.latestProposals().map(Outcome.init)

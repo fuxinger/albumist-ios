@@ -150,8 +150,8 @@ extension LibraryRuleTests {
             if let text = tripFits(trip, dates: result.dates) { return "„\(trip.title)“: " + text }
         }
         for town in result.snapshot.proposals.sorted(by: { $0.title < $1.title }) where town.kind == .placeCollection(.locality) {
-            // Whose visits photos of nobody's trip are, the library does not say.
-            guard town.assetIDs.isDisjoint(with: result.unsettled) else { continue }
+            // Whose visits photos of nobody's trip are, the library does not say; nor does one without planned trips.
+            guard !result.library.trips.isEmpty, town.assetIDs.isDisjoint(with: result.unsettled) else { continue }
             let visits = result.library.trips.filter { !town.assetIDs.isDisjoint(with: $0.photos) }.count
             if visits < 2 { return "the album of the town „\(town.title)“ holds photos of \(visits) trips" }
         }

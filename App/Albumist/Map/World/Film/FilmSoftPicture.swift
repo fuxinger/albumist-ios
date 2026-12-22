@@ -1,3 +1,4 @@
+import Accelerate
 import AlbumistMap
 import CoreGraphics
 import UIKit
@@ -5,15 +6,40 @@ import UIKit
 /// A picture of the ground (`FilmSnapshotGround`) unpacked and ready to show, its edges soft (`FilmGroundPlace.rim`): so it
 /// lies in the middle of a coarser one without a border.
 enum FilmSoftPicture {
-    /// `foot`: the share of its height at the foot that is never shown.
-    @concurrent static func unpacked(_ data: Data, foot: Double) async -> CGImage? {
+    /// `foot`: the share of its height at the foot that is never shown; `tone`: how its colours shift (`FilmGroundTone`).
+    @concurrent static func unpacked(_ data: Data, foot: Double, tone: SIMD3<Double>) async -> CGImage? {
         guard let picture = UIImage(data: data)?.cgImage, let context = context(for: picture) else { return nil }
         let size = CGSize(width: picture.width, height: picture.height)
         context.interpolationQuality = .none
         context.draw(picture, in: CGRect(origin: .zero, size: size))
+        shift(context, tone: tone)
         soften(context, size: size, foot: size.height * CGFloat(foot))
         guard let soft = context.makeImage() else { return nil }
         return UIImage(cgImage: soft).preparingForDisplay()?.cgImage ?? soft
+    }
+
+    /// The picture in small, its colours averaged (`FilmGroundTone.Small`).
+    static func small(_ picture: CGImage) -> FilmGroundTone.Small? {
+        let width = 24, height = max(24 * picture.height / max(picture.width, 1), 1)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let bytes = context.data?.bindMemory(to: UInt8.self, capacity: width * height * 4) else { return nil }
+        let colors = (0..<width * height).map { at -> SIMD3<Double> in
+            SIMD3<Double>(Double(bytes[at * 4]), Double(bytes[at * 4 + 1]), Double(bytes[at * 4 + 2])) / 255
+        }
+        return FilmGroundTone.Small(width: width, height: height, colors: colors)
+    }
+
+    private static func shift(_ context: CGContext, tone: SIMD3<Double>) {
+        guard tone != .zero, let data = context.data else { return }
+        var from = vImage_Buffer(data: data, height: vImagePixelCount(context.height), width: vImagePixelCount(context.width), rowBytes: context.bytesPerRow)
+        var to = from
+        // In memory the bytes are blue, green, red and opacity (`context(for:)`), which stays.
+        _ = vImageTableLookUp_ARGB8888(&from, &to, FilmGroundTone.table(tone.z), FilmGroundTone.table(tone.y), FilmGroundTone.table(tone.x), nil,
+                                       vImage_Flags(kvImageNoFlags))
     }
 
     private static func context(for picture: CGImage) -> CGContext? {

@@ -207,14 +207,15 @@ struct TripFlightCombinedTests {
         #expect(TripFlight.highPoint(photos: [3, 9, 4]) == 1)
     }
 
-    @Test("At the high point 0.8 s of calm, a slower bloom and 5 s on the screen; with two photos it keeps its time")
+    @Test("At the high point the place's name stands over the map, a slower bloom, the photo by itself, then all; with two it keeps its time")
     func highPoint() {
         let flight = Self.film()
         let siena = flight.visits[3]
-        #expect(abs(siena.open - siena.arrival - (0.8 + 0.15 * TripFlight.highlightSlower)) < 1e-9)
-        #expect(abs(siena.full - siena.arrival - (0.8 + 1.9 * TripFlight.highlightSlower)) < 1e-9)
-        // v6: the high point's photo stands 5.6 s (before 5 s).
-        #expect(abs(siena.shrink - siena.full - 5.6) < 1e-9, "\(siena.shrink - siena.full) s")
+        #expect(siena.show == .high && flight.visits.indices.allSatisfy { $0 == 3 || flight.visits[$0].show == nil })
+        #expect(abs(siena.open - siena.arrival - (1.2 + 0.15 * TripFlight.highlightSlower)) < 1e-9)
+        #expect(abs(siena.full - siena.arrival - (1.2 + 1.9 * TripFlight.highlightSlower)) < 1e-9)
+        // 3.6 s by itself, 3.8 s with the others (22.12.2026; before: 5.6 s from `full` on, about as long).
+        #expect(abs(siena.fanStart - siena.open - 3.6) < 1e-9 && abs(siena.shrink - siena.fanStart - 3.8) < 1e-9)
         // Two photos at the high point (Fable's magazine): today the pair took its time; now it keeps the longer one.
         let paired = TripFlight(stops: Self.tuscany, home: nil, bloom: .twoBeats, pairs: [3: Self.pair], highlight: 3, edition: .journey)
         let high = paired.visits[3]
@@ -284,7 +285,9 @@ extension TripFlightCombinedTests {
             let visit = flight.visits[stop]
             // From 2.2 s before the landing until the photo begins to grow, long enough to read the longest name (19
             // characters, at most 17 a second).
-            #expect(abs(window.lowerBound - (visit.arrival - TripFlight.approachLead)) < 1e-9 && window.upperBound == visit.open)
+            // At the high point it goes as the large one comes (`FilmShowcase`).
+            let end = stop == 3 ? visit.arrival + FilmShowcase.approachGoes : visit.open
+            #expect(abs(window.lowerBound - (visit.arrival - TripFlight.approachLead)) < 1e-9 && window.upperBound == end)
             #expect(window.upperBound - window.lowerBound >= 19.0 / 17)
             #expect(flight.approach(at: window.lowerBound + TripFlight.approachFade + 0.01)?.opacity == 1)
             #expect(flight.approach(at: window.lowerBound + TripFlight.approachFade + 0.01)?.stop == stop)

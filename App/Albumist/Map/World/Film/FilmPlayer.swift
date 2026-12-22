@@ -99,6 +99,8 @@ final class FilmPlayer {
     @ObservationIgnored var pairShows: [Int: Bool] = [:]
     /// Per landing, whether its photos fan out over the map (`decideFan`): once as its photo begins, so none swaps mid-way.
     @ObservationIgnored var fanShows: [Int: Bool] = [:]
+    /// Per landing that takes its time, how it shows its photo and its name (`showShowcase`).
+    @ObservationIgnored var showcases: [Int: FilmShowcaseStage] = [:]
     /// When the memory was last measured (`FilmMemory`).
     @ObservationIgnored var memoryMeasured = -1.0
     /// The switch asked for the new film (E30-42): only then the report counts its pairs and the memory.
@@ -318,10 +320,11 @@ extension FilmPlayer {
         decideFan(frame.photo)
         let (first, next) = paired(frame.photo, frame.second)
         if first?.stop != activePhotoStop { activePhotoStop = first?.stop }
-        let captionOpacity = first?.caption ?? 0
+        let captionOpacity = (first?.caption ?? 0) * captionShare(first?.stop)
         if captionOpacity != motion.captionOpacity { motion.captionOpacity = captionOpacity }
         photo = first
         second = next
+        motion.fanTime = openFan == nil ? nil : playback.time
         let nextParallax = flight.photoParallax(at: playback.time, photo: first)
         if motion.parallax != nextParallax { motion.parallax = nextParallax }
         updateHighlightMontage(first)
@@ -359,6 +362,7 @@ extension FilmPlayer {
         speakLeg(frame.legLine)
         showPostcard(frame.postcard)
         showApproach(frame.approach)
+        showShowcase()
     }
 
     /// A time jump's veil and its line, the small line in a flight and the beginnings' cards in `frame`, each set only

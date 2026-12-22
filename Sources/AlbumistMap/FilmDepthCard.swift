@@ -1,0 +1,223 @@
+import Foundation
+
+/// How the photo stands on the screen while it is alone at a landing that takes its time (`FilmShowcase`): its card, and, taken
+/// apart (`FilmCutout`), the part of the photo in it, how far the subject comes out over the card's upper edge, and where the
+/// place's name stands behind it.
+public struct FilmDepthStage: Hashable, Sendable {
+    public typealias Screen = (width: Double, height: Double)
+
+    public struct Name: Hashable, Sendable {
+        /// From the top of the capitals to the line they stand on.
+        public var frame: PhotoPair.Rect
+        /// The font's size in points.
+        public var size: Double
+        /// The subject hides a bit of it.
+        public var behind: Bool
+        /// The sky in the card is darkened by this much then, for the letters to stand out from it.
+        public var shade = 0.0
+    }
+
+    /// The words of a name: how many letters, how wide the font makes them and how high its capitals are at one point of size.
+    public struct Words: Hashable, Sendable {
+        public var letters: Int
+        public var width: Double
+        public var capital: Double
+
+        public init(letters: Int, width: Double, capital: Double = 0.7) {
+            self.letters = max(letters, 1)
+            self.width = max(width, 0.1)
+            self.capital = capital
+        }
+    }
+
+    public private(set) var card: PhotoPair.Rect
+    /// In shares of the photo's width and height.
+    public private(set) var window: PhotoPair.Rect
+    public private(set) var pop: Double
+    /// Behind the subject, or nil where that leaves it no good place there.
+    public private(set) var name: Name?
+
+    static let widthShare = 0.79, widest = 340.0, heightShare = 0.44
+    /// The card's upper edge, as a share of the screen's height; the name stands above it or reaches over it.
+    static let topShare = 0.235
+    /// The subject comes this far out of the card (of 874 points of screen height) if the photo has sky enough above it; less
+    /// than `smallestPop` is not worth it.
+    static let largestPop = 46.0, smallestPop = 12.0
+    /// A subject this near the photo's upper edge is cut off there: it stays inside.
+    static let cutOff = 0.02
+    /// The card stays at least this high (a share of the screen's height) when the photo's upper end goes off for that.
+    static let smallestHeight = 0.275
+    static let nameOfCard = 0.93, largestName = 0.105, smallestName = 26.0, smallestBehind = 44.0
+    /// How much of the name the subject hides: enough to stand behind it, and every letter can still be read.
+    static let hides = 0.02...0.3, hidesBest = 0.14, hidesOfLetter = 0.66
+    /// Large letters are three times as light as the sky behind them (WCAG 2.1, large text), which is darkened for that by at
+    /// most `darkest`; a lighter sky (fog, snow) carries no name.
+    static let nameLight = 0.9, nameContrast = 3.0, darkest = 0.34
+
+    /// Where a photo stands by itself on this screen: under the room for the name, wide enough to be looked at.
+    public static func room(_ screen: Screen) -> PhotoPair.Rect {
+        let wide = min(screen.width * widthShare, widest)
+        return PhotoPair.Rect(x: (screen.width - wide) / 2, y: screen.height * topShare, width: wide, height: screen.height * heightShare)
+    }
+
+    /// The name above the card, between the film's buttons (`controls`: their lower edge) and the photo.
+    public static func nameAbove(_ words: Words, screen: Screen, controls: Double) -> Name? {
+        let room = room(screen), top = room.y
+        let size = min(room.width / words.width, screen.height * largestName, max(top - controls, 0) * 0.86 / words.capital)
+        guard size >= smallestName else { return nil }
+        return Name(frame: frame(words, size: size, y: controls + (top - controls - size * words.capital) / 2, screen: screen), size: size, behind: false)
+    }
+
+    /// `focus`: what the photo is about, in shares.
+    public init(cutout: FilmCutout, focus: (x: Double, y: Double), screen: Screen, controls: Double, words: Words?) {
+        let aspect = Double(cutout.width) / Double(max(cutout.height, 1)), room = Self.room(screen)
+        // Upright photos fill the card's width, wide ones a card about as high as wide.
+        let across = min(max(1 / aspect, 0.05), 1), left = Self.left(cutout, share: across, focus: focus.x)
+        let high = room.width / across / aspect
+        let (top, out) = Self.top(cutout, from: left, share: across, high: high, screen: screen)
+        pop = out
+        let share = min(room.height / high, 1 - top)
+        window = PhotoPair.Rect(x: left, y: top, width: across, height: share)
+        card = PhotoPair.Rect(x: room.x, y: room.y, width: room.width, height: share * high)
+        name = nil
+        if let words { name = behind(words, cutout: cutout, aspect: aspect, screen: screen, controls: controls) }
+    }
+
+    /// Where the window over a wide photo begins: near what it is about, and away from whatever the photo's upper edge cuts off.
+    private static func left(_ cutout: FilmCutout, share: Double, focus: Double) -> Double {
+        guard share < 0.999 else { return 0 }
+        func cost(_ left: Double) -> Double {
+            let cut = (0..<24).filter { cutout.skyline(left + share * (Double($0) + 0.5) / 24) < cutOff }.count
+            return abs(left + share / 2 - focus) * 0.6 + Double(cut) / 24
+        }
+        return (0...40).map { Double($0) / 40 * (1 - share) }.min { cost($0) < cost($1) } ?? 0
+    }
+
+    /// How much of the photo goes off its upper end (a share of its `high` points), and how far the subject then comes out: as
+    /// far as `largestPop`, as long as nothing at the card's sides would (it would end in the air there).
+    private static func top(_ cutout: FilmCutout, from left: Double, share: Double, high: Double, screen: Screen) -> (top: Double, pop: Double) {
+        let reach = largestPop * screen.height / 874, lowest = screen.height * smallestHeight
+        let line = (0..<96).map { cutout.skyline(left + share * (Double($0) + 0.5) / 96) }
+        let peak = line.min() ?? 1, sides = min(line.prefix(7).min() ?? 1, line.suffix(7).min() ?? 1)
+        let top = min(peak + reach / high, sides, 1 - lowest / high), out = (top - peak) * high
+        return peak >= cutOff && out >= smallestPop ? (top, out) : (0, 0)
+    }
+
+    /// How much darker a sky of this lightness has to be behind the name.
+    static func shade(_ light: Double) -> Double {
+        max(1 - pow(((nameLight + 0.05) / nameContrast - 0.05) / max(light, 1e-6), 1 / 2.2), 0)
+    }
+
+    private static func frame(_ words: Words, size: Double, y: Double, screen: Screen) -> PhotoPair.Rect {
+        PhotoPair.Rect(x: (screen.width - words.width * size) / 2, y: y, width: words.width * size, height: size * words.capital)
+    }
+
+    /// The name's place behind the subject, all the time the photo is alone: as large as there is one.
+    private func behind(_ words: Words, cutout: FilmCutout, aspect: Double, screen: Screen, controls: Double) -> Name? {
+        let largest = min(card.width * Self.nameOfCard / words.width, screen.height * Self.largestName)
+        let moments = [0.0, 0.5, 1].map {
+            FilmDepthLayers(stage: self, aspect: aspect, focus: (window.midX, window.midY), card: card, moment: .init(grown: 1, alone: $0)).subject
+        }
+        for size in [1, 0.88, 0.76].map({ $0 * largest }) where size >= Self.smallestBehind {
+            if let name = behind(words, size: size, moments: moments, cutout: cutout, screen: screen, controls: controls) { return name }
+        }
+        return nil
+    }
+
+    private func behind(_ words: Words, size: Double, moments: [PhotoPair.Rect], cutout: FilmCutout, screen: Screen, controls: Double) -> Name? {
+        var best: Name?, least = Double.infinity
+        for y in stride(from: controls, through: card.y + card.height * 0.5, by: 3) {
+            let frame = Self.frame(words, size: size, y: y, screen: screen)
+            func share(_ y: Double) -> Double { window.y + (y - card.y) / card.height * window.height }
+            let light = frame.maxY > card.y ? cutout.skyLight(share(max(y, card.y))...share(frame.maxY)) ?? 1 : 0, shade = Self.shade(light)
+            guard shade <= Self.darkest else { continue }
+            let hidden = moments.map { hidden(frame, letters: words.letters, by: cutout, lying: $0) }
+            let shares = hidden.map { $0.reduce(0, +) / Double(words.letters) }
+            guard shares.allSatisfy(Self.hides.contains), hidden.allSatisfy({ ($0.max() ?? 1) <= Self.hidesOfLetter }) else { continue }
+            let off = shares.map { abs($0 - Self.hidesBest) }.max() ?? 1
+            if off < least - 1e-9 { (best, least) = (Name(frame: frame, size: size, behind: true, shade: shade), off) }
+        }
+        return best
+    }
+
+    /// The share of each letter in `frame` the subject hides, its whole layer lying at `layer` in the card.
+    private func hidden(_ frame: PhotoPair.Rect, letters: Int, by cutout: FilmCutout, lying layer: PhotoPair.Rect) -> [Double] {
+        let wide = frame.width / Double(letters)
+        return (0..<letters).map { letter in
+            let from = frame.x + wide * Double(letter), a = max(from, card.x), b = min(from + wide, card.maxX)
+            guard b > a else { return 0 }
+            func along(_ x: Double) -> Double { (x - card.x - layer.x) / layer.width }
+            func down(_ y: Double) -> Double { (y - card.y - layer.y) / layer.height }
+            return cutout.covered(x: along(a)...along(b), y: down(frame.y)...down(frame.maxY)) * (b - a) / wide
+        }
+    }
+}
+
+/// The two layers of the photo at one moment: where each whole layer lies, from the card's upper left corner, and how far the
+/// subject may reach over the card's upper edge.
+public struct FilmDepthLayers: Hashable, Sendable {
+    /// Where the photo's time is.
+    public struct Moment: Hashable, Sendable {
+        /// How far it has come out of its place ...
+        public var grown: Double
+        /// ... the share of its time by itself ...
+        public var alone: Double
+        /// ... how far it has gone on into the fan, and how much larger the print is there (`FilmStopFanCard.scale`).
+        public var spread: Double
+        public var scale: Double
+        /// Which way the subject goes against the ground behind it.
+        public var toRight: Bool
+
+        public init(grown: Double, alone: Double, spread: Double = 0, scale: Double = 1, toRight: Bool = true) {
+            self.grown = min(max(grown, 0), 1)
+            self.alone = min(max(alone, 0), 1)
+            self.spread = min(max(spread, 0), 1)
+            self.scale = scale
+            self.toRight = toRight
+        }
+
+        /// How much of the depth there is.
+        public var depth: Double { grown * (1 - spread) }
+    }
+
+    public var ground: PhotoPair.Rect
+    public var subject: PhotoPair.Rect
+    public var pop: Double
+
+    /// The ground is this much larger at first and at the end, the subject grows by this much, both around the card's foot.
+    static let groundFirst = 0.075, groundLast = 0.04, subjectFirst = 0.02, subjectGrows = 0.06
+    /// They go aside by this share of what they are larger, so that no edge of a layer comes into the card.
+    static let groundAside = 0.6, subjectAside = 0.9
+
+    /// `card`: where the photo's card is now. `focus`: the photo's, as every other print is cut (the app's `CoverLoader`): in the
+    /// fan the two layers lie exactly on each other and are the photo again.
+    public init(stage: FilmDepthStage, aspect: Double, focus: (x: Double, y: Double), card: PhotoPair.Rect, moment: Moment) {
+        let depth = moment.depth, way = (2 * moment.alone - 1) * (moment.toRight ? 1 : -1)
+        let whole = Self.whole(stage: stage, aspect: aspect, focus: focus, card: card, depth: depth)
+        let print = 1 + (moment.scale - 1) * moment.spread
+        func layer(larger: Double, aside: Double) -> PhotoPair.Rect {
+            // Around the middle of the card's foot: the ground under the subject stays where it is.
+            let more = 1 + depth * larger, side = aside * depth * larger / 2 * card.width, foot = (x: card.width / 2, y: card.height)
+            let near = PhotoPair.Rect(x: foot.x + (whole.x - foot.x) * more + side, y: foot.y + (whole.y - foot.y) * more,
+                                      width: whole.width * more, height: whole.height * more)
+            // In the fan as large as the other prints there, around the photo's focus.
+            let x = focus.x * card.width, y = focus.y * card.height
+            return PhotoPair.Rect(x: x + (near.x - x) * print, y: y + (near.y - y) * print, width: near.width * print, height: near.height * print)
+        }
+        ground = layer(larger: Self.groundFirst + (Self.groundLast - Self.groundFirst) * moment.alone, aside: -way * Self.groundAside)
+        subject = layer(larger: Self.subjectFirst + Self.subjectGrows * moment.alone, aside: way * Self.subjectAside)
+        pop = stage.pop > 0 ? (stage.pop * 1.35 + 14) * FlightPace.smoothstep((depth - 0.3) / 0.7) : 0
+    }
+
+    /// The whole photo as it lies in `card` without any depth: cut to the stage's window by itself, around its focus in the fan.
+    private static func whole(stage: FilmDepthStage, aspect: Double, focus: (x: Double, y: Double), card: PhotoPair.Rect,
+                              depth: Double) -> PhotoPair.Rect {
+        func cover(_ card: PhotoPair.Rect) -> Double { max(card.width, card.height * aspect) }
+        func mix(_ fan: Double, _ alone: Double) -> Double { fan + (alone - fan) * depth }
+        let zoom = max(stage.card.width / max(stage.window.width, 1e-6) / max(cover(stage.card), 1e-6), 1)
+        let width = cover(card) * mix(1, zoom), height = width / max(aspect, 1e-6)
+        let x = mix(focus.x, stage.window.midX), y = mix(focus.y, stage.window.midY)
+        return PhotoPair.Rect(x: min(0, max(card.width - width, card.width / 2 - x * width)),
+                              y: min(0, max(card.height - height, card.height / 2 - y * height)), width: width, height: height)
+    }
+}

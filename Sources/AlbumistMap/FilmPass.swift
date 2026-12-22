@@ -115,19 +115,6 @@ extension FilmPlanner {
         return passes
     }
 
-    /// The tilt of a flight past a small place, from or to the stop at `index`. At a high point the camera comes down to
-    /// 320 m (`stopLandingWidth`), and it tilts all the way there: until 22.12.2026 only between 2,580 and 1,450 m, which it
-    /// passes in 0.3 s, so the picture tipped by 15° at once just as the zoom ran fastest (recording 51023099073, 46.4 and
-    /// 59.7 s: 71 and 85° a second, everywhere else in the film's flights at most 32).
-    func passPitchPlan(_ index: Int) -> PitchPlan {
-        var plan = cruisePitchPlan(highlightEndpoint: isHighlightStop(index))
-        if isHighlightStop(index), hasDetailed3D(index) {
-            plan.closeLow = Film.passed3DLandingPitch
-            plan.closeLowDistance = Film.detailed3DLandingDistance
-        }
-        return plan
-    }
-
     mutating func passFlights(_ basePass: FilmPass, at p: Int, start: Double) -> (into: FilmFlight, onward: FilmFlight) {
         let before = landed(p - 1), stop = stops[p], after = landed(p + 1)
         let fromWidth = stopLandingWidth(p - 1), toWidth = stopLandingWidth(p + 1)
@@ -141,7 +128,7 @@ extension FilmPlanner {
         func outSeconds(_ path: FlightPath) -> Double { min(max(path.pathLength / pace, outLower), bounds.upperBound) }
 
         let hold = Film.passHold(letters: postcardLengths[p] ?? 0)
-        let inPitch = passPitchPlan(p - 1)
+        let inPitch = landingPitch(cruisePitch, at: [p - 1])
         let inTime = inSeconds(resolved.into)
         var into = FilmFlight(role: .leg, path: resolved.into, pace: Film.pace(resolved.into, seconds: inTime, endRate: 0),
                               start: start, duration: inTime, fromHeight: before.height, toHeight: stop.height,
@@ -152,14 +139,15 @@ extension FilmPlanner {
         lastTurn = nil
         plan.lines.append(Film.legGrowth(into))
 
-        let outPitch = passPitchPlan(p + 1)
+        let outPitch = landingPitch(cruisePitch, at: [p + 1])
         let outTime = outSeconds(resolved.onward)
-        var onward = FilmFlight(role: .leg, path: resolved.onward, pace: Film.landingPace(resolved.onward, seconds: outTime),
+        let landing = landingPace(to: p + 1)
+        var onward = FilmFlight(role: .leg, path: resolved.onward, pace: landing(resolved.onward, outTime),
                                 start: into.end + hold, duration: outTime, fromHeight: stop.height, toHeight: after.height,
                                 heading: nil, pitch: outPitch)
         onward.startBearing = resolved.heading
-        follow(&onward, from: p, seconds: outSeconds) { Film.landingPace($0, seconds: $1) }
-        keepLimits(&onward) { Film.landingPace($0, seconds: $1) }
+        follow(&onward, from: p, seconds: outSeconds, pace: landing)
+        keepLimits(&onward, pace: landing)
         turning(&onward, at: p + 1)
         plan.lines.append(Film.legGrowth(onward))
         return (into, onward)

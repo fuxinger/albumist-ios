@@ -38,9 +38,9 @@ public struct TripFlight: Sendable {
         public var hasDetailed3D: Bool
 
         public var focusCoordinate: GeoCoordinate { leadCoordinate ?? coordinate }
-        /// Where the camera lands: right at the lead photo's place only where it flies close in 3D, else at the place itself.
-        /// The photos grow out of there: out of the lead photo's place at every stop they came from beyond the screen's edge
-        /// (second check 22.12.2026, M2).
+        /// Where the camera lands: right at the lead photo's place where it goes close in 3D (and at the high point,
+        /// `TripFlight.landing(at:)`), else at the place itself. The photos grow out of there: out of the lead photo's place at
+        /// every stop they came from beyond the screen's edge (second check 22.12.2026, M2).
         public var landing: GeoCoordinate { hasDetailed3D ? focusCoordinate : coordinate }
 
         public init(
@@ -177,6 +177,11 @@ public struct TripFlight: Sendable {
         /// A side place the camera passes (`TripFlight.passing`): when its postcard shows; nil at every landing. Its photo
         /// never fills the screen (all its other times are the postcard's end, where its round photo lies on the map).
         public var pass: ClosedRange<Double>?
+        /// A landing that takes its time (`FilmShowcase`): when its photo and the others come; nil at every other.
+        public var show: FilmShowcase?
+        /// From when the camera goes over to the next flight's first view with the map in sight (`openCamera`), where that is
+        /// not at `dark`: a landing that takes its time stays over its place longer.
+        public var departs: Double?
     }
 
     /// `titles`: where the closing titles' dark band begins on this screen (points from its top), as the app measures its

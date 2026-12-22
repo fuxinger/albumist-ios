@@ -33,13 +33,6 @@ extension TripFlight {
     static let highlightPitchGain = 12.0
     static let regularJourneyOrbitDegrees = 8.5
     static let regularJourneyPitchGain = 9.5
-    static let detailed3DLandingDistance = 320.0
-    /// The same landing after or before a small place the film only passes (`FilmPlanner.passPitchPlan`).
-    static let passed3DLandingPitch = 48.0
-    static let detailed3DTiltFromDistance = 2_580.0
-    static let detailed3DLandingPitch = 59.0
-    static let detailed3DOrbitDegrees = 24.0
-    static let detailed3DPitchGain = 4.0
 }
 
 struct PitchPlan: Sendable {
@@ -146,11 +139,17 @@ struct Drift: Sendable {
     var orbitDegrees = 0.0
     var orbitSeconds = 2.0
     var pitchGain = 0.0
+    /// Over houses in 3D the camera goes on down instead (`FilmDive`).
+    var dive: FilmDive?
 
     static let seconds = 1.2
 
     func camera(at t: Double) -> FilmCamera {
         let elapsed = max(t - start, 0)
+        if let now = dive?.state(elapsed, from: distance, tilt: pitch, rate: rate) {
+            return TripFlight.camera(looking: target, height: height, distance: now.distance, pitch: now.pitch,
+                                     heading: heading + (turn?.angle(at: t) ?? 0) + now.turned)
+        }
         let closer = rate * Self.seconds * (1 - exp(-elapsed / Self.seconds))
         let currentDistance = distance * exp(-closer)
         let progress = orbitSeconds > 0 ? FlightPace.smoothstep(elapsed / orbitSeconds) : 0

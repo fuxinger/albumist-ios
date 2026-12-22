@@ -170,6 +170,7 @@ struct TripFlightView: View {
                                     coldOpenTrioIDs: plan?.coldOpenPhotos ?? [],
                                     fanIDs: plan?.fanPhotos ?? [],
                                     finaleIDs: plan?.finalePhotos ?? [:])
+        pictures.showcases = Set(flight.visits.indices.filter { flight.visits[$0].show != nil })
         if journey && !calm {
             await pictures.preloadInitialBuffer()
             guard !Task.isCancelled, player == nil, !closing else { return }

@@ -21,17 +21,18 @@ extension TripFlight {
     /// hide it until it looks as the next flight does; nil outside that time, when it is the film's own.
     public func openCamera(after stop: Int, at time: Double) -> FilmCamera? {
         guard visits.indices.contains(stop), visits[stop].pass == nil else { return nil }
-        let visit = visits[stop]
-        guard time >= visit.dark, visit.shrink > visit.dark, let stay = shots.last(where: { $0.start < visit.dark })?.shot else { return nil }
+        let visit = visits[stop], leaves = visit.departs ?? visit.dark
+        guard time >= visit.dark, visit.shrink > leaves, let stay = shots.last(where: { $0.start < visit.dark })?.shot else { return nil }
+        guard time >= leaves else { return stay.camera(at: time) }
         let next = camera(at: visit.shrink)
         let whole = abs(FilmCamera.turn(from: next.heading, to: stay.camera(at: visit.shrink).heading))
-        let seconds = max(min(whole / Self.openTurnRate, openTurnEnd(after: stop) - visit.dark), visit.shrink - visit.dark)
-        guard time < visit.dark + seconds else { return nil }
+        let seconds = max(min(whole / Self.openTurnRate, openTurnEnd(after: stop) - leaves), visit.shrink - leaves)
+        guard time < leaves + seconds else { return nil }
 
         var view = camera(at: time)
         let here = stay.camera(at: min(time, visit.shrink))
         if time < visit.shrink {
-            let share = FlightPace.smootherstep((time - visit.dark) / (visit.shrink - visit.dark))
+            let share = FlightPace.smootherstep((time - leaves) / (visit.shrink - leaves))
             func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * share }
             let east = FilmCamera.turn(from: here.center.longitude, to: next.center.longitude)
             view = FilmCamera(center: GeoCoordinate(latitude: mix(here.center.latitude, next.center.latitude),
@@ -39,7 +40,7 @@ extension TripFlight {
                               distance: exp(mix(log(here.distance), log(next.distance))), pitch: mix(here.pitch, next.pitch),
                               heading: next.heading, aim: mix(here.aim, next.aim))
         }
-        let left = 1 - FlightPace.smoothstep((time - visit.dark) / seconds)
+        let left = 1 - FlightPace.smoothstep((time - leaves) / seconds)
         view.heading = FilmCamera.normalized(view.heading + FilmCamera.turn(from: next.heading, to: here.heading) * left)
         return view
     }

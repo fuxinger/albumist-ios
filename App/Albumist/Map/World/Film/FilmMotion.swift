@@ -16,6 +16,10 @@ final class FilmMotion {
     var cover = 1.0
     /// Caption opacity (`0 ... 1`), updated only while fading in or out so `FilmCaption` rests at 0 Hz during holds.
     var captionOpacity = 0.0
+    /// The film's time while a stop's photos lie over the map: they move with it in every frame (`FilmStopFanLayer`).
+    var fanTime: Double?
+    /// The place's large name at a landing that takes its time (`FilmPlayer.showShowcase`).
+    var largeName: FilmLargeName?
 }
 
 /// Structured, cancellation-safe press-and-hold gesture („Finger hält die Zeit an“, `v6.2`): `@GestureState` resets

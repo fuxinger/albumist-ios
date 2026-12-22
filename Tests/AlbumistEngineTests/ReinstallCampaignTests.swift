@@ -163,10 +163,10 @@ struct ReinstallCampaignTests {
                 compared += expected.count
                 // Only what is the same on both is undone, so that both go on with the same albums.
                 undoable = expected.keys.filter { expected[$0] == found[$0] }.sorted()
-                var isUndoSame = expected.keys == found.keys
-                for (index, steps) in expected where isUndoSame && steps != found[index] {
+                var isUndoSame = true
+                for index in staying.indices where isUndoSame && expected[index] != found[index] {
                     let added = try await stays.store.plan(staying[index])?.wantedMembers() ?? [:]
-                    isUndoSame = Self.isSame(steps, found[index] ?? [], takenOut: takenOut, added: added)
+                    isUndoSame = Self.isSame(expected[index] ?? [], found[index] ?? [], takenOut: takenOut, added: added)
                     allowed += 1
                 }
                 let there = try await stays.albums(), here = try await goes.albums()

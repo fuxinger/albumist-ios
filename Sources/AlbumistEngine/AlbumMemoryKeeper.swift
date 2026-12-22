@@ -69,14 +69,20 @@ public actor AlbumMemoryKeeper {
             if await memory.write(data, digest: digest, account: account) { report.written += 1 } else { report.failed += 1 }
         }
         report.entries = current.count
-        // Removed is only what this database answers for. Before it has taken back what it met, nothing is.
+        // Removed is only what this database answers for. Before it has taken back what it met, nothing is; what turns up later
+        // (the memory gave a wrong answer then) waits, and the next `recall` looks for it.
         if content.state.isSettled {
             let kept = current.union(content.untouched).union(content.state.waiting)
+            var state = content.state
             for account in stored.keys.sorted() where !kept.contains(account) {
-                // A change this database does not hold: one stored while this ran, or not its to remove.
-                if let change = AlbumMemoryEntry.parts(of: account)?.change, !content.changes.contains(change) { continue }
+                guard content.answers(for: account) else {
+                    state.waiting.insert(account)
+                    continue
+                }
                 if await memory.remove(account) { report.removed += 1 } else { report.failed += 1 }
             }
+            if state != content.state { try? await store.saveMemoryState(state) }
+            report.waiting = state.waiting.count
         }
         self.report = report
     }
@@ -164,6 +170,11 @@ public actor AlbumMemoryKeeper {
         // Asked for one by one only the first time: a library may hold many albums the user deleted long ago.
         let inventory = try await listed(ids, eachOnItsOwn: !state.isSettled)
         let data = await memory.read(wanted.keys.sorted())
+        guard !data.isEmpty else {
+            // Listed, but not readable just now: like a memory that does not answer.
+            report.isUnreachable = true
+            return false
+        }
         let entries = wanted.keys.sorted().compactMap { data[$0].flatMap(AlbumMemoryEntry.read) }
         let recall = AlbumMemoryRecall(entries: entries, inventory: inventory, records: records, known: known,
                                        undone: try await store.undoneTargets())

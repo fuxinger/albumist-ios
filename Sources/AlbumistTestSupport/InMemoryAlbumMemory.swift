@@ -16,8 +16,10 @@ public actor InMemoryAlbumMemory: AlbumMemoryStoring {
     public func set(isLocked: Bool) { self.isLocked = isLocked }
     public func set(hangs: Bool) { self.hangs = hangs }
     public func clearLog() { log = [] }
-    /// Bytes nobody can read, at `account`.
-    public func damage(_ account: String) { items[account]?.data = Data("damaged".utf8) }
+    /// Puts these bytes at `account` instead, damaged ones or those of a later version.
+    public func replace(_ account: String, with data: Data) { items[account]?.data = data }
+    /// As if the app had never written one: a version before the memory.
+    public func forgetEverything() { items = [:] }
 
     public func list() async -> [String: String]? {
         await hangIfAsked()

@@ -25,9 +25,16 @@ extension AlbumistStore {
         public var entries: [AlbumMemoryEntry] = []
         /// Entries that stay as they are (`AlbumMemory.Part.untouched`).
         public var untouched: Set<String> = []
-        /// The changes this database holds: an entry of any other is not its to remove.
-        public var changes: Set<AlbumistID> = []
+        /// The changes this database holds, and the albums it speaks for without one (`AlbumMemory.spokenFor`).
+        var changes: Set<AlbumistID> = []
+        var albums: Set<CollectionID> = []
         public var state = MemoryState()
+
+        /// Whether this database knows better than the entry stored at `account`: only then is it its to remove.
+        public func answers(for account: String) -> Bool {
+            guard let parts = AlbumMemoryEntry.parts(of: account) else { return false }
+            return parts.change.map(changes.contains) ?? albums.contains(parts.collection)
+        }
     }
 
     /// Everything read in one go, so the plans and the records belong together.
@@ -35,7 +42,7 @@ extension AlbumistStore {
         let plans = try db.query("SELECT payload FROM plans ORDER BY created_at").compactMap { try loadPlan($0["payload"]) }
         let memory = AlbumMemory(plans: plans, records: try managedAlbums(), undone: try undoneTargets(),
                                  awaiting: Set(try plansAwaitingFinalization().map(\.id)))
-        var content = MemoryContent(changes: Set(plans.map(\.id)), state: try memoryState())
+        var content = MemoryContent(changes: Set(plans.map(\.id)), albums: memory.spokenFor, state: try memoryState())
         for plan in plans {
             let part = memory.part(of: plan)
             content.entries += part.entries

@@ -49,14 +49,15 @@ public struct AlbumMemory: Sendable {
         public var untouched: Set<String> = []
     }
 
-    /// - Parameter only: just these albums and folders (a running change writes the one it is at).
+    /// - Parameter only: just these albums and folders. A running change writes the one it is at, before every next step: that
+    ///   must not cost more the more albums it has.
     public func part(of plan: ChangePlan, only: Set<CollectionID>? = nil) -> Part {
         guard plan.reverts == nil, plan.status != .draft else { return Part() }
         let isClosed = plan.status == .cancelled || undone.contains(plan.id)
         let isStored = (plan.status == .completed || plan.status == .completedWithErrors) && !awaiting.contains(plan.id)
         var part = Part()
-        let wishes = isClosed ? [:] : plan.wantedMembers()
-        for touched in Touched.all(of: plan) where only?.contains(touched.id) ?? true {
+        let wishes = isClosed ? [:] : plan.wantedMembers(in: only)
+        for touched in Touched.all(of: plan, only: only) {
             guard !deleted.contains(touched.id) else { continue }
             if isClosed && !(touched.isFolder && touched.origin == .made) { continue }
             // A folder found by its name may be the user's: nothing to remember.
@@ -107,6 +108,11 @@ public struct AlbumMemory: Sendable {
         }
     }
 
+    /// Albums the records or Albumist's own changes speak for, also without a change that stands for them: an entry without a
+    /// change (`unnamed`) of any other album may still be needed. The album check drops the record of an album Photos does not
+    /// show, and that may only be for a while.
+    public var spokenFor: Set<CollectionID> { deleted.union(records.keys).union(takenOut.keys) }
+
     /// Albums and folders whose entry may differ between two states of a running change: those of its steps that changed, and
     /// those Photos gave an id since.
     public static func changed(from old: ChangePlan?, to new: ChangePlan) -> Set<CollectionID> {
@@ -136,7 +142,7 @@ struct Touched {
     /// what was written down before Photos was asked (the photos that are there count, `UndoPlanner`).
     var added = Set<AssetID>()
 
-    static func all(of plan: ChangePlan) -> [Touched] {
+    static func all(of plan: ChangePlan, only: Set<CollectionID>? = nil) -> [Touched] {
         var order: [CollectionID] = []
         var byID: [CollectionID: Touched] = [:]
         func touch(_ id: CollectionID, _ make: () -> Touched) {
@@ -145,7 +151,7 @@ struct Touched {
             order.append(id)
         }
         for (index, step) in plan.steps.enumerated() {
-            guard let id = collection(of: step, in: plan) else { continue }
+            guard let id = collection(of: step, in: plan), only?.contains(id) ?? true else { continue }
             switch step.operation {
             case .createFolder(let key, _, _), .createAlbum(let key, _, _):
                 let isFolder = if case .createFolder = step.operation { true } else { false }
@@ -161,10 +167,10 @@ struct Touched {
             if let source = step.sourceID, byID[id]?.sources.contains(source) == false { byID[id]?.sources.append(source) }
         }
         // Everything the change wants was there already: no step names the album, but the photos stay wanted (P2-09).
-        for wished in plan.wantedMembers().keys.sorted() {
+        for wished in plan.wantedMembers(in: only).keys.sorted() {
             touch(wished) { Touched(id: wished, isFolder: false, origin: .extended, order: plan.steps.count) }
         }
-        for late in plan.record?.mayStillLand(resolved: plan.resolvedKeys) ?? [] {
+        for late in plan.record?.mayStillLand(resolved: plan.resolvedKeys) ?? [] where only?.contains(late) ?? true {
             // Whether it is a folder shows only when it is there (`AlbumMemoryRecall`).
             touch(late) { Touched(id: late, isFolder: false, origin: .late, order: plan.steps.count) }
         }

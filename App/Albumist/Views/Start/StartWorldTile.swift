@@ -2,8 +2,8 @@ import SwiftUI
 import AlbumistCore
 import AlbumistMap
 
-/// "Deine Welt" under the trips: the map and the passport side by side (draft 3 of E30-109), one count for both. The map loads its
-/// pictures from Apple and goes with "Orte online genauer bestimmen" (docs/PRIVACY.md); with it off the passport, whose map is on
+/// "Deine Welt" under the trips: the globe (E30-111) and the passport side by side (draft 3 of E30-109), one count for both. The globe
+/// leads to Apple's map and goes with "Orte online genauer bestimmen" (docs/PRIVACY.md); with it off the passport, whose map is on
 /// the iPhone, stands there alone. Before the first trip a calm line says what will come here; trips in the home country alone are
 /// trips too, with their places and no country (P4-R4; second check 22.12.2026, M11).
 struct StartWorldTile: View {
@@ -12,7 +12,6 @@ struct StartWorldTile: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var zoom
     @State private var moment = PassportMomentStore.shared
-    var onOpen: () -> Void
 
     /// Where the start page scrolls to while a new country is stamped (`PassportMomentGate`).
     static let place = "startPage.world"
@@ -47,12 +46,13 @@ struct StartWorldTile: View {
         let all = passport.overview(), countries = moment.countBefore ?? passport.countries.count
         return layout {
             if model.settings.privacy.allowOnlineGeocoding {
-                WorldTile(title: Text("Karte"), hint: Text("Öffnet die Karte"),
+                WorldTile(title: Text("Weltkugel"), hint: Text("Öffnet die Weltkugel"),
                           numbers: [String(localized: "\(all.tripCount) Reisen"),
                                     all.townCount > 0 ? String(localized: "\(all.townCount) \(all.townCount.formatted()) Orte") : nil],
-                          action: onOpen) {
+                          action: { Navigator.push(.world(WorldEntry(zoom: zoom)), on: navigator) }, picture: {
                     WorldTileGlobe(countries: passport.countries, home: passport.homeCountry)
-                }
+                })
+                .matchedTransitionSource(id: EarthScreen.zoomSource, in: zoom)
                 .accessibilityIdentifier("startPage.map")
             }
             WorldTile(title: Text("Reisepass"), hint: Text("Öffnet den Reisepass"),

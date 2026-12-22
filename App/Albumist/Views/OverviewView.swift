@@ -23,12 +23,8 @@ struct OverviewView: View {
     @State private var showSorted = false
     /// The sheet "Analyse" behind the analysis' line.
     @State private var showAnalysis = false
-    /// The map, opened from "Deine Welt" (A43). Presented here, not from the card: the card goes
-    /// away for a moment while a run counts the trips again, and would take the map with it.
-    @State private var showMap = false
-    /// "Alle Länder als Liste" on the map: the passport is pushed once the map has gone.
-    @State private var mapListAsked = false
-    /// The film of a trip, played from the big trip or a trip's "▶" (A92); presented here, as the map.
+    /// The film of a trip, played from the big trip or a trip's "▶" (A92). Presented here, not from the card: the card goes
+    /// away for a moment while a run counts the trips again, and would take the film with it.
     @State private var film: FilmRequest?
     @State private var notifications = FinishNotificationAsk.shared
     /// Design W2 H7: what a suggestion card's long press opens, kept by the page, made when the
@@ -85,7 +81,7 @@ struct OverviewView: View {
                 // ring card, not every suggestion.
                 StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
                               rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
-                              travel: model.travel, openMap: openMap, playFilm: { film = $0 }, showsRing: ringShows, ring: {
+                              travel: model.travel, playFilm: { film = $0 }, showsRing: ringShows, ring: {
                     // At the end of "Alben in Fotos": how much is sorted, then the analysis once it is done.
                     RingCardFrame {
                         if statusShows { statusCard }
@@ -138,10 +134,6 @@ struct OverviewView: View {
             AnalysisSummarySheet()
                 .sheetSize(.short)
         }
-        .fullScreenCover(isPresented: $showMap, onDismiss: mapClosed) {
-            WorldMapView(onCountryList: { mapListAsked = true })
-                .environment(model)
-        }
         // A trip's film over the whole screen, as from the map's sheet; "Nochmal" plays it again.
         .fullScreenCover(item: $film) { request in
             StartFilm(request: request, again: { model.travel.film($0) }, onClose: { film = nil })
@@ -157,25 +149,7 @@ struct OverviewView: View {
         }
         .refreshable { await model.refreshDerived() }
         // "Dein Reisepass ist da", "Neues Land!" (E30-109).
-        .modifier(PassportMomentGate(isFree: !showSettings && !showSorted && !showAnalysis && !showMap && film == nil, playFilm: { film = $0 }))
-    }
-
-    /// "Deine Welt": Apple's map, which loads its map images from Apple for the part of the world
-    /// on screen. That goes with the switch "Orte online genauer bestimmen": with it off nothing
-    /// of the user's places goes online, and the passport opens, whose map is on the iPhone (docs/PRIVACY.md, "Externe Dienste").
-    private func openMap() {
-        if model.settings.privacy.allowOnlineGeocoding {
-            showMap = true
-        } else {
-            Navigator.push(.passport(PassportEntry()), on: navigator)
-        }
-    }
-
-    /// The map closed: after "Alle Länder als Liste" the passport opens with its list.
-    private func mapClosed() {
-        guard mapListAsked else { return }
-        mapListAsked = false
-        Navigator.push(.passport(PassportEntry(listsCountries: true)), on: navigator)
+        .modifier(PassportMomentGate(isFree: !showSettings && !showSorted && !showAnalysis && film == nil, playFilm: { film = $0 }))
     }
 
     /// What the first card says about the sorted count, decided in `SortedCountCard` (tested on

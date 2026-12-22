@@ -17,7 +17,8 @@ struct EarthViewTests {
 
     @Test func northIsUpAndEastIsRight() {
         let view = EarthView(middle: Self.rome, radius: 300)
-        let north = view.point(of: GeoCoordinate(latitude: 52, longitude: 12.5)).point, east = view.point(of: GeoCoordinate(latitude: 41.9, longitude: 22)).point
+        let north = view.point(of: GeoCoordinate(latitude: 52, longitude: 12.5)).point
+        let east = view.point(of: GeoCoordinate(latitude: 41.9, longitude: 22)).point
         #expect(north.y < -20 && abs(north.x) < 1e-6 && east.x > 20)
     }
 
@@ -72,7 +73,8 @@ struct EarthFrameTests {
 
     @Test(arguments: screens)
     func theSizesFollowEachOther(_ frame: EarthFrame) {
-        #expect(frame.smallest < frame.whole && frame.whole < frame.start && frame.start < frame.photos && frame.photos < frame.near && frame.near < frame.closest)
+        let sizes = [frame.smallest, frame.whole, frame.start, frame.photos, frame.near, frame.closest]
+        #expect(zip(sizes, sizes.dropFirst()).allSatisfy { $0 < $1 })
         let whole = frame.view(of: Self.europe[0], radius: frame.whole)
         #expect(whole.centre.y - whole.radius >= frame.top && whole.centre.y + whole.radius <= frame.bottom && whole.centre.x + whole.radius <= frame.width)
     }
@@ -102,7 +104,8 @@ struct EarthFrameTests {
 
     @Test(arguments: screens)
     func aTripStandsInTheMiddle(_ frame: EarthFrame) {
-        for place in [EarthViewTests.rome, EarthViewTests.auckland, GeoCoordinate(latitude: 69.6, longitude: 18.9), GeoCoordinate(latitude: 78.2, longitude: 15.6)] {
+        let north = [GeoCoordinate(latitude: 69.6, longitude: 18.9), GeoCoordinate(latitude: 78.2, longitude: 15.6)]
+        for place in [EarthViewTests.rome, EarthViewTests.auckland] + north {
             let aim = frame.trip(at: place), seen = frame.view(of: aim.middle, radius: aim.radius).point(of: place)
             #expect(abs(seen.point.x - frame.width / 2) < 1 && seen.point.y > frame.middleY && seen.point.y < frame.bottom && seen.front > 0.9)
         }
@@ -110,7 +113,8 @@ struct EarthFrameTests {
 
     @Test func aSmallCountryIsShownNearerThanALargeOne() {
         let frame = Self.screens[0], rome = EarthViewTests.rome
-        let small = frame.countries([(rome, EarthStory.halfWidth(squareKilometers: 43_000))]), large = frame.countries([(rome, EarthStory.halfWidth(squareKilometers: 9_800_000))])
+        let small = frame.countries([(rome, EarthStory.halfWidth(squareKilometers: 43_000))])
+        let large = frame.countries([(rome, EarthStory.halfWidth(squareKilometers: 9_800_000))])
         #expect(small.radius > large.radius && small.radius <= frame.width * 1.9 && large.radius >= frame.whole)
         #expect(frame.countries([]).radius == frame.whole)
     }
@@ -118,7 +122,9 @@ struct EarthFrameTests {
 
 struct EarthStoryTests {
     static func visits(_ years: [Int]) -> [EarthStory.Visit] {
-        years.enumerated().map { .init(code: "C\($0.offset)", number: $0.offset + 1, year: $0.element, place: .init(latitude: 40, longitude: Double($0.offset))) }
+        years.enumerated().map { index, year in
+            .init(code: "C\(index)", number: index + 1, year: year, place: .init(latitude: 40, longitude: Double(index)))
+        }
     }
 
     @Test func fewCountriesOneByOneManyByYear() {
@@ -143,7 +149,8 @@ struct EarthStoryTests {
     }
 
     @Test func theColourReachesTheWholeCountryAndOnlyGrows() throws {
-        let whole = EarthStory.whole(from: .init(latitude: 41.9, longitude: 12.5), rings: [[.init(latitude: 36.6, longitude: 15), .init(latitude: 47, longitude: 11)]])
+        let coast = [GeoCoordinate(latitude: 36.6, longitude: 15), GeoCoordinate(latitude: 47, longitude: 11)]
+        let whole = EarthStory.whole(from: .init(latitude: 41.9, longitude: 12.5), rings: [coast])
         #expect((0.09...0.11).contains(whole))
         var last = 0.0
         for step in 0..<17 {

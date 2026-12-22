@@ -42,6 +42,8 @@ enum AppScreen: Hashable {
     case receipt(PlanToken)
     /// The passport (E30-109), which took the place of the travel atlas.
     case passport(PassportEntry)
+    /// The globe behind „Deine Welt“ (E30-111).
+    case world(WorldEntry)
     case country(code: String)
     /// The photos of one place, from the passport's „Orte“.
     case passportPlace(country: String, place: String)
@@ -61,7 +63,7 @@ enum AppScreen: Hashable {
     func isSame(as other: AppScreen) -> Bool {
         if self == other { return true }
         switch (self, other) {
-        case (.plan, .plan), (.starterPlan, .starterPlan), (.passport, .passport): return true
+        case (.plan, .plan), (.starterPlan, .starterPlan), (.passport, .passport), (.world, .world): return true
         default: break
         }
         guard let id = suggestionID else { return false }
@@ -87,6 +89,7 @@ enum AppScreen: Hashable {
         case .prebuiltPlan(let token): PlanReviewView(prebuilt: token.plan)
         case .receipt(let token): PlanReceiptView(plan: token.plan)
         case .passport(let entry): PassportView(country: entry.country, listsCountries: entry.listsCountries, zoom: entry.zoom)
+        case .world(let entry): EarthScreen(zoom: entry.zoom)
         case .passportPlace(let country, let place): PassportPlaceView(country: country, place: place)
         case .country(let code): CountryPhotosView(code: code)
         case .route(let route): RouteDestination(route: route)
@@ -132,6 +135,15 @@ struct PassportEntry: Hashable {
 
     static func == (a: PassportEntry, b: PassportEntry) -> Bool { a.country == b.country && a.listsCountries == b.listsCountries }
     func hash(into hasher: inout Hasher) { hasher.combine(country) }
+}
+
+/// The globe on a path.
+struct WorldEntry: Hashable {
+    /// The start page's tile it comes out of and goes back into; not part of which screen it is.
+    var zoom: Namespace.ID?
+
+    static func == (a: WorldEntry, b: WorldEntry) -> Bool { true }
+    func hash(into hasher: inout Hasher) {}
 }
 
 /// A pushed suggestion shows its current state; when the analysis no longer has it (split,

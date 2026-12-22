@@ -1,0 +1,214 @@
+import SwiftUI
+import UIKit
+import AlbumistCore
+import AlbumistMap
+
+/// „Deine Welt“ while it is open (E30-111): where the earth stands and what has its colour (`EarthMotion`, `EarthColours`, `EarthShow`,
+/// all tested on Linux), moved on by the renderer once for each picture, and what SwiftUI shows over it. SwiftUI's part changes only
+/// when it really differs, so a page that rests draws nothing. Fingers and cards: `EarthModel+Fingers`, the story: `EarthModel+Story`.
+@MainActor @Observable
+final class EarthModel {
+    /// What is big over the cards while „2011 bis heute“ runs.
+    enum Telling: Equatable {
+        case home(year: Int)
+        case step(year: Int, EarthStory.Words)
+        case quiet(year: Int)
+        case total(countries: Int, since: Int)
+    }
+
+    /// Which card the row goes to, asked for by the earth, not by a finger on the cards.
+    struct RowTarget: Equatable {
+        var trip: AlbumistID
+        var isAnimated: Bool
+        var id = UUID()
+    }
+
+    private(set) var content = EarthContent()
+    var year: Int?
+    /// The trip whose card is in the middle.
+    var current: AlbumistID?
+    var rowTarget: RowTarget?
+    var tapped: EarthContent.Land?
+    var telling: Telling?
+    /// The earth cannot be drawn (no Metal, a picture gone): the cards and the map still work.
+    private(set) var problem: String?
+
+    // MARK: In step with the earth
+
+    private(set) var pins = EarthPins()
+    /// Countries too small to show their colour from here.
+    private(set) var dots: [EarthView.Point] = []
+    private(set) var showsAll = true
+    private(set) var showsPhotos = false
+    private(set) var isClosest = false
+    /// Land runs under the title, which ends at `titleBottom`.
+    private(set) var isVeiled = false
+    private(set) var titleBottom = 112.0
+    /// The earth's shadow on the paper: only under the whole earth.
+    private(set) var shadow: Shadow?
+    /// Between two pictures with Reduce Motion.
+    private(set) var isFaded = false
+
+    struct Shadow: Equatable {
+        var x: Double
+        var y: Double
+        var width: Double
+        var opacity: Double
+    }
+
+    @ObservationIgnored var motion = EarthMotion(frame: EarthFrame(width: 402, height: 874, top: 112, bottom: 600),
+                                                              aim: .init(middle: GeoCoordinate(latitude: 40, longitude: 10), radius: 190))
+    @ObservationIgnored var colours = EarthColours()
+    @ObservationIgnored var show: EarthShow?
+    @ObservationIgnored private var sizes = EarthPins.Sizes.large
+    @ObservationIgnored private(set) var shapes: [AtlasShape] = []
+    /// By code: half its width, and how far its land reaches from where its colour starts.
+    @ObservationIgnored var halfWidths: [String: Double] = [:]
+    @ObservationIgnored var reaches: [String: Double] = [:]
+    @ObservationIgnored private var isOpen = false
+    @ObservationIgnored var isReady = false
+    @ObservationIgnored private var bloomed = false
+    @ObservationIgnored private var fades = 0
+    /// Asks the renderer to draw until the earth rests.
+    @ObservationIgnored var needsPicture: () -> Void = {}
+    @ObservationIgnored let seen: EarthSeen
+
+    init(seen: EarthSeen = EarthSeen()) {
+        self.seen = seen
+    }
+
+    var calm: Bool { UIAccessibility.isReduceMotionEnabled }
+
+    // MARK: What the renderer reads
+
+    var view: EarthView { motion.view }
+    /// The country of the trip in the middle, a little brighter.
+    var front: String? { showsPhotos && telling == nil ? trip(current)?.mainCountry : nil }
+    var tappedCode: String? {
+        switch tapped {
+        case .known(let code, _, _), .transfer(let code, _), .unknown(let code): code
+        case .disputed, nil: nil
+        }
+    }
+
+    var trips: [EarthContent.Trip] { content.trips(year: year) }
+    func trip(_ id: AlbumistID?) -> EarthContent.Trip? { content.trips.first { $0.id == id } }
+
+    // MARK: Opening
+
+    /// The user's trips. The first ones open the earth over the place where most lie; later ones (a new analysis) leave it where it is.
+    func show(_ content: EarthContent, geography: EarthGeography?) {
+        guard content != self.content || (geography != nil && shapes.isEmpty) else { return }
+        self.content = content
+        if let geography { (shapes, halfWidths, reaches) = (geography.shapes, geography.halfWidths, geography.reaches) }
+        if let year, !content.years.contains(year) { self.year = nil }
+        if !trips.contains(where: { $0.id == current }) { current = trips.first?.id }
+        if !isOpen {
+            isOpen = true
+            motion.jump(to: motion.frame.opening(over: trips.map(\.place)))
+        }
+        if telling != nil { return }
+        if bloomed { colours.set(content.coloured(year: year)) } else { bloom() }
+        needsPicture()
+    }
+
+    /// Where the earth stands: between the title and the buttons over the cards.
+    func layout(_ frame: EarthFrame, sizes: EarthPins.Sizes) {
+        guard frame != motion.frame || sizes != self.sizes, frame.width > 0, frame.bottom > frame.top + 80 else { return }
+        let atRest = !motion.isMoving, wasAll = motion.showsAll
+        motion.frame = frame
+        self.sizes = sizes
+        change(\.titleBottom, to: frame.top)
+        if !isOpen || !bloomed {
+            motion.jump(to: frame.opening(over: trips.map(\.place)))
+        } else if atRest {
+            // The same picture in the new room (a larger text, another year's cards).
+            let radius = wasAll ? frame.whole : min(frame.closest, max(frame.whole, motion.aim.radius))
+            motion.jump(to: .init(middle: motion.aim.middle, radius: radius))
+        }
+        needsPicture()
+    }
+
+    /// The earth is there: now the colours may run.
+    func ready(milliseconds: Int, megabytes: Int) {
+        isReady = true
+        EarthDiagnostics.store(loadMilliseconds: milliseconds, megabytes: megabytes)
+        bloom()
+    }
+
+    func failed(_ message: String) {
+        problem = message
+        EarthDiagnostics.store(problem: message)
+    }
+
+    /// Whatever is new since the last visit gets its colour; the first time that is every country.
+    private func bloom() {
+        guard isReady, isOpen, !bloomed, !content.isEmpty, !shapes.isEmpty else { return }
+        bloomed = true
+        let new = calm ? [] : content.story.bloom(seen: seen.codes)
+        colours.set(content.coloured(year: year).subtracting(new.map(\.visit.code)))
+        for (visit, after) in new { colours.start(visit, whole: reaches[visit.code] ?? 0.3, after: after + 0.25) }
+        if new.isEmpty { seen.add(content.story.visits.map(\.code)) }
+        needsPicture()
+    }
+
+    // MARK: Each picture
+
+    /// Moves everything on by `seconds`; whether there is more to come.
+    func advance(by seconds: Double) -> Bool {
+        for event in show?.advance(by: seconds) ?? [] { tell(event) }
+        let moves = motion.advance(by: seconds)
+        let wasRunning = colours.isRunning, runs = colours.advance(by: seconds)
+        if wasRunning, !runs, telling == nil { seen.add(content.story.visits.map(\.code)) }
+        place()
+        return moves || runs || show != nil
+    }
+
+    /// What stands over the earth in this picture.
+    private func place() {
+        let view = motion.view, frame = motion.frame
+        change(\.showsAll, to: motion.showsAll)
+        change(\.showsPhotos, to: motion.showsPhotos)
+        change(\.isClosest, to: motion.isClosest && telling == nil)
+        change(\.isVeiled, to: view.radius > frame.width * 1.24)
+        change(\.pins, to: telling == nil ? EarthPins(trips: trips, current: current, home: content.home, view: view, frame: frame, sizes: sizes) : EarthPins())
+        change(\.dots, to: content.story.visits.compactMap { visit in
+            guard (halfWidths[visit.code] ?? 1) * view.radius < 7, colours.codes.contains(visit.code) else { return nil }
+            let (point, front) = view.point(of: visit.place)
+            return front > 0.15 ? point : nil
+        })
+        let under = 1 - EarthView.smooth(frame.whole, frame.whole * 1.35, view.radius)
+        change(\.shadow, to: under > 0 ? Shadow(x: view.centre.x, y: view.centre.y + view.radius * 1.1 - 3, width: view.radius * 1.6, opacity: under) : nil)
+    }
+
+    private func change<Value: Equatable>(_ path: ReferenceWritableKeyPath<EarthModel, Value>, to value: Value) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
+    }
+
+    // MARK: Moving
+
+    /// Turns the earth, or with Reduce Motion fades to the other picture.
+    func go(to aim: EarthFrame.Aim, seconds: Double? = nil) {
+        if calm {
+            guard aim != motion.aim else { return }
+            fade { $0.motion.jump(to: aim) }
+        } else {
+            motion.fly(to: aim, seconds: seconds)
+        }
+        needsPicture()
+    }
+
+    func fade(_ change: @escaping @MainActor (EarthModel) -> Void) {
+        fades += 1
+        let mine = fades
+        withAnimation(.easeInOut(duration: 0.2)) { isFaded = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(210))
+            // A later one goes somewhere else.
+            guard mine == fades else { return }
+            change(self)
+            needsPicture()
+            withAnimation(.easeInOut(duration: 0.2)) { isFaded = false }
+        }
+    }
+}

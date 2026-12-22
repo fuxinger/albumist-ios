@@ -29,10 +29,16 @@ public struct EarthView: Hashable, Sendable {
     }
 
     /// The directions of the globe's space (`GlobeVector`) that point to the right, up and out of the screen.
-    public var axes: (right: GlobeVector, up: GlobeVector, back: GlobeVector) {
+    public struct Axes: Hashable, Sendable {
+        public var right: GlobeVector
+        public var up: GlobeVector
+        public var back: GlobeVector
+    }
+
+    public var axes: Axes {
         let longitude = middle.longitude * .pi / 180
         let back = GlobeVector(middle), right = GlobeVector(cos(longitude), 0, -sin(longitude))
-        return (right, back.cross(right), back)
+        return Axes(right: right, up: back.cross(right), back: back)
     }
 
     /// Where a place stands on the screen, and how far in front: 1 in the middle of the earth, 0 at its edge, below 0 behind.

@@ -1,0 +1,203 @@
+import MetalKit
+import QuartzCore
+import UIKit
+import AlbumistCore
+import AlbumistMap
+
+/// Draws the earth of „Deine Welt“ (E30-111) with Metal: one triangle over the whole view, the earth worked out for each pixel
+/// (`EarthShader`). It draws only while something moves; still, the iPhone does nothing. Each picture first moves the model on
+/// (`EarthModel.advance`), so the photos over the earth and the earth under them always show the same moment.
+@MainActor
+final class EarthRenderer: NSObject {
+    /// `EarthUniforms` in the shader, field by field.
+    struct Uniforms {
+        var right, up, back: SIMD4<Float>
+        var size, middle: SIMD2<Float>
+        var radius, scale, dark, contrast, appear: Float
+        /// To the end of a row of four.
+        var unused0: Float = 0, unused1: Float = 0, unused2: Float = 0
+    }
+
+    /// `EarthInk` in the shader.
+    struct Ink {
+        var start = SIMD4<Float>(0, 0, 1, 9)
+        var level = SIMD4<Float>.zero
+    }
+
+    /// The numbers of the mask: one for each value of a byte.
+    static let countries = 256
+    static let picturesInFlight = 3
+    static let appearSeconds = 0.35
+
+    private let model: EarthModel
+    private let device: (any MTLDevice)?
+    private let queue: (any MTLCommandQueue)?
+    private weak var view: MTKView?
+    private var pipeline: (any MTLRenderPipelineState)?
+    private var textures: EarthTextures?
+    private var inks: [any MTLBuffer] = []
+    private var slot = 0
+    private let gate = DispatchSemaphore(value: picturesInFlight)
+    private var last: Double?
+    private var appear = 0.0
+    private let began = CACurrentMediaTime()
+
+    /// From the traits of the view.
+    var isDark = false { didSet { if isDark != oldValue { needsPicture() } } }
+    var highContrast = false { didSet { if highContrast != oldValue { needsPicture() } } }
+
+    init(model: EarthModel) {
+        self.model = model
+        device = MTLCreateSystemDefaultDevice()
+        queue = device?.makeCommandQueue()
+        super.init()
+        model.needsPicture = { [weak self] in self?.needsPicture() }
+    }
+
+    func attach(to view: MTKView) {
+        view.device = device
+        view.delegate = self
+        view.colorPixelFormat = .bgra8Unorm
+        view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        view.framebufferOnly = true
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        // The photos over the earth move in the same step of Core Animation as the earth.
+        view.presentsWithTransaction = true
+        view.isPaused = true
+        view.enableSetNeedsDisplay = true
+        (view.layer as? CAMetalLayer)?.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+        self.view = view
+        load()
+    }
+
+    func stop() {
+        view?.isPaused = true
+        view?.delegate = nil
+        view = nil
+    }
+
+    // MARK: Loading
+
+    private func load() {
+        guard let device, queue != nil else { return model.failed("Metal") }
+        inks = (0..<Self.picturesInFlight).compactMap { _ in
+            device.makeBuffer(length: MemoryLayout<Ink>.stride * Self.countries, options: .storageModeShared)
+        }
+        guard inks.count == Self.picturesInFlight else { return model.failed("Metal buffer") }
+        let box = EarthDevice(device: device)
+        Task { [weak self] in
+            async let drawn = Task.detached(priority: .userInitiated) { EarthImages.load(box) }.value
+            async let built = Task.detached(priority: .userInitiated) { Self.pipeline(box) }.value
+            let (textures, pipeline) = await (drawn, built)
+            guard let self, self.view != nil else { return }
+            switch (textures, pipeline) {
+            case (.success(let textures), .success(let pipeline)):
+                (self.textures, self.pipeline) = (textures, pipeline.state)
+                model.ready(milliseconds: Int((CACurrentMediaTime() - began) * 1_000), megabytes: textures.megabytes)
+                needsPicture()
+            case (.failure(let error), _), (_, .failure(let error)):
+                model.failed(error.message)
+            }
+        }
+    }
+
+    struct Pipeline: @unchecked Sendable {
+        let state: any MTLRenderPipelineState
+    }
+
+    nonisolated static func pipeline(_ box: EarthDevice) -> Result<Pipeline, EarthLoadError> {
+        do {
+            let library = try box.device.makeLibrary(source: EarthShader.source, options: nil)
+            let descriptor = MTLRenderPipelineDescriptor()
+            descriptor.vertexFunction = library.makeFunction(name: "earthVertex")
+            descriptor.fragmentFunction = library.makeFunction(name: "earthFragment")
+            descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+            return .success(Pipeline(state: try box.device.makeRenderPipelineState(descriptor: descriptor)))
+        } catch {
+            return .failure(EarthLoadError(message: error.localizedDescription))
+        }
+    }
+
+    // MARK: Drawing on demand
+
+    func needsPicture() {
+        guard let view else { return }
+        view.preferredFramesPerSecond = ProcessInfo.processInfo.isLowPowerModeEnabled ? 60 : view.window?.windowScene?.screen.maximumFramesPerSecond ?? 60
+        guard view.isPaused else { return }
+        last = nil
+        view.enableSetNeedsDisplay = false
+        view.isPaused = false
+    }
+
+    private func rest() {
+        last = nil
+        view?.isPaused = true
+        view?.enableSetNeedsDisplay = true
+    }
+
+    private func draw(_ view: MTKView) {
+        let now = CACurrentMediaTime(), step = last.map { min(0.1, max(0, now - $0)) } ?? 0
+        last = now
+        let isReady = pipeline != nil && textures != nil
+        var moves = model.advance(by: step)
+        if isReady, appear < 1 {
+            appear = min(1, appear + step / Self.appearSeconds)
+            moves = true
+        }
+        if isReady { encode(in: view) }
+        if !moves { rest() }
+    }
+
+    private func encode(in view: MTKView) {
+        guard let pipeline, let textures, let queue, view.drawableSize.width > 0, view.bounds.width > 0 else { return }
+        gate.wait()
+        guard let commands = queue.makeCommandBuffer(), let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
+              let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else {
+            gate.signal()
+            return
+        }
+        slot = (slot + 1) % Self.picturesInFlight
+        fill(inks[slot])
+        encoder.setRenderPipelineState(pipeline)
+        var uniforms = uniforms(size: view.bounds.size, scale: view.drawableSize.width / view.bounds.width)
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
+        encoder.setFragmentBuffer(inks[slot], offset: 0, index: 1)
+        encoder.setFragmentTextures(textures.all, range: 0..<textures.all.count)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        encoder.endEncoding()
+        let gate = gate
+        commands.addCompletedHandler { @Sendable _ in gate.signal() }
+        commands.commit()
+        commands.waitUntilScheduled()
+        drawable.present()
+    }
+
+    private func uniforms(size: CGSize, scale: Double) -> Uniforms {
+        let camera = model.view, axes = camera.axes
+        func four(_ v: GlobeVector) -> SIMD4<Float> { SIMD4(Float(v.x), Float(v.y), Float(v.z), 0) }
+        return Uniforms(right: four(axes.right), up: four(axes.up), back: four(axes.back), size: SIMD2(Float(size.width), Float(size.height)),
+                        middle: SIMD2(Float(camera.centre.x), Float(camera.centre.y)), radius: Float(camera.radius), scale: Float(scale),
+                        dark: isDark ? 1 : 0, contrast: highContrast ? 1 : 0, appear: Float(appear))
+    }
+
+    private func fill(_ buffer: any MTLBuffer) {
+        let table = buffer.contents().bindMemory(to: Ink.self, capacity: Self.countries)
+        for number in 0..<Self.countries { table[number] = Ink() }
+        for code in model.colours.codes {
+            guard let number = EarthCountries.numbers[code], let ink = model.colours.ink(code) else { continue }
+            table[number].level.x = 1
+            if let start = ink.start, let reach = ink.reach {
+                let from = GlobeVector(start)
+                table[number].start = SIMD4(Float(from.x), Float(from.y), Float(from.z), Float(reach))
+            }
+        }
+        if let front = model.front, let number = EarthCountries.numbers[front] { table[number].level.y = 1 }
+        if let tapped = model.tappedCode, let number = EarthCountries.numbers[tapped] { table[number].level.y = 2 }
+    }
+}
+
+extension EarthRenderer: @preconcurrency MTKViewDelegate {
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { needsPicture() }
+    func draw(in view: MTKView) { draw(view) }
+}

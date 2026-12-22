@@ -39,6 +39,9 @@ public struct EarthColours: Hashable, Sendable {
         runs[visit.code] = Run(start: visit.place, whole: whole, passed: -after)
     }
 
+    /// A country's colour without its way there (Reduce Motion).
+    public mutating func show(_ code: String) { (runs[code], _) = (nil, full.insert(code)) }
+
     /// Everything on its way is there.
     public mutating func finish() { set(full.union(runs.keys)) }
 

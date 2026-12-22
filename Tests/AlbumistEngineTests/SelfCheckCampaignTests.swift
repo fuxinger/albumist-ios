@@ -29,7 +29,9 @@ struct SelfCheckCampaignTests {
             guard let record else { return faults.append("\(pass): not stored") }
             for kind in kinds {
                 let entry = record[kind], count = entry.count ?? 0
-                if let why = entry.skipped, !mayBeSkipped.contains(kind) { faults.append("\(pass): \(kind.rawValue) not checked, \(why.rawValue)") }
+                if let why = entry.skipped, !mayBeSkipped.contains(kind), why != .notWithThisLibrary {
+                    faults.append("\(pass): \(kind.rawValue) not checked, \(why.rawValue)")
+                }
                 if kind.isSuspicion {
                     suspicions[kind] = max(suspicions[kind] ?? 0, count)
                 } else if count > 0 {
@@ -97,5 +99,20 @@ struct SelfCheckCampaignTests {
             byHome += difference.byHome
         }
         #expect(byHome > 0)
+    }
+
+    /// Found by the campaign as well, on the clock of the library's home as in the app. Home in the middle of Salzburg, 3 km from
+    /// its airport: without the photos there Singapore was home (304009). With every photo twice Auckland, home by its many
+    /// photos a day, no longer was, and ten photos there joined the trip before (404004).
+    @Test(arguments: [LibraryKindTests.Case(kind: .backToBack, seed: 304_009), .init(kind: .sparse, seed: 404_004)])
+    func aHomeThatIsLostIsNoFault(_ test: LibraryKindTests.Case) throws {
+        let scene = LibraryKindTests.scene(test.kind, seed: test.seed)
+        var calendar = Calendar.albumistDefault
+        calendar.timeZone = try #require(TimeZone(identifier: scene.home.zone))
+        let detection = SelfCheckDetection(assets: scene.library.assets, calendar: calendar,
+                                           home: LibraryKindTests.answer(scene.library, in: scene) ?? .init())
+        let found = AnalysisPipeline.findings(of: detection, stored: try detection.baseline().trips, night: test.seed) { false }
+        #expect(found.counts.filter { !$0.key.isSuspicion && $0.value > 0 }.isEmpty, "\(found)")
+        #expect(found.skipped == (test.kind == .backToBack ? [.tripsChangeInAnotherWorld: .notWithThisLibrary] : [:]), "\(found)")
     }
 }

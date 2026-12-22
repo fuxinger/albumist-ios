@@ -161,6 +161,17 @@ struct SelfCheckSummaryTests {
         #expect(summary.marks[.noTripIsLost] == .open(atNight: false) && summary.state == .fineSoFar)
     }
 
+    /// With a home at an airport no night can turn the world (`SelfCheckDetection.NothingToCompare`): the other changes were
+    /// looked at, so the line has its tick. A night that was stopped has none.
+    @Test(arguments: [(SelfCheckKind.Skip.notWithThisLibrary, SelfCheckSummary.Mark.fine), (.stopped, .open(atNight: true)), (.failed, .open(atNight: true))])
+    func aNightThatCannotTurnTheWorldIsEnough(_ why: SelfCheckKind.Skip, _ mark: SelfCheckSummary.Mark) {
+        var record = SelfCheckRecord(), night = Self.night()
+        night.skip([.tripsChangeInAnotherWorld], why)
+        record.add(Self.day(compared: false), pass: Self.pass("1"))
+        record.add(night, pass: Self.pass("1", hours: 12))
+        #expect(SelfCheckSummary(record).marks[.sameAgain] == mark)
+    }
+
     // MARK: The hints
 
     /// One row for each trip, with its strongest reason, in the order of the page; the photos of the future are one more.

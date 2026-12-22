@@ -50,8 +50,9 @@ public enum SelfCheckRules {
                 let members = Set(trip.albumAssetIDs)
                 return gap(members, members.intersection(own.assetIDs).count, own.id, true)
             }
-            // The photos at the airport near home are part of a trip's own album only (E30-91 R4).
-            let members = Set(trip.geotaggedAssetIDs), albums = standIns[trip.id] ?? []
+            // The photos at the airport near home are part of a trip's own album only (E30-91 R4), and so are the ones the user
+            // ignored or excluded: the album of a place takes none of them (`giveVisitsWhole`).
+            let members = Set(counted), albums = standIns[trip.id] ?? []
             let held = albums.reduce(into: Set<AssetID>()) { held, standIn in
                 if let album = known[standIn.suggestion] { held.formUnion(album.assetIDs.intersection(members)) }
             }
@@ -105,11 +106,12 @@ public enum SelfCheckRules {
     }
 
     /// An album that stands for photos without an album of their own (`StandIn`) is among the suggestions, open, turned down
-    /// or held back, and holds these photos (F7: the ring counts them as sorted through it; Z229, M10).
-    public static func standInsLackingPhotos(_ snapshot: ProposalSnapshot) -> [StandInGap] {
+    /// or held back, and holds these photos (F7: the ring counts them as sorted through it; Z229, M10). Not one `kept` as the
+    /// user chose it: what it stands for was worked out for the suggestion of today.
+    public static func standInsLackingPhotos(_ snapshot: ProposalSnapshot, kept: Set<AlbumistID> = []) -> [StandInGap] {
         let albums = snapshot.proposals + snapshot.dismissed + snapshot.withheld
         let known = Dictionary(albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return snapshot.standIns.sorted { $0.assetIDs.count < $1.assetIDs.count }.compactMap { standIn in
+        return snapshot.standIns.filter { !kept.contains($0.suggestion) }.sorted { $0.assetIDs.count < $1.assetIDs.count }.compactMap { standIn in
             guard let album = known[standIn.suggestion] else { return StandInGap(standIn: standIn, album: nil, missing: standIn.assetIDs.count) }
             let outside = standIn.assetIDs.subtracting(album.assetIDs).subtracting(album.optionalAssetIDs)
             return outside.isEmpty ? nil : StandInGap(standIn: standIn, album: album, missing: outside.count)

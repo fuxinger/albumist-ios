@@ -135,7 +135,16 @@ extension AnalysisPipeline {
         var counts: [SelfCheckKind: Int] = [:]
         let changes = SelfCheckDetection.changes(ofNight: night)
         for (index, change) in changes.enumerated() {
-            guard let difference = try? detection.difference(after: change, from: baseline, homeMayChange: true, stoppingWhen: stop) else { return found }
+            let difference: SelfCheckDetection.Difference
+            do {
+                difference = try detection.difference(after: change, from: baseline, homeMayChange: true, stoppingWhen: stop)
+            } catch is SelfCheckDetection.NothingToCompare {
+                // The only change of its kind each night (the world).
+                found.skip([change.kind], .notWithThisLibrary)
+                continue
+            } catch {
+                return found
+            }
             // Of several changes of one kind the one that moves most, not their sum: they find the same trips.
             counts[change.kind] = max(counts[change.kind] ?? 0, difference.count)
             counts[.tripsDependOnTheHome] = max(counts[.tripsDependOnTheHome] ?? 0, difference.byHome)

@@ -169,19 +169,24 @@ public struct SelfCheckDetection: Sendable {
         /// Counts the trips apart that changed because `homes` are at home on one side only: those with such a photo, and
         /// those their photos are in on the other side. Two days in a second home are a trip or none, and what is left of
         /// them on a day of its own may be too few photos for one; a photo there between two holidays parts them or not.
-        mutating func leaveOut(movedBy homes: Set<AssetID>) {
-            var photos = homes
+        /// `others`: trips that are no difference themselves and may hold both a photo of `homes` and one of a changed trip.
+        mutating func leaveOut(movedBy homes: Set<AssetID>, beside others: Trips = []) {
+            var photos = homes, others = others
             let all = (gone.count, new.count)
             while true {
-                let moved = gone.union(new).filter { !$0.isDisjoint(with: photos) }
+                let moved = gone.union(new).union(others).filter { !$0.isDisjoint(with: photos) }
                 if moved.isEmpty { break }
                 gone.subtract(moved)
                 new.subtract(moved)
+                others.subtract(moved)
                 for trip in moved { photos.formUnion(trip) }
             }
             byHome = max(all.0 - gone.count, all.1 - new.count)
         }
     }
+
+    /// There is no telling whether the change moved a trip (`difference`).
+    public struct NothingToCompare: Error {}
 
     /// The trips that `change` moves although it must not. `ignoring`: photos of which nobody can say whether they are on a
     /// trip (the tests' second home); a trip of only such photos may come and go. `onTrips`: the photos known to be on trips,
@@ -192,24 +197,33 @@ public struct SelfCheckDetection: Sendable {
     /// (`Difference.leaveOut`). Two days every other weekend in a second home are two days or one of it, as midnight falls,
     /// and enough of them make it the place the user lives (`HabitualArea`); so may more photos there. The tests know the
     /// home; on the iPhone nobody but the user does (measured on the kinds of E30-101: every trip that moved with midnight
-    /// or with every photo twice in a library without a fault moved by this, always with a second home).
+    /// or with every photo twice in a library without a fault moved by this, always with a second home). With it, trips
+    /// that moved with a turned world are `NothingToCompare` where the home is at an airport: without the photos there the user
+    /// lives nowhere, or where a holiday was (home in the middle of Salzburg, 3 km from its airport: Singapore), and what
+    /// excuses a trip far from home no longer does.
     public func difference(after change: Change, from baseline: Baseline, ignoring: Set<AssetID> = [], onTrips: Set<AssetID>? = nil,
                            homeMayChange: Bool = false, stoppingWhen stop: () -> Bool = { false }) throws -> Difference {
-        var side = self, before = baseline
+        var side = self, before = baseline, homeIsLost = false
         if case .world(let world) = change {
             // The airports do not turn with the world, and a photo at one is judged otherwise (E30-91 R4): without those there
             // are here and there.
             side.assets.removeAll { asset in
                 asset.location.map { Airports.airport(at: $0) != nil || Airports.airport(at: world.moving($0)) != nil } ?? false
             }
-            if side.assets.count != assets.count { before = try side.baseline(stoppingWhen: stop) }
+            if side.assets.count != assets.count {
+                before = try side.baseline(stoppingWhen: stop)
+                homeIsLost = homeMayChange && before.atHome != baseline.atHome.intersection(side.assets.map(\.id))
+            }
         }
         let analysis = try side.changed(by: change).analysis(stoppingWhen: stop)
-        var found = side.compared(Self.trips(analysis), after: change, from: before, ignoring: ignoring, onTrips: onTrips)
+        let after = Self.trips(analysis)
+        var found = side.compared(after, after: change, from: before, ignoring: ignoring, onTrips: onTrips)
         if homeMayChange {
-            let home = change == .everyPhotoTwice ? Self.withCopies(before.atHome) : before.atHome
-            found.leaveOut(movedBy: home.symmetricDifference(analysis.atHome))
+            let twice = change == .everyPhotoTwice, home = twice ? Self.withCopies(before.atHome) : before.atHome
+            // With every photo twice only the trips that are gone count (`compared`), and the ones there now connect them.
+            found.leaveOut(movedBy: home.symmetricDifference(analysis.atHome), beside: twice ? after : [])
         }
+        if homeIsLost && !found.isEmpty { throw NothingToCompare() }
         return found
     }
 

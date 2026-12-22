@@ -103,6 +103,36 @@ struct SelfCheckDetectionTests {
         #expect(try Self.detection.difference(after: change, from: fewer, homeMayChange: true).new == [rome])
     }
 
+    /// Home in the middle of Salzburg, 3 km from its airport, a few days in Rome and four days later many photos in Singapore,
+    /// on the limit of days. A turned world is compared without the photos within reach of an airport: then nobody lives in
+    /// Salzburg, Singapore is home, and the limit excuses no trip there. Nobody can tell whether a trip moved, so the iPhone
+    /// says so and counts none (campaign of 22.12.2026, backToBack 304009). Where the user said that home is Salzburg, it can.
+    @Test func aHomeAtAnAirportCanBeLost() throws {
+        var builder = LibraryBuilder()
+        let salzburg = GeoCoordinate(latitude: 47.799, longitude: 13.044), singapore = GeoCoordinate(latitude: 1.2834, longitude: 103.8607)
+        builder.daily(from: "2025-01-01", to: "2025-12-30", at: salzburg, everyNthDay: 2, skipping: [("2025-05-01", "2025-06-01")])
+        builder.daily(from: "2025-05-03", to: "2025-05-05", at: Fixture.Places.rome, perDay: 5)
+        builder.photo(at: Fixture.date("2025-05-05 22:30"), Fixture.Places.rome)
+        for hour in 0..<(20 * 24) { builder.photo(at: Fixture.date("2025-05-10 02:00").addingTimeInterval(Double(hour) * 3_600), singapore) }
+        var detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
+        func lost() throws -> Int {
+            let before = try detection.baseline()
+            return try Self.changes.filter { change in
+                do {
+                    let difference = try detection.difference(after: change, from: before, homeMayChange: true)
+                    #expect(difference.isEmpty, "\(change): \(difference)")
+                    return false
+                } catch is SelfCheckDetection.NothingToCompare {
+                    #expect(change.kind == .tripsChangeInAnotherWorld)
+                    return true
+                }
+            }.count
+        }
+        #expect(try lost() > 0)
+        detection.home = HomeSettings(mode: .confirmed, confirmed: HomePlace(id: AlbumistID("h"), center: salzburg, components: nil))
+        #expect(try lost() == 0)
+    }
+
     /// What such a home does to the trips beside it is its doing too: the photo of the last morning, too few for a trip once
     /// the days before are home; two holidays with a photo there between them. A trip apart from it stays a finding.
     @Test func whatASecondHomeMovesIsCountedApart() {
@@ -117,6 +147,19 @@ struct SelfCheckDetectionTests {
         #expect(left([[before, friday, after]], [[before], [after], rome], homes: [friday]) == .init(gone: [], new: [rome], before: 9, after: 9, byHome: 2))
         #expect(left([[before, friday]], [[before, after], [after, sunday]], homes: [friday]).isEmpty)
         #expect(left([[friday, sunday]], [], homes: ["elsewhere"]) == .init(gone: [[friday, sunday]], new: [], before: 9, after: 9))
+    }
+
+    /// With every photo twice the trips there are new are no difference, but they connect: the week in Rome that also holds the
+    /// photos of the second home, home before, is that home's doing (campaign of 22.12.2026, sparse 404004).
+    @Test func aTripThatTookInASecondHomeIsCountedApart() {
+        let week: Set<AssetID> = ["monday", "tuesday"], stay: Set<AssetID> = ["thursday"], sydney: Set<AssetID> = ["august"]
+        func left(beside others: SelfCheckDetection.Trips) -> SelfCheckDetection.Difference {
+            var difference = SelfCheckDetection.Difference(gone: [week, sydney], new: [], before: 9, after: 9)
+            difference.leaveOut(movedBy: stay, beside: others)
+            return difference
+        }
+        #expect(left(beside: [week.union(stay)]) == .init(gone: [sydney], new: [], before: 9, after: 9, byHome: 1))
+        #expect(left(beside: [week, stay]) == .init(gone: [week, sydney], new: [], before: 9, after: 9))
     }
 
     /// Fuchs' limit of three days without a photo between two far places counts days (E30-69 (2)): four such days make two

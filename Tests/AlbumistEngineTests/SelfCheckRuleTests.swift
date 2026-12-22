@@ -80,6 +80,20 @@ struct SelfCheckRuleTests {
         #expect(Self.gaps(photos, in: Self.snapshot(standIns: [standing("gone")])).map(\.held) == [0])
     }
 
+    /// The town's album takes none of the photos the user ignored or excluded, so it lacks none of them: one weekend in Rome of
+    /// which one was ignored said „Fehler in Albumist“ after every analysis (second check of 22.12.2026). The others count.
+    @Test func whatTheUserLeftOutIsNotLacking() {
+        let photos = Self.photos(10), nine = Set(photos.map(\.id)).subtracting(["p9"])
+        let decisions = [UserOverride.Decision.ignoreAsset, .excludeFromAnalysis].map { UserOverride(scope: .asset("p9"), decision: $0) }
+        func gaps(_ album: Set<AssetID>, _ decisions: [UserOverride]) -> [Int] {
+            let standIn = StandIn(area: .places, suggestion: AlbumistID("town"), dropped: AlbumistID("trip"), assetIDs: nine, reason: .routineVisit)
+            return SelfCheckRules.tripsWithoutAlbum(Self.snapshot([Self.album("town", album)], standIns: [standIn]), trips: [Self.trip(photos)], facts: photos,
+                                                    settings: Self.settings, overrides: OverrideSet(decisions)).map { $0.photos - $0.held }
+        }
+        #expect(gaps(nine, []) == [1])
+        for decision in decisions { #expect(gaps(nine, [decision]).isEmpty && gaps(nine.subtracting(["p8"]), [decision]) == [1]) }
+    }
+
     // MARK: S2, S3
 
     /// Photos without a place are photos of a suggestion as well: it is not empty, and they must be in the library.
@@ -111,6 +125,22 @@ struct SelfCheckRuleTests {
         }
         #expect(found([]) == [3] && found([Self.album("town", ["p0"])]) == [2])
         #expect(found([Self.album("town", ["p0", "p1"], optional: ["p2"])]).isEmpty)
+    }
+
+    /// An album kept as the user chose it, before home changed, stands for the photos of then: today's `StandIn` asks for
+    /// others (second check of 22.12.2026). Any other album is still asked.
+    @Test func whatTheUserChoseStandsForThePhotosOfThen() {
+        let standIns = ["town", "village"].map {
+            StandIn(area: .places, suggestion: AlbumistID($0), dropped: nil, assetIDs: ["p0", "p1", "p2"], reason: .placeOfTrip)
+        }
+        let snapshot = Self.snapshot([Self.album("town", ["p0"]), Self.album("village", ["p1"])], standIns: standIns)
+        #expect(SelfCheckRules.standInsLackingPhotos(snapshot).count == 2)
+        #expect(SelfCheckRules.standInsLackingPhotos(snapshot, kept: [AlbumistID("town")]).map(\.standIn.suggestion.rawValue) == ["village"])
+        var input = SelfCheckInput(DerivedLibrary(), snapshot: snapshot, settings: .default)
+        for (kept, count) in [([], 2), (["town"], 1), (["town", "village"], 0)] {
+            input.kept = Set(kept.map { AlbumistID($0) })
+            #expect(SelfCheck.findings(in: input)?.counts[.standInLacksPhotos] == count)
+        }
     }
 
     // MARK: S4

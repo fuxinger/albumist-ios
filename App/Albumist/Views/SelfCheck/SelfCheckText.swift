@@ -47,6 +47,15 @@ enum SelfCheckText {
         }
     }
 
+    /// The sign in front of a line, for VoiceOver; nil where there is none.
+    static func spoken(_ mark: SelfCheckSummary.Mark) -> String? {
+        switch mark {
+        case .fine: String(localized: "Geprüft")
+        case .fault: String(localized: "Fehler")
+        case .open, .doesNotApply: nil
+        }
+    }
+
     /// What stands below a line without a tick.
     static func note(_ topic: SelfCheckSummary.Topic, _ mark: SelfCheckSummary.Mark) -> String? {
         switch mark {

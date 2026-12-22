@@ -27,7 +27,7 @@ public enum SelfCheck {
         found.note(.suggestionWithoutPhotos, at: SelfCheckRules.suggestionsWithoutPhotos(snapshot))
         found.note(.suggestionWithUnknownPhotos, at: SelfCheckRules.suggestionsWithUnknownPhotos(snapshot, library: Set(input.facts.map(\.id))))
         found.note(.matchWithUnknownAlbum, at: SelfCheckRules.matchesWithUnknownAlbums(snapshot, inventory: input.inventory))
-        found.note(.standInLacksPhotos, at: SelfCheckRules.standInsLackingPhotos(snapshot).map(\.standIn.suggestion))
+        found.note(.standInLacksPhotos, at: SelfCheckRules.standInsLackingPhotos(snapshot, kept: input.kept).map(\.standIn.suggestion))
         // Each group once, by its second suggestion: two of one name are one finding.
         found.note(.sameNameTwice, at: SelfCheckRules.sameNames(snapshot).flatMap { $0.map(\.id).sorted { $0.rawValue < $1.rawValue }.dropFirst() })
     }
@@ -114,7 +114,7 @@ public enum SelfCheck {
 
 /// What the lists, the search and the photo view say, counted without making them for the screen (S5, F8 of A148).
 struct SelfCheckViews {
-    /// The photos in „Sortiert“, „Nicht sortiert“ and „Ignoriert“.
+    /// The photos in „Sortiert“, „Nicht sortiert“ and „Ignoriert“, those of the analysed part.
     var sorted = 0
     var unsorted = 0
     var ignored = 0
@@ -130,7 +130,9 @@ struct SelfCheckViews {
         let unsorted = Set(lists[.unorganized].map(\.id))
         views.sorted = lists[.organized].count
         views.unsorted = unsorted.count
-        views.ignored = lists[.ignored].count
+        // An ignored photo stays in „Ignoriert“ wherever it is; the ring only sees the analysed part (`ringPart`).
+        let ignored = Set(lists[.ignored].map(\.id))
+        views.ignored = facts.lazy.filter { ignored.contains($0.id) && scope.includes($0, calendar: calendar) }.count
         let searched = LibraryStatus.searchStatuses(facts: facts, states: states, resolver: resolver, scope: scope, calendar: calendar)
         let open = Set(searched.filter { [.partiallyOrganized, .unorganized, .pending].contains($0.value) }.keys)
         views.searchedOtherwise = Self.apart(searched: open, listed: unsorted)

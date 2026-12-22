@@ -96,6 +96,20 @@ struct SelfCheckTests {
         #expect(found.skipped == [.tripWithoutAlbum: .partOfTheLibrary, .tripWithoutPlaceName: .partOfTheLibrary, .tripAlbumLacksPhotos: .partOfTheLibrary])
     }
 
+    /// Only a year analysed and two photos ignored, one of another year: „Ignoriert“ holds both, the ring says one. That is the
+    /// rule (`OrganizationStatusResolver.ringPart`) and no fault (found by `SelfCheckDecisionTests` on 22.12.2026).
+    @Test func anIgnoredPhotoOfAnotherYearIsNoFault() async throws {
+        var assets = Self.library()
+        assets.append(AssetSnapshot(id: "earlier", creationDate: Fixture.date("2024-06-01 12:00"), location: Fixture.Places.munichHome))
+        let analysis = try Analysis(assets, albums: [])
+        _ = try await analysis.store.ignoreAssets(["earlier", assets[0].id])
+        try await analysis.pipeline.setScope(.year(2025))
+        try #require(try await analysis.pipeline.run().isComplete)
+        let input = try #require(try await SelfCheckProbe.input(analysis.pipeline, settings: Analysis.settings, scope: .year(2025)))
+        #expect(input.progress.ignored == 1 && input.facts.count == assets.count)
+        #expect(try Self.found(input).isEmpty)
+    }
+
     @Test func anEmptyLibraryBreaksNoRule() throws {
         let input = SelfCheckInput(DerivedLibrary(), snapshot: ProposalSnapshot(generatedAt: Date(), scope: .all, proposals: [], matches: [:]),
                                    settings: Analysis.settings)

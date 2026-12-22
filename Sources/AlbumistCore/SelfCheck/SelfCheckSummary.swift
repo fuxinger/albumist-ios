@@ -123,8 +123,10 @@ public struct SelfCheckSummary: Hashable, Sendable {
         }
         if let why = kinds.first.flatMap(cannotBeChecked) { return .doesNotApply(why) }
         if topic == .sameAgain {
-            // Either of the two: a second analysis of the same library, or the trips found again at night.
-            return isFine(.secondRunDiffers) || kinds.filter(\.isAtNight).allSatisfy(isFine) ? .fine : .open(atNight: true)
+            // Either of the two: a second analysis of the same library, or the trips found again at night. With a home at an
+            // airport no night can turn the world (`SelfCheckDetection.NothingToCompare`), and the other changes were looked at.
+            let night = kinds.filter { $0.isAtNight && record[$0].skipped != .notWithThisLibrary }
+            return isFine(.secondRunDiffers) || night.allSatisfy(isFine) ? .fine : .open(atNight: true)
         }
         return kinds.allSatisfy { isFine($0) || cannotBeChecked($0) != nil } ? .fine : .open(atNight: false)
     }

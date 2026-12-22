@@ -119,13 +119,15 @@ private struct SelfCheckPhotos: View {
     @Namespace private var zoom
 
     var body: some View {
+        let facts = model.factsByID
         let shown = limit < photos.count ? PreviewPicker.evenly(photos, count: limit, ranks: model.previewRanks) { $0 } : photos
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 4), spacing: 3) {
             ForEach(shown, id: \.self) { id in
                 Button { viewing = PhotoViewer.Start(id: id, ids: photos) } label: {
-                    AssetThumbnail(id: id, side: 100).aspectRatio(1, contentMode: .fill)
+                    AssetThumbnail(id: id, side: 100, place: PhotoSpeech.place(of: facts[id])).aspectRatio(1, contentMode: .fill)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(AssetThumbnail.spokenDate(facts[id]?.asset.creationDate, facts: facts[id])))
                 .matchedTransitionSource(id: id, in: zoom)
             }
         }

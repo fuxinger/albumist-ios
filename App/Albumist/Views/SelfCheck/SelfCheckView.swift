@@ -145,35 +145,36 @@ private struct SelfCheckTopics: View {
     var body: some View {
         ForEach(SelfCheckSummary.Topic.allCases, id: \.self) { topic in
             let mark = summary.marks[topic] ?? .open(atNight: false)
+            let note = summary.state == .notChecked ? nil : SelfCheckText.note(topic, mark)
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(SelfCheckText.title(topic))
-                    if summary.state != .notChecked, let note = SelfCheckText.note(topic, mark) {
-                        Text(note).font(.footnote).foregroundStyle(.noteText)
-                    }
+                    if let note { Text(note).font(.footnote).foregroundStyle(.noteText) }
                 }
             } icon: {
                 SelfCheckSign(mark: mark)
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: [SelfCheckText.title(topic), SelfCheckText.spoken(mark), note].compactMap(\.self).joined(separator: ", ")))
             .accessibilityIdentifier("selfCheck.topic.\(topic.rawValue)")
         }
     }
 }
 
-/// The sign of a line: a tick where Albumist looked and found nothing, a warning at a fault, else nothing in its place.
+/// The sign of a line: a tick where Albumist looked and found nothing, a warning at a fault, else nothing in its place. For the
+/// eye only: a list leaves the icon of a `Label` out of what VoiceOver says of the row, so the row says it (`SelfCheckText.spoken`).
 private struct SelfCheckSign: View {
     var mark: SelfCheckSummary.Mark
 
     var body: some View {
-        switch mark {
-        case .fine:
-            Image(systemName: "checkmark").foregroundStyle(Theme.accent).accessibilityLabel(Text("Geprüft"))
-        case .fault:
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.tint(for: .documents)).accessibilityLabel(Text("Fehler"))
-        case .open, .doesNotApply:
-            Image(systemName: "checkmark").hidden().accessibilityHidden(true)
+        Group {
+            switch mark {
+            case .fine: Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+            case .fault: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.tint(for: .documents))
+            case .open, .doesNotApply: Image(systemName: "checkmark").hidden()
+            }
         }
+        .accessibilityHidden(true)
     }
 }
 

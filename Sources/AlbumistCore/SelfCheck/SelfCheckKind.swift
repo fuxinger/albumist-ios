@@ -160,6 +160,8 @@ public enum SelfCheckKind: String, Hashable, Sendable, Codable, CaseIterable {
         case partOfTheLibrary = "only part of the library is analysed"
         /// The analysis before was of other photos, settings or decisions, or there was none.
         case nothingToCompare = "no analysis of the same library before"
+        /// The change of a night that says nothing about this library (`SelfCheckDetection.NothingToCompare`).
+        case notWithThisLibrary = "cannot be told with this library"
         /// The stored trips are not those of the photos now.
         case changedMeanwhile = "photos or decisions changed meanwhile"
         /// Stopped: a new analysis, no power, the end of the night's time.

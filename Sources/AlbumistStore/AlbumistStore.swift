@@ -756,6 +756,11 @@ public actor AlbumistStore: PlanJournal {
         try journaling([plan.id]) {
             try db.durably {
                 try db.transaction {
+                    var plan = plan
+                    let ended = Set(try self.managedAlbums().map(\.albumID)).subtracting(managedAlbums.map(\.albumID))
+                    // Stored a second time, the records are gone already.
+                    let letGo = ended.union(try self.plan(plan.id)?.letGo ?? [])
+                    if !letGo.isEmpty { plan.letGo = letGo }
                     try insertPlan(plan)
                     try replaceManagedAlbums(managedAlbums)
                     for (key, value) in values.sorted(by: { $0.key < $1.key }) {

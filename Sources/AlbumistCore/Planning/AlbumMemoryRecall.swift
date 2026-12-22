@@ -25,7 +25,9 @@ public struct AlbumMemoryRecall: Sendable {
         var plansByID = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var found: [AlbumistID: [AlbumMemoryEntry]] = [:]
         for var entry in entries {
-            guard let node = inventory[entry.collection], entry.origin == .leftOver || entry.isFolder == (node.kind == .folder),
+            // Whether one that landed late is a folder shows only now.
+            let isKindKnown = entry.origin != .late && entry.origin != .leftOver
+            guard let node = inventory[entry.collection], !isKindKnown || entry.isFolder == (node.kind == .folder),
                   node.kind == .folder || node.kind == .userAlbum else {
                 waiting.insert(entry.account)
                 continue
@@ -114,7 +116,9 @@ public struct AlbumMemoryRecall: Sendable {
         }
         let albums = entries.filter { !$0.isFolder }.sorted { ($0.order, $0.collection) < ($1.order, $1.collection) }
         for entry in folders + albums {
-            guard let node = inventory[entry.collection], !plan.resolvedKeys.values.contains(entry.collection) else { continue }
+            // One the change stands for already (the copy of the decisions brought it back first) is not added a second time.
+            guard let node = inventory[entry.collection], !plan.resolvedKeys.values.contains(entry.collection),
+                  !plan.steps.contains(where: { Touched.collection(of: $0, in: plan) == entry.collection }) else { continue }
             let key = entry.collection.rawValue
             if entry.countsElsewhere { plan.albumsFromRetriedPlan = (plan.albumsFromRetriedPlan ?? []).union([entry.collection]) }
             let album: AlbumRef

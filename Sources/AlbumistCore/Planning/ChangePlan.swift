@@ -152,6 +152,10 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
     /// the later undo of that one takes them. Nil in plans of older versions and in undo,
     /// removal and retry plans: what they added stands for what they want (`wantedMembers`).
     public var wanted: [AlbumWish]?
+    /// Albums whose record ended with this change: it took out the last photos that were Albumist's and left the user's own
+    /// ("Album entfernen", an undo), or deleted the album. Set when its results are stored (`AlbumistStore.finalize`). The
+    /// record of an album Photos does not show ends as well, but that one may come back (`AlbumMemory`).
+    public var letGo: Set<CollectionID>?
 
     public var summary: PlanSummary { PlanSummary(self) }
 

@@ -790,8 +790,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   - Änderungen, die schon rückgängig gemacht sind, und Änderungen, deren Alben der Nutzer alle selbst gelöscht hat,
     stehen nicht mehr im Verlauf (Rückgängig täte dort nichts). Der Verlauf nennt die heutigen Albumnamen, denn das
     Merkbuch enthält keine Namen.
-  - Das Rückgängig von „Album entfernen“, und andere eigene Entscheidungen (Regeln, Ausnahmen, Einstellungen, eigene
-    Namen): Sie gehen mit der App verloren.
+  - Das Rückgängig von „Album entfernen“ und vom Umbenennen oder Verschieben bestehender Alben, und andere eigene
+    Entscheidungen (Regeln, Ausnahmen, Einstellungen, eigene Namen): Sie gehen mit der App verloren.
   - Ein neues iPhone: Die Einträge bleiben auf dem alten, und die Album-Kennungen können dort andere sein. Möglicher
     nächster Schritt: `PHCloudIdentifier` in der Sicherung.
   - Ein Foto, das der Nutzer aus dem Album nahm und selbst wieder hineinlegte, ohne dass Albumist dazwischen offen war,
@@ -801,6 +801,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   - Dass Einträge im Schlüsselbund das Löschen der App überleben, verspricht Apple nicht; es ist seit Jahren so und auf
     dem Simulator mit iOS 27.2 gemessen (500 von 500, Lauf 51075704229). Mit jeder neuen iOS-Version prüft es
     `mac-proof.yml`, Modus `keychain`, und Fuchs einmal am iPhone.
+  - Zeigt Fotos ein Album schon, aber noch nicht alle seine Fotos (iCloud lädt), gelten die fehlenden als vom Nutzer
+    herausgenommen, wie ohne Neuinstallation: Rückgängig lässt sie später im Album.
   - Fehlt ein Album von Albumist gerade überall in Fotos und nimmt ein Rückgängig alles andere aus seinem Ordner,
     sieht der Ordner leer aus und geht mit, wie ohne Neuinstallation.
   - Ein Eintrag bleibt, solange sein Album fehlt, auch für immer; in der App gibt es keinen Knopf, der das Merkbuch

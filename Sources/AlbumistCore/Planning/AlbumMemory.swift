@@ -12,9 +12,12 @@ public struct AlbumMemory: Sendable {
     public let awaiting: Set<AlbumistID>
     /// Albums and folders one of Albumist's own changes deleted.
     let deleted: Set<CollectionID>
-    /// The photos Albumist's own changes took out of an album again, and when.
-    let takenOut: [CollectionID: [(at: Date, photos: Set<AssetID>)]]
-    /// Albums and folders a change stands for that surely made them, or that a finished undo already decided about.
+    /// The photos "Album entfernen" took out of an album, and when, unless that was taken back: they are no longer those of an
+    /// earlier change, also when a later one put them in again (as `UndoPlanner.keptForOthers` sees it).
+    private let removals: [CollectionID: [(at: Date, photos: Set<AssetID>)]]
+    /// When a change of Albumist's that was not taken back let go of an album (`ChangePlan.letGo`).
+    private let letGo: [CollectionID: Date]
+    /// Albums and folders a change stands for that surely made them.
     private let settled: Set<CollectionID>
 
     public init(plans: [ChangePlan], records: [ManagedAlbumState], undone: Set<AlbumistID>, awaiting: Set<AlbumistID> = []) {
@@ -22,21 +25,18 @@ public struct AlbumMemory: Sendable {
         self.undone = undone
         self.awaiting = awaiting
         var deleted = Set<CollectionID>(), settled = Set<CollectionID>()
-        var takenOut: [CollectionID: [(at: Date, photos: Set<AssetID>)]] = [:]
+        var removals: [CollectionID: [(at: Date, photos: Set<AssetID>)]] = [:], letGo: [CollectionID: Date] = [:]
         for plan in plans {
+            let isInForce = !undone.contains(plan.id)
+            for album in plan.letGo ?? [] where isInForce { letGo[album] = max(plan.createdAt, letGo[album] ?? .distantPast) }
             for step in plan.steps {
                 switch step.operation {
                 case .createAlbum(let key, _, _), .createFolder(let key, _, _):
                     if let made = plan.resolvedKeys[key] { settled.insert(made) }
                 case .deleteCollection(let id, _):
-                    if plan.status == .completed { settled.insert(id) }
-                    if case .succeeded = step.state {
-                        deleted.insert(id)
-                    } else if let photos = plan.record?.media[step.id] {
-                        takenOut[id, default: []].append((plan.createdAt, Set(photos)))
-                    }
-                case .removeAssets(let id, _):
-                    takenOut[id, default: []].append((plan.createdAt, Set(plan.confirmedMedia(of: step))))
+                    if case .succeeded = step.state { deleted.insert(id) }
+                case .removeAssets(let id, _) where plan.reverts == nil && isInForce:
+                    removals[id, default: []].append((plan.createdAt, Set(plan.confirmedMedia(of: step))))
                 default:
                     continue
                 }
@@ -44,12 +44,18 @@ public struct AlbumMemory: Sendable {
         }
         self.deleted = deleted
         self.settled = settled
-        self.takenOut = takenOut
+        self.removals = removals
+        self.letGo = letGo
+    }
+
+    /// Of the photos `plan` put into `album` or wants there, those that are still its own.
+    private func still(_ photos: Set<AssetID>, of plan: ChangePlan, in album: CollectionID) -> Set<AssetID> {
+        (removals[album] ?? []).filter { $0.at > plan.createdAt }.reduce(photos) { $0.subtracting($1.photos) }
     }
 
     /// The entries of one change, and the accounts whose stored entry is to stay as it is: an album without a record, unless
-    /// Albumist itself took the change's photos out of it again ("Album entfernen"). The album check drops the record of an
-    /// album Photos does not show; it may only be missing for a while (iCloud, W3), so the memory never forgets it for that.
+    /// Albumist itself let go of it ("Album entfernen" where the user's photos are in, too). The album check drops the record
+    /// of an album Photos does not show; it may only be missing for a while (iCloud, W3), so the memory never forgets it for that.
     public struct Part: Sendable {
         public var entries: [AlbumMemoryEntry] = []
         public var untouched: Set<String> = []
@@ -72,17 +78,16 @@ public struct AlbumMemory: Sendable {
             let record = records[touched.id]
             // One that may still land has no record until the album check sees it.
             let isRecorded = isStored && !touched.isFolder && !(touched.origin == .late && record == nil)
-            var added = touched.added
+            var added = still(touched.added, of: plan, in: touched.id)
             if isRecorded {
-                guard let record else {
-                    let gone = (takenOut[touched.id] ?? []).filter { $0.at > plan.createdAt }.reduce(into: Set()) { $0.formUnion($1.photos) }
-                    let isTakenBack = !gone.isEmpty && added.isSubset(of: gone)
-                    if !isTakenBack { part.untouched.insert(AlbumMemoryEntry.account(plan.id, touched.id)) }
+                // An album Albumist let go of is the user's with all that is in it; empty, it still goes with the undo.
+                guard record != nil || letGo[touched.id].map({ $0 > plan.createdAt }) == true else {
+                    part.untouched.insert(AlbumMemoryEntry.account(plan.id, touched.id))
                     continue
                 }
-                added.formIntersection(record.addedByAlbumist)
+                added.formIntersection(record?.addedByAlbumist ?? [])
             }
-            let wanted = (wishes[touched.id] ?? []).intersection(record?.addedByAlbumist ?? []).subtracting(added)
+            let wanted = still(wishes[touched.id] ?? [], of: plan, in: touched.id).intersection(record?.addedByAlbumist ?? []).subtracting(added)
             if touched.origin == .extended && added.isEmpty && wanted.isEmpty { continue }
             let isMade = touched.origin != .extended && touched.origin != .found
             part.entries.append(AlbumMemoryEntry(
@@ -133,7 +138,7 @@ public struct AlbumMemory: Sendable {
     /// Albums the records or Albumist's own changes speak for, also without a change that stands for them: an entry without a
     /// change (`unnamed`) of any other album may still be needed. The album check drops the record of an album Photos does not
     /// show, and that may only be for a while.
-    public var spokenFor: Set<CollectionID> { deleted.union(records.keys).union(takenOut.keys) }
+    public var spokenFor: Set<CollectionID> { deleted.union(records.keys).union(letGo.keys) }
 
     /// Albums and folders whose entry may differ between two states of a running change: those of its steps that changed, and
     /// those Photos gave an id since.

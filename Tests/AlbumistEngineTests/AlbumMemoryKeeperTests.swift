@@ -84,6 +84,25 @@ struct AlbumMemoryKeeperTests {
         #expect(await patient.read(["a"]) == ["a": Data([1])])
     }
 
+    /// A long history is read in parts, each with a limit of its own: 1,050 entries, of which every call answers 100 at most.
+    @Test func aLongHistoryIsReadInParts() async throws {
+        actor Strict: AlbumMemoryStoring {
+            var asked: [Int] = []
+            func list() -> [String: String]? { [:] }
+            func read(_ accounts: [String]) -> [String: Data] {
+                asked.append(accounts.count)
+                return accounts.count > 100 ? [:] : Dictionary(uniqueKeysWithValues: accounts.map { ($0, Data($0.utf8)) })
+            }
+            func write(_ data: Data, digest: String, account: String) -> Bool { false }
+            func remove(_ account: String) -> Bool { false }
+        }
+        let base = Strict(), patient = PatientAlbumMemory(base)
+        let all = (0..<1050).map { "entry-\($0)" }
+        #expect(await patient.read(all) == Dictionary(uniqueKeysWithValues: all.map { ($0, Data($0.utf8)) }))
+        #expect(await base.asked == Array(repeating: 100, count: 10) + [50])
+        #expect(await patient.read([]).isEmpty)
+    }
+
     // MARK: Damaged, or from another version
 
     @Test(arguments: ["damaged", #"{"v":2,"a":"x","t":0,"o":"m"}"#])

@@ -27,6 +27,8 @@ struct ReinstallCampaignTests {
 
     enum Act: CustomStringConvertible {
         case make([ReinstallWorld.NewAlbum]), interrupted([ReinstallWorld.NewAlbum], Int, HidingLibrary.Death), add([Int], String), undo(Int)
+        /// "Album entfernen", and whether that is taken back at once: it does not come back after a new installation.
+        case remove(String, isTakenBack: Bool)
         case userMakes(String, [String], [Int]), userAdds([Int], String), userTakesOut([Int], String), userRenames(String, String)
         case userMoves(String, String?), userDeletes(String), userDeletesPhotos([Int])
 
@@ -36,6 +38,7 @@ struct ReinstallCampaignTests {
             case .interrupted(let a, let n, let death): "cut off after \(n) (\(death)) \(a.map { "\($0.folders)/\($0.title) \($0.photos.sorted())" })"
             case .add(let p, let path): "add \(p.sorted()) to \(path)"
             case .undo(let n): "undo #\(n)"
+            case .remove(let path, let isTakenBack): "Album entfernen \(path)\(isTakenBack ? ", taken back" : "")"
             case .userMakes(let t, let f, let p): "user makes \(f)/\(t) \(p.sorted())"
             case .userAdds(let p, let path): "user adds \(p.sorted()) to \(path)"
             case .userTakesOut(let p, let path): "user takes \(p.sorted()) out of \(path)"
@@ -67,6 +70,7 @@ struct ReinstallCampaignTests {
             case 20: if !albums.isEmpty { return .userMoves(rng.pick(albums), folders.isEmpty ? nil : rng.pick(folders)) }
             case 21: if !(albums + folders).isEmpty { return .userDeletes(rng.pick(albums + folders)) }
             case 22: return .userDeletesPhotos(rng.photos(1...3))
+            case 23: if !albums.isEmpty { return .remove(rng.pick(albums), isTakenBack: Int.random(in: 0..<3, using: &rng) == 0) }
             default: continue
             }
         }
@@ -81,6 +85,8 @@ struct ReinstallCampaignTests {
             return try await world.makeInterrupted(albums, afterWrites: writes, at: death)
         case .add(let photos, let path): return try await world.add(photos, to: path)
         case .undo(let index): if try await world.undoPlan(changes[index]) != nil { try await world.undo(changes[index]) }
+        case .remove(let path, let isTakenBack):
+            if let removal = try await world.remove(path), isTakenBack { try await world.undo(removal) }
         case .userMakes(let title, let folders, let photos): try await world.userMakes(title, in: folders, photos)
         case .userAdds(let photos, let path): try await world.userAdds(photos, to: path)
         case .userTakesOut(let photos, let path): try await world.userTakesOut(photos, of: path)

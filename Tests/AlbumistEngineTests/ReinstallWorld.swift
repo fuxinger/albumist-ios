@@ -125,6 +125,15 @@ actor ReinstallWorld {
                                       earlierUndos: try await store.reverts(of: change))
     }
 
+    /// "Album entfernen" (`AppModel.removalPlan`); nil when Albumist keeps no record of the album or has nothing in it.
+    @discardableResult func remove(_ path: String) async throws -> AlbumistID? {
+        let album = try await find(path)
+        let checked = try await ManagedAlbumCheck(store: store, library: photosApp, pause: .zero).run(access: access)
+        guard let record = checked.managedAlbums.first(where: { $0.albumID == album }) else { return nil }
+        let plan = ManagedAlbumTracker().removalPlan(for: record, current: checked.inventory)
+        return plan.steps.isEmpty ? nil : try await run(plan, on: photosApp)
+    }
+
     private func plan(_ albums: [NewAlbum]) async throws -> ChangePlan {
         let items = albums.map { album in
             suggestions += 1

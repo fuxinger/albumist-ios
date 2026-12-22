@@ -9,6 +9,8 @@ public actor PatientAlbumMemory: AlbumMemoryStoring {
     private let base: any AlbumMemoryStoring
     private let limit: Duration
     private var hanging = 0
+    /// Entries read in one call.
+    static let part = 100
 
     public init(_ base: any AlbumMemoryStoring, limit: Duration = .seconds(5)) {
         self.base = base
@@ -16,7 +18,16 @@ public actor PatientAlbumMemory: AlbumMemoryStoring {
     }
 
     public func list() async -> [String: String]? { await ask(nil) { await $0.list() } }
-    public func read(_ accounts: [String]) async -> [String: Data] { await ask([:]) { await $0.read(accounts) } }
+    /// In parts, each with its own limit: a new installation reads everything there is, and a long history is not a stuck
+    /// keychain. What a part does not give is missing, as an entry that cannot be read.
+    public func read(_ accounts: [String]) async -> [String: Data] {
+        var found: [String: Data] = [:]
+        for start in stride(from: 0, to: accounts.count, by: Self.part) {
+            let part = Array(accounts[start..<min(start + Self.part, accounts.count)])
+            found.merge(await ask([:]) { await $0.read(part) }) { $1 }
+        }
+        return found
+    }
     public func write(_ data: Data, digest: String, account: String) async -> Bool {
         await ask(false) { await $0.write(data, digest: digest, account: account) }
     }

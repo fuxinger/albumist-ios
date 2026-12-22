@@ -81,16 +81,7 @@ struct AlbumMemoryGapTests {
     /// take it back again: not the history, not "Album entfernen", not after a new installation.
     @Test func aLateAlbumTheUserFilledIsLeftToThem() async throws {
         let world = try await ReinstallWorld()
-        let rome = try await world.make([Album("Rom", [1, 2, 3])])
-        var plan = try #require(try await world.store.plan(rome))
-        plan.steps.append(PlanStep(id: "late", operation: .createAlbum(key: "paris", title: "Paris", parent: .topLevel), sourceID: AlbumistID("s"),
-                                   state: .failed(reason: "no answer")))
-        plan.record?.noteMaybeCreated("late-paris", key: "paris", at: Date())
-        try await world.store.save(plan)
-        await world.library.userEdit { $0.upsert(CollectionSnapshot(id: "late-paris", title: "Paris", kind: .userAlbum)) }
-        try await world.open()
-        #expect(try await world.ownAlbums() == ["Paris", "Rom"])
-        try await world.userAdds([9], to: "Paris")
+        let rome = try await worldWithALateAlbum(world, filledWith: [9])
         try await world.undo(rome)
         for _ in 0..<2 {
             try await world.open()
@@ -101,8 +92,66 @@ struct AlbumMemoryGapTests {
             for record in try await world.store.managedAlbums() {
                 #expect(ManagedAlbumTracker().removalPlan(for: record, current: inventory).steps.isEmpty)
             }
+            // Decided once: a further look at the albums finds nothing new, and nothing is stored again.
+            let again = try await ManagedAlbumCheck(store: world.store, library: world.photosApp, pause: .zero).run(access: .full)
+            #expect(!again.foundChanges)
+            // Remembered as an album Albumist made, and by no change any more.
+            #expect(await world.memory.items.keys.compactMap { AlbumMemoryEntry.parts(of: $0) }.map(\.change) == [nil])
             try await reinstall(world)
         }
+    }
+
+    /// The same, and the user empties it before Albumist looks again: nothing of theirs is in it, so it can be taken back like
+    /// any empty album Albumist made.
+    @Test(arguments: [false, true])
+    func aLateAlbumEmptyAgainCanBeTakenBack(isInstalledAgain: Bool) async throws {
+        let world = try await ReinstallWorld()
+        try await world.undo(try await worldWithALateAlbum(world, filledWith: [9]))
+        try await world.userTakesOut([9], of: "Paris")
+        if isInstalledAgain { try await reinstall(world) } else { try await world.open() }
+        let rest = try #require(try await world.history().first)
+        #expect(try await world.history().map(\.albums) == [["Paris"]])
+        try await world.undo(rest.change)
+        #expect(try await world.albums().isEmpty)
+        try await world.open()
+        #expect(try await world.history().isEmpty)
+        #expect(await world.memory.items.isEmpty)
+    }
+
+    /// One undo deleted the late album and failed at another step, a second one did the rest: nobody waits for it any more.
+    @Test func aLateAlbumDeletedByAnUndoThatFailedElsewhereIsNotAwaited() async throws {
+        let world = try await ReinstallWorld()
+        let rome = try await worldWithALateAlbum(world)
+        let plan = try #require(try await world.store.plan(rome)), undo = try #require(try await world.undoPlan(rome))
+        var first = undo, second = undo
+        first.status = .completedWithErrors
+        first.steps = undo.steps.map { step in
+            var step = step
+            let isLate = if case .deleteCollection("late-paris", _) = step.operation { true } else { false }
+            step.state = isLate ? .succeeded(createdID: nil, verifiedAt: Date()) : .failed(reason: "Photos refused")
+            return step
+        }
+        #expect(first.steps.count == 2)
+        second.id = AlbumistID("second")
+        second.status = .completed
+        second.steps = first.steps.filter { if case .failed = $0.state { true } else { false } }
+        #expect(AlbumMemory(plans: [plan, second], records: [], undone: [rome]).late(of: plan).map(\.collection) == ["late-paris"])
+        #expect(AlbumMemory(plans: [plan, first, second], records: [], undone: [rome]).late(of: plan).isEmpty)
+    }
+
+    /// "Rom", and "Paris" of the same change, which landed late and is recorded as Albumist's.
+    private func worldWithALateAlbum(_ world: ReinstallWorld, filledWith photos: [Int] = []) async throws -> AlbumistID {
+        let rome = try await world.make([Album("Rom", [1, 2, 3])])
+        var plan = try #require(try await world.store.plan(rome))
+        plan.steps.append(PlanStep(id: "late", operation: .createAlbum(key: "paris", title: "Paris", parent: .topLevel), sourceID: AlbumistID("s"),
+                                   state: .failed(reason: "no answer")))
+        plan.record?.noteMaybeCreated("late-paris", key: "paris", at: Date())
+        try await world.store.save(plan)
+        await world.library.userEdit { $0.upsert(CollectionSnapshot(id: "late-paris", title: "Paris", kind: .userAlbum)) }
+        try await world.open()
+        #expect(try await world.ownAlbums() == ["Paris", "Rom"])
+        if !photos.isEmpty { try await world.userAdds(photos, to: "Paris") }
+        return rome
     }
 
     /// The album list lacks the album, Photos has it when asked for it alone (W3): it is back at once.
@@ -135,6 +184,25 @@ struct AlbumMemoryGapTests {
         #expect(await world.keeper.recall(access: .full))
         #expect(Set(try await store.managedAlbums().map(\.albumID)) == [vienna, try await world.find("Rom")])
         #expect(try await world.history().map(\.change) == [rome])
+    }
+
+    /// The copy of the decisions brought the change back (`AlbumsAside`) before the memory did: it is not filled a second time.
+    @Test func aChangeTheCopyBroughtBackIsNotFilledTwice() async throws {
+        let world = try await ReinstallWorld()
+        try await world.userMakes("Familie", [20, 21])
+        let change = try await world.add([6, 7], to: "Familie")
+        let plan = try #require(try await world.store.plan(change)), records = try await world.store.managedAlbums()
+        try await world.photosHides("Familie", true)
+        try await reinstall(world)
+        #expect(try await world.store.memoryState().waiting.count == 1)
+        try await world.store.save(plan)
+        try await world.store.replaceManagedAlbums(records)
+        try await world.photosHides("Familie", false)
+        try await world.open()
+        #expect(try await world.store.memoryState().waiting.isEmpty)
+        #expect(try await world.store.plan(change)?.steps == plan.steps)
+        try await world.undo(change)
+        #expect(try await world.albums() == ["Familie": [20, 21]])
     }
 
     // MARK: Half

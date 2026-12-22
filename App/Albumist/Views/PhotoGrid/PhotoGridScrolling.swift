@@ -99,7 +99,7 @@ final class PhotoGridScroller {
 
     /// The part of the scroll view inside its content insets, from top to bottom in its own space
     /// (`.scrollView`): where `show` lines a photo up (`scrollTo(id:anchor:)` aligns in it). That space
-    /// is the part inside the insets, all of it (Z358). Nil before it reported itself.
+    /// is the part inside the insets, all of it (Z363). Nil before it reported itself.
     var visibleArea: ClosedRange<Double>? {
         guard let height, height > 0 else { return nil }
         return 0...height

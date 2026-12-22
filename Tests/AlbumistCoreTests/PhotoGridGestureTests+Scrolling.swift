@@ -31,7 +31,7 @@ extension PhotoGridGestureTests {
 
     /// The edges' zones begin where the bars end. "Unsortiert" insets its content by the bars, and the scroll view's
     /// own space ends there; a suggestion's cover reaches up under them (no content inset at the top), and they cover
-    /// it all the same. The numbers as iOS 27.2 gave them on the iPhone 18 Pro, 874 pt high (Z358).
+    /// it all the same. The numbers as iOS 27.2 gave them on the iPhone 18 Pro, 874 pt high (Z363).
     @Test func theEdgesAreWhereTheBarsEnd() throws {
         // "Unsortiert": the navigation bar above, the tab bar below, both outside the scroll view's own space.
         #expect(PhotoGridAutoScroll.seenArea(height: 675, insetTop: 116, insetBottom: 83, safeTop: 116, safeBottom: 83) == 0...675)
@@ -49,7 +49,7 @@ extension PhotoGridGestureTests {
         #expect(PhotoGridAutoScroll.seenArea(height: 500, insetTop: -20, insetBottom: -10, safeTop: 0, safeBottom: 0) == 0...500)
     }
 
-    /// UI run 50941872334 (22.12.2026, Z358): a finger drawn along a trip's row 102 pt above the bar scrolled the page to its
+    /// UI run 50941872334 (22.12.2026, Z363): a finger drawn along a trip's row 102 pt above the bar scrolled the page to its
     /// end and ticked all 15 photos instead of three; the insets were taken off twice, so the zone began 158 pt above the
     /// bar. In "Unsortiert" a finger 188 pt under the navigation bar still scrolled up. Both rest now.
     @Test func aFingerAwayFromTheBarsDoesNotScroll() throws {

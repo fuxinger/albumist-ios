@@ -4,7 +4,7 @@ import UIKit
 import AlbumistCore
 @testable import Albumist
 
-/// Z358 (22.12.2026): dragging along a row of photos 102 pt above the bar scrolled the page to its end, because the grid
+/// Z363 (22.12.2026): dragging along a row of photos 102 pt above the bar scrolled the page to its end, because the grid
 /// took the scroll view's content insets off its height twice. How SwiftUI counts there stands in no documentation, so it
 /// is measured here on the iOS the app is built for: a scroll view in the bars, and one whose content reaches up under
 /// them. If a later iOS counts otherwise, this turns red, not the user's hand.
@@ -33,12 +33,11 @@ struct PhotoGridSeenAreaTests {
         let scroller = try #require(read.scroller, "no scroller")
         for place in ["top", "scrolled"] {
             if place == "scrolled" {
-                scroller.scroll(by: 40)
-                try await Task.sleep(for: .milliseconds(400))
+                try await Self.scrollDown(scroller, "\(page.rawValue)")
             }
             let between = try #require(read.between), origin = try #require(read.origin)
             let seen = try #require(scroller.seenArea), aligned = try #require(scroller.visibleArea)
-            print("SCREEN_FACT z358 \(page.rawValue) \(place): bars leave \(between), the scroll view's space begins at \(origin), "
+            print("SCREEN_FACT z363 \(page.rawValue) \(place): bars leave \(between), the scroll view's space begins at \(origin), "
                   + "seen \(seen), lines up in \(aligned), \(scroller.placeForRecord(unitY: nil))")
             #expect(abs(seen.lowerBound + origin - between.lowerBound) <= 1 && abs(seen.upperBound + origin - between.upperBound) <= 1,
                     "\(page.rawValue), \(place): seen \(seen) from \(origin), but the bars leave \(between)")
@@ -47,6 +46,19 @@ struct PhotoGridSeenAreaTests {
                     "\(page.rawValue), \(place): lines up in \(aligned) from \(origin)")
             #expect(between.lowerBound > 40 && between.upperBound < Double(shown.window.bounds.height) - 40, "no bars: \(between)")
         }
+    }
+
+    /// Scrolls by itself, step by step as a finger at the edge does: the first steps may only learn how `scrollTo(y:)` counts
+    /// (`PhotoGridAutoScroll.Calibration`; proof 50957535864: one step of 40 pt left the page between the bars where it was).
+    private static func scrollDown(_ scroller: PhotoGridScroller, _ name: String) async throws {
+        let start = scroller.offset
+        for _ in 0..<100 where scroller.offset < start + 30 {
+            scroller.scroll(by: 10)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        scroller.endAutoScroll()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(scroller.offset >= start + 30, "\(name): scrolled by itself from \(start) to \(scroller.offset)")
     }
 
     /// What the page reads while it lays out.

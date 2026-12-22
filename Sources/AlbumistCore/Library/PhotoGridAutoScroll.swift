@@ -34,7 +34,7 @@ public enum PhotoGridAutoScroll {
 
     /// The part of a scroll view that the user sees, from top to bottom in its own space (`.scrollView`), where the
     /// edges' zones are. That space, `height` points high (`ScrollGeometry.containerSize`), is the part inside the scroll
-    /// view's content insets: what they cover lies outside it already. Measured on iOS 27.2 (Z358, UI run 50941872334):
+    /// view's content insets: what they cover lies outside it already. Measured on iOS 27.2 (Z363, UI run 50941872334):
     /// "Unsortiert" on the iPhone 18 Pro, 874 pt high with bars of 116 and 83, says 675, and a finger 425 pt down the
     /// screen is at 309. So only what the bars cover beyond the insets counts here: a page whose content reaches up under
     /// the bars (a suggestion's cover) has no content inset at the top, and the bars cover it all the same. Taking the

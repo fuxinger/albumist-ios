@@ -129,7 +129,7 @@ extension PhotoGridUITests {
             return
         }
         UITestWait.never("\(test): the photo pinched on stays under the fingers a second later \(what)", for: 1) { !there() }
-        // How far off its middle landed: 39 pt before Z358 (the scroll view's insets counted twice).
+        // How far off its middle landed: 39 pt before Z363 (the scroll view's insets counted twice).
         let off = self.photos("library.photo").filter { $0.label == held.label }.map { Int($0.frame.midY - held.frame.midY) }
         print("UI_FACT \(test): \(what): the photo's middle landed \(off) pt from where the fingers held it")
     }

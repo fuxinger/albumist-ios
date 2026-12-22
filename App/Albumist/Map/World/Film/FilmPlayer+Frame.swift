@@ -67,14 +67,17 @@ extension FilmPlayer {
         measurement.openingPhotos = max(pictures.coldTrio.count, 1)
     }
 
-    /// In a flight the pictures of the ground lie over Apple's map (`FilmGroundCover`); at the stops the map shows itself.
+    /// In a flight the pictures of the ground lie over Apple's map (`FilmGroundCover`); at the stops the map shows itself. Before
+    /// the map shows its frame: the markers and the line lie on the pictures (`FilmMap.hold`).
     func syncMapDrawBridge(_ frame: FilmFrame) {
         guard !flight.calm else { return }
         let ground = map.flightGround
         FilmSnapshotGround.shared.follow(playback.time)
         var covers = false
+        map.hold = nil
         if isWarm, frame.mapShows, !playback.isVisiting, map.lieFlightGround() {
             covers = ground.show(at: playback.time, camera: frame.camera, lens: map.lens, drawn: map.isDrawn)
+            if ground.share > 0 { map.hold = FilmGroundHold(camera: frame.camera, lens: map.lens, share: ground.share) }
             if covers, measurement.lensOff == nil { measurement.lensOff = map.lensOff() }
         } else {
             ground.hide()

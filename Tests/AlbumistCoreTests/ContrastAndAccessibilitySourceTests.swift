@@ -253,7 +253,7 @@ struct ContrastAndAccessibilitySourceTests {
         #expect(found >= 20, "\(found)")
         let uikit = [("App/Albumist/Views/PhotoViewer/VideoSurface.swift", ["struct VideoSurface", "func makeUIView("], "view"),
                      ("App/Albumist/Views/PhotoViewer/LivePhotoPlayer.swift", ["func makeUIView("], "view"),
-                     ("App/Albumist/Map/World/Film/FilmMarkers.swift", ["override init(annotation:"], "photo"),
+                     ("App/Albumist/Map/World/Film/FilmMarkers.swift", ["final class FilmStopMark", "init()"], "photo"),
                      ("App/Albumist/Map/World/Film/FilmMap.swift", ["final class FilmMap", "init(flight:"], "view")]
         for (file, path, name) in uikit {
             let body = try Self.body(path, in: try Self.code(file))

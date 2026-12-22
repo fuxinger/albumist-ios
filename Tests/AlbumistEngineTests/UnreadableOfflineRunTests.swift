@@ -128,8 +128,9 @@ struct UnreadableOfflineRunTests {
         #expect(overview.status.photos - overview.status.analyzed == 7, "The sheet does not leave out exactly the 7 unreadable photos")
         #expect(report.textWaitingForOriginal > 0, "The sheet does not say that documents wait for iCloud")
         #expect(report.placesPendingOnline > 0, "The sheet does not say that places wait for the network")
-        // Countries come from the offline map: at least eight in the atlas teaser.
-        #expect(overview.atlas.countryCodes.count >= 8, "Offline the atlas knows too few countries: \(overview.atlas.countryCodes.sorted())")
+        // Countries come from the offline map: at least eight on the passport's tile.
+        let countries = overview.travelCount.countryCodes
+        #expect(countries.count >= 8, "Offline the passport knows too few countries: \(countries.sorted())")
         // No error loop: the next run right away finds nothing to do and nothing goes wrong.
         let again = try await pipeline.run()
         #expect(again.isComplete && again.pausedBecause == nil)

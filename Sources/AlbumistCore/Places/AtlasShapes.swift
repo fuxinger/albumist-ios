@@ -96,7 +96,7 @@ public enum AtlasShapes {
     /// A country with disputed regions in it (Russia, India, Pakistan, Georgia) and those regions
     /// keep every point of the map: simplified each on its own, their shared coasts and borders
     /// no longer met, and the visited fill showed in the gaps (review of b376999: a strip
-    /// between Sevastopol and the rest of the Crimea, slivers off Yevpatoria and at Perekop).
+    /// between Sevastopol and the rest of the Crimea, slivers off Yevpatoria and at Perekop). So does a country too small for the step.
     public static func make(from map: OfflineWorldMap, minimumStepDegrees: Double = 0.3) -> [AtlasShape] {
         func area(_ region: OfflineWorldMap.Region) -> String? { DisputedAreas.area(mapCountry: region.nameEN, mapRegion: nil)?.id }
         func code(_ region: OfflineWorldMap.Region) -> String {
@@ -108,8 +108,10 @@ public enum AtlasShapes {
         }
         let cut = Set(disputedRegions.compactMap { $0.parent.map { code(map.regions[$0]) } })
         var shapes = countries.map { country in
-            AtlasShape(code: code(country), rings: map.outline(of: country, minimumStepDegrees: cut.contains(code(country)) ? 0 : minimumStepDegrees),
-                       disputedArea: area(country))
+            var rings = map.outline(of: country, minimumStepDegrees: cut.contains(code(country)) ? 0 : minimumStepDegrees)
+            // A country hardly larger than a step is gone or a triangle (Malta, Singapore, 22.12.2026): it keeps every point.
+            if (rings.map(\.count).max() ?? 0) < 12 { rings = map.outline(of: country) }
+            return AtlasShape(code: code(country), rings: rings, disputedArea: area(country))
         }
         for area in DisputedAreas.all {
             for region in disputedRegions where area.mapRegions.contains(region.isoCode) {

@@ -86,15 +86,15 @@ extension WorldMapUITests {
         return Int(text[range])
     }
 
-    /// The map's sheet says as many countries as the start page's card "Deine Welt" before it (Z41: 12 on the card and
-    /// in the atlas, 11 in the sheet; limit "Dieselbe Zahl ist in allen Ansichten gleich").
+    /// The map's sheet says as many countries as the start page's tile "Reisepass" before it (Z41: 12 on the start
+    /// page, 11 in the sheet; limit "Dieselbe Zahl ist in allen Ansichten gleich").
     func sameCountries(asCard card: Int?) {
         // The sheet's line "12 Länder, 12 Reisen", not a grouped pin's "Westeuropa, 5 Länder, und 2 weitere" (second check).
         let words = "\\d+ (Land|Länder), \\d+ (Reise|Reisen)"
         let line = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", words)).firstMatch // text: the number
         let sheet = line.waitUntilExists(timeout: 15) ? Self.countries(inText: line.label) : nil
         print("UI_FACT map countries card \(card.map(String.init) ?? "none") sheet \(sheet.map(String.init) ?? "none")")
-        XCTAssertNotNil(card, "The card Deine Welt says no number of countries")
+        XCTAssertNotNil(card, "The tile Reisepass says no number of countries")
         XCTAssertEqual(sheet, card, "The map's sheet says another number of countries than the start page (Z41)")
     }
 }

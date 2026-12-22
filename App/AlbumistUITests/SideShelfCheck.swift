@@ -15,7 +15,7 @@ import CoreGraphics
 /// VoiceOver scrolls to it. UI run 44852630315 failed "landscape albums" on the third album of
 /// "Von Albumist" (its "Neu", name and count off the side, and the audit's contrast measured on
 /// the few points of "Neu" on screen). Any scroll view inside another one counts as a shelf, so
-/// the atlas' row of years does too. Any other text that runs off the side is a layout fault and
+/// any row of years does too. Any other text that runs off the side is a layout fault and
 /// fails as before: a line wider than its card, a row as wide as the screen, a card pushed off the
 /// page by its neighbours (no shelf of its own around it), a card wider than the screen, a shelf
 /// that runs off the side itself.

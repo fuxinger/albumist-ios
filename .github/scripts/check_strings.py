@@ -3,7 +3,8 @@ English translation, or breaks an English wording rule (english_rule.py: "Certai
 American spelling; buttons in title case), or when a test of the app target (App/AlbumistTests)
 looks up a text by a key the catalog no longer has (second review of P3-09: three Mac tests
 still built their expected text from the removed keys "von %lld Fotos", "%lld Orte" and
-"%lld Fotos von zu Hause"), or when a footer or note is longer than about two lines
+"%lld Fotos von zu Hause"), or when a text looks up a number where the catalog has text, or the other way round
+(WRONG_KIND, `wrong_kinds`), or when a footer or note is longer than about two lines
 (LONG_NOTE, `long_notes`). Usage: python3 check_strings.py <repo root>"""
 import json, os, re, sys, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -51,6 +52,55 @@ def load(root):
 def key_of(literal):
     """The catalog key a Swift literal stands for, every interpolation as `#`."""
     return INTERPOLATION.sub('#', literal).replace('\\"', '"')
+
+
+PLACEHOLDER = re.compile(r'%(?:\d+\$)?(lld|@|\.?\d*f)')
+# What a source shows of an interpolation's kind. A number is "%lld", formatted text "%@": "%lld von %lld" is another key than
+# "%@ von %@", and iOS shows the key itself when it finds none ("9 von 195" in the English passport, Mac run 51079186577).
+WHOLE_NUMBER = re.compile(r'(?:\bcount|\w+Count|\.count [+-] \d+|^\d+)$')
+SURELY_TEXT = re.compile(r'\.formatted\((?:[^()]|\([^()]*\))*\)$|^String\(|, format: ')
+# Names a file declares as text, whatever they are called (`let photoCount: Text`): there the name says nothing.
+TEXT_NAME = re.compile(r'\b(?:let|var)\s+(\w+)\s*(?::\s*(?:Text|String)\b|=\s*(?:Text|String)\()')
+# "9 von 195" is made of numbers: here a kind that the source does not show counts as wrong, the source has to say `.formatted()`.
+OF_NUMBERS = '%@ von %@'
+
+
+def kinds_of(literal, texts=()):
+    """Per interpolation of a Swift literal its source and 'lld', '@', or None where the file does not show it."""
+    inner = [m.group(0)[2:-1].strip() for m in INTERPOLATION.finditer(literal)]
+    return [(i, '@' if SURELY_TEXT.search(i) else 'lld' if WHOLE_NUMBER.search(i) and i not in texts else None) for i in inner]
+
+
+def fits(literal, catalog_keys, texts=()):
+    """Whether one of the catalog's keys of the same words has the kinds the literal shows."""
+    kinds = kinds_of(literal, texts)
+    for key in catalog_keys:
+        there = PLACEHOLDER.findall(key.replace('%%', ''))
+        if len(there) != len(kinds): return True
+        if OF_NUMBERS in key and any(kind is None and p == '@' for (_, kind), p in zip(kinds, there)): continue
+        # The same expression is the same kind wherever it stands in one text.
+        same = {}
+        if all(kind in (None, p) and same.setdefault(source, p) == p for (source, kind), p in zip(kinds, there)): return True
+    return False
+
+
+def wrong_kinds(root, catalog_keys):
+    """Texts of the app and of its unit tests whose words are in the catalog but not with their kinds, as (file:line, key looked up,
+    the catalog's keys). Without this iOS shows the German key in English, and no other check sees it."""
+    of_words = {}
+    for key in catalog_keys: of_words.setdefault(norm(key), []).append(key)
+    found = []
+    for folder, pattern in (('Albumist', pat), ('AlbumistTests', test_pat)):
+        for f in sorted(glob.glob(f'{root}/App/{folder}/**/*.swift', recursive=True)):
+            src = one_line(open(f).read())
+            texts = set(TEXT_NAME.findall(src))
+            for m in pattern.finditer(src):
+                keys = of_words.get(norm(key_of(m.group(1))))
+                if keys is None or fits(m.group(1), keys, texts): continue
+                kinds = iter(kinds_of(m.group(1), texts))
+                looked_up = INTERPOLATION.sub(lambda _: '%' + (next(kinds)[1] or '?'), m.group(1)).replace('\\"', '"')
+                found.append((f'{os.path.relpath(f, root)}:{src.count(chr(10), 0, m.start(1)) + 1}', looked_up, keys))
+    return found
 
 
 def missing_in_app(root, keys):
@@ -362,6 +412,10 @@ def main(root):
     in_tests = missing_in_tests(root, set(cat['strings']))
     for place, k in in_tests:
         print(f'MISSING_TEST_STRING {place} | {k}')
+    wrong = wrong_kinds(root, cat['strings'])
+    for place, k, there in wrong:
+        print(f'WRONG_KIND {place} | looks up „{k}“, the catalog has {", ".join(f"„{t}“" for t in there)}: a number is %lld, '
+              f'with .formatted() it is %@')
     # Every catalog entry needs English; German plural forms are optional.
     untranslated = [k for k, v in cat['strings'].items()
                     if v.get('shouldTranslate', True) and 'en' not in v.get('localizations', {})]
@@ -378,9 +432,9 @@ def main(root):
         print(f'LONG_NOTE_STALE {e["file"]} | no long note starts with „{e["starts"]}“ any more: '
               f'remove it from {LONG_NOTES}')
     print(f'STRINGS_CHECKED {len(cat["strings"])} catalog entries, {len(missing)} missing, '
-          f'{len(in_tests)} missing in tests, {len(untranslated)} without English, {len(style)} English style problems, '
+          f'{len(in_tests)} missing in tests, {len(wrong)} of the wrong kind, {len(untranslated)} without English, {len(style)} English style problems, '
           f'{len(long)} long notes, {len(stale)} stale exceptions')
-    return 1 if missing or in_tests or untranslated or style or long or stale else 0
+    return 1 if missing or in_tests or wrong or untranslated or style or long or stale else 0
 
 
 if __name__ == '__main__':

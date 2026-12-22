@@ -14,13 +14,12 @@ import AlbumistTestSupport
 @Suite("Sheets: one rule for how tall they open (DS-12b)")
 struct SheetSizeSourceTests {
     static let rule = "App/Albumist/DesignSystem/SheetSize.swift"
-    /// The map's sheets ("Teilen" in the atlas, `ShareCardSheet`; "Seit wann?" in the home
-    /// settings, `HomeSinceSheet`; the world map's own sheet over it, `WorldMapSheet`, which
-    /// stays up at 42 % like Apple Maps' and lets the map be used above it) belong to the map's
+    /// The map's sheets ("Seit wann?" in the home settings, `HomeSinceSheet`; the world map's own
+    /// sheet over it, `WorldMapSheet`, which stays up at 42 % like Apple Maps' and lets the map be used above it) belong to the map's
     /// own thread of work and keep their own heights until it takes the rule: left out on
     /// purpose, by name, so every other sheet of their files is read like any other (review S9
     /// of H14; the world map came from main on 27.11.).
-    static let mapsOwn: Set<String> = ["ShareCardSheet", "HomeSinceSheet", "WorldMapSheet"]
+    static let mapsOwn: Set<String> = ["HomeSinceSheet", "WorldMapSheet"]
 
     /// Every Swift file of the App.
     static var files: [String] { AppSource.swiftFiles(under: "App/Albumist") }
@@ -88,8 +87,10 @@ struct SheetSizeSourceTests {
             }
         }
         #expect(short == ["AdjustProposalView", "AnalysisDetailsSheet", "AnalysisSummarySheet", "AssetDetailView",
-                          "LearnMoreSheet", "SortedSheet", "UnlockSheet"], "\(short.sorted())")
-        for view in short.sorted() {
+                          "LearnMoreSheet", "PassportSheetView", "SortedSheet", "UnlockSheet"], "\(short.sorted())")
+        // The passport's sheet is a frame around one of several lists: the ones it shows at half height are read by name.
+        let passport = ["PassportCountryList", "PassportContinentList", "PassportHomeList", "PassportTransferQuestion"]
+        for view in short.subtracting(["PassportSheetView"]).sorted() + passport {
             let body = try #require(try Self.body(ofView: view), "no body of \(view)")
             #expect(["ScrollView {", "List {", "Form {"].contains { body.contains($0) }, "\(view) does not scroll at half height: \(body)")
         }
@@ -115,13 +116,15 @@ struct SheetSizeSourceTests {
             let solid = switch path {
             case "App/Albumist/Views/PhotoViewer.swift": ["Theme.background", "Theme.background"]
             case "App/Albumist/Map/World/WorldMapSheet.swift", Self.rule: ["Theme.background"]
+            // No sheet: the passport's moment lies over the start page, which shows until its own dark ground has come up.
+            case "App/Albumist/Views/Start/PassportMomentGate.swift": [".clear"]
             default: [String]()
             }
             #expect(grounds == solid, "\(path): \(grounds)")
         }
         // The map's sheet: 42 %, 55 % at the accessibility text sizes (S-38), down to its edge (Fuchs' iPhone, 4.12.2026), its
         // height known to it (`WorldMapSheet.height`: the low list does not scroll, `theMapsSheetMovesByItsHead`).
-        #expect(mapsHeights.sorted() == ["[.large]", "[.medium, .large]", "[edgeHeight, lowHeight, .large], selection: height"])
+        #expect(mapsHeights.sorted() == ["[.medium, .large]", "[edgeHeight, lowHeight, .large], selection: height"])
     }
 
     /// The scan finds a sheet's content however it is opened (a binding with closures, an

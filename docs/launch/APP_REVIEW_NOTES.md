@@ -50,7 +50,7 @@ Privacy: Photos are never uploaded, and all analysis happens on the device. If �
 
 Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can continue after the user leaves the app; iOS shows its progress on the Lock Screen and can stop it at any time. The local “Analysis complete” notification comes only if notifications are allowed. Nothing runs on a server.
 
-Map (“Your World”): The map and trip replay use the photos’ own locations. Map images come from Apple, only for the areas the map and trip replay show; no photos, album names, or trips are sent. With Settings › “Refine places online” off, “Your World” opens the Travel Atlas with its offline map of countries. With the sample photos, “Your World” lists the trip of February 2025 (three stops in the Dolomites); tap “Play”.
+Map (“Your World”): The map and trip replay use the photos’ own locations. Map images come from Apple, only for the areas the map and trip replay show; no photos, album names, or trips are sent. With Settings › “Refine places online” off, “Your World” shows only the Passport, whose world map is part of the app. With the sample photos, “Your World” lists the trip of February 2025 (three stops in the Dolomites); tap “Play”.
 
 Siri and Shortcuts: “Sort new photos with Albumist” starts an analysis of new photos; Spotlight lists countries and pending suggestions.
 
@@ -107,8 +107,8 @@ Mitteilung „Analyse fertig“ kommt nur, wenn Mitteilungen erlaubt sind. Auf k
 **Karte („Deine Welt“):** Karte und „Reise abspielen“ nutzen die Aufnahmeorte der Fotos.
 Kartenbilder kommen von Apple, nur für die Gegenden, die Karte und Film zeigen (den nächsten Ort lädt
 der Film schon, während ein Foto den Bildschirm füllt); Fotos, Albumnamen und Reisen
-gehen nicht dorthin. Ist Einstellungen › „Orte online genauer bestimmen“ aus, öffnet „Deine Welt“
-den Reise-Atlas mit der Offline-Karte der Länder. Mit den Beispielfotos zeigt „Deine Welt“
+gehen nicht dorthin. Ist Einstellungen › „Orte online genauer bestimmen“ aus, steht unter „Deine Welt“
+nur der Reisepass, dessen Weltkarte in der App liegt. Mit den Beispielfotos zeigt „Deine Welt“
 die Reise vom Februar 2025 (drei Stationen in den Dolomiten); auf „Abspielen“ tippen.
 
 **Siri und Kurzbefehle:** „Neue Fotos sortieren mit Albumist“ startet die Analyse neuer Fotos;
@@ -156,7 +156,7 @@ löschen und neu installieren, Nicht-Stören an, keine privaten Fotos im Bild, d
 | 40–50 s | „Deine ersten Alben“, Vorschau, „Jetzt anlegen“ | Vorschau vor dem Anlegen, Fotos fliegen in Alben |
 | 50–55 s | „Fotos-App öffnen“, Sammlungen › Alben | Die neuen Alben in Fotos |
 | 55–60 s | Zurück, „Rückgängig machen“ | Die neuen Alben verschwinden wieder |
-| 60–70 s | Startseite, auf „Deine Welt“ tippen („Karte öffnen“), eine Stecknadel antippen, „Reise abspielen“ | Die Karte mit den eigenen Reisen; der Film startet erst auf Tippen |
+| 60–70 s | Startseite, unter „Deine Welt“ auf „Karte“ tippen, eine Stecknadel antippen, „Reise abspielen“ | Die Karte mit den eigenen Reisen; der Film startet erst auf Tippen |
 
 Für das Video bei der Prüfnotiz gibt es keine Längengrenze.
 

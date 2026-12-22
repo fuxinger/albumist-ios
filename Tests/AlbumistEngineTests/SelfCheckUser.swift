@@ -15,7 +15,7 @@ struct SelfCheckUser {
         case reject, choose, create, title
         case split, join, places, home, noHome
         case deletePhotos, deleteAlbum, renameAlbum, newAlbum, selection, scope
-        case trips, cities, countries, primary, language, repeatedTrips, dayTrips
+        case trips, cities, countries, primary, language, repeatedTrips, dayTrips, transfer
     }
 
     let analysis: Analysis
@@ -42,7 +42,7 @@ struct SelfCheckUser {
         case .places, .home, .noHome: what = try await sayHome(act, trips, &chance)
         case .deletePhotos, .deleteAlbum, .renameAlbum, .newAlbum, .selection:
             what = try await changeLibrary(act, trips, titles: snapshot.proposals.map(\.title), &chance)
-        case .scope, .trips, .cities, .countries, .primary, .language, .repeatedTrips, .dayTrips: what = try await set(act, &chance)
+        case .scope, .trips, .cities, .countries, .primary, .language, .repeatedTrips, .dayTrips, .transfer: what = try await set(act, &chance)
         }
         return what.map { $0.isEmpty ? act.rawValue : "\(act.rawValue) \($0)" }
     }
@@ -201,17 +201,33 @@ struct SelfCheckUser {
             scope = [.all, Seeded.one(of: years, &chance).map { .year($0) }, Seeded.one(of: albums, &chance).map { .album($0) }]
                 .compactMap { $0 }.randomElement(using: &chance) ?? .all
             try await pipeline.setScope(scope)
-        case .trips: settings.enabledAreas.formSymmetricDifference([.trips])
-        case .cities: settings.places.includesCities.toggle()
-        case .countries: settings.places.includesCountries.toggle()
         case .primary: settings.primaryAreas = Seeded.one(of: [[.trips], [.places], [.trips, .places], [], [.screenshots, .trips]], &chance) ?? []
-        case .language: settings.titleLanguage = settings.titleLanguage == .german ? .english : .german
-        case .repeatedTrips: settings.trips.placeCollectionForRepeatedTrips.toggle()
-        default: settings.trips.includeDayTrips.toggle()
+        case .transfer:
+            guard let country = Seeded.one(of: try await changesOfPlanes(), &chance) else { return nil }
+            settings.countedTransfers.formSymmetricDifference([country])
+        default: turn(act)
         }
         await pipeline.update(settings: settings)
         if act == .cities || act == .countries { _ = try await pipeline.resuggest(always: true) }
         return act == .scope ? "\(scope)" : ""
+    }
+
+    private mutating func turn(_ act: Act) {
+        switch act {
+        case .trips: settings.enabledAreas.formSymmetricDifference([.trips])
+        case .cities: settings.places.includesCities.toggle()
+        case .countries: settings.places.includesCountries.toggle()
+        case .language: settings.titleLanguage = settings.titleLanguage == .german ? .english : .german
+        case .repeatedTrips: settings.trips.placeCollectionForRepeatedTrips.toggle()
+        default: settings.trips.includeDayTrips.toggle()
+        }
+    }
+
+    /// The countries the user only changed planes in: a tap in the passport counts one all the same.
+    private func changesOfPlanes() async throws -> [String] {
+        let snapshot = try await analysis.pipeline.latestProposals()
+        return try await analysis.pipeline.derivedLibrary(snapshot: snapshot, settings: settings, managed: [], scope: scope, ownAlbums: [])
+            .travelCount.trips.flatMap(\.transfers).sorted()
     }
 }
 

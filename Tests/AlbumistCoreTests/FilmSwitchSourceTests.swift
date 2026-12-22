@@ -109,7 +109,7 @@ struct FilmSwitchSourceTests {
         let order = ["show(camera)", "focus.coordinate=CLLocationCoordinate2D(latitude:center.latitude,longitude:center.longitude)",
                      "ground.showLine(frame)",
                      "for(index,marker)inframe.markers.enumerated()whereindex<markers.count&&marker!=markers[index]{markers[index]=marker"
-                        + "(view.view(for:stops[index])as?FilmStopView)?.show(marker,photo:pictures.round[index])}",
+                        + "(view.view(for:stops[index])as?FilmStopView)?.mark.show(marker,photo:pictures.round[index])}",
                      "ground.showPen(frame,on:view)",
                      "iflethouse,frame.house!=houseOpacity{houseOpacity=frame.houseview.view(for:house)?.alpha=CGFloat(frame.house)}"]
         var after = today.startIndex
@@ -118,11 +118,13 @@ struct FilmSwitchSourceTests {
             after = found.upperBound
         }
         #expect(!today.contains("light") && !today.contains("supports"))
-        let stop = Self.squeezed(try #require(AppSource.body(of: "private func showStop(", in: map)))
-        #expect(stop.hasPrefix("{guardground==nilelse{(view.view(for:stops[index])as?FilmStopView)?.show(markers[index],photo:pictures.round[index])return}"))
+        let stop = Self.squeezed(try #require(AppSource.body(of: "func dress(_ mark: FilmStopMark, as index: Int)", in: map)))
+        #expect(stop.hasPrefix("{guardground==nilelse{returnmark.show(markers[index],photo:pictures.round[index])}"))
         #expect(map.contains("ground?.renderer(for: overlay) ?? MKOverlayRenderer(overlay: overlay)"))
         let viewFor = Self.squeezed(try #require(AppSource.body(of: "func mapView(_ mapView: MKMapView, viewFor annotation:", in: map)))
-        #expect(viewFor.contains("ifground!=nil{view.show(markers[stop.index],photo:pictures.round[stop.index])}else{"))
+        #expect(viewFor.contains("view.annotation=stopdress(view.mark,as:stop.index)view.mark.isHidden=isHeld"))
+        // Only the new film has pictures of the ground that hold its markers.
+        #expect(try Self.code(Self.film + "FilmPlayer.swift").contains("if flight.edition == .journey { syncMapDrawBridge(frame) }"))
         #expect(viewFor.contains("caseisFilmPenAnnotation:returnmapView.dequeueReusableAnnotationView(withIdentifier:FilmPenView.reuse)"
                                  + "??FilmPenView(annotation:annotation,reuseIdentifier:FilmPenView.reuse)"))
         // The calm film's marker: the dot before the visit, the photo in its place after it; no stem.
@@ -176,6 +178,18 @@ struct FilmSwitchSourceTests {
         #expect(!made.contains("measurement.edition=asked"))
         let record = Self.squeezed(player)
         #expect(record.contains("ifnewFilm{measurement.pairs=flight.pairs.countmeasurement.pairsShown=pairShows.values.filter{$0}.count}"))
+    }
+
+    /// The pictures of a flight's ground are made to fit beside each other once the whole flight is there, and the film sets off
+    /// when its first ones are unpacked; a replay makes them anew. In recording 51087547003 the first picture had them made,
+    /// without the others, and the first flight kept its veil.
+    @Test func aFlightsPicturesWaitForEachOther() throws {
+        let ground = try Self.code(Self.film + "FilmSnapshotGround.swift")
+        #expect(ground.contains("var isComplete: Bool { running.isEmpty && unpacking.isEmpty && !shots.indices.contains(where: isOpen) }"))
+        let unpack = try #require(AppSource.body(of: "private func unpack()", in: ground))
+        #expect(unpack.contains("time > 0 || isWhole(index) else { continue }") && unpack.contains("failed[index, default: 0] < 2"))
+        let take = try #require(AppSource.body(of: "func take(_ shots: [FilmGroundShot], scale: Double, drawn: Bool)", in: ground))
+        #expect(take.contains("forget()"))
     }
 
     /// The photos: today's film reads no tone and comes closer to the photo's middle, as main; the closing titles are

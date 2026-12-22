@@ -1,6 +1,7 @@
 import SwiftUI
 import AlbumistCore
 import AlbumistEngine
+import AlbumistMap
 
 /// A trip of the shelf "Deine Reisen" as a photo card (Entwurf A „Plakat“, E30-100; E1 of A144, D-2; design rule 1: the
 /// name and the line below the photo, never on it): it shows the trip, not an album's order. Its one line of facts ("Juli
@@ -24,8 +25,11 @@ struct StartTripCard: View {
     /// It plays as a film, and how the free films count it (`StartTravel`).
     var plays: Bool
     var free: FreeFilm?
+    /// The country it brought into the passport.
+    var country: Passport.Country?
     var onOpen: () -> Void
     var onPlay: () -> Void
+    var onCountry: () -> Void
     /// The first item of the long press's menu ("Anlegen", "Ergänzen …"): what the album needs.
     var onAlbum: () -> Void
     /// For the long press's menu and the body's actions, which read the model in their own
@@ -53,6 +57,7 @@ struct StartTripCard: View {
         .menuOffered(SuggestionMenu.isOffered(made: made, working: working, selecting: false))
         .menuAccessibilityActions(voiceOverItems)
         .coverAccessory(corner)
+        .coverStamp(country.map { AnyView(TripStamp(country: $0, action: onCountry)) })
     }
 
     /// For UI tests: `suggestion.card.create` (`add`, `name`, `look`), `suggestion.card.made`.

@@ -107,11 +107,12 @@ struct LaunchTextsTests {
     /// photo writes it to the app's temporary folder for the share sheet).
     @Test func sharingNamesEveryWay() throws {
         let privacy = try Self.flat("docs/PRIVACY.md")
-        for way in ["Reise-Atlas als Bild", "„Liste teilen“", "Ein Foto", "Kurzbefehl „Offene Vorschläge“", "Diagnose"] {
+        for way in ["Eine Seite des Reisepasses als Bild", "„Liste teilen“", "Ein Foto", "Kurzbefehl „Offene Vorschläge“", "Diagnose"] {
             #expect(privacy.contains(way), "PRIVACY.md: \(way)")
         }
         // "Deine Foto-Geschichte" and its "Text teilen" left 1.0 (Fuchs 16.12.2026, E30-70). The website still names
-        // them until its next publication, which needs Fuchs' word (E30-63); a way less is no promise broken.
+        // them until its next publication, which needs Fuchs' word (E30-63); a way less is no promise broken. The same goes
+        // for the atlas picture: the passport's page took its place (E30-109) and says less (no town, no photo).
         #expect(!privacy.contains("Foto-Geschichte") && !privacy.contains("„Text teilen“"), "PRIVACY.md names the story again")
         let de = try Self.flat("website/pages/de/datenschutz.html")
         for way in ["Reise-Atlas als Bild", "„Deine Foto-Geschichte“ als Text", "die Liste der Alben, die {{APP_NAME}} angelegt oder ergänzt hat",
@@ -128,7 +129,8 @@ struct LaunchTextsTests {
         // The atlas image names the favourite destination (second check of A82, round 1).
         #expect(!de.contains("Das Atlas-Bild enthält keine Ortsdaten"))
         #expect(!en.contains("The atlas image contains no location data"))
-        #expect(privacy.contains("den Namen des Lieblingsziels"))
+        // The passport's page names countries alone (`PassportPageView.isShared`).
+        #expect(privacy.contains("keine Ortsnamen, keine Fotos und nicht dein Zuhause"))
         #expect(!(try Self.flat("website/pages/de/index.html")).contains("verändert oder kopiert"))
         #expect(!(try Self.flat("website/pages/en/index.html")).contains("changed or copied"))
     }

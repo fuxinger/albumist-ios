@@ -364,7 +364,7 @@ class WiringTests(unittest.TestCase):
                    "ui-replace": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}"},
         "ci.yml": {"core-linux": "ci-core-linux", "ios": "ci-ios"},
         "nightly.yml": {"core-linux": "nightly-linux", "macos": "nightly-macos"},
-        # The Linux job runs in two parts (BEFUNDE Z302): tsan-linux (core) and tsan-linux-engine, from its matrix.
+        # The Linux job runs in parts (BEFUNDE Z302, Z402): tsan-linux (core) and tsan-linux-engine…, from its matrix.
         "sanitize.yml": {"linux": "${{ matrix.kurzbefund }}", "mac": "tsan-mac"},
         "ui-stress.yml": {"stress": "stress"},
         "testflight.yml": {"release-smoke": "release-smoke"},
@@ -420,7 +420,7 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(len(set(names)), len(names) - 2)  # ui-late and ui-replace share the group's expression
         # The Thread Sanitizer's parts on Linux: each its own name, none of them another job's.
         parts = [entry["kurzbefund"] for entry in self.jobs("sanitize.yml")["linux"]["strategy"]["matrix"]["include"]]
-        self.assertEqual(sorted(parts), ["tsan-linux", "tsan-linux-engine"])
+        self.assertEqual(sorted(parts), ["tsan-linux", "tsan-linux-engine", "tsan-linux-engine-cases", "tsan-linux-engine-libraries"])
         self.assertFalse(set(parts) & set(names))
 
     def test_a_testflight_run_says_why_it_is_red(self):

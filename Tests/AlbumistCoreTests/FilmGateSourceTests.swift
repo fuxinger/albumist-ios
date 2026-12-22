@@ -89,8 +89,9 @@ struct FilmGateSourceTests {
     /// closing; in the film only its own gate changes it ("Nochmal", the purchase sheet).
     @Test func theStartPagesFilmIsSetOnlyByTheGate() throws {
         let overview = AppSource.code(try AppSource.read("App/Albumist/Views/OverviewView.swift"))
-        #expect(try Self.assignments(to: "film", in: overview) == ["$0", "nil"])
-        #expect(overview.contains("playFilm: { film = $0 }"))
+        #expect(try Self.assignments(to: "film", in: overview) == ["$0", "nil", "$0"])
+        // The page's own films, and the new country's at the end of the passport's moment.
+        #expect(overview.components(separatedBy: "playFilm: { film = $0 }").count == 3)
         #expect(overview.contains("onClose: { film = nil }"))
         #expect(overview.components(separatedBy: "$film").count == 2)
         #expect(overview.contains(".fullScreenCover(item: $film) { request in"))
@@ -98,6 +99,17 @@ struct FilmGateSourceTests {
         let film = AppSource.code(try #require(AppSource.body(of: "struct StartFilm", in: travel)))
         #expect(try Self.assignments(to: "request", in: film) == ["$0", "$0"])
         #expect(!film.contains("$request"))
+    }
+
+    /// The films of a trip in the passport and of „Neues Land!“ ask the same gate (E30-109).
+    @Test func thePassportsFilmsAskTheGate() throws {
+        let view = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportView.swift"))
+        #expect(try Self.assignments(to: "film", in: view) == ["$0", "nil", "$0"])
+        #expect(view.contains(".filmGate(films) { film = $0 }"))
+        #expect(view.contains("films.start({ await model.travel.film(id, in: model) }, purchases: purchases, play: { film = $0 })"))
+        let moment = AppSource.code(try AppSource.read("App/Albumist/Views/Start/PassportMomentGate.swift"))
+        #expect(moment.contains("model.travel.films.start({ await model.travel.film(film, in: model) }, purchases: purchases, play: playFilm)"))
+        #expect(AppSource.calls(of: "playFilm(", in: moment).isEmpty)
     }
 
     /// The map plays a film only with what the gate let play (KAUF-06; second check 9.12.2026, M4): the sheet's "Reise

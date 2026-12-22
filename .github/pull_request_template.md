@@ -15,12 +15,12 @@
 ## Zweitprüfung
 
 <!-- Pflicht bei Analyse, Zählung, Alben anlegen oder rückgängig machen, Käufen, Hintergrundarbeit,
-Bau-Strecke und jeder großen Änderung (Projektregel). Fable prüft nur geänderte Logik von Analyse, Zählung,
-Alben und Käufen, nur den geänderten Teil (E30-19); alles andere ein frischer, unabhängiger Opus-Agent ohne die
-Schlussfolgerung des Autors. -->
+Bau-Strecke und jeder großen Änderung (Projektregel). Immer ein frischer, unabhängiger Opus-Agent ohne die
+Schlussfolgerung des Autors; geänderte Logik von Analyse, Zählung, Alben und Käufen nach dem Profil `logik-pruefer`,
+nur der geänderte Teil (E30-114). -->
 
 - [ ] Nicht nötig (keiner der Bereiche oben), oder:
-- Geprüft von: <!-- Fable / Opus-Agent -->, am: <!-- Datum --> auf Commit: <!-- sha -->
+- Geprüft von: <!-- zweitpruefer / logik-pruefer -->, am: <!-- Datum --> auf Commit: <!-- sha -->
 - Befunde und was daraus wurde: <!-- je Befund: behoben in <sha> / bewusst offen, warum -->
 
 ## TestFlight

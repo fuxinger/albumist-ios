@@ -60,6 +60,7 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
     private var isSelected = false
     /// A small button on the cover's upper corner (`coverAccessory(_:)`).
     private var coverAccessory: AnyView?
+    private var coverStamp: AnyView?
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
@@ -155,6 +156,11 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
                 .overlay(alignment: .topTrailing) {
                     if let coverAccessory {
                         coverAccessory.padding(Theme.Spacing.xs)
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    if let coverStamp {
+                        coverStamp.padding(Theme.Spacing.s)
                     }
                 }
             details
@@ -355,6 +361,14 @@ extension PhotoCard {
     func coverAccessory(_ accessory: AnyView?) -> Self {
         var card = self
         card.coverAccessory = accessory
+        return card
+    }
+
+    /// The passport's stamp on the cover's upper leading corner (`TripStamp`), a button of its own like `coverAccessory`. Only for
+    /// a card without a badge, which stands there.
+    func coverStamp(_ stamp: AnyView?) -> Self {
+        var card = self
+        card.coverStamp = stamp
         return card
     }
 }

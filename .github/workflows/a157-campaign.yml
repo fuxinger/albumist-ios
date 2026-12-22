@@ -18,7 +18,7 @@ jobs:
       max-parallel: 4
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        first: [300001, 302501, 305001, 307501]
+        first: [500001, 502501, 505001, 507501]
     runs-on: ${{ matrix.runner }}
     container: public.ecr.aws/docker/library/swift@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
     timeout-minutes: 120
@@ -34,7 +34,7 @@ jobs:
         run: swift build --build-tests -Xswiftc -O -Xswiftc -enable-testing 2>&1 | grep -E "error|complete" || exit 1
       - name: Campaign
         env:
-          # Both architectures take other libraries: x64 from 300,001, ARM from 400,001.
+          # Both architectures take other libraries: x64 from 500,001, ARM from 600,001.
           FIRST: ${{ matrix.first }}
           OFFSET: ${{ matrix.runner == 'ubuntu-24.04-arm' && '100000' || '0' }}
         run: |
@@ -42,7 +42,7 @@ jobs:
           status=0
           for block in 0 500 1000 1500 2000; do
             export ALBUMIST_SELFCHECK_FIRST_SEED=$((FIRST + OFFSET + block)) ALBUMIST_SELFCHECK_SEEDS=500 ALBUMIST_SELFCHECK_KIND_SEEDS=20
-            timeout 1500 swift test --skip-build --filter SelfCheckCampaignTests/noFalseAlarm > block.log 2>&1; rc=$?
+            timeout 1700 swift test --skip-build --filter 'SelfCheckCampaignTests/noFalseAlarm|SelfCheckDecisionTests' > block.log 2>&1; rc=$?
             grep '^A157 ' block.log >> campaign.txt
             echo "block $ALBUMIST_SELFCHECK_FIRST_SEED rc=$rc libraries=$(grep -c '^A157 ' block.log) with faults=$(grep '^A157 ' block.log | grep -vc 'faults=none') $(grep -E 'Test run with' block.log | tail -1)"
             if [ $rc -ne 0 ]; then status=1; grep '^A157 ' block.log | grep -v 'faults=none' | head -20; tail -3 block.log; fi

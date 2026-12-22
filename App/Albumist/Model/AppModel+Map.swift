@@ -23,7 +23,8 @@ extension AppModel {
                                          matches: snapshot?.matches ?? [:])
         let counted = MapInput.countedTrips(shown: proposals, dismissed: snapshot?.dismissed ?? [])
         let input = MapInput(facts: facts, trips: trips, tripTitles: titles, homeSettings: homeSettings, detectedHome: detectedHome,
-                             analysisRunning: analysis.isRunning, countedTrips: counted, count: given?.count)
+                             analysisRunning: analysis.isRunning, countedTrips: counted, countedTransfers: settings.countedTransfers,
+                             count: given?.count)
         return await Task.detached(priority: .userInitiated) { () -> (work: MapWork, milliseconds: Int) in
             let clock = ContinuousClock()
             let started = clock.now
@@ -32,5 +33,15 @@ extension AppModel {
             let milliseconds = Int((elapsed / .milliseconds(1)).rounded())
             return (work: work, milliseconds: milliseconds)
         }.value
+    }
+
+    /// A country the user only changed planes in counts from now on, or no longer (rule P4-R5: hatched until a tap counts it; the
+    /// passport asks, E30-109). Kept with the settings, so it is in their backup too; every number of the app follows with the
+    /// one count (`saveSettings` refreshes it), no album and no suggestion does.
+    func countTransfer(_ code: String, counts: Bool) {
+        let code = code.uppercased()
+        guard settings.countedTransfers.contains(code) != counts else { return }
+        if counts { settings.countedTransfers.insert(code) } else { settings.countedTransfers.remove(code) }
+        saveSettings()
     }
 }

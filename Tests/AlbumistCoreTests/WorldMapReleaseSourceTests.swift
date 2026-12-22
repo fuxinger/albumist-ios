@@ -23,19 +23,16 @@ struct WorldMapReleaseSourceTests {
         }
     }
 
-    /// The start page's card names the map and opens it with one tap; the start page presents it
-    /// (not the card, which goes away for a moment during a run), and the country list stays one
-    /// tap away on the map.
+    /// The start page's tile names the map and opens it with one tap; the start page presents it (not the tile, which goes away for
+    /// a moment during a run), and the list of countries stays one tap away on the map: the passport opens with it (E30-109).
     @Test func deineWeltOpensTheMapFromTheStartPage() throws {
-        let atlas = try AppSource.read("App/Albumist/Views/Atlas.swift")
-        let teaser = AppSource.code(try #require(AppSource.body(of: "struct AtlasTeaser", in: atlas)), keepStrings: true)
-        #expect(teaser.contains("Text(\"Deine Welt\")"))
-        #expect(teaser.contains("Text(\"Karte öffnen\")"))
-        // With the switch off the card opens the atlas, and says so.
-        #expect(teaser.contains("Text(\"Atlas öffnen\")") && teaser.contains("model.settings.privacy.allowOnlineGeocoding"))
-        #expect(teaser.contains("onOpen()"))
-        #expect(!teaser.contains("fullScreenCover"))
-        #expect(!teaser.contains("Dein Reise-Atlas"))
+        let tile = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartWorldTile.swift"), keepStrings: true)
+        #expect(tile.contains("Text(\"Deine Welt\")"))
+        #expect(tile.contains("WorldTile(title: Text(\"Karte\"), hint: Text(\"Öffnet die Karte\")") && tile.contains("action: onOpen)"))
+        // With the switch off only the passport stands there, whose map is on the iPhone.
+        let map = try #require(AppSource.body(of: "if model.settings.privacy.allowOnlineGeocoding", in: tile))
+        #expect(map.contains("\"startPage.map\"") && !map.contains("\"startPage.passport\"") && tile.contains("\"startPage.passport\""))
+        #expect(!tile.contains("fullScreenCover"))
 
         let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
         let page = AppSource.code(try #require(AppSource.body(of: ["struct OverviewView", "var body: some View"], in: overview)))
@@ -44,7 +41,7 @@ struct WorldMapReleaseSourceTests {
         #expect(page.contains("WorldMapView(onCountryList:"))
         #expect(page.contains("onDismiss: mapClosed"))
         let closed = try #require(AppSource.body(of: "private func mapClosed", in: overview))
-        #expect(closed.contains("Navigator.push(.atlas, on: navigator)"))
+        #expect(closed.contains("Navigator.push(.passport(PassportEntry(listsCountries: true)), on: navigator)"))
 
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"), keepStrings: true)
         #expect(sheet.contains("\"worldmap.countryList\""))
@@ -52,12 +49,12 @@ struct WorldMapReleaseSourceTests {
     }
 
     /// The map loads its map images from Apple: it follows the switch "Orte online genauer
-    /// bestimmen" (docs/PRIVACY.md). With it off, the card opens the atlas with its offline map.
+    /// bestimmen" (docs/PRIVACY.md). With it off, the passport opens with its map on the iPhone.
     @Test func theMapFollowsTheSwitchForOnlinePlaces() throws {
         let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
         let open = AppSource.code(try #require(AppSource.body(of: ["struct OverviewView", "private func openMap()"], in: overview)))
         let squeezed = open.filter { !$0.isWhitespace }
-        #expect(squeezed == "{ifmodel.settings.privacy.allowOnlineGeocoding{showMap=true}else{Navigator.push(.atlas,on:navigator)}}", "\(open)")
+        #expect(squeezed == "{ifmodel.settings.privacy.allowOnlineGeocoding{showMap=true}else{Navigator.push(.passport(PassportEntry()),on:navigator)}}", "\(open)")
         let privacy = try AppSource.read("docs/PRIVACY.md")
         #expect(privacy.contains("Apples Karte („Deine Welt“)"))
         #expect(privacy.contains("Die Karte folgt demselben Schalter"))

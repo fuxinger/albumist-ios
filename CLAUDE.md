@@ -101,7 +101,8 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
    die ein neuer Commit überholte; Fuchs: „Die Läufe brauchen wir auch alle und immer wieder?“).
    Reine Sicherungs-Pushes tragen `[skip ci]` im Commit-Text und starten keinen Lauf; der letzte Commit vor „Ready“
    trägt es nicht, sonst startet der volle Lauf nicht. Den Rauchtest nur, wenn der Strang ihn braucht
-   (Fuchs 2.12.2026, E30-26).
+   (Fuchs 2.12.2026, E30-26). Wer nur die Linux-Prüfungen eines Entwurfs braucht, schreibt `[linux]` in die Nachricht
+   des letzten Commits: Dann laufen weder der Mac-Job von CI noch der Rauchtest (`docs/TESTFLIGHT.md`, seit 22.12.2026).
 6. Erst messen, dann optimieren, auch bei Tests und Bau-Strecke: Laufzeit vorher und nachher in den PR.
 7. Der Diagnosebericht wächst mit neuen Funktionen mit.
 8. Ein neuer Testansatz (neue Test-Maschinerie, neue Art von Test, neue Testdaten auf dem Mac) bekommt zuerst einen
@@ -145,7 +146,9 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     Logs, große Dateien und breite Suchen liest ein Helfer: Er schreibt alles vollständig in seine Datei und gibt eine
     kurze Zusammenfassung zurück, in der jeder schwere und mittlere Befund ungekürzt steht (die Seitengrenze gilt nur
     für den Rest; Prüfer und Kritiker kürzen ihre Befunde nie; der Strang liest in der Datei nach, was er umsetzt);
-    Ausgaben filtern, nie ein ganzes Log oder eine ganze große Datei in den Verlauf, aber nie allein aus einer
+    Ausgaben filtern (seit 22.12.2026 schneidet die Umgebung jede Befehlsausgabe nach 12.000 Zeichen ab, Versuch A174: Das
+    Ende mit dem Ergebnis steht dann nur in der gespeicherten Datei und wird dort gelesen), nie ein ganzes Log oder eine
+    ganze große Datei in den Verlauf, aber nie allein aus einer
     gefilterten Ausgabe auf „grün“ oder „erledigt“ schließen: Das Gesamtergebnis (Urteil, Fehlercode) wird immer
     mitgelesen, und passt beides nicht zusammen, liest der Strang gezielt nach (Fuchs 16.12.2026: „Das klappt aber
     schon immer auf Spitzen Niveau?“); beim Warten nicht nachsehen, sondern sich zur erwarteten Endzeit wecken lassen;
@@ -179,23 +182,29 @@ Speicherung, neuem Ablauf über mehrere Bildschirme oder mehr als rund 400 Zeile
 Texte, Aussehen und kleinere Bedienungs-Änderungen bekommen keine eigene Zweitprüfung, auch nicht in den Bereichen der
 Stufe A: Sie prüfen der Entwurf vorher (Stufe B), die Bildschirmfotos im PR und vor jedem Build für Tester, Fuchs am
 iPhone und die Tester. Ebenso keine für Änderungen der Bau-Strecke, die kein Tor berühren (bisher eine kurze Runde).
-Fable nur, wenn sich die Logik von Analyse, Zählung, Alben anlegen/rückgängig oder Käufen ändert (was in welches Album
-kommt, was gezählt, angelegt, rückgängig gemacht oder freigeschaltet wird), und nur für den geänderten Teil (Fuchs
-1.12.2026, E30-19: „nur ganz gezielt“). Seit Opus 5.6
-gilt das ohne Ausnahme (Fuchs 21.12.2026, E30-96, Tipp „Film Opus 5.6, Kern-Logik Fable“): Film, Entwürfe und die Regeln
-der Zufallstests prüft Opus auf max (vorher Fable bei A144, E30-60, und A148, E30-68). Regeln, die festlegen, was die App
-tut, gehen weiter vorher an Fuchs. Alles andere, was eine Zweitprüfung braucht, prüft ein frischer Opus-Agent ohne
-die Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Sie beginnt erst, wenn der Code gebaut ist und
+Fable ruht seit 22.12.2026, bis Fuchs es zurückholt (E30-114: „Lass uns fable erstmal nciht mehr nutzen.“); das ersetzt
+E30-19 und E30-96, soweit sie Fable vorschreiben. Jede Zweitprüfung macht ein frischer Opus-Agent ohne die
+Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Ändert sich die Logik von Analyse, Zählung, Alben
+anlegen/rückgängig oder Käufen (was in welches Album kommt, was gezählt, angelegt, rückgängig gemacht oder freigeschaltet
+wird), arbeitet er nach dem Profil `logik-pruefer`, dem bisherigen Auftrag von Fable, und nur für den geänderten Teil;
+sonst nach dem Profil `zweitpruefer`. Keine dieser Prüfungen fällt dadurch weg. Regeln, die festlegen, was die App tut,
+gehen weiter vorher an Fuchs. Die Zweitprüfung beginnt erst, wenn der Code gebaut ist und
 die schnellen Tests grün sind. Geprüft wird nur, was wirklich nötig ist (Fuchs 2.12.2026, E30-34): eine Runde; eine
 zweite nur bei einem schweren Fund aus Runde 1, und sie prüft nur dessen Korrektur. Schwer ist ein Fund, durch den
 Fotos, Alben, Zählung oder Käufe falsch werden, Daten das iPhone verlassen, die App abstürzt oder hängt oder ein Tor ein
 Rot durchlässt. Mittlere Punkte behebt der Strang selbst mit Tests, Kleinigkeiten kommen auf die Befunde-Liste. Findet
 Runde 2 noch einen schweren Fehler, wird der Ansatz vereinfacht und Fuchs erfährt es. Der PR nennt Prüfer, Commit und
 die Zahl der Runden; braucht eine Änderung keine Zweitprüfung, nennt er den Grund.
-Eine Fable-Prüfung dauert höchstens 60 Minuten je Runde (Fuchs 16.12.2026, E30-67: „Fable kann auch 1 Stunde prüfen“;
-vorher 30 Minuten, E30-24): das Riskanteste zuerst, Befunde laufend in die Berichtsdatei; nach 60 Minuten stoppt der
-Strang den Prüfer und nennt im PR, was ungeprüft blieb. Länger nur, wenn Fuchs es auf Nachfrage mit Grund freigibt
-(Fuchs 2.12.2026, E30-24). Bei den Toren der Bau-Strecke gilt die volle Zweitprüfung nach
+Jede Zweitprüfung dauert höchstens 30 Minuten je Runde, bei gleicher Qualität, auch eine, die schon läuft (Fuchs
+22.12.2026, E30-115; vorher bei Fable 60 Minuten, E30-67). Dafür bereitet der Strang sie vor: eine fertig gebaute eigene Kopie samt
+Befehl, der die passenden Tests sofort startet, die geltenden Regeln und Sollwerte mit Fundstelle und die Fälle der
+Prüfliste. Das Riskanteste zuerst, Befunde laufend in die Berichtsdatei. Eine zweite Runde, die nur Korrekturen nachprüft,
+dauert höchstens 15 Minuten und bleibt bei diesen Korrekturen (22.12.2026, 21:10; Fuchs: „2 Änderungen brauchen eine Prüfung
+von einer Stunde?“). Die Grenze steht mit der Startzeit im Auftrag, damit der Prüfer von selbst aufhört: Solange er läuft,
+liest der Strang meist keine Nachrichten und kann ihn nicht stoppen.
+Bleibt etwas ungeprüft, das einen schweren Fund verbergen könnte (Definition oben), wird nicht gemergt: Ein frischer
+Prüfer prüft nur diesen Rest, wieder höchstens 30 Minuten. Anderes Ungeprüftes nennt der PR. Länger nur, wenn Fuchs es
+auf Nachfrage mit Grund freigibt (E30-24). Bei den Toren der Bau-Strecke gilt die volle Zweitprüfung nach
 dem Mac-Beweis (Fuchs 2.12.2026, E30-25); im Zweifel, ob eine Änderung ein Tor berührt, die volle; die Einordnung steht
 im PR.
 
@@ -208,14 +217,14 @@ Ohne Angabe startet ein Strang auf mittel (21.12.2026, Strang „Länder richtig
 | Stufe | Wer |
 |---|---|
 | extra hoch (`xhigh`) | alle Stränge und ihre Helfer-Agenten, die nicht prüfen (21.12.2026, E30-95) |
-| max | Zweitprüfungen, Fable, blinde Kritik, Senior-Prüfungen und die Ursachensuche nach einem unklaren roten Lauf (Profile unten) |
+| max | Zweitprüfungen, blinde Kritik, Senior-Prüfungen und die Ursachensuche nach einem unklaren roten Lauf (Profile unten) |
 
 Wo die hohe Stufe nachweislich nichts bringt und die Qualität gleich bleibt (E30-64), zum Beispiel beim reinen Suchen oder Kopieren,
 wählt der Strang für einen Helfer-Agenten selbst eine niedrigere Stufe und nennt es kurz im Bericht (Fuchs 16.12.2026,
 E30-65: „Bitte auch selbst entscheiden, wenn etwas mit max keinen Sinn macht.“). Mittel nie für einen Strang.
 Zweitprüfungen und die Ursachensuche bei einem roten Lauf ohne klare Ursache laufen immer als eigener Agent mit
 Denkstufe max. Die Denkstufe wird beim Start des Prüfers ausdrücklich
-gesetzt (Agent-Aufruf mit `effort: max`), auch bei Fable; eine Runde ohne sie zählt nicht und wird auf max wiederholt
+gesetzt (Agent-Aufruf mit `effort: max`); eine Runde ohne sie zählt nicht und wird auf max wiederholt
 (#112, 9.12.2026). Der Koordinator bleibt auf niedrig
 (mehr erlaubt der Projekt-Chat nicht). Er verteilt, fasst zusammen und spricht mit Fuchs. Regeltexte, Ausnahmen bei
 Tests und Toren, Technik-Entscheidungen mit Wirkung auf Daten, Tore oder Kosten und die Prüfung vor einem Build für
@@ -224,13 +233,13 @@ Ergebnis oder legt es Fuchs vor (E30-15).
 
 Feste Profile für Prüfer und Helfer (Fuchs 16.12.2026, A149: „Hat jeder Strang und Agent seine perfekt auf ihn
 angepassten Vorgaben?“): Jede Agenten-Rolle hat ihr Profil in `docs/agenten/` mit Auftrag, Grenzen, Bericht, Modell und
-Denkstufe. Der Strang gibt nur das Konkrete mit (Repository, Zweig, Commit, Diff, Fälle, bei Fable die Berichtsdatei), nie
+Denkstufe. Der Strang gibt nur das Konkrete mit (Repository, Zweig, Commit, Diff, Fälle, beim `logik-pruefer` die Berichtsdatei), nie
 seine Schlussfolgerung.
 
 | Profil | Wofür | Modell, Denkstufe |
 |---|---|---|
-| `zweitpruefer` | Zweitprüfung nach diesem Abschnitt, wo nicht Fable vorgeschrieben ist | Opus, max |
-| `fable-pruefer` | geänderte Logik von Analyse, Zählung, Alben anlegen/rückgängig, Käufen (E30-19, E30-96); höchstens 60 Minuten je Runde | Fable, max |
+| `zweitpruefer` | Zweitprüfung nach diesem Abschnitt, außer der Logik in der nächsten Zeile | Opus, max |
+| `logik-pruefer` (bis 22.12.2026 `fable-pruefer`) | geänderte Logik von Analyse, Zählung, Alben anlegen/rückgängig, Käufen (E30-114); höchstens 30 Minuten je Runde (E30-115) | Opus, max |
 | `entwurf-kritiker` | blinde Kritik eines Entwurfs oder Textes vor Fuchs, eine je Entwurf (E30-18) | Opus, max |
 | `senior-pruefer` | Prüfung vor einem Build für Tester oder den App Store | Opus, max |
 | `ursachen-sucher` | Ursache eines roten, abgebrochenen oder hängenden Laufs ohne klare Ursache | Opus, max |
@@ -283,7 +292,7 @@ Aussehen, auch nicht das von Apples eigenen Apps (App-Prüfregeln 4.1 und 5.2.5)
 | App-Store | die besten vorgestellten Produktseiten | Featuring-Kriterien; nach dem Start die Kaufquote in App Store Connect |
 | Bau-Strecke | die verlässlichsten Prüfstrecken | grün ohne Wiederholung, Mac-Minuten, Zeit bis zum Urteil (Kennzahl) |
 | Test | die besten Prüflabore: Eigenschaftstests mit Verkleinerung (wie QuickCheck und Hypothesis), Mutationstests, echte freie Testdaten (Fuchs 15.12.2026: „Und ich will echte Testfälle also echte Testdaten.“), Sollwerte vor dem Ergebnis (E30-51); seit 16.12.2026 (A149) | jeder Fund per Seed nachstellbar und verkleinert; eingepflanzte Fehler (Mutanten) werden gefangen; echte Dateien mit Lizenz und Prüfsumme; Laufzeit gemessen; Kampagnen finden Befunde, sie sind nie ein Tor (E30-49) |
-| Kauf | kein falscher Kauf, Wiederherstellen klappt immer | Stufe A mit Fable, alle Fälle als Tests |
+| Kauf | kein falscher Kauf, Wiederherstellen klappt immer | Stufe A mit `logik-pruefer`, alle Fälle als Tests |
 | Senior-Prüfungen | erfahrene Prüfer wie bei Apples App-Prüfung | Prüfregeln, Barrierefreiheit, Datenschutz |
 | Fragen-Strang | Profi-Berater | Belege mit Quelle, ehrliche Grenzen |
 
@@ -384,7 +393,7 @@ geht, rechnet ein Claude-Strang nach; zusammengeführt wird sie danach auf Fuchs
 - Sollwerte vor dem Ergebnis (E30-51): Ändert sich zentrale Logik der Stufe A (was in welches Album kommt, was gezählt,
   angelegt oder rückgängig gemacht wird), legt ein Strang oder frischer Agent, der den Code nicht baut (bis 16.12.2026
   ChatGPT, E30-79), vorher Fuchs' Regel und eine unabhängige Referenz als Commit ab; Claudes Tests vergleichen. Das ist
-  kein Tor und ersetzt weder Fable noch Tests; jede Abweichung wird ein Befund mit Test.
+  kein Tor und ersetzt weder Zweitprüfung noch Tests; jede Abweichung wird ein Befund mit Test.
 
 ## Wo was steht
 

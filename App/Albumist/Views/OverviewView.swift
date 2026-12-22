@@ -24,9 +24,9 @@ struct OverviewView: View {
     /// The sheet "Analyse" behind the analysis' line.
     @State private var showAnalysis = false
     /// The map, opened from "Deine Welt" (A43). Presented here, not from the card: the card goes
-    /// away for a moment while a run works the atlas out again, and would take the map with it.
+    /// away for a moment while a run counts the trips again, and would take the map with it.
     @State private var showMap = false
-    /// "Alle Länder als Liste" on the map: the atlas is pushed once the map has gone.
+    /// "Alle Länder als Liste" on the map: the passport is pushed once the map has gone.
     @State private var mapListAsked = false
     /// The film of a trip, played from the big trip or a trip's "▶" (A92); presented here, as the map.
     @State private var film: FilmRequest?
@@ -35,7 +35,7 @@ struct OverviewView: View {
     /// page is made, not at each of its drawings (`suggestionMenuFlows(_:)`; review C2, N2).
     @State private var menuFlows = SuggestionMenuFlowAction() // Design W2 H7
     /// The overview tab's stack (`MainTabs`). The suggestions, the plan, the starter plan and
-    /// the atlas are pushed onto it, not from a NavigationLink inside the condition that shows
+    /// the passport are pushed onto it, not from a NavigationLink inside the condition that shows
     /// its button: a run that starts while one is open (a check for new photos after the
     /// library changed) hides the button, and a link that leaves the screen takes its pushed
     /// screen with it (contrast UI run 44038288087: suggestions and atlas closed by
@@ -156,25 +156,26 @@ struct OverviewView: View {
             if phase == .active { Task { await notifications.refresh() } }
         }
         .refreshable { await model.refreshDerived() }
+        // "Dein Reisepass ist da", "Neues Land!" (E30-109).
+        .modifier(PassportMomentGate(isFree: !showSettings && !showSorted && !showAnalysis && !showMap && film == nil, playFilm: { film = $0 }))
     }
 
     /// "Deine Welt": Apple's map, which loads its map images from Apple for the part of the world
     /// on screen. That goes with the switch "Orte online genauer bestimmen": with it off nothing
-    /// of the user's places goes online, and the card opens the travel atlas with its offline
-    /// map of the countries, as before A43 (docs/PRIVACY.md, "Externe Dienste").
-    /// The map closed: after "Alle Länder als Liste" the atlas opens with its list.
-    private func mapClosed() {
-        guard mapListAsked else { return }
-        mapListAsked = false
-        Navigator.push(.atlas, on: navigator)
-    }
-
+    /// of the user's places goes online, and the passport opens, whose map is on the iPhone (docs/PRIVACY.md, "Externe Dienste").
     private func openMap() {
         if model.settings.privacy.allowOnlineGeocoding {
             showMap = true
         } else {
-            Navigator.push(.atlas, on: navigator)
+            Navigator.push(.passport(PassportEntry()), on: navigator)
         }
+    }
+
+    /// The map closed: after "Alle Länder als Liste" the passport opens with its list.
+    private func mapClosed() {
+        guard mapListAsked else { return }
+        mapListAsked = false
+        Navigator.push(.passport(PassportEntry(listsCountries: true)), on: navigator)
     }
 
     /// What the first card says about the sorted count, decided in `SortedCountCard` (tested on

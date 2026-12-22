@@ -1468,15 +1468,21 @@ final class DeviceConditionUITests: XCTestCase {
         // Since A43 "Deine Welt" opens the map ("map"); its "Alle Länder als Liste" opens the passport with that list
         // ("passport", E30-109; the step measured the travel atlas before). The map's close button shows it
         // opened: its "Alle Reisen" comes only once a trip or a place is chosen (Z246).
-        let worldMap = app.buttons["worldmap.close"]
-        timed("map", limit: 15, {
+        // Since E30-111 the globe comes first ("globe") and its button opens the map ("map").
+        let globeMap = UITestScreens.World.map(app), worldMap = app.buttons["worldmap.close"]
+        timed("globe", limit: 15, {
             guard found else { return }
             UITestScreens.Cards.reach(entry, in: app)
             let point = UITestScreens.Cards.tapVisible(entry, in: app)
             let band = UITestScreens.Cards.visibleBand(app)
             print("UI_FACT large map entry at the tap: frame \(UITestScreens.Cards.frameIfThere(entry) ?? .zero), page between y "
                   + "\(Int(band.top)) and \(Int(band.bottom)), " + (point.map { "tap at y \(Int($0.y))" } ?? "not on the page: no tap"))
-        }, until: { worldMap.exists })
+        }, until: { globeMap.exists })
+        // The shapes of the countries and their colours: the globe is whole.
+        let globeStory = app.buttons["world.story"].firstMatch
+        timed("globe with its colours", limit: 15, {}, until: { globeStory.exists })
+        shot("25a-large-globe")
+        timed("map", limit: 15, { UITestScreens.World.tapMap(app) }, until: { worldMap.exists })
         // The map's sheet comes once its data for 3,000 photos is made: a step of its own, so
         // "passport" stays the time from the tap to the passport (second review of A43).
         let countryList = app.buttons["worldmap.countryList"]
@@ -1495,8 +1501,9 @@ final class DeviceConditionUITests: XCTestCase {
             UITestWait.screenAtRest(app, "large library's passport")
             shot("25b-large-passport")
             if close.exists { close.tap() }
-            // Back on the start page (not asserted: the search tab below is looked up either way).
+            // Back over the globe to the start page (not asserted: the search tab below is looked up either way).
             _ = UITestWait.holds(timeout: 5) { !close.exists }
+            UITestScreens.World.leave(app)
         }
         // The search: the system's round button at the bar's end, never another tab.
         let searchTab = UITestScreens.Search.button(app)

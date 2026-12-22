@@ -2,7 +2,7 @@ import XCTest
 import UIKit
 
 /// The "Handschrift" half of `ShowAndHandwritingUITests` (DS-11): a suggestion's page in its
-/// cover's calm colour, light and dark, and the app's icon with its name in Settings › "Über".
+/// cover's calm colour, light and dark, and Settings › "Über": the app's icon with its name, and the taps on "Version".
 /// An extension of the same class, so its tests run in the same UI group, in the same order.
 @MainActor
 extension ShowAndHandwritingUITests {
@@ -151,7 +151,8 @@ extension ShowAndHandwritingUITests {
     /// found by its identifier whatever type XCTest gives the combined element, and at least
     /// 48 pt high, the icon's side (verification review V10): without the icon it is a line of
     /// text, lower than that. Only the combined row can carry both the name and the icon's height.
-    func test4_SettingsAboutShowsTheAppsIconAndName() {
+    /// Then, in the same launch since A176 (22.12.2026), five taps on "Version" below it open the hidden section (Z233).
+    func test4_SettingsAboutShowsTheAppsIconAndItsTapsOpenTheHiddenSettings() {
         continueAfterFailure = true
         prepare("about")
         guard tap(app.buttons["Einstellungen"], "about: settings") else { return }
@@ -191,6 +192,7 @@ extension ShowAndHandwritingUITests {
             print("UI_STEP_MISSING about: the app's row (settings.about.app)")
             XCTFail("Settings › Über has no row settings.about.app")
         }
-        tap(app.buttons["Fertig"], "about: close settings", timeout: 5)
+        app.element(id: "settings.about.version").tap(withNumberOfTaps: 5, numberOfTouches: 1)
+        expectHiddenSettings("hidden settings taps")
     }
 }

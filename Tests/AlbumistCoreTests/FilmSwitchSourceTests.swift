@@ -227,6 +227,13 @@ struct FilmSwitchSourceTests {
         // Z233: five taps in a row open it too (the hold alone did not on Fuchs' iPhone), and the iPhone taps back once.
         #expect(hold.contains(".simultaneousGesture(TapGesture().onEnded {"))
         #expect(hold.contains(".sensoryFeedback(.success, trigger: HiddenSettingsStore.shared.revealed)"))
+        // The UI tests do both on the real row: test 4 taps in every full run, test 5 holds at night (A176).
+        let taps = try AppSource.read("App/AlbumistUITests/ShowAndHandwritingUITests+Handwriting.swift")
+        let about = try #require(AppSource.body(of: "func test4_SettingsAboutShowsTheAppsIconAndItsTapsOpenTheHiddenSettings(", in: taps))
+        #expect(about.contains("\"settings.about.version\").tap(withNumberOfTaps: 5, numberOfTouches: 1)") && about.contains("expectHiddenSettings("))
+        let holds = try AppSource.read("App/AlbumistUITests/ShowAndHandwritingUITests+HiddenSettings.swift")
+        let held = try #require(AppSource.body(of: "func test5_HoldingTheVersionRowOpensTheHiddenSettings(", in: holds))
+        #expect(held.contains("row.press(forDuration: 3.5)") && held.contains("expectHiddenSettings("))
         let support = try Self.code("App/Albumist/Platform/UITestSupport.swift", keepStrings: true)
         #expect(!support.contains("-AlbumistUITestNewFilm"))
         // No text of the app speaks of the film's switch any more.

@@ -1210,10 +1210,9 @@ class GroupTests(unittest.TestCase):
                 self.assertEqual(groups[name]["device"], "pro")
                 self.assertNotIn("reduce_motion", groups[name])
                 self.assertNotIn("contrast_only", groups[name])
-        # test1 first on its fresh simulator, then test1b and the speed report on its library.
+        # test1 first on its fresh simulator, then test1b on its library.
         self.assertEqual(groups["flow-full"]["only"].split()[:2],
                          ["AlbumistFlowUITests/test1_FullFlow", "AlbumistFlowUITests/test1b_AtlasLibrarySearch"])
-        self.assertIn("PerformanceUITests", groups["flow-full"]["only"].split())
         # 27.11. (speed first): the large library (26.8 min) and the tap-through sweep run before
         # uploads, at night and by hand only, in a group of their own that pull requests leave out.
         self.assertEqual(groups["large-library"]["device"], "pro")
@@ -1255,9 +1254,13 @@ class GroupTests(unittest.TestCase):
         others = set()
         for name in ("large-library", "device", "flow-full", "contrast"):
             others |= set(groups[name]["only"].split()) | set(groups[name].get("contrast_only", "").split())
-        covered = {t for t in others if not any(t != o and t.startswith(o + "/") for o in others)}
+        covered = {t for t in others if not any(t != o and t.startswith(o + "/") for o in others)} | self.AT_NIGHT
         self.assertEqual(set(groups["flow-other"]["skip"].split()), covered)
         self.assertEqual(groups["flow-other"]["only"], "")
+
+    # In no group: what nightly.yml runs instead (A176; test_speed.py checks that its job asks for exactly these).
+    AT_NIGHT = {"PerformanceUITests", "ShowAndHandwritingUITests/test1_FirstFullAnalysisShowsItsHundredPercentOnce",
+                "ShowAndHandwritingUITests/test5_HoldingTheVersionRowOpensTheHiddenSettings"}
 
     def test_every_ui_test_runs_in_exactly_one_group(self):
         groups = self.groups()
@@ -1275,7 +1278,7 @@ class GroupTests(unittest.TestCase):
                 runs = [name for name, f in groups.items() if self.selected(test, f["only"].split(), f["skip"].split())]
                 runs += [f"{name} (contrast phase)" for name, f in groups.items()
                          if f.get("contrast_only") and self.selected(test, f["contrast_only"].split(), [])]
-                self.assertEqual(len(runs), 1, f"{test} runs in {runs or 'no group'}")
+                self.assertEqual(len(runs), 0 if self.selected(test, sorted(self.AT_NIGHT), []) else 1, f"{test} runs in {runs or 'no group'}")
 
     def test_the_stress_run_is_not_part_of_the_ui_run(self):
         # DeviceConditionUITests/test12 skips itself without ALBUMIST_STRESS_PHOTOS; only

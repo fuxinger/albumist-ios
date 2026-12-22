@@ -261,6 +261,11 @@ Neustart und machte sie zur längsten (45 Min., Lauf 45973048317). Verteilung se
 AlbumistFlowUITests test5 und test7 in `flow-full`,
 DeviceConditionUITests test08 in `flow-other` (vor dem Kauf-Test verbrauchten Flow-Test 5 und 7
 die Vorschläge der Demo-Mediathek, er musste erst Pläne zurücknehmen: 345 statt 111 s).
+**Seit A176 (22.12.2026, Fuchs: „Bau das aus was Linux machen kann“):** Die Leistungsmessungen (`PerformanceUITests`), „100 Prozent
+nur einmal“ (Show test1) und das Halten der Versionszeile (Show test5) laufen jede Nacht statt in jedem vollen Lauf (Abschnitt
+„Nachtlauf: Tempo und langsame Bedienungstests“); die Karte (`WorldMapUITests`) kam von `flow-other` nach `flow-full`. Test-Minuten je
+Gruppe, Median der vollen Läufe 19.–22.12. und danach erwartet: flow-other 45 → 27, device 35 → 26, flow-full 26 → 27, contrast 16; dazu
+je Job 6–14 Minuten Bau übernehmen und Simulator starten. Ziel: kein Mac-Job eines vollen Laufs über 40 Minuten (vorher bis 54).
 Ein Pull Request läuft also mit vier Gruppen, und sein „UI verdict (full)“ prüft `large-library` nicht; das
 große Tor jedes TestFlight-Laufs prüft sie (das kleine und das schnelle Tor prüfen wie bisher nur
 ihre Gruppen). Ein Release (`ci_gate.py`) zählt Läufe von Pull Requests und den Nachtlauf
@@ -1173,6 +1178,23 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
 - **Noch nicht** (A72, Abschnitt „Nachtläufe pünktlich“): die Nachtläufe (große Mediathek, nightly, CodeQL Swift,
   Periphery) nur, wenn sich `main` seit dem letzten grünen geändert hat. Pünktlich starten sie seit 1.12.2026.
 
+## Nachtlauf: Tempo und langsame Bedienungstests (A176, 22.12.2026)
+
+`nightly.yml` hat dafür einen eigenen Mac-Job, „Speed and slow UI tests (macOS)“, und einen kurzen Linux-Job, „Speed against its own
+average“ (`speed.py`):
+
+- **Tempo**: `PerformanceUITests` misst App-Start (Median aus fünf), Blättern (nur unter dem Hänger-Wächter) und eine ganze Analyse der
+  Demo-Mediathek. Die Tests nehmen die Zeit selbst und schreiben sie ins Log (`UI_PERF`). Bis A176 liefen sie in jedem vollen Lauf (6,5
+  Mac-Minuten) und konnten nicht rot werden: App-Start und Blättern hatten seit mindestens dem 16.11. gar keinen Wert (XCTest schrieb
+  keinen, 78 volle Läufe vom 5. bis 22.12. ohne einen), und die Analyse verglich niemand.
+- **Grenze**: rot, wenn ein Wert fehlt oder über dem Faktor mal dem Median der letzten 14 Nächte auf `main` liegt (gleiches Xcode, iOS und
+  Gerät; Analyse 1,6, App-Start 2,0; unter sieben Nächten nur gemeldet). Die Analyse lag in 78 Läufen nie über dem 1,41-Fachen des Medians
+  der 14 davor. Das zeigt einen Trend im Simulator, nie das Tempo eines iPhones.
+- **Langsame Bedienungstests**: „100 Prozent nur einmal“ (Show test1, 7,7 Minuten: zwei gebremste volle Analysen) und das Halten der
+  Versionszeile (Show test5, 1 Minute). Beide verließen den vollen Lauf erst, als eingebaute Fehler zeigten, dass Linux dieselben fängt
+  (`docs/TEST_PLAN.md`, „A176“).
+- Auf einem Zweig: `gh workflow run nightly.yml --ref <Zweig> -f only_speed=true` (ein Mac).
+
 ## Nachtläufe pünktlich (A72, Fuchs 30.11.2026 „Ok“; Befund Z29)
 
 GitHub startete diese Woche jeden Zeitplan dieses Repositorys Stunden zu spät (Startzeit der Läufe vom 24.11. bis
@@ -1668,7 +1690,7 @@ Jobs davor brauchen sie nicht.
 |---|---|---|
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
-| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander, nach CI; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
+| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d; seit A176 auch die Karte mit Film und Reisepass, rund 8,5, dafür ohne die Leistungsmessungen, 6,5) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander, nach CI; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
 | UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu ist `.github/ui-report-only.json` leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
 | Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben CI (A166, 22.12.2026) | ja |
 | Release-Kurztest | ja (P5-03: die Release-Fassung einmal gestartet), daneben | ja |

@@ -6,7 +6,10 @@ name: Nightly
 #     and macOS,
 #   - a build in fresh DerivedData with the app tests in the simulator (CI builds without a
 #     cache too: its cache steps, off since 16.11., were removed on 17.11., Profi-Analyse Top 10),
-#   - Thread Sanitizer on the core (Linux) and the app's unit tests (macOS), sanitize.yml.
+#   - Thread Sanitizer on the core (Linux) and the app's unit tests (macOS), sanitize.yml,
+#   - the app's speed in the simulator against its own average (PerformanceUITests, speed.py; since A176,
+#     22.12.2026, no longer in every full UI run, where a slow value could not turn anything red), and two
+#     slow UI tests whose faults the Linux tests catch in every pull request (A176 too).
 # conductor.yml starts it on main at night (A72). It tests the commit it runs on: main at night,
 # or the branch chosen under "Run workflow" when started by hand.
 on:
@@ -20,6 +23,10 @@ on:
         default: '300'
       only_tsan:
         description: Only the Thread Sanitizer pass on Linux (no Mac), to try sanitize.yml on a branch
+        type: boolean
+        default: false
+      only_speed:
+        description: Only the speed of the app and the slow UI tests (one Mac), to try them on a branch
         type: boolean
         default: false
 
@@ -43,7 +50,7 @@ concurrency:
 
 jobs:
   core-linux:
-    if: ${{ !inputs.only_tsan }}
+    if: ${{ !inputs.only_tsan && !inputs.only_speed }}
     name: Stress and load tests (Linux)
     runs-on: ubuntu-24.04
     container: swift:6.4-noble
@@ -97,7 +104,7 @@ jobs:
           steps: ${{ toJSON(steps) }}
 
   macos:
-    if: ${{ !inputs.only_tsan }}
+    if: ${{ !inputs.only_tsan && !inputs.only_speed }}
     name: Clean build, stress, load and app tests (macOS)
     runs-on: xcode-27
     timeout-minutes: 75
@@ -215,10 +222,120 @@ jobs:
             build/TestResults.xcresult
           retention-days: 7
 
+  speed:
+    if: ${{ !inputs.only_tsan }}
+    name: Speed and slow UI tests (macOS)
+    # On a simulator of its own: after the large library or next to other tests the values would not be comparable. The three
+    # tests took 6.8 min in the full UI run (17.12.2026: 123, 85 and 200 s); here they also make the demo library. The slow
+    # tests come after them, on the library they made: about 9 min.
+    runs-on: xcode-27
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select pinned Xcode
+        run: |
+          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+          python3 .github/scripts/toolchain.py xcode --runtime
+      - name: Boot simulator (in the background)
+        id: sim
+        run: |
+          UDID=$(python3 .github/scripts/ui_tests.py pick --device pro)
+          [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" --ready-file sim-ready > sim-boot.log 2>&1 &
+      - name: Install XcodeGen
+        run: python3 .github/scripts/toolchain.py xcodegen
+      - name: Build for testing
+        # As the stress pass builds (ui-stress.yml).
+        run: |
+          set +e
+          cd App && xcodegen generate
+          xcodebuild build-for-testing \
+            -project Albumist.xcodeproj \
+            -scheme AlbumistUI \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath ../build/dd \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1
+          status=$?
+          grep -aE "error:|\*\* " ../build-log.txt | grep -v "/SourcePackages/" | head -100
+          exit $status
+      - name: Wait for the simulator
+        run: |
+          for _ in $(seq 1 380); do [ -f sim-ready ] && break; sleep 5; done
+          cat sim-boot.log
+          [ "$(cat sim-ready 2>/dev/null)" = ok ] || { echo "simulator did not boot"; exit 1; }
+      - name: Speed tests
+        id: speed
+        # Their values are lines of the log (UI_PERF), which the next job reads; the hang watch judges the scrolling.
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          python3 .github/scripts/speed.py on
+          XCTESTRUN=$(find build/dd/Build/Products -maxdepth 1 -name '*.xctestrun' | sort | head -1)
+          [ -n "$XCTESTRUN" ] || { echo "::error::no .xctestrun in the build products"; exit 1; }
+          python3 .github/scripts/ui_tests.py run --udid "$UDID" --name speed --xctestrun "$XCTESTRUN" \
+            --only PerformanceUITests --deadline "$((JOB_START + 40 * 60))"
+      - name: Slow UI tests
+        # Also when a speed test is red: they say something else.
+        if: ${{ !cancelled() && steps.speed.outcome != 'skipped' }}
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          XCTESTRUN=$(find build/dd/Build/Products -maxdepth 1 -name '*.xctestrun' | sort | head -1)
+          python3 .github/scripts/ui_tests.py run --udid "$UDID" --name slow --xctestrun "$XCTESTRUN" \
+            --only ShowAndHandwritingUITests/test1_FirstFullAnalysisShowsItsHundredPercentOnce \
+            --only ShowAndHandwritingUITests/test5_HoldingTheVersionRowOpensTheHiddenSettings \
+            --deadline "$((JOB_START + 60 * 60))"
+      - name: Upload Kurzbefund (only when red)
+        if: failure() || cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/kurzbefund
+        with:
+          title: Speed and slow UI tests (macOS)
+          name: nightly-speed
+          logs: build/speed-log.txt build/slow-log.txt build-log.txt
+          status: ${{ job.status }}
+          steps: ${{ toJSON(steps) }}
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-speed-log
+          if-no-files-found: ignore
+          path: |
+            build-log.txt
+            build/*-log.txt
+          retention-days: 7
+
+  speed-limit:
+    # Red when a value is missing or far above the median of the last nights on main (speed.py). On Linux: it only reads logs.
+    name: Speed against its own average
+    needs: speed
+    # Also when a test of that job is red: without its values this one is red too, never quiet.
+    if: ${{ !cancelled() && needs.speed.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare with the last nights
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/speed.py judge --run "$GITHUB_RUN_ID"
+
   tsan:
     name: Thread Sanitizer
     # Data races in the core (Linux) and in the app's unit tests (Mac, about 30 min), owner's
     # decision 16.11.2026; red on any report (sanitize.yml).
+    if: ${{ !inputs.only_speed }}
     uses: ./.github/workflows/sanitize.yml
     with:
       mac: ${{ !inputs.only_tsan }}

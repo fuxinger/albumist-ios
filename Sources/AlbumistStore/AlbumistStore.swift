@@ -853,7 +853,7 @@ public actor AlbumistStore: PlanJournal {
         try db.durably { try db.transaction { try replaceManagedAlbums(states) } }
     }
 
-    private func replaceManagedAlbums(_ states: [ManagedAlbumState]) throws {
+    func replaceManagedAlbums(_ states: [ManagedAlbumState]) throws {
         try db.execute("DELETE FROM managed_albums")
         for s in states {
             try db.execute("INSERT INTO managed_albums (album_id, source_id, payload) VALUES (?, ?, ?)", [.text(s.albumID.rawValue), .text(s.sourceID.rawValue), try json(s)])
@@ -955,9 +955,9 @@ public actor AlbumistStore: PlanJournal {
 
     /// If a write fails (and its transaction is rolled back), what is known to be on disk for
     /// these plans is forgotten: the next save writes them in full again.
-    func journaling(_ ids: [AlbumistID], _ write: () throws -> Void) throws {
+    func journaling<T>(_ ids: [AlbumistID], _ write: () throws -> T) throws -> T {
         do {
-            try write()
+            return try write()
         } catch {
             for id in ids { journalCache[id] = nil; headerCache[id] = nil }
             throw error

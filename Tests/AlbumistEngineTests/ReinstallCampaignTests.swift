@@ -1,0 +1,147 @@
+import Foundation
+import Testing
+import AlbumistCore
+import AlbumistStore
+import AlbumistTestSupport
+
+/// A173 with random histories: two iPhones where the same happens, on one Albumist is deleted and installed again every now and
+/// then. "Rückgängig" has to do exactly the same on both: the reference is the app that was never deleted, so nothing here
+/// repeats the rules of the memory. A failure names its seed; `ALBUMIST_REINSTALL_SEEDS=1000-1999` runs others.
+@Suite("A173 campaign: deleted now and then or never, undo does the same")
+struct ReinstallCampaignTests {
+    struct Random: RandomNumberGenerator {
+        var state: UInt64
+        init(seed: Int) { state = UInt64(seed) &* 0xD1B5_4A32_D192_ED03 &+ 0x1D87_2B41 }
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+        mutating func pick<T>(_ values: [T]) -> T { values[Int.random(in: 0..<values.count, using: &self)] }
+        mutating func photos(_ count: ClosedRange<Int>, of all: Int = 60) -> [Int] {
+            Array((0..<all).shuffled(using: &self).prefix(Int.random(in: count, using: &self)))
+        }
+    }
+
+    enum Act: CustomStringConvertible {
+        case make([ReinstallWorld.NewAlbum]), interrupted([ReinstallWorld.NewAlbum], Int, HidingLibrary.Death), add([Int], String), undo(Int)
+        case userMakes(String, [String], [Int]), userAdds([Int], String), userTakesOut([Int], String), userRenames(String, String)
+        case userMoves(String, String?), userDeletes(String), userDeletesPhotos([Int])
+
+        var description: String {
+            switch self {
+            case .make(let a): "make \(a.map { "\($0.folders)/\($0.title) \($0.photos.sorted())" })"
+            case .interrupted(let a, let n, let death): "cut off after \(n) (\(death)) \(a.map { "\($0.folders)/\($0.title) \($0.photos.sorted())" })"
+            case .add(let p, let path): "add \(p.sorted()) to \(path)"
+            case .undo(let n): "undo #\(n)"
+            case .userMakes(let t, let f, let p): "user makes \(f)/\(t) \(p.sorted())"
+            case .userAdds(let p, let path): "user adds \(p.sorted()) to \(path)"
+            case .userTakesOut(let p, let path): "user takes \(p.sorted()) out of \(path)"
+            case .userRenames(let path, let t): "user renames \(path) to \(t)"
+            case .userMoves(let path, let f): "user moves \(path) to \(f ?? "the top")"
+            case .userDeletes(let path): "user deletes \(path)"
+            case .userDeletesPhotos(let p): "user deletes photos \(p.sorted())"
+            }
+        }
+    }
+
+    static func act(_ rng: inout Random, paths albums: [String], _ folders: [String], changes: [Int], step: Int) -> Act {
+        func new(_ rng: inout Random) -> [ReinstallWorld.NewAlbum] {
+            (0..<Int.random(in: 1...3, using: &rng)).map { n in
+                ReinstallWorld.NewAlbum("\(rng.pick(["Rom", "Paris", "Wien"])) \(step)\(n)",
+                                        in: rng.pick([[], ["Reisen"], ["Reisen", "Italien"], ["Orte"]]), rng.photos(1...12))
+            }
+        }
+        for _ in 0..<20 {
+            switch Int.random(in: 0..<24, using: &rng) {
+            case 0..<5: return .make(new(&rng))
+            case 5: return .interrupted(new(&rng), Int.random(in: 0...6, using: &rng), rng.pick(HidingLibrary.Death.allCases))
+            case 6..<9 where !albums.isEmpty: return .add(rng.photos(1...14), rng.pick(albums))
+            case 9..<14 where !changes.isEmpty: return .undo(rng.pick(changes))
+            case 14: return .userMakes("Mein \(step)", rng.pick([[], ["Reisen"], ["Reisen", "Italien"], ["Privat"]]), rng.photos(0...6))
+            case 15, 16: if !albums.isEmpty { return .userAdds(rng.photos(1...4), rng.pick(albums)) }
+            case 17, 18: if !albums.isEmpty { return .userTakesOut(rng.photos(1...30), rng.pick(albums)) }
+            case 19: if !(albums + folders).isEmpty { return .userRenames(rng.pick(albums + folders), "Neu \(step)") }
+            case 20: if !albums.isEmpty { return .userMoves(rng.pick(albums), folders.isEmpty ? nil : rng.pick(folders)) }
+            case 21: if !(albums + folders).isEmpty { return .userDeletes(rng.pick(albums + folders)) }
+            case 22: return .userDeletesPhotos(rng.photos(1...3))
+            default: continue
+            }
+        }
+        return .make(new(&rng))
+    }
+
+    /// Carries out `act`; returns the change it made.
+    static func carryOut(_ act: Act, in world: ReinstallWorld, changes: [AlbumistID]) async throws -> AlbumistID? {
+        switch act {
+        case .make(let albums): return try await world.make(albums)
+        case .interrupted(let albums, let writes, let death):
+            return try await world.makeInterrupted(albums, afterWrites: writes, at: death)
+        case .add(let photos, let path): return try await world.add(photos, to: path)
+        case .undo(let index): if try await world.undoPlan(changes[index]) != nil { try await world.undo(changes[index]) }
+        case .userMakes(let title, let folders, let photos): try await world.userMakes(title, in: folders, photos)
+        case .userAdds(let photos, let path): try await world.userAdds(photos, to: path)
+        case .userTakesOut(let photos, let path): try await world.userTakesOut(photos, of: path)
+        case .userRenames(let path, let title): try await world.userRenames(path, to: title)
+        case .userMoves(let path, let folder): try await world.userMoves(path, to: folder)
+        case .userDeletes(let path): try await world.userDeletes(path)
+        case .userDeletesPhotos(let photos): try await world.userDeletesPhotos(photos)
+        }
+        return nil
+    }
+
+    /// What the undo of a change would do to albums, and to folders together with an album: an undo of folders alone is not
+    /// offered after a new installation (the change did not change an album any more).
+    static func undoes(_ world: ReinstallWorld, _ changes: [AlbumistID]) async throws -> [Int: Set<PlannedOperation>] {
+        let inventory = try await world.library.currentInventory()
+        var result: [Int: Set<PlannedOperation>] = [:]
+        for (index, change) in changes.enumerated() {
+            guard let steps = try await world.undoPlan(change)?.steps.map(\.operation) else { continue }
+            let touchesAlbum = steps.contains { if case .deleteCollection(let id, _) = $0 { inventory[id]?.kind == .userAlbum } else { true } }
+            if touchesAlbum { result[index] = Set(steps) }
+        }
+        return result
+    }
+
+    static let seeds: ClosedRange<Int> = {
+        let ends = ProcessInfo.processInfo.environment["ALBUMIST_REINSTALL_SEEDS"]?.split(separator: "-").compactMap { Int($0) } ?? []
+        return ends.count == 2 && ends[0] <= ends[1] ? ends[0]...ends[1] : 0...59
+    }()
+
+    @Test func undoDoesTheSameWhetherTheAppWasDeletedOrNot() async throws {
+        var reinstalled = 0, compared = 0
+        for seed in Self.seeds {
+            var rng = Random(seed: seed)
+            let stays = try await ReinstallWorld(photos: 60), goes = try await ReinstallWorld(photos: 60)
+            var staying: [AlbumistID] = [], going: [AlbumistID] = []
+            var story: [String] = [], undoable: [Int] = []
+            for step in 0..<Int.random(in: 4...14, using: &rng) {
+                let inventory = try await stays.albums()
+                let act = Self.act(&rng, paths: inventory.keys.sorted(), try await stays.folders().sorted(), changes: undoable, step: step)
+                story.append("\(act)")
+                if let change = try await Self.carryOut(act, in: stays, changes: staying) { staying.append(change) }
+                if let change = try await Self.carryOut(act, in: goes, changes: going) { going.append(change) }
+                var isCutOff = false
+                if case .interrupted = act { isCutOff = true }
+                if isCutOff || Int.random(in: 0..<3, using: &rng) == 0 {
+                    story.append(isCutOff ? "(deleted, installed again; the other keeps what was cut off)" : "(deleted, installed again)")
+                    reinstalled += 1
+                    try await goes.deleteApp()
+                    try await goes.installAgain()
+                    try await stays.open()
+                    try await stays.keepInterrupted()
+                }
+                let expected = try await Self.undoes(stays, staying), found = try await Self.undoes(goes, going)
+                compared += expected.count
+                undoable = expected.keys.sorted()
+                let there = try await stays.albums(), here = try await goes.albums()
+                let isSame = expected == found && there == here
+                #expect(isSame, "seed \(seed), step \(step): \(story.joined(separator: "; ")); never deleted: \(expected); deleted: \(found)")
+                if !isSame { break }
+            }
+        }
+        #expect(reinstalled > Self.seeds.count && compared > Self.seeds.count, "\(reinstalled) installations, \(compared) undos")
+    }
+}

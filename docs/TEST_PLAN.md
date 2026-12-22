@@ -715,6 +715,12 @@ gemerkte Stand wird beim Start nicht gelesen; der Kopf fehlt auf der Karte; das 
 zusammen; die Kennung fehlt; er sagt die 100 Prozent nicht; die Regel im Kern gibt ihn nach der nächsten Analyse wieder frei; das Halten
 der Versionszeile öffnet nichts; die Versionszeile hat gar keine Geste; ein Tab heißt auf Englisch falsch.
 
+Drei Kerntests hinter einem Schalter liefen in keinem Ablauf und sahen in jedem Bericht wie übersprungen aus:
+`CountsReferenceTests` und `TravelReferenceTests.aValueThatDependsOnAnAnswerIsUnmeasured`,
+`AnalysisCoverageTests.twoThousandPhotosOneByOneAndSideBySide`. Seit 22.12.2026 laufen sie im Nachtlauf auf Linux (zusammen rund eine
+Minute). `test_workflows.test_every_core_test_behind_a_switch_runs_somewhere` meldet jeden neuen solchen Test und nennt, wer die Schalter
+der Vergleiche in den anderen Repos setzt.
+
 ## Analysierte Demo-Mediathek (Umbau Stufe 4, 29.11.2026)
 
 Das erste `prepare` jeder Gruppe analysierte die Demo-Mediathek echt (2–5 Min., Vision auf

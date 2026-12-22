@@ -842,13 +842,13 @@ class HangLimitTests(unittest.TestCase):
         # step's own limit, and the step shows the time lines (TIMING_). The watchdog writes TEST_HANG and its ::error to
         # the step's own output, not to load.log (second review of 1d, K6), so the grep need not look for them.
         text = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
-        for job in ("core-linux", "macos"):
+        for job, more in (("core-linux", "|twoThousandPhotosOneByOneAndSideBySide"), ("macos", "")):
             with self.subTest(job=job):
                 run = dict((name, run) for name, _, run in job_steps(text, job))["Load tests"]
                 self.assertIn("ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes", run)
                 # One test at a time (BEFUNDE Z287): their wall-clock limits assume an otherwise idle machine, and
                 # side by side the catch-up was measured next to the journal's 100,000 photos every night.
-                self.assertIn('swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests"', run)
+                self.assertIn(f'swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests{more}"', run)
                 self.assertIn('grep -E "LOAD_|TIMING_|passed|failed|error"', run)
                 self.assertIn("exit $status", run)
                 minutes = float(re.search(r"--minutes (\d+(?:\.\d+)?)", run).group(1))
@@ -856,6 +856,48 @@ class HangLimitTests(unittest.TestCase):
                 limit = re.search(r"\n        timeout-minutes: (\d+)", block)
                 self.assertIsNotNone(limit, "the step has its own timeout-minutes")
                 self.assertLessEqual(minutes + 2, int(limit.group(1)))
+
+    # Core tests behind a switch no workflow of this repository sets, and who sets it.
+    RUN_ELSEWHERE = {
+        "WorldExportTests": "Logs repository, a140/yfcc/app.py (real photo histories, Oracle)",
+        "HomeWorldExportTests": "Research repository, kampagnen/referenz-v2-swift/zuhause.py",
+        "AlbumWorldExportTests": "Research repository, kampagnen/referenz-v2-swift/alben.py (vergleiche.sh)",
+        "BoundaryPanelExportTests": "Research repository, kampagnen/referenz-v2-swift/grenzfaelle.py (vergleiche.sh)",
+        "LatePhotosExportTests": "Research repository, kampagnen/referenz-v2-swift/spaetfotos.py (vergleiche.sh)",
+        "LifecycleExportTests": "Research repository, kampagnen/referenz-v2-swift/lebenszyklus.py (vergleiche.sh)",
+        "OutcomeExportTests": "Research repository, kampagnen/referenz-v2-swift/inhalte.py (vergleiche.sh)",
+    }
+
+    def test_every_core_test_behind_a_switch_runs_somewhere(self):
+        # A176 (22.12.2026): three core tests had run in no workflow for days or months: two because nothing set their
+        # switch, one because the step that set it filtered it out. A skipped test looks green in every report.
+        steps = []  # (switch, the step's --filter or None)
+        for path in WORKFLOWS:
+            text = "\n".join(strip_comment(line) for line in read(path).split("\n")).replace("\\\n", " ")
+            for match in re.finditer(r"\b(ALBUMIST_\w+)=(?!\s)[^\n]*?swift test([^\n]*)", text):
+                found = re.search(r'--filter "([^"]+)"', match[2])
+                steps.append((match[1], found and found[1]))
+            steps += [(name, None) for name in re.findall(r"(?m)^\s+(ALBUMIST_\w+): ", text)]
+        gated = {}
+        for path in sorted(glob.glob(os.path.join(ROOT, "Tests", "**", "*.swift"), recursive=True)):
+            source = read(path)
+            for match in re.finditer(r"\.enabled\(if: (?!true\))", source):
+                if re.search(r"#if os\(Linux\)\s+\.enabled\(if: true\)\s+#else\s+$", source[:match.start()]):
+                    continue  # its switch is for the Mac only, every Linux run has it
+                line = source.index("\n", match.start())
+                before = re.findall(r"(?m)^(?:struct|final class|class|extension|enum) (\w+)", source[:match.start()])
+                after = re.search(r"\b(struct|class|extension|enum|func) (\w+)", source[line:])
+                name = after[2] if after[1] != "func" else f"{before[-1]}/{after[2]}"
+                gated[name] = set(re.findall(r'environment\["(ALBUMIST_\w+)"\]', source))
+        self.assertIn("CountsReferenceTests/aValueThatDependsOnAnAnswerIsUnmeasured", gated)
+        self.assertIn("LoadTests", gated)
+        for name, switches in gated.items():
+            if name.split("/")[0] in self.RUN_ELSEWHERE:
+                continue
+            with self.subTest(name):
+                self.assertTrue(any(switch in switches and (chosen is None or re.search(chosen, name)) for switch, chosen in steps),
+                                f"no workflow runs {name} (switch {', '.join(sorted(switches))})")
+        self.assertEqual(sorted(self.RUN_ELSEWHERE), sorted({name.split("/")[0] for name in gated} & set(self.RUN_ELSEWHERE)))
 
     def test_a_red_test_step_skips_nothing_of_the_nightly_mac_job(self):
         # BEFUNDE Z288 (nightly 49946572929, 17.12.2026): two broken load-test limits skipped the app's clean build

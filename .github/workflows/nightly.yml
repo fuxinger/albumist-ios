@@ -66,6 +66,10 @@ jobs:
       - name: Install SQLite headers
         run: bash .github/scripts/apt_install.sh libsqlite3-dev python3
       - name: All core tests, stress test with ${{ env.ALBUMIST_STRESS_SEEDS }} seeds (clean build)
+        env:
+          # The two references' control over every answer to the open questions (about 12 s): until 22.12.2026 no workflow
+          # set it, so it ran nowhere (A176).
+          ALBUMIST_REFERENCE_ALL_ANSWERS: 1
         run: |
           set -o pipefail
           swift test --parallel 2>&1 | tee core.log
@@ -76,11 +80,12 @@ jobs:
         # still 6.0 s side by side, 5.6 s alone, twice each; the step 264-277 s before, 285-294 s after).
         # Watched (swift_test_watch.py, BEFUNDE Z72): 2.7-4.3 min in the nightly runs of 25.11.-1.12.; a hang is
         # named before the step's limit instead of holding the job until its own.
+        # twoThousandPhotosOneByOneAndSideBySide (A176): its switch was on here, the filter left it out, so it ran nowhere.
         timeout-minutes: 11
         run: |
           set +e
           ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 9 --quiet --log load.log -- \
-            swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests"
+            swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests|twoThousandPhotosOneByOneAndSideBySide"
           status=$?
           grep -E "LOAD_|TIMING_|passed|failed|error" load.log
           exit $status

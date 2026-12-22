@@ -7,6 +7,8 @@ public struct FilmPostcard: Hashable, Sendable {
     public var caption: Double
     public var left: Bool
     public var progress: Double = 0.5
+    /// How far it has flown back into its place, where it becomes the round photo on the map: 0 hovering, 1 there.
+    public var into: Double = 0
 
     public static let widthShare = 0.58
     public static let aspect = 1.5
@@ -40,6 +42,8 @@ extension TripFlight {
     static let passIn = 0.35
     static let passOut = 0.45
     static let passWordsIn = 0.25
+    /// The print flies back into its place in this long, as the photos of a stop do.
+    static let passInto = 0.5
     static let postcardReading = 17.0
 
     static func passCard(letters: Int) -> Double {
@@ -75,7 +79,8 @@ extension TripFlight {
         let caption = Self.fade(t, in: card.lowerBound + Self.passWordsIn, Self.passWordsIn, out: out, Self.passWordsIn)
         let span = max(card.upperBound - card.lowerBound, 0.01)
         let u = min(max((t - card.lowerBound) / span, 0), 1)
-        return FilmPostcard(stop: index, growth: growth, caption: caption, left: passLeft[index] ?? true, progress: u)
+        return FilmPostcard(stop: index, growth: growth, caption: caption, left: passLeft[index] ?? true, progress: u,
+                            into: FlightPace.smootherstep((t - card.upperBound + Self.passInto) / Self.passInto))
     }
 }
 

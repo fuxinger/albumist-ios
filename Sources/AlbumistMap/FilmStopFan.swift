@@ -37,7 +37,7 @@ public struct FilmStopFanCard: Hashable, Sendable {
 
     /// The side of a place's round photo on the map, in points.
     public static let roundSide = 34.0
-    private static let corner = 12.0
+    static let corner = 12.0
 
     /// The print's corner: a circle at the end.
     public var cornerRadius: Double { min(Self.corner + (Self.roundSide / 2 - Self.corner) * round, min(rect.width, rect.height) / 2) }

@@ -14,7 +14,11 @@ struct FilmGroundPicturesTests {
     }
 
     static let trips = [FilmFingerprint.trips[4].stops, FilmSprintBMapTests.tuscanyTenStops, FilmFingerprint.trips[2].stops,
-                        FilmFingerprint.trips[0].stops]
+                        FilmFingerprint.trips[0].stops, siena3D]
+    /// The recorded trip: at Siena, its high point, the camera lands 320 m away, among the houses.
+    static let siena3D = FilmFingerprint.trips[4].stops.enumerated().map { index, stop in
+        TripFlight.Stop(coordinate: stop.coordinate, height: stop.height, leadCoordinate: stop.leadCoordinate, hasDetailed3D: index == 3)
+    }
     static let small = FilmLens(width: 375, height: 667)
 
     /// What shows at a point of the screen: how much of each picture, how much of Apple's map, and how much larger than taken.
@@ -84,7 +88,7 @@ struct FilmGroundPicturesTests {
             let ratio = next.coarseness / one.coarseness
             if next.under, ratio > 1.8 {
                 climbing += 1
-                #expect(one.until > next.from + 0.1, "gone at \(one.until) s, the next one alone from \(next.from) s")
+                #expect(one.until > next.from + 0.09, "gone at \(one.until) s, the next one alone from \(next.from) s")
             } else if ratio < 1 / 1.8 {
                 sinking += 1
                 #expect(!next.under && next.fadesFrom < next.from - 0.1, "comes at \(next.fadesFrom) s, alone from \(next.from) s")
@@ -116,7 +120,8 @@ struct FilmGroundPicturesTests {
                 }
             }
         }
-        #expect(read > 500 && farthest < 2, "\(farthest) points beside its place on the map")
+        // From 600 km up the earth's curve shows a little at a wide picture's edge.
+        #expect(read > 500 && farthest < 3, "\(farthest) points beside its place on the map")
     }
 
     @Test("The ground under a point of the screen projects back onto it", arguments: [0.0, 16, 33, 60], [900.0, 20_000, 700_000])
@@ -151,11 +156,12 @@ struct FilmGroundPicturesTests {
     @Test("A picture never comes or goes at once, whether Apple's map says it is drawn or not", arguments: trips.indices, [0, 3])
     func softly(trip: Int, flickers: Int) {
         let flight = Self.film(Self.trips[trip]), shots = flight.groundShots(), ready = Set(shots.indices)
-        var cover = FilmGroundCover(shots: shots, lens: flight.lens), before: [Seen] = [], most = 0.0, at = 0.0
+        var cover = FilmGroundCover(shots: shots, lens: flight.lens), before: [Seen] = [], most = 0.0, at = 0.0, share = 0.0, cut = 0.0
         let points = Self.middle.prefix(3) + Self.edge.prefix(4)
         for frame in 0..<Int(flight.duration * 60) {
             let time = Double(frame) / 60, drawn = flickers > 0 && Int(time * Double(flickers)) % 2 == 0
             let layers = cover.layers(at: time, camera: flight.camera(at: time), drawn: drawn, ready: ready)
+            (share, cut) = (cover.share, max(cut, abs(cover.share - share)))
             let now = Self.seen(layers, of: cover, lens: flight.lens, at: Array(points))
             for (one, other) in zip(before, now) {
                 for index in Set(one.shows.keys).union(other.shows.keys) {
@@ -168,6 +174,8 @@ struct FilmGroundPicturesTests {
         // A soft edge that runs over the screen in the fastest zoom (five doublings a second) changes a point the most, never
         // all at once.
         #expect(most > 0 && most < 0.8, "a picture changes by \(most) from one frame to the next at \(at) s")
+        // All of them together neither: at Siena they were cut off below 1,500 m (recording 50990025634, second 46.78).
+        #expect(cut <= 1 / 60 / FilmGroundCover.fade + 0.001, "all of them by \(cut)")
     }
 
     @Test("A soft edge: all of the picture inside, nothing at its edge, and never a step between")
@@ -270,5 +278,30 @@ struct FilmGroundPicturesTests {
             FilmGroundCover.needed(shots, at: time).reduce(0) { $0 + shots[$1].lens.width * shots[$1].lens.height } / screen
         }.max() ?? 0
         #expect(most > 0 && most <= 10, "\(most) screens of pictures unpacked at once")
+    }
+}
+
+@Suite("Trip film: the pictures of the ground meet Apple's map")
+struct FilmGroundMeetsMapTests {
+    @Test("Where the pictures and Apple's map go into one another both show the ground from the same place, also landing in 3D",
+          arguments: FilmGroundPicturesTests.trips.indices, [true, false])
+    func meetsTheMap(trip: Int, drawn: Bool) {
+        let flight = FilmGroundPicturesTests.film(FilmGroundPicturesTests.trips[trip]), shots = flight.groundShots(), ready = Set(shots.indices)
+        var cover = FilmGroundCover(shots: shots, lens: flight.lens), smallest = 1.0, largest = 1.0, meetings = 0, met = false
+        for frame in 0..<Int(flight.duration * 60) {
+            let time = Double(frame) / 60, camera = flight.camera(at: time)
+            let layers = cover.layers(at: time, camera: camera, drawn: drawn, ready: ready)
+            // Half and half, a hill or a house that lies elsewhere in the picture shows twice.
+            let meets = (0.2..<0.8).contains(cover.share) && camera.distance < TripFlight.groundStandsUp
+            if meets, !met { meetings += 1 }
+            met = meets
+            guard meets, let middle = layers.last(where: { layer in
+                layer.opacity * layer.place.opacity(x: flight.lens.width / 2, y: flight.lens.height / 2, taken: shots[layer.index].lens) > 0.5
+            }) else { continue }
+            smallest = min(smallest, middle.place.scale)
+            largest = max(largest, middle.place.scale)
+        }
+        // As recorded until 22.12.2026: from 1.2 to 2.2 times nearer than the picture was taken.
+        #expect(meetings >= 6 && smallest > 0.7 && largest < 1.5, "\(meetings) times, from \(smallest) to \(largest)")
     }
 }

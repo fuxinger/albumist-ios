@@ -18,7 +18,7 @@ public struct FilmGroundCover: Sendable {
 
     /// A picture comes and goes this long, and all of them together over the map; over the map again a little longer.
     public static let fade = 0.2
-    public static let leaves = 0.35
+    public static let leaves = 0.25
     /// Apple's map shows again once it has stood drawn this long, ...
     public static let settles = 0.2
     /// ... at the latest this long after the flight.

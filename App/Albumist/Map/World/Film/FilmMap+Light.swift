@@ -125,6 +125,7 @@ extension FilmMap {
         let normal = passFreeNormal(ofStop: card.stop, origin: origin, preferLeft: card.left, screen: view.bounds.size)
         let pose = FilmStopFanLayout.boomerangPose(
             progress: card.progress,
+            into: card.into,
             origin: (Double(origin.x), Double(origin.y)),
             freeNormal: normal,
             screen: (Double(view.bounds.width), Double(view.bounds.height)),

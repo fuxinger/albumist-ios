@@ -98,7 +98,7 @@ struct FilmRoundTripAndFanTests {
         )
         #expect(normal.dx > 0.7, "Convex outside of left-bending route must point right: \(normal)")
 
-        for step in 0...20 {
+        for step in 5...20 {
             let u = Double(step) / 20.0
             let pose = FilmStopFanLayout.boomerangPose(
                 progress: u,
@@ -107,7 +107,7 @@ struct FilmRoundTripAndFanTests {
                 screen: (390.0, 844.0),
                 clear: (top: 112.0, bottom: 88.0)
             )
-            // In every single phase (including u = 0 start and u = 1 parked end), `origin` lies outside `pose.rect`!
+            // As long as it hovers, `origin` lies outside `pose.rect` (it comes out of it and goes back into it: `FilmBoomerangTests`).
             let insideX = origin.x >= pose.rect.x - 10.0 && origin.x <= pose.rect.maxX + 10.0
             let insideY = origin.y >= pose.rect.y - 10.0 && origin.y <= pose.rect.maxY + 10.0
             #expect(!(insideX && insideY), "Boomerang overlapped route point at u=\(u): \(pose.rect)")

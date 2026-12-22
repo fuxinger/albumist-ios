@@ -4,6 +4,8 @@ import AlbumistCore
 extension TripFlight {
     static let trackGround = 0.5
     static let flightZoom = 2.2
+    /// The last, longest zoom, up to the whole journey: as fast as the first one down (four doublings a second).
+    static let longZoom = 2.75
     static let trackTries = 6
     static let multiViaCruiseLift = 1.30
     static let singleViaCruiseLift = 1.16
@@ -29,6 +31,18 @@ extension FilmPlanner {
         flight.duration = seconds(flight.path)
         flight.pace = pace(flight.path, flight.duration)
         flight.arc = FilmRideArc(points: track.points, start: flight.start - 1, catching: 0.5)
+    }
+
+    /// The new film rises from its last stop no faster than it falls onto its first one (`Film.longZoom`): until 22.12.2026 a
+    /// third faster, 8.4 doublings in 2.6 s (Fuchs: „Das muss noch geiler werden. Besonders das raus und rein zoomen“).
+    func keepZoom(_ flight: inout FilmFlight, pace: (FlightPath, Double) -> FlightPace) {
+        guard edition == .journey else { return }
+        for _ in 0..<Film.trackTries {
+            let over = flight.fastestZoom() / Film.longZoom
+            guard over > 1 else { break }
+            flight.duration *= over * 1.002
+            flight.pace = pace(flight.path, flight.duration)
+        }
     }
 
     func keepLimits(_ flight: inout FilmFlight, pace: (FlightPath, Double) -> FlightPace) {

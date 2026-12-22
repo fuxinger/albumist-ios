@@ -343,8 +343,9 @@ struct FilmPlanner {
             pitch.closeLow = Film.highlightLandingPitch
         }
         let time = ending == .lightRun ? min(max(path.pathLength / Film.risePace, Film.riseSeconds), Film.longestRise) : seconds(path)
-        let flight = FilmFlight(role: .rise, path: path, pace: Film.pace(path, seconds: time, endRate: Film.endGlideRate), start: start,
+        var flight = FilmFlight(role: .rise, path: path, pace: Film.pace(path, seconds: time, endRate: Film.endGlideRate), start: start,
                                 duration: time, fromHeight: stop.height, toHeight: 0, heading: 0, pitch: pitch)
+        keepZoom(&flight) { Film.pace($0, seconds: $1, endRate: Film.endGlideRate) }
         if home != nil {
             plan.lines.append(Film.returnGrowth(flight, leg: route.legs[plan.lines.count], lens: lens, homeInView: finale.showsHome,
                                                 onGround: edition == .journey))

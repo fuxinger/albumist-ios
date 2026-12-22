@@ -2,14 +2,13 @@ import SwiftUI
 import UIKit
 import AlbumistMap
 
-/// Side-place Boomerang print (`FilmStopFanLayout.boomerangPose`): sweeps out along a curved arc on the convex free
-/// side away from both route branches, hovers cleanly with its `New York` serif title and tracked day, and curves back
-/// into a tilted terrain print beside the route point (connected via a thin glowing stem) without cutting the route line.
+/// Side-place Boomerang print (`FilmStopFanLayout.boomerangPose`): sweeps out of its place along a curved arc on the convex
+/// free side away from both route branches, hovers cleanly with its `New York` serif title and tracked day on a thin glowing
+/// stem, and flies back into its place, where it becomes the round photo on the map.
 struct FilmPostcardLayer: View {
     let player: FilmPlayer
     @ScaledMetric(relativeTo: .headline) private var placeSize: CGFloat = 17
 
-    static let corner = 12.0
     static let top = 112.0
 
     var body: some View {
@@ -26,14 +25,21 @@ struct FilmPostcardLayer: View {
                 )
                 let pose = FilmStopFanLayout.boomerangPose(
                     progress: card.progress,
+                    into: card.into,
                     origin: (x: Double(origin.x), y: Double(origin.y)),
                     freeNormal: freeNormal,
                     screen: screen,
                     clear: (top: Self.top, bottom: bottomClear)
                 )
                 let rect = CGRect(x: pose.rect.x, y: pose.rect.y, width: pose.rect.width, height: pose.rect.height)
-                let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
+                let shape = RoundedRectangle(cornerRadius: pose.cornerRadius, style: pose.round > 0.5 ? .circular : .continuous)
                 let lines = player.postcardLines.indices.contains(card.stop) ? player.postcardLines[card.stop] : nil
+                // In its place it looks as the round photo on the map does there (`FilmStopView`).
+                let paper = FilmStyle.paper.opacity(1 - pose.round), white = FilmStyle.warmWhite.opacity(pose.round)
+                let border: CGFloat = 2.5 - 0.5 * pose.round
+                let shade: (radius: CGFloat, y: CGFloat) = (12 - 9 * pose.round, 6 - 5 * pose.round)
+                // Its words are set for the hovering print and only shrink with it, never broken anew on its way.
+                let whole = CGSize(width: pose.wholeWidth, height: pose.wholeHeight), wordsScale: CGFloat = rect.width / whole.width
 
                 ZStack {
                     if pose.tetherOpacity > 0.01 {
@@ -94,13 +100,18 @@ struct FilmPostcardLayer: View {
                             .shadow(color: .black.opacity(0.45), radius: 4, y: 1)
                             .padding(.horizontal, 12)
                             .padding(.bottom, 10)
+                            .frame(width: whole.width, height: whole.height, alignment: .bottomLeading)
+                            .scaleEffect(wordsScale, anchor: .bottomLeading)
                             .opacity(card.caption)
                         }
                     }
-                    .frame(width: rect.width, height: rect.height)
+                    .frame(width: rect.width, height: rect.height, alignment: .bottomLeading)
                     .clipShape(shape)
-                    .overlay(shape.strokeBorder(FilmStyle.paper, lineWidth: 2.5))
-                    .shadow(color: .black.opacity(0.38 * pose.opacity), radius: 12, y: 6)
+                    .overlay {
+                        shape.strokeBorder(paper, lineWidth: border)
+                        shape.strokeBorder(white, lineWidth: border)
+                    }
+                    .shadow(color: .black.opacity(0.38 * pose.opacity), radius: shade.radius, y: shade.y)
                     .rotation3DEffect(.degrees(pose.mapTiltDegrees), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
                     .rotationEffect(.degrees(pose.bankDegrees))
                     .opacity(pose.opacity)

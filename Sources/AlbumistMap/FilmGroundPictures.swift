@@ -51,8 +51,17 @@ extension TripFlight {
     static let groundScale = 1.7
     static let groundScalePerZoom = 0.45
     static let groundLargestScale = 3.0
-    /// As sharp as Apple's map at the flight's start and end, where the one goes over into the other.
-    static let groundEdgeScale = 1.25
+    /// Where Apple's map and a picture go into one another the picture is one from the film's own camera, or nearly: taken from
+    /// farther away, hills and houses lie elsewhere in it and show twice (recording 50990025634, at 1.2 to 2.2 times).
+    static let groundEdgeScale = 1.08
+    static let groundLateScale = 1.35
+    /// From farther up than this, hills and houses lie where the flat ground has them, to a point or two.
+    static let groundStandsUp = 40_000.0
+    /// The middle of going over to Apple's map after the flight (`FilmGroundCover`), if it stands drawn at once.
+    static let groundHandsOver = FilmGroundCover.settles + FilmGroundCover.leaves / 2
+    /// This long after a flight's start and before its end a picture may show at its largest: the one from the film's own
+    /// camera lies in its middle.
+    static let groundAround = 0.4
     /// A picture this much coarser or finer than the one before lies around it or in its middle.
     static let groundNests = 1.3
     /// A nearer picture lies in the middle of the one around it while it shows at least this large (of its own size).
@@ -69,7 +78,7 @@ extension TripFlight {
     static let groundMargin = 1.03
     private static let groundShortest = 10
     /// The pictures' areas in screens: its own with the strip at the foot, a wider one, along the way, and all round.
-    private static let groundShapes = [(1.0, 1.1), (1.25, 1.35), (1.1, 2.1), (1.75, 1.75)]
+    private static let groundShapes = [(1.0, 1.1), (1.25, 1.35), (1.5, 1.5), (1.1, 2.1), (1.75, 1.75)]
     private static let groundWider = [1.03, 1.1, 1.25, 1.35, 1.5, 1.7, 2.0, 2.4, 2.9, 3.5, 4.3]
 
     /// The pictures of the ground for all of the film's flights, in the order the film needs them: each covers the screen as
@@ -149,18 +158,30 @@ extension TripFlight {
             while end < speeds.count, (speeds[end] == nil) == (speeds[start] == nil) { end += 1 }
             // A short turn at a stop is no flight.
             if speeds[start] != nil, end - start >= Self.groundShortest {
-                for index in start..<min(end + stays, speeds.count) { flights[index] = (Double(start) * Self.groundStep, Double(end) * Self.groundStep) }
+                // Where the camera climbs on beyond any picture, they are gone before.
+                let climbsOn = end < speeds.count && camera(at: Double(end) * Self.groundStep).distance > FilmLens.headingLimit
+                let flies = climbsOn ? max(end - stays, start) : end
+                for index in start..<min(end + stays, speeds.count) { flights[index] = (Double(start) * Self.groundStep, Double(flies) * Self.groundStep) }
             }
             start = end
         }
         return speeds.indices.map { index in
             let time = Double(index) * Self.groundStep
-            guard let flight = flights[index], canShowGround(at: time) else { return nil }
-            // After the flight it only fades away: no picture of its own for that.
+            // Landing close, the last one still goes softly where the camera is already lower than any picture is taken from.
+            guard let flight = flights[index], canShowGround(at: time) || (time >= flight.end && lands(at: time) && frame(at: time).mapShows)
+            else { return nil }
+            let camera = camera(at: time), sinceStart = time - flight.start, toHandOver = flight.end + Self.groundHandsOver - time
             var scale = Self.groundLargestScale
-            if time < flight.end { scale = min(Self.groundScale + Self.groundScalePerZoom * (speeds[index] ?? 0), scale) }
-            if abs(time - flight.start) < 1e-6 || (time < flight.end && time >= flight.end - Self.groundStep - 1e-6) { scale = Self.groundEdgeScale }
-            return GroundMoment(time: time, camera: camera(at: time), scale: scale, flies: flight.end)
+            // Beside its start and its end the one from the film's own camera lies in the middle: around it a little more is fine.
+            if sinceStart > Self.groundAround, toHandOver > Self.groundAround {
+                scale = min(Self.groundScale + Self.groundScalePerZoom * zoomSpeed(at: time), scale)
+            }
+            if camera.distance < Self.groundStandsUp {
+                // Where Apple's map is not drawn yet, the pictures go a little later.
+                if toHandOver < 0 { scale = Self.groundLateScale }
+                if sinceStart < FilmGroundCover.fade / 2 + 1e-6 || abs(toHandOver) <= Self.groundStep / 2 + 1e-6 { scale = Self.groundEdgeScale }
+            }
+            return GroundMoment(time: time, camera: camera, scale: scale, flies: flight.end)
         }
     }
 
@@ -250,6 +271,11 @@ extension TripFlight {
         let along = GeoMath.distance(before.center, after.center) / (now.distance * FilmLens.extentPerDistance) / (2 * step)
         if now.distance < Self.groundLands, rises < 0.15, lands(at: time) { return nil }
         return abs(rises) > 0.15 || along > 0.05 ? abs(rises) : nil
+    }
+
+    /// How fast the camera zooms at `time`, in halvings or doublings per second.
+    private func zoomSpeed(at time: Double) -> Double {
+        abs(log2(camera(at: time + 0.05).distance / camera(at: time - 0.05).distance)) / 0.1
     }
 
     /// Whether the camera came down to where it is from above `groundLands` within the last seconds.

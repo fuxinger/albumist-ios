@@ -56,6 +56,9 @@ public enum FilmGroundVeil {
     static let palest = 100.0
     /// From here on it is bright ground, no veil (sand, snow), and wholly from here.
     static let bright = 115.0 ... 160.0
+    /// A veil is nearly grey: in that recording 99 of 100 veiled tiles have less than 26 between the strongest and the weakest colour
+    /// of the ground around. From here on that is the ground's own colour (sand, dry grass, red earth), wholly so from here.
+    static let colored = 30.0 ... 55.0
     /// The ground a tile is compared with, metres across, and how many tiles that is at least and at most to each side.
     static let ground = 700.0
     static let reach = 6 ... 24
@@ -68,7 +71,7 @@ public enum FilmGroundVeil {
     static let pale = 0.1
     /// Up to here two colours are the same ground in another picture, from there on another ground (0 ... 255).
     static let same = 22.0 ... 45.0
-    /// The layer never burns more than this.
+    /// The veil is never burnt away with more than this.
     static let least = 0.6
     /// Seen from farther than this the veil is another one (Apple's pictures of whole countries): less and less of the layer.
     static let far = 60_000.0 ... 150_000.0
@@ -104,12 +107,14 @@ public enum FilmGroundVeil {
         var burn = [Double](repeating: 1, count: grid.count), weights = [Double](repeating: 1, count: grid.count)
         var colors = [[Double]](repeating: burn, count: 3)
         for tile in 0..<grid.count {
-            let black = Double(dark[tile])
-            let veil = (min(max(black, clear), palest) - clear) * (1 - share(black, in: bright))
+            let own = SIMD3(Double(shown[0][tile]), Double(shown[1][tile]), Double(shown[2][tile])), darkest = Double(dark[tile])
+            // Pale for its own colour is not veiled.
+            let black = darkest - max(darkest - clear, 0) * share(own.max() - own.min(), in: colored)
+            let veil = (min(max(black, clear), palest) - clear) * (1 - share(darkest, in: bright))
             burn[tile] = (255 - clear - veil) / (255 - clear)
-            for color in 0..<3 { colors[color][tile] = 255 - (255 - Double(shown[color][tile])) / burn[tile] }
-            let isWater = colors[2][tile] > colors[0][tile] + 12 && colors[0][tile] + colors[1][tile] + colors[2][tile] < 270
-            weights[tile] = isWater ? 0 : min(max(1 - (black - clear - 6) / 29, pale), 1)
+            let ground = 255 - (255 - own) / burn[tile]
+            for color in 0..<3 { colors[color][tile] = ground[color] }
+            weights[tile] = isWater(ground) ? 0 : min(max(1 - (black - clear - 6) / 29, pale), 1)
         }
         let (around, clearness) = around(colors, weights: weights, grid)
         var layers = [[Double]](repeating: burn, count: 3)
@@ -143,6 +148,9 @@ public enum FilmGroundVeil {
         }
         return (around, sums.map { max(($0 - pale) / (1 - pale), 0) })
     }
+
+    /// A colour of water, 0 ... 255: dark, and its blue this much over its red.
+    static func isWater(_ color: SIMD3<Double>, bluer: Double = 12) -> Bool { color.z > color.x + bluer && color.sum() < 270 }
 
     /// How far `value` is through `range`, 0 ... 1.
     private static func share(_ value: Double, in range: ClosedRange<Double>) -> Double {

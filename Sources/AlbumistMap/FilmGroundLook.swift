@@ -34,7 +34,33 @@ public struct FilmGroundLook: Sendable, Equatable {
     /// `burn` over a picture, and over that the tone `tone`; `small`: the picture under `burn`.
     private static func look(_ small: FilmGroundTone.Small?, burn: FilmGroundVeil.Layer?, tone: SIMD3<Double>) -> FilmGroundLook {
         guard let small, max(abs(tone.x), abs(tone.y), abs(tone.z)) > 0.02 else { return FilmGroundLook(burn: burn) }
-        let wash = FilmGroundTone.wash(tone, mean: small.mean), layer = (burn ?? .none).burnt(wash.burn)
+        let wash = FilmGroundTone.wash(tone, over: small), layer = (burn ?? .none).burnt(wash.burn)
         return FilmGroundLook(burn: layer.isNone ? nil : layer, dodge: wash.dodge)
+    }
+}
+
+/// How the pictures of a film look, each worked out once: those of a flight together, when the first of them is asked for, so that
+/// they fit beside each other. One that comes only after that (the film sets off without it after a while) has its veil taken away
+/// like the others, but gets no tone: they were worked out without it and have none either.
+public struct FilmGroundLooks: Sendable {
+    private var found: [Int: (veiled: FilmGroundLook, clear: FilmGroundLook)] = [:]
+    /// The first shot of each flight that is worked out.
+    private var flights: Set<Int> = []
+
+    public init() {}
+
+    /// How picture `index` of `shots` looks; `small`, `veils`: of the pictures there by now, as for `FilmGroundLook.looks`.
+    public mutating func look(_ index: Int, of shots: [FilmGroundShot], small: [Int: FilmGroundTone.Small],
+                              veils: [Int: FilmGroundVeil.Layer]) -> (veiled: FilmGroundLook, clear: FilmGroundLook) {
+        if let look = found[index] { return look }
+        guard let flight = FilmGroundTone.flights(shots).first(where: { $0.contains(index) }) else { return (.none, .none) }
+        var look = (veiled: FilmGroundLook.none, clear: FilmGroundLook(burn: veils[index]?.laid(FilmGroundVeil.strength(at: shots[index].camera.distance))))
+        if flights.insert(flight.lowerBound).inserted {
+            let all = FilmGroundLook.looks(shots, flight: flight, small: small, veils: veils)
+            for (shot, look) in zip(flight, all) where small[shot] != nil { found[shot] = look }
+            look = found[index] ?? look
+        }
+        found[index] = look
+        return look
     }
 }

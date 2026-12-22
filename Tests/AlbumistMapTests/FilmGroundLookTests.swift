@@ -54,6 +54,25 @@ struct FilmGroundLookTests {
         #expect(looks.first?.clear == FilmGroundLook(burn: Self.veil))
     }
 
+    @Test("A picture that comes only after its flight is worked out loses its veil like the others; worked out anew, all are as if it had come in time")
+    func late() throws {
+        let flight = try #require(Self.flights.first { flight in flight.count > 4 && flight.allSatisfy { Self.shots[$0].camera.distance < 60_000 } })
+        let small = Dictionary(uniqueKeysWithValues: flight.map { ($0, Self.small($0)) }), late = flight.lowerBound + 2
+        let veils = Dictionary(uniqueKeysWithValues: flight.map { ($0, Self.veil) })
+        var looks = FilmGroundLooks()
+        let first = looks.look(flight.lowerBound, of: Self.shots, small: small.filter { $0.key != late }, veils: veils.filter { $0.key != late })
+        #expect(first.veiled.isNone && first.clear == FilmGroundLook(burn: Self.veil))
+        for _ in 0..<2 {
+            let came = looks.look(late, of: Self.shots, small: small, veils: veils)
+            #expect(came.veiled.isNone && came.clear == FilmGroundLook(burn: Self.veil))
+        }
+        var anew = FilmGroundLooks()
+        for (index, look) in zip(flight, FilmGroundLook.looks(Self.shots, flight: flight, small: small, veils: veils)) {
+            #expect(anew.look(index, of: Self.shots, small: small, veils: veils) == look, "\(index)")
+        }
+        #expect(anew.look(Self.shots.count, of: Self.shots, small: small, veils: veils) == (.none, .none))
+    }
+
     @Test("Without a veil, or from very far away, both kinds are the same, and nothing is kept twice")
     func alike() throws {
         let flight = try #require(Self.flights.first), small = Dictionary(uniqueKeysWithValues: flight.map { ($0, Self.small($0)) })

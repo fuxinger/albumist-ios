@@ -715,7 +715,9 @@
   Farbschicht, die den Schleier wegnimmt und die blasse Seite an der Naht der klaren angleicht; Apples Bild selbst bleibt,
   wie es ist. Der Schleier geht im Flug weich weg und kommt vor der Landung weich zurück, weil Apples Karte ihn am Ort hat.
   Der Punkt, die Fotos und die Linie liegen im Flug auf dem Boden, den man sieht; vorher hingen sie an der verdeckten Karte
-  und pendelten bis zu 21 Punkte.
+  und pendelten bis zu 21 Punkte. Aus der Zweitprüfung: Auch der erste Flug und Bilder, die bei schwachem Netz zu spät
+  kommen, verlieren ihren Schleier; Sand und trockenes Gras gelten nicht als verschleiert; an Küsten behält das Land seine
+  Farbe, auch wenn das Meer von Bild zu Bild anders ist.
 - 22.12. Zooms und Übergänge im Film einer Reise neu (Fuchs: „Besonders das raus und rein zoomen und die Übergänge“): Beim
   Landen und Abheben liegt das fertige Bild jetzt genau auf Apples Karte (im Video nachgemessen im Mittel 1,4 Punkte
   daneben, vorher 12,7: Das war das Doppelbild, Z365, Z383). Die Kamera kippt, dreht und zoomt gleichmäßig, das schärfere

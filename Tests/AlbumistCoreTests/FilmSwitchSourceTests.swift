@@ -180,6 +180,18 @@ struct FilmSwitchSourceTests {
         #expect(record.contains("ifnewFilm{measurement.pairs=flight.pairs.countmeasurement.pairsShown=pairShows.values.filter{$0}.count}"))
     }
 
+    /// The pictures of a flight's ground are made to fit beside each other once the whole flight is there, and the film sets off
+    /// when its first ones are unpacked; a replay makes them anew. In recording 51087547003 the first picture had them made,
+    /// without the others, and the first flight kept its veil.
+    @Test func aFlightsPicturesWaitForEachOther() throws {
+        let ground = try Self.code(Self.film + "FilmSnapshotGround.swift")
+        #expect(ground.contains("var isComplete: Bool { running.isEmpty && unpacking.isEmpty && !shots.indices.contains(where: isOpen) }"))
+        let unpack = try #require(AppSource.body(of: "private func unpack()", in: ground))
+        #expect(unpack.contains("time > 0 || isWhole(index) else { continue }") && unpack.contains("failed[index, default: 0] < 2"))
+        let take = try #require(AppSource.body(of: "func take(_ shots: [FilmGroundShot], scale: Double, drawn: Bool)", in: ground))
+        #expect(take.contains("forget()"))
+    }
+
     /// The photos: today's film reads no tone and comes closer to the photo's middle, as main; the closing titles are
     /// measured only where someone asks (the new film's hidden copy).
     @Test func todaysPhotosAndTitlesAreMains() throws {

@@ -52,8 +52,25 @@ public enum FilmGroundTone {
             return small
         }
 
-        /// Its average colour.
-        var mean: SIMD3<Double> { colors.reduce(.zero, +) / Double(max(colors.count, 1)) }
+        /// Its average colour, of the land alone where there is enough of it.
+        var mean: SIMD3<Double> {
+            let land = colors.filter { !isSea($0) }, counted = land.count * 6 >= colors.count ? land : colors
+            return counted.reduce(.zero, +) / Double(max(counted.count, 1))
+        }
+
+        /// How much of it is land, 0 ... 1.
+        var land: Double { Double(colors.count { !isSea($0) }) / Double(max(colors.count, 1)) }
+
+        /// Of each colour what 5 of 100 tiles are darker than, and what 5 of 100 are lighter than.
+        var ends: (dark: SIMD3<Double>, light: SIMD3<Double>) {
+            var ends = (dark: SIMD3<Double>.zero, light: SIMD3<Double>.one)
+            guard !colors.isEmpty else { return ends }
+            for color in 0..<3 {
+                let sorted = colors.map { $0[color] }.sorted(), aside = sorted.count / 20
+                (ends.dark[color], ends.light[color]) = (sorted[aside], sorted[sorted.count - 1 - aside])
+            }
+            return ends
+        }
 
         /// The colour at a share of its width and height; nil outside.
         func color(x: Double, y: Double) -> SIMD3<Double>? {
@@ -64,7 +81,14 @@ public enum FilmGroundTone {
 
     /// No picture is changed more than this: then it is another ground, not another tone.
     static let most = 0.7
+    /// An even layer takes at most this share of their brightness from the darkest parts of a picture, and as much of what is left up
+    /// to white from the lightest (woods in a desert would turn black, houses white); a little more where that is next to nothing.
+    static let takes = 0.5
+    static let little = 0.05
     private static let grid = 12
+
+    /// The sea: in recording 51087547003 its blue is about 50 over its red, that of the darkest woods at most 23 (0 ... 255).
+    private static func isSea(_ color: SIMD3<Double>) -> Bool { FilmGroundVeil.isWater(color * 255, bluer: 27) }
 
     /// The shots that follow each other without a gap, one flight after the other.
     public static func flights(_ shots: [FilmGroundShot]) -> [Range<Int>] {
@@ -82,9 +106,8 @@ public enum FilmGroundTone {
         guard flight.count > 2, flight.allSatisfy({ small[$0] != nil }) else { return none }
         var steps: [SIMD3<Double>] = []
         for index in flight.dropLast() {
-            guard let one = small[index], let next = small[index + 1],
-                  let (before, after) = shared(shots[index], one, shots[index + 1], next) else { return none }
-            steps.append(odds(before) - odds(after))
+            guard let one = small[index], let next = small[index + 1], let step = step(shots[index], one, shots[index + 1], next) else { return none }
+            steps.append(step)
         }
         // What the ends differ by, spread evenly: no change is larger than its share of that.
         let spread = steps.reduce(.zero, +) / Double(steps.count)
@@ -108,14 +131,27 @@ public enum FilmGroundTone {
         return (burn, dodge)
     }
 
-    /// The average colours of the ground both pictures show, in the one and in the other.
-    private static func shared(_ one: FilmGroundShot, _ small: Small, _ other: FilmGroundShot,
-                               _ otherSmall: Small) -> (SIMD3<Double>, SIMD3<Double>)? {
+    /// The same for the picture `small`: its darkest and lightest parts still show something afterwards (`takes`).
+    static func wash(_ tone: SIMD3<Double>, over small: Small) -> (burn: SIMD3<Double>, dodge: SIMD3<Double>) {
+        var wash = wash(tone, mean: small.mean)
+        let ends = small.ends
+        for color in 0..<3 {
+            let dark = ends.dark[color], light = ends.light[color]
+            wash.burn[color] = max(wash.burn[color], (1 - dark) / (1 - dark + max(dark * takes, little)))
+            wash.dodge[color] = min(wash.dodge[color], 1 - light / (light + max((1 - light) * takes, little)))
+        }
+        return wash
+    }
+
+    /// The tone the picture `other` needs on top of that of `one`, by the average colours of the ground both show, of the land where
+    /// there is enough of it: the sea has another colour from one satellite to the next, and the land beside it is not to follow that.
+    /// nil: they show too little ground in common.
+    private static func step(_ one: FilmGroundShot, _ small: Small, _ other: FilmGroundShot, _ otherSmall: Small) -> SIMD3<Double>? {
         // From the points of the nearer one: they lie close together in the other.
         let isNearer = one.coarseness <= other.coarseness
         let near = isNearer ? one : other, far = isNearer ? other : one
         let nearSmall = isNearer ? small : otherSmall, farSmall = isNearer ? otherSmall : small
-        var sums = (near: SIMD3<Double>.zero, far: SIMD3<Double>.zero), count = 0.0
+        var all: [(near: SIMD3<Double>, far: SIMD3<Double>)] = []
         for row in 0..<grid {
             for column in 0..<grid {
                 let x = (Double(column) + 0.5) / Double(grid) * near.lens.width
@@ -124,15 +160,16 @@ public enum FilmGroundTone {
                       let at = far.lens.project(ground, height: near.camera.aim, camera: far.camera), at.y < far.lens.height - FilmGroundPlace.foot,
                       let nearColor = nearSmall.color(x: x / near.lens.width, y: y / near.lens.height),
                       let farColor = farSmall.color(x: at.x / far.lens.width, y: at.y / far.lens.height) else { continue }
-                sums.near += nearColor
-                sums.far += farColor
-                count += 1
+                all.append((nearColor, farColor))
             }
         }
-        // Too little ground in common says nothing.
-        guard count >= Double(grid * grid) / 6 else { return nil }
-        let colors = (near: sums.near / count, far: sums.far / count)
-        return isNearer ? (colors.near, colors.far) : (colors.far, colors.near)
+        let enough = grid * grid / 6, land = all.filter { !isSea($0.near) && !isSea($0.far) }
+        guard all.count >= enough else { return nil }
+        // Where only the sea is in both, it says nothing about the land that one of them has beside it.
+        if land.count < enough, max(small.land, otherSmall.land) > 0.04 { return .zero }
+        let common = land.count >= enough ? land : all, count = Double(common.count)
+        let step = odds(common.map(\.near).reduce(.zero, +) / count) - odds(common.map(\.far).reduce(.zero, +) / count)
+        return isNearer ? step : -step
     }
 
     private static func odds(_ color: SIMD3<Double>) -> SIMD3<Double> {

@@ -170,4 +170,58 @@ extension ProposalCurationRuleTests {
         let suggestions = germanEngine().suggestions(for: a)
         #expect(suggestions.open.first { $0.title == "Regensburg" }?.assetIDs == visits, "\(suggestions.open.map { "\($0.title) \($0.assetIDs.count)" })")
     }
+
+    /// Two places near each other the user goes to again and again, each on days of its own, with two photos at the other
+    /// place on each visit to the first. The first one's album holds its visits whole, the other one's what was taken there:
+    /// from its first visit to its last (E30-50), as a town's album all of it. A photo from there can be in both, none is in
+    /// no album.
+    @Test(arguments: [true, false])
+    func aPhotoAtTheOtherRegularPlaceStaysInItsAlbumToo(cities: Bool) throws {
+        let nearby = GeoCoordinate(latitude: Self.regensburgSpot.latitude, longitude: Self.regensburgSpot.longitude + 0.1)
+        let others = ["2025-04-05", "2025-06-07", "2025-08-09"]
+        var lib = everydayLibrary(away: (Self.saturdays + others).map { ($0, $0) })
+        var visits = Set<AssetID>(), atTheOther: [Set<AssetID>] = []
+        for day in Self.saturdays {
+            visits.formUnion(trip(&lib, Self.regensburgSpot, from: day, to: day, perDay: 8))
+            atTheOther.append(Set(lib.daily(from: day, to: day, at: nearby, perDay: 2, hour: 16)))
+        }
+        let otherVisits = others.reduce(into: Set<AssetID>()) { $0.formUnion(trip(&lib, nearby, from: $1, to: $1, perDay: 8)) }
+        let a = analysis(lib, places: visitPlaces + [(nearby, place("DE", "Deutschland", "Bayern", "Barbing"))])
+        let suggestions = germanEngine { $0.places.includesCities = cities }.suggestions(for: a)
+        #expect(Set(suggestions.open.map(\.title)) == ["Regensburg", "Barbing"])
+        #expect(suggestions.open.first { $0.title == "Regensburg" }?.assetIDs == atTheOther.reduce(visits) { $0.union($1) })
+        #expect(suggestions.open.first { $0.title == "Barbing" }?.assetIDs == atTheOther.dropFirst(cities ? 0 : 1).reduce(otherVisits) { $0.union($1) })
+        #expect(standInsBeyondTheirAlbum(suggestions).isEmpty)
+    }
+
+    /// The album of repeated trips takes the visits over: every number and time it says of itself follows, also those of
+    /// its first reason (Fable's check of Z330, K4).
+    @Test func whatAnAlbumSaysOfItselfFollowsThePhotosItTakesOver() throws {
+        var lib = LibraryBuilder()
+        let ids = lib.daily(from: "2025-05-01", to: "2025-08-28", at: Self.regensburgSpot, perDay: 2, hour: 12)
+        let a = analysis(lib, places: visitPlaces)
+        let byID = Dictionary(a.facts.map { ($0.id, $0) }) { first, _ in first }
+        func date(_ index: Int) throws -> Date { try #require(byID[ids[index]]?.asset.creationDate) }
+        let (start, end) = (try date(20), try date(199))
+        let album = AlbumProposal(id: .stable("trip-place", "region"), kind: .placeCollection(.administrativeArea), title: "Salzburg",
+                                  folderPath: ["Reisen"], assetIDs: Set(ids[20..<200]),
+                                  reasons: [.photosInPlaceDuringPeriod(count: 180, place: "Salzburg", start: start, end: end),
+                                            .recurringPlace(count: 180, days: 90)],
+                                  dateRange: DateInterval(start: start, end: end), madeOfTrips: true)
+        let after = germanEngine().takingOver(Set(ids[0..<30]), into: album, facts: byID)
+        #expect(after.assetIDs == Set(ids[0..<200]))
+        #expect(after.reasons == [.photosInPlaceDuringPeriod(count: 200, place: "Salzburg", start: try date(0), end: end),
+                                  .recurringPlace(count: 200, days: 100)])
+        #expect(after.dateRange == DateInterval(start: try date(0), end: end))
+    }
+
+    /// Two trips with one id, as only a damaged list of trips could hold them, end no analysis (Fable's check of Z330, K2).
+    @Test func twoTripsWithOneIDEndNoAnalysis() throws {
+        var lib = library()
+        for saturday in Self.saturdays { _ = trip(&lib, Self.regensburgSpot, from: saturday, to: Self.sunday(after: saturday), perDay: 6) }
+        var a = analysis(lib, places: visitPlaces)
+        try #require(a.trips.count == 3)
+        a.trips[1].id = a.trips[0].id
+        #expect(germanEngine().suggestions(for: a).open.contains { $0.title == "Regensburg" })
+    }
 }

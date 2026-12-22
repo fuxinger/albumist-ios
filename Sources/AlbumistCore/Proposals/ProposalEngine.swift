@@ -610,7 +610,7 @@ public struct ProposalEngine: Sendable {
             // A day spent mostly in the next town does not make a weekend here with most of its photos taken here a trip
             // of its own: those of that day taken here count (Z330: 5 of 7 photos in Wien, two of three on Saturday not).
             let there = Set(members)
-            var here = Dictionary(uniqueKeysWithValues: routine.map { (trips[$0].id, there.intersection(trips[$0].geotaggedAssetIDs)) })
+            var here = Dictionary(routine.map { (trips[$0].id, there.intersection(trips[$0].geotaggedAssetIDs)) }, uniquingKeysWith: { $0.union($1) })
             for i in cluster.memberIndices where routine.contains(points[i].trip) { here[trips[points[i].trip].id, default: []].formUnion(points[i].members) }
             result.destinations.append(.init(members: members, center: cluster.centroid, anchor: anchor,
                                              trips: routine.sorted().map { trips[$0].id }, routinePhotos: here))

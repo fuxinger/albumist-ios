@@ -69,6 +69,8 @@ struct CityAlbumCasesTests {
         /// Per photo of the case ("2.5") its id.
         var ids: [String: AssetID]
         var trips: [Trip]
+        /// Per photo the place of the case it was taken at.
+        var places: [AssetID: Int]
         func names(_ photos: Set<AssetID>) -> [String] { ids.filter { photos.contains($0.value) }.keys.sorted() }
     }
 
@@ -95,12 +97,13 @@ struct CityAlbumCasesTests {
                 facts.append(AssetFacts(asset: asset, place: homePlace, placeSource: .gpsReverseGeocoded))
             }
         }
-        var ids: [String: AssetID] = [:]
+        var ids: [String: AssetID] = [:], takenAt: [AssetID: Int] = [:]
         for (j, visit) in visits.enumerated() {
             for (k, photo) in visit.photos.enumerated() {
                 let place = try #require(places[photo.place])
                 let name = "\(j + 1).\(k + 1)", id = AssetID("visit-\(name)")
                 ids[name] = id
+                takenAt[id] = photo.place
                 let asset = AssetSnapshot(id: id, creationDate: photo.time, location: place.at)
                 var fact = photo.named ? AssetFacts(asset: asset, place: place.components, placeSource: .gpsReverseGeocoded) : AssetFacts(asset: asset)
                 fact.timeZone = TimeZone(identifier: place.tz)
@@ -112,12 +115,12 @@ struct CityAlbumCasesTests {
         settings.titleLanguage = .german
         configure(&settings)
         let engine = ProposalEngine(settings: settings, calendar: Fixture.calendar)
-        return Outcome(suggestions: engine.suggestions(for: AnalysisSnapshot(facts: facts, trips: trips)), ids: ids, trips: trips)
+        return Outcome(suggestions: engine.suggestions(for: AnalysisSnapshot(facts: facts, trips: trips)), ids: ids, trips: trips, places: takenAt)
     }
 
     /// What is wrong with the open suggestions, by the expected assignment: every photo of the case where it belongs.
-    /// The album of a town may also hold photos of a visit that has its own trip (E30-91, F-30; a town visited several
-    /// times has an album): only more than that is wrong.
+    /// The album of a town may also hold the photos taken there of a visit that has its own trip (E30-91, F-30; a town
+    /// visited several times has an album): only more than that is wrong.
     static func problems(_ outcome: Outcome, expected: [String: [String]], places: [Int: Place]) -> [String] {
         var problems: [String] = []
         let ids = outcome.ids
@@ -133,14 +136,15 @@ struct CityAlbumCasesTests {
                     problems.append("no trip with exactly the photos of \(key)")
                 }
             } else {
-                let title = Int(key.dropFirst("city:".count)).flatMap { places[$0]?.de } ?? "?"
+                let town = Int(key.dropFirst("city:".count)), title = town.flatMap { places[$0]?.de } ?? "?"
                 let named = albums.filter { $0.title == title }
                 albums.removeAll { $0.title == title }
                 guard let album = named.first, named.count == 1 else {
                     problems.append("\(named.count) albums „\(title)“")
                     continue
                 }
-                let missing = wanted.subtracting(album.assetIDs), more = album.assetIDs.subtracting(wanted).subtracting(ofTrips)
+                let missing = wanted.subtracting(album.assetIDs)
+                let more = album.assetIDs.subtracting(wanted).subtracting(ofTrips.filter { outcome.places[$0] == town })
                 if !missing.isEmpty { problems.append("„\(title)“ misses \(outcome.names(missing))") }
                 if !more.isEmpty { problems.append("„\(title)“ also holds \(outcome.names(more))") }
             }
@@ -174,6 +178,26 @@ struct CityAlbumCasesTests {
             let problems = Self.problems(outcome, expected: one.expected, places: places)
             #expect(problems.isEmpty, "case \(one.id): \(problems.joined(separator: "; "))")
         }
+    }
+
+    // MARK: The next town with an album of its own
+
+    /// Three visits to London with 6 photos there and 4 in the next town each, which has photos enough for an album too:
+    /// London's holds the whole visits (E30-50), the other town's its own photos, as beside the album of a trip.
+    @Test(arguments: ["Islington", "Barking"])
+    func theNextTownKeepsItsAlbum(name: String) throws {
+        let places = try Self.places()
+        let london = try #require(places.values.first { $0.de == "London" }).id, next = try #require(places.values.first { $0.de == name }).id
+        let visits = ["2024-01-06", "2024-03-09", "2024-05-11"].map { day in
+            Visit(center: london, photos: (0..<10).map { k in
+                let time = Fixture.date(day).addingTimeInterval(Double(k / 5) * 86_400 + Double(9 + k % 5 * 2) * 3_600)
+                return Photo(place: [3, 4, 8, 9].contains(k) ? next : london, time: time, named: true)
+            })
+        }
+        let outcome = try Self.outcome(visits, places: places, configure: Albums.everyTownHasItsAlbum.configure)
+        let albums = Dictionary(outcome.suggestions.open.map { ($0.title, $0.assetIDs) }) { $0.union($1) }
+        #expect(outcome.suggestions.open.count == 2 && albums["London"] == Set(outcome.ids.values), "\(albums.mapValues(\.count))")
+        #expect(albums[name] == Set(outcome.places.filter { $0.value == next }.keys))
     }
 
     // MARK: Visits that differ from each other

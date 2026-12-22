@@ -5,7 +5,8 @@ import Foundation
 /// Three short trips to one place within a year get no albums of their own: „ihre Fotos kommen ins Ortsalbum“ (Fuchs
 /// 14.12.2026, E30-50), and that is every photo of the visits, also one taken in the next town or on the way (BEFUNDE Z330:
 /// 12 of 60 photos of three weekends in Mailand, taken in Sesto San Giovanni, were in no suggestion; the album took
-/// only what lies within `ProposalEngine.destinationRadius` of the days there).
+/// only what lies within `ProposalEngine.destinationRadius` of the days there). Where that next town has an album of its
+/// own, the photo is in it too, as a photo of any trip is in the trip's album and in its town's.
 struct RoutinePlaces {
     struct Place {
         var destination: ProposalEngine.RegularDestinations.Destination
@@ -80,21 +81,23 @@ extension ProposalEngine {
         guard !new.isEmpty else { return album }
         // Days on the photos' own clocks (review P1-15).
         func days(_ ids: Set<AssetID>) -> Set<Int> { Set(ids.compactMap { facts[$0]?.wallClock(or: calendar.timeZone).map(LocalTime.day) }) }
+        let dates = new.compactMap { facts[$0]?.asset.creationDate }.sorted()
+        func from(_ start: Date) -> Date { min(start, dates.first ?? start) }
+        func until(_ end: Date) -> Date { max(end, dates.last ?? end) }
         var result = album
         result.assetIDs.formUnion(new)
         result.optionalAssetIDs.subtract(new)
         result.reasons = album.reasons.map { reason in
             switch reason {
             case .photosInPlace(_, let place): .photosInPlace(count: result.assetIDs.count, place: place)
+            case .photosInPlaceDuringPeriod(_, let place, let start, let end):
+                .photosInPlaceDuringPeriod(count: result.assetIDs.count, place: place, start: from(start), end: until(end))
             case .recurringPlace(_, let before):
                 .recurringPlace(count: result.assetIDs.count, days: before + days(new).subtracting(days(album.assetIDs)).count)
             default: reason
             }
         }
-        if let range = album.dateRange {
-            let dates = new.compactMap { facts[$0]?.asset.creationDate } + [range.start, range.end]
-            result.dateRange = DateInterval(start: dates.min() ?? range.start, end: dates.max() ?? range.end)
-        }
+        if let range = album.dateRange { result.dateRange = DateInterval(start: from(range.start), end: until(range.end)) }
         return result
     }
 }

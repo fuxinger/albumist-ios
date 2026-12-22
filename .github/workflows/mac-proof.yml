@@ -88,33 +88,24 @@ jobs:
           persist-credentials: false
       - name: Select pinned Xcode
         run: python3 .github/scripts/toolchain.py xcode
-      - name: Build new
-        run: swift build --build-tests 2>&1 | tail -3
-      - name: Measure new
-        run: &measure |
-          mkdir -p out
-          T="$(git diff --quiet HEAD -- Sources && echo new || echo old)"
-          export ALBUMIST_LOAD_TEST=1
-          swift test --skip-build --no-parallel --filter passesOverAllPhotosHaveTheirLimits > "out/$T-plain.log" 2>&1 || true
-          grep -E 'MAIN_WORK|TIMING|Test run' "out/$T-plain.log" | sed "s/^/$T /" || true
-          swift test --skip-build --no-parallel --filter passesOverAllPhotosHaveTheirLimits > "out/$T-sampled.log" 2>&1 &
-          for _ in $(seq 60); do
-            PID=$(pgrep -f 'passesOverAllPhotosHaveTheirLimits' | while read -r p; do ps -o pid=,comm= -p "$p"; done | grep -E 'testing-helper|xctest' | head -1 | awk '{print $1}')
-            [ -n "$PID" ] && break
-            sleep 0.5
-          done
-          ps ax -o pid=,comm= | grep -iE 'testing|xctest' || true
-          sample "$PID" 90 2 -mayDie -fullPaths -file "out/$T-sample.txt" > /dev/null 2>&1 || true
-          wait || true
-          grep -E 'MAIN_WORK' "out/$T-sampled.log" | grep Travel | sed "s/^/$T sampled /" || true
-          sysctl -n machdep.cpu.brand_string hw.ncpu; uptime
-      - name: Build old
+      - name: Stages of the count, Debug and Release
         run: |
-          git fetch --quiet --depth 1 origin main
-          git show FETCH_HEAD:Sources/AlbumistCore/Analysis/DocumentAnalyzer.swift > Sources/AlbumistCore/Analysis/DocumentAnalyzer.swift
-          swift build --build-tests 2>&1 | tail -3
-      - name: Measure old
-        run: *measure
+          mkdir -p out
+          swift build --product z368probe 2>&1 | tail -3
+          swift build -c release -Xswiftc -enable-testing --product z368probe --scratch-path .build-rel 2>&1 | tail -3
+          sysctl -n machdep.cpu.brand_string hw.ncpu; uptime
+          for pass in 1 2; do
+            .build/debug/z368probe 100000 | sed "s/^/debug $pass /"
+            .build-rel/release/z368probe 100000 | sed "s/^/release $pass /"
+          done
+          for kind in .build/debug .build-rel/release; do
+            $kind/z368probe 100000 > /dev/null &
+            PID=$!
+            sleep 2
+            sudo sample "$PID" 20 1 -mayDie -file "out/$(basename $kind)-sample.txt" 2>&1 | tail -2 || true
+            wait || true
+          done
+          ls -la out; uptime
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

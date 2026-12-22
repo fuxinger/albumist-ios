@@ -26,10 +26,6 @@ public struct FilmPlayback: Sendable {
     /// The camera to give Apple's map for the last frame: the film's (or the hidden map's view), moved where Apple
     /// aims above or below the ground it draws (`FilmAim` under the cover, `FilmFollow` while the map shows).
     public private(set) var appleCamera: FilmCamera
-    /// The metres Apple aims above the ground it draws where the film's camera looks, for a picture taken straight away
-    /// (`FilmAim`): the pictures of the ground lie by it. `follow` corrects more, but only what the moving map adds: at Siena
-    /// it aimed 76 m under its ground, the hidden map 12 m, the picture about 6 m (measured on recording 50951578459).
-    public private(set) var lift = 0.0
     /// The last frame's camera (the film's).
     private var lastCamera: FilmCamera?
     /// The view the hidden map stays on for the aim: its marker settling, or the map drawing the camera the aim just
@@ -88,14 +84,12 @@ public struct FilmPlayback: Sendable {
         let veiled = frame.veil >= 0.999 && frame.cover < 0.999 && frame.mapDim < 0.999
         if isVisiting || (!frame.mapShows && !veiled) || flight.calm {
             follow.hide()
-            lift = aim.lift(for: frame.camera)
-            appleCamera = FilmAim.apple(frame.camera, lift: lift)
+            appleCamera = aim.apple(frame.camera)
         } else {
             // What the hidden map measured at the stops (`FilmAim`), and beyond it what the map draws now.
             if !follow.isFollowing { follow.begin() }
             let known = aim.lift(for: frame.camera)
             let extra = veiled ? follow.extra : follow.advance(to: now, camera: frame.camera, height: flight.lens.height)
-            lift = known
             appleCamera = FilmAim.apple(frame.camera, lift: known + extra)
             follow.gave(frame.camera, aim: known, extra: extra)
         }

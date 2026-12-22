@@ -44,11 +44,11 @@ final class FilmFlightGroundView: UIView {
     }
 
     /// The pictures for this frame (`FilmGroundCover.layers`); true while they cover the map.
-    func show(at time: Double, camera: FilmCamera, lift: Double, lens: FilmLens, drawn: Bool) -> Bool {
+    func show(at time: Double, camera: FilmCamera, lens: FilmLens, drawn: Bool) -> Bool {
         let ground = FilmSnapshotGround.shared
         var cover = cover ?? FilmGroundCover(shots: ground.shots, lens: lens)
         if cover.shots != ground.shots { cover = FilmGroundCover(shots: ground.shots, lens: lens) }
-        shown = cover.layers(at: time, camera: camera, lift: lift, drawn: drawn, ready: ground.ready)
+        shown = cover.layers(at: time, camera: camera, drawn: drawn, ready: ground.ready)
         self.cover = cover
         CATransaction.begin()
         CATransaction.setDisableActions(true)

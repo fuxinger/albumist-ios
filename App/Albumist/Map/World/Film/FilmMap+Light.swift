@@ -306,7 +306,7 @@ extension FilmMap {
         guard let head = ridePoint(ride.head, camera: camera) else { return nil }
         var shift = CGPoint.zero
         if let landing = flight.openingDescent?.upperBound, let first = flight.stops.first, let marker = point(ofStop: 0),
-           let seen = flight.lens.project(first.coordinate, height: first.height, camera: camera) {
+           let seen = lens.project(first.coordinate, height: first.height, camera: camera) {
             let x = min(max((time - landing + Self.rideSettle) / Self.rideSettle, 0), 1)
             let k = x * x * (3 - 2 * x)
             shift = CGPoint(x: (Double(marker.x) - seen.x) * k, y: (Double(marker.y) - seen.y) * k)
@@ -326,7 +326,7 @@ extension FilmMap {
     static let rideSettle = 0.45
 
     private func ridePoint(_ spot: FilmRideLight.Spot, camera: FilmCamera) -> CGPoint? {
-        flight.lens.project(spot.coordinate, height: spot.height, camera: camera).map { CGPoint(x: $0.x, y: $0.y) }
+        lens.project(spot.coordinate, height: spot.height, camera: camera).map { CGPoint(x: $0.x, y: $0.y) }
     }
 
     func spot(_ coordinate: GeoCoordinate, lift: FilmLight.Lift, share: Double, camera: FilmCamera) -> FilmLightTrace.Point? {

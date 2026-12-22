@@ -99,7 +99,7 @@ struct FilmGroundPicturesTests {
 
     @Test("Every place lies in the picture where Apple's map has it", arguments: trips.indices)
     func liesOnTheMapsGround(trip: Int) throws {
-        let flight = Self.film(Self.trips[trip]), lens = flight.lens
+        let flight = Self.film(Self.trips[trip], lens: AppleMap.pro), lens = flight.lens.apple
         var farthest = 0.0, read = 0
         for shot in flight.groundShots() {
             for time in stride(from: shot.fadesFrom, to: shot.until, by: 0.07) {
@@ -230,28 +230,6 @@ struct FilmGroundPicturesTests {
         #expect(last > 0.99 && most < 0.2, "\(last), a step of \(most)")
     }
 
-    @Test("A picture lies on the drawn ground also where Apple aimed above or below it", arguments: [-76.0, 60])
-    func liesOnTheDrawnGround(lift: Double) throws {
-        let flight = Self.film(Self.trips[0]), shots = flight.groundShots(), lens = flight.lens
-        let index = try #require(shots.indices.dropFirst(6).first { shots[$0].flies < shots[$0].until - 0.05 }), time = shots[index].flies + 0.1
-        let camera = flight.camera(at: time)
-        var cover = FilmGroundCover(shots: shots, lens: lens), layers: [FilmGroundCover.Layer] = []
-        for step in (0...20).reversed() {
-            let then = time - Double(step) / 20
-            layers = cover.layers(at: then, camera: flight.camera(at: then), lift: lift, drawn: false, ready: [index])
-        }
-        let place = try #require(layers.first?.place)
-        // Taken: Apple's camera looks at a point `lift` metres above the ground.
-        var taken = shots[index].camera
-        taken.aim = lift
-        for (x, y) in [(0.2, 0.2), (0.5, 0.5), (0.8, 0.7)] {
-            let ground = try #require(lens.ground(x: lens.width * x, y: lens.height * y, camera: camera))
-            let spot = try #require(shots[index].lens.project(ground, height: 0, camera: taken))
-            let shown = place(x: spot.x, y: spot.y)
-            #expect(hypot(shown.x - lens.width * x, shown.y - lens.height * y) < 3)
-        }
-    }
-
     @Test("A missing picture is stood in for by another that covers the screen; today's film and Reduce Motion have none")
     func missing() throws {
         let flight = Self.film(Self.trips[0]), shots = flight.groundShots()
@@ -273,7 +251,7 @@ struct FilmGroundPicturesTests {
 
     @Test("Only a few pictures lie unpacked at a time", arguments: trips.indices)
     func unpacked(trip: Int) {
-        let flight = Self.film(Self.trips[trip]), shots = flight.groundShots(), screen = flight.lens.width * flight.lens.height
+        let flight = Self.film(Self.trips[trip], lens: AppleMap.pro), shots = flight.groundShots(), screen = flight.lens.width * flight.lens.height
         let most = stride(from: 0.0, to: flight.duration, by: 0.1).map { time in
             FilmGroundCover.needed(shots, at: time).reduce(0) { $0 + shots[$1].lens.width * shots[$1].lens.height } / screen
         }.max() ?? 0

@@ -136,7 +136,7 @@ extension FilmLens {
     /// The ground at the screen's point, `height` metres above sea level (else at the height the camera looks at); nil in the
     /// sky.
     public func ground(x: Double, y: Double, camera: FilmCamera, height ground: Double? = nil) -> GeoCoordinate? {
-        let frame = CameraFrame(camera), focal = height / Self.extentPerDistance
+        let frame = self.frame(camera), focal = self.focal
         let ray = (frame.forward + frame.right * ((x - width / 2) / focal) + frame.up * ((height / 2 - y) / focal)).normalized
         let radius = GeoMath.earthRadiusMeters + (ground ?? camera.aim), along = frame.eye.dot(ray)
         // The square root's two parts as a product: from low above the ground their squares are nearly alike.

@@ -27,16 +27,13 @@ public struct FilmGroundCover: Sendable {
     public static let largestScale = 8.0
     /// A picture still counts where a corner of the screen lies this many points outside of it: Apple's map shows there.
     static let beyond = 60.0
-    /// A picture was taken over the same place as the film's camera looks at now within this share of the screen's height, or
-    /// this many metres.
-    static let samePlace = 0.05
-    static let sameGround = 400.0
-    /// How fast a picture's lift follows the one read now, in seconds.
-    static let lifting = 0.3
 
     public let shots: [FilmGroundShot]
     /// How much all the pictures together show over Apple's map now, 0 ... 1.
     public private(set) var share = 0.0
+    /// The screen as Apple's map shows it (`FilmLens.apple`): the pictures lie where that map has their ground, or both show
+    /// twice as they go into one another. With the plan's lens they lay 14 points too high and 4 % too large at each of the 13
+    /// goings-over of recording 51023099073.
     private let lens: FilmLens
     private var drawnFor = 0.0
     private var isLeaving = false
@@ -45,26 +42,23 @@ public struct FilmGroundCover: Sendable {
     private var since: [Int: Double] = [:]
     /// Whether the pictures covered the screen in the last frame, none of them half transparent.
     private var isCovered = false
-    /// Per shot shown, the metres Apple aimed above the ground it drew when it took the picture.
-    private var lifts: [Int: Double] = [:]
 
     public init(shots: [FilmGroundShot], lens: FilmLens) {
         self.shots = shots
-        self.lens = lens
+        self.lens = lens.apple
     }
 
     /// The pictures over the map at the film's `time`, the lowest first, all of them together `share` of it; none where the map
-    /// shows alone. `camera`: the film's own; `lift`: the metres Apple aims above the ground it draws in a picture of that place
-    /// (`FilmPlayback.lift`). `drawn`: Apple's map has drawn all of its picture. `ready`: the shots that are taken.
+    /// shows alone. `camera`: the film's own. `drawn`: Apple's map has drawn all of its picture. `ready`: the shots that are taken.
     ///
     /// A picture always comes and goes softly (Fuchs 22.12.2026: „teilweise noch ruckeln drin. Liegt das am Übergang von
     /// echter zur geladenen Karte?“: at four landings it was cut off at once, as it no longer covered the screen).
-    public mutating func layers(at time: Double, camera: FilmCamera, lift: Double = 0, drawn: Bool, ready: Set<Int>) -> [Layer] {
+    public mutating func layers(at time: Double, camera: FilmCamera, drawn: Bool, ready: Set<Int>) -> [Layer] {
         let step = last.map { time - $0 } ?? 0
         last = time
         if step < 0 || step > 1 { _ = gone() }
         guard let now = shots.lastIndex(where: { $0.from <= time }) else { return gone() }
-        let shot = shots[now], view = View(camera: camera, lift: lift, step: max(step, 0))
+        let shot = shots[now], view = View(camera: camera, step: max(step, 0))
         let isFlying = time < shot.flies
         if isFlying {
             drawnFor = 0
@@ -88,7 +82,6 @@ public struct FilmGroundCover: Sendable {
         for index in shots.indices where shots[index].fadesFrom <= time && time < shots[index].until + Self.fade {
             guard isDue(index, at: time, ready: ready, isFlying: isFlying), let place = place(index, view, ready: ready, beyond: .infinity),
                   place.scale <= Self.largestScale else { continue }
-            hold(index, view)
             let shot = shots[index], opacity = comes(index, at: time, isFirst: isFirst, planned: shot.fadesFrom, view)
             // One that the next lies around goes softly, small in the middle; one the next lies over is hidden by then.
             let goes = index + 1 < shots.count && shots[index + 1].under ? min(max((shot.until - time) / Self.fade, 0), 1) : 1
@@ -101,7 +94,6 @@ public struct FilmGroundCover: Sendable {
                 layers.contains { $0.index == index } ? nil : place(index, view, ready: ready).map { Layer(index: index, place: $0, opacity: 1) }
             }
             if var best = others.min(by: { $0.place.scale < $1.place.scale }), best.place.scale <= Self.largestScale {
-                hold(best.index, view)
                 let opacity = comes(best.index, at: time, isFirst: isFirst, planned: time, view)
                 // Under one that covered the screen until now it lies at once: else the map would show through both.
                 if wasCovered { since[best.index] = -.infinity }
@@ -113,7 +105,6 @@ public struct FilmGroundCover: Sendable {
         isCovered = covered
         let shown = Set(layers.map(\.index))
         since = since.filter { shown.contains($0.key) }
-        lifts = lifts.filter { shown.contains($0.key) }
         return layers
     }
 
@@ -142,7 +133,6 @@ public struct FilmGroundCover: Sendable {
     /// What the film shows in a frame.
     private struct View {
         var camera: FilmCamera
-        var lift: Double
         var step: Double
     }
 
@@ -161,29 +151,14 @@ public struct FilmGroundCover: Sendable {
         share = 0
         isCovered = false
         since = [:]
-        lifts = [:]
         return []
     }
 
+    /// Where shot `index` lies. Taken right where it was asked for: Apple's snapshotter aims at the ground it draws, to a few
+    /// metres at all six stops of that recording. Its map in the film does not (`FilmAim`, `FilmFollow`: 106 m under the hill of
+    /// Montepulciano), and moved by that the pictures lay 45 points off there.
     private func place(_ index: Int, _ view: View, ready: Set<Int>, beyond: Double = beyond) -> FilmGroundPlace? {
         guard ready.contains(index) else { return nil }
-        // Where the picture really was taken from: Apple put the point its camera looks at `lift` metres above the ground.
-        var taken = FilmAim.apple(shots[index].camera, lift: -(lifts[index] ?? lift(of: index, view)))
-        taken.aim = shots[index].camera.aim
-        return FilmGroundPlace(shot: taken, taken: shots[index].lens, camera: view.camera, lens: lens, beyond: beyond)
-    }
-
-    /// The lift of shot `index` as far as the map tells it now: only over the same place; elsewhere the ground is another.
-    private func lift(of index: Int, _ view: View) -> Double {
-        let apart = GeoMath.distance(shots[index].camera.center, view.camera.center)
-        return apart <= max(Self.samePlace * view.camera.distance * FilmLens.extentPerDistance, Self.sameGround) ? view.lift : 0
-    }
-
-    /// A picture that shows keeps its lift, so it never sways with the readings along the way; over its own place it
-    /// follows them softly.
-    private mutating func hold(_ index: Int, _ view: View) {
-        let now = lift(of: index, view)
-        guard let held = lifts[index] else { lifts[index] = now; return }
-        if now != 0 { lifts[index] = held + (now - held) * (1 - exp(-view.step / Self.lifting)) }
+        return FilmGroundPlace(shot: shots[index].camera, taken: shots[index].lens, camera: view.camera, lens: lens, beyond: beyond)
     }
 }

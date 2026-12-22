@@ -131,7 +131,7 @@ struct WorldMapFilmSourceTests {
     @Test func theFilmIsWorkedOutForThisScreenAndPausesInTheBackground() throws {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         // Sprint A: the film's plan comes from its profile (`FilmProfile.makeFlight`), for this screen.
-        #expect(view.contains("let lens = FilmLens(width: size.width, height: size.height)"))
+        #expect(view.contains("let lens = FilmLens(width: size.width, height: size.height, below: below)"))
         #expect(view.contains("let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,"))
         let profile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmProfile.swift"))
         #expect(profile.contains("bloom: plan.bloom,") && profile.contains("pairs: plan.pairs,") && profile.contains("titles: titles,"))

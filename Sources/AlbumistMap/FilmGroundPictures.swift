@@ -129,7 +129,7 @@ extension TripFlight {
         let (wide, tall) = Self.groundMeetsShape
         func pick(at index: Int, _ role: FilmGroundPick.Role, first: Int, last: Int) -> FilmGroundPick? {
             guard moments.indices.contains(index), let then = moments[index], then.camera.distance < Self.groundStandsUp else { return nil }
-            let taken = FilmLens(width: lens.width * wide, height: lens.height * tall)
+            let taken = seen.picture(wide, tall)
             return FilmGroundPick(camera: Self.groundCamera(then.camera, wider: Self.groundMeets), lens: taken, first: first, last: last, role: role)
         }
         var met: [FilmGroundPick] = []
@@ -199,7 +199,7 @@ extension TripFlight {
         for ahead in stride(from: 0, through: 120, by: 5) {
             guard index + ahead < moments.count, let then = moments[index + ahead] else { break }
             for (wide, tall) in Self.groundShapes {
-                let taken = FilmLens(width: lens.width * wide, height: lens.height * tall)
+                let taken = seen.picture(wide, tall)
                 for wider in Self.groundWider {
                     let camera = Self.groundCamera(then.camera, wider: wider * tall)
                     var last = index - 1
@@ -224,8 +224,8 @@ extension TripFlight {
     private func groundPlace(_ shot: FilmCamera, taken: FilmLens, at camera: FilmCamera) -> FilmGroundPlace? {
         var wider = camera
         wider.distance *= Self.groundMargin
-        guard FilmGroundPlace(shot: shot, taken: taken, camera: wider, lens: lens) != nil else { return nil }
-        return FilmGroundPlace(shot: shot, taken: taken, camera: camera, lens: lens)
+        guard FilmGroundPlace(shot: shot, taken: taken, camera: wider, lens: seen) != nil else { return nil }
+        return FilmGroundPlace(shot: shot, taken: taken, camera: camera, lens: seen)
     }
 
     /// Whether the two pictures side by side cover the screen, both sharp enough: every point of its edge lies in one of them
@@ -263,8 +263,11 @@ extension TripFlight {
 
     /// Where the pick lies, also where the screen reaches beyond it.
     private func place(_ pick: FilmGroundPick, at camera: FilmCamera) -> FilmGroundPlace? {
-        FilmGroundPlace(shot: pick.camera, taken: pick.lens, camera: camera, lens: lens, beyond: .infinity)
+        FilmGroundPlace(shot: pick.camera, taken: pick.lens, camera: camera, lens: seen, beyond: .infinity)
     }
+
+    /// The screen as Apple's map shows it: the pictures lie on that map, and Apple takes them with the same lens.
+    private var seen: FilmLens { lens.apple }
 
     /// The film's camera `wider` times farther away, tilted no more than Apple's map tilts there.
     private static func groundCamera(_ camera: FilmCamera, wider: Double) -> FilmCamera {

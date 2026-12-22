@@ -22,8 +22,8 @@ run-name: >-
 #     .github/hidden-switches.json): such a switch goes into the three gates below only.
 #   - small (the daily build for the owner's own iPhone; daily-build.yml starts it each morning
 #     when the app changed, and it can be started by hand): CI, the UI groups flow-full and
-#     contrast (the small iPhone, Apple's audit once; about 15-40 min each, beside the stress pass
-#     of about 45; until S5, 29.11., accessibility too), the small stress pass, the UI gate over
+#     contrast (the small iPhone, Apple's audit once; about 15-40 min each, after CI; until S5,
+#     29.11., accessibility too), the small stress pass (beside CI, A166), the UI gate over
 #     those two groups. No other UI group. The run name, the tag message and "Was testen" say "small
 #     gate"; such a build is not given to testers.
 #   - fast (the owner's decision of 26.11.2026, rule text approved by the coordinator that day):
@@ -77,9 +77,10 @@ run-name: >-
 #      also stops while the app holds a hidden switch only for the owner (hidden_switches.py).
 #   2. Tests: CI (ci.yml) with the app rules, the Linux core tests and then, on one Mac, the
 #      iOS build, core and app tests. Its iOS job always runs here.
-#   3. Then side by side: the UI flow (ui.yml, at most four Macs) and the small stress pass
+#   3. Side by side: beside 2 from the start (A166, 22.12.2026; before, it waited for 2) the small stress pass
 #      (ui-stress.yml with photos 10000 and minutes 15; the owner's rule 17.11.: before each
-#      TestFlight build), with either gate, and the Release smoke test (job release-smoke: the
+#      TestFlight build), with the big and the small gate, after 2 the UI flow (ui.yml, at most
+#      four Macs), and beside 2 the Release smoke test (job release-smoke: the
 #      UI test target built with -configuration Release, one test that onboards, analyses and
 #      applies a plan as a new user would; review P5-03: no test ever started the configuration
 #      that is uploaded). Five Mac jobs at the peak (small gate: four): the UI flow runs at most
@@ -110,11 +111,13 @@ run-name: >-
 #      key). Archive and export happen in the same job: nothing is handed between machines, so
 #      the app that is uploaded is the one built from the tested commit.
 #   5. The commit gets the annotated git tag build-<number>; its message names the gate.
-# Big gate: two to two and a half hours until the upload starts when every UI group runs (CI ~20 min,
-# UI flow 75-100 min observed); after a test-only change only the touched groups run, and the
-# stress pass (~45 min) sets the time. Small gate: about 70 min (CI ~20, then the stress pass
-# ~45 sets the time; its two UI groups, ~20 with their build, run beside it). Then:
-# archive and upload ~15-20 min, "Was testen" mostly a few minutes more (at most 20).
+# Big gate: two to two and a half hours until the upload starts when every UI group runs (CI, then the
+# UI flow, 75-100 min observed). When the gate's UI groups are reused (the usual case, big and small
+# gate), the slower of two sets the time since A166 (22.12.2026): CI (its Linux part 11-18 min, then its
+# Mac job, 29-54) or the stress pass (33-63). Ten daily builds of 15.-18.12., without the waits for a Mac:
+# 50-67 min side by side (mean about 57), 85-133 one after the other (mean about 105). A UI group without a green yet
+# runs after CI, as before. Then: archive and upload ~15-20 min (up to 32), "Was testen" mostly a few
+# minutes more (at most 20).
 #
 # Every part tests this run's commit (github.sha); only a UI group may instead be covered by an
 # earlier green result for a byte-identical app and the same test code of that group (3b; the
@@ -380,9 +383,14 @@ jobs:
   stress:
     name: Stress pass
     # The big and the small gate (the owner's rule 17.11. and decision 4: before every upload,
-    # the daily build included, as it uploads too); not the fast gate (26.11.2026).
-    needs: [check, tests]
-    if: ${{ needs.check.outputs.gate != 'fast' }}
+    # the daily build included, as it uploads too); not the fast gate (26.11.2026) and not the
+    # owner gate, which runs no test job (2.12.2026).
+    # Beside CI, not after it (A166, the owner 22.12.2026): after CI it alone made every daily build 33-63 min
+    # longer. The upload needs both green as before (jobs ui-gate and release). The price: when CI is red, this
+    # pass ran for nothing, one Mac for 33-63 min (its result still counts for this app and test code), and the
+    # run ends only with it: a restart and the next TestFlight run (concurrency group testflight) wait that long.
+    needs: check
+    if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'fast' && needs.check.outputs.gate != 'owner' }}
     uses: ./.github/workflows/ui-stress.yml
     # actions: read for its "Stress plan" (earlier passes, reuse by content); checks: read for its
     # "UI stress verdict", which is skipped here (release) but must not ask for more than it gets.
@@ -416,7 +424,7 @@ jobs:
     # with -configuration Release and one test (App/AlbumistUITests/ReleaseSmokeUITests.swift)
     # does what a new user does: onboarding, demo library and analysis, a plan applied in
     # Photos. Both gates; the upload needs it green.
-    # Beside the UI flow and the stress pass (it needs the tests only), so the upload waits no
+    # Beside CI, the stress pass and the UI flow (it needs the job check only), so the upload waits no
     # longer: ~8-9 min Release build, then the simulator boots (~2 min; since 4.12.2026 no longer beside the build,
     # which made it 22-29 min and once over 75) and ~5-6 min test,
     # less than the stress pass (~45 min) or the longest UI group. Never more than five Macs

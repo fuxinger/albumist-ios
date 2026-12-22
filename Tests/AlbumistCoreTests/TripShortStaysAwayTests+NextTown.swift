@@ -1,0 +1,95 @@
+import Foundation
+import Testing
+@testable import AlbumistCore
+import AlbumistTestSupport
+
+/// A town of holidays taken for a home: one open case (Z327), and what two attempts to correct it broke (Fable reviews of
+/// 21. and 22.12.2026). A new attempt has to keep all of them.
+extension TripShortStaysAwayTests {
+    /// A trip to Paris and, after two days without a photo, on to Barcelona, a second holiday in Paris four months later, at
+    /// home in Berlin one photo every four days (random library seed 2780025, Z327). On some clocks the two holidays made
+    /// Paris a home on the two days in Barcelona, and on no day in Paris: the way from Paris to Barcelona passed "home",
+    /// and one trip was two. It is one trip on every clock (E30-69 (2)). Open: two corrections split or lost other trips
+    /// (the tests below).
+    @Test(arguments: [0, 1, 5, 7, 11, 13, 17, 23])
+    func aTownOfTwoHolidaysIsNoHomeOnTheDaysAfterOne(hoursLater: Int) throws {
+        var lib = LibraryBuilder()
+        let paris = [("2024-08-02", "2024-08-10", 5), ("2024-12-03", "2024-12-10", 20)], barcelona = ("2024-08-13", "2024-08-14", 18)
+        lib.daily(from: "2023-09-01", to: "2026-06-30", at: Places.berlin, perDay: 1, everyNthDay: 4, hour: 18,
+                  skipping: (paris + [barcelona]).map { ($0.0, $0.1) })
+        let stays = paris.map { lib.daily(from: $0.0, to: $0.1, at: Places.paris, perDay: $0.2, hour: 9) }
+        let after = lib.daily(from: barcelona.0, to: barcelona.1, at: Places.barcelona, perDay: barcelona.2, hour: 9)
+        let analysis = detector.analyse(in: later(lib.assets, hours: hoursLater))
+        #expect(name(try #require(analysis.detectedHome).center) == "Berlin")
+        withKnownIssue("Z327: Paris is home on the two days in Barcelona") {
+            #expect(Set(analysis.trips.map { Set($0.geotaggedAssetIDs) }) == [Set(stays[0] + after), Set(stays[1])])
+        } when: { [5, 7, 11, 13].contains(hoursLater) }
+    }
+
+    /// Two trips to Vienna and on to Milan and a third to Vienna alone within five months, at home in Berlin a photo only
+    /// every few weeks. Each is one trip (E30-69 (2)). While a correction also took a town for habitual that was so on any
+    /// day within 120 days of the stay, the days in Milan became time away from Vienna, Vienna was home on them, and both
+    /// trips were cut there (Fable review of Z327, S1).
+    @Test(arguments: [21, 30, 45], [0, 5, 17])
+    func aTripToTwoTownsTwiceIsOneTripEach(homePhotoEvery days: Int, hoursLater: Int) throws {
+        var lib = LibraryBuilder()
+        let vienna = [("2023-04-26", "2023-05-10", 6), ("2023-08-08", "2023-08-11", 6), ("2023-09-04", "2023-09-13", 4)]
+        let milan = [("2023-05-12", "2023-05-15", 4), ("2023-08-13", "2023-08-16", 8)]
+        lib.daily(from: "2023-01-01", to: "2024-08-02", at: Places.berlin, perDay: 1, everyNthDay: days, hour: 18,
+                  skipping: [("2023-04-25", "2023-05-16"), ("2023-08-07", "2023-08-17"), ("2023-09-03", "2023-09-14")])
+        let inVienna = vienna.map { lib.daily(from: $0.0, to: $0.1, at: Places.vienna, perDay: $0.2, hour: 9) }
+        let inMilan = milan.map { lib.daily(from: $0.0, to: $0.1, at: Places.milan, perDay: $0.2, hour: 9) }
+        let analysis = detector.analyse(in: later(lib.assets, hours: hoursLater))
+        #expect(name(try #require(analysis.detectedHome).center) == "Berlin")
+        #expect(Set(analysis.trips.map { Set($0.geotaggedAssetIDs) })
+                == [Set(inVienna[0] + inMilan[0]), Set(inVienna[1] + inMilan[1]), Set(inVienna[2])])
+    }
+
+    /// Moved from Berlin to Munich in June, a photo at home every week, much of the spring in London, three days back in
+    /// Berlin in July. The days back are a trip and take nothing from the everyday life in Berlin before the move: none of
+    /// its photos is in a trip (Fable review of Z327, M2: with the 120 days around the stay, two "trips" of them, up to 172
+    /// days before the move).
+    @Test(arguments: [0, 5, 17])
+    func aVisitAfterAMoveLeavesTheLifeBeforeItAtHome(hoursLater: Int) throws {
+        var lib = LibraryBuilder()
+        let before = ("2023-03-17", "2023-03-20"), back = ("2023-07-14", "2023-07-16")
+        let london = [("2023-04-23", "2023-05-07", 4), ("2023-05-20", "2023-06-03", 12), ("2023-06-15", "2023-06-24", 16), ("2023-07-05", "2023-07-06", 11)]
+        let paris = [("2023-05-09", "2023-05-13", 4), ("2023-06-05", "2023-06-06", 3), ("2023-06-25", "2023-06-26", 12)]
+        // No photo at home on the days away and right before and after them.
+        let away = [("2023-03-16", "2023-03-21"), ("2023-04-22", "2023-05-14"), ("2023-05-19", "2023-06-07"), ("2023-06-14", "2023-06-27"),
+                    ("2023-07-04", "2023-07-07"), ("2023-07-13", "2023-07-17")]
+        let everyday = lib.daily(from: "2023-01-01", to: "2023-06-21", at: Places.berlin, perDay: 1, everyNthDay: 7, hour: 18, skipping: away)
+            + lib.daily(from: "2023-06-25", to: "2024-09-15", at: Places.munich, perDay: 1, everyNthDay: 7, hour: 18, skipping: away)
+        lib.daily(from: before.0, to: before.1, at: Places.munich, perDay: 10, hour: 9)
+        let visit = lib.daily(from: back.0, to: back.1, at: Places.berlin, perDay: 7, hour: 9)
+        for stay in london { lib.daily(from: stay.0, to: stay.1, at: Places.london, perDay: stay.2, hour: 9) }
+        for stay in paris { lib.daily(from: stay.0, to: stay.1, at: Places.paris, perDay: stay.2, hour: 9) }
+        let analysis = detector.analyse(in: later(lib.assets, hours: hoursLater))
+        #expect(name(try #require(analysis.detectedHome).center) == "München")
+        #expect(analysis.trips.contains { Set($0.geotaggedAssetIDs) == Set(visit) })
+        for trip in analysis.trips {
+            #expect(Set(trip.geotaggedAssetIDs).isDisjoint(with: everyday), "\(name(trip.centroid)) \(trip.start)")
+        }
+    }
+
+    /// Six holidays in Lisbon and two in Vienna within two and a half years, at home in Berlin one photo every 35 days. Each
+    /// is one trip, Vienna and right after it Lisbon in 2024 are one. While the holidays in Lisbon became time away from
+    /// home in another correction, Vienna was home on those days, and a holiday there was cut or gone (Fable review 2 of
+    /// Z327, S1).
+    @Test(arguments: [0, 5, 11, 17])
+    func theHolidaysInOneTownMakeNoHomeOfAnother(hoursLater: Int) throws {
+        var lib = LibraryBuilder()
+        let lisbon = [("2023-03-14", "2023-03-16", 16), ("2023-04-27", "2023-05-02", 13), ("2024-01-10", "2024-01-13", 12),
+                      ("2024-07-09", "2024-07-12", 14), ("2024-11-18", "2024-12-02", 3), ("2025-05-16", "2025-05-30", 16)]
+        let vienna = [("2023-05-31", "2023-06-13", 11), ("2024-06-26", "2024-07-08", 2)]
+        // No photo at home on the days away and right before and after them.
+        let away = [("2023-03-13", "2023-03-17"), ("2023-04-26", "2023-05-03"), ("2023-05-30", "2023-06-14"), ("2024-01-09", "2024-01-14"),
+                    ("2024-06-25", "2024-07-13"), ("2024-11-17", "2024-12-03"), ("2025-05-15", "2025-05-31")]
+        lib.daily(from: "2023-01-01", to: "2025-08-10", at: Places.berlin, perDay: 1, everyNthDay: 35, hour: 18, skipping: away)
+        let inLisbon = lisbon.map { lib.daily(from: $0.0, to: $0.1, at: Places.lisbon, perDay: $0.2, hour: 9) }
+        let inVienna = vienna.map { lib.daily(from: $0.0, to: $0.1, at: Places.vienna, perDay: $0.2, hour: 9) }
+        let analysis = detector.analyse(in: later(lib.assets, hours: hoursLater))
+        let single = [0, 1, 2, 4, 5].map { Set(inLisbon[$0]) } + [Set(inVienna[0])]
+        #expect(Set(analysis.trips.map { Set($0.geotaggedAssetIDs) }) == Set(single + [Set(inVienna[1] + inLisbon[3])]))
+    }
+}

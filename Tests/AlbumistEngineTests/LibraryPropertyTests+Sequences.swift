@@ -11,7 +11,8 @@ import AlbumistTestSupport
 /// access to only some of the photos, photos arriving (iCloud, new ones) and deleted, the safe suggestions applied, the
 /// last change undone; 3 to 10 events in a random order. Expected, like the state machine tests of the best test labs:
 /// the same events without the disturbances (the same photos, albums and changes; the analysis runs only before each
-/// change and at the end) give the same suggestions before each change and at the end, and the same albums in Photos.
+/// change and at the end, and in between only where that decides which part of a trip keeps its id, `sequenceMatters`)
+/// give the same suggestions before each change and at the end, and the same albums in Photos.
 /// No suggestion holds a photo that is not there, and the analysis keeps exactly the photos there (its counts are the
 /// ones the app shows). Without a change by Albumist, one run over the photos left at the end gives the same
 /// suggestions too. A red sequence first loses events while it stays red (`shortest`), then its library gets smaller
@@ -111,58 +112,92 @@ extension LibraryPropertyTests {
 
     // MARK: the check
 
-    /// The sequence with and without its disturbances; nil when both give the same, else what differs, after which events.
-    static func sequenceMatters(_ library: Library, steps: [SequenceStep], seed: Int) async throws -> String? {
-        let model = try SequenceRun(library, seed: seed, file: nil)
-        var expected: [Outcome] = []
-        do {
-            for step in steps where !step.event.disturbs {
-                if step.event == .apply { expected.append(try await comparable(model, library)) }
-                try await model.perform(step, base: 0)
+    /// What a run of a sequence gives: the suggestions before each change by Albumist and at the end, and the albums in
+    /// Photos at the end.
+    struct SequenceResult {
+        let run: SequenceRun
+        var outcomes: [(when: String, outcome: Outcome)] = []
+        var albums: [String] = []
+        /// The photos of each album Albumist made.
+        var made: [Set<AssetID>] = []
+
+        func difference(from other: SequenceResult) -> String? {
+            for (own, its) in zip(outcomes, other.outcomes) {
+                let differences = own.outcome.differences(from: its.outcome)
+                if !differences.isEmpty { return "\(own.when): " + differences.joined(separator: "; ") }
             }
-            expected.append(try await comparable(model, library))
-        } catch let failure as SequenceFailure {
-            return "without the disturbances: \(failure.text) (events: \(text(steps)))"
+            guard albums != other.albums else { return nil }
+            return "at the end the albums in Photos differ (\(other.albums.count) albums and folders, without the disturbances \(albums.count))"
         }
-        if let violation = try await disturbedMatters(library, steps: steps, seed: seed, model: model, expected: expected) {
-            return violation
+
+        /// Whether nothing differs but which suggestion hangs on which album Albumist made: the same suggestions (photos,
+        /// titles and all the rest), and in Photos the same photos in its albums, as many of them.
+        func onlyAlbumsDiffer(from other: SequenceResult) -> Bool {
+            zip(outcomes, other.outcomes).allSatisfy { own, its in
+                own.outcome.proposals == its.outcome.proposals && own.outcome.withheld == its.outcome.withheld
+                    && own.outcome.homePlaces == its.outcome.homePlaces
+            } && made.count == other.made.count && Set(made.joined()) == Set(other.made.joined())
         }
-        let kinds = Set(steps.map(\.event.kind))
-        guard let last = expected.last, !kinds.contains("apply"), !kinds.isDisjoint(with: ["photosCome", "photosGo"]) else { return nil }
-        return try await leftMatters(library, model: model, expected: last, steps: steps)
     }
 
-    /// The run with the disturbances against the suggestions of the run without them (`expected`: before each change and
-    /// at the end) and its albums in Photos at the end.
-    static func disturbedMatters(_ library: Library, steps: [SequenceStep], seed: Int, model: SequenceRun,
-                                 expected: [Outcome]) async throws -> String? {
-        let file = try DatabaseFolder()
-        let disturbed = try SequenceRun(library, seed: seed, file: file)
-        let base = max(1, model.checksOfAWholeRun ?? 1)
+    /// Runs the sequence: with its disturbances on the database `file`, without them in memory. `analysing`: the
+    /// disturbances in whose place the run without them analyses the photos there, undisturbed.
+    static func result(_ library: Library, steps: [SequenceStep], seed: Int, disturbedOn file: DatabaseFolder? = nil, base: Int = 0,
+                       analysing: Set<Int> = []) async throws -> SequenceResult {
+        var result = SequenceResult(run: try SequenceRun(library, seed: seed, file: file))
         var done: [SequenceStep] = []
-        var settled = 0
-        func compare(_ when: String) async throws {
-            let differences = expected[settled].differences(from: try await comparable(disturbed, library))
-            settled += 1
-            guard differences.isEmpty else { throw SequenceFailure(text: "\(when): " + differences.joined(separator: "; ")) }
-        }
         do {
             for step in steps {
-                if step.event == .apply { try await compare("before \(step)") }
-                try await disturbed.perform(step, base: base)
+                if step.event == .apply { result.outcomes.append(("before \(step)", try await comparable(result.run, library))) }
+                if !step.event.disturbs || file != nil {
+                    try await result.run.perform(step, base: base)
+                } else if analysing.contains(step.number) {
+                    try await result.run.analyse()
+                }
                 done.append(step)
             }
-            try await compare("at the end")
-            let albums = try await disturbed.photos.currentInventory()
-            let wanted = try await model.photos.currentInventory()
-            guard contentLines(albums, library) == contentLines(wanted, library) else {
-                throw SequenceFailure(text: "at the end the albums in Photos differ (\(albums.albums.count) albums, without the "
-                                      + "disturbances \(wanted.albums.count))")
+            result.outcomes.append(("at the end", try await comparable(result.run, library)))
+            let photos = try await result.run.photos.currentInventory()
+            result.albums = contentLines(photos, library)
+            result.made = photos.albums.filter { album in !library.albums.contains { $0.id == album.id } }.map(\.assetIDs)
+        } catch let failure as SequenceFailure {
+            throw SequenceFailure(text: (file == nil ? "without the disturbances: " : "") + "\(failure.text); after \(text(done))")
+        }
+        return result
+    }
+
+    /// The sequence with and without its disturbances; nil when both give the same, else what differs.
+    ///
+    /// An analysis between two changes is no disturbance: it remembers the trips of the photos there at that time, and
+    /// where two trips become one or one becomes two by the next change, the trip that shares more photos with a
+    /// remembered one keeps its id and so its album (`TripIdentity`). Whether that is one or the other can hang on
+    /// whether the photos in between were analysed (Z326: seeds 2520115 and 2780225; in the second a trip of 123 photos
+    /// comes apart with 63 and 60 of them, analysed again in between it is the other part that has more). Then the
+    /// suggestions are the same, and in Photos the same photos are in as many albums; only which suggestion hangs on which
+    /// album differs (`onlyAlbumsDiffer`). Only there the run without the disturbances may analyse too wherever the
+    /// disturbed one remembered other trips, and then both have to give the same. Each such sequence is printed, to be
+    /// counted (Fable review of Z326, M1).
+    static func sequenceMatters(_ library: Library, steps: [SequenceStep], seed: Int) async throws -> String? {
+        let events = " (events: \(text(steps)))"
+        let model: SequenceResult
+        do {
+            model = try await result(library, steps: steps, seed: seed)
+            let file = try DatabaseFolder()
+            let disturbed = try await result(library, steps: steps, seed: seed, disturbedOn: file, base: max(1, model.run.checksOfAWholeRun ?? 1))
+            if let difference = model.difference(from: disturbed) {
+                let analysed = disturbed.run.remembered
+                guard !analysed.isEmpty, model.onlyAlbumsDiffer(from: disturbed) else { return difference + events }
+                let same = try await result(library, steps: steps, seed: seed, analysing: analysed)
+                if let difference = same.difference(from: disturbed) { return difference + events }
+                print("SEQUENCE_OTHER_TRIP_KEPT_THE_ALBUM seed \(seed) \(difference)\(events)")
             }
         } catch let failure as SequenceFailure {
-            return "\(failure.text); after \(text(done)) (events: \(text(steps)))"
+            return failure.text + events
         }
-        return nil
+        let kinds = Set(steps.map(\.event.kind))
+        guard let last = model.outcomes.last?.outcome, !kinds.contains("apply"),
+              !kinds.isDisjoint(with: ["photosCome", "photosGo"]) else { return nil }
+        return try await leftMatters(library, model: model.run, expected: last, steps: steps)
     }
 
     /// A run's suggestions to compare with the other run's: the albums and folders Albumist made named by their content
@@ -236,8 +271,9 @@ extension LibraryPropertyTests {
     /// them in the order of the proposal ids, and after a disturbance a trip keeps its earlier id), in every run besides the
     /// seeds: Bau's seed 90 and the two quickest of the ten in the A137 Linux run 27 (1 010 144, 1 020 104, 1 020 292,
     /// 1 030 208, 1 030 304, 1 050 016, 1 050 018, 1 050 028, 1 050 046, 1 050 052; all ten green with the comparison by
-    /// what the albums are, all ten together would add about 24 s to every Linux run).
-    static let sequenceSeeds = seeds + [90, 1_050_016, 1_050_046].filter { !seeds.contains($0) }
+    /// what the albums are, all ten together would add about 24 s to every Linux run). And the three of the Linux
+    /// campaign of 21.12.2026 whose trips lost their album or changed it with every analysis (Z326).
+    static let sequenceSeeds = seeds + [90, 1_050_016, 1_050_046, 2_480_040, 2_520_115, 2_780_225].filter { !seeds.contains($0) }
 
     @Test(arguments: sequenceSeeds)
     func disturbancesInARowGiveTheResultWithoutThem(seed: Int) async throws {

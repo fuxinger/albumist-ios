@@ -664,6 +664,11 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 22.12. Eine Reise behält ihr Album und deine Entscheidungen auch nach Störungen (Z326, gefunden vom Dauertest): Waren
+  zwei Reisen einmal eine gemeinsame (zum Beispiel, während erst ein Teil der Fotos da war) und wieder zwei, konnten sie
+  ihre Kennung und damit ihr Album bei jeder Analyse tauschen oder verlieren. Jetzt erkennt Albumist eine Reise an der
+  früheren, der sie am ähnlichsten ist; ändert sich nichts, bleibt alles, wie es war. Fotos und Alben in der Mediathek
+  waren nie betroffen: Es ging nur darum, welcher Vorschlag zu welchem Album gehört.
 - 17.12. „Bist du hier öfter?“ zählt jedes Ziel einer Reise mit zwei Zielen (Z266, Fuchs 16.12., E30-73: „Jeder
   eigenständige Zielaufenthalt zählt … einmal, auch wenn er Teil einer gemeinsamen Reise ist“): Fünf Tage in Tokio und
   fünf in Barcelona ohne Foto zu Hause dazwischen sind eine Reise, und für die Frage zählte nur ihr Hauptort, der Ort mit

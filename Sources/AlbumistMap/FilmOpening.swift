@@ -166,7 +166,7 @@ extension TripFlight {
         guard let first = stops.first else { return nil }
         var points = stops.map(\.coordinate)
         for leg in route.legs {
-            points += stride(from: 0.125, to: 1, by: 0.125).map { leg.point(along: $0) } + leg.vias
+            points += stride(from: 0.125, to: 1, by: 0.125).map { leg.point(along: $0) } + leg.spread
         }
         let center = GeoMath.centroid(stops.map(\.coordinate)) ?? first.coordinate
         guard let view = framing(Framing(points: points, center: center, heading: 0, pitch: 0, band: paperBand,
@@ -186,11 +186,14 @@ extension TripFlight {
         var indices = [0]
         var vias: [Int] = []
         for (index, leg) in route.legs.prefix(stops.count - 1).enumerated() {
-            // The big trip: more pieces where the leg runs through places, and each of them exactly (`FilmRoute.Leg.vias`).
-            let pieces = paperPieces * (1 + leg.vias.count)
+            // The big trip: more pieces where the leg runs through places, and each of them exactly (`FilmRoute.Leg.vias`); along a
+            // road as many as its bends need on the paper.
+            let scale = camera.distance * FilmLens.extentPerDistance / lens.height
+            let pieces = leg.road.map { max(min(Int($0.length / scale / paperRoadStep), paperRoadPieces), paperPieces) }
+                ?? paperPieces * (1 + leg.vias.count)
             let alongs = (Set((1...pieces).map { Double($0) / Double(pieces) }).union(leg.viaShares)).sorted()
             for along in alongs {
-                let place = leg.point(along: along)
+                let place = leg.shown(along: along, scale: scale)
                 guard let next = point(place) else { continue }
                 points.append(next)
                 places.append(place)

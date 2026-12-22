@@ -23,9 +23,9 @@ extension TripFlight {
     /// Puts the later windows' views into the first one, before its last: every flight's landing first, as the app reads there
     /// how high Apple aims (`FilmAim`; recording 50961707574 came to 16 of 33 views, never to Siena's, and the picture of its
     /// ground lay 13 points beside the map's: „Doppelbild“), then the lowest view of each of `dives` (`Drift.diveViews`), the whole
-    /// trip at the end, flight by flight, and last the other views of the dives. Short of time, the hidden map leaves out the last
-    /// ones (`FilmPreloader`).
-    static func loadAhead(_ windows: inout [FilmPreload], dives: [[FilmCamera]] = []) {
+    /// trip at the end, flight by flight, the other views of the dives, and last those that tell how high the roads lie (`survey`).
+    /// Short of time, the hidden map leaves out the last ones (`FilmPreloader`).
+    static func loadAhead(_ windows: inout [FilmPreload], dives: [[FilmCamera]] = [], survey: [FilmCamera] = []) {
         guard windows.count > 1, let reveal = windows[0].views.last else { return }
         var seen = windows[0].views, ahead: [FilmCamera] = []
         func add(_ view: FilmCamera) {
@@ -44,8 +44,21 @@ extension TripFlight {
             for view in window.views where view.distance <= aheadFarthest && !seen.contains(where: { isNear($0, view) }) { add(view) }
         }
         for view in dives.joined() where !seen.contains(where: { isNearInDive($0, view) }) { add(view) }
+        survey.forEach(add)
         windows[0].views = windows[0].views.dropLast() + ahead + [reveal]
         windows[0].ahead = ahead.count
+    }
+
+    /// Where the hidden map stands to see how high the ground lies along the roads (`FilmRelief`): on each flight over one at these shares
+    /// of the way, as far away as the flight is there.
+    static let surveyed = [0.18, 0.5, 0.82]
+
+    static func surveyViews(_ shots: [TimedShot]) -> [FilmCamera] {
+        shots.flatMap { timed -> [FilmCamera] in
+            guard case .flight(let flight) = timed.shot, flight.ride != nil else { return [] }
+            let times = stride(from: flight.start, through: flight.end, by: 1.0 / 30)
+            return surveyed.compactMap { share in times.first { flight.spot(at: $0).along >= share }.map { flight.camera(at: $0) } }
+        }
     }
 
     /// Whether both look at the same point, as near as the app needs to read a stop's height (`FilmAim.looks(at:camera:)`).

@@ -76,12 +76,15 @@ struct FilmFlight: Sendable {
     var startBearing: Double?
     var endBearing: Double?
     var arc: FilmRideArc?
+    /// The road under the flight, if its leg has one: the camera goes softly along it.
+    var ride: FilmRoadRide?
     var smoothShortHorizon = false
 
     var end: Double { start + duration }
 
     func spot(at t: Double) -> FlightPath.Spot {
         var spot = path.at(pace.share(at: timeShare(t)))
+        if let ride { spot.center = ride.center(along: spot.along, width: spot.width) }
         if let arc { spot.center = arc.center(at: t, along: spot.along, straight: spot.center) }
         return spot
     }

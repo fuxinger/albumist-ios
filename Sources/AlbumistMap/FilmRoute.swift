@@ -24,11 +24,24 @@ public struct FilmRoute: Hashable, Sendable {
         public var viaShares: [Double] = []
         /// The way on the ground in metres, along its points.
         public var length: Double = 0
+        /// The road the leg runs along, if the film has one (`FilmRoad`): then `points` are some of its points, for what looks at the
+        /// leg as a whole, and the line itself (`line(along:)`) lies right on it.
+        public var road: FilmRoad?
+
+        /// Whether it runs straight from `from` to `to`: through no other place and along no road.
+        public var isStraight: Bool { vias.isEmpty && road == nil }
+
+        /// What else of it than its ends a picture of the whole trip has to show: the places it runs through, and the bends of its road.
+        var spread: [GeoCoordinate] {
+            vias + (road.map { road in stride(from: 1.0 / 32, to: 1, by: 1.0 / 32).map { road.point($0) } } ?? [])
+        }
 
         /// The way in metres as the film counts it (the light's run, `TripFlight.runShares`) and tells it (the words in a
         /// flight, `TripFlight.legMeters(from:)`): straight from `from` to `to` (their great circle, as main) without
-        /// places between them, along its points (`length`) through `vias`.
-        public var way: Double { vias.isEmpty ? GeoMath.distance(from, to) : length }
+        /// places between them, along its points through `vias`; also along a road, as nobody told the film it was driven.
+        public var way: Double { told ?? (vias.isEmpty ? GeoMath.distance(from, to) : length) }
+        /// `way` of the same leg without its road.
+        var told: Double?
 
         /// The places of `vias` the line has reached when it is drawn up to `tip` (a share of the way, as
         /// `FilmFrame.lineTips`), by their index in `vias`: the light line over the map shows a small dot at each, as the
@@ -46,6 +59,7 @@ public struct FilmRoute: Hashable, Sendable {
         /// The point `along` (0 ... 1) of the way on the line as the map draws it: its longitude continuous with the
         /// line's own points, beyond 180° across the date line.
         public func line(along: Double) -> GeoCoordinate {
+            if let road { return road.line(along) }
             let (index, fraction) = Self.place(along, count: points.count)
             let a = points[index], b = points[min(index + 1, points.count - 1)]
             return GeoCoordinate(latitude: a.latitude + (b.latitude - a.latitude) * fraction,
@@ -89,12 +103,28 @@ public struct FilmRoute: Hashable, Sendable {
     /// Points per leg: enough that the line between them is the great circle to the eye, also across an ocean.
     static let pointsPerLeg = 65
 
-    /// `vias`: for each leg (by the stop it leaves) the places it runs through (`Leg.vias`); none where it has none.
-    public init(_ stops: [GeoCoordinate], vias: [[GeoCoordinate]] = []) {
+    /// `vias`: for each leg (by the stop it leaves) the places it runs through (`Leg.vias`); none where it has none. `roads`: for
+    /// each leg the points of the road it runs along (`FilmRoad`), straight where there is none.
+    public init(_ stops: [GeoCoordinate], vias: [[GeoCoordinate]] = [], roads: [[GeoCoordinate]] = []) {
         legs = zip(stops, stops.dropFirst()).enumerated().map { index, ends in
-            Self.leg(from: ends.0, to: ends.1, through: vias.indices.contains(index) ? vias[index] : [])
+            let through = vias.indices.contains(index) ? vias[index] : []
+            let road = roads.indices.contains(index) ? FilmRoad(roads[index], from: ends.0, to: ends.1) : nil
+            return road.map { Self.leg(from: ends.0, to: ends.1, through: through, on: $0) } ?? Self.leg(from: ends.0, to: ends.1, through: through)
         }
     }
+
+    /// A leg along a road: its places where the road passes nearest to them, in the trip's order.
+    static func leg(from: GeoCoordinate, to: GeoCoordinate, through vias: [GeoCoordinate], on road: FilmRoad) -> Leg {
+        let count = min(max(Int(road.length / roadStep), pointsPerLeg - 1), mostPoints - 1) + 1
+        let points = (0..<count).map { road.line(Double($0) / Double(count - 1)) }
+        var shares: [Double] = []
+        for via in vias { shares.append(road.nearest(to: via, from: shares.last ?? 0)) }
+        return Leg(from: from, to: to, points: points, drawnShares: drawnShares(points), vias: vias, viaShares: shares, length: road.length,
+                   road: road, told: leg(from: from, to: to, through: vias).way)
+    }
+
+    /// The points of a leg along a road lie about this far apart (metres).
+    static let roadStep = 100.0
 
     /// A leg through places: this many more points for each place it runs through, so the line keeps their corners.
     static let pointsPerVia = 24
@@ -147,16 +177,20 @@ public struct FilmRoute: Hashable, Sendable {
             previousLongitude = longitude
             points.append(GeoCoordinate(latitude: point.latitude, longitude: longitude))
         }
+        // Each place's share of the way is that of its point (`point(along:)` takes the points as evenly apart).
+        let viaShares = cornerIndices.dropLast().map { Double($0) / Double(max(points.count - 1, 1)) }
+        return Leg(from: from, to: to, points: points, drawnShares: drawnShares(points), vias: vias, viaShares: viaShares, length: total)
+    }
+
+    /// Each point's share of the length MapKit draws, on its flat map.
+    private static func drawnShares(_ points: [GeoCoordinate]) -> [Double] {
         var lengths = [0.0]
         for (a, b) in zip(points, points.dropFirst()) {
             let (ax, ay) = mercator(a), (bx, by) = mercator(b)
             lengths.append(lengths[lengths.count - 1] + ((bx - ax) * (bx - ax) + (by - ay) * (by - ay)).squareRoot())
         }
         let drawn = lengths[lengths.count - 1]
-        let shares = drawn > 0 ? lengths.map { $0 / drawn } : points.indices.map { Double($0) / Double(points.count - 1) }
-        // Each place's share of the way is that of its point (`point(along:)` takes the points as evenly apart).
-        let viaShares = cornerIndices.dropLast().map { Double($0) / Double(max(points.count - 1, 1)) }
-        return Leg(from: from, to: to, points: points, drawnShares: shares, vias: vias, viaShares: viaShares, length: total)
+        return drawn > 0 ? lengths.map { $0 / drawn } : points.indices.map { Double($0) / Double(points.count - 1) }
     }
 
     /// The point on the flat map MapKit draws on (Mercator, in units of the world's width).

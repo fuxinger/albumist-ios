@@ -64,10 +64,10 @@ struct FilmPlanner {
             let reserve = FilmEditorialFinale.galleryReserveShare(stopCount: stops.count, lens: lens)
             resolvedBand.bottom = max(resolvedBand.bottom - reserve, resolvedBand.top + Film.smallestBand)
         }
-        finale = Film.finaleView(stops: stops, home: home, lens: lens, band: resolvedBand, vias: route.legs.flatMap(\.vias))
+        finale = Film.finaleView(stops: stops, home: home, lens: lens, band: resolvedBand, vias: route.legs.flatMap(\.spread))
         let firstLeg = home == nil ? 0 : 1
         jumpingLegs = edition == .today ? []
-            : Film.jumpingLegs(stops).filter { !route.legs.indices.contains($0 + firstLeg) || route.legs[$0 + firstLeg].vias.isEmpty }
+            : Film.jumpingLegs(stops).filter { !route.legs.indices.contains($0 + firstLeg) || route.legs[$0 + firstLeg].isStraight }
         let landing = Set(pairs.keys).union([highlight, wholeFirst].compactMap { $0 })
         passes = Self.passes(passing, stops: stops, landingWidth: landingWidth, landing: landing)
         self.postcardLengths = postcardLengths
@@ -135,7 +135,7 @@ struct FilmPlanner {
             plan.endButtons = plan.endCard + Film.endButtonsDelay
         }
         plan.duration = end + Film.endGlideSeconds
-        if combined, edition == .journey { Film.loadAhead(&plan.preloads, dives: dives) }
+        if combined, edition == .journey { Film.loadAhead(&plan.preloads, dives: dives, survey: Film.surveyViews(plan.shots)) }
         plan.reveals = (plan.reveals + plan.visits.filter { $0.pass == nil }.map(\.fall)).sorted()
         return plan
     }
@@ -294,13 +294,14 @@ struct FilmPlanner {
         let track = routeLeg(from: index)
         let fromWidth = stopLandingWidth(index), toWidth = stopLandingWidth(index + 1)
         let low = landsLow(index) || landsLow(index + 1), landing = landingPace(to: index + 1)
-        let way = track.flatMap { $0.vias.isEmpty ? nil : $0.length } ?? GeoMath.distance(stop.coordinate, target.coordinate)
+        let longer = track.flatMap { $0.isStraight ? nil : $0.length }
+        let way = longer ?? GeoMath.distance(stop.coordinate, target.coordinate)
         let cruise: FlightPath?
         if !low {
-            cruise = Film.cruisePath(from: stop, to: target, width: landingWidth, way: track.flatMap { $0.vias.isEmpty ? nil : $0.length })
+            cruise = Film.cruisePath(from: stop, to: target, width: landingWidth, way: longer)
         } else if way < Film.cruiseLongest {
-            let candidate = FlightPath(from: stop.coordinate, width: fromWidth, to: target.coordinate, width: toWidth,
-                                       rho: Film.cruiseRho, cruise: Film.cruiseHeight * way * FilmLens.extentPerDistance)
+            let candidate = FlightPath(from: stop.coordinate, width: fromWidth, to: target.coordinate, width: toWidth, rho: Film.cruiseRho,
+                                       cruise: Film.cruiseHeight * way * FilmLens.extentPerDistance, way: track?.road?.length)
             cruise = candidate.glideShares != nil ? candidate : nil
         } else {
             cruise = nil
@@ -318,7 +319,7 @@ struct FilmPlanner {
                                 pitch: cruise == nil ? arcPitch : lowPitch, smoothShortHorizon: true)
         follow(&flight, from: index, seconds: time, pace: landing)
         if heading == nil { turning(&flight, at: index + 1) } else { lastTurn = nil }
-        if cruise != nil || flight.arc != nil || low { keepLimits(&flight, pace: landing) }
+        if cruise != nil || flight.arc != nil || flight.ride != nil || low { keepLimits(&flight, pace: landing) }
         plan.lines.append(Film.legGrowth(flight))
         return flight
     }

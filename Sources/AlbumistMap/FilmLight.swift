@@ -295,7 +295,7 @@ extension TripFlight {
         var samples: [[(look: Double, distance: Double)]] = Array(repeating: [], count: route.legs.count)
         // The big trip: a leg through places is looked at along its way, laid flat once (`FilmWayLook`), at every stretch
         // of it near enough: the way can pass the same view twice.
-        let ways = route.legs.map { $0.vias.isEmpty ? nil : FilmWayLook($0) }
+        let ways = route.legs.map { $0.isStraight ? nil : FilmWayLook($0) }
         for time in stride(from: start, through: duration, by: 0.1) {
             let camera = camera(at: time)
             for index in route.legs.indices {
@@ -310,7 +310,7 @@ extension TripFlight {
         }
         return route.legs.indices.map { index in
             let leg = route.legs[index]
-            guard leg.vias.isEmpty else { return FilmLight.supports(through: leg, samples: samples[index]) }
+            guard leg.isStraight else { return FilmLight.supports(through: leg, samples: samples[index]) }
             return FilmLight.supports(length: GeoMath.distance(leg.from, leg.to), samples: samples[index])
         }
     }
@@ -320,7 +320,7 @@ extension TripFlight {
     /// its way, where it passes nearest (`FilmWayLook`), not along the straight line between its ends.
     func lookShare(_ index: Int, camera: FilmCamera) -> Double? {
         let leg = route.legs[index]
-        guard leg.vias.isEmpty else {
+        guard leg.isStraight else {
             let near = FilmWayLook(leg).stretches(near: camera.center, within: FilmLight.reach * camera.distance)
             return near.min { $0.off < $1.off }?.share
         }

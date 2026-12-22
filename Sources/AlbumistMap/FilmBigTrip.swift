@@ -66,10 +66,11 @@ extension FilmPlanner {
         return stop
     }
 
-    /// Lets the flight from stop `index` to the next one run along the trip's way there, through the places on it.
+    /// Lets the flight from stop `index` to the next one run along the trip's way there: its road, or through the places on it.
     func follow(_ flight: inout FilmFlight, from index: Int, seconds: (FlightPath) -> Double,
                 pace: (FlightPath, Double) -> FlightPace) {
-        guard let track = routeLeg(from: index), !track.vias.isEmpty else { return }
+        guard let track = routeLeg(from: index), !track.isStraight else { return }
+        if track.road != nil { return ride(&flight, along: track, seconds: seconds, pace: pace) }
         let lift = combined ? (track.vias.count >= 2 ? Film.multiViaCruiseLift : Film.singleViaCruiseLift) : 1.0
         let cruise = flight.path.cruise.map { max($0, Film.cruiseHeight * lift * track.length * FilmLens.extentPerDistance) }
         flight.path = flight.path.over(way: track.length, cruise: cruise)

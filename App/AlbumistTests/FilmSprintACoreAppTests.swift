@@ -108,17 +108,17 @@ final class FilmSprintACoreAppTests: XCTestCase {
         let closedTimes = [15.1, 34.8, 44.5, 60.1, 81.2]
         let passing: Set<Int> = [2]
 
-        // Since the film update of 21.12.2026 `.journey` keeps a rolling buffer of up to five stops ahead.
-        // At stop 0: the stops 0 to 4.
+        // At stop 0 (stop 1 is already a landing): only [0, 1], as before the film update of 21.12.2026, whose first
+        // version kept up to five stops ahead (memory, second check O1).
         XCTAssertEqual(
             FilmPlayer.keptStops(closedTimes: closedTimes, passing: passing, at: 10.0, edition: .journey, lineupPhotos: true),
-            [0, 1, 2, 3, 4]
+            [0, 1]
         )
 
         // At stop 1 (San Gimignano), stop 2 is a postcard and stop 3 (Siena) is the next landing: it must load.
         XCTAssertEqual(
             FilmPlayer.keptStops(closedTimes: closedTimes, passing: passing, at: 28.0, edition: .journey, lineupPhotos: true),
-            [1, 2, 3, 4]
+            [1, 2, 3]
         )
 
         // The last two stations and a trip of one station: the buffer ends at the last stop instead of trapping on a

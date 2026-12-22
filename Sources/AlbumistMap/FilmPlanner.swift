@@ -133,7 +133,7 @@ struct FilmPlanner {
         let end = arriving.end
         let calmFinale = combined && edition == .journey
         let turn = calmFinale ? 0 : (finale.distance < FilmLens.headingLimit ? Film.endGlideTurn : 0)
-        let glideRate = calmFinale ? min(Film.endZoom(arriving), 0.004) : Film.endZoom(arriving)
+        let glideRate = calmFinale ? 0 : Film.endZoom(arriving)
         plan.shots.append(TimedShot(start: end, shot: .glide(Glide(start: end, target: finale.target, distance: finale.distance,
                                                                    pitch: finale.pitch, heading: 0, rate: glideRate,
                                                                    turn: turn))))
@@ -334,7 +334,13 @@ struct FilmPlanner {
         }
         var pitch = PitchPlan(low: Film.landingPitch, high: finale.pitch, lowDistance: min(Film.pitchLowDistance, finale.distance / 2),
                               highDistance: min(Film.pitchHighDistance, finale.distance))
-        if isHighlightStop(lastIndex) { pitch.closeLow = Film.highlightLandingPitch }
+        if hasDetailed3D(lastIndex) {
+            pitch.closeLow = Film.detailed3DLandingPitch
+            pitch.closeLowDistance = Film.detailed3DLandingDistance
+            pitch.closeHighDistance = Film.detailed3DTiltFromDistance
+        } else if isHighlightStop(lastIndex) {
+            pitch.closeLow = Film.highlightLandingPitch
+        }
         let time = ending == .lightRun ? min(max(path.pathLength / Film.risePace, Film.riseSeconds), Film.longestRise) : seconds(path)
         let flight = FilmFlight(role: .rise, path: path, pace: Film.pace(path, seconds: time, endRate: Film.endGlideRate), start: start,
                                 duration: time, fromHeight: stop.height, toHeight: 0, heading: 0, pitch: pitch)

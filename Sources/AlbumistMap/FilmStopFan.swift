@@ -35,7 +35,8 @@ public struct FilmStopFanCard: Hashable, Sendable {
 
 /// Two-stage spatial photo fan at a landing stop:
 /// - Stage 1 (`0 ... ~1.35 s`): glowing ground anchor + lead photo (`~60 %` width) over the visibly orbiting 3D map.
-/// - Stage 2 (`~1.35 ... fall`): lead photo shifts aside and 1–3 companion photos fan out in staggered sizes.
+/// - Stage 2 (`~1.35 ... fall`): lead photo shifts aside and 1–3 companion photos fan out in staggered sizes
+///   (or, at a 1-photo 3D showcase stop, expands gently to `~74 %` width while keeping the orbiting 3D skyline visible).
 public struct FilmStopFanState: Hashable, Sendable {
     public var stop: Int
     public var anchorOpacity: Double
@@ -54,6 +55,7 @@ public enum FilmStopFanLayout {
     public static let stageOneSeconds = 1.35
     public static let fanSpreadSeconds = 0.48
     public static let trioStagger = 0.42
+    public static let routeClearancePoints = 24.0
 
     /// Evaluates up to 3 staggered prints during `FilmColdOpen` (`since` in `0 ... 2.3+ s` from the film's first frame).
     public static func openingTrio(
@@ -96,34 +98,38 @@ public enum FilmStopFanLayout {
         }
     }
 
-    /// Evaluates the two-stage spatial fan at a landing stop when `availableCount >= 2`.
+    /// Evaluates the two-stage spatial fan at a landing stop (`availableCount >= 2`, or `availableCount == 1 && showcase3D`),
+    /// guaranteeing continuous visibility across the entire `motion.photo` window (`O6`).
     public static func evaluateStop(
         stop: Int,
         time: Double,
         visit: TripFlight.Visit,
+        photoGrowth: Double = 1.0,
         availableCount: Int,
+        showcase3D: Bool = false,
         aspects: [Double],
         anchor: (x: Double, y: Double),
         screen: (width: Double, height: Double)
     ) -> FilmStopFanState? {
-        guard visit.pass == nil, availableCount >= 2, time >= visit.open, time < visit.closed else { return nil }
+        let qualifies = availableCount >= 2 || (availableCount == 1 && showcase3D)
+        guard visit.pass == nil, qualifies else { return nil }
         let count = min(availableCount, 4)
         let w = max(screen.width, 1), h = max(screen.height, 1)
-        let appear = FlightPace.smootherstep((time - visit.open) / max(visit.standing - visit.open, 0.28))
-        let shrink = time >= visit.shrink
+        let timeAppear = FlightPace.smootherstep((time - visit.open) / max(visit.standing - visit.open, 0.25))
+        let timeShrink = time >= visit.shrink
             ? 1.0 - FlightPace.smoothstep((time - visit.shrink) / max(visit.closed - visit.shrink, 0.25))
             : 1.0
-        let alive = min(max(appear * shrink, 0), 1)
-        guard alive > 0.004 else { return nil }
+        let alive = min(max(max(timeAppear * timeShrink, min(max(photoGrowth, 0), 1) * 0.15), 0), 1)
+        guard alive > 0.001 else { return nil }
 
         let fanStart = visit.open + stageOneSeconds
         let fanShare = FlightPace.smootherstep((time - fanStart) / fanSpreadSeconds)
-        let anchorAlpha = alive * (1.0 - 0.45 * fanShare)
-        let veil = alive * (0.14 + 0.24 * fanShare)
+        let anchorAlpha = alive * (count == 1 ? (1.0 - 0.25 * fanShare) : (1.0 - 0.45 * fanShare))
+        let veil = alive * (showcase3D ? (0.08 + 0.14 * fanShare) : (0.14 + 0.22 * fanShare))
 
-        let stage1Size = fittedBox(aspect: aspects.first ?? 1.0, maxW: w * 0.60, maxH: h * 0.52)
+        let stage1Size = fittedBox(aspect: aspects.first ?? 1.0, maxW: w * 0.60, maxH: h * 0.50)
         let stage1MidX = min(max(anchor.x, stage1Size.w / 2 + 16), w - stage1Size.w / 2 - 16)
-        let stage1MidY = min(max(anchor.y - 34 - stage1Size.h / 2, 92 + stage1Size.h / 2), h * 0.50)
+        let stage1MidY = min(max(anchor.y - 34 - stage1Size.h / 2, 92 + stage1Size.h / 2), h * 0.48)
 
         let slots = ensembleSlots(count: count, screen: (w, h), aspects: aspects)
         var cards: [FilmStopFanCard] = []
@@ -139,17 +145,18 @@ public enum FilmStopFanLayout {
                 let gx = anchor.x * (1 - alive) + mx * alive
                 let gy = anchor.y * (1 - alive) + my * alive
                 let breath = 1.0 + 0.032 * FlightPace.smoothstep((time - visit.open) / max(visit.shrink - visit.open, 1))
+                let tilt = count == 1 ? 0.0 : -1.6 * fanShare
                 cards.append(FilmStopFanCard(
                     index: 0,
                     rect: PhotoPair.Rect(x: gx - growW / 2, y: gy - growH / 2, width: growW, height: growH),
                     opacity: alive,
                     scale: breath,
-                    rotationDegrees: -1.6 * fanShare
+                    rotationDegrees: tilt
                 ))
             } else {
                 let stagger = Double(idx - 1) * 0.16
                 let localFan = FlightPace.smootherstep((time - (fanStart + stagger)) / fanSpreadSeconds)
-                let cardAlpha = localFan * shrink
+                let cardAlpha = localFan * timeShrink
                 guard cardAlpha > 0.005 else { continue }
                 let startX = stage1MidX + (idx.isMultiple(of: 2) ? -18.0 : 18.0)
                 let mx = startX + (target.midX - startX) * localFan
@@ -183,6 +190,8 @@ public enum FilmStopFanLayout {
         let w = screen.w, h = screen.h
         let specs: [(cx: Double, cy: Double, mw: Double, mh: Double)]
         switch count {
+        case 1:
+            specs = [(0.50, 0.40, 0.74, 0.54)]
         case 2:
             specs = [(0.38, 0.37, 0.62, 0.42), (0.65, 0.56, 0.56, 0.38)]
         case 3:
@@ -197,7 +206,7 @@ public enum FilmStopFanLayout {
             let asp = aspects.indices.contains(idx) ? aspects[idx] : 1.0
             let sz = fittedBox(aspect: asp, maxW: w * sp.mw, maxH: h * sp.mh)
             let mx = min(max(w * sp.cx, sz.w / 2 + 14), w - sz.w / 2 - 14)
-            let my = min(max(h * sp.cy, sz.h / 2 + 86), h * 0.72 - sz.h / 2)
+            let my = min(max(h * sp.cy, sz.h / 2 + 86), h * 0.71 - sz.h / 2)
             return PhotoPair.Rect(x: mx - sz.w / 2, y: my - sz.h / 2, width: sz.w, height: sz.h)
         }
     }

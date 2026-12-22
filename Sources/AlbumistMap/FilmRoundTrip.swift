@@ -2,7 +2,7 @@ import Foundation
 import AlbumistCore
 
 /// Pure planning helpers for visit-window separation on round trips, global asset deduplication, centripetal
-/// Catmull-Rom route smoothing through photo coordinates, and sustained-stay country counting.
+/// Catmull-Rom route smoothing through photo coordinates, sustained-stay country counting, and safe preload windows.
 public enum FilmRoundTrip {
     public static let minimumCountryStaySeconds: TimeInterval = 45 * 60
     public static let minimumSplineSpacingMeters = 350.0
@@ -20,7 +20,38 @@ public enum FilmRoundTrip {
         }
     }
 
-    /// Builds stations in chronological visit order while preserving each visit's date window and actual visit day.
+    /// Safe, platform-independent active photo preload window (`B1`, `M1`, `O1`): keeps the current and next stop,
+    /// plus the next landing across a passed side-place in `.journey`, without ever forming an invalid range at the
+    /// final stop or on a single-stop trip.
+    public static func keptStops(
+        closedTimes: [Double],
+        passing: Set<Int>,
+        at time: Double,
+        edition: FilmEdition,
+        lineupPhotos: Bool,
+        keepsMapInFinale: Bool = false
+    ) -> [Int] {
+        let count = closedTimes.count
+        guard count > 0 else { return [] }
+        let next = closedTimes.firstIndex { time < $0 } ?? count
+        if next >= count {
+            return lineupPhotos && !keepsMapInFinale ? [count - 1] : []
+        }
+        var kept = [next]
+        if next + 1 < count {
+            kept.append(next + 1)
+        }
+        if edition == .journey, next + 1 < count {
+            if let nextLanding = ((next + 1)..<count).first(where: { !passing.contains($0) }),
+               !kept.contains(nextLanding) {
+                kept.append(nextLanding)
+            }
+        }
+        return kept
+    }
+
+    /// Builds stations in chronological visit order while preserving each visit's date window and actual visit day,
+    /// collapsing intermediate base-hotel returns when a hub place is visited 3+ times across >= 3 distinct places (`O5`).
     public static func visitStations(of geometry: TripGeometry) -> [StationVisit] {
         let radius = TripFilm.stationRadius(of: geometry)
         guard !geometry.route.isEmpty else {
@@ -90,7 +121,7 @@ public enum FilmRoundTrip {
             merged.append(group)
         }
 
-        return merged.map { visits in
+        let built: [StationVisit] = merged.map { visits in
             let indices = uniqueOrder(visits.map(\.place))
             let places = indices.map { geometry.places[$0] }
             let main = indices.enumerated().max { a, b in
@@ -100,12 +131,7 @@ public enum FilmRoundTrip {
             let middle = GeoMath.centroid(places.map(\.coordinate)) ?? places[0].coordinate
             let visitDay = visits.map(\.day).min() ?? places.compactMap { $0.days.min() }.min()
             let lo = visits.map(\.arrival).min(), hi = visits.map(\.departure).max()
-            let window: ClosedRange<Date>?
-            if let lo, let hi {
-                window = min(lo, hi)...max(lo, hi)
-            } else {
-                window = nil
-            }
+            let window: ClosedRange<Date>? = (lo != nil && hi != nil) ? min(lo!, hi!)...max(lo!, hi!) : nil
             let station = TripFilmStation(
                 coordinate: middle,
                 placeIndices: indices,
@@ -116,9 +142,34 @@ public enum FilmRoundTrip {
             )
             return StationVisit(station: station, window: window)
         }
+        return collapseHubReturns(built)
     }
 
-    /// Filters each revisited station's photos to its own visit time window so Day 9 never repeats Day 1's photos.
+    /// Collapses intermediate overnight returns to a base-hotel hub (`A -> B -> A -> C -> A`, >= 3 visits to `A` across
+    /// >= 3 distinct main places) so the first and final stays represent `A` without repeating `A` after every day trip (`O5`).
+    private static func collapseHubReturns(_ visits: [StationVisit]) -> [StationVisit] {
+        let distinctMains = Set(visits.map(\.station.mainPlaceIndex))
+        guard distinctMains.count >= 3, visits.count >= 5 else { return visits }
+        var positionsByMain: [Int: [Int]] = [:]
+        for (idx, v) in visits.enumerated() {
+            positionsByMain[v.station.mainPlaceIndex, default: []].append(idx)
+        }
+        var dropped: Set<Int> = []
+        for (_, indices) in positionsByMain where indices.count >= 3 {
+            for mid in indices.dropFirst().dropLast() where mid > 0 && mid < visits.count - 1 {
+                dropped.insert(mid)
+            }
+        }
+        guard !dropped.isEmpty else { return visits }
+        var out: [StationVisit] = []
+        for (idx, v) in visits.enumerated() where !dropped.contains(idx) {
+            if let prev = out.last, prev.station.mainPlaceIndex == v.station.mainPlaceIndex { continue }
+            out.append(v)
+        }
+        return out.count >= 2 ? out : visits
+    }
+
+    /// Filters each revisited station's photos to its own visit time window so Day 9 does not repeat Day 1's photos.
     public static func scopedPhotos(
         visits: [StationVisit],
         baseShown: [[AssetID]],
@@ -186,6 +237,13 @@ public enum FilmRoundTrip {
             trio.append(id)
             used.insert(id)
         }
+        if trio.count < 2, allUnique.count >= 4 {
+            let leadSet = Set(bestByStop.compactMap(\.first))
+            for id in rankedGlobal where trio.count < min(3, allUnique.count - 1) && !trio.contains(id) && !leadSet.contains(id) {
+                if let look = looks[id], !look.favorite, (look.beauty ?? 0.1) < FilmDirection.goodFrom { continue }
+                trio.append(id)
+            }
+        }
 
         var finaleByStop: [Int: AssetID] = [:]
         var finaleUsed: Set<AssetID> = []
@@ -248,19 +306,50 @@ public enum FilmRoundTrip {
         return out
     }
 
-    /// Counts only countries with a genuine stay (>= 2 photos >= 45 min apart, or a confirmed `TripPlace` cluster).
+    /// Counts countries with a confirmed stay (`K2`, `K3`): normalizes ISO codes via `MapCountries.isoCode` and requires
+    /// either a confirmed `TripPlace` (`>= minimumPhotosPerPlace`) or `>= 2` photos spanning `>= minimumCountryStaySeconds`.
     public static func sustainedCountryCount(geometry: TripGeometry) -> Int {
-        let clusterCountries = Set(
-            geometry.places
-                .filter { $0.photoCount >= TripGeometry.minimumPhotosPerPlace }
-                .compactMap(\.countryKey)
-                .filter { !$0.isEmpty }
-        )
-        if !clusterCountries.isEmpty {
-            return clusterCountries.count
+        func normalize(_ raw: String?) -> String? {
+            if let iso = MapCountries.isoCode(raw) { return iso }
+            if let raw, raw.hasPrefix(MapCountries.disputedPrefix), raw.count > MapCountries.disputedPrefix.count {
+                return raw
+            }
+            return nil
         }
-        let multiPhoto = geometry.countryPhotos.filter { !$0.key.isEmpty && $0.value >= 2 }
-        return max(multiPhoto.count, geometry.mainCountryKey == nil ? 0 : 1)
+
+        var confirmed = Set<String>()
+        for place in geometry.places where place.photoCount >= TripGeometry.minimumPhotosPerPlace {
+            if let code = normalize(place.countryKey) {
+                confirmed.insert(code)
+            }
+        }
+
+        var earliest: [String: Date] = [:]
+        var latest: [String: Date] = [:]
+        var dayPlacePhotos: [String: Int] = [:]
+        for dp in geometry.dayPlaces where geometry.places.indices.contains(dp.placeIndex) {
+            guard let code = normalize(geometry.places[dp.placeIndex].countryKey) else { continue }
+            dayPlacePhotos[code, default: 0] += dp.photoCount
+            earliest[code] = min(earliest[code] ?? dp.firstPhoto, dp.firstPhoto)
+            latest[code] = max(latest[code] ?? dp.lastPhoto, dp.lastPhoto)
+        }
+        for (code, count) in dayPlacePhotos where count >= 2 {
+            if let lo = earliest[code], let hi = latest[code], hi.timeIntervalSince(lo) >= minimumCountryStaySeconds {
+                confirmed.insert(code)
+            }
+        }
+
+        if confirmed.isEmpty {
+            var tallied: [String: Int] = [:]
+            for (rawKey, count) in geometry.countryPhotos {
+                if let code = normalize(rawKey) { tallied[code, default: 0] += count }
+            }
+            for (code, count) in tallied where count >= TripGeometry.minimumPhotosPerPlace {
+                confirmed.insert(code)
+            }
+        }
+        let fallbackMin = normalize(geometry.mainCountryKey) == nil ? 0 : 1
+        return max(confirmed.count, fallbackMin)
     }
 
     private static func uniqueOrder<T: Hashable>(_ items: [T]) -> [T] {

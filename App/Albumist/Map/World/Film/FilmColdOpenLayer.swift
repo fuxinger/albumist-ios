@@ -3,14 +3,13 @@ import UIKit
 import AlbumistMap
 
 /// The combined film's opening seconds (`FilmColdOpen`): displays a dynamic 3-photo staggered fan collage when at least
-/// two opening highlights are available (eliminating the initial black screen and long single static full-screen hold),
-/// retreating smoothly into the first stop's glowing point on the paper.
+/// two opening highlights are available, retreating smoothly into the first stop's glowing point on the paper.
 struct FilmColdOpenLayer: View {
     let player: FilmPlayer?
 
     static let pointSide: CGFloat = 14
     static let glowRadius: CGFloat = 26
-    static let arrives = 0.08
+    static let arrives = 0.25
 
     var body: some View {
         Group {
@@ -58,7 +57,7 @@ struct FilmColdOpenLayer: View {
                     let back = CGFloat(cold.retreat)
                     let radius = 14 * (1 - back) + min(CGFloat(card.rect.width), CGFloat(card.rect.height)) / 2 * back
                     FilmColdOpenTrioCard(image: img, focus: foc, rect: card.rect, scale: card.scale, cornerRadius: radius)
-                        .opacity(card.opacity)
+                        .opacity(card.opacity * max(player.coldOpenAppear, 0.85))
                 }
             } else if cold.photo > 0 {
                 let back = CGFloat(cold.retreat)
@@ -69,7 +68,7 @@ struct FilmColdOpenLayer: View {
                 let openFocus = hasDedicated ? (player.pictures.coldFocus ?? .center) : (player.pictures.focus[0] ?? .center)
                 FilmColdOpenPhoto(image: openImage, focus: openFocus,
                                   scale: 1 + TripFlight.coldBreath * cold.breath,
-                                  appear: openImage != nil ? max(player.coldOpenAppear, 1.0) : player.coldOpenAppear)
+                                  appear: player.coldOpenAppear)
                     .frame(width: width, height: height)
                     .clipShape(RoundedRectangle(cornerRadius: min(width, height) / 2 * back, style: .continuous))
                     .position(x: size.width / 2 + (point.x - size.width / 2) * back,

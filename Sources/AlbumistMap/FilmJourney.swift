@@ -61,7 +61,8 @@ public struct FilmJourney: Hashable, Sendable {
             guard let leadID = stopIDs.first, stopIDs.indices.contains(second) else { continue }
             let secondID = stopIDs[second]
             let firstLook = photos.looks[leadID] ?? (directed[placeIdx].looks.first ?? nil)
-            let otherLook = photos.looks[secondID] ?? (directed[placeIdx].looks.indices.contains(second) ? directed[placeIdx].looks[second] : nil)
+            let otherLook = photos.looks[secondID]
+                ?? (directed[placeIdx].looks.indices.contains(second) ? directed[placeIdx].looks[second] : nil)
             guard let first = firstLook, let other = otherLook else { continue }
             pairs[stop] = PhotoPair(first: first.aspect, second: other.aspect)
             seconds[stop] = secondID
@@ -88,32 +89,58 @@ public struct FilmJourney: Hashable, Sendable {
         return direction.vias.map { $0.map { points[$0] } }
     }
 
-    /// Enriches inter-stop legs with Catmull-Rom smoothed chronological photo GPS trails so coastal and mountain roads
-    /// bend naturally instead of cutting straight across open water.
+    /// Linear `O(photos + legs)` inter-stop GPS trail extraction (`O4`) with Catmull-Rom smoothing.
     public func routeWaypoints(geometry: TripGeometry, photos: TripPhotos) -> [[GeoCoordinate]] {
         let baseVias = vias(geometry: geometry)
-        guard !photos.locations.isEmpty, direction.stops.count >= 2 else { return baseVias }
+        let legCount = max(direction.stops.count - 1, 0)
+        guard !photos.locations.isEmpty, legCount > 0 else { return baseVias }
         let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
-        let filmSet = Set(photos.film)
-        let ordered = photos.all.filter { filmSet.contains($0) && photos.locations[$0] != nil }
-        return (0..<(direction.stops.count - 1)).map { leg in
+
+        struct LegWindow {
+            var leg: Int
+            var after: Date
+            var before: Date
+            var startCoord: GeoCoordinate
+            var endCoord: GeoCoordinate
+        }
+        var windows: [LegWindow] = []
+        windows.reserveCapacity(legCount)
+        for leg in 0..<legCount {
             let pA = direction.stops[leg], pB = direction.stops[leg + 1]
-            let startCoord = points[pA], endCoord = points[pB]
             let winA = visitWindows.indices.contains(pA) ? visitWindows[pA] : nil
             let winB = visitWindows.indices.contains(pB) ? visitWindows[pB] : nil
-            var raw: [GeoCoordinate] = []
             if let after = winA?.upperBound, let before = winB?.lowerBound, before > after {
-                for id in ordered {
-                    if let t = photos.looks[id]?.taken, t >= after, t <= before, let loc = photos.locations[id] {
-                        if GeoMath.distance(loc, startCoord) > 1_200, GeoMath.distance(loc, endCoord) > 1_200 {
-                            raw.append(loc)
-                        }
-                    }
+                windows.append(LegWindow(leg: leg, after: after, before: before, startCoord: points[pA], endCoord: points[pB]))
+            }
+        }
+
+        var buckets: [[GeoCoordinate]] = Array(repeating: [], count: legCount)
+        if !windows.isEmpty {
+            let filmSet = Set(photos.film)
+            var cursor = 0
+            for id in photos.all where filmSet.contains(id) {
+                guard let t = photos.looks[id]?.taken, let loc = photos.locations[id] else { continue }
+                while cursor < windows.count, t > windows[cursor].before {
+                    cursor += 1
+                }
+                guard cursor < windows.count else { break }
+                let w = windows[cursor]
+                if t >= w.after, t <= w.before,
+                   GeoMath.distance(loc, w.startCoord) > 1_200,
+                   GeoMath.distance(loc, w.endCoord) > 1_200 {
+                    buckets[w.leg].append(loc)
                 }
             }
+        }
+
+        return (0..<legCount).map { leg in
+            let startCoord = points[direction.stops[leg]], endCoord = points[direction.stops[leg + 1]]
+            let raw = buckets[leg]
             if raw.isEmpty {
-                raw = baseVias.indices.contains(leg) ? baseVias[leg] : []
-                return raw.count >= 2 ? FilmRoundTrip.smoothedLegWaypoints(from: startCoord, to: endCoord, rawWaypoints: raw) : raw
+                let fallback = baseVias.indices.contains(leg) ? baseVias[leg] : []
+                return fallback.count >= 2
+                    ? FilmRoundTrip.smoothedLegWaypoints(from: startCoord, to: endCoord, rawWaypoints: fallback)
+                    : fallback
             }
             return FilmRoundTrip.smoothedLegWaypoints(from: startCoord, to: endCoord, rawWaypoints: raw)
         }

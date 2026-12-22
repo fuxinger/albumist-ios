@@ -37,9 +37,11 @@ extension FilmMap {
 
     func showLight(_ frame: FilmFrame, camera: FilmCamera, time: Double, now: Double) {
         if !frame.mapShows, frame.veil < 0.001 {
+            light.cardHoles = []
             light.clearIfHidden()
             return
         }
+        updateFloatingCardHoles(frame)
         #if DEBUG
         let started = CACurrentMediaTime()
         #endif
@@ -82,7 +84,7 @@ extension FilmMap {
             head: legs.head,
             ring: ring,
             run: run,
-            photos: running ? photoFrames() : [],
+            photos: photoFrames(),
             feet: running ? feet() : [],
             tint: lineTint(time: time),
             hot: hot,
@@ -112,9 +114,34 @@ extension FilmMap {
                             size: 1.10, isCometWake: true)
     }
 
+    private func updateFloatingCardHoles(_ frame: FilmFrame) {
+        guard let card = frame.postcard, card.growth > 0.02,
+              view.bounds.width > 0, view.bounds.height > 0,
+              let origin = point(ofStop: card.stop) else {
+            if !light.cardHoles.isEmpty { light.cardHoles = [] }
+            return
+        }
+        let bottomClear = Double(view.safeAreaInsets.bottom + FilmAtmosphereView.attributionClearance + 12)
+        let normal = passFreeNormal(ofStop: card.stop, origin: origin, preferLeft: card.left, screen: view.bounds.size)
+        let pose = FilmStopFanLayout.boomerangPose(
+            progress: card.progress,
+            origin: (Double(origin.x), Double(origin.y)),
+            freeNormal: normal,
+            screen: (Double(view.bounds.width), Double(view.bounds.height)),
+            topClearance: FilmPostcardLayer.top,
+            bottomClearance: bottomClear
+        )
+        guard pose.opacity > 0.12 else {
+            if !light.cardHoles.isEmpty { light.cardHoles = [] }
+            return
+        }
+        let box = CGRect(x: pose.rect.x, y: pose.rect.y, width: pose.rect.width, height: pose.rect.height)
+        light.cardHoles = [light.convert(box, from: view)]
+    }
+
     private func addLeg(_ index: Int, of frame: FilmFrame, camera: FilmCamera, now: Double, to legs: inout FilmLightLegs) {
         let tip = frame.lineTips[index], opacity = frame.lineOpacities[index]
-        if flight.combined, frame.opening == nil, opacity < 0.999, frame.camera.pitch > 5 { return }
+        if flight.combined, opacity < 0.999 { return }
         guard tip > 0, opacity > 0.001 else { return }
         let leg = flight.route.legs[index]
         let shares = supports.shares[index]
@@ -247,13 +274,21 @@ extension FilmMap {
     }
 
     private func photoFrames() -> [CGRect] {
-        stops.indices.compactMap { index in
-            guard hasMapStem(index), markers[index].kind == .photo, markers[index].opacity > 0.3,
-                  stemShows(index) > 0.15,
+        let midX = light.bounds.midX, midY = light.bounds.midY
+        let boxes: [CGRect] = stops.indices.compactMap { index in
+            guard markers[index].kind == .photo, markers[index].opacity > 0.3,
+                  constellationShare(index) < 0.65,
+                  !isAway(index) || stemShows(index) > 0.15,
                   let marker = view.view(for: stops[index]) as? FilmStopView, marker.superview != nil else { return nil }
             let clearance = CGFloat(FilmLight.photoClearance)
-            return light.convert(marker.photoFrame, from: marker).insetBy(dx: -clearance, dy: -clearance)
+            let box = light.convert(marker.photoFrame, from: marker).insetBy(dx: -clearance, dy: -clearance)
+            guard light.bounds.insetBy(dx: -40, dy: -40).intersects(box) else { return nil }
+            return box
         }
+        if boxes.count <= 4 { return boxes }
+        return Array(boxes.sorted {
+            hypot($0.midX - midX, $0.midY - midY) < hypot($1.midX - midX, $1.midY - midY)
+        }.prefix(4))
     }
 
     private func feet() -> [FilmFoot] {

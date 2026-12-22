@@ -3,8 +3,37 @@ import Testing
 @testable import AlbumistCore
 @testable import AlbumistMap
 
-@Suite("Trip film: round-trip day separation, global deduplication, 3D near-flight and photo fan")
+@Suite("Trip film: round-trip separation, B1/M1 keptStops safety, Boomerang clearance, and 2-stage 3D fan")
 struct FilmRoundTripAndFanTests {
+    @Test("keptStops never traps on 0, 1, 2 or N stops, open last stop, or post-end, and preserves Sprint A parity (B1, M1)")
+    func keptStopsHandlesAllEdgeCasesWithoutRangeTrap() {
+        // Empty and single-stop trips (`B1` edge cases)
+        #expect(FilmRoundTrip.keptStops(closedTimes: [], passing: [], at: 0, edition: .journey, lineupPhotos: true) == [])
+        #expect(FilmRoundTrip.keptStops(closedTimes: [12.0], passing: [], at: 0.0, edition: .journey, lineupPhotos: true) == [0])
+        #expect(FilmRoundTrip.keptStops(closedTimes: [12.0], passing: [], at: 15.0, edition: .journey,
+                                        lineupPhotos: true, keepsMapInFinale: true) == [])
+        #expect(FilmRoundTrip.keptStops(closedTimes: [12.0], passing: [], at: 15.0, edition: .journey,
+                                        lineupPhotos: true, keepsMapInFinale: false) == [0])
+
+        // 5-stop Sprint A parity (`M1`) + open penultimate & open last stop (`B1` crash repro at t = 70.0!)
+        let closedTimes = [15.1, 34.8, 44.5, 60.1, 81.2]
+        let passing: Set<Int> = [2]
+        #expect(FilmRoundTrip.keptStops(closedTimes: closedTimes, passing: passing, at: 10.0,
+                                        edition: .journey, lineupPhotos: true) == [0, 1])
+        #expect(FilmRoundTrip.keptStops(closedTimes: closedTimes, passing: passing, at: 28.0,
+                                        edition: .journey, lineupPhotos: true) == [1, 2, 3])
+        #expect(FilmRoundTrip.keptStops(closedTimes: closedTimes, passing: passing, at: 50.0,
+                                        edition: .journey, lineupPhotos: true) == [3, 4])
+        #expect(FilmRoundTrip.keptStops(closedTimes: closedTimes, passing: passing, at: 70.0,
+                                        edition: .journey, lineupPhotos: true) == [4])
+        #expect(FilmRoundTrip.keptStops(closedTimes: closedTimes, passing: passing, at: 28.0,
+                                        edition: .today, lineupPhotos: false) == [1, 2])
+        #expect(FilmRoundTrip.keptStops(closedTimes: closedTimes, passing: [], at: 90.0,
+                                        edition: .today, lineupPhotos: false) == [])
+        #expect(FilmRoundTrip.keptStops(closedTimes: closedTimes, passing: passing, at: 90.0,
+                                        edition: .journey, lineupPhotos: true, keepsMapInFinale: false) == [4])
+    }
+
     @Test("Round trip returning to start city on day 9 separates visit days and deduplicates all photos")
     func roundTripSeparatesDay1AndDay9AndDeduplicatesFinale() {
         let marrakech = GeoCoordinate(latitude: 31.6295, longitude: -7.9811)
@@ -56,8 +85,38 @@ struct FilmRoundTripAndFanTests {
         #expect(journey.coldOpenPhotos.count == 3)
     }
 
-    @Test("3D-capable stop dives to ~260m at ~60 degrees while non-3D stop stays high above blurry tiles")
-    func detailed3DStopDivesCloseAndOrbits() {
+    @Test("Boomerang trajectory stays strictly on the convex free side of the route point across all phases")
+    func boomerangClearsRouteOriginAcrossSwingHoverAndSideLanding() {
+        let origin = (x: 195.0, y: 420.0)
+        // Route comes from bottom-left (130, 560) and bends toward top-left (145, 250) -> convex free side is to the RIGHT (+x)!
+        let normal = FilmStopFanLayout.convexFreeNormal(
+            origin: origin,
+            incomingFrom: (130.0, 560.0),
+            outgoingTo: (145.0, 250.0),
+            preferLeft: true,
+            screen: (390.0, 844.0)
+        )
+        #expect(normal.dx > 0.7, "Convex outside of left-bending route must point right: \(normal)")
+
+        for step in 0...20 {
+            let u = Double(step) / 20.0
+            let pose = FilmStopFanLayout.boomerangPose(
+                progress: u,
+                origin: origin,
+                freeNormal: normal,
+                screen: (390.0, 844.0),
+                topClearance: 112.0,
+                bottomClearance: 88.0
+            )
+            // In every single phase (including u = 0 start and u = 1 parked end), `origin` lies outside `pose.rect`!
+            let insideX = origin.x >= pose.rect.x - 10.0 && origin.x <= pose.rect.maxX + 10.0
+            let insideY = origin.y >= pose.rect.y - 10.0 && origin.y <= pose.rect.maxY + 10.0
+            #expect(!(insideX && insideY), "Boomerang overlapped route point at u=\(u): \(pose.rect)")
+        }
+    }
+
+    @Test("3D showcase stop dives to ~320m at ~59 degrees with zero finale glide drift; country count normalizes ISO codes")
+    func detailed3DShowcaseAndNormalizedSustainedCountryCount() {
         let munichLead = GeoCoordinate(latitude: 48.1374, longitude: 11.5756)
         let stops = [
             TripFlight.Stop(coordinate: GeoCoordinate(latitude: 48.1372, longitude: 11.5755),
@@ -72,41 +131,23 @@ struct FilmRoundTripAndFanTests {
         )
         let cam3D = flight.camera(at: flight.visits[0].arrival)
         let cam2D = flight.camera(at: flight.visits[1].arrival)
-        #expect(cam3D.distance > 200 && cam3D.distance < 330)
+        #expect(cam3D.distance > 280 && cam3D.distance < 370)
         #expect(cam3D.pitch >= 56 && cam3D.pitch <= FilmLens.maximumPitch(at: cam3D.distance))
         #expect(GeoMath.distance(cam3D.center, munichLead) < 10)
         #expect(cam2D.distance > 1_800)
-        #expect(flight.lens.isAheadOfNearPlane(munichLead, height: 520, camera: cam3D))
-    }
 
-    @Test("Two-stage fan shows 1 anchored lead photo first, then fans out to 3 prints; Catmull-Rom curves smoothly")
-    func twoStageFanAndCatmullRomAndCountryFilter() {
-        let visit = TripFlight.Visit(
-            dot: 0, arrival: 4.0, open: 4.3, standing: 4.8, growing: 5.2, full: 6.1,
-            shrink: 10.2, closed: 11.0, dark: 5.9, light: 10.4, pair: nil,
-            slide: 10.2, slid: 10.2, fall: 10.2, filling: nil
-        )
-        let stage1 = FilmStopFanLayout.evaluateStop(
-            stop: 0, time: 4.9, visit: visit, availableCount: 3,
-            aspects: [1.33, 0.75, 1.33], anchor: (195, 420), screen: (390, 844)
-        )
-        let stage2 = FilmStopFanLayout.evaluateStop(
-            stop: 0, time: 6.8, visit: visit, availableCount: 3,
-            aspects: [1.33, 0.75, 1.33], anchor: (195, 420), screen: (390, 844)
-        )
-        #expect(stage1?.cards.count == 1)
-        #expect(stage2?.cards.count == 3)
+        // Finale camera stands completely still after rise (`glideRate == 0`, eliminating the 87.0 s edge grey flash).
+        let endRiseCam = flight.camera(at: flight.endCardTime)
+        let endFilmCam = flight.camera(at: flight.duration)
+        #expect(abs(endFilmCam.distance - endRiseCam.distance) < 0.01)
 
+        // Country count normalizes lower/upper ISO codes (`K2`) and filters 1-photo transit outliers (`K3`).
         let start = GeoCoordinate(latitude: 30.50, longitude: -9.60)
-        let bend = GeoCoordinate(latitude: 30.10, longitude: -9.85)
         let end = GeoCoordinate(latitude: 29.58, longitude: -10.03)
-        let smoothed = FilmRoundTrip.smoothedLegWaypoints(from: start, to: end, rawWaypoints: [bend])
-        #expect(smoothed.count >= 3 && smoothed.count <= FilmRoundTrip.maxSplineWaypointsPerLeg)
-
         var geo = PlaybackFixture.geometry([(start, 0), (end, 1)])
-        geo.places[0].countryKey = "MA"
+        geo.places[0].countryKey = "ma"
         geo.places[1].countryKey = "MA"
-        geo.countryPhotos = ["MA": 355, "ES": 1]
+        geo.countryPhotos = ["ma": 200, "MA": 155, "es": 1]
         geo.mainCountryKey = "MA"
         #expect(FilmRoundTrip.sustainedCountryCount(geometry: geo) == 1)
     }

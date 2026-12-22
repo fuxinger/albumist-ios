@@ -25,8 +25,11 @@ final class FilmPictures {
     private(set) var coldFailed = false
     var coldTrio: [UIImage] = []
     var coldTrioFocus: [UnitPoint] = []
+    /// The film runs: photos for its opening that arrive only now no longer change it (`startColdTrioLoadIfNeeded`).
+    var hasOpened = false
     var fanExtras: [Int: [FilmDecodedPrint]] = [:]
     var finalePrints: [Int: UIImage] = [:]
+    var leadAssetID: [Int: AssetID] = [:]
 
     @ObservationIgnored private(set) var hues: [Int: Double] = [:]
     @ObservationIgnored let pairs: [Int: PhotoPair]
@@ -48,13 +51,18 @@ final class FilmPictures {
     @ObservationIgnored private var secondTokens: [Int: UInt64] = [:]
     @ObservationIgnored private var montageLoads: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var montageTokens: [Int: UInt64] = [:]
-    @ObservationIgnored private var coldLoad: Task<Void, Never>?
+    @ObservationIgnored var fanLoads: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored var fanTokens: [Int: UInt64] = [:]
+    @ObservationIgnored var fanAttempted: Set<Int> = []
+    @ObservationIgnored var coldLoad: Task<Void, Never>?
+    @ObservationIgnored var trioLoad: Task<Void, Never>?
+    @ObservationIgnored var finaleLoad: Task<Void, Never>?
     @ObservationIgnored private var secondUnanswered: Set<Int> = []
     @ObservationIgnored private var unavailableSeconds: Set<Int> = []
 
     @ObservationIgnored let ids: [[AssetID]]
     nonisolated static let choices = 3
-    @ObservationIgnored var choice: [Int: Int] = [:]
+    @ObservationIgnored private var choice: [Int: Int] = [:]
     @ObservationIgnored let given: [UIImage?]?
     @ObservationIgnored let pixels: CGSize
     @ObservationIgnored var arrived: @MainActor (Int) -> Void = { _ in }
@@ -103,9 +111,22 @@ final class FilmPictures {
 
     func showsOtherThanBest(_ stop: Int) -> Bool { (choice[stop] ?? 0) > 0 || missing.contains(stop) }
 
+    func issueBuildToken() -> UInt64 { issueToken() }
+
     private func issueToken() -> UInt64 {
         nextToken &+= 1
         return nextToken
+    }
+
+    private func nextCandidateIndex(for stop: Int, after index: Int) -> Int? {
+        guard ids.indices.contains(stop) else { return nil }
+        let forbidden = pairs[stop] != nil ? secondIDs[stop] : nil
+        var candidate = index + 1
+        while ids[stop].indices.contains(candidate) {
+            if ids[stop][candidate] != forbidden { return candidate }
+            candidate += 1
+        }
+        return nil
     }
 
     func loadColdOpenIfNeeded() {
@@ -152,26 +173,27 @@ final class FilmPictures {
     func releaseColdOpen() {
         coldLoad?.cancel()
         coldLoad = nil
+        trioLoad?.cancel()
+        trioLoad = nil
         coldLarge = nil
         coldFocus = nil
         coldTrio.removeAll()
         coldTrioFocus.removeAll()
+        hasOpened = false
     }
 
     func keep(_ stops: [Int]) {
         let count = max(ids.count, given?.count ?? 0)
         let wanted = Set(stops.filter { $0 >= 0 && $0 < count })
-        for stop in large.keys where !wanted.contains(stop) { large[stop] = nil }
-        for stop in soft.keys where !wanted.contains(stop) { soft[stop] = nil }
-        for stop in focus.keys where !wanted.contains(stop) { focus[stop] = nil }
+        for stop in large.keys where !wanted.contains(stop) { large[stop] = nil; soft[stop] = nil; focus[stop] = nil }
         for stop in second.keys where !wanted.contains(stop) { second[stop] = nil }
-        for stop in whole.keys where !wanted.contains(stop) { whole[stop] = nil }
-        for stop in cutWindow.keys where !wanted.contains(stop) { cutWindow[stop] = nil }
+        for stop in whole.keys where !wanted.contains(stop) { whole[stop] = nil; cutWindow[stop] = nil }
         for stop in presentation.keys where !wanted.contains(stop) { presentation[stop] = nil }
         for stop in depthLarge.keys where !wanted.contains(stop) { depthLarge[stop] = nil }
         for stop in depthWhole.keys where !wanted.contains(stop) { depthWhole[stop] = nil }
         for stop in montage.keys where !wanted.contains(stop) { montage[stop] = nil }
-        for stop in fanExtras.keys where !wanted.contains(stop) { fanExtras[stop] = nil }
+        for stop in fanExtras.keys where !wanted.contains(stop) { fanExtras[stop] = nil; fanAttempted.remove(stop) }
+        for (stop, load) in fanLoads where !wanted.contains(stop) { load.cancel(); fanLoads[stop] = nil; fanTokens[stop] = nil }
         for (stop, load) in montageLoads where !wanted.contains(stop) { load.cancel(); montageLoads[stop] = nil; montageTokens[stop] = nil }
         for (stop, load) in loads where !wanted.contains(stop) { load.cancel(); loads[stop] = nil; loadTokens[stop] = nil }
         for (stop, load) in secondLoads where !wanted.contains(stop) { load.cancel(); secondLoads[stop] = nil; secondTokens[stop] = nil }
@@ -180,44 +202,36 @@ final class FilmPictures {
             && !unavailableSeconds.contains(stop) { fetchSecond(stop) }
         for stop in wanted.sorted() where stop == highlightStop && pairs[stop] == nil && !passing.contains(stop)
             && montage[stop] == nil && montageLoads[stop] == nil { fetchMontage(stop) }
-        for stop in wanted.sorted() where !passing.contains(stop) && pairs[stop] == nil && fanExtras[stop] == nil {
-            Task { [weak self] in await self?.decodeFanExtrasIfNeeded(for: stop) }
-        }
+        for stop in wanted.sorted() { startFanLoadIfNeeded(stop) }
     }
 
     func releaseFinished(keepingLarge keptStop: Int? = nil) {
         cancelTasks()
         releaseColdOpen()
         for stop in large.keys where stop != keptStop { large[stop] = nil }
-        soft.removeAll()
-        focus.removeAll()
-        second.removeAll()
-        whole.removeAll()
-        cutWindow.removeAll()
-        presentation.removeAll()
-        depthLarge.removeAll()
-        depthWhole.removeAll()
-        montage.removeAll()
-        fanExtras.removeAll()
-        fallbackPreview.removeAll()
+        soft.removeAll(); focus.removeAll(); second.removeAll()
+        whole.removeAll(); cutWindow.removeAll(); presentation.removeAll()
+        depthLarge.removeAll(); depthWhole.removeAll(); montage.removeAll()
+        fanExtras.removeAll(); fanAttempted.removeAll(); fallbackPreview.removeAll()
     }
 
     func stopAll() {
         releaseFinished(keepingLarge: nil)
+        finaleLoad?.cancel()
+        finaleLoad = nil
         gallery.removeAll()
         finalePrints.removeAll()
     }
 
     private func cancelTasks() {
         for load in loads.values { load.cancel() }
-        loads.removeAll()
-        loadTokens.removeAll()
+        loads.removeAll(); loadTokens.removeAll()
         for load in secondLoads.values { load.cancel() }
-        secondLoads.removeAll()
-        secondTokens.removeAll()
+        secondLoads.removeAll(); secondTokens.removeAll()
         for load in montageLoads.values { load.cancel() }
-        montageLoads.removeAll()
-        montageTokens.removeAll()
+        montageLoads.removeAll(); montageTokens.removeAll()
+        for load in fanLoads.values { load.cancel() }
+        fanLoads.removeAll(); fanTokens.removeAll()
     }
 
     private func fetchMontage(_ stop: Int) {
@@ -326,12 +340,10 @@ final class FilmPictures {
                 return
             }
             let isSharp = ThumbnailRequest.isSharp(image, for: pixels)
-            if !isSharp, self.ids[stop].indices.contains(index + 1) {
+            if !isSharp, let nextIdx = self.nextCandidateIndex(for: stop, after: index) {
                 if self.fallbackPreview[stop] == nil { self.fallbackPreview[stop] = image }
-                self.choice[stop] = index + 1
-                self.loads[stop] = nil
-                self.loadTokens[stop] = nil
-                self.load(stop)
+                self.choice[stop] = nextIdx
+                self.loads[stop] = nil; self.loadTokens[stop] = nil; self.load(stop)
                 return
             }
             self.fallbackPreview[stop] = nil
@@ -345,11 +357,10 @@ final class FilmPictures {
         let pixels = pixels
         let isPaired = pairs[stop] != nil
         let longest: CGFloat? = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) ? wholePixels : nil
-        let effectiveLongest = longest ?? (enablesDepth && !passing.contains(stop) ? wholePixels : nil)
         let cut = await FilmImagePipeline.shared.cut(
             image,
             screen: pixels,
-            whole: effectiveLongest,
+            whole: longest,
             tone: readsTones,
             assetID: assetID,
             isPaired: isPaired,
@@ -358,6 +369,7 @@ final class FilmPictures {
         guard !Task.isCancelled, loadTokens[stop] == token, let cut else { return }
         loads[stop] = nil
         loadTokens[stop] = nil
+        if let assetID { leadAssetID[stop] = assetID }
         large[stop] = cut.large
         soft[stop] = cut.soft
         focus[stop] = UnitPoint(x: cut.focus.x, y: cut.focus.y)

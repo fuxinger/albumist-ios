@@ -30,9 +30,9 @@ extension TripFlight {
     static let highlightPitchGain = 6.0
     static let regularJourneyOrbitDegrees = 8.5
     static let regularJourneyPitchGain = 9.5
-    static let detailed3DLandingDistance = 260.0
+    static let detailed3DLandingDistance = 320.0
     static let detailed3DTiltFromDistance = 1_850.0
-    static let detailed3DLandingPitch = 60.0
+    static let detailed3DLandingPitch = 59.0
     static let detailed3DOrbitDegrees = 24.0
     static let detailed3DPitchGain = 4.0
 }

@@ -21,6 +21,34 @@ extension FilmMap {
         return pt.x.isFinite && pt.y.isFinite ? pt : point(ofStop: index)
     }
 
+    /// Computes the convex free-side normal in screen coordinates at a passed side-place so the Boomerang swings into
+    /// the open half-plane away from both route branches instead of intersecting the glowing line. Found once per place, as
+    /// its print begins to show: found anew on every frame it could change sides in the middle of the flight.
+    func passFreeNormal(ofStop index: Int, origin: CGPoint, preferLeft: Bool, screen: CGSize) -> (dx: Double, dy: Double) {
+        if let known = passNormals[index] { return known }
+        let legOffset = flight.home == nil ? 0 : 1
+        let inLegIdx = index - 1 + legOffset
+        let outLegIdx = index + legOffset
+        func screenPt(_ coord: GeoCoordinate) -> (x: Double, y: Double)? {
+            let p = view.convert(CLLocationCoordinate2D(latitude: coord.latitude, longitude: coord.longitude), toPointTo: view)
+            guard p.x.isFinite, p.y.isFinite else { return nil }
+            return (Double(p.x), Double(p.y))
+        }
+        let incoming = flight.route.legs.indices.contains(inLegIdx)
+            ? screenPt(flight.route.legs[inLegIdx].point(along: 0.78)) : nil
+        let outgoing = flight.route.legs.indices.contains(outLegIdx)
+            ? screenPt(flight.route.legs[outLegIdx].point(along: 0.22)) : nil
+        let normal = FilmStopFanLayout.convexFreeNormal(
+            origin: (Double(origin.x), Double(origin.y)),
+            incomingFrom: incoming,
+            outgoingTo: outgoing,
+            preferLeft: preferLeft,
+            screen: (Double(screen.width), Double(screen.height))
+        )
+        passNormals[index] = normal
+        return normal
+    }
+
     func point(ofStop index: Int) -> CGPoint? {
         guard stops.indices.contains(index) else { return nil }
         if let marker = view.view(for: stops[index]), marker.superview != nil {

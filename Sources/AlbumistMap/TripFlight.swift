@@ -34,7 +34,7 @@ public struct TripFlight: Sendable {
         public var height: Double
         /// Exact capture coordinate of the stop's lead photo, when available.
         public var leadCoordinate: GeoCoordinate?
-        /// True when Apple Maps provides detailed 3D buildings / LookAround at this stop (`FilmLookAroundProbe`).
+        /// True when this stop is selected as a detailed 3D Flyover / LookAround showcase stop.
         public var hasDetailed3D: Bool
 
         public var focusCoordinate: GeoCoordinate { leadCoordinate ?? coordinate }

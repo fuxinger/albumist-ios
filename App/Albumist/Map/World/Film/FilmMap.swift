@@ -42,6 +42,7 @@ final class FilmMap: NSObject {
     var tonesLine = false
     var solarTimeline = FilmSolarTimeline(anchors: [])
     private(set) var latchedHues: [Int: Double] = [:]
+    var passNormals: [Int: (dx: Double, dy: Double)] = [:]
     private var mapWasShown = false
     private(set) var isDrawn = false
     var paperRoute: FilmPaperRoute? { paperFollow.route }
@@ -51,6 +52,8 @@ final class FilmMap: NSObject {
     private(set) var loadFailures = 0
     private var movedAt = 0.0
     private var drawingSinceMove = false
+    private var ended = false
+    var keepMapWarm = false
     static let quietAfterMove = 0.5
 
     init(flight: TripFlight, supports: [[Double]], pictures: FilmPictures, size: CGSize, mapLook: FilmMapLook = .satellite) {
@@ -62,7 +65,7 @@ final class FilmMap: NSObject {
         stemRanks = Dictionary(uniqueKeysWithValues: editorial.mapStemStops.sorted().enumerated().map { ($0.element, $0.offset) })
         ground = flight.edition == .today ? FilmGroundLine(flight: flight) : nil
         markers = Array(repeating: FilmMarker(kind: .dot, opacity: 0), count: flight.stops.count)
-        view = FilmWarmMapPool.acquire(size: size)
+        view = FilmWarmMapPool.shared.acquire(size: size)
         atmosphere.frame = CGRect(origin: .zero, size: size)
         light.frame = CGRect(origin: .zero, size: size)
         super.init()
@@ -74,11 +77,11 @@ final class FilmMap: NSObject {
         let drawn = flight.edition == .journey && mapLook == .drawn
         #endif
         light.isSatellite = !drawn
+        view.overrideUserInterfaceStyle = drawn ? .light : .unspecified
         if drawn {
             let look = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
             look.pointOfInterestFilter = .excludingAll
             view.preferredConfiguration = look
-            view.overrideUserInterfaceStyle = .light
             if flight.combined {
                 light.darkCore = UIAccessibility.isDarkerSystemColorsEnabled ? FilmStyle.darkCoreIncreased : FilmStyle.darkCore
             }
@@ -283,7 +286,7 @@ final class FilmMap: NSObject {
     }
 
     func isAway(_ index: Int) -> Bool {
-        if editorialFinale.keepsMapVisible && hasMapStem(index) { return false }
+        if editorialFinale.keepsMapVisible { return false }
         return leaving.indices.contains(index) && leaving[index] > 0
     }
 
@@ -293,7 +296,9 @@ final class FilmMap: NSObject {
     }
 
     func end() {
-        FilmWarmMapPool.recycle(view)
+        guard !ended else { return }
+        ended = true
+        FilmWarmMapPool.shared.release(view, owner: self, forReplay: keepMapWarm)
     }
 }
 

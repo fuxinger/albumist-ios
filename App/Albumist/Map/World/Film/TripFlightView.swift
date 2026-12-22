@@ -132,8 +132,7 @@ struct TripFlightView: View {
         let passing = plan?.passing ?? []
         let postcardLengths = Dictionary(uniqueKeysWithValues: passing.filter { postcards.indices.contains($0) }.map { ($0, postcards[$0].joined().count) })
         let enrichedStops = await FilmLookAroundProbe.enrich(
-            stops: stops, passing: passing, size: size, scale: displayScale,
-            drawn: plan?.mapLook == .drawn, enabled: journey && !calm
+            stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
         )
         guard !Task.isCancelled, player == nil else { return }
         let (flight, supports) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops] in
@@ -217,11 +216,15 @@ struct TripFlightView: View {
 
     private func close() {
         closing = true
+        player?.map.keepMapWarm = false
         player?.stop()
+        FilmWarmMapPool.shared.purge()
+        FilmSnapshotGround.shared.clear()
         onClose()
     }
 
     private func again() {
+        player?.map.keepMapWarm = true
         player?.stop()
         onAgain()
     }
@@ -248,7 +251,7 @@ private struct FilmStage: View {
             // The new film's layers (E30-42) only: today's film shows main's layers alone.
             let journey = player.flight.edition == .journey
             if journey {
-                FilmSnapshotGroundLayer(map: player.map)
+                FilmSnapshotGroundLayer(player: player)
                 FilmAtmosphereLayer(map: player.map)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
@@ -314,8 +317,7 @@ private struct FilmBackdropLayer: View {
     let player: FilmPlayer
 
     var body: some View {
-        let usesOrbitFan = player.flight.edition == .journey
-            && (player.activePhotoStop.map { player.pictures.fanPhotoCount(for: $0) >= 2 } ?? false)
+        let usesOrbitFan = player.activePhotoStop.map { player.usesOrbitFan(for: $0) } ?? false
         let dim = usesOrbitFan ? 0 : player.motion.mapDim
         if dim > 0 {
             let image = player.activePhotoStop.flatMap { player.pictures.soft[$0] }

@@ -49,9 +49,7 @@ struct FilmPhotoLayer: View {
     var body: some View {
         GeometryReader { proxy in
             if let photo = player.motion.photo,
-               !(player.flight.edition == .journey && photo.pair == 0
-                 && player.flight.wholeFirst != photo.stop
-                 && player.pictures.fanPhotoCount(for: photo.stop) >= 2) {
+               !(photo.pair == 0 && player.usesOrbitFan(for: photo.stop)) {
                 Group {
                     if photo.pair > 0, let pair = player.flight.visits[photo.stop].pair, let whole = player.pictures.whole[photo.stop] {
                         stacked(photo, pair: pair, whole: whole, screen: proxy.size)
@@ -244,6 +242,7 @@ struct FilmSecondLayer: View {
 
 struct FilmNameScrim: View {
     let player: FilmPlayer
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let opacity = player.motion.captionOpacity
@@ -252,11 +251,17 @@ struct FilmNameScrim: View {
             let isEditorialPrint = player.flight.visits[stop].pair == nil
                 && player.flight.wholeFirst != stop
                 && player.pictures.presentation[stop] == .editorialPrint
-            if (isStacked || isEditorialPrint) && player.pictures.fanPhotoCount(for: stop) < 2 {
-                FilmJourneyBottomScrim()
-                    .opacity(opacity)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+            if (isStacked || isEditorialPrint) && !player.usesOrbitFan(for: stop) {
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        FilmScrim()
+                    } else {
+                        FilmJourneyBottomScrim()
+                    }
+                }
+                .opacity(opacity)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
         }
     }

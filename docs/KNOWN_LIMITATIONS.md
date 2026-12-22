@@ -214,17 +214,19 @@
   zählt dann nur noch ein Ort, an dem man mindestens zwei Monate und die Hälfte der Zeit war. Reichen die Fotos selbst
   noch keine zwei Monate zurück, ist darum auch der Alltag eine Reise. Wer das nicht will, teilt oder verbindet in der
   Reise-Werkstatt.
-- Ein paar Stunden am Flughafen und zurück (E30-106 Regel 5, Befund Z361) zählen weder als Land noch als Stadt und geben
-  kein Stadtalbum: wenn alle Fotos höchstens 1,5 km vom Mittelpunkt des Flughafens und innerhalb von sechs Stunden
-  entstanden und das Zuhause mehr als 173 km entfernt ist. Die Altstadt neben dem Flughafen (Salzburg, Innsbruck) bleibt so
-  ein Besuch. Dafür zählt ein Tag an vielen großen Flughäfen weiter als Besuch, weil ihr Terminal weiter vom Mittelpunkt
-  liegt (Frankfurt, Madrid, Hongkong, Stuttgart), und wer für wenige Stunden in eine Stadt fliegt, die noch näher an ihrem
-  Flughafen liegt (Gibraltar), tippt das Land auf der Karte an. Gibt es auf der Reise ein Foto mehr als 300 km entfernt, zum
-  Beispiel am Abflughafen, wenn er weiter als 30 km von zu Hause liegt, gilt der Tag wie jeder Umstieg im weiteren Umkreis
-  von 4 km: Auch die Altstadt neben dem Flughafen zählt dann nicht (Befund Z383), und ab dem dritten Mal gibt es für die
-  Stunden am Flughafen doch ein Stadtalbum (Befund Z384). Ab fünf Fotos schlägt Albumist den Tag weiter als eigene
-  Reise vor. Wer auf einer längeren Reise
-  umsteigt, kann für die Stadt am Flughafen selten noch ein Stadtalbum bekommen.
+- Ein paar Stunden am Flughafen und zurück (E30-106 Regel 5, Befunde Z361, Z388, Z389) zählen weder als Land noch als
+  Stadt und geben kein Stadtalbum, auch im Heimatland: wenn alle Fotos dort höchstens 1,5 km vom Mittelpunkt des
+  Flughafens und innerhalb von sechs Stunden entstanden und das Zuhause mehr als 173 km entfernt ist. Ein Tag in der
+  Altstadt neben dem Flughafen (Salzburg, Innsbruck) bleibt so ein Besuch. Das gilt für jede Reise, die in keinem dritten
+  Land war. Fotos im Heimatland, zum Beispiel am Abflughafen, Fotos aus dem Flugzeug und Stunden an einem Flughafen im
+  Ausland ändern daran nichts. Der Preis: Ein Tag an vielen großen Flughäfen zählt als Besuch, weil ihr Terminal weiter vom
+  Mittelpunkt liegt (Frankfurt, Madrid, Hongkong, Stuttgart), auch ein langer Umstieg dort auf einer Reise, die sonst nur im
+  Heimatland oder an Flughäfen war. Wer für wenige Stunden in eine Stadt fliegt, die noch näher an ihrem Flughafen liegt
+  (Gibraltar), tippt das Land auf der Karte an. War die Reise auch in einem dritten Land, gilt der Halt als Umstieg, wenn
+  alle Fotos dort höchstens 4 km vom Flughafen und innerhalb eines Tages entstanden: Auch ein Tag in Salzburgs Altstadt
+  zwischen zwei Flügen zählt dann erst nach einem Tipp. Ab fünf Fotos schlägt Albumist den Tag am Flughafen weiter als
+  eigene Reise vor. Wer auf einer längeren Reise umsteigt, kann für die Stadt am Flughafen selten noch ein Stadtalbum
+  bekommen.
 - Fotos ohne Ort einer Reise („Vielleicht passend“) in eigenen Alben (A160 F13, Befund Z297): Sie zählen in einem Album
   nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
   (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die

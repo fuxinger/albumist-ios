@@ -52,6 +52,8 @@ extension LibraryKindTests {
         var foreign: [Set<AssetID>] = []
         /// Photos at the airport near home before and after the trips (`airportPhotos`).
         var atTheAirport: [AirportPhoto] = []
+        /// Days with a flight there and back (`airportDays`).
+        var airportDays: [AirportDay] = []
         /// When and where the user was away, and the days the library covers.
         var away: [Away] = []
         var days: ClosedRange<Date> = .distantPast ... .distantPast
@@ -109,6 +111,8 @@ extension LibraryKindTests {
         var moveDay = Int.max
         /// When and where the user was away, for the photos from home.
         var away: [Away] = []
+        /// Photos left out again: at home on a day the user was away after all (`airportDays`).
+        var left = Set<AssetID>()
 
         init(kind: Kind, seed: Int) {
             self.kind = kind
@@ -159,7 +163,8 @@ extension LibraryKindTests {
             }
             if moveDay != .max { scene.moved = (other, firstDay.addingTimeInterval(Double(moveDay) * 86_400)) }
             airportPhotos(trips, &scene)
-            scene.library.assets = photos.assets.map { asset in
+            airportDays(plans, &scene)
+            scene.library.assets = photos.assets.filter { !left.contains($0.id) }.map { asset in
                 var asset = asset
                 asset.burstIdentifier = bursts[asset.id]
                 if asset.burstIdentifier != nil { asset.subtypes.insert(.burst) }
@@ -170,6 +175,7 @@ extension LibraryKindTests {
             scene.days = firstDay...firstDay.addingTimeInterval(Double(totalDays) * 86_400)
             scene.library.description = "\(kind.rawValue) seed \(seed): \(scene.library.assets.count) photos, \(trips.count) trips, "
                 + "home \(home.name)" + (moveDay == .max ? "" : ", from day \(moveDay) \(other.name)")
+                + (scene.airportDays.isEmpty ? "" : ", \(scene.airportDays.count) days there and back by plane")
             return scene
         }
 

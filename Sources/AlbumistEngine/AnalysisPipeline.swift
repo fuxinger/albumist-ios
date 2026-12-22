@@ -2497,9 +2497,9 @@ public actor AnalysisPipeline {
         // once every photo is looked at, offers those.
         let home = try await homeCalendar()
         try checkStop()
-        let facts = try await currentFacts(all: all, inventory: inventory, trips: trips, frequent: frequent, groups: groups,
-                                           analysed: !early, unless: stop)
-            .filter { scope.includes($0, calendar: home) }
+        let library = try await currentFacts(all: all, inventory: inventory, trips: trips, frequent: frequent, groups: groups,
+                                             analysed: !early, unless: stop)
+        let facts = library.filter { scope.includes($0, calendar: home) }
         // Dropped meanwhile: the suggestions (seconds over a large library) are not made at all.
         try checkStop()
         let overrides = OverrideSet(try await store.overrides())
@@ -2517,9 +2517,14 @@ public actor AnalysisPipeline {
         analysis.applied = Set(Self.assignments(try await store.managedAlbums()).keys)
         analysis.chosen = try await chosenSuggestions()
         let engine = ProposalEngine(settings: settings, calendar: home)
-        let input = analysis
+        // Which trips were only hours at an airport: as the count of countries judges it, from the whole library (Z389).
+        let count = TravelCountInput(facts: library, trips: analysis.trips, homeSettings: analysis.home, detectedHome: try await detectedHome(),
+                                     now: now())
+        let known = analysis
         var suggestions = try await offActor(unless: stop) {
-            engine.suggestions(for: input, overrides: overrides, stoppingWhen: { Task.isCancelled })
+            var input = known
+            input.airportStays = TravelCount.airportStays(count)
+            return engine.suggestions(for: input, overrides: overrides, stoppingWhen: { Task.isCancelled })
         }
         try checkStop()
         // Chosen before a change in "Dein Zuhause": stays as the user chose it, in this and

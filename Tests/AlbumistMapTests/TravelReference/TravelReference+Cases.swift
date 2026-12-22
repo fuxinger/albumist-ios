@@ -2,7 +2,8 @@ import Foundation
 
 // Fälle C1–C26 aus REGEL.md Abschnitt 4 als Daten mit ihren Sollwerten; wo eine offene Frage hineinspielt, je Antwort.
 // C4, C5 und C8 hat P4-R5-NEU.md neu gerechnet (Orte mit Koordinaten, Sollwerte unverändert): sie stehen mit den neuen
-// Fällen C4c, C27–C51 in `TravelReference+CasesUmstieg.swift` und `TravelReference+CasesUmstiegGrenzen.swift`.
+// Fällen C4c, C27–C51 in `TravelReference+CasesUmstieg.swift` und `TravelReference+CasesUmstiegGrenzen.swift`; C52–C60 zu
+// Regel 5 aus E30-106 in `TravelReference+CasesNurFlughafen.swift`.
 // Gemeinsam (REGEL.md Abschnitt 4): Zuhause München, DE, Europe/Berlin, seit 2010-01-01, ohne Ende; iPhone-Zone
 // Europe/Berlin; alle Fotos am Boden, nicht am Flughafen, mit Zone und Land; jede Reise in „Deine Reisen“, „Warst du
 // dabei?“ nicht gefragt; MIN = 3; Antworten nach Empfehlung. „n Fotos von … bis …“ liegen in gleichen Abständen; dann
@@ -33,6 +34,7 @@ extension TravelReference {
         c14(), c15(), c16(), c17(), c18(), c19(), c20(), c21(), c22(), c23(), c24(), c25(), c26(),
         c4c(), c27(), c27b(), c28(), c29(), c30(), c31(), c32(), c33(), c34(), c35(), c36(),
         c37(), c38(), c39(), c40(), c41(), c42(), c43(), c44(), c45(), c46(), c47(), c48(), c48b(), c49(), c50(), c51(),
+        c52(), c53(), c54(), c55(), c56(), c57(), c58(), c59(), c60(),
     ]
 
     // MARK: - Tabellen (REGEL.md Abschnitt 5)
@@ -52,7 +54,7 @@ extension TravelReference {
             "DE": "Europa", "IT": "Europa", "AT": "Europa", "PT": "Europa", "ES": "Europa", "FR": "Europa", "GR": "Europa",
             "HR": "Europa", "CH": "Europa", "NL": "Europa", "BE": "Europa", "DK": "Europa", "GB": "Europa", "GI": "Europa",
             "TH": "Asien", "QA": "Asien", "JP": "Asien", "CN": "Asien", "HK": "Asien", "MO": "Asien", "IR": "Asien",
-            "US": "Nordamerika", "PR": "Nordamerika", "GL": "Nordamerika", "KE": "Afrika",
+            "US": "Nordamerika", "PR": "Nordamerika", "GL": "Nordamerika", "KE": "Afrika", "NO": "Europa",
         ])
 
     // MARK: - Bausteine
@@ -69,6 +71,7 @@ extension TravelReference {
         var ort: String?
         var punkt: Punkt?
         var flughafen = false
+        var nurUmkreis = false
 
         init(_ zone: String?, _ land: String?, _ ort: String?) {
             self.zone = zone
@@ -110,7 +113,8 @@ extension TravelReference {
         return (0..<anzahl).map { index in
             Foto(id: "\(praefix)\(zweistellig(index + 1))", zeitUTC: start.addingTimeInterval(schritt * Double(index)),
                  zone: stelle.zone, land: stelle.land, gebiet: gebiet, ort: stelle.ort, breite: stelle.punkt?.breite,
-                 laenge: stelle.punkt?.laenge, flughafen: flughafen || stelle.flughafen, imFlugzeug: flugzeug, zuHause: zuHause)
+                 laenge: stelle.punkt?.laenge, flughafen: flughafen || stelle.flughafen, nurUmkreis: stelle.nurUmkreis,
+                 imFlugzeug: flugzeug, zuHause: zuHause)
         }
     }
 

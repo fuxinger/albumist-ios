@@ -2,7 +2,8 @@ import Foundation
 
 // A159 T1, Bausteine der Fälle zu P4-R5 (neu): die Tabelle „Orte“ aus P4-R5-NEU.md Abschnitt 5 und Hilfen für die Fälle C4,
 // C4c, C5, C8 und C27–C51 (`TravelReference+CasesUmstieg.swift`, `TravelReference+CasesUmstiegGrenzen.swift`). Jedes Foto
-// dieser Fälle liegt an einem Ort der Tabelle; Land, Zone, `ort`, Koordinaten und „Flughafen“ kommen von dort.
+// dieser Fälle liegt an einem Ort der Tabelle; Land, Zone, `ort`, Koordinaten und „Flughafen“ kommen von dort. Die letzten
+// fünf Orte gehören zu C52–C60 (`TravelReference+CasesNurFlughafen.swift`).
 
 extension TravelReference {
     /// Ein Ort der Tabelle „Orte“.
@@ -13,10 +14,11 @@ extension TravelReference {
         var zone: String
         var punkt: Punkt
         var flughafen: Bool
+        var nurUmkreis: Bool
     }
 
     /// Tabelle „Orte“ (P4-R5-NEU.md Abschnitt 5) ohne die Spalte „Hinweis“: Ort | `ort` | Land | Zone | Breite, Länge |
-    /// Flughafen („–“ wie nein).
+    /// Flughafen („–“ wie nein; „Umkreis“: ja, aber weiter als 1,5 km von seiner Mitte).
     static let orte: [String: Ort] = lies("""
         MUC   | München        | DE | Europe/Berlin    | 48.1372, 11.5755     | –
         H172  | Starnberg      | DE | Europe/Berlin    | 48.007133, 11.326400 | –
@@ -51,6 +53,11 @@ extension TravelReference {
         LIS   | Lissabon       | PT | Europe/Lisbon    | 38.7223, -9.1393     | nein
         NYC   | New York       | US | America/New_York | 40.7128, -74.0060    | nein
         ATH   | Athen          | GR | Europe/Athens    | 37.9838, 23.7275     | nein
+        BER   | Berlin         | DE | Europe/Berlin    | 52.5200, 13.4050     | nein
+        FRA   | Frankfurt      | DE | Europe/Berlin    | 50.0379, 8.5622      | ja
+        MUC-F | Oberding       | DE | Europe/Berlin    | 48.3537, 11.7751     | ja
+        OSL   | Gardermoen     | NO | Europe/Oslo      | 60.1939, 11.1004     | ja
+        SZG-A | Salzburg       | AT | Europe/Vienna    | 47.7981, 13.0467     | Umkreis
         """)
 
     /// Liest die Tabelle „Orte“; eine fehlerhafte Zeile hält das Programm an.
@@ -61,7 +68,8 @@ extension TravelReference {
             let grad = spalten.count == 6 ? spalten[4].split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) } : []
             precondition(grad.count == 2 && orte[spalten[0]] == nil, "Zeile „\(zeile)“ der Tabelle „Orte“")
             orte[spalten[0]] = Ort(ort: spalten[1].isEmpty ? nil : spalten[1], land: spalten[2], zone: spalten[3],
-                                   punkt: Punkt(breite: grad[0], laenge: grad[1]), flughafen: spalten[5] == "ja")
+                                   punkt: Punkt(breite: grad[0], laenge: grad[1]), flughafen: ["ja", "Umkreis"].contains(spalten[5]),
+                                   nurUmkreis: spalten[5] == "Umkreis")
         }
         return orte
     }
@@ -75,7 +83,8 @@ extension TravelReference {
     static func fotoAm(_ kuerzel: String, _ id: String, _ zeit: String, flugzeug: Bool = false) -> Foto {
         let ort = ortAus(kuerzel)
         return Foto(id: id, zeitUTC: TravelReference.zeit(zeit), zone: ort.zone, land: ort.land, ort: ort.ort,
-                    breite: ort.punkt.breite, laenge: ort.punkt.laenge, flughafen: ort.flughafen, imFlugzeug: flugzeug)
+                    breite: ort.punkt.breite, laenge: ort.punkt.laenge, flughafen: ort.flughafen, nurUmkreis: ort.nurUmkreis,
+                    imFlugzeug: flugzeug)
     }
 
     /// „n Fotos X von … bis …“: `anzahl` Fotos am Ort `kuerzel` in gleichen Abständen (wie `reihe`).
@@ -84,6 +93,7 @@ extension TravelReference {
         var stelle = Stelle(ort.zone, ort.land, ort.ort)
         stelle.punkt = ort.punkt
         stelle.flughafen = ort.flughafen
+        stelle.nurUmkreis = ort.nurUmkreis
         return reihe(praefix, anzahl, von, bis, stelle)
     }
 

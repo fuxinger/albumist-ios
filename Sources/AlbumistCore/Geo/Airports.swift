@@ -76,7 +76,8 @@ public enum Airports {
 
 /// A few hours at one airport between two flights: „reines Umsteigen“ (Fuchs 17.12.2026, E30-90 point 4), and the same for
 /// work and back (Fuchs 22.12.2026, E30-106 rule 5: „nicht besucht, kein Stadtalbum“). `TravelCount` judges every stay of
-/// a trip by these numbers (rule P4-R5, sortly-review/a159-sollwerte/t1/P4-R5-NEU.md); here is the whole trip.
+/// a trip by these numbers (rule P4-R5, sortly-review/a159-sollwerte/t1/P4-R5-NEU.md), for the suggestions too
+/// (`TravelCount.airportStays`).
 ///
 /// A trip that went nowhere else is judged closer (`aloneMeters`, `aloneSeconds`): no other place shows that the airport was
 /// only on the way, and old towns lie within `Airports.radiusMeters` of theirs (Salzburg's 3.2 km, Innsbruck's 3.8 km). A
@@ -94,15 +95,4 @@ public enum AirportStay {
     public static let aloneMeters = 1_500.0
     /// And so long at most from its first photo to its last: „ein paar Stunden“ (E30-106 rule 5).
     public static let aloneSeconds: TimeInterval = 6 * 3_600
-
-    /// Whether a trip away from home, `homeMeters` from it, was nothing but a few hours at an airport. Never without a known
-    /// home (`Trip.maxDistanceFromHomeMeters` is then the largest number).
-    static func isAll(of dates: [Date], at coordinates: [GeoCoordinate], homeMeters: Double) -> Bool {
-        guard let first = dates.min(), let last = dates.max(), last.timeIntervalSince(first) <= aloneSeconds,
-              homeMeters > homeFlightMeters, homeMeters < .greatestFiniteMagnitude,
-              coordinates.allSatisfy({ Airports.airport(at: $0, within: aloneMeters) != nil }) else { return false }
-        return coordinates.indices.allSatisfy { i in
-            coordinates[i...].allSatisfy { GeoMath.distance($0, coordinates[i]) <= onePlaceMeters }
-        }
-    }
 }

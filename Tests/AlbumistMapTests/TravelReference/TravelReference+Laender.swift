@@ -53,7 +53,7 @@ extension TravelReference {
             // P4-R5 (neu): Die Fotos der Aufenthalte eines reinen Umstiegs zählen nicht; schraffiert erscheint das Land, wenn es
             // ohne die Regel besucht wäre (alle Fotos in C zusammen, C31). Ein Tipp zählt es doch, seine Fotos dann wie
             // gewöhnliche (A4). Fotos in C ohne Koordinaten gehören zu keinem Aufenthalt und zählen immer.
-            let umstieg = umstiege(reise, Set(kandidaten.keys))
+            let umstieg = umstiege(reise, Set(kandidaten.keys), heimat: heimat)
             let genug = Set(kandidaten.filter { $0.value.count >= antworten.minLand }.keys)
             let besucht = Set(kandidaten.filter { _, fotos in
                 fotos.filter { !umstieg.fotoIds.contains($0.id) }.count >= antworten.minLand
@@ -72,21 +72,29 @@ extension TravelReference {
 
         /// P4-R5 (neu) für die Länder `kandidaten` (nicht Heimatland) einer Reise: reine Umstiege (nicht angetippt), ihre
         /// Fotos und die Kontrolltexte der Aufenthalte (`UmstiegsLage.texte`, dazu je Kandidat und Aufenthalt „….art“).
-        func umstiege(_ reise: Reise, _ kandidaten: Set<String>) -> Umstiege {
+        func umstiege(_ reise: Reise, _ kandidaten: Set<String>, heimat: Set<String>) -> Umstiege {
             let lage = (antworten.f5 == .b ? vorbereitung.lageGebiet : vorbereitung.lage)[reise.id] ?? UmstiegsLage()
             var ergebnis = Umstiege(texte: lage.texte)
             for land in kandidaten {
                 guard let aufenthalte = lage.jeLand[land] else { continue }
-                // U5: Die Reise hat Bodenfotos außerhalb von C (sonst war C das Ziel).
-                let u5 = lage.bodenZahl > aufenthalte.reduce(0) { $0 + $1.fotoIds.count }
+                // U5: Die Reise war auch woanders (sonst war C das Ziel): in einem dritten Land und dort länger als Stunden an
+                // einem Flughafen, oder irgendwo ohne Ländercode. Fotos im Heimatland und Stunden an einem Flughafen im Ausland
+                // liegen auf dem Weg (Auftrag Z388 vom 22.12.2026, vor dem Bau; Regel 5 aus E30-106).
+                let u5 = lage.ohneLand > 0 || lage.jeLand.contains { anderes, dort in
+                    anderes != land && !heimat.contains(anderes) && !dort.allSatisfy { $0.nurAmFlughafen(antworten.f8) }
+                }
                 for (index, aufenthalt) in aufenthalte.enumerated() {
                     ergebnis.texte["\(reise.id).\(land)#\(index + 1).art"] = aufenthalt.art(antworten, u5: u5)
                 }
-                // Regel 5 aus E30-106 (Fuchs 22.12.2026) statt U5, wenn die Reise nur daraus bestand: ein paar Stunden (höchstens
-                // sechs) an einem Flughafen und zurück.
-                let nurStunden = aufenthalte.count == 1 && aufenthalte[0].spanne <= 6 * 3_600
+                // Regel 5 aus E30-106 (Fuchs 22.12.2026) statt U5: ein paar Stunden an einem Flughafen und zurück.
+                let nurStunden = aufenthalte.allSatisfy(\.einPaarStunden)
                 guard !angetippt.contains(land), reinerUmstieg(aufenthalte, u5: u5 || nurStunden) else { continue }
                 ergebnis.laender.insert(land)
+                ergebnis.fotoIds.formUnion(aufenthalte.flatMap(\.fotoIds))
+            }
+            // Regel 5 aus E30-106 im Heimatland: Eine Reise nur aus ein paar Stunden an einem Flughafen besucht auch dort keine Stadt.
+            if lage.ohneLand == 0, lage.jeLand.count == 1, let (land, aufenthalte) = lage.jeLand.first, heimat == [land],
+               reinerUmstieg(aufenthalte, u5: aufenthalte.allSatisfy(\.einPaarStunden)) {
                 ergebnis.fotoIds.formUnion(aufenthalte.flatMap(\.fotoIds))
             }
             return ergebnis

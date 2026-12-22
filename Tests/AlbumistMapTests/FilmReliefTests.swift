@@ -33,16 +33,44 @@ struct FilmReliefTests {
     }
 
     /// How far down the screen Apple's map has the markers in the view of `camera`.
-    static func markers(_ relief: FilmRelief, in camera: FilmCamera, _ lens: FilmLens) -> [Int: Double] {
+    static func markers(_ relief: FilmRelief, in camera: FilmCamera, _ lens: FilmLens) -> [Int: (x: Double, y: Double)] {
         let aims = Self.aims(camera)
-        var shown: [Int: Double] = [:]
+        var shown: [Int: (x: Double, y: Double)] = [:]
         for (index, point) in relief.points.enumerated() {
             guard let at = lens.project(point, height: camera.aim + Self.ground(point) - aims, camera: camera),
                   (0...lens.width).contains(at.x), (0...lens.height).contains(at.y) else { continue }
             // Markers stand on whole pixels.
-            shown[index] = (at.y * 3).rounded() / 3
+            shown[index] = ((at.x * 3).rounded() / 3, (at.y * 3).rounded() / 3)
         }
         return shown
+    }
+
+    /// As `surveyed`, on a map that leaves a marker where it stood when the next view does not show it any more, and `late` of a
+    /// hundred others too.
+    static func surveyedLeavingSome(_ flight: TripFlight, shots: [FilmGroundShot], late: Int) -> (relief: FilmRelief, readings: [FilmReliefReading]) {
+        let lens = flight.lens.apple
+        var relief = FilmRelief(flight, shots: shots), stand: [Int: (x: Double, y: Double)] = [:], readings: [FilmReliefReading] = [], turn = 0
+        for camera in flight.preloads[0].views {
+            for (index, at) in markers(relief, in: camera, lens) {
+                turn = (turn * 37 + index + 11) % 9_973
+                if stand[index] == nil || turn % 100 >= late { stand[index] = at }
+            }
+            if relief.wants(camera) { readings.append(relief.read(stand, camera: camera, lens: flight.lens)) }
+        }
+        return (relief, readings)
+    }
+
+    /// Recording 51170660442: the light ran up to 300 points beside its road, single markers had been read 2.6 to 6 km high (Z424).
+    @Test("Markers the map left where they stood in another view do not pull the light off the road", arguments: [5, 6], [0, 8])
+    func markersLeftBehind(seed: UInt64, late: Int) {
+        let flight = RoadTrip.film(seed: seed), shots = flight.groundShots()
+        let (relief, readings) = Self.surveyedLeavingSome(flight, shots: shots, late: late)
+        #expect(readings.reduce(0) { $0 + $1.outside } > 100, "the test leaves markers behind")
+        #expect(relief.known > 0.9, "what the map had not moved yet is not known, but nothing wrong is")
+        let off = Self.off(flight, relief: relief, shots: shots)
+        #expect(Self.value(0.5, of: off.read) < 0.3)
+        #expect(Self.value(0.95, of: off.read) < 1.5)
+        #expect(Self.value(1, of: off.read) < 4)
     }
 
     /// As the app plays it (`FilmPlayer.readsMap`): in recording 51164790419 the markers were gone when the hidden map set off on its

@@ -74,14 +74,20 @@ public struct FilmRelief: Sendable {
         return camera.distance <= TripFlight.aheadFarthest || survey.contains { TripFlight.isNear($0, camera) }
     }
 
-    /// The hidden map stood still in the view of `camera`: `shown`, how far from the top of the screen it had the marker of each of
-    /// `points` that showed.
-    public mutating func read(_ shown: [Int: Double], camera: FilmCamera, lens: FilmLens) {
-        let lens = lens.apple, metres = FilmRoute.Leg.scale(camera, lens: lens)
-        let above = shown.reduce(into: [Int: Double]()) { $0[$1.key] = lens.height(of: points[$1.key], shownAt: $1.value, camera: camera) }
-        guard above.count >= 2, metres > 0 else { return }
-        views.append(View(camera: camera, above: above, weight: 1 / (metres * metres)))
+    /// The hidden map stood still in the view of `camera`: `shown`, where on the screen it had the marker of each of `points`. Tells
+    /// which of them it believed (`FilmReliefReading`).
+    @discardableResult
+    public mutating func read(_ shown: [Int: (x: Double, y: Double)], camera: FilmCamera, lens: FilmLens) -> FilmReliefReading {
+        let reading = reading(shown, camera: camera, lens: lens), metres = FilmRoute.Leg.scale(camera, lens: lens.apple)
+        guard reading.above.count >= 2, metres > 0 else { return reading }
+        views.append(View(camera: camera, above: reading.above, weight: 1 / (metres * metres)))
         solve()
+        return reading
+    }
+
+    /// What the markers in a view tell, without those that cannot stand where they were seen (see `FilmReliefReading`).
+    public func reading(_ shown: [Int: (x: Double, y: Double)], camera: FilmCamera, lens: FilmLens) -> FilmReliefReading {
+        FilmReliefReading(shown, points: points, camera: camera, lens: lens.apple)
     }
 
     /// Looking straighter down than this the markers hardly move with the height of their ground (degrees).

@@ -72,11 +72,16 @@ final class FilmReliefMarkers {
     private var steadySince = 0.0
     #if DEBUG
     private(set) var note = (views: 0, unsteady: 0, seconds: 0.0)
+    /// Per view read, for the log: how many markers counted, stood there from another view, did not fit (and how far off the farthest
+    /// stood, in points) or were cliffs (`FilmReliefReading`).
+    private(set) var readings: [String] = []
     #endif
 
-    /// The markers stand on their ground when none has moved for so long; a view is given up after the longest (seconds).
+    /// The markers stand on their ground when none has moved for so long; after the longest a view counts as it is (seconds).
     static let steady = 0.2
     static let longest = 1.5
+    /// Markers that stand still where they cannot stand get so long to move.
+    static let patience = 0.6
 
     init?(_ flight: TripFlight, shots: [FilmGroundShot]) {
         relief = FilmRelief(flight, shots: shots)
@@ -105,18 +110,20 @@ final class FilmReliefMarkers {
             places = here
             steadySince = now
         }
-        guard now - steadySince < Self.steady || now - since < Self.steady else {
-            relief.read(here.mapValues { Double($0.y) }, camera: camera, lens: map.lens)
-            #if DEBUG
-            note.views += 1
-            note.seconds += now - since
-            #endif
-            return false
-        }
+        let waited = now - since, isSteady = now - steadySince >= Self.steady && waited >= Self.steady
+        guard isSteady || waited >= Self.longest else { return true }
+        let shown = here.mapValues { (x: Double($0.x), y: Double($0.y)) }
+        // All still, but some where they cannot stand: the map has not moved them yet.
+        if waited < Self.patience, !relief.reading(shown, camera: camera, lens: map.lens).isClear { return true }
+        let reading = relief.read(shown, camera: camera, lens: map.lens)
         #if DEBUG
-        if now - since >= Self.longest { note.unsteady += 1 }
+        note.views += 1
+        note.seconds += waited
+        if !isSteady { note.unsteady += 1 }
+        readings.append(String(format: "%ld/%ld/%ld(%.0f)/%ld@%.0f/%.2f", reading.above.count, reading.outside, reading.beside.count,
+                               reading.beside.max() ?? 0, reading.steep, camera.distance, waited))
         #endif
-        return now - since < Self.longest
+        return false
     }
 
     private func seen(on map: MKMapView) -> [Int: CGPoint] {

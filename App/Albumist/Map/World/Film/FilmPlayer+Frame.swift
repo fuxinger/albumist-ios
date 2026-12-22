@@ -76,8 +76,8 @@ extension FilmPlayer {
         guard let relief = map.relief else { return }
         relief.remove(from: map.view)
         #if DEBUG
-        log?(String(format: "FILM_RELIEF points=%ld known=%.2f views=%ld unsteady=%ld seconds=%.2f", relief.relief.points.count,
-                    relief.relief.known, relief.note.views, relief.note.unsteady, relief.note.seconds))
+        log?(String(format: "FILM_RELIEF points=%ld known=%.2f views=%ld unsteady=%ld seconds=%.2f read=%@", relief.relief.points.count,
+                    relief.relief.known, relief.note.views, relief.note.unsteady, relief.note.seconds, relief.readings.joined(separator: " ")))
         #endif
     }
 

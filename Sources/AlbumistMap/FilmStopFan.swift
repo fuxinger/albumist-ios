@@ -209,7 +209,8 @@ public enum FilmStopFanLayout {
             cards.append(gather(card, into: marker ?? anchor, share: share, stays: idx == 0 && marker != nil))
         }
         let lead = FilmDepthLayers.Moment(grown: timeAppear, alone: (time - visit.open) / max(fanStart + fanSpreadSeconds - visit.open, 0.25),
-                                          spread: fanShare, scale: cards.first?.scale ?? 1, toRight: !stop.isMultiple(of: 2))
+                                          spread: fanShare, scale: cards.first?.scale ?? 1, toRight: !stop.isMultiple(of: 2),
+                                          swing: timeAppear * (1 - gathered(0)), since: time - visit.open)
         return FilmStopFanState(stop: stop, anchorOpacity: anchorAlpha, mapVeilOpacity: veil, cards: cards, lead: lead)
     }
 

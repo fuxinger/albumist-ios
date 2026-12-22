@@ -108,4 +108,49 @@ struct FilmDepthCardTests {
         #expect(end.subject.width > first.subject.width * 1.05 && end.ground.width < first.ground.width)
         #expect(end.subject.midX - first.subject.midX > 8 && end.ground.midX - first.ground.midX < -5)
     }
+
+    @Test("A photo that swings: the name still stands behind the subject, to whichever side that goes, and the border stays out", arguments: 0..<4)
+    func swings(screen: Int) throws {
+        let screen = Self.screens[screen], cut = try #require(Scene().cutout())
+        let stage = FilmDepthStage(cutout: cut, focus: (0.5, 0.45), on: screen, words: Self.siena, swing: .init(zoom: 1.17, aside: 0.035))
+        let name = try #require(stage.name), spare = FilmSwing.spare(1.17)
+        #expect(abs(stage.window.width - 1 / 1.17) < 1e-9 && stage.window.x >= spare - 1e-9 && stage.window.maxX <= 1 - spare + 1e-9)
+        #expect(stage.window.y >= FilmSwing.edge - 1e-9 && stage.window.maxY <= 1 - FilmSwing.edge + 1e-9)
+        #expect(name.behind && stage.pop >= FilmDepthStage.smallestPop && stage.card.height > 0.27 * screen.height)
+        let photo = Self.layers(stage, cut, .init(grown: 1, alone: 0.4, swing: 1))
+        #expect(photo.ground == photo.subject && photo.pop > stage.pop)
+        #expect(abs(-photo.subject.x / photo.subject.width - stage.window.x) < 1e-6 && abs(stage.card.width / photo.subject.width - stage.window.width) < 1e-6)
+        for side in [-1.0, 0, 1] {
+            let letters = (0..<5).map { letter -> Double in
+                let from = name.frame.x + name.frame.width * Double(letter) / 5 - side * 0.035 * photo.subject.width
+                func along(_ x: Double) -> Double { (x - stage.card.x - photo.subject.x) / photo.subject.width }
+                func down(_ y: Double) -> Double { (y - stage.card.y - photo.subject.y) / photo.subject.height }
+                return cut.covered(x: along(from)...along(from + name.frame.width / 5), y: down(name.frame.y)...down(name.frame.maxY))
+            }
+            #expect((letters.max() ?? 1) <= 0.75 && letters.reduce(0, +) / 5 <= 0.36, "to side \(side): \(letters)")
+        }
+        let small = cut.share(width: 40, height: 60)
+        #expect(small.count == 2_400 && small[2 * 40 + 20] < 10 && small[50 * 40 + 20] > 245)
+    }
+
+    @Test("Swinging, it comes out of its place and goes into the fan and back without a jump, its border always outside the card", arguments: [true, false])
+    func swingsOn(upright: Bool) throws {
+        let cut = try #require(Scene(width: upright ? 600 : 1_000, height: upright ? 900 : 700).cutout())
+        let stage = FilmDepthStage(cutout: cut, focus: (0.5, 0.45), on: Self.screens[0], words: nil, swing: .init(zoom: 1.17, aside: 0.03))
+        let fan = PhotoPair.Rect(x: 30, y: 150, width: 200, height: 260), small = PhotoPair.Rect(x: 184, y: 500, width: 34, height: 34)
+        var before: (PhotoPair.Rect, PhotoPair.Rect)?
+        for step in 0...480 {
+            let t = Double(step) / 60, grown = FlightPace.smootherstep(t / 0.6), spread = FlightPace.smootherstep((t - 3.4) / 0.48)
+            let gone = FlightPace.smootherstep((t - 7) / 0.7)
+            let card = small.toward(fan.toward(stage.card.toward(small, share: grown), share: spread), share: gone)
+            let now = Self.layers(stage, cut, card: card, .init(grown: grown, alone: t / 3.9, spread: spread, swing: grown * (1 - gone))).ground
+            let spare = FilmSwing.spare(1.17) * grown * (1 - gone) * now.width - 0.01
+            #expect(now.x <= -spare && now.maxX >= card.width + spare && now.y <= 0.01 && now.maxY >= card.height - 0.01, "at \(t) s: \(now) in \(card)")
+            if let before {
+                let moved = abs(now.x + card.x - before.0.x - before.1.x) + abs(now.width - before.0.width)
+                #expect(moved < 60, "\(moved) points in a frame at \(t)")
+            }
+            before = (now, card)
+        }
+    }
 }

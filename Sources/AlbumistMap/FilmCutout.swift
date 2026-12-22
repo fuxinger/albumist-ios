@@ -72,6 +72,26 @@ public struct FilmCutout: Sendable {
         return Double(count) / Double((right - left) * (bottom - top))
     }
 
+    /// How much of each point of a smaller picture of the photo the subject has, 0 to 255, for its swing (`FilmSwingLayers`).
+    public func share(width small: Int, height low: Int) -> [UInt8] {
+        guard small > 0, low > 0 else { return [] }
+        func part(_ index: Int, _ count: Int, _ of: Int) -> Range<Int> {
+            let from = min(index * of / count, of - 1)
+            return from..<max(min((index + 1) * of / count, of), from + 1)
+        }
+        var out = [UInt8](repeating: 0, count: small * low)
+        for y in 0..<low {
+            let rows = part(y, low, height)
+            for x in 0..<small {
+                let columns = part(x, small, width)
+                var sum = 0
+                for v in rows { for u in columns { sum += Int(subject[(v * width + u) * 4 + 3]) } }
+                out[y * small + x] = UInt8(sum / (rows.count * columns.count))
+            }
+        }
+        return out
+    }
+
     /// How light the sky is between two heights, in shares from the photo's upper edge; nil without any there.
     public func skyLight(_ y: ClosedRange<Double>) -> Double? {
         let rows = light.indices.filter { y.contains((Double($0) + 0.5) / Double(skyHeight)) }.compactMap { light[$0] }

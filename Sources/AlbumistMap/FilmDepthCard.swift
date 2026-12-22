@@ -41,12 +41,25 @@ public struct FilmDepthStage: Hashable, Sendable {
         }
     }
 
+    /// The photo swings (`FilmSwing`): it lies so much larger in the card, and the subject goes so far aside each way (a share of the
+    /// photo's width).
+    public struct Swing: Hashable, Sendable {
+        public var zoom: Double
+        public var aside: Double
+
+        public init(zoom: Double, aside: Double) {
+            self.zoom = zoom
+            self.aside = aside
+        }
+    }
+
     public private(set) var card: PhotoPair.Rect
     /// In shares of the photo's width and height.
     public private(set) var window: PhotoPair.Rect
     public private(set) var pop: Double
     /// Behind the subject, or above the card where it finds no good place there; nil where even that is too narrow for it.
     public private(set) var name: Name?
+    public private(set) var swing: Swing?
 
     static let widthShare = 0.79, widest = 340.0, heightShare = 0.44
     /// The card's upper edge, as a share of the screen's height; the name stands above it or reaches over it.
@@ -83,8 +96,8 @@ public struct FilmDepthStage: Hashable, Sendable {
     }
 
     /// `focus`: what the photo is about, in shares. The subject comes as far out as leaves the name a place behind it.
-    public init(cutout: FilmCutout, focus: (x: Double, y: Double), on screen: Screen, words: Words?) {
-        let stages = Self.outs.map { FilmDepthStage(cutout: cutout, focus: focus, on: screen, out: $0) }
+    public init(cutout: FilmCutout, focus: (x: Double, y: Double), on screen: Screen, words: Words?, swing: Swing? = nil) {
+        let stages = Self.outs.map { FilmDepthStage(cutout: cutout, focus: focus, on: screen, out: $0, swing: swing) }
         self = stages[0]
         guard let words else { return }
         for stage in stages {
@@ -99,37 +112,43 @@ public struct FilmDepthStage: Hashable, Sendable {
         self.name = name
     }
 
-    private init(cutout: FilmCutout, focus: (x: Double, y: Double), on screen: Screen, out: Double) {
+    private init(cutout: FilmCutout, focus: (x: Double, y: Double), on screen: Screen, out: Double, swing: Swing?) {
+        self.swing = swing
         let aspect = Double(cutout.width) / Double(max(cutout.height, 1)), room = Self.room(width: screen.width, height: screen.height)
         // Upright photos fill the card's width, wide ones a card about as high as wide.
-        let across = min(max(1 / aspect, 0.05), 1), left = Self.left(cutout, share: across, focus: focus.x)
+        // What swings needs some of the photo outside the card.
+        let spare = swing.map { FilmSwing.spare($0.zoom) } ?? 0, edge = swing == nil ? 0 : FilmSwing.edge
+        let across = min(max(1 / aspect, 0.05), 1 - 2 * spare), left = Self.left(cutout, share: across, focus: focus.x, spare: spare)
         let high = room.width / across / aspect
-        let (top, pop) = Self.top(cutout, over: left...(left + across), high: high, reach: Self.largestPop * out * screen.height / 874,
-                                  lowest: screen.height * Self.smallestHeight)
+        let (top, pop) = Self.top(cutout, over: left...(left + across), aside: swing?.aside ?? 0, high: high,
+                                  reach: Self.largestPop * out * screen.height / 874, lowest: screen.height * Self.smallestHeight, edge: edge)
         self.pop = pop
-        let share = min(room.height / high, 1 - top)
+        let share = min(room.height / high, 1 - top - edge)
         window = PhotoPair.Rect(x: left, y: top, width: across, height: share)
         card = PhotoPair.Rect(x: room.x, y: room.y, width: room.width, height: share * high)
         name = nil
     }
 
     /// Where the window over a wide photo begins: near what it is about, and away from whatever the photo's upper edge cuts off.
-    private static func left(_ cutout: FilmCutout, share: Double, focus: Double) -> Double {
-        guard share < 0.999 else { return 0 }
+    private static func left(_ cutout: FilmCutout, share: Double, focus: Double, spare: Double) -> Double {
+        guard share < 0.999 - 2 * spare else { return spare }
         func cost(_ left: Double) -> Double {
             let cut = (0..<24).filter { cutout.skyline(left + share * (Double($0) + 0.5) / 24) < cutOff }.count
             return abs(left + share / 2 - focus) * 0.6 + Double(cut) / 24
         }
-        return (0...40).map { Double($0) / 40 * (1 - share) }.min { cost($0) < cost($1) } ?? 0
+        return (0...40).map { spare + Double($0) / 40 * (1 - share - 2 * spare) }.min { cost($0) < cost($1) } ?? spare
     }
 
     /// How much of the photo goes off its upper end (a share of its `high` points), and how far the subject then comes out: as
-    /// far as `reach`, as long as nothing at the card's sides would (it would end in the air there).
-    private static func top(_ cutout: FilmCutout, over part: ClosedRange<Double>, high: Double, reach: Double, lowest: Double) -> (top: Double, pop: Double) {
-        let line = (0..<96).map { cutout.skyline(part.lowerBound + (part.upperBound - part.lowerBound) * (Double($0) + 0.5) / 96) }
-        let peak = line.min() ?? 1, sides = min(line.prefix(7).min() ?? 1, line.suffix(7).min() ?? 1)
-        let top = min(peak + reach / high, sides, 1 - lowest / high), out = (top - peak) * high
-        return peak >= cutOff && out >= smallestPop ? (top, out) : (0, 0)
+    /// far as `reach`, as long as nothing at the card's sides would (it would end in the air there), nor what comes in there as the
+    /// photo swings.
+    private static func top(_ cutout: FilmCutout, over part: ClosedRange<Double>, aside: Double, high: Double, reach: Double, lowest: Double,
+                            edge: Double) -> (top: Double, pop: Double) {
+        let wide = part.upperBound - part.lowerBound, more = Int((aside / wide * 96).rounded(.up))
+        let line = (-more..<96 + more).map { cutout.skyline(part.lowerBound + wide * (Double($0) + 0.5) / 96) }
+        let peak = line.min() ?? 1, sides = min(line.prefix(7 + 2 * more).min() ?? 1, line.suffix(7 + 2 * more).min() ?? 1)
+        let top = min(peak + reach / high, sides, 1 - edge - lowest / high), out = (top - peak) * high
+        return peak >= cutOff && out >= smallestPop && top >= edge ? (top, out) : (edge, 0)
     }
 
     /// How much darker a sky of this lightness has to be behind the name.
@@ -169,6 +188,10 @@ public struct FilmDepthStage: Hashable, Sendable {
     /// Where the subject's whole layer lies in the card at the beginning, the middle and the end of its time by itself.
     private func subjects(_ cutout: FilmCutout) -> [PhotoPair.Rect] {
         let aspect = Double(cutout.width) / Double(max(cutout.height, 1)), focus = (x: window.midX, y: window.midY)
+        if let swing {
+            let photo = FilmDepthLayers(stage: self, aspect: aspect, focus: focus, card: card, moment: .init(grown: 1, alone: 0.5, swing: 1)).subject
+            return [-1.0, 0, 1].map { PhotoPair.Rect(x: photo.x + $0 * swing.aside * photo.width, y: photo.y, width: photo.width, height: photo.height) }
+        }
         return [0.0, 0.5, 1].map { FilmDepthLayers(stage: self, aspect: aspect, focus: focus, card: card, moment: .init(grown: 1, alone: $0)).subject }
     }
 
@@ -204,13 +227,18 @@ public struct FilmDepthLayers: Hashable, Sendable {
         public var scale: Double
         /// Which way the subject goes against the ground behind it.
         public var toRight: Bool
+        /// How much of its swing a photo with one has (`FilmSwing.pose`), and for how long it has been there, in seconds.
+        public var swing: Double
+        public var since: Double
 
-        public init(grown: Double, alone: Double, spread: Double = 0, scale: Double = 1, toRight: Bool = true) {
+        public init(grown: Double, alone: Double, spread: Double = 0, scale: Double = 1, toRight: Bool = true, swing: Double = 0, since: Double = 0) {
             self.grown = min(max(grown, 0), 1)
             self.alone = min(max(alone, 0), 1)
             self.spread = min(max(spread, 0), 1)
             self.scale = scale
             self.toRight = toRight
+            self.swing = min(max(swing, 0), 1)
+            self.since = max(since, 0)
         }
 
         /// How much of the depth there is.
@@ -230,7 +258,13 @@ public struct FilmDepthLayers: Hashable, Sendable {
     /// fan the two layers lie exactly on each other and are the photo again.
     public init(stage: FilmDepthStage, aspect: Double, focus: (x: Double, y: Double), card: PhotoPair.Rect, moment: Moment) {
         let depth = moment.depth, way = (2 * moment.alone - 1) * (moment.toRight ? 1 : -1)
-        let whole = Self.whole(stage: stage, aspect: aspect, focus: focus, card: card, depth: depth)
+        let whole = Self.whole(stage: stage, aspect: aspect, focus: focus, card: card, moment: moment)
+        pop = stage.pop > 0 ? (stage.pop * 1.35 + 14) * FlightPace.smoothstep((depth - 0.3) / 0.7) : 0
+        guard stage.swing == nil else {
+            // One picture: what lies how far away moves by itself in it.
+            (ground, subject) = (whole, whole)
+            return
+        }
         let print = 1 + (moment.scale - 1) * moment.spread
         func layer(larger: Double, aside: Double) -> PhotoPair.Rect {
             // Around the middle of the card's foot: the ground under the subject stays where it is.
@@ -243,18 +277,20 @@ public struct FilmDepthLayers: Hashable, Sendable {
         }
         ground = layer(larger: Self.groundFirst + (Self.groundLast - Self.groundFirst) * moment.alone, aside: -way * Self.groundAside)
         subject = layer(larger: Self.subjectFirst + Self.subjectGrows * moment.alone, aside: way * Self.subjectAside)
-        pop = stage.pop > 0 ? (stage.pop * 1.35 + 14) * FlightPace.smoothstep((depth - 0.3) / 0.7) : 0
     }
 
     /// The whole photo as it lies in `card` without any depth: cut to the stage's window by itself, around its focus in the fan.
     private static func whole(stage: FilmDepthStage, aspect: Double, focus: (x: Double, y: Double), card: PhotoPair.Rect,
-                              depth: Double) -> PhotoPair.Rect {
+                              moment: Moment) -> PhotoPair.Rect {
+        let depth = moment.depth
         func cover(_ card: PhotoPair.Rect) -> Double { max(card.width, card.height * aspect) }
         func mix(_ fan: Double, _ alone: Double) -> Double { fan + (alone - fan) * depth }
         let zoom = max(stage.card.width / max(stage.window.width, 1e-6) / max(cover(stage.card), 1e-6), 1)
-        let width = cover(card) * mix(1, zoom), height = width / max(aspect, 1e-6)
+        // While the photo swings, some of it stays outside the card at each side.
+        let spare = stage.swing.map { FilmSwing.spare($0.zoom) * moment.swing } ?? 0, edge = stage.swing == nil ? 0 : FilmSwing.edge * moment.swing
+        let width = max(cover(card) * mix(1, zoom), card.width / (1 - 2 * spare), card.height * aspect / (1 - 2 * edge)), height = width / max(aspect, 1e-6)
         let x = mix(focus.x, stage.window.midX), y = mix(focus.y, stage.window.midY)
-        return PhotoPair.Rect(x: min(0, max(card.width - width, card.width / 2 - x * width)),
-                              y: min(0, max(card.height - height, card.height / 2 - y * height)), width: width, height: height)
+        return PhotoPair.Rect(x: min(-spare * width, max(card.width - width * (1 - spare), card.width / 2 - x * width)),
+                              y: min(-edge * height, max(card.height - height * (1 - edge), card.height / 2 - y * height)), width: width, height: height)
     }
 }

@@ -75,6 +75,38 @@ env:
   ROLE: ${{ inputs.role || 'default' }}
 
 jobs:
+  # MESSUNG, only on this branch, removed before the PR: the plan job's checkout with and without the large files.
+  plancheck:
+    if: ${{ inputs.mode == 'plan' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+    strategy:
+      fail-fast: false
+      matrix:
+        filter: ['', 'blob:limit=256k', 'blob:limit=1m']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: ${{ matrix.filter }}
+          persist-credentials: false
+      - name: Plan and gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git --version; du -sh .git; git config --get-regexp 'remote.origin.*'
+          export GITHUB_OUTPUT=$RUNNER_TEMP/out.txt GITHUB_STEP_SUMMARY=$RUNNER_TEMP/sum.txt GIT_TRACE=$RUNNER_TEMP/trace.txt
+          time python3 .github/scripts/ui_evidence.py plan --groups auto --pr --late > $RUNNER_TEMP/plan.txt 2>&1 || true
+          echo "FETCHES $(grep -c 'run_command: git remote-https' $GIT_TRACE)"; sha256sum $RUNNER_TEMP/out.txt; tail -5 $RUNNER_TEMP/plan.txt | cut -c1-300
+          : > $GIT_TRACE
+          time python3 .github/scripts/ui_evidence.py gate --pr --core > $RUNNER_TEMP/gate.txt 2>&1 || true
+          echo "FETCHES $(grep -c 'run_command: git remote-https' $GIT_TRACE)"; sha256sum $RUNNER_TEMP/gate.txt; tail -5 $RUNNER_TEMP/gate.txt | cut -c1-300
+          du -sh .git
   # MESSUNG Z368, only on this branch, removed before the PR: where the count's time goes on a Mac, old and new code on
   # the same machine.
   core:
@@ -115,7 +147,7 @@ jobs:
 
   proof:
     name: Mac proof (one test class)
-    if: ${{ (inputs.mode || 'unit') != 'ui' && inputs.mode != 'core' }}
+    if: ${{ (inputs.mode || 'unit') != 'ui' && inputs.mode != 'core' && inputs.mode != 'plan' }}
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
     # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min

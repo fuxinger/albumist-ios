@@ -709,6 +709,13 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 22.12. Der Film ohne Grauschleier und mit ruhigem Zielpunkt (Fuchs: „hat die map an vielen Teilen einen grauschleier. Man
+  sieht den harten Übergang zum Teil ohne Schleier. Und der Ziel Punkt wackelt“): Apples Karte ist dort aus zwei
+  Luftaufnahmen zusammengesetzt, eine blass, eine klar. Über jedes fertige Bild des Bodens legt der Film jetzt eine eigene
+  Farbschicht, die den Schleier wegnimmt und die blasse Seite an der Naht der klaren angleicht; Apples Bild selbst bleibt,
+  wie es ist. Der Schleier geht im Flug weich weg und kommt vor der Landung weich zurück, weil Apples Karte ihn am Ort hat.
+  Der Punkt, die Fotos und die Linie liegen im Flug auf dem Boden, den man sieht; vorher hingen sie an der verdeckten Karte
+  und pendelten bis zu 21 Punkte.
 - 22.12. Zooms und Übergänge im Film einer Reise neu (Fuchs: „Besonders das raus und rein zoomen und die Übergänge“): Beim
   Landen und Abheben liegt das fertige Bild jetzt genau auf Apples Karte (im Video nachgemessen im Mittel 1,4 Punkte
   daneben, vorher 12,7: Das war das Doppelbild, Z365, Z383). Die Kamera kippt, dreht und zoomt gleichmäßig, das schärfere

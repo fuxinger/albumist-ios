@@ -76,9 +76,8 @@ extension FilmPlayer {
         var covers = false
         map.hold = nil
         if isWarm, frame.mapShows, !playback.isVisiting, map.lieFlightGround() {
-            let lens = map.lens
-            covers = ground.show(at: playback.time, camera: frame.camera, lens: lens, drawn: map.isDrawn)
-            if ground.share > 0 { map.hold = FilmGroundHold(camera: frame.camera, lens: lens, share: ground.share) }
+            covers = ground.show(at: playback.time, camera: frame.camera, lens: map.lens, drawn: map.isDrawn)
+            if ground.share > 0 { map.hold = FilmGroundHold(camera: frame.camera, lens: map.lens, share: ground.share) }
             if covers, measurement.lensOff == nil { measurement.lensOff = map.lensOff() }
         } else {
             ground.hide()

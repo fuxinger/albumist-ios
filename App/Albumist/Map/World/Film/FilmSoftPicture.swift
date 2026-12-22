@@ -1,51 +1,68 @@
-import Accelerate
 import AlbumistMap
 import CoreGraphics
 import UIKit
 
-/// A picture of the ground (`FilmSnapshotGround`) unpacked and ready to show, its edges soft (`FilmGroundPlace.rim`): so it
-/// lies in the middle of a coarser one without a border.
+/// A picture of the ground (`FilmSnapshotGround`) unpacked and ready to show, the film's own layers over it (`FilmGroundLook`) and
+/// its edges soft (`FilmGroundPlace.rim`): so it lies in the middle of a coarser one without a border.
 enum FilmSoftPicture {
-    /// `foot`: the share of its height at the foot that is never shown; `tone`: how its colours shift (`FilmGroundTone`).
-    @concurrent static func unpacked(_ data: Data, foot: Double, tone: SIMD3<Double>) async -> CGImage? {
+    /// The picture once for each of `looks`. `foot`: the share of its height at the foot that is never shown.
+    @concurrent static func unpacked(_ data: Data, foot: Double, looks: [FilmGroundLook]) async -> [CGImage]? {
         guard let picture = UIImage(data: data)?.cgImage, let context = context(for: picture) else { return nil }
         let size = CGSize(width: picture.width, height: picture.height)
-        context.interpolationQuality = .none
-        context.draw(picture, in: CGRect(origin: .zero, size: size))
-        shift(context, tone: tone)
-        soften(context, size: size, foot: size.height * CGFloat(foot))
-        guard let soft = context.makeImage() else { return nil }
-        return UIImage(cgImage: soft).preparingForDisplay()?.cgImage ?? soft
+        var images: [CGImage] = []
+        for look in looks {
+            context.setBlendMode(.copy)
+            context.interpolationQuality = .none
+            context.draw(picture, in: CGRect(origin: .zero, size: size))
+            lay(look, over: context, size: size)
+            soften(context, size: size, foot: size.height * CGFloat(foot))
+            guard let soft = context.makeImage() else { return nil }
+            images.append(UIImage(cgImage: soft).preparingForDisplay()?.cgImage ?? soft)
+        }
+        return images
     }
 
-    /// The picture in small, its colours averaged (`FilmGroundTone.Small`).
-    static func small(_ picture: CGImage) -> FilmGroundTone.Small? {
-        let width = 24, height = max(24 * picture.height / max(picture.width, 1), 1)
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+    /// The picture with one pixel for each of the film's points, in its own colours: red, green, blue and an unused byte each.
+    static func points(_ picture: CGImage, width: Int, height: Int) -> [UInt8]? {
+        guard let space = space(of: picture),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
-        context.interpolationQuality = .high
+        context.interpolationQuality = .medium
         context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let bytes = context.data?.bindMemory(to: UInt8.self, capacity: width * height * 4) else { return nil }
-        let colors = (0..<width * height).map { at -> SIMD3<Double> in
-            SIMD3<Double>(Double(bytes[at * 4]), Double(bytes[at * 4 + 1]), Double(bytes[at * 4 + 2])) / 255
-        }
-        return FilmGroundTone.Small(width: width, height: height, colors: colors)
+        return context.data.map { [UInt8](UnsafeRawBufferPointer(start: $0, count: width * height * 4)) }
     }
 
-    private static func shift(_ context: CGContext, tone: SIMD3<Double>) {
-        guard tone != .zero, let data = context.data else { return }
-        var from = vImage_Buffer(data: data, height: vImagePixelCount(context.height), width: vImagePixelCount(context.width), rowBytes: context.bytesPerRow)
-        var to = from
-        // In memory the bytes are blue, green, red and opacity (`context(for:)`), which stays.
-        _ = vImageTableLookUp_ARGB8888(&from, &to, FilmGroundTone.table(tone.z), FilmGroundTone.table(tone.y), FilmGroundTone.table(tone.x), nil,
-                                       vImage_Flags(kvImageNoFlags))
+    /// Two layers of the film's own, blended with Apple's picture under them, which itself stays as it is.
+    private static func lay(_ look: FilmGroundLook, over context: CGContext, size: CGSize) {
+        guard !look.isNone, let space = context.colorSpace else { return }
+        let area = CGRect(origin: .zero, size: size)
+        if let burn = look.burn, let layer = image(burn, space: space) {
+            context.setBlendMode(.colorBurn)
+            context.interpolationQuality = .low
+            context.draw(layer, in: area)
+        }
+        let dodge = [look.dodge.x, look.dodge.y, look.dodge.z, 1].map { CGFloat($0) }
+        if look.dodge != .zero, let color = CGColor(colorSpace: space, components: dodge) {
+            context.setBlendMode(.colorDodge)
+            context.setFillColor(color)
+            context.fill(area)
+        }
+    }
+
+    private static func image(_ layer: FilmGroundVeil.Layer, space: CGColorSpace) -> CGImage? {
+        guard let bytes = CGDataProvider(data: Data(layer.values) as CFData) else { return nil }
+        return CGImage(width: layer.columns, height: layer.rows, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: layer.columns * 4, space: space,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: bytes, decode: nil, shouldInterpolate: true,
+                       intent: .defaultIntent)
+    }
+
+    /// Its own colours, so nothing shifts beside Apple's map.
+    private static func space(of picture: CGImage) -> CGColorSpace? {
+        picture.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)
     }
 
     private static func context(for picture: CGImage) -> CGContext? {
-        // Its own colours, so nothing shifts beside Apple's map.
-        let own = picture.colorSpace.flatMap { $0.model == .rgb ? $0 : nil }
-        guard let space = own ?? CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        guard let space = space(of: picture) else { return nil }
         let layout = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         return CGContext(data: nil, width: picture.width, height: picture.height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: layout)
     }
@@ -75,3 +92,13 @@ enum FilmSoftPicture {
         fade(CGRect(x: 0, y: tall - above, width: wide, height: above), from: CGPoint(x: 0, y: tall), to: CGPoint(x: 0, y: tall - above))
     }
 }
+
+#if DEBUG
+extension FilmGroundLook {
+    /// For the log of the Mac proof: how much is burnt on average (1 is nothing) and at most, and dodged at most (0 is nothing).
+    var note: String {
+        let burns = burn.map { layer in layer.values.indices.filter { $0 % 4 < 3 }.map { Double(layer.values[$0]) / 255 } } ?? [1]
+        return String(format: "%.2f/%.2f/%.2f", burns.reduce(0, +) / Double(burns.count), burns.min() ?? 1, max(dodge.x, dodge.y, dodge.z))
+    }
+}
+#endif

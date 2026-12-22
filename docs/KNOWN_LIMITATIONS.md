@@ -428,6 +428,10 @@
   höchstens 15 s vor; was dann noch fehlt, kommt während des Films, und wo ein Bild nicht rechtzeitig da ist, zeigt er
   das nächstbeste oder Apples Karte. Lange Reisen brauchen bis zu 138 Bilder (200 Zufallsreisen, 22.12.2026; meist
   rund 60).
+- Apples Satellitenkarte ist aus Luftaufnahmen verschiedener Tage und Jahreszeiten zusammengesetzt. Den blassen Schleier
+  und die Naht nimmt der Film nur im Flug weg, wo seine eigenen Bilder des Bodens liegen. An den Orten zeigt Apples
+  Karte sich selbst, mit ihrem Schleier und ihrer Naht. Die Schärfe der Aufnahmen bleibt verschieden: Rund um Siena ist
+  die Stadt scharf, das Umland weicher (22.12.2026). Aus mehr als 150 km Höhe bleiben Apples Farben ganz, wie sie sind.
 - Auf Zufallsreisen gerechnet, noch nicht behoben und klein (Z398): Häuser am Bildrand liegen beim Wechsel zur echten Karte
   bis 0,1 s bis zu 12 Punkte doppelt, wenn eine 3D-Landung auf einen kurzen Flug folgt; am Anfang sehr kleiner Reisen
   neigt sich die Karte schnell (bis 54° pro Sekunde); an einer Bildecke kann 0,07 s lang ein Rest von Apples Karte

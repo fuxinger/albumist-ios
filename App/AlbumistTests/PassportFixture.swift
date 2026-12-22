@@ -77,12 +77,29 @@ enum PassportFixture {
         var names: Set<String>?
         var countedTransfers: Set<String>
     }
-    private static var counts: [Key: TravelCount] = [:]
+    private struct Made {
+        var count: TravelCount
+        var facts: [AssetFacts]
+        var trips: [Trip]
+        var home: DetectedHome
+    }
+    private static var made: [Key: Made] = [:]
 
     /// The count of these trips, or of those named; made once for a run (it reads every photo of ten trips).
     static func count(only names: Set<String>? = nil, countedTransfers: Set<String> = []) -> TravelCount {
+        make(only: names, countedTransfers: countedTransfers).count
+    }
+
+    /// What the globe shows of the same trips (E30-111): the places are the map's, made as the app makes them.
+    static func earth(only names: Set<String>? = nil) -> EarthContent {
+        let made = make(only: names, countedTransfers: [])
+        let input = MapInput(facts: made.facts, trips: made.trips, detectedHome: made.home, now: date("2026-12-20", hour: 12), count: made.count)
+        return EarthContent(count: made.count, summary: MapSummary.make(input).summary)
+    }
+
+    private static func make(only names: Set<String>?, countedTransfers: Set<String>) -> Made {
         let key = Key(names: names, countedTransfers: countedTransfers)
-        if let made = counts[key] { return made }
+        if let made = made[key] { return made }
         let shown = stays.filter { names?.contains($0.trip) ?? true }
         var facts: [AssetFacts] = [], trips: [Trip] = []
         for name in Set(shown.map(\.trip)).sorted() {
@@ -99,12 +116,12 @@ enum PassportFixture {
             facts.append(AssetFacts(asset: asset, place: PlaceComponents(isoCountryCode: "DE", locality: "München"),
                                     placeSource: .gpsReverseGeocoded, atHome: true))
         }
-        let made = TravelCount.make(TravelCountInput(facts: facts, trips: trips,
-                                                     detectedHome: DetectedHome(center: munich, since: nil, photoDays: 190),
-                                                     countedTransfers: countedTransfers, deviceTimeZone: calendar.timeZone,
-                                                     now: date("2026-12-20", hour: 12)))
-        counts[key] = made
-        return made
+        let home = DetectedHome(center: munich, since: nil, photoDays: 190)
+        let count = TravelCount.make(TravelCountInput(facts: facts, trips: trips, detectedHome: home, countedTransfers: countedTransfers,
+                                                      deviceTimeZone: calendar.timeZone, now: date("2026-12-20", hour: 12)))
+        let all = Made(count: count, facts: facts, trips: trips, home: home)
+        made[key] = all
+        return all
     }
 
     private static func id(_ name: String) -> AlbumistID { AlbumistID(cards[name].map { "screen-fixture-trip-\($0)" } ?? "passport-\(name)") }

@@ -15,6 +15,8 @@ struct EarthScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var zoom: Namespace.ID?
+    /// Shown instead of the app's own trips: the screen images, which have no store.
+    var given: EarthContent?
     static let zoomSource = "world"
 
     @State private var earth = EarthModel()
@@ -115,10 +117,7 @@ struct EarthScreen: View {
 
     private func load() async {
         let count = model.travelCount
-        var summary = model.travel.map?.summary
-        if summary == nil { summary = await model.mapSummary()?.work.summary }
-        guard let summary, !Task.isCancelled else { return }
-        let content = EarthContent(count: count, summary: summary)
+        guard let content = await content(of: count), !Task.isCancelled else { return }
         cards = PassportTrip.make(count.trips.reversed(), model: model)
         // The trips first; the shapes of the countries take longer.
         earth.show(content, geography: nil)
@@ -129,6 +128,13 @@ struct EarthScreen: View {
         }.value
         guard !Task.isCancelled, let geography else { return }
         earth.show(content, geography: geography)
+    }
+
+    private func content(of count: TravelCount) async -> EarthContent? {
+        if let given { return given }
+        var summary = model.travel.map?.summary
+        if summary == nil { summary = await model.mapSummary()?.work.summary }
+        return summary.map { EarthContent(count: count, summary: $0) }
     }
 
     // MARK: The bar

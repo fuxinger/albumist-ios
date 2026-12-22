@@ -2,6 +2,14 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 22.12. Weltkugel (E30-111, Fuchs: „So bauen“ zu Entwurf 1; A145, A53): Die Kachel „Weltkugel“ auf der Startseite
+  öffnet die eigene Erde. Wo du warst, hat sie ihre Farben, der Rest ist Papier; im Dunkeln brennt nur in deinen
+  Ländern Licht. Beim ersten Öffnen laufen die Farben ein, danach nur noch in neuen Ländern. Unter der Erde liegen die
+  Reisen als Karten: Ziehen dreht sie von Reise zu Reise, ein Tipp öffnet die Reise, „▶“ den Film. „2011 bis heute“
+  erzählt, wie ein Land zum anderen kam; ein Jahr lässt sich einzeln ansehen. Ein Tipp auf ein Land nennt es und führt
+  zu seiner Seite im Reisepass. Apples Karte mit allen Orten liegt hinter dem Karten-Knopf. Die Erde zeichnet das iPhone
+  selbst aus Bildern in der App, nichts wird geladen; umstrittene Gebiete bleiben ohne Farbe. Bei „Bewegung reduzieren“
+  blendet sie über. Der alte, nie gezeigte Globus aus der Messphase ist entfernt.
 - 22.12. Reisepass (E30-109, Fuchs: „So bauen“ zu Entwurf 3; löst den Reise-Atlas ab): Auf der Startseite stehen unter
   „Deine Welt“ zwei Kacheln, „Karte“ und „Reisepass“. Der Pass ist ein Buch zum Blättern: Übersicht mit der Zahl der
   Länder, eigene Weltkarte (ohne Apple-Karte, ohne Internet), je Land ein Stempel mit Monat und Jahr des ersten Besuchs

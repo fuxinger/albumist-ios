@@ -243,7 +243,7 @@ struct SettingsView: View {
                     .modifier(HiddenSettingsHold()) // five taps or a hold show the hidden section below
                     .accessibilityIdentifier("settings.about.version")
                 DiagnosticShareRow()
-                Text("Kartendaten: Natural Earth (gemeinfrei). Ortsnamen online: Apple.")
+                Text("Karten: Natural Earth. Bilder der Erde: NASA. Beides gemeinfrei. Ortsnamen online: Apple.")
                     .font(.footnote).foregroundStyle(.noteText)
             } header: {
                 Text("Über")

@@ -126,7 +126,7 @@ enum EarthShader {
             g = pow(max(g, 0.0), float3(0.60)) * 1.17 * float3(1.08, 1.03, 0.90) * (1.0 + height * 0.44);
             float3 ground = mix(paper, g, on * inside);
             ground = mix(ground, float3(0.80, 0.77, 0.70), (1.0 - on) * (1.0 - smoothstep(0.4, 1.5, km / perPixel)) * 0.55 * step(0.2, land));
-            ground = mix(ground, float3(1.0, 0.99, 0.95), on * (1.0 - smoothstep(0.5, 2.2 + u.contrast * 1.4, km / perPixel)) * 0.9);
+            ground = mix(ground, float3(1.0, 0.990, 0.950), on * (1.0 - smoothstep(0.5, 2.2 + u.contrast * 1.4, km / perPixel)) * 0.9);
             if (km < 0.0) {
                 float ring = exp(km / (3.2 * perPixel));
                 sea = mix(sea, mix(float3(1.0), float3(0.03, 0.36, 0.42), u.contrast), on * ring * 0.85 * smoothstep(-150.0, -90.0, km));

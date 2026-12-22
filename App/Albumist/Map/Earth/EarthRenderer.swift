@@ -33,6 +33,7 @@ final class EarthRenderer: NSObject {
     private let device: (any MTLDevice)?
     private let queue: (any MTLCommandQueue)?
     private weak var view: MTKView?
+    private var isStopped = false
     private var pipeline: (any MTLRenderPipelineState)?
     private var textures: EarthTextures?
     private var inks: [any MTLBuffer] = []
@@ -72,6 +73,7 @@ final class EarthRenderer: NSObject {
     }
 
     func stop() {
+        isStopped = true
         view?.isPaused = true
         view?.delegate = nil
         view = nil
@@ -79,18 +81,20 @@ final class EarthRenderer: NSObject {
 
     // MARK: Loading
 
-    private func load() {
+    /// Reads the pictures and builds the shader, off the main thread; `EarthModel.ready` or `.failed` says how it went.
+    func load() {
         guard let device, queue != nil else { return model.failed("Metal") }
         inks = (0..<Self.picturesInFlight).compactMap { _ in
             device.makeBuffer(length: MemoryLayout<Ink>.stride * Self.countries, options: .storageModeShared)
         }
         guard inks.count == Self.picturesInFlight else { return model.failed("Metal buffer") }
+        isStopped = false
         let box = EarthDevice(device: device)
         Task { [weak self] in
             async let drawn = Task.detached(priority: .userInitiated) { EarthImages.load(box) }.value
             async let built = Task.detached(priority: .userInitiated) { Self.pipeline(box) }.value
             let (textures, pipeline) = await (drawn, built)
-            guard let self, self.view != nil else { return }
+            guard let self, !isStopped else { return }
             switch (textures, pipeline) {
             case (.success(let textures), .success(let pipeline)):
                 (self.textures, self.pipeline) = (textures, pipeline.state)
@@ -158,14 +162,7 @@ final class EarthRenderer: NSObject {
             return
         }
         slot = (slot + 1) % Self.picturesInFlight
-        fill(inks[slot])
-        encoder.setRenderPipelineState(pipeline)
-        var uniforms = uniforms(size: view.bounds.size, scale: view.drawableSize.width / view.bounds.width)
-        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
-        encoder.setFragmentBuffer(inks[slot], offset: 0, index: 1)
-        encoder.setFragmentTextures(textures.all, range: 0..<textures.all.count)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        encoder.endEncoding()
+        encode(uniforms(size: view.bounds.size, scale: view.drawableSize.width / view.bounds.width, appear: appear), pipeline, textures, with: encoder)
         let gate = gate
         commands.addCompletedHandler { @Sendable _ in gate.signal() }
         commands.commit()
@@ -173,7 +170,46 @@ final class EarthRenderer: NSObject {
         drawable.present()
     }
 
-    private func uniforms(size: CGSize, scale: Double) -> Uniforms {
+    private func encode(_ given: Uniforms, _ pipeline: any MTLRenderPipelineState, _ textures: EarthTextures, with encoder: any MTLRenderCommandEncoder) {
+        fill(inks[slot])
+        encoder.setRenderPipelineState(pipeline)
+        var uniforms = given
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
+        encoder.setFragmentBuffer(inks[slot], offset: 0, index: 1)
+        encoder.setFragmentTextures(textures.all, range: 0..<textures.all.count)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        encoder.endEncoding()
+    }
+
+    #if DEBUG
+    /// AlbumistTests only: the earth as it stands now, drawn into memory. What Metal puts on the screen cannot be read back there.
+    func pictureForTesting(size: CGSize, scale: Double) -> CGImage? {
+        guard let device, let queue, let pipeline, let textures, !inks.isEmpty else { return nil }
+        let width = Int(size.width * scale), height = Int(size.height * scale)
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+        descriptor.usage = .renderTarget
+        descriptor.storageMode = .shared
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = device.makeTexture(descriptor: descriptor)
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        pass.colorAttachments[0].storeAction = .store
+        guard let target = pass.colorAttachments[0].texture, let commands = queue.makeCommandBuffer(),
+              let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        encode(uniforms(size: size, scale: scale, appear: 1), pipeline, textures, with: encoder)
+        commands.commit()
+        commands.waitUntilCompleted()
+        let info = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+        guard commands.status == .completed,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: info),
+              let bytes = context.data else { return nil }
+        target.getBytes(bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        return context.makeImage()
+    }
+    #endif
+
+    private func uniforms(size: CGSize, scale: Double, appear: Double) -> Uniforms {
         let camera = model.view, axes = camera.axes
         func four(_ v: GlobeVector) -> SIMD4<Float> { SIMD4(Float(v.x), Float(v.y), Float(v.z), 0) }
         return Uniforms(right: four(axes.right), up: four(axes.up), back: four(axes.back), size: SIMD2(Float(size.width), Float(size.height)),

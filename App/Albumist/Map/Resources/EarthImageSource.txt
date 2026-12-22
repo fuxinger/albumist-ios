@@ -1,4 +1,6 @@
-EarthBlueMarble-5400.jpg: the Earth as our own globe shows it (map concept 2.0, section 7).
+The pictures of the globe "Weltkugel" (E30-111). All of them are free: public domain at their source, no picture of a map service.
+
+1. EarthBlueMarble-5400.jpg: the Earth by day, seen where the user has been.
 
 Image: NASA Blue Marble Next Generation with topography and bathymetry, 5400 x 2700 pixels,
 equirectangular (plate carree), longitude -180 to 180 from the left edge, latitude 90 to -90
@@ -30,5 +32,17 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-The prototype decides the sharpness the app needs (concept: about 5 to 15 MB); a sharper
-image comes from NASA's original files (visibleearth.nasa.gov) when it does.
+2. EarthDetail.jpg: three grey pictures in one, made by scripts/earth/build_earth_detail.py, 5400 x 2700 pixels, equirectangular.
+
+Red, the relief of the land: Natural Earth, "Shaded Relief" 1:50m, version 2.0.0 (SR_50M.tif, sha256
+aff6ec6905554ed489087edf46e61cbf68c810fe99f2a1d2cddda7e986a540a2). Blue, the depth of the sea: Natural Earth, "Ocean Bottom" 1:50m
+(OB_50M.tif, sha256 ca069ad9003334af5433ea230b17259e1092970c57ce239ae0993fcf4f10f605). Natural Earth is in the public domain
+(naturalearthdata.com, terms of use).
+
+Green, the lights of the night: NASA, the Earth at night. NASA imagery is in the public domain. Taken from the file
+example/img/earth-night.jpg of the npm package three-globe 2.45.7 (sha256
+355ab23dd1323315b393d7b91dd2d7ee223a1cbaaba2b48dc72ba90d371ced24), which distributes it under the MIT License, Copyright (c) 2019
+Vasco Asturiano, with the same permission notice and the same disclaimer as above.
+
+3. EarthMask.png: no picture but the app's own country shapes (Natural Earth, public domain) as numbers, made by
+scripts/earth/build_earth_mask.py: the way to the next border, the country and the land.

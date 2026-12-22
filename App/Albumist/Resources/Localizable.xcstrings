@@ -972,17 +972,6 @@
         }
       }
     },
-    "%lld von %lld" : {
-      "comment" : "Which card of the row is in the middle, „3 von 12“",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld of %2$lld"
-          }
-        }
-      }
-    },
     "Mit deiner ersten Reise bekommt sie Farbe. Dafür brauchen deine Fotos einen Aufnahmeort." : {
       "localizations" : {
         "en" : {
@@ -6519,12 +6508,12 @@
         }
       }
     },
-    "Kartendaten: Natural Earth (gemeinfrei). Ortsnamen online: Apple." : {
+    "Karten: Natural Earth. Bilder der Erde: NASA. Beides gemeinfrei. Ortsnamen online: Apple." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Map data: Natural Earth (public domain). Online place names: Apple."
+            "value" : "Maps: Natural Earth. Images of Earth: NASA. Both in the public domain. Online place names: Apple."
           }
         }
       }

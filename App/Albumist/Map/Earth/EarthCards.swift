@@ -62,7 +62,8 @@ struct EarthTools: View {
     private var position: Text? {
         let trips = earth.trips
         guard trips.count > 1, let index = trips.firstIndex(where: { $0.id == earth.current }) else { return nil }
-        return Text("\(index + 1) von \(trips.count)").font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(EarthStyle.note)
+        return Text("\((index + 1).formatted()) von \(trips.count.formatted())")
+            .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(EarthStyle.note)
     }
 }
 

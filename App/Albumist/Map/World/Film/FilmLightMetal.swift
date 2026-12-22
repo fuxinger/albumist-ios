@@ -286,6 +286,7 @@ enum FilmLightMeshBuilder {
         glowRadius: Float,
         haloStrength: Float,
         cometTailActive: Bool = false,
+        rounds: Bool = false,
         into out: inout [FilmLightVertex]
     ) {
         let pts = thinned(rawPoints)
@@ -331,7 +332,11 @@ enum FilmLightMeshBuilder {
         let bodyParams = SIMD4<Float>(0, coreHalfWidth, glowRadius, haloStrength)
         for i in 0..<(pts.count - 1) {
             let p0 = pts[i], p1 = pts[i + 1]
-            let m0 = miters[i], m1 = miters[i + 1]
+            // Round a sharp bend of a road each piece keeps its own straight end, and the caps below round it off: one miter for both
+            // folded them, and a hairpin ended as if cut off (recording 51164790419).
+            let own = normals[i] * radius
+            let m0 = rounds && i > 0 && isSharp(normals[i - 1], normals[i]) ? own : miters[i]
+            let m1 = rounds && i + 2 < pts.count && isSharp(normals[i], normals[i + 1]) ? own : miters[i + 1]
             let s0 = distFromTip[i], s1 = distFromTip[i + 1]
             let a = FilmLightVertex(posAndLocal: SIMD4(p0.x + m0.x, p0.y + m0.y, radius, s0),
                                     primaryColor: coreColor, secondaryColor: glowColor, params: bodyParams)
@@ -349,7 +354,7 @@ enum FilmLightMeshBuilder {
         appendHalfCap(center: pts[0], tangent: -tangents[0], normal: normals[0], radius: radius,
                       primary: coreColor, secondary: glowColor, params: startCapParams, into: &out)
         if pts.count > 2 {
-            for i in 1..<(pts.count - 1) where simd_dot(normals[i - 1], normals[i]) < 0.25 {
+            for i in 1..<(pts.count - 1) where isSharp(normals[i - 1], normals[i]) {
                 let joinKind: Float = (cometTailActive && distFromTip[i] < 18.0) ? 6 : 1
                 let joinParams = SIMD4<Float>(joinKind, coreHalfWidth, glowRadius, haloStrength)
                 appendHalfCap(center: pts[i], tangent: tangents[i - 1], normal: normals[i - 1], radius: radius,
@@ -360,23 +365,6 @@ enum FilmLightMeshBuilder {
         }
         appendHalfCap(center: pts[pts.count - 1], tangent: tangents[tangents.count - 1], normal: normals[normals.count - 1],
                       radius: radius, primary: coreColor, secondary: glowColor, params: tipCapParams, into: &out)
-    }
-
-    private static func appendHalfCap(
-        center: SIMD2<Float>, tangent: SIMD2<Float>, normal: SIMD2<Float>, radius: Float,
-        primary: SIMD4<Float>, secondary: SIMD4<Float>, params: SIMD4<Float>, into out: inout [FilmLightVertex]
-    ) {
-        let tip = center + tangent * radius
-        let n = normal * radius
-        let v0 = FilmLightVertex(posAndLocal: SIMD4(center.x + n.x, center.y + n.y, 0, radius),
-                                 primaryColor: primary, secondaryColor: secondary, params: params)
-        let v1 = FilmLightVertex(posAndLocal: SIMD4(center.x - n.x, center.y - n.y, 0, -radius),
-                                 primaryColor: primary, secondaryColor: secondary, params: params)
-        let v2 = FilmLightVertex(posAndLocal: SIMD4(tip.x + n.x, tip.y + n.y, radius, radius),
-                                 primaryColor: primary, secondaryColor: secondary, params: params)
-        let v3 = FilmLightVertex(posAndLocal: SIMD4(tip.x - n.x, tip.y - n.y, radius, -radius),
-                                 primaryColor: primary, secondaryColor: secondary, params: params)
-        out.append(contentsOf: [v0, v1, v2, v2, v1, v3])
     }
 
     static func appendQuad(

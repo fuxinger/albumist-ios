@@ -62,4 +62,24 @@ extension FilmLightMeshBuilder {
         }
         return points
     }
+
+    /// Whether two pieces of a line with these normals meet in so sharp a bend that it is rounded off with caps (more than 75°).
+    static func isSharp(_ before: SIMD2<Float>, _ after: SIMD2<Float>) -> Bool { simd_dot(before, after) < 0.25 }
+
+    static func appendHalfCap(
+        center: SIMD2<Float>, tangent: SIMD2<Float>, normal: SIMD2<Float>, radius: Float,
+        primary: SIMD4<Float>, secondary: SIMD4<Float>, params: SIMD4<Float>, into out: inout [FilmLightVertex]
+    ) {
+        let tip = center + tangent * radius
+        let n = normal * radius
+        let v0 = FilmLightVertex(posAndLocal: SIMD4(center.x + n.x, center.y + n.y, 0, radius),
+                                 primaryColor: primary, secondaryColor: secondary, params: params)
+        let v1 = FilmLightVertex(posAndLocal: SIMD4(center.x - n.x, center.y - n.y, 0, -radius),
+                                 primaryColor: primary, secondaryColor: secondary, params: params)
+        let v2 = FilmLightVertex(posAndLocal: SIMD4(tip.x + n.x, tip.y + n.y, radius, radius),
+                                 primaryColor: primary, secondaryColor: secondary, params: params)
+        let v3 = FilmLightVertex(posAndLocal: SIMD4(tip.x - n.x, tip.y - n.y, radius, -radius),
+                                 primaryColor: primary, secondaryColor: secondary, params: params)
+        out.append(contentsOf: [v0, v1, v2, v2, v1, v3])
+    }
 }

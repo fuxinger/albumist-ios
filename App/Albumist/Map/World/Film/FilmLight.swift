@@ -265,7 +265,7 @@ final class FilmLightView: UIView {
         if winds { FilmLightMeshBuilder.appendWinding(piece, as: stroke, comet: comet, into: &winding) }
         FilmLightMeshBuilder.appendPolyline(piece, coreColor: stroke.core, glowColor: winds ? .zero : stroke.glow, coreHalfWidth: stroke.coreHalfWidth,
                                             glowRadius: winds ? stroke.coreHalfWidth + 2 : stroke.glowRadius, haloStrength: winds ? 0 : stroke.halo,
-                                            cometTailActive: comet, into: &vertices)
+                                            cometTailActive: comet, rounds: winds, into: &vertices)
     }
 
     /// The first `winding` of `vertices` are the glow along roads (`appendWinding`).

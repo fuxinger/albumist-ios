@@ -46,7 +46,7 @@ struct PassportShareView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("Vorschau des Teilen-Bilds"))
-                    .accessibilityValue(Text(verbatim: name(shared)))
+                    .accessibilityValue(Text(verbatim: "\(name(shared)): " + passport.spokenShare(shared, year: year, words: PassportStyle.words)))
                     .accessibilityAddTraits(.isImage)
                     .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

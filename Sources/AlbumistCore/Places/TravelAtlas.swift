@@ -97,6 +97,7 @@ public struct TravelAtlas: Hashable, Sendable {
     public init() {}
 
     static let disputedPrefix = "disputed-"
+    static func isDisputed(_ key: String) -> Bool { key.hasPrefix(disputedPrefix) }
 
     /// A place's country code, or "disputed-<id>" in a disputed area (no code there).
     static func countryKey(of place: PlaceComponents) -> String? {

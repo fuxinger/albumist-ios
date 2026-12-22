@@ -150,6 +150,11 @@ public enum DisputedAreas {
 
     public static func area(id: String) -> DisputedArea? { byID[id] }
 
+    /// The area of a country's key in the count (`TravelAtlas.countryKey`): "disputed-taiwan"; nil for a country's code.
+    public static func area(countryKey key: String) -> DisputedArea? {
+        TravelAtlas.isDisputed(key) ? byID[String(key.dropFirst(TravelAtlas.disputedPrefix.count))] : nil
+    }
+
     /// The area of a map country or first-level region, if it is disputed.
     static func area(mapCountry: String?, mapRegion: String?) -> DisputedArea? {
         all.first { area in

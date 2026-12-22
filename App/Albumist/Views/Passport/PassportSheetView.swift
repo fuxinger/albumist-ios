@@ -32,6 +32,7 @@ struct PassportSheetView: View {
         switch sheet {
         case .transfer, .home: .short
         case .countries, .continents: passport.countries.count < 5 ? .short : .page
+        case .transfers: passport.openTransfers.count < 5 ? .short : .page
         case .places, .trips, .share: .page
         }
     }
@@ -44,6 +45,7 @@ struct PassportSheetView: View {
         case .places: PassportPlaceList(passport: passport, act: act)
         case .trips: PassportTripList(passport: passport, year: year, act: act)
         case .home: PassportHomeList(passport: passport, act: act)
+        case .transfers: PassportTransferList(passport: passport, act: act)
         case .transfer(let code): PassportTransferQuestion(code: code, passport: passport, act: act)
         case .share: PassportShareView(passport: passport, page: page, year: year)
         }
@@ -101,11 +103,12 @@ private struct PassportCountryList: View {
         List {
             Section {
                 ForEach(countries.reversed()) { country in
-                    PassportRow { act(.country(country.code)) } label: { row(country) }
+                    // New by its trip's year, as the overview counts: over New Year the stamp can say the next one.
+                    PassportRow { act(.country(country.code)) } label: { row(country, isNew: shown.newCountryCodes.contains(country.code)) }
                         .accessibilityIdentifier("passport.country")
                 }
                 if countries.isEmpty {
-                    Text(year == nil ? "Sobald du im Ausland warst, steht das Land hier." : "Keine Reise ins Ausland").foregroundStyle(.noteText)
+                    (year == nil ? Text("Sobald du im Ausland warst, steht das Land hier.") : Text("Keine Reise ins Ausland")).foregroundStyle(.noteText)
                 }
             } header: {
                 if !countries.isEmpty {
@@ -127,6 +130,7 @@ private struct PassportCountryList: View {
                             }
                             .accessibilityElement(children: .combine)
                         }
+                        .accessibilityIdentifier("passport.home")
                     }
                 } else {
                     Button("Alle Jahre zeigen") { withAnimation { year = nil } }
@@ -137,7 +141,7 @@ private struct PassportCountryList: View {
     }
 
     /// At the accessibility sizes the stamp stands over the name, so a long name keeps its words whole (P3-11).
-    private func row(_ country: Passport.Country) -> some View {
+    private func row(_ country: Passport.Country, isNew: Bool) -> some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.s))
             : AnyLayout(HStackLayout(spacing: Theme.Spacing.m))
         return layout {
@@ -149,7 +153,7 @@ private struct PassportCountryList: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Theme.Spacing.s) {
                     Text(verbatim: PassportStyle.countryName(country.code)).font(.headline)
-                    if let year, country.firstDay.year == year {
+                    if isNew {
                         Text("Neu").font(.caption.weight(.semibold)).foregroundStyle(Theme.onAccent)
                             .padding(.horizontal, 8).padding(.vertical, 2).background(Theme.accent, in: Capsule())
                     }
@@ -203,12 +207,13 @@ private struct PassportContinentList: View {
 }
 
 private struct PassportPlaceList: View {
+    @Environment(AppModel.self) private var model
     var passport: Passport
     var act: (PassportAction) -> Void
 
     var body: some View {
         List {
-            ForEach(passport.places()) { group in
+            ForEach(passport.places(photos: model.townCounts)) { group in
                 Section {
                     ForEach(group.places) { place in
                         PassportRow { act(.photos(country: group.country, place: place.name)) } label: {
@@ -288,6 +293,7 @@ private struct PassportHomeList: View {
                     PassportRow { act(.photos(country: home, place: nil)) } label: {
                         NamedNumber(name: Text("Alle Fotos"), number: Text(photos.formatted()))
                     }
+                    .accessibilityIdentifier("passport.home.photos")
                 }
             }
         }
@@ -296,6 +302,25 @@ private struct PassportHomeList: View {
 }
 
 // MARK: - A change of planes
+
+/// Several countries one only changed planes in, each with its question.
+private struct PassportTransferList: View {
+    var passport: Passport
+    var act: (PassportAction) -> Void
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(passport.openTransfers, id: \.self) { code in
+                    PassportRow { act(.transfer(code)) } label: { Text(verbatim: PassportStyle.countryName(code)) }
+                }
+            } footer: {
+                Text("Hier bist du nur umgestiegen. Das zählt nicht als bereistes Land, außer du möchtest es.")
+            }
+        }
+        .navigationTitle("Umstiege")
+    }
+}
 
 /// A country one only changed planes in counts when the user says so, here and only here, and stops counting the same way
 /// (P4-R5, Fuchs 17.12.2026).

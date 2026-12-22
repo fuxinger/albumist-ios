@@ -1129,26 +1129,24 @@ final class AlbumistFlowUITests: XCTestCase {
         shot("12-countries")
         let italy = app.buttons.matching(identifier: "passport.country").matching(NSPredicate(format: "label BEGINSWITH %@", "Italien")).firstMatch
         if tap(italy, "open country", timeout: 10) {
-            let photosButton = app.buttons["passport.photos"].firstMatch
-            XCTAssertTrue(UITestWait.appears(photosButton, "the passport turned to Italy", timeout: 15), "Tapping a country did not open its page")
+            // A container, no button: under the book stand the country's photos, year by year.
+            let photos = app.descendants(matching: .any).matching(identifier: "passport.photos").firstMatch
+            XCTAssertTrue(UITestWait.appears(photos, "the passport turned to Italy", timeout: 15), "Tapping a country did not open its page")
             UITestWait.screenAtRest(app, "Italy's page")
             shot("12b-passport-country")
-            if tap(photosButton, "open country photos", timeout: 10) {
-                let opened = app.navigationBars["Italien"].waitUntilExists(timeout: 5)
-                print(opened ? "UI_STEP_OK country photos opened" : "UI_STEP_MISSING country photos opened")
-                XCTAssertTrue(opened, "The passport's page did not open its country's photos")
-                let photos = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*")).count
-                print("UI_FACT country photos \(photos)")
-                XCTAssertGreaterThan(photos, 5, "The country screen shows no photos")
-                // pacing: kept, the photo colour behind the country's title loads and fades in
-                // before the screenshot; no element and no frame shows it.
-                sleep(1)
-                shot("12c-country")
-                back()
+            let dated = photos.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*"))
+            var swipes = 0
+            while dated.count <= 5, swipes < 4 {
+                app.swipeUp()
+                swipes += 1
+                UITestWait.screenAtRest(app, "Italy's photos after swipe \(swipes)")
             }
+            print("UI_FACT country photos \(dated.count) after \(swipes) swipes")
+            XCTAssertGreaterThan(dated.count, 5, "The passport shows no photos of the country")
+            shot("12c-country")
         }
         let share = app.buttons["passport.share"]
-        // Back on the passport: its share button in the bar can be tapped (not asserted: the tap below says it).
+        // On the passport: its share button in the bar can be tapped (not asserted: the tap below says it).
         _ = UITestWait.holds(timeout: 10) { share.exists && share.isHittable }
         if tap(share, "share the page") {
             UITestWait.appears(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Vorschau des Teilen-Bilds")).firstMatch,

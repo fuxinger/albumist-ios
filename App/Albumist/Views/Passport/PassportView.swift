@@ -43,7 +43,7 @@ enum PassportVisit {
 
 /// A list or a question over the passport.
 enum PassportSheet: Identifiable, Equatable {
-    case countries, continents, places, trips, home, transfer(String), share
+    case countries, continents, places, trips, home, transfers, transfer(String), share
 
     /// The list a tap asks for; nil: the tap leads to a page or out of the passport.
     init?(_ action: PassportAction) {
@@ -53,6 +53,7 @@ enum PassportSheet: Identifiable, Equatable {
         case .places: self = .places
         case .trips: self = .trips
         case .home: self = .home
+        case .transfers: self = .transfers
         case .transfer(let code): self = .transfer(code)
         case .country, .map, .world, .trip, .photos: return nil
         }
@@ -65,11 +66,15 @@ enum PassportSheet: Identifiable, Equatable {
         case .places: "places"
         case .trips: "trips"
         case .home: "home"
+        case .transfers: "transfers"
         case .transfer(let code): "transfer.\(code)"
         case .share: "share"
         }
     }
 }
+
+/// How far the page is scrolled. A plain reference: scrolling draws nothing again.
+private final class PassportOffset { var y = 0.0 }
 
 struct PassportScreen: View {
     @Environment(AppModel.self) private var model
@@ -92,16 +97,13 @@ struct PassportScreen: View {
     @State private var scroll = ScrollPosition(edge: .top)
     /// The page is scrolled away: the bar names the country.
     @State private var isDown = false
-    @State private var offset = Offset()
+    @State private var offset = PassportOffset()
     /// Where the page gone back to was scrolled.
     @State private var returnsTo: Double?
     @State private var width: CGFloat = CardShelfMetrics.lastShelfWidth
     /// Hints that go once they were followed.
     @AppStorage("passport.lightUsed") private var lightUsed = false
     @AppStorage("passport.stampTapped") private var stampTapped = false
-
-    /// A plain reference: scrolling draws nothing again.
-    private final class Offset { var y = 0.0 }
 
     init(passport: Passport, opensAt asked: Passport.Page? = nil, lists: PassportSheet? = nil) {
         self.passport = passport
@@ -142,6 +144,7 @@ struct PassportScreen: View {
         .navigationTitle(barTitle)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
+        .accessibilityAction(.escape) { dismiss() } // the hidden back button had it
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar { bar }
         .sheet(item: $sheet) { sheet in
@@ -318,22 +321,23 @@ struct PassportScreen: View {
             jump(to: .country(code))
         case .map: jump(to: .map)
         case .world: europe = false
-        case .countries, .continents, .places, .trips, .home, .transfer: sheet = PassportSheet(action)
+        case .countries, .continents, .places, .trips, .home, .transfers, .transfer: sheet = PassportSheet(action)
         case .photos(let country, let place):
             sheet = nil
             Navigator.push(place.map { .passportPlace(country: country, place: $0) } ?? .country(code: country), on: navigator)
         case .trip(let id):
+            // A trip put aside ("Nicht jetzt") counts but has no page: the list of trips shows it.
+            guard let proposal = model.proposals.first(where: { $0.id == id }) else { return sheet = .trips }
             sheet = nil
-            guard let proposal = model.proposals.first(where: { $0.id == id }) else { return }
             Navigator.push(.proposal(ProposalRef(proposal)), on: navigator)
         }
     }
 
     private func jump(to page: Passport.Page) {
         sheet = nil
-        guard let index = pages.firstIndex(of: page), index + 1 != turner.position else { return }
+        guard let place = pages.firstIndex(of: page).map({ $0 + 1 }), place != turner.position else { return }
         if turner.position > 0 { trail.leave(self.page(at: turner.position), offset: offset.y) }
-        turner.turn(to: index + 1)
+        turner.turn(to: place)
     }
 
     private func goBack() {
@@ -348,8 +352,8 @@ struct PassportScreen: View {
         PassportVisit.lastPage = settled
         if let returnsTo { scroll.scrollTo(y: returnsTo) } else if offset.y > 1 { withAnimation(reduceMotion ? nil : .snappy) { scroll.scrollTo(edge: .top) } }
         returnsTo = nil
-        let said = String(localized: "Seite \(turner.settled) von \(pages.count): \(PassportWords.title(settled))")
-        UIAccessibility.post(notification: .pageScrolled, argument: said)
+        UIAccessibility.post(notification: .pageScrolled,
+                             argument: String(localized: "Seite \(turner.settled) von \(pages.count): \(PassportWords.title(settled))"))
     }
 
     /// The pages changed (a new country, a change of planes counted): the book stays at the page it lay open at.

@@ -5,6 +5,8 @@ import AlbumistMap
 /// What a tap on a page asks for; the screen decides (`PassportView`).
 enum PassportAction: Equatable {
     case country(String), transfer(String), home
+    /// All countries one only changed planes in.
+    case transfers
     case map, countries, continents, places, trips
     /// The map from Europe back to the whole world.
     case world
@@ -229,10 +231,10 @@ private struct PassportMapPage: View {
                 .accessibilityHint(Text("Zeigt, wie dein Zuhause zählt"))
             }
             if let first = transfers.first {
-                Button { act(.transfer(first)) } label: {
+                Button { act(transfers.count == 1 ? .transfer(first) : .transfers) } label: {
                     HStack(spacing: 4) {
                         Circle().strokeBorder(PassportStyle.note, style: StrokeStyle(lineWidth: 1.1, dash: [2, 1.6])).frame(width: 10, height: 10)
-                        Text(transfers.count == 1 ? "\(PassportStyle.shortCountryName(first)): Umstieg" : "\(transfers.count) Umstiege")
+                        transfers.count == 1 ? Text("\(PassportStyle.shortCountryName(first)): Umstieg") : Text("\(transfers.count) Umstiege")
                         PassportChevron()
                     }
                     .frame(minHeight: 44)

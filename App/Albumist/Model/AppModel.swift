@@ -293,7 +293,7 @@ final class AppModel {
     var snapshot: ProposalSnapshot?
     var decisions: [AlbumistID: ProposalDecision] = [:]
     var userTitles: [AlbumistID: String] = [:]
-    var facts: [AssetFacts] = [] { didSet { libraryInputsChanged(); countryCache = [:]; datesCache = nil; previewRanksCache = nil; factsIndex = nil; homeCandidatesCache = nil; homeCandidatesTask = nil; factsVersion &+= 1; detectedHomePlaceCache = nil; detectedHomeNameTask?.cancel(); detectedHomeNameTask = nil; resetSearchIndex() } }
+    var facts: [AssetFacts] = [] { didSet { libraryInputsChanged(); countryCache = [:]; townCountsCache = nil; datesCache = nil; previewRanksCache = nil; factsIndex = nil; homeCandidatesCache = nil; homeCandidatesTask = nil; factsVersion &+= 1; detectedHomePlaceCache = nil; detectedHomeNameTask?.cancel(); detectedHomeNameTask = nil; resetSearchIndex() } }
     var states: [AssetID: AssetOrganizationState] = [:] { didSet { libraryInputsChanged() } }
     /// The photos the user ignored, and the state of each once it is no longer ignored, from
     /// the last count with the taps since laid over it (`IgnoreChange`): "Ignorieren" and
@@ -345,6 +345,7 @@ final class AppModel {
     }
 
     @ObservationIgnored private var countryCache: [String: CountryPhotos] = [:]
+    @ObservationIgnored private var townCountsCache: [String: [String: Int]]?
     @ObservationIgnored private var datesCache: [AssetID: Date]?
     @ObservationIgnored private var previewRanksCache: [AssetID: PreviewRank]?
     @ObservationIgnored private var factsIndex: FactsByID?
@@ -426,6 +427,7 @@ final class AppModel {
         let dropped = (searchIndexStore.dropCache(), datesCache, countryCache)
         datesCache = nil
         countryCache = [:]
+        townCountsCache = nil
         // Freed off the main thread: letting go of 100,000 entries takes a moment.
         Task.detached(priority: .background) { withExtendedLifetime(dropped) {} }
     }
@@ -513,6 +515,15 @@ final class AppModel {
         photos.firstVisit = counted?.firstVisit.date ?? photos.firstVisit
         countryCache[code] = photos
         return photos
+    }
+
+    /// How many photos every town has, by country (`CountryPhotos.townCounts`): one pass over the photos, for the passport's places.
+    var townCounts: [String: [String: Int]] {
+        access(keyPath: \.facts)
+        if let townCountsCache { return townCountsCache }
+        let counts = MainThreadWatch.shared.section("town counts") { CountryPhotos.townCounts(of: facts) }
+        townCountsCache = counts
+        return counts
     }
 
     /// The open country suggestion that covers most of these photos, if there is one,

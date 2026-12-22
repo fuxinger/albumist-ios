@@ -61,8 +61,9 @@ struct PassportTests {
     @Test func theMomentsComeOnce() {
         let today = LocalDay(year: 2024, month: 10, day: 1), two = [Fixture.rome, Fixture.porto, Fixture.lisbon]
         let luxembourg = Fixture.trip("luxembourg", ["2024-02-03", "2024-02-04"], at: Places.luxembourg, "LU", "Luxemburg")
-        func next(_ trips: [(Trip, [AssetFacts])], _ stamped: Set<String>?, _ day: LocalDay = today) -> (moment: PassportMoment?, stamped: Set<String>?) {
-            PassportMoment.next(Self.passport(trips), stamped: stamped, today: day)
+        func next(_ trips: [(Trip, [AssetFacts])], _ stamped: Set<String>?, _ day: LocalDay = today,
+                  celebrated: Bool = true) -> (moment: PassportMoment?, stamped: Set<String>?) {
+            PassportMoment.next(Self.passport(trips), stamped: stamped, celebrated: celebrated && stamped != nil, today: day)
         }
         #expect(next([], nil).stamped == nil && next([], nil).moment == nil, "nothing counted yet decides nothing")
         #expect(next([], ["IT"]).stamped == ["IT"])
@@ -79,6 +80,16 @@ struct PassportTests {
         let atHome = Fixture.trip("munich", ["2024-05-03", "2024-05-04"], at: Places.munich, "DE", "München")
         #expect(next([atHome], nil).stamped == [] && next([atHome, Fixture.rome], []).moment == .newCountry("IT"), "the first country abroad")
         #expect(Self.passport(two + [luxembourg]).stampedAtFirst.map(\.code) == ["PT", "LU", "IT"])
+        // Seen before with fewer: a few photos allowed only, or trips at home alone. The first moment still comes, once (second check, M4).
+        for before in [["IT"], [], ["IT", "PT"]] as [Set<String>] {
+            let late = next(two + [luxembourg], before, celebrated: false)
+            #expect(late.moment == .firstStamps && late.stamped == ["IT", "PT", "LU"], "\(before)")
+            #expect(next(two + [luxembourg], late.stamped).moment == nil)
+        }
+        #expect(next(two, ["PT"], celebrated: false).moment == .newCountry("IT"), "too few for the first, new all the same")
+        // Two new countries of one trip: the newest celebrates for both, and neither comes again.
+        let both = next(two + [luxembourg], ["PT"])
+        #expect(both.moment == .newCountry("IT") && both.stamped == ["IT", "PT", "LU"])
     }
 
     /// Behind each number stands exactly what it counted.
@@ -89,12 +100,12 @@ struct PassportTests {
             let shown = passport.overview(year: year)
             #expect(passport.trips(year: year).count == shown.tripCount)
             #expect(passport.trips(year: year).reduce(0) { $0 + $1.photoCount } == shown.photoCount)
-            #expect(passport.places(year: year).reduce(0) { $0 + $1.places.count } == shown.townCount)
+            #expect(passport.places(year: year, photos: [:]).reduce(0) { $0 + $1.places.count } == shown.townCount)
             #expect(Set(passport.continents(year: year).map(\.continent)) == shown.continents)
             #expect(passport.continents(year: year).count + passport.openContinents(year: year).count == 7)
         }
-        #expect(passport.places().map(\.country) == ["IT", "PT", "DE"], "the newest country first, home last")
-        #expect(passport.places().map(\.isHome) == [false, false, true])
+        #expect(passport.places(photos: [:]).map(\.country) == ["IT", "PT", "DE"], "the newest country first, home last")
+        #expect(passport.places(photos: [:]).map(\.isHome) == [false, false, true])
         #expect(passport.homeTrips.map(\.id) == [AlbumistID("munich")])
         #expect(passport.trips().map(\.start) == passport.trips().map(\.start).sorted(by: >))
         #expect(passport.trip(AlbumistID("rome"))?.mainPlace == "Rom" && passport.trip(AlbumistID("none")) == nil)

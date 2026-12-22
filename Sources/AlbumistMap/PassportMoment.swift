@@ -23,13 +23,17 @@ public enum PassportMoment: Sendable, Equatable, Identifiable {
     static let mostAtOnce = 3
 
     /// The moment due now, and the countries stamped from then on. `stamped`: those the user knows already, nil when Albumist
-    /// never looked. Countries only changed planes in never celebrate; visited later, they do.
-    public static func next(_ passport: Passport, stamped: Set<String>?, today: LocalDay) -> (moment: PassportMoment?, stamped: Set<String>?) {
+    /// never looked; `celebrated`: a moment was shown before. Without one the first comes as soon as there are enough countries,
+    /// also when Albumist saw fewer before: with a few photos allowed only, or with trips at home alone. Of several new countries
+    /// of one trip the newest celebrates for all. Countries only changed planes in never do; visited later, they do.
+    public static func next(_ passport: Passport, stamped: Set<String>?, celebrated: Bool,
+                            today: LocalDay) -> (moment: PassportMoment?, stamped: Set<String>?) {
         // Nothing counted yet: an app that has just started, or a library without a trip.
         guard !passport.isEmpty else { return (nil, stamped) }
-        let visited = passport.countries.filter { !$0.isStopover }, codes = Set(visited.map(\.code))
-        guard let stamped else { return (visited.count >= fewestForTheFirst ? .firstStamps : nil, codes) }
-        let new = visited.filter { !stamped.contains($0.code) }, known = stamped.union(codes)
+        let visited = passport.countries.filter { !$0.isStopover }, codes = Set(visited.map(\.code)), known = codes.union(stamped ?? [])
+        if !celebrated, visited.count >= fewestForTheFirst { return (.firstStamps, known) }
+        guard let stamped else { return (nil, known) }
+        let new = visited.filter { !stamped.contains($0.code) }
         guard let newest = new.last, newest.code == visited.last?.code, new.count <= mostAtOnce,
               let lastDay = passport.lastDay(in: newest), lastDay.days(to: today) <= longestAgo else { return (nil, known) }
         return (.newCountry(newest.code), known)

@@ -5,7 +5,7 @@ import AlbumistCore
 extension Passport {
     public struct Place: Sendable, Equatable, Identifiable {
         public var name: String
-        /// The photos of the trips there.
+        /// All photos there, also those of no counted trip: as many as its page shows (`CountryPhotos.townCounts`).
         public var photos: Int
         /// Its best photo that may be shown large; nil: none may.
         public var cover: AssetID?
@@ -47,8 +47,9 @@ extension Passport {
         Self.newestFirst(count.trips.filter { $0.transfers.contains(country) || $0.countedTransfers.contains(country) })
     }
 
-    /// Every place of the trips by country, the newest country first, home last.
-    public func places(year: Int? = nil) -> [PlaceGroup] {
+    /// Every place of the trips by country, the newest country first, home last. `photos`: how many each town has
+    /// (`CountryPhotos.townCounts`); a day out there without a counted trip has photos too.
+    public func places(year: Int? = nil, photos all: [String: [String: Int]]) -> [PlaceGroup] {
         var photos: [String: [String: Int]] = [:], covers: [TravelCount.Town: TravelCount.Cover] = [:]
         for trip in trips(year: year) {
             for (town, number) in trip.towns { photos[town.country, default: [:]][town.name, default: 0] += number }
@@ -56,7 +57,8 @@ extension Passport {
         }
         let numbers = Dictionary(countries.map { ($0.code, $0.number) }, uniquingKeysWith: { first, _ in first })
         return photos.map { country, towns in
-            let places = towns.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { name, photos in
+            let counted = towns.map { name, photos in (key: name, value: all[country]?[name] ?? photos) }
+            let places = counted.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { name, photos in
                 Place(name: name, photos: photos, cover: covers[TravelCount.Town(country: country, name: name)]?.id)
             }
             return PlaceGroup(country: country, places: places, isHome: country == homeCountry)

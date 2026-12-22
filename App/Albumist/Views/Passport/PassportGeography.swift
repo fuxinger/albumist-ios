@@ -48,30 +48,33 @@ final class PassportGeography {
     /// The overview's globe, turned to the countries of the passport or of one year (`globeKey`).
     private(set) var globes: [String: Globe] = [:]
     @ObservationIgnored private var source: OfflineWorldMap?
-    @ObservationIgnored private var loading: Task<Void, Never>?
+    /// Islands too small for the offline map: looked for once.
+    @ObservationIgnored private var withoutOutline: Set<String> = []
+    @ObservationIgnored private let loading = OneLoading()
 
     /// The map, and the outlines of these countries. A second call waits for the first.
     func load(from given: OfflineWorldMap?, countries: [String]) async {
-        while let running = loading { await running.value }
-        let missing = countries.filter { outlines[$0] == nil }
-        guard world == nil || !missing.isEmpty else { return }
-        let known = source ?? given, drawn = world?.shapes, needsWorld = world == nil
-        let task = Task {
-            let made = await Task.detached(priority: .userInitiated) { () -> Loaded? in
-                guard let map = known ?? (try? WorldMapResource.load()) else { return nil }
-                let new = needsWorld ? Self.world(of: map) : nil, shapes = new?.shapes ?? drawn ?? []
-                let outlines = Dictionary(missing.compactMap { code in Self.outline(of: code, in: map, shapes: shapes).map { (code, Self.path($0)) } },
-                                          uniquingKeysWith: { first, _ in first })
-                return Loaded(source: map, world: new, outlines: outlines)
-            }.value
-            guard let made else { return }
-            source = made.source
-            if let world = made.world { self.world = world }
-            outlines.merge(made.outlines) { _, new in new }
+        await loading.load {
+            let missing = countries.filter { outlines[$0] == nil && !withoutOutline.contains($0) }
+            guard world == nil || !missing.isEmpty else { return nil }
+            return { await self.load(missing, from: given) }
         }
-        loading = task
-        await task.value
-        loading = nil
+    }
+
+    private func load(_ missing: [String], from given: OfflineWorldMap?) async {
+        let known = source ?? given, drawn = world?.shapes, needsWorld = world == nil
+        let made = await Task.detached(priority: .userInitiated) { () -> Loaded? in
+            guard let map = known ?? (try? WorldMapResource.load()) else { return nil }
+            let new = needsWorld ? Self.world(of: map) : nil, shapes = new?.shapes ?? drawn ?? []
+            let outlines = Dictionary(missing.compactMap { code in Self.outline(of: code, in: map, shapes: shapes).map { (code, Self.path($0)) } },
+                                      uniquingKeysWith: { first, _ in first })
+            return Loaded(source: map, world: new, outlines: outlines)
+        }.value
+        guard let made else { return }
+        source = made.source
+        if let world = made.world { self.world = world }
+        outlines.merge(made.outlines) { _, new in new }
+        withoutOutline.formUnion(missing.filter { made.outlines[$0] == nil })
     }
 
     static func globeKey(_ countries: [String], home: String?, radius: Double = PassportGlobeView.radius) -> String {

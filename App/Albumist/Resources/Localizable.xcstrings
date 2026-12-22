@@ -813,13 +813,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Land im Pass"
+                  "value" : "Land im Pass"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Länder im Pass"
+                  "value" : "Länder im Pass"
                 }
               }
             }
@@ -831,19 +831,20 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld country in your passport"
+                  "value" : "country in your passport"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld countries in your passport"
+                  "value" : "countries in your passport"
                 }
               }
             }
           }
         }
-      }
+      },
+      "comment" : "Under the big number, which stands there on its own: the words without it"
     },
     "%lld neue Länder" : {
       "localizations" : {
@@ -893,13 +894,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Reise im Pass"
+                  "value" : "Reise im Pass"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Reisen im Pass"
+                  "value" : "Reisen im Pass"
                 }
               }
             }
@@ -911,19 +912,20 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld trip in your passport"
+                  "value" : "trip in your passport"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld trips in your passport"
+                  "value" : "trips in your passport"
                 }
               }
             }
           }
         }
-      }
+      },
+      "comment" : "Under the big number, which stands there on its own: the words without it"
     },
     "%lld Stempel" : {
       "localizations" : {
@@ -6563,16 +6565,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MY TRAVEL ATLAS"
-          }
-        }
-      }
-    },
-    "Mein Reise-Atlas" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "My Travel Atlas"
           }
         }
       }
@@ -18919,6 +18911,87 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stopover: %@"
+          }
+        }
+      }
+    },
+    "%@: Umstieg" : {
+      "comment" : "Key of the passport's map: a country the user only changed planes in",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: layover"
+          }
+        }
+      }
+    },
+    "%lld Umstiege" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Umstieg"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Umstiege"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld layover"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld layovers"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Keine Reise ins Ausland" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No trip abroad"
+          }
+        }
+      }
+    },
+    "Sobald du im Ausland warst, steht das Land hier." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once you’ve been abroad, the country appears here."
+          }
+        }
+      }
+    },
+    "Umstiege" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layovers"
           }
         }
       }

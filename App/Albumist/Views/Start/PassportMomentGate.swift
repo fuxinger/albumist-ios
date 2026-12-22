@@ -62,9 +62,19 @@ struct PassportMomentGate: ViewModifier {
         // The page is there first, then the moment comes over it.
         try? await Task.sleep(for: .milliseconds(1100))
         await PassportGeography.shared.load(from: model.worldMap, countries: passport.countries.map(\.code))
+        // A question, "Anpassen" or a purchase over the page, of one of its cards or of the tabs: the moment waits for its end.
+        while Self.isCovered {
+            guard !Task.isCancelled else { return }
+            try? await Task.sleep(for: .seconds(1))
+        }
         guard !Task.isCancelled, isCalm, let moment = PassportMomentStore.shared.due(passport) else { return }
         PassportMomentStore.shared.began(passport)
         withoutMotion { show = PassportMomentShow(moment, passport: passport, fades: reduceMotion, speaks: speaks) }
+    }
+
+    /// Anything presented over the app, whoever did it (`isFree` knows the page's own sheets alone).
+    private static var isCovered: Bool {
+        UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController != nil }
     }
 
     /// The trip that brought the new country, when it plays as a film.

@@ -26,7 +26,11 @@ final class AtlasOutlines {
 }
 
 enum AtlasStyle {
+    /// A country, or a disputed area by its own neutral name ("disputed-taiwan" in the count).
     static func countryName(_ code: String) -> String {
-        Locale.current.localizedString(forRegionCode: code) ?? code
+        if let area = DisputedAreas.area(countryKey: code) {
+            return area.name(Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? .english : .german)
+        }
+        return Locale.current.localizedString(forRegionCode: code) ?? code
     }
 }

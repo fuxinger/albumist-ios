@@ -129,10 +129,11 @@ public struct Passport: Sendable, Equatable {
     /// Nothing to show yet: no counted trip. The start page then says how the passport fills, and no passport opens.
     public var isEmpty: Bool { count.trips.isEmpty }
 
-    /// The pages: without a country (trips in the home country alone) the overview and one page waiting for the first stamp.
+    /// The pages: without a country (trips in the home country alone) the overview and one page waiting for the first stamp, and the
+    /// map only where it shows a change of planes: there, and nowhere else, the user can count it.
     public var pages: [Page] {
         let stamps = (0..<max(1, (countries.count + Self.stampsPerPage - 1) / Self.stampsPerPage)).map(Page.stamps)
-        guard !countries.isEmpty else { return [.overview] + stamps }
+        guard !countries.isEmpty else { return (openTransfers.isEmpty ? [.overview] : [.overview, .map]) + stamps }
         return [.overview, .map] + stamps + countries.map { .country($0.code) } + [.next]
     }
 

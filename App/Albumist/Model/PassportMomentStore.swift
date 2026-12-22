@@ -10,35 +10,73 @@ import AlbumistMap
 final class PassportMomentStore {
     static let shared = PassportMomentStore()
 
-    private static let key = "passport.stamped"
-    @ObservationIgnored private var stamped: Set<String>?
+    /// What is remembered. The sample photos have a memory of their own: "Dein Reisepass ist da" for their countries does not use up
+    /// the one for the user's.
+    private struct Memory {
+        var stamped: Set<String>?
+        /// A moment was shown.
+        var celebrated: Bool
+
+        static let own = "passport", samples = "passport.samples"
+
+        init(_ name: String) {
+            stamped = UserDefaults.standard.stringArray(forKey: name + ".stamped").map(Set.init)
+            celebrated = UserDefaults.standard.bool(forKey: name + ".celebrated")
+        }
+
+        func save(_ name: String) {
+            UserDefaults.standard.set(stamped?.sorted(), forKey: name + ".stamped")
+            UserDefaults.standard.set(celebrated, forKey: name + ".celebrated")
+        }
+    }
+
+    @ObservationIgnored private var memories: [String: Memory] = [:]
+    /// How many countries the moment on screen brought.
+    @ObservationIgnored private var arrived = 1
     /// The countries on the tile until the book has landed there; nil: no moment runs.
     private(set) var countBefore: Int?
     /// Where the closed passport lies on its tile, on screen. Written while the page scrolls, read once: not observed.
     @ObservationIgnored var tile: CGRect?
 
-    private init() {
-        stamped = UserDefaults.standard.stringArray(forKey: Self.key).map(Set.init)
+    private init() {}
+
+    private var name: String { SamplePhotos.shared.arePresent ? Memory.samples : Memory.own }
+    private var memory: Memory {
+        get { memories[name] ?? Memory(name) }
+        set {
+            memories[name] = newValue
+            newValue.save(name)
+        }
     }
 
     /// How many countries were seen stamped, for the diagnosis report; -1: the passport was never shown.
-    var seen: Int { stamped?.count ?? -1 }
+    var seen: Int { memory.stamped?.count ?? -1 }
 
     /// The moment due now. What it does not celebrate it notes as seen.
-    func due(_ passport: Passport, today: Date = Date()) -> PassportMoment? {
-        let next = PassportMoment.next(passport, stamped: stamped, today: LocalDay(today, timeZone: .current))
-        if next.moment == nil, let known = next.stamped { keep(known) }
+    func due(_ passport: Passport) -> PassportMoment? {
+        let next = next(passport)
+        if next.moment == nil, next.stamped != memory.stamped { memory.stamped = next.stamped }
         return next.moment
     }
 
     /// The moment is on screen: it never comes again, however it ends.
     func began(_ passport: Passport) {
-        if let known = PassportMoment.next(passport, stamped: stamped, today: LocalDay(Date(), timeZone: .current)).stamped { keep(known) }
+        guard let known = next(passport).stamped else { return }
+        var now = memory
+        arrived = known.subtracting(now.stamped ?? []).count
+        now.stamped = known
+        now.celebrated = true
+        memory = now
+    }
+
+    private func next(_ passport: Passport) -> (moment: PassportMoment?, stamped: Set<String>?) {
+        let memory = memory
+        return PassportMoment.next(passport, stamped: memory.stamped, celebrated: memory.celebrated, today: LocalDay(Date(), timeZone: .current))
     }
 
     /// Unseen under the dark stage: the tile's book is away, and its number the one before.
     func waits(for moment: PassportMoment, passport: Passport) {
-        countBefore = if case .newCountry = moment { passport.countries.count - 1 } else { passport.countries.count }
+        countBefore = if case .newCountry = moment { max(0, passport.countries.count - arrived) } else { passport.countries.count }
     }
 
     /// The book lies on its tile, or the moment is gone.
@@ -47,12 +85,8 @@ final class PassportMomentStore {
     /// UI runs only, at every launch (`UITestSupport.prepareLaunch`): a passport nobody has seen yet.
     static func forgetForUITests() {
         guard UITestSupport.isRunning else { return }
-        UserDefaults.standard.removeObject(forKey: key)
-    }
-
-    private func keep(_ known: Set<String>) {
-        guard known != stamped else { return }
-        stamped = known
-        UserDefaults.standard.set(known.sorted(), forKey: Self.key)
+        for name in [Memory.own, Memory.samples] {
+            for key in [".stamped", ".celebrated"] { UserDefaults.standard.removeObject(forKey: name + key) }
+        }
     }
 }

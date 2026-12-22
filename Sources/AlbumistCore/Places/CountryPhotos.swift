@@ -44,15 +44,15 @@ public struct CountryPhotos: Hashable, Sendable {
 
     public var assetIDs: Set<AssetID> { Set(years.flatMap { $0.photos.map(\.id) }) }
 
-    /// Collects the photos taken in `countryCode`.
+    /// Collects the photos taken in `countryCode`; "disputed-<id>" (`TravelAtlas.countryKey`): those in that area.
     public static func collect(countryCode: String, facts: [AssetFacts], calendar: Calendar = .current) -> CountryPhotos {
         var result = CountryPhotos(countryCode: countryCode)
         var byYear: [Int?: [AssetFacts]] = [:]
         var places: [String: Int] = [:]
         var trips = Set<AlbumistID>()
-        let code = countryCode.uppercased()
+        let key = TravelAtlas.isDisputed(countryCode) ? countryCode : countryCode.uppercased()
         for f in facts {
-            guard let place = f.place, place.isoCountryCode?.uppercased() == code else { continue }
+            guard let place = f.place, Self.key(of: place) == key else { continue }
             let photoYear = f.asset.creationDate.map { calendar.component(.year, from: $0) }
             byYear[photoYear, default: []].append(f)
             if let date = f.asset.creationDate {
@@ -74,6 +74,22 @@ public struct CountryPhotos: Hashable, Sendable {
         let byDate = result.years.flatMap(\.photos)
         result.cover = PreviewPicker.firstSuited(byDate.map(\.id), count: 1, ranks: PreviewRank.ranks(of: byDate)).first
         return result
+    }
+
+    /// How many photos each town has, by country (or "disputed-<id>"): the numbers of `places`, for every country in one pass. The
+    /// passport's list of places says them, so a place holds as many photos there as on its own page and on its country's.
+    public static func townCounts(of facts: [AssetFacts]) -> [String: [String: Int]] {
+        var counts: [String: [String: Int]] = [:]
+        for f in facts {
+            guard let place = f.place, let town = place.locality, let key = key(of: place) else { continue }
+            counts[key, default: [:]][town, default: 0] += 1
+        }
+        return counts
+    }
+
+    private static func key(of place: PlaceComponents) -> String? {
+        guard let key = TravelAtlas.countryKey(of: place) else { return nil }
+        return TravelAtlas.isDisputed(key) ? key : key.uppercased()
     }
 
     /// The parts the photos can be narrowed to, all first; none when there is nothing to choose between.

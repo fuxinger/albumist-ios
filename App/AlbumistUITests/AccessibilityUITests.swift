@@ -1305,7 +1305,7 @@ final class AccessibilityUITests: XCTestCase {
         print("A11Y_TREE \(screen) \(seen) elements, \(texts.count) texts")
     }
 
-    /// The passport from its list of countries on: a country's page, its photos, and the picture to share. `short`: the page alone.
+    /// The passport from its list of countries on: a country's page with its photos, those at home, and the picture to share. `short`: the page alone.
     private func auditPassport(_ tag: String, _ w: Words, english: Bool, short: Bool) {
         let country = app.buttons.matching(identifier: "passport.country").matching(NSPredicate(format: "label BEGINSWITH %@", w.country)).firstMatch
         guard tap(country, "\(tag) open the country's page", timeout: 10) else {
@@ -1313,15 +1313,18 @@ final class AccessibilityUITests: XCTestCase {
             return
         }
         UITestWait.disappears(app.buttons["passport.sheet.close"], "\(tag) countries closed", timeout: 10)
-        // Under the book stand the country's photos: the page has turned to it.
-        let photos = app.buttons["passport.photos"].firstMatch
-        guard opened(photos, "\(tag) passport page") else { return }
+        // A container, no button: under the book stand the country's photos, so the page has turned to it.
+        guard opened(app.descendants(matching: .any).matching(identifier: "passport.photos").firstMatch, "\(tag) passport page") else { return }
         UITestWait.screenAtRest(app, "\(tag) passport page at rest")
         check("\(tag) passport", english: english)
         guard !short else { return }
         scrollUp("\(tag) passport lower", swipes: 1)
         check("\(tag) passport lower", english: english)
-        if tap(photos, "\(tag) open the country's photos", timeout: 10), opened(app.navigationBars[w.country], "\(tag) country") {
+        // Home has no page in the passport: its photos have a screen of their own, behind the list of countries.
+        if tap(app.buttons["passport.countries"], "\(tag) all countries", timeout: 5),
+           tap(app.buttons["passport.home"], "\(tag) home in the list", timeout: 10),
+           tap(app.buttons["passport.home.photos"], "\(tag) open the photos at home", timeout: 10),
+           opened(app.navigationBars[english ? "Germany" : "Deutschland"], "\(tag) country") {
             // Kept: the colour wash behind the title and caption (PhotoGlow) comes from a photo that loads after the screen and
             // fades in over 0.8 s. It is hidden from VoiceOver and only fades, so neither an element nor a frame says it is
             // there, and the contrast audit is meant to measure the text on it.

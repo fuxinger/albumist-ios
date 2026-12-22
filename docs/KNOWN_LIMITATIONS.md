@@ -795,3 +795,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - StoreKit-Kauf ist erst mit App-Store-Connect-Eintrag testbar.
 - Der frühere Arbeitsname „Sortly“ steht nur noch in gespeicherten Namen, die bleiben müssen (Datenbank-Datei älterer Builds, Schlüssel der Album-Einträge; `tools/rename_albumist.py`).
 - Im Reise-Atlas eines Jahres öffnet die Kachel „Reisen“ die Karte mit den Reisen aller Jahre: Die Karte hat keinen Jahresfilter (A69, 30.11.2026; ein Filter wäre neuer Umfang, Liste „Später / 1.1“).
+- Der Selbsttest auf dem iPhone (A157) prüft, ob Albumists Ergebnis zu sich selbst passt. Eine Reise, die gar nicht erkannt
+  wurde, oder ein falscher Ort fällt ihm nicht auf. Mit einer Zweitwohnung kann sich mit der Tageszeit ändern, welcher Ort als
+  Zuhause gilt, und damit, welche Wochenenden Reisen sind; das zählt er als Verdacht (V5), nicht als Fehler, weil nur der
+  Nutzer weiß, wo er wohnt. Eine zweite Analyse vergleicht er nur, wenn Fotos, Alben, Einstellungen und Entscheidungen seit der
+  vorigen gleich geblieben sind und die vorige keine Vorschläge vor ihrem Ende gezeigt hat (22.12.2026).

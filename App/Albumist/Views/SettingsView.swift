@@ -248,7 +248,7 @@ struct SettingsView: View {
             } header: {
                 Text("Über")
             } footer: {
-                Text("Die Diagnose hilft bei Problemen. Sie enthält nur Zustände und Zahlen, keine Fotos, Albumnamen oder Orte, und du siehst sie vor dem Senden.")
+                Text("Die Diagnose enthält nur Zustände, Zahlen und erfundene Beispiele, keine Fotos, Albumnamen oder Orte. Du siehst den Text vor dem Senden.")
             }
 
             // Hidden (E30-86): the test unlock of Fuchs' own builds; the film's switch went with E30-94, the drafts' with E30-100.
@@ -686,7 +686,7 @@ struct PrivacyView: View {
                     Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus.
                     """)
                 Text("Käufe laufen über Apple. Albumist sieht keine Zahlungsdaten.")
-                Text("Die Diagnose nur, wenn du sie selbst teilst: Zustände und Zahlen, keine Fotos, Namen oder Orte.")
+                Text("Die Diagnose nur, wenn du sie selbst teilst: Zustände, Zahlen und erfundene Beispiele, keine Fotos, Namen oder Orte.")
             }
             Section("Löschen") {
                 Text("„Analyse neu aufbauen“ löscht alle Analysedaten, deine Entscheidungen bleiben. Wenn du die App löschst, ist alles weg, auch die Kopie; nur die Zahl der genutzten Gratis-Alben bleibt im Schlüsselbund. Deine Alben in Fotos bleiben.")

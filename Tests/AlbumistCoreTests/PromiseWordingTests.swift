@@ -81,6 +81,21 @@ struct PromiseWordingTests {
         }.joined(separator: "\n")
     }
 
+    /// The self-check in the diagnostic report (A157, E30-106 point 9): every text on the diagnosis names the made-up examples
+    /// that stand in it, in both languages; without that a reader of the report takes the example for photos of their own.
+    @Test func theDiagnosisNamesTheMadeUpExamples() throws {
+        let settings = try Self.flat("App/Albumist/Views/SettingsView.swift"), texts = try Self.text("App/Albumist/Resources/Localizable.xcstrings")
+        #expect(settings.contains("Die Diagnose enthält nur Zustände, Zahlen und erfundene Beispiele, keine Fotos, Albumnamen oder Orte."))
+        #expect(settings.contains("Zustände, Zahlen und erfundene Beispiele, keine Fotos, Namen oder Orte."))
+        #expect(texts.contains("Diagnostics contain only states, numbers and made-up examples, no photos, album names or places."))
+        #expect(texts.contains("states, numbers and made-up examples, no photos, names or places."))
+        #expect(try Self.flat("website/pages/de/datenschutz.html").contains("was der Selbsttest der App gefunden hat (nur Art, Anzahl und ein erfundenes Beispiel)"))
+        #expect(try Self.flat("website/pages/en/privacy.html").contains("what the app’s self-check found (only the kind, the number and a made-up example)"))
+        let privacy = try Self.flat("docs/PRIVACY.md")
+        #expect(privacy.contains("ein fest eingebautes, erfundenes Beispiel, für alle gleich und nie aus deiner Mediathek"))
+        #expect(privacy.contains("`analysis.selfCheck`"))
+    }
+
     @Test func aCommentDoesNotCountAsTheSentence() {
         let source = """
         // Kein Foto wird hochgeladen.

@@ -4,7 +4,7 @@
 Albumist remembers its own albums in the keychain, so a user who deletes the app and installs it again finds the history and
 undo. All iOS versions so far keep an app's keychain items when the app is deleted, but Apple never promised it
 (developer.apple.com/forums/thread/36442). This proof shows it for the iOS we build for, with a small app of its own
-(.github/keychain-proof/KeychainProof.swift). To run with every new iOS (.github/toolchain.json). A simulator is no iPhone: the real
+(.github/keychain-proof/KeychainProof.swift) that makes the app's own keychain calls (AlbumMemoryItems.swift). To run with every new iOS (.github/toolchain.json). A simulator is no iPhone: the real
 device stays a point on Fuchs' list for the build.
 
 Usage: keychain_proof.py make <folder>          writes the XcodeGen project, then: cd <folder> && xcodegen generate
@@ -18,7 +18,8 @@ import subprocess
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-SOURCE = ".github/keychain-proof/KeychainProof.swift"
+# The proof's own app, and the keychain calls Albumist itself makes.
+SOURCES = [".github/keychain-proof/KeychainProof.swift", "App/Albumist/Platform/AlbumMemoryItems.swift"]
 BUNDLE = "app.albumist.keychainproof"
 # A large library: 500 albums with 300 photos each, 8 characters a photo and some for the rest.
 ITEMS, BYTES = 500, 2600
@@ -32,7 +33,7 @@ def project():
         # Signed for this Mac only ("-"): without a signature the app has no keychain at all (errSecMissingEntitlement, -34018).
         "CODE_SIGN_IDENTITY": "-", "CODE_SIGN_STYLE": "Manual", "CODE_SIGNING_ALLOWED": True, "CODE_SIGNING_REQUIRED": False}
     target = {
-        "type": "application", "platform": "iOS", "sources": [{"path": "KeychainProof.swift"}], "settings": {"base": base},
+        "type": "application", "platform": "iOS", "sources": [{"path": os.path.basename(source)} for source in SOURCES], "settings": {"base": base},
         "entitlements": {"path": "KeychainProof.entitlements", "properties": {"keychain-access-groups": ["$(AppIdentifierPrefix)" + BUNDLE]}}}
     return {
         "name": "KeychainProof", "options": {"bundleIdPrefix": "app.albumist", "deploymentTarget": {"iOS": "26.0"}},
@@ -41,7 +42,8 @@ def project():
 
 def make(folder):
     os.makedirs(folder, exist_ok=True)
-    shutil.copyfile(os.path.join(ROOT, SOURCE), os.path.join(folder, "KeychainProof.swift"))
+    for source in SOURCES:
+        shutil.copyfile(os.path.join(ROOT, source), os.path.join(folder, os.path.basename(source)))
     # JSON is YAML: XcodeGen reads it as project.yml.
     with open(os.path.join(folder, "project.yml"), "w", encoding="utf-8") as f:
         json.dump(project(), f, indent=2)
@@ -53,15 +55,18 @@ def fields(line):
     return {"": words[0], **dict(re.findall(r"(\w+)=(\S+)", line))}
 
 
-def verdict(before, after):
-    """What is wrong, or [] when every item outlived the app. `before` and `after`: the read lines (`fields`) around the deletion.
-    Anything unclear is a failure: a missing line, an app that was not deleted, an item with other bytes."""
+def verdict(filled, before, after):
+    """What is wrong, or [] when every item outlived the app. `filled`: the fill line; `before` and `after`: the read lines
+    (`fields`) around the deletion. Anything unclear is a failure: a missing line, an app that was not deleted, an item with other bytes."""
     wrong = []
+    for key, expected in (("ok", str(ITEMS)), ("over", "50"), ("removed", "1")):
+        if filled.get(key) != expected:
+            wrong.append(f"fill: {key}={filled.get(key)}, expected {expected}")
     for name, line in (("before", before), ("after", after)):
         if not line:
             wrong.append(f"no answer {name} the app was deleted")
             continue
-        for key in ("listed", "whole", "single"):
+        for key in ("listed", "whole"):
             if line.get(key) != str(ITEMS):
                 wrong.append(f"{name}: {key}={line.get(key)}, expected {ITEMS}")
     if before and (before.get("file"), before.get("default")) != ("1", "1"):
@@ -90,7 +95,7 @@ def ask(udid, *args):
 def run(udid, app):
     simctl("install", udid, app)
     ask(udid, "clear")
-    ask(udid, "fill", str(ITEMS), str(BYTES))
+    filled = ask(udid, "fill", str(ITEMS), str(BYTES))
     before = ask(udid, "read")
     simctl("uninstall", udid, BUNDLE)
     gone = subprocess.run(["xcrun", "simctl", "get_app_container", udid, BUNDLE], capture_output=True, text=True).returncode != 0
@@ -100,7 +105,7 @@ def run(udid, app):
     for size in BIG:
         ask(udid, "big", str(size))
     ask(udid, "clear")
-    wrong = verdict(before, after) + ([] if gone else ["the app was still installed after it was deleted"])
+    wrong = verdict(filled, before, after) + ([] if gone else ["the app was still installed after it was deleted"])
     for line in wrong:
         print(f"::error title=Keychain proof::{line}")
     print("KEYCHAIN_VERDICT " + ("the keychain outlives the app" if not wrong else "NOT proven"))

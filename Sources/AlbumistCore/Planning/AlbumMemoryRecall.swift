@@ -31,11 +31,9 @@ public struct AlbumMemoryRecall: Sendable {
                 continue
             }
             entry.isFolder = node.kind == .folder
-            if !entry.isFolder && !entry.isClosed { claim(entry, in: node) }
-            guard var change = entry.change else { continue }
-            // Taken back while this album was missing: what is left of the change can be taken back on its own.
-            while undone.contains(change) && !entry.isClosed { change = .stable(change.rawValue, "rest") }
-            found[change, default: []].append(entry)
+            if !entry.isFolder { claim(entry, in: node) }
+            guard let change = entry.change else { continue }
+            found[entry.isClosed ? change : Self.openChange(change, undone: undone), default: []].append(entry)
         }
         let owned = Dictionary(self.records.map { ($0.albumID, $0.addedByAlbumist) }, uniquingKeysWith: { first, _ in first })
         for (change, entries) in found {
@@ -49,7 +47,9 @@ public struct AlbumMemoryRecall: Sendable {
             let counts = !undone.contains(change) && entries.contains { !$0.isClosed } && (isWanting || undo.steps.contains { step in
                 switch step.operation {
                 case .removeAssets: true
-                case .deleteCollection(let id, _): inventory[id]?.kind == .userAlbum
+                case .deleteCollection(let id, _):
+                    // A folder that landed after its change was taken back stands alone: nothing else would ever take it away.
+                    inventory[id]?.kind == .userAlbum || entries.contains { $0.collection == id && $0.origin == .late }
                 default: false
                 }
             })
@@ -58,6 +58,14 @@ public struct AlbumMemoryRecall: Sendable {
             plans.append(plan)
         }
         plans.sort { ($0.createdAt, $0.id.rawValue) < ($1.createdAt, $1.id.rawValue) }
+    }
+
+    /// The change an album that turns up now belongs to: `change`, or, when that was taken back while the album was missing, what
+    /// is left of it as a change of its own, which can be taken back again.
+    public static func openChange(_ change: AlbumistID, undone: Set<AlbumistID>) -> AlbumistID {
+        var open = change
+        while undone.contains(open) { open = open.rest }
+        return open
     }
 
     /// The album counts as Albumist's again, with the photos whose mark is remembered.
@@ -110,16 +118,13 @@ public struct AlbumMemoryRecall: Sendable {
             if entry.countsElsewhere { plan.albumsFromRetriedPlan = (plan.albumsFromRetriedPlan ?? []).union([entry.collection]) }
             let album: AlbumRef
             switch entry.origin {
-            case .made, .found:
+            case .made, .found, .late:
+                // One that landed late is there now, so the change made it.
                 _ = add(entry.isFolder ? .createFolder(key: key, title: node.title, parent: parent(of: node.id))
                                        : .createAlbum(key: key, title: node.title, parent: parent(of: node.id)), entry, made: node.id)
                 plan.resolvedKeys[key] = node.id
                 if entry.origin == .found { plan.record?.adoptedKeys.insert(key) }
                 album = .planned(key)
-            case .late:
-                // Next to the album the change settled on: undo takes it as Albumist's (`mayStillLand`).
-                if plan.record?.earlierMaybeCreated.contains(node.id) == false { plan.record?.earlierMaybeCreated.append(node.id) }
-                continue
             case .extended:
                 album = .existing(node.id)
             }
@@ -136,4 +141,9 @@ public struct AlbumMemoryRecall: Sendable {
         record.recordNames(of: plan, inventory: inventory)
         plan.record = record
     }
+}
+
+extension AlbumistID {
+    /// What is left of this change after it was taken back (`AlbumMemoryRecall.openChange`).
+    var rest: AlbumistID { .stable(rawValue, "rest") }
 }

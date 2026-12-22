@@ -18,7 +18,7 @@ public struct ManagedAlbumCheck: Sendable {
         /// The album list planning works with: exactly what was compared (audit 2, 1.5), with
         /// the albums found on their own.
         public var inventory: CollectionInventory
-        /// The user changed something: the overrides and records were stored.
+        /// Something was stored: what the user changed, or an album that landed late.
         public var foundChanges: Bool
     }
 
@@ -65,10 +65,17 @@ public struct ManagedAlbumCheck: Sendable {
                                                                  changing: changing)
         let lateFound = withLate.count != result.updatedStates.count
         result.updatedStates = withLate
-        if !result.changes.isEmpty || lateFound {
+        // One whose change was taken back or dropped meanwhile gets a change of its own (audit N-02). Looked for only while one
+        // is there that has no record from before: then its change stands already.
+        let recorded = Set(stored.map(\.albumID))
+        let hasLanded = late.contains { $0.ids.contains { checked.inventory[$0] != nil && !recorded.contains($0) && !changing.contains($0) } }
+        let landed = hasLanded ? try await store.landedLate(in: checked.inventory, records: withLate) : []
+        let foundChanges = !result.changes.isEmpty || lateFound || !landed.isEmpty
+        if foundChanges {
             // Overrides and the new last-known state in one transaction: a manual change is
             // never marked as seen without its override. Refused when the records changed since.
-            guard try await store.applyReconciliation(overrides: result.newOverrides, managedAlbums: result.updatedStates, expected: stored) else {
+            guard try await store.applyReconciliation(overrides: result.newOverrides, managedAlbums: result.updatedStates, plans: landed,
+                                                      expected: stored) else {
                 return nil
             }
         } else if try await store.managedAlbums() != stored {
@@ -76,6 +83,6 @@ public struct ManagedAlbumCheck: Sendable {
             // planning would be from before it.
             return nil
         }
-        return Outcome(managedAlbums: result.updatedStates, inventory: checked.inventory, foundChanges: !result.changes.isEmpty)
+        return Outcome(managedAlbums: result.updatedStates, inventory: checked.inventory, foundChanges: foundChanges)
     }
 }

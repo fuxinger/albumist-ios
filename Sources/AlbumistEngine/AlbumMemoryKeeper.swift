@@ -33,6 +33,8 @@ public actor AlbumMemoryKeeper {
     public private(set) var report = Report()
     /// The change being carried out, as `remember` last wrote it, with the album records of its start.
     private var running: (plan: ChangePlan, records: [ManagedAlbumState])?
+    /// Entries read since the app started that this version cannot make out: looked at again at the next start only.
+    private var unreadable: Set<String> = []
     private var isBusy = false
     private var queue: [CheckedContinuation<Void, Never>] = []
 
@@ -118,7 +120,7 @@ public actor AlbumMemoryKeeper {
         guard let state = try? await store.memoryState() else { return false }
         guard state.isSettled else { return true }
         return state.waiting.contains { account in
-            guard let id = AlbumMemoryEntry.parts(of: account)?.collection else { return false }
+            guard !unreadable.contains(account), let id = AlbumMemoryEntry.parts(of: account)?.collection else { return false }
             return visible.map { $0[id] != nil } ?? true
         }
     }
@@ -153,7 +155,9 @@ public actor AlbumMemoryKeeper {
         let accounts = Dictionary(uniqueKeysWithValues: stored.keys.compactMap { account in
             AlbumMemoryEntry.parts(of: account).map { (account, $0) }
         })
-        let known = try await store.plans(Set(accounts.values.compactMap(\.change)))
+        let undone = try await store.undoneTargets()
+        let changes = Set(accounts.values.compactMap(\.change))
+        let known = try await store.plans(changes.union(changes.map { AlbumMemoryRecall.openChange($0, undone: undone) }))
         let knownIDs = Set(known.map(\.id))
         // A change the database holds is up to date there (its safety copy came back): only what was missing then is new.
         let wanted = accounts.filter { account, parts in
@@ -176,10 +180,10 @@ public actor AlbumMemoryKeeper {
             return false
         }
         let entries = wanted.keys.sorted().compactMap { data[$0].flatMap(AlbumMemoryEntry.read) }
-        let recall = AlbumMemoryRecall(entries: entries, inventory: inventory, records: records, known: known,
-                                       undone: try await store.undoneTargets())
+        let recall = AlbumMemoryRecall(entries: entries, inventory: inventory, records: records, known: known, undone: undone)
         state.isSettled = true
         // What cannot be read (damaged, or written by a later version) waits like a missing album: it is never removed.
+        unreadable = Set(data.keys).subtracting(entries.map(\.account))
         state.waiting = recall.waiting.union(Set(wanted.keys).subtracting(entries.map(\.account)))
         guard try await store.takeBack(recall, expected: records, state: state) else { return nil }
         report.recalledChanges += recall.plans.count

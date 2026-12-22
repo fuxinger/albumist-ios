@@ -52,6 +52,19 @@ extension AlbumistStore {
         return content
     }
 
+    /// Albums and folders of changes that were taken back or dropped and that landed in Photos after all (audit N-02): the
+    /// changes to store for them, so the history names them and "Rückgängig" takes them back.
+    public func landedLate(in inventory: CollectionInventory, records: [ManagedAlbumState]) throws -> [ChangePlan] {
+        let plans = try db.query("SELECT payload FROM plans ORDER BY created_at").compactMap { try loadPlan($0["payload"]) }
+        let undone = try undoneTargets()
+        let memory = AlbumMemory(plans: plans, records: records, undone: undone)
+        let landed = plans.flatMap { memory.late(of: $0) }.filter { inventory[$0.collection] != nil }
+        guard !landed.isEmpty else { return [] }
+        let stood = Set(landed.compactMap(\.change))
+        return AlbumMemoryRecall(entries: landed, inventory: inventory, records: records, known: plans.filter { stood.contains($0.id) },
+                                 undone: undone).plans
+    }
+
     /// The changes among `ids` this database holds.
     public func plans(_ ids: Set<AlbumistID>) throws -> [ChangePlan] {
         try ids.sorted { $0.rawValue < $1.rawValue }.compactMap { try plan($0) }

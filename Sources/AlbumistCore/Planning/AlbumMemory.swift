@@ -14,17 +14,22 @@ public struct AlbumMemory: Sendable {
     let deleted: Set<CollectionID>
     /// The photos Albumist's own changes took out of an album again, and when.
     let takenOut: [CollectionID: [(at: Date, photos: Set<AssetID>)]]
+    /// Albums and folders a change stands for that surely made them, or that a finished undo already decided about.
+    private let settled: Set<CollectionID>
 
     public init(plans: [ChangePlan], records: [ManagedAlbumState], undone: Set<AlbumistID>, awaiting: Set<AlbumistID> = []) {
         self.records = Dictionary(records.map { ($0.albumID, $0) }, uniquingKeysWith: { first, _ in first })
         self.undone = undone
         self.awaiting = awaiting
-        var deleted = Set<CollectionID>()
+        var deleted = Set<CollectionID>(), settled = Set<CollectionID>()
         var takenOut: [CollectionID: [(at: Date, photos: Set<AssetID>)]] = [:]
         for plan in plans {
             for step in plan.steps {
                 switch step.operation {
+                case .createAlbum(let key, _, _), .createFolder(let key, _, _):
+                    if let made = plan.resolvedKeys[key] { settled.insert(made) }
                 case .deleteCollection(let id, _):
+                    if plan.status == .completed { settled.insert(id) }
                     if case .succeeded = step.state {
                         deleted.insert(id)
                     } else if let photos = plan.record?.media[step.id] {
@@ -38,6 +43,7 @@ public struct AlbumMemory: Sendable {
             }
         }
         self.deleted = deleted
+        self.settled = settled
         self.takenOut = takenOut
     }
 
@@ -57,6 +63,7 @@ public struct AlbumMemory: Sendable {
         let isStored = (plan.status == .completed || plan.status == .completedWithErrors) && !awaiting.contains(plan.id)
         var part = Part()
         let wishes = isClosed ? [:] : plan.wantedMembers(in: only)
+        if isClosed { part.entries = late(of: plan) }
         for touched in Touched.all(of: plan, only: only) {
             guard !deleted.contains(touched.id) else { continue }
             if isClosed && !(touched.isFolder && touched.origin == .made) { continue }
@@ -85,6 +92,19 @@ public struct AlbumMemory: Sendable {
                 wanted: wanted.isEmpty ? nil : PhotoMarks(wanted, in: touched.id)))
         }
         return part
+    }
+
+    /// Albums and folders a change taken back or dropped asked Photos for without an answer, and that no later change has
+    /// taken on (audit N-02): should one land after all, it is Albumist's own. It then stands in a change of its own, so
+    /// "Rückgängig" can take it back; until then nothing shows it.
+    public func late(of plan: ChangePlan) -> [AlbumMemoryEntry] {
+        guard plan.reverts == nil, plan.status == .cancelled || undone.contains(plan.id) else { return [] }
+        let open = (plan.record?.mayStillLand(resolved: plan.resolvedKeys) ?? []).filter { !deleted.contains($0) && !settled.contains($0) }
+        return open.enumerated().map { order, id in
+            AlbumMemoryEntry(change: AlbumMemoryRecall.openChange(plan.id.rest, undone: undone), createdAt: plan.createdAt, confirmedAt: plan.confirmedAt,
+                             collection: id, isFolder: false, origin: .late, isOwn: true, isClosed: false, countsElsewhere: false,
+                             order: order, sources: [], added: PhotoMarks([], in: id))
+        }
     }
 
     /// Albums of Albumist's that no change in the history stands for, or that hold photos of Albumist's no change names.

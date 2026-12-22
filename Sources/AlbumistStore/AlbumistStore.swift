@@ -731,16 +731,20 @@ public actor AlbumistStore: PlanJournal {
     ///   are different by now (a plan finished and stored its albums while the slow comparison
     ///   with Photos ran, plugin review N7), nothing is written: the older list would overwrite
     ///   the plan's fresh records. Nil writes in any case.
+    /// - Parameter plans: changes that stand for albums which landed after their own was taken back (`landedLate`).
     /// - Returns: whether the reconciliation was stored.
     @discardableResult
-    public func applyReconciliation(overrides: [UserOverride], managedAlbums: [ManagedAlbumState],
+    public func applyReconciliation(overrides: [UserOverride], managedAlbums: [ManagedAlbumState], plans: [ChangePlan] = [],
                                     expected: [ManagedAlbumState]? = nil) throws -> Bool {
-        try db.durably {
-            try db.transaction {
-                if let expected, try self.managedAlbums() != expected { return false }
-                for o in overrides { try insertOverride(o) }
-                try replaceManagedAlbums(managedAlbums)
-                return true
+        try journaling(plans.map(\.id)) {
+            try db.durably {
+                try db.transaction {
+                    if let expected, try self.managedAlbums() != expected { return false }
+                    for o in overrides { try insertOverride(o) }
+                    for plan in plans { try insertPlan(plan) }
+                    try replaceManagedAlbums(managedAlbums)
+                    return true
+                }
             }
         }
     }
@@ -1101,7 +1105,7 @@ public actor AlbumistStore: PlanJournal {
             .compactMap { try loadPlan($0["payload"]) }
     }
 
-    /// Of the latest `limit` finished plans, the albums and folders each asked Photos for whose
+    /// Of the latest `limit` plans that ended (also taken back or dropped ones, audit N-02), the albums and folders each asked Photos for whose
     /// request got no answer and that may land next to the one the plan settled on
     /// (`ExecutionRecord.mayStillLand`): read from the plans' headers only, without their steps
     /// (round-3 review of the PhotoKit limits, L3).
@@ -1111,8 +1115,9 @@ public actor AlbumistStore: PlanJournal {
             var resolvedKeys: [String: CollectionID]?
             var record: ExecutionRecord?
         }
-        return try db.query("SELECT payload FROM plans WHERE status IN ('completed', 'completedWithErrors') ORDER BY created_at DESC LIMIT ?",
-                            [.integer(Int64(limit))])
+        return try db.query("""
+            SELECT payload FROM plans WHERE status IN ('completed', 'completedWithErrors', 'cancelled') ORDER BY created_at DESC LIMIT ?
+            """, [.integer(Int64(limit))])
             .compactMap { row -> (plan: AlbumistID, ids: [CollectionID])? in
                 guard let header = try decode(Header.self, row["payload"]),
                       let ids = header.record?.mayStillLand(resolved: header.resolvedKeys ?? [:]), !ids.isEmpty else { return nil }

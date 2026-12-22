@@ -8881,12 +8881,12 @@
         }
       }
     },
-    "„Analyse neu aufbauen“ löscht alle Analysedaten, deine Entscheidungen bleiben. Wenn du die App löschst, ist alles weg, auch die Kopie; nur die Zahl der genutzten Gratis-Alben bleibt im Schlüsselbund. Deine Alben in Fotos bleiben." : {
+    "„Analyse neu aufbauen“ löscht alle Analysedaten, deine Entscheidungen bleiben. Wenn du die App löschst, sind ihre Daten weg, auch die Kopie. Im Schlüsselbund dieses iPhones bleibt nur, was du gratis genutzt hast und welche Alben Albumist gemacht oder gefüllt hat, als Kennungen ohne Namen und Orte. So findet Albumist sie nach einer Neuinstallation wieder. Deine Alben in Fotos bleiben." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Rebuild Analysis” deletes all analysis data; your decisions stay. If you delete the app, everything is gone, including the copy; only the number of free albums used stays in the keychain. Your albums in Photos stay."
+            "value" : "“Rebuild Analysis” deletes all analysis data; your decisions stay. If you delete the app, its data is gone, including the copy. Only what you used for free and which albums Albumist made or filled stay in this iPhone’s keychain, as identifiers without names or places. That way Albumist finds them again after you reinstall it. Your albums in Photos stay."
           }
         }
       }

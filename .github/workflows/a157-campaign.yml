@@ -1,5 +1,5 @@
 # TEMPORARY, on the branch of A157 only, removed before its pull request: the self-check on 20,000 random libraries and the
-# twelve kinds (SelfCheckCampaignTests), no false alarm allowed. Made-up data only, no Mac, no secrets, at most 4 jobs at once.
+# twelve kinds (SelfCheckCampaignTests), no false alarm allowed. Made-up data only, no Mac, no secrets, at most 8 jobs at once.
 name: A157 campaign
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
     name: Self-check ${{ matrix.runner }} from ${{ matrix.first }}
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 8
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
         first: [500001, 502501, 505001, 507501]

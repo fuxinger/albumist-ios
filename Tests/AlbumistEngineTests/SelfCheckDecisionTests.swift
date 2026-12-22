@@ -14,7 +14,7 @@ import AlbumistTestSupport
 /// photo of a weekend that a town's album stands for (S1c), and a suggestion chosen before home changed (S3b).
 ///
 /// The seeds are those of `SelfCheckCampaignTests`.
-@Suite("Self-check after decisions (A157)")
+@Suite("Self-check after decisions (A157)", .linuxOnEveryPush)
 struct SelfCheckDecisionTests {
     typealias Analysis = LibraryPropertyTests.Analysis
     typealias Seeded = RandomLibraryTests.Seeded

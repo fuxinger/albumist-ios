@@ -9,18 +9,24 @@ import AlbumistTestSupport
 /// the night's pass, and one more analysis. No rule may be broken on any of them; every number would send a tester looking for a fault there is
 /// not. How often the suspicious cases (V) come is printed, not judged.
 ///
-/// Two libraries of each on every push (the rules S1 to S5 run in `LibraryRuleTests` and `LibraryKindTests`, too); a campaign
-/// takes more: `ALBUMIST_SELFCHECK_SEEDS=5000 ALBUMIST_SELFCHECK_FIRST_SEED=1`, by kind `ALBUMIST_SELFCHECK_KIND_SEEDS=100`.
-@Suite("Self-check campaign (A157)")
+/// One random library and four of the kinds on every push, all twelve kinds at night (the rules S1 to S5 run on each kind in
+/// `LibraryRuleTests` and `LibraryKindTests` anyway); a campaign takes more: `ALBUMIST_SELFCHECK_SEEDS=5000
+/// ALBUMIST_SELFCHECK_FIRST_SEED=1`, by kind `ALBUMIST_SELFCHECK_KIND_SEEDS=100`.
+@Suite("Self-check campaign (A157)", .linuxOnEveryPush)
 struct SelfCheckCampaignTests {
     typealias Analysis = LibraryPropertyTests.Analysis
 
     static let environment = ProcessInfo.processInfo.environment
     static let first = environment["ALBUMIST_SELFCHECK_FIRST_SEED"].flatMap(Int.init) ?? 1
-    static let seeds = Array(first..<(first + (environment["ALBUMIST_SELFCHECK_SEEDS"].flatMap(Int.init) ?? 2)))
-    static let kinds: [LibraryKindTests.Case] = LibraryKindTests.Kind.allCases.flatMap { kind in
-        (first..<(first + (environment["ALBUMIST_SELFCHECK_KIND_SEEDS"].flatMap(Int.init) ?? 1))).map { .init(kind: kind, seed: $0) }
-    }
+    static let seeds = Array(first..<(first + (environment["ALBUMIST_SELFCHECK_SEEDS"].flatMap(Int.init) ?? 1)))
+    /// Where home, the trips and the albums that stand for them change most: visits, a second home, a move, trips in a row.
+    static let onEveryPush: [LibraryKindTests.Kind] = [.weekends, .twoHomes, .move, .backToBack]
+    static let kinds: [LibraryKindTests.Case] = {
+        let count = environment["ALBUMIST_SELFCHECK_KIND_SEEDS"].flatMap(Int.init), nightly = environment["ALBUMIST_STRESS_SEEDS"] != nil
+        return (count != nil || nightly ? LibraryKindTests.Kind.allCases : onEveryPush).flatMap { kind in
+            (first..<(first + (count ?? 1))).map { .init(kind: kind, seed: $0) }
+        }
+    }()
 
     /// The numbers above 0 of all passes on one library, each named by its pass.
     static func alarms(_ analysis: Analysis, night: Int) async throws -> (faults: [String], suspicions: [SelfCheckKind: Int]) {

@@ -103,34 +103,23 @@ struct SelfCheckDetectionTests {
         #expect(try Self.detection.difference(after: change, from: fewer, homeMayChange: true).new == [rome])
     }
 
-    /// Home in the middle of Salzburg, 3 km from its airport, a few days in Rome and four days later many photos in Singapore,
-    /// on the limit of days. A turned world is compared without the photos within reach of an airport: then nobody lives in
-    /// Salzburg, Singapore is home, and the limit excuses no trip there. Nobody can tell whether a trip moved, so the iPhone
-    /// says so and counts none (campaign of 22.12.2026, backToBack 304009). Where the user said that home is Salzburg, it can.
-    @Test func aHomeAtAnAirportCanBeLost() throws {
+    /// Home in the middle of Salzburg, 3 km from its airport, a few days in Rome and twenty in Singapore: a turned world is
+    /// compared without the photos within reach of an airport, and then nobody lives in Salzburg and Singapore is home. The
+    /// trip to Rome is still compared; only where one moved then does nobody know why (`NothingToCompare`, a library where
+    /// that happens is in `SelfCheckCampaignTests.aHomeThatIsLostIsNoFault`).
+    @Test func aHomeAtAnAirportIsStillCompared() throws {
         var builder = LibraryBuilder()
         let salzburg = GeoCoordinate(latitude: 47.799, longitude: 13.044), singapore = GeoCoordinate(latitude: 1.2834, longitude: 103.8607)
         builder.daily(from: "2025-01-01", to: "2025-12-30", at: salzburg, everyNthDay: 2, skipping: [("2025-05-01", "2025-06-01")])
         builder.daily(from: "2025-05-03", to: "2025-05-05", at: Fixture.Places.rome, perDay: 5)
-        builder.photo(at: Fixture.date("2025-05-05 22:30"), Fixture.Places.rome)
-        for hour in 0..<(20 * 24) { builder.photo(at: Fixture.date("2025-05-10 02:00").addingTimeInterval(Double(hour) * 3_600), singapore) }
-        var detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
-        func lost() throws -> Int {
-            let before = try detection.baseline()
-            return try Self.changes.filter { change in
-                do {
-                    let difference = try detection.difference(after: change, from: before, homeMayChange: true)
-                    #expect(difference.isEmpty, "\(change): \(difference)")
-                    return false
-                } catch is SelfCheckDetection.NothingToCompare {
-                    #expect(change.kind == .tripsChangeInAnotherWorld)
-                    return true
-                }
-            }.count
+        builder.daily(from: "2025-05-10", to: "2025-05-29", at: singapore, perDay: 6)
+        let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar), before = try detection.baseline()
+        for change in Self.changes {
+            let difference = try detection.difference(after: change, from: before, homeMayChange: true)
+            var trips = 2
+            if case .world = change { trips = 1 }
+            #expect(difference.isEmpty && difference.before == trips, "\(change): \(difference)")
         }
-        #expect(try lost() > 0)
-        detection.home = HomeSettings(mode: .confirmed, confirmed: HomePlace(id: AlbumistID("h"), center: salzburg, components: nil))
-        #expect(try lost() == 0)
     }
 
     /// What such a home does to the trips beside it is its doing too: the photo of the last morning, too few for a trip once

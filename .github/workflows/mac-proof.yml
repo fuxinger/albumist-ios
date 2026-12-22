@@ -305,6 +305,14 @@ jobs:
         if: ${{ always() && inputs.mode == 'film' }}
         run: |
           [ -s station.mov ] || { echo "STATION_NO_VIDEO"; exit 0; }
+          # Made smaller where it is watched, not on the Mac: installing ffmpeg (3 min) and encoding (6 min) took 9 of
+          # 25 Mac minutes (run 50904982543, 21.12.2026). Only a recording too large to pass on is encoded here.
+          BYTES=$(stat -f %z station.mov)
+          if [ "$BYTES" -le 1500000000 ]; then
+            mv station.mov station.mp4
+            echo "STATION_RAW bytes=$BYTES"
+            exit 0
+          fi
           command -v ffmpeg > /dev/null || brew install --quiet ffmpeg > brew-log.txt 2>&1 || tail -20 brew-log.txt
           # Not trimmed by the clock: the first recording began about 7 s later than its start mark,
           # so the parts are cut at the black slates the test shows between them (Karte container).

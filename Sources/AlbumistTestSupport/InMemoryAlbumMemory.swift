@@ -12,6 +12,8 @@ public actor InMemoryAlbumMemory: AlbumMemoryStoring {
     public private(set) var isUnreadable = false
     /// Never answers.
     public private(set) var hangs = false
+    /// How often it was asked for anything.
+    public private(set) var calls = 0
 
     public init() {}
 
@@ -52,6 +54,7 @@ public actor InMemoryAlbumMemory: AlbumMemoryStoring {
     }
 
     private func hangIfAsked() async {
+        calls += 1
         while hangs { try? await Task.sleep(for: .milliseconds(5)) }
     }
 }

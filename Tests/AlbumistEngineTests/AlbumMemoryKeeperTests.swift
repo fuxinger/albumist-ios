@@ -70,14 +70,13 @@ struct AlbumMemoryKeeperTests {
         let patient = PatientAlbumMemory(base, limit: .milliseconds(200))
         #expect(await patient.write(Data([1]), digest: "d", account: "a"))
         await base.set(hangs: true)
-        let clock = ContinuousClock()
-        let time = await clock.measure {
-            #expect(await patient.list() == nil)
-            for _ in 0..<500 { #expect(await !patient.write(Data([2]), digest: "e", account: "b")) }
-            #expect(await patient.read(["a"]).isEmpty)
-            #expect(await !patient.remove("a"))
-        }
-        #expect(time < .seconds(5), "500 albums must not wait 500 times: \(time)")
+        let before = await base.calls
+        #expect(await patient.list() == nil)
+        for _ in 0..<500 { #expect(await !patient.write(Data([2]), digest: "e", account: "b")) }
+        #expect(await patient.read(["a"]).isEmpty)
+        #expect(await !patient.remove("a"))
+        // Counted, not timed: a busy computer makes any time limit red.
+        #expect(await base.calls == before + 1, "500 albums must not wait 500 times")
         await base.set(hangs: false)
         for _ in 0..<200 where await patient.list() == nil { try await Task.sleep(for: .milliseconds(20)) }
         #expect(await patient.list() == ["a": "d"])
@@ -254,7 +253,8 @@ struct AlbumMemoryKeeperTests {
         try await world.deleteApp()
         let back = try await clock.measure { try await world.installAgain() }
         #expect(try await world.history().map(\.albums.count) == Array(repeating: 40, count: 5))
-        #expect(sync < .seconds(10) && back < .seconds(20), "sync \(sync), back \(back)")
+        #expect(TimingLimit.holds(sync, under: .seconds(10), "album memory, 200 albums, sync"))
+        #expect(TimingLimit.holds(back, under: .seconds(20), "album memory, 200 albums, first start after reinstalling"))
         print("A173 size: \(report.bytes) bytes for \(report.entries) entries, sync \(sync), first start after reinstalling \(back)")
     }
 }

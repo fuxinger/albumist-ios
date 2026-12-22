@@ -97,7 +97,7 @@ struct SuggestionCoversTests {
             #expect(!code.contains("PreviewPicker.coverCandidates("), "\(path) has a rule of its own")
         }
         let map = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapData.swift"), keepStrings: true)
-        #expect(map.contains("covers = await model.proposalCovers()") && map.contains("made?.summary.showing(covers)"), "\(map)")
+        #expect(map.contains("covers = await model.proposalCovers()") && map.contains("made?.work.summary.showing(covers)"), "\(map)")
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"), keepStrings: true)
         #expect(sheet.contains("if let cover = data.cover(trip) {"))
     }

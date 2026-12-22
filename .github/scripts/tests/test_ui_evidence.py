@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -1473,9 +1474,12 @@ class MergeContentTests(unittest.TestCase):
                 self.assertEqual(ui_evidence.merge_content("main", cwd=folder), 1)
             self.assertIn("does not merge cleanly", log.getvalue())
             # git could not do the merge at all (a file it cannot get): red too, but no advice to merge anything.
+            blob = subprocess.run(["git", "rev-parse", "main:Sources/AlbumistCore/Core.swift"], cwd=folder, capture_output=True,
+                                  text=True, check=True).stdout.strip()
+            os.remove(os.path.join(folder, ".git", "objects", blob[:2], blob[2:]))
             with contextlib.redirect_stdout(io.StringIO()) as log:
-                self.assertEqual(ui_evidence.merge_content("no-such-branch", cwd=folder), 1)
-            self.assertIn("git could not try the merge into no-such-branch", log.getvalue())
+                self.assertEqual(ui_evidence.merge_content("main", cwd=folder), 1)
+            self.assertIn("git could not try the merge into main (code 128", log.getvalue())
             self.assertNotIn("does not merge cleanly", log.getvalue())
 
 

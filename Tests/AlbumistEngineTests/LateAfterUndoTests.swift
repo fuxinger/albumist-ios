@@ -165,6 +165,19 @@ struct LateAfterUndoTests {
         #expect(try await history().isEmpty, "taken back once: it is not offered again and again")
     }
 
+    /// Filled before Albumist saw it: no photo in it is Albumist's, so it is the user's, also once it is empty again.
+    @Test func aLateAlbumTheUserFilledFirstIsTheirs() async throws {
+        _ = try await takenBackAfterTheWait([("Reise", [], ["x", "y"])])
+        await photos.userEdit { $0.upsert(CollectionSnapshot(id: Self.late, title: "Reise", kind: .userAlbum, assetIDs: ["r1"])) }
+        for isEmpty in [false, true] {
+            if isEmpty { await lands() }
+            _ = try await check()
+            #expect(try await history().isEmpty)
+            #expect(try await store.managedAlbums().isEmpty)
+        }
+        #expect(try await photos.currentInventory()[Self.late] != nil)
+    }
+
     /// A folder whose create got no answer, alone and empty.
     @Test func aLateFolderCanBeTakenBack() async throws {
         let (_, outcome) = try await takenBackAfterTheWait([("Rom", ["Italien"], ["x", "y"])], stalls: "Italien")

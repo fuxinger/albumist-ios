@@ -25,13 +25,14 @@ public struct AlbumMemoryRecall: Sendable {
         var plansByID = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var found: [AlbumistID: [AlbumMemoryEntry]] = [:]
         for var entry in entries {
-            guard let node = inventory[entry.collection], entry.origin == .late || entry.isFolder == (node.kind == .folder),
+            guard let node = inventory[entry.collection], entry.origin == .leftOver || entry.isFolder == (node.kind == .folder),
                   node.kind == .folder || node.kind == .userAlbum else {
                 waiting.insert(entry.account)
                 continue
             }
             entry.isFolder = node.kind == .folder
-            if !entry.isFolder { claim(entry, in: node) }
+            // Photos in one that landed for a change taken back are the user's, and so is the album then.
+            if !entry.isFolder && !(entry.origin == .leftOver && !node.assetIDs.isEmpty) { claim(entry, in: node) }
             guard let change = entry.change else { continue }
             found[entry.isClosed ? change : Self.openChange(change, undone: undone), default: []].append(entry)
         }
@@ -49,7 +50,7 @@ public struct AlbumMemoryRecall: Sendable {
                 case .removeAssets: true
                 case .deleteCollection(let id, _):
                     // A folder that landed after its change was taken back stands alone: nothing else would ever take it away.
-                    inventory[id]?.kind == .userAlbum || entries.contains { $0.collection == id && $0.origin == .late }
+                    inventory[id]?.kind == .userAlbum || entries.contains { $0.collection == id && $0.origin == .leftOver }
                 default: false
                 }
             })
@@ -118,7 +119,7 @@ public struct AlbumMemoryRecall: Sendable {
             if entry.countsElsewhere { plan.albumsFromRetriedPlan = (plan.albumsFromRetriedPlan ?? []).union([entry.collection]) }
             let album: AlbumRef
             switch entry.origin {
-            case .made, .found, .late:
+            case .made, .found, .late, .leftOver:
                 // One that landed late is there now, so the change made it.
                 _ = add(entry.isFolder ? .createFolder(key: key, title: node.title, parent: parent(of: node.id))
                                        : .createAlbum(key: key, title: node.title, parent: parent(of: node.id)), entry, made: node.id)

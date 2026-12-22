@@ -55,21 +55,22 @@ public struct ManagedAlbumCheck: Sendable {
         let listed = try await library.currentInventory()
         // Albums of a create Photos did not answer that may have landed since (L3).
         let late = try await store.lateCreates()
-        guard !stored.isEmpty || !late.isEmpty, access == .full else {
+        guard !stored.isEmpty || !late.plans.isEmpty || !late.takenBack.isEmpty, access == .full else {
             return Outcome(managedAlbums: stored, inventory: listed, foundChanges: false)
         }
         let changing = try await store.collectionsInFlight()
         let checked = try await ManagedAlbumTracker().reconcile(stored, listed: listed, in: library, changing: changing, pause: pause, now: now)
         var result = checked.reconciliation
-        let withLate = ManagedAlbumTracker().recordingLateAlbums(result.updatedStates, lateCreates: late, inventory: checked.inventory,
+        var withLate = ManagedAlbumTracker().recordingLateAlbums(result.updatedStates, lateCreates: late.plans, inventory: checked.inventory,
                                                                  changing: changing)
+        // One whose change was taken back or dropped meanwhile gets a change of its own (audit N-02).
+        var landed: [ChangePlan] = []
+        if late.takenBack.contains(where: { checked.inventory[$0] != nil && !changing.contains($0) }) {
+            let found = try await store.landedLate(in: checked.inventory, records: withLate)
+            (withLate, landed) = (found.records, found.plans)
+        }
         let lateFound = withLate.count != result.updatedStates.count
         result.updatedStates = withLate
-        // One whose change was taken back or dropped meanwhile gets a change of its own (audit N-02). Looked for only while one
-        // is there that has no record from before: then its change stands already.
-        let recorded = Set(stored.map(\.albumID))
-        let hasLanded = late.contains { $0.ids.contains { checked.inventory[$0] != nil && !recorded.contains($0) && !changing.contains($0) } }
-        let landed = hasLanded ? try await store.landedLate(in: checked.inventory, records: withLate) : []
         let foundChanges = !result.changes.isEmpty || lateFound || !landed.isEmpty
         if foundChanges {
             // Overrides and the new last-known state in one transaction: a manual change is

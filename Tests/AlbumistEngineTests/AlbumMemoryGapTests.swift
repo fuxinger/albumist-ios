@@ -77,6 +77,34 @@ struct AlbumMemoryGapTests {
         #expect(try await world.albums().isEmpty)
     }
 
+    /// "Paris" landed, was recorded, and the user filled it. The undo of its change leaves it to them, and nothing offers to
+    /// take it back again: not the history, not "Album entfernen", not after a new installation.
+    @Test func aLateAlbumTheUserFilledIsLeftToThem() async throws {
+        let world = try await ReinstallWorld()
+        let rome = try await world.make([Album("Rom", [1, 2, 3])])
+        var plan = try #require(try await world.store.plan(rome))
+        plan.steps.append(PlanStep(id: "late", operation: .createAlbum(key: "paris", title: "Paris", parent: .topLevel), sourceID: AlbumistID("s"),
+                                   state: .failed(reason: "no answer")))
+        plan.record?.noteMaybeCreated("late-paris", key: "paris", at: Date())
+        try await world.store.save(plan)
+        await world.library.userEdit { $0.upsert(CollectionSnapshot(id: "late-paris", title: "Paris", kind: .userAlbum)) }
+        try await world.open()
+        #expect(try await world.ownAlbums() == ["Paris", "Rom"])
+        try await world.userAdds([9], to: "Paris")
+        try await world.undo(rome)
+        for _ in 0..<2 {
+            try await world.open()
+            try await world.open()
+            #expect(try await world.albums() == ["Paris": [9]])
+            #expect(try await world.history().isEmpty)
+            let inventory = try await world.library.currentInventory()
+            for record in try await world.store.managedAlbums() {
+                #expect(ManagedAlbumTracker().removalPlan(for: record, current: inventory).steps.isEmpty)
+            }
+            try await reinstall(world)
+        }
+    }
+
     /// The album list lacks the album, Photos has it when asked for it alone (W3): it is back at once.
     @Test func anAlbumOnlyTheListLacksIsBackAtOnce() async throws {
         let world = try await ReinstallWorld()

@@ -1105,24 +1105,42 @@ public actor AlbumistStore: PlanJournal {
             .compactMap { try loadPlan($0["payload"]) }
     }
 
-    /// Of the latest `limit` plans that ended (also taken back or dropped ones, audit N-02), the albums and folders each asked Photos for whose
+    /// Albums and folders plans asked Photos for whose request got no answer.
+    public struct LateCreates: Sendable {
+        /// Those of the plans in the history.
+        public var plans: [(plan: AlbumistID, ids: [CollectionID])] = []
+        /// Those of plans that were taken back or dropped, and that no later change stands for (audit N-02).
+        public var takenBack: Set<CollectionID> = []
+    }
+
+    /// Of the latest `limit` plans that ended, the albums and folders each asked Photos for whose
     /// request got no answer and that may land next to the one the plan settled on
     /// (`ExecutionRecord.mayStillLand`): read from the plans' headers only, without their steps
     /// (round-3 review of the PhotoKit limits, L3).
-    public func lateCreates(limit: Int = 50) throws -> [(plan: AlbumistID, ids: [CollectionID])] {
+    public func lateCreates(limit: Int = 50) throws -> LateCreates {
         struct Header: Decodable {
             var id: AlbumistID
+            var status: PlanStatus
             var resolvedKeys: [String: CollectionID]?
             var record: ExecutionRecord?
         }
-        return try db.query("""
+        let undone = try undoneTargets()
+        var late = LateCreates()
+        var settled = Set<CollectionID>()
+        for row in try db.query("""
             SELECT payload FROM plans WHERE status IN ('completed', 'completedWithErrors', 'cancelled') ORDER BY created_at DESC LIMIT ?
-            """, [.integer(Int64(limit))])
-            .compactMap { row -> (plan: AlbumistID, ids: [CollectionID])? in
-                guard let header = try decode(Header.self, row["payload"]),
-                      let ids = header.record?.mayStillLand(resolved: header.resolvedKeys ?? [:]), !ids.isEmpty else { return nil }
-                return (header.id, ids)
+            """, [.integer(Int64(limit))]) {
+            guard let header = try decode(Header.self, row["payload"]) else { continue }
+            settled.formUnion((header.resolvedKeys ?? [:]).values)
+            guard let ids = header.record?.mayStillLand(resolved: header.resolvedKeys ?? [:]), !ids.isEmpty else { continue }
+            if header.status == .cancelled || undone.contains(header.id) {
+                late.takenBack.formUnion(ids)
+            } else {
+                late.plans.append((header.id, ids))
             }
+        }
+        late.takenBack.subtract(settled)
+        return late
     }
 
     /// The finished undo plans that took back `id`, newest first (for the change receipt).

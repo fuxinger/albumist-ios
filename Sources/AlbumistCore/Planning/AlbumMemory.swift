@@ -84,7 +84,7 @@ public struct AlbumMemory: Sendable {
             }
             let wanted = (wishes[touched.id] ?? []).intersection(record?.addedByAlbumist ?? []).subtracting(added)
             if touched.origin == .extended && added.isEmpty && wanted.isEmpty { continue }
-            let isMade = touched.origin == .made || touched.origin == .late
+            let isMade = touched.origin != .extended && touched.origin != .found
             part.entries.append(AlbumMemoryEntry(
                 change: plan.id, createdAt: plan.createdAt, confirmedAt: plan.confirmedAt, retries: plan.retries,
                 collection: touched.id, isFolder: touched.isFolder, origin: touched.origin,
@@ -104,7 +104,7 @@ public struct AlbumMemory: Sendable {
         let open = (plan.record?.mayStillLand(resolved: plan.resolvedKeys) ?? []).filter { !deleted.contains($0) && !settled.contains($0) }
         return open.enumerated().map { order, id in
             AlbumMemoryEntry(change: AlbumMemoryRecall.openChange(plan.id.rest, undone: undone), createdAt: plan.createdAt, confirmedAt: plan.confirmedAt,
-                             collection: id, isFolder: false, origin: .late, isOwn: true, isClosed: false, countsElsewhere: false,
+                             collection: id, isFolder: false, origin: .leftOver, isOwn: true, isClosed: false, countsElsewhere: false,
                              order: order, sources: [], added: PhotoMarks([], in: id))
         }
     }

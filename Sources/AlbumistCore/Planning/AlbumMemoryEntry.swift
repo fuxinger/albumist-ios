@@ -85,6 +85,9 @@ public struct AlbumMemoryEntry: Hashable, Sendable {
         case found = "f"
         /// Asked for without an answer, next to the album the change settled on (`ExecutionRecord.mayStillLand`).
         case late = "l"
+        /// The same, of a change that was taken back or dropped before it landed (audit N-02): Albumist's only while nothing is
+        /// in it, as no photo of Albumist's ever went there.
+        case leftOver = "o"
         /// It was there before: the change only put photos in.
         case extended = "e"
     }

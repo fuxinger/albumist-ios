@@ -112,6 +112,9 @@ class FakeVerifier:
     def changed_since(self, sha):
         return self.changed.get(sha)
 
+    def linux_core(self, sha):
+        return self.commits.get(sha, (None, {}))[1].get("core-linux")
+
     def test_keys(self, sha, core=False):
         _, *fps = self.commits.get(sha, (None, {}))
         return {v[:12] for f in fps for v in f.values() if core or v != f.get(ui_groups.CORE_GROUP)}

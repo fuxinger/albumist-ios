@@ -341,13 +341,17 @@ jobs:
         # quick ones are awaited up to 4 min, the core tests count when done; open or unreadable
         # never blocks (linux_gate.py). After the plan, whose minute or two covers most of that
         # wait (second review of A71, B2: 24 plan jobs, 41 s on average before it, 20 s after).
-        if: ${{ github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true' && steps.draft.outputs.needed != 'false' }}
+        # Since A176 (22.12.2026) a full run by hand too, for the core tests alone and without waiting: its verdict is
+        # "UI verdict (full)" as well, and the merge gate's hard time limits are in "Core tests (Linux)", so a red
+        # one of an earlier run of this commit stops it: fixed in a new commit, never run again to green.
+        if: ${{ (github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true' && steps.draft.outputs.needed != 'false') || (github.event_name == 'workflow_dispatch' && !inputs.release && !inputs.quick && !inputs.night) }}
         # The job's limit before A100, as above.
         timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA"
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' && 'true' || '' }}
+        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA" ${BY_HAND:+--wait 0 --core-only}
       - name: Mac queue (earlier full runs first)
         # A100 step 2 (Fuchs 2.12.2026: "Diese langen Wartezeiten sind ein echtes Problem").
         # GitHub hands a freed Mac to any waiting job, not to the oldest (1.12.: the full run
@@ -451,8 +455,9 @@ jobs:
       # Since A176 (Fuchs 22.12.2026: "Bau das aus was Linux machen kann") the merge gate's hard time limits are here and
       # no longer in core-macos: hard in the full run of a ready pull request, as in every run by hand; only reported in a
       # draft's smoke run and for a pull request with documentation only (no code of it could have changed a time).
-      # Measured before: no limit was exceeded in 155 of these jobs since 14.12. (143 of them only reported). From
-      # attempt 2 on the verdict reads the job's earlier attempts, so a red here is never re-run to green.
+      # Measured before: no limit was exceeded in 155 of these jobs since 14.12. (143 of them only reported). A red here
+      # is never re-run to green: from attempt 2 on the verdict reads the job's earlier attempts, and a new run of the
+      # same commit stops in its plan (linux_gate.py).
       ALBUMIST_TIMING: ${{ (github.event_name == 'pull_request' && (github.event.pull_request.draft || needs.plan.outputs.docs_only == 'true')) && 'report' || 'hard' }}
     # Hang limits as in CI's "Core tests (Linux)" (the watchdog names the tests still running,
     # swift_test_watch.py). This job, 61 green since 16.11.: p95 5.6, longest 7.0 min; 25 (40 since 26.11.: apt 11.6 + build step 20 + watchdog 10; 45 since 22.12. with the watchdog's 15, as in CI) leaves
@@ -507,8 +512,9 @@ jobs:
     # in the same run on Linux (core-linux, with hard time limits, part of the verdict). On the Mac they took 14.6 of
     # this job's 49.9 min (run 51058112858: build 6.2, tests 8.4) and run there every night (nightly.yml) and before
     # every upload (ci.yml in the TestFlight run). What only Apple's systems compile of the core and the app needs is
-    # tested here by the app's own tests (AppleOnlyCoreTests). The job keeps its name: it is the key under which
-    # earlier results are found, so an old red stays a red (ui_evidence.classify_core).
+    # tested here by the app's own tests (AppleOnlyCoreTests). The job keeps its name, which the scripts read. Its
+    # results from before A176 carry the key of then: none is reused, the job runs anew for the same app, and
+    # an old red is named as one with older test code (the owner gate stops at it until this key is green).
     # Its key in its name like a group's (A75, 1.12.2026): the app fingerprint and the fingerprint of
     # the app tests, the files they read and the harness (ui_groups.core_fingerprint).
     # Not run when the plan found a green of exactly that key and no red (core: reuse); the

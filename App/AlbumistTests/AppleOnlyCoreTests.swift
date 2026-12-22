@@ -28,8 +28,12 @@ struct AppleOnlyCoreTests {
                                                              createdByAlbumist: true)])
     }
 
+    struct Written {
+        let dir: URL, copy: URL, backup: SafetyBackup
+    }
+
     /// A folder of its own with a copy of that state, as the app writes it when it goes to the background.
-    static func written() async throws -> (dir: URL, copy: URL, backup: SafetyBackup) {
+    static func written() async throws -> Written {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-apple-only-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let copy = dir.appendingPathComponent("Albumist Backup/decisions.json")
@@ -37,12 +41,13 @@ struct AppleOnlyCoreTests {
         try await decide(in: store)
         let snapshot = try await store.safetyBackupSnapshot()
         #expect(try await SafetyBackupWriter(url: copy).write(snapshot.backup, sequence: snapshot.sequence))
-        return (dir, copy, snapshot.backup)
+        return Written(dir: dir, copy: copy, backup: snapshot.backup)
     }
 
     @Test func theCopyIsCompressedAndReadBackWhole() async throws {
-        let (dir, copy, backup) = try await Self.written()
-        defer { try? FileManager.default.removeItem(at: dir) }
+        let written = try await Self.written()
+        defer { try? FileManager.default.removeItem(at: written.dir) }
+        let copy = written.copy, backup = written.backup
         let bytes = try Data(contentsOf: copy)
         #expect(bytes.first != UInt8(ascii: "{"), "the copy is plain text, not compressed")
         let encoder = JSONEncoder()
@@ -59,8 +64,9 @@ struct AppleOnlyCoreTests {
 
     /// Never an empty copy: the app would take the user's decisions for gone and write a new copy over them.
     @Test func aDamagedCopyIsAnError() async throws {
-        let (dir, copy, _) = try await Self.written()
-        defer { try? FileManager.default.removeItem(at: dir) }
+        let written = try await Self.written()
+        defer { try? FileManager.default.removeItem(at: written.dir) }
+        let copy = written.copy
         let bytes = try Data(contentsOf: copy)
         for damaged in [bytes.prefix(bytes.count / 2), bytes.dropFirst(), Data(repeating: 7, count: 512)] {
             try Data(damaged).write(to: copy)
@@ -69,10 +75,10 @@ struct AppleOnlyCoreTests {
     }
 
     @Test func theDecisionsComeBackIntoANewDatabase() async throws {
-        let (dir, copy, _) = try await Self.written()
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let rebuilt = try AlbumistStore(url: dir.appendingPathComponent("second.sqlite"))
-        let outcome = await SafetyBackup.restoreAtLaunch(from: copy, into: rebuilt) { _ in true }
+        let written = try await Self.written()
+        defer { try? FileManager.default.removeItem(at: written.dir) }
+        let rebuilt = try AlbumistStore(url: written.dir.appendingPathComponent("second.sqlite"))
+        let outcome = await SafetyBackup.restoreAtLaunch(from: written.copy, into: rebuilt) { _ in true }
         #expect(outcome.restored && outcome.albums == .included && outcome.failed == nil)
         #expect(try await rebuilt.overrides().count == Self.photos)
         #expect(try await rebuilt.managedAlbums().map(\.lastKnownTitle) == ["Sommer am See"])

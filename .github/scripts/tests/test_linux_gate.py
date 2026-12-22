@@ -128,15 +128,29 @@ class LinuxGateTests(unittest.TestCase):
         self.assertEqual(self.gate([red, newer(red, conclusion="success")] + others)[0], 0)
         self.assertEqual(self.gate([red, newer(red, conclusion="failure")] + others)[0], 1)
 
-    def test_the_newest_core_tests_of_ci_or_ui_count(self):
-        # 87828a0b has two: CI's (older) and ui.yml's own (newer). A red of the newer one holds the
-        # next run of the commit back (a red test is fixed in a new commit, never re-run to green);
-        # a red of the older one under a green newer one does not.
+    def test_a_red_of_the_core_tests_in_ci_or_in_ui_counts(self):
+        # 87828a0b has two: CI's (older) and ui.yml's own (newer). A red of either holds the next run of the commit
+        # back (a red test is fixed in a new commit, never re-run to green). Until A176 (22.12.2026) a newer green one hid
+        # an older red; since then ui.yml's holds the hard time limits, and CI's only reports them.
         ci_run, ui_run = sorted(only("87828a0b", "Core tests (Linux)"), key=lambda run: run["id"])
         rest = [run for run in runs("87828a0b") if run["name"] != "Core tests (Linux)"]
         status, out, _ = self.gate(rest + [ci_run, dict(ui_run, conclusion="failure")])
         self.assertEqual((status, out[0]), (1, "LINUX_GATE red: Core tests (Linux)"))
-        self.assertEqual(self.gate(rest + [dict(ci_run, conclusion="failure"), ui_run])[0], 0)
+        self.assertEqual(self.gate(rest + [dict(ci_run, conclusion="failure"), ui_run])[0], 1)
+        # CI's run started again ("Re-run failed jobs" for its Mac job): its green core tests get a newer id, as in run
+        # 51078560594 (717344030, then 747414983). The hard red of ui.yml stays.
+        again = dict(ci_run, id=ui_run["id"] + 1000)
+        self.assertEqual(self.gate(rest + [ci_run, dict(ui_run, conclusion="failure"), again])[0], 1)
+        # The job itself run again in its own run (the machinery was red, apt): the newer result counts.
+        red = dict(ui_run, conclusion="failure")
+        self.assertEqual(self.gate(rest + [ci_run, red, dict(ui_run, id=ui_run["id"] + 1000)])[0], 0)
+        self.assertEqual(self.gate(rest + [ci_run, red, dict(red, id=ui_run["id"] + 1000, conclusion="cancelled")])[0], 1)
+
+    def test_only_the_core_tests_for_a_full_run_by_hand(self):
+        for sha, code in (("be07af56", 1), ("4a10b6f5", 0), ("13725a99", 0), ("87828a0b", 0)):
+            with self.subTest(sha=sha), mock.patch.object(linux_gate, "check_runs", lambda asked: runs(asked)), \
+                    mock.patch("sys.stdout", io.StringIO()):
+                self.assertEqual(linux_gate.main(["--sha", sha, "--wait", "0", "--core-only"]), code)
 
     def test_a_run_without_result_leaves_the_one_before_it(self):
         # dc4d82b7: green core tests, then a newer cancelled one: green. 13725a99 with a newer

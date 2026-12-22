@@ -360,7 +360,10 @@ class JobsWithoutAMacTests(unittest.TestCase):
         self.assertEqual(self.rest(1800), ([0.0], [300]))  # a long sleep is cut: the clock sleeps on until its slot
         self.assertEqual(self.rest(300, took=40.0), ([0.0], [260.0]))  # while a night run runs: the look is part of the rest
         self.assertEqual(self.rest(300, took=400.0), ([0.0], [0.0]))
-        self.assertEqual(self.rest(120), ([], [120.0]))  # right before a slot: no look
+        # The slowest look: its last question just before its minute is over, three tries of 60 s with 15 s between.
+        self.assertGreaterEqual(conductor.LOOK_NEEDS, conductor.requeue_no_runner.SWEEP_SECONDS + 3 * 60 + 15)
+        self.assertLess(conductor.LOOK_NEEDS, conductor.RETRY_MINUTES * 60)
+        self.assertEqual(self.rest(269), ([], [269.0]))  # soon a slot: no look
         self.assertEqual(self.rest(1), ([], [1.0]))
 
     def test_the_night_runs_start_as_before(self):

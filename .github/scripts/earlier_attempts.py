@@ -37,6 +37,10 @@ import sys
 MACHINERY_STEPS = {
     "Set up job", "Initialize containers", "Stop containers", "Complete job",
     "Install SQLite headers", "Install XcodeGen",
+    # Core tests (Linux) in ui.yml and ci.yml: writes the reported limits into the summary, always exits 0 and finds no
+    # test red. It runs after a failure too, and python3 comes with "Install SQLite headers": without that step it is
+    # red as well (runs 50212986655, 49743260217, 49199910766), which is the same missing download.
+    "Time limits reported",
     # sanitize.yml: the host setting TSan needs and the container its tests run in.
     "Address space for TSan", "Start the swift container",
     "Boot simulator (in the background)", "Wait for the simulator",

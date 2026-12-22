@@ -106,7 +106,7 @@ BOT = "github-actions[bot]"  # who starts the runs that ui-requeue.yml never see
 SWEEP_HOURS = 24  # sweep: how old such a run may be (a run keeps its creation time through its restarts) ...
 SWEEP_FRESH_MINUTES = 60  # ... and how long ago its attempt may have ended: nothing old is brought back
 SWEEP_TRIES = 3  # sweep: how often an attempt without an answer is looked at
-SWEEP_SECONDS = 120  # sweep: one look never keeps the clock longer (the next goes on)
+SWEEP_SECONDS = 60  # sweep: after that a look asks GitHub nothing more (the next one goes on)
 COUNTED = "RUNNER_NOT_ACQUIRED_REQUEUE"
 NOT_RESTARTED = "NO_REQUEUE"
 FAILED = "REQUEUE_FAILED"
@@ -361,7 +361,7 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
     lost, why = lost_jobs(watched, jobs, notes)
     if why or (why := check_gate(watched, jobs, lost, notes)):
         return no(why)
-    # Z28: a group replaced in this run is done; a replacement counts as one of the two automatic starts. ui-replace
+    # Z28: a group replaced in this run is done; a replacement counts as one of the automatic starts. ui-replace
     # runs in attempt 1 only (ui.yml), so attempt 1's jobs show whether there was one.
     done = ui_replace.replaced(jobs, lost)
     lost = tuple(name for name in dict.fromkeys(lost) if name not in done)
@@ -449,12 +449,17 @@ def main(env=os.environ, call=ui_evidence.api, send=post) -> int:
 def sweep(seen: dict, call=ui_evidence.api, restart=main, now=None, clock=time.monotonic, env=os.environ) -> None:
     """One look for failed runs that a workflow started (ui-requeue.yml never sees them; the module's text): each attempt
     goes to main() once a clock's run (`seen`: attempt -> tries), one without an answer at most SWEEP_TRIES times. Never
-    raises and never takes much longer than SWEEP_SECONDS: the clock that calls it starts the night runs."""
+    raises, and asks nothing more after SWEEP_SECONDS: the clock that calls it starts the night runs."""
     begun, now = clock(), now or dt.datetime.now(dt.timezone.utc)
+
+    def in_time(path, **params):
+        if clock() - begun > SWEEP_SECONDS:
+            raise ui_evidence.ApiError(f"GitHub API: {path}: not asked, this look has taken {SWEEP_SECONDS} s")
+        return call(path, **params)
     try:
         since, fresh = ((now - age).strftime("%Y-%m-%dT%H:%M:%SZ")
                         for age in (dt.timedelta(hours=SWEEP_HOURS), dt.timedelta(minutes=SWEEP_FRESH_MINUTES)))
-        listed = call("actions/runs", actor=BOT, status="failure", created=f">={since}", per_page=100)["workflow_runs"]
+        listed = in_time("actions/runs", actor=BOT, status="failure", created=f">={since}", per_page=100)["workflow_runs"]
         for run in listed:
             attempt = (run["id"], run["run_attempt"])
             if run.get("path") not in WATCHED or run.get("event") != "workflow_dispatch" or \
@@ -463,7 +468,7 @@ def sweep(seen: dict, call=ui_evidence.api, restart=main, now=None, clock=time.m
             if clock() - begun > SWEEP_SECONDS:
                 return
             seen[attempt] = seen.get(attempt, 0) + 1
-            if restart(dict(env, RUN_ID=str(attempt[0]), RUN_ATTEMPT=str(attempt[1]))) == 0:
+            if restart(dict(env, RUN_ID=str(attempt[0]), RUN_ATTEMPT=str(attempt[1])), in_time) == 0:
                 seen[attempt] = SWEEP_TRIES
     except Exception as error:  # noqa: BLE001 - the clock goes on, the next look tries again
         print(f"::warning title=Jobs without a Mac::the runs a workflow started could not be read "

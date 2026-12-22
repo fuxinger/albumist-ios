@@ -919,7 +919,7 @@ class SweepTests(unittest.TestCase):
             asked.append((path, params))
             return {"total_count": len(rows), "workflow_runs": rows}
 
-        def restart(env):
+        def restart(env, call):
             done.append((env["RUN_ID"], env["RUN_ATTEMPT"], env["GITHUB_REPOSITORY"]))
             return status
         out = io.StringIO()
@@ -935,7 +935,7 @@ class SweepTests(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             requeue_no_runner.sweep({}, call=api, now=self.NOW, env={"GITHUB_REPOSITORY": REPO},
-                                    restart=lambda env: requeue_no_runner.main(env, api, sent.append))
+                                    restart=lambda env, asked: requeue_no_runner.main(env, asked, sent.append))
         self.assertEqual(sent, ["actions/runs/50956806863/rerun-failed-jobs"])
         self.assertTrue(out.getvalue().startswith(
             "RUNNER_NOT_ACQUIRED_REQUEUE UI flow run 50956806863 attempt 1: UI build\n"), out.getvalue())
@@ -972,11 +972,27 @@ class SweepTests(unittest.TestCase):
                 requeue_no_runner.sweep({}, call=broken, now=self.NOW, env={})
             self.assertIn("::warning title=Jobs without a Mac::the runs a workflow started could not be read", out.getvalue())
 
-    def test_a_look_ends_after_two_minutes_and_the_next_goes_on(self):
+    def test_a_look_ends_after_a_minute_and_the_next_goes_on(self):
         rows, seen = [self.row(id=n) for n in range(1, 5)], {}
-        times = iter([0, 10, 90, 121])  # begun, then before each run
+        times = iter([0, 1, 10, 50, 61])  # begun, the listing, then before each run
         self.assertEqual([run for run, *_ in self.sweep(rows, seen, clock=lambda: next(times))[1]], ["1", "2"])
         self.assertEqual([run for run, *_ in self.sweep(rows, seen, clock=lambda: 0)[1]], ["3", "4"])
+
+    def test_a_slow_answer_ends_the_decision_too(self):
+        # The real night run with an API that takes 59 s an answer: the look asks for two of them, restarts nothing and
+        # the next look tries again (three times at most).
+        api, sent, now, seen = Api(NIGHT), [], [0.0], {}
+        api.answers["actions/runs"] = {"total_count": 1, "workflow_runs": [self.row()]}
+
+        def slow(path, **params):
+            now[0] += 59.0
+            return api(path, **params)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            requeue_no_runner.sweep(seen, call=slow, now=self.NOW, env={"GITHUB_REPOSITORY": REPO}, clock=lambda: now[0],
+                                    restart=lambda env, asked: requeue_no_runner.main(env, asked, sent.append))
+        self.assertEqual((sent, now[0], seen), ([], 118.0, {(50956806863, 1): 1}))
+        self.assertIn("not asked, this look has taken 60 s", out.getvalue())
 
 
 class PostTests(unittest.TestCase):

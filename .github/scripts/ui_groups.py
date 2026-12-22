@@ -617,6 +617,14 @@ def core_fingerprint(tree) -> str:
     return _digest([json.dumps({CORE_GROUP: CORE_JOB}, sort_keys=True)] + [f"{p}\0{files[p]}" for p in sorted(inputs)])
 
 
+def linux_core_fingerprint(tree) -> str:
+    """The test fingerprint of "Core tests (Linux)" for the owner gate (A176; no job carries it in its name): the package
+    tests (Tests/) alone. The texts outside the app that they read (docs/PRIVACY.md) are left out on purpose: a red
+    must not turn into one "with other core tests" because a document changed."""
+    files = tree.files()
+    return _digest(["core-linux"] + [f"{p}\0{files[p]}" for p in sorted(files) if p.startswith("Tests/")])
+
+
 # ---------------------------------------------------------------------------------------------
 # Swift: tests, declarations and uses (good enough for well-formed test code; when in doubt it
 # sees a use too many, which only makes a group run once more)

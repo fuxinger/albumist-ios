@@ -1307,6 +1307,8 @@ class HardTimeLimitTests(unittest.TestCase):
         for step in ("Set up job", "Initialize containers", "Run actions/checkout@v7", "Install SQLite headers",
                      "Build the core and its tests", "Build and test", "Time limits reported", "Complete job"):
             end = how if step == failed else "skipped" if over else "success"
+            if over and step == "Time limits reported":  # it always runs; python3 comes with "Install SQLite headers"
+                end = "failure" if failed in ("Initialize containers", "Install SQLite headers") else "success"
             over = over or step == failed
             steps.append({"name": step, "status": "completed", "conclusion": end, "started_at": start})
         return {"name": name, "status": "completed", "conclusion": conclusion, "started_at": start, "runner_id": 5,
@@ -1346,6 +1348,30 @@ class HardTimeLimitTests(unittest.TestCase):
         done = self.judge("success", [None])
         self.assertEqual(done.returncode, 1)
         self.assertIn("the jobs of attempt 1 could not be read", done.stdout)
+
+    def test_a_missing_download_can_be_re_run(self):
+        # Second review of A176, M1: three real jobs stopped in their container or in apt, "Time limits reported" red after
+        # it (no python3). Until then attempt 2 stayed red, and only a new full run on five Macs helped.
+        with open(os.path.join(self.FIXTURES, "earlier", "core-linux-no-python.json"), encoding="utf-8") as f:
+            jobs = json.load(f)["jobs"]
+        self.assertEqual(len(jobs), 3)
+        for job in jobs:
+            with self.subTest(run=job["run_id"]):
+                self.assertIn(("Time limits reported", "failure"), [(s["name"], s["conclusion"]) for s in job["steps"]])
+                done = self.judge("success", [{"total_count": 1, "jobs": [job]}], job["run_id"])
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertIn("::warning title=Re-run after attempt 1::Core tests (Linux)", done.stdout + done.stderr)
+
+    def test_no_red_step_of_the_merge_gates_tests_is_let_through(self):
+        # Second review of A176, K5: continue-on-error would turn a red test into a green job. Only steps that keep or
+        # report something may have it.
+        for job in ("core-linux", "core-macos", "build", "ui", "ui-late", "verdict"):
+            block = job_blocks(self.ui)[job]
+            with self.subTest(job=job):
+                self.assertNotRegex(block, r"\n    continue-on-error:")
+                for step in block.split("\n      - ")[1:]:
+                    if "continue-on-error" in step:
+                        self.assertRegex(step.split("\n", 1)[0], r"^(name: (Upload |Keep |Wait |Download the Kurzbefunde |Deprecated APIs |Test output kept )|uses: )")
 
     def test_a_real_red_run_stays_red(self):
         # Run 48251522500 (GitHub's own answer): "Core tests (Linux)" red in "Build and test", core-macos red in the step
@@ -2161,6 +2187,26 @@ class LinuxGateWiringTests(unittest.TestCase):
         """The gate step as written in the plan job (comments left out)."""
         return job_blocks(self.ui)["plan"].split(f"- name: {self.STEP}\n", 1)[1].split("\n      - ", 1)[0]
 
+    def test_a_full_run_by_hand_stops_at_red_core_tests_of_its_commit(self):
+        # Second review of A176, M3: its verdict is "UI verdict (full)" too, and the hard time limits are on Linux now.
+        text = self.step_text()
+        self.assertNotIn("continue-on-error", text)
+        expr = re.search(r"if: \$\{\{ (.*) \}\}", text).group(1)
+        env = dict(re.findall(r"          ([A-Z_]+): \$\{\{ (.*) \}\}", text))
+
+        def step(event="workflow_dispatch", **inputs):
+            context = dispatch_context("refs/heads/claude/x", event=event) if event != "pull_request" else pr_context()
+            context["inputs"], context["steps"] = inputs, {"docs": {"outputs": {}}, "draft": {"outputs": {}}}
+            return bool(gh_expr(expr, context)), gh_expr(env["BY_HAND"], context)
+        for inputs in ({}, {"quick": False, "night": False, "release": False}):
+            self.assertEqual(step(**inputs), (True, "true"))
+        self.assertEqual(step("pull_request"), (True, ""))
+        for left_out in ({"quick": True}, {"night": True}, {"release": True}, {"event": "schedule"}):
+            with self.subTest(left_out=left_out):
+                self.assertFalse(step(**left_out)[0])
+        self.assertEqual(env["HEAD_SHA"], "github.event.pull_request.head.sha || github.sha")
+        self.assertIn('linux_gate.py --sha "$HEAD_SHA" ${BY_HAND:+--wait 0 --core-only}\n', text + "\n")
+
     def test_the_gate_runs_after_the_plan_and_before_every_mac_job(self):
         names = [name for name, _, _ in job_steps(self.ui, "plan")]
         # B2: after the plan, whose minute covers most of the wait for the quick checks; then the
@@ -2196,7 +2242,6 @@ class LinuxGateWiringTests(unittest.TestCase):
         code = {"docs": {"outputs": {"docs_only": "false"}}}
         cases = {"draft": (pr_context(draft=True), code, True), "ready": (pr_context(), code, True),
                  "documentation only": (pr_context(), {"docs": {"outputs": {"docs_only": "true"}}}, False),
-                 "by hand": (dispatch_context("refs/heads/claude/x"), {}, False),
                  "night": (dispatch_context("refs/heads/main", event="schedule"), {}, False),
                  "TestFlight": (dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call"), {}, False)}
         for kind, (ctx, steps, runs) in cases.items():
@@ -2209,7 +2254,7 @@ class LinuxGateWiringTests(unittest.TestCase):
 
     def test_the_gate_reads_the_head_commit_with_checks_read(self):
         step = self.step_text()
-        self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha }}", step)
+        self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}", step)
         self.assertIn("GH_TOKEN: ${{ github.token }}", step)
         self.assertIn("checks: read", job_blocks(self.ui)["plan"])
         # testflight.yml calls ui.yml: a called workflow gets no more than its caller grants.

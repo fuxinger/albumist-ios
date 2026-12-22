@@ -13,9 +13,11 @@ starts and the verdict is red at once instead of after an hour on the Macs.
   pull request opened again (a new check suite), a re-run. The newest run with a result counts
   (`newest`): a run that is still going is newer than any result, so the check is open then (an
   older red under it never stops the Macs, second review of A71, B1); a cancelled or skipped run
-  says nothing about the commit, the one before it counts. So a red core test of the draft's
-  smoke run also holds back the full run of the same commit: a red test is fixed in a new commit,
-  never re-run to green (CLAUDE.md).
+  says nothing about the commit, the one before it counts.
+- "Core tests (Linux)" counts per workflow run (check suite), and red in one of them is red (A176, 22.12.2026: ui.yml's
+  own holds the merge gate's hard time limits, CI's on a pull request only reports them, so a newer green one of
+  CI must not hide a red there). So a red core test of the draft's smoke run also holds back the full run of the
+  same commit: a red test is fixed in a new commit, never re-run to green (CLAUDE.md).
 - The quick checks (QUICK, about a minute) are awaited up to WAIT seconds, read every POLL
   seconds; the Linux core tests (8 to 15 min) count only when already done, so a Mac run is
   never held back by them. Open, missing or unreadable checks never block: the run goes on.
@@ -24,7 +26,8 @@ starts and the verdict is red at once instead of after an hour on the Macs.
   WAIT seconds plus one read, far under the step's 10 minutes (5 for the second call).
 - Every page of the check runs is read (B4), at most PAGES; more than that counts as unreadable.
 
-Usage: linux_gate.py --sha <head sha> [--wait seconds]
+Usage: linux_gate.py --sha <head sha> [--wait seconds] [--core-only]
+`--core-only`: only "Core tests (Linux)" (a full run by hand, whose verdict carries the merge gate's name).
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL (as ui_evidence.py).
 """
 import argparse
@@ -37,6 +40,7 @@ import urllib.request
 
 LINUX = ("App rules and strings", "SwiftLint", "Core tests (Linux)")
 QUICK = ("App rules and strings", "SwiftLint")
+CORE = "Core tests (Linux)"
 RED = ("failure", "timed_out", "action_required")
 # Says nothing about the commit: the run before it counts.
 NO_RESULT = ("cancelled", "skipped", "stale")
@@ -47,27 +51,28 @@ PAGES = 3
 
 
 def newest(runs):
-    """{Linux check: its newest run with a result, or a newer run that is still going}. The newest
-    is the highest id: GitHub numbers check runs in the order it creates them."""
+    """{(Linux check, its check suite for the core tests): its newest run with a result, or a newer run that is still
+    going}. The newest is the highest id: GitHub numbers check runs in the order it creates them."""
     latest = {}
     for run in sorted(runs, key=lambda r: r.get("id") or 0, reverse=True):
         name = run.get("name")
-        if name not in LINUX or name in latest:
+        key = (name, (run.get("check_suite") or {}).get("id") if name == CORE else None)
+        if name not in LINUX or key in latest:
             continue
         if run.get("status") != "completed" or run.get("conclusion") not in NO_RESULT:
-            latest[name] = run
+            latest[key] = run
     return latest
 
 
 def judge(runs):
     """(red names, quick names still open) from the check runs of one commit."""
-    red, pending = [], []
-    for name, run in newest(runs).items():
+    red, pending = set(), set()
+    for (name, _), run in newest(runs).items():
         if run.get("status") == "completed":
             if run.get("conclusion") in RED:
-                red.append(name)
+                red.add(name)
         elif name in QUICK:
-            pending.append(name)
+            pending.add(name)
     return sorted(red), sorted(pending)
 
 
@@ -114,8 +119,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--sha", required=True)
     parser.add_argument("--wait", type=int, default=WAIT)
+    parser.add_argument("--core-only", action="store_true")
     args = parser.parse_args(argv)
-    status, out = gate(lambda: check_runs(args.sha), args.wait)
+    status, out = gate(lambda: [run for run in check_runs(args.sha) if not args.core_only or run.get("name") == CORE], args.wait)
     print("\n".join(out))
     return status
 

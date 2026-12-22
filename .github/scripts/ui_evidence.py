@@ -160,8 +160,8 @@ JOB_NAME = re.compile(r"\[([a-z0-9-]+) app ([0-9a-f]{12}) tests ([0-9a-f]{12})\]
 # stays red (no machinery step, classify_core).
 # "Build the core and its tests (macOS)" and "Core tests (macOS), hard limits" left it with A176 (22.12.2026) the same
 # way: the core tests run on Linux in every run (core-linux, hard in the full run), at night and before an upload on the
-# Mac. An older job's red in one of these steps stays red: every failed step that is no machinery is one, whatever this
-# list names.
+# Mac. An older job's red in one of these steps is a red too (every failed step that is no machinery is one, whatever
+# this list names); its key is the one of then (ui_groups.core_fingerprint), so it is listed as red with older test code.
 # RELEASE_BUILD_STEP since Z185 (13.12.2026): main did not build in Release and the day's upload failed; a green of an
 # older job without it no longer counts (its app was never built for Release before the merge).
 RELEASE_BUILD_STEP = "Build for testing (Release, as in TestFlight)"
@@ -1014,6 +1014,13 @@ class Verifier:
             except ValueError:
                 self.cores[sha] = None
         return self.cores[sha]
+
+    def linux_core(self, sha: str) -> str | None:
+        """ui_groups.linux_core_fingerprint of a commit, None when git cannot read it."""
+        try:
+            return ui_groups.linux_core_fingerprint(ui_groups.GitTree(sha, self.cwd)) if self.app(sha) else None
+        except ValueError:
+            return None
 
     def matches(self, entry: dict) -> bool:
         if entry["group"] == ui_groups.CORE_GROUP:

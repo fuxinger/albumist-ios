@@ -41,6 +41,8 @@ final class EarthRenderer: NSObject {
     private let gate = DispatchSemaphore(value: picturesInFlight)
     private var last: Double?
     private var appear = 0.0
+    /// Pictures in a row that found nothing to be drawn into.
+    private var misses = 0
     private let began = CACurrentMediaTime()
 
     /// From the traits of the view.
@@ -149,17 +151,20 @@ final class EarthRenderer: NSObject {
             appear = min(1, appear + step / Self.appearSeconds)
             moves = true
         }
-        if isReady { encode(in: view) }
-        if !moves { rest() }
+        let isShown = !isReady || encode(in: view)
+        misses = isShown ? 0 : misses + 1
+        // Never rest on a picture that did not reach the screen (no drawable free), and never try for ever.
+        if !moves, isShown || misses > 5 { rest() }
     }
 
-    private func encode(in view: MTKView) {
-        guard let pipeline, let textures, let queue, view.drawableSize.width > 0, view.bounds.width > 0 else { return }
+    /// False when Metal had nothing to draw into. A view without a size is fine: it asks again once it has one.
+    private func encode(in view: MTKView) -> Bool {
+        guard let pipeline, let textures, let queue, view.drawableSize.width > 0, view.bounds.width > 0 else { return true }
         gate.wait()
         guard let commands = queue.makeCommandBuffer(), let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
               let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else {
             gate.signal()
-            return
+            return false
         }
         slot = (slot + 1) % Self.picturesInFlight
         encode(uniforms(size: view.bounds.size, scale: view.drawableSize.width / view.bounds.width, appear: appear), pipeline, textures, with: encoder)
@@ -168,6 +173,7 @@ final class EarthRenderer: NSObject {
         commands.commit()
         commands.waitUntilScheduled()
         drawable.present()
+        return true
     }
 
     private func encode(_ given: Uniforms, _ pipeline: any MTLRenderPipelineState, _ textures: EarthTextures, with encoder: any MTLRenderCommandEncoder) {

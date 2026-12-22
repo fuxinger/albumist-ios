@@ -69,6 +69,8 @@ final class EarthModel {
     @ObservationIgnored var isReady = false
     @ObservationIgnored private var bloomed = false
     @ObservationIgnored private var fades = 0
+    /// The finger on the earth ended the story.
+    @ObservationIgnored var endsStory = false
     /// Asks the renderer to draw until the earth rests.
     @ObservationIgnored var needsPicture: () -> Void = {}
     @ObservationIgnored let seen: EarthSeen

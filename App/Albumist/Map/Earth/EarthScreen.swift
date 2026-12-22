@@ -12,8 +12,8 @@ struct EarthScreen: View {
     @Environment(Purchases.self) private var purchases
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
     var zoom: Namespace.ID?
     /// Shown instead of the app's own trips: the screen images, which have no store.
     var given: EarthContent?
@@ -89,6 +89,8 @@ struct EarthScreen: View {
             WorldMapView(onCountryList: { listAsked = true }, start: request.start)
                 .environment(model)
         }
+        // Back in the app: iOS may have dropped the picture meanwhile.
+        .onChange(of: phase) { _, now in if now == .active { earth.needsPicture() } }
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
         .task(id: model.travelCount) { await load() }
     }

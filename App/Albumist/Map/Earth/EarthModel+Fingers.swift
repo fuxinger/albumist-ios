@@ -59,7 +59,8 @@ extension EarthModel {
 
     /// A finger came down: what moves stops; the story ends.
     func touched() {
-        if telling != nil { return skip() }
+        endsStory = telling != nil
+        if endsStory { return skip() }
         motion.halt()
     }
 
@@ -104,7 +105,8 @@ extension EarthModel {
 
     /// A tap on the earth: a photo, else the country there. A tap on the photo in the middle opens its trip.
     func tap(atX x: Double, y: Double) -> AlbumistID? {
-        guard telling == nil else { return nil }
+        // The same tap ended the story: it asks for nothing more.
+        guard telling == nil, !endsStory else { return nil }
         if let pin = pins.pin(atX: x, y: y) { return tap(pin) }
         let slack = 14 / motion.view.radius * 180 / .pi
         let land = motion.view.place(at: .init(x: x, y: y)).flatMap { content.tapped($0, in: shapes, slack: slack) }

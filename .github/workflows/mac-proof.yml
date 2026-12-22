@@ -75,9 +75,56 @@ env:
   ROLE: ${{ inputs.role || 'default' }}
 
 jobs:
+  # MESSUNG Z368, only on this branch, removed before the PR: where the count's time goes on a Mac, old and new code on
+  # the same machine.
+  core:
+    name: Mac proof (count at 100,000 photos)
+    if: ${{ inputs.mode == 'core' }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select pinned Xcode
+        run: python3 .github/scripts/toolchain.py xcode
+      - name: Build new
+        run: swift build --build-tests 2>&1 | tail -3
+      - name: Measure new
+        run: &measure |
+          mkdir -p out
+          T="$(git diff --quiet HEAD -- Sources && echo new || echo old)"
+          export ALBUMIST_LOAD_TEST=1
+          swift test --skip-build --no-parallel --filter passesOverAllPhotosHaveTheirLimits > "out/$T-plain.log" 2>&1 || true
+          grep -E 'MAIN_WORK|TIMING|Test run' "out/$T-plain.log" | sed "s/^/$T /" || true
+          swift test --skip-build --no-parallel --filter passesOverAllPhotosHaveTheirLimits > "out/$T-sampled.log" 2>&1 &
+          for _ in $(seq 60); do
+            PID=$(pgrep -f 'passesOverAllPhotosHaveTheirLimits' | while read -r p; do ps -o pid=,comm= -p "$p"; done | grep -E 'testing-helper|xctest' | head -1 | awk '{print $1}')
+            [ -n "$PID" ] && break
+            sleep 0.5
+          done
+          ps ax -o pid=,comm= | grep -iE 'testing|xctest' || true
+          sample "$PID" 90 2 -mayDie -fullPaths -file "out/$T-sample.txt" > /dev/null 2>&1 || true
+          wait || true
+          grep -E 'MAIN_WORK' "out/$T-sampled.log" | grep Travel | sed "s/^/$T sampled /" || true
+          sysctl -n machdep.cpu.brand_string hw.ncpu; uptime
+      - name: Build old
+        run: |
+          git fetch --quiet --depth 1 origin main
+          git show FETCH_HEAD:Sources/AlbumistCore/Analysis/DocumentAnalyzer.swift > Sources/AlbumistCore/Analysis/DocumentAnalyzer.swift
+          swift build --build-tests 2>&1 | tail -3
+      - name: Measure old
+        run: *measure
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: z368
+          path: out
+          retention-days: 3
+
   proof:
     name: Mac proof (one test class)
-    if: ${{ (inputs.mode || 'unit') != 'ui' }}
+    if: ${{ (inputs.mode || 'unit') != 'ui' && inputs.mode != 'core' }}
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
     # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min

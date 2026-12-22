@@ -105,6 +105,12 @@ struct EarthPictureTests {
             }
             return count > 0 ? sum / count : 0
         }
+
+        /// Red, green and blue at a point of the screen, 0 to 1.
+        func colour(at point: EarthView.Point, scale: Double) -> (red: Double, green: Double, blue: Double) {
+            let at = (min(height - 1, max(0, Int(point.y * scale))) * width + min(width - 1, max(0, Int(point.x * scale)))) * 4
+            return (Double(bytes[at]) / 255, Double(bytes[at + 1]) / 255, Double(bytes[at + 2]) / 255)
+        }
     }
 
     private static func picture(_ name: String, _ model: EarthModel, _ renderer: EarthRenderer) throws -> Picture {
@@ -130,6 +136,10 @@ struct EarthPictureTests {
             guard name == "home" else { continue }
             let (visited, paper) = (max(place(day, umbria), place(day, auvergne)), min(place(day, castile), place(day, poland)))
             print("EARTH_FACT light visited \(visited) paper \(paper)")
+            // A small island is one pixel among sea in the satellite's picture: Denmark's Bornholm was a black dot (first Mac pictures).
+            let bornholm = day.colour(at: model.view.point(of: GeoCoordinate(latitude: 55.13, longitude: 14.92)).point, scale: 2)
+            print("EARTH_FACT light Bornholm \(bornholm)")
+            #expect(bornholm.green > bornholm.blue + 0.08, "Bornholm has the colour of the sea: \(bornholm)")
             #expect(paper > visited + 0.12, "a country without a trip is not paper (\(paper)), or a visited one has no colour (\(visited))")
             let paris = place(night, GeoCoordinate(latitude: 48.86, longitude: 2.35)), madrid = place(night, GeoCoordinate(latitude: 40.42, longitude: -3.70))
             print("EARTH_FACT dark Paris \(paris) Madrid \(madrid)")

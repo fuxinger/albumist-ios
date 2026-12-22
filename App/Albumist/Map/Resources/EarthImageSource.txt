@@ -7,9 +7,9 @@ equirectangular (plate carree), longitude -180 to 180 from the left edge, latitu
 from the top. Credit: NASA Earth Observatory (Reto Stoeckli, NASA Goddard Space Flight Center).
 NASA imagery is in the public domain.
 
-This copy is the file bmng.jpg of the Python package basemap-data 2.0.0 (PyPI, matplotlib
-basemap), unchanged (sha256 10f5389b365d7ece89f68a73ce5653fb5692145fde181fc64596d0d87cb89bb8),
-which distributes it under this notice:
+This copy is made by scripts/earth/build_earth_day.py: the land unchanged, water filled with the colour of the nearest land. Its
+source is the file bmng.jpg of the Python package basemap-data 2.0.0 (PyPI, matplotlib basemap, sha256
+10f5389b365d7ece89f68a73ce5653fb5692145fde181fc64596d0d87cb89bb8), which distributes it under this notice:
 
 Copyright (c) 2011 Jeffrey Whitaker
 

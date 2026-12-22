@@ -96,10 +96,25 @@ enum EarthShader {
         float raised = relief.sample(s, uv, way).r, shallow = shallows.sample(s, uv, way).r;
         float away = border.sample(s, uv, way).r, solid = coverage.sample(s, uv, way).r;
 
-        float2 cells = float2(country.get_width(), country.get_height());
-        uint id = uint(country.read(uint2(float2(fract(uv.x), clamp(uv.y, 0.0, 0.9999)) * cells)).r * 255.0 + 0.5);
+        // The countries' numbers do not blend, and seen from near their squares would be steps along a border. So the four squares round
+        // the point say together how much of it is coloured, and the colour ends where that is one half.
+        float perPixel = 6371.0 / (u.radius * u.scale) / max(z, 0.12);
+        int2 cells = int2(country.get_width(), country.get_height());
+        float2 at = float2(fract(uv.x), clamp(uv.y, 0.0, 0.9999)) * float2(cells) - 0.5, corner = floor(at), part = at - corner;
+        uint id = 0;
+        float share = 0.0, most = -1.0;
+        for (int k = 0; k < 4; k++) {
+            int2 offset = int2(k & 1, k >> 1), cell = int2(corner) + offset;
+            uint here = uint(country.read(uint2((cell.x + cells.x) % cells.x, clamp(cell.y, 0, cells.y - 1))).r * 255.0 + 0.5);
+            float weight = (offset.x == 1 ? part.x : 1.0 - part.x) * (offset.y == 1 ? part.y : 1.0 - part.y);
+            float coloured = inks[here].level.x > 0.5 ? 1.0 : 0.0;
+            share += weight * coloured;
+            if (weight + coloured * 2.0 > most) { most = weight + coloured * 2.0; id = here; }
+        }
+        float soft = clamp(perPixel / 9.8, 0.05, 0.5);
         EarthInk ink = inks[id];
-        float on = ink.level.x, front = min(ink.level.y, 1.0), tapped = step(1.5, ink.level.y), wet = 0.0;
+        float on = ink.level.x * smoothstep(0.5 - soft, 0.5 + soft, share);
+        float front = min(ink.level.y, 1.0), tapped = step(1.5, ink.level.y), wet = 0.0;
         if (ink.start.w < 8.0) {
             // The colour runs over the country from where the first trip was, its edge uneven like ink on paper.
             float a = acos(clamp(dot(n, ink.start.xyz), -1.0, 1.0)) * (1.0 + (raised - 0.5) * 0.5);
@@ -108,7 +123,6 @@ enum EarthShader {
             on *= f;
         }
         float km = (away * 255.0 - 128.0) / 4.0 * 4.89;                // to the border, more inside
-        float perPixel = 6371.0 / (u.radius * u.scale) / max(z, 0.12);
         float land = smoothstep(-0.7, 0.7, km / perPixel);
         if (km > -1.0 && solid > 0.5) { land = max(land, smoothstep(0.35, 0.65, solid)); }
         float inside = smoothstep(0.4, 1.8, km / perPixel);            // the border itself stays paper

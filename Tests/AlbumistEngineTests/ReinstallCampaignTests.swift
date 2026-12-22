@@ -150,8 +150,8 @@ struct ReinstallCampaignTests {
         return result
     }
 
-    /// Whether the undos match. One difference is allowed: a photo of a change the user had taken out before Albumist was
-    /// deleted, and a later change put in again. The mark of a photo that is not in its album names nobody, so the first
+    /// Whether the undos match. One difference is allowed: a photo of a change the user, or an undo that was cut off, had taken
+    /// out before Albumist was deleted, and a later change put in again. The mark of a photo that is not in its album names nobody, so the first
     /// change has lost it, and the undo of the later one takes it out as it put it in; without the deletion it would stay for
     /// the first one.
     static func isSame(_ expected: Set<PlannedOperation>, _ found: Set<PlannedOperation>, takenOut: [CollectionID: Set<AssetID>],
@@ -170,6 +170,15 @@ struct ReinstallCampaignTests {
             return here.isSubset(of: there)
                 && there.subtracting(here).isSubset(of: (takenOut[album] ?? []).intersection(added[album] ?? []))
         }
+    }
+
+    /// The photos that have left an album since `before`.
+    static func photosGone(from before: [String: Set<Int>], in world: ReinstallWorld) async throws -> [CollectionID: Set<AssetID>] {
+        var gone: [CollectionID: Set<AssetID>] = [:]
+        for (path, now) in try await world.albums() {
+            gone[try await world.find(path)] = Set((before[path] ?? []).subtracting(now).map(ReinstallWorld.photo))
+        }
+        return gone
     }
 
     static let seeds: ClosedRange<Int> = {
@@ -193,6 +202,7 @@ struct ReinstallCampaignTests {
                     takenOut[album, default: []].formUnion(numbers.intersection(photos).map(ReinstallWorld.photo))
                 }
                 if let change = try await Self.carryOut(act, in: stays, changes: staying) { staying.append(change) }
+                if case .undoCutOff = act { takenOut.merge(try await Self.photosGone(from: inventory, in: stays)) { $0.union($1) } }
                 if let change = try await Self.carryOut(act, in: goes, changes: going) { going.append(change) }
                 let isCutOff = act.isCutOff
                 if isCutOff || Int.random(in: 0..<3, using: &rng) == 0 {

@@ -107,7 +107,10 @@ extension FilmProofTests {
         FilmPictures.openingWait = .seconds(12)
         // The film as it plays with everything loaded; the log tells how long the simulator took (`FILM_GROUND`).
         FilmPlayer.longestLoad = 60
+        // How much sharper the ground gets when it is taken larger, and how much longer that takes (`FILM_GROUND`).
+        FilmSnapshotGround.larger = 1.5
         defer {
+            FilmSnapshotGround.larger = 1
             FilmPlayer.longestLoad = FilmTimeline.longestLoad
             FilmPlayer.proofSpeed = 1
             FilmPictures.openingWait = wait

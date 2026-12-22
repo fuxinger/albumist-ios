@@ -459,13 +459,14 @@ jobs:
           done
           xcrun simctl terminate "$UDID" com.apple.Preferences || true
       - name: Record the whole film once
-        timeout-minutes: 12
+        timeout-minutes: 14
         run: |
           xcrun simctl io "$UDID" recordVideo --codec=h264 --force station.mov > rec-log.txt 2>&1 &
           REC=$!
           for _ in $(seq 1 40); do grep -q "Recording started" rec-log.txt && break; sleep 0.25; done
-          # It waits until the film's app ends by itself, 9 minutes at most.
-          python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=540).returncode)' \
+          # It waits until the film's app ends by itself, 11 minutes at most (recording 51087547003 took 7.6 minutes; the ground taken
+          # larger, `FilmSnapshotGround.larger`, takes longer).
+          python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=660).returncode)' \
             xcrun simctl launch --console-pty "$UDID" "$BUNDLE" -AppleLanguages "(de)" -AppleLocale de_DE > film-log.txt 2>&1 || true
           kill -INT "$REC"
           wait "$REC" || true

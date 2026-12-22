@@ -32,6 +32,17 @@ enum FilmSoftPicture {
         return context.data.map { [UInt8](UnsafeRawBufferPointer(start: $0, count: width * height * 4)) }
     }
 
+    /// The picture this small, in its own colours: taken larger than the screen (`FilmSnapshotGround.larger`), it is sharper than one
+    /// taken in this size, as Apple's map brings finer pictures for it.
+    static func smaller(_ picture: CGImage, width: Int, height: Int) -> CGImage? {
+        guard let space = space(of: picture),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()
+    }
+
     /// Two layers of the film's own, blended with Apple's picture under them, which itself stays as it is.
     private static func lay(_ look: FilmGroundLook, over context: CGContext, size: CGSize) {
         guard !look.isNone, let space = context.colorSpace else { return }

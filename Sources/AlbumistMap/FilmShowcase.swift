@@ -67,26 +67,46 @@ struct FilmDive: Sendable {
         var turned: Double
     }
 
-    var distance = 780.0
-    var pitch = 65.0
-    var seconds = 5.0
+    /// So far away what stands behind the place still shows in full, over its name: at the Ponte Vecchio Florence's whole cathedral,
+    /// 600 m on (from 780 m the top of its dome was cut off).
+    var distance = 1_000.0
+    var pitch = 67.0
+    /// Down to there, and sooner tilted there: what stands behind the place rises over the roofs while the map shows alone.
+    var seconds = 5.0, tilts = 2.6
     /// Round the place in degrees a second (positive: clockwise), reached after `gathers` seconds.
     var orbit: Double
     static let gathers = 1.2
     /// So far it goes round the place at least and at most, in degrees (`Drift.circle`).
-    static let shortestWay = 40.0, longestWay = 120.0
+    static let shortestWay = 30.0, longestWay = 120.0
     /// The landing before it still comes closer this fast (share of its distance a second).
-    static let landingZoom = 0.3
+    static let landingZoom = 0.22
 
-    /// `elapsed` seconds after the landing at `from` metres, tilted by `tilt` degrees and still coming closer at `rate`.
+    /// The dive from a landing at `from` metres, tilted by `tilt` degrees and still coming closer at `rate`: tilting slower the farther
+    /// away that is. Apple's map tilts far only near the ground (`FilmLens.maximumPitch`); held at that limit and let go below it
+    /// the camera would tip by 8° at once.
+    func paced(from: Double, tilt: Double, rate: Double) -> FilmDive {
+        var dive = self
+        while dive.tilts < seconds, stride(from: 0, through: seconds, by: 1.0 / 60).contains(where: {
+            dive.tilted($0, from: tilt) > FilmDive.steepest(at: dive.away($0, from: from, rate: rate)) - 0.5
+        }) { dive.tilts += 0.1 }
+        return dive
+    }
+
+    /// `elapsed` seconds after that landing.
     func state(_ elapsed: Double, from: Double, tilt: Double, rate: Double) -> State {
-        let x = min(max(elapsed / seconds, 0), 1), whole = max(log(from / distance), 0)
-        // Hermite's curve: off at the landing's rate, at rest at the end.
-        let closer = whole * FlightPace.smoothstep(x) + min(rate, 3 * whole / seconds) * seconds * x * (1 - x) * (1 - x)
-        let now = from * exp(-closer), ceiling = FilmLens.maximumPitch(at: now) - TripFlight.pitchBelowApple
-        let t = max(elapsed, 0)
-        return State(distance: now, pitch: min(tilt + (pitch - tilt) * FlightPace.smoothstep(x), max(ceiling, tilt)),
+        let t = max(elapsed, 0), now = away(t, from: from, rate: rate)
+        return State(distance: now, pitch: min(tilted(t, from: tilt), max(FilmDive.steepest(at: now), tilt)),
                      turned: orbit * (t < Self.gathers ? t * t / (2 * Self.gathers) : t - Self.gathers / 2))
+    }
+
+    private static func steepest(at distance: Double) -> Double { FilmLens.maximumPitch(at: distance) - TripFlight.pitchBelowApple }
+
+    private func tilted(_ t: Double, from tilt: Double) -> Double { tilt + (pitch - tilt) * FlightPace.smoothstep(t / tilts) }
+
+    /// How far away `t` seconds after the landing: on Hermite's curve, off at the landing's rate, at rest at the end.
+    private func away(_ t: Double, from: Double, rate: Double) -> Double {
+        let x = min(max(t / seconds, 0), 1), whole = max(log(from / distance), 0)
+        return from * exp(-whole * FlightPace.smoothstep(x) - min(rate, 3 * whole / seconds) * seconds * x * (1 - x) * (1 - x))
     }
 }
 
@@ -98,6 +118,19 @@ extension Drift {
         let missing = FilmCamera.turn(from: heading + (turn?.angle(at: end) ?? 0), to: next)
         let whole = min(max(abs(missing), FilmDive.shortestWay), FilmDive.longestWay), left = (abs(missing) < 5 ? way : missing) < 0
         dive?.orbit = (left ? -whole : whole) / max(end - start - FilmDive.gathers / 2, 1)
+    }
+
+    /// What Apple's map needs to have of a dive before the camera comes there, until it leaves at `end` (`TripFlight.loadAhead`): its
+    /// lowest view first, then the way there and round the place. Behind the photos nothing can be visited, and houses the map has
+    /// not loaded yet are holes in the town (recording 51115406438).
+    func diveViews(until end: Double) -> [FilmCamera] {
+        guard let dive else { return [] }
+        var views = [camera(at: min(start + dive.seconds, end))]
+        for time in stride(from: start, through: end, by: 1.0 / 30) {
+            let view = camera(at: time)
+            if !views.contains(where: { TripFlight.isNearInDive($0, view) }) { views.append(view) }
+        }
+        return views
     }
 }
 

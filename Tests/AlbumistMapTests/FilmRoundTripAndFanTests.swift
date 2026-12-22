@@ -114,7 +114,7 @@ struct FilmRoundTripAndFanTests {
         }
     }
 
-    @Test("At a stop in 3D the camera goes down to 780 m at 65 degrees; zero finale glide drift; country count normalizes ISO codes")
+    @Test("At a stop in 3D the camera goes down to 1,000 m at 67 degrees; zero finale glide drift; country count normalizes ISO codes")
     func detailed3DShowcaseAndNormalizedSustainedCountryCount() {
         let munichLead = GeoCoordinate(latitude: 48.1374, longitude: 11.5756)
         let stops = [
@@ -131,7 +131,7 @@ struct FilmRoundTripAndFanTests {
         let landed = flight.camera(at: flight.visits[0].arrival), cam3D = flight.openCamera(after: 0, at: flight.visits[0].fanStart) ?? landed
         let cam2D = flight.camera(at: flight.visits[1].arrival)
         #expect(abs(landed.distance - TripFlight.highlightLandingDistance) < 20 && abs(landed.pitch - TripFlight.highlightLandingPitch) < 0.5)
-        #expect(abs(cam3D.distance - 780) < 1 && abs(cam3D.pitch - 65) < 0.01 && cam3D.pitch <= FilmLens.maximumPitch(at: cam3D.distance))
+        #expect(abs(cam3D.distance - 1_000) < 1 && abs(cam3D.pitch - 67) < 0.01 && cam3D.pitch <= FilmLens.maximumPitch(at: cam3D.distance))
         #expect(GeoMath.distance(cam3D.center, munichLead) < 10)
         #expect(cam2D.distance > 1_800)
 

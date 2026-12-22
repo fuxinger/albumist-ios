@@ -31,8 +31,8 @@ struct FilmShowcaseTests {
             #expect(visit.show == .close && flight.landing(at: stop) == lead)
             let landed = flight.camera(at: visit.arrival), low = Self.shown(flight, stop, visit.fanStart)
             #expect(GeoMath.distance(landed.center, lead) < 5 && GeoMath.distance(low.center, lead) < 5)
-            #expect(abs(low.distance - 780) < 1 && abs(low.pitch - 65) < 0.01)
-            #expect(abs(FilmCamera.turn(from: landed.heading, to: low.heading)) > 20, "it hardly goes round")
+            #expect(abs(low.distance - 1_000) < 1 && abs(low.pitch - 67) < 0.01)
+            #expect(abs(FilmCamera.turn(from: landed.heading, to: low.heading)) > 15, "it hardly goes round")
             var before = Self.shown(flight, stop, visit.arrival - 0.5), rates: SIMD3<Double>?
             for time in stride(from: visit.arrival - 0.5 + 1.0 / 60, through: visit.shrink + 0.5, by: 1.0 / 60) {
                 let now = Self.shown(flight, stop, time)
@@ -45,12 +45,70 @@ struct FilmShowcaseTests {
                 }
                 if let rates {
                     let jerk = rate - rates
-                    #expect(abs(jerk.x) < 0.08 && abs(jerk.y) < 3 && abs(jerk.z) < 3, "a jerk \(time - visit.arrival) s after the landing: \(rates) → \(rate)")
+                    #expect(abs(jerk.x) < 0.08 && abs(jerk.y) < 3 && abs(jerk.z) < 3, "a jerk \(time - visit.arrival) s after landing: \(rates) → \(rate)")
                 }
                 rates = rate
                 before = now
             }
         }
+    }
+
+    /// In trips by chance a landing after a jump in time is at 2,000 m: tilting as fast as from 1,450 m, the camera stood at Apple's 58.5° and
+    /// tipped to 67° in one frame, 1,290 m away.
+    @Test("From wherever it lands it tilts without a stop, and never farther than Apple's map can")
+    func tiltsEvenly() {
+        for from in stride(from: 900.0, through: 2_600, by: 50) {
+            for tilt in [33.0, 42] {
+                let dive = FilmDive(orbit: 1).paced(from: from, tilt: tilt, rate: 0.22), rate = 60.0
+                var before = dive.state(0, from: from, tilt: tilt, rate: 0.22), speed = 0.0
+                for frame in 1...Int(dive.seconds * rate) {
+                    let now = dive.state(Double(frame) / rate, from: from, tilt: tilt, rate: 0.22), next = (now.pitch - before.pitch) * rate
+                    #expect(next >= -0.001 && next < 20.5 && abs(next - speed) < 0.9, "\(from) m, \(tilt)°: \(speed) → \(next)° a second, \(frame) frames on")
+                    #expect(now.pitch <= FilmLens.maximumPitch(at: now.distance) - 1 && now.distance <= before.distance)
+                    speed = next
+                    before = now
+                }
+                #expect(abs(before.pitch - 67) < 0.01 && dive.tilts >= 2.6 && dive.tilts <= dive.seconds, "\(from) m: \(before.pitch)°, \(dive.tilts) s")
+            }
+        }
+    }
+
+    /// The recorded trip: its best photo of Florence was taken at the Ponte Vecchio, 600 m before the cathedral.
+    @Test("At the Ponte Vecchio the whole cathedral rises behind the bridge, over the place's name, before the photo comes")
+    func cathedralBehindTheBridge() throws {
+        let bridge = GeoCoordinate(latitude: 43.7680, longitude: 11.2531), dome = GeoCoordinate(latitude: 43.77313, longitude: 11.2565)
+        let stops = FilmFingerprint.trips[4].stops.enumerated().map { index, stop in
+            TripFlight.Stop(coordinate: stop.coordinate, height: stop.height, leadCoordinate: index == 5 ? bridge : stop.leadCoordinate,
+                            hasDetailed3D: index == 5)
+        }
+        let flight = FilmGroundPicturesTests.film(stops, lens: AppleMap.pro, passing: [2, 4]), visit = flight.visits[5]
+        for time in stride(from: visit.arrival + 2.4, through: visit.open + 1.2, by: 1.0 / 30) {
+            let camera = Self.shown(flight, 5, time)
+            func point(_ place: GeoCoordinate, up: Double) throws -> (x: Double, y: Double) {
+                try #require(AppleMap.point(place, up: up, camera: camera, width: 402, height: 874, below: 14))
+            }
+            let foot = try point(dome, up: 0), top = try point(dome, up: 114), here = try point(bridge, up: 0)
+            #expect(top.y > 62 && foot.y < 226 && foot.y - top.y > 100, "\(time - visit.arrival) s after landing: \(top.y) ... \(foot.y)")
+            #expect(abs(foot.x - 201) < 125 && abs(here.x - 201) < 1 && abs(here.y - 441) < 11, "\(time - visit.arrival): \(foot.x), \(here)")
+        }
+    }
+
+    @Test("Apple's map has the dive's houses before the film sets off: every view of it is near one the hidden map visits then",
+          arguments: [Set([3, 5]), [0, 1], [5]])
+    func loadsTheDive(close: Set<Int>) throws {
+        let flight = Self.film(close: close), window = try #require(flight.preloads.first), ahead = window.views.dropLast().suffix(window.ahead)
+        for stop in close {
+            let visit = flight.visits[stop]
+            for time in stride(from: visit.arrival, through: try #require(visit.departs), by: 1.0 / 30) {
+                let view = Self.shown(flight, stop, time)
+                #expect(window.views.contains { TripFlight.isNearInDive($0, view) }, "stop \(stop), \(time - visit.arrival) s after landing")
+            }
+        }
+        // The landings first (`FilmAim`), then where each dive ends; the way there comes last.
+        let landings = flight.visits.filter { $0.pass == nil }.count, without = Self.film(close: []).preloads[0].ahead
+        #expect(ahead.prefix(landings - 1).allSatisfy { $0.distance > 1_400 && $0.distance < 2_100 }, "\(ahead.map(\.distance))")
+        #expect(ahead.dropFirst(landings - 1).prefix(close.count).allSatisfy { $0.pitch > 60 && $0.distance < 1_010 })
+        #expect(ahead.count <= without + close.count * 9, "\(ahead.count) instead of \(without)")
     }
 
     @Test("At the high point without houses in 3D it stays where it is and turns a little; every other landing is as before")
@@ -94,7 +152,8 @@ struct FilmShowcaseTests {
 
     @Test("The photo by itself stands larger there, below the name, and grows out of its place without a jump")
     func fan() throws {
-        let flight = Self.film(close: [3]), visit = flight.visits[3], screen = (width: 402.0, height: 874.0), room = FilmDepthStage.room(width: 402, height: 874)
+        let flight = Self.film(close: [3]), visit = flight.visits[3], screen = (width: 402.0, height: 874.0)
+        let room = FilmDepthStage.room(width: 402, height: 874)
         for stage in [nil, PhotoPair.Rect(x: 42, y: 205, width: 318, height: 385)] {
             var last: FilmStopFanCard?
             for time in stride(from: visit.open, through: visit.shrink, by: 1.0 / 60) {

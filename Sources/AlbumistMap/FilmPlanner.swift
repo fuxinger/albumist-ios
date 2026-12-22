@@ -29,6 +29,8 @@ struct FilmPlanner {
     let passes: [Int: FilmPass]
     let postcardLengths: [Int: Int]
     var passOnward: FilmFlight?
+    /// Views of the dives so far, for the loading at the start (`Drift.diveViews`).
+    var dives: [[FilmCamera]] = []
     let ending: FilmEnding
     var plan: TripFlight.Plan
     var lastTurn: Double?
@@ -133,7 +135,7 @@ struct FilmPlanner {
             plan.endButtons = plan.endCard + Film.endButtonsDelay
         }
         plan.duration = end + Film.endGlideSeconds
-        if combined, edition == .journey { Film.loadAhead(&plan.preloads) }
+        if combined, edition == .journey { Film.loadAhead(&plan.preloads, dives: dives) }
         plan.reveals = (plan.reveals + plan.visits.filter { $0.pass == nil }.map(\.fall)).sorted()
         return plan
     }
@@ -220,6 +222,7 @@ struct FilmPlanner {
         if drift.dive != nil {
             drift.circle(toward: Film.camera(plan.shots, at: visit.shrink).heading, until: visit.shrink)
             plan.shots[here].shot = .drift(drift)
+            dives.append(drift.diveViews(until: visit.departs ?? visit.shrink))
         }
         return next
     }
@@ -233,15 +236,17 @@ struct FilmPlanner {
         let rawGain = low ? Film.highlightPitchGain : (journeyLanding ? Film.regularJourneyPitchGain : 0)
         let alreadyLifted = low ? 0 : max(landed.pitch - Film.landingPitch, 0)
         let orbitDeg = low ? orbitSign * Film.highlightOrbitDegrees : (journeyLanding ? orbitSign * Film.regularJourneyOrbitDegrees : 0)
+        let distance = arriving.spot(at: arrival).width / FilmLens.extentPerDistance, rate = Film.landingRate(arriving)
         return Drift(
             start: arrival, target: stop.coordinate, height: stop.height,
-            distance: arriving.spot(at: arrival).width / FilmLens.extentPerDistance,
+            distance: distance,
             pitch: landed.pitch, heading: arriving.baseHeading(at: arrival),
-            rate: Film.landingRate(arriving), turn: arriving.turn,
+            rate: rate, turn: arriving.turn,
             orbitDegrees: orbitDeg,
             orbitSeconds: orbitSpan,
             pitchGain: max(rawGain - alreadyLifted, 0),
-            dive: visit.show != nil && hasDetailed3D(index) ? FilmDive(orbit: orbitSign) : nil
+            dive: visit.show != nil && hasDetailed3D(index)
+                ? FilmDive(orbit: orbitSign).paced(from: distance, tilt: landed.pitch, rate: rate) : nil
         )
     }
 

@@ -21,14 +21,15 @@ struct FilmPlane: Sendable {
         guard radius > 0 else { return self }
         var plane = self
         for _ in 0..<2 {
-            plane.values = Self.lines(plane.values, count: height, length: width, step: 1, stride: width, radius: radius)
-            plane.values = Self.lines(plane.values, count: width, length: height, step: width, stride: 1, radius: radius)
+            plane.values = plane.averaged(across: true, radius: radius)
+            plane.values = plane.averaged(across: false, radius: radius)
         }
         return plane
     }
 
-    /// The running mean along `count` lines of `length` points: a point's neighbour lies `step` on, the next line `stride`.
-    private static func lines(_ values: [Float], count: Int, length: Int, step: Int, stride: Int, radius: Int) -> [Float] {
+    /// The running mean along every row (`across`) or every column: a point's neighbour lies `step` on, the next line `stride`.
+    private func averaged(across: Bool, radius: Int) -> [Float] {
+        let count = across ? height : width, length = across ? width : height, step = across ? 1 : width, stride = across ? width : 1
         var out = values
         values.withUnsafeBufferPointer { from in
             out.withUnsafeMutableBufferPointer { to in

@@ -104,7 +104,7 @@ public struct FilmDepthStage: Hashable, Sendable {
         // Upright photos fill the card's width, wide ones a card about as high as wide.
         let across = min(max(1 / aspect, 0.05), 1), left = Self.left(cutout, share: across, focus: focus.x)
         let high = room.width / across / aspect
-        let (top, pop) = Self.top(cutout, from: left, share: across, high: high, reach: Self.largestPop * out * screen.height / 874,
+        let (top, pop) = Self.top(cutout, over: left...(left + across), high: high, reach: Self.largestPop * out * screen.height / 874,
                                   lowest: screen.height * Self.smallestHeight)
         self.pop = pop
         let share = min(room.height / high, 1 - top)
@@ -125,9 +125,8 @@ public struct FilmDepthStage: Hashable, Sendable {
 
     /// How much of the photo goes off its upper end (a share of its `high` points), and how far the subject then comes out: as
     /// far as `reach`, as long as nothing at the card's sides would (it would end in the air there).
-    private static func top(_ cutout: FilmCutout, from left: Double, share: Double, high: Double, reach: Double,
-                            lowest: Double) -> (top: Double, pop: Double) {
-        let line = (0..<96).map { cutout.skyline(left + share * (Double($0) + 0.5) / 96) }
+    private static func top(_ cutout: FilmCutout, over part: ClosedRange<Double>, high: Double, reach: Double, lowest: Double) -> (top: Double, pop: Double) {
+        let line = (0..<96).map { cutout.skyline(part.lowerBound + (part.upperBound - part.lowerBound) * (Double($0) + 0.5) / 96) }
         let peak = line.min() ?? 1, sides = min(line.prefix(7).min() ?? 1, line.suffix(7).min() ?? 1)
         let top = min(peak + reach / high, sides, 1 - lowest / high), out = (top - peak) * high
         return peak >= cutOff && out >= smallestPop ? (top, out) : (0, 0)

@@ -352,7 +352,9 @@ extension FrameUITests {
         let german = made.title.split(separator: " ", omittingEmptySubsequences: false)
             .map { months[String($0)] ?? String($0) }.joined(separator: " ")
         if german != made.title { print("UI_FACT quick create: '\(made.title)' was saved in English, looked for as '\(german)' too") }
-        let named = [made.title, german].map { NSPredicate(format: "label == %@ OR label BEGINSWITH %@", $0, "\($0), ") }
+        let named = [made.title, german].map {
+            NSPredicate(format: "label == %@ OR label BEGINSWITH %@", $0, "\($0), ") // text: which of the cards it is, only its name says
+        }
         let body = NSPredicate(format: "identifier == %@", "photoCard.body")
         return app.descendants(matching: .any).matching(identifier: made.identifier)
             .containing(NSCompoundPredicate(andPredicateWithSubpredicates: [body, NSCompoundPredicate(orPredicateWithSubpredicates: named)]))

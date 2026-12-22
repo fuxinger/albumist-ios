@@ -804,8 +804,8 @@ class OwnerConditionTests(unittest.TestCase):
 
     def test_the_stress_pass_runs_beside_ci_and_the_upload_needs_both(self):
         # A166 (22.12.2026): the stress pass no longer waits for CI. A red or cancelled CI does not skip it any more, and
-        # nothing is judged or uploaded then; nor with a green CI and a stress pass that is red, cancelled (no Mac, its
-        # time limit) or cancelled as a whole.
+        # nothing is judged or uploaded then; nor with a green CI and a stress pass that is red or cancelled (no Mac, its
+        # time limit).
         for gate in ("big", "small"):
             for tests, stress in itertools.product(("success", "failure", "cancelled"), repeat=2):
                 with self.subTest(gate=gate, tests=tests, stress=stress):

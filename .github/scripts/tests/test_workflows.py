@@ -444,7 +444,7 @@ class TestFlightWiringTests(unittest.TestCase):
     def test_the_small_gate_is_flow_full_and_the_small_iphone(self):
         # docs/TESTFLIGHT.md ("Zwei Tore"): flow-full and contrast (since S5, 29.11., the
         # accessibility walk is image tests in CI's macOS job and Apple's audit one test in
-        # contrast), each shorter than the stress pass beside them.
+        # contrast); both start after CI, the stress pass beside it (A166).
         # The gate checks both groups, whether the UI flow ran them or reused a green (P1).
         import json
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))

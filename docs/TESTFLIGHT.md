@@ -147,9 +147,9 @@ Actions > **TestFlight feedback** > Run workflow.
   übersprungener Test zählt als Fehler. Nie mehr als fünf Macs zugleich: im TestFlight-Lauf laufen
   höchstens drei UI-Gruppen gleichzeitig, die längste (Gerätebedingungen) zuerst; die zwei kurzen
   warten auf einen Mac und sind trotzdem vor ihr fertig, der Lauf dauert also nicht länger.
-  Ein roter Release-Kurztest gilt wie ein roter Härtetest nur für seinen Lauf: „Re-run failed
+  Ein roter Release-Kurztest gilt nur für seinen Lauf: „Re-run failed
   jobs“ macht ihn nicht grün, ein neuer Lauf auf derselben App startet ihn aber neu (anders als
-  eine UI-Gruppe, deren Rot das UI-Tor für diese App und diesen Testcode behält). Der tägliche
+  eine UI-Gruppe und der Härtetest, deren Rot das UI-Tor für diese App und diesen Testcode behält). Der tägliche
   Build startet keinen neuen Lauf auf einem Commit, der schon in einem TestFlight-Lauf war (oder
   nur Doku dazu bringt); von Hand erst die Ursache beheben. **Ungeprüft bis zum ersten Lauf auf einem Mac.**
 - Kein Push und kein Merge in `main` startet einen Build (16.11.: das Zusammenführen der
@@ -599,8 +599,8 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Grün für genau diesen Inhalt (nach Stufe 1 meist keine), das UI-Tor prüft alle Gruppen wie
   bisher. Härtetest, Release-Kurztest, frühere Versuche, Upload-Bedingungen und Freigabe bleiben
   unverändert. Großes Tor dann rund 85–90 statt 129–156 Minuten (CI rund 30, Härtetest rund 45
-  neben dem Release-Kurztest, Hochladen rund 10); letzter Push bis Upload rund 2,5 statt 3,5–4
-  Stunden. Unterscheidet sich der Inhalt doch (etwas kam nach dem vollen Lauf auf `main`),
+  neben dem Release-Kurztest, Hochladen rund 10; seit A166, 22.12.2026, läuft der Härtetest neben CI);
+  letzter Push bis Upload rund 2,5 statt 3,5–4 Stunden. Unterscheidet sich der Inhalt doch (etwas kam nach dem vollen Lauf auf `main`),
   laufen die betroffenen Gruppen im TestFlight-Lauf wie bisher: langsamer, nie ungeprüft.
 - (Stand vor dem 26.11.2026; seitdem hat jeder PR eine eigene Gruppe, siehe oben, und ein anderer
   PR verdrängt keinen wartenden vollen Lauf mehr.) Achtung Mac-Warteschlange: der volle Lauf wartet in `mac-queue`; ein neuer Push auf
@@ -1608,7 +1608,7 @@ Jobs davor brauchen sie nicht.
 |---|---|---|
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
-| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander und neben dem Härtetest; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
+| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander, nach CI; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
 | UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu ist `.github/ui-report-only.json` leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
 | Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben CI (A166, 22.12.2026) | ja |
 | Release-Kurztest | ja (P5-03: die Release-Fassung einmal gestartet), daneben | ja |
@@ -1736,11 +1736,13 @@ TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte in *
 - **Härtetest neben CI** (A166, Fuchs 22.12.2026: „Sofort bauen und übernehmen wenn möglich und sinnvoll“, auf seine
   Frage „Und wieso wird der iPhone Build immer länger?“): Bis dahin begann der Härtetest erst nach CI, obwohl er nichts
   von CI braucht. Gemessen an zehn Tagesbuilds vom 15. bis 18.12. (72 bis 86), ohne das Warten auf Macs: CI auf dem Mac
-  29–54, Härtetest 33–63 Minuten; bis zum UI-Tor nacheinander 85–133 (im Mittel 105), nebeneinander 50–67 (im Mittel 57,
-  aus denselben Zeiten gerechnet). Hochgeladen wird weiter nur, wenn beide grün sind. Der Preis: Ist CI rot, lief der
-  Härtetest umsonst (ein Mac, 33–63 Minuten); sein Ergebnis zählt für genau diese App und diesen Testcode trotzdem
-  weiter. Nie mehr als fünf Macs: neben CI sind es höchstens drei (CI, Härtetest, Release-Kurztest), danach wie bisher
-  fünf (dazu drei UI-Gruppen). Das schnelle Tor und das Tor `owner` haben weiter keinen Härtetest.
+  29–54, Härtetest 33–63 Minuten; bis zum UI-Tor nacheinander 85–133 (im Mittel rund 105), nebeneinander 50–67 (im
+  Mittel rund 57, aus denselben Zeiten gerechnet). Hochgeladen wird weiter nur, wenn beide grün sind. Der Preis: Ist CI
+  rot, lief der Härtetest umsonst (ein Mac, 33–63 Minuten), und der Lauf endet erst mit ihm; so lange warten ein
+  Neustart und der nächste TestFlight-Lauf. Sein Ergebnis zählt für genau diese App und diesen Testcode trotzdem weiter.
+  Einen solchen Lauf nicht von Hand abbrechen: Speichert GitHub das Log des abgebrochenen Härtetests nicht, zählt er
+  für diese App rot (`ui_evidence.red_in_log`). Neben CI laufen höchstens drei Macs (CI, Härtetest, Release-Kurztest);
+  mit den UI-Gruppen danach ändert sich nichts. Das schnelle Tor und das Tor `owner` haben weiter keinen Härtetest.
 
 ### Versteckte Schalter nur für Fuchs: nie in einem Build für Tester (E30-42; Prüfung seit 12.12.2026)
 

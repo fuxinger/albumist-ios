@@ -22,8 +22,8 @@ run-name: >-
 #     .github/hidden-switches.json): such a switch goes into the three gates below only.
 #   - small (the daily build for the owner's own iPhone; daily-build.yml starts it each morning
 #     when the app changed, and it can be started by hand): CI, the UI groups flow-full and
-#     contrast (the small iPhone, Apple's audit once; about 15-40 min each, beside the stress pass
-#     of about 45; until S5, 29.11., accessibility too), the small stress pass, the UI gate over
+#     contrast (the small iPhone, Apple's audit once; about 15-40 min each, after CI; until S5,
+#     29.11., accessibility too), the small stress pass (beside CI, A166), the UI gate over
 #     those two groups. No other UI group. The run name, the tag message and "Was testen" say "small
 #     gate"; such a build is not given to testers.
 #   - fast (the owner's decision of 26.11.2026, rule text approved by the coordinator that day):
@@ -115,7 +115,7 @@ run-name: >-
 # UI flow, 75-100 min observed). When the gate's UI groups are reused (the usual case, big and small
 # gate), the slower of two sets the time since A166 (22.12.2026): CI (its Linux part 11-18 min, then its
 # Mac job, 29-54) or the stress pass (33-63). Ten daily builds of 15.-18.12., without the waits for a Mac:
-# 50-67 min side by side (mean 57), 85-133 one after the other (mean 105). A UI group without a green yet
+# 50-67 min side by side (mean about 57), 85-133 one after the other (mean about 105). A UI group without a green yet
 # runs after CI, as before. Then: archive and upload ~15-20 min (up to 32), "Was testen" mostly a few
 # minutes more (at most 20).
 #
@@ -387,7 +387,8 @@ jobs:
     # owner gate, which runs no test job (2.12.2026).
     # Beside CI, not after it (A166, the owner 22.12.2026): after CI it alone made every daily build 33-63 min
     # longer. The upload needs both green as before (jobs ui-gate and release). The price: when CI is red, this
-    # pass ran for nothing, one Mac for 33-63 min (its result still counts for this app and test code).
+    # pass ran for nothing, one Mac for 33-63 min (its result still counts for this app and test code), and the
+    # run ends only with it: a restart and the next TestFlight run (concurrency group testflight) wait that long.
     needs: check
     if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'fast' && needs.check.outputs.gate != 'owner' }}
     uses: ./.github/workflows/ui-stress.yml

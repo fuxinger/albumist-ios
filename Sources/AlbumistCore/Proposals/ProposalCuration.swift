@@ -83,7 +83,10 @@ public struct Suggestions: Sendable {
 ///    themes, and last a place still waiting for a name. Under one name in one area two
 ///    suggestions are one album to the user: then the less telling one's photos need only be
 ///    mostly in the other, and the album of the visits to a place gives way to that place's
-///    own album (Fuchs' iPhone 2.12.2026, I-11: a town twice under "Länder und Orte").
+///    own album (Fuchs' iPhone 2.12.2026, I-11: a town twice under "Länder und Orte"). The album
+///    of routine visits is the only one its photos have (E30-50): what it gives way to takes
+///    all of them over, also those taken in the next town (BEFUNDE Z330), and it never gives way
+///    to a trip.
 ///    Different photos under one name are told apart in the name (`distinctTitles`).
 /// Years, months, media types, messengers and people are left as they are: they are opt-in,
 /// and the user asked for exactly that view.
@@ -106,8 +109,9 @@ extension ProposalEngine {
     ///     `ProposalEngine.suggestEachPlaceOnce`). Such a frequent or recurring place is never
     ///     left out under rule 3 for another place, trip or place album (re-review 18.11.: at
     ///     480 of 500 shared photos the named place went).
+    ///   - facts: for what a suggestion says of itself once it took photos over (`takingOver`).
     func curated(_ proposals: [AlbumProposal], home: HomeContext, standIns: inout [StandIn],
-                 users: Set<AlbumistID> = []) -> [AlbumProposal] {
+                 users: Set<AlbumistID> = [], facts: [AssetFacts] = []) -> [AlbumProposal] {
         let tripFolder = labels.folder(for: .trips)
         func isPlaceAlbum(_ p: AlbumProposal) -> Bool {
             if case .placeCollection = p.kind { return !p.isMadeOfTrips(legacyTripFolder: tripFolder) }
@@ -182,6 +186,11 @@ extension ProposalEngine {
                 if pa.assetIDs.count != pb.assetIDs.count { return pa.assetIDs.count > pb.assetIDs.count }
                 return pa.id.rawValue < pb.id.rawValue
             }
+        /// The albums of routine visits (`routineAlbums`).
+        let holdsVisits = Set(standIns.lazy.filter { $0.reason == .routineVisit }.map(\.suggestion))
+        /// Per suggestion kept, the photos it takes over. Given at the end: which suggestions are the same is
+        /// weighed by the photos each found itself.
+        var takenOver: [Int: Set<AssetID>] = [:]
         var keptOf: [AssetID: [Int]] = [:]
         var dropped = Set<Int>()
         for (offset, _) in ranked {
@@ -196,9 +205,15 @@ extension ProposalEngine {
             }
             let isUsersPlace = p.kind == .frequentPlace && users.contains(p.id)
             let name = AlbumTitle.normalized(p.title)
+            /// The visits' own place, before a region of the same name: its album takes their photos over.
+            func isItsPlace(_ kept: Int) -> Bool {
+                holdsVisits.contains(p.id) && isPlaceAlbum(list[kept]) && !Set(list[kept].placeKeys).isDisjoint(with: p.placeKeys)
+            }
             let duplicate = shared.filter { kept, count in
                 let other = list[kept]
                 if isUsersPlace && isPlace(other) { return false }
+                // Another trip's album is not the visits' (Z330).
+                if other.kind == .trip && holdsVisits.contains(p.id) { return false }
                 // The visits to a place are in its own album too, nearby photos aside (I-11).
                 if isVisitsAlbum(p) && isPlaceAlbum(other) && !Set(other.placeKeys).isDisjoint(with: p.placeKeys) { return true }
                 // One name in one area is one album to the user: the photos of the less telling
@@ -206,15 +221,21 @@ extension ProposalEngine {
                 let sameName = other.kind.area == p.kind.area && AlbumTitle.normalized(other.title) == name
                 let base = sameName ? p.assetIDs.count : max(p.assetIDs.count, other.assetIDs.count)
                 return Double(count) >= Double(base) * Self.sameAlbumShare
-            }.max { ($0.value, $1.key) < ($1.value, $0.key) }
+            }.max { isItsPlace($0.key) != isItsPlace($1.key) ? isItsPlace($1.key) : ($0.value, $1.key) < ($1.value, $0.key) }
             if let duplicate {
                 dropped.insert(offset)
                 let kept = list[duplicate.key]
+                let whole = holdsVisits.contains(p.id)
+                if whole { takenOver[duplicate.key, default: []].formUnion(p.assetIDs.subtracting(kept.assetIDs)) }
                 standIns.append(StandIn(area: p.kind.area, suggestion: kept.id, dropped: p.id,
-                                        assetIDs: p.assetIDs.intersection(kept.assetIDs), reason: .samePhotos))
+                                        assetIDs: whole ? p.assetIDs : p.assetIDs.intersection(kept.assetIDs), reason: .samePhotos))
             } else {
                 for id in p.assetIDs { keptOf[id, default: []].append(offset) }
             }
+        }
+        if takenOver.contains(where: { !$0.value.isEmpty }) {
+            let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for (offset, photos) in takenOver { list[offset] = takingOver(photos, into: list[offset], facts: byID) }
         }
         return list.enumerated().filter { !dropped.contains($0.offset) }.map(\.element)
     }
@@ -236,8 +257,7 @@ extension ProposalEngine {
     /// Stand-ins point at a suggestion that is kept: one that was itself left out (a routine
     /// visit's place album with the same photos as a town) hands its photos on to the one kept
     /// for it. Stand-ins that lead nowhere are dropped, and each names only photos its album
-    /// holds: a routine visit's photos in a village nearby are not in the town's album, and
-    /// counted as waiting for it they would never count as sorted (I-11, `LibraryStatus`).
+    /// holds: counted as waiting for it, others would never count as sorted (I-11, `LibraryStatus`).
     static func resolved(_ standIns: [StandIn], kept: [AlbumProposal]) -> [StandIn] {
         let byID = Dictionary(kept.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var next: [AlbumistID: AlbumistID] = [:]

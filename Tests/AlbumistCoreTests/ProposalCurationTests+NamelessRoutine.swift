@@ -95,6 +95,8 @@ extension ProposalCurationRuleTests {
         if inAlbum {
             #expect(tripsThere.isEmpty, "\(tripsThere.map(\.title))")
             #expect(visits.count == weekends)
+            // The photos from the water too (Z330): they were in no suggestion.
+            #expect(album?.assetIDs == town.union(water))
         } else {
             #expect(tripsThere.map(\.assetIDs.count) == Array(repeating: 20 + atSea, count: weekends), "\(tripsThere.map(\.title))")
             #expect(visits.isEmpty)

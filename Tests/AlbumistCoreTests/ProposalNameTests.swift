@@ -68,8 +68,8 @@ extension ProposalCurationRuleTests {
 
     /// Routine visits to a town that went on to a village nearby (30 % of the photos): the
     /// album of the visits shares too few photos with the town's album for rule 3, but it is the
-    /// same place, so with towns as albums the town's album is the album of the visits too. Its
-    /// stand-ins name only photos the town's album holds.
+    /// same place, so with towns as albums the town's album is the album of the visits too, and
+    /// holds all 40 photos (Z330: only its own 28; the 12 from the village were in no suggestion).
     @Test func theVisitsToATownGiveWayToItsAlbumAlsoWithPhotosNearby() throws {
         var lib = everydayLibrary()
         for day in ["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17"] {
@@ -83,7 +83,9 @@ extension ProposalCurationRuleTests {
         let suggestions = germanEngine().suggestions(for: a)
         #expect(sameNames(suggestions).isEmpty, "\(sameNames(suggestions))")
         #expect(suggestions.open.filter { $0.title == "Regensburg" }.map(\.folderPath) == [["Reisen", "Deutschland"]])
-        #expect(suggestions.open.first { $0.title == "Regensburg" }?.kind == .placeCollection(.locality))
+        let album = try #require(suggestions.open.first { $0.title == "Regensburg" })
+        #expect(album.kind == .placeCollection(.locality) && album.assetIDs == visits.assetIDs)
+        #expect(album.reasons == [.photosInPlace(count: 40, place: "Regensburg")])
         #expect(standInsBeyondTheirAlbum(suggestions).isEmpty, "\(standInsBeyondTheirAlbum(suggestions))")
     }
 

@@ -122,6 +122,22 @@ struct SelfCheckDetectionTests {
         }
     }
 
+    /// A photo at an airport alone excuses nothing: home is still home without it, and a trip a turned world moves is a
+    /// finding. (The two places on the limit of days stand for it: `onTrips` says that nobody excuses those here.)
+    @Test func aPhotoAtAnAirportExcusesNothing() throws {
+        var builder = LibraryBuilder()
+        builder.daily(from: "2025-01-01", to: "2025-12-30", at: Fixture.Places.munichHome, skipping: [("2025-05-01", "2025-05-14")])
+        builder.photo(at: Fixture.date("2025-05-02 09:00"), GeoCoordinate(latitude: 48.3538, longitude: 11.7861))
+        builder.daily(from: "2025-05-03", to: "2025-05-05", at: Fixture.Places.rome, perDay: 5)
+        builder.photo(at: Fixture.date("2025-05-05 22:30"), Fixture.Places.rome)
+        for hour in 0..<30 { builder.photo(at: Fixture.date("2025-05-10 02:00").addingTimeInterval(Double(hour) * 3_600), Fixture.Places.sydney) }
+        let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar), before = try detection.baseline()
+        let found = try SelfCheckDetection.World.allCases.map {
+            try detection.difference(after: .world($0), from: before, onTrips: [], homeMayChange: true)
+        }
+        #expect(found.contains { !$0.isEmpty }, "\(found)")
+    }
+
     /// What such a home does to the trips beside it is its doing too: the photo of the last morning, too few for a trip once
     /// the days before are home; two holidays with a photo there between them. A trip apart from it stays a finding.
     @Test func whatASecondHomeMovesIsCountedApart() {

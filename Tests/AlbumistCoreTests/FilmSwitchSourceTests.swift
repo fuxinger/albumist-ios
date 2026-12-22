@@ -60,7 +60,7 @@ struct FilmSwitchSourceTests {
         let prepare = try #require(AppSource.body(of: "private func prepare()", in: view))
         #expect(prepare.contains("let resolved = request.resolvedProfile(reduceMotion: reduceMotion)"))
         #expect(prepare.contains("let journey = resolved.edition == .journey"))
-        #expect(prepare.contains("return (flight, journey ? flight.lightSupports() : [])"))
+        #expect(prepare.contains("return (flight, journey ? flight.lightSupports() : [], flight.groundShots())"))
         #expect(prepare.contains("let tonesLine = plan?.lineTones == true") && prepare.contains("readsTones: tonesLine,"))
         #expect(prepare.contains("postcardWords: journey ? request.postcardWords(flight) : []"))
         #expect(prepare.contains("asked: request.edition, mapLook: plan?.mapLook ?? .satellite)"))

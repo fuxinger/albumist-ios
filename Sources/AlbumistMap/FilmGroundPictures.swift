@@ -161,6 +161,13 @@ extension TripFlight {
         var scale: Double
     }
 
+    private struct GroundPick {
+        var camera: FilmCamera
+        var lens: FilmLens
+        /// The last moment it covers.
+        var last: Int
+    }
+
     /// The film's cameras in its flights, every `groundStep`, and `groundStays` after each; nil in between.
     private func groundMoments() -> [GroundMoment?] {
         let speeds = (0...Int(duration / Self.groundStep)).map { groundSpeed(at: Double($0) * Self.groundStep) }
@@ -182,8 +189,8 @@ extension TripFlight {
     }
 
     /// The picture that covers the screen longest from the moment `index` on, for the work it takes.
-    private func bestShot(from index: Int, of moments: [GroundMoment?]) -> (camera: FilmCamera, lens: FilmLens, last: Int)? {
-        var best: (camera: FilmCamera, lens: FilmLens, last: Int)?, most = 0.0
+    private func bestShot(from index: Int, of moments: [GroundMoment?]) -> GroundPick? {
+        var best: GroundPick?, most = 0.0
         for ahead in stride(from: 0, through: 120, by: 5) {
             guard index + ahead < moments.count, let then = moments[index + ahead] else { break }
             for (wide, tall) in [(1.0, 1.0), (1.0, 2.0), (1.7, 1.7)] {
@@ -194,7 +201,7 @@ extension TripFlight {
                     while last + 1 < moments.count, let next = moments[last + 1],
                           let place = groundPlace(camera, taken: taken, at: next.camera), place.scale <= next.scale { last += 1 }
                     let worth = Double(last - index) / pow(wide * tall, 0.6)
-                    if worth > most { best = (camera, taken, last); most = worth }
+                    if worth > most { best = GroundPick(camera: camera, lens: taken, last: last); most = worth }
                 }
             }
         }

@@ -123,7 +123,7 @@ final class FilmPlayer {
     /// picture, by which the recording is set back to the film's own pace.
     static var proofSpeed = 1.0
     @ObservationIgnored var onFrame: (@MainActor (Double) -> Void)?
-    @ObservationIgnored var proofEpoch: Double?
+    @ObservationIgnored var proofClock: FilmProofClock?
     /// The marker the Mac proof follows (`noteMarker`).
     @ObservationIgnored var marking: FilmMarking?
     #endif
@@ -232,7 +232,7 @@ final class FilmPlayer {
         if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }
         // Beginning A starts once the paper's line has its place on the map (`mayStart`); today's film at once, as main.
         let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan,
-                                   grounds: FilmSnapshotGround.shared.isComplete)
+                                   grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)
         if playback.isWarm {
             if !isWarm {
                 isWarm = true

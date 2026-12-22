@@ -6,16 +6,27 @@ import AlbumistCore
 import AlbumistMap
 
 #if DEBUG
+/// Where the Mac proof's clock stood in the last frame: the screen's time, the film's `now` and the film's time.
+struct FilmProofClock {
+    var screen: Double
+    var now: Double
+    var time: Double
+}
+
 /// The trip film's notes for the Mac proof (`FilmPlayer.log`): Apple's camera against the plan, where each photo starts,
 /// the waits for the map. Only in the test build, never in the app built for the iPhone (second check 2.12.2026, K9: they
 /// write places, which must never reach a report).
 extension FilmPlayer {
-    /// The film's clock in the Mac proof: `proofSpeed` of the screen's, from the first frame on.
+    /// The film's clock in the Mac proof: `proofSpeed` of the screen's, from the first frame on, and half of that again while
+    /// the film moves: the simulator drew 22 pictures a second (run 50961707574), so at half pace a zoom had 45 for a second
+    /// of the film, and the recording stuttered where the film does not. While the film waits or a photo stands, `proofSpeed`.
     func proofTime(_ screen: Double) -> Double {
         guard Self.proofSpeed != 1 else { return screen }
-        let epoch = proofEpoch ?? screen
-        proofEpoch = epoch
-        return epoch + (screen - epoch) * Self.proofSpeed
+        let last = proofClock ?? FilmProofClock(screen: screen, now: screen, time: playback.time), time = playback.time
+        let stands = time == last.time || flight.visits.contains { time > $0.standing + 1.9 && time < $0.shrink - 0.1 }
+        let now = last.now + max(screen - last.screen, 0) * Self.proofSpeed * (stands ? 1 : 0.5)
+        proofClock = FilmProofClock(screen: screen, now: now, time: time)
+        return now
     }
 
     /// The Mac proof's note of a fine-tuned aim: which stop, by how many metres.

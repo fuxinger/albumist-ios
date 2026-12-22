@@ -54,8 +54,11 @@ struct WorldMapFilmSourceTests {
         // Linux; Mac run 47211920293: placed from the map's first picture, the line moved 6.7 points as the light drew it).
         // The combined film (film review 4.12.2026) also waits for its first photo, which opens it (`mayStart`). Today's
         // film starts at once, as main (E30-42).
-        let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan)"
+        let worked = "let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan,"
         #expect(tick.contains(worked))
+        // Under its title it also waits for the pictures of its flights' ground (Fuchs 22.12.2026: „Von mir aus kann es auch
+        // 10-15 Sekunden am Anfang vorladen“; at most `FilmTimeline.longestLoad`).
+        #expect(tick.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)"))
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
         let mayStart = try #require(AppSource.body(of: "var mayStart: Bool", in: frames))
         // Sprint A: the first photo may be the cold open's own; a photo the iPhone could not give does not hold the film.

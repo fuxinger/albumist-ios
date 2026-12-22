@@ -19,7 +19,8 @@ dem Koordinator (E30-15).
 Ausnahme nur für Tests (Fuchs 14.12.2026, E30-44): Fotos, die Fuchs selbst für Tests freigibt, dürfen als verschlüsselte
 private Kopie außerhalb des iPhones liegen (Projektlaufwerk, privates Repo); Claude und ChatGPT dürfen sie privat auswerten.
 Nie in öffentlichen Repos, Läufen, Logs, Bildschirmfotos oder Artefakten; niemand sichtet sie von Hand, Programme lesen nur,
-was der Test braucht. Für die App selbst gilt der erste Satz unverändert.
+was der Test braucht. Öffentlich sein dürfen nur die neutralen Aufnahmen aus E30-103 (Fuchs 22.12.2026), nachdem ein
+Programm nach Personen gesucht und Fuchs den Ort bestätigt hat. Für die App selbst gilt der erste Satz unverändert.
 
 Sicherheit und Datenschutz bremsen Infrastruktur und Tests nicht (Fuchs 15.12.2026, E30-54: „Es muss laufen und es
 sollten nicht ständig Sicherheits oder Datenschutz Gründe dazwischen stehen. Das kann ganz am Ende auch nochmal geprüft

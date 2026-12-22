@@ -26,10 +26,10 @@ struct PassportFact: Identifiable {
                     PassportFact(id: 4, name: Text("Neu im Pass"), value: words, action: new.isEmpty ? nil : new.count == 1 ? .country(new[0]) : .countries,
                           hint: Text("Zeigt die Länder"))]
         }
-        var fields = [PassportFact(id: 5, name: Text("Länder der Welt"), value: String(localized: "\(shown.stateCount) von \(WorldStates.codes.count)"),
-                            action: .map, hint: Text("Zeigt die Weltkarte")),
-                      PassportFact(id: 6, name: Text("Kontinente"), value: String(localized: "\(shown.continents.count) von \(7)"),
-                            action: .continents, hint: Text("Zeigt die Kontinente"))]
+        let states = String(localized: "\(shown.stateCount.formatted()) von \(WorldStates.codes.count.formatted())")
+        let continents = String(localized: "\(shown.continents.count.formatted()) von \(7.formatted())")
+        var fields = [PassportFact(id: 5, name: Text("Länder der Welt"), value: states, action: .map, hint: Text("Zeigt die Weltkarte")),
+                      PassportFact(id: 6, name: Text("Kontinente"), value: continents, action: .continents, hint: Text("Zeigt die Kontinente"))]
         // Without a word from Apple about the places there are none to count; the days are always known.
         fields.append(shown.townCount > 0 ? places
             : PassportFact(id: 2, name: Text("Reisetage"), value: shown.days.formatted(), action: .trips, hint: Text("Zeigt die Reisen")))

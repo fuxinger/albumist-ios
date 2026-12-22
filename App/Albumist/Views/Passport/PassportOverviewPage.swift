@@ -172,7 +172,7 @@ private struct PassportCount: View, Animatable {
                 .frame(height: 86)
                 .padding(.top, 6)
             HStack(spacing: 6) {
-                Text(verbatim: PassportWords.unit(number, trips: onlyTrips)).font(PassportStyle.serif(23))
+                Text(verbatim: PassportWords.unit(number, trips: onlyTrips)).font(PassportStyle.serif(23)).lineLimit(1).minimumScaleFactor(0.7)
                 if opens { PassportChevron() }
             }
         }

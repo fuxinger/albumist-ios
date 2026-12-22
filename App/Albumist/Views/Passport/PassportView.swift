@@ -203,7 +203,8 @@ struct PassportScreen: View {
 
     private var barTitle: Text {
         if isDown, case .country(let code) = settled { return Text(verbatim: PassportStyle.countryName(code)) }
-        return Text("Reisepass")
+        // Beside "‹ Übersicht" there is no room for it (it was cut to "Reisepa…", Mac run 51079186577).
+        return trail.last == nil ? Text("Reisepass") : Text(verbatim: "")
     }
 
     @ToolbarContentBuilder
@@ -219,7 +220,8 @@ struct PassportScreen: View {
                 Button(action: goBack) {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left")
-                        Text(verbatim: PassportWords.title(last.page)).lineLimit(1)
+                        // Further down the country's name stands in the middle.
+                        if !isDown { Text(verbatim: PassportWords.title(last.page)).lineLimit(1) }
                     }
                     .font(.subheadline.weight(.medium))
                 }

@@ -39,7 +39,9 @@ final class StartTravel {
         let task = Task { await work(model, for: key) }
         running = (key, task)
         await task.value
-        if running?.key == key { running = nil }
+        // This load, not one for the same key begun since (online, offline, online, offline in quick succession): that one was no
+        // longer ended by the next, and an old state could follow a newer one (Z392).
+        if running?.task == task { running = nil }
     }
 
     private func work(_ model: AppModel, for key: Key) async {

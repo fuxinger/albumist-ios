@@ -72,7 +72,7 @@ struct TravelReferenceBridgeTests {
         rules.flightOnBothSides = flightOnBothSides
         for (foto, fact) in zip(eingabe.fotos, facts) where !foto.imFlugzeug {
             guard let spot = fact.asset.location else { continue }
-            try #require(rules.isAtAirport(spot) == foto.flughafen, "\(foto.id): „am Flughafen“ \(foto.flughafen) needs other spots")
+            try #require(rules.isAtAirport(spot, alone: false) == foto.flughafen, "\(foto.id): „am Flughafen“ \(foto.flughafen) needs other spots")
         }
         return TravelCountInput(facts: facts, trips: trips, countedTrips: suggested, homeSettings: try homeSettings(eingabe.zuhause),
                                 countedTransfers: eingabe.angetippteUmstiege, altitudes: altitudes,

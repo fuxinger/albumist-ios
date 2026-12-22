@@ -45,4 +45,34 @@ struct TownNamesMigrationTests {
         try await run.pipeline.renameTowns()
         #expect(try await towns() == ["København", "København V"])
     }
+
+    /// Until 22.12.2026 a photo on the beach of Nizza, where the map is not sure of the country, was stored in
+    /// „Clipperton-Insel“, the first area of the map with France's code (`OfflineWorldMap.country(code:)`). Named once.
+    @Test func aStoredBeachInFranceIsNoLongerClipperton() async throws {
+        let nice = GeoCoordinate(latitude: 43.6942, longitude: 7.2655), clipperton = GeoCoordinate(latitude: 10.303, longitude: -109.217)
+        var lib = LibraryBuilder()
+        _ = lib.daily(from: "2025-01-01", to: "2025-12-31", at: Fixture.Places.munichHome, perDay: 1,
+                      skipping: [("2025-05-10", "2025-05-12"), ("2025-08-10", "2025-08-12")])
+        let beach = Set(lib.daily(from: "2025-05-10", to: "2025-05-12", at: nice, perDay: 4, hour: 10))
+        let island = Set(lib.daily(from: "2025-08-10", to: "2025-08-12", at: clipperton, perDay: 4, hour: 10))
+        let geocoder = FakeGeocoder(answers: FakeGeocoder.defaultAnswers + [
+            (nice, PlaceComponents(isoCountryCode: "FR", country: "Frankreich", locality: "Nizza")),
+            (clipperton, PlaceComponents(isoCountryCode: "FR", country: "Frankreich", locality: "Clipperton")),
+        ])
+        let run = try AlbumNameLanguageTests.run(lib.assets, geocoder: geocoder, levels: [.country, .administrativeArea, .locality])
+        #expect(try await run.pipeline.run().isComplete)
+        func countries(_ photos: Set<AssetID>) async throws -> Set<String?> {
+            Set(try await run.store.places().filter { photos.contains($0.key) }.map(\.value.components.country))
+        }
+        let fresh = try await countries(beach), there = try await countries(island)
+        #expect(fresh == ["Frankreich"] || fresh == ["France"])
+
+        var places = try await run.store.places()
+        for id in beach { places[id]?.components.country = "Clipperton-Insel" }
+        try await run.store.setPlaces(places)
+        try await run.store.removeValue(forKey: AnalysisPipeline.Key.countryNamesVersion)
+        #expect(try await run.pipeline.run().isComplete)
+        #expect(try await countries(beach) == fresh)
+        #expect(try await countries(island) == there, "a photo on the island keeps the island's name")
+    }
 }

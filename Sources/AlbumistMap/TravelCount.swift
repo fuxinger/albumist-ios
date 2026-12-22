@@ -29,17 +29,20 @@ public struct TravelCount: Sendable, Equatable {
         /// T1-F3 b: the photos on one trip a country and a town need.
         public var minimumPhotos = 3
         /// T1-F8 a (P4-R5 U3, „ohne Übernachtung“): a stay at an airport shorter than this can be a change of planes.
-        public var transferSeconds: TimeInterval = 24 * 3_600
+        public var transferSeconds = AirportStay.seconds
         /// How near an airport a photo is taken there (`Airports.radiusMeters`; P4-R5 U1).
         public var airportMeters = Airports.radiusMeters
+        /// The same for a trip that was nowhere else, and how long it lasted at most (E30-106 rule 5, `AirportStay`).
+        public var aloneMeters = AirportStay.aloneMeters
+        public var aloneSeconds = AirportStay.aloneSeconds
         /// P4-R5 U2 (A15; DEC Z167, E30-50: „an denselben Ort (5 km)“): no two photos of a change of planes farther apart.
-        public var onePlaceMeters = 5_000.0
+        public var onePlaceMeters = AirportStay.onePlaceMeters
         /// P4-R5 S2 (A11; DEC Z67: „über Land 250 km/h“): the fastest way by land. Quicker than that between a stay and the
         /// photo next to it, the way was flown.
         public var landMetersPerSecond = 250_000.0 / 3_600
         /// P4-R5 S3 (A12; DEC Z67: „Flugzeug 900 km/h plus 30 Minuten, über Land 250 km/h“): from this far from home on, a
         /// flight is quicker than the fastest way by land (2250/13 km), so the way from or to home was flown.
-        public var homeFlightMeters = 2_250_000.0 / 13
+        public var homeFlightMeters = AirportStay.homeFlightMeters
         /// P4-R5 S4 (A13; DEC Z67 „über 300 km“): farther than this from the photo next to a stay, the way was flown, even
         /// with a night between them.
         public var flightMeters = 300_000.0
@@ -52,10 +55,12 @@ public struct TravelCount: Sendable, Equatable {
 
         public init() {}
 
-        /// Whether a photo at `coordinate` was taken at an airport (P4-R5 U1): within `airportMeters` of one.
-        func isAtAirport(_ coordinate: GeoCoordinate) -> Bool {
-            guard let airports else { return Airports.airport(at: coordinate, within: airportMeters) != nil }
-            return airports.contains { GeoMath.distance(coordinate, $0) <= airportMeters }
+        /// Whether a photo at `coordinate` was taken at an airport (P4-R5 U1): within `airportMeters` of one, on a trip
+        /// that was nowhere else (`alone`) within `aloneMeters`.
+        func isAtAirport(_ coordinate: GeoCoordinate, alone: Bool) -> Bool {
+            let meters = alone ? aloneMeters : airportMeters
+            guard let airports else { return Airports.airport(at: coordinate, within: meters) != nil }
+            return airports.contains { GeoMath.distance(coordinate, $0) <= meters }
         }
     }
 

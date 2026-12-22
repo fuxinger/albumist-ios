@@ -12,12 +12,12 @@ extension LibraryRuleTests {
     /// are on) is a suggestion of its own, open or turned down, or an album stands for it (`StandIn`: a routine visit in
     /// the album of its place) and holds all its photos with a place. Otherwise a trip goes without a word (F1, Z193).
     /// E30-69: three short visits a year to a place without a name are three trips; the app loses them today (Z251), the
-    /// libraries here cannot make that case yet (Fable G1). Counted in photos: the libraries here make no bursts.
+    /// libraries here cannot make that case yet (Fable G1). Counted in shots: a burst is one (E30-58).
     static func everyTripHasAnAlbum(_ result: Result) -> String? {
         let snapshot = result.snapshot
         let known = Dictionary((snapshot.proposals + snapshot.dismissed).map { ($0.id, $0) }) { first, _ in first }
         let settings = Analysis.settings.trips
-        for trip in result.trips.sorted(by: { $0.start < $1.start }) where trip.geotaggedAssetIDs.count >= settings.minShots {
+        for trip in result.trips.sorted(by: { $0.start < $1.start }) where result.shots(in: trip.geotaggedAssetIDs) >= settings.minShots {
             if (trip.kind == .dayTrip && !settings.includeDayTrips) || known[trip.id] != nil { continue }
             let members = Set(trip.geotaggedAssetIDs)
             let held = snapshot.standIns.filter { $0.dropped == trip.id }.reduce(into: Set<AssetID>()) { held, standIn in
@@ -150,6 +150,8 @@ extension LibraryRuleTests {
             if let text = tripFits(trip, dates: result.dates) { return "„\(trip.title)“: " + text }
         }
         for town in result.snapshot.proposals.sorted(by: { $0.title < $1.title }) where town.kind == .placeCollection(.locality) {
+            // Whose visits photos of nobody's trip are, the library does not say; nor does one without planned trips.
+            guard !result.library.trips.isEmpty, town.assetIDs.isDisjoint(with: result.unsettled) else { continue }
             let visits = result.library.trips.filter { !town.assetIDs.isDisjoint(with: $0.photos) }.count
             if visits < 2 { return "the album of the town „\(town.title)“ holds photos of \(visits) trips" }
         }

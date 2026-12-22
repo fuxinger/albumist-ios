@@ -41,7 +41,7 @@ public struct LibraryProfile: Sendable, Hashable {
     ///     everyday photos either.
     public init(facts: [AssetFacts], trips: [Trip]) {
         var onTrip = Set<AssetID>()
-        for trip in trips { onTrip.formUnion(trip.geotaggedAssetIDs) }
+        for trip in trips { onTrip.formUnion(trip.albumAssetIDs) }
         var counts: [PlaceKey: Int] = [:]
         var everyday = 0
         var photos = 0, screenshots = 0

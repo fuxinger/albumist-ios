@@ -326,7 +326,8 @@ public enum RecurringPlaces {
             // A trip with a stay here, and a stay mostly here: a place that is only one destination of others, like the
             // evening at a stopover on the way to each holiday, is not asked about (Fable review of Z266, M1).
             guard group.members.contains(where: \.isMain), group.members.contains(where: { $0.trip != nil }),
-                  answers.answer(near: group.center) == nil, isRecurring(arrivals) else { return nil }
+                  answers.answer(near: group.center) == nil, isRecurring(arrivals),
+                  !isCommute(group.members.map { ($0.start, $0.end) }, at: group.center) else { return nil }
             return RecurringPlaceCandidate(
                 id: .stable("recurring-place", String(format: "%.3f,%.3f", group.center.latitude, group.center.longitude)),
                 center: group.center,

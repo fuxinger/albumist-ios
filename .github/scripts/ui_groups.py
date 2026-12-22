@@ -439,15 +439,23 @@ QUICK_SWITCH = "ALBUMIST_UI_QUICK"
 # Trees: the files of one commit (git) or of a test
 
 
+def no_lazy_fetch() -> dict[str, str]:
+    """The environment for a question about what git has. In a checkout without the large files (ui.yml, plan: a partial
+    clone) git would fetch every commit it is asked about and does not have, one call each; ui_evidence.Verifier.prefetch
+    gets them together."""
+    return {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+
+
 class GitTree:
     """The tracked files of one commit: {path: blob id} and their text."""
 
     def __init__(self, commit: str = "HEAD", cwd: str = ROOT):
         self.commit, self.cwd = commit, cwd
-        out = subprocess.run(["git", "ls-tree", "-r", "-z", "--full-tree", commit], cwd=cwd, capture_output=True)
+        out = subprocess.run(["git", "ls-tree", "-r", "-z", "--full-tree", commit], cwd=cwd, capture_output=True,
+                             env=no_lazy_fetch())
         if out.returncode != 0:
             raise ValueError(f"no commit {commit}: {out.stderr.decode(errors='replace').strip()}")
-        self._files = {}
+        self._files, self._submodules = {}, set()
         for entry in out.stdout.decode("utf-8", errors="surrogateescape").split("\0"):
             if not entry:
                 continue
@@ -457,16 +465,21 @@ class GitTree:
                 self._files[path] = blob
             elif kind == "commit":  # a submodule: its commit id stands for its content
                 self._files[path] = blob
+                self._submodules.add(path)
 
     def files(self) -> dict[str, str]:
         return self._files
 
     def read(self, path: str) -> str | None:
         blob = self._files.get(path)
-        if blob is None:
+        if blob is None or path in self._submodules:
             return None
         out = subprocess.run(["git", "cat-file", "blob", blob], cwd=self.cwd, capture_output=True)
-        return out.stdout.decode("utf-8", errors="replace") if out.returncode == 0 else None
+        if out.returncode != 0:
+            # The tree has the file: its text cannot be read (a file left out of the checkout that GitHub did not hand
+            # out now). Never as if the commit had no such file: its fingerprint would be another one, without a word.
+            raise ValueError(f"{path} of {self.commit} unreadable: {out.stderr.decode(errors='replace').strip()[:200]}")
+        return out.stdout.decode("utf-8", errors="replace")
 
 
 class DictTree:

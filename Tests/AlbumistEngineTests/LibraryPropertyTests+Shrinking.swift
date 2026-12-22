@@ -7,14 +7,15 @@ import AlbumistTestSupport
 extension LibraryPropertyTests {
     /// Checks one property on the library of a seed. A red one is made smaller first (`Shrinker`), then reported with
     /// the small library, and written as JSON to `ALBUMIST_PROPERTY_FINDINGS` when that folder is set (campaigns keep
-    /// it; the libraries are made up, no real photo is in them).
-    static func expect(seed: Int, _ property: String, suite: String = "LibraryPropertyTests",
-                       _ check: @escaping (Library) async throws -> String?) async throws {
-        let library = RandomLibraryTests.library(seed: seed)
+    /// it; the libraries are made up, no real photo is in them). `library`: another library than the seed's
+    /// (`LibraryKindTests`), with `again` as the way to run it once more.
+    static func expect(seed: Int, _ property: String, suite: String = "LibraryPropertyTests", library: Library? = nil,
+                       again: String? = nil, _ check: @escaping (Library) async throws -> String?) async throws {
+        let library = library ?? RandomLibraryTests.library(seed: seed)
         guard let violation = try await check(library) else { return }
         var shrinker = Shrinker(check: check, library: library, violation: violation)
         try await shrinker.run()
-        let rerun = "ALBUMIST_PROPERTY_FIRST_SEED=\(seed) ALBUMIST_PROPERTY_SEEDS=1 swift test --filter \(suite)"
+        let rerun = again ?? "ALBUMIST_PROPERTY_FIRST_SEED=\(seed) ALBUMIST_PROPERTY_SEEDS=1 swift test --filter \(suite)"
         Issue.record(Comment(rawValue: """
             \(property): \(violation). \(library.description)
             Smallest library still red after \(shrinker.checks) checks: \(shrinker.violation)

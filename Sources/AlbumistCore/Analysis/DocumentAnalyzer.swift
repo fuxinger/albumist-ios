@@ -14,7 +14,15 @@ public enum DocumentSensitivity: String, Sendable, Codable, Comparable {
     /// Diagnoses, prescriptions, health insurance.
     case medical
 
-    private var rank: Int { [.normal: 0, .financial: 1, .identity: 2, .medical: 2][self]! }
+    /// A `switch`, no table: `PreviewRank` compares this for every photo of the library, and a dictionary made anew for each
+    /// comparison was more than a third of its work (BEFUNDE Z368; `DocumentTests.sensitivityHasItsOrder`).
+    private var rank: Int {
+        switch self {
+        case .normal: 0
+        case .financial: 1
+        case .identity, .medical: 2
+        }
+    }
     public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rank < rhs.rank }
 }
 

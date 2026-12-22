@@ -281,8 +281,8 @@ struct UITestHelperSourceTests {
     /// it, as before 9.12., but only while the line is there (Z121: a tap on a line that went away was a hard failure).
     @Test func theAnalysisSheetOpensAlsoWhenItsLineIsFurtherDown() throws {
         let screens = try AppSource.read("App/AlbumistUITests/UITestScreens+Analysis.swift")
-        let open = try #require(AppSource.body(of: "static func openSheet(", in: screens))
-        let visible = try #require(open.range(of: "Cards.tapVisible(row, in: app) == nil"), "the line is not tapped on its visible part first")
+        let open = try #require(AppSource.body(of: "private static func tapLine(", in: screens))
+        let visible = try #require(open.range(of: "Cards.tapVisible(row, in: app) != nil"), "the line is not tapped on its visible part first")
         let there = try #require(open.range(of: "Cards.frameIfThere(row)"), "the line is not looked for before XCTest's own tap")
         let own = try #require(open.range(of: "row.tap()"), "no tap that scrolls to a line further down")
         #expect(visible.lowerBound < there.lowerBound && there.lowerBound < own.lowerBound, "\(open)")
@@ -297,10 +297,12 @@ struct UITestHelperSourceTests {
         let screens = try AppSource.read("App/AlbumistUITests/UITestScreens+Analysis.swift")
         let open = try #require(AppSource.body(of: "static func openSheet(", in: screens))
         let settle = try #require(open.range(of: "settleBeforeTap(app)"), "the line is tapped without letting it settle")
-        let reach = try #require(open.range(of: "Cards.reach(row, in: app)"))
-        #expect(settle.lowerBound < reach.lowerBound, "the line settles only after it was reached")
-        let settling = try #require(AppSource.body(of: "static func settleBeforeTap(", in: screens))
-        #expect(settling.contains("guard app.buttons[\"analysis.finished\"].exists else { return }"), "\(settling)")
+        let tap = try #require(open.range(of: "tapLine(row, in: app)"))
+        #expect(settle.lowerBound < tap.lowerBound, "the line settles only after it was tapped")
+        #expect(!open.contains("Cards."), "a tap on the line beside `tapLine`")
+        let before = try #require(AppSource.body(of: "static func settleBeforeTap(", in: screens))
+        #expect(before.contains("guard app.buttons[\"analysis.finished\"].exists else { return }") && before.contains("settle(app)"), "\(before)")
+        let settling = try #require(AppSource.body(of: "private static func settle(", in: screens))
         #expect(settling.contains("snapshot.identifier == \"analysis.finished\" ? finishedStands : otherStands"), "\(settling)")
         #expect(screens.contains("static let finishedStands: TimeInterval = 24"), "\"Analyse fertig\" stands less than the gap")
         for helper in ["static func counts(", "static func checkAgain("] {
@@ -309,6 +311,42 @@ struct UITestHelperSourceTests {
         }
         let flow = try AppSource.read("App/AlbumistUITests/AlbumistFlowUITests.swift")
         #expect(!flow.contains("analysisLineStands"), "test6 waits a second time")
+    }
+
+    /// Z305 (UI run 50087889153, job 154437053804): the line had stood 24 s, and the app's own check began at the very tap,
+    /// which landed where the line had just stood. The wait cannot rule that out, so `openSheet` taps the line in its
+    /// new place: only when "Analyse fertig" stood before the tap and is gone within 3 s after it with no sheet open, once,
+    /// counted. A line still there after a tap that opened nothing stays a failure.
+    @Test func aFinishedLineThatWentAtTheTapIsTappedInItsNewPlaceOnce() throws {
+        let screens = try AppSource.read("App/AlbumistUITests/UITestScreens+Analysis.swift")
+        let open = try #require(AppSource.body(of: "static func openSheet(", in: screens))
+        let gone = try #require(open.range(of: "UITestWait.holds(timeout: 3) { done.exists || !finished.exists }"), "the line may go at any time")
+        let same = try #require(open.range(of: "let went = stoodOnTop && settledOrGone && !done.exists"))
+        let waited = try #require(open.range(of: "if tapped, done.waitUntilExists(timeout: timeout) { return true }"))
+        #expect(gone.lowerBound < same.lowerBound && same.lowerBound < waited.lowerBound, "asked only after the sheet's wait: \(open)")
+        let only = try #require(open.range(of: "guard went, !done.exists, !finished.exists else { return done.exists }"),
+                                "tapped again without the line gone")
+        let settled = try #require(open.range(of: "guard settle(app) else { return false }"), "the new line is tapped while it still moves")
+        let counted = try #require(open.range(of: "UI_FLAKY_RETRY \\(StallReportAtTestEnd.running)"), "the second tap is not counted")
+        #expect(only.lowerBound < settled.lowerBound && settled.lowerBound < counted.lowerBound, "\(open)")
+        #expect(open.components(separatedBy: "tapLine(row, in: app)").count == 3, "not exactly one tap and one more: \(open)")
+    }
+
+    /// Z314 (UI run 50136168250, job 154614431187): under a very high Mac load the tap around "Keine Reise?" never reached the
+    /// app; the popover stood 18 s later, unchanged to the pixel. Every tap around a popover goes through one helper, which
+    /// makes it once more only while popover and region still stand after 5 s, counted; `closeDialog` still fails after that.
+    @Test func aLostTapAroundAPopoverIsMadeOnceMoreAndCounted() throws {
+        let flow = try AppSource.read("App/AlbumistUITests/AlbumistFlowUITests.swift")
+        let body = try #require(AppSource.body(of: "private func tapAroundPopover(", in: flow))
+        let only = try #require(body.range(of: "guard !UITestWait.holds(timeout: 5, { !gone.exists }), around.exists else { return }"), "\(body)")
+        let counted = try #require(body.range(of: "UI_FLAKY_RETRY \\(UITestWait.testID(self))"), "the second tap is not counted")
+        let again = try #require(body.range(of: "guard around.exists else { return }"), "the second tap may find nothing: a hard failure")
+        #expect(only.lowerBound < counted.lowerBound && counted.lowerBound < again.lowerBound)
+        #expect(flow.components(separatedBy: "around.tap()").count == 3, "a tap around a popover beside the helper, or a third one")
+        let close = try #require(AppSource.body(of: "private func closeDialog(", in: flow))
+        #expect(close.contains("tapAroundPopover(until: title)") && close.contains("UITestWait.disappears(title, what, timeout: 5)"), "\(close)")
+        let sheet = try #require(AppSource.body(of: "private func closeSheet(", in: flow))
+        #expect(sheet.contains("tapAroundPopover(until: around)"), "\(sheet)")
     }
 
     /// A test that launched the app again printed only its last launch's file (the app writes it anew, and the

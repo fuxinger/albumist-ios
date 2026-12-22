@@ -137,7 +137,9 @@ struct WorldExportTests {
                     try Self.bursts(Data(contentsOf: root.appendingPathComponent("fixtures/\(name).json")), row: row, library: library)
                 } ?? [:]
                 guard (row.bursts == nil) == (row.burstsSha256 == nil) else { throw WorldError.unsupported("bursts without their hash") }
-                var observed = try await Self.observe(library, home: row.confirmedHome, bursts: bursts, clock: clock, night: Self.night)
+                let seed = Int(row.name.filter(\.isNumber).suffix(9)) ?? index
+                var observed = try await Self.observe(library, home: row.confirmedHome, bursts: bursts, clock: clock, night: Self.night,
+                                                      rules: Self.rules, seed: seed)
                 observed.dataClass = dataClass
                 let file = out.appendingPathComponent("\(row.name).json")
                 try observed.json(row: row, commit: commit).write(to: file, options: .withoutOverwriting)
@@ -150,8 +152,9 @@ struct WorldExportTests {
 
     /// One full analysis in a fresh store, as the app runs it the first time, and what it left; with `night` then the
     /// night's refinement too (`Observed.night`).
-    static func observe(_ library: Library, home: Location?, bursts: [String: String] = [:],
-                        clock: Date = Self.defaultClock, night: Bool = false) async throws -> Observed {
+    /// `rules`: the sharp rules on it too (`Observed.rules`), `seed` choosing their variant.
+    static func observe(_ library: Library, home: Location?, bursts: [String: String] = [:], clock: Date = Self.defaultClock,
+                        night: Bool = false, rules: Bool = false, seed: Int = 1) async throws -> Observed {
         guard library.schema == "a137-library/1" else { throw WorldError.unsupported("library \(library.schema)") }
         let assets = try assets(library, bursts: bursts)
         let settings = try settings(library.settings)
@@ -175,9 +178,20 @@ struct WorldExportTests {
             home: try await pipeline.homeSettings(), lookups: geocoder.calls,
             inventory: await reader.assets.map(\.id), library: library, clock: clock
         )
+        let analysis = LibraryRuleTests.Analysis(pipeline: pipeline, reader: reader, store: store, clock: clock)
+        var kept = RuleReport()
+        if rules {
+            try await noteSuggestions(analysis, ruleLibrary(assets), night: false, in: &kept)
+            noteDetection(ruleLibrary(assets), seed: seed, in: &kept)
+        }
         if night {
             let refined = try await pipeline.run(mode: .refinement, scope: scope)
             observed.night = Night(report: refined, facts: try await pipeline.currentFacts())
+            if rules { try await noteSuggestions(analysis, ruleLibrary(assets), night: true, in: &kept) }
+        }
+        if rules {
+            try await noteSecondRun(analysis, ruleLibrary(assets), pending: (observed.night?.report ?? report).placesPendingOnline, in: &kept)
+            observed.rules = kept
         }
         return observed
     }

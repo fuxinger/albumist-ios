@@ -64,7 +64,8 @@ public struct CountryPhotos: Hashable, Sendable {
                 result.lastVisit = max(result.lastVisit ?? date, date)
             }
             if let city = place.locality { places[city, default: 0] += 1 }
-            if let trip = f.tripID { trips.insert(trip) }
+            // A photo at the airport at home belongs to a trip elsewhere (`Trip.homeAirport`).
+            if !f.atHome, let trip = f.tripID { trips.insert(trip) }
         }
         result.years = byYear.map { year, photos in
             YearGroup(year: year, photos: photos.sorted(by: newestFirst))

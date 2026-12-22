@@ -3,7 +3,7 @@ import Testing
 @testable import AlbumistCore
 import AlbumistTestSupport
 
-/// A town of holidays taken for a home: one open case (Z327), and what two attempts to correct it broke (Fable reviews of
+/// A town of holidays taken for a home: two open cases (Z327), and what two attempts to correct it broke (Fable reviews of
 /// 21. and 22.12.2026). A new attempt has to keep all of them.
 extension TripShortStaysAwayTests {
     /// A trip to Paris and, after two days without a photo, on to Barcelona, a second holiday in Paris four months later, at
@@ -24,6 +24,28 @@ extension TripShortStaysAwayTests {
         withKnownIssue("Z327: Paris is home on the two days in Barcelona") {
             #expect(Set(analysis.trips.map { Set($0.geotaggedAssetIDs) }) == [Set(stays[0] + after), Set(stays[1])])
         } when: { [5, 7, 11, 13].contains(hoursLater) }
+    }
+
+    /// Two days in Johor Bahru in July, five in Singapur, 22 km away, in September with a day trip to Johor Bahru, at home in
+    /// Munich a photo now and then (random library sparse 13002, reduced to its days). The day trip spreads the three days in
+    /// Johor Bahru over ten weeks, a quarter of the photo days there: it is home in August and September, on no day of its own
+    /// holiday, but on the days in Singapur, within the home radius. The holiday in Singapur is in no trip, without a question.
+    /// Open like Z327: a short stay away also where the town is home on none of its days (`findShortStaysAway`) makes it a trip
+    /// and breaks the tests below.
+    @Test func aHolidayNextToTheTownOfAnEarlierOneIsATrip() throws {
+        var lib = LibraryBuilder()
+        let johor = GeoCoordinate(latitude: 1.4655, longitude: 103.7578), singapore = GeoCoordinate(latitude: 1.28967, longitude: 103.85007)
+        for days in [("2025-05-02", "2025-05-05"), ("2025-05-28", "2025-05-29"), ("2025-07-21", "2025-07-21"), ("2025-08-27", "2025-08-28")] {
+            lib.daily(from: days.0, to: days.1, at: Places.munich, perDay: 1, hour: 12)
+        }
+        let july = lib.daily(from: "2025-07-04", to: "2025-07-05", at: johor, perDay: 5, hour: 9)
+        let september = lib.daily(from: "2025-09-08", to: "2025-09-11", at: singapore, perDay: 5, hour: 9)
+            + lib.daily(from: "2025-09-12", to: "2025-09-12", at: johor, perDay: 5, hour: 9)
+        let analysis = detector.analyse(in: lib.assets)
+        #expect(name(try #require(analysis.detectedHome).center) == "München")
+        withKnownIssue("Z327: Johor Bahru is home on the days in Singapur") {
+            #expect(analysis.trips.map { Set($0.geotaggedAssetIDs) } == [Set(july), Set(september)])
+        }
     }
 
     /// Two trips to Vienna and on to Milan and a third to Vienna alone within five months, at home in Berlin a photo only

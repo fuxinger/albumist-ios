@@ -124,8 +124,7 @@ final class PassportGeography {
     nonisolated private static func world(of map: OfflineWorldMap) -> World {
         // A step of 0.12 degrees: a third of a point here, still fine at three times the size (the Europe view).
         let shapes = AtlasShapes.make(from: map, minimumStepDegrees: 0.12)
-        let drawn = PassportMap(shapes: shapes, territories: CountryOutline.territories(in: map), width: Double(box.width),
-                                height: Double(box.height))
+        let drawn = PassportMap(shapes: shapes, width: Double(box.width), height: Double(box.height))
         var land = Path(), areas: [String: Path] = [:]
         for shape in shapes {
             let path = path(drawn.projection.rings(shape.rings))

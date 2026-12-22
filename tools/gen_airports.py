@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes Sources/AlbumistMap/AirportTable.swift: where the airports with scheduled flights are, so the
+"""Writes Sources/AlbumistCore/Geo/AirportTable.swift: where the airports with scheduled flights are, so the
 count of countries can tell a change of planes at an airport from a visit (A159 point 4, Fuchs 17.12.2026,
 E30-90: „Heimatland und reines Umsteigen zählen nicht als bereistes Land“). Nothing leaves the iPhone: the
 table is part of the app.
@@ -17,7 +17,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "Sources", "AlbumistMap", "AirportTable.swift")
+OUT = os.path.join(ROOT, "Sources", "AlbumistCore", "Geo", "AirportTable.swift")
 KINDS = ("large_airport", "medium_airport")
 LINE = 140
 

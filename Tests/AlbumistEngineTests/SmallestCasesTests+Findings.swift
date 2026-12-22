@@ -1,0 +1,61 @@
+import Foundation
+import Testing
+@testable import AlbumistCore
+@testable import AlbumistEngine
+import AlbumistMap
+import AlbumistStore
+import AlbumistTestSupport
+
+/// The smallest case of each open finding of the random libraries (`sortly-review/BEFUNDE-STATUS.md`). The fix turns the
+/// case red ("known issue was not recorded") until its `withKnownIssue` is taken out.
+extension SmallestCasesTests {
+    /// Z373 (P1-10, Fuchs 26.11.2026: no album for the user's own home): Munich in the week, Granada on the weekend. The app
+    /// counts the evenings in both homes together, so Munich holds fewer than half of them and becomes a place „often visited“.
+    @Test func ofTwoHomesFarApartNoneGetsAnAlbum() async throws {
+        var life = Life()
+        for week in 0..<40 {
+            for day in 0..<4 { Self.photos(&life, Cases.munich, day: week * 7 + day, hours: day < 2 ? [12, 20] : [12]) }
+            for day in 4..<7 { Self.photos(&life, Cases.granada, day: week * 7 + day, hours: [11, 20]) }
+        }
+        let told = try await Self.told(life, home: HomeSettings())
+        #expect(told.placeAlbums.isEmpty, "\(told.text)")
+    }
+
+    /// Z374 (E30-69 (2): two far places are one trip only while „nichts zeigt, dass man zu Hause war“): Granada until Monday
+    /// noon, home on Wednesday morning, Crete on Wednesday evening. The first photo at home is less than ten hours before
+    /// Crete, so the app joins the two trips.
+    @Test func aMorningAtHomePartsTwoFarTrips() async throws {
+        var life = Self.year(away: 95...110)
+        let granada = Set(Self.photos(&life, Cases.granada, day: 100))
+        Self.photos(&life, Cases.munich, day: 102, hours: [9, 11])
+        let crete = Set(Self.photos(&life, Cases.heraklion, day: 102, hours: [18, 19, 20, 21, 22]))
+        let told = try await Self.told(life)
+        #expect(Set(told.tripAlbums) == [granada, crete], "\(told.text)")
+    }
+
+    static let singapore = TripTown(id: 34, name: "Singapur", region: "Singapur", country: "Singapur", code: "SG", latitude: 1.28967,
+                                    longitude: 103.85007, zone: "Asia/Singapore")
+    static let johor = TripTown(id: 35, name: "Johor Bahru", region: "Johor", country: "Malaysia", code: "MY", latitude: 1.4655,
+                                longitude: 103.7578, zone: "Asia/Kuala_Lumpur")
+
+    /// Z375: the key of a town holds the name of its region. Where the app's map is certain of the region it takes the map's
+    /// name („Central Singapore“), elsewhere the place search's („Singapur“), so one town becomes two.
+    @Test func aTownWithTwoNamesForItsRegionIsOneTown() async throws {
+        let around = (-8...8).flatMap { y in (-8...8).map { x in
+            GeoCoordinate(latitude: Self.singapore.latitude + Double(y) * 0.005, longitude: Self.singapore.longitude + Double(x) * 0.005)
+        } }.filter { DecisionLifecycleTests.map.lookup($0).country?.isoCode == "SG" }
+        let certain = around.filter { DecisionLifecycleTests.map.lookup($0).regionIsCertain }
+        let uncertain = around.filter { !DecisionLifecycleTests.map.lookup($0).regionIsCertain }
+        try #require(certain.count >= 6 && uncertain.count >= 6)
+        var life = Self.year(away: 95...110)
+        for (index, place) in (certain.prefix(6) + uncertain.suffix(6)).enumerated() {
+            _ = life.builder.photo(at: Life.moment(100 + index / 6, 9 + Double(index % 6) * 2, Self.singapore.timeZone), place, jitterMeters: 0)
+        }
+        Self.photos(&life, Self.johor, day: 102)
+        let told = try await Self.told(life)
+        let trip = try #require(told.snapshot.proposals.first { $0.kind == .trip })
+        withKnownIssue("Z375: a town with two names for its region is two towns") {
+            #expect(LibraryKindTests.namedTwice(trip.title) == nil, "\(trip.title)")
+        }
+    }
+}

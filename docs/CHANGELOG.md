@@ -12,6 +12,15 @@
   bringt eine Reise mehrere neue Länder, feiert das neueste für alle. Geteilt wird eine Seite oder die Stempel als Bild:
   ohne Orte, ohne Fotos, ohne Zuhause. Bei den größten Schriftstufen stehen die Worte der Seite als Zeilen unter dem
   Buch; bei „Bewegung reduzieren“ blenden die Seiten über.
+- 22.12. Reisen, Orte und Vorschläge nach Fuchs' Regeln (E30-91, E30-106) und den Befunden des Dauertests: Fotos am
+  Flughafen nahe zu Hause gehören auf Hin- und Rückweg ins Reise-Album (R4); ein Foto zu Hause trennt zwei Reisen in weit
+  entfernte Orte auch kurz vor der nächsten Abreise (R11, Z294, Z374); keine Frage „Bist du hier öfter?“ beim täglichen
+  Pendeln (R7); das Leben im Wohnmobil ohne Zuhause ist eine Reise (Z360); ein paar Stunden am Flughafen sind kein
+  bereistes Land und geben kein Stadtalbum (Z361); kein „Häufiger Ort“ für das bestätigte Zuhause (Z362) und für zwei
+  Zuhause weit auseinander (Z373); eine Reise in eine Stadt heißt nach ihr, nicht „Roadtrip“ (Z348); ein Besuch in der
+  Zweitwohnung ist ganz oder gar nicht auf einer Reise (Z379). Fotos auf offenem Meer bleiben nicht mehr für immer offen
+  (Z313), zehn Überseegebiete sind eigene Länder (Z349), und Fotos an der Küste oder Grenze heißen nach ihrem Land
+  („Frankreich“, vorher „Clipperton-Insel“).
 - 21.12. Immer mit Städten: Der erste Start fragt nicht mehr „Mit Städten“ oder „Nur Länder und Regionen“ (E30-98, Fuchs:
   „mach immer mit Städten“; ersetzt E30-20). Auf der Seite zum Fotozugriff steht vor der ersten Analyse ein Satz, was
   dafür an Apple geht: „Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der

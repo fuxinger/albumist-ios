@@ -10,7 +10,7 @@ import UIKit
 /// also after the page was out of sight, show the same size in a trip's photos, and
 /// three again after a relaunch (a UI run starts at the standard size, `PhotoGridMemory`).
 /// Each test brings the app to an onboarded, analysed demo library with every year taken in by
-/// itself; in CI the class runs in the group flow-other (.github/ui-groups.json). Log
+/// itself; in CI the class runs in the group device (.github/ui-groups.json). Log
 /// conventions as in AlbumistFlowUITests: `UI_STEP_OK` / `UI_STEP_MISSING`, `UI_FACT`,
 /// screenshots as `PREVIEW_JPEG ui-grid-…` chunks.
 @MainActor

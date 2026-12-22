@@ -52,6 +52,18 @@ struct DocumentTests {
         #expect(medical.sensitivity == .medical)
     }
 
+    /// The order `PreviewRank` puts photos behind each other with: papers with money before none, an identity card or a
+    /// diagnosis before both, those two alike. Every pair, so a rank written anew cannot change it (BEFUNDE Z368).
+    @Test func sensitivityHasItsOrder() {
+        let ranks: [(DocumentSensitivity, Int)] = [(.normal, 0), (.financial, 1), (.identity, 2), (.medical, 2)]
+        for (a, first) in ranks {
+            for (b, second) in ranks {
+                #expect((a < b) == (first < second), "\(a) < \(b)")
+                #expect((a > b) == (first > second), "\(a) > \(b)")
+            }
+        }
+    }
+
     @Test func ibanChecksumAvoidsFalsePositives() {
         #expect(DocumentAnalyzer.containsIBAN("DE89 3704 0044 0532 0130 00"))
         #expect(!DocumentAnalyzer.containsIBAN("DE12 3456 7890 1234 5678 90"))

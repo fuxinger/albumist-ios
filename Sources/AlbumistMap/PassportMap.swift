@@ -9,7 +9,7 @@ public struct PassportMap: Sendable {
     public struct Land: Sendable, Equatable {
         /// What a visit fills.
         public var rings: [[Point]]
-        /// The country's other land far away (French Guiana), drawn as land nobody visited.
+        /// The country's other land far away (Clipperton Island of France), drawn as land nobody visited.
         public var farRings: [[Point]]
         /// The middle of its largest piece: its number, or the ring around it.
         public var middle: Point
@@ -41,11 +41,10 @@ public struct PassportMap: Sendable {
     /// By code, only countries a visit can fill.
     public let lands: [String: Land]
 
-    /// `territories`: lands with a code of their own that the shapes have as a part of another country (`CountryOutline.territories`).
-    public init(shapes: [AtlasShape], territories: [String: [[GeoCoordinate]]] = [:], width: Double, height: Double) {
+    public init(shapes: [AtlasShape], width: Double, height: Double) {
         let projection = NaturalEarthProjection(width: width, height: height)
         self.projection = projection
-        var rings = territories
+        var rings: [String: [[GeoCoordinate]]] = [:]
         for shape in shapes where !shape.isNeutral && !shape.code.isEmpty { rings[shape.code, default: []] += shape.rings }
         lands = rings.compactMapValues { all in
             let near = CountryOutline.filled(all)

@@ -54,6 +54,15 @@
   und keine Sehenswürdigkeit, die Reisenamen und Ortsschlüssel brauchen (Apples Dokumentation zum SDK von Xcode 27.2,
   geprüft 1.12.2026; Apple rät bis dahin zu `CLPlacemark`). Ziel: Der Wächter A81 meldet neue Felder je Xcode-Version,
   dann folgt der Umstieg.
+- Fotos auf offenem Meer (E30-106 Regel 4, Befund Z313): Mindestens 3 km vor jeder Küste der Karte gilt eine Antwort der
+  Ortssuche ohne Land und ohne Namen an Land als endgültig, das Foto hat dann kein Land. Näher an der Küste wird weiter
+  gefragt, denn die Küstenlinie der Karte ist vereinfacht (Häfen liegen bis 2,2 km davor). Rockall und Helgoland stehen
+  nicht auf der Karte: Nennt die Suche dort nur ein Meer, gilt auch das. Was Apple auf dem Meer antwortet, ist am iPhone
+  noch nicht geprüft.
+- Überseegebiete mit eigenem Ländercode (Befund Z349): Guadeloupe, Martinique, Französisch-Guayana, Réunion, Mayotte,
+  Bonaire mit Saba und Sint Eustatius, Spitzbergen mit Jan Mayen, die Kokos- und Weihnachtsinseln und Tokelau sind
+  eigene Länder wie Aruba oder Grönland, gleich ob Apple dort den eigenen Code oder den des Mutterlands nennt. Fotos, die
+  vor dem Update schon einen Ort hatten, behalten ihn.
 - Umstrittene Gebiete (Entscheidung Fuchs 18.11., `DisputedAreas`): Krim, Westsahara, Kaschmir,
   Nordzypern, Kosovo, Taiwan, Golanhöhen und Abchasien heißen mit ihrem eigenen Namen statt eines
   Landes, ihr Vorschlag ist „Unsicher“. Die Umrisse von Westsahara, Golanhöhen und Aksai Chin
@@ -185,8 +194,36 @@
   von drei zu vier Tagen entscheidet die Uhrzeit, so will es die Regel (die Regel F2 der Zufallstests hat dort eine
   Ausnahme). Sonst bleiben 72 Stunden: bei Orten unter 150 km auseinander und bei Orten näher als 300 km an zu Hause,
   wo sonst lange Wochenenden mit Tagen zu Hause ohne Foto dazwischen eine einzige Reise würden (Leseart des Bau-Strangs
-  nach der Fable-Prüfung, M5, bis Fuchs anders entscheidet). Noch offen (Befund Z294): Bis 72 Stunden trennt ein Foto zu
-  Hause nur, wenn das nächste Reisefoto mehr als 10 Stunden danach kommt. Die Reise-Werkstatt korrigiert beides.
+  nach der Fable-Prüfung, M5, bis Fuchs anders entscheidet). Zwischen zwei Orten, die mindestens 150 km auseinanderliegen,
+  trennt seit 22.12.2026 jedes Foto zu Hause, das auf dem Hin- und Rückweg möglich war, auch kurz vor der nächsten
+  Abreise (E30-91 R11, Befunde Z294, Z374). Liegen beide Orte näher beieinander oder ist das Foto am Flughafen nahe zu
+  Hause entstanden, wo man auch umsteigt (4 km um ihn, auch in einer Wohnung dort), bleibt es bei den 10 Stunden. Die Reise-Werkstatt korrigiert beides.
+- Fotos am Flughafen nahe zu Hause (E30-91 R4, `Trip.homeAirport`): Im Reise-Album und in seinen Tagen sind die letzten
+  Fotos vor und die ersten nach der Reise, wenn sie im Umkreis von 4 km um einen Flughafen und näher an ihm als am
+  Zuhause entstanden, der Weg zum nächsten Reisefoto ein Flug sein kann (ab 173 km) und höchstens ein Tag und die
+  Flugzeit dazwischen liegen. Wer jemanden abholt, danach zu Hause kein Foto macht und am nächsten Tag weit wegfährt, hat
+  das Foto vom Abholen im Album; wer am Flughafen wohnt, hat dort keins. Ein anderes Foto zu Hause zwischen Flughafen
+  und Reise beendet die Reihe, auch ein zugeschicktes, und beim Umsteigen am Heimatflughafen mitten in einer Reise kommen die
+  Fotos dort nicht ins Album. Auf Karte und Film stehen diese Fotos nicht (Fotos zu Hause werden nie gezeichnet), in der
+  Fotozahl der Reise schon, und eins kann ihr Titelbild sein.
+- Tägliches Pendeln (E30-91 R7): Keine Frage „Bist du hier öfter?“, wenn die meisten Besuche an einem Ort an einem Tag
+  beginnen und enden, in Wochen mit mindestens drei solchen Tagen. Wer nur an zwei Tagen je Woche pendelt, wird gefragt,
+  ebenso, wer in diesen Wochen zu Hause nur morgens fotografiert: Dann ist jede Arbeitswoche ein Aufenthalt.
+- „Kein Zuhause“ (E30-106 Regel 1, Befund Z360): Das Leben im Wohnmobil ist eine Reise, die man teilen kann. Als Zuhause
+  zählt dann nur noch ein Ort, an dem man mindestens zwei Monate und die Hälfte der Zeit war. Reichen die Fotos selbst
+  noch keine zwei Monate zurück, ist darum auch der Alltag eine Reise. Wer das nicht will, teilt oder verbindet in der
+  Reise-Werkstatt.
+- Ein paar Stunden am Flughafen und zurück (E30-106 Regel 5, Befund Z361) zählen weder als Land noch als Stadt und geben
+  kein Stadtalbum: wenn alle Fotos höchstens 1,5 km vom Mittelpunkt des Flughafens und innerhalb von sechs Stunden
+  entstanden und das Zuhause mehr als 173 km entfernt ist. Die Altstadt neben dem Flughafen (Salzburg, Innsbruck) bleibt so
+  ein Besuch. Dafür zählt ein Tag an vielen großen Flughäfen weiter als Besuch, weil ihr Terminal weiter vom Mittelpunkt
+  liegt (Frankfurt, Madrid, Hongkong, Stuttgart), und wer für wenige Stunden in eine Stadt fliegt, die noch näher an ihrem
+  Flughafen liegt (Gibraltar), tippt das Land auf der Karte an. Gibt es auf der Reise ein Foto mehr als 300 km entfernt, zum
+  Beispiel am Abflughafen, wenn er weiter als 30 km von zu Hause liegt, gilt der Tag wie jeder Umstieg im weiteren Umkreis
+  von 4 km: Auch die Altstadt neben dem Flughafen zählt dann nicht (Befund Z383), und ab dem dritten Mal gibt es für die
+  Stunden am Flughafen doch ein Stadtalbum (Befund Z384). Ab fünf Fotos schlägt Albumist den Tag weiter als eigene
+  Reise vor. Wer auf einer längeren Reise
+  umsteigt, kann für die Stadt am Flughafen selten noch ein Stadtalbum bekommen.
 - Fotos ohne Ort einer Reise („Vielleicht passend“) in eigenen Alben (A160 F13, Befund Z297): Sie zählen in einem Album
   nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
   (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die

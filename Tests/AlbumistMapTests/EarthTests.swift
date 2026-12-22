@@ -1,0 +1,157 @@
+import Foundation
+import Testing
+import AlbumistCore
+@testable import AlbumistMap
+
+/// „Deine Welt“ as our own globe (E30-111): its camera, how it frames the earth, and when which country gets its colour.
+struct EarthViewTests {
+    static let rome = GeoCoordinate(latitude: 41.9, longitude: 12.5), kyoto = GeoCoordinate(latitude: 35, longitude: 135.8)
+    static let auckland = GeoCoordinate(latitude: -36.8, longitude: 174.8), lima = GeoCoordinate(latitude: -12, longitude: -77)
+
+    @Test(arguments: [rome, kyoto, auckland, lima, GeoCoordinate(latitude: 64, longitude: -20)])
+    func theMiddleStandsInTheMiddle(_ place: GeoCoordinate) {
+        let view = EarthView(middle: place, radius: 300, centre: .init(x: 201, y: 400)), seen = view.point(of: place)
+        #expect(seen.point.distance(to: view.centre) < 1e-6 && abs(seen.front - 1) < 1e-9)
+    }
+
+    @Test func northIsUpAndEastIsRight() {
+        let view = EarthView(middle: Self.rome, radius: 300)
+        let north = view.point(of: GeoCoordinate(latitude: 52, longitude: 12.5)).point, east = view.point(of: GeoCoordinate(latitude: 41.9, longitude: 22)).point
+        #expect(north.y < -20 && abs(north.x) < 1e-6 && east.x > 20)
+    }
+
+    @Test func aPlaceUnderTheFingerIsThePlaceDrawnThere() throws {
+        let view = EarthView(middle: Self.kyoto, radius: 420, centre: .init(x: 200, y: 380))
+        for place in [GeoCoordinate(latitude: 20, longitude: 110), GeoCoordinate(latitude: 55, longitude: 160), GeoCoordinate(latitude: -8, longitude: -178)] {
+            let seen = view.point(of: place)
+            #expect(seen.front > 0)
+            let back = try #require(view.place(at: seen.point))
+            #expect(GeoMath.distance(back, place) < 5)
+        }
+        #expect(view.place(at: .init(x: 200, y: 380 + 421)) == nil && view.point(of: Self.lima).front < 0)
+    }
+
+    @Test func aFlightTakesTheShortWayAndRisesOnlyFarApart() {
+        let start = EarthView(middle: Self.auckland, radius: 600), end = EarthView(middle: Self.lima, radius: 600)
+        // Over the Pacific, not over Africa.
+        let half = start.toward(end, at: 0.5, rise: EarthView.rise)
+        #expect(abs(half.middle.longitude) > 120 && half.radius < 300)
+        let next = EarthView(middle: GeoCoordinate(latitude: 43.3, longitude: 11.3), radius: 600)
+        #expect(EarthView(middle: Self.rome, radius: 600).toward(next, at: 0.5, rise: EarthView.rise).radius > 590)
+        #expect(start.toward(end, at: 0) == start && start.toward(end, at: 1) == end)
+        #expect((0.62...1.7).contains(start.seconds(to: end)) && start.seconds(to: end) > start.seconds(to: start))
+    }
+
+    @Test func placesOppositeEachOtherOrTheSameHaveAWay() {
+        let there = GeoCoordinate(latitude: -41.9, longitude: -167.5)
+        for t in [0.2, 0.5, 0.9] {
+            for (a, b) in [(Self.rome, there), (Self.rome, Self.rome)] {
+                let place = EarthView.between(a, b, at: t)
+                #expect(place.latitude.isFinite && place.longitude.isFinite)
+            }
+        }
+        #expect(EarthView.middle(of: [Self.rome, there]) == nil && EarthView.middle(of: []) == nil)
+    }
+
+    @Test func theFingerTurnsTheEarthButNeverOverAPole() {
+        let view = EarthView(middle: GeoCoordinate(latitude: 10, longitude: 179), radius: 300)
+        #expect(view.turned(byX: -60, y: 0).middle.longitude < -160)
+        #expect(view.turned(byX: 0, y: 5_000).middle.latitude == 80 && view.turned(byX: 0, y: -5_000).middle.latitude == -80)
+        // The place under the finger goes with it.
+        let before = view.place(at: .init(x: 0, y: 0)), after = view.turned(byX: 20, y: 12)
+        if let before { #expect(after.point(of: before).point.distance(to: .init(x: 20, y: 12)) < 1.5) }
+    }
+}
+
+struct EarthFrameTests {
+    /// iPhone 18 Pro, iPhone 18 Pro Max, iPhone SE: the title's end and the buttons' top of the draft.
+    static let screens = [EarthFrame(width: 402, height: 874, top: 112, bottom: 616), EarthFrame(width: 440, height: 956, top: 112, bottom: 698),
+                          EarthFrame(width: 375, height: 667, top: 70, bottom: 475)]
+    static let europe = [(48.9, 2.35), (48.2, 16.4), (43.3, 11.3), (46.6, 11.8), (55.7, 12.6)].map { GeoCoordinate(latitude: $0.0, longitude: $0.1) }
+
+    @Test(arguments: screens)
+    func theSizesFollowEachOther(_ frame: EarthFrame) {
+        #expect(frame.smallest < frame.whole && frame.whole < frame.start && frame.start < frame.photos && frame.photos < frame.near && frame.near < frame.closest)
+        let whole = frame.view(of: Self.europe[0], radius: frame.whole)
+        #expect(whole.centre.y - whole.radius >= frame.top && whole.centre.y + whole.radius <= frame.bottom && whole.centre.x + whole.radius <= frame.width)
+    }
+
+    @Test(arguments: screens)
+    func itOpensOverMostTripsWithTheEdgeUnderTheTitle(_ frame: EarthFrame) {
+        let aim = frame.opening(over: Self.europe + [EarthViewTests.kyoto, EarthViewTests.lima])
+        #expect((42...52).contains(aim.middle.latitude) && (5...14).contains(aim.middle.longitude) && aim.radius == frame.start)
+        let view = frame.view(of: aim.middle, radius: aim.radius)
+        #expect(abs(view.centre.y - view.radius - (frame.top + 22)) < 0.5)
+        // The place looked at stays in the middle of what is free, though the earth sank.
+        let middle = view.point(of: aim.middle).point
+        #expect(abs(middle.y - frame.middleY) < 1 && abs(middle.x - frame.width / 2) < 1)
+        for place in Self.europe {
+            let seen = view.point(of: place)
+            #expect(seen.front > 0 && (0...frame.width).contains(seen.point.x) && (frame.top...frame.bottom).contains(seen.point.y), "\(place)")
+        }
+    }
+
+    @Test func withoutATripOrWithTripsAllAroundItStillShowsTheEarth() {
+        let frame = Self.screens[0]
+        #expect(frame.opening(over: []).radius == frame.whole)
+        let around = [EarthViewTests.rome, GeoCoordinate(latitude: -41.9, longitude: -167.5)]
+        #expect(frame.opening(over: around).radius == frame.start)
+        #expect(frame.all(over: around).radius == frame.whole && frame.all(over: []).radius == frame.whole)
+    }
+
+    @Test(arguments: screens)
+    func aTripStandsInTheMiddle(_ frame: EarthFrame) {
+        for place in [EarthViewTests.rome, EarthViewTests.auckland, GeoCoordinate(latitude: 69.6, longitude: 18.9), GeoCoordinate(latitude: 78.2, longitude: 15.6)] {
+            let aim = frame.trip(at: place), seen = frame.view(of: aim.middle, radius: aim.radius).point(of: place)
+            #expect(abs(seen.point.x - frame.width / 2) < 1 && seen.point.y > frame.middleY && seen.point.y < frame.bottom && seen.front > 0.9)
+        }
+    }
+
+    @Test func aSmallCountryIsShownNearerThanALargeOne() {
+        let frame = Self.screens[0], rome = EarthViewTests.rome
+        let small = frame.countries([(rome, EarthStory.halfWidth(squareKilometers: 43_000))]), large = frame.countries([(rome, EarthStory.halfWidth(squareKilometers: 9_800_000))])
+        #expect(small.radius > large.radius && small.radius <= frame.width * 1.9 && large.radius >= frame.whole)
+        #expect(frame.countries([]).radius == frame.whole)
+    }
+}
+
+struct EarthStoryTests {
+    static func visits(_ years: [Int]) -> [EarthStory.Visit] {
+        years.enumerated().map { .init(code: "C\($0.offset)", number: $0.offset + 1, year: $0.element, place: .init(latitude: 40, longitude: Double($0.offset))) }
+    }
+
+    @Test func fewCountriesOneByOneManyByYear() {
+        let few = EarthStory(visits: Self.visits([2011, 2013, 2013, 2024]).reversed())
+        #expect(few.steps.map(\.year) == [2011, 2013, 2013, 2024] && few.steps.last?.words == .country(code: "C3", number: 4))
+        let many = EarthStory(visits: Self.visits([2011, 2012, 2012] + Array(repeating: 2015, count: 5) + [2016, 2017, 2018, 2019, 2020]))
+        #expect(many.steps.map(\.year) == [2011, 2012, 2015, 2016, 2017, 2018, 2019, 2020])
+        #expect(many.steps[1].words == .two("C1", "C2") && many.steps[2].words == .several(5))
+        #expect(many.steps.flatMap(\.visits) == many.visits)
+    }
+
+    @Test func aStoryNeedsTwoCountries() {
+        #expect(!EarthStory(visits: []).isWorthTelling && !EarthStory(visits: Self.visits([2020])).isWorthTelling)
+        #expect(EarthStory(visits: Self.visits([2020, 2020])).isWorthTelling && EarthStory(visits: []).steps.isEmpty)
+    }
+
+    @Test func openingShowsOnlyWhatIsNew() {
+        let story = EarthStory(visits: Self.visits([2011, 2013, 2024]))
+        let first = story.bloom(seen: [])
+        #expect(first.map(\.visit.code) == ["C0", "C1", "C2"] && first[0].after == 0 && first.allSatisfy { $0.after < 0.5 })
+        #expect(story.bloom(seen: ["C0", "C1"]).map(\.visit.code) == ["C2"] && story.bloom(seen: ["C0", "C1", "C2", "XX"]).isEmpty)
+    }
+
+    @Test func theColourReachesTheWholeCountryAndOnlyGrows() throws {
+        let whole = EarthStory.whole(from: .init(latitude: 41.9, longitude: 12.5), rings: [[.init(latitude: 36.6, longitude: 15), .init(latitude: 47, longitude: 11)]])
+        #expect((0.09...0.11).contains(whole))
+        var last = 0.0
+        for step in 0..<17 {
+            let reach = try #require(EarthStory.reach(after: Double(step) * 0.05, whole: whole))
+            #expect(reach > last)
+            last = reach
+        }
+        #expect(last > whole && EarthStory.reach(after: 0.85, whole: whole) == nil && EarthStory.reach(after: -1, whole: whole) == 0.004)
+        #expect(EarthStory.duration(whole: 1.05) > EarthStory.duration(whole: whole))
+        #expect(EarthStory.whole(from: .init(latitude: 0, longitude: 0), rings: []) == 0.3)
+    }
+}

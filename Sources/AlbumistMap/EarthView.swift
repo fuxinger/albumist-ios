@@ -1,0 +1,115 @@
+import Foundation
+import AlbumistCore
+
+/// The camera of „Deine Welt“ (E30-111, Fuchs 22.12.2026 „So bauen“): the earth seen from far away, so on the screen it is a
+/// circle of `radius` points round `centre` with `middle` in its middle. The shader, the photos above it, the finger and the
+/// flights all read this one value, so they agree on every point.
+public struct EarthView: Hashable, Sendable {
+    /// A point of the screen, in points, y down.
+    public struct Point: Hashable, Sendable {
+        public var x: Double
+        public var y: Double
+
+        public init(x: Double, y: Double) {
+            self.x = x
+            self.y = y
+        }
+
+        public func distance(to other: Point) -> Double { hypot(x - other.x, y - other.y) }
+    }
+
+    public var middle: GeoCoordinate
+    public var radius: Double
+    public var centre: Point
+
+    public init(middle: GeoCoordinate, radius: Double, centre: Point = Point(x: 0, y: 0)) {
+        self.middle = middle
+        self.radius = radius
+        self.centre = centre
+    }
+
+    /// The directions of the globe's space (`GlobeVector`) that point to the right, up and out of the screen.
+    public var axes: (right: GlobeVector, up: GlobeVector, back: GlobeVector) {
+        let longitude = middle.longitude * .pi / 180
+        let back = GlobeVector(middle), right = GlobeVector(cos(longitude), 0, -sin(longitude))
+        return (right, back.cross(right), back)
+    }
+
+    /// Where a place stands on the screen, and how far in front: 1 in the middle of the earth, 0 at its edge, below 0 behind.
+    public func point(of place: GeoCoordinate) -> (point: Point, front: Double) {
+        let vector = GlobeVector(place), axes = axes
+        return (Point(x: centre.x + radius * vector.dot(axes.right), y: centre.y - radius * vector.dot(axes.up)), vector.dot(axes.back))
+    }
+
+    /// The place under a point of the screen; nil beside the earth.
+    public func place(at point: Point) -> GeoCoordinate? {
+        guard radius > 0 else { return nil }
+        let x = (point.x - centre.x) / radius, y = (centre.y - point.y) / radius, square = x * x + y * y
+        guard square < 1 else { return nil }
+        let axes = axes
+        return (axes.right * x + axes.up * y + axes.back * (1 - square).squareRoot()).coordinate
+    }
+
+    // MARK: On the way
+
+    /// How far a flight rises on its way between two places far apart, so that both ends are in sight.
+    public static let rise = 0.95
+    /// The flights of „2011 bis heute“ rise less: they go from country to country.
+    public static let storyRise = 0.55
+
+    /// The view at `t` (0 to 1) of the way to `other`: the shortest way round the earth, the size in even steps, and between
+    /// places far apart a rise in the middle.
+    public func toward(_ other: EarthView, at t: Double, rise: Double = 0) -> EarthView {
+        guard t > 0 else { return self }
+        guard t < 1 else { return other }
+        let wide = angle(to: other.middle)
+        let dip = rise * sin(.pi * t) * Self.smooth(0.12, 1.2, wide)
+        return EarthView(middle: Self.between(middle, other.middle, at: t),
+                         radius: exp(log(radius) + (log(other.radius) - log(radius)) * t - dip),
+                         centre: Point(x: centre.x + (other.centre.x - centre.x) * t, y: centre.y + (other.centre.y - centre.y) * t))
+    }
+
+    /// How long a flight to `other` takes: longer the farther it turns and the more the size changes, never long to wait for.
+    public func seconds(to other: EarthView) -> Double {
+        min(1.7, max(0.62, 0.62 + angle(to: other.middle) * 0.9 + abs(log(radius / other.radius)) * 0.26))
+    }
+
+    /// The angle at the middle of the earth between here and `place`, in radians.
+    public func angle(to place: GeoCoordinate) -> Double { GlobeVector(middle).angle(to: GlobeVector(place)) }
+
+    /// The view turned by a finger's way in points: the place under the finger stays under it, near enough in the middle of the earth.
+    /// Never over a pole.
+    public func turned(byX x: Double, y: Double) -> EarthView {
+        let degrees = 180 / Double.pi / max(radius, 1)
+        var turned = self
+        let wide = max(0.35, cos(middle.latitude * .pi / 180))
+        turned.middle.latitude = min(80, max(-80, middle.latitude + y * degrees))
+        turned.middle.longitude = Self.wrapped(middle.longitude - x * degrees / wide)
+        return turned
+    }
+
+    /// The point at `t` of the shortest way between two places.
+    public static func between(_ start: GeoCoordinate, _ end: GeoCoordinate, at t: Double) -> GeoCoordinate {
+        let a = GlobeVector(start), b = GlobeVector(end), wide = a.angle(to: b)
+        // Opposite each other there is no shortest way, and next to each other it is a straight line.
+        guard wide > 1e-6, .pi - wide > 1e-6 else { return t < 0.5 ? start : end }
+        return (a * (sin((1 - t) * wide) / sin(wide)) + b * (sin(t * wide) / sin(wide))).coordinate
+    }
+
+    /// The middle of places on the earth; nil without places, or where they lie all around it and have none.
+    public static func middle(of places: [GeoCoordinate]) -> GeoCoordinate? {
+        let sum = places.reduce(GlobeVector.zero) { $0 + GlobeVector($1) }
+        return sum.length > 0.05 * Double(places.count) ? sum.coordinate : nil
+    }
+
+    static func wrapped(_ longitude: Double) -> Double {
+        let turned = (longitude + 180).truncatingRemainder(dividingBy: 360)
+        return (turned < 0 ? turned + 360 : turned) - 180
+    }
+
+    /// 0 below `low`, 1 above `high`, a soft step between them.
+    public static func smooth(_ low: Double, _ high: Double, _ value: Double) -> Double {
+        let t = min(1, max(0, (value - low) / (high - low)))
+        return t * t * (3 - 2 * t)
+    }
+}

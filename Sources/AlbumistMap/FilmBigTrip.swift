@@ -82,7 +82,9 @@ extension FilmPlanner {
     func keepZoom(_ flight: inout FilmFlight, pace: (FlightPath, Double) -> FlightPace) {
         guard edition == .journey else { return }
         for _ in 0..<Film.trackTries {
-            let over = flight.fastestZoom() / Film.longZoom
+            // Rising, its way comes to rest before the zoom does (`FlightPath.settles`), so it runs a little faster until then.
+            let ground = flight.role == .rise ? flight.fastestGround(lens: lens) / Film.trackGround : 0
+            let over = max(flight.fastestZoom() / Film.longZoom, ground)
             guard over > 1 else { break }
             flight.duration *= over * 1.002
             flight.pace = pace(flight.path, flight.duration)

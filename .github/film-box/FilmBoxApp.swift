@@ -17,7 +17,8 @@ struct FilmBoxApp: App {
 @MainActor
 enum FilmBox {
     private static var started = false
-    /// What the run names as its test (mac-proof.yml, `only_testing`); `look` plays `FilmBoxLook`, anything else the film.
+    /// What the run names as its test (mac-proof.yml, `only_testing`); `look` plays `FilmBoxLook`, `roads` `FilmBoxRoads`,
+    /// anything else the film.
     private static var probe: String { ProcessInfo.processInfo.environment["FILM_BOX_PROBE"] ?? "" }
 
     static func play() async {
@@ -26,6 +27,10 @@ enum FilmBox {
         do {
             if probe == "look" {
                 try await FilmBoxLook.run()
+                return end()
+            }
+            if probe == "roads" {
+                try await FilmBoxRoads.run()
                 return end()
             }
             // The first film after a launch loses a stretch of the recording at its first flight near the ground (13 s of the

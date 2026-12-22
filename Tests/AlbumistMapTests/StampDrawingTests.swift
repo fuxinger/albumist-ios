@@ -54,4 +54,32 @@ struct StampDrawingTests {
         #expect(Set(straight.map { ($0 * 10).rounded() }).count > 3, "a long side bends a little")
         #expect(straight.allSatisfy { abs($0 - 3) < 1 })
     }
+
+    /// Words on an arc stand evenly on it, read from left to right above and below, and are turned with it.
+    @Test func lettersStandEvenlyOnTheArc() {
+        for atTop in [true, false] {
+            let arc = StampDrawing.Placement.arc(center: .init(75, 52), radiusX: 62, radiusY: 38, atTop: atTop, length: 130)
+            let places = arc.letterPlaces(at: stride(from: -60.0, through: 60, by: 10).map { $0 })
+            #expect(places.count == 13)
+            #expect(abs(places[6].x - 75) < 0.001 && abs(places[6].y - (atTop ? 14 : 90)) < 0.001 && abs(places[6].angle) < 0.001)
+            for (one, next) in zip(places, places.dropFirst()) {
+                #expect(next.x > one.x, "from left to right")
+                #expect(abs(hypot(next.x - one.x, next.y - one.y) - 10) < 0.3, "evenly spaced")
+                #expect(abs(sin(one.angle - atan2(next.y - one.y, next.x - one.x))) < 0.25, "turned with the line")
+            }
+            #expect(places.allSatisfy { abs(pow(($0.x - 75) / 62, 2) + pow(($0.y - 52) / 38, 2) - 1) < 0.02 }, "on the line")
+        }
+        #expect(StampDrawing.Placement.straight(x: 0, y: 0, width: 10).letterPlaces(at: [0]).isEmpty)
+    }
+
+    /// A long name is pressed together, a very long one written smaller too, and it always fits.
+    @Test func aLongNameFitsItsPlace() {
+        let place = StampDrawing.Placement.straight(x: 57, y: 52, width: 88)
+        #expect(place.fit(natural: 60) == (1, 1))
+        for natural in [88.0, 100, 120, 200, 400] {
+            let fit = place.fit(natural: natural)
+            #expect(fit.across >= 0.72 && fit.size <= 1 && natural * fit.across * fit.size <= 88.001, "\(natural)")
+        }
+        #expect(place.fit(natural: 110).size == 1, "first pressed together")
+    }
 }

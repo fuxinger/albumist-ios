@@ -56,6 +56,26 @@ struct PassportTests {
         #expect(home.machineLines(words: Self.words)[0].hasPrefix("P<<ALBUMIST<<SEIT<2024<<1<REISE<<"))
     }
 
+    /// Behind each number stands exactly what it counted.
+    @Test func theListsHoldWhatTheNumbersCount() {
+        let munich = Fixture.trip("munich", ["2024-05-03", "2024-05-04"], at: Places.munich, "DE", "München")
+        let passport = Self.passport([Fixture.rome, Fixture.porto, Fixture.lisbon, munich])
+        for year in [nil] + passport.years.map(Optional.init) {
+            let shown = passport.overview(year: year)
+            #expect(passport.trips(year: year).count == shown.tripCount)
+            #expect(passport.trips(year: year).reduce(0) { $0 + $1.photoCount } == shown.photoCount)
+            #expect(passport.places(year: year).reduce(0) { $0 + $1.places.count } == shown.townCount)
+            #expect(Set(passport.continents(year: year).map(\.continent)) == shown.continents)
+            #expect(passport.continents(year: year).count + passport.openContinents(year: year).count == 7)
+        }
+        #expect(passport.places().map(\.country) == ["IT", "PT", "DE"], "the newest country first, home last")
+        #expect(passport.places().map(\.isHome) == [false, false, true])
+        #expect(passport.homeTrips.map(\.id) == [AlbumistID("munich")])
+        #expect(passport.trips().map(\.start) == passport.trips().map(\.start).sorted(by: >))
+        #expect(passport.trip(AlbumistID("rome"))?.mainPlace == "Rom" && passport.trip(AlbumistID("none")) == nil)
+        #expect(passport.countriesFarFromEurope() == 0 && passport.trips(transferringIn: "PT").isEmpty)
+    }
+
     /// 30 countries: eight stamps a page, every country on exactly one, and every page is found again.
     @Test func manyCountriesFillTheirPages() {
         let codes = ["FR", "AT", "PT", "US", "DK", "JP", "IT", "IS", "ES", "GR", "NL", "BE", "CH", "NO", "SE", "FI", "PL", "CZ", "HU", "HR", "IE",

@@ -60,6 +60,13 @@ public struct StampDrawing: Sendable, Equatable {
         }
     }
 
+    /// A letter's place on an arc: where the middle of its baseline stands, and how far it is turned, in radians.
+    public struct LetterPlace: Sendable, Equatable {
+        public var x: Double
+        public var y: Double
+        public var angle: Double
+    }
+
     public var lines: [Line]
     public var words: [Words]
     /// Where the country's outline stands and how wide it may be: on the round stamp alone.
@@ -68,6 +75,36 @@ public struct StampDrawing: Sendable, Equatable {
     public static func == (left: StampDrawing, right: StampDrawing) -> Bool {
         left.lines == right.lines && left.words == right.words && left.outline?.center == right.outline?.center
             && left.outline?.side == right.outline?.side
+    }
+}
+
+extension StampDrawing.Placement {
+    /// Where the letters stand whose middles lie `offsets` points right of the words' middle, measured along the ellipse: evenly
+    /// spaced also where it bends more. Empty for straight words.
+    public func letterPlaces(at offsets: [Double]) -> [StampDrawing.LetterPlace] {
+        guard case .arc(let center, let radiusX, let radiusY, let atTop, _) = self else { return [] }
+        return offsets.map { offset in
+            // From the top clockwise, from the bottom against it: both read from left to right.
+            let way = atTop ? 1.0 : -1.0, steps = 48
+            var angle = atTop ? -Double.pi / 2 : Double.pi / 2
+            for _ in 0..<steps {
+                angle += way * offset / Double(steps) / hypot(radiusX * sin(angle), radiusY * cos(angle))
+            }
+            return StampDrawing.LetterPlace(x: center.x + radiusX * cos(angle), y: center.y + radiusY * sin(angle),
+                                            angle: atan2(way * radiusY * cos(angle), -way * radiusX * sin(angle)))
+        }
+    }
+
+    /// How words `natural` points long are fitted into their place: pressed together like on a rubber stamp down to 72 percent,
+    /// what is still too long is written smaller.
+    public func fit(natural: Double) -> (across: Double, size: Double) {
+        let room = switch self {
+        case .straight(_, _, let width): width
+        case .arc(_, _, _, _, let length): length
+        }
+        guard natural > room, natural > 0 else { return (1, 1) }
+        let whole = room / natural
+        return whole >= 0.72 ? (whole, 1) : (0.72, whole / 0.72)
     }
 }
 

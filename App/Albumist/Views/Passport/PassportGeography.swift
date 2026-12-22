@@ -1,0 +1,133 @@
+import SwiftUI
+import AlbumistCore
+import AlbumistMap
+import AlbumistWorldMap
+
+/// The passport's map and country outlines, made once from the offline map, off the main thread. Albumist's own land, no
+/// picture of Apple's map: it may be shared (docs/PRIVACY.md).
+@MainActor
+@Observable
+final class PassportGeography {
+    static let shared = PassportGeography()
+
+    /// The world as the map's page draws it, in points of that page.
+    struct World: Sendable {
+        var map: PassportMap
+        var shapes: [AtlasShape]
+        /// All land, for the countries nobody visited.
+        var land: Path
+        /// What a visit fills, by code, without disputed areas (Fuchs 18.11.2026) and without land far away (French Guiana).
+        var visited: [String: Path]
+    }
+
+    /// A globe, around its middle: on the overview, and larger on the start page's tile.
+    struct Globe: Sendable {
+        var land: Path
+        var visited: Path
+        var graticule: Path
+        /// The middles of the visited lands in front, by code, and of the home country: never the home itself.
+        var places: [String: CGPoint]
+        var home: CGPoint?
+        /// From home to those lands.
+        var ways: Path
+    }
+
+    /// What one loading made.
+    private struct Loaded: Sendable {
+        var source: OfflineWorldMap
+        var world: World?
+        var outlines: [String: Path]
+    }
+
+    /// Where the map stands on its page, and how large.
+    static let box = CGRect(x: 20, y: 40, width: 305, height: 168)
+
+    private(set) var world: World?
+    /// By code, in a square of 1 by 1.
+    private(set) var outlines: [String: Path] = [:]
+    /// The overview's globe, turned to the countries of the passport or of one year (`globeKey`).
+    private(set) var globes: [String: Globe] = [:]
+    @ObservationIgnored private var source: OfflineWorldMap?
+    @ObservationIgnored private var loading: Task<Void, Never>?
+
+    /// The map, and the outlines of these countries. A second call waits for the first.
+    func load(from given: OfflineWorldMap?, countries: [String]) async {
+        while let running = loading { await running.value }
+        let missing = countries.filter { outlines[$0] == nil }
+        guard world == nil || !missing.isEmpty else { return }
+        let known = source ?? given, needsWorld = world == nil
+        let task = Task {
+            let made = await Task.detached(priority: .userInitiated) { () -> Loaded? in
+                guard let map = known ?? (try? WorldMapResource.load()) else { return nil }
+                let outlines = Dictionary(missing.compactMap { code in CountryOutline.silhouette(of: code, in: map).map { (code, Self.path($0)) } },
+                                          uniquingKeysWith: { first, _ in first })
+                return Loaded(source: map, world: needsWorld ? Self.world(of: map) : nil, outlines: outlines)
+            }.value
+            guard let made else { return }
+            source = made.source
+            if let world = made.world { self.world = world }
+            outlines.merge(made.outlines) { _, new in new }
+        }
+        loading = task
+        await task.value
+        loading = nil
+    }
+
+    static func globeKey(_ countries: [String], home: String?, radius: Double = PassportGlobeView.radius) -> String {
+        countries.joined(separator: ",") + "|\(home ?? "")|\(radius)"
+    }
+
+    /// Kept, so a picture to share has it at once; nothing before the map is there.
+    func makeGlobe(over countries: [String], home: String?, radius: Double = PassportGlobeView.radius) async {
+        let key = Self.globeKey(countries, home: home, radius: radius)
+        guard globes[key] == nil, let world else { return }
+        globes[key] = await Task.detached(priority: .userInitiated) { Self.globe(world, countries: countries, home: home, radius: radius) }.value
+    }
+
+    /// Over the middles of the visited lands, without one over home.
+    nonisolated private static func globe(_ world: World, countries: [String], home: String?, radius: Double) -> Globe {
+        func middle(_ code: String) -> GeoCoordinate? { (world.map.lands[code]?.middle).flatMap { world.map.projection.place(at: $0) } }
+        let globe = PassportGlobe(over: (countries.isEmpty ? [home].compactMap { $0 } : countries).compactMap(middle), radius: radius)
+        let lands = world.shapes.filter { !$0.isNeutral }, known = Set(countries)
+        let visited = lands.filter { known.contains($0.code) }.flatMap { globe.rings(CountryOutline.filled($0.rings)) }
+        var graticule = Path()
+        for line in globe.graticule { graticule.addLines(line.map { CGPoint(x: $0.x, y: $0.y) }) }
+        let start = home.flatMap(middle)
+        var places: [String: CGPoint] = [:], ways = Path()
+        for code in countries {
+            guard let place = middle(code) else { continue }
+            let (point, isInFront) = globe.point(place)
+            if isInFront { places[code] = CGPoint(x: point.x, y: point.y) }
+            if let start { ways.addLines(globe.arc(from: start, to: place).map { CGPoint(x: $0.x, y: $0.y) }) }
+        }
+        let homePoint = start.map(globe.point).flatMap { $0.isInFront ? CGPoint(x: $0.point.x, y: $0.point.y) : nil }
+        return Globe(land: path(lands.flatMap { globe.rings($0.rings) }), visited: path(visited), graticule: graticule, places: places, home: homePoint,
+                     ways: ways)
+    }
+
+    nonisolated private static func world(of map: OfflineWorldMap) -> World {
+        // A step of 0.12 degrees: a third of a point here, still fine at three times the size (the Europe view).
+        let shapes = AtlasShapes.make(from: map, minimumStepDegrees: 0.12)
+        let drawn = PassportMap(shapes: shapes, width: Double(box.width), height: Double(box.height))
+        var land = Path(), areas: [String: Path] = [:]
+        for shape in shapes {
+            let path = path(drawn.projection.rings(shape.rings))
+            guard shape.isNeutral else { land.addPath(path); continue }
+            for code in shape.neutralOver { areas[code] = areas[code].map { $0.union(path, eoFill: true) } ?? path }
+        }
+        let visited = drawn.lands.map { code, land in
+            let whole = path(land.rings)
+            return (code, areas[code].map { whole.subtracting($0, eoFill: true) } ?? whole)
+        }
+        return World(map: drawn, shapes: shapes, land: land, visited: Dictionary(uniqueKeysWithValues: visited))
+    }
+
+    nonisolated private static func path(_ rings: [[NaturalEarthProjection.Point]]) -> Path {
+        var path = Path()
+        for ring in rings {
+            path.addLines(ring.map { CGPoint(x: $0.x, y: $0.y) })
+            path.closeSubpath()
+        }
+        return path
+    }
+}

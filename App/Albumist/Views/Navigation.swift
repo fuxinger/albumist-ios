@@ -40,8 +40,11 @@ enum AppScreen: Hashable {
     /// away, "Fehlendes erneut versuchen", "Zu Album hinzufügen".
     case prebuiltPlan(PlanToken)
     case receipt(PlanToken)
-    case atlas
+    /// The travel atlas as a passport (E30-109).
+    case passport(PassportEntry)
     case country(code: String, year: Int?)
+    /// The photos of one place, from the passport's „Orte“.
+    case passportPlace(country: String, place: String)
     /// Where Siri, Shortcuts, Spotlight or a card's button wants to go (`AppModel.route`).
     case route(AppModel.Route)
     case managedAlbums
@@ -58,7 +61,7 @@ enum AppScreen: Hashable {
     func isSame(as other: AppScreen) -> Bool {
         if self == other { return true }
         switch (self, other) {
-        case (.plan, .plan), (.starterPlan, .starterPlan): return true
+        case (.plan, .plan), (.starterPlan, .starterPlan), (.passport, .passport): return true
         default: break
         }
         guard let id = suggestionID else { return false }
@@ -83,7 +86,8 @@ enum AppScreen: Hashable {
         case .plan(let selection), .starterPlan(let selection): PlanReviewView(selection: selection)
         case .prebuiltPlan(let token): PlanReviewView(prebuilt: token.plan)
         case .receipt(let token): PlanReceiptView(plan: token.plan)
-        case .atlas: AtlasView()
+        case .passport(let entry): PassportView(country: entry.country, zoom: entry.zoom)
+        case .passportPlace(let country, let place): PassportPlaceView(country: country, place: place)
         case .country(let code, let year): CountryPhotosView(code: code, year: year)
         case .route(let route): RouteDestination(route: route)
         case .managedAlbums: ManagedAlbumsView()
@@ -116,6 +120,16 @@ struct ProposalRef: Hashable {
 
     static func == (a: ProposalRef, b: ProposalRef) -> Bool { a.proposal.id == b.proposal.id }
     func hash(into hasher: inout Hasher) { hasher.combine(proposal.id) }
+}
+
+/// The passport on a path: open at the page of `country` when a trip's stamp asked for it.
+struct PassportEntry: Hashable {
+    var country: String?
+    /// The start page's tile the passport comes out of and goes back into; not part of which screen it is.
+    var zoom: Namespace.ID?
+
+    static func == (a: PassportEntry, b: PassportEntry) -> Bool { a.country == b.country }
+    func hash(into hasher: inout Hasher) { hasher.combine(country) }
 }
 
 /// A pushed suggestion shows its current state; when the analysis no longer has it (split,

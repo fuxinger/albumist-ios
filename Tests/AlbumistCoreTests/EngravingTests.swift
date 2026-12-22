@@ -66,4 +66,21 @@ struct EngravingTests {
             #expect(Engraving.ink(gray: gray, width: width, height: height, onDark: true).count == width * height)
         }
     }
+
+    /// Paper and rubber ink: tiles that repeat without a seam; a worn stamp has bare specks and stays readable.
+    @Test func paperAndInkAreALittleUneven() {
+        let side = 64
+        for tile in [PaperNoise.grain(side: side), PaperNoise.ink(side: side, seed: 1), PaperNoise.ink(side: side, seed: 2)] {
+            #expect(tile.count == side * side && Set(tile).count > 20)
+            func step(_ a: Int, _ b: Int) -> Int { abs(Int(tile[a]) - Int(tile[b])) }
+            let seam = (0..<side).map { step($0 * side, $0 * side + side - 1) }.reduce(0, +)
+            let inside = (0..<side).map { step($0 * side + 30, $0 * side + 31) }.reduce(0, +)
+            #expect(Double(seam) < Double(inside) * 2 + 200, "no seam")
+        }
+        let ink = PaperNoise.ink(side: side, seed: 1)
+        let mean = Double(ink.reduce(0) { $0 + Int($1) }) / Double(ink.count) / 255
+        #expect((0.8...0.97).contains(mean), "\(mean)")
+        #expect(ink.contains { $0 < 130 } && PaperNoise.ink(side: side, seed: 2) != ink)
+        #expect(PaperNoise.ink(side: side, seed: 1) == ink, "the same every time")
+    }
 }

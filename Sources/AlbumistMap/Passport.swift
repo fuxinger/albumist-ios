@@ -35,6 +35,12 @@ public struct Passport: Sendable, Equatable {
 
         public var id: String { code }
         public var continent: Continent? { Continent.forCountryCode(code) }
+
+        /// A moment in the month its stamp says, for a date's words.
+        public var firstMonth: Date {
+            let day = DateComponents(year: firstDay.year, month: firstDay.month, day: 15, hour: 12)
+            return Calendar(identifier: .gregorian).date(from: day) ?? .distantPast
+        }
     }
 
     /// The pages in their order; the first is page 1.
@@ -83,7 +89,7 @@ public struct Passport: Sendable, Equatable {
     public var openTransfers: [String]
     /// The years with a trip, newest first.
     public var years: [Int]
-    private let count: TravelCount
+    let count: TravelCount
 
     public init(count: TravelCount) {
         self.count = count

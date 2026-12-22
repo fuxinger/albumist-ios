@@ -166,14 +166,14 @@ struct OverviewView: View {
     private func mapClosed() {
         guard mapListAsked else { return }
         mapListAsked = false
-        Navigator.push(.atlas, on: navigator)
+        Navigator.push(.passport(PassportEntry()), on: navigator)
     }
 
     private func openMap() {
         if model.settings.privacy.allowOnlineGeocoding {
             showMap = true
         } else {
-            Navigator.push(.atlas, on: navigator)
+            Navigator.push(.passport(PassportEntry()), on: navigator)
         }
     }
 

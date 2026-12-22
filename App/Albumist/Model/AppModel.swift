@@ -805,6 +805,11 @@ final class AppModel {
         self.facts = facts
         factsIndex = FactsByID(facts)
     }
+
+    /// AlbumistTests only: the one count and the atlas made from it, as a refresh hands them over (the passport's screens).
+    func setTravelCountForTesting(_ count: TravelCount) {
+        (travelCount, atlasCache, atlasYearsCache) = (count, TravelAtlas(count: count), count.years)
+    }
     #endif
 
     private func load() async {

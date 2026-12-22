@@ -143,4 +143,42 @@ struct PassportMapTests {
         #expect(CountryCode.shortName("ae", .german) == "Emirate" && CountryCode.shortName("US", .english) == "USA")
         #expect(CountryCode.shortName("FR", .german) == nil)
     }
+
+    /// The globe of the overview shows the half with the visited countries; what lies behind stays at its edge.
+    @Test func theGlobeTurnsToTheVisitedLands() throws {
+        let lands = [GeoCoordinate(latitude: 47, longitude: 2), GeoCoordinate(latitude: 47, longitude: 14), GeoCoordinate(latitude: 65, longitude: -18)]
+        let europe = PassportGlobe(over: lands, radius: 50)
+        #expect((-15...15).contains(europe.middle.longitude) && (30...38).contains(europe.middle.latitude))
+        let paris = europe.point(.init(latitude: 48.9, longitude: 2.4)), sydney = europe.point(.init(latitude: -33.9, longitude: 151.2))
+        #expect(paris.isInFront && hypot(paris.point.x, paris.point.y) < 25)
+        #expect(!sydney.isInFront && abs(hypot(sydney.point.x, sydney.point.y) - 50) < 0.001)
+        for shape in Self.shapes {
+            #expect(europe.rings(shape.rings).joined().allSatisfy { hypot($0.x, $0.y) < 50.001 }, "\(shape.code)")
+        }
+        #expect(europe.rings(Self.shapes.filter { $0.code == "NZ" }.flatMap(\.rings)).isEmpty && !europe.graticule.isEmpty)
+        let everywhere = PassportGlobe(over: [.init(latitude: 0, longitude: 0), .init(latitude: 0, longitude: 180)], radius: 50)
+        #expect(everywhere.middle.longitude == 12 && PassportGlobe(over: [], radius: 50).middle.latitude == 25)
+    }
+
+    /// The start page's tile: the ways from home bend over the earth and end at its edge, and the small photos stand clear of each other.
+    @Test func waysAndPhotosOnTheGlobe() {
+        let munich = GeoCoordinate(latitude: 48.1, longitude: 11.6), tokyo = GeoCoordinate(latitude: 35.7, longitude: 139.7)
+        let globe = PassportGlobe(middle: .init(latitude: 0, longitude: -30), radius: 79)
+        let ny = GeoCoordinate(latitude: 40.7, longitude: -74), way = globe.arc(from: munich, to: ny)
+        let start = globe.point(munich).point, end = globe.point(ny).point
+        #expect(hypot(way[0].x - start.x, way[0].y - start.y) < 0.001 && hypot(way[way.count - 1].x - end.x, way[way.count - 1].y - end.y) < 0.001)
+        // Over the North Atlantic, not along the parallel.
+        #expect(way.map(\.y).min()! < min(start.y, end.y) - 3)
+        let toJapan = globe.arc(from: munich, to: tokyo)
+        #expect(!toJapan.isEmpty && toJapan.allSatisfy { hypot($0.x, $0.y) <= 79.001 } && toJapan.count < 30)
+        #expect(globe.arc(from: munich, to: munich).isEmpty)
+        #expect(globe.arc(from: .init(latitude: 10, longitude: 0), to: .init(latitude: -10, longitude: 180)).isEmpty)
+
+        let places = [("IS", 0.0, -40.0), ("PT", 5, -20), ("GR", 40, 0), ("US", -60, 0), ("CN", 90, 0), ("KE", 40, 50)]
+        let points = places.map { (id: $0.0, point: NaturalEarthProjection.Point(x: $0.1, y: $0.2)) }
+        let inside: (NaturalEarthProjection.Point) -> Bool = { $0.x < 80 }
+        #expect(PassportGlobe.apart(points, from: nil, by: 30, atMost: 3, where: inside) == ["IS", "GR", "US"])
+        #expect(PassportGlobe.apart(points, from: .init(x: 40, y: 10), by: 30, atMost: 3, where: inside) == ["IS", "US", "KE"])
+        #expect(PassportGlobe.apart([], from: nil, by: 30, atMost: 3, where: inside).isEmpty)
+    }
 }

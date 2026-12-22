@@ -23,6 +23,9 @@ public struct OrganizationSettings: Hashable, Sendable, Codable {
     public var messenger: MessengerSettings
     public var people: PeopleSettings
     public var privacy: PrivacySettings
+    /// Countries the user only changed planes in and counts all the same, by a tap in the passport, as codes in capitals (rule
+    /// P4-R5, Fuchs 17.12.2026; `TravelCount`). Only the count reads it: no album, no suggestion and no run follows.
+    public var countedTransfers: Set<String>
 
     public init() {
         // Defaults avoid an album flood: years/months and media types are already shown by
@@ -46,6 +49,7 @@ public struct OrganizationSettings: Hashable, Sendable, Codable {
         messenger = MessengerSettings()
         people = PeopleSettings()
         privacy = PrivacySettings()
+        countedTransfers = []
     }
 
     public static let `default` = OrganizationSettings()

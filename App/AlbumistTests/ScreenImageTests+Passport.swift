@@ -1,0 +1,105 @@
+import Foundation
+import SwiftUI
+import Testing
+import UIKit
+import AlbumistCore
+import AlbumistMap
+import AlbumistTestSupport
+@testable import Albumist
+
+/// The passport (draft 3, „So bauen“, Fuchs 22.12.2026, E30-109): each kind of page, the lists behind its numbers, the question about a
+/// change of planes, a country's places and the start page's two tiles, drawn and checked as every main screen is.
+extension ScreenImageTests {
+    enum PassportState: String, CaseIterable, Sendable {
+        case start, overview, map, stamps, country, transferCountry, next, onlyHome, empty
+        case countries, places, trips, home, transfer, share, place
+
+        /// What only this state shows, as `Screen.expected`.
+        var expected: [String] {
+            switch self {
+            case .start: ["startPage.passport"]
+            case .empty: ["Noch keine Reise", "No Trip Yet"]
+            case .place: ["passport.photos"]
+            case .overview, .map, .stamps, .country, .transferCountry, .next, .onlyHome: ["passport.close"]
+            case .countries, .places, .trips, .home, .transfer, .share: ["passport.sheet.close"]
+            }
+        }
+
+        @MainActor
+        private var count: TravelCount {
+            switch self {
+            case .onlyHome: PassportFixture.count(only: ["bodensee"])
+            case .empty: PassportFixture.count(only: [])
+            case .transferCountry: PassportFixture.count(countedTransfers: ["QA"])
+            default: PassportFixture.count()
+            }
+        }
+
+        private var page: Passport.Page {
+            switch self {
+            case .map: .map
+            case .stamps: .stamps(0)
+            case .country, .share: .country("IT")
+            case .transferCountry: .country("QA")
+            case .next: .next
+            default: .overview
+            }
+        }
+
+        private var sheet: PassportSheet? {
+            switch self {
+            case .countries: .countries
+            case .places: .places
+            case .trips: .trips
+            case .home: .home
+            case .transfer: .transfer("QA")
+            case .share: .share
+            default: nil
+            }
+        }
+
+        @MainActor
+        func screen() -> (view: AnyView, model: AppModel) {
+            let count = count, passport = Passport(count: count), model = PassportFixture.model(count)
+            if let sheet {
+                return (AnyView(PassportSheetView(sheet: sheet, passport: passport, year: .constant(nil), page: page, act: { _ in })), model)
+            }
+            switch self {
+            case .start: return (AnyView(ScreenTabs(selected: 0) { OverviewView() }), model)
+            case .empty: return (AnyView(ScreenTabs(selected: 0) { PassportView() }), model)
+            case .place: return (AnyView(ScreenTabs(selected: 0) { PassportPlaceView(country: "IT", place: "Rom") }), model)
+            default: return (AnyView(ScreenTabs(selected: 0) { PassportScreen(passport: passport, opensAt: page) }), model)
+            }
+        }
+    }
+
+    @Test(arguments: ScreenVariant.forThisRun + [.pro])
+    func passportStates(_ variant: ScreenVariant) async throws {
+        await PassportGeography.shared.load(from: nil, countries: Passport(count: PassportFixture.count()).countries.map(\.code) + ["QA"])
+        for state in PassportState.allCases {
+            let name = "passport-\(state.rawValue)", (view, model) = state.screen()
+            let shown = try await ScreenRendering.render(view, variant, model: model, expecting: state.expected)
+            ScreenRendering.emit("screen-\(name)-\(variant.name)", shown)
+            shown.close()
+
+            let page = try await ScreenRendering.render(view, variant, height: Self.pageHeight, model: model, expecting: state.expected)
+            defer { page.close() }
+            let elements = page.elements()
+            #expect(ScreenTree.shows(elements, state.expected), "\(name) \(variant.name): none of \(state.expected) read back, the state did not draw")
+            #expect(page.overflow() <= 1, "\(name) \(variant.name): the page runs \(Int(page.overflow())) pt past \(Int(Self.pageHeight))")
+            Self.check(name, variant, elements: elements, in: page, fonts: ScreenRendering.lineFonts(variant))
+        }
+    }
+
+    /// The pictures people share: the whole page, at three times its points, and no name of a town in what a shared page says.
+    @Test func passportSharePictures() async throws {
+        let passport = Passport(count: PassportFixture.count())
+        for (name, page) in [("overview", Passport.Page.overview), ("map", .map), ("stamps", .stamps(0)), ("country", .country("IT"))] {
+            let image = PassportShareImage(passport: passport, page: page)
+            let png = try await image.pngData()
+            let picture = try #require(UIImage(data: png))
+            #expect(picture.size == CGSize(width: 1_215, height: 1_728), "\(name): \(picture.size)")
+            AtlasRenderingTests.emit("passport-share-\(name)", picture.jpegData(compressionQuality: 0.3))
+        }
+    }
+}

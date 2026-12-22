@@ -14,7 +14,8 @@ import AlbumistTestSupport
 extension ScreenImageTests {
     /// The card as the start page shows it, drawn in every variant of the run for the pictures of the PR
     /// (`PREVIEW_JPEG screen-home-place-…`) and checked on the whole page as every screen: no word cut, no answer
-    /// narrower than its words. A made-up place's name, the length of a long German town.
+    /// narrower than its words. A long German town, one without a German word of its own ("der"): the English pass
+    /// reads one as a text left in German.
     @Test(arguments: ScreenVariant.forThisRun)
     func thePlaceQuestionKeepsItsAnswersWhole(_ variant: ScreenVariant) async throws {
         var calendar = Calendar(identifier: .gregorian)
@@ -23,7 +24,7 @@ extension ScreenImageTests {
         let last = calendar.date(from: DateComponents(year: 2026, month: 1, day: 10)) ?? .now
         let candidate = RecurringPlaceCandidate(id: AlbumistID("screen-home-place"), center: GeoCoordinate(latitude: 48.37, longitude: 10.9),
                                                 stayCount: 8, firstVisit: first, lastVisit: last, tripIDs: [])
-        HomeQuestionStore.shared.named(candidate.id, "Neustadt an der Weinstraße")
+        HomeQuestionStore.shared.named(candidate.id, "Mönchengladbach Rheindahlen")
         let model = ScreenFixture.model()
         let expected = ["homeQuestion.oftenHere.no"]
         func page() -> some View {

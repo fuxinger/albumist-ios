@@ -226,6 +226,8 @@ private struct PrimaryButtonBody: View {
             .padding(.horizontal, sideBySide ? Theme.Spacing.m : Theme.Spacing.xl)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: Theme.buttonHeight)
+            // Never shorter than its words, however little height is offered (`CardActionButtonStyle`).
+            .fixedSize(horizontal: false, vertical: true)
             .background(isEnabled ? Theme.accent : Color(uiColor: .tertiarySystemFill), in: Theme.buttonShape)
             .contentShape(Theme.buttonShape)
             .opacity(configuration.isPressed ? 0.78 : 1)
@@ -310,6 +312,8 @@ private struct SecondaryButtonBody: View {
             .padding(.horizontal, sideBySide ? Theme.Spacing.m : Theme.Spacing.l)
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, minHeight: Theme.buttonHeight)
+            // Never shorter than its words, however little height is offered (`CardActionButtonStyle`).
+            .fixedSize(horizontal: false, vertical: true)
             .background(Color(uiColor: .secondarySystemFill), in: Theme.buttonShape)
             .overlay {
                 if contrast == .increased {

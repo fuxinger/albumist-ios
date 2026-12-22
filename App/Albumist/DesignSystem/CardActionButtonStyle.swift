@@ -50,6 +50,9 @@ private struct CardActionButtonBody: View {
             .padding(.horizontal, inset)
             .padding(.vertical, 10)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: 44)
+            // A frame with a smallest height alone takes a smaller height it is offered, and the words stood over its edges
+            // ("Play Movie" at the largest size, screen pictures 22.12.2026): the button is always as tall as its words.
+            .fixedSize(horizontal: false, vertical: true)
             .background(fill, in: shape)
             .overlay {
                 if contrast == .increased && isEnabled {

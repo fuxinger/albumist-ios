@@ -286,7 +286,7 @@ private struct FilmPrintContent: View {
     }
 }
 
-private struct FilmScrim: View {
+struct FilmScrim: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
 

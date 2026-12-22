@@ -48,6 +48,17 @@ struct SelfCheckDetectionTests {
         Set(trip.subtracting([photo]).map { AssetID($0.rawValue + "-copy") })
     }
 
+    /// A photo at home that is in a trip on both sides, as one at the airport on the way out (E30-91 R4), excuses nothing:
+    /// only where the home itself changes is a changed trip counted apart (`Difference.leaveOut`).
+    @Test(arguments: changes)
+    func aPhotoAtHomeOnBothSidesExcusesNoOtherTrip(_ change: SelfCheckDetection.Change) throws {
+        var before = try Self.detection.baseline()
+        let trip = try #require(before.trips.first), atHome = try #require(before.atHome.first)
+        before.trips = before.trips.subtracting([trip]).union([trip.union([atHome])])
+        let other = try Self.detection.difference(after: change, from: before, homeMayChange: true)
+        #expect(other.count == 1 && other.byHome == 0)
+    }
+
     /// What the user said about the trips and places moves along with the photos, or a corrected trip would seem to change.
     @Test func whatTheUserSaidMovesAlong() throws {
         var detection = Self.detection

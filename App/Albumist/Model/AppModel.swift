@@ -894,6 +894,7 @@ final class AppModel {
             case .main: phase = .ready
             }
             step("ready")
+            await nameSuggestionsInTheirLanguage()
         } catch {
             step("failed")
             phase = .failed(error.localizedDescription)
@@ -1397,10 +1398,10 @@ final class AppModel {
             // lookups or hidden photos need a run.
             if let previous {
                 runAfterSettingsChange(from: previous, to: settings)
-                // "Album fürs Zuhause vorschlagen", "Städte als eigene Alben" and "Länder als
-                // eigene Alben" need no run, only the suggestions again (review P1-10, finding
-                // U-15): the home, the towns or the countries come or go at once. A run the change
-                // started makes them itself.
+                // "Album fürs Zuhause vorschlagen", "Städte als eigene Alben", "Länder als eigene
+                // Alben" and the areas need no run, only the suggestions again (review P1-10,
+                // findings U-15 and Z426): the home, the towns, the countries or the trips come or
+                // go at once. A run the change started makes them itself.
                 if AnalysisPipeline.settingsChangeRemakesSuggestions(from: previous, to: settings),
                    !AnalysisPipeline.settingsChangeNeedsRun(from: previous, to: settings) {
                     await remakeSuggestionsForSettings()
@@ -1420,6 +1421,15 @@ final class AppModel {
     private func remakeSuggestionsForSettings() async {
         guard owedSuggestions.saved(free: canChangeHome && pipeline != nil), let pipeline else { return }
         await remakeSuggestions(pipeline)
+    }
+
+    /// The iPhone's language changed since the suggestions were made (Z425): they are named again at
+    /// once, on screen already, and the analysis of this start follows. Not while the user's choices
+    /// wait for their copy (`restoreFailed`): suggestions are never made without them.
+    private func nameSuggestionsInTheirLanguage() async {
+        guard phase == .ready, restoreFailed == nil, await pipeline?.suggestionsAreInAnotherLanguage() == true else { return }
+        await remakeSuggestionsForSettings()
+        await refreshDerived()
     }
 
     /// The suggestions owed to a change of the settings (`OwedSuggestions`), once what held

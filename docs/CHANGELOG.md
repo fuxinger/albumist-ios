@@ -731,6 +731,11 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 22.12. Wechselt man die Sprache des iPhones, tragen die Vorschläge beim nächsten Öffnen sofort Monat, Ordner und Land in der
+  neuen Sprache. Vorher standen sie bis zum Ende der nächsten Analyse in der alten da, bei pausierter Analyse auch länger, und
+  ein Album hieß dann „Kyoto, October 2024“ (Z425). Wer unter „Alben“ eine Sprache gewählt hat, behält sie.
+- 22.12. Ein Bereich wie „Reisen“, in den Einstellungen aus- und wieder eingeschaltet, bringt seine Vorschläge sofort zurück,
+  nicht erst mit der nächsten Analyse (Z426).
 - 22.12. Der Film ohne Grauschleier und mit ruhigem Zielpunkt (Fuchs: „hat die map an vielen Teilen einen grauschleier. Man
   sieht den harten Übergang zum Teil ohne Schleier. Und der Ziel Punkt wackelt“): Apples Karte ist dort aus zwei
   Luftaufnahmen zusammengesetzt, eine blass, eine klar. Über jedes fertige Bild des Bodens legt der Film jetzt eine eigene

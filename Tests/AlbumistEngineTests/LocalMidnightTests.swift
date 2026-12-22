@@ -16,22 +16,23 @@ struct LocalMidnightTests {
     typealias Cases = DecidedCasesTests
     typealias Town = TripTown
 
-    private static func town(_ id: Int, _ name: String, _ code: String, _ latitude: Double, _ longitude: Double, _ zone: String) -> Town {
-        Town(id: id, name: name, region: name, country: code, code: code, latitude: latitude, longitude: longitude, zone: zone)
+    /// The number is left out: only homes are told apart by it.
+    private static func town(_ name: String, _ code: String, _ latitude: Double, _ longitude: Double, _ zone: String) -> Town {
+        Town(id: 0, name: name, region: name, country: code, code: code, latitude: latitude, longitude: longitude, zone: zone)
     }
 
-    static let kathmandu = town(101, "Kathmandu", "NP", 27.70169, 85.3206, "Asia/Kathmandu")
-    static let kolkata = town(102, "Kolkata", "IN", 22.56263, 88.36304, "Asia/Kolkata")
-    static let eucla = town(103, "Eucla", "AU", -31.677, 128.889, "Australia/Eucla")
-    static let chatham = town(104, "Waitangi", "NZ", -43.9536, -176.5597, "Pacific/Chatham")
-    static let stJohns = town(105, "St. John’s", "CA", 47.56494, -52.70931, "America/St_Johns")
-    static let tehran = town(106, "Teheran", "IR", 35.69439, 51.42151, "Asia/Tehran")
-    static let darwin = town(107, "Darwin", "AU", -12.46113, 130.84185, "Australia/Darwin")
-    static let yangon = town(108, "Yangon", "MM", 16.80528, 96.15611, "Asia/Yangon")
-    static let kiritimati = town(109, "Tabwakea", "KI", 2.0161, -157.4853, "Pacific/Kiritimati")
-    static let marquesas = town(110, "Taiohae", "PF", -8.91092, -140.10173, "Pacific/Marquesas")
-    static let lordHowe = town(111, "Lord Howe Island", "AU", -31.5553, 159.082, "Australia/Lord_Howe")
-    static let santiago = town(112, "Santiago", "CL", -33.45694, -70.64827, "America/Santiago")
+    static let kathmandu = town("Kathmandu", "NP", 27.70169, 85.3206, "Asia/Kathmandu")
+    static let kolkata = town("Kolkata", "IN", 22.56263, 88.36304, "Asia/Kolkata")
+    static let eucla = town("Eucla", "AU", -31.677, 128.889, "Australia/Eucla")
+    static let chatham = town("Waitangi", "NZ", -43.9536, -176.5597, "Pacific/Chatham")
+    static let stJohns = town("St. John’s", "CA", 47.56494, -52.70931, "America/St_Johns")
+    static let tehran = town("Teheran", "IR", 35.69439, 51.42151, "Asia/Tehran")
+    static let darwin = town("Darwin", "AU", -12.46113, 130.84185, "Australia/Darwin")
+    static let yangon = town("Yangon", "MM", 16.80528, 96.15611, "Asia/Yangon")
+    static let kiritimati = town("Tabwakea", "KI", 2.0161, -157.4853, "Pacific/Kiritimati")
+    static let marquesas = town("Taiohae", "PF", -8.91092, -140.10173, "Pacific/Marquesas")
+    static let lordHowe = town("Lord Howe Island", "AU", -31.5553, 159.082, "Australia/Lord_Howe")
+    static let santiago = town("Santiago", "CL", -33.45694, -70.64827, "America/Santiago")
     static let towns = [kathmandu, kolkata, eucla, chatham, stJohns, tehran, darwin, yangon, kiritimati, marquesas, lordHowe, santiago]
 
     /// Names a photo after the town it was taken in, everything else after `DecidedCasesTests.Geocoder`.

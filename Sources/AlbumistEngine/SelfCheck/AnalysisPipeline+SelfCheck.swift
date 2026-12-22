@@ -2,12 +2,15 @@ import Foundation
 import AlbumistCore
 import AlbumistStore
 
-/// Reads and stores for the self-check (A157). It only reads what the analysis stored and writes two values of its own,
-/// `selfCheck.record` and `selfCheck.lastRun`; photos, albums, suggestions and decisions stay as they are.
+/// Reads and stores for the self-check (A157). It only reads what the analysis stored and writes two values of its own
+/// (`SelfCheckKey`); photos, albums, suggestions and decisions stay as they are.
 extension AnalysisPipeline {
+    /// Results of the analysis like the trips: „Analyse neu aufbauen“ drops them, and the safety copy leaves them out. Under
+    /// another prefix they would count as the user's own (`AlbumistStore.hasSafetyData`), and a new database with nothing but
+    /// a self-check in it would never get the user's decisions back from the copy.
     enum SelfCheckKey {
-        static let record = "selfCheck.record"
-        static let lastRun = "selfCheck.lastRun"
+        static let record = "analysis.selfCheck"
+        static let lastRun = "analysis.selfCheckRun"
     }
 
     /// What the self-check found so far; empty before the first pass and when this build cannot read it.
@@ -15,8 +18,9 @@ extension AnalysisPipeline {
         (try? await store.value(SelfCheckRecord.self, forKey: SelfCheckKey.record)) ?? SelfCheckRecord()
     }
 
-    /// A digest of all the user set and decided. Asked for as a run begins and again after it: only what stayed the same all
-    /// along is what its suggestions were made from (S6). nil when something cannot be read: nothing is compared then.
+    /// A digest of all the user set and decided; not the clock of a home the analysis found itself (`SelfCheckRun.library`).
+    /// Asked for as a run begins and again after it: only what stayed the same all along is what its suggestions were made
+    /// from (S6). nil when something cannot be read: nothing is compared then.
     public func selfCheckUserState() async -> UInt64? {
         do {
             var parts: [Any] = [settings, try await store.managedAlbums()]
@@ -24,7 +28,6 @@ extension AnalysisPipeline {
             parts.append(try await tripCorrections())
             parts.append(try await recurringPlaceAnswers())
             parts.append(try await homeSettings())
-            parts.append(try await homeTimeZone().identifier)
             parts.append(try await heldSuggestions())
             parts.append(try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) ?? [:])
             parts.append(try await store.value([AlbumistID: String].self, forKey: Key.titles) ?? [:])
@@ -47,6 +50,7 @@ extension AnalysisPipeline {
         let trips = Set(input.trips.map(\.id))
         // Chosen by the user before the trips changed (`HeldSuggestions`), or of the early set: no trip of today.
         input.kept.formUnion(held.map(\.id))
+        if let zone = try? await homeTimeZone() { input.calendar.timeZone = zone }
         input.kept.formUnion(input.snapshot.proposals.lazy.filter { $0.kind == .trip && !trips.contains($0.id) }.map(\.id))
         let looked = input, started = ContinuousClock.now
         let user = userState == nil || offeredEarly ? nil : await selfCheckUserState()
@@ -98,7 +102,6 @@ extension AnalysisPipeline {
     /// The library and all the trips were found with, and the trips stored; nil when trips are off.
     private func nightInput() async throws -> (detection: SelfCheckDetection, stored: SelfCheckDetection.Trips)? {
         guard settings.enabledAreas.contains(.trips) else { return nil }
-        // The clock of the home, as `detectPatterns` takes it.
         var calendar = Calendar.albumistDefault
         calendar.timeZone = try await homeTimeZone()
         let detection = SelfCheckDetection(assets: try await store.allAssets(), configuration: settings.trips.advanced, calendar: calendar,
@@ -120,11 +123,13 @@ extension AnalysisPipeline {
         var counts: [SelfCheckKind: Int] = [:]
         let changes = SelfCheckDetection.changes(ofNight: night)
         for (index, change) in changes.enumerated() {
-            guard let difference = try? detection.difference(after: change, from: baseline, stoppingWhen: stop) else { return found }
+            guard let difference = try? detection.difference(after: change, from: baseline, homeMayChange: true, stoppingWhen: stop) else { return found }
             // Of several changes of one kind the one that moves most, not their sum: they find the same trips.
             counts[change.kind] = max(counts[change.kind] ?? 0, difference.count)
+            counts[.tripsDependOnTheHome] = max(counts[.tripsDependOnTheHome] ?? 0, difference.byHome)
             if !changes[(index + 1)...].contains(where: { $0.kind == change.kind }) { found.note(change.kind, count: counts[change.kind] ?? 0) }
         }
+        found.note(.tripsDependOnTheHome, count: counts[.tripsDependOnTheHome] ?? 0)
         return found
     }
 

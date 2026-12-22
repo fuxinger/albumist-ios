@@ -1,0 +1,83 @@
+import Foundation
+import Testing
+@testable import AlbumistCore
+@testable import AlbumistEngine
+import AlbumistTestSupport
+
+/// A157: the self-check raises no false alarm. Random libraries and the twelve kinds of E30-101 through the use the app
+/// makes of them: an analysis with the pass after it, two more that must suggest the same (S6), the night's refinement and
+/// the night's pass, and one more analysis. No rule may be broken on any of them; every number would send a tester looking for a fault there is
+/// not. How often the suspicious cases (V) come is printed, not judged.
+///
+/// Two libraries of each on every push (the rules S1 to S5 run in `LibraryRuleTests` and `LibraryKindTests`, too); a campaign
+/// takes more: `ALBUMIST_SELFCHECK_SEEDS=5000 ALBUMIST_SELFCHECK_FIRST_SEED=1`, by kind `ALBUMIST_SELFCHECK_KIND_SEEDS=100`.
+@Suite("Self-check campaign (A157)")
+struct SelfCheckCampaignTests {
+    typealias Analysis = LibraryPropertyTests.Analysis
+
+    static let environment = ProcessInfo.processInfo.environment
+    static let first = environment["ALBUMIST_SELFCHECK_FIRST_SEED"].flatMap(Int.init) ?? 1
+    static let seeds = Array(first..<(first + (environment["ALBUMIST_SELFCHECK_SEEDS"].flatMap(Int.init) ?? 2)))
+    static let kinds: [LibraryKindTests.Case] = LibraryKindTests.Kind.allCases.flatMap { kind in
+        (first..<(first + (environment["ALBUMIST_SELFCHECK_KIND_SEEDS"].flatMap(Int.init) ?? 1))).map { .init(kind: kind, seed: $0) }
+    }
+
+    /// The numbers above 0 of all passes on one library, each named by its pass.
+    static func alarms(_ analysis: Analysis, night: Int) async throws -> (faults: [String], suspicions: [SelfCheckKind: Int]) {
+        var faults: [String] = [], suspicions: [SelfCheckKind: Int] = [:]
+        func take(_ pass: String, _ record: SelfCheckRecord?, _ kinds: [SelfCheckKind], mayBeSkipped: Set<SelfCheckKind> = []) {
+            guard let record else { return faults.append("\(pass): not stored") }
+            for kind in kinds {
+                let entry = record[kind], count = entry.count ?? 0
+                if let why = entry.skipped, !mayBeSkipped.contains(kind) { faults.append("\(pass): \(kind.rawValue) not checked, \(why.rawValue)") }
+                if kind.isSuspicion {
+                    suspicions[kind] = max(suspicions[kind] ?? 0, count)
+                } else if count > 0 {
+                    faults.append("\(pass): \(kind.rawValue) \(count)")
+                }
+            }
+        }
+        // Whether the run before left something to compare with: not when it offered trips and places before its end, as the
+        // first one does. The night asks for the places the runs before had no requests left for, so the run after it may differ.
+        var comparable = false
+        for (pass, mode) in [("run 1", AnalysisPipeline.Mode.incremental), ("run 2", .incremental), ("run 3", .incremental), ("night", .refinement),
+                             ("run 4", .incremental)] {
+            let state = await analysis.pipeline.selfCheckUserState()
+            let report = try await analysis.pipeline.run(mode: mode)
+            guard report.isComplete else { return (["\(pass): did not finish"], suspicions) }
+            guard let input = try await SelfCheckProbe.input(analysis.pipeline, settings: Analysis.settings) else {
+                return (["\(pass): no suggestions"], suspicions)
+            }
+            let record = await analysis.pipeline.selfCheck(afterRunOn: input, userState: state, offeredEarly: report.earlyProposals, build: "1")
+            take(pass, record, SelfCheck.afterRun, mayBeSkipped: comparable && mode == .incremental ? [] : [.secondRunDiffers])
+            comparable = !report.earlyProposals && report.placesPendingOnline == 0 && mode == .incremental
+            if mode == .refinement {
+                take("the night's pass", await analysis.pipeline.selfCheck(atNight: night, build: "1", stoppingWhen: { false }), SelfCheckKind.night)
+            }
+        }
+        return (faults, suspicions)
+    }
+
+    static func say(_ name: String, _ found: (faults: [String], suspicions: [SelfCheckKind: Int])) {
+        let suspicious = found.suspicions.filter { $0.value > 0 }.map { "\($0.key.rawValue)=\($0.value)" }.sorted().joined(separator: " ")
+        // One line for each library, for the campaign's count.
+        if environment["ALBUMIST_SELFCHECK_SEEDS"] != nil || environment["ALBUMIST_SELFCHECK_KIND_SEEDS"] != nil {
+            print("A157 \(name) faults=\(found.faults.isEmpty ? "none" : found.faults.joined(separator: "; ")) \(suspicious)")
+        }
+        #expect(found.faults.isEmpty, "\(name): \(found.faults)")
+    }
+
+    @Test(arguments: seeds)
+    func noFalseAlarmOnARandomLibrary(seed: Int) async throws {
+        let library = RandomLibraryTests.library(seed: seed)
+        Self.say("random \(seed)", try await Self.alarms(Analysis(library.assets, albums: library.albums), night: seed))
+    }
+
+    @Test(arguments: kinds)
+    func noFalseAlarmOnAnyKindOfLibrary(_ test: LibraryKindTests.Case) async throws {
+        let scene = LibraryKindTests.scene(test.kind, seed: test.seed)
+        let analysis = try LibraryKindTests.analysis(scene.library)
+        if let home = LibraryKindTests.answer(scene.library, in: scene) { try await analysis.pipeline.setHomeSettings(home) }
+        Self.say(test.testDescription, try await Self.alarms(analysis, night: test.seed))
+    }
+}

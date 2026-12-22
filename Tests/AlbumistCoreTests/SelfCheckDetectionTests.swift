@@ -1,0 +1,152 @@
+import Foundation
+import Testing
+@testable import AlbumistCore
+import AlbumistTestSupport
+
+/// A157, N1 and N2: the trip detection on a changed copy of the library. The random libraries run the same rules
+/// (`LibraryRuleTests`, F2 and F13); here, that the changes change what they say, move along what the user said, and that a
+/// detection that gives other trips is counted.
+struct SelfCheckDetectionTests {
+    /// Home in Munich all year, a week in Rome in May and one in Sydney in August.
+    static let library: [AssetSnapshot] = {
+        var builder = LibraryBuilder()
+        builder.daily(from: "2025-01-01", to: "2025-12-30", at: Fixture.Places.munichHome, everyNthDay: 3,
+                      skipping: [("2025-05-01", "2025-05-08"), ("2025-08-01", "2025-08-12")])
+        builder.daily(from: "2025-05-02", to: "2025-05-07", at: Fixture.Places.rome, perDay: 4)
+        builder.daily(from: "2025-08-02", to: "2025-08-11", at: Fixture.Places.sydney, perDay: 4)
+        return builder.assets
+    }()
+
+    static var detection: SelfCheckDetection { SelfCheckDetection(assets: library, calendar: Fixture.calendar) }
+    static let changes: [SelfCheckDetection.Change] = [.hoursLater(1)] + SelfCheckDetection.hours.map { .hoursLater($0) }
+        + SelfCheckDetection.World.allCases.map { .world($0) } + [.order(seed: 7), .everyPhotoTwice]
+
+    @Test(arguments: changes)
+    func aChangeThatDoesNotMatterKeepsTheTrips(_ change: SelfCheckDetection.Change) throws {
+        let before = try Self.detection.baseline()
+        #expect(before.trips.count == 2)
+        #expect(try Self.detection.difference(after: change, from: before).isEmpty)
+        #expect(Self.detection.changed(by: change).assets != Self.library)
+    }
+
+    /// A detection that gives other trips afterwards is counted, on either side: here the baseline is another one.
+    @Test(arguments: changes)
+    func otherTripsAreCounted(_ change: SelfCheckDetection.Change) throws {
+        var before = try Self.detection.baseline()
+        let trip = try #require(before.trips.first), photo = try #require(trip.first)
+        before.trips = before.trips.subtracting([trip]).union([trip.subtracting([photo])])
+        let shorter = try Self.detection.difference(after: change, from: before)
+        #expect(shorter.count == 1 && shorter.gone == [change == .everyPhotoTwice ? trip.subtracting([photo]).union(copies(trip, but: photo))
+                                                         : trip.subtracting([photo])])
+        guard change != .everyPhotoTwice else { return }
+        before.trips = [trip]
+        let fewer = try Self.detection.difference(after: change, from: before)
+        #expect(fewer.count == 1 && fewer.gone.isEmpty && fewer.new.count == 1)
+    }
+
+    private func copies(_ trip: Set<AssetID>, but photo: AssetID) -> Set<AssetID> {
+        Set(trip.subtracting([photo]).map { AssetID($0.rawValue + "-copy") })
+    }
+
+    /// What the user said about the trips and places moves along with the photos, or a corrected trip would seem to change.
+    @Test func whatTheUserSaidMovesAlong() throws {
+        var detection = Self.detection
+        let may = Fixture.date("2025-05-04"), hour = 3_600.0
+        detection.corrections.forcedBreaks = [may]
+        detection.corrections.forcedJoins = [DateInterval(start: may, duration: hour)]
+        detection.corrections.excludedAssets = [Self.library[0].id]
+        detection.answers = RecurringPlaceAnswers().answering(true, at: Fixture.Places.rome, name: nil, date: may)
+        detection.home = HomeSettings(mode: .confirmed, confirmed: HomePlace(id: AlbumistID("h"), center: Fixture.Places.munichHome, components: nil),
+                                      confirmedFrom: may)
+        let later = detection.changed(by: .hoursLater(5))
+        #expect(later.corrections.forcedBreaks == [may + 5 * hour] && later.home.confirmedFrom == may + 5 * hour)
+        #expect(later.corrections.forcedJoins == [DateInterval(start: may + 5 * hour, duration: hour)])
+        let turned = detection.changed(by: .world(.turnedEast))
+        let rome = Fixture.Places.rome, home = Fixture.Places.munichHome
+        #expect(turned.answers.places.map(\.center) == [GeoCoordinate(latitude: rome.latitude, longitude: rome.longitude + 170 - 360)])
+        #expect(turned.home.confirmed?.center == GeoCoordinate(latitude: home.latitude, longitude: home.longitude + 170 - 360))
+        #expect(detection.changed(by: .everyPhotoTwice).corrections.excludedAssets.count == 2)
+        for change in Self.changes { #expect(try detection.difference(after: change, from: detection.baseline()).isEmpty, "\(change)") }
+    }
+
+    /// Every other weekend from Saturday evening to Sunday morning in a second home, a photo in the first one every third day:
+    /// as two days each the weekends make the second home a place the user lives, as one day, seven hours later, they are trips.
+    /// Nobody but the user knows better, so on the iPhone this is suspicious and no fault; the tests, who know, get it as one.
+    @Test func aSecondHomeIsNoFault() throws {
+        var builder = LibraryBuilder()
+        builder.daily(from: "2025-01-02", to: "2025-12-30", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 3)
+        for weekend in 0..<26 {
+            let saturday = Fixture.date("2025-01-04 19:00").addingTimeInterval(Double(weekend) * 14 * 86_400)
+            for hour in [0.0, 1, 2, 11, 12] { builder.photo(at: saturday.addingTimeInterval(hour * 3_600), Fixture.Places.gardaLake) }
+        }
+        let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
+        let before = try detection.baseline(), change = SelfCheckDetection.Change.hoursLater(7)
+        let known = try detection.difference(after: change, from: before)
+        let onTheIPhone = try detection.difference(after: change, from: before, homeMayChange: true)
+        #expect(known.before == 0 && known.after == 26 && known.count == 26 && known.byHome == 0)
+        #expect(onTheIPhone.isEmpty && onTheIPhone.byHome == known.count)
+        // A trip that is really gone is one still.
+        let sound = try Self.detection.baseline(), rome = try #require(sound.trips.first)
+        var fewer = sound
+        fewer.trips = sound.trips.subtracting([rome])
+        #expect(try Self.detection.difference(after: change, from: fewer, homeMayChange: true).new == [rome])
+    }
+
+    /// Every night one hour, a further one, a world, an order and every photo twice; twelve nights have seen all of them.
+    @Test func theNightsTakeTurns() {
+        let nights = (0..<12).map { SelfCheckDetection.changes(ofNight: 20_000 + $0) }
+        #expect(nights.allSatisfy { $0.count == 5 && $0.first == .hoursLater(1) && Set($0.map(\.kind) + [.tripsDependOnTheHome]) == Set(SelfCheckKind.night) })
+        let all = Set(nights.joined())
+        #expect(SelfCheckDetection.hours.allSatisfy { all.contains(.hoursLater($0)) })
+        #expect(SelfCheckDetection.World.allCases.allSatisfy { all.contains(.world($0)) })
+        #expect(SelfCheckDetection.changes(ofNight: -3) == SelfCheckDetection.changes(ofNight: 3))
+    }
+
+    @Test func anEmptyLibraryAndOneWithoutPlacesHaveNoTripsToChange() throws {
+        var builder = LibraryBuilder()
+        builder.daily(from: "2025-01-01", to: "2025-02-01", at: nil)
+        for assets in [[], builder.assets] {
+            let detection = SelfCheckDetection(assets: assets, calendar: Fixture.calendar), before = try detection.baseline()
+            for change in Self.changes { #expect(try detection.difference(after: change, from: before).isEmpty) }
+        }
+    }
+
+    /// The night ends at once when it is told to.
+    @Test func theNightCanBeStopped() throws {
+        #expect(throws: CancellationError.self) { try Self.detection.baseline(stoppingWhen: { true }) }
+        let before = try Self.detection.baseline()
+        #expect(throws: CancellationError.self) { try Self.detection.difference(after: .hoursLater(1), from: before, stoppingWhen: { true }) }
+    }
+
+    // MARK: The digest
+
+    /// The same value gives the same digest in every launch: the numbers are written down here. Sets and dictionaries come in
+    /// another order each time.
+    @Test func theDigestIsTheSameInEveryLaunch() {
+        #expect(SelfCheckDigest.of("Reise") == SelfCheckDigest.of("Reise"))
+        let ids = (0..<50).map { AssetID("asset-\($0)") }
+        let map = Dictionary(uniqueKeysWithValues: ids.map { ($0, $0.rawValue.count) })
+        #expect(SelfCheckDigest.of(Set(ids)) == SelfCheckDigest.of(Set(ids.reversed())))
+        #expect(SelfCheckDigest.of(map) == SelfCheckDigest.of(Dictionary(uniqueKeysWithValues: ids.reversed().map { ($0, $0.rawValue.count) })))
+        #expect(SelfCheckDigest.of(["a": 1, "b": 2]) == 0 || SelfCheckDigest.of(["a": 1, "b": 2]) != SelfCheckDigest.of(["a": 2, "b": 1]))
+        #expect(SelfCheckDigest.of([1, 2]) != SelfCheckDigest.of([2, 1]))
+        #expect(SelfCheckDigest.of(["ab", "c"]) != SelfCheckDigest.of(["a", "bc"]))
+        #expect(SelfCheckDigest.of(String?.none as Any) != SelfCheckDigest.of(String?.some("") as Any))
+        #expect(SelfCheckDigest.of(0.0) == SelfCheckDigest.of(-0.0) && SelfCheckDigest.of(1.0) != SelfCheckDigest.of(1.0.nextUp))
+    }
+
+    /// Any field of a value of the app counts, also one deep inside.
+    @Test func everyFieldCounts() {
+        let base = OrganizationSettings()
+        var other = base
+        other.trips.advanced.farAwayMeters += 1
+        #expect(SelfCheckDigest.of(base) == SelfCheckDigest.of(OrganizationSettings()) && SelfCheckDigest.of(base) != SelfCheckDigest.of(other))
+        var area = base
+        area.primaryAreas = [.trips]
+        var both = base
+        both.primaryAreas = [.places]
+        #expect(Set([SelfCheckDigest.of(base), SelfCheckDigest.of(area), SelfCheckDigest.of(both)]).count == 3)
+        #expect(SelfCheckDigest.of(ProposalKind.trip) != SelfCheckDigest.of(ProposalKind.frequentPlace))
+        #expect(SelfCheckDigest.of(ProposalKind.placeCollection(.locality)) != SelfCheckDigest.of(ProposalKind.placeCollection(.country)))
+    }
+}

@@ -71,6 +71,7 @@ public struct SelfCheckDigest: Hashable, Sendable {
         default:
             let mirror = Mirror(reflecting: thing)
             switch mirror.displayStyle {
+            case .optional where mirror.children.isEmpty: digest.add(false)
             case .set, .dictionary:
                 digest.add(mirror.children.count)
                 digest.add(sum(mirror.children) { $0.add(of($1.value)) })

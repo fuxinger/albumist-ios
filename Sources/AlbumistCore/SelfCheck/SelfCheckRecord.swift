@@ -1,6 +1,6 @@
 import Foundation
 
-/// The results of the self-check the app keeps (A157, store key `selfCheck.record`): for each kind its last number, the
+/// The results of the self-check the app keeps (A157, store key `analysis.selfCheck`): for each kind its last number, the
 /// build it is from, the numbers of the builds before, and the suggestions the list in the settings opens. Rebuilt by the
 /// next check, so „Analyse neu aufbauen“ may drop it.
 public struct SelfCheckRecord: Hashable, Sendable, Codable {

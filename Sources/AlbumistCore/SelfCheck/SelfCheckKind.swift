@@ -50,6 +50,8 @@ public enum SelfCheckKind: String, Hashable, Sendable, Codable, CaseIterable {
     case tripsChangeInAnotherWorld = "N2a"
     case tripsChangeWithTheOrder = "N2b"
     case tripsChangeWithEveryPhotoTwice = "N2c"
+    // Also at night, and suspicious only: with a second home nobody but the user knows where home is.
+    case tripsDependOnTheHome = "V5"
 
     /// What a number above 0 says.
     public enum Class: Hashable, Sendable, CaseIterable {
@@ -64,7 +66,7 @@ public enum SelfCheckKind: String, Hashable, Sendable, Codable, CaseIterable {
     public var `class`: Class {
         switch self {
         case .jumpOnOneDay, .farDayTripBetweenPhotosAtHome, .photosAtHomeDuringTrip, .datedAfterTheAnalysis, .placeWithoutCountry,
-             .implausiblePlace: .suspicion
+             .implausiblePlace, .tripsDependOnTheHome: .suspicion
         default: .rule
         }
     }
@@ -73,7 +75,7 @@ public enum SelfCheckKind: String, Hashable, Sendable, Codable, CaseIterable {
     public var isAtNight: Bool { Self.night.contains(self) }
 
     public static let night: [SelfCheckKind] = [.tripsChangeWithMidnight, .tripsChangeInAnotherWorld, .tripsChangeWithTheOrder,
-                                                .tripsChangeWithEveryPhotoTwice]
+                                                .tripsChangeWithEveryPhotoTwice, .tripsDependOnTheHome]
 
     /// The line of the diagnostic report, before its number. English like the rest of the report.
     public var reportText: String {
@@ -108,6 +110,7 @@ public enum SelfCheckKind: String, Hashable, Sendable, Codable, CaseIterable {
         case .tripsChangeInAnotherWorld: "trips that change in a mirrored or turned world"
         case .tripsChangeWithTheOrder: "trips that change with the order of the photos"
         case .tripsChangeWithEveryPhotoTwice: "trips that change when every photo is there twice"
+        case .tripsDependOnTheHome: "trips that change when midnight moves because another place is home then"
         }
     }
 
@@ -145,6 +148,7 @@ public enum SelfCheckKind: String, Hashable, Sendable, Codable, CaseIterable {
         case .tripsChangeInAnotherWorld: "2 trips, 1 when the world is mirrored at the equator"
         case .tripsChangeWithTheOrder: "2 trips, 1 when the photos come in another order"
         case .tripsChangeWithEveryPhotoTwice: "2 trips, 1 when every photo is there twice"
+        case .tripsDependOnTheHome: "every other weekend in a second home: no trip, 26 when every photo is taken 7 hours later"
         }
     }
 

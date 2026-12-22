@@ -31,11 +31,13 @@ public struct SelfCheckDetection: Sendable {
     public struct Baseline: Sendable {
         public var trips: Trips
         public var detectedHome: DetectedHome?
+        /// The photos at home (`TripAnalysis.atHome`).
+        public var atHome: Set<AssetID> = []
     }
 
     public func baseline(stoppingWhen stop: () -> Bool = { false }) throws -> Baseline {
         let analysis = try analysis(stoppingWhen: stop)
-        return Baseline(trips: Self.trips(analysis), detectedHome: analysis.detectedHome)
+        return Baseline(trips: Self.trips(analysis), detectedHome: analysis.detectedHome, atHome: analysis.atHome)
     }
 
     private func analysis(stoppingWhen stop: () -> Bool) throws -> TripAnalysis {
@@ -157,6 +159,8 @@ public struct SelfCheckDetection: Sendable {
         /// How many trips there are before and after.
         public var before: Int
         public var after: Int
+        /// Changed trips left out because another place is home after the change (`homeMayChange`).
+        public var byHome = 0
 
         public var isEmpty: Bool { gone.isEmpty && new.isEmpty }
         /// A trip cut in two or two joined count once, by the side that has more of them.
@@ -167,24 +171,54 @@ public struct SelfCheckDetection: Sendable {
     /// trip (the tests' second home); a trip of only such photos may come and go. `onTrips`: the photos known to be on trips,
     /// where someone knows (the tests); only they may be at the limit of the day count (`dayLimit`), else every photo of the
     /// trips that change.
+    ///
+    /// `homeMayChange`: the photos that are at home on one side only are left out like `ignoring`, and the trips that change
+    /// by them are counted apart (`Difference.byHome`). Two days every other weekend in a second home are two days or one of
+    /// it, as midnight falls, and enough of them make it the place the user lives (`HabitualArea`). The tests know the home;
+    /// on the iPhone nobody but the user does (measured on the kinds of E30-101: every trip that moved with midnight in a
+    /// library without a fault moved by this, always with a second home).
     public func difference(after change: Change, from baseline: Baseline, ignoring: Set<AssetID> = [], onTrips: Set<AssetID>? = nil,
-                           stoppingWhen stop: () -> Bool = { false }) throws -> Difference {
-        let other = changed(by: change)
-        let after = Self.trips(try other.analysis(stoppingWhen: stop))
-        let settled = { (trips: Trips) in Set(trips.map { $0.subtracting(ignoring) }.filter { !$0.isEmpty }) }
+                           homeMayChange: Bool = false, stoppingWhen stop: () -> Bool = { false }) throws -> Difference {
+        guard case .world(let world) = change else {
+            return try compared(after: change, from: baseline, ignoring: ignoring, onTrips: onTrips, homeMayChange: homeMayChange, stoppingWhen: stop)
+        }
+        // The airports do not turn with the world, and a photo at one is judged otherwise (E30-91 R4): without those there are
+        // here and there.
+        var elsewhere = self
+        elsewhere.assets.removeAll { asset in
+            asset.location.map { Airports.airport(at: $0) != nil || Airports.airport(at: world.moving($0)) != nil } ?? false
+        }
+        let before = elsewhere.assets.count == assets.count ? baseline : try elsewhere.baseline(stoppingWhen: stop)
+        return try elsewhere.compared(after: change, from: before, ignoring: ignoring, onTrips: onTrips, homeMayChange: homeMayChange, stoppingWhen: stop)
+    }
+
+    private func compared(after change: Change, from baseline: Baseline, ignoring: Set<AssetID>, onTrips: Set<AssetID>?, homeMayChange: Bool,
+                          stoppingWhen stop: () -> Bool) throws -> Difference {
+        let analysis = try changed(by: change).analysis(stoppingWhen: stop)
+        let after = Self.trips(analysis)
         if case .everyPhotoTwice = change {
             // Every trip holds both copies of its photos.
             let wanted = Set(baseline.trips.filter { !$0.isSubset(of: ignoring) }.map { $0.union($0.map(Self.copy)) })
             return Difference(gone: wanted.subtracting(after), new: [], before: baseline.trips.count, after: after.count)
         }
-        let old = settled(baseline.trips), new = settled(after)
-        var gone = old.subtracting(new), added = new.subtracting(old)
-        if !gone.isEmpty || !added.isEmpty {
-            let limit = dayLimit(movedBy: change, detectedHome: baseline.detectedHome, onTrips: onTrips.map { [$0] } ?? gone.union(added))
-            gone = gone.filter { $0.isDisjoint(with: limit) }
-            added = added.filter { $0.isDisjoint(with: limit) }
+        func difference(ignoring: Set<AssetID>) -> Difference {
+            let settled = { (trips: Trips) in Set(trips.map { $0.subtracting(ignoring) }.filter { !$0.isEmpty }) }
+            let old = settled(baseline.trips), new = settled(after)
+            var gone = old.subtracting(new), added = new.subtracting(old)
+            if !gone.isEmpty || !added.isEmpty {
+                let limit = dayLimit(movedBy: change, detectedHome: baseline.detectedHome, onTrips: onTrips.map { [$0] } ?? gone.union(added))
+                gone = gone.filter { $0.isDisjoint(with: limit) }
+                added = added.filter { $0.isDisjoint(with: limit) }
+            }
+            return Difference(gone: gone, new: added, before: old.count, after: new.count)
         }
-        return Difference(gone: gone, new: added, before: old.count, after: new.count)
+        let found = difference(ignoring: ignoring)
+        guard homeMayChange, !found.isEmpty else { return found }
+        let homes = baseline.atHome.symmetricDifference(analysis.atHome)
+        guard !homes.isEmpty else { return found }
+        var rest = difference(ignoring: ignoring.union(homes))
+        rest.byHome = max(0, found.count - rest.count)
+        return rest
     }
 
     /// The photos of the pairs that Fuchs' day count splits on one clock and keeps together on the other: two photos one

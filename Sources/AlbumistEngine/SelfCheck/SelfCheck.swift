@@ -72,8 +72,13 @@ public enum SelfCheck {
     // MARK: The same number in every view
 
     private static func views(_ input: SelfCheckInput, _ found: inout SelfCheckFindings) {
-        let resolver = OrganizationStatusResolver(primaryAreas: input.settings.primaryAreas), ring = input.progress
-        let views = SelfCheckViews.make(facts: input.facts, states: input.states, resolver: resolver, scope: input.scope)
+        let resolver = OrganizationStatusResolver(primaryAreas: input.settings.primaryAreas)
+        compare(SelfCheckViews.make(facts: input.facts, states: input.states, resolver: resolver, scope: input.scope, calendar: input.calendar),
+                with: input, &found)
+    }
+
+    static func compare(_ views: SelfCheckViews, with input: SelfCheckInput, _ found: inout SelfCheckFindings) {
+        let ring = input.progress
         found.note(.sortedListDiffers, count: abs(views.sorted - ring.fully))
         found.note(.unsortedListDiffers, count: abs(views.unsorted - (ring.total - ring.fully)))
         found.note(.searchDiffers, count: views.searchedOtherwise)
@@ -117,14 +122,16 @@ struct SelfCheckViews {
     var searchedOtherwise = 0
 
     static func make(facts: [AssetFacts], states: [AssetID: AssetOrganizationState], resolver: OrganizationStatusResolver,
-                     scope: OrganizationScope) -> SelfCheckViews {
+                     scope: OrganizationScope, calendar: Calendar) -> SelfCheckViews {
         var views = SelfCheckViews()
-        guard let lists = LibraryBuckets.make(facts: facts, states: states, resolver: resolver, scope: scope) else { return views }
+        guard let lists = LibraryBuckets.make(facts: facts, states: states, resolver: resolver, scope: scope, calendar: calendar) else {
+            return views
+        }
         let unsorted = Set(lists[.unorganized].map(\.id))
         views.sorted = lists[.organized].count
         views.unsorted = unsorted.count
         views.ignored = lists[.ignored].count
-        let searched = LibraryStatus.searchStatuses(facts: facts, states: states, resolver: resolver, scope: scope)
+        let searched = LibraryStatus.searchStatuses(facts: facts, states: states, resolver: resolver, scope: scope, calendar: calendar)
         let open = Set(searched.filter { [.partiallyOrganized, .unorganized, .pending].contains($0.value) }.keys)
         views.searchedOtherwise = open.symmetricDifference(unsorted).count
         return views

@@ -44,7 +44,7 @@ public struct FilmGroundCover: Sendable {
     }
 
     /// The pictures over the map at the film's `time`, the lowest first; none where the map shows alone. `camera`: the film's
-    /// own; `lift`: the metres Apple's map aims above the ground it draws there (`FilmPlayback.lift`). `drawn`: Apple's map has
+    /// own; `lift`: the metres Apple aims above the ground it draws in a picture of that place (`FilmPlayback.lift`). `drawn`: Apple's map has
     /// drawn all of its picture. `ready`: the shots that are taken.
     ///
     /// A picture always comes and goes softly (Fuchs 22.12.2026: „teilweise noch ruckeln drin. Liegt das am Übergang von

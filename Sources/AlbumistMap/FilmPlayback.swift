@@ -26,7 +26,9 @@ public struct FilmPlayback: Sendable {
     /// The camera to give Apple's map for the last frame: the film's (or the hidden map's view), moved where Apple
     /// aims above or below the ground it draws (`FilmAim` under the cover, `FilmFollow` while the map shows).
     public private(set) var appleCamera: FilmCamera
-    /// The metres Apple's map aims above the ground it draws where the film's camera looks: `appleCamera` makes up for them.
+    /// The metres Apple aims above the ground it draws where the film's camera looks, for a picture taken straight away
+    /// (`FilmAim`): the pictures of the ground lie by it. `follow` corrects more, but only what the moving map adds: at Siena
+    /// it aimed 76 m under its ground, the hidden map 12 m, the picture about 6 m (measured on recording 50951578459).
     public private(set) var lift = 0.0
     /// The last frame's camera (the film's).
     private var lastCamera: FilmCamera?

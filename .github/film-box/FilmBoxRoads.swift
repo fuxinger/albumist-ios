@@ -73,7 +73,9 @@ enum FilmBoxRoads {
         let began = CACurrentMediaTime()
         let together = await withTaskGroup(of: Int.self) { group in
             for way in ways.prefix(trip.count - 1) { group.addTask { await asked(way).roads.count } }
-            return await group.reduce(into: [Int]()) { $0.append($1) }
+            var counts: [Int] = []
+            for await count in group { counts.append(count) }
+            return counts
         }
         FilmProofTests.mark(String(format: "FILM_ROADS together=%ld ms=%.0f", together.filter { $0 > 0 }.count, (CACurrentMediaTime() - began) * 1_000))
         for (index, answer) in answers.enumerated() {

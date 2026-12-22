@@ -31,8 +31,11 @@ public struct FilmRelief: Sendable {
     /// Per point its height as `View.ground`, and in which group of views it was seen; nil where none saw it.
     private var heights: [(height: Double, group: Int)?] = []
 
-    /// The roads have a point about this often (metres), all together at most so many.
+    /// The roads have a point about this often (metres), closer together towards the stops, where the film looks at them from low down;
+    /// all together at most about so many.
     static let spacing = 400.0
+    static let nearest = 60.0
+    static let widening = 0.35
     static let mostPoints = 320
 
     public init(_ flight: TripFlight, shots: [FilmGroundShot]) {
@@ -40,8 +43,7 @@ public struct FilmRelief: Sendable {
         let whole = flight.route.legs.compactMap { $0.road?.length }.reduce(0, +), step = max(Self.spacing, whole / Double(Self.mostPoints))
         for leg in flight.route.legs {
             first.append(points.count)
-            let pieces = leg.road.map { max(Int(($0.length / step).rounded(.up)), 2) }
-            let along = pieces.map { count in (0...count).map { Double($0) / Double(count) } } ?? []
+            let along = leg.road.map { Self.shares(length: $0.length, step: step) } ?? []
             shares.append(along)
             points += along.map { leg.point(along: $0) }
         }
@@ -50,6 +52,15 @@ public struct FilmRelief: Sendable {
         self.shares = shares
         self.first = first
         heights = Array(repeating: nil, count: self.points.count)
+    }
+
+    /// Where a road of `length` metres has its points: every `step` metres, closer together towards both ends.
+    private static func shares(length: Double, step: Double) -> [Double] {
+        var half = [0.0]
+        while let last = half.last, last < length / 2 { half.append(last + min(max(last * widening, nearest), step)) }
+        // The last one goes to the middle itself, so both halves meet there.
+        half = half.dropLast().filter { $0 < length / 2 - nearest / 2 } + [length / 2]
+        return half.map { $0 / length } + half.dropLast().reversed().map { 1 - $0 / length }
     }
 
     /// The hidden map stood still in a view: `above`, how many metres above the ground it looks at each of `points` lies that shows
@@ -67,17 +78,35 @@ public struct FilmRelief: Sendable {
         return height(leg: leg, along: along, group: middle.group).map { $0 - middle.height }
     }
 
+    /// How many metres higher the road of leg `leg` lies `along` its way than at `other`; nil where no view told it.
+    public func rise(leg: Int, along: Double, over other: Double) -> Double? {
+        guard shares.indices.contains(leg), !shares[leg].isEmpty else { return nil }
+        let near = place(other, in: shares[leg]), seen = heights[first[leg] + near] ?? heights[first[leg] + min(near + 1, shares[leg].count - 1)]
+        guard let seen, let here = height(leg: leg, along: along, group: seen.group),
+              let there = height(leg: leg, along: other, group: seen.group) else { return nil }
+        return here - there
+    }
+
     /// The road's height between the two points beside it that were seen in `group`.
     private func height(leg: Int, along: Double, group: Int) -> Double? {
-        guard shares.indices.contains(leg), let last = shares[leg].indices.last else { return nil }
-        let at = min(max(along, 0), 1) * Double(last), base = first[leg]
-        func seen(_ index: Int) -> Double? { heights[base + index].flatMap { $0.group == group ? $0.height : nil } }
-        func nearest(_ indices: StrideThrough<Int>) -> (at: Double, height: Double)? {
-            indices.lazy.compactMap { index in seen(index).map { (Double(index), $0) } }.first
+        guard shares.indices.contains(leg), !shares[leg].isEmpty else { return nil }
+        let shares = shares[leg], low = place(along, in: shares), base = first[leg]
+        func seen(_ indices: StrideThrough<Int>) -> (at: Double, height: Double)? {
+            indices.lazy.compactMap { index in heights[base + index].flatMap { $0.group == group ? (shares[index], $0.height) : nil } }.first
         }
-        let before = nearest(stride(from: Int(at), through: 0, by: -1)), after = nearest(stride(from: Int(at.rounded(.up)), through: last, by: 1))
+        let before = seen(stride(from: low, through: 0, by: -1)), after = seen(stride(from: low + 1, through: shares.count - 1, by: 1))
         guard let before, let after else { return before?.height ?? after?.height }
-        return after.at > before.at ? before.height + (after.height - before.height) * (at - before.at) / (after.at - before.at) : before.height
+        return before.height + (after.height - before.height) * min(max((along - before.at) / (after.at - before.at), 0), 1)
+    }
+
+    /// The last of `shares` at or before `along`, never the very last.
+    private func place(_ along: Double, in shares: [Double]) -> Int {
+        var low = 0, high = shares.count - 1
+        while high - low > 1 {
+            let middle = (low + high) / 2
+            if shares[middle] <= along { low = middle } else { high = middle }
+        }
+        return low
     }
 
     /// How much of the roads the views told so far (0 ... 1).
@@ -148,44 +177,43 @@ extension FilmLens {
     }
 }
 
-/// One of the pictures of the ground as it lies on the screen now, for what has to lie right on the ground it shows.
-public struct FilmGroundSheet: Sendable {
-    /// The picture's number, how it was taken, where it lies and how much of it shows.
-    public let index: Int
-    let shot: FilmGroundShot
-    let place: FilmGroundPlace
-    let opacity: Double
-
-    public init(index: Int, shot: FilmGroundShot, place: FilmGroundPlace, opacity: Double) {
-        self.index = index
-        self.shot = shot
-        self.place = place
-        self.opacity = opacity
-    }
-
-    /// Where the picture shows the ground at `coordinate`, `above` metres higher than in its middle, and how much of the picture shows
-    /// there; nil behind the camera.
-    func point(_ coordinate: GeoCoordinate, above: Double) -> (x: Double, y: Double, strength: Double)? {
-        let taken = shot.lens
-        guard let spot = taken.project(coordinate, height: shot.camera.aim + above, camera: shot.camera),
-              place.g * spot.x + place.h * spot.y + 1 > 0.01 else { return nil }
-        let at = place(x: spot.x, y: spot.y), across = abs(spot.x / (taken.width / 2) - 1)
-        let along = abs(spot.y / ((taken.height - FilmGroundPlace.foot) / 2) - 1)
-        return (at.x, at.y, opacity * FilmGroundPlace.opacity(towardsEdge: across) * FilmGroundPlace.opacity(towardsEdge: along))
-    }
-
-    /// Where the pictures `sheets` (the lowest first) show the ground at `coordinate`: as they lie over one another, so it goes from one
-    /// picture to the next as softly as they do. `above`: how much higher it lies there than in the middle of each (`FilmRelief`).
-    public static func point(_ coordinate: GeoCoordinate, on sheets: [FilmGroundSheet], above: (FilmGroundSheet) -> Double) -> (x: Double, y: Double)? {
-        var x = 0.0, y = 0.0, left = 1.0, lowest: (x: Double, y: Double)?
-        for sheet in sheets.reversed() {
-            guard let at = sheet.point(coordinate, above: above(sheet)) else { continue }
-            x += at.x * at.strength * left
-            y += at.y * at.strength * left
-            left *= 1 - at.strength
-            lowest = (at.x, at.y)
-            if left < 1e-3 { break }
+extension FilmRoute.Leg {
+    /// From where the hidden map shows the whole road at once, so all its points tell their height in one view (`FilmRelief`): along the
+    /// way, as far away as it takes, tilted as far as Apple's map goes there. Nil without a road.
+    func surveyView(lens: FilmLens) -> FilmCamera? {
+        guard let road else { return nil }
+        let heading = FlightPath.bearing(from: from, to: to), turn = heading * .pi / 180
+        let plane = AzimuthalEquidistantProjection(center: from), places = (0...Self.surveyed).map { road.point(Double($0) / Double(Self.surveyed)) }
+        let seen = places.map { place in
+            let at = plane.project(place)
+            return (ahead: at.x * sin(turn) + at.y * cos(turn), right: at.x * cos(turn) - at.y * sin(turn))
         }
-        return lowest.map { (x + $0.x * left, y + $0.y * left) }
+        let ahead = seen.map(\.ahead), right = seen.map(\.right)
+        guard let nearest = ahead.min(), let farthest = ahead.max(), let left = right.min(), let rightmost = right.max() else { return nil }
+        func camera(_ distance: Double) -> FilmCamera {
+            let pitch = FilmLens.maximumPitch(at: distance)
+            // Tilted, more ground shows above the middle of the screen than below it.
+            let half = atan(FilmLens.extentPerDistance / 2), tilt = pitch * .pi / 180
+            let below = tan(tilt) - tan(tilt - half), above = tan(tilt + half) - tan(tilt)
+            let forward = nearest + (farthest - nearest) * below / (below + above), side = (left + rightmost) / 2
+            let center = plane.unproject(x: forward * sin(turn) + side * cos(turn), y: forward * cos(turn) - side * sin(turn))
+            return FilmCamera(center: center, distance: distance, pitch: pitch, heading: heading)
+        }
+        func shows(_ camera: FilmCamera) -> Bool {
+            places.allSatisfy { place in
+                guard let at = lens.apple.project(place, camera: camera) else { return false }
+                return (0.05...0.95).contains(at.x / lens.width) && (0.05...0.95).contains(at.y / lens.height)
+            }
+        }
+        var low = log(Self.surveyNearest), high = log(Self.surveyFarthest)
+        for _ in 0..<16 {
+            let middle = (low + high) / 2
+            if shows(camera(exp(middle))) { high = middle } else { low = middle }
+        }
+        return camera(exp(high))
     }
+
+    private static let surveyed = 48
+    private static let surveyNearest = 3_000.0
+    private static let surveyFarthest = 1_000_000.0
 }

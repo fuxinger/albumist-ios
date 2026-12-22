@@ -24,10 +24,10 @@ struct FilmReliefTests {
     }
 
     /// The film's relief once the hidden map has stood in every view before the start.
-    static func surveyed(_ flight: TripFlight, shots: [FilmGroundShot]) -> FilmRelief {
+    static func surveyed(_ flight: TripFlight, shots: [FilmGroundShot], views: [FilmCamera]? = nil) -> FilmRelief {
         var relief = FilmRelief(flight, shots: shots)
         let lens = flight.lens.apple
-        for camera in flight.preloads[0].views where camera.pitch > 10 {
+        for camera in views ?? flight.preloads[0].views where camera.pitch > 10 {
             let aims = Self.aims(camera)
             var above: [Int: Double] = [:]
             for (index, point) in relief.points.enumerated() {
@@ -43,8 +43,8 @@ struct FilmReliefTests {
 
     /// How far from the road each picture shows the film draws the light, in points, at its tip and along the line behind it: on flat
     /// ground, and with what the film read.
-    static func off(_ flight: TripFlight) -> (flat: [Double], read: [Double]) {
-        let shots = flight.groundShots(), relief = surveyed(flight, shots: shots), lens = flight.lens.apple
+    static func off(_ flight: TripFlight, relief: FilmRelief, shots: [FilmGroundShot]) -> (flat: [Double], read: [Double]) {
+        let lens = flight.lens.apple
         var cover = FilmGroundCover(shots: shots, lens: flight.lens), flat: [Double] = [], read: [Double] = []
         for time in stride(from: 0.0, to: flight.duration, by: 0.1) {
             let frame = flight.frame(at: time), camera = frame.camera
@@ -67,7 +67,7 @@ struct FilmReliefTests {
     @Test("Within two points of the road nearly always, where flat ground would put it 5 to 20 beside it")
     func onTheRoad() throws {
         let flight = RoadTrip.film(seed: 5)
-        let off = Self.off(flight)
+        let shots = flight.groundShots(), off = Self.off(flight, relief: Self.surveyed(flight, shots: shots), shots: shots)
         func at(_ share: Double, _ values: [Double]) -> Double { values[Int(Double(values.count - 1) * share)] }
         print("flach Mitte \(at(0.5, off.flat)) 95 \(at(0.95, off.flat)) max \(at(1, off.flat)); gemessen Mitte \(at(0.5, off.read)) 95 \(at(0.95, off.read)) max \(at(1, off.read)) n \(off.read.count) Blicke \(flight.preloads[0].views.count)")
         #expect(at(0.95, off.read) < 2)

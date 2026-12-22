@@ -49,18 +49,6 @@ extension TripFlight {
         windows[0].ahead = ahead.count
     }
 
-    /// Where the hidden map stands to see how high the ground lies along the roads (`FilmRelief`): on each flight over one at these shares
-    /// of the way, as far away as the flight is there.
-    static let surveyed = [0.18, 0.5, 0.82]
-
-    static func surveyViews(_ shots: [TimedShot]) -> [FilmCamera] {
-        shots.flatMap { timed -> [FilmCamera] in
-            guard case .flight(let flight) = timed.shot, flight.ride != nil else { return [] }
-            let times = stride(from: flight.start, through: flight.end, by: 1.0 / 30)
-            return surveyed.compactMap { share in times.first { flight.spot(at: $0).along >= share }.map { flight.camera(at: $0) } }
-        }
-    }
-
     /// Whether both look at the same point, as near as the app needs to read a stop's height (`FilmAim.looks(at:camera:)`).
     private static func looksAlike(_ one: FilmCamera, _ other: FilmCamera) -> Bool {
         GeoMath.distance(one.center, other.center) <= 0.002 * min(one.distance, other.distance) * FilmLens.extentPerDistance

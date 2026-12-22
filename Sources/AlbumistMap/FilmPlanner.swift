@@ -135,7 +135,7 @@ struct FilmPlanner {
             plan.endButtons = plan.endCard + Film.endButtonsDelay
         }
         plan.duration = end + Film.endGlideSeconds
-        if combined, edition == .journey { Film.loadAhead(&plan.preloads, dives: dives, survey: Film.surveyViews(plan.shots)) }
+        if combined, edition == .journey { Film.loadAhead(&plan.preloads, dives: dives, survey: route.legs.compactMap { $0.surveyView(lens: lens) }) }
         plan.reveals = (plan.reveals + plan.visits.filter { $0.pass == nil }.map(\.fall)).sorted()
         return plan
     }

@@ -30,10 +30,9 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Erste Analyse: Das Mosaik und „Schon gefunden“ zeigen die Reisen, die schon gefunden sind. Springt etwas unter deinem Finger, während neue dazukommen?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
 - Karte: Das Blatt „Deine Welt“ lässt sich bis auf den oberen Rand herunterziehen, die Welt ist dann fast ganz frei. Ein Tipp auf eine Stecknadel holt es wieder hoch.
-- Karte: Verdecken oben „Deine Welt“ oder eine Gruppe wie „5 Länder“ noch ein Schild?
+- Neu, dein Reisepass: Unter „Deine Welt“ öffnet ihn die Kachel „Reisepass“. Blättere, tippe einen Stempel an, halte das Bild eines Landes. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
 - Karte: Unten links über dem Blatt stehen jetzt Apples Logo und „Rechtl. Informationen“. Öffnet ein Tipp darauf Apples Hinweise? Nennt das Blatt so viele Länder wie „Deine Welt“ auf der Startseite?
-- Einstellungen › „Städte als eigene Alben“: Verstehst du den Text darunter auf Anhieb?
-- Suche: Unter einem geöffneten Foto steht, womit es gefunden wurde. Hilft das?
+- Suche: Unter einem geöffneten Foto steht, womit es gefunden wurde.
 - Größte Schrift, dunkles Aussehen und VoiceOver auf der Startseite: Ist alles lesbar und jeder Knopf erreichbar?
 - Analyse pausieren und wieder „Fortsetzen“: Bewegt sich die Anzeige gleich wieder?
 - Fotos eines Vorschlags auswählen und mit einem Wisch seitwärts mehrere abhaken: Werden sie abgehakt, ohne dass die Seite zurückspringt? Vom linken Rand aus soll es weiter zurückgehen.

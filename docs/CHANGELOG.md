@@ -2,6 +2,16 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 22.12. Reisepass (E30-109, Fuchs: „So bauen“ zu Entwurf 3; löst den Reise-Atlas ab): Auf der Startseite stehen unter
+  „Deine Welt“ zwei Kacheln, „Karte“ und „Reisepass“. Der Pass ist ein Buch zum Blättern: Übersicht mit der Zahl der
+  Länder, eigene Weltkarte (ohne Apple-Karte, ohne Internet), je Land ein Stempel mit Monat und Jahr des ersten Besuchs
+  und je Land eine Seite mit einem gestochenen Bild aus dem eigenen Lieblingsfoto; gehalten zeigt es das Foto in Farbe.
+  Darunter stehen die Reisen dorthin und alle Fotos des Landes, nach Jahren und nach Ort zu filtern. Hinter jeder Zahl
+  steht, was sie zählt. Ein Land, in dem man nur umgestiegen ist, zählt auf einen Tipp mit und genauso wieder nicht
+  (P4-R5). „Dein Reisepass ist da“ kommt einmal, ab drei Ländern, danach „Neues Land!“ nach der Reise in ein neues Land;
+  bringt eine Reise mehrere neue Länder, feiert das neueste für alle. Geteilt wird eine Seite oder die Stempel als Bild:
+  ohne Orte, ohne Fotos, ohne Zuhause. Bei den größten Schriftstufen stehen die Worte der Seite als Zeilen unter dem
+  Buch; bei „Bewegung reduzieren“ blenden die Seiten über.
 - 21.12. Immer mit Städten: Der erste Start fragt nicht mehr „Mit Städten“ oder „Nur Länder und Regionen“ (E30-98, Fuchs:
   „mach immer mit Städten“; ersetzt E30-20). Auf der Seite zum Fotozugriff steht vor der ersten Analyse ein Satz, was
   dafür an Apple geht: „Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der

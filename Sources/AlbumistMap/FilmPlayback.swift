@@ -89,8 +89,8 @@ public struct FilmPlayback: Sendable {
             if !follow.isFollowing { follow.begin() }
             let known = aim.lift(for: frame.camera)
             let extra = veiled ? follow.extra : follow.advance(to: now, camera: frame.camera, height: flight.lens.height)
-            lift = known + extra
-            appleCamera = FilmAim.apple(frame.camera, lift: lift)
+            lift = known
+            appleCamera = FilmAim.apple(frame.camera, lift: known + extra)
             follow.gave(frame.camera, aim: known, extra: extra)
         }
         return frame

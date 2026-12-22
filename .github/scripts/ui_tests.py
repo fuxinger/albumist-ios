@@ -2262,6 +2262,18 @@ def load_gate(path: str = "") -> dict:
     return data
 
 
+def known_up_to(entry: dict) -> int:
+    """Up to how many ms a hang at a 'known' place is accepted: the entry's 'up_to_ms' (Z169, 22.12.2026). An entry
+    used to hold for any length, so one for a slow place would also have let the 53 minutes of Z158 pass there. Without
+    a whole number of ms the entry accepts nothing, with a warning: a typo must not make the gate weaker."""
+    value = entry.get("up_to_ms")
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        print(f"::warning::{GATE_FILE}: 'known' hang {entry.get('stack')!r} has no whole number of ms as up_to_ms "
+              f"({value!r}): its hangs count", flush=True)
+        return 0
+    return value
+
+
 def known_entry(known: list[dict], *texts: str) -> dict | None:
     """The 'known' entry whose place is part of one of the texts."""
     for entry in known:
@@ -2306,7 +2318,8 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
     `watch` False: the app under test has no hang watch (the Release build of release-smoke), so a
     log without its lines is no blind pass. Returns (new app hangs, all app hangs); new = of the
     gate's fail_ms or more (gate_fail_ms; measured up to MAIN_HANG_SLACK_MS short, as limit_ms) and
-    not in the gate's 'known' list. Shorter app hangs are reported the same way, but never count."""
+    not in the gate's 'known' list, or longer than its entry there accepts (known_up_to). Shorter app
+    hangs are reported the same way, but never count."""
     settings = gate["hangs"]
     limit = int(settings["limit_ms"])
     fail = gate_fail_ms(settings)
@@ -2342,32 +2355,38 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
     for hang in hangs:
         if hang["kind"] != "app":
             continue
-        place = places.setdefault(hang["stack"], {"count": 0, "counts": 0, "longest": 0, "sections": set()})
+        place = places.setdefault(hang["stack"], {"counting": [], "count": 0, "longest": 0, "sections": set()})
         place["count"] += 1
-        place["counts"] += 1 if hang["ms"] >= fail - MAIN_HANG_SLACK_MS else 0
         place["longest"] = max(place["longest"], hang["ms"])
         place["sections"].add(hang["sections"])
+        if hang["ms"] >= fail - MAIN_HANG_SLACK_MS:
+            place["counting"].append(hang["ms"])
     new = known = shorter = 0
     rows = []
     worst = ""
     for stack, place in sorted(places.items(), key=lambda kv: (-kv[1]["longest"], -kv[1]["count"])):
         entry = known_entry(settings["known"], stack)
+        # Of the hangs that count, an entry accepts those up to its own limit; a longer one at the same place still counts.
+        up_to = known_up_to(entry) if entry else 0
+        accepted = sum(ms <= up_to for ms in place["counting"])
+        counts = len(place["counting"]) - accepted
+        known += accepted
+        new += counts
         if entry is None:
-            new += place["counts"]
-            shorter += place["count"] - place["counts"]
-            # The longest place that counts goes into the error itself: the Kurzbefund shows the lines before the
-            # first error, and the UI_HANG_APP line of that place, printed first, fell out of it (second check, K2).
-            if place["counts"] and not worst:
-                cut = stack if len(stack) <= 200 else stack[:200] + "..."
-                worst = f"longest {place['longest']} ms in [{', '.join(sorted(place['sections']))}]: {cut}; "
-        else:
-            known += place["counts"]
-        if entry:
-            label = f"known: {entry.get('why', '')}"
+            shorter += place["count"] - counts
+        # The longest place that counts goes into the error itself: the Kurzbefund shows the lines before the
+        # first error, and the UI_HANG_APP line of that place, printed first, fell out of it (second check, K2).
+        if counts and not worst:
+            cut = stack if len(stack) <= 200 else stack[:200] + "..."
+            worst = f"longest {place['longest']} ms in [{', '.join(sorted(place['sections']))}]: {cut}; "
+        if entry and counts:
+            label = f"known up to {up_to} ms: {entry.get('why', '')}; {counts}x longer"
+        elif entry:
+            label = f"known up to {up_to} ms: {entry.get('why', '')}"
         elif fail == limit:
             label = "new"
-        elif place["counts"]:
-            label = f"new, {place['counts']}x {fail} ms or more"
+        elif counts:
+            label = f"new, {counts}x {fail} ms or more"
         else:
             label = f"new, under {fail} ms"
         print(f"UI_HANG_APP {name} {place['count']}x longest {place['longest']} ms ({label}) "

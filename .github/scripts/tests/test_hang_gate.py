@@ -105,7 +105,7 @@ class Report:
 
 
 class ShippedGateTests(unittest.TestCase):
-    def test_the_gate_fails_from_ten_seconds_and_lists_nothing(self):
+    def test_the_gate_fails_from_ten_seconds_and_lists_only_what_is_proven(self):
         with open(os.path.join(ROOT, ui_tests.GATE_FILE), encoding="utf-8") as f:
             hangs = json.load(f)["hangs"]
         self.assertEqual(hangs["mode"], "fail")
@@ -114,8 +114,8 @@ class ShippedGateTests(unittest.TestCase):
         self.assertIs(type(hangs["fail_ms"]), int)
         self.assertEqual(hangs["fail_ms"], 10000)
         self.assertEqual(ui_tests.gate_fail_ms(hangs), 10000)
-        # Z158 is not listed on purpose (A110 plan, 10.12.2026): when it comes again it is red.
-        self.assertEqual(hangs["known"], [])
+        # Z158 is not listed on purpose (A110 plan, 10.12.2026): when it comes again it is red. The one entry is Z395.
+        self.assertEqual([(entry["why"].split(",")[0], entry["up_to_ms"]) for entry in hangs["known"]], [("Z395", 15000)])
 
     def test_the_shipped_comment_names_the_baseline_and_what_a_red_means(self):
         with open(os.path.join(ROOT, ui_tests.GATE_FILE), encoding="utf-8") as f:
@@ -206,10 +206,42 @@ class ThresholdTests(unittest.TestCase):
         self.assertNotIn("::error", out)
 
     def test_a_known_place_counts_as_known_not_new(self):
-        (new, _), out, _ = self.report.hangs("g", gate(fail_ms=10000, known=[{"stack": "Long.stall()", "why": "Z999"}]))
+        entry = {"stack": "Long.stall()", "up_to_ms": 12541, "why": "Z999"}
+        (new, _), out, _ = self.report.hangs("g", gate(fail_ms=10000, known=[entry]))
         self.assertEqual(new, 1)
-        self.assertIn("(known: Z999)", out)
+        self.assertIn("(known up to 12541 ms: Z999)", out)
         self.assertIn("1 new, 1 known", out)
+
+    def test_a_hang_longer_than_its_entry_accepts_counts(self):
+        # Z169: an entry used to hold for any length.
+        entry = {"stack": "Long.stall()", "up_to_ms": 12540, "why": "Z999"}
+        (new, _), out, summary = self.report.hangs("g", gate(fail_ms=10000, known=[entry]))
+        self.assertEqual(new, 2)
+        self.assertIn("UI_HANG_APP g 2x longest 12541 ms (known up to 12540 ms: Z999; 1x longer) in [unmarked]", out)
+        self.assertIn("2 new, 0 known", out)
+        self.assertIn("not in 'known' (longest 12541 ms in [unmarked]: Albumist.debug.dylib Long.stall()", out)
+        self.assertIn("known up to 12540 ms: Z999; 1x longer", summary)
+        self.assertTrue(self.report.red("g", gate(fail_ms=10000, known=[entry]))[0])
+
+    def test_one_place_can_hold_accepted_and_longer_hangs(self):
+        place = PREFIX + "UI_MAIN_HANG {} ms app in [unmarked]: Albumist.debug.dylib Slow.build()"
+        report = Report([place.format(ms) for ms in (400, 11000, 14000, 16000)])
+        try:
+            settings = gate(fail_ms=10000, known=[{"stack": "Slow.build()", "up_to_ms": 15000, "why": "Z999"}])
+            (new, total), out, _ = report.hangs("g", settings)
+        finally:
+            report.close()
+        self.assertEqual((new, total), (1, 4))
+        self.assertIn("1 new, 2 known (longest app hang 16000 ms)", out)
+
+    def test_an_entry_without_a_whole_number_of_ms_accepts_nothing(self):
+        for value in (None, "15000", 15000.5, True, 0, -1):
+            entry = {"stack": "Long.stall()", "why": "Z999"}
+            if value is not None:
+                entry["up_to_ms"] = value
+            (new, _), out, _ = self.report.hangs("g", gate(fail_ms=10000, known=[entry]))
+            self.assertEqual(new, 2, value)
+            self.assertIn("has no whole number of ms as up_to_ms", out)
 
     def test_without_fail_ms_the_gate_counts_from_limit_ms_as_before(self):
         (new, total), out, _ = self.report.hangs("g", gate())
@@ -554,6 +586,45 @@ class RealMacOutputTests(unittest.TestCase):
                       "Albumist.AnalysisText.finish(", out)
         self.assertIn("UI_HANG_GATE device mode fail, counts from 10000 ms: 1 new, 0 known (longest app hang 3196980 ms)",
                       out)
+
+    Z395 = "red-z395-device-157589944545.txt"
+
+    def test_the_overloaded_mac_of_z395_is_known(self):
+        # 11.8 s while the home screen was built the first time, in 1 of 35 launches on an overloaded Mac.
+        lines = real_groups(self.Z395)["device"]
+        self.assertEqual(self.check(self.Z395), {"device": (0, len(lines), False)})
+        report = Report(lines)
+        try:
+            _, out, _ = report.hangs("device", shipped_gate())
+            without = shipped_gate()
+            without["hangs"]["known"] = []
+            self.assertTrue(report.red("device", without)[0])
+        finally:
+            report.close()
+        self.assertIn("counts from 10000 ms: 0 new, 1 known (longest app hang 11820 ms)", out)
+
+    def test_the_same_place_is_red_again_above_its_limit(self):
+        # The entry is for a slow Mac, not for a standstill: the real line of Z395 with the length of Z158, and just above 15 s.
+        for ms in (15001, 3196980):
+            lines = [line.replace("UI_MAIN_HANG 11820 ms", f"UI_MAIN_HANG {ms} ms") for line in real_groups(self.Z395)["device"]]
+            report = Report(lines)
+            try:
+                self.assertTrue(report.red("device", shipped_gate())[0], ms)
+            finally:
+                report.close()
+
+    def test_the_entry_of_z395_covers_no_other_place(self):
+        # Every other place of the saved runs, stretched to 11.8 s, stays red: the entry names one place only.
+        for name in (*self.GREEN, "red-z158-device-148428345360.txt", self.Z395):
+            for group, lines in real_groups(name).items():
+                for line in lines:
+                    if "UI_MAIN_HANG 11820 ms" in line:
+                        continue
+                    report = Report([re.sub(r"UI_MAIN_HANG \d+ ms", "UI_MAIN_HANG 11820 ms", line)])
+                    try:
+                        self.assertTrue(report.red(group, shipped_gate())[0], (name, line[:200]))
+                    finally:
+                        report.close()
 
     def test_the_deliberate_stall_of_the_mac_proof_is_red(self):
         # stall_proof (mac-proof.yml): the main thread waits 12 s for a lock another thread holds; 12,541 ms measured.

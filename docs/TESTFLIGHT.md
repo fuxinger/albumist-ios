@@ -1434,11 +1434,17 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
   die beendete App) aus der Datei des Starts als `UI_FACT UI_STALL_THREADS …` (Z107, 13.12.2026: der Weg über das System-Log verlor eine ganze
   Lesung; fehlt sie in beiden, nennt die Kopfzeile aus der Datei wenigstens den Zeitpunkt). Wartet der Hauptfaden auf einen anderen Faden oder eine
   Sperre, ist das ein Fehler der App: beheben, mit Test. Rechnet er nur langsam auf einem überlasteten Mac, kommt die
-  Stelle mit ihrem Befund in `known` (Feld `stack`: ein Teil der Stapelzeile, Feld `why`: Befund), oder `fail_ms` wird
+  Stelle mit ihrem Befund in `known` (Feld `stack`: ein Teil der Stapelzeile, Feld `why`: Befund, Feld `up_to_ms`:
+  Obergrenze in Millisekunden, höchstens das Doppelte von `fail_ms`), oder `fail_ms` wird
   mit Beleg in einem eigenen PR angehoben (Plan A110: dann 20 s statt 10 s). Z158 steht absichtlich nicht in `known`: kommt
   er wieder, ist die Gruppe rot und die Lesung aller Fäden zeigt die Ursache. Ein roter Lauf wird nicht wiederholt
-  (die Sperre auf den Fingerabdruck gilt wie für jeden roten Test). Ein Eintrag in `known` gilt für jede Länge, auch
-  für 53 Minuten (Befund Z169): Er kommt nur mit Beleg aus `UI_STALL_THREADS` hinein, dass die Stelle nur rechnet.
+  (die Sperre auf den Fingerabdruck gilt wie für jeden roten Test). Ein Eintrag in `known` gilt nur bis
+  zu seiner Obergrenze `up_to_ms` (Z169, seit 22.12.2026); darüber zählt dieselbe Stelle wieder, und ohne ganze Zahl dort
+  gilt der Eintrag gar nicht (mit Warnung). Er kommt nur mit Beleg aus `UI_STALL_THREADS` hinein, dass die Stelle nur rechnet.
+- **Bekannte Stellen (Stand 22.12.2026, eine):** Z395, erster Aufbau der Startseite (`MainTabs.init` aus `RootView.body`), bis
+  15 s. Im vollen Lauf 51024167950 von #206 (Gerätegruppe, Job 157589944545) stand der Hauptfaden dort 11,8 s, in 1 von
+  35 Starts. Der Mac war überlastet: Derselbe Start lud in 15,2 s bei 1,85 s Rechenzeit, die anderen 34 in 0,6 bis 1,7 s
+  bei 0,9 bis 2,3 s. Kommt die Stelle auf einem Mac ohne solche Zahlen vor, ist sie ein Befund der App.
 - **Rot bleibt rot, auch bei Technik-Fehlern:** Scheitert zusätzlich jeder Durchgang der Gruppe am Simulator oder an
   XCTest, ist die Gruppe trotzdem rot und nicht „kein Ergebnis“: Der gemessene Hänger ist ein Messwert der App, wie die
   SwiftUI-Warnungen aus demselben Log. Vorher hätte ein grüner zweiter Versuch per „Re-run failed jobs“ ihn verloren

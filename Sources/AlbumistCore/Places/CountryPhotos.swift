@@ -4,7 +4,7 @@ import Foundation
 /// (newest first), the places photographed most and how many trips led there.
 public struct CountryPhotos: Hashable, Sendable {
     public struct YearGroup: Hashable, Sendable, Identifiable {
-        /// Calendar year, `nil` for photos without a capture date.
+        /// The year on the clock where the photo was taken, as in the country's stamp; `nil` for photos without a capture date.
         public var year: Int?
         /// Newest first.
         public var photos: [AssetFacts]
@@ -44,16 +44,20 @@ public struct CountryPhotos: Hashable, Sendable {
 
     public var assetIDs: Set<AssetID> { Set(years.flatMap { $0.photos.map(\.id) }) }
 
-    /// Collects the photos taken in `countryCode`; "disputed-<id>" (`TravelAtlas.countryKey`): those in that area.
+    /// Collects the photos taken in `countryCode`; "disputed-<id>" (`TravelAtlas.countryKey`): those in that area. `calendar`: only its
+    /// time zone counts, for facts made without one.
     public static func collect(countryCode: String, facts: [AssetFacts], calendar: Calendar = .current) -> CountryPhotos {
         var result = CountryPhotos(countryCode: countryCode)
         var byYear: [Int?: [AssetFacts]] = [:]
         var places: [String: Int] = [:]
         var trips = Set<AlbumistID>()
         let key = TravelAtlas.isDisputed(countryCode) ? countryCode : countryCode.uppercased()
+        // The stamp's year (`LocalDay`), whatever the iPhone's time zone and calendar: New Year's morning in Auckland is still the old
+        // year in Germany (Z392 K5).
+        let clock = LocalTime.wallCalendar(Calendar(identifier: .gregorian))
         for f in facts {
             guard let place = f.place, Self.key(of: place) == key else { continue }
-            let photoYear = f.asset.creationDate.map { calendar.component(.year, from: $0) }
+            let photoYear = f.wallClock(or: calendar.timeZone).map { clock.component(.year, from: $0) }
             byYear[photoYear, default: []].append(f)
             if let date = f.asset.creationDate {
                 result.firstVisit = min(result.firstVisit ?? date, date)

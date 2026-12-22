@@ -44,4 +44,19 @@ struct SearchResultSourceTests {
             #expect(spoken.contains(part), "\(part): \(spoken)")
         }
     }
+
+    /// The two country pages still told the iPhone's clock: under "2024" a photo of New Year's morning in Auckland was said to be of
+    /// 31 December 2023 (Z392 K5). No view formats a capture date by itself.
+    @Test func noViewTellsTheIPhonesClock() throws {
+        let files = AppSource.swiftFiles(under: "App/Albumist")
+        #expect(files.count > 100)
+        for path in files {
+            let code = AppSource.code(try AppSource.read(path), keepStrings: true)
+            #expect(!code.contains("creationDate?.formatted(") && !code.contains("creationDate.formatted("), "\(path): `AssetThumbnail.spokenDate`")
+        }
+        for path in ["App/Albumist/Views/CountryPhotosView.swift", "App/Albumist/Views/Passport/PassportCountrySection.swift"] {
+            let code = AppSource.code(try AppSource.read(path), keepStrings: true)
+            #expect(code.contains(".accessibilityLabel(Text(AssetThumbnail.spokenDate(facts.asset.creationDate, facts: facts)))"), "\(path)")
+        }
+    }
 }

@@ -48,14 +48,12 @@ final class PassportGeography {
     /// The overview's globe, turned to the countries of the passport or of one year (`globeKey`).
     private(set) var globes: [String: Globe] = [:]
     @ObservationIgnored private var source: OfflineWorldMap?
-    /// Islands too small for the offline map: looked for once.
-    @ObservationIgnored private var withoutOutline: Set<String> = []
     @ObservationIgnored private let loading = OneLoading()
 
     /// The map, and the outlines of these countries. A second call waits for the first.
     func load(from given: OfflineWorldMap?, countries: [String]) async {
         await loading.load {
-            let missing = countries.filter { outlines[$0] == nil && !withoutOutline.contains($0) }
+            let missing = countries.filter { outlines[$0] == nil }
             guard world == nil || !missing.isEmpty else { return nil }
             return { await self.load(missing, from: given) }
         }
@@ -66,16 +64,25 @@ final class PassportGeography {
         let made = await Task.detached(priority: .userInitiated) { () -> Loaded? in
             guard let map = known ?? (try? WorldMapResource.load()) else { return nil }
             let new = needsWorld ? Self.world(of: map) : nil, shapes = new?.shapes ?? drawn ?? []
-            let outlines = Dictionary(missing.compactMap { code in Self.outline(of: code, in: map, shapes: shapes).map { (code, Self.path($0)) } },
-                                      uniquingKeysWith: { first, _ in first })
+            let outlines = Dictionary(missing.map { code -> (String, Path) in
+                // What the map has but the app names nobody's country keeps no outline.
+                let without = map.country(code: code) == nil ? Self.tinyIsland : Path()
+                return (code, Self.outline(of: code, in: map, shapes: shapes).map(Self.path) ?? without)
+            }, uniquingKeysWith: { first, _ in first })
             return Loaded(source: map, world: new, outlines: outlines)
         }.value
         guard let made else { return }
         source = made.source
         if let world = made.world { self.world = world }
         outlines.merge(made.outlines) { _, new in new }
-        withoutOutline.formUnion(missing.filter { made.outlines[$0] == nil })
     }
+
+    /// An island too small for the offline map (Tokelau): a dot in a ring, as maps mark one.
+    nonisolated private static let tinyIsland: Path = {
+        var path = Path()
+        for radius in [0.23, 0.205, 0.07] { path.addEllipse(in: CGRect(x: 0.5 - radius, y: 0.5 - radius, width: 2 * radius, height: 2 * radius)) }
+        return path
+    }()
 
     static func globeKey(_ countries: [String], home: String?, radius: Double = PassportGlobeView.radius) -> String {
         countries.joined(separator: ",") + "|\(home ?? "")|\(radius)"
@@ -117,7 +124,8 @@ final class PassportGeography {
     nonisolated private static func world(of map: OfflineWorldMap) -> World {
         // A step of 0.12 degrees: a third of a point here, still fine at three times the size (the Europe view).
         let shapes = AtlasShapes.make(from: map, minimumStepDegrees: 0.12)
-        let drawn = PassportMap(shapes: shapes, width: Double(box.width), height: Double(box.height))
+        let drawn = PassportMap(shapes: shapes, territories: CountryOutline.territories(in: map), width: Double(box.width),
+                                height: Double(box.height))
         var land = Path(), areas: [String: Path] = [:]
         for shape in shapes {
             let path = path(drawn.projection.rings(shape.rings))

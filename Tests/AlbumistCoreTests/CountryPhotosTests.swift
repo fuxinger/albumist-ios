@@ -37,6 +37,30 @@ struct CountryPhotosTests {
         #expect(CountryPhotos.collect(countryCode: "FR", facts: facts, calendar: utc).parts.isEmpty)
     }
 
+    /// New Year's morning in Auckland is still the old year in Germany: the page said 2023 under a stamp of 2024 (Z392 K5). And on an
+    /// iPhone with the Buddhist calendar it said 2567.
+    @Test(arguments: [Calendar.Identifier.gregorian, .buddhist, .japanese])
+    func theYearIsTheOneAtThePlaceLikeTheStamp(identifier: Calendar.Identifier) throws {
+        var iPhone = Calendar(identifier: identifier)
+        iPhone.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        func photo(_ id: String, _ country: String, zone: String?, _ time: DateComponents) throws -> AssetFacts {
+            let date = try #require(utc.date(from: time))
+            return AssetFacts(asset: AssetSnapshot(id: AssetID(id), creationDate: date),
+                              place: PlaceComponents(isoCountryCode: country, country: country, locality: "Ort"),
+                              timeZone: zone.flatMap(TimeZone.init(identifier:)))
+        }
+        let facts = [
+            // 1 January 2024, 08:00 in Auckland; 31 December 2023, 20:00 in New York; and without a zone the iPhone's: 1 January, 00:30.
+            try photo("nz", "NZ", zone: "Pacific/Auckland", DateComponents(year: 2023, month: 12, day: 31, hour: 19)),
+            try photo("us", "US", zone: "America/New_York", DateComponents(year: 2024, month: 1, day: 1, hour: 1)),
+            try photo("de", "DE", zone: nil, DateComponents(year: 2023, month: 12, day: 31, hour: 23, minute: 30)),
+        ]
+        func years(_ country: String) -> [Int?] { CountryPhotos.collect(countryCode: country, facts: facts, calendar: iPhone).years.map(\.year) }
+        #expect(years("NZ") == [2024])
+        #expect(years("US") == [2023])
+        #expect(years("DE") == [2024])
+    }
+
     @Test func groupsByYearNewestFirstWithPlacesAndTrips() {
         let rome = AlbumistID("rome"), venice = AlbumistID("venice")
         let facts = [

@@ -41,10 +41,11 @@ public struct PassportMap: Sendable {
     /// By code, only countries a visit can fill.
     public let lands: [String: Land]
 
-    public init(shapes: [AtlasShape], width: Double, height: Double) {
+    /// `territories`: lands with a code of their own that the shapes have as a part of another country (`CountryOutline.territories`).
+    public init(shapes: [AtlasShape], territories: [String: [[GeoCoordinate]]] = [:], width: Double, height: Double) {
         let projection = NaturalEarthProjection(width: width, height: height)
         self.projection = projection
-        var rings: [String: [[GeoCoordinate]]] = [:]
+        var rings = territories
         for shape in shapes where !shape.isNeutral && !shape.code.isEmpty { rings[shape.code, default: []] += shape.rings }
         lands = rings.compactMapValues { all in
             let near = CountryOutline.filled(all)

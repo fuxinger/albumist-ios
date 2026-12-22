@@ -9,9 +9,9 @@ import AlbumistMap
 enum PassportPictures {
     /// The picture on the page, in its points.
     static let size = CGSize(width: 305, height: 229)
-    private static let pixels = CGSize(width: 640, height: 480)
+    nonisolated private static let pixels = CGSize(width: 640, height: 480)
 
-    struct Picture {
+    struct Picture: Sendable {
         var photo: Image
         /// Only its ink: the page gives it the country's colour.
         var engraving: Image
@@ -24,16 +24,30 @@ enum PassportPictures {
         return cache
     }()
 
+    /// The cover and a page can want the same photo at once: it is engraved once.
+    private static let making = MakingOnce<NSString, Picture?>()
+
     static func kept(_ id: AssetID, dark: Bool) -> Picture? { cache.object(forKey: key(id, dark))?.picture }
 
     /// nil when Photos has nothing of it on this iPhone: the page then shows the country's outline.
     static func picture(for id: AssetID, dark: Bool, from source: any CoverSource = ThumbnailCache.shared) async -> Picture? {
         if let kept = kept(id, dark: dark) { return kept }
-        guard case .image(let image, let screenshot) = await source.cover(for: id, pixels: pixels),
-              let photo = cropped(image, screenshot: screenshot) else { return nil }
-        let made = await Task.detached(priority: .userInitiated) { engraved(photo, dark: dark) }.value
-        guard let made else { return nil }
-        let picture = Picture(photo: Image(decorative: photo, scale: 2), engraving: Image(decorative: made, scale: 2).renderingMode(.template))
+        guard case .image(let image, let screenshot) = await source.cover(for: id, pixels: pixels), !Task.isCancelled else { return nil }
+        return await making.make(key(id, dark)) {
+            if let kept = kept(id, dark: dark) { return kept }
+            let made = await Task.detached(priority: .userInitiated) { () -> (photo: CGImage, engraving: CGImage)? in
+                guard let photo = cropped(image, screenshot: screenshot), let engraving = engraved(photo, dark: dark) else { return nil }
+                return (photo, engraving)
+            }.value
+            guard let made else { return nil }
+            return keep(photo: made.photo, engraving: made.engraving, for: id, dark: dark)
+        }
+    }
+
+    @discardableResult
+    private static func keep(photo: CGImage, engraving: CGImage, for id: AssetID, dark: Bool) -> Picture {
+        let picture = Picture(photo: Image(decorative: photo, scale: 2),
+                              engraving: Image(decorative: engraving, scale: 2).renderingMode(.template))
         cache.setObject(Kept(picture), forKey: key(id, dark))
         return picture
     }
@@ -50,8 +64,7 @@ enum PassportPictures {
         guard let photo = cropped(image, screenshot: false) else { return }
         for dark in [false, true] {
             guard let made = engraved(photo, dark: dark) else { continue }
-            let picture = Picture(photo: Image(decorative: photo, scale: 2), engraving: Image(decorative: made, scale: 2).renderingMode(.template))
-            cache.setObject(Kept(picture), forKey: key(id, dark))
+            keep(photo: photo, engraving: made, for: id, dark: dark)
         }
     }
     #endif
@@ -59,7 +72,7 @@ enum PassportPictures {
     private static func key(_ id: AssetID, _ dark: Bool) -> NSString { "\(id.rawValue)#\(dark)" as NSString }
 
     /// The part the page shows, cut like every cover of the app (`CoverLoader.focus`).
-    private static func cropped(_ image: UIImage, screenshot: Bool) -> CGImage? {
+    nonisolated private static func cropped(_ image: UIImage, screenshot: Bool) -> CGImage? {
         let focus = CoverLoader.focus(imageSize: image.size, screenshot: screenshot, target: pixels)
         let place = CoverLoader.placement(imageSize: image.size, focus: focus, filling: pixels)
         let format = UIGraphicsImageRendererFormat()

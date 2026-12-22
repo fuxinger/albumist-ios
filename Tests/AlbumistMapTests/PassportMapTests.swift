@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import AlbumistCore
+@testable import AlbumistCore
 import AlbumistWorldMap
 @testable import AlbumistMap
 
@@ -72,6 +72,32 @@ struct PassportMapTests {
             return ((points.map(\.x).max() ?? 0) - (points.map(\.x).min() ?? 0)) / ((points.map(\.y).max() ?? 0) - (points.map(\.y).min() ?? 0))
         }
         #expect(try shape("US") > 1.4 && shape("PT") < 0.7 && shape("IT") < 1.1 && (0.8...1.3).contains(shape("FR")))
+    }
+
+    /// A photo can be from a land the offline map has under another country (Réunion, Martinique, Svalbard) or not at all: it had no
+    /// outline and no mark (Z392 K4). Now only Tokelau has none, for it stands a dot in a ring (`PassportGeography.tinyIsland`), and
+    /// the disputed areas, which are nobody's country.
+    @Test func landsUnderAnotherCountryHaveTheirOwnOutline() throws {
+        let without = CountryTimeZones.table.keys.filter { CountryOutline.silhouette(of: $0, in: Self.map) == nil }.sorted()
+        #expect(without == ["EH", "TK", "TW", "XK"], "\(without)")
+        #expect(Self.map.country(code: "TK") == nil && ["EH", "TW", "XK"].allSatisfy { Self.map.country(code: $0) != nil })
+
+        let territories = CountryOutline.territories(in: Self.map)
+        #expect(territories.keys.sorted() == ["BQ", "CC", "CX", "GF", "GP", "MQ", "RE", "SJ", "YT"])
+        // Each lies where it is, and nothing of the same name elsewhere came along.
+        for (code, latitude, longitude, reach) in [("RE", -21.1, 55.5, 1.0), ("GF", 4.0, -53.0, 4), ("GP", 16.2, -61.6, 1), ("MQ", 14.65, -61.0, 1),
+                                                   ("YT", -12.8, 45.15, 1), ("SJ", 78.5, 18.0, 18), ("BQ", 14.9, -65.6, 4), ("CX", -10.45, 105.6, 1),
+                                                   ("CC", -12.17, 96.83, 1)] {
+            let points = try #require(territories[code]).joined()
+            #expect(!points.isEmpty && points.allSatisfy { abs($0.latitude - latitude) < reach && abs($0.longitude - longitude) < reach }, "\(code)")
+        }
+
+        // On the world map a visit marks Réunion, not France, and France stays as it is.
+        let drawn = PassportMap(shapes: Self.shapes, territories: territories, width: 700, height: 364)
+        let before = PassportMap(shapes: Self.shapes, width: 700, height: 364)
+        #expect(drawn.lands["FR"] == before.lands["FR"] && drawn.lands.count == before.lands.count + territories.count)
+        let island = try #require(drawn.lands["RE"]), place = drawn.projection.point(GeoCoordinate(latitude: -21.1, longitude: 55.5))
+        #expect(island.isSmall() && hypot(island.middle.x - place.x, island.middle.y - place.y) < 2)
     }
 
     /// A disputed area is nobody's country (Fuchs 18.11.2026), on a stamp neither: the areas the app cuts out of an outline

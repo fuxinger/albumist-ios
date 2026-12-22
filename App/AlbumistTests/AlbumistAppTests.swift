@@ -133,7 +133,8 @@ struct AtlasRenderingTests {
 
     /// A disputed area is never filled with a visited country (decision Fuchs 18.11.2026): with Russia visited no spot of the Crimea
     /// is in what the passport's map fills, not at its coast either, and it is still land. Moscow is the control. The globes cut the
-    /// same areas out (`PassportGeography.globe`), with their coarser horizon: slivers thinner than a quarter of a point can stay. The box keeps out Taman (east of 36.2° E) and mainland Ukraine (north of 45.6° N). Until E30-109 the pixels of the
+    /// same areas out (`PassportGeography.globe`), with their coarser horizon: slivers thinner than a quarter of a point can stay.
+    /// The box keeps out Taman (east of 36.2° E) and mainland Ukraine (north of 45.6° N). Until E30-109 the pixels of the
     /// old atlas were asked (BEFUNDE Z120).
     @Test func crimeaStaysLandWithRussiaVisited() async throws {
         let geography = PassportGeography.shared

@@ -64,7 +64,28 @@ public enum CountryOutline {
         // Some countries are two on the map (France and an atoll in the Pacific): all of them, the largest land is the country.
         let countries = map.regions.filter { $0.level == .country && $0.isoCode.prefix(2).uppercased() == code
             && DisputedAreas.area(mapCountry: $0.nameEN, mapRegion: nil) == nil }
-        return flat(mainLand(countries.flatMap { map.outline(of: $0) }))
+        return flat(mainLand(countries.isEmpty ? territories(in: map, only: code)[code] ?? [] : countries.flatMap { map.outline(of: $0) }))
+    }
+
+    /// Lands with a code of their own that the offline map has as a part of another country, by that country and their English names
+    /// there. Apple's lookup can name a place by this code ("RE" in Réunion, the offline map says France).
+    private static let partOfAnother: [String: (country: String, names: Set<String>)] = [
+        "BQ": ("NL", ["Bonaire", "Saba", "Sint Eustatius"]), "CC": ("AU", ["Cocos"]), "CX": ("AU", ["Christmas Island"]),
+        "GF": ("FR", ["French Guiana"]), "GP": ("FR", ["Guadeloupe"]), "MQ": ("FR", ["Martinique"]), "RE": ("FR", ["Réunion"]),
+        "SJ": ("NO", ["Svalbard"]), "YT": ("FR", ["Mayotte"]),
+    ]
+
+    /// The rings of these lands (`partOfAnother`) by their own code; `only`: of this one.
+    public static func territories(in map: OfflineWorldMap, only code: String? = nil) -> [String: [[GeoCoordinate]]] {
+        let wanted = partOfAnother.filter { code == nil || $0.key == code }
+        guard !wanted.isEmpty else { return [:] }
+        var found: [String: [[GeoCoordinate]]] = [:]
+        for region in map.regions where region.level == .region {
+            guard let own = wanted.first(where: { $0.value.names.contains(region.nameEN) }), let parent = region.parent,
+                  map.regions[parent].isoCode.prefix(2) == own.value.country else { continue }
+            found[own.key, default: []] += map.outline(of: region)
+        }
+        return found
     }
 
     /// The disputed areas over a country, each for itself, laid out as `flat(of:in:)`: they are nobody's country (Fuchs 18.11.2026).

@@ -32,6 +32,7 @@ final class StartTravel {
 
     /// Loads once per key, whoever asks: a page that goes meanwhile does not end the load the other one waits for.
     func load(_ model: AppModel, for key: Key) async {
+        if !key.online { dropMap() }
         // No big trip and no film before the first analysis went through (draft 1: "noch ohne Film").
         guard key.analysedOnce, key != loadedFor else { return }
         if let running, running.key == key { return await running.task.value }
@@ -42,6 +43,19 @@ final class StartTravel {
         // This load, not one for the same key begun since (online, offline, online, offline in quick succession): that one was no
         // longer ended by the next, and an old state could follow a newer one (Z392).
         if running?.task == task { running = nil }
+    }
+
+    /// The switch off takes the map away at once, also while no load may run (before a new analysis went through), and one on its way
+    /// brings none any more: a film shows Apple's map (second check of the globe, 22.12.2026, S2). With the switch on again it is loaded
+    /// anew.
+    private func dropMap() {
+        if running?.key.online == true {
+            running?.task.cancel()
+            running = nil
+        }
+        guard map != nil else { return }
+        (map, places, loadedFor) = (nil, [:], nil)
+        facts = facts?.mapValues { StartPage.TripFacts(favorites: $0.favorites, playsAsFilm: false) }
     }
 
     private func work(_ model: AppModel, for key: Key) async {

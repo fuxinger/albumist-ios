@@ -66,6 +66,14 @@ struct WorldMapReleaseSourceTests {
         #expect(code.components(separatedBy: "MapRequest(").count == 2 && show.contains("map = MapRequest(start: start)"))
         #expect(code.components(separatedBy: "map = ").count == 2 + code.components(separatedBy: "let map = ").count - 1)
         #expect(code.components(separatedBy: "$map").count == 2)
+        // A film shows it too: with the switch off its data goes at once, before anything that could keep the load from running.
+        let travel = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
+        let load = AppSource.code(try #require(AppSource.body(of: "func load(_ model: AppModel, for key: Key) async", in: travel)))
+        let off = try #require(load.range(of: "if !key.online { dropMap() }")), first = try #require(load.range(of: "guard key.analysedOnce"))
+        #expect(off.lowerBound < first.lowerBound)
+        let drop = AppSource.code(try #require(AppSource.body(of: "private func dropMap()", in: travel)))
+        #expect(drop.contains("running?.task.cancel()") && drop.contains("(map, places, loadedFor) = (nil, [:], nil)"))
+        #expect(drop.contains("playsAsFilm: false)"))
         let bar = try #require(AppSource.body(of: "private var bar: some ToolbarContent", in: source))
         #expect(bar.contains("if !earth.content.isEmpty, earth.telling == nil, model.settings.privacy.allowOnlineGeocoding {"))
         #expect(AppSource.code(bar, keepStrings: true).contains("\"world.map\"") && code.components(separatedBy: "\"world.map\"").count == 2)
@@ -88,6 +96,11 @@ struct WorldMapReleaseSourceTests {
         #expect(AppSource.code(screen).components(separatedBy: "EarthContent(count:").count == 3)
         let load = try #require(AppSource.body(of: "private func load() async", in: screen))
         #expect(!load.contains("travelCount") && load.contains("PassportTrip.make(trips.reversed(), model: model)"))
+        // Again for every new count, and what an earlier one still loads is dropped wherever it waited.
+        #expect(AppSource.code(screen).contains(".task(id: model.travelCount) { await load() }"))
+        #expect(load.contains("guard let (content, trips) = await content(), !Task.isCancelled else { return }"))
+        #expect(load.contains("guard !Task.isCancelled, let geography else { return }"))
+        #expect(load.components(separatedBy: "await ").count == 3, "a new wait needs its own look at the cancellation")
         // The count is read once, together with its trips, before anything waits.
         let made = try #require(AppSource.body(of: "func mapSummary() async -> MadeMap?", in: try AppSource.read("App/Albumist/Model/AppModel+Map.swift")))
         let code = AppSource.code(made)
@@ -96,6 +109,6 @@ struct WorldMapReleaseSourceTests {
         let before = code.components(separatedBy: "let count = travelCount")[0]
         #expect(!before.contains("await"))
         let data = try #require(AppSource.body(of: "func load(_ model: AppModel) async", in: try AppSource.read("App/Albumist/Map/World/WorldMapData.swift")))
-        #expect(data.contains("count = made?.count") && data.contains("summary = made?.work.summary"))
+        #expect(data.contains("count = made?.count") && data.contains("summary = made?.work.summary") && !data.contains("travelCount"))
     }
 }

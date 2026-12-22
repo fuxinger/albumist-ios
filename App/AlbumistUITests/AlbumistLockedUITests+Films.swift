@@ -48,6 +48,7 @@ extension AlbumistLockedUITests {
                UITestWait.appears(close, "the trip that took the free film plays again (locked)", timeout: 15) {
                 UITestWait.never("the purchase sheet for a trip that played free", for: 3) { sheet.exists }
                 tap(close, "close the film played again (locked)")
+                expectTheTripPagePlaysToo(title: title, close: close, sheet: sheet)
             }
         }
         expectNoFreeFilmLeftOpensThePurchaseSheet(title: title, close: close, sheet: sheet)
@@ -70,14 +71,34 @@ extension AlbumistLockedUITests {
         expectTheTripPageAsksToo(title: title, close: close, sheet: sheet)
     }
 
-    /// The trip's own page with no free film left: its "Film abspielen" shows the lock and opens the purchase sheet too
-    /// (`TripPageFilm`, second check 22.12.2026, M10). Its card lies on the screen: its "▶" was just tapped.
-    private func expectTheTripPageAsksToo(title: String, close: XCUIElement, sheet: XCUIElement) {
+    /// The own page of the trip that played free: its "Film abspielen" shows no lock and plays (`TripPageFilm`, second check
+    /// 22.12.2026, M10); closing the film leaves the page as it was. Back on the start page at the end.
+    private func expectTheTripPagePlaysToo(title: String, close: XCUIElement, sheet: XCUIElement) {
+        guard let play = openTripPage(title, "the trip that played free") else { return }
+        XCTAssertFalse(play.label.contains("Vollversion"), "The page of a trip that played free shows the lock: '\(play.label)'")
+        guard tap(play, "play the film from the trip's page (locked)"),
+              UITestWait.appears(close, "the film from the trip's page (locked)", timeout: 15) else { return }
+        XCTAssertFalse(sheet.exists, "The page of a trip that played free opens the purchase sheet")
+        tap(close, "close the film from the trip's page (locked)")
+        UITestWait.appears(play, "the trip's page after its film (locked)", timeout: 15)
+        app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap()
+        UITestWait.appears(app.element(id: "startPage.trips"), "the start page after the trip's page (locked)", timeout: 15)
+    }
+
+    /// Opens the page of the trip `title` from its card on the shelf, which lies on the screen (its "▶" was just tapped):
+    /// its "Film abspielen". Nil, and a failure, when the card or the button does not show.
+    private func openTripPage(_ title: String, _ what: String) -> XCUIElement? {
         let named = NSPredicate(format: "label BEGINSWITH %@", title) // text: the trip's name picks its card
         let card = app.element(id: "startPage.trips").buttons.matching(identifier: "photoCard.body").matching(named).firstMatch
-        guard tap(card, "open the locked trip's page (locked)") else { return }
+        guard tap(card, "open the page of \(what) (locked)") else { return nil }
         let play = app.element(id: "proposal.play")
-        guard UITestWait.appears(play, "the trip page's film with none left (locked)", timeout: 15) else { return }
+        return UITestWait.appears(play, "the page's film of \(what) (locked)", timeout: 15) ? play : nil
+    }
+
+    /// The trip's own page with no free film left: its "Film abspielen" shows the lock and opens the purchase sheet too
+    /// (`TripPageFilm`, second check 22.12.2026, M10).
+    private func expectTheTripPageAsksToo(title: String, close: XCUIElement, sheet: XCUIElement) {
+        guard let play = openTripPage(title, "the trip with none left") else { return }
         shot("79d-locked-trip-page")
         XCTAssertTrue(play.label.contains("Vollversion"), "The trip's page shows no lock with no free film left: '\(play.label)'")
         guard tap(play, "play the locked film from the trip's page (locked)") else { return }
@@ -111,7 +132,7 @@ extension AlbumistLockedUITests {
             XCTFail("Missing: \(what) (no shelf \"Deine Reisen\")")
             return nil
         }
-        UITestScreens.Cards.reach(shelf, in: app)
+        UITestScreens.Cards.bring(shelf, in: app)
         let screen = app.frame
         for _ in 0..<10 {
             let frame = UITestScreens.Cards.frameIfThere(button)
@@ -120,7 +141,7 @@ extension AlbumistLockedUITests {
                     print("UI_STEP_OK \(what)")
                     return button
                 }
-                UITestScreens.Cards.reach(button, in: app) // across the screen, but under a bar: up or down into reach
+                UITestScreens.Cards.bring(button, in: app) // across the screen, but under a bar: up or down into reach
                 continue
             }
             // Out at the left: one card back; out at the right, or not made yet: one card on.
@@ -132,11 +153,14 @@ extension AlbumistLockedUITests {
     }
 
     /// One card along the shelf: a slow drag over 60 % of the screen's width, held at its end, so the shelf (it snaps to
-    /// its cards, each about 72 % wide) comes to rest one card on; a quick swipe may fling it past several.
+    /// its cards, each about 72 % wide) comes to rest one card on; a quick swipe may fling it past several. In the middle
+    /// of what the bars leave of the shelf: a finger on the navigation bar moves nothing (UI run 50941872334, y 121).
     private func shelfStep(_ shelf: XCUIElement, on: Bool) {
-        guard let frame = UITestScreens.Cards.frameIfThere(shelf) else { return }
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        let width = app.frame.width, y = frame.minY + frame.height * 0.6
+        let screen = app.frame, band = UITestScreens.Cards.visibleBand(app)
+        guard let frame = UITestScreens.Cards.frameIfThere(shelf),
+              let y = ReachPlan.tapPoint(for: frame, top: band.top, bottom: band.bottom, left: screen.minX, right: screen.maxX)?.y
+        else { return }
+        let origin = app.coordinate(withNormalizedOffset: .zero), width = screen.width
         let start = origin.withOffset(CGVector(dx: width * (on ? 0.75 : 0.15), dy: y))
         start.press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: width * (on ? 0.15 : 0.75), dy: y)),
                     withVelocity: .slow, thenHoldForDuration: 0.3)

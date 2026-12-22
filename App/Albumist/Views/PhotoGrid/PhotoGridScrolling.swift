@@ -90,20 +90,19 @@ final class PhotoGridScroller {
         Double(geometry?.contentOffset.y ?? 0)
     }
 
-    /// The scroll view's height, also what of it lies under the bars; nil before it reported
-    /// itself. The grid reads in it which of its photos are on screen (review W1).
+    /// The height of the scroll view's own space (`.scrollView`), without what its content insets cover
+    /// (`PhotoGridAutoScroll.seenArea`); nil before it reported itself. The grid reads in it which of its photos are
+    /// on screen (review W1).
     var height: Double? {
         geometry.map { Double($0.containerSize.height) }
     }
 
     /// The part of the scroll view inside its content insets, from top to bottom in its own space
-    /// (`.scrollView`): where `show` lines a photo up (`scrollTo(id:anchor:)` aligns in it). Nil
-    /// before it reported itself.
+    /// (`.scrollView`): where `show` lines a photo up (`scrollTo(id:anchor:)` aligns in it). That space
+    /// is the part inside the insets, all of it (Z358). Nil before it reported itself.
     var visibleArea: ClosedRange<Double>? {
-        guard let geometry else { return nil }
-        let top = Double(geometry.contentInsets.top)
-        let bottom = Double(geometry.containerSize.height - geometry.contentInsets.bottom)
-        return top < bottom ? top...bottom : nil
+        guard let height, height > 0 else { return nil }
+        return 0...height
     }
 
     /// The part of the scroll view the user sees, from top to bottom in its own space: below the
@@ -148,11 +147,11 @@ final class PhotoGridScroller {
         guard let geometry, Self.calibration.mayAsk() else { return }
         scrollsByItself = true
         let insetTop = Double(geometry.contentInsets.top)
-        let top = -insetTop
-        let bottom = max(top, Double(geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height))
-        guard let wanted = target.next(by: step, offset: offset, range: top...bottom) else { return }
+        let range = PhotoGridAutoScroll.offsets(content: Double(geometry.contentSize.height),
+                                                height: Double(geometry.containerSize.height), insetTop: insetTop)
+        guard let wanted = target.next(by: step, offset: offset, range: range) else { return }
         let y = Self.calibration.y(for: wanted, insetTop: insetTop)
-        Self.calibration.asked(y, from: offset, insetTop: insetTop, range: top...bottom)
+        Self.calibration.asked(y, from: offset, insetTop: insetTop, range: range)
         position.scrollTo(y: CGFloat(y))
     }
 
@@ -215,7 +214,7 @@ final class PhotoGridScroller {
 
 extension PhotoGridScroller {
     /// Where the scroll view is, for a UI run's record of a zoom step: "unitY 0.42, offset 1830,
-    /// visible 103-874, content 9120" (points; "-" before it reported itself).
+    /// visible 0-675, content 9120" (points; "-" before it reported itself).
     func placeForRecord(unitY: Double?) -> String {
         let unit = unitY.map { String(format: "unitY %.2f, ", $0) } ?? ""
         let area = visibleArea.map { "\(Int($0.lowerBound))-\(Int($0.upperBound))" } ?? "-"

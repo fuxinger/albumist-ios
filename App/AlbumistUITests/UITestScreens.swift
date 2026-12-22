@@ -229,6 +229,22 @@ enum UITestScreens {
             }
         }
 
+        /// `element` wholly between the bars by slow drags of just the way it lacks, each held at its end so nothing flies
+        /// on (`ReachPlan.drag`): for what one swipe (`reach`) flings from under one bar to under the other. The finger goes
+        /// over the page's left edge, where no card's button is.
+        static func bring(_ element: XCUIElement, in app: XCUIApplication) {
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            for _ in 0..<6 {
+                guard let frame = frameIfThere(element) else { return }
+                let band = visibleBand(app)
+                guard let way = ReachPlan.drag(for: frame, top: band.top, bottom: band.bottom) else { return }
+                let from = way < 0 ? band.bottom - 24 : band.top + 24
+                origin.withOffset(CGVector(dx: app.frame.minX + 8, dy: from))
+                    .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: app.frame.minX + 8, dy: from + way + (way < 0 ? -10 : 10))),
+                           withVelocity: .default, thenHoldForDuration: 0.3)
+            }
+        }
+
         /// The frame of `element` from one snapshot, nil when it is not there (no hard failure).
         static func frameIfThere(_ element: XCUIElement) -> CGRect? {
             (try? element.snapshot())?.frame

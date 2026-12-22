@@ -25,21 +25,8 @@ extension WorldMapUITests {
         guard UITestWait.appears(page("worldmap.film.close"), "film from the start page", timeout: 15) else { return }
         shot("s2-start-film")
         tap(page("worldmap.film.close"), "close the film from the start page")
+        // The first film ends the offer: the big trip is the newest from here on and may play none. The film from a trip's
+        // own page is `AlbumistLockedUITests.test9`'s part, on the page of the trip that plays (UI run 50941872334).
         UITestWait.appears(hero, "start page after the film", timeout: 15)
-        tripPageFilm()
-    }
-
-    /// The same trip's own page: its "Film abspielen" plays too (`TripPageFilm`, second check 22.12.2026, M10), and closing
-    /// the film leaves the page as it was.
-    private func tripPageFilm() {
-        guard tap(page("startPage.hero.open"), "open the big trip's page") else { return }
-        let play = page("proposal.play")
-        guard UITestWait.appears(play, "the trip page's film", timeout: 15), tap(play, "play the film from the trip's page"),
-              UITestWait.appears(page("worldmap.film.close"), "film from the trip's page", timeout: 15) else { return }
-        shot("s3-trip-page-film")
-        tap(page("worldmap.film.close"), "close the film from the trip's page")
-        UITestWait.appears(play, "the trip's page after the film", timeout: 15)
-        app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap()
-        UITestWait.appears(page("startPage.hero"), "start page after the trip's page", timeout: 15)
     }
 }

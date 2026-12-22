@@ -26,8 +26,8 @@ extension QuickCreateMoment {
         /// The offset at which the content rests at its top, below the bars (`-contentInsets.top`).
         /// While a refresh shows its spinner it lies further up by the spinner's height.
         public var top: Double
-        /// The offset at the content's end (`contentSize.height + contentInsets.bottom -
-        /// containerSize.height`); below `top` for content that fits the screen.
+        /// The offset at the content's end (`contentSize.height - contentInsets.top - containerSize.height`, whose
+        /// height is without the insets: `PhotoGridAutoScroll.offsets`); below `top` for content that fits the screen.
         public var end: Double
 
         public init(offset: Double, top: Double, end: Double) {

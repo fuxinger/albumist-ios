@@ -56,6 +56,11 @@ struct ScreenVariant: Sendable, CustomStringConvertible {
     static var forThisRun: [ScreenVariant] {
         all.filter { $0.english == (runLanguage == "en") }
     }
+
+    /// The iPhone 18 Pro in the run's language, for what has less room there than on the largest iPhone.
+    static var pro: ScreenVariant {
+        ScreenVariant(name: "\(runLanguage)-light-402", width: 402, height: 874, top: 62, bottom: 34, english: runLanguage == "en")
+    }
 }
 
 /// A window whose safe area is the device's, not the test host's: the host simulator is another

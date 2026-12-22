@@ -101,7 +101,7 @@ extension MomentsSourceTests {
         let trail = try Self.body(["struct QuickCreateMomentScrollTrail", "func body(content: Content)"], in: layer)
         for part in [".onScrollGeometryChange(for: QuickCreateMoment.ScrollSpot.self)", "offset: Double(geometry.contentOffset.y)",
                      "top: -Double(geometry.contentInsets.top)",
-                     "end: Double(geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height)",
+                     "end: Double(geometry.contentSize.height - geometry.contentInsets.top - geometry.containerSize.height)",
                      ".onScrollPhaseChange", "QuickCreateMomentSources.shared.scrolled(token, to: now, motion)",
                      "QuickCreateMomentSources.shared.appeared(token, on: place, at: spot, again: shownBefore)",
                      ".onDisappear { QuickCreateMomentSources.shared.disappeared(token) }"] {

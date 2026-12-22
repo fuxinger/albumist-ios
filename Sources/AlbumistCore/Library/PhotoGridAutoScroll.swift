@@ -32,16 +32,26 @@ public enum PhotoGridAutoScroll {
         return 0
     }
 
-    /// The part of a scroll view `height` points high that the user sees, from top to bottom in
-    /// its own space, where the edges' zones are: below what covers its top and above what covers
-    /// its bottom, at each edge the larger of the scroll view's content inset and its safe area.
-    /// A page whose content reaches up under the bars (a suggestion's cover) has no content inset
-    /// at the top, and the bars cover it all the same. Nil when nothing is seen.
+    /// The part of a scroll view that the user sees, from top to bottom in its own space (`.scrollView`), where the
+    /// edges' zones are. That space, `height` points high (`ScrollGeometry.containerSize`), is the part inside the scroll
+    /// view's content insets: what they cover lies outside it already. Measured on iOS 27.2 (Z358, UI run 50941872334):
+    /// "Unsortiert" on the iPhone 18 Pro, 874 pt high with bars of 116 and 83, says 675, and a finger 425 pt down the
+    /// screen is at 309. So only what the bars cover beyond the insets counts here: a page whose content reaches up under
+    /// the bars (a suggestion's cover) has no content inset at the top, and the bars cover it all the same. Taking the
+    /// insets off once more let the grid scroll by itself up to 200 pt from the bars. Nil when nothing is seen.
     public static func seenArea(height: Double, insetTop: Double, insetBottom: Double,
                                 safeTop: Double, safeBottom: Double) -> ClosedRange<Double>? {
-        let top = max(insetTop, safeTop, 0)
-        let bottom = height - max(insetBottom, safeBottom, 0)
+        let top = max(safeTop - max(insetTop, 0), 0)
+        let bottom = height - max(safeBottom - max(insetBottom, 0), 0)
         return top < bottom ? top...bottom : nil
+    }
+
+    /// The offsets (`ScrollGeometry.contentOffset`) from the content's top to its end: at rest at the top it is minus the
+    /// top inset, at the end the content's last line lies at the bottom of the part inside the insets (`height`, as in
+    /// `seenArea`). Content that fits has only the top.
+    public static func offsets(content: Double, height: Double, insetTop: Double) -> ClosedRange<Double> {
+        let top = -insetTop
+        return top...max(top, content - height - insetTop)
     }
 
     /// One frame's step in points: `speed` for the frame's `seconds`, at most `longestFrame`.

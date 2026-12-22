@@ -234,15 +234,17 @@ extension UITestScreens {
         /// (`proposal.tripLine`, its numbers kept to their words with a no-break space).
         /// Nil while it does not show.
         static func photoCount(_ app: XCUIApplication) -> Int? {
-            let trip = app.staticTexts["proposal.tripLine"]
-            if trip.exists {
-                return trip.label.matches(of: #/([0-9.]+).Fotos?/#).last.flatMap { Int($0.1.filter(\.isNumber)) }
-            }
-            let dated = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Fotos? · .*")).firstMatch
-            let facts = dated.exists
-                ? dated : app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Fotos?")).firstMatch
+            let line = factsLine(app)
+            let facts = line.exists ? line : app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Fotos?")).firstMatch
             guard facts.exists else { return nil }
-            return facts.label.firstMatch(of: #/^([0-9.]+) Foto/#).flatMap { Int($0.1.filter(\.isNumber)) }
+            // The last count of the line: a trip's stands at its end, any other's is its only one.
+            return facts.label.matches(of: #/([0-9.]+).Fotos?/#).last.flatMap { Int($0.1.filter(\.isNumber)) }
+        }
+
+        /// The facts line under the name, on the page's own ground: a trip's one line, or the photos with their days.
+        static func factsLine(_ app: XCUIApplication) -> XCUIElement {
+            let trip = app.staticTexts["proposal.tripLine"]
+            return trip.exists ? trip : app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Fotos? · .*")).firstMatch
         }
     }
 

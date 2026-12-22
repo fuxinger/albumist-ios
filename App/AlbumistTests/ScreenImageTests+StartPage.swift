@@ -170,25 +170,48 @@ extension ScreenImageTests {
         #expect(reach || shown.variant.typeSize.isAccessibilitySize, "\(name) \(shown.variant.name): '\(button.label)' out of reach at \(button.frame)")
     }
 
-    /// A trip's page that plays: "Album anlegen" and "Film abspielen" side by side at the default size, as wide as each other
-    /// (design review 22.12.2026, Z336: one over the other on the iPhone 18 Pro); at the largest text the film alone.
-    @Test(arguments: ScreenVariant.forThisRun)
+    /// A trip's page that plays, as a tab opens it: "Album anlegen" and "Film abspielen" side by side at the default size, as
+    /// wide as each other (design review 22.12.2026, Z336: one over the other on the iPhone 18 Pro); at the largest text the
+    /// film alone.
+    @Test(arguments: ScreenVariant.forThisRun + [.pro])
     func tripPageButtons(_ variant: ScreenVariant) async throws {
+        guard let bar = try await Self.tripBar(variant, onTab: true) else { return }
+        #expect(bar.sideBySide, "\(variant.name): not side by side")
+    }
+
+    /// Where the preview comes first the album's button has longer words ("Vorschau ansehen ›"): where they do not fit beside
+    /// the film, the film stands above it over the whole width (`TripBarLayout`), never a cut word.
+    @Test(arguments: ScreenVariant.forThisRun + [.pro])
+    func tripPageButtonsWithThePreviewFirst(_ variant: ScreenVariant) async throws {
+        guard let bar = try await Self.tripBar(variant, onTab: false) else { return }
+        #expect(bar.sideBySide || (bar.film.maxY < bar.album.minY && bar.film.width > variant.width - 40), "\(variant.name): \(bar)")
+    }
+
+    private struct TripBar {
+        var film: CGRect
+        var album: CGRect
+        var sideBySide: Bool { abs(album.midY - film.midY) <= 1 && album.maxX < film.minX }
+    }
+
+    /// The two buttons of a trip's page that plays, in reach and as wide as each other; nil at the largest text, where the bar
+    /// has the film alone. `onTab`: the page stands on a tab's stack, where "Album anlegen" makes the album at once.
+    private static func tripBar(_ variant: ScreenVariant, onTab: Bool) async throws -> TripBar? {
         let model = ScreenFixture.model()
         StartState.playAll(model)
         let trip = try #require(model.proposals.first { $0.title == ScreenFixture.trips[2].title })
-        let view = ScreenTabs(selected: 0) { ProposalDetailView(proposal: trip) }
+        let view = ScreenTabs(selected: 0) { ProposalDetailView(proposal: trip).environment(\.quickCreateAtOnce, onTab) }
         let shown = try await ScreenRendering.render(view, variant, model: model, expecting: ["proposal.play"])
         defer { shown.close() }
         let elements = shown.elements()
         let film = try #require(elements.first { $0.identifier == "proposal.play" }, "\(variant.name): no film in the bar")
         let album = elements.first { $0.identifier == "proposal.create" }
-        print("SCREEN_FACT trip page \(variant.name): film \(film.frame), album \(String(describing: album?.frame))")
+        print("SCREEN_FACT trip page \(variant.name) \(onTab ? "on a tab" : "preview first"): film \(film.frame), "
+              + "'\(album?.label ?? "no album")' \(String(describing: album?.frame))")
         // The page hides the tab bar, whose frame the window still knows (proof 50938434414).
         #expect(ScreenChecks.inReach(film.frame, screen: shown.bounds, topBar: shown.navigationBar()), "\(variant.name): \(film.frame)")
-        guard !variant.typeSize.isAccessibilitySize else { return }
+        guard !variant.typeSize.isAccessibilitySize else { return nil }
         let button = try #require(album, "\(variant.name): no album in the bar")
-        #expect(abs(button.frame.midY - film.frame.midY) <= 1 && button.frame.maxX < film.frame.minX, "\(variant.name): not side by side")
         #expect(abs(button.frame.width - film.frame.width) <= 1, "\(variant.name): \(button.frame.width) and \(film.frame.width) pt wide")
+        return TripBar(film: film.frame, album: button.frame)
     }
 }

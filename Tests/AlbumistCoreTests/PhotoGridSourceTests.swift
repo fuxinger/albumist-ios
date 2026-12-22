@@ -334,12 +334,12 @@ struct PhotoGridSourceTests {
         // A tick of a grid that went stops the clock (the clock holds its target).
         #expect(state.contains("self?.scrollStep(seconds) ?? false"))
         let scroll = Self.squeezed(try Self.body(["final class PhotoGridScroller", "func scroll(by"], in: Self.scrolling))
-        #expect(scroll.contains("guardletwanted=target.next(by:step,offset:offset,range:top...bottom)else{return}"), "\(scroll)")
+        #expect(scroll.contains("guardletwanted=target.next(by:step,offset:offset,range:range)else{return}"), "\(scroll)")
         // What `scrollTo(y:)` takes is learned from the scroll view, not assumed (review L5), and
         // checked in each run: while a probe waits for its answer, a frame asks nothing (review W4).
         #expect(scroll.hasPrefix("{guardletgeometry,Self.calibration.mayAsk()else{return}scrollsByItself=true"), "\(scroll)")
         #expect(scroll.contains("lety=Self.calibration.y(for:wanted,insetTop:insetTop)"
-                                + "Self.calibration.asked(y,from:offset,insetTop:insetTop,range:top...bottom)"
+                                + "Self.calibration.asked(y,from:offset,insetTop:insetTop,range:range)"
                                 + "position.scrollTo(y:CGFloat(y))"), "\(scroll)")
         // The lesson is the app's: only the scroll view that scrolls by itself answers its steps.
         let reported = Self.squeezed(try Self.body(["final class PhotoGridScroller", "func reported(_ geometry"], in: Self.scrolling))

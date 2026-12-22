@@ -285,7 +285,7 @@ private struct QuickCreateMomentScrollTrail: ViewModifier {
             .onScrollGeometryChange(for: QuickCreateMoment.ScrollSpot.self) { geometry in
                 GeometryCycleWatch.noteTransform("QuickCreateMomentLayer.scrollSpot", of: token, QuickCreateMoment.ScrollSpot(
                     offset: Double(geometry.contentOffset.y), top: -Double(geometry.contentInsets.top),
-                    end: Double(geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height)))
+                    end: Double(geometry.contentSize.height - geometry.contentInsets.top - geometry.containerSize.height)))
             } action: { _, now in
                 GeometryCycleWatch.note("QuickCreateMomentLayer.scrollSpot", of: token, now)
                 spot = now

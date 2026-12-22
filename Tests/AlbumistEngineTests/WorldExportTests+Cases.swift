@@ -50,6 +50,28 @@ extension WorldExportTests {
         #expect(observed.ids(observed.inventory) == (homeIDs + ["s-i0", "s-x0"] + Self.tripIDs).sorted())
     }
 
+    /// A photo at the airport of home on the way out belongs to the trip and to home (E30-91, R4): the file names it, so that
+    /// the harness tells it from a photo that is in two places by mistake. So it does with one of a day at home, which is in
+    /// no trip.
+    @Test func thePhotosAtTheAirportOfHomeAreNamed() async throws {
+        var library = try Self.library(named: true)
+        for index in library.assets.indices where library.assets[index].location?.lat == 48 {
+            library.assets[index].location?.lat = 48.1374
+            library.assets[index].location?.lon = 11.5755
+        }
+        for (id, time) in [("s-f0", "2024-06-03T17:00:00Z"), ("s-f1", "2024-06-15T12:00:00Z")] {
+            var photo = try #require(library.assets.first { $0.id == "s-h01" })
+            (photo.id, photo.capturedAt) = (id, time)
+            photo.location?.lat = 48.3538
+            photo.location?.lon = 11.7861
+            library.assets.append(photo)
+        }
+        let observed = try await Self.observe(library, home: nil)
+        #expect(observed.coreTrips() == [["s-f0"] + Self.tripIDs])
+        #expect(observed.homeAtAnAirport() == ["s-f0", "s-f1"])
+        #expect(observed.ids(observed.facts.filter(\.atHome).map(\.id)).filter { $0.hasPrefix("s-f") } == ["s-f0", "s-f1"])
+    }
+
     /// A place whose lookup tells its zone is read on that zone's clock, as on the iPhone: 12:00 UTC on 4 June is already
     /// 5 June at UTC+14 (Kiritimati), but still 4 June on the country's clock the app takes without it.
     @Test func aPlaceThatTellsItsZoneSetsTheDay() async throws {
@@ -91,7 +113,7 @@ extension WorldExportTests {
         let data = try observed.json(row: row, commit: String(repeating: "a", count: 40))
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(Set(object.keys) == ["schema", "data_class", "app_commit", "case", "fixture_sha256", "base", "run", "home", "core_trips",
-                                     "home_ids", "proposals", "lookups", "local_days", "all_ids", "questions", "evaluation_clock",
+                                     "home_ids", "home_airport_ids", "proposals", "lookups", "local_days", "all_ids", "questions", "evaluation_clock",
                                      "bursts_sha256", "night", "rules"])
         #expect(object["bursts_sha256"] is NSNull && object["night"] is NSNull && object["rules"] is NSNull)
         #expect(object["evaluation_clock"] as? String == "2026-12-17T00:00:00Z")

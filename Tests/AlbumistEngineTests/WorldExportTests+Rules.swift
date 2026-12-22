@@ -19,7 +19,9 @@ extension WorldExportTests {
         var checked: [String] = []
         var broken: [String: String] = [:]
 
+        /// Where the variant of a rule moved the home, the rule was not looked at (`LibraryRuleTests.homeMoved`).
         mutating func note(_ rule: String, _ text: String?) {
+            guard text != LibraryRuleTests.homeMoved else { return }
             checked.append(rule)
             broken[rule] = text
         }
@@ -60,13 +62,31 @@ extension WorldExportTests {
     }
 
     static func noteDetection(_ library: LibraryRuleTests.Library, seed: Int, in report: inout RuleReport) {
-        report.note("F2", LibraryRuleTests.hoursLater(library, seed: seed))
-        report.note("F13a", LibraryRuleTests.turnedWorld(library, seed: seed))
+        report.note("F2", LibraryRuleTests.hoursLater(library, seed: seed, real: true))
+        report.note("F13a", LibraryRuleTests.turnedWorld(library, seed: seed, real: true))
         report.note("F13c", LibraryRuleTests.anyOrder(library, seed: seed))
-        report.note("F13d", LibraryRuleTests.everyPhotoTwice(library))
+        report.note("F13d", LibraryRuleTests.everyPhotoTwice(library, real: true))
     }
 
     // MARK: Tests
+
+    /// Two photo days in a town, three weeks apart, a weekend 26 km east of it, and six weeks after the first photo a day
+    /// 600 km away that ends in the town at half past eleven at night. That day belongs to the place far away, and two days
+    /// make no home; an hour later the late photo has a day of its own, the third in the town: it is home, and the weekend
+    /// next to it is no trip any more.
+    static func homeOnTheEdge() -> [AssetSnapshot] {
+        let start = Fixture.calendar.date(from: DateComponents(year: 2025, month: 3, day: 3))!
+        let town = GeoCoordinate(latitude: 48.0, longitude: 11.0), near = GeoCoordinate(latitude: 48.0, longitude: 11.35)
+        let away = GeoCoordinate(latitude: 51.0, longitude: 4.0)
+        var rows: [(day: Int, hour: Double, place: GeoCoordinate)] = [(0, 9, town), (20, 9, town)]
+        for day in [30, 31] { rows += (0..<8).map { (day, 9 + Double($0), near) } }
+        rows += (0..<3).map { (40, 9 + Double($0), away) } + [(40, 23.5, town)]
+        return rows.enumerated().map { index, row in
+            AssetSnapshot(id: AssetID("edge-\(index)"), kind: .image, subtypes: [],
+                          creationDate: start.addingTimeInterval(Double(row.day) * 86_400 + row.hour * 3_600), location: row.place,
+                          pixelWidth: 4_032, pixelHeight: 3_024, originalFilename: nil)
+        }.sorted { $0.creationDate! < $1.creationDate! }
+    }
 
     /// The rules in the file: all of them looked at, before and after the night, and none broken by a small library.
     @Test func theRulesReachTheFile() async throws {
@@ -81,11 +101,35 @@ extension WorldExportTests {
         #expect(written["checked"] as? [String] == report.checked && (written["broken"] as? [String: String])?.isEmpty == true)
     }
 
+    /// Two days at sea, 200 km from any coast, have no country, before the night and after it: the trip is in „Reisen“ itself
+    /// and breaks no rule (first run of the rules on real timelines, app-5a, 22.12.2026).
+    @Test func aTripAtSeaHasNoCountryToBeIn() async throws {
+        var library = try Self.library()
+        for index in library.assets.indices where library.assets[index].location?.lat == 41 {
+            library.assets[index].location?.lat = 34.5
+            library.assets[index].location?.lon = 18
+        }
+        let observed = try await Self.observe(library, home: nil, night: true, rules: true)
+        #expect(observed.proposals.filter { $0.kind == .trip }.map(\.folderPath) == [["Reisen"]])
+        let report = try #require(observed.rules)
+        #expect(report.checked.contains("F12") && report.broken.isEmpty, "\(report.broken)")
+    }
+
     /// A broken rule reaches the report by its name, a kept one only as looked at.
     @Test func aBrokenRuleIsNamed() {
         var report = RuleReport()
         report.note("F1", "the shortTrip from 2024-06-04 with 10 photos has no album; 0 of them are in an album that stands for it")
         report.note("F7", nil)
         #expect(report.checked == ["F1", "F7"] && Array(report.broken.keys) == ["F1"])
+        report.note("F2", LibraryRuleTests.homeMoved)
+        #expect(report.checked == ["F1", "F7"] && Array(report.broken.keys) == ["F1"])
+    }
+
+    /// Where an hour more gives the library a home it did not have, the trips differ and F2 says nothing about them
+    /// (`homeOnTheEdge`); the made-up libraries know no such word.
+    @Test func aHomeThatMovesWithMidnightIsNoWordAboutTheTrips() {
+        let library = Self.ruleLibrary(Self.homeOnTheEdge())
+        #expect(LibraryRuleTests.hoursLater(library, seed: 1, real: true) == LibraryRuleTests.homeMoved)
+        #expect(LibraryRuleTests.hoursLater(library, seed: 1)?.hasPrefix("1 hours later: ") == true)
     }
 }

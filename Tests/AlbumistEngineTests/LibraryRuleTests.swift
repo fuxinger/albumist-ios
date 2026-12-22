@@ -51,6 +51,8 @@ struct LibraryRuleTests {
         let dates: [AssetID: Date]
         /// Where each photo was taken.
         let places: [AssetID: GeoCoordinate]
+        /// The photos the analysis knows a country for; one at sea has none.
+        let inACountry: Set<AssetID>
         /// Photos of which the library does not say whether they are everyday life or a trip (`LibraryKindTests`: photos
         /// of somebody else, a second home); none in the random libraries.
         let unsettled: Set<AssetID>
@@ -64,9 +66,9 @@ struct LibraryRuleTests {
         /// What the last run of `analysis` left; nil without suggestions.
         static func left(by analysis: Analysis, in library: Library, unsettled: Set<AssetID> = []) async throws -> Result? {
             guard let snapshot = try await analysis.pipeline.latestProposals() else { return nil }
-            let store = analysis.store
+            let store = analysis.store, facts = try await analysis.pipeline.currentFacts()
             let derived = DerivedLibraryStatus.derive(
-                facts: try await analysis.pipeline.currentFacts(), snapshot: snapshot, settings: Analysis.settings,
+                facts: facts, snapshot: snapshot, settings: Analysis.settings,
                 overrides: OverrideSet(try await store.overrides()),
                 contents: try await store.results(ContentAnalysis.self, kind: "content"), managed: [],
                 inventory: CollectionInventory(library.albums), scope: .all, calendar: Fixture.calendar)
@@ -77,6 +79,7 @@ struct LibraryRuleTests {
                 located: Set(located.map(\.id)), travelled: Set(library.trips.flatMap(\.photos)),
                 dates: Dictionary(library.assets.compactMap { asset in asset.creationDate.map { (asset.id, $0) } }) { first, _ in first },
                 places: Dictionary(located.compactMap { asset in asset.usableLocation.map { (asset.id, $0) } }) { first, _ in first },
+                inACountry: Set(facts.filter { $0.gpsPlace?.name(at: .country)?.isEmpty == false }.map(\.id)),
                 unsettled: unsettled)
         }
 

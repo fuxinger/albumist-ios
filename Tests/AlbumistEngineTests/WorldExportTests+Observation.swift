@@ -48,6 +48,7 @@ extension WorldExportTests {
                 "schema": "a148-world-observation/1", "data_class": dataClass, "app_commit": commit, "case": row.name,
                 "fixture_sha256": row.fixtureSha256, "base": base(fixture: row.fixtureSha256),
                 "run": run(), "home": homeJSON(), "core_trips": coreTrips(), "home_ids": ids(facts.filter(\.atHome).map(\.id)),
+                "home_airport_ids": homeAtAnAirport(),
                 "proposals": proposals.map(proposal), "lookups": lookups.map(lookup), "local_days": localDays(),
                 "all_ids": ids(inventory), "questions": questionsJSON(), "evaluation_clock": Self.instant(clock),
                 "bursts_sha256": row.burstsSha256 ?? NSNull(), "night": nightJSON(), "rules": rules.map(\.json) ?? NSNull(),
@@ -102,6 +103,16 @@ extension WorldExportTests {
         }
 
         /// The trips of the detection (before any suggestion), each as its photos.
+        /// The photos at home that were taken at an airport: the only ones of home a trip may hold, on its way out and back
+        /// (E30-91, R4). Which trip holds which of them is the harness's question.
+        func homeAtAnAirport() -> [String] {
+            let places = Dictionary(library.assets.map { (AssetID($0.id), $0.location) }) { first, _ in first }
+            return ids(facts.filter { fact in
+                guard fact.atHome, let place = places[fact.id] ?? nil else { return false }
+                return Airports.airport(at: GeoCoordinate(latitude: place.lat, longitude: place.lon)) != nil
+            }.map(\.id))
+        }
+
         func coreTrips() -> [[String]] { coreTrips(facts) }
 
         func coreTrips(_ facts: [AssetFacts]) -> [[String]] {

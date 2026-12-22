@@ -1,6 +1,7 @@
 import SwiftUI
 import AlbumistCore
 import AlbumistMap
+import AlbumistWorldMap
 
 /// „Weltkugel“ behind the tile „Karte“ of the start page (draft 1, „So bauen“, Fuchs 22.12.2026, E30-111): where the user has been, the
 /// earth has its colours; everywhere else it is paper, and in the dark appearance only visited countries have their lights on. The

@@ -156,3 +156,23 @@ struct FilmJourneyWorkTests {
         #expect(collected.looks.count == 69 && collected.looks[AssetID("e-0")]?.taken == nil)
     }
 }
+
+/// A small, fast, well-mixed generator (Steele, Lea, Flood 2014): the same numbers on every platform.
+struct SplitMix64 {
+    private var state: UInt64
+
+    init(seed: UInt64) {
+        state = seed
+    }
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+
+    /// A number in [0, 1) with 53 random bits.
+    mutating func nextUnit() -> Double { Double(next() >> 11) / Double(UInt64(1) << 53) }
+}

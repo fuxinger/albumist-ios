@@ -259,12 +259,13 @@ struct EarthStoryWords: View {
             .animation(.easeOut(duration: 0.22), value: telling)
             .allowsHitTesting(false)
             .accessibilityElement(children: .combine)
-            Button("Überspringen", action: onSkip)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Theme.accent)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-                .accessibilityIdentifier("world.skip")
+            Button(action: onSkip) {
+                Text("Überspringen")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                    .minimumHitTarget()
+            }
+            .accessibilityIdentifier("world.skip")
         }
         .padding(.horizontal, Theme.Spacing.l)
     }

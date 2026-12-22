@@ -170,7 +170,8 @@ def replaced(jobs: list[dict], lost: tuple[str, ...] | list[str]) -> tuple[str, 
 
 def wave(jobs: list[dict]) -> bool:
     """For requeue_no_runner.py: whether this attempt's jobs hold a replacement (a group's name twice, one of the two
-    jobs lost): it counts against the limit of two automatic starts per run."""
+    jobs lost): it counts against the limit of automatic starts per run
+    (requeue_no_runner.LAST_ATTEMPT)."""
     names = [j.get("name") or "" for j in jobs]
     return any(lost_leg(j) and mac_queue.GROUP.search(j.get("name") or "") and names.count(j.get("name")) > 1
                for j in jobs)

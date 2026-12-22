@@ -6,15 +6,19 @@ name: Requeue jobs without a Mac
 # "Re-run failed jobs", counted and visible (.github/scripts/requeue_no_runner.py has the rules;
 # count and query: docs/TESTFLIGHT.md, "Jobs ohne Mac"). Machinery, not a re-run until green
 # (CLAUDE.md): a red job that ran a step blocks the restart, unless it only judges or collects
-# (the verdicts and summaries the script lists per workflow); at most two restarts per run; never
-# a fork, an outdated commit, a run with a newer one, or a run cancelled as a whole.
+# (the verdicts and summaries the script lists per workflow); at most six restarts per run, at once
+# (E30-113, Fuchs 22.12.2026; two until then); never a fork, an outdated commit, a run with a newer
+# one, or a run cancelled as a whole.
 #
 # GitHub starts workflow_run only from this file's copy on the default branch: on a branch or in
 # a pull request it does nothing until it is merged.
 #
-# Watched (the trigger matches a workflow's name:): the workflows with a Mac job that a merge, an
-# upload or the morning's look at the night waits for. In each, restarting a job that ran no step
-# hides no test result:
+# And only for runs a person started: a run started with the workflows' own token (the night runs
+# and the daily build of conductor.yml) never reaches this workflow. The clock of the night runs
+# looks after those itself, with the same rules (requeue_no_runner.py, sweep; conductor.py).
+#
+# Watched (the trigger matches a workflow's name:): every workflow with a Mac job of its own
+# (E30-113). In each, restarting a job that ran no step hides no test result:
 #   UI flow (ui.yml): pull requests, main, the nightly UI run. Besides the lost groups only the
 #     verdict, the summary, "UI build has a Mac" (B3: red when its build got no runner) and
 #     ui-watch (Z28: it only reads) may be red: verdict and summary judge results by app and test
@@ -36,12 +40,13 @@ name: Requeue jobs without a Mac
 #     .github/ui-report-only.json before a build for testers) it would be red again, no restart.
 #   Nightly (nightly.yml): its Mac job and the Thread Sanitizer's Mac job (sanitize.yml, called).
 #   UI stress (ui-stress.yml): the stress pass at night and by hand; its verdict may be red.
+#   Mac proof (mac-proof.yml): the proof of a new test approach and the film's recordings, since
+#     22.12.2026 (16 of that day's 39 jobs without a Mac). Proofs of one branch run side by side, so
+#     only a newer run of the same proof replaces one (the run's name says which).
+#   CodeQL (codeql.yml) and Code checks (code-checks.yml): reports of the night, since 22.12.2026;
+#     the clock starts them, so in practice its own look restarts them.
 # Left out:
 #   Daily build (daily-build.yml): no Mac job; the TestFlight run it starts is watched.
-#   Mac proof (mac-proof.yml): the proof of a new test approach (a push to a proof branch
-#     claude/mac-proof-**, or by hand), no gate; whoever runs it reads it and pushes again.
-#   Code checks (code-checks.yml) and CodeQL (codeql.yml): reports, never a gate of a merge or an
-#     upload, and they run again the next night.
 #   Thread Sanitizer (sanitize.yml) on its own (by hand): no gate, whoever started it reads the
 #     result (sanitize.yml's Mac job in the nightly run is watched there).
 # The run's name: the workflow's name (github.event.workflow), not the watched run's own name,
@@ -51,7 +56,7 @@ run-name: >-
   attempt ${{ github.event.workflow_run.run_attempt }}
 on:
   workflow_run:
-    workflows: [UI flow, CI, TestFlight, Nightly, UI stress]
+    workflows: [UI flow, CI, TestFlight, Nightly, UI stress, Mac proof, CodeQL, Code checks]
     types: [completed]
 
 permissions: {}

@@ -798,8 +798,9 @@ class PullRequestGroupsTests(unittest.TestCase):
 
 class CoreFingerprintTests(unittest.TestCase):
     """A75 (1.12.2026): core-macos's result stands for a later run while the app, the code of the
-    core and app tests, the files the app's unit tests read and the harness are the same. A change
-    to anything else (a UI test, the docs, a workflow no UI job runs) leaves its key."""
+    app's unit tests, the files they read and the harness are the same. A change to anything else (a
+    UI test, the docs, a workflow no UI job runs and, since A176 (22.12.2026), a core test, which runs on
+    Linux in every run) leaves its key."""
 
     BASE = repo()
 
@@ -810,8 +811,7 @@ class CoreFingerprintTests(unittest.TestCase):
 
     def test_what_changes_the_key(self):
         base = self.key(self.BASE)
-        for key in ("Tests__AlbumistCoreTests__CoreTests.swift", "App__AlbumistTests__UnitTests.swift",
-                    ".github__scripts__ui_tests.py", ".github__workflows__ui.yml", ".github__toolchain.json",
+        for key in ("App__AlbumistTests__UnitTests.swift", ".github__scripts__ui_tests.py", ".github__workflows__ui.yml", ".github__toolchain.json",
                     "Sources__AlbumistCore__Core.swift", "App__StoreKit__Albumist.storekit"):
             with self.subTest(changed=key):
                 self.assertNotEqual(self.key(repo(**{key: "changed"})), base)
@@ -819,6 +819,7 @@ class CoreFingerprintTests(unittest.TestCase):
     def test_what_leaves_it(self):
         base = self.key(self.BASE)
         for key in ("App__AlbumistUITests__UITestStalls.swift", "docs__TESTFLIGHT.md", "README.md",
+                    "Tests__AlbumistCoreTests__CoreTests.swift",
                     ".github__workflows__testflight.yml", ".github__scripts__ci_gate.py", ".github__ui-groups.json"):
             with self.subTest(changed=key):
                 self.assertEqual(self.key(repo(**{key: "changed"})), base)
@@ -829,6 +830,18 @@ class CoreFingerprintTests(unittest.TestCase):
         self.assertEqual(ui_groups.core_reads(tree), {"docs/TESTFLIGHT.md"})
         changed = repo(**{"App__AlbumistTests__UnitTests.swift": reader, "docs__TESTFLIGHT.md": "# new"})
         self.assertNotEqual(ui_groups.core_fingerprint(changed), ui_groups.core_fingerprint(tree))
+
+    def test_a_file_under_tests_an_app_test_reads_is_in_the_key(self):
+        # A176: the package tests are no part of the key any more, unless an app test reads one of their files.
+        for reader in ('let source = try read("\\(root)/Tests/AlbumistCoreTests/CoreTests.swift")',
+                       'root.appendingPathComponent("Tests")', 'let name = "CoreTests.swift"'):
+            with self.subTest(reader=reader):
+                tree = repo(**{"App__AlbumistTests__UnitTests.swift": reader})
+                self.assertIn("Tests/AlbumistCoreTests/CoreTests.swift",
+                              ui_groups.core_reads(tree, ui_groups.MAC_ONLY_TEST_PREFIXES))
+                changed = repo(**{"App__AlbumistTests__UnitTests.swift": reader,
+                                  "Tests__AlbumistCoreTests__CoreTests.swift": "changed"})
+                self.assertNotEqual(ui_groups.core_fingerprint(changed), ui_groups.core_fingerprint(tree))
 
     def test_reads_fail_toward_read(self):
         cases = {
@@ -855,7 +868,8 @@ class CoreFingerprintTests(unittest.TestCase):
         self.assertEqual(ui_groups.core_fingerprint(changed), ui_groups.core_fingerprint(tree))
 
     def test_a_package_test_only_the_mac_may_compile_reads_like_an_app_test(self):
-        """Its code may not run on Linux (core-linux), so what it reads is in the key."""
+        """Its code may not run on Linux (core-linux), so CI's Mac job, which runs it, needs what it reads (changes.py).
+        core-macos runs no package test since A176: neither the test nor what it reads is in its key."""
         read = 'let text = try AppSource.read("docs/TESTFLIGHT.md")'
         for guard in ("#if canImport(CoreGraphics)", "#if os(macOS)", "  #if !os(Linux)", "#if DEBUG\n#elseif arch(arm64)",
                       "#if targetEnvironment(simulator)", "#if os (iOS) || os(macOS)"):
@@ -864,6 +878,7 @@ class CoreFingerprintTests(unittest.TestCase):
                 self.assertEqual(ui_groups.core_readers(tree), ["App/AlbumistTests/UnitTests.swift",
                                                                 "Tests/AlbumistCoreTests/CoreTests.swift"])
                 self.assertEqual(ui_groups.core_reads(tree), {"docs/TESTFLIGHT.md"})
+                self.assertEqual(ui_groups.core_fingerprint(tree), ui_groups.core_fingerprint(self.BASE))
         for text in ("// #if os(macOS) one day", 'let s = "#if os(macOS)"', "#if DEBUG", "#if swift(>=6.0)"):
             with self.subTest(no_condition=text):
                 tree = repo(**{"Tests__AlbumistCoreTests__CoreTests.swift": f"{text}\n{read}\n"})

@@ -174,6 +174,7 @@ env:
   # (TIMING_OVER lines, counted by timing_report.py) in runs on a pull request; hard in every
   # other run (merge gate by hand, main, TestFlight, nightly). Rule of 26.11. (coordinator for
   # Fuchs): exceeded limits on the overloaded CI Macs are findings, not red runs, until merge.
+  # The full run of a ready pull request sets it to hard for the job core-linux (since A176).
   ALBUMIST_TIMING: ${{ (!inputs.release && github.event_name == 'pull_request') && 'report' || 'hard' }}
   # Quick mode (top of this file): runs started with quick by hand, never a pull request run
   # (a draft runs the smoke test, a ready pull request the full run) and never a TestFlight
@@ -340,13 +341,17 @@ jobs:
         # quick ones are awaited up to 4 min, the core tests count when done; open or unreadable
         # never blocks (linux_gate.py). After the plan, whose minute or two covers most of that
         # wait (second review of A71, B2: 24 plan jobs, 41 s on average before it, 20 s after).
-        if: ${{ github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true' && steps.draft.outputs.needed != 'false' }}
+        # Since A176 (22.12.2026) a full run by hand too, for the core tests alone and without waiting: its verdict is
+        # "UI verdict (full)" as well, and the merge gate's hard time limits are in "Core tests (Linux)", so a red
+        # one of an earlier run of this commit stops it: fixed in a new commit, never run again to green.
+        if: ${{ (github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true' && steps.draft.outputs.needed != 'false') || (github.event_name == 'workflow_dispatch' && !inputs.release && !inputs.quick && !inputs.night) }}
         # The job's limit before A100, as above.
         timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA"
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' && 'true' || '' }}
+        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA" ${BY_HAND:+--wait 0 --core-only}
       - name: Mac queue (earlier full runs first)
         # A100 step 2 (Fuchs 2.12.2026: "Diese langen Wartezeiten sind ein echtes Problem").
         # GitHub hands a freed Mac to any waiting job, not to the oldest (1.12.: the full run
@@ -446,6 +451,14 @@ jobs:
     if: ${{ needs.plan.result == 'success' && !inputs.release }}
     runs-on: ubuntu-24.04
     container: swift:6.4-noble
+    env:
+      # Since A176 (Fuchs 22.12.2026: "Bau das aus was Linux machen kann") the merge gate's hard time limits are here and
+      # no longer in core-macos: hard in the full run of a ready pull request, as in every run by hand; only reported in a
+      # draft's smoke run and for a pull request with documentation only (no code of it could have changed a time).
+      # Measured before: no limit was exceeded in 155 of these jobs since 14.12. (143 of them only reported). A red here
+      # is never re-run to green: from attempt 2 on the verdict reads the job's earlier attempts, and that of a full run
+      # reads the other runs of the same commit too (linux_gate.py --other-runs; its plan stops at a red it sees).
+      ALBUMIST_TIMING: ${{ (github.event_name == 'pull_request' && (github.event.pull_request.draft || needs.plan.outputs.docs_only == 'true')) && 'report' || 'hard' }}
     # Hang limits as in CI's "Core tests (Linux)" (the watchdog names the tests still running,
     # swift_test_watch.py). This job, 61 green since 16.11.: p95 5.6, longest 7.0 min; 25 (40 since 26.11.: apt 11.6 + build step 20 + watchdog 10; 45 since 22.12. with the watchdog's 15, as in CI) leaves
     # room for apt's retries (up to 11.6 min seen in CI during the mirror outage) and the step's 17.
@@ -487,18 +500,23 @@ jobs:
           steps: ${{ toJSON(steps) }}
 
   core-macos:
-    # The macOS core tests and the app's own unit tests (AlbumistTests, StoreKit included) with
-    # hard wall-clock limits, once in the full run before the merge (rule of 26.11., second
-    # review: CI's macOS job only reports limits on a pull request, and CI is not part of the
-    # merge gate). Since 27.11. evening (A31, coordinator's condition) CI's macOS job does not
-    # run on a ready pull request any more: everything it tests is here or in the UI build
+    # The app's own unit tests (AlbumistTests, StoreKit included), the screen images and the Release build, once in the
+    # full run before the merge. Since 27.11. evening (A31, coordinator's condition) CI's macOS job does not
+    # run on a ready pull request any more: everything it tests is here, in core-linux or in the UI build
     # (test_workflows.py ReadyPullRequestTests checks it step by step), so the full run asks
     # for five Macs, not six, and the late group (ui-late) no longer waits for CI's job
     # (run 46048374332: 22 min). Only what the full run lacks: the Linux tests, the UI build
     # and the UI groups are already in it. Not in a draft's smoke run or a quick run, and not
     # in a TestFlight run (CI ran hard on main before it, and runs in that TestFlight run).
+    # No core tests here since A176 (Fuchs 22.12.2026, 18:12Z: "Bau das aus was Linux machen kann"): the same tests run
+    # in the same run on Linux (core-linux, with hard time limits, part of the verdict). On the Mac they took 14.6 of
+    # this job's 49.9 min (run 51058112858: build 6.2, tests 8.4) and run there every night (nightly.yml) and before
+    # every upload (ci.yml in the TestFlight run). What only Apple's systems compile of the core and the app needs is
+    # tested here by the app's own tests (AppleOnlyCoreTests). The job keeps its name, which the scripts read. Its
+    # results from before A176 carry the key of then: none is reused, the job runs anew for the same app, and
+    # an old red is named as one with older test code (the owner gate stops at it until this key is green).
     # Its key in its name like a group's (A75, 1.12.2026): the app fingerprint and the fingerprint of
-    # the core and app tests, the files the app tests read and the harness (ui_groups.core_fingerprint).
+    # the app tests, the files they read and the harness (ui_groups.core_fingerprint).
     # Not run when the plan found a green of exactly that key and no red (core: reuse); the
     # verdict checks that green again (ui_evidence.py gate --core).
     name: Core and app tests hard (macOS) [core app ${{ needs.plan.outputs.core_app }} tests ${{ needs.plan.outputs.core_tests }}]
@@ -539,8 +557,10 @@ jobs:
         run: cd App && xcodegen generate
       - name: Pick simulator
         id: sim
-        # Not booted before the core tests (see CI's macOS job): a boot competes with the build.
+        # Not booted before the app is built (see CI's macOS job): a boot competes with the build. The folder build
+        # holds the result bundles and lists of the steps below.
         run: |
+          mkdir -p build
           UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
       - name: Build app and its tests
@@ -574,29 +594,11 @@ jobs:
           COUNT=$(grep -cE '"Name" *: *"AppIcon"' build-assets-info.json || true)
           test "${COUNT:-0}" -gt 0 || { echo "::error::Assets.car of the built app holds no AppIcon"; head -60 build-assets-info.json; exit 1; }
           echo "App icon: CFBundleIconName $NAME, $COUNT AppIcon entries in Assets.car"
-      - name: Build the core and its tests (macOS)
-        # Its build is a step of its own (A39 review, 29.11.: the watchdog counted the build, as it
-        # did on Linux until 26.11.; a slow runner then stops tests that pass). The build cannot
-        # hang a test; the watchdog times the tests alone.
-        id: corebuild
-        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
-        timeout-minutes: 15
-        run: swift build --build-tests
-      - name: Core tests (macOS), hard limits
-        id: core
-        if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
-        timeout-minutes: 15
-        run: |
-          mkdir -p build
-          python3 .github/scripts/swift_test_watch.py --minutes 13 --log build/core-macos.log -- swift test --skip-build --parallel
-      - name: Time limits reported
-        if: ${{ always() }}
-        run: python3 .github/scripts/timing_report.py build/core-macos.log >> "$GITHUB_STEP_SUMMARY"
       - name: Fresh simulator (erased and booted)
-        # As in CI's macOS job (ci.yml, the reasons there): erased, booted after the core tests,
+        # As in CI's macOS job (ci.yml, the reasons there): erased, booted after the app's build,
         # settled, StoreKit log recorded live.
         id: fresh
-        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' }}
         # Three boot attempts of at most 7 min and the settle wait of at most 5 min (BEFUNDE Z18).
         timeout-minutes: 30
         run: |
@@ -620,7 +622,7 @@ jobs:
             > storekit-live.log 2>&1 &
           echo "simulator $UDID erased and booted; StoreKit log recorded live (pid $!)"
       - name: Build and test app
-        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.fresh.outcome == 'success' }}
         run: |
           echo "LOAD at start: $(sysctl -n vm.loadavg)"
           ps -Ao pcpu=,state=,comm= -r | head -8 | cut -c1-160 | sed 's/^/SIM_TOP at start /'
@@ -661,7 +663,7 @@ jobs:
         # app makes with String(localized:) follows the run's language, not the view's locale:
         # in the English run above a German picture showed it in English. Built by the step
         # above; theRunDrawsInItsOwnLanguage fails a pass that does not come up in German.
-        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.fresh.outcome == 'success' }}
         # 5 variants x 19 screens, each drawn twice, at most about 8 s a drawing: about 3-8 min.
         timeout-minutes: 15
         run: |
@@ -751,7 +753,7 @@ jobs:
         run: |
           xcrun xcresulttool get test-results tests --path build/TestResults.xcresult > build/app-tests.json 2>/dev/null || true
           python3 .github/scripts/test_summary.py summary --title "Core and app tests hard (macOS)" \
-            --swift-log build/core-macos.log --xcresult-json build/app-tests.json >> "$GITHUB_STEP_SUMMARY" || true
+            --xcresult-json build/app-tests.json >> "$GITHUB_STEP_SUMMARY" || true
       - name: Upload Kurzbefund (only when red)
         # BAU-LISTE B2 #10, as in core-linux. Its log is no evidence (ui_evidence.py judges core-macos by its steps).
         # Before the result bundles of "Upload logs".
@@ -762,7 +764,7 @@ jobs:
         with:
           title: Core and app tests hard (macOS)
           name: ui-core-macos
-          logs: build-log.txt build/core-macos.log screen-images-de.txt release-build-log.txt
+          logs: build-log.txt screen-images-de.txt release-build-log.txt
           status: ${{ job.status }}
           steps: ${{ toJSON(steps) }}
       - name: Upload logs
@@ -1285,7 +1287,9 @@ jobs:
       - name: macOS core tests with hard time limits
         id: core_macos
         # Rule of 26.11.: part of the merge gate in a full run (job core-macos), since 27.11. with
-        # the app's unit tests. "Re-run failed jobs" never turns a red test there green (second
+        # the app's unit tests and since A176 (22.12.2026) with these alone: the core tests and their hard time limits
+        # are the step "Core tests (Linux) green" below. The step keeps its name, which changes.py reads in every
+        # verdict (MAC_STEPS). "Re-run failed jobs" never turns a red test there green (second
         # review 27.11.): from attempt 2 on, earlier_attempts.py reads that job in every earlier
         # attempt and fails on anything but machinery (a simulator that did not boot, a download).
         # Skipped only when the plan reused its green for exactly its key (A75, 1.12.2026); the
@@ -1336,11 +1340,39 @@ jobs:
         id: core_linux
         # The UI build no longer waits for them (27.11.); every verdict does, also when no group
         # had to run (greens of a commit with red core tests must not make a later run green).
+        # Since A176 (22.12.2026) the core tests of the merge gate run here only, with the hard time limits. So, as for
+        # core-macos above, "Re-run failed jobs" never turns a red test there green: from attempt 2 on every earlier
+        # attempt of the job is read; only machinery (apt, the container, a job without a runner) may have failed.
         env:
           CORE_LINUX: ${{ needs.core-linux.result }}
+          GH_TOKEN: ${{ github.token }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
           echo "core-linux: $CORE_LINUX"
           [ "$CORE_LINUX" = success ] || { echo "::error title=Core tests (Linux)::$CORE_LINUX, not green"; exit 1; }
+          [ "$ATTEMPT" = 1 ] && exit 0
+          answers=()
+          for n in $(seq 1 $((ATTEMPT - 1))); do
+            curl -fsS --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$n/jobs?per_page=100" \
+              -o "$RUNNER_TEMP/linux-jobs-$n.json" \
+              || { echo "::error title=Earlier attempts::the jobs of attempt $n could not be read; re-run this job"; exit 1; }
+            answers+=("$RUNNER_TEMP/linux-jobs-$n.json")
+          done
+          python3 .github/scripts/earlier_attempts.py --attempt "$ATTEMPT" --job "Core tests (Linux)" "${answers[@]}"
+      - name: Core tests (Linux) not red in another run of this commit
+        id: core_linux_others
+        # Second review of A176 (22.12.2026): the merge gate's hard time limits are in the job above, so a red of it in
+        # another run of this commit (a run by hand, two runs at once, a re-run) stays one, as its earlier attempts do.
+        # The plan's look at the checks cannot see all of them (linux_gate.py). Only in the merge gate's verdict.
+        if: >-
+          ${{ !inputs.quick && github.event_name != 'schedule' && !inputs.night
+          && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA" --other-runs "$GITHUB_RUN_ID"
       - name: Smoke test green (draft)
         id: smoke
         # Stage 1 (26.11.2026): a draft runs only the smoke test; the merge check is the full run

@@ -268,8 +268,9 @@ jobs:
     # by hand and of a TestFlight run. Per branch only the newest CI run goes on (concurrency).
     # Not on a pull request that is ready for review (27.11. evening, A31, coordinator's
     # condition): there the full UI run (ui.yml) tests everything this job tests, in its jobs
-    # "UI build" (app and UI tests built) and "Core and app tests hard (macOS)" (app build, core
-    # tests, fresh simulator, app tests with StoreKit), and its verdict is the merge check. With
+    # "UI build" (app and UI tests built), "Core and app tests hard (macOS)" (app build, fresh
+    # simulator, app tests with StoreKit) and "Core tests (Linux)" (the core tests with hard time
+    # limits, on Linux only since A176, 22.12.2026), and its verdict is the merge check. With
     # this job as well a ready push asked for six Macs, one more than the account has, and the
     # UI run's late group waited 22 min for it (run 46048374332). test_workflows.py
     # ReadyPullRequestTests checks that every test step here has its counterpart there. The

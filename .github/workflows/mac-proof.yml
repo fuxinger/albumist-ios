@@ -1,4 +1,9 @@
 name: Mac proof
+# Which proof this is, the same inputs as the concurrency group: a proof without a Mac is restarted unless a newer run of
+# the same proof has replaced it (requeue_no_runner.py, rule 4; E30-113).
+run-name: >-
+  Mac proof ${{ inputs.mode || 'unit' }} ${{ inputs.only_testing }} stall=${{ inputs.stall_proof }} times=${{ inputs.iterations }}
+  ${{ inputs.role }} ${{ inputs.lane }}
 
 # The Mac proof of a new test approach (rule of 30.11.2026, CLAUDE.md "Prüfen nach Risiko",
 # BEFUNDE Z21): before a new kind of test or test machinery is built out, one screen or one case

@@ -529,10 +529,12 @@ def app_files(tree) -> list[str]:
 
 
 # ---------------------------------------------------------------------------------------------
-# The macOS core and app tests (ui.yml, job core-macos; A75, 1.12.2026: the same thing is not
+# The app's own tests on the Mac (ui.yml, job core-macos; A75, 1.12.2026: the same thing is not
 # tested twice). Its result counts for a later run as long as the app and everything the job
 # tests with are the same: its key is the app fingerprint and core_fingerprint. The job carries
-# both in its name like a group ("[core app ... tests ...]"), so ui_evidence.py finds it.
+# both in its name like a group ("[core app ... tests ...]"), so ui_evidence.py finds it. Since A176
+# (22.12.2026) it runs no core tests (core-linux of the same run does), so their code is no part of its key;
+# its name stays, because earlier results are found by it.
 
 CORE_GROUP = "core"
 CORE_JOB = "Core and app tests hard (macOS)"
@@ -540,12 +542,12 @@ CORE_TEST_PREFIXES = ("Tests/", "App/AlbumistTests/")
 # The tests only the Mac runs: the app's own unit tests (Xcode target, StoreKit). The package tests
 # under Tests/ run on Linux too, in every UI run (job core-linux, part of every verdict) and in CI;
 # one with a platform condition (#if os(...), canImport(...), ...) may hold code only the Mac
-# compiles, so it counts as a reader like an app test (core_readers).
+# compiles, so for CI's Mac job, which runs them too, it counts as a reader like an app test (core_readers).
 MAC_ONLY_TEST_PREFIXES = ("App/AlbumistTests/",)
 PLATFORM_CONDITION = re.compile(r"^[ \t]*#(?:if|elseif)\b[^\n]*\b(?:os|canImport|targetEnvironment|arch)\s*\(", re.M)
 _PLATFORM_BOUND: dict[str, bool] = {}  # blob id: the file has a platform condition (or could not be read)
 # Folders outside the app and the tests that a test could read whole or by a path built at run time.
-CORE_READ_FOLDERS = ("docs/", "scripts/", "tools/", "design/", UI_DIR)
+CORE_READ_FOLDERS = ("docs/", "scripts/", "tools/", "design/", "Tests/", UI_DIR)
 SWIFT_STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 
 
@@ -554,7 +556,7 @@ def is_core_test(path: str) -> bool:
 
 
 def core_readers(tree) -> list[str]:
-    """The test files whose reads are part of core-macos's key: the app's unit tests and every
+    """The test files whose reads CI's Mac job needs (changes.py): the app's unit tests and every
     package test file with a platform condition. Unreadable counts as one (fails toward "read")."""
     files = tree.files()
     readers = []
@@ -571,14 +573,15 @@ def core_readers(tree) -> list[str]:
 
 
 def core_reads(tree, readers: tuple[str, ...] | None = None) -> set[str]:
-    """The files outside the app, the tests and .github/ that a test file names in a string
+    """The files outside the app, the readers themselves and .github/ that a test file names in a string
     literal (texts compared word for word, README.md and the like): the files of core_readers, or
     every Swift file under the prefixes `readers`. Fails toward "read": a literal with a whole path
     names that file (also inside a longer one, "\\(root)/docs/PRIVACY.md"); otherwise a literal
     that names one of CORE_READ_FOLDERS or starts a path in it ("docs/launch/\\(name)") counts
     every file in that folder, and a bare file name ("APP_STORE_DE.md") every file of that name."""
     files = tree.files()
-    others = sorted(p for p in files if not is_app(p) and not is_core_test(p) and not p.startswith(HARNESS_PREFIX))
+    own = CORE_TEST_PREFIXES if readers is None else readers
+    others = sorted(p for p in files if not is_app(p) and not p.startswith(own) and not p.startswith(HARNESS_PREFIX))
     by_name: dict[str, set[str]] = {}
     for p in others:
         by_name.setdefault(p.rsplit("/", 1)[-1], set()).add(p)
@@ -601,18 +604,25 @@ def core_reads(tree, readers: tuple[str, ...] | None = None) -> set[str]:
 
 
 def core_fingerprint(tree) -> str:
-    """The test fingerprint of core-macos: the code of the core and app tests (Tests/,
-    App/AlbumistTests/), the files the app's unit tests (and package tests with a platform
-    condition) read outside the app (core_reads) and the harness (harness_files: the job and the
-    scripts it runs are in ui.yml). The files only the other package tests read (the texts
-    PromiseWordingTests compares word for word, the UI test sources of the source tests) are left
-    out: those tests are the same on Linux, where they run for every commit in the same run
-    (core-linux, checked by every verdict), and TestFlight's CI runs them on macOS for the commit
-    it uploads. By blob id: a comment in a core test runs the job again, which costs a run, never a
+    """The test fingerprint of core-macos: the code of the app's unit tests (App/AlbumistTests/), the
+    files they read outside the app (core_reads; also one under Tests/) and the harness (harness_files:
+    the job and the scripts it runs are in ui.yml). The package tests (Tests/) and what only they read
+    are left out since A176 (22.12.2026): the job runs none of them. They run on Linux for every commit
+    in the same run (core-linux, checked by every verdict, never reused), at night and in TestFlight's CI
+    on macOS too. By blob id: a comment in an app test runs the job again, which costs a run, never a
     check. Never equal to a group's (its own first line)."""
     files = tree.files()
-    inputs = {p for p in files if is_core_test(p)} | core_reads(tree) | harness_files(tree)
+    inputs = ({p for p in files if p.startswith(MAC_ONLY_TEST_PREFIXES)} | core_reads(tree, MAC_ONLY_TEST_PREFIXES)
+              | harness_files(tree))
     return _digest([json.dumps({CORE_GROUP: CORE_JOB}, sort_keys=True)] + [f"{p}\0{files[p]}" for p in sorted(inputs)])
+
+
+def linux_core_fingerprint(tree) -> str:
+    """The test fingerprint of "Core tests (Linux)" for the owner gate (A176; no job carries it in its name): the package
+    tests (Tests/) alone. The texts outside the app that they read (docs/PRIVACY.md) are left out on purpose: a red
+    must not turn into one "with other core tests" because a document changed."""
+    files = tree.files()
+    return _digest(["core-linux"] + [f"{p}\0{files[p]}" for p in sorted(files) if p.startswith("Tests/")])
 
 
 # ---------------------------------------------------------------------------------------------

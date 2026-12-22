@@ -1,0 +1,296 @@
+{
+ "what": "\"Core tests (Linux)\" of ui.yml stopped in its container or in apt: \"Time limits reported\" runs after it and is red, python3 is missing",
+ "source": "GitHub REST API of fuxinger/albumist-ios, read on 22.12.2026 at about 20:35 UTC (jobs of attempt 1 of the three runs, the fields the scripts read)",
+ "jobs": [
+  {
+   "id": 154862376423,
+   "run_id": 50212986655,
+   "run_attempt": 1,
+   "name": "Core tests (Linux)",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "started_at": "2026-12-18T02:55:40Z",
+   "completed_at": "2026-12-18T02:56:24Z",
+   "runner_id": 1000012596,
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/50212986655/job/154862376423",
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1,
+     "started_at": "2026-12-18T02:55:41Z",
+     "completed_at": "2026-12-18T02:55:43Z"
+    },
+    {
+     "name": "Initialize containers",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2,
+     "started_at": "2026-12-18T02:55:43Z",
+     "completed_at": "2026-12-18T02:56:10Z"
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3,
+     "started_at": "2026-12-18T02:56:10Z",
+     "completed_at": "2026-12-18T02:56:14Z"
+    },
+    {
+     "name": "Install SQLite headers",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "number": 4,
+     "started_at": "2026-12-18T02:56:14Z",
+     "completed_at": "2026-12-18T02:56:20Z"
+    },
+    {
+     "name": "Build the core and its tests",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 5,
+     "started_at": "2026-12-18T02:56:20Z",
+     "completed_at": "2026-12-18T02:56:20Z"
+    },
+    {
+     "name": "Build and test",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 6,
+     "started_at": "2026-12-18T02:56:20Z",
+     "completed_at": "2026-12-18T02:56:20Z"
+    },
+    {
+     "name": "Time limits reported",
+     "status": "completed",
+     "conclusion": "failure",
+     "number": 7,
+     "started_at": "2026-12-18T02:56:20Z",
+     "completed_at": "2026-12-18T02:56:20Z"
+    },
+    {
+     "name": "Upload Kurzbefund (only when red)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8,
+     "started_at": "2026-12-18T02:56:20Z",
+     "completed_at": "2026-12-18T02:56:21Z"
+    },
+    {
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 15,
+     "started_at": "2026-12-18T02:56:21Z",
+     "completed_at": "2026-12-18T02:56:21Z"
+    },
+    {
+     "name": "Stop containers",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 16,
+     "started_at": "2026-12-18T02:56:21Z",
+     "completed_at": "2026-12-18T02:56:21Z"
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 17,
+     "started_at": "2026-12-18T02:56:21Z",
+     "completed_at": "2026-12-18T02:56:21Z"
+    }
+   ]
+  },
+  {
+   "id": 153237348161,
+   "run_id": 49743260217,
+   "run_attempt": 1,
+   "name": "Core tests (Linux)",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "started_at": "2026-12-16T07:24:32Z",
+   "completed_at": "2026-12-16T07:24:47Z",
+   "runner_id": 1000010577,
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/49743260217/job/153237348161",
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1,
+     "started_at": "2026-12-16T07:24:33Z",
+     "completed_at": "2026-12-16T07:24:34Z"
+    },
+    {
+     "name": "Initialize containers",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "number": 2,
+     "started_at": "2026-12-16T07:24:34Z",
+     "completed_at": "2026-12-16T07:24:45Z"
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 3,
+     "started_at": "2026-12-16T07:24:45Z",
+     "completed_at": "2026-12-16T07:24:45Z"
+    },
+    {
+     "name": "Install SQLite headers",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 4,
+     "started_at": "2026-12-16T07:24:45Z",
+     "completed_at": "2026-12-16T07:24:45Z"
+    },
+    {
+     "name": "Build the core and its tests",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 5,
+     "started_at": "2026-12-16T07:24:45Z",
+     "completed_at": "2026-12-16T07:24:45Z"
+    },
+    {
+     "name": "Build and test",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 6,
+     "started_at": "2026-12-16T07:24:45Z",
+     "completed_at": "2026-12-16T07:24:45Z"
+    },
+    {
+     "name": "Time limits reported",
+     "status": "completed",
+     "conclusion": "failure",
+     "number": 7,
+     "started_at": "2026-12-16T07:24:45Z",
+     "completed_at": "2026-12-16T07:24:45Z"
+    },
+    {
+     "name": "Upload Kurzbefund (only when red)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8,
+     "started_at": "2026-12-16T07:24:45Z",
+     "completed_at": "2026-12-16T07:24:45Z"
+    },
+    {
+     "name": "Stop containers",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 16,
+     "started_at": "2026-12-16T07:24:45Z",
+     "completed_at": "2026-12-16T07:24:45Z"
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 17,
+     "started_at": "2026-12-16T07:24:45Z",
+     "completed_at": "2026-12-16T07:24:45Z"
+    }
+   ]
+  },
+  {
+   "id": 151355173177,
+   "run_id": 49199910766,
+   "run_attempt": 1,
+   "name": "Core tests (Linux)",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "started_at": "2026-12-14T02:40:32Z",
+   "completed_at": "2026-12-14T02:40:49Z",
+   "runner_id": 1000009432,
+   "html_url": "https://github.com/fuxinger/albumist-ios/actions/runs/49199910766/job/151355173177",
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1,
+     "started_at": "2026-12-14T02:40:33Z",
+     "completed_at": "2026-12-14T02:40:35Z"
+    },
+    {
+     "name": "Initialize containers",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "number": 2,
+     "started_at": "2026-12-14T02:40:35Z",
+     "completed_at": "2026-12-14T02:40:47Z"
+    },
+    {
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 3,
+     "started_at": "2026-12-14T02:40:47Z",
+     "completed_at": "2026-12-14T02:40:47Z"
+    },
+    {
+     "name": "Install SQLite headers",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 4,
+     "started_at": "2026-12-14T02:40:47Z",
+     "completed_at": "2026-12-14T02:40:47Z"
+    },
+    {
+     "name": "Build the core and its tests",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 5,
+     "started_at": "2026-12-14T02:40:47Z",
+     "completed_at": "2026-12-14T02:40:47Z"
+    },
+    {
+     "name": "Build and test",
+     "status": "completed",
+     "conclusion": "skipped",
+     "number": 6,
+     "started_at": "2026-12-14T02:40:47Z",
+     "completed_at": "2026-12-14T02:40:47Z"
+    },
+    {
+     "name": "Time limits reported",
+     "status": "completed",
+     "conclusion": "failure",
+     "number": 7,
+     "started_at": "2026-12-14T02:40:47Z",
+     "completed_at": "2026-12-14T02:40:47Z"
+    },
+    {
+     "name": "Upload Kurzbefund (only when red)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 8,
+     "started_at": "2026-12-14T02:40:47Z",
+     "completed_at": "2026-12-14T02:40:47Z"
+    },
+    {
+     "name": "Stop containers",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 16,
+     "started_at": "2026-12-14T02:40:47Z",
+     "completed_at": "2026-12-14T02:40:48Z"
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 17,
+     "started_at": "2026-12-14T02:40:48Z",
+     "completed_at": "2026-12-14T02:40:48Z"
+    }
+   ]
+  }
+ ]
+}

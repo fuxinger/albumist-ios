@@ -1,5 +1,4 @@
 import MapKit
-import Synchronization
 import UIKit
 import AlbumistCore
 import AlbumistMap
@@ -115,10 +114,12 @@ final class FilmSnapshotGround {
     struct Picture: Sendable {
         let data: Data
         /// How much larger than the film's lens says Apple took it, and how far beside its middle, points.
-        let zoom: Double
-        let beside: CGVector
+        var zoom: Double
+        var beside: CGVector
         /// In small, for its colours beside the others' (`FilmGroundTone`).
-        let small: FilmGroundTone.Small?
+        var small: FilmGroundTone.Small?
+        /// The layer that takes away its veil (`FilmGroundVeil`).
+        var veil: FilmGroundVeil.Layer?
     }
 
     static let timeLimit: Duration = .seconds(10)
@@ -127,13 +128,14 @@ final class FilmSnapshotGround {
 
     private(set) var shots: [FilmGroundShot] = []
     private(set) var pictures: [Int: Picture] = [:]
-    /// The unpacked pictures: those of the flight now and next.
+    /// The unpacked pictures, those of the flight now and next: with their veil, and without (`FilmGroundVeil.lifted`).
     private(set) var images: [Int: CGImage] = [:]
+    private(set) var unveiled: [Int: CGImage] = [:]
     private(set) var ready: Set<Int> = []
     private var time = 0.0
     private var asked: [Int: Int] = [:]
     private var unpacking: Set<Int> = []
-    private var tones: [Int: SIMD3<Double>] = [:]
+    private var looks: [Int: (veiled: FilmGroundLook, clear: FilmGroundLook)] = [:]
     private var running: [Int: MKMapSnapshotter] = [:]
     private var drawn = false
     private var scale = 1.0
@@ -164,10 +166,11 @@ final class FilmSnapshotGround {
         shots = []
         pictures = [:]
         images = [:]
+        unveiled = [:]
         ready = []
         asked = [:]
         unpacking = []
-        tones = [:]
+        looks = [:]
         spent = 0
     }
 
@@ -191,8 +194,9 @@ final class FilmSnapshotGround {
         guard !shots.isEmpty else { return }
         self.time = time
         let needed = FilmGroundCover.needed(shots, at: time)
-        for index in images.keys where !needed.contains(index) {
+        for index in ready where !needed.contains(index) {
             images[index] = nil
+            unveiled[index] = nil
             ready.remove(index)
         }
         unpack()
@@ -200,32 +204,35 @@ final class FilmSnapshotGround {
 
     private func unpack() {
         for index in FilmGroundCover.needed(shots, at: time) {
-            guard images[index] == nil, !unpacking.contains(index), let data = pictures[index]?.data else { continue }
+            guard !ready.contains(index), !unpacking.contains(index), let data = pictures[index]?.data,
+                  let flight = FilmGroundTone.flights(shots).first(where: { $0.contains(index) }) else { continue }
             unpacking.insert(index)
-            let round = self.round, foot = FilmGroundPlace.foot / shots[index].lens.height, tone = tone(index)
+            let round = self.round, foot = FilmGroundPlace.foot / shots[index].lens.height, look = look(index, of: flight)
+            // One without a veil looks the same twice.
+            let looks = look.veiled == look.clear ? [look.veiled] : [look.veiled, look.clear]
             Task {
-                let image = await FilmSoftPicture.unpacked(data, foot: foot, tone: tone)
+                let taken = await FilmSoftPicture.unpacked(data, foot: foot, looks: looks)
                 guard round == self.round else { return }
                 unpacking.remove(index)
-                if let image {
-                    images[index] = image
-                    ready.insert(index)
-                }
+                guard let taken else { return }
+                images[index] = taken.first
+                unveiled[index] = taken.count > 1 ? taken.last : nil
+                ready.insert(index)
             }
         }
     }
 
-    /// The tone of picture `index`: worked out for its whole flight once, when the first one of it is unpacked.
-    private func tone(_ index: Int) -> SIMD3<Double> {
-        if let tone = tones[index] { return tone }
-        guard let flight = FilmGroundTone.flights(shots).first(where: { $0.contains(index) }) else { return .zero }
-        for (shot, tone) in zip(flight, FilmGroundTone.tones(shots, flight: flight, small: pictures.compactMapValues(\.small))) {
-            tones[shot] = tone
+    /// How picture `index` looks: worked out for its whole flight once, when the first one of it is unpacked.
+    private func look(_ index: Int, of flight: Range<Int>) -> (veiled: FilmGroundLook, clear: FilmGroundLook) {
+        if let look = looks[index] { return look }
+        let all = FilmGroundLook.looks(shots, flight: flight, small: pictures.compactMapValues(\.small), veils: pictures.compactMapValues(\.veil))
+        for (shot, look) in zip(flight, all) {
+            looks[shot] = look
             #if DEBUG
-            log?(String(format: "FILM_TONE shot=%ld red=%.2f green=%.2f blue=%.2f", shot, tone.x, tone.y, tone.z))
+            log?("FILM_LOOK shot=\(shot) veiled=\(look.veiled.note) clear=\(look.clear.note)")
             #endif
         }
-        return tones[index] ?? .zero
+        return looks[index] ?? (.none, .none)
     }
 
     /// The film still needs picture `index`, and it was asked for less than twice.
@@ -260,13 +267,13 @@ final class FilmSnapshotGround {
         }
         let snapshotter = MKMapSnapshotter(options: options)
         running[index] = snapshotter
-        let round = self.round, began = CACurrentMediaTime()
+        let round = self.round, drawn = self.drawn, began = CACurrentMediaTime()
         Task {
             let answer = FilmFirstAnswer<Picture?>()
             let picture: Picture? = await withCheckedContinuation { continuation in
                 answer.wait(continuation)
                 snapshotter.start(with: .global(qos: .userInitiated)) { snapshot, _ in
-                    answer.give(snapshot.flatMap { Self.picture($0, of: shot) })
+                    answer.give(snapshot.flatMap { Self.picture($0, of: shot, drawn: drawn) })
                 }
                 Task { @MainActor in
                     try? await Task.sleep(for: Self.timeLimit)
@@ -291,25 +298,29 @@ final class FilmSnapshotGround {
         }
     }
 
-    /// The picture with its zoom and middle as Apple took it, read from two points of its ground beside the middle.
-    nonisolated private static func picture(_ snapshot: MKMapSnapshotter.Snapshot, of shot: FilmGroundShot) -> Picture? {
+    /// The picture as Apple took it: its zoom and middle, read from two points of its ground beside the middle, its colours, and
+    /// what takes away its veil (a drawn map has none).
+    nonisolated private static func picture(_ snapshot: MKMapSnapshotter.Snapshot, of shot: FilmGroundShot, drawn: Bool) -> Picture? {
         guard let data = snapshot.image.jpegData(compressionQuality: 0.9) else { return nil }
-        let lens = shot.lens, small = snapshot.image.cgImage.flatMap(FilmSoftPicture.small)
+        let lens = shot.lens, width = Int(lens.width), height = Int(lens.height)
+        var own = Picture(data: data, zoom: 1, beside: .zero)
+        if let points = snapshot.image.cgImage.flatMap({ FilmSoftPicture.points($0, width: width, height: height) }) {
+            own.small = FilmGroundTone.Small(bytes: points, wide: width, tall: height)
+            own.veil = drawn ? nil : FilmGroundVeil.layer(over: points, width: width, height: height, metres: FilmGroundVeil.metres(shot))
+        }
         func point(_ x: Double) -> CGPoint? {
             lens.ground(x: x, y: lens.height / 2, camera: shot.camera).map {
                 snapshot.point(for: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
             }
         }
-        guard let left = point(lens.width / 4), let right = point(lens.width * 3 / 4) else {
-            return Picture(data: data, zoom: 1, beside: .zero, small: small)
-        }
+        guard let left = point(lens.width / 4), let right = point(lens.width * 3 / 4) else { return own }
         let zoom = Double(hypot(right.x - left.x, right.y - left.y)) / (lens.width / 2)
         let beside = CGVector(dx: Double(left.x + right.x) / 2 - lens.width / 2, dy: Double(left.y + right.y) / 2 - lens.height / 2)
         // Anything else is no lens but a mistake: then the film's own.
-        guard zoom.isFinite, abs(zoom - 1) < 0.1, hypot(beside.dx, beside.dy) < 40 else {
-            return Picture(data: data, zoom: 1, beside: .zero, small: small)
-        }
-        return Picture(data: data, zoom: zoom, beside: beside, small: small)
+        guard zoom.isFinite, abs(zoom - 1) < 0.1, hypot(beside.dx, beside.dy) < 40 else { return own }
+        own.zoom = zoom
+        own.beside = beside
+        return own
     }
 }
 
@@ -356,39 +367,5 @@ final class FilmWarmMapPool {
             warmView.removeAnnotations(warmView.annotations)
         }
         warmView = nil
-    }
-}
-
-/// The first of several answers wins, later ones are dropped: Apple's completion handler or the time limit (second check of
-/// the film update 21.12.2026, M6). `give` says whether this answer was the first.
-final class FilmFirstAnswer<Value: Sendable>: Sendable {
-    private struct Box {
-        var continuation: CheckedContinuation<Value, Never>?
-        var pending: Value?
-        var done = false
-    }
-
-    private let state = Mutex(Box())
-
-    func wait(_ continuation: CheckedContinuation<Value, Never>) {
-        let early: Value? = state.withLock { box in
-            if box.done, let value = box.pending { box.pending = nil; return value }
-            box.continuation = continuation
-            return nil
-        }
-        if let early { continuation.resume(returning: early) }
-    }
-
-    @discardableResult
-    func give(_ value: Value) -> Bool {
-        let waiting: (first: Bool, continuation: CheckedContinuation<Value, Never>?) = state.withLock { box in
-            guard !box.done else { return (false, nil) }
-            box.done = true
-            guard let continuation = box.continuation else { box.pending = value; return (true, nil) }
-            box.continuation = nil
-            return (true, continuation)
-        }
-        waiting.continuation?.resume(returning: value)
-        return waiting.first
     }
 }

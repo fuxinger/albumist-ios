@@ -5,9 +5,9 @@ import AlbumistCore
 /// from nearer and farther come from other satellites and other seasons: measured in recording 50961707574, the ground turned a
 /// quarter darker in a fifth of a second while the camera fell. One in the middle of the other, that shows as a patch.
 ///
-/// Each picture gets a tone per colour, a shift of its log-odds: so black stays black and white white, whatever the shift. The
-/// first and the last of a flight keep theirs, as they go over into Apple's own map; what they differ by is spread over all of
-/// the changes in between.
+/// Each picture gets a tone per colour, a shift of its average colour's log-odds, by an even layer over it (`FilmGroundLook`): black
+/// stays black where it turns lighter, white white where it turns darker. The first and the last of a flight keep theirs, as they
+/// go over into Apple's own map; what they differ by is spread over all of the changes in between.
 public enum FilmGroundTone {
     /// A picture in small: `width` times `height` average colours, row by row from the top, each 0 ... 1 (red, green, blue).
     public struct Small: Sendable, Equatable {
@@ -20,6 +20,40 @@ public enum FilmGroundTone {
             self.height = height
             self.colors = colors
         }
+
+        /// The average colours of a picture of `wide` times `tall` points (`bytes`: red, green, blue and an unused byte for each
+        /// point, row by row from the top).
+        public init?(bytes: [UInt8], wide: Int, tall: Int) {
+            let width = 24, height = 24 * tall / max(wide, 1)
+            guard wide >= width, height > 0, bytes.count >= wide * tall * 4 else { return nil }
+            let colors = (0..<width * height).map { tile -> SIMD3<Double> in
+                let columns = tile % width * wide / width..<(tile % width + 1) * wide / width
+                let rows = tile / width * tall / height..<(tile / width + 1) * tall / height
+                var sum = SIMD3<Int>.zero
+                for row in rows {
+                    for column in columns {
+                        let at = (row * wide + column) * 4
+                        sum &+= SIMD3(Int(bytes[at]), Int(bytes[at + 1]), Int(bytes[at + 2]))
+                    }
+                }
+                return SIMD3(Double(sum.x), Double(sum.y), Double(sum.z)) / Double(rows.count * columns.count * 255)
+            }
+            self.init(width: width, height: height, colors: colors)
+        }
+
+        /// As it looks under `layer`.
+        func burnt(_ layer: FilmGroundVeil.Layer?) -> Small {
+            guard let layer else { return self }
+            var small = self
+            for tile in colors.indices {
+                let burn = layer.burn(x: (Double(tile % width) + 0.5) / Double(width), y: (Double(tile / width) + 0.5) / Double(height))
+                small.colors[tile] = (1 - (1 - colors[tile]) / burn).clamped(lowerBound: .zero, upperBound: .one)
+            }
+            return small
+        }
+
+        /// Its average colour.
+        var mean: SIMD3<Double> { colors.reduce(.zero, +) / Double(max(colors.count, 1)) }
 
         /// The colour at a share of its width and height; nil outside.
         func color(x: Double, y: Double) -> SIMD3<Double>? {
@@ -62,13 +96,16 @@ public enum FilmGroundTone {
         return tones
     }
 
-    /// The value (0 ... 255) a picture's value becomes with `tone`.
-    public static func table(_ tone: Double) -> [UInt8] {
-        (0...255).map { value in
-            guard value > 0, value < 255, tone != 0 else { return UInt8(value) }
-            let share = Double(value) / 255, shifted = share * exp(tone)
-            return UInt8((255 * shifted / (1 - share + shifted)).rounded())
+    /// The two even layers that give a picture of the average colour `mean` the tone `tone`: burnt with the one (1 leaves a colour as
+    /// it is) it turns darker, dodged with the other (0 leaves it) lighter. Black stays black, and white white.
+    static func wash(_ tone: SIMD3<Double>, mean: SIMD3<Double>) -> (burn: SIMD3<Double>, dodge: SIMD3<Double>) {
+        var burn = SIMD3<Double>.one, dodge = SIMD3<Double>.zero
+        let mean = mean.clamped(lowerBound: .init(repeating: 0.02), upperBound: .init(repeating: 0.98))
+        for color in 0..<3 {
+            let shifted = mean[color] * exp(tone[color]), aim = shifted / (1 - mean[color] + shifted)
+            if aim < mean[color] { burn[color] = (1 - mean[color]) / (1 - aim) } else { dodge[color] = 1 - mean[color] / aim }
         }
+        return (burn, dodge)
     }
 
     /// The average colours of the ground both pictures show, in the one and in the other.

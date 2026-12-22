@@ -307,9 +307,10 @@ final class FilmPlayer {
 
 extension FilmPlayer {
     private func show(_ frame: FilmFrame, screenTime: Double?) {
+        // The new film's parts (E30-42); today's film has none of them, as main.
+        if flight.edition == .journey { syncMapDrawBridge(frame) }
         map.show(frame, camera: playback.appleCamera, time: playback.time)
         showCards(frame)
-        // The new film's parts (E30-42); today's film has none of them, as main.
         if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
         // view of the hidden map under the photo.
@@ -347,7 +348,6 @@ extension FilmPlayer {
     /// What only the new film shows in `frame` (E30-42): the row at the end, the lines and cards, the paper's route, the
     /// postcards and the names on the way in, and what VoiceOver says of them.
     private func showJourney(_ frame: FilmFrame, screenTime: Double?) {
-        syncMapDrawBridge(frame)
         lineup.update(frame, flight: flight, map: map, time: playback.time)
         showLines(frame)
         updateColdOpenAppear()

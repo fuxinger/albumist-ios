@@ -35,6 +35,7 @@ public struct FilmGroundCover: Sendable {
     /// twice as they go into one another. With the plan's lens they lay 14 points too high and 4 % too large at each of the 13
     /// goings-over of recording 51023099073.
     private let lens: FilmLens
+    private let flights: [Range<Int>]
     private var drawnFor = 0.0
     private var isLeaving = false
     private var last: Double?
@@ -46,6 +47,13 @@ public struct FilmGroundCover: Sendable {
     public init(shots: [FilmGroundShot], lens: FilmLens) {
         self.shots = shots
         self.lens = lens.apple
+        flights = FilmGroundTone.flights(shots)
+    }
+
+    /// How far the veil is lifted from all the pictures at the film's `time` (`FilmGroundVeil.lifted`).
+    public func lifted(at time: Double) -> Double {
+        guard let now = shots.lastIndex(where: { $0.from <= time }), let flight = flights.first(where: { $0.contains(now) }) else { return 0 }
+        return FilmGroundVeil.lifted(shots, flight: flight, at: time)
     }
 
     /// The pictures over the map at the film's `time`, the lowest first, all of them together `share` of it; none where the map

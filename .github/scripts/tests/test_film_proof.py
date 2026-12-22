@@ -147,7 +147,7 @@ class MacProofFilmModeTests(unittest.TestCase):
         self.assertEqual(self.steps["Build and run the proof"]["if"], "${{ inputs.mode != 'film' }}")
         self.assertEqual(self.data["jobs"]["proof"]["if"], "${{ (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' }}")
         self.assertEqual(self.data["jobs"]["ui-proof"]["if"], "${{ inputs.mode == 'ui' }}")
-        self.assertEqual(self.data["jobs"]["proof"]["timeout-minutes"], "${{ inputs.mode == 'film' && 120 || 25 }}")
+        self.assertEqual(self.data["jobs"]["proof"]["timeout-minutes"], "${{ inputs.mode == 'film' && 120 || inputs.german == 'false' && 25 || 40 }}")
         record = self.steps["Build, record and run the proof"]["run"]
         self.assertIn('xcrun simctl io "$UDID" recordVideo', record)
         self.assertIn("-testLanguage de -testRegion DE", record)

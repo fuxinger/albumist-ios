@@ -68,12 +68,11 @@
   Entscheidungen, Titel und Alben eines Ortsvorschlags hängen an seinem Schlüssel, und für Krim,
   Nordzypern, Westsahara und Kaschmir bleibt der alte Länderschlüssel („Russland“) für den Rest
   des Landes bestehen; eine Entscheidung zu „Russland“ ließe sich nicht sauber auf „Krim“
-  übertragen. Im Reise-Atlas zählen diese Gebiete nicht als Land (ihre Reisen und Orte zählen
-  mit dem Gebietsnamen), und die Atlas-Karte (auch im Teilen-Bild) füllt sie nie mit einem
-  besuchten Land (`AtlasShapes`). Ein Tippen auf ein Gebiet öffnet nichts: Für ein Gebiet gibt es
+  übertragen. Im Reisepass zählen diese Gebiete nicht als Land (ihre Reisen und Orte zählen
+  mit dem Gebietsnamen); seine Weltkarte (auch als geteiltes Bild), der Globus der Startseite und die Umrisse auf Stempeln
+  füllen sie nie mit einem besuchten Land (`AtlasShapes`, `PassportGeography`). Ein Tippen auf ein Gebiet öffnet nichts: Für ein Gebiet gibt es
   keine eigene Seite, und die Seite eines der Länder ergriffe Partei (`AtlasShapes.tappedCode`).
-  Das Malen der Karte und das Tippen sind bisher nur auf Linux (Regel) und im Code geprüft, noch
-  nicht auf einem Mac (`AtlasRenderingTests`). Die Suche findet sie über den Gebiets- oder Ortsnamen, nicht als
+  Geprüft auf Linux (`PassportMapTests`) und auf dem Mac (`AtlasRenderingTests`). Die Suche findet sie über den Gebiets- oder Ortsnamen, nicht als
   Land. Nicht in der Liste: Südossetien, Transnistrien, Somaliland,
   Westjordanland und Ost-Jerusalem (dort gilt die Karte wie bisher). Noch nicht behandelt, offene
   Frage an Fuchs: das Shaksgam-Tal (von China verwaltet, von Indien als Teil Kaschmirs beansprucht;
@@ -141,10 +140,10 @@
 - „Nur 2026“ sieht sich die Fotos an, die nach ihrer Uhr in 2026 liegen, so weit ihre Orte bei
   der Analyse bekannt sind. Bekommt ein Foto erst später einen Ort mit einer anderen Zone (online,
   nahe einer Zonengrenze) und rückt dadurch ins Jahr, kommt es mit der nächsten Analyse dazu.
-- Weiter in der Zeitzone des iPhones: Reise-Atlas und Länderseiten (ihre Jahre und Tage), der
+- Weiter in der Zeitzone des iPhones: die Fotos eines Landes (ihre Jahre und Tage), der
   Vorschlag für „Seit wann wohnst du dort?“ und die Tage in der Reise-Werkstatt.
-  Ein Foto der Silvesternacht in New York steht also im Album „Dezember 2026“, im Reise-Atlas
-  eines iPhones mit deutscher Zeit aber unter 2027. Eigene Zeiträume und Regeln „von–bis“ sind
+  Ein Foto der Silvesternacht in New York steht also im Album „Dezember 2026“, unter den Fotos
+  der USA auf einem iPhone mit deutscher Zeit aber unter 2027. Eigene Zeiträume und Regeln „von–bis“ sind
   feste Zeitpunkte und bleiben es.
 - In der Heimatzone, nicht in der Zeit jedes Fotos: die Erkennung von Reisen und Zuhause (welche
   Tage zu Hause waren). Eine Reise ins Ausland wird danach in der Zeit ihres Ziels eingeordnet
@@ -152,7 +151,7 @@
 - Die Tage einer Reise sind Kalendertage auf der Uhr ihrer Zeitzone, auch in Nächten mit
   Zeitumstellung (Befund Z190): Ein Abend, der nach der Herbst-Umstellung bis 03:59 geht, bleibt
   ein Tagesausflug, und ein Tag, der um 01:00 beginnt (Chile, Azoren, Ägypten), zählt ganz, auch im
-  Atlas, in der Zeitleiste, bei der Fertig-Zeit und auf der Startseite (Befund Z191). Ein
+  Reisepass, in der Zeitleiste, bei der Fertig-Zeit und auf der Startseite (Befund Z191). Ein
   Datum, das ein Ort beim Wechsel über die Datumsgrenze übersprungen hat (Samoa und Tokelau
   30.12.2011, Teile von Kiribati 31.12.1994, Kwajalein 21.8.1993), zählt dabei mit: Ein Abend über
   diesen Sprung zählt zwei Tage statt einen und ist dann kein Tagesausflug (Befund Z192).
@@ -541,7 +540,7 @@
     aber gezeigt, wenn es zu wenige angesehene gibt: sie füllen jeden Platz, der übrig bleibt. Ein
     Kartenfoto darunter ist dann noch nicht erkannt. Das Mosaik der ersten Analyse sieht sich je
     Abschnitt höchstens 256 Bilder an und nimmt das erste nicht angesehene, wenn darunter kein
-    angesehenes Foto ist. Das Teilen-Bild des Atlas nimmt nie ein solches Foto.
+    angesehenes Foto ist. Das geteilte Bild des Reisepasses zeigt nie ein Foto.
   - Antwortet Visions Kennzeichen für Gebrauchsbilder bei einem Foto nicht, zählt das Foto wie
     eines, das die Bildanalyse noch nicht angesehen hat (Z200), bis eine spätere Analyse mit
     Antwort es ansieht; das geschieht nur, wenn ohnehin Merkmale nachgeholt werden („Themen“ oder
@@ -748,4 +747,3 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   ungetestet; sie sind abgesichert (bei Fehler oder Nichtverfügbarkeit greift die normale Suche).
 - StoreKit-Kauf ist erst mit App-Store-Connect-Eintrag testbar.
 - Der frühere Arbeitsname „Sortly“ steht nur noch in gespeicherten Namen, die bleiben müssen (Datenbank-Datei älterer Builds, Schlüssel der Album-Einträge; `tools/rename_albumist.py`).
-- Im Reise-Atlas eines Jahres öffnet die Kachel „Reisen“ die Karte mit den Reisen aller Jahre: Die Karte hat keinen Jahresfilter (A69, 30.11.2026; ein Filter wäre neuer Umfang, Liste „Später / 1.1“).

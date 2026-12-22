@@ -187,7 +187,7 @@
         }
       }
     },
-    "Du kannst das jederzeit hier zurücknehmen." : {
+    "Du kannst das hier jederzeit rückgängig machen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -878,46 +878,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld new countries"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld Orte" : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Ort"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Orte"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld place"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld places"
                 }
               }
             }

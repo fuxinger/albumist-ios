@@ -208,7 +208,7 @@ private struct PassportMomentBook: View {
 private struct PassportStage: View {
     var countries: [Passport.Country]
     var shown: String?
-    @State private var photos: [String: Image] = [:]
+    @State private var photos: [String: UIImage] = [:]
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -216,7 +216,12 @@ private struct PassportStage: View {
             Color(red: 0.063, green: 0.071, blue: 0.078)
             // The colour gives the size; the photos fill it without making it larger.
             ForEach(countries) { country in
-                Color.clear.overlay { photos[country.code]?.resizable().scaledToFill() }
+                Color.clear
+                    .overlay {
+                        if let photo = photos[country.code] {
+                            Image(uiImage: photo).resizable().scaledToFill().accessibilityIgnoresInvertColors()
+                        }
+                    }
                     .opacity(country.code == shown && photos[country.code] != nil ? 1 : 0)
             }
             LinearGradient(stops: [.init(color: .black.opacity(0.42), location: 0), .init(color: .black.opacity(0.3), location: 0.3),

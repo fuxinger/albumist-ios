@@ -34,6 +34,7 @@ struct DecorativeThumbnailVideoLengthTests {
             "App/Albumist/Views/AlbumsView.swift",                 // an album's photos
             "App/Albumist/Views/SearchView.swift",                 // the search's hits
             "App/Albumist/Views/CountryPhotosView.swift",          // a country's photos
+            "App/Albumist/Views/Passport/PassportCountrySection.swift", // the same under its page in the passport
             "App/Albumist/Views/Trips/TripTimelineViews.swift",    // a day's photos on a trip's timeline
         ]
         var callers = Set<String>()

@@ -48,7 +48,8 @@ struct StartWorldTile: View {
         return layout {
             if model.settings.privacy.allowOnlineGeocoding {
                 WorldTile(title: Text("Karte"), hint: Text("Öffnet die Karte"),
-                          numbers: [String(localized: "\(all.tripCount) Reisen"), all.townCount > 0 ? String(localized: "\(all.townCount) Orte") : nil],
+                          numbers: [String(localized: "\(all.tripCount) Reisen"),
+                                    all.townCount > 0 ? String(localized: "\(all.townCount) \(all.townCount.formatted()) Orte") : nil],
                           action: onOpen) {
                     WorldTileGlobe(countries: passport.countries, home: passport.homeCountry)
                 }
@@ -172,7 +173,7 @@ private struct WorldTileGlobe: View {
                     }
                     ForEach(photos(on: globe, size: space.size, middle: middle)) { country in
                         if let id = country.cover, let place = globe.places[country.code] {
-                            AssetThumbnail(id: id, side: Self.photo)
+                            AssetThumbnail(id: id, side: Self.photo).environment(\.thumbnailShowsVideoLength, false)
                                 .frame(width: Self.photo, height: Self.photo)
                                 .clipShape(Circle())
                                 .overlay { Circle().stroke(Self.rim, lineWidth: 2) }

@@ -128,7 +128,7 @@ struct UITestHelperSourceTests {
     @Test func theLowerChecksSeeTheLowerPart() throws {
         let walk = try AppSource.read("App/AlbumistUITests/AccessibilityUITests.swift")
         let code = AppSource.code(walk, keepStrings: true)
-        for screen in ["start page", "suggestion detail", "plan", "atlas"] {
+        for screen in ["start page", "suggestion detail", "plan", "passport"] {
             let check = "check(\"\\(tag) \(screen) lower\""
             let at = try #require(code.range(of: check), "no lower check of the \(screen)")
             let before = code[..<at.lowerBound].suffix(160)
@@ -211,7 +211,7 @@ struct UITestHelperSourceTests {
     /// XCTest scrolls the sheet to it itself (`tapOverMap`, before 1.12.2026 `tapInMapSheet`).
     @Test func theMapSheetsButtonIsScrolledToByXCTest() throws {
         let walk = try AppSource.read("App/AlbumistUITests/AccessibilityUITests.swift")
-        #expect(walk.contains("tapOverMap(app.buttons[\"worldmap.countryList\"], \"\\(tag) open atlas\", timeout: 30)"))
+        #expect(walk.contains("tapOverMap(app.buttons[\"worldmap.countryList\"], \"\\(tag) open the list of countries\", timeout: 30)"))
         #expect(!walk.contains("tap(app.buttons[\"worldmap.countryList\"]"), "the sheet's button goes through the bar-swiping tap again")
         let helper = try #require(AppSource.body(of: "private func tapOverMap(", in: walk))
         #expect(helper.contains("element.tap()") && !helper.contains("swipe"), "\(helper)")
@@ -251,8 +251,8 @@ struct UITestHelperSourceTests {
     @Test func theLargeAtlasIsTappedBetweenTheBars() throws {
         let source = try AppSource.read("App/AlbumistUITests/DeviceConditionUITests.swift")
         let step = try #require(source.range(of: "timed(\"map\"").map { String(source[$0.lowerBound...].prefix(900)) })
-        #expect(step.contains("UITestScreens.Cards.tapVisible(atlas, in: app)"), "the atlas entry is not tapped on its visible part")
-        #expect(!step.contains("atlas.tap()"), "the atlas entry is tapped at its own middle again")
+        #expect(step.contains("UITestScreens.Cards.tapVisible(entry, in: app)"), "the map's entry is not tapped on its visible part")
+        #expect(!step.contains("entry.tap()"), "the map's entry is tapped at its own middle again")
         #expect(step.contains("tap at y"), "the log does not say where the tap went")
         let screens = try AppSource.read("App/AlbumistUITests/UITestScreens.swift")
         let tap = try #require(AppSource.body(of: "static func tapVisible(", in: screens))

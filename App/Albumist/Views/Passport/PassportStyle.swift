@@ -68,7 +68,7 @@ enum PassportTexture {
         guard let provider = CGDataProvider(data: Data(pixels) as CFData),
               let image = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,
                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info, provider: provider, decode: nil,
-                                  shouldInterpolate: true, intent: .defaultIntent) else { return Image(uiImage: UIImage()) }
+                                  shouldInterpolate: true, intent: .defaultIntent) else { return Image(size: CGSize(width: 1, height: 1)) { _ in } }
         return Image(decorative: image, scale: 2)
     }
 }

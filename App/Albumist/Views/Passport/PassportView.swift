@@ -146,6 +146,7 @@ struct PassportScreen: View {
         .toolbar { bar }
         .sheet(item: $sheet) { sheet in
             PassportSheetView(sheet: sheet, passport: passport, year: $year, page: settled, act: act)
+                .sheetSize(PassportSheetView.size(of: sheet, in: passport))
         }
         .filmGate(films) { film = $0 }
         .fullScreenCover(item: $film) { request in

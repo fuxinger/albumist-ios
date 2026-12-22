@@ -70,7 +70,7 @@ Karte-Strang (29.11., `App/Albumist/Map/World/`):
   hinein“ (Gruppe) oder „Öffnet die Fotos“. Benannt sind auch das Zuhause, „Schließen“, „Karte
   wird geladen“, „Anhalten“/„Weiter“ im Film, „Foto öffnen“ im Raster, „Vorheriges Foto“/„Nächstes
   Foto“ und „Foto x von y“. Das Blatt unten listet alle Reisen als Knöpfe und hat „Alle Länder als
-  Liste“ (Reise-Atlas). Eine VoiceOver-Zusammenfassung der ganzen Karte gibt es nicht; nicht
+  Liste“ (im Reisepass). Eine VoiceOver-Zusammenfassung der ganzen Karte gibt es nicht; nicht
   zusagen.
 - **Ohne Farbe:** noch am Build prüfen, ob Route und besuchte Länder auch ohne Farbe erkennbar
   sind (Liste oder Symbol daneben).
@@ -78,8 +78,8 @@ Karte-Strang (29.11., `App/Albumist/Map/World/`):
   Knöpfe wachsen mit der Textgröße. Die Kartenbilder selbst prüft die Kontrastprüfung nicht:
   keine Kontrastzusage für die Karte. Neue Seiten kommen in `AccessibilityUITests` (Regel für jede
   neue Seite).
-- **Stand der Prüfung (F-08, 1.12.2026):** Apples Audit durchquert die Karte nur auf dem Weg zum
-  Reise-Atlas; die Karte selbst, das Reiseblatt und der Film „Reise abspielen“ sind nicht im Audit und nicht in den Bildtests.
+- **Stand der Prüfung (F-08, 1.12.2026):** Apples Audit durchquert die Karte nur auf dem Weg zur
+  Länderliste; die Karte selbst, das Reiseblatt und der Film „Reise abspielen“ sind nicht im Audit und nicht in den Bildtests.
   Vor „Publish“ kommen sie in den Audit (Bau-Strecke und Senior-Prüfung), und die offenen mittleren
   Befunde der Senior-Prüfung 4 (S-20) müssen erledigt sein. Bis dahin für Karte und Film nur ankreuzen,
   was der kurze Test am iPhone unten zeigt.

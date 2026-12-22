@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import AlbumistCore
+import AlbumistMap
 
 /// The photo on a country's page: the user's own, engraved for the paper (`Engraving`) and in colour under the finger. Made on
 /// the iPhone, kept for the last countries looked at.
@@ -38,9 +39,9 @@ enum PassportPictures {
     }
 
     /// The photo behind the moments: small, blurred and a little dark; nil when Photos has nothing of it on this iPhone.
-    static func stage(for id: AssetID, from source: any CoverSource = ThumbnailCache.shared) async -> Image? {
+    static func stage(for id: AssetID, from source: any CoverSource = ThumbnailCache.shared) async -> UIImage? {
         guard case .image(let image, _) = await source.cover(for: id, pixels: pixels) else { return nil }
-        return await Task.detached(priority: .userInitiated) { FilmPictureCut.soft(image) }.value.map { Image(uiImage: $0) }
+        return await Task.detached(priority: .userInitiated) { FilmPictureCut.soft(image) }.value
     }
 
     #if DEBUG
@@ -101,6 +102,8 @@ struct PassportPicture: View {
     @State private var geography = PassportGeography.shared
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// With Smart Invert the page is turned round like every page: the engraving is then made for what it becomes, no negative.
+    @Environment(\.accessibilityInvertColors) private var inverts
     @Environment(\.passportPrinting) private var printing
 
     var body: some View {
@@ -115,6 +118,7 @@ struct PassportPicture: View {
                     .modifier(EngravingPress(printed: printing?.engraved ?? 1, ink: ink))
                 picture.photo.resizable()
                     .mask { lightSpot(in: size) }
+                    .accessibilityIgnoresInvertColors()
                     .opacity(light == nil && !whole ? 0 : 1)
             }
         }
@@ -127,10 +131,10 @@ struct PassportPicture: View {
         .modifier(HoldLight(isOn: picture != nil && !showsOutline, reduceMotion: reduceMotion, light: $light, whole: $whole, onLight: onLight))
         .animation(.easeOut(duration: 0.3), value: light == nil)
         .animation(.easeOut(duration: 0.35), value: whole)
-        .task(id: Wanted(id: showsOutline ? nil : country.cover, dark: scheme == .dark)) {
+        .task(id: Wanted(id: showsOutline ? nil : country.cover, dark: onDark)) {
             guard !showsOutline, let id = country.cover else { return }
-            if let kept = PassportPictures.kept(id, dark: scheme == .dark) { picture = kept; return }
-            let made = await PassportPictures.picture(for: id, dark: scheme == .dark)
+            if let kept = PassportPictures.kept(id, dark: onDark) { picture = kept; return }
+            let made = await PassportPictures.picture(for: id, dark: onDark)
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.4)) { (picture, missing) = (made, made == nil) }
         }
@@ -141,6 +145,8 @@ struct PassportPicture: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { whole.toggle(); onLight() }
     }
+
+    private var onDark: Bool { (scheme == .dark) != inverts }
 
     private struct Wanted: Equatable {
         var id: AssetID?

@@ -14,8 +14,7 @@ struct HitTargetSourceTests {
     /// The controls whose label takes the tap.
     static let controls: Set<String> = ["Button", "Menu", "Link", "ShareLink", "NavigationLink", "Toggle", "PushLink"]
 
-    /// Every call in the App sits on a control's label. The year chips of the atlas are the
-    /// map's (its own thread of work) and are read like every other call.
+    /// Every call in the App sits on a control's label.
     @Test func everyHitTargetSitsOnALabel() throws {
         var sites: [String] = []
         for path in AppSource.swiftFiles(under: "App/Albumist") {
@@ -32,6 +31,8 @@ struct HitTargetSourceTests {
             "AlbumsView.swift: Button",
             "AlbumsView.swift: Button",
             "LibraryView.swift: Button",
+            // The places over a country's photos in the passport (E30-109).
+            "PassportCountrySection.swift: Button",
             "SettingsView.swift: Button",
             "SettingsView.swift: Button",
             "SettingsView.swift: Button",

@@ -21,6 +21,9 @@ final class PassportMomentStore {
         stamped = UserDefaults.standard.stringArray(forKey: Self.key).map(Set.init)
     }
 
+    /// How many countries were seen stamped, for the diagnosis report; -1: the passport was never shown.
+    var seen: Int { stamped?.count ?? -1 }
+
     /// The moment due now. What it does not celebrate it notes as seen.
     func due(_ passport: Passport, today: Date = Date()) -> PassportMoment? {
         let next = PassportMoment.next(passport, stamped: stamped, today: LocalDay(today, timeZone: .current))

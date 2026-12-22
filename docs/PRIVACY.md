@@ -37,7 +37,8 @@ Orte und Text aller Fotos).
 
 Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist Backup*
 (`decisions.json`, gleicher Dateischutz) und ist Teil des Geräte-Backups: Ausnahmen, Regeln,
-Einstellungen, eigene Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
+Einstellungen (auch Länder, in denen du nur umgestiegen bist und die für dich trotzdem zählen), eigene
+Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
 (Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
 (`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
 (`user.heldSuggestions`) und die Titel im Hinweis nach einem Wechsel des Zuhauses
@@ -80,7 +81,8 @@ keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet, und auf der
 Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), der Stand der Frage nach dem
 Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen) und
-ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
+ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, für den Reisepass, welche Länder schon gestempelt gezeigt wurden (nur
+ihre Länderkürzel, damit „Neues Land!“ einmal kommt) und welche Hinweise du schon befolgt hast, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
 Film und welche Karte, nur zwei Wörter, E30-42).
 Die verbrauchten Gratis-Alben (je Album seine Kennung in Fotos und die Kennungen der Pläne, die es angelegt
 oder ergänzt haben; aus älteren Versionen je Plan eine Kennung und eine Zahl) und die gespielten Gratis-Filme
@@ -130,8 +132,8 @@ Vorschaufotos eine Bankkarte mit lesbarer Nummer). Was die Analyse nicht erkenne
 Bild ausgeblendet. Das gilt für die Vorschaufotos und den Farbschein eines Vorschlags, die
 Titelbilder in den Listen (Vorschläge, „Deine ersten Alben“, Alben, „Schon gefunden“, Tage der
 Reise-Werkstatt), die Vorschau und den Beleg eines Plans, die Sortier-Show, das Mosaik der
-ersten Analyse, „Gerade angesehen“ in den Details der Analyse-Karte, den Farbschein eines
-Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
+ersten Analyse, „Gerade angesehen“ in den Details der Analyse-Karte, den Farbschein über den
+Fotos eines Landes und die Bilder im Reisepass (Kupferstiche, Film-Bühne).
 - **Sensibel** ist ein Foto, dessen Dokument-Einordnung finanziell, Ausweis oder medizinisch
   sagt; in dessen gespeichertem Text eine Kartennummer oder IBAN maskiert wurde oder ein Wort
   einer Bankkarte oder eines Kontoauszugs steht („Visa Debit“, „girocard“, „Kontostand“); und
@@ -153,8 +155,8 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
 - **Noch nicht angesehen**: Fotos, die die Bildanalyse noch nicht angesehen hat, kommen erst nach
   allen angesehenen gewöhnlichen Fotos. Ebenso Fotos, bei denen Apples Prüfung auf Dokumente und
   Belege nicht antwortete (dann kann ein abfotografierter Brief unerkannt sein); sie stehen auch
-  nicht unter „Gerade angesehen“ (Z200). Das Teilen-Bild des Atlas (es verlässt das Gerät) zeigt
-  nur ein angesehenes gewöhnliches Foto, sonst keines.
+  nicht unter „Gerade angesehen“ (Z200). Das geteilte Bild des Reisepasses (es verlässt das Gerät)
+  zeigt nie ein Foto.
 - Entschieden: Gibt es zu wenige andere Fotos, zeigt die Vorschau **weniger Kacheln**, statt mit
   sensiblen Dokumenten aufzufüllen; „+N“ zählt weiter alle Fotos des Vorschlags. Besteht ein
   Vorschlag oder Album nur aus sensiblen Dokumenten, steht statt eines Bildes „Vorschau
@@ -206,8 +208,8 @@ Atlas-Lands und das Foto im teilbaren Reise-Atlas-Bild.
   auf der Karte). Fotos, Album- und Ortsnamen und die
   Stecknadeln gehen nicht dorthin: Die Stecknadeln, Wege und Zahlen zeichnet das iPhone selbst über
   die Kartenbilder. Die Karte folgt demselben Schalter
-  „Orte online genauer bestimmen“: Ausgeschaltet öffnet „Deine Welt“ den Reise-Atlas mit der
-  Offline-Karte der Länder (A43, 29.11.2026).
+  „Orte online genauer bestimmen“: Ausgeschaltet steht unter „Deine Welt“ nur der
+  Reisepass, dessen Weltkarte auf dem iPhone liegt (A43, 29.11.2026; E30-109).
 - **iCloud-Fotos:** Originale von Screenshots/Dokumenten werden nur mit Zustimmung über
   Apples Fotosystem geladen. Zustimmung und WLAN prüft Albumist direkt vor jedem Laden, auch nach
   einer Pause, weil das iPhone warm ist; ein Laden, das schon läuft, bricht es nicht ab (Prüfung
@@ -224,10 +226,9 @@ Datenschutz-Manifest: `App/Albumist/Resources/PrivacyInfo.xcprivacy` (keine erho
 Was du teilst oder per Kurzbefehl abrufst, geht nur dorthin, wohin du es schickst, und nur, wenn du
 es auslöst. Albumist selbst schickt nichts davon an den Entwickler; bei ihm kommt nur an, was du ihm
 selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gibt es:
-- **Reise-Atlas als Bild:** wird auf dem Gerät gerendert und über das iOS-Teilen-Menü
-  weitergegeben. Es enthält Länder, Zahlen, den Namen des Lieblingsziels und optional ein Foto
-  davon (das Foto ist vor dem Teilen sichtbar und abschaltbar). Das gerenderte Bild hat keine EXIF-
-  oder GPS-Daten.
+- **Eine Seite des Reisepasses als Bild:** wird auf dem Gerät gezeichnet und über das iOS-Teilen-Menü
+  weitergegeben. Es enthält Ländernamen, Stempel mit Monat und Jahr und Zahlen, keine Ortsnamen, keine Fotos und nicht dein
+  Zuhause; vor dem Teilen siehst du genau dieses Bild. Es hat keine EXIF- oder GPS-Daten und kein Kartenbild von Apple.
 - **„Liste teilen“** (Beleg einer Änderung): Zahlen und die Namen der angelegten oder ergänzten Alben, keine Fotos.
 - **Ein Foto** in der Fotoansicht: Albumist gibt die Datei weiter, wie Fotos sie teilt (die
   bearbeitete Fassung, sonst das Original), mit ihren Aufnahmedaten (EXIF), auch dem Aufnahmeort,

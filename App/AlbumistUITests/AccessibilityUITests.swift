@@ -1319,6 +1319,8 @@ final class AccessibilityUITests: XCTestCase {
         UITestWait.screenAtRest(app, "\(tag) passport page at rest")
         check("\(tag) passport", english: english)
         guard !short else { return }
+        scrollUp("\(tag) passport lower", swipes: 1)
+        check("\(tag) passport lower", english: english)
         if tap(photos, "\(tag) open the country's photos", timeout: 10), opened(app.navigationBars[w.country], "\(tag) country") {
             // Kept: the colour wash behind the title and caption (PhotoGlow) comes from a photo that loads after the screen and
             // fades in over 0.8 s. It is hidden from VoiceOver and only fades, so neither an element nor a frame says it is

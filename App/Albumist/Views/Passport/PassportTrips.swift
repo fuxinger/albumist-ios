@@ -84,7 +84,7 @@ struct PassportThumbnail: View {
     var body: some View {
         Group {
             if let id {
-                AssetThumbnail(id: id, side: 56)
+                AssetThumbnail(id: id, side: 56).environment(\.thumbnailShowsVideoLength, false)
             } else {
                 Image(systemName: symbol).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

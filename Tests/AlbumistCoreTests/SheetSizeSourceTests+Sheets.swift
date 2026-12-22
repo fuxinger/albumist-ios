@@ -144,6 +144,8 @@ extension SheetSizeSourceTests {
         "OverviewView.swift: SettingsView .page",
         "OverviewView.swift: SettingsView .page",
         "OverviewView.swift: SortedSheet .short",
+        // Half height for a question and a few rows, a page for the rest (`PassportSheetView.size`).
+        "PassportView.swift: PassportSheetView PassportSheetView.size(of: sheet, in: passport)",
         "PhotoViewer.swift: AddToAlbumSheet .page",
         "PhotoViewer.swift: AssetDetailView .short",
         "PlanReviewView.swift: UnlockSheet .fitted",

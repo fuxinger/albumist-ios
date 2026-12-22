@@ -81,6 +81,10 @@ struct CatalogWordingTests {
     /// „rückgängig machen“ too (second review of P3-09).
     static let rewordedElsewhere: [String: String] = [:]
 
+    /// The whole name of a page that uses a word gone elsewhere: the passport's first page in the draft Fuchs chose („So bauen“,
+    /// 22.12.2026, E30-109). In a sentence the word stays gone.
+    static let pageNames: Set<String> = ["Übersicht", "Overview"]
+
     static func matches(_ text: String, _ pattern: String) -> Bool {
         text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
@@ -88,7 +92,7 @@ struct CatalogWordingTests {
     @Test func noGermanTextUsesAWordThatIsGone() throws {
         var found: [String] = []
         for (key, entry) in try StringCatalogTests.catalog() where Self.rewordedElsewhere[key] == nil {
-            for text in Self.german(key, entry) {
+            for text in Self.german(key, entry) where !Self.pageNames.contains(text) {
                 for (pattern, instead) in Self.forbiddenGerman where Self.matches(text, pattern) {
                     found.append("\(key): „\(text)“ (\(instead))")
                 }
@@ -100,7 +104,7 @@ struct CatalogWordingTests {
     @Test func noEnglishTextUsesAWordThatIsGone() throws {
         var found: [String] = []
         for (key, entry) in try StringCatalogTests.catalog() where Self.rewordedElsewhere[key] == nil {
-            for text in Self.english(entry) {
+            for text in Self.english(entry) where !Self.pageNames.contains(text) {
                 for (pattern, instead) in Self.forbiddenEnglish where Self.matches(text, pattern) {
                     found.append("\(key): \"\(text)\" (\(instead))")
                 }
@@ -117,7 +121,7 @@ struct CatalogWordingTests {
         for path in AppSource.swiftFiles(under: "App/Albumist") {
             let source = try AppSource.read(path)
             let code = AppSource.code(source, keepStrings: true)
-            for literal in try Self.literals(code) where !elsewhere.contains(literal) {
+            for literal in try Self.literals(code) where !elsewhere.contains(literal) && !Self.pageNames.contains(literal) {
                 for (pattern, instead) in Self.forbiddenGerman where Self.matches(literal, pattern) {
                     found.append("\(path): „\(literal)“ (\(instead))")
                 }

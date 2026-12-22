@@ -25,14 +25,14 @@ struct PassportSheetView: View {
                     }
                 }
         }
-        .sheetSize(isShort ? .short : .page)
     }
 
-    private var isShort: Bool {
+    /// A question and a list of a few rows open at half height, a long list and the picture to share as a page.
+    static func size(of sheet: PassportSheet, in passport: Passport) -> SheetSize {
         switch sheet {
-        case .transfer, .home: true
-        case .countries, .continents: passport.countries.count < 5
-        default: false
+        case .transfer, .home: .short
+        case .countries, .continents: passport.countries.count < 5 ? .short : .page
+        case .places, .trips, .share: .page
         }
     }
 
@@ -222,7 +222,7 @@ private struct PassportPlaceList: View {
                 } header: {
                     let country = PassportStyle.countryName(group.country)
                     Text(verbatim: (group.isHome ? String(localized: "Zuhause: \(country)") : country) + " · "
-                        + String(localized: "\(group.places.count) Orte"))
+                        + String(localized: "\(group.places.count) \(group.places.count.formatted()) Orte"))
                         .textCase(nil)
                 }
             }
@@ -324,7 +324,7 @@ private struct PassportTransferQuestion: View {
                 }
                 .accessibilityIdentifier(counts ? "passport.transfer.off" : "passport.transfer.on")
             } footer: {
-                if !counts { Text("Du kannst das jederzeit hier zurücknehmen.") }
+                if !counts { Text("Du kannst das hier jederzeit rückgängig machen.") }
             }
         }
         .navigationTitle(Text(verbatim: name))

@@ -13,8 +13,9 @@ enum PassportWords {
     /// „2 Reisen · 16 Tage · 5 Orte“.
     static func facts(_ country: Passport.Country) -> String {
         if country.isStopover { return String(localized: "Du hast es mitgezählt, obwohl du nur umgestiegen bist.") }
+        let towns = country.towns.count
         return [String(localized: "\(country.tripIDs.count) Reisen"), String(localized: "\(country.days) Tage"),
-                country.towns.isEmpty ? nil : String(localized: "\(country.towns.count) Orte")].compactMap { $0 }.joined(separator: " · ")
+                towns == 0 ? nil : String(localized: "\(towns) \(towns.formatted()) Orte")].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Six towns and how many more; seven stand there whole.

@@ -40,7 +40,9 @@ struct UITestMotionSourceTests {
         for file in AppSource.swiftFiles(under: "App/Albumist") where AppSource.code(try AppSource.read(file)).contains("disablesAnimations") {
             users.append(file)
         }
-        #expect(users == ["App/Albumist/App/AlbumistApp.swift", "App/Albumist/Platform/UITestSwitches.swift"], "\(users)")
+        // But the passport's moment (E30-109) opens and closes without the system's slide, for everybody: it has a way in of its own.
+        #expect(users == ["App/Albumist/App/AlbumistApp.swift", "App/Albumist/Platform/UITestSwitches.swift",
+                          "App/Albumist/Views/Start/PassportMomentGate.swift"], "\(users)")
     }
 
     /// Every launch goes through `UITestAppEnd.launch`, which adds the switch after the watch file

@@ -412,7 +412,7 @@ struct OverviewNumbersTests {
         }
         #expect(problems.isEmpty, "\(problems.count) states, e.g. \(problems.prefix(3))")
         // The grid reaches every card the overview can show here (no main area is another test).
-        #expect(seen.isSuperset(of: ["counting", "notCountedYet", "recounting", "recountWaiting", "nothingToSort", "suggestionsReady",
+        #expect(seen.isSuperset(of: ["counting", "notCountedYet", "recounting", "recountWaiting", "nothingToSort", "nothingSortedYet",
                                      "ring"]),
                 "\(seen.sorted())")
     }
@@ -430,7 +430,7 @@ struct OverviewNumbersTests {
         return found
     }
 
-    /// A ring at "0 %" while open suggestions wait (U-01): they are named instead.
+    /// A ring at "0 %" while open suggestions wait (U-01): no ring then.
     static func zeroBesideOpenSuggestions(_ card: SortedCountCard, open: Int) -> Bool {
         guard case .ring(let ring) = card else { return false }
         return ring.fully == 0 && ring.partially == 0 && open > 0
@@ -440,7 +440,7 @@ struct OverviewNumbersTests {
     static func spins(_ card: SortedCountCard) -> Bool {
         switch card {
         case .counting, .recounting: true
-        case .notCountedYet, .recountWaiting, .noMainAreaChosen, .nothingToSort, .suggestionsReady, .ring: false
+        case .notCountedYet, .recountWaiting, .noMainAreaChosen, .nothingToSort, .nothingSortedYet, .ring: false
         }
     }
 
@@ -448,7 +448,7 @@ struct OverviewNumbersTests {
     static func standsStill(_ card: SortedCountCard) -> Bool {
         switch card {
         case .notCountedYet, .recountWaiting: true
-        case .counting, .recounting, .noMainAreaChosen, .nothingToSort, .suggestionsReady, .ring: false
+        case .counting, .recounting, .noMainAreaChosen, .nothingToSort, .nothingSortedYet, .ring: false
         }
     }
 

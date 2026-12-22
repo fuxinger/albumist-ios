@@ -9011,66 +9011,6 @@
         }
       }
     },
-    "Alle %lld %@ Fotos ansehen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@photos@"
-          },
-          "substitutions" : {
-            "photos" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "See %2$@ Photo"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "See All %2$@ Photos"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@photos@"
-          },
-          "substitutions" : {
-            "photos" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ Foto ansehen"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Alle %2$@ Fotos ansehen"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%@ aus Vorschlag entfernen" : {
       "localizations" : {
         "en" : {
@@ -9097,16 +9037,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove"
-          }
-        }
-      }
-    },
-    "Dein Startpaket" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Starter Set"
           }
         }
       }
@@ -9487,16 +9417,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Free. You’ll still have %1$lld of %2$lld free albums left."
-          }
-        }
-      }
-    },
-    "%lld davon in deinen Alben" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld already in your albums"
           }
         }
       }
@@ -11264,66 +11184,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld photos ignored"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld %@ Vorschläge bereit" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@suggestions@"
-          },
-          "substitutions" : {
-            "suggestions" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ Vorschlag bereit"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ Vorschläge bereit"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@suggestions@"
-          },
-          "substitutions" : {
-            "suggestions" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ suggestion ready"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ suggestions ready"
-                    }
-                  }
                 }
               }
             }
@@ -16231,46 +16091,6 @@
         }
       }
     },
-    "Die %lld besten Alben aus deiner Mediathek. Du siehst vorher genau, was passiert." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "The best album from your library. You see exactly what happens first."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "The %lld best albums from your library. You see exactly what happens first."
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Das beste Album aus deiner Mediathek. Du siehst vorher genau, was passiert."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Die %lld besten Alben aus deiner Mediathek. Du siehst vorher genau, was passiert."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Alles erledigt" : {
       "localizations" : {
         "en" : {
@@ -17211,16 +17031,6 @@
         }
       }
     },
-    "Alben für alles andere: Orte, Monate, Screenshots und mehr" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albums for everything else: places, months, screenshots and more"
-          }
-        }
-      }
-    },
     "Die Karte füllt sich mit deiner ersten Reise." : {
       "localizations" : {
         "en" : {
@@ -18041,36 +17851,6 @@
         }
       }
     },
-    "Vollversion ansehen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View Full Version"
-          }
-        }
-      }
-    },
-    "Alle %lld Reisen von %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All %1$lld Trips from %2$@"
-          }
-        }
-      }
-    },
-    "Frühere Jahre" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Earlier Years"
-          }
-        }
-      }
-    },
     "Alben in Fotos" : {
       "localizations" : {
         "en" : {
@@ -18101,102 +17881,32 @@
         }
       }
     },
-    "Album-Vorschläge" : {
+    "Reise ansehen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Album Suggestions"
+            "value" : "View Trip"
           }
         }
       }
     },
-    "Als Album in Fotos" : {
+    "Weitere Alben" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An album in Photos"
+            "value" : "More Albums"
           }
         }
       }
     },
-    "Tag %lld, %@, %@" : {
+    "Alben ansehen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Day %lld, %@, %@"
-          }
-        }
-      }
-    },
-    "Ende der Reise" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "End of the trip"
-          }
-        }
-      }
-    },
-    "Noch kein Album in Fotos" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No album in Photos yet"
-          }
-        }
-      }
-    },
-    "Aus deinen besten Reisen und Orten werden %lld Alben in Fotos. Du siehst vorher jedes Album und kannst alles rückgängig machen." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Your best trip becomes an album in Photos. You’ll see it before anything changes, and you can undo it."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Your best trips and places become %lld albums in Photos. You’ll see every album before anything changes, and you can undo it all."
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Aus deiner besten Reise wird ein Album in Fotos. Du siehst es vorher und kannst es rückgängig machen."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Aus deinen besten Reisen und Orten werden %lld Alben in Fotos. Du siehst vorher jedes Album und kannst alles rückgängig machen."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Design" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Design"
+            "value" : "View Albums"
           }
         }
       }
@@ -18207,46 +17917,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Today"
-          }
-        }
-      }
-    },
-    "Entwurf A" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Draft A"
-          }
-        }
-      }
-    },
-    "Entwurf B" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Draft B"
-          }
-        }
-      }
-    },
-    "Entwurf (Test)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Draft (Test)"
-          }
-        }
-      }
-    },
-    "Nur für die Startseite „Reisen“ und die Seite einer Reise." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only for the “Trips” start page and a trip’s page."
           }
         }
       }

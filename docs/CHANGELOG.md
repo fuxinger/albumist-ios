@@ -2,9 +2,20 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 21.12. Entwurf A „Plakat“ ist das Design der Startseite „Reisen“ und der Seite einer Reise (E30-100, Fuchs: „Es wird
+  Entwurf A“); Entwurf B und der versteckte Schalter „Entwurf (Test)“ sind weg. Die Startseite ist dabei aufgeräumt
+  (A159, Punkte 1, 2 und 18): eine große Reise mit genau einem Knopf („Film abspielen“, ohne Film „Reise ansehen“), dann
+  „Deine Reisen“, „Deine Welt“ und „Alben in Fotos“ mit den Titelbildern der ersten Alben und einer Zeile „Weitere
+  Alben“, der einzigen Zahl zu Vorschlägen; „N Vorschläge bereit“ und die Reihen je Bereich sind weg. Bei größter Schrift
+  steht der Knopf der großen Reise über ihrem Foto, auch auf dem iPhone SE ohne Scrollen. Auf der Seite einer Reise
+  stehen Film und Album nebeneinander, „Nicht jetzt“ im Menü; ist das Album angelegt, öffnet der Knopf es („Album
+  ansehen“). Behoben: Die Seite einer Reise zählte herausgenommene Fotos noch mit. Startseite und Reise-Seite nennen so
+  viele Orte wie der Film (über 14 Orte stand dort eine kleinere Zahl), und Monat und Tage gehen nach der Uhr am Reiseort,
+  nicht nach der des iPhones (eine Reise nach New York bis 31. August hieß „August – September“). Eine Seite mit Reisen nur
+  im eigenen Land zeigt die Karte mit Reisen und Städten statt „Die Karte füllt sich mit deiner ersten Reise“.
 - 19.12. Der neue Reisefilm ist der Film jeder Reise, auf der Satellitenkarte (E30-94, Fuchs 18.12.: „Neuer Film wird
   Standard“; Karte: Satellit). Der versteckte Schalter „Reisefilm (Test)“ ist weg; die Zeile „Version“ (fünfmal tippen
-  oder halten) öffnet weiter „Kauf (Test)“ und „Entwurf (Test)“. Mit „Bewegung reduzieren“ läuft die ruhige Fassung des
+  oder halten) öffnet weiter „Kauf (Test)“. Mit „Bewegung reduzieren“ läuft die ruhige Fassung des
   bisherigen Films. Darin die Pakete des externen Film-Prüfers bis v6.3 (Licht in Metal, Tiefe der Fotos, Licht der
   Tageszeit, Abspann als Fotoreihe, Stadttag-Film); der Film dauert bei der Probe-Reise rund 86 s bis zu den Knöpfen.
 - 17.12. Nur für Fuchs: Hinter dem versteckten Schalter „Entwurf (Test)“ (Einstellungen, die Zeile „Version“ fünfmal

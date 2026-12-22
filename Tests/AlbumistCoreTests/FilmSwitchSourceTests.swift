@@ -197,7 +197,7 @@ struct FilmSwitchSourceTests {
     }
 
     /// E30-94: the switch „Reisefilm (Test)“ is gone, with its store and its words; the version row opens only the hidden
-    /// sections that remain (`HiddenSettingsHold`, test unlock E30-86 and drafts E30-84), known to this session alone.
+    /// section that remains (`HiddenSettingsHold`, test unlock E30-86), known to this session alone.
     @Test func theFilmHasNoSwitchAnyMore() throws {
         for gone in ["App/Albumist/Model/FilmSwitchStore.swift", "App/Albumist/Views/FilmSwitchSection.swift"] {
             #expect(!FileManager.default.fileExists(atPath: AppSource.root.appendingPathComponent(gone).path), "\(gone)")
@@ -206,7 +206,7 @@ struct FilmSwitchSourceTests {
         #expect(store.contains("var revealed = false") && !store.contains("forKey:") && !store.contains("UserDefaults"))
         let settings = Self.squeezed(try Self.code("App/Albumist/Views/SettingsView.swift", keepStrings: true))
         #expect(settings.contains("LabeledContent(\"Version\",value:AppInfo.version).modifier(HiddenSettingsHold())"))
-        #expect(settings.contains("TestUnlockSection()DesignDraftSection()") && !settings.contains("FilmSwitch"))
+        #expect(settings.contains("TestUnlockSection()") && !settings.contains("FilmSwitch"))
         let hold = try Self.code("App/Albumist/Views/HiddenSettingsHold.swift", keepStrings: true)
         #expect(hold.contains(".onLongPressGesture(minimumDuration: Self.holdSeconds) { HiddenSettingsStore.shared.revealed = true }"))
         // Z233: five taps in a row open it too (the hold alone did not on Fuchs' iPhone), and the iPhone taps back once.

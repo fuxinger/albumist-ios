@@ -43,12 +43,11 @@ extension ShowAndHandwritingUITests {
         return (0..<3).map { channel in stride(from: channel, to: bytes.count, by: 4).map { Int(bytes[$0]) }.reduce(0, +) / 9 }
     }
 
-    /// The open suggestion page's ground beside its facts line ("16 Fotos · 12. bis 16.
-    /// Oktober"), 5 pt from the left edge: left of the header's 16-pt margin, below the cover,
+    /// The open suggestion page's ground beside its facts line ("Oktober 2024 · 5 Tage · 16 Fotos" on a
+    /// trip's page), 5 pt from the left edge: left of the header's 16-pt margin, below the cover,
     /// where only the page's ground is. Nil without the line or a picture.
     private func pageGround() -> [Int]? {
-        let facts = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Fotos? · .*")).firstMatch
-        guard let frame = (try? facts.snapshot())?.frame, !frame.isEmpty else { return nil }
+        guard let frame = (try? UITestScreens.SuggestionPage.factsLine(app).snapshot())?.frame, !frame.isEmpty else { return nil }
         return pixel(at: CGPoint(x: 5, y: frame.midY))
     }
 

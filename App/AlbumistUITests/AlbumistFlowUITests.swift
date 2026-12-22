@@ -80,7 +80,7 @@ final class AlbumistFlowUITests: XCTestCase {
     /// The "…" button at the top right of a suggestion, by its identifier or, where the toolbar
     /// does not pass that on, by its name.
     private func moreActionsButton() -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "proposal.more", "Weitere Aktionen")).firstMatch
+        UITestScreens.SuggestionPage.moreActions(app)
     }
 
     /// An item of the open "…" menu, by its identifier or by the start of its name: an item with
@@ -153,23 +153,33 @@ final class AlbumistFlowUITests: XCTestCase {
     }
 
     /// Review P3-06 (screenshot ui-08c-trip-detail): a suggestion showed up to six actions in a
-    /// column, the last half behind the tab bar. Its page now has "Nicht jetzt" beside the
-    /// primary button and none of the other actions, and the "…" menu at the top right is there
-    /// to tap.
+    /// column, the last half behind the tab bar. A trip's page now has its album's button (beside
+    /// "Film abspielen" where it plays; Entwurf A, E30-100) and none of the other actions, and the
+    /// "…" menu at the top right is there to tap, with "Nicht jetzt" in it.
     private func checkTwoActionsAndMenu(_ what: String) {
         let more = moreActionsButton()
         // Hittable once the pushed page has come to rest, not in the first look after the push.
         let menu = UITestWait.until("\(what) has the \"…\" menu to tap", timeout: 5) { more.exists && more.isHittable }
         let onPage = Self.menuActions.filter { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", $0)).firstMatch.exists }
-        // By its identifier: VoiceOver hears it with the album it sets aside ("Nicht jetzt:
-        // „Kyoto, Oktober 2024“", review B of design wave 1).
-        let notNow = app.buttons["proposal.notNow"].exists
-        let shown = onPage.isEmpty && menu && notNow
-        print(shown ? "UI_STEP_OK \(what) shows two actions and the menu"
-                    : "UI_STEP_MISSING \(what) shows two actions and the menu (on the page \(onPage), menu \(menu), Nicht jetzt \(notNow))")
+        let album = app.buttons["proposal.create"].exists
+        let inBar = app.buttons["proposal.notNow"].exists
+        var notNow = false
+        if menu, tap(more, "the \"…\" menu of the \(what)", timeout: 5) {
+            notNow = menuItem("proposal.more.notNow", "Nicht jetzt").waitUntilExists(timeout: 5)
+            shot("08-suggestion-menu")
+            // A tap at the left edge closes the menu; if it reached the page, it hits no button.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).tap()
+            _ = UITestWait.holds(timeout: 3) { !menuItem("proposal.more.notNow", "Nicht jetzt").exists }
+        }
+        let shown = onPage.isEmpty && menu && album && !inBar && notNow
+        print(shown ? "UI_STEP_OK \(what) shows its album's button and the menu with Nicht jetzt"
+                    : "UI_STEP_MISSING \(what) shows its album's button and the menu with Nicht jetzt (on the page \(onPage), menu \(menu), "
+                    + "album \(album), Nicht jetzt in the bar \(inBar), in the menu \(notNow))")
         // A "…" not there in time has failed in the wait already.
         XCTAssertTrue(onPage.isEmpty, "The \(what) shows \(onPage) on the page instead of in the \"…\" menu")
-        XCTAssertTrue(notNow, "The \(what) shows no \"Nicht jetzt\"")
+        XCTAssertTrue(album, "The \(what) shows no button for its album (proposal.create)")
+        XCTAssertFalse(inBar, "The \(what) shows \"Nicht jetzt\" in its bar, beside the trip's own buttons")
+        XCTAssertTrue(notNow, "The \(what)'s \"…\" menu has no \"Nicht jetzt\"")
     }
 
     private func anything(_ text: String) -> XCUIElement {
@@ -257,31 +267,36 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
-    /// U-01 (decision Fuchs 29.11.2026): before the first album the first card names the open
-    /// suggestions ("N Vorschläge bereit · Ansehen", `overview.suggestionsReady`), no ring at
-    /// "0 %". "Ansehen" scrolls the suggestions below it up into the upper half of the screen; then the page
-    /// goes back up for the steps after it.
-    private func expectSuggestionsReady() {
-        let ready = app.descendants(matching: .any)["overview.suggestionsReady"]
-        let shown = ready.waitUntilExists(timeout: 10)
-        // What shows instead: the first card's first line (the ring's "0 von 176", say).
-        let instead = shown ? "" : ", shows '\(app.scrollViews.firstMatch.staticTexts.firstMatch.label)'"
-        print(shown ? "UI_STEP_OK suggestions ready: \(ready.label)" : "UI_STEP_MISSING suggestions ready card before the first album\(instead)")
-        XCTAssertTrue(shown, "Before the first album the first card does not name the open suggestions (overview.suggestionsReady)\(instead)")
-        let suggestions = app.descendants(matching: .any)["overview.suggestions"]
-        // Where they were before the tap: the scroll must bring them up, not find them up already.
-        let before = suggestions.exists ? suggestions.frame.minY : .greatestFiniteMagnitude
-        guard shown, tap(ready, "Ansehen on the suggestions ready card") else { return }
-        // Since the start page "Reisen" (draft 1 of A95) the suggestions under the ring are the page's end: with a
-        // short list the page cannot scroll them to the very top (smoke run 47360225879: at 317 of 874 pt). Up into the
-        // upper half, and up from where they were, is where "Ansehen" brings them.
-        let top = app.windows.firstMatch.frame.height / 2
-        let reached = UITestWait.holds(timeout: 5) { suggestions.exists && suggestions.frame.minY < min(top, before - 40) }
-        let at = suggestions.exists ? "\(Int(suggestions.frame.minY)) pt" : "not there"
-        print(reached ? "UI_STEP_OK Ansehen scrolled to the suggestions" : "UI_STEP_MISSING Ansehen scrolled to the suggestions, at \(at)")
-        XCTAssertTrue(reached, "\"Ansehen\" did not bring the suggestions to the top of the screen (at \(at))")
-        shot("06a-suggestions-ready-scrolled")
-        app.swipeDown(); app.swipeDown()
+    /// U-01 (decision Fuchs 29.11.2026) as Entwurf A shows it (E30-100; A159, point 1): before the first album no ring at
+    /// "0 %" and no number of suggestions but the one of "Weitere Alben"; under the trips "Deine ersten Alben" offers the
+    /// preview, and "Weitere Alben" opens the list of everything that is no trip. Then the page goes back up for the steps
+    /// after it.
+    private func expectAlbumsWithoutARing() {
+        let starter = UITestScreens.StartPage.starterSet(app)
+        let offered = starter.waitUntilExists(timeout: 10)
+        print(offered ? "UI_STEP_OK first albums offered: \(starter.label)"
+                      : "UI_STEP_MISSING first albums offered before the first album: \(UITestScreens.StartPage.facts(app))")
+        XCTAssertTrue(offered, "Before the first album the start page does not offer \"Deine ersten Alben\" (starterSet.create)")
+        XCTAssertFalse(app.descendants(matching: .any)["overview.sorted"].exists, "A ring at \"0 %\" before the first album (U-01)")
+        let more = app.buttons["startPage.all.more"]
+        guard more.waitUntilExists(timeout: 5) else {
+            print("UI_STEP_MISSING Weitere Alben: \(UITestScreens.StartPage.facts(app))")
+            XCTFail("The start page has no line \"Weitere Alben\" (startPage.all.more), though the demo library has suggestions besides its trips")
+            return
+        }
+        print("UI_FACT \(more.label)")
+        UITestScreens.Cards.reach(more, in: app)
+        shot("06a-albums-in-photos")
+        if tap(more, "Weitere Alben") {
+            // text: the list's title repeats the line that opened it (UI run 44862187776)
+            let opened = app.navigationBars["Weitere Alben"].waitUntilExists(timeout: 10)
+            print(opened ? "UI_STEP_OK list of Weitere Alben" : "UI_STEP_MISSING list of Weitere Alben, bar '\(screenTitle)'")
+            XCTAssertTrue(opened, "\"Weitere Alben\" did not open its list")
+            shot("06a2-more-albums")
+            if opened { back() }
+            _ = UITestWait.holds(timeout: 5) { starter.exists }
+        }
+        app.swipeDown(); app.swipeDown(); app.swipeDown()
     }
 
     private func audit(_ screen: String) {
@@ -612,8 +627,8 @@ final class AlbumistFlowUITests: XCTestCase {
         return app.navigationBars["Vorschau"].waitUntilExists(timeout: 20)
     }
 
-    /// Opens the plan of several suggestions as the start page offers them ("Dein Startpaket",
-    /// or the ticks of an area's list: "Alle auswählen", "N Alben ansehen"); a new album of two
+    /// Opens the plan of several suggestions as the start page offers them ("Deine ersten Alben",
+    /// or the ticks of a list: "Alle auswählen", "N Alben ansehen"); a new album of two
     /// photos when nothing is left to tick.
     private func openRecommendedPlan(_ what: String) -> Bool {
         backToStartPage()
@@ -797,7 +812,7 @@ final class AlbumistFlowUITests: XCTestCase {
         assertEveryPhotoAnalysed("after seeding")
         // With every photo readable the suggestions reach the start page a little after the
         // analysis line says done (run 43774578089: the page changed during its audit, which
-        // ended test1 there). The audit waits for them: "Dein Startpaket" or the cards.
+        // ended test1 there). The audit waits for them: "Deine ersten Alben" or the cards.
         let offers = Date()
         let ready = waitStable("suggestions on the start page", timeout: 180) {
             UITestScreens.StartPage.starterSet(app).exists || UITestScreens.Cards.cards(app).firstMatch.exists
@@ -823,7 +838,7 @@ final class AlbumistFlowUITests: XCTestCase {
         sleep(1)
         shot("06b-overview-areas")
         app.swipeDown(); app.swipeDown()
-        expectSuggestionsReady()
+        expectAlbumsWithoutARing()
 
         // Fuchs, 14.11.: looking at the starter set and going back must not make or select
         // anything. Since wave 1 a preview holds its own picks and Back gives them back; the
@@ -852,7 +867,7 @@ final class AlbumistFlowUITests: XCTestCase {
             print("UI_STEP_MISSING starter set card")
         }
 
-        // Suggestions: the trips behind "Alle N" (the start page's row shows a few of them), as
+        // Suggestions: the trips behind "Alle anzeigen" (the start page's shelf shows a few of them), as
         // photo cards (`suggestion.row`). Reported before wave 1: rows not tappable, a warning
         // triangle on back.
         var planOpened = false
@@ -917,7 +932,7 @@ final class AlbumistFlowUITests: XCTestCase {
             }
         } else {
             print("UI_STEP_MISSING open suggestions")
-            XCTFail("Missing: open suggestions (\"Alle N\" of the trips on the start page)")
+            XCTFail("Missing: open suggestions (\"Alle anzeigen\" of the trips on the start page)")
         }
 
         // Apply
@@ -1481,7 +1496,7 @@ final class AlbumistFlowUITests: XCTestCase {
         continueAfterFailure = true
         prepare()
         let trips = app.navigationBars["Deine Reisen"]
-        // The trips behind "Alle N" of their row on the start page.
+        // The trips behind "Alle anzeigen" of their shelf on the start page.
         if UITestScreens.StartPage.openList(app, area: "trips", "open travel area for workshop", timeout: 10) {
             // The trips list with its cards, before the workshop scrolls it. Not asserted: the
             // workshop's taps are.
@@ -1493,7 +1508,7 @@ final class AlbumistFlowUITests: XCTestCase {
             _ = UITestWait.holds(timeout: 10) { settingsButton.exists && settingsButton.isHittable }
         } else {
             print("UI_STEP_MISSING open travel area for workshop")
-            XCTFail("Missing: open travel area for workshop (\"Alle N\" of the trips on the start page)")
+            XCTFail("Missing: open travel area for workshop (\"Alle anzeigen\" of the trips on the start page)")
         }
         // The trip changes from the workshop can be taken back in the settings.
         if tap(app.buttons["Einstellungen"], "settings for trip reset") {
@@ -1542,7 +1557,7 @@ final class AlbumistFlowUITests: XCTestCase {
         prepare()
         ensureAlbum(for: "Anpassen")
         guard UITestScreens.StartPage.openList(app, area: "trips", "open trips for Anpassen", timeout: 10) else {
-            XCTFail("Missing: open trips for Anpassen (\"Alle N\" of the trips on the start page)")
+            XCTFail("Missing: open trips for Anpassen (\"Alle anzeigen\" of the trips on the start page)")
             return
         }
         guard UITestScreens.Cards.open(suggestionRow(), in: app, "open a trip for Anpassen"),
@@ -2100,7 +2115,7 @@ final class AlbumistFlowUITests: XCTestCase {
         backToStartPage()
         guard UITestScreens.StartPage.openList(app, area: "trips", "open travel area for Keine Reise", timeout: 10) else {
             print("UI_STEP_MISSING open travel area for Keine Reise")
-            XCTFail("Missing: open travel area for Keine Reise (\"Alle N\" of the trips on the start page)")
+            XCTFail("Missing: open travel area for Keine Reise (\"Alle anzeigen\" of the trips on the start page)")
             return
         }
         defer { back() }
@@ -2244,10 +2259,6 @@ final class AlbumistFlowUITests: XCTestCase {
             if element.identifier.hasPrefix("library.filter.") {
                 // The filters of "Unsortiert" change what the tab shows, not the screen.
                 print("UI_SWEEP_SKIP \(screen) › \(label) (filter)")
-            } else if element.identifier == "overview.suggestionsReady" {
-                // "16 Vorschläge bereit · Ansehen" scrolls to the suggestions on the same screen (U-01,
-                // OverviewView): no new title, no sheet, so the sweep read it as a dead row (Z113, nights of 3. and 4.12.).
-                print("UI_SWEEP_SKIP \(screen) › \(label) (scrolls on this screen, U-01)")
             } else if label.isEmpty {
                 print("UI_SWEEP_SKIP \(screen) row \(i) (no label, no text)")
             } else if element.label.isEmpty && !looksLikeRow(element) {
@@ -2442,7 +2453,7 @@ final class AlbumistFlowUITests: XCTestCase {
                 check(tab, sweep(tab, depth: 0))
             }
         }
-        // A list of suggestions, the screen that had dead rows: the trips behind "Alle N".
+        // A list of suggestions, the screen that had dead rows: the trips behind "Alle anzeigen".
         // Back on the start page before looking for it: a tab tap while the search is still
         // active can leave the app on "Suchen" (UI run 43964816778). The list of all suggestions
         // has the same title; only the start page has the gear "Einstellungen".
@@ -2469,7 +2480,7 @@ final class AlbumistFlowUITests: XCTestCase {
             let buttons = app.buttons.allElementsBoundByIndex.prefix(30).map(\.label).filter { !$0.isEmpty }
             print("UI_FACT sweep start page: \(screenTitle) | \(buttons.joined(separator: " | "))")
             shot("x-sweep-no-suggestions")
-            XCTFail("No \"Alle N\" of the trips on the start page for the sweep")
+            XCTFail("No \"Alle anzeigen\" of the trips on the start page for the sweep")
         }
         print("UI_SWEEP_DONE")
     }
@@ -2816,25 +2827,25 @@ final class AlbumistFlowUITests: XCTestCase {
         continueAfterFailure = true
         prepare("testRemovePhotoFromSuggestion")
         // The last test of its group in flow-other: the flows before it made nearly every
-        // suggestion, no area has two open and so no "Alle N" (every UI run of design waves 1
-        // to 3, the last 44878163259; test7 found its personal place alone on the page). The
-        // newest plans are taken back then, as the locked tests do (four: the newest need not
-        // come from suggestions), and the app starts again on the suggestions they gave back.
-        var listed = UITestScreens.StartPage.openList(app, area: "trips", "open suggestions to remove a photo", timeout: 10)
+        // suggestion (every UI run of design waves 1 to 3, the last 44878163259; test7 found its
+        // personal place alone on the page). Without a list to open, the newest plans are taken
+        // back, as the locked tests do (four: the newest need not come from suggestions), and the
+        // app starts again on the suggestions they gave back.
+        var listed = UITestScreens.StartPage.openList(app, area: areaToRemoveAPhotoFrom(), "open suggestions to remove a photo", timeout: 10)
         if !listed {
-            print("UI_FACT remove a photo: no \"Alle N\" on the start page, taking back the newest plans")
+            print("UI_FACT remove a photo: no list of suggestions on the start page, taking back the newest plans")
             if UITestScreens.Albums.takeBackNewestPlans(app, limit: 4, "remove a photo") > 0 {
                 let offered = UITestWait.holds(timeout: 120) {
                     app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "startPage.all.")).firstMatch.exists
                 }
-                print("UI_FACT remove a photo: \"Alle N\" after taking back: \(offered)")
+                print("UI_FACT remove a photo: a list of suggestions after taking back: \(offered)")
                 prepare()
                 listed = UITestScreens.StartPage.openList(app, area: "trips", "open suggestions to remove a photo", timeout: 30)
             }
         }
         guard listed else {
             shot("x-no-list-to-remove-a-photo")
-            XCTFail("Missing: the list of suggestions (\"Alle N\" of an area on the start page), not even after taking plans back")
+            XCTFail("Missing: a list of suggestions on the start page, not even after taking plans back")
             return
         }
         guard UITestScreens.Cards.open(suggestionRow(), in: app, "open a suggestion to remove a photo"),
@@ -2877,9 +2888,29 @@ final class AlbumistFlowUITests: XCTestCase {
             UITestWait.disappears(app.descendants(matching: .any)["changeNote.banner"], "note gone after Rückgängig", timeout: 5)
         }
         // In reach: a tap on "Nicht jetzt" sets the suggestion aside and leaves its page.
-        app.buttons["proposal.notNow"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        guard tapNotNow() else { return }
         let left = UITestWait.until("the suggestion's page left by \"Nicht jetzt\"", timeout: 5) { !UITestScreens.SuggestionPage.isShown(app) }
         XCTAssertTrue(left, "After taking a photo out, a tap on \"Nicht jetzt\" did not leave the suggestion's page")
+    }
+
+    /// `testRemovePhotoFromSuggestion`: "Weitere Alben" while it has open ones, as their page has
+    /// "Nicht jetzt" in its bar, which the last step taps; else the trips, whose page has it in its
+    /// menu (a trip's photo is taken out in `FrameUITests.test4` too, by a long press).
+    private func areaToRemoveAPhotoFrom() -> String {
+        let more = app.buttons["startPage.all.more"]
+        return more.waitUntilExists(timeout: 10) && more.label.contains("Vorschl") ? "more" : "trips"
+    }
+
+    /// `testRemovePhotoFromSuggestion`: "Nicht jetzt" where the page has it, in its bar or, on a
+    /// trip's page, in its "…" menu.
+    private func tapNotNow() -> Bool {
+        let notNow = app.buttons["proposal.notNow"]
+        if notNow.exists {
+            notNow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            return true
+        }
+        return tap(moreActionsButton(), "the trip's menu for Nicht jetzt", timeout: 5)
+            && tapMenuItem(menuItem("proposal.more.notNow", "Nicht jetzt"), "Nicht jetzt in the trip's menu")
     }
 
     /// `testRemovePhotoFromSuggestion`: the selection ended and the page's own bar is back and in
@@ -2892,8 +2923,9 @@ final class AlbumistFlowUITests: XCTestCase {
         let back = UITestWait.until("the page's bar back after taking the photo out", timeout: 5) {
             // Shown on the screen; XCTest's `isHittable` says no for it before picking too (a
             // toolbar as large as the screen in front, UI run 45695824722): the test taps it.
-            !remove.exists && notNow.exists && notNow.isEnabled && create.exists
-                && app.windows.firstMatch.frame.contains(notNow.frame)
+            // A trip's bar has no "Nicht jetzt" (its menu has it): its album's button then.
+            let main = notNow.exists ? notNow : create
+            return !remove.exists && create.exists && main.isEnabled && app.windows.firstMatch.frame.contains(main.frame)
         }
         if !back {
             print("UI_FACT the page's bar after taking the photo out: remove \(remove.exists) (hittable \(remove.exists && remove.isHittable)), "

@@ -44,8 +44,8 @@ struct AnalysisProgressCard: View {
                 quickCheck(showsPause: showsPause)
                     .padding(.horizontal, Theme.Spacing.l)
                     .padding(.vertical, Theme.Spacing.s)
-            case .finished(let photos, let proposals):
-                AnalysisFinishedView(photos: photos, proposals: proposals, onOpen: onOpenFinished)
+            case .finished:
+                AnalysisFinishedView(onOpen: onOpenFinished)
             default:
                 full
                     .padding(.horizontal, Theme.Spacing.l)
@@ -639,15 +639,13 @@ struct CardTextButton: View {
 
 /// Point 4: a long run finished while the card was on screen. A short check mark and a light
 /// haptic once (not on every return to the overview, not with Reduce Motion: then only the
-/// crossfade of the card). One line of the ring card (draft B): the suggestions wait right
-/// under it on the page, so no button of its own; the line opens the sheet "Analyse", with
-/// how many photos are analysed.
+/// crossfade of the card). One line of the ring card (draft B): the trips and albums wait right
+/// under it on the page, so no button and no number of its own (A159, point 1); the line opens
+/// the sheet "Analyse", with how many photos are analysed.
 struct AnalysisFinishedView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var bounce = 0
-    var photos: Int
-    var proposals: Int
     var onOpen: () -> Void = {}
 
     var body: some View {
@@ -659,8 +657,7 @@ struct AnalysisFinishedView: View {
                     .symbolEffect(.bounce, value: bounce)
                     .accessibilityHidden(true)
             } detail: {
-                Text(String(localized: "\(proposals) Vorschläge warten auf dich."))
-                    .monospacedDigit()
+                Text("Neue Fotos erkennt Albumist von selbst.")
             }
         }
         .buttonStyle(RingCardRowButtonStyle())

@@ -49,6 +49,18 @@ public struct ProposalDetailText: Equatable, Sendable {
         }
     }
 
+    /// Where a trip's album stands, over its button on the trip's page (Entwurf A, E30-100): "Noch kein Album in Fotos" only
+    /// where a new one would be made; for the user's own album, or one made before that lacks photos, what happens to it
+    /// (`destination`; second check 22.12.2026, M3: "Noch kein Album in Fotos" stood over "12 Fotos ergänzen"). Nil once
+    /// every photo is in its album: the button opens it.
+    public static func albumState(of outcome: ProposalOutcome, words: ProposalWords = .german) -> String? {
+        switch outcome {
+        case .alreadyIn: nil
+        case .newAlbum, .needsName: words.noAlbumYet
+        case .addsTo, .renames, .moves, .chooseAlbum: destination(of: outcome, words: words)
+        }
+    }
+
     /// Whether `title` names `year` as a word of its own ("Kyoto, 2024", "2024: Kyoto"), not
     /// inside a longer one ("Haus 20245", "Kyoto2024").
     static func names(_ year: Int, in title: String) -> Bool {

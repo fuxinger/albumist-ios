@@ -12,8 +12,9 @@ extension UITestScreens {
         /// "Deine Reisen", so the two never share a title.
         static let title = "Reisen"
 
-        /// "Alle N" of an area's row (`startPage.all.<area>`): trips first, they are the ones
-        /// the demo library has most of; else any area's.
+        /// The page's ways to a list of suggestions: "Deine Reisen · Alle anzeigen" (`startPage.all.trips`) and "Weitere
+        /// Alben" with every other one (`startPage.all.more`; Entwurf A, E30-100). Trips first, they are the ones the demo
+        /// library has most of; else the other one.
         static func allSuggestions(_ app: XCUIApplication, area: String = "trips") -> XCUIElement {
             let wanted = app.buttons["startPage.all.\(area)"]
             if wanted.exists { return wanted }
@@ -21,13 +22,12 @@ extension UITestScreens {
             return any.exists ? any : wanted
         }
 
-        /// "Dein Startpaket": up to ten suggestions as one preview, while nothing is made yet.
+        /// "Deine ersten Alben": up to ten suggestions as one preview, while nothing is made yet.
         static func starterSet(_ app: XCUIApplication) -> XCUIElement {
             app.buttons["starterSet.create"]
         }
 
-        /// Opens the list of an area's suggestions from the start page ("Alle N" of the row),
-        /// scrolled to first. True once a card of the list shows (`suggestion.row`).
+        /// Opens a list of suggestions from the start page (`allSuggestions`), scrolled to first. True once a card of the list shows (`suggestion.row`).
         @discardableResult
         static func openList(_ app: XCUIApplication, area: String = "trips", _ what: String,
                              timeout: TimeInterval = 20) -> Bool {
@@ -40,7 +40,7 @@ extension UITestScreens {
                 all = allSuggestions(app, area: area)
             }
             guard all.waitUntilExists(timeout: timeout) else {
-                print("UI_FACT \(what): no \"Alle N\" of an area on the start page; it shows \(facts(app))")
+                print("UI_FACT \(what): no way to a list of suggestions on the start page; it shows \(facts(app))")
                 return false
             }
             Cards.reach(all, in: app)
@@ -75,8 +75,8 @@ extension UITestScreens {
             return "parts [\(parts.joined(separator: ", "))], \(cards) suggestion cards, bar '\(bar)', tab '\(tab)'"
         }
 
-        /// The preview of several suggestions, as a new user makes it: "Dein Startpaket" while
-        /// the page offers it, else an area's list ("Alle N") with "Auswählen", "Alle auswählen"
+        /// The preview of several suggestions, as a new user makes it: "Deine ersten Alben" while
+        /// the page offers it, else a list (`allSuggestions`) with "Auswählen", "Alle auswählen"
         /// and "N Alben ansehen". True once the preview ("Vorschau") shows; false (with a log
         /// line) when the page offers neither, which the caller judges.
         @discardableResult
@@ -87,11 +87,11 @@ extension UITestScreens {
             if starter.exists {
                 Cards.reach(starter, in: app)
                 starter.tap()
-                print("UI_STEP_OK \(what): Dein Startpaket")
+                print("UI_STEP_OK \(what): Deine ersten Alben")
                 return app.navigationBars["Vorschau"].waitUntilExists(timeout: 30)
             }
             guard openList(app, what, timeout: 5) else {
-                print("UI_FACT \(what): neither \"Dein Startpaket\" nor \"Alle N\" on the start page")
+                print("UI_FACT \(what): neither \"Deine ersten Alben\" nor a list of suggestions on the start page")
                 return false
             }
             return SuggestionList.createAll(app, what)
@@ -167,7 +167,7 @@ extension UITestScreens {
     @MainActor
     enum SuggestionPage {
         /// What only the page has, while photos are picked too: its bar ("Nicht jetzt" and the
-        /// filled button) or its "Auswählen"/"Fertig" for the photos. The bar's title stays
+        /// filled button; a trip's: its film and its album) or its "Auswählen"/"Fertig" for the photos. The bar's title stays
         /// "Vorschlag", but since wave 1 the bar shows the album's name (a principal item) once
         /// the page's own title went under it, so the title alone is not relied on.
         static func marker(_ app: XCUIApplication) -> XCUIElement {
@@ -183,6 +183,12 @@ extension UITestScreens {
         /// The page's bar (`proposal.bar`), gone while photos are picked.
         static func bar(_ app: XCUIApplication) -> XCUIElement {
             app.descendants(matching: .any)["proposal.bar"]
+        }
+
+        /// The "…" menu at the top right (`proposal.more`), by its name where the bar does not
+        /// pass the identifier on.
+        static func moreActions(_ app: XCUIApplication) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "proposal.more", "Weitere Aktionen")).firstMatch
         }
 
         /// "Auswählen" for the photos (`proposalPhotos.select`); by its name where the bar does
@@ -223,14 +229,22 @@ extension UITestScreens {
 
         /// The number of photos in the facts line under the name: "16 Fotos · 12. bis 16.
         /// Oktober", "1 Foto · 12. Oktober", "1.354 Fotos · …"; a bare "16 Fotos" only where no
-        /// line with days shows (the album card's "Vielleicht passend" is a bare count too).
+        /// line with days shows (the album card's "Vielleicht passend" is a bare count too); on a
+        /// trip's page the end of its one line, "Oktober 2024 · 5 Tage · 3 Orte · 16 Fotos"
+        /// (`proposal.tripLine`, its numbers kept to their words with a no-break space).
         /// Nil while it does not show.
         static func photoCount(_ app: XCUIApplication) -> Int? {
-            let dated = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Fotos? · .*")).firstMatch
-            let facts = dated.exists
-                ? dated : app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Fotos?")).firstMatch
+            let line = factsLine(app)
+            let facts = line.exists ? line : app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Fotos?")).firstMatch
             guard facts.exists else { return nil }
-            return facts.label.firstMatch(of: #/^([0-9.]+) Foto/#).flatMap { Int($0.1.filter(\.isNumber)) }
+            // The last count of the line: a trip's stands at its end, any other's is its only one.
+            return facts.label.matches(of: #/([0-9.]+).Fotos?/#).last.flatMap { Int($0.1.filter(\.isNumber)) }
+        }
+
+        /// The facts line under the name, on the page's own ground: a trip's one line, or the photos with their days.
+        static func factsLine(_ app: XCUIApplication) -> XCUIElement {
+            let trip = app.staticTexts["proposal.tripLine"]
+            return trip.exists ? trip : app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ Fotos? · .*")).firstMatch
         }
     }
 

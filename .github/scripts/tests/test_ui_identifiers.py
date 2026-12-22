@@ -43,7 +43,7 @@ TEXT_NOTE = "// text:"
 # counted (a wording test, the English texts, an alert of iOS that has no identifier of ours).
 CEILING = {
     "AccessibilityUITests.swift": 15,
-    "AlbumistFlowUITests.swift": 152,
+    "AlbumistFlowUITests.swift": 95,
     "AlbumistLockedUITests.swift": 23,
     "DeviceConditionUITests.swift": 65,
     "WorldMapUITests.swift": 11,
@@ -63,7 +63,8 @@ CEILING = {
     "ShowAndHandwritingUITests+Handwriting.swift": 7,
     "ShowAndHandwritingUITests.swift": 4,
     "UITestScreens+Analysis.swift": 6,
-    "UITestScreens+StartPage.swift": 9,
+    # Ten: the "…" menu's lookup came over from AlbumistFlowUITests (now 95), used by two files (E30-100, 21.12.2026).
+    "UITestScreens+StartPage.swift": 10,
     "UITestScreens+UnsortedAndAlbums.swift": 17,
     "UITestScreens.swift": 4,
 }

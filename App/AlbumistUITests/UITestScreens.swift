@@ -6,16 +6,18 @@ import XCTest
 /// - Tabs (6B; the first one "Reisen" since draft 1 of A95): "Reisen · Unsortiert · Alben · Suche" (`Tabs`).
 /// - Cards of the start page (`Cards`): a `PhotoCard` is a container named by the screen's
 ///   identifier (`suggestion.card.<create|add|name|look|made>`); its body (`photoCard.body`)
-///   opens it, its action ("Anlegen", "Ergänzen …", "Benennen …", "Ansehen …") is a real button
-///   after the body, named with the album for VoiceOver („Kyoto, Oktober 2024“ anlegen).
+///   opens it. A trip on the start page has no other button than "▶" (Entwurf A, E30-100); in a
+///   list the action ("Anlegen", "Ergänzen …", "Benennen …", "Ansehen …") is a real button after
+///   the body, named with the album for VoiceOver („Kyoto, Oktober 2024“ anlegen).
 /// - The analysis (`Analysis`): once nothing runs, the start page's line "Alle N Fotos
 ///   analysiert", "58 von 246 Fotos analysiert" (cut off part way) or "Analyse fertig"
 ///   (something follows later) (`analysis.summary`; none without a photo, D-19), right after a long run
 ///   "Analyse fertig" with the suggestions waiting (`analysis.finished`). Either opens the sheet
 ///   "Analyse" with the count, the photos that could not be read and "Neu prüfen" (which closes
 ///   the sheet).
-/// - The start page's ways to several suggestions at once (`StartPage`): "Dein Startpaket"
-///   (`starterSet.create`) and "Alle N" of an area (`startPage.all.<area>`).
+/// - The start page's ways to several suggestions at once (`StartPage`): "Deine ersten Alben"
+///   (`starterSet.create`), "Deine Reisen · Alle anzeigen" and "Weitere Alben" (`startPage.all.trips`,
+///   `startPage.all.more`).
 /// - The list of suggestions (`SuggestionList`): cards two in a row (`suggestion.row`), and
 ///   "Auswählen" as in Photos: "Alle auswählen", then "N Alben ansehen" opens the preview.
 /// - One suggestion (`SuggestionPage`): the facts line "16 Fotos · 12. bis 16. Oktober", the
@@ -224,6 +226,22 @@ enum UITestScreens {
                 guard let swipe = ReachPlan.swipe(for: frame, top: band.top, bottom: band.bottom, after: last) else { return }
                 if swipe == .up { app.swipeUp() } else { app.swipeDown() }
                 last = swipe
+            }
+        }
+
+        /// `element` wholly between the bars by slow drags of just the way it lacks, each held at its end so nothing flies
+        /// on (`ReachPlan.drag`): for what one swipe (`reach`) flings from under one bar to under the other. The finger goes
+        /// over the page's left edge, where no card's button is.
+        static func bring(_ element: XCUIElement, in app: XCUIApplication) {
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            for _ in 0..<6 {
+                guard let frame = frameIfThere(element) else { return }
+                let band = visibleBand(app)
+                guard let way = ReachPlan.drag(for: frame, top: band.top, bottom: band.bottom) else { return }
+                let from = way < 0 ? band.bottom - 24 : band.top + 24
+                origin.withOffset(CGVector(dx: app.frame.minX + 8, dy: from))
+                    .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: app.frame.minX + 8, dy: from + way + (way < 0 ? -10 : 10))),
+                           withVelocity: .default, thenHoldForDuration: 0.3)
             }
         }
 

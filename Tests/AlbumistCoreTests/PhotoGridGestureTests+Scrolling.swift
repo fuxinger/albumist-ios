@@ -29,22 +29,51 @@ extension PhotoGridGestureTests {
         #expect(PhotoGridAutoScroll.speed(y: top + 20, top: top, bottom: bottom) == -PhotoGridAutoScroll.speed(y: bottom - 20, top: top, bottom: bottom))
     }
 
-    /// The edges' zones begin where the bars end. "Unsortiert" insets its content by the bars;
-    /// a suggestion's cover reaches up under them (no content inset at the top), and they cover
-    /// it all the same: at each edge what covers more counts.
-    @Test func theEdgesAreWhereTheBarsEnd() {
-        // "Unsortiert" on the small iPhone: the navigation bar above, the tab bar below.
-        #expect(PhotoGridAutoScroll.seenArea(height: 667, insetTop: 116, insetBottom: 83, safeTop: 116, safeBottom: 83) == 116...584)
-        // A suggestion: the cover under the status bar and the bar's buttons, the toolbar below.
-        #expect(PhotoGridAutoScroll.seenArea(height: 852, insetTop: 0, insetBottom: 83, safeTop: 103, safeBottom: 34) == 103...769)
-        let top = PhotoGridAutoScroll.seenArea(height: 852, insetTop: 0, insetBottom: 83, safeTop: 103, safeBottom: 34)?.lowerBound ?? 0
-        #expect(PhotoGridAutoScroll.speed(y: top + 10, top: top, bottom: 769) < 0, "just below the bar scrolls up")
-        #expect(PhotoGridAutoScroll.speed(y: top + PhotoGridAutoScroll.edge + 10, top: top, bottom: 769) == 0)
+    /// The edges' zones begin where the bars end. "Unsortiert" insets its content by the bars, and the scroll view's
+    /// own space ends there; a suggestion's cover reaches up under them (no content inset at the top), and they cover
+    /// it all the same. The numbers as iOS 27.2 gave them on the iPhone 18 Pro, 874 pt high (Z363).
+    @Test func theEdgesAreWhereTheBarsEnd() throws {
+        // "Unsortiert": the navigation bar above, the tab bar below, both outside the scroll view's own space.
+        #expect(PhotoGridAutoScroll.seenArea(height: 675, insetTop: 116, insetBottom: 83, safeTop: 116, safeBottom: 83) == 0...675)
+        // A trip while photos are picked: its cover under the status bar and the bar's buttons, the toolbar below.
+        let trip = try #require(PhotoGridAutoScroll.seenArea(height: 788, insetTop: 0, insetBottom: 86, safeTop: 116, safeBottom: 86))
+        #expect(trip == 116...788)
+        #expect(PhotoGridAutoScroll.speed(y: 126, top: trip.lowerBound, bottom: trip.upperBound) < 0, "just below the bar scrolls up")
+        #expect(PhotoGridAutoScroll.speed(y: 198, top: trip.lowerBound, bottom: trip.upperBound) == 0)
+        // A safe area larger than the inset covers the rest of the scroll view's own space.
+        #expect(PhotoGridAutoScroll.seenArea(height: 791, insetTop: 0, insetBottom: 83, safeTop: 103, safeBottom: 100) == 103...774)
         // Nothing to see, or the page not laid out yet.
-        #expect(PhotoGridAutoScroll.seenArea(height: 100, insetTop: 60, insetBottom: 0, safeTop: 0, safeBottom: 40) == nil)
+        #expect(PhotoGridAutoScroll.seenArea(height: 100, insetTop: 0, insetBottom: 0, safeTop: 60, safeBottom: 40) == nil)
         #expect(PhotoGridAutoScroll.seenArea(height: 0, insetTop: 0, insetBottom: 0, safeTop: 0, safeBottom: 0) == nil)
         // An inset below zero does not widen the area beyond the scroll view.
         #expect(PhotoGridAutoScroll.seenArea(height: 500, insetTop: -20, insetBottom: -10, safeTop: 0, safeBottom: 0) == 0...500)
+    }
+
+    /// UI run 50941872334 (22.12.2026, Z363): a finger drawn along a trip's row 102 pt above the bar scrolled the page to its
+    /// end and ticked all 15 photos instead of three; the insets were taken off twice, so the zone began 158 pt above the
+    /// bar. In "Unsortiert" a finger 188 pt under the navigation bar still scrolled up. Both rest now.
+    @Test func aFingerAwayFromTheBarsDoesNotScroll() throws {
+        let trip = try #require(PhotoGridAutoScroll.seenArea(height: 788, insetTop: 0, insetBottom: 86, safeTop: 116, safeBottom: 86))
+        #expect(PhotoGridAutoScroll.speed(y: 686, top: trip.lowerBound, bottom: trip.upperBound) == 0, "the row of the red run")
+        #expect(PhotoGridAutoScroll.speed(y: 788 - 73, top: trip.lowerBound, bottom: trip.upperBound) == 0)
+        #expect(PhotoGridAutoScroll.speed(y: 788 - 60, top: trip.lowerBound, bottom: trip.upperBound) > 0)
+        let unsorted = try #require(PhotoGridAutoScroll.seenArea(height: 675, insetTop: 116, insetBottom: 83, safeTop: 116, safeBottom: 83))
+        for y in stride(from: 73.0, through: 675 - 73, by: 1) {
+            #expect(PhotoGridAutoScroll.speed(y: y, top: unsorted.lowerBound, bottom: unsorted.upperBound) == 0, "\(y)")
+        }
+        #expect(PhotoGridAutoScroll.speed(y: 40, top: unsorted.lowerBound, bottom: unsorted.upperBound) < 0)
+        #expect(PhotoGridAutoScroll.speed(y: 640, top: unsorted.lowerBound, bottom: unsorted.upperBound) > 0)
+    }
+
+    /// The offsets from top to end: UIKit's end is the content plus the bottom inset less the whole height, bars and all,
+    /// the same as the content less the part inside the insets and the top inset.
+    @Test func theOffsetsEndWhereTheContentEnds() {
+        let whole = 874.0, top = 116.0, bottom = 83.0
+        #expect(PhotoGridAutoScroll.offsets(content: 6_983, height: whole - top - bottom, insetTop: top) == -top...(6_983 + bottom - whole))
+        // The trip's page: no inset at the top.
+        #expect(PhotoGridAutoScroll.offsets(content: 1_653, height: 788, insetTop: 0) == 0...865)
+        // Content that fits rests at its top.
+        #expect(PhotoGridAutoScroll.offsets(content: 300, height: 675, insetTop: top) == -top...(-top))
     }
 
     /// On a short visible area the edges take at most a quarter each, so the middle stays still.

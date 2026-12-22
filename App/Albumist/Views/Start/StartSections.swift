@@ -2,11 +2,11 @@ import SwiftUI
 import AlbumistCore
 import AlbumistEngine
 
-/// The start page "Reisen" under what needs the user first, as `StartPage` decides it (draft 1 of A95 with the film
-/// offer A92, Fuchs 4.12.2026): the photo mosaic of the first analysis, "Deine Welt" with the tile of the map, the big
-/// trip, the shelf "Deine Reisen" ("Schon gefunden" while the first analysis runs), then "Vorschläge" with the ring card
-/// (`ring`, from the page above), "Dein Startpaket", "Länder und Orte" as cards, every other area as one line, one calm
-/// card that says why when nothing is open, and "Alle Vorschläge" at the end.
+/// The start page "Reisen" under what needs the user first, as `StartPage` decides it (Entwurf A „Plakat“, Fuchs
+/// 21.12.2026, E30-100, tidied up with A159, points 1 and 2): the photo mosaic of the first analysis, the big trip with the
+/// page's one main action, the shelf "Deine Reisen" with the others ("Schon gefunden" while the first analysis runs),
+/// "Deine Welt" with the tile of the map, then "Alben in Fotos": "Deine ersten Alben", or one calm card that says why when
+/// nothing is open, the one line "Weitere Alben", and the ring card (`ring`, from the page above) at the end.
 ///
 /// Its own view with plain values from the page above, so the analysis' many changes do not redraw the cards: it reads
 /// the suggestions, the decisions, the purchases and what the page knows of the trips (`StartTravel`). What it keeps
@@ -39,9 +39,9 @@ struct StartSections<Ring: View>: View {
     var openMap: () -> Void
     /// Plays a trip's film (`OverviewView` presents it); on the main actor, so the free films' gate (`FilmStarter`) may.
     var playFilm: @MainActor (FilmRequest) -> Void
-    /// VoiceOver follows "Ansehen" on "16 Vorschläge bereit" to the suggestions under the ring card.
-    var suggestionsFocus: AccessibilityFocusState<Bool>.Binding
-    /// The ring card, under the title of "Vorschläge".
+    /// The ring card has something to say (`OverviewView`): the title "Alben in Fotos" never stands alone.
+    var showsRing: Bool
+    /// The ring card: how much is sorted and the analysis once it is done, at the end of "Alben in Fotos".
     var ring: Ring
 
     @State private var visit = StartVisit()
@@ -52,16 +52,16 @@ struct StartSections<Ring: View>: View {
     /// The note under the shelf where the map and the films are, with "Orte online genauer bestimmen" off, was hidden.
     @AppStorage(FilmOfferStore.offlineNoteHiddenKey) private var offlineNoteHidden = false
 
-    /// At the accessibility text sizes a row is one column of whole cards (draft E7): three of
-    /// them, "Alle anzeigen" shows the rest.
-    private static var rowLimitAtLargestText: Int { 3 }
+    /// At the accessibility text sizes the shelf is one column of whole cards (draft E7): three of them, "Alle anzeigen"
+    /// shows the rest.
+    private static var shelfLimitAtLargestText: Int { 3 }
     /// Each trip on the shelf takes this share of the width, the next one peeks in (draft 1: 268 of 370 pt).
     private static var tripShare: CGFloat { 0.72 }
     /// The trips' photos: 4:3 (draft 1: 268 × 200 pt).
     private static var tripAspect: CGFloat { 4.0 / 3.0 }
     init(libraryHint: Bool, analysedOnce: Bool, showsMosaic: Bool, rebuilding: Bool, analysing: Bool, travel: StartTravel,
          openMap: @escaping () -> Void, playFilm: @escaping @MainActor (FilmRequest) -> Void,
-         suggestionsFocus: AccessibilityFocusState<Bool>.Binding, @ViewBuilder ring: () -> Ring) {
+         showsRing: Bool, @ViewBuilder ring: () -> Ring) {
         self.libraryHint = libraryHint
         self.analysedOnce = analysedOnce
         self.showsMosaic = showsMosaic
@@ -70,7 +70,7 @@ struct StartSections<Ring: View>: View {
         self.travel = travel
         self.openMap = openMap
         self.playFilm = playFilm
-        self.suggestionsFocus = suggestionsFocus
+        self.showsRing = showsRing
         self.ring = ring()
     }
 
@@ -79,35 +79,34 @@ struct StartSections<Ring: View>: View {
         let _: Void = MainThreadWatch.shared.count("start page body")
         let page = makePage(for: visit)
         let byID = Dictionary(model.proposals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        // The trips above "Vorschläge", the albums for everything else below it.
+        // The trips, then "Alben in Fotos"; without a trip "Deine Welt" stands under them (`StartPage.make`).
         let split = page.sections.firstIndex(of: .suggestions)
-        let head = split.map { Array(page.sections[..<$0]) } ?? page.sections
-        let tail = split.map { Array(page.sections[($0 + 1)...]) } ?? []
+        let trips = split.map { Array(page.sections[..<$0]) } ?? page.sections
+        let rest = split.map { Array(page.sections[($0 + 1)...]) } ?? []
+        let albums = rest.filter { $0 != .world }
         VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-            ForEach(head) { section in
+            ForEach(trips) { section in
                 self.section(section, page: page, proposals: byID)
             }
-            if split != nil {
+            if split != nil, showsRing || !albums.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                    StartSuggestionsHeader()
-                    ring
+                    StartSectionHeader(title: Text("Alben in Fotos"))
+                        .accessibilityIdentifier("startPage.suggestions")
+                    ForEach(albums) { section in
+                        self.section(section, page: page, proposals: byID)
+                    }
+                    if showsRing { ring }
                 }
                 .padding(.horizontal, Theme.Spacing.l)
             }
-            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                ForEach(tail) { section in
-                    self.section(section, page: page, proposals: byID)
-                }
+            if rest.contains(.world) {
+                self.section(.world, page: page, proposals: byID)
             }
-            .id(StartPageAnchor.suggestions)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("overview.suggestions")
-            .accessibilityFocused(suggestionsFocus)
         }
         .onAppear {
             // A new visit, but not under a swipe back that has not ended: the page appears when
             // the swipe begins, while the screen above is still on the path and a preview's
-            // picks are still chosen; the visit would have no "Dein Startpaket" until the swipe
+            // picks are still chosen; the visit would have no "Deine ersten Alben" until the swipe
             // ends (review A of design wave 1).
             if navigator?.path.isEmpty != false { beginVisit() }
         }
@@ -149,7 +148,7 @@ struct StartSections<Ring: View>: View {
         visit = fresh
     }
 
-    /// How many albums "Dein Startpaket" may hold now (`StartPage.starterSetLimit`): the free ones only once read as not bought.
+    /// How many albums "Deine ersten Alben" may hold now (`StartPage.starterSetLimit`): the free ones only once read as not bought.
     private var starterSetLimit: Int {
         StartPage.starterSetLimit(unlocked: purchases.purchaseState != .locked,
                                   freeAlbumsLeft: purchases.remainingFreeAlbums)
@@ -163,7 +162,7 @@ struct StartSections<Ring: View>: View {
                                               offering: FilmOfferStore.shared.mayShow && purchases.mayOfferFilm))
     }
 
-    /// "Dein Startpaket": the preview of the set, each album picked for the preview only.
+    /// "Deine ersten Alben": the preview of the set, each album picked for the preview only.
     /// Leaving it without creating gives every pick back (`AppModel.endPreview`), whichever way
     /// it goes: Back, the tab tapped again, this page going along. A second tap pushes nothing.
     private func openStarterPreview(_ set: [AlbumProposal]) {
@@ -186,98 +185,32 @@ struct StartSections<Ring: View>: View {
             StartWorldTile(onOpen: openMap)
                 .padding(.horizontal, Theme.Spacing.l)
         case .hero(let hero):
-            heroCard(hero, proposal: proposals[hero.trip])
+            heroCard(hero, proposal: proposals[hero.trip], alone: page.shelf == nil)
         case .shelf(let shelf):
             self.shelf(shelf, page: page, proposals: proposals)
         case .suggestions:
-            // Drawn between the two parts (`body`).
+            // The title of the second part (`body`).
             EmptyView()
         case .starterSet(let ids):
             // What is left of the set shown in this visit (`StartPage`).
             let set = ids.compactMap { proposals[$0] }
             StarterSetCard(set: set) { openStarterPreview(set) }
-                .padding(.horizontal, Theme.Spacing.l)
-        case .row(let row):
-            self.row(row, page: page, proposals: proposals)
-        case .areaLines(let lines):
-            StartAreaLines(lines: lines, identifier: Self.allIdentifier) { area in
-                Navigator.push(.areaProposals(area), on: navigator)
-            }
-            .padding(.horizontal, Theme.Spacing.l)
-        case .caughtUp, .rebuilding, .noSuggestionsYet, .allSuggestions:
-            closing(section)
-        }
-    }
-
-    /// The end of the page: one calm card that says why nothing is open, and "Alle Vorschläge".
-    @ViewBuilder
-    private func closing(_ section: StartPage.Section) -> some View {
-        switch section {
+        case .moreAlbums(let more):
+            StartMoreAlbumsRow(more: more) { Navigator.push(.moreAlbums(withTrips: more.withTrips), on: navigator) }
         case .caughtUp:
             StartQuietCard(title: Text("Alles erledigt"), symbol: "checkmark.circle",
                            text: Text("Neue Vorschläge kommen von selbst, sobald du neue Fotos machst."))
                 .accessibilityIdentifier("startPage.caughtUp")
-                .padding(.horizontal, Theme.Spacing.l)
         case .rebuilding:
             StartQuietCard(title: Text("Wird neu berechnet"), symbol: "arrow.triangle.2.circlepath",
                            text: Text("Vorschläge erscheinen hier, sobald Albumist sie findet."))
                 .accessibilityIdentifier("startPage.rebuilding")
-                .padding(.horizontal, Theme.Spacing.l)
         case .noSuggestionsYet(let running):
             StartQuietCard(title: Text("Noch keine Vorschläge"), symbol: "sparkles",
                            text: running ? Text("Vorschläge erscheinen hier, sobald Albumist sie findet.")
                                : Text("Neue Vorschläge kommen von selbst, sobald du neue Fotos machst."))
                 .accessibilityIdentifier("startPage.noSuggestionsYet")
-                .padding(.horizontal, Theme.Spacing.l)
-        case .allSuggestions(let all):
-            StartAllSuggestionsRow(all: all) { Navigator.push(.proposals, on: navigator) }
-                .padding(.horizontal, Theme.Spacing.l)
-        default:
-            EmptyView()
         }
-    }
-
-    /// "Länder und Orte": its title with "Alle anzeigen", then the cards side by side (one column at the accessibility
-    /// sizes); a single card goes across the page.
-    private func row(_ row: StartPage.Row, page: StartPage, proposals: [AlbumistID: AlbumProposal]) -> some View {
-        let cards = row.cards.compactMap { proposals[$0] }
-        let shown = typeSize.isAccessibilitySize ? Array(cards.prefix(Self.rowLimitAtLargestText)) : cards
-        return VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-            StartSectionHeader(title: Text(row.area.title), showsAll: row.showsAll,
-                               allIdentifier: Self.allIdentifier(row.area)) {
-                Navigator.push(.areaProposals(row.area), on: navigator)
-            }
-            .padding(.horizontal, Theme.Spacing.l)
-            if shown.count == 1, let only = shown.first {
-                card(only, page: page, style: .large)
-                    .padding(.horizontal, Theme.Spacing.l)
-            } else {
-                CardShelf(count: 2) {
-                    ForEach(shown) { proposal in
-                        card(proposal, page: page, style: .compact)
-                    }
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("startPage.row.\(row.area.rawValue)")
-    }
-
-    private func card(_ proposal: AlbumProposal, page: StartPage, style: PhotoCardStyle, done: Bool = false,
-                      aspect: CGFloat? = nil, accessory: AnyView? = nil) -> some View {
-        let text = model.proposalCard(for: proposal)
-        let creating = model.quickCreating
-        let shownAspect = aspect ?? (style == .large ? 2 : 3.0 / 2.0)
-        return StartProposalCard(
-            proposal: proposal, text: text, covers: text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal),
-            // Made here in this visit, or a trip whose album is in Photos already: "Angelegt".
-            made: page.made.contains(proposal.id) || done,
-            working: creating == proposal.id || previewing == proposal.id,
-            // One album at a time (`createNow`): the other cards wait meanwhile.
-            waits: (creating != nil && creating != proposal.id) || (previewing != nil && previewing != proposal.id),
-            style: style, onOpen: { open(proposal) }, onAction: { perform(text.action, on: proposal) },
-            aspect: aspect, accessory: accessory)
-        .quickCreateMomentSource(proposal, aspectRatio: shownAspect) // Design W2 H6: moment source
     }
 
     // MARK: Actions
@@ -289,10 +222,10 @@ struct StartSections<Ring: View>: View {
         switch action {
         case .create:
             // 7B: made at once, then the banner "„Name“ angelegt · Rückgängig" (`createNow`).
-            // The card keeps its place from the tap on; while the album is made it shows its
-            // work, then "Angelegt", which it keeps until the plan is taken back
-            // (`StartVisit.made`). What cannot be made at once opens its page, the purchase
-            // sheet or a message (`createNow`), and the card offers "Anlegen" again.
+            // The trip keeps its place from the tap on; while the album is made its card shows
+            // the work, and it stays until the plan is taken back (`StartVisit.made`). What
+            // cannot be made at once opens its page, the purchase sheet or a message
+            // (`createNow`), and the long press offers "Anlegen" again.
             guard model.quickCreating == nil, previewing == nil else { return }
             // Where no banner shows (a sheet's own stack), the suggestion opens instead.
             guard quickCreateAtOnce else {
@@ -322,31 +255,31 @@ struct StartSections<Ring: View>: View {
 // MARK: - The trips
 
 extension StartSections {
-    /// The big trip: its words as its card on the shelf has them, its time as the film counts it, its favourites first
-    /// on the photo.
+    /// The big trip: its words as its card on the shelf would have them, its favourites first on the photo.
+    /// `alone`: no shelf stands under it, whose note about the map and the films it shows then.
     @ViewBuilder
-    private func heroCard(_ hero: TravelHero, proposal: AlbumProposal?) -> some View {
+    private func heroCard(_ hero: TravelHero, proposal: AlbumProposal?, alone: Bool) -> some View {
         if let proposal {
             let text = model.proposalCard(for: proposal)
             let covers = text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal, favorites: model.proposalFavorites(for: proposal))
-            TravelHeroCard(hero: hero, proposal: proposal, title: text.title, line: travel.line(for: proposal, title: text.title),
-                           covers: covers, hidesPreview: text.hidesPreview, plays: travel.plays(hero.trip), free: travel.freeFilm(hero.trip),
-                           onOpen: { open(proposal) }, onPlay: { play(hero.trip) })
-                .drafted
-                .padding(.horizontal, Theme.Spacing.l)
+            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                TravelHeroCard(hero: hero, title: text.title, words: model.tripWords(for: proposal, card: text),
+                               covers: covers, hidesPreview: text.hidesPreview, plays: travel.plays(hero.trip), free: travel.freeFilm(hero.trip),
+                               onOpen: { open(proposal) }, onPlay: { play(hero.trip) })
+                    .padding(.horizontal, Theme.Spacing.l)
+                if alone { offlineNote }
+            }
         }
     }
 
-    /// "Deine Reisen": every trip side by side, the big one too, newest first; "Alle anzeigen" opens all of them. While
-    /// the first analysis runs "Schon gefunden": the trips found so far, without buttons (draft 1). With "Orte online
-    /// genauer bestimmen" off a note under it says where the map and the films are, until it is hidden.
+    /// "Deine Reisen": every trip but the big one side by side, newest first; "Alle anzeigen" opens all of them. While
+    /// the first analysis runs "Schon gefunden": the trips found so far (draft 1).
     private func shelf(_ shelf: StartPage.Shelf, page: StartPage, proposals: [AlbumistID: AlbumProposal]) -> some View {
         let trips = shelf.trips.compactMap { proposals[$0] }
-        let shown = typeSize.isAccessibilitySize ? Array(trips.prefix(Self.rowLimitAtLargestText)) : trips
-        let offline = !model.settings.privacy.allowOnlineGeocoding
+        let shown = typeSize.isAccessibilitySize ? Array(trips.prefix(Self.shelfLimitAtLargestText)) : trips
         return VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             StartSectionHeader(title: shelf.finding ? Text("Schon gefunden") : Text("Deine Reisen"), showsAll: shelf.showsAll,
-                               allIdentifier: Self.allIdentifier(.trips)) {
+                               identifier: "startPage.all.trips") {
                 Navigator.push(.areaProposals(.trips), on: navigator)
             }
             .padding(.horizontal, Theme.Spacing.l)
@@ -355,35 +288,48 @@ extension StartSections {
                     if shelf.finding {
                         foundTrip(proposal)
                     } else {
-                        trip(proposal, page: page, done: shelf.done.contains(proposal.id))
+                        trip(proposal, made: page.made.contains(proposal.id) || shelf.done.contains(proposal.id))
                     }
                 }
             }
-            if offline && !shelf.finding && !offlineNoteHidden {
-                StartOfflineNote { offlineNoteHidden = true }
-                    .padding(.horizontal, Theme.Spacing.l)
-            }
+            if !shelf.finding { offlineNote }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("startPage.trips")
     }
 
-    /// A trip of the shelf: its card with the suggestion's button ("Anlegen"; "Angelegt" once its album is in Photos)
-    /// and "▶" on its photo when it plays as a film.
-    private func trip(_ proposal: AlbumProposal, page: StartPage, done: Bool) -> some View {
-        let text = model.proposalCard(for: proposal)
-        let accessory = travel.plays(proposal.id)
-            ? AnyView(TripPlayButton(title: text.title, free: travel.freeFilm(proposal.id)) { play(proposal.id) }) : nil
-        return card(proposal, page: page, style: .compact, done: done, aspect: Self.tripAspect, accessory: accessory)
+    /// With "Orte online genauer bestimmen" off a note under the trips says where the map and the films are, until it is
+    /// hidden.
+    @ViewBuilder
+    private var offlineNote: some View {
+        if !model.settings.privacy.allowOnlineGeocoding && !offlineNoteHidden {
+            StartOfflineNote { offlineNoteHidden = true }
+                .padding(.horizontal, Theme.Spacing.l)
+        }
     }
 
-    /// A trip found while the first analysis runs: its photo and words, no button yet (draft 1: "noch ohne Film und
+    /// A trip of the shelf (`StartTripCard`). `made`: its album was made here in this visit, or is in Photos already.
+    private func trip(_ proposal: AlbumProposal, made: Bool) -> some View {
+        let text = model.proposalCard(for: proposal)
+        let creating = model.quickCreating
+        return StartTripCard(
+            trip: proposal, text: text, words: model.tripWords(for: proposal, card: text),
+            covers: text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal), aspectRatio: Self.tripAspect, made: made,
+            working: creating == proposal.id || previewing == proposal.id,
+            // One album at a time (`createNow`): the other cards wait meanwhile.
+            waits: (creating != nil && creating != proposal.id) || (previewing != nil && previewing != proposal.id),
+            plays: travel.plays(proposal.id), free: travel.freeFilm(proposal.id),
+            onOpen: { open(proposal) }, onPlay: { play(proposal.id) }, onAlbum: { perform(text.action, on: proposal) })
+        .quickCreateMomentSource(proposal, aspectRatio: Self.tripAspect) // Design W2 H6: moment source
+    }
+
+    /// A trip found while the first analysis runs: its photo and words, nothing to tap yet (draft 1: "noch ohne Film und
     /// Album").
     private func foundTrip(_ proposal: AlbumProposal) -> some View {
         let text = model.proposalCard(for: proposal)
         return PhotoCard(coverIDs: text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal), title: Text(verbatim: text.title),
-                         subtitle: text.styledSubtitle, hidesPreview: text.hidesPreview, aspectRatio: Self.tripAspect,
-                         style: .compact, placeholderSymbol: OrganizationArea.trips.symbol)
+                         subtitle: Text(verbatim: model.tripWords(for: proposal, card: text).line), hidesPreview: text.hidesPreview,
+                         aspectRatio: Self.tripAspect, style: .compact, placeholderSymbol: OrganizationArea.trips.symbol)
             .accessibilityIdentifier("startPage.trip.found")
     }
 

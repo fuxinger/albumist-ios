@@ -1,6 +1,6 @@
 import Foundation
 
-/// The picks of previews opened straight from a button: "Dein Startpaket", "N Alben anlegen" in
+/// The picks of previews opened straight from a button: "Deine ersten Alben", "N Alben anlegen" in
 /// a list, "Ergänzen …" and "Anlegen" on a card, "Album anlegen" on a suggestion. A pick is a
 /// decision that exists only while its preview is open: the suggestion shows it, it is kept in
 /// memory and never written to disk (`stored(_:)`), and it is given back when the preview ends

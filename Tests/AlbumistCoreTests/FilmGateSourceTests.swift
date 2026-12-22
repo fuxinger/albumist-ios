@@ -124,11 +124,60 @@ struct FilmGateSourceTests {
         #expect(badge.contains("guard let free else { return .nothing }"))
         #expect(badge.contains("FilmGate.badge(free.trip, in: free.trips, ledger: films, device: device, purchase: purchaseState, offer: offer)"))
         let travel = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTravel.swift"))
-        #expect(travel.contains("let badge = purchases.filmBadge(free, offer: hero.reason.isOffer)"))
         #expect(travel.contains("let locked = purchases.filmBadge(free).isLocked"))
+        let hero = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TravelHeroCard.swift"), keepStrings: true)
+        #expect(hero.contains("let badge = purchases.filmBadge(free, offer: hero.reason.isOffer)"))
+        #expect(hero.contains("symbol: locked ? \"lock.fill\" : \"play.fill\""))
+        #expect(hero.contains("locked ? Text(\"\\(title) als Film abspielen, mit der Vollversion\") : Text(\"\\(title) als Film abspielen\")"))
         let sections = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSections.swift"))
         #expect(sections.contains("free: travel.freeFilm(hero.trip)"))
-        #expect(sections.contains("TripPlayButton(title: text.title, free: travel.freeFilm(proposal.id))"))
+        #expect(sections.contains("free: travel.freeFilm(proposal.id)"))
+        let card = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTripCard.swift"))
+        #expect(card.contains("TripPlayButton(title: text.title, free: free, action: onPlay)"))
+    }
+
+    /// A trip's page plays its film too ("Film abspielen" in the bar and "▶" on the photo, Entwurf A, E30-100): through the
+    /// same gate, with the same lock, and "Nochmal" in the film through the film's own gate (`StartFilm`).
+    @Test func theTripPagesFilmAsksTheGate() throws {
+        let words = try AppSource.read("App/Albumist/Views/Start/TripWords.swift")
+        let page = AppSource.code(try #require(AppSource.body(of: "struct TripPageFilm: ViewModifier", in: words)))
+        #expect(page.contains("guard let request = model.travel.film(id) else { return }"))
+        #expect(page.contains("films.start(request, purchases: purchases) { film = $0 }"))
+        #expect(page.contains(".filmGate(films) { film = $0 }"))
+        #expect(page.contains("StartFilm(request: request, again: { model.travel.film($0) }, onClose: { film = nil })"))
+        #expect(try Self.assignments(to: "film", in: page) == ["$0", "$0", "nil"])
+        #expect(page.components(separatedBy: "$film").count == 2, "the film set by something else than the gate")
+        // The page only names its trip; the bar and the photo show the lock where a tap shows the purchase sheet.
+        let views = AppSource.code(try AppSource.read("App/Albumist/Views/ProposalViews.swift"), keepStrings: true)
+        #expect(try Self.assignments(to: "playing", in: views) == ["proposal.id", "proposal.id"])
+        #expect(views.contains(".modifier(TripPageFilm(playing: $playing))"))
+        #expect(AppSource.calls(of: "TripPageBar(", in: views).allSatisfy { $0.contains("free: model.travel.freeFilm(proposal.id)") })
+        #expect(AppSource.calls(of: "TripCoverPlay(", in: views) == ["free: model.travel.freeFilm(proposal.id)"])
+        let bar = AppSource.code(try AppSource.read("App/Albumist/Views/TripPageBar.swift"), keepStrings: true)
+        let film = try #require(AppSource.body(of: "private var film: some View", in: bar))
+        #expect(film.contains("let locked = purchases.filmBadge(free).isLocked"))
+        #expect(film.contains("systemImage: locked ? \"lock.fill\" : \"play.fill\""))
+        #expect(film.contains("locked ? Text(\"\\(title) als Film abspielen, mit der Vollversion\") : Text(\"\\(title) als Film abspielen\")"))
+        let cover = try #require(AppSource.body(of: "struct TripCoverPlay: View", in: bar))
+        #expect(cover.contains("Image(systemName: purchases.filmBadge(free).isLocked ? \"lock.fill\" : \"play.fill\")"))
+        // Neither without full access, where the page's one filled button is "Einstellungen öffnen".
+        #expect(views.contains("private var playsAsFilm: Bool { isTrip && !needsFullAccess && model.travel.plays(proposal.id) }"))
+    }
+
+    /// The trips' films are known wherever a trip's page opens, also before the start page loaded them (a suggestion opened
+    /// by Siri or from Spotlight; BEFUNDE Z291): the page loads them itself, once for both pages.
+    @Test func aTripsPageLoadsTheFilmsItself() throws {
+        let views = AppSource.code(try AppSource.read("App/Albumist/Views/ProposalViews.swift"))
+        #expect(views.contains("if isTrip { await model.travel.load(model, for: model.startTravelKey) }"))
+        let overview = AppSource.code(try AppSource.read("App/Albumist/Views/OverviewView.swift"))
+        #expect(overview.contains(".task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }"))
+        let load = AppSource.code(try #require(AppSource.body(of: "func load(_ model: AppModel, for key: Key) async",
+                                                              in: try AppSource.read("App/Albumist/Views/Start/StartTravel.swift"))))
+        #expect(load.contains("guard key.analysedOnce, key != loadedFor else { return }"))
+        #expect(load.contains("if let running, running.key == key { return await running.task.value }"), "loaded twice at once")
+        var makers: [String] = []
+        for (file, source) in try Self.sources() where !AppSource.calls(of: "StartTravel(", in: source).isEmpty { makers.append(file) }
+        #expect(makers == ["App/Albumist/Model/AppModel.swift"], "\(makers)")
     }
 
     /// The map's "Reise abspielen" and each trip's "Abspielen" show the lock where a tap shows the purchase sheet, as the

@@ -21,7 +21,7 @@ struct PlanReviewView: View {
     @Environment(Purchases.self) private var purchases
     /// A plan built elsewhere (an album merge, a removal, one suggestion right away).
     var prebuilt: ChangePlan?
-    /// Otherwise the picks the preview plans ("Dein Startpaket", "N Alben anlegen", "Ergänzen …"
+    /// Otherwise the picks the preview plans ("Deine ersten Alben", "N Alben anlegen", "Ergänzen …"
     /// in a list): exactly these (`AppModel.buildPlan(for:)`); leaving gives them back.
     var selection: AppModel.PreviewSelection?
     /// The plan this preview shows: its own, so a preview opened on another tab (a removal

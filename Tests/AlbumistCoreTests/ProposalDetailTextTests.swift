@@ -37,6 +37,29 @@ struct ProposalDetailTextTests {
                       assetIDs: Set((0..<count).map { AssetID("k\($0)") }), reliability: .certain)
     }
 
+    // MARK: Where a trip's album stands
+
+    /// "Noch kein Album in Fotos" only where the button makes a new one; every other outcome says what happens to the
+    /// user's own album, and one that holds every photo says nothing (second check 22.12.2026, M3).
+    @Test func aTripsPageSaysWhereItsAlbumStands() {
+        let album = CollectionID("album")
+        let none = "Noch kein Album in Fotos"
+        let cases: [(ProposalOutcome, String?)] = [
+            (.newAlbum(title: "Rom", folderPath: ["Reisen"]), none),
+            (.needsName(folderPath: ["Reisen"]), none),
+            (.addsTo(album: album, title: "Rom", newPhotos: 12), "Kommt in dein Album „Rom“"),
+            (.alreadyIn(album: album, title: "Rom"), nil),
+            (.renames(album: album, from: "Rom", to: "Rom 2024"), "Dein Album „Rom“ heißt dann „Rom 2024“"),
+            (.moves(album: album, title: "Rom", folderPath: ["Reisen"]), "Dein Album „Rom“ kommt in „Reisen“"),
+            (.chooseAlbum, "Mehrere deiner Alben passen"),
+        ]
+        for (outcome, words) in cases {
+            #expect(ProposalDetailText.albumState(of: outcome) == words, "\(outcome)")
+            #expect((ProposalDetailText.albumState(of: outcome, words: .english) == nil) == (words == nil), "\(outcome)")
+        }
+        #expect(ProposalDetailText.albumState(of: cases[0].0, words: .english) == "No album in Photos yet")
+    }
+
     // MARK: Days
 
     @Test func photosAreGroupedByTheirDayOldestFirst() {

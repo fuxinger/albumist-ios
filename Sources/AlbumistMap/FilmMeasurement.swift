@@ -100,6 +100,11 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     public var pairs: Int?
     public var pairsShown: Int?
     public var memoryPeak: Int?
+    /// Film update v2 (22.12.2026), counts only: how many photos opened the film, at how many stops the photos stood as a
+    /// fan, and how long the flights' pictures of the ground lay over Apple's map, seconds (`FilmGroundCover`).
+    public var openingPhotos: Int?
+    public var fans: Int?
+    public var bridged: Double?
 
     /// Frames of one part of the film (`FilmPart`).
     public struct Part: Codable, Hashable, Sendable {
@@ -134,6 +139,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     private var lastMapFrame: Double?
     private var loadingStretch = 0.0
     private var drawingStretch = 0.0
+    private var lastBridge: Double?
 
     enum CodingKeys: String, CodingKey {
         case stops, calm, length, played, frames, intervals, slowFrames, hitches, longestFrame, waits, waited, waitsTimedOut
@@ -142,6 +148,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         case loadingSeen, longestLoadingSeen, drawingSeen, longestDrawingSeen, loadFailures
         case landings, landingsOff, farthestLanding, landingsDrawing, largestPhotoStep
         case edition, mapLook, pairs, pairsShown, memoryPeak
+        case openingPhotos, fans, bridged
     }
 
     /// A frame shown at `now` (the screen's clock, seconds), in `part` of the film; `period`: the screen's time per
@@ -190,6 +197,12 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         if seen, drawing { drawingSeen = (drawingSeen ?? 0) + gap }
         longestLoadingSeen = max(longestLoadingSeen ?? 0, loadingStretch)
         longestDrawingSeen = max(longestDrawingSeen ?? 0, drawingStretch)
+    }
+
+    /// Whether pictures of the ground lay over the map from the film's second `time` on.
+    public mutating func bridge(at time: Double, shows: Bool) {
+        if let lastBridge { bridged = (bridged ?? 0) + min(max(time - lastBridge, 0), 1) }
+        lastBridge = shows ? time : nil
     }
 
     /// A photo began to grow out of its stop's marker `offset` points from the middle of a map `height` points high;
@@ -260,7 +273,8 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         // played, today's calm version too.
         if let edition {
             lines.append("map film edition \(edition.rawValue), map \(mapLook?.rawValue ?? "-"); two photos at \(Self.count(pairs)) of "
-                         + "\(stops) stops, shown \(Self.count(pairsShown)); memory at most \(Self.count(memoryPeak)) MB")
+                         + "\(stops) stops, shown \(Self.count(pairsShown)); memory at most \(Self.count(memoryPeak)) MB; opening photos "
+                         + "\(Self.count(openingPhotos)), fans \(Self.count(fans)), map bridged \(Self.seconds(bridged)) s")
         }
         return lines
     }

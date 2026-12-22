@@ -63,8 +63,8 @@ struct StringCatalogTests {
             + "legst unbegrenzt Alben an, ohne Abo.",
         "Kostenlos: noch %lld Reisen als Film",
         "Die ersten %lld Filme sind kostenlos.",
-        // "Dein Startpaket" keeps what is left of it for the visit, down to one album.
-        "Die %lld besten Alben aus deiner Mediathek. Du siehst vorher genau, was passiert.",
+        // "Deine ersten Alben" keeps what is left of it for the visit, down to one album (VoiceOver hears the number).
+        "%lld %@ Alben ansehen",
         // "Dein Zuhause".
         "%lld Tage mit Fotos",
         // "Sortiert" › "Mehr erfahren" (I-02).

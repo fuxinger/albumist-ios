@@ -30,6 +30,9 @@ public struct TravelAtlas: Hashable, Sendable {
     public var countryCodes: Set<String> = []
     public var cityCount = 0
     public var tripCount = 0
+    /// Nothing travelled yet: the start page says the map fills with the first trip. Trips in the home country alone count
+    /// (P4-R4): they have towns and no country (second check 22.12.2026, M11).
+    public var isEmpty: Bool { tripCount == 0 && countryCodes.isEmpty }
     public var sinceYear: Int?
     public var longestTripDays: Int?
     /// The longest trip itself, so the atlas can say where it went (Fuchs 15.11.: "Bei der

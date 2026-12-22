@@ -2,12 +2,11 @@ import Foundation
 import Testing
 @testable import AlbumistCore
 
-/// What the start page "Reisen" shows in every state (draft 1 of A95 with the film offer A92, Fuchs 4.12.2026): the
-/// first analysis with its mosaic and "Schon gefunden", then "Deine Welt", the big trip and "Deine Reisen", then
-/// "Vorschläge" with "Dein Startpaket", "Länder und Orte" as cards and every other area as a line, "Alle Vorschläge"
-/// at the end, nothing open (and why), an empty library, 0, 1 and over 300 suggestions, free albums used up, an
-/// interrupted plan, a cut-off analysis, which suggestions count as open, and nothing moving under the user's finger
-/// after "Anlegen" on a card (7B).
+/// What the start page "Reisen" shows in every state (Entwurf A „Plakat“, Fuchs 21.12.2026, E30-100, tidied up with A159,
+/// points 1 and 2): the first analysis with its mosaic and "Schon gefunden", then the big trip, "Deine Reisen" with the
+/// others and "Deine Welt", then "Alben in Fotos" with "Deine ersten Alben" and the one line "Weitere Alben", nothing open
+/// (and why), an empty library, 0, 1 and over 300 suggestions, free albums used up, an interrupted plan, a cut-off analysis,
+/// which suggestions count as open, and nothing moving under the user's finger after "Anlegen" on a trip (7B).
 @Suite("Start page")
 struct StartPageTests {
     static let day: TimeInterval = 86_400
@@ -42,13 +41,13 @@ struct StartPageTests {
     static let lindau = proposal("Häufiger Ort in Lindau", .frequentPlace)
     static let contracts = proposal("Verträge", .documentCategory("contracts"))
 
-    /// `starterSet`: how many albums "Dein Startpaket" would hold now; the model offers the
+    /// `starterSet`: how many albums "Deine ersten Alben" would hold now; the model offers the
     /// first open ones here. `freeLimit`: how many it may hold now (`StartPage.starterSetLimit`).
     static func page(_ proposals: [AlbumProposal], open: [AlbumProposal]? = nil, complete: [AlbumProposal] = [],
                      analysedOnce: Bool = true, mosaic: Bool = false, starterSet: Int = 0,
                      freeLimit: Int = StartPage.starterSetMaximum, nothingMade: Bool = true, libraryHint: Bool = false,
                      rebuilding: Bool = false, analysing: Bool = false, interrupted: Bool = false,
-                     inYourAlbums: Int = 0, areas: [OrganizationArea] = areas,
+                     areas: [OrganizationArea] = areas,
                      facts: [AlbumistID: StartPage.TripFacts]? = nil, offering: Bool = false,
                      visit: StartVisit = StartVisit()) -> StartPage {
         let open = open ?? proposals
@@ -57,22 +56,12 @@ struct StartPageTests {
                                     starterSet: open.prefix(starterSet).map(\.id), starterSetLimit: freeLimit,
                                     nothingMadeYet: nothingMade,
                                     libraryHint: libraryHint, rebuilding: rebuilding, analysing: analysing,
-                                    interruptedPlan: interrupted, inYourAlbums: inYourAlbums, tripFacts: facts,
+                                    interruptedPlan: interrupted, tripFacts: facts,
                                     offering: offering, visit: visit))
     }
 
-    /// The sections by name, so an expectation reads like the page: "world", "shelf", "row.places" …
+    /// The sections by name, so an expectation reads like the page: "hero", "shelf", "moreAlbums" …
     static func names(_ page: StartPage) -> [String] { page.sections.map(\.id) }
-
-    static func row(_ area: OrganizationArea, in page: StartPage) -> StartPage.Row? {
-        for case .row(let row) in page.sections where row.area == area { return row }
-        return nil
-    }
-
-    static func lines(_ page: StartPage) -> [StartPage.AreaLine] {
-        for case .areaLines(let lines) in page.sections { return lines }
-        return []
-    }
 
     /// Every trip of `trips` known, none of them with a favourite; each plays as a film.
     static func facts(_ trips: [AlbumProposal], favorites: [AlbumistID: Int] = [:],
@@ -82,16 +71,18 @@ struct StartPageTests {
 
     // MARK: The first analysis
 
-    /// "Analyse läuft": the mosaic, then "Schon gefunden" with every trip found so far, newest first and without "Alle
-    /// anzeigen"; no "Deine Welt" and no big trip yet (no film before the analysis went through), the suggestions as
-    /// they come below.
+    /// "Analyse läuft": the mosaic, then "Schon gefunden" with every trip found so far, newest first and with "Alle
+    /// anzeigen"; no "Deine Welt" and no big trip yet (no film before the analysis went through), the albums as they
+    /// come below.
     @Test func theFirstAnalysisShowsTheMosaicAndTheTripsFoundSoFar() {
         let all = [Self.rome, Self.kyoto, Self.split, Self.lisbon, Self.italy]
         let page = Self.page(all, analysedOnce: false, mosaic: true, starterSet: 4, facts: Self.facts(all), offering: true)
-        #expect(Self.names(page) == ["mosaic", "shelf", "suggestions", "row.places", "allSuggestions"])
-        #expect(page.shelf == StartPage.Shelf(trips: [Self.kyoto.id, Self.split.id, Self.rome.id, Self.lisbon.id], finding: true))
+        #expect(Self.names(page) == ["mosaic", "shelf", "suggestions", "moreAlbums"])
+        #expect(page.shelf == StartPage.Shelf(trips: [Self.kyoto.id, Self.split.id, Self.rome.id, Self.lisbon.id],
+                                                 finding: true, showsAll: true))
         #expect(page.hero == nil)
-        // No "Dein Startpaket" before the analysis went through, also with enough albums.
+        #expect(page.moreAlbums == .init(openCount: 1), "the trips are above, and they never count here")
+        // No "Deine ersten Alben" before the analysis went through, also with enough albums.
         #expect(!page.showsStarterSet)
     }
 
@@ -99,7 +90,7 @@ struct StartPageTests {
     /// mosaic when it is not shown.
     @Test func aPausedFirstAnalysisKeepsTheTripsFound() {
         let page = Self.page([Self.kyoto, Self.italy], analysedOnce: false, mosaic: false)
-        #expect(Self.names(page) == ["shelf", "suggestions", "row.places", "allSuggestions"])
+        #expect(Self.names(page) == ["shelf", "suggestions", "moreAlbums"])
         #expect(page.shelf?.trips == [Self.kyoto.id])
         #expect(page.shelf?.finding == true)
     }
@@ -113,61 +104,71 @@ struct StartPageTests {
 
     // MARK: After the first analysis
 
-    /// The analysis went through, nothing made: "Deine Welt", "Deine Reisen" with every trip newest first and "Alle
-    /// anzeigen", then "Vorschläge": "Dein Startpaket", "Länder und Orte" as cards, the other areas as lines.
-    @Test func afterTheAnalysisTheWorldTheTripsAndTheSuggestions() {
+    /// The analysis went through, nothing made: the big trip, "Deine Reisen" with the others newest first and "Alle
+    /// anzeigen", "Deine Welt" under them, then "Alben in Fotos": "Deine ersten Alben" and one line for everything else,
+    /// whose number is the page's only one of suggestions.
+    @Test func afterTheAnalysisTheTripsTheWorldAndTheAlbums() {
         let all = [Self.rome, Self.kyoto, Self.split, Self.lisbon, Self.italy, Self.japan, Self.lindau, Self.contracts]
         let page = Self.page(all, starterSet: 6)
-        #expect(Self.names(page) == ["world", "hero", "shelf", "suggestions", "starterSet", "row.places", "areaLines", "allSuggestions"])
-        #expect(page.shelf == StartPage.Shelf(trips: [Self.kyoto.id, Self.split.id, Self.rome.id, Self.lisbon.id], showsAll: true))
+        #expect(Self.names(page) == ["hero", "shelf", "world", "suggestions", "starterSet", "moreAlbums"])
+        #expect(page.shelf == StartPage.Shelf(trips: [Self.split.id, Self.rome.id, Self.lisbon.id], showsAll: true))
         #expect(page.starterSet?.count == 6)
-        #expect(Self.row(.places, in: page)?.cards == [Self.japan.id, Self.italy.id], "biggest first")
-        #expect(Self.lines(page) == [.init(area: .frequentPlaces, openCount: 1), .init(area: .documents, openCount: 1)])
+        #expect(page.moreAlbums == .init(openCount: 4), "Italien, Japan, the frequent place and the contracts, no trip")
         // Before the app knows which trips play as a film (after each launch), the newest trip holds the big trip's
         // place without a film, so the shelf never moves down once the page showed (second check 4.12.2026, M2).
         #expect(page.hero == TravelHero(trip: Self.kyoto.id, reason: .newest))
     }
 
     /// The big trip comes once the app knows the trips: the newest one, or while the film offer shows the trip with the
-    /// most favourites; it is one of the shelf's trips, which keeps it too.
-    @Test func theBigTripIsOneOfTheShelfs() {
+    /// most favourites; no trip stands twice under each other, the shelf keeps the order of the others.
+    @Test func theBigTripIsNotOnTheShelfToo() {
         let all = [Self.rome, Self.kyoto, Self.split, Self.italy]
         let newest = Self.page(all, facts: Self.facts(all))
-        #expect(Self.names(newest) == ["world", "hero", "shelf", "suggestions", "row.places", "allSuggestions"])
+        #expect(Self.names(newest) == ["hero", "shelf", "world", "suggestions", "moreAlbums"])
         #expect(newest.hero == TravelHero(trip: Self.kyoto.id, reason: .newest))
-        #expect(newest.shelf?.trips.contains(Self.kyoto.id) == true)
+        #expect(newest.shelf?.trips == [Self.split.id, Self.rome.id])
         let offer = Self.page(all, facts: Self.facts(all, favorites: [Self.rome.id: 4, Self.split.id: 2]), offering: true)
         #expect(offer.hero == TravelHero(trip: Self.rome.id, reason: .mostFavorites))
-        #expect(offer.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id], "the shelf keeps its order")
-        // Without the trips area no shelf and no big trip; "Deine Welt" stays.
+        #expect(offer.shelf?.trips == [Self.kyoto.id, Self.split.id], "the shelf keeps its order")
+        // Without the trips area no shelf and no big trip; "Deine Welt" stays, last on the page, and the trips are reached
+        // from "Weitere Alben" without counting there.
         let noTrips = Self.page(all, areas: Self.areas.filter { $0 != .trips }, facts: Self.facts(all), offering: true)
-        #expect(Self.names(noTrips) == ["world", "suggestions", "row.places", "allSuggestions"])
+        #expect(Self.names(noTrips) == ["suggestions", "moreAlbums", "world"])
+        #expect(noTrips.moreAlbums == .init(openCount: 1, withTrips: true))
     }
 
-    /// "Deine Reisen" holds every trip that is open or has its album in Photos (those say "Angelegt"); a trip set aside
-    /// with "Nicht jetzt" or kept as the user's own album is not on the shelf (it stays on the map and under "Alle
-    /// Vorschläge").
+    /// The page holds every trip that is open or has its album in Photos; a trip set aside with "Nicht jetzt" or kept as
+    /// the user's own album is not on it (it stays on the map and behind "Alle anzeigen").
     @Test func theShelfHoldsTheOpenTripsAndThoseWithAnAlbum() {
         let all = [Self.kyoto, Self.rome, Self.split, Self.lisbon]
         let page = Self.page(all, open: [Self.split, Self.lisbon], complete: [Self.kyoto], nothingMade: false)
-        #expect(page.shelf == StartPage.Shelf(trips: [Self.kyoto.id, Self.split.id, Self.lisbon.id], done: [Self.kyoto.id],
-                                              showsAll: true))
+        #expect(page.hero?.trip == Self.kyoto.id)
+        #expect(page.shelf == StartPage.Shelf(trips: [Self.split.id, Self.lisbon.id], showsAll: true))
         #expect(!Self.names(page).contains("caughtUp"))
+        let made = Self.page(all, open: [Self.kyoto, Self.lisbon], complete: [Self.split], nothingMade: false)
+        #expect(made.shelf == StartPage.Shelf(trips: [Self.split.id, Self.lisbon.id], done: [Self.split.id], showsAll: true))
         // Every trip has its album: the shelf stays, and nothing else is open.
         let allDone = Self.page(all, open: [], complete: all, nothingMade: false)
-        #expect(allDone.shelf?.done == Set(all.map(\.id)))
-        #expect(Self.names(allDone) == ["world", "hero", "shelf", "suggestions", "caughtUp", "allSuggestions"])
+        #expect(allDone.shelf?.done == Set(all.map(\.id)).subtracting([Self.kyoto.id]))
+        #expect(Self.names(allDone) == ["hero", "shelf", "world", "suggestions", "caughtUp"], "nothing behind \"Weitere Alben\"")
     }
 
-    /// "Dein Startpaket" needs three albums.
+    /// An open trip that is the big one is open too: never "Alles erledigt" under it.
+    @Test func neverAllDoneUnderAnOpenBigTrip() {
+        let page = Self.page([Self.kyoto, Self.rome], open: [Self.kyoto], complete: [Self.rome], nothingMade: false)
+        #expect(page.hero?.trip == Self.kyoto.id && page.shelf?.done == [Self.rome.id])
+        #expect(Self.names(page) == ["hero", "shelf", "world", "suggestions"])
+        #expect(Self.names(Self.page([Self.kyoto])) == ["hero", "world", "suggestions"], "one trip: the big one alone")
+    }
+
+    /// "Deine ersten Alben" needs three albums.
     @Test func aStarterSetNeedsThreeAlbums() {
         let page = Self.page([Self.kyoto, Self.rome, Self.italy], starterSet: 2)
         #expect(!page.showsStarterSet)
-        #expect(Self.names(page) == ["world", "hero", "shelf", "suggestions", "row.places", "allSuggestions"])
+        #expect(Self.names(page) == ["hero", "shelf", "world", "suggestions", "moreAlbums"])
     }
 
-    /// Free albums used up (E6): no starter set (its limit is 0), the cards stay with "Anlegen"
-    /// (which opens the purchase sheet).
+    /// Free albums used up (E6): no starter set (its limit is 0), the trips stay ("Anlegen" opens the purchase sheet).
     @Test func freeAlbumsUsedUpLeaveNoStarterSet() {
         #expect(StartPage.starterSetLimit(unlocked: false, freeAlbumsLeft: 0) == 0)
         #expect(StartPage.starterSetLimit(unlocked: false, freeAlbumsLeft: 2) == 2)
@@ -177,47 +178,49 @@ struct StartPageTests {
         #expect(StartPage.starterSetLimit(unlocked: true, freeAlbumsLeft: 0) == 10)
         let page = Self.page([Self.kyoto, Self.rome, Self.split], starterSet: 3, freeLimit: 0)
         #expect(!page.showsStarterSet)
-        #expect(Self.names(page) == ["world", "hero", "shelf", "suggestions", "allSuggestions"])
+        #expect(Self.names(page) == ["hero", "shelf", "world", "suggestions"])
     }
 
     // MARK: Nothing moves under the finger (7B)
 
-    /// "Anlegen" on a trip of the shelf made it; it keeps its place and says "Angelegt". After "Widerrufen" it says
-    /// "Anlegen" again, in its place; in the next visit it is a trip with its album.
-    @Test func aCardMadeHereKeepsItsPlace() {
+    /// "Anlegen" on a trip of the shelf made it: it keeps its place, also after "Widerrufen"; in the next visit it is a trip
+    /// with its album.
+    @Test func aTripMadeHereKeepsItsPlace() {
         let all = [Self.kyoto, Self.rome, Self.split, Self.lisbon]
+        let shelf = [Self.split.id, Self.rome.id, Self.lisbon.id]
         var visit = StartVisit()
         let before = Self.page(all, nothingMade: false, visit: visit)
-        #expect(before.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id, Self.lisbon.id])
+        #expect(before.shelf?.trips == shelf)
         visit.saw(before)
-        visit.create(Self.kyoto.id)
+        visit.create(Self.split.id)
         // Made: no longer open.
-        let after = Self.page(all, open: [Self.rome, Self.split, Self.lisbon], nothingMade: false, visit: visit)
-        #expect(after.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id, Self.lisbon.id], "the made card stays where it was")
-        #expect(after.made == [Self.kyoto.id])
+        let after = Self.page(all, open: [Self.kyoto, Self.rome, Self.lisbon], nothingMade: false, visit: visit)
+        #expect(after.shelf?.trips == shelf, "the made trip stays where it was")
+        #expect(after.made == [Self.split.id])
         #expect(after.shelf?.done.isEmpty == true, "made here, not before")
-        // "Widerrufen": open again, the card says "Anlegen" again, still in its place.
+        // "Widerrufen": open again, still in its place.
         let undone = Self.page(all, nothingMade: false, visit: visit)
-        #expect(undone.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id, Self.lisbon.id])
+        #expect(undone.shelf?.trips == shelf)
         #expect(undone.made.isEmpty)
         // The next visit: the trip has its album in Photos.
-        let next = Self.page(all, open: [Self.rome, Self.split, Self.lisbon], complete: [Self.kyoto], nothingMade: false)
-        #expect(next.shelf?.done == [Self.kyoto.id])
+        let next = Self.page(all, open: [Self.kyoto, Self.rome, Self.lisbon], complete: [Self.split], nothingMade: false)
+        #expect(next.shelf?.done == [Self.split.id])
         #expect(next.made.isEmpty)
     }
 
-    /// A card made in a row stays in the row (it does not jump to the top or vanish).
-    @Test func aCardMadeInARowStaysInTheRow() {
+    /// The big trip's album made here (from its page): it stays the big trip.
+    @Test func theBigTripMadeHereStays() {
+        let all = [Self.kyoto, Self.rome, Self.italy]
         var visit = StartVisit()
-        visit.create(Self.italy.id)
-        let page = Self.page([Self.italy, Self.japan], open: [Self.japan], visit: visit)
-        #expect(Self.row(.places, in: page)?.cards == [Self.japan.id, Self.italy.id])
-        #expect(Self.row(.places, in: page)?.openCount == 1)
-        #expect(page.made == [Self.italy.id])
+        visit.saw(Self.page(all, nothingMade: false, visit: visit))
+        visit.create(Self.kyoto.id)
+        let page = Self.page(all, open: [Self.rome, Self.italy], nothingMade: false, visit: visit)
+        #expect(page.hero?.trip == Self.kyoto.id && page.shelf?.trips == [Self.rome.id])
+        #expect(page.made == [Self.kyoto.id])
     }
 
-    /// "Anlegen" on a trip made the first album while "Dein Startpaket" was shown: it stays for this visit (the page does
-    /// not jump), and goes with the next.
+    /// "Anlegen" on a trip made the first album while "Deine ersten Alben" were shown: they stay for this visit (the page
+    /// does not jump), and go with the next.
     @Test func theStarterSetStaysForTheVisitItWasShownIn() {
         let all = [Self.kyoto, Self.rome, Self.split]
         var visit = StartVisit()
@@ -227,7 +230,7 @@ struct StartPageTests {
         visit.create(Self.kyoto.id)
         let after = Self.page(all, open: [Self.rome, Self.split], starterSet: 3, nothingMade: false, visit: visit)
         #expect(after.starterSet == [Self.rome.id, Self.split.id], "with what is left of it")
-        #expect(after.shelf?.trips == [Self.kyoto.id, Self.split.id, Self.rome.id])
+        #expect(after.hero?.trip == Self.kyoto.id && after.shelf?.trips == [Self.split.id, Self.rome.id])
         let next = Self.page(all, open: [Self.rome, Self.split], starterSet: 3, nothingMade: false)
         #expect(!next.showsStarterSet)
     }
@@ -273,61 +276,73 @@ extension StartPageTests {
     /// come. With the card for an empty library, that card explains it.
     @Test func nothingOpenSaysWhy() {
         let decided = [Self.kyoto, Self.italy]
-        #expect(Self.names(Self.page(decided, open: [])) == ["world", "suggestions", "caughtUp", "allSuggestions"])
-        #expect(Self.page([]).sections == [.world, .suggestions, .noSuggestionsYet(analysing: false)])
-        #expect(Self.page([], analysing: true).sections == [.world, .suggestions, .noSuggestionsYet(analysing: true)])
-        #expect(Self.names(Self.page(decided, open: [], rebuilding: true)) == ["world", "suggestions", "rebuilding", "allSuggestions"])
-        #expect(Self.names(Self.page([], rebuilding: true)) == ["world", "suggestions", "rebuilding"])
-        #expect(Self.names(Self.page([], rebuilding: true, analysing: true)) == ["world", "suggestions", "rebuilding"])
-        #expect(Self.names(Self.page(decided, open: [], analysing: true)) == ["world", "suggestions", "allSuggestions"])
+        #expect(Self.names(Self.page(decided, open: [])) == ["suggestions", "caughtUp", "moreAlbums", "world"])
+        #expect(Self.page([]).sections == [.suggestions, .noSuggestionsYet(analysing: false), .world])
+        #expect(Self.page([], analysing: true).sections == [.suggestions, .noSuggestionsYet(analysing: true), .world])
+        #expect(Self.names(Self.page(decided, open: [], rebuilding: true)) == ["suggestions", "rebuilding", "moreAlbums", "world"])
+        #expect(Self.names(Self.page([], rebuilding: true)) == ["suggestions", "rebuilding", "world"])
+        #expect(Self.names(Self.page([], rebuilding: true, analysing: true)) == ["suggestions", "rebuilding", "world"])
+        #expect(Self.names(Self.page(decided, open: [], analysing: true)) == ["suggestions", "moreAlbums", "world"])
         #expect(Self.names(Self.page([], libraryHint: true)).isEmpty)
         #expect(Self.names(Self.page([], libraryHint: true, rebuilding: true)).isEmpty)
     }
 
-    /// One suggestion: a trip alone on the shelf (no "Alle anzeigen"), a place a row of one card.
+    /// One suggestion: a trip alone is the big one, a place the line "Weitere Alben 1".
     @Test func oneSuggestion() {
         let trip = Self.page([Self.kyoto])
-        #expect(Self.names(trip) == ["world", "hero", "shelf", "suggestions", "allSuggestions"])
-        #expect(trip.shelf?.showsAll == false)
+        #expect(Self.names(trip) == ["hero", "world", "suggestions"])
+        #expect(trip.moreAlbums == nil, "no line to nothing")
         let place = Self.page([Self.italy])
-        #expect(Self.names(place) == ["world", "suggestions", "row.places", "allSuggestions"])
-        #expect(Self.row(.places, in: place)?.showsAll == false, "no \"Alle 1\"")
+        #expect(Self.names(place) == ["suggestions", "moreAlbums", "world"])
+        #expect(place.moreAlbums == .init(openCount: 1))
+        // Two trips: the other one alone on the shelf, "Alle anzeigen" leads to both.
+        let two = Self.page([Self.kyoto, Self.rome])
+        #expect(two.shelf == StartPage.Shelf(trips: [Self.rome.id], showsAll: true))
     }
 
-    /// Over 300 suggestions: a shelf and a row of ten each, "Alle anzeigen" leads to the rest; the page stays short.
+    /// Over 300 suggestions: a shelf of ten, "Alle anzeigen" leads to the rest; the page stays short.
     @Test func overThreeHundredSuggestions() {
         let trips = (0..<300).map { Self.trip("Reise \($0)", daysAgo: Double($0 + 1)) }
         let places = (0..<40).map { Self.place("Land \($0)", photos: 10 + $0) }
         let page = Self.page(trips + places, starterSet: 10, facts: Self.facts(trips))
-        #expect(Self.names(page) == ["world", "hero", "shelf", "suggestions", "starterSet", "row.places", "allSuggestions"])
-        #expect(page.sections.last == .allSuggestions(.init(total: 340, inYourAlbums: 0, rebuilding: false)))
-        #expect(page.shelf?.trips.count == StartPage.rowLimit)
+        #expect(Self.names(page) == ["hero", "shelf", "world", "suggestions", "starterSet", "moreAlbums"])
+        #expect(page.hero?.trip == trips[0].id, "newest first")
+        #expect(page.shelf?.trips == trips[1...StartPage.shelfLimit].map(\.id))
         #expect(page.shelf?.showsAll == true)
-        #expect(page.shelf?.trips.first == trips[0].id, "newest first")
-        #expect(page.hero?.trip == trips[0].id)
-        #expect(Self.row(.places, in: page)?.cards.first == places[39].id, "biggest first")
-        #expect(Self.row(.places, in: page)?.openCount == 40)
+        #expect(page.moreAlbums == .init(openCount: 40), "340 suggestions, 300 of them trips")
     }
 
-    // MARK: Areas
+    // MARK: "Weitere Alben"
 
-    /// The suggestions follow the areas that are on: "Länder und Orte" as cards, then every other area with an open
-    /// suggestion as a line, in the app's order, with its number; a turned-off area has no line.
-    @Test func theOtherAreasAreLinesInTheAppsOrder() {
+    /// The one line counts what is open in the areas that are on, never a trip (rule P1-R2 of E30-92: „Reisen zählen nie
+    /// mit“); what is decided or set aside is behind it without a number, and so is an area that is off.
+    @Test func theOneLineCountsWhatIsReallyOther() {
         let screenshots = Self.proposal("Bestellungen", .screenshotCategory("orders"))
         let years = Self.proposal("2024", .chronology(.year))
         let years2 = Self.proposal("2023", .chronology(.year))
         let all = [years, years2, screenshots, Self.contracts, Self.lindau, Self.italy, Self.rome]
-        let page = Self.page(all, nothingMade: false)
-        #expect(Self.names(page) == ["world", "hero", "shelf", "suggestions", "row.places", "areaLines", "allSuggestions"])
-        #expect(Self.lines(page) == [.init(area: .frequentPlaces, openCount: 1), .init(area: .screenshots, openCount: 1),
-                                     .init(area: .documents, openCount: 1), .init(area: .chronology, openCount: 2)])
-        let withoutTrips = Self.page(all, nothingMade: false, areas: Self.areas.filter { $0 != .trips && $0 != .documents })
-        #expect(Self.names(withoutTrips) == ["world", "suggestions", "row.places", "areaLines", "allSuggestions"])
-        #expect(Self.lines(withoutTrips).map(\.area) == [.frequentPlaces, .screenshots, .chronology])
-        // An area whose suggestions are all decided has no line.
-        let decided = Self.page(all, open: [years, Self.italy, Self.rome], nothingMade: false)
-        #expect(Self.lines(decided) == [.init(area: .chronology, openCount: 1)])
+        #expect(Self.page(all, nothingMade: false).moreAlbums == .init(openCount: 6))
+        let without = Self.areas.filter { $0 != .chronology && $0 != .documents }
+        #expect(Self.page(all, nothingMade: false, areas: without).moreAlbums == .init(openCount: 3))
+        #expect(Self.page(all, open: [years, Self.italy, Self.rome], nothingMade: false).moreAlbums == .init(openCount: 2))
+        let none = Self.page(all, open: [Self.rome], nothingMade: false)
+        #expect(none.moreAlbums == .init(openCount: 0), "the way to what is decided, without a number")
+        #expect(!Self.names(none).contains("caughtUp"), "Rom is open")
+    }
+
+    /// Every suggestion is reached from the page: the trips above the line and behind "Alle anzeigen", the others behind it;
+    /// a trip nothing else leads to is in its list too, uncounted (set aside beside a single trip).
+    @Test func everySuggestionIsReachedFromThePage() {
+        let two = Self.page([Self.kyoto, Self.rome, Self.italy], open: [Self.kyoto, Self.italy], nothingMade: false)
+        #expect(two.shelf == nil && two.hero?.trip == Self.kyoto.id)
+        #expect(two.moreAlbums == .init(openCount: 1, withTrips: true), "Rom was set aside: only this line leads to it")
+        let three = Self.page([Self.kyoto, Self.rome, Self.split, Self.italy], open: [Self.kyoto, Self.split, Self.italy], nothingMade: false)
+        #expect(three.shelf?.showsAll == true)
+        #expect(three.moreAlbums == .init(openCount: 1), "\"Alle anzeigen\" leads to Rom")
+        let many = (0..<14).map { Self.trip("Reise \($0)", daysAgo: Double($0 + 1)) }
+        let running = Self.page(many, analysedOnce: false)
+        #expect(running.shelf?.trips.count == StartPage.shelfLimit && running.shelf?.showsAll == true)
+        #expect(running.moreAlbums == nil, "\"Alle anzeigen\" leads to all fourteen")
     }
 
     /// The section ids are unique, so the app can use them as identities.
@@ -364,7 +379,7 @@ extension StartPageTests {
 
     /// Suggestions chosen and waiting (picked for a preview, adjusted under "Anpassen", picked in
     /// the old basket of Build 40) stay on the page with their cards: never "Alles erledigt"
-    /// while they wait, and none of them vanishes from its row or the shelf.
+    /// while they wait, and none of them vanishes from the shelf or the number of "Weitere Alben".
     @Test func chosenSuggestionsStayOnThePage() {
         let all = [Self.kyoto, Self.italy, Self.lindau, Self.japan]
         let decisions: [AlbumistID: ProposalDecision] = [
@@ -375,9 +390,9 @@ extension StartPageTests {
         ]
         let open = all.filter { StartPage.isOpen(decision: decisions[$0.id], complete: false) }
         let page = Self.page(all, open: open, nothingMade: false)
-        #expect(Self.names(page) == ["world", "hero", "shelf", "suggestions", "row.places", "allSuggestions"])
-        #expect(page.shelf?.trips == [Self.kyoto.id])
-        #expect(Self.row(.places, in: page)?.cards == [Self.japan.id, Self.italy.id])
+        #expect(Self.names(page) == ["hero", "world", "suggestions", "moreAlbums"])
+        #expect(page.hero?.trip == Self.kyoto.id)
+        #expect(page.moreAlbums == .init(openCount: 2), "Italien and Japan")
         #expect(page.made.isEmpty)
     }
 }

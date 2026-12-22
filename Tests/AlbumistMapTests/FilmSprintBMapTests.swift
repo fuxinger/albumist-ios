@@ -4,7 +4,7 @@ import AlbumistCore
 @testable import AlbumistMap
 
 struct FilmSprintBMapTests {
-    private static let tuscanyTenStops: [TripFlight.Stop] = [
+    static let tuscanyTenStops: [TripFlight.Stop] = [
         TripFlight.Stop(coordinate: GeoCoordinate(latitude: 43.7696, longitude: 11.2558)),
         TripFlight.Stop(coordinate: GeoCoordinate(latitude: 43.4678, longitude: 11.0432)),
         TripFlight.Stop(coordinate: GeoCoordinate(latitude: 43.4690, longitude: 11.2870)),

@@ -80,8 +80,8 @@ extension ScreenImageTests {
     }
 
     /// The usual checks of a drawn screen (`ScreenChecks`), as `mainScreens` makes them.
-    private static func check(_ name: String, _ variant: ScreenVariant, elements: [ScreenChecks.Element], in shown: RenderedScreen,
-                              fonts: [ScreenChecks.LineFont]) {
+    static func check(_ name: String, _ variant: ScreenVariant, elements: [ScreenChecks.Element], in shown: RenderedScreen,
+                      fonts: [ScreenChecks.LineFont]) {
         let findings = ScreenChecks.findings(in: elements, screen: shown.bounds, english: variant.english, shelves: shown.shelves(),
                                              bars: shown.bars(), fonts: fonts)
         for finding in findings {
@@ -113,10 +113,10 @@ extension ScreenImageTests {
     /// The start page's big trip as `StartSections` draws it, at the top of the page, with a long name.
     private static func heroView(_ hero: PurchaseHero, english: Bool, proposal: AlbumProposal) -> some View {
         let title = english ? "Dolomites and Lake Garda" : "Dolomiten und Gardasee"
-        let line = english ? "July 2025 · 12 days · 9 places" : "Juli 2025 · 12 Tage · 9 Orte"
+        let words = TripWords(when: english ? "July 2025" : "Juli 2025", rest: english ? "12 days · 9 places · 214 photos" : "12 Tage · 9 Orte · 214 Fotos")
         let trip = FilmTrip(id: proposal.id, assets: ScreenFixture.photoIDs(trip: 0))
         return VStack(spacing: 0) {
-            TravelHeroCard(hero: TravelHero(trip: proposal.id, reason: hero.reason), proposal: proposal, title: title, line: line,
+            TravelHeroCard(hero: TravelHero(trip: proposal.id, reason: hero.reason), title: title, words: words,
                            covers: [], hidesPreview: false, plays: true, free: FreeFilm(trip: trip, trips: FilmTrips([trip])),
                            onOpen: {}, onPlay: {})
                 .padding(.horizontal, Theme.Spacing.l)

@@ -108,7 +108,7 @@ final class AccessibilityUITests: XCTestCase {
     private static let failingAuditTypes: XCUIAccessibilityAuditType = [.contrast, .textClipped, .hitRegion, .sufficientElementDescription]
 
     /// Labels the walk taps, per language (from Localizable.xcstrings). Since design wave 1 the
-    /// walk finds the start page's "Alle N", "Dein Startpaket", the suggestion cards and the
+    /// walk finds the start page's lists, "Deine ersten Alben", the suggestion cards and the
     /// preview's button by their identifiers (`UITestScreens`), the same in both languages.
     private struct Words {
         /// The tabs (decision 6B): the first one, "Reisen" since draft 1 of A95, is also the start page's title.
@@ -260,7 +260,7 @@ final class AccessibilityUITests: XCTestCase {
         if startTab.waitUntilExists(timeout: 20) { startTab.tap() }
         UITestWait.appears(startPageGear(w), "\(tag) start page shown", timeout: 20)
         let allSuggestions = UITestScreens.StartPage.allSuggestions(app)
-        // Its content, not only its bar: the "Alle N" the walk taps next. Not asserted here, the
+        // Its content, not only its bar: the way to a list the walk taps next. Not asserted here, the
         // tap below says when it is missing.
         _ = allSuggestions.waitUntilExists(timeout: 20)
         // check() waits for the screen to come to rest after every swipe before it.
@@ -291,7 +291,7 @@ final class AccessibilityUITests: XCTestCase {
             }
         }
 
-        // An area's suggestions ("Alle N": photo cards since wave 1) and one suggestion
+        // A list of suggestions (photo cards since wave 1) and one suggestion
         // A tap that landed elsewhere (on a bar) fails here by its name, not steps later.
         let cards = UITestScreens.SuggestionList.cards(app)
         if tap(UITestScreens.StartPage.allSuggestions(app), "\(tag) open suggestions", timeout: 20),
@@ -323,7 +323,7 @@ final class AccessibilityUITests: XCTestCase {
             backOnStartPage(w, "\(tag) suggestions")
         }
 
-        // "Dein Startpaket" opens the plan; going back gives its picks back. Nothing is applied
+        // "Deine ersten Alben" opens the plan; going back gives its picks back. Nothing is applied
         // any more before (test 3 went to the image tests, S5), so a start page without it means
         // the plan's preview goes unaudited: red (second review of S5).
         let starter = UITestScreens.StartPage.starterSet(app)

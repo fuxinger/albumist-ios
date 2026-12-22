@@ -10,11 +10,12 @@ struct UIRunFindingsSourceTests {
         String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }.map(Character.init))
     }
 
-    /// The start page's last row says "Alle Vorschläge" and opens the list of every suggestion,
+    /// The start page's last row said "Alle Vorschläge" and opened the list of every suggestion,
     /// which was titled "Vorschläge" like the start page itself: the screen seemed not to change
     /// (the tap-through sweep: "Row 'Alle Vorschläge …' on Vorschläge did nothing"), and Back
     /// led from "Vorschläge" to "Vorschläge". The list says what the row said, as Photos' and
     /// Settings' pushed screens repeat the row that opened them; one area's list keeps its name.
+    /// Since Entwurf A (E30-100) the row is "Weitere Alben": every suggestion but the trips.
     @Test func theListOfEverySuggestionIsTitledAsItsRow() throws {
         let source = AppSource.code(try AppSource.read("App/Albumist/Views/ProposalViews.swift"), keepStrings: true)
         let body = try #require(AppSource.body(of: ["struct ProposalListView", "var body: some View"], in: source), "no ProposalListView.body")
@@ -24,15 +25,21 @@ struct UIRunFindingsSourceTests {
                 "the list is not titled by listTitle: \(squeezed.suffix(400))")
         let title = Self.squeezed(try #require(AppSource.body(of: ["struct ProposalListView", "var listTitle: LocalizedStringKey"], in: source),
                                                "no ProposalListView.listTitle"))
-        #expect(title.contains("casenil:\"AlleVorschläge\""), "the list of every suggestion is not titled \"Alle Vorschläge\": \(title)")
+        #expect(title.contains("casenil:moreAlbumsWithTrips==nil?\"AlleVorschläge\":\"WeitereAlben\""),
+                "the list the row opens is not titled \"Weitere Alben\": \(title)")
+        let lists = Self.squeezed(try #require(AppSource.body(of: ["struct ProposalListView", "private func lists("], in: source)))
+        #expect(lists.contains("returnmoreAlbumsWithTrips??true||proposal.kind.area!=.trips"), "\(lists)")
+        #expect(!body.contains("model.proposals"), "the list draws suggestions `lists(_:)` did not choose")
         // The start page is "Reisen" since draft 1 of A95: the trips' list says the shelf's words, "Deine Reisen", so
         // "Alle anzeigen" of the trips is not "Reisen" to "Reisen" (as "Vorschläge" to "Vorschläge" in UI run 44862187776).
         #expect(title.contains("case.trips:\"DeineReisen\""), "the trips' list has the start page's title \"Reisen\": \(title)")
         #expect(!title.contains("\"Reisen\"") && !title.contains("\"Vorschläge\""), "a list has a start page's title: \(title)")
         // The row that opens it says the same words.
         let start = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartPageCards.swift"), keepStrings: true)
-        let row = try #require(AppSource.body(of: "struct StartAllSuggestionsRow", in: start), "no StartAllSuggestionsRow")
-        #expect(row.contains("\"Alle Vorschläge\""), "the start page's row no longer says \"Alle Vorschläge\"")
+        let row = try #require(AppSource.body(of: "struct StartMoreAlbumsRow", in: start), "no StartMoreAlbumsRow")
+        #expect(row.contains("\"Weitere Alben\""), "the start page's row no longer says \"Weitere Alben\"")
+        let sections = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSections.swift"))
+        #expect(sections.contains("Navigator.push(.moreAlbums(withTrips: more.withTrips), on: navigator)"))
         // The start page is "Reisen" since draft 1 of A95 (the tab's name and the UI tests' anchor).
         let overview = AppSource.code(try AppSource.read("App/Albumist/Views/OverviewView.swift"), keepStrings: true)
         #expect(Self.squeezed(overview).contains(".navigationTitle(\"Reisen\")"), "the start page lost its title")

@@ -22,6 +22,7 @@ final class FilmLightView: UIView {
     private let pipeline: FilmLightMetalPipeline?
     private let fallbackShape: CAShapeLayer?
     private(set) var holes: [CGRect] = []
+    var cardHoles: [CGRect] = []
     private var cachedDots = FilmLightDots()
     private var vertices: [FilmLightVertex] = []
     private var vertexRing: [(any MTLBuffer)?] = [nil, nil, nil]
@@ -276,7 +277,7 @@ final class FilmLightView: UIView {
         if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) {
             if !vertices.isEmpty {
                 let headroom = Float(max(window?.windowScene?.screen.currentEDRHeadroom ?? 1.0, 1.0))
-                var uniforms = FilmLightMeshBuilder.uniforms(size: bounds.size, holes: holes, photos: photos,
+                var uniforms = FilmLightMeshBuilder.uniforms(size: bounds.size, holes: holes + cardHoles, photos: photos,
                                                              clearMargin: Self.clearMargin, edrHeadroom: headroom,
                                                              cometTail: activeCometTail, cometBoost: activeCometBoost)
                 encoder.setRenderPipelineState(pipeline.pipelineState)

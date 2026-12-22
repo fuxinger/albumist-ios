@@ -73,6 +73,10 @@ extension FilmProofTests {
         request.bloom = .tightBeats
         request.pairs = [1: PhotoPair(first: Double(first.size.width / first.size.height), second: Double(second.size.width / second.size.height))]
         request.givenSeconds = [1: second]
+        // The fan's further photos of the landings (film update v2, 22.12.2026): the app takes them from the trip's photos.
+        request.givenMontage = [0: ["monticchiello", "pienza"], 1: ["asciano"], 3: ["siena-dom", "castellina"], 5: ["florenz-ponte-vecchio"]]
+            .mapValues { $0.compactMap { Self.photo(named: $0) } }
+        XCTAssertEqual(request.givenMontage.values.map(\.count).reduce(0, +), 6)
         request.opening = .signature
         request.ending = .lightRun
         request.legLines = true
@@ -87,7 +91,12 @@ extension FilmProofTests {
         request.busiestStop = 3
         request.beginning = beginning
         FilmPlayer.proofSpeed = Self.slowly
-        defer { FilmPlayer.proofSpeed = 1 }
+        let wait = FilmPictures.openingWait
+        FilmPictures.openingWait = .seconds(12)
+        defer {
+            FilmPlayer.proofSpeed = 1
+            FilmPictures.openingWait = wait
+        }
         try await play(request, label: label, clock: true, typeSize: typeSize, until: until)
     }
 }

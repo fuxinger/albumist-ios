@@ -35,17 +35,6 @@
       "since": "2026-12-17 Bau (Regel 29.11., zweites Mal an derselben Stelle)"
     },
     {
-      "test": "WorldMapUITests/testWorldMapDesignDraftsShowTheTrips",
-      "failure": "Not within 30 s: draft a trip page (largest)",
-      "jobs": [
-        154263213043,
-        154515009727
-      ],
-      "finding": "Z308 (Entwurf A „Plakat“, größte Schrift: der Tipp auf das Foto der großen Reise öffnet die Reise nicht; beide Male war das Titelbild ein Hochformat, im grünen Lauf ein Querformat; vermutlich liegt der Tipp-Punkt von XCTest wegen des über den Streifen hinausragenden Fotos auf dem Namen darunter; App-Schuld nicht belegt, Mac-Beweis und Korrektur beim Design-Strang; #178 ändert weder die Startseite noch das Titelbild)",
-      "evidence": "PR #178 Lauf 50030528168 Job 154263213043 (cfa1700, 17.12.2026, Tipp 12:54:54 UTC) und Lauf 50106653127 Job 154515009727 (de23ed7, 17.12.2026, Tipp 18:26:49 UTC, Bild vor und 30 s nach dem Tipp gleich); grün mit derselben App in Lauf 50087889153 (44fd73b, Querformat, Reise nach 0,6 s offen)",
-      "since": "2026-12-17 Bau (Regel 29.11., zweites Mal an derselben Stelle)"
-    },
-    {
       "test": "AlbumistFlowUITests/test1d_TripWorkshop",
       "failure": "Not within 5 s: Keine Reise? closed without an answer",
       "jobs": [

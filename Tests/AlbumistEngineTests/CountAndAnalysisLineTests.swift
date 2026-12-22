@@ -49,7 +49,7 @@ struct CountAndAnalysisLineTests {
         }
         #expect(problems.isEmpty, "\(problems.count) states, e.g. \(problems.prefix(3))")
         // The grid meets the states of the finding, and the line still says done after a finished analysis.
-        #expect(seen.isSuperset(of: ["notCountedYet / nil", "notCountedYet / Optional", "suggestionsReady / Optional"]),
+        #expect(seen.isSuperset(of: ["notCountedYet / nil", "notCountedYet / Optional", "nothingSortedYet / Optional"]),
                 "\(seen.sorted())")
     }
 
@@ -113,7 +113,7 @@ struct CountAndAnalysisLineTests {
         #expect(rows.contains("let analysis = withAnalysis && analysisShows"), "\(rows)")
         #expect(rows.contains("if belowCount { RingCardSeparator() }"), "\(rows)")
         #expect(rows.contains("if analysis || belowCount { RingCardSeparator() }"), "\(rows)")
-        #expect(code.contains("analysisRows(empty: nil, withAnalysis: !analysisOnTop, belowCount: true)"), "the ring card's rows")
+        #expect(code.contains("analysisRows(empty: nil, withAnalysis: !analysisOnTop, belowCount: statusShows)"), "the ring card's rows")
         #expect(!code.contains("if !analysisOnTop { RingCardSeparator() }"), "a separator above an analysis with nothing to say")
         let row = AppSource.code(try #require(AppSource.body(of: "private func doneRow", in: overview)))
         #expect(row.contains("line.isDone ?"), "\(row)")

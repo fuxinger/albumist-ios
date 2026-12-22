@@ -106,8 +106,9 @@ struct PurchasePriceSourceTests {
         #expect(tests.contains("\"-AlbumistUITestPrice\", Self.price"))
         #expect(tests.components(separatedBy: "expectOffersAndClose(").count - 1 == 2)
         #expect(tests.components(separatedBy: ", price: Self.price)").count - 1 == 2)
-        #expect(films.components(separatedBy: "expectOffersAndClose(").count - 1 == 1)
+        #expect(films.components(separatedBy: "expectOffersAndClose(").count - 1 == 2)
         #expect(films.contains("expectOffersAndClose(app, \"purchase sheet of a film (locked)\", price: Self.price)"))
+        #expect(films.contains("expectOffersAndClose(app, \"purchase sheet of the trip's page (locked)\", price: Self.price)"))
         let screens = try Self.code("App/AlbumistUITests/UITestScreens+StartPage.swift")
         #expect(screens.contains("spaced(buy.label) == spaced(says) && buy.isEnabled"))
     }

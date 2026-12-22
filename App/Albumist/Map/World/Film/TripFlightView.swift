@@ -131,13 +131,21 @@ struct TripFlightView: View {
         let postcards = journey ? request.postcardLines(count: stops.count) : []
         let passing = plan?.passing ?? []
         let postcardLengths = Dictionary(uniqueKeysWithValues: passing.filter { postcards.indices.contains($0) }.map { ($0, postcards[$0].joined().count) })
-        let (flight, supports) = await Task.detached(priority: .userInitiated) {
+        let enrichedStops = await FilmLookAroundProbe.enrich(
+            stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
+        )
+        guard !Task.isCancelled, player == nil else { return }
+        let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops] in
             let lens = FilmLens(width: size.width, height: size.height)
             let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
                                              postcardLengths: postcardLengths, accessibilityText: accessibilityText)
-            return (flight, journey ? flight.lightSupports() : [])
+            return (flight, journey ? flight.lightSupports() : [], flight.groundShots())
         }.value
         guard !Task.isCancelled, player == nil else { return }
+        #if DEBUG
+        FilmSnapshotGround.shared.log = log
+        #endif
+        FilmSnapshotGround.shared.take(shots, scale: displayScale, drawn: plan?.mapLook == .drawn)
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let tonesLine = plan?.lineTones == true
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs,
@@ -146,7 +154,14 @@ struct TripFlightView: View {
                                     coldOpenID: plan?.coldOpenPhoto, givenColdOpen: request.givenColdOpen,
                                     enablesDepth: journey && !calm,
                                     highlightStop: journey ? flight.highlight : nil,
-                                    givenMontage: request.givenMontage)
+                                    givenMontage: request.givenMontage,
+                                    coldOpenTrioIDs: plan?.coldOpenPhotos ?? [],
+                                    fanIDs: plan?.fanPhotos ?? [],
+                                    finaleIDs: plan?.finalePhotos ?? [:])
+        if journey && !calm {
+            await pictures.preloadInitialBuffer()
+            guard !Task.isCancelled, player == nil else { return }
+        }
         let made = FilmPlayer(title: request.title, when: request.when, facts: request.facts, flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               postcardWords: journey ? request.postcardWords(flight) : [], postcardLines: postcards, pictures: pictures, size: size,
@@ -205,11 +220,15 @@ struct TripFlightView: View {
 
     private func close() {
         closing = true
+        player?.map.keepMapWarm = false
         player?.stop()
+        FilmWarmMapPool.shared.purge()
+        FilmSnapshotGround.shared.clear()
         onClose()
     }
 
     private func again() {
+        player?.map.keepMapWarm = true
         player?.stop()
         onAgain()
     }
@@ -255,6 +274,8 @@ private struct FilmStage: View {
             FilmPhotoLayer(player: player)
                 .ignoresSafeArea()
             if journey {
+                FilmStopFanLayer(player: player)
+                    .ignoresSafeArea()
                 FilmSecondLayer(player: player)
                     .ignoresSafeArea()
                 FilmPostcardLayer(player: player)
@@ -299,7 +320,8 @@ private struct FilmBackdropLayer: View {
     let player: FilmPlayer
 
     var body: some View {
-        let dim = player.motion.mapDim
+        let usesOrbitFan = player.activePhotoStop.map { player.usesOrbitFan(for: $0) } ?? false
+        let dim = usesOrbitFan ? 0 : player.motion.mapDim
         if dim > 0 {
             let image = player.activePhotoStop.flatMap { player.pictures.soft[$0] }
             Color.black

@@ -27,6 +27,8 @@ enum AppScreen: Hashable {
     /// All suggestions, or those of one area.
     case proposals
     case areaProposals(OrganizationArea)
+    /// "Weitere Alben" on the start page: everything but the trips, or with them when no other way leads to one.
+    case moreAlbums(withTrips: Bool)
     case proposal(ProposalRef)
     /// The preview of suggestions picked for it ("N Alben anlegen" in a list, "Ergänzen …" on a
     /// card there): it plans exactly these picks (`AppModel.buildPlan(for:)`), and leaving it
@@ -49,8 +51,6 @@ enum AppScreen: Hashable {
     case folder(CollectionID) // Design W1 H5
     /// The suggestions to merge albums that hold mostly the same photos (row "Ähnliche Alben").
     case similarAlbums // Design W1 H5
-    /// One year of the trips as a page of draft B „Reisebuch“ (behind „Entwurf (Test)“, E30-84; `BookYearView`).
-    case tripYear(Int)
 
     /// The same screen as `other`: equal, the same suggestion opened from a list and from
     /// Siri, Shortcuts or Spotlight, or a second preview of picks over one (each tap picks
@@ -77,6 +77,7 @@ enum AppScreen: Hashable {
     var destination: some View {
         switch self {
         case .proposals: ProposalListView(area: nil)
+        case .moreAlbums(let withTrips): ProposalListView(area: nil, moreAlbumsWithTrips: withTrips)
         case .areaProposals(let area): ProposalListView(area: area)
         case .proposal(let ref): ProposalScreen(ref: ref)
         case .plan(let selection), .starterPlan(let selection): PlanReviewView(selection: selection)
@@ -90,7 +91,6 @@ enum AppScreen: Hashable {
         case .album(let id): AlbumScreen(id: id) // Design W1 H5
         case .folder(let id): FolderScreen(id: id) // Design W1 H5
         case .similarAlbums: SimilarAlbumsView() // Design W1 H5
-        case .tripYear(let year): BookYearView(year: year)
         }
     }
 }

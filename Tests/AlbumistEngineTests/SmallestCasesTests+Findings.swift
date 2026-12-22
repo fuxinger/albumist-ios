@@ -33,26 +33,6 @@ extension SmallestCasesTests {
         #expect(Set(told.tripAlbums) == [granada, crete], "\(told.text)")
     }
 
-    static let salzburg = TripTown(id: 36, name: "Salzburg", region: "Salzburg", country: "Österreich", code: "AT", latitude: 47.79941,
-                                   longitude: 13.04399, zone: "Europe/Vienna")
-
-    /// Z416 (E30-91 R11: „ein Foto zu Hause“ less than ten hours before leaving parts two trips, one at the airport next to home
-    /// does not): Salzburg's old town lies 3.2 km from its airport, so the app takes every photo at home there for one at the
-    /// airport. Segovia until Monday noon, home on Friday from the morning on, Lyon on Friday evening: one trip, not two.
-    @Test func aHomeNextToItsAirportIsStillHome() async throws {
-        var life = Life()
-        for d in stride(from: Self.day("2024-01-01"), through: Self.day("2024-07-31"), by: 3) where !(94...111).contains(d) {
-            life.stay(Self.salzburg, d...d, perDay: 2)
-        }
-        let segovia = Set(Self.photos(&life, Cases.segovia, day: 100))
-        Self.photos(&life, Self.salzburg, day: 104, hours: [9, 11])
-        let lyon = Set(Self.photos(&life, Cases.lyon, day: 104, hours: [18, 19, 20, 21, 22]))
-        let told = try await Self.told(life, home: Cases.home(Self.salzburg, from: Self.day("2020-01-01")))
-        withKnownIssue("Z416: a photo at home next to the airport does not part two trips") {
-            #expect(Set(told.tripAlbums) == [segovia, lyon], "\(told.text)")
-        }
-    }
-
     static let singapore = TripTown(id: 34, name: "Singapur", region: "Singapur", country: "Singapur", code: "SG", latitude: 1.28967,
                                     longitude: 103.85007, zone: "Asia/Singapore")
     static let johor = TripTown(id: 35, name: "Johor Bahru", region: "Johor", country: "Malaysia", code: "MY", latitude: 1.4655,

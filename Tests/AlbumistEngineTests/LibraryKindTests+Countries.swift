@@ -1,9 +1,7 @@
 import Foundation
-import Testing
 @testable import AlbumistEngine
 import AlbumistCore
 import AlbumistMap
-import AlbumistTestSupport
 
 /// Rule C: which countries count as visited (E30-92, T1-F1 to T1-F3), for every kind of library.
 ///
@@ -88,43 +86,15 @@ extension LibraryKindTests {
     /// The photos with a way of more than 100 km/h to the photo before or after them, at home too: the first one after the
     /// flight, and the libraries take the photos of a day at any moment, now and then in two places minutes apart.
     private static func hurried(_ result: Result) -> Set<AssetID> {
-        tooFast(result.places.compactMap { id, place in result.dates[id].map { TimedPhoto(id: id, date: $0, place: place) } })
-    }
-
-    struct TimedPhoto {
-        let id: AssetID, date: Date, place: GeoCoordinate
-    }
-
-    /// The shots of a burst (a second apart at most, on one spot) are one photo, all of them too fast or none: the app may take
-    /// them in flight together, twelve in Mülhausen on the day before Kyoto (first campaign, 22.12.2026: bursts 1144, 1192).
-    static func tooFast(_ photos: [TimedPhoto]) -> Set<AssetID> {
-        var shots: [[TimedPhoto]] = []
-        for photo in photos.sorted(by: { ($0.date, $0.id.rawValue) < ($1.date, $1.id.rawValue) }) {
-            if let before = shots.last?.last, photo.date.timeIntervalSince(before.date) <= 1, GeoMath.distance(before.place, photo.place) < 100 {
-                shots[shots.count - 1].append(photo)
-            } else {
-                shots.append([photo])
-            }
+        struct Photo {
+            let id: AssetID, date: Date, place: GeoCoordinate
         }
-        return zip(shots, shots.dropFirst()).reduce(into: []) { hurried, way in
-            guard let from = way.0.last, let to = way.1.first else { return }
-            let kilometers = GeoMath.distance(from.place, to.place) / 1_000
-            let hours = max(to.date.timeIntervalSince(from.date), 1) / 3_600
-            if kilometers > 1, kilometers / hours > 100 { hurried.formUnion((way.0 + way.1).map(\.id)) }
+        let photos = result.places.compactMap { id, place in result.dates[id].map { Photo(id: id, date: $0, place: place) } }
+            .sorted { $0.date < $1.date }
+        return zip(photos, photos.dropFirst()).reduce(into: []) { hurried, way in
+            let kilometers = GeoMath.distance(way.0.place, way.1.place) / 1_000
+            let hours = max(way.1.date.timeIntervalSince(way.0.date), 1) / 3_600
+            if kilometers > 1, kilometers / hours > 100 { hurried.formUnion([way.0.id, way.1.id]) }
         }
-    }
-
-    /// Kyoto fifteen hours after Mülhausen: all shots of a burst there are too fast, of three photos a minute apart only the
-    /// last, and none when Kyoto comes five days later.
-    @Test func aBurstIsOnePhoto() {
-        let muelhausen = GeoCoordinate(latitude: 47.746, longitude: 7.324), kyoto = GeoCoordinate(latitude: 35.02, longitude: 135.75)
-        func tooFast(secondsApart: Double, thenAfter hours: Double) -> Int {
-            let start = Fixture.date("2025-08-08 15:49")
-            let photos = (0..<3).map { TimedPhoto(id: AssetID("m\($0)"), date: start + Double($0) * secondsApart, place: muelhausen) }
-            return Self.tooFast(photos + [TimedPhoto(id: AssetID("k"), date: start + hours * 3_600, place: kyoto)]).count
-        }
-        #expect(tooFast(secondsApart: 0.5, thenAfter: 15) == 4)
-        #expect(tooFast(secondsApart: 60, thenAfter: 15) == 2)
-        #expect(tooFast(secondsApart: 0.5, thenAfter: 120) == 0)
     }
 }

@@ -54,9 +54,13 @@ extension AnalysisPipeline {
     /// `offeredEarly`: the run showed trips and places before its end (`Report.earlyProposals`); what the user chose of those
     /// stays for this run only, so the next one may differ.
     ///
-    /// Away from the main thread and from this actor. nil, and nothing stored, when its task was cancelled (a new run) or
-    /// nothing could be stored: the numbers before stay, with their build.
-    public nonisolated func selfCheck(afterRunOn input: SelfCheckInput, userState: UInt64?, offeredEarly: Bool, build: String) async -> SelfCheckRecord? {
+    /// `startedWith`: the settings as the run began; with others now (trips switched on since) the suggestions are not theirs.
+    ///
+    /// Away from the main thread and from this actor. nil, and nothing stored, when its task was cancelled (a new run), the
+    /// settings changed or nothing could be stored: the numbers before stay, with their build.
+    public nonisolated func selfCheck(afterRunOn input: SelfCheckInput, startedWith settings: OrganizationSettings, userState: UInt64?,
+                                      offeredEarly: Bool, build: String) async -> SelfCheckRecord? {
+        guard settings == input.settings else { return nil }
         var input = input
         let held = (try? await heldSuggestions()) ?? []
         let trips = Set(input.trips.map(\.id))

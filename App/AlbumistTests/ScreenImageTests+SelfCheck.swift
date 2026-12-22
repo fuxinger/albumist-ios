@@ -10,7 +10,7 @@ import AlbumistTestSupport
 /// drawn at a time): the pictures of the PR (`PREVIEW_JPEG screen-selfcheck-…`), checked as every screen.
 extension ScreenImageTests {
     enum SelfCheckState: String, CaseIterable {
-        case first, fine, hints, trip, future, fault, never
+        case first, fine, hints, early, trip, future, fault, never
 
         /// How many of the five lines have a tick, where the page shows them.
         var ticks: Int? {
@@ -18,7 +18,7 @@ extension ScreenImageTests {
             case .first, .fault: 4
             case .fine: 5
             case .never: 0
-            case .hints, .trip, .future: nil
+            case .hints, .early, .trip, .future: nil
             }
         }
 
@@ -27,7 +27,7 @@ extension ScreenImageTests {
             switch self {
             case .trip: ["selfCheck.openTrip", "selfCheck.confirm"]
             case .future: ["selfCheck.confirm"]
-            case .hints: ["selfCheck.trip", "selfCheck.photos"]
+            case .hints, .early: ["selfCheck.trip", "selfCheck.photos"]
             case .fault: ["diagnostics.share"]
             case .first, .fine, .never: ["selfCheck.topic.sameAgain"]
             }
@@ -56,6 +56,11 @@ extension ScreenImageTests {
             for id in state.expected { #expect(elements.contains { $0.identifier == id }, "\(name): \(id) was not read back") }
             let ticks = elements.filter { $0.identifier.hasPrefix("selfCheck.topic.") && ($0.label.contains("Geprüft") || $0.label.contains("Checked")) }.count
             if let wanted = state.ticks { #expect(ticks == wanted, "\(name): \(ticks) ticks") }
+            // Hints before the first night: „bisher“, as no line may say more than was looked at.
+            if state == .early {
+                let soFar = variant.english ? "Everything else is fine so far" : "Alles andere ist bisher in Ordnung"
+                #expect(elements.contains { $0.label.contains(soFar) }, "\(name)")
+            }
             let findings = ScreenChecks.findings(in: elements, screen: shown.bounds, english: variant.english, bars: shown.bars(),
                                                  fonts: ScreenRendering.lineFonts(variant))
             for finding in findings {
@@ -64,6 +69,21 @@ extension ScreenImageTests {
             }
             if findings.isEmpty { print("SCREEN_OK \(name)") }
         }
+    }
+
+    /// A camera with a wrong year leaves thousands of photos dated in the future: the page makes those it shows, not all of them
+    /// (a grid inside a row of a `List` did not say so; second check of 22.12.2026). On the 852 points of the window there are
+    /// at most nine rows of four, and the grid makes some more ahead.
+    @Test func thousandsOfPhotosOfTheFutureAreMadeAsTheyAreSeen() async throws {
+        let (model, _) = try Self.selfCheckModel(.future, future: 5_000)
+        #expect(model.selfCheckSummary.futurePhotos.count == 5_000)
+        let variant = try #require(ScreenVariant.forThisRun.first)
+        let started = ContinuousClock.now
+        let shown = try await ScreenRendering.render(NavigationRoot { SelfCheckPhotosView() }, variant, model: model, expecting: ["selfCheck.confirm"])
+        defer { shown.close() }
+        let made = shown.elements().count
+        print("SELFCHECK_FUTURE 5000 photos: \(made) elements, \(started.duration(to: .now))")
+        #expect((10..<400).contains(made), "\(made) elements for what fits on one screen")
     }
 
     /// The report the user can share says nothing of the library, whatever the self-check found: no name of a trip or an album,
@@ -82,7 +102,8 @@ extension ScreenImageTests {
     }
 
     /// The screens' library with photos at home during two of its trips, and a record in this state; the trip is one of the two.
-    static func selfCheckModel(_ state: SelfCheckState) throws -> (AppModel, AlbumProposal) {
+    /// `future`: how many photos are dated in the future, all of them besides three made for it.
+    static func selfCheckModel(_ state: SelfCheckState, future: Int = 3) throws -> (AppModel, AlbumProposal) {
         let model = ScreenFixture.model()
         var facts = model.facts
         let trips = model.proposals.prefix(2).map { proposal in
@@ -99,15 +120,18 @@ extension ScreenImageTests {
                 facts.append(AssetFacts(asset: asset, atHome: true))
             }
         }
+        for index in 3..<max(3, future) {
+            facts.append(AssetFacts(asset: AssetSnapshot(id: AssetID("future-\(index)"), creationDate: .now.addingTimeInterval(4e8 + Double(index)))))
+        }
         model.setFactsForTesting(facts)
         model.setTripsForTesting(trips)
-        model.snapshot?.datedAfterwards = Set(facts.suffix(3).map(\.id))
+        model.snapshot?.datedAfterwards = Set(facts.suffix(future).map(\.id))
         var record = SelfCheckRecord()
         if state != .never {
             var day = SelfCheckFindings()
             for kind in SelfCheckKind.allCases where !kind.isAtNight { day.note(kind, count: 0) }
             day.skip([.secondRunDiffers], .nothingToCompare)
-            if [.hints, .trip, .future].contains(state) {
+            if [.hints, .early, .trip, .future].contains(state) {
                 day.note(.photosAtHomeDuringTrip, at: trips.map(\.id))
                 day.note(.datedAfterTheAnalysis, count: 3)
             }

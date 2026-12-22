@@ -56,7 +56,8 @@ struct SelfCheckCampaignTests {
             guard let input = try await SelfCheckProbe.input(analysis.pipeline, settings: Analysis.settings) else {
                 return (["\(pass): no suggestions"], suspicions)
             }
-            let record = await analysis.pipeline.selfCheck(afterRunOn: input, userState: state, offeredEarly: report.earlyProposals, build: "1")
+            let record = await analysis.pipeline.selfCheck(afterRunOn: input, startedWith: input.settings, userState: state,
+                                                             offeredEarly: report.earlyProposals, build: "1")
             take(pass, record, SelfCheck.afterRun, mayBeSkipped: comparable && mode == .incremental ? [] : [.secondRunDiffers])
             comparable = !report.earlyProposals && report.placesPendingOnline == 0 && mode == .incremental
             if mode == .refinement {

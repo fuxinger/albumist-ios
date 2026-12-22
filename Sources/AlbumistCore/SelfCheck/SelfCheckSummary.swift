@@ -14,7 +14,7 @@ public struct SelfCheckSummary: Hashable, Sendable {
             case .noTripIsLost: [.tripWithoutAlbum, .tripWithoutPlaceName, .tripAlbumLacksPhotos, .suggestionWithoutPhotos,
                                  .suggestionWithUnknownPhotos, .matchWithUnknownAlbum, .standInLacksPhotos, .countedTripIsNoSuggestion]
             case .noPhotoInTwoTrips: [.photosInTwoTrips]
-            case .detailsFit: [.sameNameTwice, .datesDoNotFit, .coverIsNoneOfItsPhotos, .numbersDoNotFit, .folderDoesNotFit]
+            case .detailsFit: [.datesDoNotFit, .coverIsNoneOfItsPhotos, .numbersDoNotFit, .folderDoesNotFit, .sameNameTwice]
             case .sameNumberEverywhere: [.sortedListDiffers, .unsortedListDiffers, .searchDiffers, .ignoredListDiffers, .photosDoNotAddUp]
             case .sameAgain: [.tripsChangeWithMidnight, .tripsChangeInAnotherWorld, .tripsChangeWithTheOrder, .tripsChangeWithEveryPhotoTwice,
                               .secondRunDiffers]
@@ -106,9 +106,15 @@ public struct SelfCheckSummary: Hashable, Sendable {
         } else if hints > 0 {
             state = .hints(hints)
         } else {
-            state = marks.values.contains { if case .open = $0 { true } else { false } } ? .fineSoFar : .fine
+            state = isStillOpen ? .fineSoFar : .fine
         }
     }
+
+    /// Whether a line waits for its turn: nothing can be said of all of them yet.
+    public var isStillOpen: Bool { marks.values.contains { if case .open = $0 { true } else { false } } }
+
+    /// Whether every line has its tick; only then may one tick stand for all of them („Alles andere ist in Ordnung“).
+    public var everyLineHasItsTick: Bool { marks.values.allSatisfy { $0 == .fine } }
 
     /// How many rows of the page want a look: what the number in „2 Hinweise“ counts.
     public var hints: Int { trips.count + (futurePhotos.isEmpty ? 0 : 1) }
@@ -121,13 +127,15 @@ public struct SelfCheckSummary: Hashable, Sendable {
         func cannotBeChecked(_ kind: SelfCheckKind) -> SelfCheckKind.Skip? {
             record[kind].skipped.flatMap { [.tripsOff, .partOfTheLibrary].contains($0) ? $0 : nil }
         }
-        if let why = kinds.first.flatMap(cannotBeChecked) { return .doesNotApply(why) }
         if topic == .sameAgain {
+            // The night says it of its own time only: with trips on again since, the line waits for the next one.
+            if let why = kinds.first.flatMap(cannotBeChecked), cannotBeChecked(.tripWithoutAlbum) == why { return .doesNotApply(why) }
             // Either of the two: a second analysis of the same library, or the trips found again at night. With a home at an
             // airport no night can turn the world (`SelfCheckDetection.NothingToCompare`), and the other changes were looked at.
             let night = kinds.filter { $0.isAtNight && record[$0].skipped != .notWithThisLibrary }
             return isFine(.secondRunDiffers) || night.allSatisfy(isFine) ? .fine : .open(atNight: true)
         }
+        if let why = kinds.first.flatMap(cannotBeChecked) { return .doesNotApply(why) }
         return kinds.allSatisfy { isFine($0) || cannotBeChecked($0) != nil } ? .fine : .open(atNight: false)
     }
 }

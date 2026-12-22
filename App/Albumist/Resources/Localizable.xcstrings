@@ -18960,12 +18960,12 @@
         }
       }
     },
-    "Der Bereich Reisen ist ausgeschaltet" : {
+    "Der Bereich Reisen war ausgeschaltet" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Trips area is turned off"
+            "value" : "The Trips area was turned off"
           }
         }
       }
@@ -19166,6 +19166,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Everything else is fine"
+          }
+        }
+      }
+    },
+    "Alles andere ist bisher in Ordnung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything else is fine so far"
           }
         }
       }

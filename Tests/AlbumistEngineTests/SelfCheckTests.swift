@@ -83,9 +83,15 @@ struct SelfCheckTests {
         input.settings.enabledAreas.remove(.trips)
         let found = try #require(SelfCheck.findings(in: input))
         let off = Set(found.skipped.filter { $0.value == .tripsOff }.keys)
-        #expect(off == [.tripWithoutAlbum, .tripWithoutPlaceName, .tripAlbumLacksPhotos, .datesDoNotFit, .coverIsNoneOfItsPhotos,
+        #expect(off == [.tripWithoutAlbum, .tripWithoutPlaceName, .tripAlbumLacksPhotos, .photosInTwoTrips, .datesDoNotFit, .coverIsNoneOfItsPhotos,
                         .numbersDoNotFit, .folderDoesNotFit, .jumpOnOneDay, .farDayTripBetweenPhotosAtHome, .photosAtHomeDuringTrip])
         #expect(off.allSatisfy { found.counts[$0] == nil })
+        // On the page none of the three lines about trips has a tick.
+        var record = SelfCheckRecord()
+        record.add(found, pass: .init(build: "1", photos: input.facts.count, seconds: 1, date: Fixture.date("2026-01-01 12:00")))
+        let marks = SelfCheckSummary(record).marks
+        #expect([.noTripIsLost, .noPhotoInTwoTrips, .detailsFit].allSatisfy { marks[$0] == .doesNotApply(.tripsOff) }, "\(marks)")
+        #expect(marks[.sameNumberEverywhere] == .fine)
     }
 
     @Test func aYearIsNotTheLibrary() async throws {

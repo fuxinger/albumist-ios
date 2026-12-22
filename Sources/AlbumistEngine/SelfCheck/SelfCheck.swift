@@ -23,7 +23,12 @@ public enum SelfCheck {
 
     private static func suggestions(_ input: SelfCheckInput, _ found: inout SelfCheckFindings) {
         let snapshot = input.snapshot
-        found.note(.photosInTwoTrips, at: SelfCheckRules.tripsSharingPhotos(snapshot, kept: input.kept))
+        // Without trips there are none to share a photo: nothing was checked, so no zero that would earn a tick.
+        if input.settings.enabledAreas.contains(.trips) {
+            found.note(.photosInTwoTrips, at: SelfCheckRules.tripsSharingPhotos(snapshot, kept: input.kept))
+        } else {
+            found.skip([.photosInTwoTrips], .tripsOff)
+        }
         found.note(.suggestionWithoutPhotos, at: SelfCheckRules.suggestionsWithoutPhotos(snapshot))
         found.note(.suggestionWithUnknownPhotos, at: SelfCheckRules.suggestionsWithUnknownPhotos(snapshot, library: Set(input.facts.map(\.id))))
         found.note(.matchWithUnknownAlbum, at: SelfCheckRules.matchesWithUnknownAlbums(snapshot, inventory: input.inventory))

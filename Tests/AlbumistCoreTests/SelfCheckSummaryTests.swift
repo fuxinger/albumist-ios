@@ -147,7 +147,8 @@ struct SelfCheckSummaryTests {
         record.add(found, pass: Self.pass("1"))
         var summary = SelfCheckSummary(record)
         #expect(summary.marks[.noTripIsLost] == .doesNotApply(.tripsOff) && summary.marks[.noPhotoInTwoTrips] == .doesNotApply(.tripsOff))
-        #expect(summary.marks[.detailsFit] == .fine && summary.state == .fine)
+        #expect(summary.marks[.detailsFit] == .doesNotApply(.tripsOff) && summary.state == .fine)
+        #expect(!summary.isStillOpen && !summary.everyLineHasItsTick)
 
         found = Self.day()
         found.skip([.tripWithoutAlbum], .partOfTheLibrary)
@@ -168,8 +169,41 @@ struct SelfCheckSummaryTests {
         var record = SelfCheckRecord(), night = Self.night()
         night.skip([.tripsChangeInAnotherWorld], why)
         record.add(Self.day(compared: false), pass: Self.pass("1"))
-        record.add(night, pass: Self.pass("1", hours: 12))
+        record.add(night, pass: Self.pass("1", hours: 12), atNight: true)
         #expect(SelfCheckSummary(record).marks[.sameAgain] == mark)
+    }
+
+    /// Trips were off in the last night and are on again: what that night says of them is over, and the line waits for the next.
+    @Test func aNightWithoutTripsSaysNothingOnceTheyAreOnAgain() {
+        var record = SelfCheckRecord(), night = SelfCheckFindings(), off = Self.day(compared: false)
+        off.skip([.tripWithoutAlbum], .tripsOff)
+        night.skip(SelfCheckKind.night, .tripsOff)
+        record.add(off, pass: Self.pass("1"))
+        record.add(night, pass: Self.pass("1", hours: 12), atNight: true)
+        #expect(SelfCheckSummary(record).marks[.sameAgain] == .doesNotApply(.tripsOff))
+        record.add(Self.day(compared: false), pass: Self.pass("1", hours: 13))
+        let summary = SelfCheckSummary(record)
+        #expect(summary.marks[.sameAgain] == .open(atNight: true) && summary.state == .fineSoFar)
+        record.add(Self.day(), pass: Self.pass("1", hours: 14))
+        #expect(SelfCheckSummary(record).state == .fine, "two analyses in a row found the same trips")
+    }
+
+    /// Below the hints one line stands for the five: a tick only where each has its own, „bisher“ while one waits.
+    @Test func belowTheHintsATickStandsForAllFive() {
+        let hint = [SelfCheckKind.photosAtHomeDuringTrip: [Self.trips[0]]]
+        var first = Self.day(compared: false)
+        for (kind, ids) in hint { first.note(kind, at: ids) }
+        var record = SelfCheckRecord()
+        record.add(first, pass: Self.pass("1"))
+        var summary = SelfCheckSummary(record, offered: Self.trips)
+        #expect(summary.state == .hints(1) && summary.isStillOpen && !summary.everyLineHasItsTick)
+        record.add(Self.night(), pass: Self.pass("1", hours: 12), atNight: true)
+        summary = SelfCheckSummary(record, offered: Self.trips)
+        #expect(summary.state == .hints(1) && !summary.isStillOpen && summary.everyLineHasItsTick)
+        first.skip([.tripWithoutAlbum], .partOfTheLibrary)
+        record.add(first, pass: Self.pass("1", hours: 13))
+        summary = SelfCheckSummary(record, offered: Self.trips)
+        #expect(summary.state == .hints(1) && !summary.isStillOpen && !summary.everyLineHasItsTick)
     }
 
     // MARK: The hints

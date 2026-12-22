@@ -55,7 +55,9 @@ extension AppModel {
 
     private func storeSelfCheckConfirmed(_ confirmed: SelfCheckSummary.Confirmed) async -> Bool {
         do {
-            return try await selfCheck.store(confirmed)
+            guard try await selfCheck.store(confirmed) else { return false }
+            saveSafetyBackup()
+            return true
         } catch {
             message = .failure(error.localizedDescription)
             return false

@@ -22,7 +22,8 @@ struct SelfCheckPipelineTests {
         try await during()
         var input = try #require(try await SelfCheckProbe.input(analysis.pipeline, settings: Analysis.settings))
         change(&input)
-        return try #require(await analysis.pipeline.selfCheck(afterRunOn: input, userState: state, offeredEarly: offeredEarly, build: build))
+        return try #require(await analysis.pipeline.selfCheck(afterRunOn: input, startedWith: input.settings, userState: state,
+                                                                  offeredEarly: offeredEarly, build: build))
     }
 
     static func analysis() throws -> Analysis { try Analysis(SelfCheckTests.library(), albums: []) }
@@ -93,9 +94,22 @@ struct SelfCheckPipelineTests {
         let input = try #require(try await SelfCheckProbe.input(analysis.pipeline, settings: Analysis.settings))
         let pass = Task {
             withUnsafeCurrentTask { $0?.cancel() }
-            return await analysis.pipeline.selfCheck(afterRunOn: input, userState: nil, offeredEarly: false, build: "2")
+            return await analysis.pipeline.selfCheck(afterRunOn: input, startedWith: input.settings, userState: nil, offeredEarly: false, build: "2")
         }
         #expect(await pass.value == nil)
+        #expect(await analysis.pipeline.selfCheckRecord() == first)
+    }
+
+    /// Trips switched on after the run made its suggestions: the trips of today have none yet, and that is no fault. Nothing
+    /// is compared or stored (second check of 22.12.2026: „3 trips without a suggestion“).
+    @Test func settingsChangedDuringTheRunAreNotCompared() async throws {
+        let analysis = try Self.analysis()
+        let first = try await Self.run(analysis)
+        let input = try #require(try await SelfCheckProbe.input(analysis.pipeline, settings: Analysis.settings))
+        var before = Analysis.settings
+        before.enabledAreas.remove(.trips)
+        let state = await analysis.pipeline.selfCheckUserState()
+        #expect(await analysis.pipeline.selfCheck(afterRunOn: input, startedWith: before, userState: state, offeredEarly: false, build: "2") == nil)
         #expect(await analysis.pipeline.selfCheckRecord() == first)
     }
 
@@ -105,7 +119,8 @@ struct SelfCheckPipelineTests {
         try #require(try await analysis.pipeline.run().isComplete)
         let before = try await Self.stored(analysis)
         let input = try #require(try await SelfCheckProbe.input(analysis.pipeline, settings: Analysis.settings))
-        _ = await analysis.pipeline.selfCheck(afterRunOn: input, userState: await analysis.pipeline.selfCheckUserState(), offeredEarly: false, build: "1")
+        _ = await analysis.pipeline.selfCheck(afterRunOn: input, startedWith: input.settings, userState: await analysis.pipeline.selfCheckUserState(),
+                                              offeredEarly: false, build: "1")
         _ = await analysis.pipeline.selfCheck(atNight: 1, build: "1", stoppingWhen: { false })
         #expect(try await Self.stored(analysis) == before)
     }

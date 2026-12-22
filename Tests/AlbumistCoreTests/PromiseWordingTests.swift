@@ -185,7 +185,9 @@ struct PromiseWordingTests {
         ("App/Albumist/Views/OnboardingView.swift", ["Kein Foto wird hochgeladen. Die Analyse läuft auf deinem Gerät.",
                                                    "\(placeNamesDE), nie ein Foto."]),
         ("docs/PRIVACY.md", ["Kein Foto wird hochgeladen;", "\(placeNamesDE); das ist von Anfang an so",
-                             "und die Sprache der Ortsnamen", "IP-Adresse"]),
+                             "und die Sprache der Ortsnamen", "IP-Adresse",
+                             // What the self-check keeps in the database and in the copy that is part of the backup (A157).
+                             "`analysis.selfCheck`", "`analysis.selfCheckRun`", "deine Antworten „Stimmt“ im Selbsttest", "`user.selfCheckConfirmed`)"]),
         ("website/pages/de/datenschutz.html", ["Kein Foto wird hochgeladen. \(placeNamesDE) – das kannst du in der App jederzeit ausschalten.",
                                                "nur Koordinaten und die Sprache der Ortsnamen, keine Fotos und keine Namen", "IP-Adresse",
                                                "Einstellungen › Datenschutz › Orte online genauer bestimmen",

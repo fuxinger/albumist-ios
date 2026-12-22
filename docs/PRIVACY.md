@@ -19,7 +19,8 @@ Aufnahmedatum; was nicht passt, bleibt.
 
 ## Speicherorte
 Eine SQLite-Datenbank in *Application Support/Albumist* mit Metadaten, Analyseergebnissen (dazu gehört
-der Selbsttest: Art und Anzahl der Funde und die Kennungen der betroffenen Vorschläge, `analysis.selfCheck`),
+der Selbsttest: Art und Anzahl der Funde und die Kennungen der betroffenen Vorschläge, `analysis.selfCheck`, sowie
+Prüfzahlen der letzten Analyse je Vorschlag zum Vergleich mit der nächsten, `analysis.selfCheckRun`),
 erkanntem Text (nur für die Suche) und Entscheidungen. Albumist markiert den ganzen Ordner für iOS
 als „nicht ins iCloud-Backup“ und schützt ihn mit iOS-Dateischutz: verschlüsselt, sobald das iPhone
 einen Code hat (`completeUntilFirstUserAuthentication`: nach einem Neustart unlesbar, bis das
@@ -42,8 +43,9 @@ Einstellungen (auch Länder, in denen du nur umgestiegen bist und die für dich 
 Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
 (Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
 (`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
-(`user.heldSuggestions`) und die Titel im Hinweis nach einem Wechsel des Zuhauses
-(`user.homeChangeNotice`). Die Datei selbst ist nur komprimiert, nicht eigens verschlüsselt:
+(`user.heldSuggestions`), die Titel im Hinweis nach einem Wechsel des Zuhauses
+(`user.homeChangeNotice`) und deine Antworten „Stimmt“ im Selbsttest (Kennungen der Reisen und der Fotos
+mit Datum in der Zukunft, `user.selfCheckConfirmed`). Die Datei selbst ist nur komprimiert, nicht eigens verschlüsselt:
 geschützt ist sie wie das Backup (verschlüsselt in iCloud-Backups und verschlüsselten
 Computer-Backups). Zu den Entscheidungen gehören auch Orte als Koordinaten: dein Zuhause und frühere
 Zuhause, wenn du sie festgelegt oder bestätigt hast, und jeder Ort, zu dem du die Frage „Bist du
@@ -51,7 +53,7 @@ hier öfter?“ beantwortet hast (mit deiner Antwort, dem Namen und deiner eigen
 sie kämen diese Antworten nach einer Wiederherstellung nicht zurück. Sonst kein erkannter Text,
 keine Analyseergebnisse (Orte und Koordinaten der einzelnen Fotos, Bildinhalte), keine Bilder. Sie verlässt das Gerät nur mit dem Backup des Nutzers.
 Die Foto-Kennungen darin (Reise-Kennungen `user.tripIdentities`, gewählte Vorschläge
-`user.heldSuggestions`) schließen bei „Ausgewählte Fotos“ auch die gerade nicht freigegebenen
+`user.heldSuggestions`, „Stimmt“ im Selbsttest `user.selfCheckConfirmed`) schließen bei „Ausgewählte Fotos“ auch die gerade nicht freigegebenen
 Fotos ein, bis Albumist wieder alle Fotos sieht.
 
 Was die Kopie beim Start zurückbringen soll, aber (noch) nicht in die Datenbank kam, etwa bei vollem

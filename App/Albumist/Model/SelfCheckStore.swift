@@ -17,6 +17,7 @@ final class SelfCheckStore {
 
     /// What the user had set and decided as the run began (`AnalysisPipeline.selfCheckUserState`).
     @ObservationIgnored private var userState: UInt64?
+    @ObservationIgnored private var settingsOfRun: OrganizationSettings?
     /// A run ended complete, and the overview is being refreshed after it.
     @ObservationIgnored private var waitsForOverview = false
     /// What that refresh showed, held only until the pass has begun.
@@ -52,9 +53,10 @@ final class SelfCheckStore {
     }
 
     /// A run begins: a pass still looking at the result before it ends, and what it found so far is dropped.
-    func runBegins(_ pipeline: AnalysisPipeline) async {
+    func runBegins(_ pipeline: AnalysisPipeline, settings: OrganizationSettings) async {
         pass?.cancel()
         pass = nil
+        settingsOfRun = settings
         overview = nil
         waitsForOverview = false
         userState = await pipeline.selfCheckUserState()
@@ -75,10 +77,11 @@ final class SelfCheckStore {
         let shown = overview
         overview = nil
         waitsForOverview = false
-        guard isNewest, let report, let shown else { return }
+        guard isNewest, let report, let shown, let settings = settingsOfRun else { return }
         let state = userState
         pass = Task(priority: .utility) { [weak self] in
-            let record = await pipeline.selfCheck(afterRunOn: shown, userState: state, offeredEarly: report.earlyProposals, build: AppInfo.version)
+            let record = await pipeline.selfCheck(afterRunOn: shown, startedWith: settings, userState: state,
+                                                  offeredEarly: report.earlyProposals, build: AppInfo.version)
             if let record, !Task.isCancelled { self?.record = record }
         }
     }
@@ -87,6 +90,8 @@ final class SelfCheckStore {
     /// when a run begins or when the iPhone gets hot.
     func lookAtNight(_ pipeline: AnalysisPipeline) async {
         await pass?.value
+        // The window closed while it waited: the library is not read any more.
+        guard !Task.isCancelled else { return }
         let night = Int(Date().timeIntervalSinceReferenceDate / 86_400)
         let look = Task(priority: .utility) { [weak self] in
             let record = await pipeline.selfCheck(atNight: night, build: AppInfo.version, stoppingWhen: {

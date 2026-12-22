@@ -66,13 +66,16 @@ struct SelfCheckPhotosView: View {
 
     var body: some View {
         let photos = model.selfCheckSummary.futurePhotos
-        List {
-            Section {
+        // No `List`: a camera with a wrong year leaves thousands of them, and a grid inside one row of a list makes all its
+        // photos at once (second check of 22.12.2026).
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                Text("Das Datum kannst du in der Fotos-App ändern.").font(.subheadline).foregroundStyle(.noteText)
                 SelfCheckPhotos(photos: photos.sorted(), limit: .max)
-            } footer: {
-                Text("Das Datum kannst du in der Fotos-App ändern.")
             }
+            .padding(Theme.Spacing.l)
         }
+        .background(Theme.background)
         .navigationTitle(SelfCheckText.futurePhotos)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {

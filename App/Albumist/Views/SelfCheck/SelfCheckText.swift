@@ -47,6 +47,11 @@ enum SelfCheckText {
         }
     }
 
+    /// The five lines in one below the hints: „bisher“ as in the state of the page while a line is still open.
+    static func rest(_ summary: SelfCheckSummary) -> String {
+        summary.isStillOpen ? String(localized: "Alles andere ist bisher in Ordnung") : String(localized: "Alles andere ist in Ordnung")
+    }
+
     /// The sign in front of a line, for VoiceOver; nil where there is none.
     static func spoken(_ mark: SelfCheckSummary.Mark) -> String? {
         switch mark {
@@ -63,7 +68,7 @@ enum SelfCheckText {
         case .fault: fault(topic)
         case .open(atNight: true): String(localized: "Kommt nachts beim Laden dran")
         case .open(atNight: false): String(localized: "Kommt nach der nächsten vollständigen Analyse dran")
-        case .doesNotApply(.tripsOff): String(localized: "Der Bereich Reisen ist ausgeschaltet")
+        case .doesNotApply(.tripsOff): String(localized: "Der Bereich Reisen war ausgeschaltet")
         case .doesNotApply: String(localized: "Geht nur mit der ganzen Mediathek")
         }
     }

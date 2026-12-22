@@ -25,7 +25,7 @@ struct SelfCheckView: View {
     @Environment(AppModel.self) private var model
     /// The photos behind the hints, for the number of days in their reasons (`AppModel.selfCheckComparisons`).
     @State private var comparisons: [AlbumistID: SelfCheckComparison] = [:]
-    /// "Alles andere ist in Ordnung" was opened.
+    /// "Alles andere ist in Ordnung" (or "bisher") was opened.
     @State private var showsTopics = false
 
     var body: some View {
@@ -39,7 +39,8 @@ struct SelfCheckView: View {
                     DisclosureGroup(isExpanded: $showsTopics) {
                         SelfCheckTopics(summary: summary)
                     } label: {
-                        Label { Text("Alles andere ist in Ordnung") } icon: { SelfCheckSign(mark: .fine) }
+                        // One tick for all of them only where each has its own.
+                        Label { Text(SelfCheckText.rest(summary)) } icon: { SelfCheckSign(mark: summary.everyLineHasItsTick ? .fine : .open(atNight: true)) }
                     }
                     .accessibilityIdentifier("selfCheck.topics")
                 } footer: {

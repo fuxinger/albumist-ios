@@ -76,7 +76,8 @@ struct SelfCheckDecisionTests {
         guard report.isComplete else { return ["the analysis did not finish"] }
         guard let input = try await SelfCheckProbe.input(pipeline, settings: user.settings, managed: try await user.analysis.store.managedAlbums(),
                                                          scope: user.scope),
-              let record = await pipeline.selfCheck(afterRunOn: input, userState: state, offeredEarly: report.earlyProposals, build: "1") else {
+              let record = await pipeline.selfCheck(afterRunOn: input, startedWith: input.settings, userState: state,
+                                                    offeredEarly: report.earlyProposals, build: "1") else {
             return ["the self-check did not finish"]
         }
         return broken(record, SelfCheck.afterRun)

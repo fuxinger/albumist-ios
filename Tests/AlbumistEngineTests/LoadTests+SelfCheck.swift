@@ -5,7 +5,7 @@ import AlbumistCore
 import AlbumistTestSupport
 
 /// The self-check (A157) on the library the load test analysed: how long its two passes take, how much memory they need on
-/// top, and that no rule is broken in a large library. Measured with 100,000 photos (22.12.2026): 1.0 s, 8.4 s and 276 MB;
+/// top, and that no rule is broken in a large library. Measured with 100,000 photos (22.12.2026): 1.0 s, 8.4 s and 276 MB (369 MB with another seed);
 /// with 20,000: 0.2 s, 2.3 s and 84 MB.
 extension LoadTests {
     static func selfCheck(_ pipeline: AnalysisPipeline, photos: Int) async throws {
@@ -16,7 +16,9 @@ extension LoadTests {
         let input = try #require(try await SelfCheckProbe.input(pipeline, settings: OrganizationSettings()))
         let state = await pipeline.selfCheckUserState()
         var afterRun: SelfCheckRecord?, atNight: SelfCheckRecord?
-        let day = await clock.measure { afterRun = await pipeline.selfCheck(afterRunOn: input, userState: state, offeredEarly: false, build: "1") }
+        let day = await clock.measure {
+            afterRun = await pipeline.selfCheck(afterRunOn: input, startedWith: input.settings, userState: state, offeredEarly: false, build: "1")
+        }
         let night = await clock.measure { atNight = await pipeline.selfCheck(atNight: 1, build: "1", stoppingWhen: { false }) }
         func ms(_ d: Duration) -> Int { Int(d.components.seconds * 1000 + d.components.attoseconds / 1_000_000_000_000_000) }
         let more = peakMemoryMB().flatMap { peak in before.map { peak - $0 } }

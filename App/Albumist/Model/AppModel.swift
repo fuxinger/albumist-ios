@@ -1584,7 +1584,7 @@ final class AppModel {
                 // Kept in the mailbox; the card's tick takes the newest every 250 ms (S2: no task
                 // per report on the main actor).
                 let mailbox = progressMailbox
-                await selfCheck.runBegins(pipeline)
+                await selfCheck.runBegins(pipeline, settings: settings)
                 let report = try await pipeline.run(mode: mode, control: control, onProgress: { progress in
                     mailbox.post(progress)
                 }, onWaiting: { reason in
@@ -2318,7 +2318,7 @@ final class AppModel {
         // really ended before it clears the tables (audit 2, 4.1).
         let mailbox = progressMailbox
         let run = Task {
-            await selfCheck.runBegins(pipeline)
+            await selfCheck.runBegins(pipeline, settings: settings)
             return try await pipeline.run(mode: .refinement, control: control, onProgress: { progress in
                 mailbox.post(progress)
             }, onWaiting: { reason in

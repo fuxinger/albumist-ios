@@ -379,15 +379,20 @@ class TestFlightWiringTests(unittest.TestCase):
         # The owner build (gate owner, his word of 2.12.2026) runs no test job: it uploads an app whose full flow and
         # stress pass are green from an earlier run (test_owner_build_only_on_earlier_greens).
         self.assertEqual(job_field(text, "tests", "if"), "needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner'")
-        for job in ("ui", "stress"):
-            self.assertIn("tests", [need.strip() for need in job_field(text, job, "needs").split(",")])
+        # The UI flow waits for a green CI; the stress pass runs beside CI since A166 (22.12.2026), and only its upload
+        # (jobs ui-gate and release, played through below) waits for both.
+        self.assertEqual([need.strip() for need in job_field(text, "ui", "needs").strip("[]").split(",")], ["check", "tests"])
+        self.assertEqual(job_field(text, "stress", "needs"), "check")
         # Three gates. Big and small (the owner's decision 10 of 18.11.2026) differ only in the UI
         # groups, and both have the stress pass (the owner's rule of 17.11. and decision 4). The
         # fast gate (the owner's decision of 26.11.2026) has the UI smoke test (job ui-fast)
         # instead of the UI flow and no stress pass; CI, Thread Sanitizer, the Release smoke test
         # and the UI gate it has like the others. Evaluated for every gate and every result: the
         # upload and the UI gate run only when exactly the jobs of that gate are green.
-        self.assertEqual(job_field(text, "stress", "if"), "${{ needs.check.outputs.gate != 'fast' }}")
+        # Without the job tests before it, it names itself what tests names: a ready check and not the owner gate.
+        self.assertEqual(job_field(text, "stress", "if"),
+                         "${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'fast' && "
+                         "needs.check.outputs.gate != 'owner' }}")
         self.assertEqual(job_field(text, "ui", "if"), "${{ needs.check.outputs.gate != 'fast' }}")
         self.assertEqual(job_field(text, "ui-fast", "if"),
                          "${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate == 'fast' }}")
@@ -1460,10 +1465,9 @@ class ReleaseSmokeTests(unittest.TestCase):
         self.assertLess(names.index("Wait for the simulator"), names.index("Run UI tests"))
 
     def test_a_testflight_run_never_needs_more_than_five_macs(self):
-        # Second review of C7: the account runs five Macs at once. After CI (its Mac job ends
-        # before anything else starts), a TestFlight run has the UI groups (max-parallel in
-        # release mode), the stress pass and the smoke test at the same time; the UI build job runs
-        # before the groups.
+        # Second review of C7: the account runs five Macs at once. After CI's Mac job (the UI flow
+        # waits for it), a TestFlight run has the UI groups (max-parallel in release mode), the
+        # stress pass and the smoke test at the same time; the UI build job runs before the groups.
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         found = re.search(r"\n      max-parallel: \$\{\{ inputs\.release && (\d) \|\| (\d) \}\}\n", ui)
         self.assertIsNotNone(found, "ui.yml: max-parallel ${{ inputs.release && N || 4 }}")
@@ -1471,9 +1475,10 @@ class ReleaseSmokeTests(unittest.TestCase):
         # Outside TestFlight four groups (27.11.): with CI's Mac job five, the account's limit.
         self.assertEqual(otherwise, 4)
         tf = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
-        # After CI: the groups, the stress pass and the Release smoke test (it starts with CI
-        # since 26.11. and may still run). During CI: CI's Mac job, the Release smoke test and,
-        # with the fast gate, the UI smoke test (one Mac; the UI flow and the stress pass skip).
+        # After CI: the groups, the stress pass and the Release smoke test (both start with CI,
+        # since A166, 22.12.2026, and 26.11., and may still run). During CI at most three: CI's Mac
+        # job, the Release smoke test and the stress pass or, with the fast gate, the UI smoke test
+        # (one Mac; the UI flow and the stress pass skip).
         after_ci = [job for job in ("stress", "release-smoke")
                     if set(n.strip() for n in job_field(tf, job, "needs").split(",")) & {"tests", "check"}]
         self.assertEqual(after_ci, ["stress", "release-smoke"])

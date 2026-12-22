@@ -6508,12 +6508,12 @@
         }
       }
     },
-    "Karten: Natural Earth. Bilder der Erde: NASA. Beides gemeinfrei. Ortsnamen online: Apple." : {
+    "Karten: Natural Earth. Erde: NASA. Beides gemeinfrei. Ortsnamen online: Apple." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maps: Natural Earth. Images of Earth: NASA. Both in the public domain. Online place names: Apple."
+            "value" : "Maps: Natural Earth. Earth: NASA. Both in the public domain. Online place names: Apple."
           }
         }
       }

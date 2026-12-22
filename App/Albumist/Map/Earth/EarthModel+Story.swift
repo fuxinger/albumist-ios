@@ -17,7 +17,7 @@ extension EarthModel {
         needsPicture()
     }
 
-    private func tell(_ event: EarthShow.Event) {
+    func tell(_ event: EarthShow.Event) {
         switch event {
         case .fly(let aim, let seconds):
             if calm { fade { $0.motion.jump(to: aim) } } else { motion.fly(to: aim, seconds: seconds, rise: EarthView.storyRise) }

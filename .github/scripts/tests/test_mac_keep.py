@@ -536,7 +536,7 @@ class ReplayTests(Case):
                 with mock.patch.object(ui_evidence, "approved_unreadable", lambda: approved):  # noqa: B023
                     self.assertEqual(self.verdict("lost-5", logs=logs), result, approved)
         code, out = self.replay("lost-5", logs=lambda job: None)
-        self.assertEqual((code, out.splitlines()[-2]), (1, "MAC_LOG_GONE job 5"))
+        self.assertEqual((code, out.splitlines()[-3:-1]), (1, ["UI_RESULT full fail", "MAC_LOG_GONE job 5"]))  # older branches read the first
         for approved, state in ((set(), ("red", "gone")), ({5}, ("none", "gone, approved as no result"))):
             with mock.patch.object(ui_evidence, "approved_unreadable", lambda: approved):  # noqa: B023
                 job = tue.job("full", "failure", "failure", job_id=1)

@@ -94,10 +94,14 @@
   gespeicherte Region bis zur Verfeinerung oder „Analyse neu aufbauen“. Strittige Linien haben keinen Saum: Bis etwa
   70 m neben der Linie entscheidet die Mitte des Feldes, auf welcher Seite ein Foto liegt (die Linien der Karte sind
   selbst auf etwa 330 m vereinfacht).
-- Ordner nach einem Sprachwechsel (Prüfung zu Z425, 23.12.2026): Angelegte Alben und Ordner behalten ihren Namen in Fotos. Eine
-  neue Reise nach dem Wechsel kommt in einen neuen Ordner in der neuen Sprache („Trips › Italy“ neben „Reisen › Italien“), kein
-  Album ist doppelt. Bei 192 von 4.138 Regionen der Karte, deren Name nur in einer der beiden Sprachen einen Bindestrich hat
-  (Nordholland), wird nach dem Wechsel aus dem Vorschlag der Region ein häufiger Ort mit denselben Fotos.
+- Ordner nach einem Sprachwechsel (E30-128, 23.12.2026): Angelegte Alben und Ordner behalten ihren Namen in Fotos. Neue Alben kommen
+  in die Ordner, die schon da sind, auch wenn diese in der anderen Sprache heißen („Reisen › Italien“). Ein neues Land bekommt dort
+  einen Ordner in der neuen Sprache („Reisen › Spain“), das Album heißt wie die App gerade spricht. Wer aus der Zeit davor schon
+  beide Bäume hat („Reisen“ und „Trips“), behält beide; ein Land bleibt in dem, in dem sein Ordner liegt. Hast du einen Ordner
+  umbenannt, in dem Albumists Alben liegen, erkennt Albumist ihn wie bisher nicht wieder und legt einen neuen an. Ordner für
+  Regionen (nur Voreinstellungen ohne Bildschirm) werden nur am genauen Namen erkannt. Bei 192 von 4.138 Regionen der Karte, deren
+  Name nur in einer der beiden Sprachen einen Bindestrich hat (Nordholland), wird nach dem Wechsel aus dem Vorschlag der Region ein
+  häufiger Ort mit denselben Fotos.
 - Sprache der Albumnamen gewechselt (Prüfbefund P1-12): Länder und Regionen aller gespeicherten Orte werden beim nächsten
   Lauf aus der Offline-Karte neu benannt (der Wechsel startet einen Lauf). Städte und Ortsteile kommen von Apples Ortssuche
   und behalten die Sprache, in der die Mediathek zuerst gefragt hat, auch die von neuen Fotos (`AnalysisPipeline.townLanguage`,
@@ -123,7 +127,8 @@
   Stadt-Album der Nachbarort als zweites Album mit denselben Fotos vorgeschlagen werden (Befunde-Liste); auch das löst erst der
   feste Schlüssel je Ort.
 - Gleichnamige Orte im selben Land, deren Fotos höchstens 25 km auseinanderliegen, führt die App als einen (`TownKeys`, Z375). So
-  sind auch Kansas City in Missouri und Kansas City in Kansas ein Album; zwei weiter entfernte „Neustadt“ bleiben zwei. Hatte
+  sind auch Kansas City in Missouri und Kansas City in Kansas ein Album; zwei weiter entfernte „Neustadt“ bleiben zwei. Die
+  Zahl der Städte in Reisepass und Karte geht dagegen nur nach Land und Name: Dort sind sie eine Stadt (Befunde-Liste). Hatte
   eine Stadt vorher mehrere Vorschläge („Singapur“, „Singapur 2“), gilt für den gemeinsamen, was der Nutzer an einem davon
   entschieden hat (abgelehnt, benannt, ein Foto herausgenommen, ein Album angelegt), auch nach „Analyse neu aufbauen“ und einer
   Wiederherstellung: Wer nur „Singapur 2“ abgelehnt hatte, findet das ganze „Singapur“ unter den abgelehnten. Hat er an
@@ -313,10 +318,9 @@
   dann einen anderen gewohnten Ort gibt: Eine Reise, die vom Ort zweier Urlaube weiterging, war geteilt (Test
   `aTownOfTwoHolidaysIsNoHomeOnTheDaysAfterOne`). Ist der Urlaubsort dann der einzige gewohnte Ort, bleibt es, wie es war:
   Jeder Ort, den man stattdessen einsetzte, teilte andere Reisen, nach einem Umzug die am alten Wohnort vorbei (Test
-  `aJourneyPastTheOldHomeStaysOneTrip`). Vier
+  `aJourneyPastTheOldHomeStaysOneTrip`). Drei
   Grenzen bleiben, wie vor Z327: Zwei Reisen über Wien nach Mailand, zu Hause nur alle 45 Tage ein Foto, werden auf manchen
-  Uhren geteilt (Z347, Test `aTripToTwoTownsTwiceIsOneTripEach`). Endet die Mediathek mit einem Tagesausflug in den Ort eines früheren Urlaubs, fehlt der
-  Urlaub in der Nachbarstadt bis zum ersten Foto zu Hause (Test `aHolidayNextToTheTownOfAnEarlierOneIsATripOnceHome`). Zu
+  Uhren geteilt (Z347, Test `aTripToTwoTownsTwiceIsOneTripEach`). Zu
   Hause nur alle 45 Tage ein Foto und viele Fototage an einem Urlaubsort, dann gilt dieser an Tagen ohne gewohnten Ort
   als Zuhause, und die Urlaube dort fehlen (Test `aHomePhotographedEverySixWeeksIsHomeAmongHolidaysFullOfPhotos`); das
   Zuhause nach der verbrachten Zeit zu bestimmen, hat das behoben und dafür in anderen Mediatheken den Urlaubsort zum
@@ -325,6 +329,15 @@
   paar Wochen fotografiert, kann ein Besuch in der alten Stadt fehlen, solange die Mediathek dort die meisten Fototage hat
   (Test `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`). Das Zuhause unter „Dein Zuhause“ hilft in den beiden
   letzten Fällen für die Zeit, für die es gilt.
+  Seit Z466 ist auch der Urlaub schon da, von dem man gerade zurückkommt: Endet die Mediathek weniger als drei Wochen nach dem
+  Aufenthalt, zählt der Ort, an dem man im Jahr davor am meisten war, als Zuhause danach. Dafür muss man dort über mindestens drei
+  Wochen gewesen sein, vor und nach jedem früheren Aufenthalt am Urlaubsort (keiner davon drei Wochen lang) und bis zum letzten davon
+  mindestens so viel wie dort. Die Folge: Wer in eine Stadt zieht, die er vorher besucht hat, sieht die ersten drei Wochen dort als
+  Reise, wie bei jedem anderen neuen Wohnort; danach verschwindet sie von selbst (Test
+  `theFirstWeeksAtANewHomeAreATripWhetherVisitedBeforeOrNot`). Weiter fehlen kann die Reise bis kurz nach der Rückkehr, wenn man zu
+  Hause an weniger Tagen fotografiert hat als am Urlaubsort oder die Mediathek dort beginnt. Dann rät die App nicht: Sonst würden
+  Fotos zu Hause zur Reise (Tests `comingHomeToFewPhotosIsNoTrip`, `backHomeFromTheOldTownIsNoTrip`,
+  `aLibraryThatBeginsWithAHolidayHasNoTripAtHome`).
   Die Regel gilt nur für einen Urlaubsort, in dessen Nähe (150 km) man nur zu Besuch war, also davor und danach am selben
   anderen Ort. Wer dorthin zieht, bei dem bleibt alles wie vor Z327 (Tests `lifeNextToATownOfFormerHolidaysIsNoTrip`,
   `everyPhotoAtTheNewHomeIsEverydayLife`, `theFirstWeeksAfterAMoveStayAsTheyWere`); eine Reise, die dort schon vorher geteilt

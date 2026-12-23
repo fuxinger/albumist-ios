@@ -1889,7 +1889,7 @@ public actor AnalysisPipeline {
             } ?? batch
             // New places get the key their region has, whatever language they are named in.
             let keyed = try await self?.keyedRegions(named) ?? [:]
-            try await store.setPlaces(named.merging(keyed) { $1 })
+            try await store.setPlaces(Self.keepingTownKeys(named.merging(keyed) { $1 }, of: existing))
         }
         // Last: stopped before, the next run asks once more.
         if !anew.cells.isEmpty { try await note(anew.cells.subtracting(outcome.asked), insteadOf: anew.cells) }
@@ -2034,6 +2034,30 @@ public actor AnalysisPipeline {
             ProposalEngine.suggestions(ofTown: path).contains(where: decided.contains)
         })
         if !changed.isEmpty { try await store.setPlaces(changed) }
+    }
+
+    /// Places asked for again (at night in smaller fields) with the key their town had, until `keyTowns` looks: it finds what the user
+    /// decided on only among the keys the photos carry, and the one of a part whose photos are gone, or of a region named otherwise now,
+    /// is carried by nothing else (check of Z375, M1). Not where the photo is in another town now.
+    static func keepingTownKeys(_ places: [AssetID: ResolvedPlace], of before: [AssetID: ResolvedPlace]) -> [AssetID: ResolvedPlace] {
+        // Once per distinct town, not per photo: a key normalizes its names.
+        var towns: [PlaceComponents: (town: String, key: String)?] = [:]
+        func town(_ place: PlaceComponents) -> (town: String, key: String)? {
+            if let known = towns[place] { return known }
+            var result: (town: String, key: String)?
+            if let key = place.key(at: .locality)?.path, let country = place.key(at: .country)?.path, let name = place.locality {
+                result = ("\(country)|\(PlaceKey.normalize(name))", key)
+            }
+            towns[place] = .some(result)
+            return result
+        }
+        var places = places
+        for (id, place) in places {
+            guard let earlier = before[id].flatMap({ town($0.components) }), let now = town(place.components),
+                  earlier.town == now.town, earlier.key != now.key else { continue }
+            places[id]?.components.localityKey = earlier.key
+        }
+        return places
     }
 
     /// The suggestions something of the user's hangs on: a decision, a name, an album, photos taken out, or that they stay
@@ -2995,6 +3019,8 @@ public actor AnalysisPipeline {
         // the places in it and left the suggestions as they were. Reads one small value when all agree.
         try await renamePlaces(to: settings.titleLanguage)
         let all = try await store.allAssets()
+        // Always too: a run paused right after its places left the new ones without their town's key (check of Z375, M2).
+        try await keyTowns(of: all)
         var (trips, frequent) = try await detectPatterns(all: all)
         trips = try await inDestinationTime(trips, all: all)
         let groups = try await store.value([ObservationGroup].self, forKey: Key.groups) ?? []

@@ -341,6 +341,21 @@ extension FilmSwitchSourceTests {
         #expect(Self.squeezed(hold).contains("content.contentShape(Rectangle()).onLongPressGesture("))
     }
 
+    /// The open map plays no film from before the home changed or photos were taken out of a trip (Z387, Z489): it is made anew first,
+    /// as on the start page, and compares what its data was made with, not what it is now.
+    @Test func theMapsFilmKnowsTodaysHomeAndPhotos() throws {
+        let map = try Self.code("App/Albumist/Map/World/WorldMapView.swift")
+        let film = Self.squeezed(try #require(AppSource.body(of: "private func film(_ id: AlbumistID) async -> FilmRequest?", in: map)))
+        #expect(film.hasPrefix("{data=awaitdata.upToDate(model)"
+                               + "guardlettrip=data.trip(id),data.film(trip).kind==.filmelse{selection=.homestopFilm()returnnil}"))
+        #expect(AppSource.calls(of: "FilmRequest(", in: map).count == 1)
+        let data = Self.squeezed(try Self.code("App/Albumist/Map/World/WorldMapData.swift"))
+        #expect(data.contains("letfacts=model.facts,takenOut=model.removedFromProposals,homes=model.homesasyncletgrouped"))
+        #expect(data.contains("madeWith=(homes,takenOut)loaded=true}"))
+        #expect(data.contains("ifletmadeWith,madeWith.homes==model.homes,madeWith.takenOut==model.removedFromProposals{returnself}"
+                              + "letanew=WorldMapData()awaitanew.load(model)returnanew}"))
+    }
+
     /// Both ways a trip's film starts play the new film on the satellite map (E30-94; Fuchs 18.12.2026: Satellit), and
     /// both go through the one gate (`FilmGateSourceTests`).
     @Test func everyFilmIsTheNewFilmOnTheSatelliteMap() throws {

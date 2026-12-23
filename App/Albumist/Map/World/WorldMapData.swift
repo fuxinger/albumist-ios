@@ -21,6 +21,8 @@ final class WorldMapData {
     /// The count the summary was made with.
     @ObservationIgnored private(set) var count: TravelCount?
     private(set) var loaded = false
+    /// The home and the photos taken out of trips it was made with.
+    @ObservationIgnored private var madeWith: (homes: StartTravel.Homes, takenOut: [AlbumistID: Set<AssetID>])?
     /// The facts of each trip's photos, without those the user took out of it (`MapSummary.factsByTrip`).
     @ObservationIgnored private(set) var factsByTrip: [AlbumistID: [AssetFacts]] = [:]
     @ObservationIgnored private var films: [AlbumistID: TripFilm] = [:]
@@ -39,7 +41,7 @@ final class WorldMapData {
 
     func load(_ model: AppModel) async {
         guard !loaded else { return }
-        let facts = model.facts, takenOut = model.removedFromProposals
+        let facts = model.facts, takenOut = model.removedFromProposals, homes = model.homes
         async let grouped = Task.detached(priority: .userInitiated) {
             // Each photo once, in the state the map draws (`MapSummary.make`): a film knows no other place of it. The free films
             // count a trip by all its photos, so taking some out makes no other trip of it.
@@ -55,7 +57,16 @@ final class WorldMapData {
         summary = made?.work.summary.showing(covers)
         drawn = made?.work.drawn
         pinsByID = Dictionary((summary?.pins ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        madeWith = (homes, takenOut)
         loaded = true
+    }
+
+    /// This map, or one made anew when the home or the photos taken out of trips changed since: only from such a one a film may start.
+    func upToDate(_ model: AppModel) async -> WorldMapData {
+        if let madeWith, madeWith.homes == model.homes, madeWith.takenOut == model.removedFromProposals { return self }
+        let anew = WorldMapData()
+        await anew.load(model)
+        return anew
     }
 
     /// The trips, newest first.

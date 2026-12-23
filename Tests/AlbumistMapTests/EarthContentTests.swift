@@ -12,7 +12,11 @@ struct EarthContentTests {
     static let count = TravelCount.make(TravelCountInput(facts: world.facts, trips: world.trips,
                                                          detectedHome: DetectedHome(center: World.home, since: nil, photoDays: 400), now: World.now))
     static let content = EarthContent(count: count, summary: MapSummaryTests.summary)
-    static let shapes = AtlasShapes.make(from: try! WorldMapResource.load()) // swiftlint:disable:this force_try
+    /// Made once for all tests; without the map every one of them is red, not a crash.
+    private static let loaded = Result { AtlasShapes.make(from: try WorldMapResource.load()) }
+    let shapes: [AtlasShape]
+
+    init() throws { shapes = try Self.loaded.get() }
 
     @Test func theSameTripsAndCountriesAsThePassport() throws {
         let content = Self.content, passport = Passport(count: Self.count)
@@ -22,7 +26,7 @@ struct EarthContentTests {
         #expect(content.story.visits.map(\.year) == [2023, 2024])
         // Each colour starts in its country, at a place of the trip (Reykjavík and Lissabon stand on the coast).
         for visit in content.story.visits {
-            #expect(content.tapped(visit.place, in: Self.shapes, slack: 0.3) == .known(code: visit.code, trips: 1, isHome: false))
+            #expect(content.tapped(visit.place, in: shapes, slack: 0.3) == .known(code: visit.code, trips: 1, isHome: false))
         }
     }
 
@@ -42,7 +46,7 @@ struct EarthContentTests {
     @Test func aTapSaysWhatIsThere() {
         let content = Self.content, home = content.trips.filter { $0.mainCountry == "DE" }.count
         func tapped(_ latitude: Double, _ longitude: Double, slack: Double = 1) -> EarthContent.Land? {
-            content.tapped(GeoCoordinate(latitude: latitude, longitude: longitude), in: Self.shapes, slack: slack)
+            content.tapped(GeoCoordinate(latitude: latitude, longitude: longitude), in: shapes, slack: slack)
         }
         #expect(tapped(64.9, -18.5) == .known(code: "IS", trips: 1, isHome: false))
         #expect(tapped(51, 10) == .known(code: "DE", trips: home, isHome: true))
@@ -56,7 +60,7 @@ struct EarthContentTests {
     func aDisputedAreaIsNobodysCountry(latitude: Double, longitude: Double) throws {
         var content = Self.content
         content.homeCountry = "RU"
-        guard case .disputed(let key)? = content.tapped(GeoCoordinate(latitude: latitude, longitude: longitude), in: Self.shapes, slack: 2) else {
+        guard case .disputed(let key)? = content.tapped(GeoCoordinate(latitude: latitude, longitude: longitude), in: shapes, slack: 2) else {
             Issue.record("no disputed area at \(latitude), \(longitude)")
             return
         }
@@ -68,7 +72,7 @@ struct EarthContentTests {
 
     /// Whatever area of the map a finger finds has its name.
     @Test func everyDisputedAreaOfTheMapHasItsName() {
-        let areas = Set(Self.shapes.compactMap(\.disputedArea))
+        let areas = Set(shapes.compactMap(\.disputedArea))
         #expect(areas == Set(DisputedAreas.all.map(\.id)))
         for area in areas { #expect(DisputedAreas.area(countryKey: "disputed-" + area) != nil, "\(area)") }
     }

@@ -51,11 +51,14 @@ final class BrightCopies {
         // Nothing twice over: never its turn, or nothing on the iPhone.
         let answer = await turns.run { await Self.load(source, wish) } ?? nil
         guard let answer, !Task.isCancelled else { return nil }
-        let picture = answer.isHighDynamicRange ? answer : nil
-        tally.loaded(kind, bright: picture != nil, milliseconds: Int((ContinuousClock.now - started) / .milliseconds(1)), bytes: Self.bytes(of: answer))
-        guard let picture else {
-            if ordinary.count >= Self.mostOrdinary { ordinary = [] }
-            ordinary.insert(source.version)
+        let picture = answer.picture, isBright = picture.isHighDynamicRange
+        tally.loaded(kind, bright: isBright, milliseconds: Int((ContinuousClock.now - started) / .milliseconds(1)), bytes: Self.bytes(of: picture))
+        guard isBright else {
+            // A preview says nothing about the photo itself, which may come from iCloud any time.
+            if !answer.isPreview {
+                if ordinary.count >= Self.mostOrdinary { ordinary = [] }
+                ordinary.insert(source.version)
+            }
             return nil
         }
         // The photo view's pictures and the lifted one are as large as the screen: only the one on screen, never kept.
@@ -85,13 +88,19 @@ final class BrightCopies {
         return Source(version: "\(id.rawValue)|\(changed)", asset: asset)
     }
 
+    /// What Photos handed out; `isPreview`: a small one, the photo itself is in iCloud.
+    private struct Answer: Sendable {
+        var picture: UIImage
+        var isPreview = false
+    }
+
     /// The picture in the photo's own light, decoded off the main thread; an ordinary photo comes as an ordinary picture.
-    nonisolated private static func load(_ source: Source, _ wish: Wish) async -> UIImage? {
-        if let given = source.given { return given }
+    nonisolated private static func load(_ source: Source, _ wish: Wish) async -> Answer? {
+        if let given = source.given { return Answer(picture: given) }
         guard let asset = source.asset else { return nil }
-        let answer = PhotoKitAnswer.image(fallback: UIImage?.none)
+        let answer = PhotoKitAnswer.image(fallback: Answer?.none)
         answer.limit(.seconds(15))
-        let picture = await withTaskCancellationHandler {
+        let loaded = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 guard answer.begin(continuation) else { return }
                 let options = PHImageRequestOptions()
@@ -102,16 +111,18 @@ final class BrightCopies {
                 // Without it Photos maps the light down to white (its default is 1).
                 options.targetHDRHeadroom = 0
                 answer.started(PHImageManager.default().requestImage(for: asset.value, targetSize: wish.pixels,
-                                                                     contentMode: wish.fits ? .aspectFit : .aspectFill, options: options) { image, _ in
-                    answer.finish(image)
+                                                                     contentMode: wish.fits ? .aspectFit : .aspectFill, options: options) { image, info in
+                    let isPreview = [PHImageResultIsInCloudKey, PHImageResultIsDegradedKey].contains { (info?[$0] as? Bool) == true }
+                    answer.finish(image.map { Answer(picture: $0, isPreview: isPreview) })
                 })
             }
         } onCancel: {
             answer.cancel()
         }
-        guard let picture, !Task.isCancelled else { return nil }
-        guard picture.isHighDynamicRange else { return picture }
-        return await picture.byPreparingForDisplay() ?? picture
+        guard var loaded, !Task.isCancelled else { return nil }
+        guard loaded.picture.isHighDynamicRange else { return loaded }
+        loaded.picture = await loaded.picture.byPreparingForDisplay() ?? loaded.picture
+        return loaded
     }
 
     nonisolated private static func bytes(of picture: UIImage) -> Int {

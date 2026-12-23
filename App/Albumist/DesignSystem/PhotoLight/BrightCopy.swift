@@ -38,6 +38,8 @@ struct BrightCopy<Picture: View>: View {
 
     private struct Request: Equatable {
         var wish: BrightCopies.Wish
+        /// The ordinary picture: another one is a sharper one, or the photo was edited in Photos.
+        var ordinary: ObjectIdentifier
         var asks: Bool
     }
 
@@ -61,7 +63,7 @@ struct BrightCopy<Picture: View>: View {
         let asks = isWanted && size.width >= 1 && size.height >= 1
             && PhotoLight.asksForHDR(at: place, now.conditions(contrast: contrast), screenHeadroom: now.screenHeadroom)
         let pixels = CGSize(width: size.width.rounded(.up) * displayScale * density, height: size.height.rounded(.up) * displayScale * density)
-        let request = Request(wish: BrightCopies.Wish(id: id, pixels: pixels, fits: fits), asks: asks)
+        let request = Request(wish: BrightCopies.Wish(id: id, pixels: pixels, fits: fits), ordinary: ObjectIdentifier(ordinary), asks: asks)
         return Color.clear
             .overlay(alignment: alignment) {
                 if let shown {

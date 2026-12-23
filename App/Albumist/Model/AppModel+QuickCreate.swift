@@ -220,39 +220,33 @@ extension AppModel {
         if undoRan, !execution.isRunning { execution = ExecutionState() }
     }
 
-    /// "Rückgängig machen" on one album (`AlbumUndo`): runs its removal at the tap, without the
-    /// preview (E30-118), under the gates every plan passes (`execute`: full access, one plan at a
-    /// time, an interrupted one first). True once nothing of Albumist's is left in the album:
-    /// everything was done, or the album stays only for photos the user put there meanwhile
-    /// (Z204). Otherwise it does not count as taken back ("Nicht erlauben" in the iOS question).
-    /// What stays, and why nothing ran, is said.
-    func undoAlbum(_ removal: ChangePlan, title: String) async -> Bool {
-        guard !isExecutionClaimed, !execution.isRunning, !homeChangeRunning, !analysisResetting else {
-            message = .busy
-            return false
+    /// How the removal behind one album's undo ended (`undoAlbum`), and what is said about it. Done
+    /// once nothing of Albumist's is left in the album: every step was done, or the album stays only
+    /// for photos the user put there meanwhile (Z204). Otherwise it does not count as taken back
+    /// ("Nicht erlauben" in the iOS question).
+    func albumUndoEnd(_ ended: ExecutionState, of removal: ChangePlan, title: String) -> AlbumUndoEnd {
+        guard ended.planID == removal.id, let finished = ended.finished, finished.id == removal.id else {
+            return albumUndoRefused(ended.planID == removal.id ? ended.failure : nil)
         }
-        let ran = await execute(removal)
-        let ended = execution.finished
-        let failure = execution.failure
-        // The result belongs to this album, not to a preview opened later.
-        if ran, !execution.isRunning { execution = ExecutionState() }
-        guard ran, let ended, ended.id == removal.id else {
-            if message == nil { message = failure.map { .failure($0) } ?? .busy }
-            return false
-        }
-        let receipt = PlanReceipt(plan: ended, inventory: inventory)
-        if receipt.isComplete {
+        let receipt = PlanReceipt(plan: finished, inventory: inventory)
+        let isDone = finished.status == .completed && receipt.isSettled
+        if isDone && receipt.isComplete {
             #if canImport(UIKit)
             UIAccessibility.post(notification: .announcement, argument: String(localized: "„\(title)“ rückgängig gemacht"))
             #endif
         } else {
             let why = StepProblemText.texts(receipt.problems + receipt.keptReasons)
-            let title = receipt.isSettled ? String(localized: "Etwas bleibt in Fotos") : String(localized: "Nicht vollständig rückgängig gemacht")
-            message = AppMessage(title: title,
+            message = AppMessage(title: isDone ? String(localized: "Etwas bleibt in Fotos") : String(localized: "Nicht vollständig rückgängig gemacht"),
                                  text: why.isEmpty ? String(localized: "Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist.")
                                                    : why.joined(separator: "\n"))
         }
-        return receipt.isSettled
+        return isDone ? .done : .notDone
+    }
+
+    /// One album's undo did not run, or did not come to an end: why, unless it was said already.
+    func albumUndoRefused(_ failure: String? = nil) -> AlbumUndoEnd {
+        if message == nil { message = failure.map(AppMessage.failure) ?? .busy }
+        return .notDone
     }
 
     /// What is said when "Rückgängig" did not take the album back: which steps failed, why it

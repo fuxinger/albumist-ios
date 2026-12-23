@@ -232,6 +232,8 @@ struct AlbumScreen: View {
                     .accessibilityLabel(Text("Album rückgängig machen"))
                     .accessibilityInputLabels([Text("Rückgängig"), Text("Album rückgängig machen")])
                     .accessibilityIdentifier("album.undo")
+                    // While it runs: a second tap would do nothing.
+                    .disabled(model.execution.isRunning)
                 }
             }
         }

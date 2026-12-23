@@ -237,44 +237,11 @@ struct QuickCreateTests {
     /// a library call or a run of its own.
     @Test func theAppHasNoSecondWayIntoPhotos() throws {
         let code = AppSource.code(try AppSource.read(Self.model))
-        // Twice: the album made at once, and one album's removal without a preview (`undoAlbum`, E30-118).
-        #expect(AppSource.calls(of: "execute(", in: code).count == 2, "make the album only through AppModel.execute")
-        let removal = try #require(AppSource.body(of: "func undoAlbum(", in: code))
-        #expect(AppSource.calls(of: "execute(", in: removal).count == 1, "remove an album only through AppModel.execute")
+        #expect(AppSource.calls(of: "execute(", in: code).count == 1, "make the album only through AppModel.execute")
         #expect(AppSource.calls(of: "undo(", in: code).count == 1, "take it back only through AppModel.undo")
         for forbidden in ["ChangeExecutor(", "performChanges(", "library.", "run(", "UndoPlanner("] {
             #expect(AppSource.calls(of: forbidden, in: code).isEmpty && !code.contains(forbidden), "\(forbidden) in \(Self.model)")
         }
-    }
-
-    /// One album's undo without the preview (E30-118) says what its result page said before: what
-    /// stays and why. "Nicht erlauben" in the iOS question does not count as taken back, so the
-    /// album keeps its suggestion; an album that stays only for the user's own photos does.
-    @Test func theUndoOfOneAlbumSaysWhatStaysAndCountsOnlyWhatWasDone() throws {
-        let code = AppSource.code(try AppSource.read(Self.model))
-        let undo = try #require(AppSource.body(of: "func undoAlbum(", in: code))
-        #expect(undo.contains("if receipt.isComplete {") && undo.contains("return receipt.isSettled"), "\(undo)")
-        #expect(undo.contains("StepProblemText.texts(receipt.problems + receipt.keptReasons)"), "\(undo)")
-        let view = AppSource.code(try AppSource.read("App/Albumist/Views/ManagedAlbumsView.swift"))
-        let start = try #require(AppSource.body(of: "func start(", in: view))
-        let ran = try #require(start.range(of: "guard await model.undoAlbum(")), forget = try #require(start.range(of: "model.forgetProposal("))
-        #expect(ran.lowerBound < forget.lowerBound, "\(start)")
-
-        let inventory = CollectionInventory([CollectionSnapshot(id: "a", title: "Rom", assetIDs: ["x"])])
-        func receipt(_ state: StepState) -> PlanReceipt {
-            var plan = ManagedAlbumTracker().removalPlan(
-                for: ManagedAlbumState(albumID: "a", sourceID: AlbumistID("s"), lastKnownTitle: "Rom", lastKnownParentID: nil, lastKnownMembers: ["x"],
-                                       addedByAlbumist: ["x"], createdByAlbumist: true),
-                current: inventory)
-            plan.steps[0].state = state
-            return PlanReceipt(plan: plan, inventory: inventory)
-        }
-        let gone = receipt(.succeeded(createdID: nil, verifiedAt: Date()))
-        #expect(gone.isComplete)
-        let declined = receipt(.failed(reason: StepState.deletionDeclinedReason))
-        #expect(!declined.isSettled && declined.problems == [StepState.deletionDeclinedReason])
-        let kept = receipt(.skipped(reason: "kept: the album holds photos added meanwhile; only Albumist's photos were taken out"))
-        #expect(kept.isSettled && !kept.isComplete && kept.keptReasons.count == 1)
     }
 
     /// Before it makes anything, „Anlegen“ asks what the preview asks, in the preview's order:

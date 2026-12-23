@@ -62,7 +62,7 @@ struct UsabilityRestSourceTests {
         #expect(!undo.contains("confirmationDialog("), "\(undo)")
         // The menu's line says before the tap what goes and that the photos stay.
         let menu = try #require(AppSource.body(of: ".contextMenu", in: undo))
-        #expect(menu.contains("Text(\"Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.\")"), "\(menu)")
+        #expect(menu.contains("Text(\"Entfernt nur, was Albumist angelegt oder hinzugefügt hat, auch leere Ordner. Deine Fotos bleiben.\")"), "\(menu)")
         // A removal in the history comes back instead: its own words.
         #expect(menu.contains("if PlanReceipt.Kind(plan) == .removed {")
             && menu.contains("Text(\"Bringt zurück, was hier entfernt wurde. Deine Fotos bleiben.\")"), "\(menu)")

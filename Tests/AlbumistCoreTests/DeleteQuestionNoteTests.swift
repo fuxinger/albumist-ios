@@ -30,6 +30,7 @@ struct DeleteQuestionNoteTests {
         "Deine Fotos bleiben.": "Your photos stay.",
         "iOS fragt nur, ob das Album weg darf.": "iOS only asks whether the album may go.",
         "iOS fragt nur, ob die Alben weg dürfen.": "iOS only asks whether the albums may go.",
+        "Leere Ordner von Albumist gehen mit.": "Albumist’s empty folders go, too.",
     ]
     /// What the views use to say it.
     static let note = "DeleteQuestionNote"
@@ -629,5 +630,51 @@ struct DeleteQuestionNoteTests {
         #expect(undo.albumsThatMayGo(in: all) == 2)
         undo.steps[0].state = Self.done
         #expect(undo.albumsThatMayGo(in: all) == 1)
+    }
+
+    /// A folder from an earlier change that this undo empties goes too (E30-23): said, because the
+    /// words about the plan's own albums do not name it (second check of E30-118, M1). Not said for
+    /// a folder that keeps another album or that the plan made itself.
+    @Test func anOlderFolderTheUndoEmptiesIsSaid() throws {
+        func album(_ id: CollectionID, in parent: CollectionID?) -> CollectionSnapshot {
+            CollectionSnapshot(id: id, title: id.rawValue, parentID: parent, assetIDs: ["x"])
+        }
+        func folder(_ id: CollectionID, holds children: [CollectionID]) -> CollectionSnapshot {
+            CollectionSnapshot(id: id, title: id.rawValue, kind: .folder, childIDs: children)
+        }
+        func made(_ ids: [(CollectionID, Bool)]) -> ChangePlan {
+            Self.plan(ids.map { id, isFolder in
+                let key = id.rawValue
+                let operation: PlannedOperation = isFolder ? .createFolder(key: key, title: key, parent: .topLevel)
+                                                           : .createAlbum(key: key, title: key, parent: .topLevel)
+                return PlanStep(id: key, operation: operation, sourceID: nil, state: .succeeded(createdID: id, verifiedAt: Date()))
+            })
+        }
+        let older = CollectionInventory([folder("Italien", holds: ["Mailand"]), album("Mailand", in: "Italien")])
+        #expect(made([("Mailand", false)]).emptiesOlderFolder(in: older))
+        #expect(!made([("Italien", true), ("Mailand", false)]).emptiesOlderFolder(in: older))
+        let shared = CollectionInventory([folder("Italien", holds: ["Mailand", "Rom"]), album("Mailand", in: "Italien"), album("Rom", in: "Italien")])
+        #expect(!made([("Mailand", false)]).emptiesOlderFolder(in: shared))
+        #expect(!made([("Mailand", false)]).emptiesOlderFolder(in: CollectionInventory([album("Mailand", in: nil)])))
+        let result = AppSource.code(try AppSource.read("App/Albumist/Views/PlanReviewView.swift"))
+        #expect(result.contains("olderFolders: plan.emptiesOlderFolder(in: model.inventory))"))
+    }
+
+    /// The same with the real undo: the first change made "Reisen › Italien › Rom", "Rom" went on its
+    /// own page, the second one put "Mailand" into the folder left behind. Its undo takes both folders.
+    @Test func theUndoTakesTheOlderFoldersItSays() async throws {
+        let base = CountryFolderTests()
+        let library = InMemoryPhotoLibrary(assets: ids("a", 0..<100))
+        let first = try await base.run([base.trip("r1", "Rom", in: "Italien", ids("a", 0..<10))], in: library)
+        let afterFirst = try await library.currentInventory()
+        #expect(!first.emptiesOlderFolder(in: afterFirst), "its own folders are named already")
+        let rome = try #require(ManagedAlbumTracker().record(first, into: [], inventory: afterFirst).first)
+        let removal = ManagedAlbumTracker().removalPlan(for: rome, current: afterFirst)
+        _ = try await ChangeExecutor(library: library, store: InMemoryPlanStore()).execute(base.confirmed(removal))
+        let second = try await base.run([base.trip("r2", "Mailand", in: "Italien", ids("a", 10..<20))], in: library)
+        let now = try await library.currentInventory()
+        #expect(second.emptiesOlderFolder(in: now))
+        let undo = UndoPlanner().undoPlan(for: second, current: now, foldersByAlbumist: first.collectionsMade.union(second.collectionsMade))
+        #expect(Set(CountryFolderTests.deleted(undo)) == ["Mailand", "Italien", "Reisen"])
     }
 }

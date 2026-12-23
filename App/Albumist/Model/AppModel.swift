@@ -3712,15 +3712,6 @@ final class AppModel {
         }
     }
 
-    /// Plan that takes Albumist's additions back out of one album (shown in the normal review).
-    func removalPlan(for state: ManagedAlbumState) async -> ChangePlan? {
-        guard let current = await reconcileManagedAlbums() else { return nil }
-        // The state may have changed with the reconciliation (photos the user took out).
-        guard let fresh = managedAlbums.first(where: { $0.albumID == state.albumID }) else { return nil }
-        let plan = ManagedAlbumTracker().removalPlan(for: fresh, current: current)
-        return plan.steps.isEmpty ? nil : plan
-    }
-
     /// After a removal the suggestion behind the album is not offered again.
     func forgetProposal(_ source: AlbumistID) async {
         try? await store?.addOverride(UserOverride(scope: .source(source), decision: .rejectProposal))
@@ -4042,10 +4033,7 @@ final class AppModel {
                                               keptForOthers: keep, earlierUndos: earlier)
         // A plan that was cut off is settled first (plugin review K2).
         if PlanGate.refusal(for: undoPlan, interrupted: interruptedPlan) != nil {
-            message = AppMessage(title: interruptedPlan?.reverts != nil
-                                 ? String(localized: "Erst das unterbrochene Rückgängigmachen abschließen")
-                                 : String(localized: "Erst das unterbrochene Anlegen abschließen"),
-                                 text: interruptedPlanFirst)
+            message = interruptedFirstMessage
             return
         }
         // Free albums and suggestions come back in `finalize`, with the undo itself.
@@ -4057,6 +4045,51 @@ final class AppModel {
            let said = Self.undoEndMessage(executed: executed, finished: finished, inventory: inventory) {
             message = said
         }
+    }
+
+    /// A plan was cut off: it is settled before anything is taken back (plugin review K2).
+    private var interruptedFirstMessage: AppMessage {
+        AppMessage(title: interruptedPlan?.reverts != nil
+                   ? String(localized: "Erst das unterbrochene Rückgängigmachen abschließen")
+                   : String(localized: "Erst das unterbrochene Anlegen abschließen"),
+                   text: interruptedPlanFirst)
+    }
+
+    /// How "Rückgängig machen" on one album ended (`undoAlbum`).
+    enum AlbumUndoEnd {
+        /// Nothing of Albumist's is left in the album.
+        case done
+        /// Nothing of Albumist's was in it any more, so nothing ran.
+        case nothingToDo
+        /// It does not count as taken back; `message` says why.
+        case notDone
+    }
+
+    /// "Rückgängig machen" on one album of Albumist's (`AlbumUndo`), at the tap, without a question
+    /// or a preview (E30-118). In the order of `undo`: full access, one plan at a time, the results
+    /// that still wait, what the user changed in Photos since, and only then the removal is made.
+    /// Made before the waiting results were stored, it took out a photo the user had put back
+    /// themselves after an earlier undo, or left photos of Albumist's behind and called it done
+    /// (second check of E30-118, S1). `willDelete`: the album goes, so iOS asks next.
+    func undoAlbum(_ state: ManagedAlbumState, willDelete: () -> Void) async -> AlbumUndoEnd {
+        guard await changesHaveFullAccess() else { return .notDone }
+        guard !analysisResetting, claimExecution() else { return albumUndoRefused() }
+        defer { releaseExecution() }
+        guard await storeWaitingResults(), let current = await reconcileManagedAlbums() else { return albumUndoRefused() }
+        // The record may have changed with both (photos the user took out, an undo stored late).
+        guard let fresh = managedAlbums.first(where: { $0.albumID == state.albumID }) else { return .nothingToDo }
+        let removal = ManagedAlbumTracker().removalPlan(for: fresh, current: current)
+        guard !removal.steps.isEmpty else { return .nothingToDo }
+        guard PlanGate.refusal(for: removal, interrupted: interruptedPlan) == nil else {
+            message = interruptedFirstMessage
+            return .notDone
+        }
+        if removal.deletesCollections { willDelete() }
+        await run(removal)
+        let ended = execution
+        // The result belongs to this album, not to a preview opened later.
+        if ended.planID == removal.id, !ended.isRunning { execution = ExecutionState() }
+        return albumUndoEnd(ended, of: removal, title: fresh.lastKnownTitle)
     }
 
     /// What the app says once "Rückgängig machen" for `executed` completed (`finished`): what stays
@@ -4150,13 +4183,6 @@ final class AppModel {
             (PlanReceipt(plan: plan, inventory: inventory, ranks: previewRanks),
              undos.map { PlanReceipt(plan: $0, inventory: inventory, ranks: previewRanks) })
         }
-    }
-
-    /// The plan was taken back in part before: what is offered now is the rest (the receipt's
-    /// "Rest rückgängig machen"; second check of U-12).
-    func undoneInPart(_ plan: ChangePlan) async -> Bool {
-        guard !undonePlans.contains(plan.id) else { return false }
-        return !((try? await store?.reverts(of: plan.id)) ?? []).isEmpty
     }
 
     /// "Ältere anzeigen" in the history.

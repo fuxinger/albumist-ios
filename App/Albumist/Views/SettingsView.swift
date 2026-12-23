@@ -414,6 +414,15 @@ struct HistoryView: View {
                 if model.historyHasMore {
                     Button("Ältere anzeigen") { Task { await model.loadMoreHistory() } }
                 }
+            } header: {
+                // Said above the rows: the swipe's button has no room for it, and nothing asks after
+                // the tap any more (E30-118; photo protection: no silent change).
+                if model.history.contains(where: { PlanReceipt.offersUndo($0, undone: model.undonePlans.contains($0.id)) }) {
+                    Text("Hier machst du nur rückgängig, was Albumist geändert hat. Deine Fotos bleiben.")
+                        .font(.subheadline)
+                        .foregroundStyle(.noteText)
+                        .textCase(nil)
+                }
             } footer: {
                 // The analysis can be rebuilt, the decisions cannot: they are copied into the
                 // device backup (I12), so a new iPhone or a rebuilt database gets them back.
@@ -525,7 +534,7 @@ struct HistoryRowUndo: ViewModifier {
                     if PlanReceipt.Kind(plan) == .removed {
                         Text("Bringt zurück, was hier entfernt wurde. Deine Fotos bleiben.")
                     } else {
-                        Text("Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
+                        Text("Entfernt nur, was Albumist angelegt oder hinzugefügt hat, auch leere Ordner. Deine Fotos bleiben.")
                     }
                 }
             }

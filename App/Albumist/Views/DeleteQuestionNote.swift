@@ -21,9 +21,14 @@ enum DeleteQuestionNote {
     }
 
     /// `sentence` says what the undo does and that the photos stay; the iOS question follows it
-    /// when `deletes`, in the same paragraph.
-    static func after(_ sentence: String, deletes: Bool, albums: Int) -> Text {
-        deletes ? Text("\(sentence) \(question(albums: albums))") : Text(verbatim: sentence)
+    /// when `deletes`, in the same paragraph. `olderFolders`: a folder of Albumist's from an earlier
+    /// change is empty then and goes too (`ChangePlan.emptiesOlderFolder`, E30-23).
+    static func after(_ sentence: String, deletes: Bool, albums: Int, olderFolders: Bool) -> Text {
+        guard deletes else { return Text(verbatim: sentence) }
+        let asks = question(albums: albums)
+        guard olderFolders else { return Text("\(sentence) \(asks)") }
+        let folders = Text("Leere Ordner von Albumist gehen mit.")
+        return Text("\(sentence) \(folders) \(asks)")
     }
 
     /// A confirmation's message: `lead`, then the iOS question when `deletes`, otherwise that

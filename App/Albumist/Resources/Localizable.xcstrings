@@ -16877,6 +16877,46 @@
         }
       }
     },
+    "Leere Ordner von Albumist gehen mit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist’s empty folders go, too."
+          }
+        }
+      }
+    },
+    "Entfernt nur, was Albumist angelegt oder hinzugefügt hat, auch leere Ordner. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes only what Albumist created or added, including empty folders. Your photos stay."
+          }
+        }
+      }
+    },
+    "Hier machst du nur rückgängig, was Albumist geändert hat. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Here you undo only what Albumist changed. Your photos stay."
+          }
+        }
+      }
+    },
+    "%@ %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ %3$@"
+          }
+        }
+      }
+    },
     "iOS fragt nur, ob das Album weg darf." : {
       "localizations" : {
         "en" : {

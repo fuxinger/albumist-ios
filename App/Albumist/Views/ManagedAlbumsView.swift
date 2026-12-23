@@ -123,22 +123,18 @@ struct AlbumUndo: ViewModifier {
             .motionAwareTransition(.move(edge: .bottom).combined(with: .opacity))
     }
 
-    /// Makes the removal from what Photos holds now (`AppModel.removalPlan`, after the check for
-    /// changes the user made there) and runs it; "Nichts zu tun" when nothing of Albumist's is
-    /// left in the album.
+    /// Runs the undo (`AppModel.undoAlbum`, which makes the removal from what Photos holds now);
+    /// "Nichts zu tun" when nothing of Albumist's is left in the album.
     private func start(_ state: ManagedAlbumState) {
         guard !running else { return }
         running = true
         Task {
             defer { running = false; deletes = false }
-            guard await model.changesHaveFullAccess() else { return }
-            guard let removal = await model.removalPlan(for: state) else {
-                if model.message == nil { nothingToDo = true }
-                return
+            switch await model.undoAlbum(state, willDelete: { deletes = true }) {
+            case .done: for source in state.allSourceIDs { await model.forgetProposal(source) }
+            case .nothingToDo: nothingToDo = true
+            case .notDone: break // the model said why
             }
-            deletes = removal.deletesCollections
-            guard await model.undoAlbum(removal, title: state.lastKnownTitle) else { return }
-            for source in state.allSourceIDs { await model.forgetProposal(source) }
         }
     }
 }

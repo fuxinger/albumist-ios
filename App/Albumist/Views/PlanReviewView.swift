@@ -948,7 +948,8 @@ struct ResultCard: View {
                 undoButton
                 // What the tap does and, when an album goes, that iOS asks: one paragraph before
                 // the tap, larger than the other notes (E30-118).
-                DeleteQuestionNote.after(undoNote, deletes: undoDeletes, albums: plan.albumsThatMayGo(in: model.inventory))
+                DeleteQuestionNote.after(undoNote, deletes: undoDeletes, albums: plan.albumsThatMayGo(in: model.inventory),
+                                         olderFolders: plan.emptiesOlderFolder(in: model.inventory))
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)

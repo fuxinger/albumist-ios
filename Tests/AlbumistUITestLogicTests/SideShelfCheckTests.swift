@@ -140,14 +140,41 @@ struct SideShelfCheckTests {
     }
 
     /// The next card of the globe's row begins to peek in at x 357, its words at 375, where the screen ends (Mac run 51212782050): beside
-    /// the screen. A text with any part of it on screen is not.
-    @Test func aTextWhollyBesideTheScreenIsNotSeen() {
-        #expect(SideShelfCheck.isBeside(CGRect(x: 375, y: 597, width: 154, height: 26), screen: screen))
-        #expect(SideShelfCheck.isBeside(CGRect(x: -160, y: 597, width: 154, height: 26), screen: screen))
-        #expect(!SideShelfCheck.isBeside(CGRect(x: 374, y: 597, width: 154, height: 26), screen: screen))
-        #expect(!SideShelfCheck.isBeside(CGRect(x: -150, y: 597, width: 154, height: 26), screen: screen))
-        #expect(!SideShelfCheck.isBeside(CGRect(x: 46, y: 597, width: 213, height: 26), screen: screen))
-        #expect(!SideShelfCheck.isBeside(CGRect(x: 46, y: 700, width: 213, height: 26), screen: screen))
+    /// the screen. A text with any part of it on screen is not, nor one that a layout pushed out of a page.
+    @Test func aTextOfARowWhollyBesideTheScreenIsNotSeen() {
+        let row = CGRect(x: 0, y: 523, width: 375, height: 128)
+        func beside(_ x: CGFloat, _ y: CGFloat = 597, width: CGFloat = 154, rows: [CGRect]? = nil) -> Bool {
+            SideShelfCheck.isBeside(CGRect(x: x, y: y, width: width, height: 26), rows: rows ?? [row], screen: screen)
+        }
+        #expect(beside(375) && beside(-160))
+        #expect(!beside(374) && !beside(-153) && !beside(46, width: 213))
+        // Under or above the row, and with no row on the screen at all.
+        #expect(!beside(380, 300) && !beside(380, 640) && !beside(380, 510) && !beside(375, rows: []))
+        // An element that is gone has no frame: nothing says where it was.
+        let top = CGRect(x: 0, y: 0, width: 375, height: 200)
+        #expect(!SideShelfCheck.isBeside(.zero, rows: [top], screen: screen))
+    }
+
+    /// Only a low scroll view from side to side is a row: a page, a list or a scroll view beside the screen is not.
+    @Test func aRowIsLowAndOnScreenFromSideToSide() {
+        #expect(SideShelfCheck.isRow(CGRect(x: 0, y: 523, width: 375, height: 128), screen: screen))
+        #expect(SideShelfCheck.isRow(CGRect(x: 0, y: 475, width: 375, height: 172), screen: screen))
+        #expect(!SideShelfCheck.isRow(screen, screen: screen))
+        #expect(!SideShelfCheck.isRow(CGRect(x: 0, y: 200, width: 375, height: 467), screen: screen))
+        #expect(!SideShelfCheck.isRow(CGRect(x: 60, y: 523, width: 375, height: 128), screen: screen))
+        #expect(!SideShelfCheck.isRow(CGRect(x: 0, y: 700, width: 375, height: 128), screen: screen))
+        #expect(!SideShelfCheck.isRow(.zero, screen: screen) && !SideShelfCheck.isRow(CGRect(x: 0, y: 0, width: 375, height: 100), screen: .zero))
+    }
+
+    /// The globe fills the screen as one labelled picture; its cards lie on it, their words are not drawn in it. The preview of a shared
+    /// picture is narrower than the screen or low.
+    @Test func aPictureThatFillsTheScreenExcusesNothing() {
+        #expect(!SideShelfCheck.speaksForItsWords(screen, screen: screen))
+        #expect(!SideShelfCheck.speaksForItsWords(CGRect(x: 0, y: 64, width: 375, height: 603), screen: screen))
+        #expect(!SideShelfCheck.speaksForItsWords(CGRect(x: -40, y: -20, width: 455, height: 700), screen: screen))
+        #expect(SideShelfCheck.speaksForItsWords(CGRect(x: 60, y: 120, width: 255, height: 453), screen: screen))
+        #expect(SideShelfCheck.speaksForItsWords(CGRect(x: 0, y: 120, width: 375, height: 250), screen: screen))
+        #expect(!SideShelfCheck.speaksForItsWords(CGRect(x: 60, y: 120, width: 79, height: 200), screen: screen))
     }
 
     /// The audit names an element by its frame only: it matches a card noted in the tree when

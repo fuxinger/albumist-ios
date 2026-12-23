@@ -58,13 +58,14 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
     private var accessibilityMenuItems: MenuItems?
     /// Ticked in a list that selects (`selected(_:)`).
     private var isSelected = false
+    // Set in PhotoCard+Inits.swift.
     /// A small button on the cover's upper corner (`coverAccessory(_:)`).
-    private var coverAccessory: AnyView?
-    private var coverStamp: AnyView?
+    var coverAccessory: AnyView?
+    var coverStamp: AnyView?
     /// One line each for the name and the line under it (`singleLines(_:spoken:)`): that line, shorter and shorter.
-    private var singleLines: [String]?
+    var singleLines: [String]?
     /// What VoiceOver says instead of the texts shown (`singleLines(_:spoken:)`).
-    private var spoken: Text?
+    var spoken: Text?
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
@@ -376,34 +377,6 @@ extension PhotoCard {
         card.accessibilityMenuItems = items
         return card
     }
-
-    /// A small button on the cover's upper trailing corner, such as "▶" on a trip of the start page that plays its
-    /// film: up there the tab bar's glass never lies over it on the iPhone SE (E30-84, critique 1, K6); a button of its
-    /// own, after the card's body for assistive technologies. Cards of the `.tile` style have none.
-    func coverAccessory(_ accessory: AnyView?) -> Self {
-        var card = self
-        card.coverAccessory = accessory
-        return card
-    }
-
-    /// One line each for the name and the line under it, so the cards of a shelf stand on one base line (Fuchs 23.12.2026,
-    /// E30-139: „sitzen alle Karten im horizontalen Scroll auf einer exakt durchgehenden Grundlinie“). `lines`: the line under
-    /// the name, shorter and shorter, the first that fits is shown. A long name is written a little smaller, then cut: `spoken`
-    /// says all of it. At the accessibility sizes the card wraps as every other.
-    func singleLines(_ lines: [String], spoken: Text) -> Self {
-        var card = self
-        card.singleLines = lines
-        card.spoken = spoken
-        return card
-    }
-
-    /// The passport's stamp on the cover's upper leading corner (`TripStamp`), a button of its own like `coverAccessory`. Only for
-    /// a card without a badge, which stands there.
-    func coverStamp(_ stamp: AnyView?) -> Self {
-        var card = self
-        card.coverStamp = stamp
-        return card
-    }
 }
 
 extension PhotoCard where MenuPreview == EmptyView {
@@ -415,16 +388,5 @@ extension PhotoCard where MenuPreview == EmptyView {
         self.init(coverIDs: coverIDs, title: title, subtitle: subtitle, badge: badge, hidesPreview: hidesPreview,
                   aspectRatio: aspectRatio, style: style, placeholderSymbol: placeholderSymbol,
                   onCoverOutcome: onCoverOutcome, onOpen: onOpen, actions: actions, menu: menu, preview: { EmptyView() })
-    }
-}
-
-/// A plain button that says when it is held, so the card can dim its cover and texts, which lie
-/// in front of the button.
-private struct PressReportingButtonStyle: ButtonStyle {
-    @Binding var pressed: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .onChange(of: configuration.isPressed) { _, isPressed in pressed = isPressed }
     }
 }

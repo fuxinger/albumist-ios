@@ -1782,8 +1782,11 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   `test_ui_tests.py` mit Namen fest.
 - **Die Nacht wird nie von selbst grün**: „UI verdict (night)“ ist rot, wenn eine Gruppe oder „Core and app tests hard (macOS)“ rot,
   abgebrochen oder ohne Mac ist. Kommt der ganze Lauf nicht oder bricht er ab, sagt es der Taktgeber (`CONDUCTOR_MISSED`,
-  `CONDUCTOR_YIELD`). Ein Rot der Nacht ist ein Befund für die Liste. Die Urteile der Pull Requests und das Tor des Builds nennen es mit
-  Link („red at night“), sperren aber nicht.
+  `CONDUCTOR_YIELD`). Ein Rot der Nacht ist ein Befund für die Liste. Die Urteile der Pull Requests und das Tor des Builds nennen das Rot
+  einer Bedienungs-Gruppe mit Link („red at night“), sperren aber nicht; „Core and app tests hard (macOS)“ nennen sie noch nicht.
+- **Bekannte Lücken** (Zweitprüfung 23.12.2026, nächster PR): Ein Rot von „Core and app tests hard (macOS)“ kann in der nächsten Nacht bei
+  gleichem Stand von selbst grün werden, weil dort nur der letzte Lauf zählt. Ändert ein Pull Request nur eine Testdatei einer
+  Nacht-Gruppe, läuft „UI build“ nicht, und ein Tippfehler darin fällt erst nachts auf; die App selbst ist dann unverändert.
 - **Zurück auf das volle Tor** (vor dem ersten Build für Tester): `"merge_gate": "full"` in einem eigenen PR. Sein voller Lauf holt alle
   Gruppen nach, die für diesen Stand kein Grün haben. Der Schalter ändert keinen Fingerabdruck: Was nachts grün war, gilt weiter, was rot
   war, sperrt dann wieder. Das große Tor verlangt auch ohne diesen PR alles.
@@ -1829,7 +1832,8 @@ TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte in *
 `owner_gate.py words`). Der Tag nennt die Worte.
 
 - **Mit dem kleinen Tor** (A184, Schalter `merge_gate`): Es zählen nur `flow-full`, `undo`, die Linux-Prüfungen von CI und Thread
-  Sanitizer. Härtetest, die anderen Gruppen, `core-macos`, der Mac-Job von CI und der Release-Kurztest werden genannt und sperren nicht.
+  Sanitizer. Härtetest, die anderen Gruppen und `core-macos` werden genannt und sperren nicht; der Mac-Job von CI und der Release-Kurztest
+  sperren auch nicht und stehen noch nicht in der Zusammenfassung.
 - **Läuft**: kein neuer Test in diesem Lauf. Das UI-Tor (`owner_gate.py gate --groups flow-full --stress 10000-15`)
   liest nur frühere Ergebnisse genau dieser App (ihr Fingerabdruck) und lässt „Archive and upload to TestFlight“ nur
   zu, wenn

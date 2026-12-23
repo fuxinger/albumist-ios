@@ -770,8 +770,10 @@ das Video, eine große Mediathek) gehen wie immer an Vision.
 - **Einmal je Lauf (A100 1a, 2.12.2026):** Die Prüfung gegen die Tabelle läuft nur in einem Start mit
   dem zweiten Schalter `-AlbumistUITestCheckDemoLibrary` (`UITestOnboarding.checkDemoLibrary`,
   `UITestSupport.checksDemoLibrary`, nur zusammen mit der analysierten Mediathek), nach dem Anlegen
-  oder in einem Start in eine schon angelegte Mediathek. Ihn setzt nur der erste Start von
-  `AccessibilityUITests/test6` (Gruppe contrast: jeder volle Lauf eines Pull Requests und beide TestFlight-Tore;
+  oder in einem Start in eine schon angelegte Mediathek. Ihn setzt nur der zweite Start von
+  `AccessibilityUITests/test6` (seit A176, 23.12.2026: Dort läuft sie neben den Prüfungen, der Test liest ihr Ergebnis am Ende. Im
+  Start, der die Fotos anlegte, wartete alles auf sie: iOS nannte den ersten Dateinamen erst 226 bis 549 s nach dem Anlegen, die
+  übrigen 239 in 2 s; sechs volle Läufe, 20. bis 22.12.; Gruppe contrast: jeder volle Lauf eines Pull Requests und beide TestFlight-Tore;
   der Nachtlauf startet nur large-library, Zweitprüfung 1a–1c, K1). Der Test ist rot, wenn in der Wachdatei nicht
   `demo-check-ok` steht (`expectDemoLibraryChecked`): sofort bei `demo-check-refused`, das die App schreibt, bevor
   die Ablehnung sie beendet (K2), sofort ohne Wachdatei (sie fehlt, wenn `demoLibraryCreated` an seiner Zeitgrenze

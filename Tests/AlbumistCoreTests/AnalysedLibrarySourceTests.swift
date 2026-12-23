@@ -188,15 +188,16 @@ struct AnalysedLibrarySourceTests {
         let asked = try #require(launch.range(of: "if checkingDemoLibrary { arguments.append(UITestOnboarding.checkDemoLibrary) }"))
         #expect(analysed.upperBound < asked.lowerBound)
         #expect(AppSource.callSites(of: "launch(", in: accessibility).filter { $0.arguments.contains("checkingDemoLibrary") }.map(\.arguments)
-                    == ["checkingDemoLibrary: true"])
-        // test6: its first launch asks, and the test waits for the check's end after the seed and
-        // its analysis, before the second launch writes the watch file anew.
+                    == ["english: true, textSize: Self.largestText, dark: true, checkingDemoLibrary: true"])
+        // test6: its second launch asks, into the library the first one wrote (the check then runs beside the audits, A176),
+        // and the test waits for the check's end after them, with no launch in between that would end it.
         let test = AppSource.code(try #require(AppSource.body(of: "func test6_MainScreensAuditedOnce(", in: accessibility)), keepStrings: true)
         var order: [Range<String.Index>] = []
-        for needle in ["launch(checkingDemoLibrary: true)", "onboardAndSeed(checking: false)",
-                       "UITestOnboarding.expectDemoLibraryChecked(in: \"audit\")", "launch(english: true"] {
+        for needle in ["launch()", "onboardAndSeed(checking: false)", "launch(english: true", "auditSearch(\"audit en xxxl dark\"",
+                       "UITestOnboarding.expectDemoLibraryChecked(in: \"audit\")", "finish("] {
             order.append(try #require(test.range(of: needle), "\(needle) in \(test)"))
         }
+        #expect(test.components(separatedBy: "launch(").count == 3, "\(test)")
         #expect(zip(order, order.dropFirst()).allSatisfy { $0.upperBound <= $1.lowerBound }, "\(test)")
         // ... and that test runs in the group contrast, in every full run of a pull request: a group
         // with "pull_requests": false would take the check out of them (second review of 1a-1c, K8).

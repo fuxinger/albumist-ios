@@ -28,8 +28,10 @@ extension UITestScreens {
         /// The caller has the tab open; where it has no photos left (everything sorted), the
         /// uncertain ones. True once the preview ("Vorschau") shows; else false with a
         /// `UI_STEP_MISSING` line for the step that did not come, which the caller judges.
+        /// `month` ("Okt", "2024"): instead `count` photos whose dates say all of it, those of one
+        /// trip; false where fewer can be tapped.
         @discardableResult
-        static func planNewAlbum(_ app: XCUIApplication, titled title: String, _ what: String) -> Bool {
+        static func planNewAlbum(_ app: XCUIApplication, titled title: String, month: [String] = [], count: Int = 2, _ what: String) -> Bool {
             func tap(_ element: XCUIElement, _ step: String) -> Bool {
                 guard element.waitUntilExists(timeout: 15) else {
                     print("UI_STEP_MISSING \(what): \(step)")
@@ -48,18 +50,19 @@ extension UITestScreens {
             }
             // A photo's name holds its date ("Foto, 12. Oktober 2024"); the first pass over the
             // library comes before the photos (`library.preparing`).
-            let photos = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*"))
-            if !photos.firstMatch.waitUntilExists(timeout: 7) {
+            let dated = NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*")
+            let photos = app.buttons.matching(NSCompoundPredicate(andPredicateWithSubpredicates: [dated]
+                + month.map { NSPredicate(format: "label CONTAINS %@", $0) }))
+            if !photos.firstMatch.waitUntilExists(timeout: 7), month.isEmpty {
                 show(app, "uncertain", named: "Unsicher", "\(what): uncertain photos")
                 // Not asserted: the count below is.
-                _ = UITestWait.holds(timeout: 5) { photos.count >= 2 }
+                _ = UITestWait.holds(timeout: 5) { photos.count >= count }
             }
-            guard tap(app.buttons["Auswählen"], "select photos"), UITestWait.holds(timeout: 5, { photos.count >= 2 }) else {
-                print("UI_STEP_MISSING \(what): two photos to pick (\(photos.count))")
+            guard tap(app.buttons["Auswählen"], "select photos"), UITestWait.holds(timeout: 5, { photos.count >= count }) else {
+                print("UI_STEP_MISSING \(what): \(count) photos to pick (\(photos.count))")
                 return false
             }
-            photos.element(boundBy: 0).tap()
-            photos.element(boundBy: 1).tap()
+            for index in 0..<count { photos.element(boundBy: index).tap() }
             guard tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Zu Album hinzufügen")).firstMatch, "add to album") else {
                 return false
             }

@@ -20,7 +20,7 @@ extension AppModel {
                          userTitle: typedTitle ?? userTitles[proposal.id], match: match(for: proposal),
                          inventory: inventory, removed: removedFromProposals[proposal.id] ?? [], overrides: userOverrides,
                          hidesPreview: previewHidden(for: proposal),
-                         rootFolderTitle: settings.rootFolderTitle, words: proposalWords)
+                         rootFolderTitle: settings.rootFolderTitle, knownFolders: knownFolders, words: proposalWords)
     }
 
     /// Albumist made or extended the album of `proposal`, and it holds every photo: nothing is left

@@ -1096,13 +1096,16 @@ class WiringTests(unittest.TestCase):
     def test_main_reads_owner_accepts_and_the_run_from_the_environment(self):
         seen = {}
 
-        def gate(run_id, accepts, must, stress):
-            seen.update(run_id=run_id, accepts=accepts, must=must, stress=stress)
+        def gate(run_id, accepts, must, stress, light):
+            seen.update(run_id=run_id, accepts=accepts, must=must, stress=stress, light=light)
             return 0
         with mock.patch.object(owner_gate, "gate", gate), \
                 mock.patch.dict(os.environ, {"OWNER_ACCEPTS": "contrast ci", "GITHUB_RUN_ID": "46938410115"}):
             self.assertEqual(owner_gate.main(["gate", "--groups", "flow-full", "--stress", "10000-15"]), 0)
-        self.assertEqual(seen, {"run_id": 46938410115, "accepts": "contrast ci", "must": "flow-full", "stress": "10000-15"})
+            self.assertEqual(seen, {"run_id": 46938410115, "accepts": "contrast ci", "must": "flow-full", "stress": "10000-15",
+                                    "light": False})
+            self.assertEqual(owner_gate.main(["gate", "--groups", "flow-full", "--stress", "10000-15", "--light"]), 0)
+        self.assertTrue(seen["light"])
 
 
 # ---------------------------------------------------------------------------------------------

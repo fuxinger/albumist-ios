@@ -1782,14 +1782,16 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   `test_ui_tests.py` mit Namen fest.
 - **Die Nacht wird nie von selbst grün**: „UI verdict (night)“ ist rot, wenn eine Gruppe oder „Core and app tests hard (macOS)“ rot,
   abgebrochen oder ohne Mac ist. Kommt der ganze Lauf nicht oder bricht er ab, sagt es der Taktgeber (`CONDUCTOR_MISSED`,
-  `CONDUCTOR_YIELD`). Ein Rot der Nacht ist ein Befund für die Liste. Die Urteile der Pull Requests und das Tor des Builds nennen das Rot
-  einer Bedienungs-Gruppe mit Link („red at night“), sperren aber nicht; „Core and app tests hard (macOS)“ nennen sie noch nicht.
-- **Bekannte Lücken** (Zweitprüfung 23.12.2026, nächster PR): Ein Rot von „Core and app tests hard (macOS)“ kann in der nächsten Nacht bei
-  gleichem Stand von selbst grün werden, weil dort nur der letzte Lauf zählt. Ändert ein Pull Request nur eine Testdatei einer
-  Nacht-Gruppe, läuft „UI build“ nicht, und ein Tippfehler darin fällt erst nachts auf; die App selbst ist dann unverändert.
+  `CONDUCTOR_YIELD`). Ein Rot der Nacht ist ein Befund für die Liste und bleibt es bei gleichem Stand auch in der nächsten Nacht, seit dem
+  Nachtrag aus der Zweitprüfung auch bei „Core and app tests hard (macOS)“ (vorher zählte dort nur der letzte Lauf). Die Urteile der Pull
+  Requests und das Tor des Builds nennen jedes Rot der Nacht mit Link („red at night“), sperren aber nicht.
+- **Ein geänderter Test muss sich bauen lassen**: Ändert ein Pull Request nur Bedienungstests einer Nacht-Gruppe, läuft keine Gruppe, aber
+  „UI build“ (3 bis 4 Minuten auf einem Mac), und das Urteil verlangt ihn grün (`ui_evidence.py needs_build`). Bekannte Lücke: Ein
+  Tippfehler in den App-Tests (`App/AlbumistTests`) fällt erst nachts auf; er hält weder die App noch Fuchs' Build auf.
 - **Zurück auf das volle Tor** (vor dem ersten Build für Tester): `"merge_gate": "full"` in einem eigenen PR. Sein voller Lauf holt alle
   Gruppen nach, die für diesen Stand kein Grün haben. Der Schalter ändert keinen Fingerabdruck: Was nachts grün war, gilt weiter, was rot
-  war, sperrt dann wieder. Das große Tor verlangt auch ohne diesen PR alles.
+  war, sperrt dann wieder. Das große Tor verlangt auch ohne diesen PR alles, und ein stehendes Rot von „Core and app tests hard (macOS)“ für
+  diese App und ihre Tests sperrt es ebenso.
 - **Geprüft** von `test_small_gate.py`: jedes Tor mit beiden Stellungen des Schalters, je Rot, Abbruch und „kein Mac“ im Pflichtteil.
 
 ### Drittes Tor: Schnell-Build nur für Fuchs (Entscheidung Fuchs 26.11.2026, Regeltext vom Koordinator freigegeben)

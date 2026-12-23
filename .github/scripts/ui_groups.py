@@ -1059,6 +1059,11 @@ def merge_gate(tree) -> str:
     return SMALL_GATE if value == SMALL_GATE else "full"
 
 
+def small_names(groups: list[dict]) -> list[str]:
+    """The groups marked for the small gate ("small": true) that a pull request can have."""
+    return [g["group"] for g in groups if g.get("small") is True and g.get("pull_requests", True) is not False]
+
+
 # Keys of a group that only report or schedule and never change what runs: left out of the test
 # fingerprint, so a new budget does not run a group again. "after_build" only says when ui.yml starts
 # the group (after the UI build, job ui-late, in a run that needs every Mac: ui_evidence.MAC_GROUPS), not
@@ -1143,7 +1148,7 @@ class Groups:
 
     def small_names(self) -> list[str]:
         """The groups of the small gate ("small": true)."""
-        return [g["group"] for g in self.groups if g.get("small") is True and g.get("pull_requests", True) is not False]
+        return small_names(self.groups)
 
     def on_pull_requests(self, name: str) -> bool:
         """Whether a pull request's UI run and its verdict include the group ("pull_requests":
@@ -1331,8 +1336,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "fingerprints":
         print(json.dumps(fingerprints(GitTree(args.commit)), indent=1))
     elif args.command == "small-gate":
-        groups = Groups(GitTree(args.commit))
-        print(" ".join(groups.small_names()) if groups.small else "")
+        # From ui-groups.json alone: the switch must not depend on every test file being readable.
+        tree = GitTree(args.commit)
+        print(" ".join(small_names(load_groups(tree) or [])) if merge_gate(tree) == SMALL_GATE else "")
     elif args.command == "map":
         groups = Groups(GitTree(args.commit))
         for path, names in groups.file_map().items():

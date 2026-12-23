@@ -34,7 +34,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind deine Alben, der Verlauf und „Rückgängig“ ohne Frage wieder da?
 - Neu, dein Reisepass: Unter „Deine Welt“ öffnet ihn die Kachel „Reisepass“. Blättere, tippe Stempel an, halte ein Bild. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
 - Karte: Öffnet ein Tipp auf „Rechtl. Informationen“ unten links Apples Hinweise? Nennt das Blatt so viele Länder wie dein Reisepass?
-- Einstellungen › „Städte als eigene Alben“: Verstehst du den Text darunter?
+- Einstellungen: Ist „Städte als eigene Alben“ klar? Hat der „Selbsttest“ recht?
 - Größte Schrift, dunkles Aussehen und VoiceOver auf der Startseite: Ist alles lesbar und erreichbar?
 - Öffne gleich nach dem Start ein Foto und zieh es langsam nach unten: Schließt es jedes Mal?
 - Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Seltenere bleiben eigene Reisen. Stimmt das?

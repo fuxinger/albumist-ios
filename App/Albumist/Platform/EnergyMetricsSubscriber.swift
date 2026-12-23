@@ -5,7 +5,7 @@ import AlbumistEngine
 
 /// MetricKit for the diagnostic report (owner, 19.11.2026: "Sollte auch noch Batterie
 /// verbraucht analysieren"): iOS sends Albumist's CPU and GPU time, time on screen and in the
-/// background, hangs and the reasons it ended the app in the background, at most once a day,
+/// background, hangs, the reasons it ended the app, the most memory it used and how long it took to open, at most once a day,
 /// and hang, CPU exception and crash reports (of a crash only its kind: Mach exception type and
 /// signal, A58). Only their numbers are kept (`EnergyMetricsLog`,
 /// AlbumistEngine, the last week, `UserDefaults`); no call stacks, nothing about the photos, and
@@ -62,6 +62,18 @@ final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendab
                 "memory pressure": exits.cumulativeMemoryPressureExitCount,
             ].filter { $0.value > 0 }
         }
+        // S-26: the app gone from the screen, how much memory it needed at most, and how long it takes to open.
+        if let exits = payload.applicationExitMetrics?.foregroundExitData {
+            day.foregroundExits = [
+                "memory limit": exits.cumulativeMemoryResourceLimitExitCount,
+                "watchdog": exits.cumulativeAppWatchdogExitCount,
+                "bad access": exits.cumulativeBadAccessExitCount,
+                "illegal instruction": exits.cumulativeIllegalInstructionExitCount,
+                "abnormal": exits.cumulativeAbnormalExitCount,
+            ].filter { $0.value > 0 }
+        }
+        day.peakMemoryMegabytes = payload.memoryMetrics.map { $0.peakMemoryUsage.converted(to: .megabytes).value }
+        day.launchBuckets = payload.applicationLaunchMetrics.map { hangBuckets($0.histogrammedTimeToFirstDraw) }
         return day
     }
 

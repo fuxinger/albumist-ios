@@ -898,3 +898,11 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   ungetestet; sie sind abgesichert (bei Fehler oder Nichtverfügbarkeit greift die normale Suche).
 - StoreKit-Kauf ist erst mit App-Store-Connect-Eintrag testbar.
 - Der frühere Arbeitsname „Sortly“ steht nur noch in gespeicherten Namen, die bleiben müssen (Datenbank-Datei älterer Builds, Schlüssel der Album-Einträge; `tools/rename_albumist.py`).
+- Der Selbsttest auf dem iPhone (A157) prüft, ob Albumists Ergebnis zu sich selbst passt. Eine Reise, die gar nicht erkannt
+  wurde, oder ein falscher Ort fällt ihm nicht auf. Mit einer Zweitwohnung oder mit
+  wenigen Fotos von zu Hause (23.12.2026) kann sich mit der Tageszeit ändern, welcher Ort als Zuhause gilt, und damit, welche
+  Tage Reisen sind; das zählt er als Verdacht (V5), nicht als Fehler, weil nur der Nutzer weiß, wo er wohnt. Eine zweite Analyse vergleicht er nur, wenn Fotos, Alben, Einstellungen und Entscheidungen seit der
+  vorigen gleich geblieben sind und die vorige keine Vorschläge vor ihrem Ende gezeigt hat (22.12.2026). Liegt das Zuhause so nah
+  an einem Flughafen, dass ohne die Fotos dort kein Zuhause mehr zu erkennen ist, kann er nachts nicht immer sagen, ob eine
+  gedrehte Welt dieselben Reisen gäbe; dann steht in der Diagnose „cannot be told with this library“ statt einer Zahl. Dasselbe
+  gilt für die gedrehte Welt, wenn jemand „Kein Zuhause“ gewählt hat (23.12.2026).

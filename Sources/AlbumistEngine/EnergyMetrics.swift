@@ -37,6 +37,14 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
         /// Times iOS ended the app in the background, by reason ("task timeout", "cpu limit",
         /// "watchdog", "memory limit"); only reasons that happened.
         public var backgroundExits: [String: Int] = [:]
+        /// Times iOS ended the app while it was on screen, by reason ("memory limit", "watchdog", "bad access"); only reasons
+        /// that happened, nil when iOS said nothing (S-26: without them a tester's iPhone that runs out of memory during the
+        /// analysis looked like one on which nothing happened).
+        public var foregroundExits: [String: Int]?
+        /// `MXMemoryMetric.peakMemoryUsage`, in megabytes.
+        public var peakMemoryMegabytes: Double?
+        /// `MXAppLaunchMetric.histogrammedTimeToFirstDraw`, bucket by bucket: launches that took up to `upTo` seconds.
+        public var launchBuckets: [HangBucket]?
 
         public init(begin: Date, end: Date) {
             self.begin = begin
@@ -44,7 +52,7 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
         }
     }
 
-    /// One bucket of the hang histogram: hangs up to `upTo` seconds long, and how many.
+    /// One bucket of a histogram: hangs (or launches) up to `upTo` seconds long, and how many.
     public struct HangBucket: Codable, Sendable, Equatable {
         public var upTo: Double
         public var count: Int
@@ -135,6 +143,10 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
             merged.backgroundSeconds = day.backgroundSeconds ?? kept.backgroundSeconds
             merged.hangBuckets = day.hangBuckets ?? kept.hangBuckets
             merged.backgroundExits = kept.backgroundExits.merging(day.backgroundExits) { max($0, $1) }
+            merged.foregroundExits = (kept.foregroundExits ?? [:]).merging(day.foregroundExits ?? [:]) { max($0, $1) }
+            if day.foregroundExits == nil && kept.foregroundExits == nil { merged.foregroundExits = nil }
+            merged.peakMemoryMegabytes = [day.peakMemoryMegabytes, kept.peakMemoryMegabytes].compactMap { $0 }.max()
+            merged.launchBuckets = day.launchBuckets ?? kept.launchBuckets
         }
         days.append(merged)
         days.sort { $0.begin < $1.begin }
@@ -163,6 +175,7 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
                 + "background exits \(exitText.isEmpty ? "none" : exitText.joined(separator: ", ")); "
                 + "last day cpu \(Self.minutes(last.cpuSeconds)), gpu \(Self.minutes(last.gpuSeconds)), hangs \(last.hangCount.map(String.init) ?? "-")")
         }
+        if let line = Self.memoryAndLaunches(days) { lines.append(line) }
         if !diagnostics.isEmpty {
             let hangs = diagnostics.flatMap(\.hangSeconds)
             let cpu = diagnostics.flatMap(\.cpuExceptionSeconds)
@@ -198,6 +211,27 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
             .map { "\($0.key) \($0.value)" }.joined(separator: ", ")
     }
 
+    /// "metrickit on screen: exits memory limit 2; peak memory 812 MB, last day 640 MB; launches 14, half up to 0.6 s, longest up
+    /// to 1.8 s": what a small iPhone shows first when the analysis needs too much of it (S-25, S-26). nil when no day said any
+    /// of it.
+    private static func memoryAndLaunches(_ days: [Day]) -> String? {
+        let exits = days.compactMap(\.foregroundExits), peaks = days.compactMap(\.peakMemoryMegabytes), launches = days.compactMap(\.launchBuckets)
+        if exits.isEmpty && peaks.isEmpty && launches.isEmpty { return nil }
+        let reasons = exits.reduce(into: [String: Int]()) { $0.merge($1) { DiagnosticNumbers.sum([$0, $1]) } }
+            .filter { $0.value > 0 }.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        let line = "metrickit on screen: exits \(exits.isEmpty ? "-" : reasons.isEmpty ? "none" : reasons); peak memory \(megabytes(peaks.max())), "
+            + "last day \(megabytes(days.last?.peakMemoryMegabytes)); launches "
+        let buckets = launches.flatMap { $0 }.filter { $0.count > 0 }.sorted { $0.upTo < $1.upTo }
+        let count = DiagnosticNumbers.sum(buckets.map(\.count))
+        guard let longest = buckets.last else { return line + (launches.isEmpty ? "-" : "0") }
+        var before = 0
+        let middle = buckets.first { bucket in
+            before = DiagnosticNumbers.sum([before, bucket.count])
+            return before >= count - count / 2
+        } ?? longest
+        return line + "\(count), half up to \(oneDecimal(middle.upTo)) s, longest up to \(oneDecimal(longest.upTo)) s"
+    }
+
     /// "5 (longest up to 2.0 s)"; "-" when no day said.
     private static func hangs(_ days: [Day]) -> String {
         let counts = days.compactMap(\.hangCount)
@@ -215,6 +249,7 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
 
     private static func oneDecimal(_ value: Double) -> String { String(format: "%.1f", value) }
     private static func minutes(_ seconds: Double?) -> String { seconds.map { "\(oneDecimal($0 / 60)) min" } ?? "-" }
+    private static func megabytes(_ value: Double?) -> String { value.map { DiagnosticNumbers.whole($0) + " MB" } ?? "-" }
     private static func hours(_ seconds: Double?) -> String { seconds.map { "\(oneDecimal($0 / 3_600)) h" } ?? "-" }
 
     private static func date(_ date: Date) -> String {

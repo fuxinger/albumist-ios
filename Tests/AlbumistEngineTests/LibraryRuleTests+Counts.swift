@@ -47,6 +47,8 @@ extension LibraryRuleTests {
                 wrong.append("the card's \(shown.total) and \(shown.notCounted.sum) left out are not the \(status.photos) analysed")
             }
         }
+        // The self-check on the iPhone (A157) sees the same, with Albumist's own albums there, undone and with photos gone.
+        if let fault = try await SelfCheckProbe.faults(pipeline, settings: settings, managed: managed) { wrong.append(fault) }
         return wrong.isEmpty ? nil : "\(step): \(ring.fully) of \(ring.total) sorted; " + wrong.joined(separator: "; ")
     }
 

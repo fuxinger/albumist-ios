@@ -61,7 +61,7 @@ jobs:
     # runner takes about twice as long: TestFlight run 46262181663 (29.11.), the same 2830 tests
     # 1.86 times slower (median) than on 28.11., the build 8 instead of 4.5 min (A39). The tests outgrew one job
     # (Z302), then two (Z402) and then four (Z444): below.
-    timeout-minutes: 95
+    timeout-minutes: 115
     strategy:
       # Every part always runs to its end: each one's finding counts on its own.
       fail-fast: false
@@ -142,8 +142,14 @@ jobs:
         # A step of its own, as in ci.yml and ui.yml since 26.11.: the watchdog counted the build,
         # and on the slow runner of run 46262181663 its 45 min (build included) stopped tests that
         # were all still moving (A39). The build cannot hang a test; the watchdog times the tests.
-        timeout-minutes: 25
-        run: docker exec swift swift build --build-tests --sanitize=thread
+        #
+        # Optimised (-O) since BEFUNDE Z444, still the debug configuration (DEBUG code and testable imports stay): in
+        # unoptimised code the Swift runtime under TSan takes one lock of the whole process at nearly every use of a
+        # generic or tuple type (`swift::once` keeps its flag at 1 instead of -1 there), so the tests waited for each
+        # other. TSan's own checks are the same: the planted data races found without -O are found with it, and sooner
+        # (sortly-review/z444/OPTIMIERT.md). What -O leaves out is `assert`; ci.yml runs the same tests with it.
+        timeout-minutes: 45
+        run: docker exec swift swift build --build-tests --sanitize=thread -Xswiftc -O -Xswiftc -enable-testing
       - name: Tests with Thread Sanitizer
         id: tests
         continue-on-error: true

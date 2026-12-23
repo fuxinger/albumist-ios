@@ -994,7 +994,9 @@ class HangLimitTests(unittest.TestCase):
         names = [name for name, _, _ in steps]
         runs = dict((name, run) for name, _, run in steps)
         build, tests = "Build the core and its tests with Thread Sanitizer", "Tests with Thread Sanitizer"
-        self.assertIn("swift build --build-tests --sanitize=thread", runs[build])
+        # Optimised, but no release build: DEBUG code and testable imports stay (BEFUNDE Z444).
+        self.assertIn("swift build --build-tests --sanitize=thread -Xswiftc -O -Xswiftc -enable-testing\n", runs[build] + "\n")
+        self.assertNotRegex(runs[build] + runs[tests], r"-c release|--configuration")
         self.assertLess(names.index(build), names.index(tests))
         self.assertIn("swift test --sanitize=thread --skip-build --parallel", runs[tests])
         # A hang or crash must reach the report: nothing may swallow the tests' exit status.

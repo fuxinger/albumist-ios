@@ -658,6 +658,35 @@ class WaitingTests(unittest.TestCase):
                else job for job in jobs]
         self.assertEqual(mac_queue.waiting(red + four, when(moment)), "")
 
+    def test_the_shortest_group_follows_on_the_builds_mac(self):
+        # E30-121 (23.12.2026): of four groups the shortest is listed once the UI build has ended (ui.yml, ui-late).
+        # Derived from 46770836406 as above: three groups with a Mac beside the running build.
+        moment = "2026-12-01T23:37:00Z"
+        jobs = self.jobs(46770836406, moment)
+        groups = [dict(job, status="in_progress", conclusion=None, started_at=moment, completed_at=None, steps=[],
+                       runner_name="GitHub Actions 1")
+                  for job in self.jobs(46770836406, "2026-12-01T23:38:30Z") if mac_queue.is_group(job)]
+        self.assertEqual(mac_queue.waiting(jobs + groups[:3], when(moment)),
+                         "UI build running, a group may follow on its Mac")
+        # It asks for no Mac of its own beside the five (1 is the least the estimate says for a run ahead).
+        self.assertEqual(mac_queue.wanted(jobs + groups[:3]), 1)
+
+        def built(ended):
+            return [dict(job, status="completed", conclusion="success", completed_at=ended)
+                    if job["name"] == "UI build" else job for job in jobs]
+        just = "2026-12-01T23:36:30Z"
+        self.assertEqual(mac_queue.waiting(built(just) + groups[:3], when(moment)),
+                         "UI build done, a group may follow on its Mac")
+        late = dict(groups[3], status="queued", runner_name=None)
+        self.assertEqual(mac_queue.waiting(built(just) + groups[:3] + [late], when(moment)), "1 Mac job(s) not started")
+        self.assertEqual(mac_queue.waiting(built(just) + groups, when(moment)), "")
+        # Three groups and none late (a change of tests only): nothing follows, so SETTLE seconds later the next may go.
+        long_ago = "2026-12-01T23:30:00Z"
+        self.assertEqual(mac_queue.waiting(built(long_ago) + groups[:3], when(moment)), "")
+        # Two groups are never short of a late one, and TestFlight's UI flow has none.
+        self.assertEqual(mac_queue.waiting(jobs + groups[:2], when(moment)), "")
+        self.assertEqual(mac_queue.waiting(jobs + groups[:3], when(moment), release=True), "")
+
 
 class CallsTests(unittest.TestCase):
     def test_calls_of_the_api_per_look(self):
@@ -717,6 +746,7 @@ class ConstantsTests(unittest.TestCase):
         self.assertIn(f"name: {mac_queue.PLAN_JOBS[2]}\n", stress)
         self.assertIn(f"- name: {mac_queue.PLAN_STEP}\n", ui)
         self.assertIn(f"- name: {mac_queue.QUEUE_STEP}", ui)
-        self.assertIn("max-parallel: ${{ inputs.release && 3 ||", ui)
+        self.assertIn("max-parallel: ${{ (inputs.release || (needs.plan.outputs.late_count != '' && "
+                      "needs.plan.outputs.late_count != '0')) && 3 || 4 }}", ui)
         self.assertEqual(mac_queue.RELEASE_GROUPS_AT_ONCE, 3)
         self.assertIn("name: Mac proof (one test class)", self.read("mac-proof.yml"))

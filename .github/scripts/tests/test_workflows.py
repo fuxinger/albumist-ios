@@ -1814,9 +1814,9 @@ class ReleaseSmokeTests(unittest.TestCase):
         self.assertLess(build, boot)
         self.assertLess(boot, names.index("Wait for the simulator"))
         self.assertLess(names.index("Wait for the simulator"), names.index("Run UI tests"))
-        # E30-121 (23.12.2026): the night's speed tests too (their build took 9.0 min beside the boot, run 51186967641,
-        # 3.1-4.4 alone in ui.yml's UI build).
-        for workflow, job, tests in (("nightly.yml", "speed", "Speed tests"),):
+        # E30-121 (23.12.2026): the stress pass and the night's speed tests too (their build took 8.5-12.5 min beside the
+        # boot, 3.1-4.4 alone in ui.yml's UI build).
+        for workflow, job, tests in (("ui-stress.yml", "stress", "Stress run"), ("nightly.yml", "speed", "Speed tests")):
             with self.subTest(workflow=workflow):
                 names = [name for name, _, _ in job_steps(read(os.path.join(ROOT, ".github", "workflows", workflow)), job)]
                 order = [names.index(name) for name in ("Install XcodeGen", "Build for testing",
@@ -1829,10 +1829,11 @@ class ReleaseSmokeTests(unittest.TestCase):
         # stress pass and the smoke test at the same time; the UI build job runs before the groups.
         # Since E30-121 (23.12.2026) CI's Mac job starts with those two instead of after the Linux tests: still three.
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
-        found = re.search(r"\n      max-parallel: \$\{\{ inputs\.release && (\d) \|\| (\d) \}\}\n", ui)
-        self.assertIsNotNone(found, "ui.yml: max-parallel ${{ inputs.release && N || 4 }}")
+        found = re.search(r"\n      max-parallel: \$\{\{ \(inputs\.release \|\| .*\) && (\d) \|\| (\d) \}\}\n", ui)
+        self.assertIsNotNone(found, "ui.yml: max-parallel ${{ (inputs.release || a late group) && N || 4 }}")
         in_release, otherwise = int(found.group(1)), int(found.group(2))
-        # Outside TestFlight four groups (27.11.): with CI's Mac job five, the account's limit.
+        # Outside TestFlight four groups (27.11.): with CI's Mac job five, the account's limit; three while a group
+        # follows on the UI build's Mac (FullRunQueueWiringTests, test_the_groups_at_once_and_the_build_name).
         self.assertEqual(otherwise, 4)
         tf = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         # After CI: the groups, the stress pass and the Release smoke test (both start with CI,
@@ -2116,7 +2117,7 @@ class ReplacementWiringTests(unittest.TestCase):
             "UI build has a Mac cancelled, the build green": (dict(started="cancelled"), False),
             "documentation only, every group green already, Dependabot (no plan)": (dict(build="skipped"), False),
             "Dependabot": (dict(build="skipped", plan="skipped"), False),
-            "every group after core-macos (ui-late)": (dict(first="none"), False),
+            "every group after the UI build (ui-late)": (dict(first="none"), False),
             "attempt 2 (a restart of single groups by ui-requeue.yml or by hand)": (dict(attempt="2"), False),
             # 51168494683 (22.12.2026): the UI build got no Mac in attempt 1, so the groups first started in attempt 2.
             "attempt 2, the groups' first": (dict(attempt="2", groups_from="2"), True),
@@ -2253,6 +2254,7 @@ class ReplacementWiringTests(unittest.TestCase):
             self.assertIs(step["continue-on-error"], True)
             self.assertEqual(step["run"], "python3 .github/scripts/ui_replace.py")
             self.assertEqual(step["env"]["PLAN_MATRIX"], "${{ needs.plan.outputs.matrix }}")
+            self.assertEqual(step["env"]["PLAN_LATE_MATRIX"], "${{ needs.plan.outputs.late_matrix }}")
             self.assertEqual(step["env"]["GH_TOKEN"], "${{ github.token }}")
             self.assertIn("inputs.replace_proof", step["env"]["UI_REPLACE_PROOF"])
             checkout = job["steps"][0]
@@ -2706,8 +2708,13 @@ class FullRunQueueWiringTests(unittest.TestCase):
         self.assertEqual(job_field(self.ui, "build", "name"), "UI build")
         hand, testflight = dispatch_context("refs/heads/claude/x"), dispatch_context("refs/heads/main", "TestFlight", True,
                                                                                      "workflow_call")
-        self.assertEqual(gh_expr(parallel, hand), self.mac_queue.GROUPS_AT_ONCE)
-        self.assertEqual(gh_expr(parallel, testflight), self.mac_queue.RELEASE_GROUPS_AT_ONCE)
+        for late, at_once in (("0", 4), ("", 4), ("1", 3)):
+            with self.subTest(late=late):
+                needs = {"plan": {"outputs": {"late_count": late}}}
+                self.assertEqual(gh_expr(parallel, dict(hand, needs=needs)), at_once)
+                # With the late group, one at a time, never more than the queue expects.
+                self.assertEqual(at_once + (late == "1"), self.mac_queue.GROUPS_AT_ONCE)
+                self.assertEqual(gh_expr(parallel, dict(testflight, needs=needs)), self.mac_queue.RELEASE_GROUPS_AT_ONCE)
         # Other runs read the groups at once from the build's name (mac_queue.BUILD): plain now, and with the cap
         # in it for a run from before E30-32 that still runs.
         self.assertIsNone(self.mac_queue.BUILD.match("UI build").group(2))

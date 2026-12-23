@@ -239,14 +239,16 @@ nachts um 02:10 UTC auf main und von Hand), Apples Audit einmal auf dem kleinen 
 (`contrast`; bis S5, 29.11., dazu `accessibility`: der Rundgang ist jetzt Bildtest im Mac-Job von CI,
 `docs/TEST_PLAN.md` „S5“), übrige Abläufe mit Kauf und
 Suche (`flow-other`), Gerätezustände (`device`), voller Ablauf mit Video (`flow-full`); bis zu
-vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet seit A74 (30.11.) alle seine vier
-Gruppen gleichzeitig, `contrast` eingeschlossen; mit dem Mac-Job „Core and app tests hard (macOS)“ sind
-das die fünf Macs des Kontos. `contrast` („after_core“) wartet im Job `ui-late`, bis dieser Mac-Job
-fertig ist (seit S5 34–42 Min., seit A100 1e ohne Lasttest erwartet rund 29–37), nur noch, wenn mehr Gruppen laufen, als neben ihm Platz haben
-(`ui_evidence.MAC_GROUPS` = 4, von Hand mit `large-library`): der UI-Lauf selbst fragt nie mehr als
-fünf Macs an (seit 27.11. abends). Vorher wartete `contrast` in jedem Lauf mit diesem Mac-Job, auch
-allein: der letzte Lauf von #53 (46487845723) plante nur `contrast` und wartete 39 Min. auf den
-Mac-Job, während ein einziger Mac arbeitete. Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
+vier zugleich (im TestFlight-Lauf drei). Ein Pull Request braucht mit dem Bau („UI build“) und dem Mac-Job „Core and app
+tests hard (macOS)“ für seine vier Gruppen sechs Macs, das Konto hat fünf. Darum startet `contrast`, die kürzeste
+(„after_build“ in `.github/ui-groups.json`), seit E30-121 (23.12.2026) im Job `ui-late` erst, wenn der Bau nach 3 bis 4
+Minuten fertig ist, auf dessen Mac; so fragt der UI-Lauf nie mehr als fünf Macs an. Vorher standen alle vier zugleich
+an, und in 4 von 6 vollen Läufen bekam `contrast` vor der längsten Gruppe einen Mac. Laufen weniger als vier Gruppen
+(`ui_evidence.MAC_GROUPS`) oder wird der Mac-Job übernommen, startet `contrast` mit den anderen. Bekommt sie keinen Mac,
+ersetzt `ui-watch` sie wie jede Gruppe, und ohne ein eigenes Grün bleibt „UI verdict (full)“ rot
+(`test_a_late_group_that_never_started_keeps_the_verdict_red`). Vom 27.11. bis dahin wartete sie („after_core“) auf den
+Mac-Job, seit A74 (30.11.) nur noch in Läufen von Hand mit `large-library`: Der letzte Lauf von #53 (46487845723) hatte
+nur `contrast` geplant und 39 Min. darauf gewartet, während ein einziger Mac arbeitete. Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
 von CI mehr („iOS build and tests (macOS)“, rund 29 Min.): alles, was er testet, testet der
 volle Lauf selbst (App bauen und ihre Unit-Tests mit StoreKit in „Core and app tests hard
 (macOS)“, UI-Tests bauen in „UI build“, die Kerntests seit A176 in „Core tests (Linux)“;
@@ -1365,7 +1367,7 @@ Mac, während der frühere 46748528487 auch noch wartete.
     schon bekannt roter Lauf wartet seine Reihe ab und meldet sich dann (M2b). Spätere volle Läufe warten hinter ihm,
     und nach dem Warten nimmt er trotzdem seine Macs („The groups still run“), obwohl sein Urteil schon feststeht.
     Nur rote Linux-Prüfungen seines Commits halten ihn auf (Linux danach noch einmal; R2-K4).
-  - Eine späte Gruppe (`ui-late`, eigenes `max-parallel` 1, nur von Hand mit `large-library`) wird gegen das
+  - Eine späte Gruppe (`ui-late`, eigenes `max-parallel` 1; seit E30-121 `contrast` in jedem Lauf mit vier Gruppen) wird gegen das
     `max-parallel` der Gruppen gerechnet; wartet sie, kann ein späterer Lauf vorbeiziehen (K1).
   - Gleiche Sekunde: Hat der Rauchtest eines Zweigs die höhere Nummer als der volle Lauf desselben Commits, gilt der
     volle als überholt; echt war es bisher umgekehrt (K4). Wird ein PR zurück auf Entwurf gestellt, während sein voller

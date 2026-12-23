@@ -178,7 +178,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.run == 'true' }}
     runs-on: xcode-27
-    # Build ~10 min (the simulator boots meanwhile), creating ~0.6 min per 1,000 photos, then
+    # Build ~4 min, then the simulator boots, creating ~0.6 min per 1,000 photos, then
     # `minutes` of measuring. The watchdog in "Stress run" stops the pass itself in time for
     # the diagnostics below (48 min for 10,000/15, 130 min for 50,000/45).
     timeout-minutes: 170
@@ -196,13 +196,6 @@ jobs:
           persist-credentials: false
       - name: Select pinned Xcode
         run: python3 .github/scripts/toolchain.py xcode --runtime
-      - name: Boot simulator (in the background)
-        id: sim
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role pro)
-          [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" --ready-file sim-ready > sim-boot.log 2>&1 &
       - name: Install XcodeGen
         # The pinned version (.github/toolchain.json), checked against its sha256. Its own step:
         # a failed download is machinery for "Re-run failed jobs" (earlier_attempts.py); a
@@ -222,6 +215,15 @@ jobs:
           status=$?
           grep -aE "error:|\*\* " ../build-log.txt | grep -v "/SourcePackages/" | head -100
           exit $status
+      - name: Boot simulator (in the background)
+        # After the build, not beside it (E30-121, 23.12.2026; as testflight.yml's Release smoke test since 4.12.): on the
+        # 3-core Mac this build took 8.5-12.5 min beside the booting simulator, 3.1-4.4 alone (ui.yml, UI build).
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role pro)
+          [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" --ready-file sim-ready > sim-boot.log 2>&1 &
       - name: Wait for the simulator
         run: |
           for _ in $(seq 1 380); do [ -f sim-ready ] && break; sleep 5; done

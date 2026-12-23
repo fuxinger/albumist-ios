@@ -1196,7 +1196,7 @@ class GroupTests(unittest.TestCase):
         groups = self.groups()
         # 27.11.: four groups of a pull request's run and CI's macOS job are the account's five
         # Macs; device-flows was split up. Since the evening contrast is its own group again,
-        # started after CI's macOS job on the Mac it frees (after_core, job ui-late).
+        # since E30-121 (23.12.2026) started after the UI build on the Mac it frees (after_build, job ui-late).
         # 29.11. (S5): the walk of the accessibility group became image tests in CI's macOS job
         # (ScreenImageTests); Apple's audit is one short test in the contrast group.
         self.assertEqual(set(groups), {"large-library", "device", "flow-other", "contrast", "flow-full", "slow-tests"})
@@ -1204,7 +1204,7 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(groups["contrast"]["only"], audit)
         self.assertNotIn("increase_contrast", groups["contrast"])
         self.assertNotIn("contrast_only", groups["contrast"])
-        self.assertEqual((groups["contrast"]["device"], groups["contrast"]["reduce_motion"], groups["contrast"]["after_core"]),
+        self.assertEqual((groups["contrast"]["device"], groups["contrast"]["reduce_motion"], groups["contrast"]["after_build"]),
                          ("se", "true", "true"))
         for name in ("device", "flow-other", "flow-full", "large-library", "slow-tests"):
             with self.subTest(group=name):
@@ -1224,25 +1224,22 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(set(groups["slow-tests"]["only"].split()), self.SLOW)
 
     def test_at_most_four_groups_at_a_time(self):
-        # With core-macos five Macs at the peak since A74 (30.11.: the three groups of a pull
-        # request and contrast at once; four since S5, 29.11., when contrast waited for
-        # core-macos). Three when TestFlight calls it (test_workflows.py ReleaseSmokeTests: five
-        # Macs at most). From A100 to E30-32 (2.12.2026) the Mac queue could lower it under its cap.
-        self.assertRegex(self.workflow(), r"\n      max-parallel: \$\{\{ inputs\.release && 3 \|\| 4 \}\}\n")
+        # The account's five Macs: core-macos, the UI build and three groups, then contrast on the build's Mac (E30-121,
+        # 23.12.2026). Three at a time too when TestFlight calls it (test_workflows.py ReleaseSmokeTests), else four.
+        # From A100 to E30-32 (2.12.2026) the Mac queue could lower it under its cap.
+        self.assertIn("\n      max-parallel: ${{ (inputs.release || (needs.plan.outputs.late_count != '' && "
+                      "needs.plan.outputs.late_count != '0')) && 3 || 4 }}\n", self.workflow())
         with open(os.path.join(self.ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
             listed = json.load(f)["groups"]
         on_pull_requests = [g["group"] for g in listed if g.get("pull_requests", True) is not False]
-        at_once = [g for g in on_pull_requests if not next(x for x in listed if x["group"] == g).get("after_core")]
+        at_once = [g for g in on_pull_requests if not next(x for x in listed if x["group"] == g).get("after_build")]
         self.assertEqual(len(at_once), 3)
         self.assertEqual([g for g in on_pull_requests if g not in at_once], ["contrast"])
-        # A74: the plan sends contrast to ui-late (after core-macos, one at a time, on the Mac it
-        # frees) only when more groups run than beside core-macos at once, which is this
-        # max-parallel. A pull request's run never has more, so contrast starts with the others.
+        # The plan sends contrast to ui-late (after the UI build, one at a time, on the Mac it frees) when all four
+        # groups of a pull request's run start.
         import ui_evidence
-        self.assertEqual(ui_evidence.MAC_GROUPS, 4)
-        self.assertLessEqual(len(on_pull_requests), ui_evidence.MAC_GROUPS)
-        self.assertGreater(len(listed), ui_evidence.MAC_GROUPS)
-        self.assertRegex(self.workflow(), r"\n  ui-late:\n(.*\n)*?    needs: \[plan, build, core-macos\]\n")
+        self.assertEqual(ui_evidence.MAC_GROUPS, len(on_pull_requests))
+        self.assertRegex(self.workflow(), r"\n  ui-late:\n(.*\n)*?    needs: \[plan, build\]\n")
         self.assertRegex(self.workflow(), r"\n      max-parallel: 1\n      matrix: \$\{\{ fromJSON\(needs\.plan\.outputs\.late_matrix\) \}\}\n")
         # The longest in a full run start first (TestFlight runs three at a time); a pull
         # request's run leaves large-library out.

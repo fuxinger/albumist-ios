@@ -312,7 +312,7 @@ public enum AirborneFilter {
 /// which maybe were. All others are **on the ground**, and only those count: for a country, a
 /// town, a trip's places, route and countries, and so for every record (concept §5:
 /// "Flugzeugfotos zählen nicht"). This is the one definition the map counts by
-/// (`MapCountries.compute`, `MapCountries.cityCount`, `TripGeometry.build`, `MapSummary.build`).
+/// (`TravelCount.make`, `TripGeometry.build`, `MapSummary.build`).
 ///
 /// A judged photo (`AirborneFilter.airborne`: a usable location, a date, no screenshot) is on the
 /// ground unless

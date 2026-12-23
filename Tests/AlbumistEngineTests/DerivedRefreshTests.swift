@@ -432,9 +432,7 @@ struct DerivedRefreshAppTests {
         #expect(files.count > 50, "the app's files were not found: \(files.count)")
         for path in files {
             let code = AppSource.code(try AppSource.read(path))
-            for counting in ["TravelAtlas.compute(", "TravelAtlas.years(", "MapCountries.cityCount(", "TravelCount.make("] {
-                #expect(AppSource.calls(of: counting, in: code).isEmpty, "\(path) counts by itself with \(counting)…)")
-            }
+            #expect(AppSource.calls(of: "TravelCount.make(", in: code).isEmpty, "\(path) counts by itself")
         }
         let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel.swift"))
         let body = try Self.refreshBody()
@@ -540,9 +538,8 @@ struct DerivedRefreshAppTests {
     /// `CountryPhotos.collect` (`AppModel.countryPhotos`, a country opened in the atlas), the
     /// capture dates made again after a memory warning (`AppModel.creationDates`), the preview
     /// ranks when they did not come with the facts (`AppModel.previewRanks`, a fallback).
-    static let passesOverAllPhotos = ["HomeCandidates.make(", "HomeCandidates.stayStart(", "HomeName.components(", "TravelAtlas.compute(",
-                                      "TravelAtlas.years(", "TravelCount.make(", "DerivedLibrary.namedHome(", "LibraryStatus.searchStatuses(",
-                                      "LibraryBuckets.make(", "FactsByID(", "Dictionary(", ".mapValues("]
+    static let passesOverAllPhotos = ["HomeCandidates.make(", "HomeCandidates.stayStart(", "HomeName.components(", "TravelCount.make(",
+                                      "DerivedLibrary.namedHome(", "LibraryStatus.searchStatuses(", "LibraryBuckets.make(", "FactsByID(", "Dictionary(", ".mapValues("]
 
     /// `AppModel.setFactsForTesting` (DEBUG only): the image tests' fixture sets facts and their
     /// index together, as a refresh hands them over (Mac proof run 46355105217). It is no path of

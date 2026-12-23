@@ -18,8 +18,7 @@ public enum MapYears {
     ///
     /// - `newCountries`: first visited in the year (`MapCountry.firstVisitYear`), first
     ///   visit order.
-    /// - `countriesSoFar`: first visited up to the end of the year, including countries visited
-    ///   before the first trip (the home country from everyday photos).
+    /// - `countriesSoFar`: first visited up to the end of the year.
     /// - `tripsSoFar`: trips started up to the end of the year.
     /// - `daysAway`, `photoCount`, `metersTraveled`: the year's trips added up (`TripGeometry.days`,
     ///   `TripGeometry.photoCount`, `TripStats.metersTraveled`).

@@ -253,7 +253,7 @@ struct PreviewSensitiveDocumentTests {
         #expect(none.albums.first?.coverAssetID == nil)
     }
 
-    @Test func theAtlasShareCardAndTheCountryGlowShowNoDocument() {
+    @Test func theCountryGlowShowsNoDocument() {
         let rome = PlaceComponents(isoCountryCode: "IT", country: "Italien", locality: "Rom")
         func trip(_ id: AssetID, _ day: Int, pixels: Int) -> AssetFacts {
             AssetFacts(asset: AssetSnapshot(id: id, creationDate: Self.day(day), pixelWidth: pixels, pixelHeight: pixels),
@@ -266,8 +266,6 @@ struct PreviewSensitiveDocumentTests {
         ticket.looksLikeDocument = true
         ticket.document = DocumentInfo(type: .ticket, typeReliability: .likely, keywords: [], sensitivity: .normal)
         let facts = [trip("r1", 1, pixels: 3000), trip("r2", 2, pixels: 4000), bigCard, ticket]
-        #expect(TravelAtlas.compute(facts: facts, minimumPhotosPerCountry: 1).favoriteTripCover == "r2")
-        #expect(TravelAtlas.compute(facts: [bigCard, ticket], minimumPhotosPerCountry: 1).favoriteTripCover == nil)
         // The country's glow: its newest photo that suits a cover.
         #expect(CountryPhotos.collect(countryCode: "IT", facts: facts).cover == "r2")
         #expect(CountryPhotos.collect(countryCode: "IT", facts: [trip("r1", 1, pixels: 1), ticket]).cover == "r1")
@@ -364,18 +362,6 @@ struct PreviewSecondReviewTests {
         mosaicRanks[library[0]] = .document
         let mosaic = PreviewPicker.evenly(library, count: 3, ranks: mosaicRanks) { $0 }
         #expect(mosaic == ["m5", "m35", "m55"])
-    }
-
-    @Test func theSharedAtlasImageUsesOnlyAnalysedPhotos() {
-        let rome = PlaceComponents(isoCountryCode: "IT", country: "Italien", locality: "Rom")
-        func trip(_ id: AssetID, pixels: Int, analysed: Bool) -> AssetFacts {
-            AssetFacts(asset: AssetSnapshot(id: id, creationDate: Date(timeIntervalSince1970: 1_750_000_000), pixelWidth: pixels, pixelHeight: pixels),
-                       place: rome, placeSource: .gpsReverseGeocoded, tripID: AlbumistID("rom"), contentKnown: analysed)
-        }
-        // The largest picture is not analysed yet: it could be the card.
-        let facts = [trip("small", pixels: 1000, analysed: true), trip("big", pixels: 8000, analysed: false)]
-        #expect(TravelAtlas.compute(facts: facts, minimumPhotosPerCountry: 1).favoriteTripCover == "small")
-        #expect(TravelAtlas.compute(facts: [facts[1]], minimumPhotosPerCountry: 1).favoriteTripCover == nil)
     }
 
     @Test func storedTextsThatShowACardOrAStatement() {

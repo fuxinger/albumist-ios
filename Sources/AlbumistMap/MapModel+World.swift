@@ -50,7 +50,7 @@ public struct ContinentTally: Hashable, Sendable, Codable {
     }
 }
 
-/// A visited country (at least `MapSummary.minimumPhotosPerCountry` photos there, photos in
+/// A visited country (`TravelCount.Country`: at least `TravelCount.Rules.minimumPhotos` photos on one trip, photos in
 /// flight left out; disputed areas are no country, decision 18.11.2026).
 public struct MapCountry: Hashable, Sendable, Codable, Identifiable {
     /// ISO 3166-1 alpha-2.
@@ -58,7 +58,7 @@ public struct MapCountry: Hashable, Sendable, Codable, Identifiable {
     /// The first photo there.
     public var firstVisit: Date
     /// The Gregorian year of `firstVisit` on the clock where that photo was taken
-    /// (`MapCountries.compute`): the year the time travel, the numbers and the passport stamp all
+    /// (`TravelCount.Visit`): the year the time travel, the numbers and the passport stamp all
     /// give it, so they never disagree in the hours around New Year.
     public var firstVisitYear: Int
     public var photoCount: Int

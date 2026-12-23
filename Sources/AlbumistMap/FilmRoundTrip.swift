@@ -210,6 +210,8 @@ public enum FilmRoundTrip {
     }
 
     /// Deduplicates assets globally across stop choices, multi-photo stop fans, 3-photo opening trio, and 5 finale prints.
+    /// `unfit`: photos a stop shows only because it has no other (`TripPhotos.showsUnfitAlone`): the opening and the finale show
+    /// others while the trip has any.
     public static func castUniquePhotos(
         stops: [Int],
         passing: Set<Int>,
@@ -217,9 +219,11 @@ public enum FilmRoundTrip {
         shown: [[AssetID]],
         looks: [AssetID: PhotoPair.Look],
         choices: Int,
-        finaleStops: [Int]
+        finaleStops: [Int],
+        unfit: Set<AssetID> = []
     ) -> (bestByStop: [[AssetID]], fanByStop: [[AssetID]], coldOpenTrio: [AssetID], finaleByStop: [Int: AssetID]) {
-        let allUnique = uniqueOrder(shown.flatMap { $0 })
+        let everyOne = uniqueOrder(shown.flatMap { $0 }), fit = everyOne.filter { !unfit.contains($0) }
+        let allUnique = fit.isEmpty ? everyOne : fit
         var used: Set<AssetID> = []
         var bestByStop: [[AssetID]] = Array(repeating: [], count: stops.count)
         var fanByStop: [[AssetID]] = Array(repeating: [], count: stops.count)
@@ -266,7 +270,7 @@ public enum FilmRoundTrip {
         let strictUnused = allUnique.count >= 25
         for stopIdx in finaleStops where stops.indices.contains(stopIdx) {
             let placeIdx = stops[stopIdx]
-            let pool = shown.indices.contains(placeIdx) ? shown[placeIdx] : []
+            let pool = shown.indices.contains(placeIdx) ? shown[placeIdx].filter { fit.isEmpty || !unfit.contains($0) } : []
             if strictUnused, let fresh = pool.first(where: { !used.contains($0) && !finaleUsed.contains($0) }) {
                 finaleByStop[stopIdx] = fresh
                 used.insert(fresh)

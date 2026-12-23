@@ -1,0 +1,2390 @@
+{
+ "schema": "albumist-sollwerte-a180/1",
+ "stand": "2026-12-23",
+ "regel": "E30-117 (Fuchs 22.12.2026, 23:40), nur dieser Teil: „Weitergeleitetes aus Messengern nicht unter ‚Vielleicht passend‘. Im Reise-Album bleibt alles, gelöscht wird nie etwas.“",
+ "regeln_datei": "REGELN-A180.md",
+ "daten": "Alles ausgedacht. Orte sind öffentliche Städte und Inseln, Dateinamen und Albumnamen erfunden.",
+ "felder": {
+  "anzahl": "So viele gleichartige Fotos stehen für diese Zeile; „nn“ im Dateinamen steht für laufende Ziffern.",
+  "bekannt": "false: Der Dateiname ist (noch) nicht geladen. Der Dateiname im selben Eintrag gilt dann erst, wenn „je_lauf“ ihn als bekannt nennt.",
+  "ort": "nein, oder ja mit Lage.",
+  "weitergeleitet": "Urteil nach Z1, Z2 und G in REGELN-A180.md, unabhängig davon, wo das Foto steht.",
+  "vielleicht_passend": "ja, nein, oder „ja, als dazugenommen“ (steht dort als gewählt).",
+  "im_album_der_reise": "Liegt das Foto nach „Anlegen“ im Album der Reise (ohne weiteren Tipp des Nutzers)?",
+  "zahl_vielleicht_passend": "Fotos im Abschnitt; 0 heißt, der Abschnitt und sein Satz fehlen.",
+  "neue_alben_der_reise_nach_anlegen": "So viele neue Alben entstehen für den oder die Vorschläge des Falls, wenn der Nutzer anlegt.",
+  "zweites_album_derselben_reise": "Muss immer false sein.",
+  "offen": "Kennung einer mehrdeutigen Stelle in REGELN-A180.md (M1 bis M5); der Sollwert ist dort die vorsichtigste Lesart. null: eindeutig.",
+  "andere_lesart": "Nur bei offenen Fällen: Sollwert, falls Messung oder Fuchs anders entscheiden.",
+  "unveraendert": "Alle Felder „…_unveraendert“ vergleichen denselben Fall mit und ohne die neue Regel."
+ },
+ "umfelder": {
+  "kreta": {
+   "art": "Reise",
+   "name": "Kreta, Juli 2026",
+   "von": "2026-07-10",
+   "bis": "2026-07-17",
+   "sichere_fotos": 30,
+   "zuhause": "Köln"
+  },
+  "tokio": {
+   "art": "Reise",
+   "name": "Tokio, Juli 2026",
+   "von": "2026-07-24",
+   "bis": "2026-08-04",
+   "sichere_fotos": 30,
+   "zuhause": "Köln",
+   "uhr": "Asia/Tokyo"
+  },
+  "sydney": {
+   "art": "Reise",
+   "name": "Sydney, Dezember 2026",
+   "von": "2026-12-27",
+   "bis": "2027-01-06",
+   "sichere_fotos": 30,
+   "zuhause": "Köln",
+   "uhr": "Australia/Sydney"
+  },
+  "rom-neapel": {
+   "art": "zwei Reisen",
+   "name": "Rom und Neapel, August 2026",
+   "von": "2026-08-01",
+   "bis": "2026-08-09",
+   "sichere_fotos": 40,
+   "zuhause": "Köln",
+   "hinweis": "Letztes Foto in Rom 5.8. 9:00, ein Foto zu Hause 5.8. 15:00, erstes Foto in Neapel 5.8. 22:00: zwei Reisen (E30-91 R11)."
+  },
+  "hamburg-besuche": {
+   "art": "Ort mit regelmäßigen Besuchen",
+   "name": "Hamburg",
+   "von": "2026-03-07",
+   "bis": "2026-05-10",
+   "sichere_fotos": 36,
+   "zuhause": "Köln",
+   "hinweis": "Drei Wochenenden ohne eigenes Album (E30-50); das Album des Ortes steht für sie."
+  },
+  "hamburg-stadtalbum": {
+   "art": "Stadt-Album übernimmt die Besuche",
+   "name": "Hamburg",
+   "von": "2026-03-07",
+   "bis": "2026-05-10",
+   "sichere_fotos": 36,
+   "zuhause": "Köln"
+  }
+ },
+ "immer": [
+  {
+   "id": "E1",
+   "regel": "R1",
+   "satz": "Mit der Regel steht unter „Vielleicht passend“ genau das, was ohne sie dort stünde, minus die sicher weitergeleiteten, die der Nutzer nicht selbst dazugenommen hat. Nie kommt etwas hinzu."
+  },
+  {
+   "id": "E2",
+   "regel": "R4, R5",
+   "satz": "Sichere Fotos, Name, Ordner, Zeitraum und Kennung jedes Vorschlags sind mit und ohne die Regel gleich."
+  },
+  {
+   "id": "E3",
+   "regel": "R5",
+   "satz": "Welches vorhandene Album zu welchem Vorschlag gehört, was ergänzt wird und wie viele Alben entstehen, ist mit und ohne die Regel gleich."
+  },
+  {
+   "id": "E4",
+   "regel": "R9",
+   "satz": "Tag, Monat und Jahr jedes Fotos sind mit und ohne die Regel gleich."
+  },
+  {
+   "id": "E5",
+   "regel": "R8",
+   "satz": "Ein zweiter Lauf mit denselben Angaben ergibt dasselbe."
+  },
+  {
+   "id": "E6",
+   "regel": "R4",
+   "satz": "Ein Foto mit Ort steht nach der Regel genau da, wo es ohne sie steht."
+  },
+  {
+   "id": "E7",
+   "regel": "R7",
+   "satz": "Jedes dazugenommene Foto bleibt dazugenommen, jedes ausgeschlossene ausgeschlossen."
+  },
+  {
+   "id": "E8",
+   "regel": "R6",
+   "satz": "Die genannte Zahl ist die Zahl der Fotos im Abschnitt."
+  }
+ ],
+ "faelle": [
+  {
+   "id": "A180-01",
+   "regel": [
+    "R1",
+    "Z1"
+   ],
+   "beschreibung": "Zwei Bilder mit WhatsApp-Dateinamen, eins davon als Kopie „(1)“ in Großbuchstaben am Ende.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w1",
+     "anzahl": 1,
+     "dateiname": "IMG-20260712-WA0007.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "w2",
+     "anzahl": 1,
+     "dateiname": "IMG-20260713-WA0011(1).JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "w2": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Den Namen vergibt nur WhatsApp; ein Zusatz für eine Kopie ändert nichts daran, woher das Bild kommt.",
+   "offen": null
+  },
+  {
+   "id": "A180-02",
+   "regel": [
+    "R1",
+    "Z1"
+   ],
+   "beschreibung": "Zwei Bilder vom Rechner, gespeichert aus WhatsApp Web, einmal mit englischem, einmal mit deutschem Namen.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w1",
+     "anzahl": 1,
+     "dateiname": "WhatsApp Image 2026-07-13 at 18.02.11.jpeg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "w2",
+     "anzahl": 1,
+     "dateiname": "WhatsApp Bild 2026-07-13 um 18.05.40.jpeg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "w2": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Name des Messengers plus Datum steht im Dateinamen; die Sprache des Rechners ändert die Herkunft nicht.",
+   "offen": null
+  },
+  {
+   "id": "A180-03",
+   "regel": [
+    "R1",
+    "Z1"
+   ],
+   "beschreibung": "Je ein Bild mit dem Dateinamen von Telegram und von Signal.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "t1",
+     "anzahl": 1,
+     "dateiname": "photo_2026-07-12_10-12-33.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "g1",
+     "anzahl": 1,
+     "dateiname": "signal-2026-07-12-10-12-33-481.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "t1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "g1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Die Regel nennt „Messenger“, nicht nur WhatsApp; beide Namen tragen das volle Muster mit Datum und Uhrzeit.",
+   "offen": null
+  },
+  {
+   "id": "A180-04",
+   "regel": [
+    "R1",
+    "R3",
+    "Z1"
+   ],
+   "beschreibung": "Ein Video aus WhatsApp und ein eigenes Kameravideo ohne Ort.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "v1",
+     "anzahl": 1,
+     "dateiname": "VID-20260714-WA0003.mp4",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "video",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "v2",
+     "anzahl": 1,
+     "dateiname": "IMG_3321.MOV",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "video",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "v1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "v2": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 1,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "„Weitergeleitetes“ meint auch Videos; das Kameravideo hat kein Zeichen eines Messengers und bleibt.",
+   "offen": null
+  },
+  {
+   "id": "A180-05",
+   "regel": [
+    "R1",
+    "Z2"
+   ],
+   "beschreibung": "Zwei Bilder ohne Messenger-Merkmal am Dateinamen, aber im Album „WhatsApp“, das WhatsApp selbst anlegt.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w1",
+     "anzahl": 1,
+     "dateiname": "AJXQ8273.JPG",
+     "alben": [
+      "WhatsApp"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "w2",
+     "anzahl": 1,
+     "dateiname": "4f0c2b7e-91d3-4a58-b6c2-0d7e5a1f9c34.jpg",
+     "alben": [
+      "WhatsApp"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "w2": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Das Album des Messengers sagt, woher die Bilder kommen, und nichts am Bild spricht für die eigene Kamera.",
+   "offen": "M1",
+   "andere_lesart": "Reicht das Album allein nie, bleiben beide unter „Vielleicht passend“ (Zahl 2)."
+  },
+  {
+   "id": "A180-06",
+   "regel": [
+    "R1",
+    "Z2"
+   ],
+   "beschreibung": "Albumname in anderer Schreibweise und die Ordnernamen eines früheren Android-Telefons.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w1",
+     "anzahl": 1,
+     "dateiname": "AJXQ8273.JPG",
+     "alben": [
+      "whatsapp "
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "w2",
+     "anzahl": 1,
+     "dateiname": "QWMK4410.JPG",
+     "alben": [
+      "WhatsApp Images"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "w3",
+     "anzahl": 1,
+     "dateiname": "TRLB0921.MP4",
+     "alben": [
+      "WhatsApp Video"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "video",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "t1",
+     "anzahl": 1,
+     "dateiname": "PXCV7712.JPG",
+     "alben": [
+      "Telegram"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "w2": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "w3": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "t1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Es ist derselbe ganze Name: Groß und klein und Leerzeichen am Rand zählen bei Albumnamen nicht (wie E30-90 Punkt 16, T3-F6).",
+   "offen": "M1",
+   "andere_lesart": "Reicht das Album allein nie, bleiben alle vier unter „Vielleicht passend“ (Zahl 4)."
+  },
+  {
+   "id": "A180-07",
+   "regel": [
+    "R3",
+    "Z2",
+    "G"
+   ],
+   "beschreibung": "Eigene Kamerafotos ohne Ort, die jemand von Hand in das Album „WhatsApp“ gelegt hat.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "k1",
+     "anzahl": 1,
+     "dateiname": "IMG_2044.HEIC",
+     "alben": [
+      "WhatsApp"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "k2",
+     "anzahl": 1,
+     "dateiname": "IMG_2046.HEIC",
+     "alben": [
+      "WhatsApp"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [
+      "Live Photo"
+     ],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "k3",
+     "anzahl": 1,
+     "dateiname": "DSCF1187.JPG",
+     "alben": [
+      "WhatsApp"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "k1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     },
+     "k2": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     },
+     "k3": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 3,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Name und Merkmale der eigenen Kamera sprechen gegen das Album; im Zweifel bleibt das eigene Foto (ein fehlendes ärgert mehr).",
+   "offen": null
+  },
+  {
+   "id": "A180-08",
+   "regel": [
+    "R3",
+    "Z2",
+    "G"
+   ],
+   "beschreibung": "Ein Foto „IMG_2045.JPG“ ohne Ort und ohne weitere Kamera-Merkmale im Album „WhatsApp“.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "k1",
+     "anzahl": 1,
+     "dateiname": "IMG_2045.JPG",
+     "alben": [
+      "WhatsApp"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "k1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 1,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "So nennt das iPhone seine eigenen Fotos; ob auch WhatsApp-Bilder so heißen, ist nicht belegt, also Zweifel, also bleibt es.",
+   "offen": "M2",
+   "andere_lesart": "Zeigt die Messung, dass WhatsApp-Bilder so heißen, und sagt Fuchs, das Album entscheidet: nicht mehr darunter (Zahl 0)."
+  },
+  {
+   "id": "A180-09",
+   "regel": [
+    "R3",
+    "Z2"
+   ],
+   "beschreibung": "Eigene Alben, deren Name das Wort nur enthält: „WhatsApp Party“, „Signal Iduna Park“, „Omas Telegramme“.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "e1",
+     "anzahl": 1,
+     "dateiname": "IMG_2101.JPG",
+     "alben": [
+      "WhatsApp Party"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "e2",
+     "anzahl": 1,
+     "dateiname": "AJXQ8273.JPG",
+     "alben": [
+      "Signal Iduna Park"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "e3",
+     "anzahl": 1,
+     "dateiname": "Scan 12.jpg",
+     "alben": [
+      "Omas Telegramme"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "e1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     },
+     "e2": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     },
+     "e3": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 3,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Nur der ganze Name ist das Album des Messengers; ein Wort darin macht aus eigenen Fotos nichts Weitergeleitetes.",
+   "offen": null
+  },
+  {
+   "id": "A180-10",
+   "regel": [
+    "R3",
+    "Z2"
+   ],
+   "beschreibung": "Ein Album heißt genau „Signal“ (zum Beispiel Bahnsignale), das Bild darin hat einen neutralen Namen.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "e1",
+     "anzahl": 1,
+     "dateiname": "AJXQ8273.JPG",
+     "alben": [
+      "Signal"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "e1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 1,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "„Signal“ ist auch ein Alltagswort; ohne zweites Zeichen ist es nicht sicher, also bleibt das Bild.",
+   "offen": "M3",
+   "andere_lesart": "Legt Signal auf dem iPhone nachweislich selbst ein Album „Signal“ an: nicht mehr darunter (Zahl 0)."
+  },
+  {
+   "id": "A180-11",
+   "regel": [
+    "R3",
+    "Z1"
+   ],
+   "beschreibung": "Dateinamen, die nur so ähnlich aussehen: Kamera eines Android-Telefons, von Hand benannte Bilder.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "k1",
+     "anzahl": 1,
+     "dateiname": "IMG_20260714_101233.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "k2",
+     "anzahl": 1,
+     "dateiname": "IMG-20260714-WASSERFALL.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "k3",
+     "anzahl": 1,
+     "dateiname": "signal-iduna-park.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "k4",
+     "anzahl": 1,
+     "dateiname": "photo_booth_03.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "k1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     },
+     "k2": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     },
+     "k3": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     },
+     "k4": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 4,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Es zählt nur das volle Muster mit Datum (und bei WhatsApp „WA“ plus Ziffern); ein Wortanfang reicht nicht.",
+   "offen": null
+  },
+  {
+   "id": "A180-12",
+   "regel": [
+    "R3"
+   ],
+   "beschreibung": "Ein kleines JPG ohne Ort mit neutralem Namen, in keinem Album; dazu ein eigenes Foto aus einer Kamera ohne GPS.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "n1",
+     "anzahl": 1,
+     "dateiname": "AJXQ8273.JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null,
+     "groesse_px": "1200 x 1600"
+    },
+    {
+     "id": "k1",
+     "anzahl": 1,
+     "dateiname": "DSC_0417.JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "n1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     },
+     "k1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 2,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Kein Ort, kleine Datei und neutraler Name kommen auch bei eigenen Bildern vor und beweisen nichts.",
+   "offen": null
+  },
+  {
+   "id": "A180-13",
+   "regel": [
+    "R3",
+    "R8"
+   ],
+   "beschreibung": "Angaben noch nicht geladen: einmal ohne Dateiname und Album, einmal ohne Dateiname im Album „WhatsApp“.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "u1",
+     "anzahl": 1,
+     "dateiname": null,
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": false,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "u2",
+     "anzahl": 1,
+     "dateiname": null,
+     "alben": [
+      "WhatsApp"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": false,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "u1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     },
+     "u2": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 2,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Fehlende Angaben sind nie ein Beleg; solange der Name ein Kameraname sein kann, ist es unklar, also bleibt das Bild vorerst.",
+   "offen": "M4",
+   "andere_lesart": "Entscheidet das Album auch ohne Dateinamen, fehlt u2 sofort (Zahl 1); u1 bleibt in jeder Lesart."
+  },
+  {
+   "id": "A180-14",
+   "regel": [
+    "R1",
+    "R3"
+   ],
+   "beschreibung": "Eigenes Bildschirmfoto eines Chats (im Bild steht „WhatsApp“) und ein zugeschicktes Bildschirmfoto mit WhatsApp-Namen.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "b1",
+     "anzahl": 1,
+     "dateiname": "IMG_5021.PNG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": true,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "b2",
+     "anzahl": 1,
+     "dateiname": "IMG-20260715-WA0021.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "b1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "b2": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "hinweis": "b1 entscheidet die ältere Regel, nicht E30-117: gleiches Ergebnis mit und ohne die neue Regel."
+   },
+   "grund": "Ein eigenes Bildschirmfoto ist nicht weitergeleitet; dass es nicht nach Zeit angeboten wird, ist die ältere Regel §4.2 und bleibt so.",
+   "offen": null
+  },
+  {
+   "id": "A180-15",
+   "regel": [
+    "R3"
+   ],
+   "beschreibung": "Bild aus einem anderen Messenger (Facebook-Muster) und ein aus iMessage gesichertes Bild.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "m1",
+     "anzahl": 1,
+     "dateiname": "received_6041234567890123.jpeg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "m2",
+     "anzahl": 1,
+     "dateiname": "IMG_7719.JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "m1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     },
+     "m2": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 2,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "iMessage hinterlässt kein Zeichen, und für andere Messenger gibt es noch keine Messung; ohne sicheres Zeichen bleibt das Bild.",
+   "offen": "M5",
+   "andere_lesart": "Nimmt Fuchs weitere Messenger dazu, fehlt m1 (Zahl 1); m2 bleibt in jeder Lesart."
+  },
+  {
+   "id": "A180-16",
+   "regel": [
+    "R4"
+   ],
+   "beschreibung": "Ein Bild mit WhatsApp-Namen und Ort auf Kreta (als Datei geschickt), es gehört schon zu den 30 sicheren Fotos.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "s07",
+     "anzahl": 1,
+     "dateiname": "IMG-20260714-WA0012.jpg",
+     "alben": [],
+     "ort": "ja, am Reiseziel",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "s07": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "ja"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "„Im Reise-Album bleibt alles“: Die Regel räumt nur „Vielleicht passend“ auf, nie die sicheren Fotos.",
+   "offen": null
+  },
+  {
+   "id": "A180-17",
+   "regel": [
+    "R4"
+   ],
+   "beschreibung": "Ein während der Reise zugeschicktes Bild mit WhatsApp-Namen und Ort zu Hause.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "h1",
+     "anzahl": 1,
+     "dateiname": "IMG-20260714-WA0013.jpg",
+     "alben": [],
+     "ort": "ja, zu Hause",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "h1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Fotos mit Ort standen nie unter „Vielleicht passend“; dass es nicht ins Reise-Album kommt, sagt schon E30-91 R5.",
+   "offen": null
+  },
+  {
+   "id": "A180-18",
+   "regel": [
+    "R1",
+    "R6"
+   ],
+   "beschreibung": "Alle acht Vielleicht-Fotos sind weitergeleitet: Der Abschnitt ist leer.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w",
+     "anzahl": 8,
+     "dateiname": "IMG-20260712-WA00nn.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "abschnitt_sichtbar": false,
+    "vorschlag_bleibt": true
+   },
+   "grund": "Bleibt nichts übrig, fehlen Abschnitt, Zahl und Satz; der Vorschlag selbst bleibt, denn „im Reise-Album bleibt alles“.",
+   "offen": null
+  },
+  {
+   "id": "A180-19",
+   "regel": [
+    "R3",
+    "R6"
+   ],
+   "beschreibung": "Keins der acht Vielleicht-Fotos ist weitergeleitet.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "k",
+     "anzahl": 8,
+     "dateiname": "DSC_04nn.JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "k": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 8,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "abschnitt_sichtbar": true
+   },
+   "grund": "Ohne sicheres Zeichen ändert die Regel nichts.",
+   "offen": null
+  },
+  {
+   "id": "A180-20",
+   "regel": [
+    "R1",
+    "R3",
+    "R6"
+   ],
+   "beschreibung": "Gemischt: fünf weitergeleitete, drei eigene.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w",
+     "anzahl": 5,
+     "dateiname": "IMG-20260713-WA00nn.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "k",
+     "anzahl": 3,
+     "dateiname": "DSC_05nn.JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "k": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 3,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "abschnitt_sichtbar": true
+   },
+   "grund": "Nur die weitergeleiteten fallen heraus; Zahl und Satz nennen genau, was noch angeboten wird.",
+   "offen": null
+  },
+  {
+   "id": "A180-21",
+   "regel": [
+    "R1",
+    "R3",
+    "R6"
+   ],
+   "beschreibung": "Sehr viele: 5.000 weitergeleitete und zwölf eigene Fotos ohne Ort in der Reisezeit.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w",
+     "anzahl": 5000,
+     "dateiname": "IMG-202607nn-WAnnnn.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "k",
+     "anzahl": 12,
+     "dateiname": "DSC_06nn.JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "k": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 12,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "abschnitt_sichtbar": true
+   },
+   "grund": "Die Menge ändert die Regel nicht: Die zwölf eigenen bleiben sichtbar, die 30 sicheren unverändert.",
+   "offen": null
+  },
+  {
+   "id": "A180-22",
+   "regel": [
+    "R2"
+   ],
+   "beschreibung": "Drei Wochenenden in Hamburg, dafür steht das Album des Ortes; aus diesen Tagen vier weitergeleitete, zwei eigene Fotos ohne Ort.",
+   "umfeld": {
+    "vorschlag": "hamburg-besuche",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w",
+     "anzahl": 4,
+     "dateiname": "IMG-20260509-WA00nn.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "an einem Besuchstag",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "k",
+     "anzahl": 2,
+     "dateiname": "DSC_07nn.JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "an einem Besuchstag",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "k": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 2,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "abschnitt_sichtbar": true
+   },
+   "grund": "Der Abschnitt heißt dort genauso und bietet dieselbe Art Fotos an, also gilt dieselbe Regel.",
+   "offen": null
+  },
+  {
+   "id": "A180-23",
+   "regel": [
+    "R2"
+   ],
+   "beschreibung": "Wie eben, aber das Stadt-Album „Hamburg“ übernimmt die Fotos der Besuche.",
+   "umfeld": {
+    "vorschlag": "hamburg-stadtalbum",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w",
+     "anzahl": 4,
+     "dateiname": "IMG-20260509-WA00nn.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "an einem Besuchstag",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "k",
+     "anzahl": 2,
+     "dateiname": "DSC_07nn.JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "an einem Besuchstag",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "k": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 2,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "abschnitt_sichtbar": true
+   },
+   "grund": "Die Regel hängt am Abschnitt, nicht an der Art des Albums; ein anderes Album für dieselben Besuche ist kein Schlupfloch.",
+   "offen": null
+  },
+  {
+   "id": "A180-24",
+   "regel": [
+    "R1",
+    "R2"
+   ],
+   "beschreibung": "Zwei Reisen am selben Tag (Rom bis 5.8. morgens, kurz zu Hause, Neapel ab 5.8. abends); ein weitergeleitetes und ein eigenes Foto liegen dazwischen.",
+   "umfeld": {
+    "vorschlag": "rom-neapel",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w1",
+     "anzahl": 1,
+     "dateiname": "IMG-20260805-WA0002.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "5.8.2026, in der Zeit mindestens eines der beiden Vorschläge",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "k1",
+     "anzahl": 1,
+     "dateiname": "DSC_0801.JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "5.8.2026, in der Zeit mindestens eines der beiden Vorschläge",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "k1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 1,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 2,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "hinweis": "Zahl je Vorschlag, in dem das eigene Foto ohne die Regel steht; bei keinem Vorschlag eins mehr oder weniger."
+   },
+   "grund": "Weitergeleitetes fehlt in jedem Vorschlag; das eigene steht dort, wo es ohne die Regel auch stand.",
+   "offen": null
+  },
+  {
+   "id": "A180-25",
+   "regel": [
+    "R5"
+   ],
+   "beschreibung": "Der Nutzer hat selbst „Sommer auf Kreta“ angelegt, mit allen 30 sicheren und 25 weitergeleiteten Fotos.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": {
+     "name": "Sommer auf Kreta",
+     "sichere_fotos": 30,
+     "weitergeleitete": 25,
+     "andere": 0
+    },
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w",
+     "anzahl": 25,
+     "dateiname": "IMG-20260714-WA00nn.jpg",
+     "alben": [
+      "Sommer auf Kreta"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "ja, liegt schon im eigenen Album"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "wird weiter erkannt, nichts fehlt",
+    "neue_alben_der_reise_nach_anlegen": 0,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "„Im Reise-Album bleibt alles“: Die 25 machen es nicht zu einem fremden Album; es ist weiter das Album dieser Reise.",
+   "offen": null
+  },
+  {
+   "id": "A180-26",
+   "regel": [
+    "R5"
+   ],
+   "beschreibung": "Eigenes Album mit dem Namen der Reise, 20 der 30 sicheren und 15 weitergeleitete Fotos.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": {
+     "name": "Kreta, Juli 2026",
+     "sichere_fotos": 20,
+     "weitergeleitete": 15,
+     "andere": 0
+    },
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w",
+     "anzahl": 15,
+     "dateiname": "IMG-20260714-WA00nn.jpg",
+     "alben": [
+      "Kreta, Juli 2026"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "ja, liegt schon im eigenen Album"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "wird weiter erkannt und um 10 sichere Fotos ergänzt",
+    "neue_alben_der_reise_nach_anlegen": 0,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Es enthält Fotos dieser Reise, wird also ergänzt (E30-90 Punkt 16), und zwar nur um die zehn fehlenden sicheren.",
+   "offen": null
+  },
+  {
+   "id": "A180-27",
+   "regel": [
+    "R5"
+   ],
+   "beschreibung": "Album „Familienchat“ mit zwei sicheren Fotos der Reise und 60 weitergeleiteten.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": {
+     "name": "Familienchat",
+     "sichere_fotos": 2,
+     "weitergeleitete": 60,
+     "andere": 0
+    },
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w",
+     "anzahl": 60,
+     "dateiname": "IMG-20260714-WA00nn.jpg",
+     "alben": [
+      "Familienchat"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "bleibt ein fremdes Album, unberührt",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Ein Chat-Album war nie das Album der Reise (KNOWN_LIMITATIONS, Z297); die Regel ändert auch das nicht.",
+   "offen": null
+  },
+  {
+   "id": "A180-28",
+   "regel": [
+    "R5",
+    "R7"
+   ],
+   "beschreibung": "Album der Reise ist angelegt, drei weitergeleitete Fotos hatte der Nutzer dazugenommen; danach läuft die Analyse neu.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": {
+     "name": "Kreta, Juli 2026",
+     "von_albumist": true,
+     "sichere_fotos": 30,
+     "weitergeleitete": 3,
+     "andere": 0
+    },
+    "fruehere_entscheidung": "angelegt",
+    "laeufe": 2
+   },
+   "fotos": [
+    {
+     "id": "w",
+     "anzahl": 3,
+     "dateiname": "IMG-20260714-WA00nn.jpg",
+     "alben": [
+      "Kreta, Juli 2026"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": "dazugenommen"
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "ja, als dazugenommen",
+      "im_album_der_reise": "ja"
+     }
+    },
+    "zahl_vielleicht_passend": 3,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "wird weiter erkannt, nichts fehlt",
+    "neue_alben_der_reise_nach_anlegen": 0,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Sein Tipp geht vor, und „im Reise-Album bleibt alles“: Nichts wird herausgenommen, nichts neu vorgeschlagen, kein zweites Album.",
+   "offen": null
+  },
+  {
+   "id": "A180-29",
+   "regel": [
+    "R7"
+   ],
+   "beschreibung": "Ein weitergeleitetes Foto ist schon dazugenommen, das Album aber noch nicht angelegt; ein zweites hat er nicht angetippt.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 2
+   },
+   "fotos": [
+    {
+     "id": "w1",
+     "anzahl": 1,
+     "dateiname": "IMG-20260714-WA0001.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": "dazugenommen"
+    },
+    {
+     "id": "w2",
+     "anzahl": 1,
+     "dateiname": "IMG-20260714-WA0002.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "ja, als dazugenommen",
+      "im_album_der_reise": "ja"
+     },
+     "w2": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 1,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "fotos_im_neuen_album": 31
+   },
+   "grund": "Seine Wahl darf nicht still verschwinden: Das Foto bleibt sichtbar gewählt und kommt beim Anlegen mit ins Album.",
+   "offen": null
+  },
+  {
+   "id": "A180-30",
+   "regel": [
+    "R7"
+   ],
+   "beschreibung": "Der Nutzer hat ein weitergeleitetes und ein eigenes Foto aus dieser Reise ausgeschlossen.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 2
+   },
+   "fotos": [
+    {
+     "id": "w1",
+     "anzahl": 1,
+     "dateiname": "IMG-20260714-WA0001.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": "ausgeschlossen"
+    },
+    {
+     "id": "k1",
+     "anzahl": 1,
+     "dateiname": "DSC_0901.JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": "ausgeschlossen"
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "k1": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0
+   },
+   "grund": "Abgelehnt bleibt abgelehnt; die neue Regel bringt nichts zurück.",
+   "offen": null
+  },
+  {
+   "id": "A180-31",
+   "regel": [
+    "R7"
+   ],
+   "beschreibung": "Der ganze Vorschlag steht auf „Nicht jetzt“; durch die Regel wird sein Abschnitt kleiner.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": "Nicht jetzt",
+    "laeufe": 2
+   },
+   "fotos": [
+    {
+     "id": "w",
+     "anzahl": 6,
+     "dateiname": "IMG-20260714-WA00nn.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    },
+    {
+     "id": "k",
+     "anzahl": 2,
+     "dateiname": "DSC_09nn.JPG",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     },
+     "k": {
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 2,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 0,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "entscheidung_bleibt": "Nicht jetzt"
+   },
+   "grund": "Dass weniger angeboten wird, ist nichts Neues für den Nutzer; der Vorschlag darf deshalb nicht wieder auftauchen.",
+   "offen": null
+  },
+  {
+   "id": "A180-32",
+   "regel": [
+    "R5",
+    "R9"
+   ],
+   "beschreibung": "Tokio: weitergeleitetes Bild, empfangen am 31.7.2026 um 17:30 UTC, das ist in Tokio der 1.8. um 2:30 Uhr.",
+   "umfeld": {
+    "vorschlag": "tokio",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w1",
+     "anzahl": 1,
+     "dateiname": "IMG-20260801-WA0001.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "2026-07-31T17:30:00Z",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "monat": {
+     "w1": "2026-08"
+    }
+   },
+   "grund": "Die Regel ändert nur den Abschnitt; das Bild zählt weiter auf der Uhr des Reiseziels (KNOWN_LIMITATIONS, P1-15).",
+   "offen": null
+  },
+  {
+   "id": "A180-33",
+   "regel": [
+    "R5",
+    "R9"
+   ],
+   "beschreibung": "Sydney über Neujahr: weitergeleitetes Bild vom 31.12.2026 um 14:30 UTC, in Sydney der 1.1.2027 um 1:30 Uhr.",
+   "umfeld": {
+    "vorschlag": "sydney",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w1",
+     "anzahl": 1,
+     "dateiname": "IMG-20270101-WA0004.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "2026-12-31T14:30:00Z",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "monat": {
+     "w1": "2027-01"
+    }
+   },
+   "grund": "Wie bei Tokio, hier wechselt sonst sogar das Jahr: Es bleibt im Januar 2027.",
+   "offen": null
+  },
+  {
+   "id": "A180-34",
+   "regel": [
+    "R3",
+    "R8"
+   ],
+   "beschreibung": "Drei Läufe: Im ersten ist der Dateiname noch nicht geladen, im zweiten steht er fest, im dritten ändert sich nichts.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 3
+   },
+   "fotos": [
+    {
+     "id": "w1",
+     "anzahl": 1,
+     "dateiname": "IMG-20260712-WA0007.jpg",
+     "alben": [],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": false,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w1": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "je_lauf": [
+     {
+      "lauf": 1,
+      "bekannt": false,
+      "weitergeleitet": "nein",
+      "vielleicht_passend": "ja",
+      "zahl": 1
+     },
+     {
+      "lauf": 2,
+      "bekannt": true,
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "zahl": 0
+     },
+     {
+      "lauf": 3,
+      "bekannt": true,
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "zahl": 0
+     }
+    ],
+    "hinweis": "je_foto gilt für den letzten Lauf."
+   },
+   "grund": "Unbekannt heißt bleiben, bekannt heißt heraus; danach ist jeder Lauf gleich, und nichts springt hin und her.",
+   "offen": null
+  },
+  {
+   "id": "A180-35",
+   "regel": [
+    "R5"
+   ],
+   "beschreibung": "Der Bereich „Messenger“ ist eingeschaltet; zehn Bilder mit WhatsApp-Namen liegen im Album „WhatsApp“ und in der Reisezeit.",
+   "umfeld": {
+    "vorschlag": "kreta",
+    "eigenes_album": null,
+    "fruehere_entscheidung": null,
+    "laeufe": 1
+   },
+   "fotos": [
+    {
+     "id": "w",
+     "anzahl": 10,
+     "dateiname": "IMG-20260712-WA00nn.jpg",
+     "alben": [
+      "WhatsApp"
+     ],
+     "ort": "nein",
+     "zeit": "in der Reise",
+     "art": "foto",
+     "bildschirmfoto": false,
+     "kamera_merkmale": [],
+     "bekannt": true,
+     "fruehere_entscheidung": null
+    }
+   ],
+   "soll": {
+    "je_foto": {
+     "w": {
+      "weitergeleitet": "ja",
+      "vielleicht_passend": "nein",
+      "im_album_der_reise": "nein"
+     }
+    },
+    "zahl_vielleicht_passend": 0,
+    "sichere_fotos_unveraendert": true,
+    "vorhandenes_album": "keins vorhanden",
+    "neue_alben_der_reise_nach_anlegen": 1,
+    "zweites_album_derselben_reise": false,
+    "monat_und_jahr_unveraendert": true,
+    "zaehlung_unveraendert": true,
+    "geloescht_oder_herausgenommen": 0,
+    "messenger_vorschlag_unveraendert": true,
+    "album_whatsapp_unveraendert": true
+   },
+   "grund": "Die Regel nimmt sie nur aus „Vielleicht passend“; Messenger-Vorschlag, Suche und Zählung bleiben, wie sie waren.",
+   "offen": null
+  }
+ ]
+}

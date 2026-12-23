@@ -476,6 +476,12 @@
 - Das Schwenken der Fotos kostet Rechenzeit vor jedem Ort. Kommt es nicht rechtzeitig, bleibt das Foto ruhig. Wie lange es auf
   einem iPhone dauert und wie viele Fotos schwenkten, nennt der Diagnosebericht nach jedem Film.
 - Mit „Bewegung reduzieren“ zeigt der Film die ruhige Fassung über alle seine Orte.
+- Verwackelte Fotos (E30-117) erkennt Albumist an Apples Bewertung, nicht an der Unschärfe selbst. Ein leicht unscharfes Foto
+  kann also im Film stehen, ein bewusst dunkles fehlen, außer es ist ein Favorit. Fotos, die noch nicht angesehen wurden, zählen
+  als herzeigbar. Hat ein Halt nur schlechte Fotos, zeigt der Film das beste davon.
+- Fast gleiche Fotos (E30-117): Albumist findet etwa die Hälfte und lässt lieber ein doppeltes stehen als ein eigenes Motiv weg.
+  Der Vergleich dauert vor dem Film höchstens eine Sekunde; was bis dahin nicht fertig ist, bleibt im Film. Die Karte unter dem
+  Film und das Blatt der Reise zeigen weiter alle Fotos.
 
 ## Häufige Orte
 
@@ -678,6 +684,15 @@
 iOS speichert keine verlässliche Quell-App. Albumist nutzt nur klare Hinweise (Messenger-
 Screenshots, vorhandene Alben, optional Dateinamen-Muster) und markiert alles andere als
 unbekannt.
+
+„Vielleicht passend“ bietet nicht an, was sicher über einen Messenger kam (E30-117, `ForwardedMedia`): ein Dateiname, wie ihn nur
+WhatsApp, Telegram oder Signal vergeben, oder das Album „WhatsApp“ oder „Telegram“ von Fotos. Was offen bleibt:
+- Bilder ohne solchen Namen und außerhalb dieser Alben (WhatsApp und Signal geben beim Sichern auf dem iPhone oft einen
+  beliebigen Namen) stehen weiter unter „Vielleicht passend“.
+- Ein Foto im Album „WhatsApp“ mit dem Namen einer Kamera („IMG_1234“) bleibt angeboten: Es kann das eigene sein. Der
+  Diagnosebericht zählt, wie viele das sind.
+- Ein Foto, dessen Dateinamen Fotos noch nicht genannt hat, bleibt bis zur nächsten Analyse angeboten.
+- Gespeicherte Vorschläge ändern sich erst mit der nächsten Analyse.
 
 ## Ring und Listen der Mediathek
 - Ring und Liste „Sortiert“ folgen derselben Regel (`OrganizationStatusResolver.ringPart`,

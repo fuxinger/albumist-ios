@@ -130,9 +130,10 @@ final class StartTravel {
     }
 
     /// The film for a tap on "Film abspielen": right after the home changed the map is made anew first, so the tap plays the
-    /// film a moment later instead of doing nothing.
+    /// film a moment later instead of doing nothing. What it leaves out is looked for first (`WorldMapData.leaveOutAlike`).
     func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest? {
         if loadedFor?.home != model.homes { await load(model, for: model.startTravelKey) }
+        if let map, let trip = map.trip(id), map.film(trip).kind == .film { await map.leaveOutAlike(trip) }
         return film(id, home: model.homes)
     }
 

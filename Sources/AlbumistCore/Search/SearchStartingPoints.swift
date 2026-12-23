@@ -129,8 +129,8 @@ public enum SearchStartingPoints {
                                              poorlyRated: { poor.contains($0) })
     }
 
-    /// An ordinary photo, or one not analysed yet: what a picture may be (`PreviewRank`).
+    /// An ordinary photo, one not analysed yet or an unfit one: what a picture may be (`PreviewRank`).
     static func isPhoto(_ id: AssetID, ranks: [AssetID: PreviewRank]) -> Bool {
-        (ranks[id] ?? .photo) <= .unknown
+        (ranks[id] ?? .photo) <= .unfit
     }
 }

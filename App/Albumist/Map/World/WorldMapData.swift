@@ -27,6 +27,8 @@ final class WorldMapData {
     @ObservationIgnored private var photos: [AlbumistID: TripPhotos] = [:]
     /// The same with each photo's look, for the new film only (E30-42, `FilmJourney`): kept in memory like `photos`.
     @ObservationIgnored private var looked: [AlbumistID: TripPhotos] = [:]
+    /// The trips whose film was looked through for photos of the same (`leaveOutAlike`), each photo of it in time.
+    @ObservationIgnored private var alikeKnown: Set<AlbumistID> = []
     /// Which photos the map draws (`MapSummary.make`): the new film lands at no other photo's place (S1, 22.12.2026).
     @ObservationIgnored private var drawn: DrawnPhotos?
     @ObservationIgnored private(set) var pinsByID: [String: MapPin] = [:]
@@ -91,6 +93,22 @@ final class WorldMapData {
         made.looks = TripPhotos.looks(of: factsByTrip[trip.id] ?? [])
         looked[trip.id] = made
         return made
+    }
+
+    /// Before the trip's film starts: from then on `lookedPhotos` leaves out what shows the same as a better photo of the film (E30-117),
+    /// also when it plays again. Waits at most a second (`AlikePhotosFinder.limit`); what was not known in time is looked at the next time.
+    func leaveOutAlike(_ trip: MapTrip) async {
+        guard !alikeKnown.contains(trip.id) else { return }
+        let photos = lookedPhotos(trip), found = await AlikePhotosFinder.inFilm(trip.id, geometry: trip.geometry, photos: photos)
+        looked[trip.id]?.alike = found.leftOut
+        if found.missing == 0 { alikeKnown.insert(trip.id) }
+    }
+
+    /// The photo story of these places of a trip, without what shows the same as a better photo of it.
+    func story(_ trip: MapTrip, places: [Int]) async -> WorldPhotoStory {
+        var photos = lookedPhotos(trip)
+        photos.alike = await AlikePhotosFinder.inStory(trip.id, places: WorldPhotoStory.isWhole(trip, places) ? nil : places, photos: photos).leftOut
+        return WorldPhotoStory(trip: trip, photos: photos, places: places)
     }
 
     /// A trip's film as the free films count it (KAUF-06): the trip with all its photos in time order (N2) and the

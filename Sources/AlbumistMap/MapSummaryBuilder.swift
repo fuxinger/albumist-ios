@@ -232,7 +232,7 @@ extension MapSummary {
     /// - one taken at home first: if any copy says so, the photo is never drawn (privacy first,
     ///   as `TripGeometry.build` picks);
     /// - then the one most careful about showing it (`PreviewRank`: a sensitive document, then a
-    ///   document, then an analysed photo, then one not analysed yet), so a copy the analysis
+    ///   document, then an unfit photo, an analysed one, then one not analysed yet), so a copy the analysis
     ///   took for a bank card never loses to its twin not looked at yet, and an analysed photo
     ///   wins over its not yet analysed twin;
     /// - then trip, date, location, place and clock;
@@ -279,8 +279,9 @@ extension MapSummary {
         switch rank {
         case .sensitive: 0
         case .document: 1
-        case .photo: 2
-        case .unknown: 3
+        case .unfit: 2
+        case .photo: 3
+        case .unknown: 4
         }
     }
 }

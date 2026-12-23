@@ -386,10 +386,12 @@ public struct AlbumMatcher: Sendable {
         // The suggestion's own maybe photos (a trip's photos without a place from its days, „Vielleicht passend“) in an
         // album: neither its photos nor photos of something else. The user's album of the trip with them is the trip, not
         // an album with other photos too (A160 F13: 83 of 83 and „37 weitere“, 34 of them these, made a second album).
+        // Those it does not offer (forwarded ones, E30-117) count here as before.
         // Only a trip's: the album of routine visits offers such photos too (Z367), but which album of the user's is a
         // place's album is judged as for any place, without them (`placeOnly`).
         var maybeIn: [CollectionID: Int] = [:]
-        for asset in proposal.optionalAssetIDs where proposal.kind == .trip && !proposal.assetIDs.contains(asset) {
+        let maybe = proposal.kind == .trip ? proposal.optionalAssetIDs.union(proposal.unofferedAssetIDs ?? []) : []
+        for asset in maybe where !proposal.assetIDs.contains(asset) {
             let albums = membership[asset] ?? []
             stats.membershipReads += albums.count
             for album in albums { maybeIn[album, default: 0] += 1 }

@@ -37,7 +37,9 @@ public struct ConfirmedProposal: Hashable, Sendable, Codable {
     }
 
     public var selectedAssets: Set<AssetID> {
-        proposal.assetIDs.union(acceptedOptional.intersection(proposal.optionalAssetIDs)).subtracting(excluded)
+        // One accepted stays accepted, also when it is not offered any more because it came through a messenger (E30-117).
+        let maybe = proposal.optionalAssetIDs.union(proposal.unofferedAssetIDs ?? [])
+        return proposal.assetIDs.union(acceptedOptional.intersection(maybe)).subtracting(excluded)
     }
 }
 

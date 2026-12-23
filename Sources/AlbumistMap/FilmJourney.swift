@@ -24,20 +24,48 @@ public struct FilmJourney: Hashable, Sendable {
     /// place however far that is (`TripPhotos.byPlace`): the film would land in another town under the stop's name.
     public static let leadReach = 2 * TripGeometry.placeRadiusMeters
 
+    /// What the film shows of a trip's photos at each of its places (`shown`, best first), and all that were taken there but
+    /// screenshots and documents, which weigh the place and are counted (`taken`).
+    struct Choice {
+        var visits: [FilmRoundTrip.StationVisit]
+        var points: [GeoCoordinate]
+        var taken: [[AssetID]]
+        var shown: [[AssetID]]
+
+        init(geometry: TripGeometry, photos: TripPhotos) {
+            visits = FilmRoundTrip.visitStations(of: geometry)
+            points = TripFlight.stops(of: visits.map(\.station), geometry: geometry).map(\.coordinate)
+            let whole = photos.taken(ofStations: visits.map(\.station.placeIndices))
+            taken = FilmRoundTrip.scopedPhotos(visits: visits, baseShown: whole, looks: photos.looks)
+            let unfit = Set(photos.unfit)
+            shown = zip(zip(taken, whole), points).map { photosHere, point in
+                FilmLead.ordered(Self.shown(of: photosHere.0, place: photosHere.1, unfit: unfit, alike: photos.alike), at: point, photos: photos)
+            }
+        }
+
+        /// Of a visit's photos (`taken`) those that are neither unfit nor the same as a better one (E30-117). Where that leaves
+        /// none: one that is only the same as another stop's, else the place's photos from another visit, else the best unfit one
+        /// (`TripPhotos.showsUnfitAlone`).
+        static func shown(of taken: [AssetID], place: [AssetID], unfit: Set<AssetID>, alike: Set<AssetID>) -> [AssetID] {
+            let fit = taken.filter { !unfit.contains($0) }, shown = fit.filter { !alike.contains($0) }
+            if !shown.isEmpty { return shown }
+            if let one = fit.first { return [one] }
+            let other = place.filter { !unfit.contains($0) && !alike.contains($0) }
+            if !other.isEmpty { return other }
+            return TripPhotos.showsUnfitAlone ? Array(taken.prefix(1)) : []
+        }
+    }
+
     public init(geometry: TripGeometry, photos: TripPhotos, choices: Int) {
-        let stationVisits = FilmRoundTrip.visitStations(of: geometry)
-        let places = stationVisits.map(\.station)
-        visitWindows = stationVisits.map(\.window)
-        let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
-        let rawShown = photos.best(ofStations: places.map(\.placeIndices))
-        let shown = zip(FilmRoundTrip.scopedPhotos(visits: stationVisits, baseShown: rawShown, looks: photos.looks), points)
-            .map { FilmLead.ordered($0, at: $1, photos: photos) }
-        let allLooks = shown.map { ids in ids.map { photos.looks[$0] } }
+        let choice = Choice(geometry: geometry, photos: photos)
+        let places = choice.visits.map(\.station), points = choice.points, shown = choice.shown
+        visitWindows = choice.visits.map(\.window)
+        let shownLooks = shown.map { ids in ids.map { photos.looks[$0] } }
         let directed = places.indices.map { index in
-            let looks = allLooks[index]
+            let looks = choice.taken[index].map { photos.looks[$0] }
             let dates = looks.compactMap { $0?.taken }
             let stay = dates.max().map { last in dates.min().map { last.timeIntervalSince($0) } ?? 0 } ?? 0
-            return FilmDirection.Place(coordinate: points[index], looks: looks, stay: stay)
+            return FilmDirection.Place(coordinate: points[index], looks: looks, shown: shownLooks[index], stay: stay)
         }
         let days = geometry.dayCounts.map { FilmDirection.Day(photos: $0.photoCount, place: Self.onlyPlace(of: $0, in: places)) }
         let direction = FilmDirection(places: directed, days: days, choices: choices)
@@ -57,7 +85,8 @@ public struct FilmJourney: Hashable, Sendable {
             shown: shown,
             looks: photos.looks,
             choices: choices,
-            finaleStops: finaleStops
+            finaleStops: finaleStops,
+            unfit: Set(photos.unfit)
         )
         best = cast.bestByStop
         fanPhotos = cast.fanByStop
@@ -70,9 +99,9 @@ public struct FilmJourney: Hashable, Sendable {
             let stopIDs = best.indices.contains(stop) ? best[stop] : []
             guard let leadID = stopIDs.first, stopIDs.indices.contains(second) else { continue }
             let secondID = stopIDs[second]
-            let firstLook = photos.looks[leadID] ?? (directed[placeIdx].looks.first ?? nil)
+            let firstLook = photos.looks[leadID] ?? (directed[placeIdx].shown.first ?? nil)
             let otherLook = photos.looks[secondID]
-                ?? (directed[placeIdx].looks.indices.contains(second) ? directed[placeIdx].looks[second] : nil)
+                ?? (directed[placeIdx].shown.indices.contains(second) ? directed[placeIdx].shown[second] : nil)
             guard let first = firstLook, let other = otherLook else { continue }
             pairs[stop] = PhotoPair(first: first.aspect, second: other.aspect)
             seconds[stop] = secondID
@@ -81,7 +110,7 @@ public struct FilmJourney: Hashable, Sendable {
         self.seconds = seconds
         coldOpenPhoto = cast.coldOpenTrio.first ?? Self.chooseColdOpenPhoto(
             stops: direction.stops, seconds: direction.seconds, highlight: direction.highlight,
-            shown: shown, looks: allLooks
+            shown: shown, looks: shownLooks
         )
         leadCoordinates = zip(direction.stops, best).map { place, ids in
             let stop = points[place]
@@ -89,11 +118,16 @@ public struct FilmJourney: Hashable, Sendable {
         }
         sights = zip(direction.stops, best).map { place, ids in ids.first.map { FilmLead.isSight($0, at: points[place], photos: photos) } ?? false }
         stopMoments = direction.stops.map { place in
-            Self.representativeMoment(of: allLooks[place])
+            Self.representativeMoment(of: shownLooks[place])
         }
     }
 
     public var stations: [TripFilmStation] { direction.stops.map { places[$0] } }
+
+    /// Every photo the film shows: at its stops, in its opening and at its end.
+    public var shownPhotos: [AssetID] {
+        best.flatMap { $0 } + fanPhotos.flatMap { $0 } + seconds.values + coldOpenPhotos + [coldOpenPhoto].compactMap { $0 } + finalePhotos.values
+    }
 
     public func vias(geometry: TripGeometry) -> [[GeoCoordinate]] {
         let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
@@ -127,7 +161,7 @@ public struct FilmJourney: Hashable, Sendable {
 
         var buckets: [[GeoCoordinate]] = Array(repeating: [], count: legCount)
         if !windows.isEmpty {
-            let filmSet = Set(photos.film)
+            let filmSet = Set(photos.film + photos.unfit)
             var cursor = 0
             for id in photos.all where filmSet.contains(id) {
                 guard let t = photos.looks[id]?.taken, let loc = photos.locations[id] else { continue }

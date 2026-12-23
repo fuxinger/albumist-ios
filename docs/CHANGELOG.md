@@ -2,6 +2,15 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Schlechte Fotos zeigt Albumist nicht mehr her (A180, E30-117): Verwackelte Fotos und Fehlaufnahmen kommen nie in den
+  Reise-Film und werden nie Titelbild, außer eine Reise oder ein Halt hat nur solche; dann erscheint das beste davon. Von fast
+  gleichen Fotos kurz hintereinander zeigen Film und Foto-Geschichte nur das beste; das vergleicht das iPhone selbst, erst kurz vor
+  dem Start. Was über einen Messenger kam, steht nicht mehr unter „Vielleicht passend“, sobald die nächste Analyse gelaufen ist.
+  In den Alben bleibt alles, gelöscht wird nichts.
+- 23.12. „Vielleicht passend“ einer Reise bietet Fotos nicht mehr an, die der Nutzer ausgeschlossen hat oder nie einsortieren
+  lässt; bei Alben für regelmäßige Besuche war das schon so.
+- 23.12. Nennt Fotos den Dateinamen eines Fotos erst bei einem späteren Lesen, merkt Albumist ihn sich jetzt; vorher fragte es bei
+  jedem ganzen Lesen wieder danach.
 - 23.12. „Rückgängig“ geht mit einem Tipp, ohne eigene Warnung von Albumist (A181, E30-118, Fuchs: „Ich finde rückgängig
   solle ohne Warnung gemacht werden“): im Beleg, nach dem Anlegen, im Verlauf und bei einem einzelnen Album, dort auch ohne
   Vorschau. Was passiert, steht vorher am Knopf, auf der Seite des Albums als neue Zeile. Wo ein Album verschwindet, fragt nur

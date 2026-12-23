@@ -143,6 +143,9 @@ Titelbilder in den Listen (Vorschläge, „Deine ersten Alben“, Alben, „Scho
 Reise-Werkstatt), die Vorschau und den Beleg eines Plans, die Sortier-Show, das Mosaik der
 ersten Analyse, „Gerade angesehen“ in den Details der Analyse-Karte, den Farbschein über den
 Fotos eines Landes und die Bilder im Reisepass (Kupferstiche, Film-Bühne).
+Damit ein Reise-Film von fast gleichen Fotos nur das beste zeigt, vergleicht das iPhone kurz vor dem Start die kleinen
+Vorschauen einiger Fotos (Apples Vision, ohne Netz). Was es dabei ausrechnet, steht nur im Arbeitsspeicher und ist weg, sobald
+Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
 - **Sensibel** ist ein Foto, dessen Dokument-Einordnung finanziell, Ausweis oder medizinisch
   sagt; in dessen gespeichertem Text eine Kartennummer oder IBAN maskiert wurde oder ein Wort
   einer Bankkarte oder eines Kontoauszugs steht („Visa Debit“, „girocard“, „Kontostand“); und

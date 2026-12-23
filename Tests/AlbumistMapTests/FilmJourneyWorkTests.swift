@@ -89,7 +89,7 @@ struct FilmJourneyWorkTests {
                 (0..<Int(random.next() % 3)).map { _ in Int(random.next() % UInt64(places + 1)) }
             }
             let before = stations.map { photos.best(ofPlaces: $0, limit: Int.max) }
-            #expect(photos.best(ofStations: stations) == before, "round \(round)")
+            #expect(photos.taken(ofStations: stations) == before, "round \(round)")
         }
     }
 

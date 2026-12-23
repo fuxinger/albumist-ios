@@ -371,16 +371,18 @@ public struct ProposalEngine: Sendable {
 
         var result: [AlbumProposal] = drafts.map { d in
             let visited = Self.visitedTowns(d.places, labels: labels) ?? d.name
+            let maybe = Self.offered(d.trip.inferredAssetIDs, facts: byID, overrides: overrides)
             return AlbumProposal(
                 id: d.trip.id,
                 kind: .trip,
                 title: d.title,
                 folderPath: d.path,
                 assetIDs: Set(d.trip.albumAssetIDs),
-                optionalAssetIDs: Set(d.trip.inferredAssetIDs),
+                optionalAssetIDs: maybe.offered,
+                unofferedAssetIDs: maybe.unoffered,
                 reliability: d.name == labels.unknownPlace ? .plausible : .likely,
                 reasons: [.photosInPlaceDuringPeriod(count: d.trip.albumAssetIDs.count, place: visited, start: d.trip.start, end: d.trip.end)]
-                    + (d.trip.inferredAssetIDs.isEmpty ? [] : [.inferredWithoutLocation(count: d.trip.inferredAssetIDs.count)]),
+                    + (maybe.offered.isEmpty ? [] : [.inferredWithoutLocation(count: maybe.offered.count)]),
                 dateRange: DateInterval(start: d.trip.start, end: d.trip.end),
                 placeKeys: d.key.map { [$0] } ?? []
             )
@@ -468,9 +470,19 @@ public struct ProposalEngine: Sendable {
                     visits.append(StandIn(area: .trips, suggestion: id, dropped: tripID, assetIDs: visit, reason: .routineVisit))
                 }
             }
-            result.append(proposal.offering(maybe.filter { !overrides.isExcluded($0) && !overrides.isIgnored($0) }))
+            let own = Self.offered(maybe, facts: byID, overrides: overrides)
+            result.append(proposal.offering(own.offered, unoffered: own.unoffered))
         }
         return (result, visits)
+    }
+
+    /// Of a trip's photos without a location those "Vielleicht passend" offers, and those it does not: what came through a messenger
+    /// (E30-117) and what the user ignores or excluded. One whose facts are not there (the trial year) is offered as before.
+    private static func offered(_ photos: some Sequence<AssetID>, facts: [AssetID: AssetFacts],
+                                overrides: OverrideSet) -> (offered: Set<AssetID>, unoffered: Set<AssetID>) {
+        let all = Set(photos)
+        let unoffered = all.filter { facts[$0]?.isForwarded == true || overrides.isExcluded($0) || overrides.isIgnored($0) }
+        return (all.subtracting(unoffered), unoffered)
     }
 
     private static func byStart(_ a: AlbumProposal, _ b: AlbumProposal) -> Bool {

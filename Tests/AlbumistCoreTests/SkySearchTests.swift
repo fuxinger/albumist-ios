@@ -62,12 +62,12 @@ struct SkySearchTests {
         var skies: [AssetID] = []
         var dark: AssetID!
 
-        init(goodSkies: Int = 6) {
+        init(goodSkies: Int = 6, dark aesthetics: Double = -0.8) {
             for day in 0..<goodSkies {
                 skies.append(add("2026-03-\(String(format: "%02d", day + 1)) 18:00", [LabelScore("sky", 0.95, isPrecise: true), LabelScore("cloudy", 0.92)],
                                  aesthetics: 0.4))
             }
-            dark = add("2026-04-01 22:30", [LabelScore("sky", 0.96, isPrecise: true)], aesthetics: -0.8)
+            dark = add("2026-04-01 22:30", [LabelScore("sky", 0.96, isPrecise: true)], aesthetics: aesthetics)
             for day in 1...20 {
                 streets.append(add("2026-05-\(String(format: "%02d", day)) 12:00",
                                    [LabelScore("street", 0.82), LabelScore("sky", 0.7, isPrecise: true), LabelScore("blue_sky", 0.55)], aesthetics: 0.3))
@@ -108,10 +108,12 @@ struct SkySearchTests {
     }
 
     /// Fewer well rated photos than a cover tries: the dark one comes last, so the tile still
-    /// has a photo when the others are not on the device; with nothing better it is the cover.
+    /// has a photo when the others are not on the device; with nothing better it is the cover. One not fit to be shown
+    /// (blurred, black; E30-117) is the cover only with nothing better.
     @Test func theDarkPhotoIsTheLastResort() throws {
-        let few = Summer(goodSkies: 2)
+        let few = Summer(goodSkies: 2, dark: -0.4), unfit = Summer(goodSkies: 2)
         #expect(try #require(few.tile("Himmel")).coverIDs == [few.skies[1], few.skies[0], few.dark])
+        #expect(try #require(unfit.tile("Himmel")).coverIDs == [unfit.skies[1], unfit.skies[0]])
         let none = Summer(goodSkies: 0)
         #expect(try #require(none.tile("Himmel")).coverIDs == [none.dark])
     }

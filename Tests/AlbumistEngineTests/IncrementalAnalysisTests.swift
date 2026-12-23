@@ -148,6 +148,26 @@ struct IncrementalAnalysisTests {
         #expect(stored.originalFilename == "IMG_1.DNG")
     }
 
+    /// Photos had no file details at the first read (A180-34): they are stored when they come, the photo does not count as changed, keeps
+    /// its analysis, and the next read asks for them no more.
+    @Test func fileDetailsThatComeLaterAreStored() async throws {
+        let bare = AssetSnapshot(id: "a", creationDate: Fixture.date("2026-05-01 10:00"), pixelWidth: 10, pixelHeight: 10)
+        let store = try AlbumistStore(url: nil)
+        #expect(try await store.upsertAssets([bare]) == ["a"])
+        try await store.saveResult(TextResult(text: nil), kind: "text", asset: "a", version: 1)
+        #expect(try await store.assetsWithFileDetails().isEmpty)
+        var named = bare
+        (named.originalFilename, named.uniformTypeIdentifier) = ("IMG-20260712-WA0007.jpg", "public.jpeg")
+        #expect(try await store.upsertAssets([named]).isEmpty)
+        #expect(try await store.asset("a")?.originalFilename == "IMG-20260712-WA0007.jpg")
+        #expect(try await store.assetsWithFileDetails().keys.sorted() == ["a"])
+        #expect(try await store.result(TextResult.self, kind: "text", asset: "a") != nil)
+        let writes = await store.libraryRowWrites
+        for later in [bare, named] { #expect(try await store.upsertAssets([later]).isEmpty) }
+        #expect(await store.libraryRowWrites == writes)
+        #expect(try await store.asset("a")?.originalFilename == "IMG-20260712-WA0007.jpg")
+    }
+
     @Test func resourceScanCursorSurvivesStoreRebuild() async throws {
         let raw = AssetSnapshot(id: "raw", subtypes: [.raw], creationDate: Fixture.date("2026-05-01 10:00"),
                                 pixelWidth: 10, pixelHeight: 10, uniformTypeIdentifier: "com.adobe.raw-image")

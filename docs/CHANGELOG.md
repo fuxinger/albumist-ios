@@ -8,6 +8,28 @@
   höchstens 25 km auseinanderliegen, ein gemeinsames Album. Was du an einem der Einträge entschieden hast (abgelehnt, benannt,
   ein Album angelegt), gilt für den gemeinsamen; ein „Singapur 2“, das schon in Fotos steht, bleibt, wie es ist.
 - 23.12. Weltkugel: Die Zeile unter dem Titel („8 Länder · 12 Reisen“) ist auf dem hellen Himmel gut lesbar (vorher 3,0 : 1; Z453).
+- 23.12. Reise-Film: Ein Fotoalbum öffnet und schließt ihn (A185, E30-124, Fuchs: „Top! Mach“ und „Passt!“ zu den Entwürfen). „Meine
+  Reisen“ geht auf, Seiten anderer Reisen blättern vorbei, dann hebt sich das Land dieser Reise samt Bergen aus der letzten
+  Seite, und die Kamera taucht durch Wolken auf Apples echte Karte. Videos und Live Photos auf den Seiten bewegen sich kurz und
+  ohne Ton. Ein Tipp überspringt das Album; hat man die Reise schon gesehen, kommt eine kurze Fassung. Am Ende liegt die Karte
+  als Doppelseite im Album, es klappt zu, löst sich in Fotos und Videos auf, die in ein Abendfoto der Reise fliegen, und fünf der
+  schönsten kommen über Namen und Zahlen zurück; ein Tipp springt dorthin. Das iPhone zeichnet alles selbst (Metal). Die 10 Sekunden
+  eines Gratis-Films zählen erst nach dem Album.
+- 23.12. Reise-Film: Beim Anflug auf Siena war am unteren Rand kurz (0,3 s) ein graues Dreieck zu sehen, weil Apples Karte dort auf
+  feinere Bilder wechselt. Rund um diesen Wechsel liegt jetzt Apples eigenes Bild vom Boden darunter (Fuchs: „Die Kleinigkeiten
+  noch raus“).
+- 23.12. Reise-Film, Funde der nachgeholten Prüfung: „Orte“ am Anfang zählt nur noch die Orte der Reise, nicht mehr die Fotos unterwegs
+  (eine Reise mit 3 Orten zeigte bis zu 33). Lädt ein Film ohne Album länger, dreht sich ein Ladezeichen. Verlässt man die App, während
+  das nächste Foto vorbereitet wird, ist es danach nicht mehr dunkel. Schließt man den Film gleich wieder, hört auch die Arbeit an seinen
+  Fotos auf.
+- 23.12. Alben nur passend ergänzen (A178, E30-90 Punkt 16, Befund Z415): Ein eigenes Album mit dem Namen eines Vorschlags wird
+  nur noch ergänzt, wenn es schon mindestens ein Foto davon enthält. Sonst bleibt es unberührt, und der Vorschlag bekommt ein
+  neues Album mit seinem Zeitraum im Namen („Lissabon, 10.–12. Mai 2024“, „Rom 2024–2025“). Bisher füllte Albumist jedes
+  gleichnamige Album, auch ein leeres oder eines mit ganz anderen Fotos.
+- 23.12. Kein doppeltes Orts-Album (A178, E30-116, Fuchs: „würde ich nicht auch noch ein ganzes Album von dem Ort anlegen“):
+  Liegen alle Fotos einer Stadt oder Region schon in Reisen, schlägt Albumist für sie kein eigenes Album mehr vor, auch nicht
+  als „Häufiger Ort in …“, solange du dem Ort keinen Namen gegeben hast. Schon angelegte Alben bleiben, wie sie sind: Keine
+  Reise und kein anderer Ort ergänzt sie.
 - 23.12. „Rückgängig“ geht mit einem Tipp, ohne eigene Warnung von Albumist (A181, E30-118, Fuchs: „Ich finde rückgängig
   solle ohne Warnung gemacht werden“): im Beleg, nach dem Anlegen, im Verlauf und bei einem einzelnen Album, dort auch ohne
   Vorschau. Was passiert, steht vorher am Knopf, auf der Seite des Albums als neue Zeile. Wo ein Album verschwindet, fragt nur
@@ -43,6 +65,14 @@
   zu seiner Seite im Reisepass. Apples Karte mit allen Orten liegt hinter dem Karten-Knopf. Die Erde zeichnet das iPhone
   selbst aus Bildern in der App, nichts wird geladen; umstrittene Gebiete bleiben ohne Farbe. Bei „Bewegung reduzieren“
   blendet sie über. Der alte, nie gezeigte Globus aus der Messphase ist entfernt.
+- 22.12. Selbsttest auf dem iPhone (A157, E30-112): Nach jeder vollständigen Analyse und nachts am Strom prüft Albumist sein
+  Ergebnis selbst: Fehlt eine Reise, liegt ein Foto in zwei Reisen, passen Zeit, Ort und Titelbild, stimmen die Zahlen
+  überall überein, kommt beim zweiten Mal dasselbe heraus? Die Einstellungen zeigen das Ergebnis in der Zeile „Selbsttest“,
+  verdächtige Reisen Tag für Tag neben den Fotos von zu Hause. Alles bleibt auf dem iPhone; im Diagnosebericht stehen nur Art
+  und Anzahl.
+- 22.12. Der Diagnosebericht sagt jetzt auch, wie oft iOS Albumist beendet hat, während es offen war, und warum (zum Beispiel
+  „memory limit“), wie viel Speicher die App höchstens brauchte und wie lange sie zum Öffnen braucht (S-26). Bisher sah ein
+  iPhone, dem bei der Analyse der Speicher ausging, im Bericht aus wie eines, auf dem nichts war. Die Zahlen misst iOS.
 - 22.12. Ein Tag in einer Stadt direkt neben ihrem Flughafen (Salzburg, Billund) zählt auch dann als besucht, wenn es auf
   der Reise noch ein Foto am Abflughafen, beim Umsteigen oder aus dem Flugzeug gibt (Z388). Vorschläge und Zählung
   urteilen über Stunden am Flughafen jetzt mit derselben Rechnung: kein Stadtalbum ab dem dritten Mal (Z389), und auch im

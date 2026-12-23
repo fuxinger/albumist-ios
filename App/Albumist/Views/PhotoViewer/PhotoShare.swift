@@ -141,7 +141,7 @@ enum PhotoShare {
     /// Swift's shared pool may wait for it, as for `ThumbnailRequest`'s lookups (BEFUNDE Z38: in
     /// UI runs such reads waited for minutes). nil when Photos does not answer in 10 s or the
     /// caller went away: nothing is known (`unknown`), a tap asks again.
-    private static func listedResources(of asset: ThumbnailRequest.Asset) async -> [PHAssetResource]? {
+    static func listedResources(of asset: ThumbnailRequest.Asset) async -> [PHAssetResource]? {
         let answer = PhotoKitAnswer.read(fallback: Resources?.none)
         answer.limit(.seconds(10))
         let found: Resources? = await withTaskCancellationHandler {
@@ -229,7 +229,7 @@ enum PhotoShare {
 
     /// Photos writes the file with the network off; false when it could not (the iPhone is
     /// full, the file went to iCloud meanwhile) or did not answer in time, or the caller went away.
-    private static func copy(_ resource: PHAssetResource, to file: URL) async -> Bool {
+    static func copy(_ resource: PHAssetResource, to file: URL) async -> Bool {
         let answer = PhotoKitAnswer.write(fallback: false)
         answer.limit(.seconds(60))
         return await withTaskCancellationHandler {

@@ -18,13 +18,14 @@ struct PinnedBarSourceTests {
     }
 
     /// Every bar with a filled button at the bottom: the preview's, the suggestion's, the trip
-    /// workshop's and the onboarding's. The cap is the bar's outermost modifier (the last line
+    /// workshop's, the onboarding's and the self-check's (two pages). The cap is the bar's outermost modifier (the last line
     /// before a closing brace), so it holds for the button too, not only for a note in the bar.
     static let bars: [(file: String, path: [String])] = [
         ("App/Albumist/Views/PlanReviewView.swift", ["func applyBar("]),
         ("App/Albumist/Views/ProposalViews.swift", ["func actionBar("]),
         ("App/Albumist/Views/TripWorkshopView.swift", ["func splitBar("]),
         ("App/Albumist/Views/OnboardingView.swift", ["struct OnboardingPage<", "var body"]),
+        ("App/Albumist/Views/SelfCheck/SelfCheckTripView.swift", ["struct SelfCheckBar<", "var body"]),
     ]
 
     @Test(arguments: bars.map(\.file))
@@ -41,7 +42,8 @@ struct PinnedBarSourceTests {
     /// moment an album's undo runs that iOS asks (`iOSAsksNote`, E30-118).
     /// A new bar at the bottom shows up here and is capped or named.
     @Test func everyBarAtTheBottomIsCappedOrNamed() throws {
-        let known = ["applyBar(", "actionBar(", "splitBar(", "footer", "IgnoreUndoBar()", "QuickCreateBar()", "ChangeNoteBar()", "iOSAsksNote"]
+        let known = ["applyBar(", "actionBar(", "splitBar(", "footer", "IgnoreUndoBar()", "QuickCreateBar()", "ChangeNoteBar()", "iOSAsksNote",
+                     "SelfCheckBar {"]
         var held: [String] = []
         for path in AppSource.swiftFiles(under: "App/Albumist") {
             let source = try AppSource.read(path)
@@ -55,7 +57,8 @@ struct PinnedBarSourceTests {
             }
         }
         #expect(held.sorted() == ["ChangeNoteBar()", "IgnoreUndoBar()", "IgnoreUndoBar()", "IgnoreUndoBar()", "IgnoreUndoBar()",
-                                  "QuickCreateBar()", "actionBar(", "applyBar(", "footer", "iOSAsksNote", "splitBar("], "\(held.sorted())")
+                                  "QuickCreateBar()", "SelfCheckBar {", "SelfCheckBar {", "actionBar(", "applyBar(", "footer", "iOSAsksNote", "splitBar("],
+                "\(held.sorted())")
     }
 
     /// The buttons in those bars, by identifier: each shows its words large on a long press. The
@@ -66,6 +69,8 @@ struct PinnedBarSourceTests {
         ("App/Albumist/Views/ProposalViews.swift", "proposal.notNow"),
         ("App/Albumist/Views/ProposalViews.swift", "proposal.create"),
         ("App/Albumist/Views/TripWorkshopView.swift", "workshop.split"),
+        ("App/Albumist/Views/SelfCheck/SelfCheckTripView.swift", "selfCheck.openTrip"),
+        ("App/Albumist/Views/SelfCheck/SelfCheckTripView.swift", "selfCheck.confirm"),
     ]
 
     @Test(arguments: buttons.map(\.identifier))

@@ -94,7 +94,7 @@
     },
     {
       "file": "App/Albumist/Views/SettingsView.swift",
-      "starts": "Die Diagnose hilft bei Problemen. Sie enthält",
+      "starts": "Die Diagnose enthält nur Zustände, Zahlen und",
       "reason": "Bestand vor der Regel (2.12.2026); kürzen: eine oder zwei Zeilen, der Rest hinter „Mehr erfahren“ (Befund Z50)"
     },
     {

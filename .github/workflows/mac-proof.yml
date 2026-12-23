@@ -582,7 +582,7 @@ jobs:
     # Boot 3-7 min and 4 min watched, the tests, and with control boot and watch once more
     # (up to 13 min, CONTROL_MINUTES): the tests end JOB_MINUTES - 12 - CONTROL_MINUTES after the
     # start (review K6, 2.12.2026).
-    timeout-minutes: 65
+    timeout-minutes: ${{ inputs.control == 'true' && 60 || 45 }}
     permissions:
       contents: read
       # The build products of another run (download-artifact with run-id).
@@ -594,9 +594,9 @@ jobs:
     env:
       ONLY: ${{ inputs.only_testing }}
       PRODUCTS_RUN: ${{ inputs.products_run }}
-      JOB_MINUTES: 65
+      JOB_MINUTES: ${{ inputs.control == 'true' && 60 || 45 }}
       CONTROL_MINUTES: ${{ inputs.control == 'true' && 13 || 0 }}
-      WATCH_SECONDS: 30
+      WATCH_SECONDS: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -606,6 +606,7 @@ jobs:
           # First, so that "Minutes and result" counts from here even when a check below fails.
           echo "START=$(date +%s)" >> "$GITHUB_ENV"
           echo "UI_JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+          [ -n "$PRODUCTS_RUN" ] || { echo "::error::mode ui needs products_run (a UI run of the last 3 days)"; exit 1; }
           # UI tests as Class/test without their target (ui_tests.py adds AlbumistUITests/): the
           # default of only_testing is a unit test class of mode unit (review K5).
           [ -n "${ONLY// /}" ] || { echo "::error::mode ui needs only_testing: UI tests as Class/test, space-separated"; exit 1; }
@@ -614,25 +615,6 @@ jobs:
               echo "::error::mode ui runs UI tests: only_testing as Class/test without the target, not $ONLY"; exit 1 ;;
           esac
           python3 .github/scripts/toolchain.py xcode --runtime
-      - name: Install XcodeGen
-        run: python3 .github/scripts/toolchain.py xcodegen
-      - name: Build for testing (proof only, as ui.yml's UI build)
-        id: products
-        run: |
-          set +e
-          cd App && xcodegen generate
-          xcodebuild build-for-testing \
-            -project Albumist.xcodeproj \
-            -scheme AlbumistUI \
-            -destination "generic/platform=iOS Simulator" \
-            -derivedDataPath ../build/dd \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-            CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1
-          status=$?
-          grep -aE "error:|\*\* " ../build-log.txt | grep -v "/SourcePackages/" | head -100
-          [ $status = 0 ] || exit $status
-          mv ../build/dd/Build/Products ../products
-          ls ../products
       - name: Boot simulator (in the background)
         id: sim
         run: |
@@ -640,6 +622,19 @@ jobs:
           [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" --ready-file sim-ready > sim-boot.log 2>&1 &
+      - name: Download build products
+        id: products
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-products
+          path: products-download
+          run-id: ${{ inputs.products_run }}
+          github-token: ${{ github.token }}
+      - name: Unpack build products
+        run: |
+          mkdir -p products
+          tar -xzf products-download/ui-products.tgz -C products
+          ls products
       - name: Wait for the simulator
         id: ready
         run: |

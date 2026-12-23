@@ -174,10 +174,10 @@ extension FilmMap {
         let width = Double(view.bounds.width), height = Double(view.bounds.height)
         for index in frame.lineTips.indices where index < flight.route.legs.count && index < supports.shares.count {
             let leg = flight.route.legs[index], opacity = frame.lineOpacities[index]
-            let reached = leg.viasReached(frame.lineTips[index])
+            let reached = leg.placesReached(frame.lineTips[index])
             guard !reached.isEmpty, opacity > 0.001 else { continue }
-            for place in reached {
-                guard let point = linePoint(index, along: leg.viaShares[place], camera: camera, now: now),
+            for along in reached {
+                guard let point = linePoint(index, along: along, camera: camera, now: now),
                       FilmLight.dotShows(point, width: width, height: height) else { continue }
                 dots.add(CGPoint(x: point.x + offset.x, y: point.y + offset.y), opacity: opacity)
             }

@@ -38,14 +38,16 @@ extension ProposalCurationRuleTests {
                   (Self.villageSpot, place("DE", "Deutschland", "Bayern", "Lappersdorf"))]
     }
 
-    /// Two stays in a town and a day out there: the town's album holds all three, the album of
-    /// the repeated stays only those (77 %), as on Fuchs' iPhone (86 %).
+    /// Two stays in a town, a day out there and a few photos of no trip: the town's album holds them all (without the last
+    /// ones it would be its trips, and none, E30-116), the album of the repeated stays only those (73 %), as on Fuchs'
+    /// iPhone (86 %).
     @Test func aTownIsOneSuggestionNotTwoOfTheSameName() throws {
         let stays = [("2025-05-10", "2025-05-15"), ("2025-09-06", "2025-09-11")]
         var lib = everydayLibrary(away: stays)
         var town: [AssetID] = []
         for (from, to) in stays { town += trip(&lib, Self.regensburgSpot, from: from, to: to, perDay: 4) }
         town += trip(&lib, Self.regensburgSpot, from: "2026-03-08", to: "2026-03-08", perDay: 14)
+        town += passingBy(&lib, Self.regensburgSpot, on: "2026-06-10")
         let a = analysis(lib, places: townPlaces)
         let engine = germanEngine()
         let suggestions = engine.suggestions(for: a)
@@ -61,9 +63,10 @@ extension ProposalCurationRuleTests {
         #expect(suggestions.open.filter { $0.kind == .trip }.count == 3)
         #expect(suggestions.standIns.contains { $0.suggestion == album.id && $0.reason == .samePhotos })
         #expect(standInsBeyondTheirAlbum(suggestions).isEmpty, "\(standInsBeyondTheirAlbum(suggestions))")
-        // Without towns the album of the stays is the town's album, as before.
+        // Without towns the album of the stays would be the town's album: kept back, its trips hold all its photos (E30-116).
         let plain = germanEngine { $0.places.includesCities = false }.suggestions(for: a)
-        #expect(plain.open.filter { $0.title == "Regensburg" }.map(\.folderPath) == [["Reisen", "Deutschland"]])
+        #expect(!plain.open.contains { $0.title == "Regensburg" })
+        #expect(plain.withheld.filter { $0.title == "Regensburg" }.map(\.folderPath) == [["Reisen", "Deutschland"]])
     }
 
     /// Routine visits to a town that went on to a village nearby (30 % of the photos): the
@@ -89,7 +92,8 @@ extension ProposalCurationRuleTests {
         #expect(standInsBeyondTheirAlbum(suggestions).isEmpty, "\(standInsBeyondTheirAlbum(suggestions))")
     }
 
-    /// Two trips to a city and one elsewhere in its region of the same name, with countries,
+    /// Two trips to a city and one elsewhere in its region of the same name, and a few photos of
+    /// no trip in the cities (E30-116), with countries,
     /// regions and cities as albums: the region's album and the city's are told apart by their
     /// level, as the albums in Photos are then named (second check of A101, M-1: the city was
     /// "Salzburg 2"). A city that is its whole region (Wien) stays one album of its name (rule 3).
@@ -101,6 +105,7 @@ extension ProposalCurationRuleTests {
                      ("2025-09-06", "2025-09-09"), ("2025-10-04", "2025-10-08")]
         var lib = everydayLibrary(away: stays)
         for (spot, stay) in zip([city, city, valley, vienna, vienna], stays) { _ = trip(&lib, spot, from: stay.0, to: stay.1, perDay: 8) }
+        _ = passingBy(&lib, city, on: "2026-06-10") + passingBy(&lib, vienna, on: "2026-07-10")
         let a = analysis(lib, places: places + [(city, place("AT", "Österreich", "Salzburg", "Salzburg")),
                                                 (valley, place("AT", "Österreich", "Salzburg", "Saalbach-Hinterglemm")),
                                                 (vienna, place("AT", "Österreich", "Wien", "Wien"))])
@@ -125,19 +130,21 @@ extension ProposalCurationRuleTests {
         let visits = AlbumProposal(id: AlbumistID("visits"), kind: .placeCollection(.locality), title: "Salzburg",
                                    folderPath: ["Reisen"], assetIDs: Set(shared + (0..<20).map { AssetID("v\($0)") }),
                                    placeKeys: [PlaceKey(level: .locality, path: "at/salzburg/salzburg")])
-        var standIns: [StandIn] = []
-        let kept = germanEngine().curated([visits, region], home: HomeContext(), standIns: &standIns)
+        var standIns: [StandIn] = [], insideTrips: [AlbumProposal] = []
+        let kept = germanEngine().curated([visits, region], home: HomeContext(), standIns: &standIns, insideTrips: &insideTrips)
         #expect(kept.map(\.id) == [region.id])
         #expect(standIns.contains { $0.dropped == visits.id && $0.suggestion == region.id && $0.reason == .samePhotos })
         var renamed = visits
         renamed.title = "Salzburg-Stadt"
         var none: [StandIn] = []
-        #expect(Set(germanEngine().curated([renamed, region], home: HomeContext(), standIns: &none).map(\.id)) == [region.id, visits.id])
+        let both = germanEngine().curated([renamed, region], home: HomeContext(), standIns: &none, insideTrips: &insideTrips)
+        #expect(Set(both.map(\.id)) == [region.id, visits.id])
         #expect(none.isEmpty)
     }
 
     /// Two towns of one name are two places (their keys differ): both stay, told apart by their
-    /// region, so neither the list nor the folder in Photos has the name twice.
+    /// region, so neither the list nor the folder in Photos has the name twice. Each was seen on
+    /// two trips and with a few photos of no trip (E30-116).
     @Test func twoTownsOfOneNameAreToldApartByTheirRegion() {
         let hesse = GeoCoordinate(latitude: 50.8500, longitude: 9.1167)
         let saxony = GeoCoordinate(latitude: 51.0167, longitude: 14.2167)
@@ -147,6 +154,7 @@ extension ProposalCurationRuleTests {
         _ = trip(&lib, saxony, from: stays[1].0, to: stays[1].1, perDay: 6)
         _ = trip(&lib, hesse, from: stays[2].0, to: stays[2].1, perDay: 6)
         _ = trip(&lib, saxony, from: stays[3].0, to: stays[3].1, perDay: 6)
+        _ = passingBy(&lib, hesse, on: "2026-06-10") + passingBy(&lib, saxony, on: "2026-07-10")
         let a = analysis(lib, places: places + [(hesse, place("DE", "Deutschland", "Hessen", "Neustadt")),
                                                 (saxony, place("DE", "Deutschland", "Sachsen", "Neustadt"))])
         let suggestions = germanEngine().suggestions(for: a)

@@ -228,7 +228,8 @@ struct AlbumNameLanguageTests {
         #expect(keys == old)
     }
 
-    /// Two trips to Rome (an album for the town) and to Lake Garda and Venice (one for Veneto).
+    /// Two trips to Rome (an album for the town) and to Lake Garda and Venice (one for Veneto), and three photos of no trip
+    /// in Rome and in Venice: without them the trips would be all the albums there (E30-116).
     static func townsAndRegions(store: AlbumistStore? = nil, language: TitleLanguage = .german) throws -> Run {
         var lib = LibraryBuilder()
         _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1,
@@ -238,6 +239,8 @@ struct AlbumNameLanguageTests {
         _ = lib.daily(from: "2026-04-01", to: "2026-04-08", at: Fixture.Places.gardaLake, perDay: 4, hour: 10)
         let venice = GeoCoordinate(latitude: 45.4408, longitude: 12.3155)
         _ = lib.daily(from: "2026-06-01", to: "2026-06-08", at: venice, perDay: 4, hour: 10)
+        _ = lib.daily(from: "2025-12-06", to: "2025-12-06", at: Fixture.Places.rome, perDay: 3, hour: 10)
+        _ = lib.daily(from: "2026-02-07", to: "2026-02-07", at: venice, perDay: 3, hour: 10)
         let geocoder = FakeGeocoder(answers: FakeGeocoder.defaultAnswers
             + [(venice, PlaceComponents(isoCountryCode: "IT", country: "Italy", administrativeArea: "Veneto", locality: "Venedig"))])
         return try Self.run(lib.assets, geocoder: geocoder, levels: [.country, .administrativeArea, .locality], store: store, language: language)

@@ -102,7 +102,7 @@ extension TripFlight {
     }
 
     /// Whether the film opens on its first place's photo (`coldOpen`): the combined film, but for its tight ride.
-    public var opensOnPhoto: Bool { combined && beginning != .tightRide }
+    public var opensOnPhoto: Bool { combined && beginning != .tightRide && opening != .album }
 
     /// The high point by the trip's own numbers (film review 4.12.2026, decision 9: „Höhepunkt nur mit belegtem Satz“): the
     /// place with the most photos, from three places on, and only when no other place has as many (a tie: no high point

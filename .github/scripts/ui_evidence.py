@@ -155,6 +155,8 @@ STRESS_GROUP = re.compile(r"^stress-([1-9][0-9]{0,5})-([1-9][0-9]{0,5})$")
 # The passes whose keys every commit is checked for: the small one before each upload and the
 # weekly full one.
 STRESS_PASSES = (("10000", "15"), ("50000", "45"))
+# A186 (mac_keep.py): a Mac that tests one group after the other, and its steps.
+UI_MAC, MAC_TESTS, MAC_NOT_GREEN = (re.compile(p) for p in (r"(?:^| / )UI Mac \d", r"Run UI tests \(\d\)$", r"Upload results \(\d\)$"))
 JOB_NAME = re.compile(r"\[([a-z0-9-]+) app ([0-9a-f]{12}) tests ([0-9a-f]{12})\]$")
 # The test steps of ui.yml's job core-macos: its green counts only when each of them passed (a
 # step skipped by its condition, e.g. without a simulator, tested nothing). test_workflows.py
@@ -399,6 +401,10 @@ def late_log(logs, job: dict):
 # instead of red (never as green: the group runs again and must be green). Each entry says why
 # and who approved it (coordinator 27.11.: device job 140302168847, cancelled by a newer push).
 UNREADABLE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui-evidence-unreadable.json")
+
+
+# The job of a group whose Mac was lost and has no log says so (A186, mac_keep.py replay): it is as good as its Mac's log.
+MAC_LOG_GONE = re.compile(r"MAC_LOG_GONE job (\d+)\s*$", re.M)
 
 
 def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
@@ -828,7 +834,10 @@ def results(runs_and_jobs, logs=None, now: datetime | None = None) -> list[dict]
                 if text is None:
                     text = kept_log(job, match.group(1))
                     log_state = "" if text is None else "kept by the job (GitHub has no log)"
-                if text is None and job.get("id") in approved_unreadable():
+                ids = {job.get("id")}
+                if text is not None and (gone := MAC_LOG_GONE.search(text)):
+                    text, ids = None, ids | {int(gone.group(1))}
+                if text is None and ids & approved_unreadable():
                     result, log_state = "none", "gone, approved as no result"
                 elif text is None:
                     log_state = "gone"  # red: whether a test failed cannot be checked any more
@@ -966,9 +975,16 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
     # full and quick). May read: runs of this app with only older test code (their reds are
     # listed, "red with older test code", and feed the "cleared by a shared change" warning),
     # newest first while calls are left.
+    # Before that, in one git call for all, the runs of surely another app (Verifier.may_have, BEFUNDE Z449).
+    shas = {tested_sha(run) for run in runs.values()} - {None}
+    maybe = verifier.may_have(target_app, shas)
+    if len(maybe) < len(shas):
+        print(f"UI_SOURCES {len(shas) - len(maybe)} of {len(shas)} commits have other sources than this app: not read")
     must, may = [], []
     for run in sorted(runs.values(), key=lambda r: r.get("created_at", ""), reverse=True):
         sha = tested_sha(run) if run["id"] != run_id else None
+        if sha and sha not in maybe:
+            continue
         app = verifier.app(sha) if sha else None
         if run["id"] == run_id or app is None:
             must.append(run)
@@ -1073,6 +1089,20 @@ class Verifier:
             return set(shas)
         return {sha for sha, line in zip(shas, lines[1:]) if line == lines[0] or not line.endswith(" tree")}
 
+    def may_have(self, app: str, shas) -> set[str]:
+        """Those of `shas` that may have the app fingerprint `app`, without reading each commit: a fingerprint takes 70 ms, and
+        the UI runs of five weeks had 636 commits (23.12.2026: 44 s in the plan, the verdict, the gate and the upload, each
+        time). Compared with HEAD, so only when `app` is HEAD's own; asked for another app, or without a HEAD to read, all of
+        them. What stays in is read one by one as before. A commit left out here never had this app, as long as no file under
+        Sources changes its mode alone: git's folder id holds the mode, the fingerprint does not (test_ui_evidence.py keeps every
+        file there at 100644)."""
+        shas = set(shas)
+        head = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], cwd=self.cwd, capture_output=True,
+                              text=True, env=ui_groups.no_lazy_fetch()).stdout.strip()
+        # `with_these_sources` answers for commit ids alone; what is none (never seen) is for `app` to say.
+        odd = {sha for sha in shas if not re.fullmatch(r"[0-9a-f]{40}", sha)}
+        return self.with_these_sources(shas - odd, head) | odd if head and self.app(head) == app else shas
+
     def app(self, sha: str) -> str | None:
         """The app fingerprint of a commit, None when git cannot read it."""
         if sha not in self.apps:
@@ -1150,6 +1180,29 @@ class Verifier:
             return ui_groups.changed_files(sha, "HEAD", self.cwd)
         except ValueError:
             return None
+
+
+def unsettled(history: list[tuple[dict, list[dict]]], run_id: int | None, wanted: set[str], verifier) -> list[str]:
+    """The other runs of this app in which a Mac that goes on testing (A186, jobs "UI Mac n") has ended a group's tests not
+    green, while the group's own job, which says which group and which test code (kept), has not ended yet: that red may be
+    this content's. It shows on the Mac's job alone: its step "Upload results (n)" runs only then. `wanted`: the keys of now;
+    a run whose commit has none of them does not count."""
+    found = []
+    for run, jobs in history:
+        if run["id"] == run_id or not any(
+                UI_MAC.search(job.get("name", "")) and any(
+                    MAC_NOT_GREEN.match(s.get("name", "")) and s.get("status") in ("in_progress", "completed") and s.get("conclusion") != "skipped"
+                    or MAC_TESTS.match(s.get("name", "")) and s.get("conclusion") in ("failure", "cancelled", "timed_out")
+                    for s in job.get("steps") or []) for job in jobs):
+            continue
+        groups = [job for job in jobs if (m := JOB_NAME.search(job.get("name", ""))) and m.group(1) != ui_groups.CORE_GROUP]
+        if groups and all(job.get("status") == "completed" for job in groups):
+            continue
+        sha = tested_sha(run)
+        own = verifier.test_keys(sha) if sha else set()
+        if not own or own & wanted:
+            found.append(run.get("html_url") or f"run {run['id']}")
+    return found
 
 
 def sha_groups(verifier, sha: str) -> bool:
@@ -1321,6 +1374,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     than the account has (27.11.; E30-121: after the build, no longer after core-macos). With `late` the plan also writes core-macos's
     key (core_app, core_tests: its job name) and core=reuse when that job's green for exactly
     this key can stand for it (choice auto, no red for the key; A75), else core=run.
+    keep=true: the run builds and tests on the same Macs (Groups.keeps, A186).
     build_only=true: a pull request with the small gate in which no group runs, but which changes the UI tests against
     `base` (default: the merge commit's first parent), builds them all the same (needs_build)."""
     tree, groups, app = current(tree)
@@ -1398,6 +1452,9 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     print(f"UI_PLAN runs: {' '.join(run) or 'nothing'} (choice: {choice or 'auto'}, {mode})")
     if later:
         print(f"UI_PLAN after the UI build (ui-late): {' '.join(later)}")
+    if pr and groups.keeps(run):
+        print("UI_PLAN keeps its Macs: whoever comes first builds and goes on testing (A186, mac_keep.py)")
+        append("GITHUB_OUTPUT", "keep=true\n")
     if build_only:
         print("UI_PLAN builds only: no group runs, but the UI tests changed, and the groups of the night use them")
         append("GITHUB_OUTPUT", "build_only=true\n")
@@ -1624,10 +1681,10 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     call = counted(call or api)
     try:
         info = {}
-        entries = results(fetch_history(app, run_id, verifier, call=call, now=now,
-                                        keys=keys(groups, size.groups() if size else None, core=core_tests), info=info,
-                                        core=bool(core_tests)),
-                          logs=log_reader(call), now=now)
+        wanted = keys(groups, size.groups() if size else None, core=core_tests)
+        history = fetch_history(app, run_id, verifier, call=call, now=now, keys=wanted, info=info, core=bool(core_tests))
+        entries = results(history, logs=log_reader(call), now=now)
+        waiting = unsettled(history, run_id, wanted, verifier) if checked else []
         if info.get("older_skipped"):
             print(earlier_attempts.command("notice", "UI gate", f"{info['older_skipped']} run(s) with only older "
                                            "test code of this app not read (call budget); the warning 'UI red cleared "
@@ -1685,7 +1742,12 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
                             groups, verifier)
     expired, unreleased = report_only_notes(now, testers)
     hangs = hang_gate_notes() if testers else []
-    parts, blocked = [], bool(unreleased) or bool(hangs) or bool(flow_reds)
+    parts, blocked = [], bool(unreleased) or bool(hangs) or bool(flow_reds) or bool(waiting)
+    for url in waiting:
+        parts.append("another run of this app has a red group whose result is not there yet")
+        print(earlier_attempts.command("error", "UI red not settled", f"{url} tests this app too, and a group ended red or without a "
+                                       "result on its Mac; which one shows when that run has ended. Then \"Re-run failed jobs\" here "
+                                       "(its Macs or \"UI results of the Macs\" failed: there first)."))
     for note in flow_reds:
         parts.append(note)
         print(earlier_attempts.command("error", "UI flow red", note + ". With a red UI flow only a red that "

@@ -75,8 +75,8 @@ public struct Suggestions: Sendable {
 /// hides a good suggestion further down. The rules, in order:
 /// 1. Where the user lives is not an album (see `HomeContext`, `LibraryProfile`).
 /// 2. A country, region, town or theme seen on one trip only is that trip's album. It comes
-///    back by itself after a second trip there. Likewise a screenshot album inside a document
-///    album.
+///    back by itself after a second trip there, unless trips hold all its photos (rule 3).
+///    Likewise a screenshot album inside a document album.
 /// 3. Of two suggestions with (nearly) the same photos, the more telling one stays: a named
 ///    place, then a trip, then a place album (the more specific level first: the user chose
 ///    towns), then the album of a repeatedly visited place, then documents, screenshots,
@@ -87,6 +87,10 @@ public struct Suggestions: Sendable {
 ///    of routine visits is the only one its photos have (E30-50): what it gives way to takes
 ///    all of them over, also those taken in the next town (BEFUNDE Z330), and it never gives way
 ///    to a trip.
+///    A town or region whose photos all lie in trips has no album, however many trips there are and
+///    even where a trip was there only in part (Fuchs 22.12.2026, E30-116): it would hold the same
+///    photos once more. Not a country, which the user switches on, and not the album of routine
+///    visits, whose trips have none.
 ///    Different photos under one name are told apart in the name (`distinctTitles`).
 /// Years, months, media types, messengers and people are left as they are: they are opt-in,
 /// and the user asked for exactly that view.
@@ -97,20 +101,22 @@ extension ProposalEngine {
     static let sameAlbumShare = 0.9
 
     func curated(_ proposals: [AlbumProposal], profile: LibraryProfile) -> [AlbumProposal] {
-        var standIns: [StandIn] = []
-        return curated(proposals, home: HomeContext(profile: profile), standIns: &standIns)
+        var standIns: [StandIn] = [], insideTrips: [AlbumProposal] = []
+        return curated(proposals, home: HomeContext(profile: profile), standIns: &standIns, insideTrips: &insideTrips)
     }
 
     /// - Parameters:
     ///   - home: which countries, regions and towns are home at some time (rule 1).
     ///   - standIns: gets, for every suggestion left out under rule 2 or 3, the suggestion that
     ///     stands for its photos. Rule 1 has none: home is no album at all.
+    ///   - insideTrips: gets the place albums left out because trips hold all their photos (rule 3). An album
+    ///     made for one earlier stays as it is and keeps its photos sorted (`Suggestions.withheld`).
     ///   - users: the suggestions that are the user's (named, chosen or with their album,
     ///     `ProposalEngine.suggestEachPlaceOnce`). Such a frequent or recurring place is never
     ///     left out under rule 3 for another place, trip or place album (re-review 18.11.: at
     ///     480 of 500 shared photos the named place went).
     ///   - facts: for what a suggestion says of itself once it took photos over (`takingOver`).
-    func curated(_ proposals: [AlbumProposal], home: HomeContext, standIns: inout [StandIn],
+    func curated(_ proposals: [AlbumProposal], home: HomeContext, standIns: inout [StandIn], insideTrips: inout [AlbumProposal],
                  users: Set<AlbumistID> = [], facts: [AssetFacts] = []) -> [AlbumProposal] {
         let tripFolder = labels.folder(for: .trips)
         func isPlaceAlbum(_ p: AlbumProposal) -> Bool {
@@ -195,10 +201,34 @@ extension ProposalEngine {
         var offeredThen: [Int: Set<AssetID>] = [:]
         var keptOf: [AssetID: [Int]] = [:]
         var dropped = Set<Int>()
+        /// The photos of the trips that stay. Complete before the first place album: trips rank before them.
+        var onTrips = Set<AssetID>()
         for (offset, _) in ranked {
             let p = list[offset]
             var shared: [Int: Int] = [:]
             for id in p.assetIDs { for k in keptOf[id] ?? [] { shared[k, default: 0] += 1 } }
+            /// The visits to a place are in its own album too, nearby photos aside (I-11).
+            func isTownOfVisits(_ q: AlbumProposal) -> Bool {
+                isVisitsAlbum(p) && isPlaceAlbum(q) && !Set(q.placeKeys).isDisjoint(with: p.placeKeys)
+            }
+            // A town or region whose photos all lie in trips has no album of its own (E30-116). The album of the visits
+            // still gives way to its town's own album where that stays, and is not kept back beside it: one album a place.
+            // Nor has a frequent place nobody named: "Häufiger Ort in Rom" would be the town's album again.
+            let onlyWithPhotosOfNoTrip = switch p.kind {
+            case .placeCollection(let level): level > .country
+            case .frequentPlace: p.requiresUserName && !users.contains(p.id)
+            default: false
+            }
+            if onlyWithPhotosOfNoTrip, !p.assetIDs.isEmpty, p.assetIDs.isSubset(of: onTrips),
+               !shared.keys.contains(where: { isTownOfVisits(list[$0]) }) {
+                dropped.insert(offset)
+                if !insideTrips.contains(where: isTownOfVisits) { insideTrips.append(p) }
+                for trip in shared.keys.sorted().map({ list[$0] }) where trip.kind == .trip {
+                    standIns.append(StandIn(area: p.kind.area, suggestion: trip.id, dropped: p.id,
+                                            assetIDs: p.assetIDs.intersection(trip.assetIDs), reason: .partOfTrip))
+                }
+                continue
+            }
             func isPlace(_ q: AlbumProposal) -> Bool {
                 switch q.kind {
                 case .frequentPlace, .trip, .placeCollection: return true
@@ -216,8 +246,7 @@ extension ProposalEngine {
                 if isUsersPlace && isPlace(other) { return false }
                 // Another trip's album is not the visits' (Z330).
                 if other.kind == .trip && holdsVisits.contains(p.id) { return false }
-                // The visits to a place are in its own album too, nearby photos aside (I-11).
-                if isVisitsAlbum(p) && isPlaceAlbum(other) && !Set(other.placeKeys).isDisjoint(with: p.placeKeys) { return true }
+                if isTownOfVisits(other) { return true }
                 // One name in one area is one album to the user: the photos of the less telling
                 // one need only be mostly in the other (I-11: 632 of a town's 734 photos).
                 let sameName = other.kind.area == p.kind.area && AlbumTitle.normalized(other.title) == name
@@ -236,6 +265,7 @@ extension ProposalEngine {
                                         assetIDs: whole ? p.assetIDs : p.assetIDs.intersection(kept.assetIDs), reason: .samePhotos))
             } else {
                 for id in p.assetIDs { keptOf[id, default: []].append(offset) }
+                if p.kind == .trip { onTrips.formUnion(p.assetIDs) }
             }
         }
         if takenOver.contains(where: { !$0.value.isEmpty }) {

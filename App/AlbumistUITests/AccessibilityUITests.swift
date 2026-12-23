@@ -1081,7 +1081,6 @@ final class AccessibilityUITests: XCTestCase {
             again = Set(pending.map { $0.label })
         }
         let picture = again.isEmpty ? nil : app.screenshot().image.cgImage
-        printCuts(screen, reported: again, picture: picture, bounds: bounds)
         for finding in pending {
             if again.contains(finding.label) {
                 judge(finding, shown: finding.frame.flatMap { pictureContrast($0, in: picture, screen: bounds) }, screen: screen)
@@ -1089,33 +1088,6 @@ final class AccessibilityUITests: XCTestCase {
                 print("A11Y_WARN \(finding.line) | did not repeat in a second contrast audit (measured mid-movement)")
             }
         }
-    }
-
-    /// Measurement only (Z453): every text of the screen as it is, without loss, with whether Apple's audit reported it.
-    private func printCuts(_ screen: String, reported: Set<String>, picture: CGImage?, bounds: CGRect) {
-        guard let picture, let root = try? app.snapshot() else { return }
-        let scale = CGFloat(picture.width) / bounds.width
-        var number = 0
-        func visit(_ node: any XCUIElementSnapshot) {
-            let frame = node.frame, kinds: [XCUIElement.ElementType] = [.staticText, .button]
-            if kinds.contains(node.elementType), !node.label.isEmpty, bounds.contains(frame), frame.height < 90, frame.width > 4, number < 70,
-               let cut = picture.cropping(to: CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale,
-                                                     height: frame.height * scale).integral),
-               let text = UIImage(cgImage: cut).pngData()?.base64EncodedString(), text.count < 400_000 {
-                number += 1
-                print("A11Y_CUT \(screen) #\(number) | \(reported.contains(node.label) ? "REPORTED" : "passed") | type \(node.elementType.rawValue) | "
-                      + "\(node.label.prefix(60)) | \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))")
-                var start = text.startIndex, index = 0
-                while start < text.endIndex {
-                    let end = text.index(start, offsetBy: 4000, limitedBy: text.endIndex) ?? text.endIndex
-                    index += 1
-                    print("A11Y_PNG \(screen) #\(number) \(index) \(text[start..<end])")
-                    start = end
-                }
-            }
-            for child in node.children { visit(child) }
-        }
-        visit(root)
     }
 
     /// A finding of both audits, by the contrast the picture of the screen shows (`shown`; nil: not measured).
@@ -1460,8 +1432,9 @@ final class AccessibilityUITests: XCTestCase {
             // "Vereinigte Staaten, seit Mai 2011 · 2 Reisen": the name is the part before the comma.
             let parts = row.label.components(separatedBy: ", ")
             let words = max(1, (parts.first ?? row.label).split(whereSeparator: { $0 == " " || $0 == "-" }).count)
+            // The arrow grows with the type: at the largest size "October 2024" beside it takes two lines of 370 pt (Mac proof 51316384826).
             let underneath = (parts.dropFirst().joined(separator: ", ") as NSString)
-                .boundingRect(with: CGSize(width: frame.width - 60, height: 2_000), options: .usesLineFragmentOrigin, attributes: [.font: small], context: nil)
+                .boundingRect(with: CGSize(width: frame.width - 80, height: 2_000), options: .usesLineFragmentOrigin, attributes: [.font: small], context: nil)
                 .height
             let allowed = 48 + CGFloat(words + 1) * nameLine + underneath + 2 * 8
             if frame.height > allowed {

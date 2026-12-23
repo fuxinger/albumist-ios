@@ -182,7 +182,7 @@ struct WorldExportTests {
         var kept = RuleReport()
         if rules {
             try await noteSuggestions(analysis, ruleLibrary(assets, in: library), night: false, in: &kept)
-            noteDetection(ruleLibrary(assets, in: library), seed: seed, in: &kept)
+            try noteDetection(ruleLibrary(assets, in: library), seed: seed, in: &kept)
         }
         if night {
             let refined = try await pipeline.run(mode: .refinement, scope: scope)
@@ -191,6 +191,7 @@ struct WorldExportTests {
         }
         if rules {
             try await noteSecondRun(analysis, ruleLibrary(assets, in: library), pending: (observed.night?.report ?? report).placesPendingOnline, in: &kept)
+            kept.selfCheck = try await selfCheck(library, assets: assets, home: homeSettings, clock: clock, seed: seed)
             observed.rules = kept
         }
         return observed

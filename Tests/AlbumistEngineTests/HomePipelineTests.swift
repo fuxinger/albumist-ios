@@ -191,8 +191,8 @@ struct HomePipelineTests {
         let placeID = RecurringPlaces.proposalID(for: try #require(parents.places.first?.id))
         #expect(after.proposals.contains { $0.id == placeID })
         #expect(after.matches[chosen.id] != nil)
-        // Nine trips, and "Italien", which holds the same photos as the place's album now.
-        #expect(notice.removed == 10)
+        // Nine trips. The place's own album was none before: all its photos lay in the trips (E30-116).
+        #expect(notice.removed == 9)
         #expect(!after.proposals.contains { $0.title == "Italien" })
         #expect(notice.held == 1)
         #expect(notice.added == 1)
@@ -222,7 +222,7 @@ struct HomePipelineTests {
         let answers = try await s.pipeline.recurringPlaceAnswers()
         let parents = answers.addingPersonalPlace(at: Fixture.Places.gardaLake, name: "Malcesine", kind: .parents, label: nil, date: now)
         try await s.pipeline.setRecurringPlaceAnswers(parents)
-        #expect(try await s.pipeline.resuggest()?.removed == 11)
+        #expect(try await s.pipeline.resuggest()?.removed == 10)
         try await s.pipeline.setRecurringPlaceAnswers(parents.withdrawing(try #require(parents.places.first?.id), date: now))
         // Nothing to say: no notice, and none stored.
         #expect(try await s.pipeline.resuggest() == nil)

@@ -369,9 +369,28 @@
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab
   Werk), stehen drei seltene Tagesausflüge an einen Ort in keinem Album. Teilt man eine Reise in der Reise-Werkstatt in
   drei kurze Teile, gelten sie als Routine-Besuche und kommen in das Album des Ortes (Befund Z271).
-- Album eines Ortes aus mehreren Reisen (Befund Z269, E30-58 „andere Schwellen unverändert“): Es nimmt nur Reisen ab 10
-  Aufnahmen auf. Eine kleinere Reise zum selben Ort (5 bis 9 Aufnahmen) hat ihr eigenes Album, steht aber nicht im Album
-  des Ortes (Test `thePlaceAlbumOfRepeatedTripsKeepsItsLimit`).
+- Album eines Ortes mit Reisen und anderen Fotos (Befund Z269, E30-58 „andere Schwellen unverändert“): Es nimmt nur Reisen
+  ab 10 Aufnahmen auf. Eine kleinere Reise zum selben Ort (5 bis 9 Aufnahmen) hat ihr eigenes Album, steht aber nicht im
+  Album des Ortes (Test `thePlaceAlbumOfRepeatedTripsKeepsItsLimit`). Liegen alle Fotos des Ortes in Reisen, gibt es sein
+  Album seit dem 23.12.2026 nicht mehr (E30-116); ein schon angelegtes bleibt in Fotos und bekommt keine neuen Fotos, bis
+  der Ort wieder welche hat, die zu keiner Reise gehören. Eine Reise mit „Nicht jetzt“ zählt dabei weiter als Reise: Wer
+  sie zurückstellt, bekommt auch kein Album ihrer Stadt. Das gilt auch für einen häufigen Ort ohne Namen, dessen Fotos alle
+  in Reisen liegen („Häufiger Ort in Rom“, ein Ferienhaus); hat der Nutzer ihn benannt oder gewählt, bleibt er.
+- Albumist neu installiert, ohne Sicherheitskopie (A178): Hat der Nutzer das Album einer Reise umbenannt und hat sich die Reise
+  seither deutlich verändert, erkennt Albumist beides nicht mehr als dasselbe und schlägt für die Reise ein neues Album vor.
+- Das Album regelmäßiger Besuche in einer Stadt, die zugleich Bundesland ist (Hamburg, Berlin, Wien; A178): Baut der Nutzer die
+  Analyse neu auf und kennt Albumist danach erst das Land, weil „Orte online genauer bestimmen“ aus ist oder noch nicht
+  antwortet, schlägt es so lange ein neues Album mit Zeitraum vor („Hamburg 2025–2026“), statt das der Stadt zu ergänzen. Das
+  Album eines Landes gleichen Namens („Salzburg“) darf das der Stadt nie füllen, und beides lässt sich dann nicht unterscheiden.
+- Zeitraum im Namen eines neuen Albums neben einem gleichnamigen (E30-90 Punkt 16, Befund Z306): Er sagt, von wann bis wann
+  die Fotos beim Anlegen waren. Wächst das Album später („Rom 2024–2025“ um Fotos von 2026), bleibt der Name, denn Albumist
+  benennt kein Album von selbst um. Bis zur ersten Analyse nach dem Update kennen gespeicherte Vorschläge ihren Zeitraum noch
+  nicht; so lange bekommt das neue Album eine Zahl („Rom (2)“). Auch Fotos, die der Nutzer aus dem Vorschlag genommen hat,
+  zählen für den Zeitraum mit. Auf einem neuen iPhone ohne Albumists Aufzeichnungen gilt „Portugal 2019–2024“ wegen der
+  Jahre im Namen als Teil: Kommen Fotos dazu, legt Albumist „Portugal 2019–2025“ an, statt es zu ergänzen.
+- Ein Album, das nach einem abgebrochenen Plan leer blieb und erst später in Fotos auftaucht, füllte Albumist bisher über den
+  Namen. Seit E30-90 Punkt 16 zählt ein leeres gleichnamiges Album nicht mehr: Der Vorschlag bekommt dann ein zweites mit
+  Zeitraum, das leere bleibt (nur gelesen, nicht nachgestellt; kein Foto ist falsch).
 - Routine-Besuche an einem Ort ohne Namen (Befund Z251, E30-69): Sie bleiben einzelne Reisen „Unbekannter
   Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Darum gilt auch, was
   für einen einzelnen Besuch gilt: Besuche mit weniger als 5 Aufnahmen mit Ort (E30-58), und Tagesausflüge, solange
@@ -486,6 +505,13 @@
 - Das Schwenken der Fotos kostet Rechenzeit vor jedem Ort. Kommt es nicht rechtzeitig, bleibt das Foto ruhig. Wie lange es auf
   einem iPhone dauert und wie viele Fotos schwenkten, nennt der Diagnosebericht nach jedem Film.
 - Mit „Bewegung reduzieren“ zeigt der Film die ruhige Fassung über alle seine Orte.
+- Das Album um den Film (A185, 23.12.2026) fehlt bei „Bewegung reduzieren“, im Stromsparmodus, bei Hitze und wenn der Speicher knapp
+  ist: Dann beginnt und endet der Film mit seiner Titelkarte wie bisher; der Diagnosebericht nennt den Grund. Ohne andere Reisen mit
+  Fotos hat das Album nur die Seite dieser Reise.
+- Auf den Seiten bewegen sich nur Videos und Live Photos, die schon auf dem iPhone liegen, ohne Ton. Wo keines rechtzeitig bereit
+  ist, kommt das beste Foto der Seite langsam näher. Ohne Internet hebt sich das Land aus Papier, ohne Apples Satellitenbild.
+- Hat die Reise kein Foto vom Abend, fliegen die Bilder am Schluss in einen gezeichneten Abendhimmel. Ob ein Foto am Abend entstand,
+  sagt der Sonnenstand am ersten Ort der Reise; auf sehr weiten Reisen kann das danebenliegen.
 
 ## Häufige Orte
 
@@ -735,7 +761,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - Ein neues iPhone hat drei eigene Gratis-Filme (gewollt, E30-28 (3)): Jeder Platz trägt die Marke des iPhones, auf
   dem der Film lief, und die Marke kommt mit keinem Backup mit. Schon gespielte Reisen bleiben dort frei, wenn ihre
   Plätze mit dem Backup mitkommen (am iPhone noch ungeprüft).
-- Ein Gratis-Film zählt nach etwa 10 Sekunden Abspielen ab dem Tipp; die Titelkarte zählt mit. Bei langsamem Netz
+- Ein Gratis-Film zählt nach etwa 10 Sekunden Abspielen ab dem Tipp; die Titelkarte zählt mit. Mit dem Album (A185) zählen die
+  10 Sekunden erst, wenn der Film selbst beginnt: Wer das Album schließt, hat noch keinen Film verbraucht. Bei langsamem Netz
   kann er so zählen, bevor der Flug beginnt (Z141). Pause und Hintergrund zählen nicht; wer immer vor 10 Sekunden
   schließt, bekommt nie einen ganzen Film (gewollt, E30-28 (1)).
 - Alben, die ein Tester-Build vor dem 9.12.2026 je Plan gezählt hat, haben keine Album-Kennung und kosten beim
@@ -871,3 +898,11 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   ungetestet; sie sind abgesichert (bei Fehler oder Nichtverfügbarkeit greift die normale Suche).
 - StoreKit-Kauf ist erst mit App-Store-Connect-Eintrag testbar.
 - Der frühere Arbeitsname „Sortly“ steht nur noch in gespeicherten Namen, die bleiben müssen (Datenbank-Datei älterer Builds, Schlüssel der Album-Einträge; `tools/rename_albumist.py`).
+- Der Selbsttest auf dem iPhone (A157) prüft, ob Albumists Ergebnis zu sich selbst passt. Eine Reise, die gar nicht erkannt
+  wurde, oder ein falscher Ort fällt ihm nicht auf. Mit einer Zweitwohnung oder mit
+  wenigen Fotos von zu Hause (23.12.2026) kann sich mit der Tageszeit ändern, welcher Ort als Zuhause gilt, und damit, welche
+  Tage Reisen sind; das zählt er als Verdacht (V5), nicht als Fehler, weil nur der Nutzer weiß, wo er wohnt. Eine zweite Analyse vergleicht er nur, wenn Fotos, Alben, Einstellungen und Entscheidungen seit der
+  vorigen gleich geblieben sind und die vorige keine Vorschläge vor ihrem Ende gezeigt hat (22.12.2026). Liegt das Zuhause so nah
+  an einem Flughafen, dass ohne die Fotos dort kein Zuhause mehr zu erkennen ist, kann er nachts nicht immer sagen, ob eine
+  gedrehte Welt dieselben Reisen gäbe; dann steht in der Diagnose „cannot be told with this library“ statt einer Zahl. Dasselbe
+  gilt für die gedrehte Welt, wenn jemand „Kein Zuhause“ gewählt hat (23.12.2026).

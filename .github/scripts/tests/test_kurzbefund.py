@@ -361,18 +361,23 @@ class WiringTests(unittest.TestCase):
         "ui.yml": {"core-linux": "ui-core-linux", "core-macos": "ui-core-macos", "build": "ui-build",
                    "ui": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
                    "ui-late": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
-                   "ui-replace": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}"},
+                   "ui-replace": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
+                   # A186: what a Mac could not do itself, and the groups it tested (their results are read on Linux).
+                   "mac-1": "ui-${{ github.job }}", "mac-2": "ui-${{ github.job }}", "mac-1-again": "ui-${{ github.job }}",
+                   "mac-2-again": "ui-${{ github.job }}",
+                   "kept": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}"},
         "ci.yml": {"core-linux": "ci-core-linux", "ios": "ci-ios", "ios-release": "ci-ios"},
         "nightly.yml": {"core-linux": "nightly-linux", "macos": "nightly-macos", "speed": "nightly-speed",
                         "release-smoke": "release-smoke"},
-        # The Linux job runs in parts (BEFUNDE Z302, Z402): tsan-linux (core) and tsan-linux-engine…, from its matrix.
+        # The Linux job runs in two parts (BEFUNDE Z302, Z444): tsan-linux-engine and tsan-linux (all others), from its matrix.
         "sanitize.yml": {"linux": "${{ matrix.kurzbefund }}", "mac": "tsan-mac"},
         "ui-stress.yml": {"stress": "stress"},
         "testflight.yml": {"release-smoke": "release-smoke"},
         "mac-proof.yml": {"proof": "mac-proof", "ui-proof": "mac-proof-ui"},
     }
     # ui_evidence.py judges these jobs by their logs (results: red_in_log, reported_only): quiet.
-    EVIDENCE = {("ui.yml", "ui"), ("ui.yml", "ui-late"), ("ui.yml", "ui-replace"), ("ui-stress.yml", "stress")}
+    EVIDENCE = {("ui.yml", "ui"), ("ui.yml", "ui-late"), ("ui.yml", "ui-replace"), ("ui.yml", "kept"),
+                ("ui-stress.yml", "stress")}
     LEFT_OUT = {("testflight.yml", "release"), ("ci.yml", "simulator")}
 
     @staticmethod
@@ -401,6 +406,8 @@ class WiringTests(unittest.TestCase):
                     # The verdict finds the job by this title (kurzbefund.belongs).
                     title = re.sub(r"\$\{\{ inputs\.release && '([^']+)' \|\| '([^']+)' \}\}",
                                    lambda found: found[1 if job_id == "ios-release" else 2], given["title"])
+                    title = re.sub(r"\$\{\{ (starts|ends)With\(github\.job, '([^']+)'\) && '([^']+)' \|\| '([^']*)' \}\}",
+                                   lambda found: found[3 if getattr(job_id, found[1] + "with")(found[2]) else 4], title)
                     self.assertTrue(kurzbefund.belongs(title, jobs[job_id]["name"]), (title, jobs[job_id]["name"]))
                     names = [s.get("name", "") for s in jobs[job_id]["steps"]]
                     # Before the result bundles, which may take up to 15 min of a red job's time.
@@ -421,11 +428,12 @@ class WiringTests(unittest.TestCase):
         # "kurzbefund" (it downloads kurzbefund-*, so never its own).
         names = [artifact for wired in self.WIRED.values() for artifact in wired.values()]
         # ui-late and ui-replace share the group's expression; ci.yml runs either ios or, for a build, ios-release; the
-        # Release smoke test has the same steps in testflight.yml and, at night, in nightly.yml (A184).
-        self.assertEqual(len(set(names)), len(names) - 4)
+        # Release smoke test has the same steps in testflight.yml and, at night, in nightly.yml (A184). The four Macs of a run
+        # that keeps them share theirs, by the job's id; its groups (kept) run in no job ui (A186).
+        self.assertEqual(len(set(names)), len(names) - 4 - 3 - 1)
         # The Thread Sanitizer's parts on Linux: each its own name, none of them another job's.
         parts = [entry["kurzbefund"] for entry in self.jobs("sanitize.yml")["linux"]["strategy"]["matrix"]["include"]]
-        self.assertEqual(sorted(parts), ["tsan-linux", "tsan-linux-engine", "tsan-linux-engine-cases", "tsan-linux-engine-libraries"])
+        self.assertEqual(sorted(parts), ["tsan-linux", "tsan-linux-engine"])
         self.assertFalse(set(parts) & set(names))
 
     def test_a_testflight_run_says_why_it_is_red(self):

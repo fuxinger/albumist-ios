@@ -88,13 +88,17 @@ struct PlanningExecutionTests {
         #expect(plan.baseline["sommer"] == sommer.fingerprint)
     }
 
+    /// Two names the user gave block each other. Without a name of the user's the second one gets another (A178).
     @Test func duplicatePlannedTitlesAreAConflict() {
-        let items = [
-            ConfirmedProposal(proposal: proposal("t1", .trip, "Rom", ["Reisen"], ids("a", 0..<5)), decision: .createNew(title: nil, folderPath: nil)),
-            ConfirmedProposal(proposal: proposal("t2", .trip, "Rom", ["Reisen"], ids("a", 5..<10)), decision: .createNew(title: nil, folderPath: nil)),
-        ]
-        let plan = planner.makePlan(from: items, inventory: CollectionInventory())
-        #expect(plan.conflicts.contains { if case .duplicatePlannedTitle(let t, _, _) = $0 { t == "Rom" } else { false } })
+        func plan(_ title: String?) -> ChangePlan {
+            let items = [("t1", 0..<5), ("t2", 5..<10)].map { id, photos in
+                ConfirmedProposal(proposal: proposal(id, .trip, "Rom", ["Reisen"], ids("a", photos)), decision: .createNew(title: title, folderPath: nil))
+            }
+            return planner.makePlan(from: items, inventory: CollectionInventory())
+        }
+        #expect(plan("Rom").conflicts.contains { if case .duplicatePlannedTitle(let t, _, _) = $0 { t == "Rom" } else { false } })
+        #expect(plan(nil).conflicts.isEmpty)
+        #expect(plan(nil).steps.compactMap { if case .createAlbum(_, let title, _) = $0.operation { title } else { nil } } == ["Rom", "Rom (2)"])
     }
 
     @Test func plannerRespectsOverridesAndDeletedAlbums() {

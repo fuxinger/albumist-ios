@@ -149,6 +149,9 @@ class Slot:
     yields: bool = True  # E30-22: gives way to pull requests (not the daily build, whose TestFlight run goes on)
     twin: bool = False  # Z128: the same pass as a TestFlight run's stress pass; waits for one on the same commit
     unchanged: bool = False  # E30-121: left out while main is the commit its last night run ended green on
+    # What a cancelled run of the slot is: "restart" (it gave way: again in a gap of the window), "missed" (no result, and no
+    # second run either: red when the window closes) or "done" (a cancel by hand stands: no second TestFlight run).
+    cancelled: str = "restart"
 
     def at(self, day: dt.date) -> dt.datetime:
         hour, minute = map(int, self.time.split(":"))
@@ -170,8 +173,9 @@ TIMETABLE = (
     Slot("nightly.yml", "01:00", unchanged=True),
     # 01:10 UTC: Thread Sanitizer on Linux (sanitize.yml, no Mac: it never gives way). Until 23.12.2026 only a part of
     # nightly.yml, which a waiting pull request cancels; since A189 (E30-125) no build of the owner's runs it any more, so the
-    # night has to.
-    Slot("sanitize.yml", "01:10", yields=False, unchanged=True),
+    # night has to: a cancelled one is no result, and it is said (BEFUNDE Z450). It does not start again: a second run could
+    # end green over a data race the first one had found, and the clock looks only at the runs it cancelled itself.
+    Slot("sanitize.yml", "01:10", yields=False, unchanged=True, cancelled="missed"),
     # 01:30 UTC: CodeQL Swift (codeql.yml).
     Slot("codeql.yml", "01:30", unchanged=True),
     # 02:10 UTC: the UI night run, large library (ui.yml with night, the same run as its schedule).
@@ -179,11 +183,11 @@ TIMETABLE = (
     # 03:30 UTC = 04:30 in Berlin in winter: the daily TestFlight build (daily-build.yml decides
     # whether there is something new). Its window is longer: until 09:30 UTC the build is still
     # there in the morning.
-    Slot("daily-build.yml", "03:30", late=360, yields=False),
+    Slot("daily-build.yml", "03:30", late=360, yields=False, cancelled="done"),
     # 07:00 UTC: the numbers of the morning report (08:45 in Berlin) and of the weekly KPI (Thursday
     # 07:10 UTC; BAU-LISTE B2 #9, kennzahl.yml): Linux, no Mac, so it never gives way.
-    Slot("kennzahl.yml", "07:00", (0, 1, 2, 4, 5, 6), (("days", "1"),), yields=False),
-    Slot("kennzahl.yml", "07:00", (3,), (("days", "7"),), yields=False),
+    Slot("kennzahl.yml", "07:00", (0, 1, 2, 4, 5, 6), (("days", "1"),), yields=False, cancelled="done"),
+    Slot("kennzahl.yml", "07:00", (3,), (("days", "7"),), yields=False, cancelled="done"),
 )
 
 
@@ -288,11 +292,11 @@ def decide(now: dt.datetime, since: dt.datetime, runs_of) -> list[tuple]:
                 actions.append(("unknown", slot, moment, f"runs unreadable ({error})"))
             continue
         gone = ran(runs, moment, gone=True)
-        if not run and gone and not slot.yields:
+        if not run and gone and slot.cancelled == "done":
             run = gone[0]  # the daily build: a cancel by hand stands, the clock starts no second TestFlight run
         if run:
             actions.append(("done", slot, moment, f"run {run['id']} ({run['event']}, {run['created_at']})"))
-        elif window_open and len(gone) > MAX_RESTARTS:
+        elif window_open and (len(gone) > MAX_RESTARTS or gone and slot.cancelled == "missed"):
             continue  # E30-22: no endless loop; CONDUCTOR_MISSED when the window closes
         elif window_open:
             actions.append(("start", slot, moment, f"restart: run {gone[-1]['id']} was cancelled ({len(gone)} of "

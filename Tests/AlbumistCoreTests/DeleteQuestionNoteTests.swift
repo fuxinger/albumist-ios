@@ -25,8 +25,13 @@ import AlbumistTestSupport
 /// - Without a dialog (`directCalls`) it checks the `if` the note stands in, next to the call.
 @Suite("Announcing the iOS question before albums are deleted")
 struct DeleteQuestionNoteTests {
-    static let german = "iOS fragt gleich noch einmal, ob Albumist die Alben löschen darf. Deine Fotos bleiben."
-    static let english = "iOS will ask once more whether Albumist may delete the albums. Your photos stay."
+    /// The sentences it is made of, German and English.
+    static let sentences = [
+        "Deine Fotos bleiben.": "Your photos stay.",
+        "iOS fragt nur, ob das Album weg darf.": "iOS only asks whether the album may go.",
+        "iOS fragt nur, ob die Alben weg dürfen.": "iOS only asks whether the albums may go.",
+        "Leere Ordner von Albumist gehen mit.": "Albumist’s empty folders go, too.",
+    ]
     /// What the views use to say it.
     static let note = "DeleteQuestionNote"
     /// The ways into the plan executor that can delete albums or folders: an undo, the undo of
@@ -456,13 +461,11 @@ struct DeleteQuestionNoteTests {
             deleting.append(place)
             #expect(dialog.message.contains(Self.note), "\(place): the confirmation does not announce the iOS question")
         }
-        // The confirmations the review names, and the one on the result card: none is lost by a
-        // change in how they are written.
+        // Albumist asks only before "Alles rückgängig machen" (E30-118), on the start page and in
+        // the history: neither is lost by a change in how they are written, and no other comes back.
         let files = Set(deleting.map { $0.split(separator: ":").first.map(String.init) ?? "" })
-        for named in ["PlanReceiptView.swift", "OverviewView.swift", "SettingsView.swift", "ManagedAlbumsView.swift", "PlanReviewView.swift"] {
-            #expect(files.contains(named), "no confirmation before deleting found in \(named): \(deleting)")
-        }
-        #expect(deleting.count >= 5, "\(deleting)")
+        #expect(files == ["OverviewView.swift", "SettingsView.swift"], "\(deleting)")
+        #expect(deleting.count == 2, "\(deleting)")
         // Alerts are read too (none of them deletes today).
         #expect(try Self.dialogs().contains { $0.kind == "alert" && !$0.message.isEmpty })
     }
@@ -527,6 +530,35 @@ struct DeleteQuestionNoteTests {
         #expect(checked.count >= 3, "\(checked)")
     }
 
+    /// Every other undo runs at the tap, without a question of Albumist's own (Fuchs 22.12.2026,
+    /// E30-118: "Ich finde rückgängig solle ohne Warnung gemacht werden"): the receipt, the result,
+    /// a history row and one album. The view with the button says that iOS asks, only when an
+    /// album goes, and larger than the notes around it.
+    @Test func everyUndoWithoutAQuestionAnnouncesTheIOSQuestion() throws {
+        var checked: [String] = []
+        for file in AppSource.swiftFiles(under: "App/Albumist/Views") {
+            let source = try AppSource.read(file)
+            let code = Self.scalars(AppSource.code(source))
+            for call in ["model.undo(", "model.undoAlbum("] {
+                for site in AppSource.callSites(of: call, in: source) {
+                    let body = try #require(Self.enclosingType(of: site.offset, in: source).map { Self.string(code[$0]) },
+                                            "\(file): \(call) outside a view")
+                    let name = String(file.split(separator: "/").last ?? "")
+                    checked.append(name)
+                    #expect(!body.contains("confirmationDialog("), "\(name): \(call) asks before it")
+                    // On its own under an `if`, or after the sentence that says what the undo does.
+                    let uses = body.components(separatedBy: "\(Self.note).")
+                    #expect(uses.count > 1, "\(name): \(call) without announcing the iOS question")
+                    #expect(uses.dropFirst().allSatisfy { $0.prefix(300).contains(".font(.subheadline)") }, "\(name): the note is small")
+                    let shownOnlyThen = body.contains("if undoDeletes {") || body.contains("&& undo.deletes {") || body.contains("&& deletes {")
+                        || body.contains("\(Self.note).after(undoNote, deletes: undoDeletes,")
+                    #expect(shownOnlyThen, "\(name): the note shows without a deletion")
+                }
+            }
+        }
+        #expect(checked.sorted() == ["ManagedAlbumsView.swift", "PlanReceiptView.swift", "PlanReviewView.swift", "SettingsView.swift"], "\(checked)")
+    }
+
     /// The innermost `struct` around `offset`.
     private static func enclosingType(of offset: Int, in source: String) -> Range<Int>? {
         var enclosing: Range<Int>?
@@ -553,21 +585,96 @@ struct DeleteQuestionNoteTests {
         return found
     }
 
-    /// One sentence, in German and English, kept in one place.
-    @Test func theSentenceIsOneStringWithEnglish() throws {
+    /// One note, in German and English, kept in one place.
+    @Test func theNoteIsWrittenOnceWithEnglish() throws {
         let file = try #require(AppSource.swiftFiles(under: "App/Albumist").first {
             (try? AppSource.code(AppSource.read($0)).contains("enum \(Self.note)")) == true
         }, "no enum \(Self.note) in the App")
         let source = AppSource.code(try AppSource.read(file), keepStrings: true)
-        #expect(source.contains("\"\(Self.german)\""))
         let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: AppSource.root.appendingPathComponent("App/Albumist/Resources/Localizable.xcstrings"))) as? [String: Any]
         let strings = try #require(catalog?["strings"] as? [String: Any])
-        let entry = try #require(strings[Self.german] as? [String: Any])
-        let english = ((entry["localizations"] as? [String: Any])?["en"] as? [String: Any])?["stringUnit"] as? [String: Any]
-        #expect(english?["value"] as? String == Self.english)
+        for (german, english) in Self.sentences {
+            #expect(source.contains("\"\(german)\""), "\(german)")
+            let entry = try #require(strings[german] as? [String: Any], "\(german)")
+            let unit = ((entry["localizations"] as? [String: Any])?["en"] as? [String: Any])?["stringUnit"] as? [String: Any]
+            #expect(unit?["value"] as? String == english, "\(german)")
+        }
         // Said only here: no second wording of the same sentence in the views.
         for other in AppSource.swiftFiles(under: "App/Albumist") where other != file {
-            #expect(!AppSource.code(try AppSource.read(other), keepStrings: true).contains(Self.german), "\(other)")
+            #expect(!AppSource.code(try AppSource.read(other), keepStrings: true).contains("iOS fragt nur"), "\(other)")
         }
+    }
+
+    /// "das Album" for one, "die Alben" for several: counted from the albums the plan made and
+    /// Photos still has, or from those an undo or a removal still deletes; folders do not count.
+    @Test func theNoteCountsTheAlbumsThatMayGo() {
+        func made(_ key: String, _ id: CollectionID, folder: Bool = false) -> PlanStep {
+            let operation: PlannedOperation = folder ? .createFolder(key: key, title: key, parent: .topLevel)
+                                                     : .createAlbum(key: key, title: key, parent: .topLevel)
+            return PlanStep(id: key, operation: operation, sourceID: nil, state: .succeeded(createdID: id, verifiedAt: Date()))
+        }
+        let folder = CollectionSnapshot(id: "f", title: "Reisen", kind: .folder)
+        let rome = CollectionSnapshot(id: "a", title: "Rom", assetIDs: ["x"])
+        let paris = CollectionSnapshot(id: "b", title: "Paris", assetIDs: ["y"])
+        let plan = Self.plan([made("F", "f", folder: true), made("A", "a"), made("B", "b")])
+        #expect(plan.albumsThatMayGo(in: CollectionInventory([folder, rome, paris])) == 2)
+        // One is gone already (an undo in part, or the user deleted it): one is left to ask about.
+        #expect(plan.albumsThatMayGo(in: CollectionInventory([folder, rome])) == 1)
+
+        var undo = Self.plan([
+            PlanStep(id: "0", operation: .deleteCollection("a", title: "Rom"), sourceID: nil, state: .pending),
+            PlanStep(id: "1", operation: .deleteCollection("b", title: "Paris"), sourceID: nil, state: .pending),
+            PlanStep(id: "2", operation: .deleteCollection("f", title: "Reisen"), sourceID: nil, state: .pending),
+        ])
+        let all = CollectionInventory([folder, rome, paris])
+        #expect(undo.albumsThatMayGo(in: all) == 2)
+        undo.steps[0].state = Self.done
+        #expect(undo.albumsThatMayGo(in: all) == 1)
+    }
+
+    /// A folder from an earlier change that this undo empties goes too (E30-23): said, because the
+    /// words about the plan's own albums do not name it (second check of E30-118, M1). Not said for
+    /// a folder that keeps another album or that the plan made itself.
+    @Test func anOlderFolderTheUndoEmptiesIsSaid() throws {
+        func album(_ id: CollectionID, in parent: CollectionID?) -> CollectionSnapshot {
+            CollectionSnapshot(id: id, title: id.rawValue, parentID: parent, assetIDs: ["x"])
+        }
+        func folder(_ id: CollectionID, holds children: [CollectionID]) -> CollectionSnapshot {
+            CollectionSnapshot(id: id, title: id.rawValue, kind: .folder, childIDs: children)
+        }
+        func made(_ ids: [(CollectionID, Bool)]) -> ChangePlan {
+            Self.plan(ids.map { id, isFolder in
+                let key = id.rawValue
+                let operation: PlannedOperation = isFolder ? .createFolder(key: key, title: key, parent: .topLevel)
+                                                           : .createAlbum(key: key, title: key, parent: .topLevel)
+                return PlanStep(id: key, operation: operation, sourceID: nil, state: .succeeded(createdID: id, verifiedAt: Date()))
+            })
+        }
+        let older = CollectionInventory([folder("Italien", holds: ["Mailand"]), album("Mailand", in: "Italien")])
+        #expect(made([("Mailand", false)]).emptiesOlderFolder(in: older))
+        #expect(!made([("Italien", true), ("Mailand", false)]).emptiesOlderFolder(in: older))
+        let shared = CollectionInventory([folder("Italien", holds: ["Mailand", "Rom"]), album("Mailand", in: "Italien"), album("Rom", in: "Italien")])
+        #expect(!made([("Mailand", false)]).emptiesOlderFolder(in: shared))
+        #expect(!made([("Mailand", false)]).emptiesOlderFolder(in: CollectionInventory([album("Mailand", in: nil)])))
+        let result = AppSource.code(try AppSource.read("App/Albumist/Views/PlanReviewView.swift"))
+        #expect(result.contains("olderFolders: plan.emptiesOlderFolder(in: model.inventory))"))
+    }
+
+    /// The same with the real undo: the first change made "Reisen › Italien › Rom", "Rom" went on its
+    /// own page, the second one put "Mailand" into the folder left behind. Its undo takes both folders.
+    @Test func theUndoTakesTheOlderFoldersItSays() async throws {
+        let base = CountryFolderTests()
+        let library = InMemoryPhotoLibrary(assets: ids("a", 0..<100))
+        let first = try await base.run([base.trip("r1", "Rom", in: "Italien", ids("a", 0..<10))], in: library)
+        let afterFirst = try await library.currentInventory()
+        #expect(!first.emptiesOlderFolder(in: afterFirst), "its own folders are named already")
+        let rome = try #require(ManagedAlbumTracker().record(first, into: [], inventory: afterFirst).first)
+        let removal = ManagedAlbumTracker().removalPlan(for: rome, current: afterFirst)
+        _ = try await ChangeExecutor(library: library, store: InMemoryPlanStore()).execute(base.confirmed(removal))
+        let second = try await base.run([base.trip("r2", "Mailand", in: "Italien", ids("a", 10..<20))], in: library)
+        let now = try await library.currentInventory()
+        #expect(second.emptiesOlderFolder(in: now))
+        let undo = UndoPlanner().undoPlan(for: second, current: now, foldersByAlbumist: first.collectionsMade.union(second.collectionsMade))
+        #expect(Set(CountryFolderTests.deleted(undo)) == ["Mailand", "Italien", "Reisen"])
     }
 }

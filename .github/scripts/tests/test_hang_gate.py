@@ -429,7 +429,9 @@ class ReleaseBuildTests(unittest.TestCase):
                 for line in f:
                     if "--no-hang-watch" in line and not line.lstrip().startswith("#"):
                         found.setdefault(name, []).append(line.strip())
-        self.assertEqual({name: len(lines) for name, lines in found.items()}, {"testflight.yml": 1})
+        self.assertEqual({name: len(lines) for name, lines in found.items()}, {"testflight.yml": 1, "nightly.yml": 1})
+        # The nightly run has the same job, word for word (A184, 23.12.2026; test_small_gate.py compares them).
+        self.assertEqual(found["nightly.yml"], found["testflight.yml"])
         with open(os.path.join(workflows, "testflight.yml"), encoding="utf-8") as f:
             text = f.read()
         # On the continuation line of the release-smoke run (its command spans two lines).

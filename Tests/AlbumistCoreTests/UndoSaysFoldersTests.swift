@@ -60,8 +60,8 @@ struct UndoSaysFoldersTests {
     // MARK: The App says it (the App does not build on Linux: its code is read)
 
     /// The card hands the folders to the note, which names one ("den neuen Ordner") or several
-    /// ("die neuen Ordner") in every sentence that removes; the question before the undo says what
-    /// the receipt's and the history's say, in the same words.
+    /// ("die neuen Ordner") in every sentence that removes; the receipt says below its button that empty
+    /// folders go too, before the tap (E30-118: no question after it).
     @Test func theAppNamesTheFolders() throws {
         let (body, file) = try ResultHeadlineTests.resultCard()
         #expect(body.contains("ResultText.undoNote($0, folders: headline.newFolders.count)"), "\(body)")
@@ -73,11 +73,10 @@ struct UndoSaysFoldersTests {
             #expect(note.contains(words), "the note does not say \(words)")
         }
         let sentence = "Alben, Zuordnungen und leere Ordner von Albumist werden entfernt."
-        let question = try #require(AppSource.body(of: "static func undoQuestion(", in: file))
-        #expect(question.contains("\"\(sentence)\""), "\(question)")
         let receipt = AppSource.code(try AppSource.read("App/Albumist/Views/PlanReceiptView.swift"), keepStrings: true)
-        let asked = try #require(AppSource.body(of: ["enum UndoQuestion", "static func note(rest: Bool)"], in: receipt))
-        #expect(asked.contains("\"\(sentence)\""), "the receipt asks in other words: \(asked)")
+        let section = try #require(AppSource.body(of: "func undoSection(", in: receipt))
+        let said = try #require(AppSource.body(of: "func undoFooter(", in: receipt))
+        #expect(section.contains("undoFooter") && said.contains("\"\(sentence)\""), "the receipt does not say it below its button: \(said)")
 
         // One and several albums in both languages, as the note without folders.
         for key in ["Entfernt die %lld neuen Alben und den neuen Ordner. Deine Fotos bleiben.",

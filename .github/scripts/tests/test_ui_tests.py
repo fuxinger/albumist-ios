@@ -1199,14 +1199,15 @@ class GroupTests(unittest.TestCase):
         # since E30-121 (23.12.2026) started after the UI build on the Mac it frees (after_build, job ui-late).
         # 29.11. (S5): the walk of the accessibility group became image tests in CI's macOS job
         # (ScreenImageTests); Apple's audit is one short test in the contrast group.
-        self.assertEqual(set(groups), {"large-library", "device", "flow-other", "contrast", "flow-full", "slow-tests"})
+        # A184 (E30-123, 23.12.2026): undo, the second group of the small gate (SmallGateGroupTests).
+        self.assertEqual(set(groups), {"large-library", "device", "flow-other", "contrast", "flow-full", "undo", "slow-tests"})
         audit = "AccessibilityUITests/test6_MainScreensAuditedOnce"
         self.assertEqual(groups["contrast"]["only"], audit)
         self.assertNotIn("increase_contrast", groups["contrast"])
         self.assertNotIn("contrast_only", groups["contrast"])
         self.assertEqual((groups["contrast"]["device"], groups["contrast"]["reduce_motion"], groups["contrast"]["after_build"]),
                          ("se", "true", "true"))
-        for name in ("device", "flow-other", "flow-full", "large-library", "slow-tests"):
+        for name in ("device", "flow-other", "flow-full", "undo", "large-library", "slow-tests"):
             with self.subTest(group=name):
                 self.assertEqual(groups[name]["device"], "pro")
                 self.assertNotIn("reduce_motion", groups[name])
@@ -1233,12 +1234,14 @@ class GroupTests(unittest.TestCase):
             listed = json.load(f)["groups"]
         on_pull_requests = [g["group"] for g in listed if g.get("pull_requests", True) is not False]
         at_once = [g for g in on_pull_requests if not next(x for x in listed if x["group"] == g).get("after_build")]
-        self.assertEqual(len(at_once), 3)
+        # With the full gate undo waits for the first of the three longer groups (max-parallel 3): it is short, so the run
+        # does not take longer (A184, 23.12.2026).
+        self.assertEqual(at_once, ["flow-other", "device", "flow-full", "undo"])
         self.assertEqual([g for g in on_pull_requests if g not in at_once], ["contrast"])
-        # The plan sends contrast to ui-late (after the UI build, one at a time, on the Mac it frees) when all four
-        # groups of a pull request's run start.
+        # The plan sends contrast to ui-late (after the UI build, one at a time, on the Mac it frees) when all groups of a
+        # pull request's run start.
         import ui_evidence
-        self.assertEqual(ui_evidence.MAC_GROUPS, len(on_pull_requests))
+        self.assertEqual(ui_evidence.MAC_GROUPS, 4)
         self.assertRegex(self.workflow(), r"\n  ui-late:\n(.*\n)*?    needs: \[plan, build\]\n")
         self.assertRegex(self.workflow(), r"\n      max-parallel: 1\n      matrix: \$\{\{ fromJSON\(needs\.plan\.outputs\.late_matrix\) \}\}\n")
         # The longest in a full run start first (TestFlight runs three at a time); a pull
@@ -1253,11 +1256,36 @@ class GroupTests(unittest.TestCase):
     def test_other_flows_skip_exactly_what_the_others_run(self):
         groups = self.groups()
         others = set()
-        for name in ("large-library", "device", "flow-full", "contrast", "slow-tests"):
+        for name in ("large-library", "device", "flow-full", "undo", "contrast", "slow-tests"):
             others |= set(groups[name]["only"].split()) | set(groups[name].get("contrast_only", "").split())
         covered = {t for t in others if not any(t != o and t.startswith(o + "/") for o in others)}
         self.assertEqual(set(groups["flow-other"]["skip"].split()), covered)
         self.assertEqual(groups["flow-other"]["only"], "")
+
+    # A184 (E30-123, Fuchs 23.12.2026): "der große Durchgang auf dem Mac, der auch Alben anlegt und rückgängig macht". By
+    # name, so that none of them leaves the gate of his builds by a changed line in ui-groups.json.
+    SMALL = {"AlbumistFlowUITests/test1_FullFlow", "AlbumistFlowUITests/test1b_AtlasLibrarySearch",
+             "AlbumistFlowUITests/test5_InterruptedPlanCanBeLeftAndRetried",
+             "ShowAndHandwritingUITests/test4_SettingsAboutShowsTheAppsIconAndItsTapsOpenTheHiddenSettings",
+             "AlbumistFlowUITests/test1c_UndoFromHistory", "DeviceConditionUITests/test05_UndoWhenDeletionIsDeclinedOrIgnored",
+             "DeviceConditionUITests/test07_InterruptedPlanContinueAndUndo",
+             "DeviceConditionUITests/test08_RemoveManagedAlbumAndUndo", "FrameUITests/test3_CreateFromCardThenUndo"}
+
+    def test_the_small_gate_holds_everything_that_makes_or_takes_back_albums(self):
+        with open(os.path.join(self.ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
+            listed = {g["group"]: g for g in json.load(f)["groups"]}
+        small = [name for name, g in listed.items() if g.get("small") is True]
+        self.assertEqual(small, ["flow-full", "undo"])
+        run = [t for name in small for t in listed[name]["only"].split()]
+        self.assertEqual(sorted(run), sorted(self.SMALL))
+        self.assertLessEqual(self.SMALL, set(self.ui_tests()))
+        # On pull requests as well, on the big iPhone, and at most 40 minutes with its app start (Fragen, 23.12.2026).
+        for name in small:
+            self.assertNotIn("pull_requests", listed[name])
+            self.assertNotIn("after_build", listed[name])
+            self.assertLessEqual(listed[name]["budget_min"], 40)
+        # The nightly run leaves out only what nightly.yml runs itself (test_speed.py).
+        self.assertEqual([name for name, g in listed.items() if g.get("night", True) is False], ["slow-tests"])
 
     # Left out of a pull request's run (A176): the group slow-tests, and nightly.yml's speed job (test_speed.py checks that it
     # asks for exactly these).
@@ -2295,7 +2323,7 @@ class SleepRuleTests(unittest.TestCase):
     # when a sleep becomes a condition wait.
     CEILING = {
         "AccessibilityUITests.swift": 4,
-        "DeviceConditionUITests.swift": 11,
+        "DeviceConditionUITests.swift": 9,
         "SearchUITests.swift": 1,
         "AlbumistFlowUITests.swift": 38,
         "AlbumistLockedUITests.swift": 1,

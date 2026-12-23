@@ -220,6 +220,35 @@ extension AppModel {
         if undoRan, !execution.isRunning { execution = ExecutionState() }
     }
 
+    /// How the removal behind one album's undo ended (`undoAlbum`), and what is said about it. Done
+    /// once nothing of Albumist's is left in the album: every step was done, or the album stays only
+    /// for photos the user put there meanwhile (Z204). Otherwise it does not count as taken back
+    /// ("Nicht erlauben" in the iOS question).
+    func albumUndoEnd(_ ended: ExecutionState, of removal: ChangePlan, album: ManagedAlbumState) -> AlbumUndoEnd {
+        guard ended.planID == removal.id, let finished = ended.finished, finished.id == removal.id else {
+            return albumUndoRefused(ended.planID == removal.id ? ended.failure : nil)
+        }
+        let receipt = PlanReceipt(plan: finished, inventory: inventory)
+        let isDone = finished.status == .completed && receipt.isSettled
+        if isDone && receipt.isComplete {
+            #if canImport(UIKit)
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "„\(album.lastKnownTitle)“ rückgängig gemacht"))
+            #endif
+        } else {
+            let why = StepProblemText.texts(receipt.problems + receipt.keptReasons)
+            message = AppMessage(title: isDone ? String(localized: "Etwas bleibt in Fotos") : String(localized: "Nicht vollständig rückgängig gemacht"),
+                                 text: why.isEmpty ? String(localized: "Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist.")
+                                                   : why.joined(separator: "\n"))
+        }
+        return isDone ? .done(sources: album.allSourceIDs) : .notDone
+    }
+
+    /// One album's undo did not run, or did not come to an end: why, unless it was said already.
+    func albumUndoRefused(_ failure: String? = nil) -> AlbumUndoEnd {
+        if message == nil { message = failure.map(AppMessage.failure) ?? .busy }
+        return .notDone
+    }
+
     /// What is said when "Rückgängig" did not take the album back: which steps failed, why it
     /// failed, or, when nothing ran, that another plan took the turn first.
     private func quickCreateUndoMessage(_ banner: QuickCreateBanner, undoRan: Bool) -> AppMessage {

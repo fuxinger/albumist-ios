@@ -111,7 +111,8 @@ REPLACE_WATCH = "UI groups without a Mac (replace once, Z28)"
 # Minutes (median, p90) of green Mac jobs, 30.11.-2.12.2026 (n: 47 builds, 19 core, 17 contrast,
 # 15 flow-other, 14 device, 13 flow-full, 8 CI, 6 smoke, 5 Mac proofs, 3 Release smoke tests;
 # large-library and the stress pass from few runs). Only for the estimate.
-LENGTHS = (("[flow-other ", 49.1, 59.6), ("[device ", 44.9, 49.3), ("[flow-full ", 35.4, 38.0),
+LENGTHS = (("[undo ", 19.0, 23.0),  # expected (A184), until measured
+           ("[flow-other ", 49.1, 59.6), ("[device ", 44.9, 49.3), ("[flow-full ", 35.4, 38.0),
            # core: measured with the load test; A100 1e took it out (median 5.4 min), so less until measured anew.
            ("[contrast ", 25.0, 29.3), ("[core ", 33.6, 37.1), ("[smoke ", 21.7, 23.4), ("[large-library ", 68.0, 75.0),
            ("[slow-tests ", 34.0, 40.0),  # one night's job (51186967641)

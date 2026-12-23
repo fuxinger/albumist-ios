@@ -2814,6 +2814,34 @@ class LateLaunchTests(unittest.TestCase):
         self.assertEqual(verdict, "fail")
 
 
+class NeverAtRestTests(unittest.TestCase):
+    """XCTest waits up to 60 s for an app that does not come to rest: seen in the log and counted per test (23.12.2026)."""
+
+    LOG = """\
+Test Case '-[AlbumistUITests.AlbumistFlowUITests test1d_TripWorkshop]' started.
+    t =     1.20s     Wait for app.albumist.ios to idle
+Test Case '-[AlbumistUITests.AlbumistFlowUITests test1d_TripWorkshop]' passed (266.000 seconds).
+Test Case '-[AlbumistUITests.AlbumistFlowUITests test1e_AdjustShowsWhereThePhotosGo]' started.
+    t =   147.39s     App animations complete notification not received, will attempt to continue.
+    t =   269.48s     App animations complete notification not received, will attempt to continue.
+    t =   391.80s     App event loop idle notification not received, will attempt to continue.
+Test Case '-[AlbumistUITests.AlbumistFlowUITests test1e_AdjustShowsWhereThePhotosGo]' passed (401.000 seconds).
+"""
+
+    def test_each_wait_is_in_the_report_and_counted_per_test(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            ui_tests.report(self.LOG, 0, "first")
+        printed = out.getvalue()
+        self.assertEqual(printed.count("notification not received, will attempt to continue"), 3)
+        self.assertNotIn("Wait for app.albumist.ios", printed)
+        self.assertIn("UI_NEVER_AT_REST AlbumistFlowUITests.test1e_AdjustShowsWhereThePhotosGo "
+                      "animations complete 2, event loop idle 1\n", printed)
+        self.assertNotIn("UI_NEVER_AT_REST AlbumistFlowUITests.test1d", printed)
+
+    def test_an_app_at_rest_leaves_no_line(self):
+        self.assertEqual(ui_tests.never_at_rest(self.LOG.split("Test Case '-[AlbumistUITests.AlbumistFlowUITests test1e")[0]), [])
+
+
 class CrashSummaryTests(unittest.TestCase):
     """Device test03 in UI run 46231233600 (job 141247987362): SIGSEGV on thread 21 while the
     main thread loaded an accessibility bundle; the first 6000 characters held only part of the

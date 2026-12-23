@@ -10,15 +10,15 @@ struct EarthTools: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            row(EarthToolStyle(), storyInWords: true)
-            row(EarthToolStyle(font: .footnote), storyInWords: true)
-            row(EarthToolStyle(), storyInWords: false)
+            row(small: false, storyInWords: true)
+            row(small: true, storyInWords: true)
+            row(small: false, storyInWords: false)
         }
         .padding(.horizontal, EarthCards.margin)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
-    private func row(_ style: EarthToolStyle, storyInWords: Bool) -> some View {
+    private func row(small: Bool, storyInWords: Bool) -> some View {
         HStack(spacing: Theme.Spacing.s) {
             year
             Spacer(minLength: 0)
@@ -45,7 +45,7 @@ struct EarthTools: View {
                     .accessibilityIdentifier("world.whole")
             }
         }
-        .buttonStyle(style)
+        .buttonStyle(EarthToolStyle(small: small))
     }
 
     private var year: some View {
@@ -79,11 +79,11 @@ struct EarthTools: View {
 /// Words or a symbol on a capsule of glass, as low and narrow as a finger allows: the system's large glass buttons would not leave room
 /// for the year, „2011 bis heute“ and the whole earth on one line of an iPhone (draft 1).
 private struct EarthToolStyle: ButtonStyle {
-    var font = Font.subheadline
+    var small: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(font.weight(.semibold))
+            .font((small ? Font.footnote : .subheadline).weight(.semibold))
             .foregroundStyle(Theme.accent)
             .lineLimit(1)
             .padding(.horizontal, Theme.Spacing.m)

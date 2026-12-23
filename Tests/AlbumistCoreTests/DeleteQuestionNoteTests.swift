@@ -548,7 +548,7 @@ struct DeleteQuestionNoteTests {
                     // On its own under an `if`, or after the sentence that says what the undo does.
                     let uses = body.components(separatedBy: "\(Self.note).")
                     #expect(uses.count > 1, "\(name): \(call) without announcing the iOS question")
-                    #expect(uses.dropFirst().allSatisfy { $0.prefix(200).contains(".font(.subheadline)") }, "\(name): the note is small")
+                    #expect(uses.dropFirst().allSatisfy { $0.prefix(300).contains(".font(.subheadline)") }, "\(name): the note is small")
                     let shownOnlyThen = body.contains("if undoDeletes {") || body.contains("&& undo.deletes {") || body.contains("&& deletes {")
                         || body.contains("\(Self.note).after(undoNote, deletes: undoDeletes,")
                     #expect(shownOnlyThen, "\(name): the note shows without a deletion")

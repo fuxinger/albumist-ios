@@ -604,6 +604,16 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   zeigt sich in der Nacht oder im TestFlight-Lauf, nicht mehr vor dem Merge. Ein Owner-Build, bei dem Fuchs `ci`
   annimmt, hat für seine App keine Kerntests auf dem Mac mehr, nur die auf Linux; ein Rot dort nennt das Tor seit A176
   und hält an (Wort `core-linux`, „Viertes Tor“).
+- **Die Kerntests laufen in Teilen nebeneinander** (Z413, Z509, 23.12.2026): Bis dahin baute und prüfte ein einziger Rechner alles; das
+  dauerte 17 bis 30 Minuten, und auf einem langsamen Rechner stoppte die Wache Tests, die alle noch liefen (Lauf 51433037777). Jetzt sind
+  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 10 Minuten
+  Wache wie vor Z413. „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
+  das Urteil. **Rot kommt aus den Teilen, grün nur aus der Summe**: `linux_gate.py`, `owner_gate.py` und `earlier_attempts.py` lesen beides,
+  auch über frühere Versuche und Läufe. Jeder Test läuft in genau einem Teil, und ein Teil, in dem kein Test lief, ist rot
+  (`test_core_parts.py`). Eine neue Testreihe der Analyse läuft von selbst im Teil „engine“, ein neues Testprogramm braucht einen Eintrag in
+  der Tabelle. „Re-run failed jobs“ wiederholt nur den Teil, dem ein Download fehlte, und die Summe.
+- **Rote Kerntests auf dem Mac halten die App-Tests nicht auf** (Z505): In CI und TestFlight liefen sie nach einem Rot oder einem Stopp der
+  Kerntests bisher gar nicht (Lauf 51405948142). Der Job bleibt rot, sagt aber jetzt beides.
 - **Zweiter App-Bau und Lasttest**: Der zweite App-Bau des Mac-Jobs ist nur der Release-Bau (unten, Z185).
   Den Lasttest (20.000 und 100.000 Fotos) hat der volle Lauf seit 2.12.2026 nicht mehr (A100 1e, Entscheidung Fuchs
   „Nur den Lasttest weglassen“, E30-27): Er kostete 5,7 der 41,5 Minuten dieses Jobs (Median aus 8 Läufen, 1.–2.12.;
@@ -1838,8 +1848,10 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   Nachtrag aus der Zweitprüfung auch bei „Core and app tests hard (macOS)“ (vorher zählte dort nur der letzte Lauf). Die Urteile der Pull
   Requests und das Tor des Builds nennen jedes Rot der Nacht mit Link („red at night“), sperren aber nicht.
 - **Ein geänderter Test muss sich bauen lassen**: Ändert ein Pull Request nur Bedienungstests einer Nacht-Gruppe, läuft keine Gruppe, aber
-  „UI build“ (3 bis 4 Minuten auf einem Mac), und das Urteil verlangt ihn grün (`ui_evidence.py needs_build`). Bekannte Lücke: Ein
-  Tippfehler in den App-Tests (`App/AlbumistTests`) fällt erst nachts auf; er hält weder die App noch Fuchs' Build auf.
+  „UI build“ (3 bis 4 Minuten auf einem Mac), und das Urteil verlangt ihn grün (`ui_evidence.py needs_build`). Dasselbe gilt für die
+  App-Tests (`App/AlbumistTests`, Z507): Ändern sich sie, die App oder `ui.yml`, übersetzt „UI build“ sie mit (`needs_app_tests`, Zeile
+  `APP_TESTS_BUILD` im Log mit der Dauer); ausgeführt werden sie weiter nachts. Bis zum 23.12.2026 fiel das erst nachts auf: Zwei Zeilen aus
+  #227, die sich nicht übersetzen ließen, kamen so nach `main`.
 - **Zurück auf das volle Tor** (vor dem ersten Build für Tester): `"merge_gate": "full"` in einem eigenen PR. Sein voller Lauf holt alle
   Gruppen nach, die für diesen Stand kein Grün haben. Der Schalter ändert keinen Fingerabdruck: Was nachts grün war, gilt weiter, was rot
   war, sperrt dann wieder. Das große Tor verlangt auch ohne diesen PR alles, und ein stehendes Rot von „Core and app tests hard (macOS)“ für

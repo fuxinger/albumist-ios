@@ -125,6 +125,7 @@ import ui_groups  # noqa: E402
 
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 WORKFLOWS = ("ui.yml", "testflight.yml", "ui-stress.yml")
+UI_WORKFLOW = ".github/workflows/ui.yml"
 HISTORY_DAYS = 90     # GitHub's default run retention: older runs (and their reds) are gone
 # No group job carries fingerprints in its name before this (they came with ui_evidence.py).
 FINGERPRINTS_SINCE = datetime(2026, 11, 18, tzinfo=timezone.utc)
@@ -1376,7 +1377,8 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     this key can stand for it (choice auto, no red for the key; A75), else core=run.
     keep=true: the run builds and tests on the same Macs (Groups.keeps, A186).
     build_only=true: a pull request with the small gate in which no group runs, but which changes the UI tests against
-    `base` (default: the merge commit's first parent), builds them all the same (needs_build)."""
+    `base` (default: the merge commit's first parent), builds them all the same (needs_build).
+    app_tests=true: that build compiles the app's own unit tests too (needs_app_tests, BEFUNDE Z507)."""
     tree, groups, app = current(tree)
     if smoke:
         return plan_smoke(groups, app)
@@ -1433,6 +1435,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
         decisions = [d for d in decisions or [] if d["group"] not in not_here] or None
         print(f"UI_PLAN not in a pull request's run: {' '.join(not_here)} ({off_pull_requests(groups)})")
     build_only = pr and not run and needs_build(groups, tree, base)
+    app_tests = pr and needs_app_tests(groups, tree, base)
     # An empty matrix is an error in GitHub even for a skipped job: a placeholder, never run (the
     # group jobs need the build, which is skipped when count is 0; ui-late runs only when
     # late_count is not 0).
@@ -1456,8 +1459,11 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
         print("UI_PLAN keeps its Macs: whoever comes first builds and goes on testing (A186, mac_keep.py)")
         append("GITHUB_OUTPUT", "keep=true\n")
     if build_only:
-        print("UI_PLAN builds only: no group runs, but the UI tests changed, and the groups of the night use them")
+        print("UI_PLAN builds only: no group runs, but the UI tests or the app's own tests changed, and the night runs them")
         append("GITHUB_OUTPUT", "build_only=true\n")
+    if app_tests:
+        print("UI_PLAN the UI build compiles the app's own tests too (Z507): they, the app or this workflow changed")
+        append("GITHUB_OUTPUT", "app_tests=true\n")
     md = [f"### UI groups for app {app[:ui_groups.SHORT]} (choice: {choice or 'auto'}, {mode})", ""]
     if note:
         md += [note, ""]
@@ -1511,21 +1517,32 @@ def off_pull_requests(groups) -> str:
             "before an upload, at night and by hand")
 
 
-def needs_build(groups, tree, base=None) -> bool:
-    """Whether a pull request in which no group runs must build the UI tests all the same (second check of A184, M2): with
-    the small gate a changed test of a night group starts no group here, so without the build a test that does not
-    compile would reach main and stop every build after it. With the full gate a changed test always runs its group.
-    `base` not readable: builds."""
-    if not groups.small:
-        return False
+def any_change(tree, base, ours) -> bool:
+    """Whether a file with `ours(path)` differs between the base and this state. `base` not readable: yes."""
     try:
         base = base or ui_groups.GitTree("HEAD^1")
         before, after = base.files(), tree.files()
     except ValueError as error:
-        print(f"UI_PLAN the base is not readable ({error}): the UI build runs")
+        print(f"UI_PLAN the base is not readable ({error}): counted as changed")
         return True
-    ours = lambda files: {p: blob for p, blob in files.items() if p.startswith(ui_groups.UI_DIR)}  # noqa: E731
-    return ours(before) != ours(after)
+    return any(before.get(p) != after.get(p) for p in before.keys() | after.keys() if ours(p))
+
+
+def needs_build(groups, tree, base=None) -> bool:
+    """Whether a pull request in which no group runs must build the UI tests all the same (second check of A184, M2): with
+    the small gate a changed test of a night group starts no group here, so without the build a test that does not
+    compile would reach main and stop every build after it. The same for the app's own unit tests, which run only at night
+    (BEFUNDE Z507). With the full gate a changed test always runs its group. `base` not readable: builds."""
+    return groups.small and any_change(tree, base, lambda p: p.startswith((ui_groups.UI_DIR, *ui_groups.MAC_ONLY_TEST_PREFIXES)))
+
+
+def needs_app_tests(groups, tree, base=None) -> bool:
+    """Whether the UI build of a pull request compiles the app's own unit tests (App/AlbumistTests) as well: the small gate
+    runs them only at night, and on 23.12.2026 two lines that did not compile reached main that way (BEFUNDE Z507). A
+    changed test can break them, a changed app too, and a changed ui.yml must show that its step works. With the full gate
+    core-macos builds and runs them. `base` not readable: compiles them."""
+    return groups.small and any_change(tree, base, lambda p: p == UI_WORKFLOW or ui_groups.is_app(p)
+                                    or p.startswith(ui_groups.MAC_ONLY_TEST_PREFIXES))
 
 
 def core_note(core: dict | None, reuse: bool) -> str:

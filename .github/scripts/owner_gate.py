@@ -44,8 +44,8 @@ the rules of the second review of that evening (E30-36): no red of this app pass
       Step "Core tests of this app before" of the job "Upload setup", gate small while the small gate holds (A189). Writes
       core_green=<run id> to $GITHUB_OUTPUT when "Core tests (Linux)" passed with the hard time limits and the load test on
       exactly these files (the same git tree) in CI on main or a TestFlight run, or in CI of the pull request just merged when
-      no time limit was exceeded there (load_in_pull_request, A190), or, while CI on main still runs them, in a full or night
-      UI run (which has no load test); and when none of these was red for this app and these core tests. Then
+      no time limit was exceeded there and nothing of its branch speaks against it (load_in_pull_request, A190), or, while CI on
+      main still runs them, in a full or night UI run (which has no load test); and when none of these was red for this app and these core tests. Then
       CI's own do not run a second time in this run. Anything else, also an API that does not answer, leaves it empty and
       the tests run. Never red. With --last (right before that build's upload) the other way round: without such a green it
       waits for CI on main while that still runs them, and is red without one after that, after any red, or when that cannot be read.
@@ -100,6 +100,8 @@ LIGHT_CHECKS_CORE_BEFORE = (("ci", "Tests", ("App rules and strings",)),)
 LOAD_LOOKS = 12
 CI = "ci.yml"
 LIMITS_HELD = "Time limits held on "  # ci.yml, core-linux: this step and the commit it tested (A190)
+PULL_REQUEST_DAYS = 3
+TESTS_PASSED = re.compile(r"Test run with \d+ tests? .*passed")
 SOFT_STEP = "Documentation only (no Mac job)"  # ui.yml, job verdict: runs only where the core tests' limits only report
 # Only these verdicts belong to a UI run whose core-linux had the hard time limits (ui.yml: a draft's smoke test and the
 # quick mode only report them, or are no full result).
@@ -292,31 +294,39 @@ def load_green(elsewhere: list[tuple], same) -> dict | None:
                   and any(j.get("name") == name and j.get("conclusion") == "success" for j in jobs))
 
 
-def load_in_pull_request(call, history: list[tuple[dict, list[dict]]], linux: dict, same) -> dict | None:
+def load_in_pull_request(call, history: list[tuple[dict, list[dict]]], linux: dict, same, now: datetime) -> dict | None:
     """CI's run of the pull request just merged, when its core tests and load test passed on exactly this code and no time
     limit was exceeded (A190, step LIMITS_HELD). Found by the head of a full UI run that passed the core tests with the hard
-    limits on this code: CI's run itself names only that head, so the step names the merge commit. None after any red of these
-    two jobs in CI's runs of that head. `history`, `linux`: as in core_before."""
-    heads = {}
-    for run, jobs in history:
-        if run["id"] in linux["greens"] and hard_run(jobs) and same(ui_evidence.tested_sha(run) or ""):
-            heads.setdefault(run.get("head_sha"), run)
-    for head in sorted(filter(None, heads), key=lambda sha: heads[sha].get("created_at") or "", reverse=True)[:2]:
-        answer = call(f"actions/workflows/{CI}/runs", head_sha=head, event="pull_request", per_page=100)
-        runs = [run for run in answer.get("workflow_runs") or [] if run.get("event") == "pull_request" and run.get("head_sha") == head
-                and (run.get("head_repository") or {}).get("full_name") == os.environ["GITHUB_REPOSITORY"]]
-        mine = [(run, job) for run in runs for job in ui_evidence.job_list(call, run) if job.get("name") == LINUX_JOB]
-        if any(earlier_attempts.red_steps(job) for _, job in mine):
-            continue
-        if found := newest(run for run, job in mine if job.get("conclusion") == "success" and any(
-                (step.get("name") or "").startswith(LIMITS_HELD) and step.get("conclusion") == "success"
-                and same(step["name"][len(LIMITS_HELD):]) for step in job.get("steps") or [])):
-            return found
-    return None
+    limits on this code: CI's run itself names only that head, so the step names the merge commit. `history`, `linux`: as in
+    core_before.
+
+    It spares the owner's build the wait for CI on main, a second look at the same tests. So nothing may speak against it: no
+    run of CI on that branch in the last PULL_REQUEST_DAYS, whatever its commit (a red names no merge commit) or event, was
+    red in this job or exceeded a time limit, and none of the same head is still to come (second review of A190, S1, K2)."""
+    tested = [run for run, jobs in history if run["id"] in linux["greens"] and hard_run(jobs) and run.get("head_sha")
+              and run.get("head_branch") not in (None, "main") and same(ui_evidence.tested_sha(run) or "")]
+    heads, green = {run["head_sha"] for run in tested}, []
+    for branch in sorted({run["head_branch"] for run in tested}):
+        for run in ui_evidence.list_runs(call, CI, now - timedelta(days=PULL_REQUEST_DAYS), now + timedelta(hours=1), branch=branch):
+            if (run.get("head_repository") or {}).get("full_name") != os.environ["GITHUB_REPOSITORY"]:
+                continue
+            jobs = [job for job in ui_evidence.job_list(call, run) if job.get("name") == LINUX_JOB]
+            limits = [step for job in jobs if job.get("conclusion") == "success" for step in job.get("steps") or []
+                      if (step.get("name") or "").startswith(LIMITS_HELD)]  # none before A190: says nothing
+            coming = not jobs and run.get("status") != "completed" or any(not job.get("conclusion") for job in jobs)
+            if (any(earlier_attempts.red_steps(job) for job in jobs) or any(step.get("conclusion") != "success" for step in limits)
+                    or run.get("head_sha") in heads and coming):
+                return None
+            commits = [step["name"][len(LIMITS_HELD):] for step in limits]
+            if (run.get("event") == "pull_request" and run.get("head_sha") in heads
+                    and any(re.fullmatch("[0-9a-f]{40}", commit) and same(commit) for commit in commits)):
+                green.append(run)
+    return newest(green)
 
 
 def limits_held(logs: list[str]) -> int:
-    """The command held: whether every log is there, has text and no exceeded time limit (timing_report.py counts those)."""
+    """The command held: whether every log is there, holds passed tests and no exceeded time limit (timing_report.py counts
+    those)."""
     texts = []
     for path in logs:
         try:
@@ -324,7 +334,7 @@ def limits_held(logs: list[str]) -> int:
                 texts.append(log.read())
         except OSError:
             texts.append("")
-    held = bool(texts) and all(text.strip() and "TIMING_OVER" not in text for text in texts)
+    held = bool(texts) and all(TESTS_PASSED.search(text) and "TIMING_OVER" not in text for text in texts)
     print(f"LIMITS_HELD {'yes' if held else 'no'}: {len(logs)} logs")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
         out.write(f"held={'true' if held else 'false'}\n")
@@ -438,7 +448,7 @@ def linux_command(call=None, verifier=None, tree=None, now: datetime | None = No
         history = core_history(call, app, verifier, now)
         state, elsewhere = linux_core_state(history, app, tests, verifier), core_elsewhere(history)
         state["reds"] += reds_elsewhere(elsewhere, tests, verifier)
-        green = None if state["reds"] else load_green(elsewhere, same) or load_in_pull_request(call, history, state, same)
+        green = None if state["reds"] else load_green(elsewhere, same) or load_in_pull_request(call, history, state, same, now)
         return history, state, elsewhere, green
 
     try:
@@ -466,7 +476,7 @@ def linux_command(call=None, verifier=None, tree=None, now: datetime | None = No
     if not found:
         print(command("notice", "Core tests", f"{'red before' if state['reds'] else 'no hard green on exactly this code'}: they run in this run"))
         return 0
-    print(command("notice", "Core tests reused", f"green with their hard time limits on exactly this code in {found.get('html_url')}: "
+    print(command("notice", "Core tests reused", f"green on exactly this code, every time limit held, in {found.get('html_url')}: "
                   "not run a second time (A189)"))
     ui_evidence.append("GITHUB_OUTPUT", f"core_green={found['id']}\n")
     ui_evidence.append("GITHUB_STEP_SUMMARY", f"Core tests (Linux): green in [run {found['id']}]({found.get('html_url')}) on exactly "
@@ -556,10 +566,11 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
     if light:
         # A189: only in a light run the core tests may come from CI on main, for exactly this code; a red there counts as one
         # of a UI run (those of TestFlight runs count below, as before).
+        now = now or datetime.now(timezone.utc)
         try:
-            main_runs = of_this_app(main_ci(call, now or datetime.now(timezone.utc)), app, verifier, call)
+            main_runs = of_this_app(main_ci(call, now), app, verifier, call)
             core_known = (load_green(core_elsewhere(history + main_runs), same or same_files)
-                          or load_in_pull_request(call, history, linux, same or same_files)) is not None
+                          or load_in_pull_request(call, history, linux, same or same_files, now)) is not None
         except (ui_evidence.ApiError, KeyError) as error:
             print(command("error", "Owner gate", f"earlier core tests not readable ({error}); {ui_evidence.again('')}"))
             return 1

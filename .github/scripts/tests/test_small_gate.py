@@ -826,7 +826,7 @@ class OwnerGateTests(tog.FilesTestCase):
     def merged(self, run_id=22, merge=tog.THIS, head=HEAD, **kw):
         """The full UI run of that pull request."""
         made, jobs = tue.run(run_id, head, self.full_run(**kw)[1], event="pull_request", merge=merge)
-        return dict(made, html_url=f"https://example/run/{run_id}"), jobs
+        return dict(made, html_url=f"https://example/run/{run_id}", head_branch="claude/x"), jobs
 
     def pull_request_ci(self, run_id=30, held=tog.THIS, step="success", linux="success", head=HEAD, failed="Build and test", **kw):
         """CI's run of it. `held`: the commit its step "Time limits held on" names (None: a limit was exceeded)."""
@@ -852,6 +852,8 @@ class OwnerGateTests(tog.FilesTestCase):
     def test_what_of_a_pull_request_stands_for_nothing(self):
         running, earlier_red = self.main_ci(linux=None), self.pull_request_ci(31, "", linux="failure")
         earlier_red[1].extend(self.pull_request_ci(32)[1])
+        again = self.pull_request_ci(31, step="skipped")
+        again[1].extend(self.pull_request_ci(32)[1])
         for name, runs in {
                 "a time limit exceeded": [self.merged(), self.pull_request_ci(held=None)],
                 "that step left out": [self.merged(), self.pull_request_ci(step="skipped")],
@@ -866,7 +868,20 @@ class OwnerGateTests(tog.FilesTestCase):
                 "only a smoke run": [self.merged(verdict="UI verdict (smoke)"), self.pull_request_ci()],
                 "another head": [self.merged(), self.pull_request_ci(head="f" * 40)],
                 "a fork's": [self.merged(), self.pull_request_ci(head_repository={"full_name": "fremd/repo"})],
-                "a run by hand": [self.merged(), self.pull_request_ci(event="workflow_dispatch")]}.items():
+                "a run by hand": [self.merged(), self.pull_request_ci(event="workflow_dispatch")],
+                # Second review of A190, S1: a red or an exceeded limit of the same branch, whatever its head and event.
+                "red at the head before, which had no full UI run": [
+                    self.merged(), self.pull_request_ci(), self.pull_request_ci(29, linux="failure", failed=LOAD, head="f" * 40)],
+                "red at the head before, green in its own full UI run": [
+                    self.merged(), self.merged(21, head="f" * 40), self.pull_request_ci(),
+                    self.pull_request_ci(29, linux="failure", failed=LOAD, head="f" * 40)],
+                "a limit exceeded, then held in a second attempt": [self.merged(), again],
+                "a limit exceeded in another run of the head": [self.merged(), self.pull_request_ci(), self.pull_request_ci(33, step="skipped")],
+                "red in a run by hand": [
+                    self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux="failure", event="workflow_dispatch")],
+                "a second run of the head still running": [self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux=None)],
+                "a second run of the head without a job yet": [
+                    self.merged(), self.pull_request_ci(), (dict(self.pull_request_ci(33)[0], status="queued"), [])]}.items():
             with self.subTest(name):
                 code, handed, log = self.before(runs)
                 self.assertEqual((code, handed), (0, ""), log)
@@ -875,11 +890,40 @@ class OwnerGateTests(tog.FilesTestCase):
                 waited = []
                 self.before(runs + [running], last=True, sleep=waited.append)
                 self.assertEqual(len(waited), owner_gate.LOAD_LOOKS)
+        # Not in the way: a run a newer push stopped, one of before A190, another branch's red, and one that is long ago.
+        for other in (self.pull_request_ci(29, linux="cancelled", failed="", head="f" * 40), self.pull_request_ci(29, held=None, head="f" * 40),
+                      self.pull_request_ci(29, linux="failure", head="f" * 40, head_branch="claude/y"),
+                      self.pull_request_ci(29, linux="failure", head="f" * 40, created_at="2026-11-15T10:00:00Z"),
+                      self.pull_request_ci(29, linux=None, head="f" * 40)):
+            self.assertEqual(self.before([self.merged(), self.pull_request_ci(), other])[1], "core_green=30\n")
+        # Two heads with these files, both passed: the newer run of CI is named.
+        both = [self.merged(), self.merged(21, head="f" * 40), self.pull_request_ci(),
+                self.pull_request_ci(31, head="f" * 40, created_at="2026-11-19T10:05:00Z")]
+        self.assertEqual(self.before(both)[1], "core_green=31\n")
         # A red of these core tests anywhere else is never passed over.
         for name, red in self.REDS.items():
             with self.subTest(name):
                 self.assertEqual(self.before([self.merged(), self.pull_request_ci(), red(self)])[1], "")
-                self.assertEqual(self.before([self.merged(), self.pull_request_ci(), red(self)], last=True)[0], 1)
+                # At once: `before` fails when it waits for the CI on main that still runs.
+                self.assertEqual(self.before([self.merged(), self.pull_request_ci(), red(self), running], last=True)[0], 1)
+        # The full UI run had the same app but other files.
+        self.assertEqual(self.before([self.merged(merge=tog.SAME_APP), self.pull_request_ci()], same=lambda sha: sha == tog.THIS)[1], "")
+
+    def test_a_list_of_the_pull_requests_runs_that_is_not_whole_is_no_green(self):
+        # Second review of A190, M1: GitHub counts two runs and lists only the green one.
+        runs = [self.merged(), self.pull_request_ci()]
+        whole = tue.fake_api(runs)
+
+        def call(path, **params):
+            answer = whole(path, **params)
+            return dict(answer, total_count=2) if params.get("branch") == "claude/x" else answer
+
+        with self.assertRaises(ui_evidence.ApiError):
+            owner_gate.load_in_pull_request(call, runs[:1], {"greens": [22]}, lambda sha: True, tue.NOW)
+        self.assertEqual(owner_gate.load_in_pull_request(whole, runs[:1], {"greens": [22]}, lambda sha: True, tue.NOW)["id"], 30)
+        # Only a whole commit id counts, not a name git would resolve here ("HEAD" has the same files, of course).
+        named = [self.merged(), self.pull_request_ci(held="HEAD")]
+        self.assertIsNone(owner_gate.load_in_pull_request(tue.fake_api(named), named[:1], {"greens": [22]}, lambda sha: True, tue.NOW))
 
     def test_the_step_that_says_no_limit_was_exceeded(self):
         steps = tw.job_steps(tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml")), "core-linux")
@@ -900,7 +944,8 @@ class OwnerGateTests(tog.FilesTestCase):
         green = "LOAD_TIMING first-run 8842 ms | second-run 2784 ms\n✔ Test run with 2 tests in 1 suite passed\n"
         over = green + "TIMING_OVER first run of 20,000 photos: 31.0 seconds over 30.0 seconds at LoadTests.swift:88\n"
         for logs, held in (([green, green], True), ([green, over], False), ([over, green], False), ([green, None], False),
-                           ([None, green], False), ([green, ""], False), ([None, None], False)):
+                           ([None, green], False), ([green, ""], False), ([None, None], False),
+                           ([green, "LOAD_TIMING first-run 8842 ms"], False)):  # cut off: no test passed in it
             with self.subTest(logs=logs), tempfile.TemporaryDirectory() as folder:
                 output, paths = os.path.join(folder, "out"), [os.path.join(folder, f"{number}.log") for number in range(len(logs))]
                 for path, text in zip(paths, logs):

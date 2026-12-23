@@ -37,8 +37,8 @@ final class StartTravel {
     private(set) var map: WorldMapData?
     /// Per trip: its favourites and whether it plays as a film (`StartPage.Input.tripFacts`); nil until worked out.
     private(set) var facts: [AlbumistID: StartPage.TripFacts]?
-    /// Per trip on the map how many places its film counts (`FilmJourney.placeCount`); empty until worked out.
-    private(set) var places: [AlbumistID: Int] = [:]
+    /// Per trip on the map the places its film counts (`FilmJourney.countedPlaces`); empty until worked out.
+    private(set) var places: [AlbumistID: [TripFilmStation]] = [:]
     /// The page's taps on a film, through the gate of the free films (`FilmStarter`).
     let films = FilmStarter()
     @ObservationIgnored private var loadedFor: Key?
@@ -85,16 +85,16 @@ final class StartTravel {
         guard !Task.isCancelled else { return }
         let mapTrips = data?.summary?.trips ?? [], ownFacts = data?.factsByTrip ?? [:]
         // About linear in the photos and the trips' route points: off the main thread.
-        let worked = await Task.detached(priority: .userInitiated) { () -> ([AlbumistID: StartPage.TripFacts], [AlbumistID: Int]) in
+        let worked = await Task.detached(priority: .userInitiated) { () -> ([AlbumistID: StartPage.TripFacts], [AlbumistID: [TripFilmStation]]) in
             let wanted = Set(trips)
             var favourites: [AlbumistID: Int] = [:]
             for fact in allFacts where fact.asset.isFavorite {
                 if let trip = fact.tripID, wanted.contains(trip) { favourites[trip, default: 0] += 1 }
             }
-            var films: [AlbumistID: Bool] = [:], places: [AlbumistID: Int] = [:]
+            var films: [AlbumistID: Bool] = [:], places: [AlbumistID: [TripFilmStation]] = [:]
             for trip in mapTrips where wanted.contains(trip.id) && films[trip.id] == nil {
                 films[trip.id] = TripFilm(geometry: trip.geometry).kind == .film
-                places[trip.id] = FilmJourney.placeCount(geometry: trip.geometry, ownFacts: ownFacts[trip.id] ?? [], choices: FilmPictures.choices)
+                places[trip.id] = FilmJourney.countedPlaces(geometry: trip.geometry, ownFacts: ownFacts[trip.id] ?? [], choices: FilmPictures.choices)
             }
             var facts: [AlbumistID: StartPage.TripFacts] = [:]
             for id in trips where facts[id] == nil {

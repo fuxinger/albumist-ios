@@ -253,6 +253,9 @@ public actor AnalysisPipeline {
         public var setAside = 0
         public var placesResolved = 0
         public var placesPendingOnline = 0
+        /// Of `placesPendingOnline`: photos Apple was asked about, with an answer that does not fit them (Z491,
+        /// `PlaceResolutionService.Outcome.askedInVain`); the others were never asked about (diagnostic report).
+        public var placesAskedInVain = 0
         public var onlineRequests = 0
         public var contentAnalyzed = 0
         /// Of `contentAnalyzed`: photos analysed before that got their labels now: only their
@@ -1187,6 +1190,7 @@ public actor AnalysisPipeline {
         let placeOutcome = try await resolvePlaces(scoped, trips: trips, frequent: frequent, refining: mode == .refinement, onProgress: onProgress)
         report.placesResolved = placeOutcome.resolved
         report.placesPendingOnline = placeOutcome.pendingOnline.count
+        report.placesAskedInVain = placeOutcome.askedInVain.count
         report.onlineRequests = placeOutcome.onlineRequests
         report.placesThrottled = placeOutcome.stoppedBecauseThrottled
         // After a Pause nothing is suggested in this run; the next one does it.
@@ -1292,7 +1296,7 @@ public actor AnalysisPipeline {
             // five of them ended every run as "Analyse nicht verfügbar" (second review of P1-08).
             // Not when the run is stopped, Photos does not answer or the access was taken away.
             let triedAgain = Set(stored.compactMap { id, previous in
-                (previous.failedAttempts ?? 0) >= ContentAnalysis.maxFailedAttempts ? id : nil
+                previous.isGivenUp ? id : nil
             })
             var contentDone = 0
             var cursor: AssetSnapshot?
@@ -1444,7 +1448,7 @@ public actor AnalysisPipeline {
                             }
                             // The analyzer works: the photos it failed on just before were the problem.
                             for id in suspects {
-                                if try await recordFailure(id, labelsOnly: labelsOnlyIDs.contains(id)) { finished.append(id) }
+                                if try await recordFailure(id, labelsOnly: labelsOnlyIDs.contains(id), inCloud: false) { finished.append(id) }
                             }
                             suspects = []
                         case .failure(let error):
@@ -1469,7 +1473,8 @@ public actor AnalysisPipeline {
                             } else if await accessChanged() {
                                 // Not the photo: the access was taken away. Nothing is counted.
                                 stopped = .accessRevoked
-                            } else if try await recordFailure(asset.id, labelsOnly: labelsOnlyIDs.contains(asset.id)) {
+                            } else if try await recordFailure(asset.id, labelsOnly: labelsOnlyIDs.contains(asset.id),
+                                                              inCloud: error as? AnalysisError == .originalNotAvailable) {
                                 // Not readable right now (no local preview yet, still syncing): tried
                                 // again in later runs, and given up only after a few of them.
                                 finished.append(asset.id)
@@ -1777,19 +1782,21 @@ public actor AnalysisPipeline {
 
     /// Counts a failed read against a photo. Returns true when the photo is done with: read
     /// before (the image is unchanged, its earlier labels stay valid) or given up.
-    private func recordContentFailure(_ id: AssetID) async throws -> Bool {
+    private func recordContentFailure(_ id: AssetID, inCloud: Bool) async throws -> Bool {
         let previous = try? await store.result(ContentAnalysis.self, kind: "content", asset: id)
         if let previous, previous.failedAttempts == nil { return true }
         let attempts = (previous?.failedAttempts ?? 0) + 1
         var failed = ContentAnalysis()
         failed.failedAttempts = attempts
         failed.lastAttempt = now()
+        failed.failedInCloud = inCloud
         try await store.saveResult(failed, kind: "content", asset: id, version: Self.contentVersion)
         return attempts >= ContentAnalysis.maxFailedAttempts
     }
 
-    private func recordFailure(_ id: AssetID, labelsOnly: Bool) async throws -> Bool {
-        labelsOnly ? try await recordLabelsFailure(id) : try await recordContentFailure(id)
+    /// `inCloud`: the photo is only in iCloud, not damaged (`ContentAnalysis.failedInCloud`).
+    private func recordFailure(_ id: AssetID, labelsOnly: Bool, inCloud: Bool) async throws -> Bool {
+        labelsOnly ? try await recordLabelsFailure(id) : try await recordContentFailure(id, inCloud: inCloud)
     }
 
     /// Counts a failed read against a photo that only needed its labels. Returns true when it

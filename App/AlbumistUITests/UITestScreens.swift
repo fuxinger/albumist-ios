@@ -9,12 +9,12 @@ import XCTest
 ///   opens it. A trip on the start page has no other button than "▶" (Entwurf A, E30-100); in a
 ///   list the action ("Anlegen", "Ergänzen …", "Benennen …", "Ansehen …") is a real button after
 ///   the body, named with the album for VoiceOver („Kyoto, Oktober 2024“ anlegen).
-/// - The analysis (`Analysis`): once nothing runs, the start page's line "Alle N Fotos
-///   analysiert", "58 von 246 Fotos analysiert" (cut off part way) or "Analyse fertig"
-///   (something follows later) (`analysis.summary`; none without a photo, D-19), right after a long run
-///   "Analyse fertig" with the suggestions waiting (`analysis.finished`). Either opens the sheet
-///   "Analyse" with the count, the photos that could not be read and "Neu prüfen" (which closes
-///   the sheet).
+/// - The analysis (`Analysis`): the start page shows it only while it works or needs the user, and right after a long run
+///   "Analyse fertig" with the suggestions waiting (`analysis.finished`). At rest its line is in the first section of the
+///   settings (E30-134): "Alle N Fotos analysiert", "58 von 246 Fotos analysiert" (cut off part way), "Fertig, 1 Foto ließ
+///   sich nicht lesen" or "Analyse fertig" (something follows later) (`analysis.summary`; none without a photo, D-19); the
+///   start page says the same words, to the tests only (`analysis.atRest`). The line opens the sheet "Analyse" with the count,
+///   the photos that could not be read and "Neu prüfen" (which closes the sheet).
 /// - The start page's ways to several suggestions at once (`StartPage`): "Deine ersten Alben"
 ///   (`starterSet.create`), "Deine Reisen · Alle anzeigen" and "Weitere Alben" (`startPage.all.trips`,
 ///   `startPage.all.more`).

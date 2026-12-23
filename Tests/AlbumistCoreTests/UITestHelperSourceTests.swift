@@ -292,7 +292,7 @@ struct UITestHelperSourceTests {
         #expect(sideways.lowerBound < plain.lowerBound, "the plain tap comes before the check of the screen's side")
     }
 
-    /// The sheet "Analyse" opens from the start page's line also when the line is not yet where a tap lands after the
+    /// The sheet "Analyse" opens from its line also when the line is not yet where a tap lands after the
     /// swipes of `reach`: PR #105's UI run 48256239952 gave up there in the English walk at the largest text on the
     /// small iPhone ("the sheet "Analyse" did not open from the start page"). Then XCTest's own tap, which scrolls to
     /// it, as before 9.12., but only while the line is there (Z121: a tap on a line that went away was a hard failure).
@@ -306,10 +306,10 @@ struct UITestHelperSourceTests {
         #expect(open.contains("UI_FACT the analysis line at y"), "the log does not say where the line was")
     }
 
-    /// Z172 (PR #118, UI run 48951481847, job 150560017042): "Analyse fertig" on top of the page moves into the ring card
-    /// when the app's own check after a run begins (up to 20 s after the line shows), and test6's tap landed where it
-    /// had stood. Every tap on the line lets that line stand longer than the gap first: test6's own wait moved into
-    /// `openSheet`, so `counts` and `checkAgain` (also the check after a cut-off analysis) wait too, and test6 once.
+    /// Z172 (PR #118, UI run 48951481847, job 150560017042): the app's own check after a run (up to 20 s after "Analyse
+    /// fertig" shows) takes the line away, and test6's tap landed where it had stood. While the start page shows "Analyse
+    /// fertig", it stands longer than that gap before the settings are opened for the line: in `openSheet`, so `counts` and
+    /// `checkAgain` (also the check after a cut-off analysis) wait too, and test6 once.
     @Test func theFinishedLineStandsBeforeEveryTapOnIt() throws {
         let screens = try AppSource.read("App/AlbumistUITests/UITestScreens+Analysis.swift")
         let open = try #require(AppSource.body(of: "static func openSheet(", in: screens))
@@ -320,6 +320,7 @@ struct UITestHelperSourceTests {
         let before = try #require(AppSource.body(of: "static func settleBeforeTap(", in: screens))
         #expect(before.contains("guard app.buttons[\"analysis.finished\"].exists else { return }") && before.contains("settle(app)"), "\(before)")
         let settling = try #require(AppSource.body(of: "private static func settle(", in: screens))
+        #expect(settling.contains("(finished.exists ? finished : line(app)).snapshot()"), "\(settling)")
         #expect(settling.contains("snapshot.identifier == \"analysis.finished\" ? finishedStands : otherStands"), "\(settling)")
         #expect(screens.contains("static let finishedStands: TimeInterval = 24"), "\"Analyse fertig\" stands less than the gap")
         for helper in ["static func counts(", "static func checkAgain("] {
@@ -330,22 +331,21 @@ struct UITestHelperSourceTests {
         #expect(!flow.contains("analysisLineStands"), "test6 waits a second time")
     }
 
-    /// Z305 (UI run 50087889153, job 154437053804): the line had stood 24 s, and the app's own check began at the very tap,
-    /// which landed where the line had just stood. The wait cannot rule that out, so `openSheet` taps the line in its
-    /// new place: only when "Analyse fertig" stood before the tap and is gone within 3 s after it with no sheet open, once,
-    /// counted. A line still there after a tap that opened nothing stays a failure.
-    @Test func aFinishedLineThatWentAtTheTapIsTappedInItsNewPlaceOnce() throws {
+    /// Z305 (UI run 50087889153, job 154437053804): the line had stood 24 s, and the app's own check began at the very tap.
+    /// The wait cannot rule that out, so `openSheet` taps the line once more after that check: only when it is gone within
+    /// 3 s after the tap with no sheet open, once, counted. A line still there after a tap that opened nothing stays a
+    /// failure.
+    @Test func aLineThatWentAtTheTapIsTappedOnceMore() throws {
         let screens = try AppSource.read("App/AlbumistUITests/UITestScreens+Analysis.swift")
         let open = try #require(AppSource.body(of: "static func openSheet(", in: screens))
-        let gone = try #require(open.range(of: "UITestWait.holds(timeout: 3) { done.exists || !finished.exists }"), "the line may go at any time")
-        let same = try #require(open.range(of: "let went = stoodOnTop && settledOrGone && !done.exists"))
+        let gone = try #require(open.range(of: "UITestWait.holds(timeout: 3) { done.exists || !row.exists }"), "the line may go at any time")
+        let same = try #require(open.range(of: "let went = settledOrGone && !done.exists"))
         let waited = try #require(open.range(of: "if tapped, done.waitUntilExists(timeout: timeout) { return true }"))
         #expect(gone.lowerBound < same.lowerBound && same.lowerBound < waited.lowerBound, "asked only after the sheet's wait: \(open)")
-        let only = try #require(open.range(of: "guard went, !done.exists, !finished.exists else { return done.exists }"),
-                                "tapped again without the line gone")
-        let settled = try #require(open.range(of: "guard settle(app) else { return false }"), "the new line is tapped while it still moves")
+        let only = try #require(open.range(of: "guard went, !done.exists else { return done.exists }"), "tapped again without the line gone")
+        let back = try #require(open.range(of: "guard row.waitUntilExists(timeout: 120) else { return false }"), "tapped before the line is back")
         let counted = try #require(open.range(of: "UI_FLAKY_RETRY \\(StallReportAtTestEnd.running)"), "the second tap is not counted")
-        #expect(only.lowerBound < settled.lowerBound && settled.lowerBound < counted.lowerBound, "\(open)")
+        #expect(only.lowerBound < back.lowerBound && back.lowerBound < counted.lowerBound, "\(open)")
         #expect(open.components(separatedBy: "tapLine(row, in: app)").count == 3, "not exactly one tap and one more: \(open)")
     }
 

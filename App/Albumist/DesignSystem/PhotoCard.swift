@@ -58,9 +58,14 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
     private var accessibilityMenuItems: MenuItems?
     /// Ticked in a list that selects (`selected(_:)`).
     private var isSelected = false
+    // Set in PhotoCard+Inits.swift.
     /// A small button on the cover's upper corner (`coverAccessory(_:)`).
-    private var coverAccessory: AnyView?
-    private var coverStamp: AnyView?
+    var coverAccessory: AnyView?
+    var coverStamp: AnyView?
+    /// One line each for the name and the line under it (`singleLines(_:spoken:)`): that line, shorter and shorter.
+    var singleLines: [String]?
+    /// What VoiceOver says instead of the texts shown (`singleLines(_:spoken:)`).
+    var spoken: Text?
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
@@ -126,6 +131,7 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
 
     /// "Kyoto, Oktober 2024, 16 Fotos · Neues Album".
     private var spokenTitle: Text {
+        if let spoken { return spoken }
         guard let subtitle else { return title }
         return Text("\(title), \(subtitle)")
     }
@@ -253,22 +259,27 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
     private var subtitleFont: Font { style == .large ? Font.subheadline : Font.footnote }
 
     private var texts: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+        // At the accessibility sizes a card of single lines wraps as every other.
+        let shorter = typeSize.isAccessibilitySize ? nil : singleLines
+        return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             if let badge, typeSize.isAccessibilitySize {
                 CardBadgeLabel(badge: badge)
             }
             CardTextLayout(limitsLines: !typeSize.isAccessibilitySize,
-                           reservesLines: style != .large && !typeSize.isAccessibilitySize, spacing: 2) {
+                           reservesLines: style != .large && !typeSize.isAccessibilitySize, singleLines: shorter != nil, spacing: 2) {
                 title
                     .font(titleFont)
                     .foregroundStyle(.primary)
-                    .compactLineLimit(2)
+                    .compactLineLimit(shorter == nil ? 2 : 1)
+                    .minimumScaleFactor(shorter == nil ? 1 : CardTextMetrics.smallestSingleLine)
                 // One and two lines in each font: the heights `CardTextLayout` counts with.
                 probe("A", font: titleFont)
                 probe("A\nA", font: titleFont)
                 probe("A", font: subtitleFont)
                 probe("A\nA", font: subtitleFont)
-                if let subtitle {
+                if let shorter {
+                    if !shorter.isEmpty { subtitleOnOneLine(shorter) }
+                } else if let subtitle {
                     subtitle
                         .font(subtitleFont)
                         .foregroundStyle(.noteText)
@@ -277,6 +288,18 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The longest of `lines` that fits beside no other; the last one a little smaller rather than cut.
+    private func subtitleOnOneLine(_ lines: [String]) -> some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach(lines.dropLast(), id: \.self) { line in
+                Text(verbatim: line).lineLimit(1)
+            }
+            Text(verbatim: lines.last ?? "").lineLimit(1).minimumScaleFactor(CardTextMetrics.smallestSingleLine)
+        }
+        .font(subtitleFont)
+        .foregroundStyle(.noteText)
     }
 
     private func probe(_ lines: String, font: Font) -> some View {
@@ -354,23 +377,6 @@ extension PhotoCard {
         card.accessibilityMenuItems = items
         return card
     }
-
-    /// A small button on the cover's upper trailing corner, such as "▶" on a trip of the start page that plays its
-    /// film: up there the tab bar's glass never lies over it on the iPhone SE (E30-84, critique 1, K6); a button of its
-    /// own, after the card's body for assistive technologies. Cards of the `.tile` style have none.
-    func coverAccessory(_ accessory: AnyView?) -> Self {
-        var card = self
-        card.coverAccessory = accessory
-        return card
-    }
-
-    /// The passport's stamp on the cover's upper leading corner (`TripStamp`), a button of its own like `coverAccessory`. Only for
-    /// a card without a badge, which stands there.
-    func coverStamp(_ stamp: AnyView?) -> Self {
-        var card = self
-        card.coverStamp = stamp
-        return card
-    }
 }
 
 extension PhotoCard where MenuPreview == EmptyView {
@@ -382,16 +388,5 @@ extension PhotoCard where MenuPreview == EmptyView {
         self.init(coverIDs: coverIDs, title: title, subtitle: subtitle, badge: badge, hidesPreview: hidesPreview,
                   aspectRatio: aspectRatio, style: style, placeholderSymbol: placeholderSymbol,
                   onCoverOutcome: onCoverOutcome, onOpen: onOpen, actions: actions, menu: menu, preview: { EmptyView() })
-    }
-}
-
-/// A plain button that says when it is held, so the card can dim its cover and texts, which lie
-/// in front of the button.
-private struct PressReportingButtonStyle: ButtonStyle {
-    @Binding var pressed: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .onChange(of: configuration.isPressed) { _, isPressed in pressed = isPressed }
     }
 }

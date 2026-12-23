@@ -2,6 +2,30 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Die große Reisekarte ist ruhiger (A202, E30-137, Fuchs: „Aktuell kämpfen zwei massive reinweiße Pillen … auf demselben
+  Foto um Aufmerksamkeit“): Eine Reise ohne Film hat keinen Knopf „Reise ansehen“ mehr, das ganze Foto öffnet sie, und ein kleiner
+  Pfeil aus Glas zeigt es. „Film abspielen“ bleibt. „Neueste Reise“ steht ohne weiße Fläche in der kleinen Zeile über dem Ort,
+  zusammen mit der Zeit. Bei den größten Schriften bleibt der Knopf.
+- 23.12. Ort und Zeit stehen getrennt (A202, E30-138, E30-139): groß nur der Ort, auf der großen Karte die Zeit klein darüber, in
+  „Deine Reisen“ und im Reisepass in der Zeile darunter („Oktober 2024 · 5 Tage · 16 Fotos“). Jede Karte hat eine Zeile für den
+  Namen und eine darunter, alle auf einer Linie. „1 Ort“ entfällt. Das Album in Fotos behält seinen vollen Namen, selbst
+  vergebene Namen bleiben, wie sie sind, und VoiceOver liest beides.
+- 23.12. Weltkugel (A196, E30-133, Fuchs: „Wenn man unten auf das Album klickt sollte es sich nach oben ausklappen. Die Erde kann man
+  mit zwei Finger nicht drehen“): Ein Tipp auf die Karte einer Reise klappt sie nach oben auf, mit „Film abspielen“, ihren Orten und
+  allen Fotos; ein Ort zeigt nur seine Fotos. Die Erde bleibt darüber zu sehen und lässt sich weiter drehen, ein Tipp auf ein
+  anderes Foto wechselt die Reise. „Ganze Reise“ führt auf ihre Seite und von dort zurück in die offene Karte. Zwei Finger drehen
+  und vergrößern die Erde zugleich, der Ort dazwischen bleibt dazwischen; ein kleiner Kompass dreht Norden wieder nach oben.
+- 23.12. „… von … sortiert“ und „… Fotos analysiert“ stehen jetzt ganz oben in den Einstellungen statt am Ende der Startseite
+  (A198, E30-134, Fuchs: „Ich finde das kann auch in die Einstellungen ganz oben. Nimmt nur Platz“). Auf der Startseite steht die
+  Analyse nur noch, während sie läuft, wartet, pausiert ist oder abgebrochen wurde; „Analyse fertig“ geht danach von selbst. Die
+  kurze Suche nach neuen Fotos zeigt sich erst, wenn sie länger dauert. „Was zählt, ändern“ führt direkt zu den Schaltern. Der
+  Kreis wirkte bei 97 % fast geschlossen, weil seine runden Enden über die Lücke ragten; jetzt zeigt er genau den Anteil.
+- 23.12. Ein Foto, das sich nicht lesen lässt, hält „fertig“ nicht mehr auf (Z490, Fuchs' iPhone: 14.775 von 14.776 seit fünf
+  Wochen): Häkchen und „Fertig, 1 Foto ließ sich nicht lesen“. Die Seite „Analyse“ zeigt, welches es ist und warum (nur in iCloud,
+  oder die Datei lässt sich nicht öffnen); ein Tipp öffnet es. Albumist versucht es jede Woche noch einmal.
+- 23.12. „3.347 Orte werden später genauer bestimmt“ heißt jetzt „Bei 3.347 Fotos fehlt noch der Name der Stadt“ (Z491): Es sind
+  Fotos, keine Orte. Der Diagnosebericht sagt dazu, wann die letzten Nachtläufe liefen, wie lange, wie viele Orte sie abfragten
+  und warum sie endeten.
 - 23.12. Schlechte Fotos zeigt Albumist nicht mehr her (A180, E30-117): Verwackelte Fotos und Fehlaufnahmen kommen nie in den
   Reise-Film und werden nie Titelbild, außer eine Reise oder ein Halt hat nur solche; dann erscheint das beste davon. Von fast
   gleichen Fotos kurz hintereinander zeigen Film und Foto-Geschichte nur das beste; das vergleicht das iPhone selbst, erst kurz vor

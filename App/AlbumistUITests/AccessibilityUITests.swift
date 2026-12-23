@@ -275,7 +275,7 @@ final class AccessibilityUITests: XCTestCase {
             UITestWait.screenAtRest(app, "\(tag) start page back at the top")
         }
         // Sheets in a fitting size (DS-12b): at the largest text size every sheet opens full
-        // height (half a screen would show two lines); "Analyse" from the start page's line.
+        // height (half a screen would show two lines); "Analyse" through the settings.
         // test6 walks the largest text as "audit en xxxl dark" (second review of S5: "xxxl" alone never matched).
         if tag.contains("xxxl") {
             if UITestScreens.Analysis.openSheet(app) {
@@ -288,7 +288,7 @@ final class AccessibilityUITests: XCTestCase {
                 app.swipeDown(); app.swipeDown()
                 UITestWait.screenAtRest(app, "\(tag) start page back at the top after the sheet")
             } else {
-                XCTFail("\(tag): the sheet \"Analyse\" did not open from the start page")
+                XCTFail("\(tag): the sheet \"Analyse\" did not open from the settings")
                 // An open sheet would cover the start page for the rest of the walk.
                 UITestScreens.Analysis.closeSheet(app)
             }
@@ -1130,11 +1130,8 @@ final class AccessibilityUITests: XCTestCase {
                 abs($0.minX - frame.minX) < 1 && abs($0.width - frame.width) < 1 && abs($0.height - frame.height) < 1
             }
             let frames = [frame] + before
-            if issue.detailedDescription.contains("MKAttributionLabel") {
-                // MapKit's own logo and legal link: Apple draws them at its size and colour, and Apple's licence for maps
-                // forbids changing or covering them (Z42). Since A106 they stand above the map's sheet, where the audit
-                // sees them (run 48431468988: "The size of this MKAttributionLabel is too small", 102 x 10 points).
-                reason = "Apple's map attribution (MKAttributionLabel), drawn by MapKit and not ours to change (Z42)"
+            if let given = Self.notOurs(issue, element) {
+                reason = given
             } else if type == .contrast && summary.localizedCaseInsensitiveContains("nearly") {
                 reason = "contrast nearly passed (system secondary text)"
             } else if type == .contrast && !element.isEnabled {
@@ -1169,6 +1166,17 @@ final class AccessibilityUITests: XCTestCase {
             print("A11Y_DETAIL \(screen) | \(String(issue.detailedDescription.prefix(400)))")
             auditFailures.append("\(Self.name(of: type)) '\(label.prefix(40))'")
         }
+    }
+
+    /// Why nobody can change this element; nil: it is the app's own.
+    private static func notOurs(_ issue: XCUIAccessibilityAuditIssue, _ element: XCUIElement) -> String? {
+        if issue.detailedDescription.contains("MKAttributionLabel") {
+            // MapKit's own logo and legal link: Apple draws them at its size and colour, and Apple's licence for maps
+            // forbids changing or covering them (Z42). Since A106 they stand above the map's sheet, where the audit
+            // sees them (run 48431468988: "The size of this MKAttributionLabel is too small", 102 x 10 points).
+            return "Apple's map attribution (MKAttributionLabel), drawn by MapKit and not ours to change (Z42)"
+        }
+        return element.identifier == "analysis.atRest" ? "the UI runs' own marker (AnalysisAtRestMarker), never drawn outside them" : nil
     }
 
     /// Why "Text clipped" on this frame is no failure; nil: it is one.
@@ -1760,6 +1768,14 @@ final class AccessibilityUITests: XCTestCase {
         _ = app.buttons["world.story"].firstMatch.waitUntilExists(timeout: 20)
         UITestWait.screenAtRest(app, "\(tag) globe at rest")
         check("\(tag) globe", english: english)
+        // A trip's card, unfolded (E30-133), then the row again.
+        if tap(app.descendants(matching: .any)["world.trip"].firstMatch, "\(tag) card of the globe", timeout: 10),
+           opened(app.descendants(matching: .any)["world.sheet.title"].firstMatch, "\(tag) unfolded card") {
+            UITestWait.screenAtRest(app, "\(tag) unfolded card at rest")
+            check("\(tag) globe card", english: english)
+            tap(app.buttons["world.sheet.close"].firstMatch, "\(tag) fold the card up", timeout: 5)
+            UITestWait.disappears(app.buttons["world.sheet.close"].firstMatch, "\(tag) card folded up", timeout: 10)
+        }
         return tap(UITestScreens.World.map(app), "\(tag) map button of the globe", timeout: 10)
     }
 

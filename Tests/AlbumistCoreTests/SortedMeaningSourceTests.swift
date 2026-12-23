@@ -32,16 +32,17 @@ struct SortedMeaningSourceTests {
 
     @Test("The explanations say „in allen Alben, in die das Foto gehört“, never „Reise oder Land“ or „in einem dieser Bereiche“")
     func explanationsSayAllItsAlbums() throws {
-        let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
-        let meaning = try #require(AppSource.body(of: ["struct WhatSorted"], in: overview))
+        let sheet = try AppSource.read("App/Albumist/Views/SortedSheet.swift")
+        // The long sentence stands on several lines of code: read as the one text it is.
+        let meaning = try #require(AppSource.body(of: ["struct WhatSorted"], in: sheet)).replacing(/\\\n */, with: "")
         #expect(meaning.contains("Text(\"Sortiert heißt: in allen Reisealben, in die das Foto gehört.\")"))
         #expect(meaning.contains("Text(\"Sortiert heißt: in allen Alben, in die das Foto gehört und die zählen.\")"))
-        #expect(meaning.contains("Text(\"Ein Foto ist sortiert, wenn es in allen Alben liegt, in die es gehört."))
+        #expect(meaning.contains("Ein Foto ist sortiert, wenn es in allen Alben liegt, in die es gehört."))
         #expect(meaning.contains("Liegt es erst in einem davon, ist es teilweise sortiert."))
         #expect(!meaning.contains("Reise oder Land"))
         #expect(!meaning.contains("Album „Italien“"))
         // The travel line only while both areas count (`RingSubjectTests.travelAlbumsOnlyWhileBothCount`).
-        #expect(AppSource.code(overview).contains("WhatSorted.meaning(travel: SortedCountCard.namesTravelAlbums(settings: model.settings))"))
+        #expect(AppSource.code(sheet).contains("WhatSorted.meaning(travel: SortedCountCard.namesTravelAlbums(settings: model.settings))"))
         let settings = try AppSource.read("App/Albumist/Views/SettingsView.swift")
         #expect(settings.contains("Text(\"Sortiert heißt: in allen Alben, in die das Foto gehört. Nur eingeschaltete Bereiche zählen.\")"))
         #expect(!settings.contains("in einem dieser Bereiche in einem Album"))

@@ -2,7 +2,7 @@ import Foundation
 import AlbumistCore
 
 /// The camera of „Deine Welt“ (E30-111, Fuchs 22.12.2026 „So bauen“): the earth seen from far away, so on the screen it is a
-/// circle of `radius` points round `centre` with `middle` in its middle. The shader, the photos above it, the finger and the
+/// circle of `radius` points round `centre` with `middle` in its middle, turned so that `heading` is up. The shader, the photos above it, the finger and the
 /// flights all read this one value, so they agree on every point.
 public struct EarthView: Hashable, Sendable {
     /// A point of the screen, in points, y down.
@@ -21,11 +21,15 @@ public struct EarthView: Hashable, Sendable {
     public var middle: GeoCoordinate
     public var radius: Double
     public var centre: Point
+    /// The compass direction at the top of the screen, in degrees from north towards east, -180 to 180 (E30-133): 0 is north,
+    /// 90 is east, as `MKMapCamera.heading` counts.
+    public var heading: Double
 
-    public init(middle: GeoCoordinate, radius: Double, centre: Point = Point(x: 0, y: 0)) {
+    public init(middle: GeoCoordinate, radius: Double, centre: Point = Point(x: 0, y: 0), heading: Double = 0) {
         self.middle = middle
         self.radius = radius
         self.centre = centre
+        self.heading = heading
     }
 
     /// The directions of the globe's space (`GlobeVector`) that point to the right, up and out of the screen.
@@ -37,8 +41,22 @@ public struct EarthView: Hashable, Sendable {
 
     public var axes: Axes {
         let longitude = middle.longitude * .pi / 180
-        let back = GlobeVector(middle), right = GlobeVector(cos(longitude), 0, -sin(longitude))
-        return Axes(right: right, up: back.cross(right), back: back)
+        let back = GlobeVector(middle), east = GlobeVector(cos(longitude), 0, -sin(longitude)), north = back.cross(east)
+        guard heading != 0 else { return Axes(right: east, up: north, back: back) }
+        let turn = heading * .pi / 180
+        return Axes(right: east * cos(turn) - north * sin(turn), up: north * cos(turn) + east * sin(turn), back: back)
+    }
+
+    /// The same earth, the camera moved down the screen by an angle, whichever way that is on the earth, also over a pole.
+    func lowered(by degrees: Double) -> EarthView {
+        let axes = axes, angle = degrees * .pi / 180
+        let back = axes.back * cos(angle) - axes.up * sin(angle), up = axes.up * cos(angle) + axes.back * sin(angle)
+        var lowered = self
+        lowered.middle = back.coordinate
+        lowered.heading = 0
+        let straight = lowered.axes
+        lowered.heading = atan2(up.dot(straight.right), up.dot(straight.up)) * 180 / .pi
+        return lowered
     }
 
     /// Where a place stands on the screen, and how far in front: 1 in the middle of the earth, 0 at its edge, below 0 behind.
@@ -72,21 +90,24 @@ public struct EarthView: Hashable, Sendable {
         let dip = rise * sin(.pi * t) * Self.smooth(0.12, 1.2, wide)
         return EarthView(middle: Self.between(middle, other.middle, at: t),
                          radius: exp(log(radius) + (log(other.radius) - log(radius)) * t - dip),
-                         centre: Point(x: centre.x + (other.centre.x - centre.x) * t, y: centre.y + (other.centre.y - centre.y) * t))
+                         centre: Point(x: centre.x + (other.centre.x - centre.x) * t, y: centre.y + (other.centre.y - centre.y) * t),
+                         heading: Self.wrapped(heading + Self.wrapped(other.heading - heading) * t))
     }
 
     /// How long a flight to `other` takes: longer the farther it turns and the more the size changes, never long to wait for.
     public func seconds(to other: EarthView) -> Double {
-        min(1.7, max(0.62, 0.62 + angle(to: other.middle) * 0.9 + abs(log(radius / other.radius)) * 0.26))
+        let turn = abs(Self.wrapped(other.heading - heading)) / 180
+        return min(1.7, max(0.62, 0.62 + angle(to: other.middle) * 0.9 + abs(log(radius / other.radius)) * 0.26 + turn * 0.5))
     }
 
     /// The angle at the middle of the earth between here and `place`, in radians.
     public func angle(to place: GeoCoordinate) -> Double { GlobeVector(middle).angle(to: GlobeVector(place)) }
 
     /// The view turned by a finger's way in points: the place under the finger stays under it, near enough in the middle of the earth.
-    /// Never over a pole.
+    /// What is up stays up. Never over a pole.
     public func turned(byX x: Double, y: Double) -> EarthView {
-        let degrees = 180 / Double.pi / max(radius, 1)
+        let degrees = 180 / Double.pi / max(radius, 1), turn = heading * .pi / 180
+        let (x, y) = heading == 0 ? (x, y) : (x * cos(turn) - y * sin(turn), y * cos(turn) + x * sin(turn))
         var turned = self
         let wide = max(0.35, cos(middle.latitude * .pi / 180))
         turned.middle.latitude = min(80, max(-80, middle.latitude + y * degrees))
@@ -108,8 +129,9 @@ public struct EarthView: Hashable, Sendable {
         return sum.length > 0.05 * Double(places.count) ? sum.coordinate : nil
     }
 
-    static func wrapped(_ longitude: Double) -> Double {
-        let turned = (longitude + 180).truncatingRemainder(dividingBy: 360)
+    /// A longitude or a direction, from -180 to 180.
+    static func wrapped(_ degrees: Double) -> Double {
+        let turned = (degrees + 180).truncatingRemainder(dividingBy: 360)
         return (turned < 0 ? turned + 360 : turned) - 180
     }
 

@@ -69,4 +69,28 @@ struct NameSaysWhenTests {
         #expect(NameSaysWhen.months(from: (2026, 0), to: (2026, 8)).isEmpty, "a month out of range")
         #expect(NameSaysWhen.months(from: (2000, 1), to: (2026, 1)).count == 36, "at most 36")
     }
+
+    /// The time at the end of a name, taken off it (Fuchs 23.12.2026, E30-138): the names Albumist gives its trips, in both
+    /// languages and with the days of two trips in one month.
+    @Test(arguments: [
+        ("Kyoto, Oktober 2024", "Kyoto", "Oktober 2024", false), ("Kyoto, October 2024", "Kyoto", "October 2024", false),
+        ("Chiang Mai, Oktober 2024", "Chiang Mai", "Oktober 2024", false), ("Chiang Mai 2024", "Chiang Mai", "2024", false),
+        ("Kreta, Juli–August 2025", "Kreta", "Juli–August 2025", false), ("Rom 2024–2025", "Rom", "2024–2025", false),
+        ("Dolomiti, Lago di Garda, Dezember 2024 – Januar 2025", "Dolomiti, Lago di Garda", "Dezember 2024 – Januar 2025", false),
+        ("Lissabon, 10.–12. Mai 2024", "Lissabon", "10.–12. Mai 2024", true), ("New York, July 12, 2026", "New York", "July 12, 2026", true),
+        ("Rom · 12.05.–19.05.2024", "Rom", "12.05.–19.05.2024", true), ("Roma – März 2024", "Roma", "März 2024", false),
+        ("Route 66 2024", "Route 66", "2024", false),
+    ])
+    func theTimeAtTheEndComesOff(_ title: String, _ name: String, _ time: String, _ days: Bool) throws {
+        let ending = try #require(NameSaysWhen.ending(of: title), "\(title)")
+        #expect(ending.name == name && ending.time == time && ending.namesDays == days, "\(title): \(ending)")
+        #expect(ending.years.allSatisfy { title.contains(String($0)) } && !ending.years.isEmpty)
+    }
+
+    /// A name without a time at its end stays, and so does one that is nothing but a time.
+    @Test(arguments: ["Roma", "Route 66", "Juli–August 2025", "12. Juli 2026", "Mai 2025", "2024 – Rom", "Kyoto (Oktober 2024)", "Expo 2020 Dubai",
+                      "Hochzeit, ein Fest am See", "Kyoto, Oktober", "", "2025"])
+    func aNameWithoutATimeStays(_ title: String) {
+        #expect(NameSaysWhen.ending(of: title) == nil, "\(title): \(String(describing: NameSaysWhen.ending(of: title)))")
+    }
 }

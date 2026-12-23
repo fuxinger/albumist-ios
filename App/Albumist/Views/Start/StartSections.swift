@@ -328,10 +328,11 @@ extension StartSections {
     /// A trip found while the first analysis runs: its photo and words, nothing to tap yet (draft 1: "noch ohne Film und
     /// Album").
     private func foundTrip(_ proposal: AlbumProposal) -> some View {
-        let text = model.proposalCard(for: proposal)
-        return PhotoCard(coverIDs: text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal), title: Text(verbatim: text.title),
-                         subtitle: Text(verbatim: model.tripWords(for: proposal, card: text).line), hidesPreview: text.hidesPreview,
+        let text = model.proposalCard(for: proposal), words = model.tripWords(for: proposal, card: text)
+        return PhotoCard(coverIDs: text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal), title: Text(verbatim: words.name),
+                         subtitle: Text(verbatim: words.line), hidesPreview: text.hidesPreview,
                          aspectRatio: Self.tripAspect, style: .compact, placeholderSymbol: OrganizationArea.trips.symbol)
+            .singleLines(words.lines, spoken: words.spoken(title: text.title))
             .accessibilityIdentifier("startPage.trip.found")
     }
 

@@ -189,6 +189,13 @@ struct PhotoCardPiecesTests {
         #expect(CardTextMetrics.reservedHeight(lines: larger, spacing: spacing) == 72)
     }
 
+    /// The cards of a shelf of trips (E30-139): one line over one line, whatever the name, so their lines meet; lower than the
+    /// cards of up to three lines.
+    @Test func cardsOfSingleLinesAreAllAsHigh() {
+        #expect(CardTextMetrics.singleHeight(lines: compactLines, spacing: 2) == 42)
+        #expect(CardTextMetrics.singleHeight(lines: compactLines, spacing: 2) < CardTextMetrics.reservedHeight(lines: compactLines, spacing: 2))
+    }
+
     @Test func theSubtitleGetsTheLinesTheTitleLeaves() {
         // A one-line title: the subtitle keeps its own two lines.
         #expect(CardTextMetrics.subtitleRoom(titleHeight: 22, lines: compactLines) == nil)

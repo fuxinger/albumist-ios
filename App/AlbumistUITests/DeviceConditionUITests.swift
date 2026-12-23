@@ -1202,8 +1202,10 @@ final class DeviceConditionUITests: XCTestCase {
             return
         }
         shot("14-managed-albums")
-        guard UITestScreens.Cards.open(tile, in: app, "open the managed album"),
-              tap(UITestScreens.Albums.undo(app), "Rückgängig in the album") else { return }
+        guard UITestScreens.Cards.open(tile, in: app, "open the managed album") else { return }
+        let undo = UITestScreens.Albums.undo(app)
+        if undo.waitUntilExists(timeout: 10) { shot("14b-album-page") }
+        guard tap(undo, "Rückgängig in the album") else { return }
         // Removed at the tap, without a question or a preview of Albumist's (E30-118): only iOS
         // asks, and the album's screen says that it is gone.
         let gone = anything("gibt es nicht mehr")

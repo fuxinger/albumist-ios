@@ -220,20 +220,17 @@ struct AlbumScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // "Rückgängig" in sight, with its word (A159 point 7: before, it was behind "…" and a sentence explained it). It
-            // takes the album back at the tap; only iOS asks before it goes (`albumUndo`, E30-118).
+            // takes the album back at the tap; only iOS asks before it goes (`albumUndo`, E30-118). The word alone: a `Label`
+            // in a bar shows only its symbol on iOS 27, `.titleAndIcon` or not (Mac proof 51239861685), and an arrow that
+            // undoes at the tap reads as "back"; the line under the title names the word too (`undoLine`).
             if let state = undoable {
                 ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        undoing = state
-                    } label: {
-                        Label("Rückgängig", systemImage: "arrow.uturn.backward")
-                            .labelStyle(.titleAndIcon)
-                    }
-                    .accessibilityLabel(Text("Album rückgängig machen"))
-                    .accessibilityInputLabels([Text("Rückgängig"), Text("Album rückgängig machen")])
-                    .accessibilityIdentifier("album.undo")
-                    // While it runs: a second tap would do nothing.
-                    .disabled(model.execution.isRunning)
+                    Button("Rückgängig") { undoing = state }
+                        .accessibilityLabel(Text("Album rückgängig machen"))
+                        .accessibilityInputLabels([Text("Rückgängig"), Text("Album rückgängig machen")])
+                        .accessibilityIdentifier("album.undo")
+                        // While it runs: a second tap would do nothing.
+                        .disabled(model.execution.isRunning)
                 }
             }
         }

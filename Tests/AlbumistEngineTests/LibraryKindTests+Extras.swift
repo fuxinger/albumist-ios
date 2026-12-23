@@ -40,6 +40,7 @@ extension LibraryKindTests.Maker {
     /// Every weekend, or every other one, two or three days at the second home, and never just before or after a trip.
     /// Without the user's answer to „Bist du hier öfter?“ nobody knows whether these are trips (E30-53, E30-72).
     mutating func secondHome(_ plans: [Plan], _ scene: inout Scene) {
+        scene.second = other
         let rhythm = chance(0.5) ? 7 : 14, length = number(2...3)
         for start in stride(from: number(5...12), to: totalDays - length, by: rhythm) {
             guard isFree(start..<(start + length), of: plans, margin: 3), !chance(0.1) else { continue }

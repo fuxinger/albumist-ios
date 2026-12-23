@@ -76,4 +76,18 @@ extension SmallestCasesTests {
         let trip = try #require(told.snapshot.proposals.first { $0.kind == .trip })
         #expect(LibraryKindTests.namedTwice(trip.title) == nil, "\(trip.title)")
     }
+
+    /// Z466: a second week in Granada within four months, and the app is opened before the first photo at home. A stay counted as
+    /// time away only between two days at the same home (`HabitualArea.placeBeforeAndAfter`), and there was no day after it yet:
+    /// Granada was home and the week no trip until the first photo at home (now `HabitualArea.placeBefore`).
+    @Test(arguments: [("on the way home", false, false), ("after a photo at home", true, false), ("with a confirmed home", false, true)])
+    func aSecondWeekInOneTownIsATripAtOnce(_ when: String, backHome: Bool, confirmed: Bool) async throws {
+        var life = Life()
+        for d in stride(from: 0, to: 252, by: 3) where !(200...206).contains(d) { life.stay(Cases.munich, d...d, perDay: 2) }
+        let july = Set((200...206).flatMap { Self.photos(&life, Cases.granada, day: $0) })
+        let september = Set((252...258).flatMap { Self.photos(&life, Cases.granada, day: $0) })
+        if backHome { life.stay(Cases.munich, 259...259, perDay: 2) }
+        let told = try await Self.told(life, home: confirmed ? Self.home : HomeSettings())
+        #expect(Set(told.tripAlbums) == [july, september], "\(when): \(told.text)")
+    }
 }

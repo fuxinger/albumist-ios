@@ -314,8 +314,6 @@ def replay(group: str, artifact: str, folder: str = "build", logs=None) -> int:
             text = f"no log of these tests: that counts as red until the app or the test changes (A51)\nUI_RESULT {group} fail"
     else:
         text, status = text_of(folder, OUT), text_of(folder, STATUS).strip()
-        if not text.strip():
-            text = f"the Mac's result is empty\nUI_RESULT {group} fail"
     sys.stdout.write(text if text.endswith("\n") else text + "\n")
     verdict = [v for g, v in re.findall(r"^UI_RESULT (\S+) (\S+)\s*$", text, re.M) if g == group][-1:]
     if status == str(NO_TEST_RESULT) and os.path.exists(os.path.join(folder, INFRA)):

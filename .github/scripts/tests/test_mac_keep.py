@@ -152,6 +152,8 @@ class AskTests(Case):
         run = Run(names={mac_keep.PRODUCTS, "ui-take-build-attempt-1", "ui-take-full-attempt-1"})
         self.assertEqual(run.ask("mac-2", "build")["go"], "false")
         self.assertEqual(run.ask("mac-2", "build")["left"], "true")
+        self.assertEqual(Run(names={"ui-take-build-attempt-1"}).ask("mac-2", "build")["go"], "false")  # while the other builds
+        self.assertEqual(Run(names={mac_keep.PRODUCTS}).ask("mac-2", "build")["go"], "false")
         self.assertEqual(run.ask("mac-2", "1")["group"], "small")
         run.names.add("ui-take-small-attempt-1")
         for what in ("build", "1", "2"):
@@ -280,6 +282,8 @@ class SimulatorTests(Case):
         self.assertEqual((status, ran), (0, ["ui_tests.py pick --device pro", "simctl shutdown all", "simctl erase U1",
                                              "ui_tests.py boot --udid U1 --reduce-motion --ready-file sim-ready"]))
         self.assertFalse(os.path.isdir("build"))
+        # Also when the next group wants the same kind of simulator: never one a test has run on.
+        self.assertIn("simctl erase U1", self.sim(SMALL)[1])
 
     def test_the_early_one_does_not_fit(self):
         self.sim(FULL, early=True)
@@ -440,6 +444,7 @@ class ReplayTests(Case):
     def test_cut_off(self):
         # Cancelled in the middle (a newer push): no result, or red when a test had failed before. Its time limit: red.
         self.assertEqual(self.verdict("ui-stopped-full-attempt-1", None, "Test Case started\n"), "none")
+        self.assertEqual(self.verdict("ui-stopped-full-attempt-1", None, ""), "none")
         self.assertEqual(self.verdict("ui-stopped-full-attempt-1", None, tue.FAILED_LOG), "red")
         self.assertEqual(self.verdict("ui-result-full-attempt-1", None, "Test Case started\n"), "red")
 
@@ -452,6 +457,7 @@ class ReplayTests(Case):
         self.assertEqual(self.verdict("lost-5", logs=log(("full", "Test Case started\n"))), "none")
         self.assertEqual(self.verdict("lost-5", logs=log(("full", FAIL))), "red")
         self.assertEqual(self.verdict("lost-5", logs=log(("full", tue.FAILED_LOG))), "red")
+        self.assertEqual(self.verdict("lost-5", logs=log(("full", "x\nUI_RESULT full fail\n"))), "red")  # a hang: no failed case
         # Its tests were green and only the uploads were lost: not green, it runs again.
         self.assertEqual(self.verdict("lost-5", logs=log(("full", PASS))), "none")
         # The other group's red before it is not this group's.
@@ -492,6 +498,10 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(self.keep(keeping(tree=tsg.FULL), pr=True)[0], None)
         self.assertEqual(self.keep(on, night=True)[0], None)
         self.assertEqual(self.keep(on)[0], None)
+        self.assertEqual(self.keep(on, "full"), (None, ["full"]))
+        # The full gate with only two groups left to run: they may be of any length, so as before too.
+        self.assertEqual(self.keep(keeping(tree=tsg.FULL), pr=True, runs=[tsg.run(("device", "other"), run_id=8)]),
+                         (None, ["full", "small"]))
 
     def test_one_group_or_none(self):
         done = lambda *groups: [tsg.run(groups, run_id=8)]  # noqa: E731

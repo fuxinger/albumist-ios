@@ -42,6 +42,17 @@ struct TownLanguageTests {
         return (before, lib.assets)
     }()
 
+    /// Photos of a trip after `library`, under ids of their own.
+    static func later(_ name: String, from: String, to: String, at place: GeoCoordinate) -> [AssetSnapshot] {
+        var lib = LibraryBuilder()
+        _ = lib.daily(from: from, to: to, at: place, perDay: 4, hour: 10)
+        return lib.assets.map { asset in
+            var asset = asset
+            asset.id = AssetID("\(name)-\(asset.id.rawValue)")
+            return asset
+        }
+    }
+
     static func names(_ language: TitleLanguage) -> Set<String> { language == .german ? ["München", "Rom"] : ["Munich", "Rome"] }
 
     static func other(_ language: TitleLanguage) -> TitleLanguage { language == .german ? .english : .german }
@@ -118,13 +129,7 @@ struct TownLanguageTests {
         #expect(try await AlbumNameLanguageTests.titles(mixed).contains("Trips/Germany/Munich"), "the finding: the home town as an album")
         try await store.removeValue(forKey: AnalysisPipeline.Key.townLanguage)
 
-        var lib = LibraryBuilder()
-        _ = lib.daily(from: "2026-11-02", to: "2026-11-08", at: Fixture.Places.naples, perDay: 4, hour: 10)
-        let naples = lib.assets.map { asset in
-            var asset = asset
-            asset.id = AssetID("naples-\(asset.id.rawValue)")
-            return asset
-        }
+        let naples = Self.later("naples", from: "2026-11-02", to: "2026-11-08", at: Fixture.Places.naples)
         let run = try await Self.start(Self.library.after + naples, in: .english, over: store)
         let towns = try await Self.towns(run)
         #expect(towns.count == 5 && towns.isSuperset(of: ["München", "Munich", "Rom", "Rome"]), "\(towns)")
@@ -133,6 +138,20 @@ struct TownLanguageTests {
         #expect(try await Self.towns(run) == ["Munich", "Rome", "Naples"])
         #expect(try await Self.counted(run) == ["Naples", "Rome"])
         #expect(try await !AlbumNameLanguageTests.titles(run).contains { $0.hasPrefix("Trips/Germany") })
+    }
+
+    /// The same library back in German: new photos where Build 108 asked in English get that answer, with the names of country and
+    /// region the rest of the library has.
+    @Test func anAnswerInTheOtherLanguageGetsTheCountryOfTheLibrary() async throws {
+        let store = try await Self.start(Self.library.before, in: .german).store
+        try await store.setValue(TitleLanguage.english, forKey: AnalysisPipeline.Key.townLanguage)
+        #expect(try await Self.towns(Self.start(Self.library.after, in: .english, over: store)).count == 4)
+        try await store.removeValue(forKey: AnalysisPipeline.Key.townLanguage)
+        let again = Self.later("again", from: "2026-11-01", to: "2026-11-05", at: Self.southRome)
+        let run = try await Self.start(Self.library.after + again, in: .german, over: store)
+        #expect(try await Self.countries(run) == ["Deutschland", "Italien"])
+        let places = try await run.store.places()
+        #expect(again.allSatisfy { places[$0.id]?.components.administrativeArea == "Latium" })
     }
 
     /// „Orte online genauer bestimmen“ off: no town yet, so none to stay with. The first lookup is in the language of album names then.

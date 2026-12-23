@@ -1850,7 +1850,7 @@ public actor AnalysisPipeline {
         // The count last shown, repeated with the time left while the run waits for the geocoder.
         let shown = Locked(before)
         let control = activeControl
-        let names = policy.townLanguage == policy.language ? nil : map?.renamer(to: policy.language)
+        let names = map?.renamer(to: policy.language), asked = policy.townLanguage
         let outcome = try await service.resolve(requests, refining: refining, maxOnlineRequests: budget,
                                          mayWait: refining,
                                          shouldStop: { [weak self] in await self?.stopRequested() ?? true },
@@ -1868,9 +1868,12 @@ public actor AnalysisPipeline {
                                          waiting: { left in
                                              onProgress(Progress(stage: .places, completed: shown.withLock { $0 }, total: total, waitLeft: left))
                                          }) { [weak self] batch in
-            // Where the map is not sure of the region, its name is the lookup's.
+            // Country and region in the language of album names: where the map is not sure of the region, its name is the lookup's, and
+            // an answer may be from before the library had one language for its towns.
             let named = names.map { names in
                 batch.mapValues { place in
+                    guard names.language(of: place.components).map({ $0 != names.language }) ?? (asked != names.language)
+                    else { return place }
                     var place = place
                     place.components = names.renamed(place.components)
                     return place

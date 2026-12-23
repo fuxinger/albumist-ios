@@ -288,13 +288,8 @@ public struct OfflineWorldMap: Sendable {
     /// (`AnalysisPipeline.townLanguage`); nil where none tells, as with „Portugal“ or a name this map does not have.
     public func language(ofMost answers: [PlaceComponents]) -> TitleLanguage? {
         let renamer = renamer(to: .german)
-        var german = 0, english = 0
-        for answer in answers {
-            guard let country = renamer.country(of: answer), let name = answer.country.map(PlaceKey.normalize) else { continue }
-            let named = (german: PlaceKey.normalize(country.nameDE) == name, english: PlaceKey.normalize(country.nameEN) == name)
-            if named.german, !named.english { german += 1 }
-            if named.english, !named.german { english += 1 }
-        }
+        let told = answers.compactMap(renamer.language(of:))
+        let german = told.count { $0 == .german }, english = told.count - german
         return german == english ? nil : german > english ? .german : .english
     }
 
@@ -325,6 +320,13 @@ public struct OfflineWorldMap: Sendable {
                 result.administrativeArea = region.name(language)
             }
             return result
+        }
+
+        /// The language `place` names its country in; nil where none tells, as with „Portugal“ or a name the map does not have.
+        public func language(of place: PlaceComponents) -> TitleLanguage? {
+            guard let country = country(of: place), let name = place.country.map(PlaceKey.normalize) else { return nil }
+            let german = PlaceKey.normalize(country.nameDE) == name, english = PlaceKey.normalize(country.nameEN) == name
+            return german == english ? nil : german ? .german : .english
         }
 
         /// The map's country of a stored place: by its code, and by its name where two share a code.

@@ -109,6 +109,8 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
    Kontrast, größte Schrift, seltene Abläufe, die Kerntests auf dem Mac und der Test mit 10.000 Fotos, läuft einmal pro
    Nacht auf `main`, hält nichts auf, und Funde werden am nächsten Tag behoben; ein Absturz oder falsche Alben sofort. Der
    Schalter ist `merge_gate` in `.github/ui-groups.json` (`docs/TESTFLIGHT.md`, „Kleines Tor, solange nur Fuchs testet“).
+   Vor seinem Build läuft kein Linux-Test zweimal, und Thread Sanitizer läuft nur noch nachts (Fuchs 23.12.2026, 06:29,
+   E30-125: „Aber das muss trotzdem auf jeden Fall schneller werden“); ein Rot der Nacht erfährt er sofort.
    Ein Build für Tester oder den App Store braucht unverändert das volle Programm.
 6. Erst messen, dann optimieren, auch bei Tests und Bau-Strecke: Laufzeit vorher und nachher in den PR.
 7. Der Diagnosebericht wächst mit neuen Funktionen mit.

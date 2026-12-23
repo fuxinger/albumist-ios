@@ -110,11 +110,10 @@ public struct ProposalEngine: Sendable {
         let kept = withTitleDates(Self.distinctTitles(curatedOnce, labels: labels, placeOf: Self.lazyPlaces(of: usable)), facts: usable)
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
-        let back = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home)
+        withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) + insideTrips
         let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
-        let inTrips = Self.placesInTrips(result + withheld, leftOut: standIns + back.leftOut)
-        return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed), standIns: Self.resolved(standIns, kept: kept),
-                           homePlaces: notHome.homes, withheld: back.places + insideTrips, placesInTrips: inTrips)
+        return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
+                           standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)
     }
 
     /// The place albums to show, and the places worked out all the same and kept back so that
@@ -139,20 +138,16 @@ public struct ProposalEngine: Sendable {
     /// country or town seen on one trip only is that trip's album. Otherwise "Marokko" would take
     /// the user's own album "Marokko" from the trip it belongs to when albums are matched. Towns
     /// and countries apart: one kept back never goes for another (rule 3), each keeps the albums
-    /// that fit it. `leftOut`: what stands for those that go.
-    func keptBack(_ withheld: [AlbumProposal], trips: [AlbumProposal], home: HomeContext) -> (places: [AlbumProposal], leftOut: [StandIn]) {
-        var leftOut: [StandIn] = []
+    /// that fit it.
+    func keptBack(_ withheld: [AlbumProposal], trips: [AlbumProposal], home: HomeContext) -> [AlbumProposal] {
         func curatedAlone(_ some: [AlbumProposal]) -> [AlbumProposal] {
             guard !some.isEmpty else { return [] }
-            var standIns: [StandIn] = [], insideTrips: [AlbumProposal] = []
+            var unused: [StandIn] = [], insideTrips: [AlbumProposal] = []
             let ids = Set(some.map(\.id))
-            let kept = curated(trips + some, home: home, standIns: &standIns, insideTrips: &insideTrips).filter { ids.contains($0.id) }
-            leftOut += standIns
-            return kept + insideTrips
+            return curated(trips + some, home: home, standIns: &unused, insideTrips: &insideTrips).filter { ids.contains($0.id) } + insideTrips
         }
         let isTown = { (p: AlbumProposal) in p.kind == .placeCollection(.locality) }
-        let places = curatedAlone(withheld.filter(isTown)) + curatedAlone(withheld.filter { !isTown($0) })
-        return (places, leftOut)
+        return curatedAlone(withheld.filter(isTown)) + curatedAlone(withheld.filter { !isTown($0) })
     }
 
     // MARK: Places (4.1)
@@ -222,7 +217,7 @@ public struct ProposalEngine: Sendable {
             // (decision Fuchs 18.11.2026), so the user decides, never Albumist.
             let disputed = key.level == .country && value.components.disputedArea != nil
             return AlbumProposal(
-                id: .stable("place", key.description),
+                id: PlaceAlbums.id(ofPlace: key),
                 kind: .placeCollection(key.level),
                 title: name,
                 folderPath: path,
@@ -406,7 +401,7 @@ public struct ProposalEngine: Sendable {
             if let key = d.key { tripsPerPlace[key, default: []].append(d) }
         }
         for (key, repeated) in tripsPerPlace where repeated.count >= 2 && gathersAlbum(key) {
-            let id = AlbumistID.stable("trip-place", key.description)
+            let id = PlaceAlbums.id(ofVisitsTo: key)
             guard made.insert(id).inserted else { continue }
             let members = repeated.flatMap(\.trip.geotaggedAssetIDs)
             result.append(collection(id: id, name: repeated[0].name, key: key, members: members, facts: byID))
@@ -448,7 +443,7 @@ public struct ProposalEngine: Sendable {
         var albums: [(id: AlbumistID, album: Shared)] = []
         for place in places.named {
             let destination = place.destination
-            let id = AlbumistID.stable("trip-place", place.key?.description ?? destination.anchor)
+            let id = place.key.map(PlaceAlbums.id(ofVisitsTo:)) ?? .stable("trip-place", destination.anchor)
             let i = albums.firstIndex { $0.id == id } ?? albums.count
             if i == albums.count { albums.append((id, Shared(name: place.name, key: place.key))) }
             albums[i].album.members += place.members

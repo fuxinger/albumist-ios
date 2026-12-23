@@ -180,7 +180,7 @@ public struct AlbumMatcher: Sendable {
     ///     (the country Italien must not grow the trip album "Rom · 2024").
     ///   - reserved: albums that already are the complete album of a suggestion outside this
     ///     run (a dismissed one). No suggestion of this run extends them.
-    ///   - ofPlaces: albums of places that are no suggestion of this run (E30-116). To every suggestion they are
+    ///   - ofPlaces: the albums made for a place (E30-116, `PlaceAlbums`). To every suggestion that is not for a place they are
     ///     another suggestion's album: never extended, and its own only with exactly its photos.
     ///   - trips: the photos of every detected trip. A place album that holds photos of one
     ///     trip only is a part of the place (`isPart`), whatever its name.
@@ -275,8 +275,11 @@ public struct AlbumMatcher: Sendable {
         // album in this run, not even as complete (offered under "Anpassen" only).
         var ceded: [AlbumistID: Set<CollectionID>] = [:]
         func run(_ proposal: AlbumProposal) {
-            let claimed = Set(owners.compactMap { albumID, ids in ids.contains(proposal.id) ? nil : albumID })
-                .union(ofPlaces.filter { owners[$0] == nil })
+            var claimed = Set(owners.compactMap { albumID, ids in ids.contains(proposal.id) ? nil : albumID })
+            switch proposal.kind {
+            case .placeCollection, .frequentPlace: break
+            default: claimed.formUnion(ofPlaces.filter { owners[$0]?.contains(proposal.id) != true })
+            }
             let family = proposal.kind.familyKey
             var counts = siblingCounts[family, default: [:]]
             results[proposal.id] = match(

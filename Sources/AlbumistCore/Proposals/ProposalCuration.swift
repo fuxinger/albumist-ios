@@ -55,19 +55,14 @@ public struct Suggestions: Sendable {
     /// countries off leaves no photo unsorted for good. Home and countries or towns seen on one
     /// trip only are not among them (curation rules 1 and 2).
     public var withheld: [AlbumProposal] = []
-    /// The towns, regions and albums of visits to one that have no album because trips hold their photos (rules 2 and 3 of
-    /// `curated`), with their names: an album Albumist made for one earlier stays as it is (Fuchs 22.12.2026, E30-116:
-    /// „Bestehende Alben bleiben unberührt“; `AnalysisPipeline.albumsOfPlaces`).
-    public var placesInTrips: [AlbumistID: String] = [:]
 
     public init(open: [AlbumProposal], dismissed: [AlbumProposal] = [], standIns: [StandIn] = [], homePlaces: Set<AlbumistID> = [],
-                withheld: [AlbumProposal] = [], placesInTrips: [AlbumistID: String] = [:]) {
+                withheld: [AlbumProposal] = []) {
         self.open = open
         self.dismissed = dismissed
         self.standIns = standIns
         self.homePlaces = homePlaces
         self.withheld = withheld
-        self.placesInTrips = placesInTrips
     }
 }
 
@@ -267,15 +262,6 @@ extension ProposalEngine {
             for (offset, photos) in takenOver { list[offset] = takingOver(photos, into: list[offset], facts: byID) }
         }
         return list.enumerated().filter { !dropped.contains($0.offset) }.map(\.element)
-    }
-
-    /// `Suggestions.placesInTrips`: which of `places` (the suggestions before curation) were left out as part of trips. Not a
-    /// country, whose album the user switches on.
-    static func placesInTrips(_ places: [AlbumProposal], leftOut: [StandIn]) -> [AlbumistID: String] {
-        let inTrips = Set(leftOut.lazy.filter { $0.reason == .partOfTrip }.compactMap(\.dropped))
-        return places.reduce(into: [:]) { result, p in
-            if case .placeCollection(let level) = p.kind, level > .country, inTrips.contains(p.id) { result[p.id] = p.title }
-        }
     }
 
     /// Photos on a trip that no place suggestion holds (their country is the home country or

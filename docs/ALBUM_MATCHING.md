@@ -200,11 +200,17 @@ dazu, weiß die Karte noch nichts davon. „Anlegen“ auf der Karte legt dann n
 
 ### Alben, die es nicht mehr neu gibt: Orte nur aus Reisen (Fuchs 22.12.2026, E30-116)
 Eine Stadt oder Region, deren Fotos alle in Reise-Alben liegen, hat keinen eigenen Vorschlag mehr. Hatte Albumist für sie
-schon ein Album angelegt, bleibt es unberührt: Es wird nicht ergänzt, auch nicht um eine neue Reise an diesen Ort, und steht
-nicht mehr unter den Vorschlägen. Eine Reise gilt in ihm auch nicht als erledigt, nur weil die meisten seiner Fotos ihre sind;
-sie bekommt ihr eigenes Album, außer es enthält genau ihre Fotos. Erkannt wird es an der Aufzeichnung (für den Ort, die
-Region oder die Besuche dort, `Suggestions.placesInTrips`, `AnalysisPipeline.albumsOfPlaces`), bei einer Kennung aus einer
-alten Version am Namen des Orts und an Fotos aus mehreren Reisen. Bekommt der Ort später Fotos, die zu keiner Reise gehören, ist es wieder sein Album.
+schon ein Album angelegt, bleibt es unberührt: Keine Reise ergänzt es, auch keine neue an diesen Ort, und es steht nicht mehr
+unter den Vorschlägen. Eine Reise gilt in ihm auch nicht als erledigt, nur weil die meisten seiner Fotos ihre sind; sie
+bekommt ihr eigenes Album, außer es enthält genau ihre Fotos.
+
+Das gilt für jedes Album, das Albumist für eine Stadt, eine Region oder die Besuche dort aufgezeichnet hat (`PlaceAlbums`).
+Welche Kennungen das sind, folgt allein aus den Orten der Fotos: Es hängt nicht davon ab, was es heute an Vorschlägen gibt
+oder ob „Städte als eigene Alben“ eingeschaltet ist. Kennt Albumist die Kennung nicht mehr (aus einer alten Version), gilt ein
+von Albumist angelegtes Album als das eines Orts, wenn es dessen Namen trägt und Fotos aus mehreren Reisen enthält. Nur ein
+Vorschlag für einen Ort kann so ein Album weiterführen, nach den üblichen Regeln (der Name entscheidet): Bekommt der Ort
+später Fotos, die zu keiner Reise gehören, ist es wieder sein Album; ebenso führt das Album der regelmäßigen Besuche das der
+Stadt weiter. Länder sind nicht gemeint, ihre Alben schaltet der Nutzer ein.
 
 ### Mehrere passende Alben
 Albumist ergänzt dann nichts von sich aus. Die Erklärung nennt jedes passende Album; der

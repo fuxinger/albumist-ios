@@ -24,9 +24,9 @@ struct PlacesInsideTripsTests {
         var insideTrips: [AlbumistID]
     }
 
-    static func curate(_ proposals: [AlbumProposal]) -> Result {
+    static func curate(_ proposals: [AlbumProposal], users: Set<AlbumistID> = []) -> Result {
         var standIns: [StandIn] = [], insideTrips: [AlbumProposal] = []
-        let kept = germanEngine().curated(proposals, home: HomeContext(), standIns: &standIns, insideTrips: &insideTrips)
+        let kept = germanEngine().curated(proposals, home: HomeContext(), standIns: &standIns, insideTrips: &insideTrips, users: users)
         return Result(kept: Set(kept.map(\.id)), standIns: standIns, insideTrips: insideTrips.map(\.id))
     }
 
@@ -58,6 +58,21 @@ struct PlacesInsideTripsTests {
             let result = Self.curate(trips + [place])
             #expect(result.kept.contains(place.id) && result.insideTrips.isEmpty, "\(place.kind)")
         }
+    }
+
+    /// A frequent place nobody named is such an album too: "Häufiger Ort in Rom" with the photos of both trips came back when
+    /// the town's own album went (check of A178). Named, chosen or with a photo of no trip it stays.
+    @Test func aFrequentPlaceNobodyNamedIsNoAlbumEither() {
+        let trips = [Self.trip("A", 0..<20), Self.trip("B", 20..<40)], town = Self.place(.locality, 0..<40)
+        func spot(_ photos: Range<Int>, named: Bool = false) -> AlbumProposal {
+            AlbumProposal(id: AlbumistID("spot"), kind: .frequentPlace, title: named ? "Ferienhaus" : "Häufiger Ort in Rom", assetIDs: Self.ids(photos),
+                          requiresUserName: !named)
+        }
+        let result = Self.curate(trips + [town, spot(0..<40)])
+        #expect(result.kept == [AlbumistID("A"), AlbumistID("B")] && result.insideTrips.contains(AlbumistID("spot")))
+        #expect(Self.curate(trips + [town, spot(0..<41)]).kept.contains(AlbumistID("spot")))
+        #expect(Self.curate(trips + [town, spot(0..<40, named: true)]).kept.contains(AlbumistID("spot")))
+        #expect(Self.curate(trips + [town, spot(0..<40)], users: [AlbumistID("spot")]).kept.contains(AlbumistID("spot")))
     }
 
     /// The town goes with its trips, the region around it holds photos of no trip and stays: rule 3 must not have given

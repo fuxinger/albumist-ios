@@ -335,7 +335,8 @@
   Album des Ortes (Test `thePlaceAlbumOfRepeatedTripsKeepsItsLimit`). Liegen alle Fotos des Ortes in Reisen, gibt es sein
   Album seit dem 23.12.2026 nicht mehr (E30-116); ein schon angelegtes bleibt in Fotos und bekommt keine neuen Fotos, bis
   der Ort wieder welche hat, die zu keiner Reise gehören. Eine Reise mit „Nicht jetzt“ zählt dabei weiter als Reise: Wer
-  sie zurückstellt, bekommt auch kein Album ihrer Stadt.
+  sie zurückstellt, bekommt auch kein Album ihrer Stadt. Das gilt auch für einen häufigen Ort ohne Namen, dessen Fotos alle
+  in Reisen liegen („Häufiger Ort in Rom“, ein Ferienhaus); hat der Nutzer ihn benannt oder gewählt, bleibt er.
 - Zeitraum im Namen eines neuen Albums neben einem gleichnamigen (E30-90 Punkt 16, Befund Z306): Er sagt, von wann bis wann
   die Fotos beim Anlegen waren. Wächst das Album später („Rom 2024–2025“ um Fotos von 2026), bleibt der Name, denn Albumist
   benennt kein Album von selbst um. Bis zur ersten Analyse nach dem Update kennen gespeicherte Vorschläge ihren Zeitraum noch

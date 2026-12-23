@@ -199,18 +199,24 @@ dazu, weiß die Karte noch nichts davon. „Anlegen“ auf der Karte legt dann n
 (`QuickCreate.mayRunWithoutPreview`): Ein Name, den der Nutzer nicht gesehen hat, entsteht nie ungesehen.
 
 ### Alben, die es nicht mehr neu gibt: Orte nur aus Reisen (Fuchs 22.12.2026, E30-116)
-Eine Stadt oder Region, deren Fotos alle in Reise-Alben liegen, hat keinen eigenen Vorschlag mehr. Hatte Albumist für sie
-schon ein Album angelegt, bleibt es unberührt: Keine Reise ergänzt es, auch keine neue an diesen Ort, und es steht nicht mehr
-unter den Vorschlägen. Eine Reise gilt in ihm auch nicht als erledigt, nur weil die meisten seiner Fotos ihre sind; sie
+Eine Stadt oder Region, deren Fotos alle in Reise-Alben liegen, hat keinen eigenen Vorschlag mehr, ebenso ein häufiger Ort,
+dem niemand einen Namen gegeben hat („Häufiger Ort in Rom“ wäre dasselbe Album noch einmal). Hatte Albumist für einen solchen
+Ort schon ein Album angelegt, bleibt es unberührt: Keine Reise ergänzt es, auch keine neue an diesen Ort, und es steht nicht
+mehr unter den Vorschlägen. Eine Reise gilt in ihm auch nicht als erledigt, nur weil die meisten seiner Fotos ihre sind; sie
 bekommt ihr eigenes Album, außer es enthält genau ihre Fotos.
 
-Das gilt für jedes Album, das Albumist für eine Stadt, eine Region oder die Besuche dort aufgezeichnet hat (`PlaceAlbums`).
-Welche Kennungen das sind, folgt allein aus den Orten der Fotos: Es hängt nicht davon ab, was es heute an Vorschlägen gibt
-oder ob „Städte als eigene Alben“ eingeschaltet ist. Kennt Albumist die Kennung nicht mehr (aus einer alten Version), gilt ein
-von Albumist angelegtes Album als das eines Orts, wenn es dessen Namen trägt und Fotos aus mehreren Reisen enthält. Nur ein
-Vorschlag für einen Ort kann so ein Album weiterführen, nach den üblichen Regeln (der Name entscheidet): Bekommt der Ort
-später Fotos, die zu keiner Reise gehören, ist es wieder sein Album; ebenso führt das Album der regelmäßigen Besuche das der
-Stadt weiter. Länder sind nicht gemeint, ihre Alben schaltet der Nutzer ein.
+Das gilt für jedes Album, das Albumist für einen Ort aufgezeichnet hat: eine Stadt, eine Region, einen See, die Besuche dort,
+einen häufigen Ort (`PlaceAlbums`). Für welchen Ort eine Kennung steht, folgt aus den Orten der Fotos, nicht aus den heutigen
+Vorschlägen oder Einstellungen, und Albumist merkt es sich zu den Aufzeichnungen (`user.placeAlbums`): Es gilt weiter, wenn die
+Fotos den Ort nicht mehr nennen, etwa nach „Analyse neu aufbauen“ ohne „Orte online genauer bestimmen“. Kennt Albumist eine
+Kennung gar nicht (aus einer alten Version), gilt ein von Albumist angelegtes Album als das eines Orts, wenn es dessen Namen
+trägt und Fotos aus mehreren Reisen enthält.
+
+Weiterführen kann so ein Album nur derselbe Ort: der Vorschlag, für den es aufgezeichnet ist, ein Vorschlag mit demselben Ort
+(die regelmäßigen Besuche das der Stadt) oder ein Ort gleichen Namens auf gleicher oder tieferer Stufe (die Stadt „Salzburg“ das
+des Landes „Salzburg“, nicht umgekehrt). Bekommt der Ort später Fotos, die zu keiner Reise gehören, ist es also wieder sein
+Album. Ein anderer Ort („Wohnung in Rom“, das Land „Luxemburg“ neben der Stadt) ergänzt es nie. Das eigene Album eines Landes
+ist nicht gemeint, es schaltet der Nutzer ein.
 
 ### Mehrere passende Alben
 Albumist ergänzt dann nichts von sich aus. Die Erklärung nennt jedes passende Album; der

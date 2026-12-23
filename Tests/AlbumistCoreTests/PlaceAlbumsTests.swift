@@ -3,13 +3,11 @@ import Testing
 @testable import AlbumistCore
 import AlbumistTestSupport
 
-/// `PlaceAlbums.names(in:)`: every album Albumist can make for a town, a region or the visits to one is known by its ID, from the
-/// photos alone (second check of A178, round 2: with "Städte als eigene Alben" off the towns were not known).
-@Suite("The places of the photos")
+/// `PlaceAlbums`: which albums are a place's, and which suggestions go on with one (E30-116, second checks of A178).
+@Suite("Albums of places")
 struct PlaceAlbumsTests {
-    static func isBelowACountry(_ p: AlbumProposal) -> Bool {
-        if case .placeCollection(let level) = p.kind { level > .country } else { false }
-    }
+    typealias Place = PlaceAlbums.Place
+    static let rome = PlaceKey(level: .locality, path: "it/lazio/roma")
 
     /// Rome twice and once in passing, Florence once, five weekends at Lake Garda.
     static func analysis() -> AnalysisSnapshot {
@@ -24,8 +22,9 @@ struct PlaceAlbumsTests {
         return AnalysisSnapshot(facts: FixtureGeocoder.facts(for: lib.assets), trips: TripDetector(calendar: Fixture.calendar).detect(in: lib.assets))
     }
 
+    /// Every album Albumist can make for a town, a region or the visits to one is known by its ID from the photos alone.
     @Test func everyPlaceAlbumIsKnownWhateverIsSwitchedOn() {
-        let analysis = Self.analysis(), names = PlaceAlbums.names(in: analysis.facts)
+        let analysis = Self.analysis(), known = PlaceAlbums.places(in: analysis.facts)
         var levels = Set<PlaceLevel>(), visits = 0
         for (cities, further) in [(true, []), (false, []), (true, [.administrativeArea]), (false, [.administrativeArea])] as [(Bool, [PlaceLevel])] {
             var settings = OrganizationSettings()
@@ -33,25 +32,72 @@ struct PlaceAlbumsTests {
             settings.places.includesCities = cities
             settings.places.levels = further
             let engine = ProposalEngine(settings: settings, calendar: Fixture.calendar), found = engine.suggestions(for: analysis)
-            for place in found.open + found.withheld + engine.placeProposals(analysis.facts) where Self.isBelowACountry(place) {
-                #expect(names[place.id] == place.title, "\(place.title) \(place.kind)")
-                if case .placeCollection(let level) = place.kind { levels.insert(level) }
+            for place in found.open + found.withheld + engine.placeProposals(analysis.facts) {
+                guard case .placeCollection(let level) = place.kind else { continue }
+                guard level > .country || place.madeOfTrips == true else {
+                    #expect(known[place.id] == nil, "a country's own album is the user's switch")
+                    continue
+                }
+                #expect(known[place.id] == Place(name: place.title, level: level), "\(place.title) \(place.kind)")
+                levels.insert(level)
                 if place.madeOfTrips == true { visits += 1 }
             }
         }
         #expect(levels.isSuperset(of: [.administrativeArea, .locality]) && visits > 0, "the library has the cases")
     }
 
-    /// Not the countries, whose albums are the user's switch, nor a sight; a lake by its own name.
-    @Test func aCountryOrASightIsNoSuchPlace() {
+    /// A lake by its own name, a sight not at all, a place guessed from the picture neither.
+    @Test func aLakeIsAPlaceAndASightIsNot() {
         let lake = PlaceComponents(isoCountryCode: "IT", country: "Italien", administrativeArea: "Venetien", areaOfInterest: "Hafen", inlandWater: "Gardasee")
         let sight = PlaceComponents(isoCountryCode: "IT", country: "Italien", areaOfInterest: "Turm")
-        func facts(_ place: PlaceComponents) -> [AssetFacts] {
-            [AssetFacts(asset: AssetSnapshot(id: "a", creationDate: Fixture.date("2026-05-01")), place: place, placeSource: .gpsReverseGeocoded)]
+        func names(_ place: PlaceComponents, _ source: PlaceSource = .gpsReverseGeocoded) -> Set<String> {
+            Set(PlaceAlbums.places(in: [AssetFacts(asset: AssetSnapshot(id: "a"), place: place, placeSource: source)]).values.map(\.name))
         }
-        #expect(Set(PlaceAlbums.names(in: facts(lake)).values) == ["Venetien", "Gardasee"])
-        #expect(PlaceAlbums.names(in: facts(sight)).isEmpty)
-        // A place guessed from the picture names no album.
-        #expect(PlaceAlbums.names(in: [AssetFacts(asset: AssetSnapshot(id: "a"), place: lake, placeSource: .contentInferred)]).isEmpty)
+        #expect(names(lake) == ["Italien", "Venetien", "Gardasee"] && names(sight) == ["Italien"] && names(lake, .contentInferred).isEmpty)
+    }
+
+    /// Who goes on with the album "Rom" recorded for the town.
+    @Test func onlyTheSamePlaceGoesOnWithAnAlbum() {
+        let id = PlaceAlbums.id(ofPlace: Self.rome)
+        func suggestion(_ title: String, _ kind: ProposalKind, _ keys: [PlaceKey] = []) -> AlbumProposal {
+            AlbumProposal(id: AlbumistID(title), kind: kind, title: title, assetIDs: [], placeKeys: keys)
+        }
+        func goesOn(_ p: AlbumProposal, _ place: Place = Place(name: "Rom", level: .locality), recorded: AlbumistID = id) -> Bool {
+            let record = ManagedAlbumState(albumID: "rom", sourceID: recorded, lastKnownTitle: "Rom", lastKnownParentID: nil, lastKnownMembers: [],
+                                           addedByAlbumist: [], createdByAlbumist: true)
+            return PlaceAlbums(records: [record], before: [recorded: place], proposals: [p]).users(among: [p]) == ["rom": [p.id]]
+        }
+        // The visits to it, also under another name; a place of its name; the user's own place there.
+        #expect(goesOn(suggestion("Rom und Umgebung", .placeCollection(.locality), [Self.rome])))
+        #expect(goesOn(suggestion("Rom", .placeCollection(.locality))))
+        #expect(goesOn(suggestion("Zweites Zuhause", .frequentPlace, [Self.rome])))
+        #expect(goesOn(suggestion("Rom", .frequentPlace)))
+        // No trip, not even there or of its name; no other place; no larger one of its name.
+        #expect(!goesOn(suggestion("Rom", .trip, [Self.rome])))
+        #expect(!goesOn(suggestion("Häufiger Ort in Rom", .frequentPlace)) && !goesOn(suggestion("Wohnung in Rom", .frequentPlace)))
+        #expect(!goesOn(suggestion("Rom-Hauptstadt", .placeCollection(.subAdministrativeArea))))
+        #expect(!goesOn(suggestion("Rom", .placeCollection(.administrativeArea))) && !goesOn(suggestion("Rom", .placeCollection(.country))))
+        // The other way round, every photo of the town lies in the region of its name.
+        let region = Place(name: "Rom", level: .administrativeArea)
+        #expect(goesOn(suggestion("Rom", .placeCollection(.locality)), region, recorded: AlbumistID("region")))
+        // The suggestion it is recorded for, whatever it is.
+        #expect(goesOn(suggestion("x", .trip), recorded: AlbumistID("x")))
+    }
+
+    /// What an ID stood for once is kept, also when nothing tells it any more; what the photos say now goes first.
+    @Test func whatWasKnownIsKept() {
+        let town = PlaceAlbums.id(ofPlace: Self.rome)
+        func record(_ id: AlbumistID) -> ManagedAlbumState {
+            ManagedAlbumState(albumID: CollectionID(id.rawValue), sourceID: id, lastKnownTitle: "x", lastKnownParentID: nil, lastKnownMembers: [],
+                              addedByAlbumist: [], createdByAlbumist: true)
+        }
+        let spot = AlbumProposal(id: AlbumistID("spot"), kind: .frequentPlace, title: "Garten", assetIDs: [])
+        let first = PlaceAlbums(records: [record(town), record(spot.id), record(AlbumistID("trip"))], found: [town: Place(name: "Rom", level: .locality),
+                                AlbumistID("other"): Place(name: "Bari", level: .locality)], proposals: [spot])
+        #expect(first.places == [town: Place(name: "Rom", level: .locality), spot.id: Place(name: "Garten", level: .pointOfInterest)])
+        let later = PlaceAlbums(records: [record(town)], before: first.places)
+        #expect(later.places == first.places)
+        #expect(PlaceAlbums(records: [record(town)], before: first.places, found: [town: Place(name: "Rome", level: .locality)]).places[town]?.name == "Rome")
+        #expect(PlaceAlbums(found: [town: Place(name: "Rom", level: .locality)]).places.isEmpty, "nothing is kept without an album")
     }
 }

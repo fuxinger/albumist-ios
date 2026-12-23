@@ -211,7 +211,13 @@ extension ProposalEngine {
             }
             // A town or region whose photos all lie in trips has no album of its own (E30-116). The album of the visits
             // still gives way to its town's own album where that stays, and is not kept back beside it: one album a place.
-            if case .placeCollection(let level) = p.kind, level > .country, !p.assetIDs.isEmpty, p.assetIDs.isSubset(of: onTrips),
+            // Nor has a frequent place nobody named: "Häufiger Ort in Rom" would be the town's album again.
+            let onlyWithPhotosOfNoTrip = switch p.kind {
+            case .placeCollection(let level): level > .country
+            case .frequentPlace: p.requiresUserName && !users.contains(p.id)
+            default: false
+            }
+            if onlyWithPhotosOfNoTrip, !p.assetIDs.isEmpty, p.assetIDs.isSubset(of: onTrips),
                !shared.keys.contains(where: { isTownOfVisits(list[$0]) }) {
                 dropped.insert(offset)
                 if !insideTrips.contains(where: isTownOfVisits) { insideTrips.append(p) }

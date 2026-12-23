@@ -180,8 +180,8 @@ public struct AlbumMatcher: Sendable {
     ///     (the country Italien must not grow the trip album "Rom · 2024").
     ///   - reserved: albums that already are the complete album of a suggestion outside this
     ///     run (a dismissed one). No suggestion of this run extends them.
-    ///   - ofPlaces: the albums made for a place (E30-116, `PlaceAlbums`). To every suggestion that is not for a place they are
-    ///     another suggestion's album: never extended, and its own only with exactly its photos.
+    ///   - ofPlaces: the albums made for a place, each with the suggestions that go on with it (E30-116, `PlaceAlbums`). To every
+    ///     other suggestion they are another suggestion's album: never extended, and its own only with exactly its photos.
     ///   - trips: the photos of every detected trip. A place album that holds photos of one
     ///     trip only is a part of the place (`isPart`), whatever its name.
     ///   - unlocated: photos without a usable location. For places (countries, regions, towns,
@@ -206,7 +206,7 @@ public struct AlbumMatcher: Sendable {
                       overrides: OverrideSet = OverrideSet(),
                       assignments: [AlbumistID: CollectionID] = [:],
                       reserved: Set<CollectionID> = [],
-                      ofPlaces: Set<CollectionID> = [],
+                      ofPlaces: [CollectionID: Set<AlbumistID>] = [:],
                       trips: [Set<AssetID>] = [],
                       unlocated: Set<AssetID> = []) -> [AlbumistID: MatchResult] {
         var stats = Stats()
@@ -232,8 +232,8 @@ public struct AlbumMatcher: Sendable {
 
     func match(_ proposals: [AlbumProposal], against inventory: CollectionInventory,
                overrides: OverrideSet, assignments: [AlbumistID: CollectionID],
-               reserved: Set<CollectionID>, ofPlaces: Set<CollectionID> = [], trips: [Set<AssetID>], unlocated: Set<AssetID> = [],
-               stats: inout Stats) -> [AlbumistID: MatchResult] {
+               reserved: Set<CollectionID>, ofPlaces: [CollectionID: Set<AlbumistID>] = [:], trips: [Set<AssetID>],
+               unlocated: Set<AssetID> = [], stats: inout Stats) -> [AlbumistID: MatchResult] {
         let membership = inventory.albumMembershipIndex()
         // Detected trips (also those too small for a suggestion), for parts of a place.
         var tripOf: [AssetID: Int] = [:]
@@ -276,10 +276,7 @@ public struct AlbumMatcher: Sendable {
         var ceded: [AlbumistID: Set<CollectionID>] = [:]
         func run(_ proposal: AlbumProposal) {
             var claimed = Set(owners.compactMap { albumID, ids in ids.contains(proposal.id) ? nil : albumID })
-            switch proposal.kind {
-            case .placeCollection, .frequentPlace: break
-            default: claimed.formUnion(ofPlaces.filter { owners[$0]?.contains(proposal.id) != true })
-            }
+            for (albumID, ids) in ofPlaces where !ids.contains(proposal.id) { claimed.insert(albumID) }
             let family = proposal.kind.familyKey
             var counts = siblingCounts[family, default: [:]]
             results[proposal.id] = match(

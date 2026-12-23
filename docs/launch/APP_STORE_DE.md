@@ -65,15 +65,15 @@ Regeln für jeden Satz:
 ersetzt 6,99 € und 4,99 € vom 25.11.2026). Der Preis steht nur in App Store Connect, in keinem Text und keinem Bild.
 
 > Stand 9.12.2026: Seit E30-21 schaltet der Kauf alle Reisen als Film und unbegrenzt Alben frei; frei bleiben die
-> ersten 3 Reisen als Film und die ersten 10 Alben. Werbetext, Beschreibung und In-App-Kauf auf dieser Seite
-> beschreiben noch das alte Modell (nur Alben); die App zählt seit der Kauf-Oberfläche (9.12.2026) Filme und Alben.
-> Sie werden mit der neuen Store-Seite (A96, zuerst als Entwurf für Fuchs) neu gefasst, bevor sie in App Store
-> Connect kommen.
+> ersten 3 Reisen als Film und die ersten 10 Alben. Seit 23.12.2026 (A191) sagen das auch der Werbetext der Startwoche,
+> die Beschreibung und der In-App-Kauf auf dieser Seite: Apple verlangt, dass die Beschreibung nennt, was extra kostet
+> (Prüfregel 2.3.2; `LaunchTextsTests.storeTextsNameTheFreeMovies`). In App Store Connect steht noch nichts davon;
+> die neue Store-Seite (A96, zuerst als Entwurf für Fuchs) übernimmt diese Sätze.
 
 **Werbetext (max. 170, ohne neue Prüfung änderbar). Ohne Preis**, weil derselbe Text auch in
 Österreich und der Schweiz (Franken) erscheint und nach der Startwoche sonst falsch wäre:
 
-- Startwoche: `Nur in der Startwoche günstiger: beliebig viele Alben, einmal zahlen, kein Abo. Albumist findet deine Reisen und legt echte Alben in deiner Fotos-App an.` (153)
+- Startwoche: `Nur in der Startwoche günstiger: beliebig viele Reise-Filme und Alben, einmal zahlen, kein Abo. Albumist findet deine Reisen und legt echte Alben in deiner Fotos-App an.` (169)
 - Danach: `Jahre voller Fotos, endlich in Ordnung: Albumist findet deine Reisen und legt echte Alben in deiner Fotos-App an. Erst ansehen, dann anlegen, jederzeit rückgängig.` (163)
 
 > Der Werbetext der Startwoche sagt, *was* günstiger ist: Der Download ist ohnehin kostenlos,
@@ -89,7 +89,7 @@ zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum
 „app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
 wollen; das macht Albumist nicht).
 
-**Beschreibung** (max. 4.000; diese Fassung 3.104 Zeichen mit Zeilenumbrüchen):
+**Beschreibung** (max. 4.000; diese Fassung 3.170 Zeichen mit Zeilenumbrüchen):
 
 ```
 Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
@@ -127,7 +127,7 @@ LÄUFT IM HINTERGRUND WEITER
 Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten.
 
 EINMAL ZAHLEN, KEIN ABO
-Die ersten 10 Alben sind kostenlos. Danach schaltest du Albumist mit einem einmaligen Kauf frei und legst so viele Alben an, wie du möchtest.
+Die ersten 3 Reisen als Film und die ersten 10 Alben sind kostenlos. Danach schaltest du mit einem einmaligen Kauf beliebig viele Reise-Filme und Alben frei.
 
 Albumist unterstützt VoiceOver, „Größerer Text“, den Dunkelmodus und „Bewegung reduzieren“.
 
@@ -230,8 +230,7 @@ version information). Vorlage für das erste Update, mit echten Änderungen fül
 
 **In-App-Kauf** (`app.albumist.ios.unlock`, Nicht-Verbrauchsartikel):
 - Anzeigename (max. 30): `Albumist freischalten` (21)
-- Beschreibung (max. 45): `Beliebig viele Alben. Einmalkauf, kein Abo.` (43); nennt noch nicht die Filme
-  (E30-21), wird mit A96 neu gefasst
+- Beschreibung (max. 45): `Beliebig viele Filme und Alben. Einmalkauf.` (43)
 
 > Korrektur 26.11.: Die Grenzen sind 30 und 45 Zeichen (App Store Connect Hilfe, In-App Purchase
 > information), nicht 35 und 55. Die alte Beschreibung (50 Zeichen) hätte App Store Connect

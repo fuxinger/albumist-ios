@@ -56,7 +56,7 @@ Inhalt
 | Außerdem | Alben auch für Länder, Städte, häufige Orte, Screenshots, Dokumente, Themen, Monate und Jahre. Suche mit Stichwörtern, mit Apple Intelligence auch in eigenen Worten. | Albums for countries, cities, frequent places, screenshots, documents, topics, and months or years. Keyword search, plus natural-language search with Apple Intelligence. |
 | Besonderheit | „Deine Welt“: Karte mit allen Ländern, Reisen und Orten als Stecknadeln, Reisen als ruhiger Film abspielen. Dazu der Reisepass zum Blättern: ein Stempel für jedes besuchte Land und eine Weltkarte, als Bild zum Teilen. | “Your World”: a map of every place in the library as pins, with trips played as a calm movie. Plus a Passport to leaf through: a stamp for every country visited and a world map, ready to share as an image. |
 | iOS | Hintergrundanalyse mit Fortschritt auf dem Sperrbildschirm, Siri-Kurzbefehl, Spotlight, VoiceOver, „Größerer Text“, Dunkelmodus, „Bewegung reduzieren“. | Background analysis with progress on the Lock Screen, Siri shortcut, Spotlight, VoiceOver, Larger Text, Dark Mode, and Reduce Motion. |
-| Preis | Download kostenlos, die ersten drei Reisen als Film und die ersten zehn Alben gratis, dann einmalig 9,99 € (bis einschließlich [ENDDATUM] 6,99 €). Kein Abo. | Free download, first 3 trips as a film and first 10 albums free, then a one-time [PRICE USD] unlock ([LAUNCH PRICE USD] through [END DATE]). No subscription. |
+| Preis | Download kostenlos, die ersten drei Reisen als Film und die ersten zehn Alben gratis, dann einmalig 9,99 € (bis einschließlich [ENDDATUM] 6,99 €). Kein Abo. | Free download, first 3 trips as movies and first 10 albums free, then a one-time [PRICE USD] unlock ([LAUNCH PRICE USD] through [END DATE]). No subscription. |
 | System | iPhone, ab iOS 26. Deutsch und Englisch. | iPhone, iOS 26 or later. English and German. |
 | Start | [DATUM] | [DATE] |
 | Entwicklung | [DEIN NAME], unabhängig und allein, aus [ORT]. | [YOUR NAME], independent developer from [CITY], Germany. |
@@ -135,7 +135,7 @@ Albumist fits right into iOS. It keeps analyzing large libraries in the backgrou
 
 **Pricing and availability**
 
-Albumist will be available on the App Store on [DATE] for iPhone running iOS 26 or later, in English and German. It’s a free download, and the first 3 trips as a film and the first 10 albums are free. After that, a one-time purchase of [PRICE USD] ([LAUNCH PRICE USD] through [END DATE]) unlocks all trip movies and unlimited albums. There is no subscription, no advertising, and no account.
+Albumist will be available on the App Store on [DATE] for iPhone running iOS 26 or later, in English and German. It’s a free download, and the first 3 trips as movies and the first 10 albums are free. After that, a one-time purchase of [PRICE USD] ([LAUNCH PRICE USD] through [END DATE]) unlocks all trip movies and unlimited albums. There is no subscription, no advertising, and no account.
 
 **About Albumist**
 

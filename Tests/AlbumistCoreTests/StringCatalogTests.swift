@@ -105,4 +105,19 @@ struct StringCatalogTests {
         let english = try Self.catalog().values.filter { Self.localization($0, "en") != nil }
         #expect(!english.isEmpty, "the catalog has no English: the choice would offer nothing")
     }
+
+    /// An iPhone in neither German nor English shows English (E30-15, point 3; store rules review 23.12.2026, A191): iOS takes
+    /// the development region when none of the user's languages is in the app (Apple QA1828), and that was German. What the
+    /// built app says: `otherLanguagesSeeEnglishAndGermanStaysTheSource` on the Mac. Every text must then have English.
+    @Test func anIPhoneInAnotherLanguageShowsEnglish() throws {
+        let lines = try AppSource.read("App/project.yml").split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        #expect(lines.contains("CFBundleDevelopmentRegion: en"), "an iPhone in French would show German")
+        #expect(lines.contains("developmentLanguage: de"), "the texts are written in German")
+        for name in ["Localizable", "InfoPlist", "AppShortcuts"] {
+            let data = Data(try AppSource.read("App/Albumist/Resources/\(name).xcstrings").utf8)
+            let strings = try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["strings"] as? [String: [String: Any]])
+            let missing = strings.filter { !$0.key.isEmpty && Self.localization($0.value, "en") == nil }.keys.sorted()
+            #expect(missing.isEmpty, "\(name): \(missing)")
+        }
+    }
 }

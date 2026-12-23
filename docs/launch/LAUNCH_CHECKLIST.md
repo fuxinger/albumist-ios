@@ -31,7 +31,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 - [ ] **Kein versteckter Schalter nur für Fuchs** im Stand, der eingereicht wird (`.github/hidden-switches.json` leer;
       E30-42, Apples Prüfregel 2.5.19: keine versteckten, ruhenden oder nicht dokumentierten Funktionen; seit 16.10.2026,
       vorher Teil von 2.3.1). Solange einer in der App steckt, lehnt das große Tor jeden Build ab (`hidden_switches.py`);
-      heute „Reisefilm (Test)“, er geht, sobald Fuchs über den Film entschieden hat, und „Vollversion (Test)“ (E30-86), sie
+      heute nur „Vollversion (Test)“ (E30-86), sie
       geht, sobald ein Kauf in Fuchs' Builds geht, spätestens vor dem ersten Build für Tester.
 
 ## Marke und Recht
@@ -65,6 +65,9 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       „Preis wird geladen …“ (seit W7 nicht mehr tippbar) und lehnt nach 2.1 ab.
       Familienfreigabe: zum Start aus (E30-15, Punkt 5), nach den ersten Wochen neu entscheiden (die App zählt
       geteilte Käufe schon mit).
+- [ ] **Was gratis ist, steht im Store** (Prüfregel 2.3.2, A191): Beschreibung und In-App-Kauf in App Store Connect
+      nennen auf Deutsch und Englisch die 3 Reisen als Film und die 10 Alben, wortgleich mit `APP_STORE_DE.md` und
+      `APP_STORE_EN.md` (Texte vom 23.12.2026 oder neuer; die vom 9.12. nannten nur die Alben).
 - [ ] **Startpreis** (R-07; zum Start 6,99 €, danach 9,99 €, Entscheidungen Fuchs 1.12. E30-21 und 2.12. E30-28;
       ersetzt 4,99 € und 6,99 € vom 25.11.): beim In-App-Kauf unter Preise (Price Schedule) den Startpreis 6,99 € und
       eine **geplante Preisänderung** mit Enddatum auf 9,99 € anlegen, damit der Preis von selbst auf 9,99 € geht.
@@ -75,7 +78,8 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 - [ ] **App-Datenschutz** („Nutrition Label“): „Keine Daten erfasst“. Begründung für die Angaben:
       Fotos und Analyse bleiben auf dem Gerät; „Orte online genauer bestimmen“ schickt Koordinaten und
       die Sprache der Ortsnamen an Apples eigenen Kartendienst, nicht an uns; mit demselben Schalter lädt die Karte
-      „Deine Welt“ ihre Kartenbilder von Apple (der gezeigte Ausschnitt, meist um die Reiseziele, im Reise-Film auch der nächste Ort schon vorab; keine Fotos und keine Namen); der Kauf läuft über Apple; die Diagnose teilt
+      „Deine Welt“ ihre Kartenbilder von Apple (der gezeigte Ausschnitt, meist um die Reiseziele, im Reise-Film auch der nächste Ort schon vorab; keine Fotos und keine Namen),
+      und der Reise-Film fragt dort nach den Wegen zwischen den Orten und nach „Umsehen“ und schickt dafür deren Koordinaten; der Kauf läuft über Apple; die Diagnose teilt
       der Nutzer nur selbst über das Teilen-Menü (freiwillige Support-Anfrage, keine laufende Erfassung).
       Keine Tracking-Domains, kein Werbe-SDK. Datenschutz-URL eintragen (siehe unten).
 - [ ] **Datenschutz-Manifest** (`PrivacyInfo.xcprivacy`) mit den genutzten „Required Reason“-APIs
@@ -132,15 +136,15 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       aufnehmen und bei der Prüfnotiz als Anhang hochladen (K6, R-06).
 - [ ] Kategorie (Foto & Video), Untertitel, Schlüsselwörter, Bildschirmfotos und Video nach
       `SCREENSHOTS_VIDEO_PLAN.md`, Texte aus `APP_STORE_DE.md` / `APP_STORE_EN.md`; Copyright-Zeile.
-- [ ] **Karte ohne Testseite** (A43): In der App-Store-Fassung öffnet „Deine Welt“ auf der Startseite die Karte;
+- [ ] **Karte ohne Testseite** (A43): In der App-Store-Fassung öffnet der Karten-Knopf der Weltkugel („Deine Welt“ auf der Startseite) die Karte;
       es gibt keine Messseite, keine Kamera-Probe und kein „Messwerte“ mehr (App Review läuft wie TestFlight in der
       Sandbox und sähe sonst die Testseite). Geprüft von `WorldMapReleaseSourceTests` (Linux) und
       `WorldMapUITests`; vor dem Einreichen auf dem iPhone einmal antippen, auch mit ausgeschaltetem
       „Orte online genauer bestimmen“ (dann steht unter „Deine Welt“ nur der Reisepass).
-- [ ] Vor dem Einreichen auf einem Gerät mit leerer Mediathek prüfen: Die Startseite „Vorschläge“
+- [ ] Vor dem Einreichen auf einem Gerät mit leerer Mediathek prüfen: Die Startseite „Reisen“
       zeigt „Noch keine Fotos“ mit „Mit Beispielfotos ausprobieren“; Beispielfotos anlegen, Alben
-      anlegen. Dann in „Deine Welt“ die Reise vom Februar 2025 (drei Stationen
-      in den Dolomiten) mit „Abspielen“ starten: Sie läuft als Film (R-02; so steht es in der
+      anlegen. Dann auf der Startseite die Reise vom Februar 2025 (drei Stationen
+      in den Dolomiten) mit ihrem Abspielen-Knopf starten: Sie läuft als Film (R-02; so steht es in der
       Prüfnotiz). Dafür muss „Orte online genauer bestimmen“ an sein, wie von Anfang an (E30-98). Zum Schluss Beispielfotos wieder entfernen (nur die Beispielfotos und
       ihre Alben verschwinden). Ebenso mit 30 oder mehr Fotos ohne Ort (E30-13): „Fotos ohne Ort“
       bietet denselben Knopf.

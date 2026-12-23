@@ -231,8 +231,15 @@ struct LocalizationTests {
         #expect(String(format: enPlace, locale: american, 1, "1", "Italy") == "1 photo in Italy.")
     }
 
-    @Test func germanStaysSource() {
-        #expect(Bundle.main.developmentLocalization == "de")
+    /// An iPhone in neither German nor English shows English (E30-15, point 3; `CFBundleDevelopmentRegion` in App/project.yml),
+    /// and German stays the language the texts are written in: a text without a German row of its own shows its key.
+    @Test func otherLanguagesSeeEnglishAndGermanStaysTheSource() throws {
+        #expect(Bundle.main.developmentLocalization == "en")
+        let path = try #require(Bundle.main.path(forResource: "de", ofType: "lproj"), "de.lproj missing")
+        let german = try #require(Bundle(path: path))
+        for key in ["Abbrechen", "Aus deinen Fotos werden Reisen.", "Orte online genauer bestimmen"] {
+            #expect(german.localizedString(forKey: key, value: nil, table: nil) == key)
+        }
     }
 }
 

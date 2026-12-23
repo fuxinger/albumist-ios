@@ -28,9 +28,9 @@ struct DeleteQuestionNoteTests {
     /// The sentences it is made of, German and English.
     static let sentences = [
         "Deine Fotos bleiben.": "Your photos stay.",
-        "iOS fragt nur, ob das Album weg darf.": "iOS only asks whether the album may go.",
-        "iOS fragt nur, ob die Alben weg dürfen.": "iOS only asks whether the albums may go.",
-        "Leere Ordner von Albumist gehen mit.": "Albumist’s empty folders go, too.",
+        "iOS fragt nur, ob das Album weg darf.": "iOS will only ask about removing the album, not your photos.",
+        "iOS fragt nur, ob die Alben weg dürfen.": "iOS will only ask about removing the albums, not your photos.",
+        "Leere Ordner von Albumist gehen mit.": "Empty folders Albumist created are removed, too.",
     ]
     /// What the views use to say it.
     static let note = "DeleteQuestionNote"

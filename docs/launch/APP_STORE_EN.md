@@ -40,13 +40,13 @@ Alternative if search data after launch says "organizer" is too crowded: `Albumi
 Connect.
 
 > As of 9 Dec 2026: since E30-21 the purchase unlocks every trip as a film and unlimited albums; the first 3 trips as
-> a film and the first 10 albums stay free. The promotional text, the description and the in-app purchase on this
-> page still describe the old model (albums only); since the purchase screens (9 Dec 2026) the app counts films and
-> albums. They are rewritten with the new store page (A96, first as a draft for the owner) before they go into App
-> Store Connect.
+> a film and the first 10 albums stay free. Since 23 Dec 2026 (A191) the launch-week text, the description, and the
+> in-app purchase on this page say so too: the description must say what costs extra (App Review Guideline 2.3.2;
+> `LaunchTextsTests.storeTextsNameTheFreeMovies`). Nothing of it is in App Store Connect yet; the new store page (A96,
+> first as a draft for the owner) takes these sentences over.
 
 **Promotional text (max 170). No price** (the English text shows in dozens of currencies):
-- Launch week: `Launch week special: unlock unlimited albums for less. Pay once, no subscription. Albumist finds your trips and turns them into real albums in your Photos app.` (159)
+- Launch week: `Launch week special: unlock unlimited movies and albums for less. Pay once, no subscription. Albumist finds your trips and turns them into real albums in your Photos app.` (170)
 - After: `Years of photos, finally in order. Albumist finds your trips and turns them into real albums in your Photos app. Preview first, undo anytime. Analyzed on your iPhone.` (166)
 
 The launch-week text says *what* is cheaper: the app is a free download anyway. Swap in "After"
@@ -59,7 +59,7 @@ sort,vacation,holiday,travel,map,countries,places,screenshots,pictures,gallery,m
 (100) No "clean"/"cleanup" (draws storage-cleaner searches the app does not serve), no "journal"
 (misleading). U.K.: same list.
 
-**Description** (max 4,000; this version 2,887 characters, line breaks included):
+**Description** (max 4,000; this version 2,984 characters, line breaks included):
 
 ```
 Thousands of photos and not a single album? Albumist finds your trips and turns them into real albums in your Photos app. You preview everything first, and Albumist never uploads your photos.
@@ -97,7 +97,7 @@ KEEPS WORKING IN THE BACKGROUND
 Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. New photos get suggestions, too, and Siri can start the analysis for you.
 
 PAY ONCE, NO SUBSCRIPTION
-Your first 10 albums are free. After that, a one-time purchase unlocks as many albums as you like.
+Play your first 3 trips as movies and create your first 10 albums for free. After that, a one-time purchase unlocks unlimited trip movies and albums.
 
 Albumist supports VoiceOver, Larger Text, Dark Mode, and Reduce Motion.
 
@@ -179,8 +179,7 @@ the first update, to be filled with real changes:
 
 **In-app purchase** (`app.albumist.ios.unlock`):
 - Display name (max 30): `Unlock Albumist` (15)
-- Description (max 45): `Unlimited albums. Pay once, no subscription.` (44); does not name the films yet
-  (E30-21), rewritten with A96
+- Description (max 45): `Unlimited trip movies and albums. Pay once.` (43)
 
 > Correction 26 Nov: the limits are 30 and 45 characters (App Store Connect Help, In-App Purchase
 > information), not 35 and 55. The old description (51 characters) would have been rejected.

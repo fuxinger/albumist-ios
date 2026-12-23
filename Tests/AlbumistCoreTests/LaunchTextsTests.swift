@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import AlbumistCore
 
 /// The launch texts against App Store Connect's field limits and against what the app does
 /// (findings of the reviews of 30.11.2026, A82, Texte: R-04, R-06, V-05, V-09, V-10, F-02, F-03,
@@ -30,6 +31,42 @@ struct LaunchTextsTests {
         #expect(notes.hasPrefix("Albumist finds"))
         #expect(!notes.contains("[LINK-VIDEO]"))
         #expect(!notes.contains("60-second"), "the screen recording is about 70 seconds (R-06)")
+    }
+
+    /// Store rules review 23.12.2026 (A191, W2; App Review Guidelines 2.3.1(a), 5.1.2(i)): the notes said "no photos, album
+    /// names, or trips are sent", while the film asks Apple for the ways between a trip's places and for Look Around
+    /// (`FilmRoads`, `FilmSnapshotGround`). They name what goes out, and the pages and the switch as the app calls them.
+    @Test func reviewNotesSayWhatGoesToApple() throws {
+        let notes = try Self.block(after: "## English (paste this block)", in: "docs/launch/APP_REVIEW_NOTES.md")
+        let german = try Self.flat("docs/launch/APP_REVIEW_NOTES.md")
+        for said in ["the roads between the trip’s places and for Look Around", "it sends their coordinates, never photos or names",
+                     "the start page (“Trips”)", "“Globe”", "Map images come from Apple"] {
+            #expect(notes.contains(said), "missing: \(said)")
+        }
+        for wrong in ["or trips are sent", "(“Suggestions”)"] { #expect(!notes.contains(wrong), "\(wrong)") }
+        #expect(german.contains("nach den Straßen zwischen den Orten der Reise") && !german.contains("Albumnamen und Reisen gehen nicht dorthin"))
+    }
+
+    /// Store rules review 23.12.2026 (A191, W1; App Review Guideline 2.3.2): the store texts advertised the film and said only
+    /// that 10 albums are free. Description, launch-week text and in-app purchase name films and albums, with the numbers the
+    /// app counts to, and fit App Store Connect's fields.
+    @Test func storeTextsNameTheFreeMovies() throws {
+        let films = FreeFilmLedger.limit
+        #expect(try Self.text("App/Albumist/Platform/Purchases.swift").contains("static let freeAlbumLimit = 10"))
+        let store = [("docs/launch/APP_STORE_DE.md", "**Beschreibung**", "Die ersten \(films) Reisen als Film und die ersten 10 Alben sind kostenlos.",
+                      "beliebig viele Reise-Filme und Alben", "- Startwoche: `", "- Beschreibung (max. 45): `", "Filme und Alben"),
+                     ("docs/launch/APP_STORE_EN.md", "**Description**", "Play your first \(films) trips as movies and create your first 10 albums for free.",
+                      "unlimited trip movies and albums", "- Launch week: `", "- Description (max 45): `", "movies and albums")]
+        for (path, heading, free, unlocked, launchWeek, purchase, both) in store {
+            let description = try Self.block(after: heading, in: path)
+            #expect(description.count <= 4000, "\(path): \(description.count)")
+            #expect(description.contains(free) && description.contains(unlocked), "\(path) does not say what is free")
+            for (field, limit) in [(launchWeek, 170), (purchase, 45)] {
+                let rest = try #require(try Self.text(path).components(separatedBy: field).dropFirst().first, "\(path): \(field)")
+                let value = rest.prefix { $0 != "`" }
+                #expect(value.count <= limit && value.contains(both), "\(path): \(value) (\(value.count) of \(limit))")
+            }
+        }
     }
 
     /// The most the personal sentence of the nomination may take (recommendation B + C, about

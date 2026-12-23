@@ -74,6 +74,12 @@ struct CatalogWordingTests {
         ("\\btest run\\b", "Albumist works with"),
         ("\\boverview\\b", "on the Trips page"),
         ("\\bsuggestions (page|tab)\\b|\\bunder suggestions\\b", "on the Trips page (A95)"),
+        // Words taken over from the German that say something else in English (English review, 23.12.2026, A191).
+        ("\\bsurely\\b", "certain („surely“ is a guess)"),
+        ("\\bmay (go|see|read)\\b", "can, has access to („may see“ is „perhaps sees“)"),
+        ("\\balbumist[’'] ?s photos\\b", "the photos Albumist added (they are the user's)"),
+        ("\\brefine places\\b|\\bplaces? will be refined\\b", "Look up places online"),
+        ("^still free$", "Blank Page (a passport page, no price)"),
     ]
 
     /// Texts of files that other work changes at the same time: to be reworded there, then

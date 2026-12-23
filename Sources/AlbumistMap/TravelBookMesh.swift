@@ -119,6 +119,14 @@ public struct TravelBookMesh: Sendable {
         }
     }
 
+    /// The country's grid (`TravelBookRelief.foldColumns` by `foldRows`): its corners are worked out by the shader, by their number.
+    public static let landIndices: [UInt32] = (0..<TravelBookRelief.foldRows - 1).flatMap { row -> [UInt32] in
+        (0..<TravelBookRelief.foldColumns - 1).flatMap { column -> [UInt32] in
+            let a = UInt32(row * TravelBookRelief.foldColumns + column), b = a + UInt32(TravelBookRelief.foldColumns)
+            return [a, b, b + 1, a, b + 1, a + 1]
+        }
+    }
+
     public static let leafIndices: [UInt16] = (0..<TravelBook.leafPieces).flatMap { piece -> [UInt16] in
         let first = UInt16(2 * piece)
         return [first, first + 1, first + 3, first, first + 3, first + 2]
@@ -172,6 +180,24 @@ public struct TravelBookDraw: Hashable, Sendable {
         case shape(TravelBookMesh.Shape)
         /// The leaf `index`, seen from its front or its back (`TravelBookFrame.leaves`).
         case leaf(Int, back: Bool)
+    }
+
+    /// How a draw is laid over the picture so far.
+    public enum Paint: CaseIterable, Hashable, Sendable {
+        /// Things of the album, lit; letters, whose edges the picture itself has; photos that shine by themselves.
+        case solid, letters, shown
+        /// A photo that lives, over its still one on the page; and what lies over everything, wherever that is.
+        case living, over
+    }
+
+    public var paint: Paint {
+        switch items.first.flatMap({ TravelBookItem.Material(rawValue: Int($0.look.x)) }) {
+        case .letter: .letters
+        case .big, .evening: .shown
+        case .living: .living
+        case .glow, .back: .over
+        default: .solid
+        }
     }
 
     public var form: Form

@@ -22,7 +22,7 @@ APP = "App/Albumist/"
 FILM = APP + "Map/World/Film"
 # Read as they are.
 WHOLE = [APP + "Map/World/FilmTexts.swift", APP + "Map/World/WorldMapDiagnostics.swift", APP + "Resources/Localizable.xcstrings",
-         ".github/film-box/FilmBoxApp.swift", ".github/film-box/FilmBoxLook.swift", ".github/film-box/FilmBoxRoads.swift",
+         ".github/film-box/FilmBoxApp.swift", ".github/film-box/FilmBoxBook.swift", ".github/film-box/FilmBoxLook.swift", ".github/film-box/FilmBoxRoads.swift",
          ".github/film-box/FilmBoxStandIns.swift"]
 # In the film's folder, but tied to the purchase and the app's screens: only its PIECES.
 LEFT_OUT = ["FilmStart.swift"]
@@ -38,6 +38,8 @@ PIECES = [
     (APP + "Map/World/WorldMapData.swift", "enum WorldMapText",
      ["    static func when(_ geometry: TripGeometry) -> String {", "    static func placeName(_ trip: MapTrip, _ index: Int) -> String {"]),
 ]
+# The album's surfaces and the world's heights (A185).
+BOOK = [APP + "Map/Resources/TravelBook" + name for name in ("Grain.jpg", "Heights.bin", "Leaves.jpg", "Paper.jpg", "Wood.jpg")]
 # The photo swing's depth model, as App/project.yml has it.
 MODEL = "App/Models/DepthAnythingV2SmallF16P6.mlpackage"
 PROBES = "App/AlbumistTests/FilmProof"
@@ -103,6 +105,7 @@ def project(folder):
     target = {
         "type": "application", "platform": "iOS",
         "sources": [{"path": rel(FILM), "excludes": LEFT_OUT}, {"path": "Sources"}] + [{"path": rel(p)} for p in WHOLE]
+        + [{"path": rel(p), "buildPhase": "resources"} for p in BOOK]
         + [{"path": rel(MODEL), "type": "file", "buildPhase": "sources"}],
         "dependencies": [{"package": "AlbumistKit", "product": p} for p in ("AlbumistCore", "AlbumistMap")],
         "settings": {"base": {

@@ -75,7 +75,12 @@ public struct TravelBookRelief: Sendable {
 
     /// Mountains rise about this high, at most so many times their true height: flat land stays flat.
     static let high = 56.0
+    /// The highest a point of `numbers` can stand.
+    public static let most = 128.0
     static let mostTimes = 17.0
+
+    /// `heights` as the graphics chip reads them between two points too: shares of `most`.
+    public var numbers: [UInt16] { heights.map { UInt16(min(max($0 / Float(Self.most), 0), 1) * 65_535) } }
 
     /// Flat paper.
     public static let flat = TravelBookRelief(heights: Array(repeating: 0, count: columns * rows), trueShare: 1)
@@ -258,6 +263,9 @@ public struct TravelBookWay: Sendable {
         }
         self.field = field
     }
+
+    /// `field` as the graphics chip reads it between two points too.
+    public var numbers: [SIMD2<UInt16>] { field.map { SIMD2(UInt16(min(max($0.x, 0), 1) * 65_535), UInt16(min(max($0.y, 0), 1) * 65_535)) } }
 
     static func length(_ v: SIMD2<Double>) -> Double { (v.x * v.x + v.y * v.y).squareRoot() }
 }

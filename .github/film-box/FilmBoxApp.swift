@@ -18,6 +18,7 @@ struct FilmBoxApp: App {
 enum FilmBox {
     private static var started = false
     /// What the run names as its test (mac-proof.yml, `only_testing`); `look` plays `FilmBoxLook`, `roads` `FilmBoxRoads`,
+    /// `book` `FilmBoxBook`,
     /// anything else the film.
     private static var probe: String { ProcessInfo.processInfo.environment["FILM_BOX_PROBE"] ?? "" }
 
@@ -27,6 +28,10 @@ enum FilmBox {
         do {
             if probe == "look" {
                 try await FilmBoxLook.run()
+                return end()
+            }
+            if probe == "book" {
+                try await FilmBoxBook.run()
                 return end()
             }
             if probe == "roads" {

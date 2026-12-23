@@ -140,7 +140,7 @@ public enum TravelBookShader {
     // Paper that springs up (`TravelBook.spring`), from the fold outwards.
     float spring(float x) { return x <= 0.0 ? 0.0 : 1.0 - exp(-x * 4.6) * cos(x * 8.5); }
 
-    float high(WITH, float2 at) { return LEVEL(relief, (at / 2.0 + float2(310.5, 225.5)) / float2(621.0, 451.0)).x; }
+    float high(WITH, float2 at) { return LEVEL(relief, (at / 2.0 + float2(310.5, 225.5)) / float2(621.0, 451.0)).x * 128.0; }
 
     // How much of its height the paper has there by now; at the page's edge it stays down.
     float up(WITH, float2 at) {
@@ -207,7 +207,7 @@ public enum TravelBookShader {
     float3 kept(float3 colour) { return -log(1.0 - min(colour, float3(0.985))); }
 
     float3 linen(WITH, float2 at, float3 world, float3 colour) {
-        float g = SEE(paper, world.xz / 170.0).w, a = sin(at.x * 2.9 + g * 2.0) * 0.5 + 0.5, b = sin(at.y * 2.9 + g * 3.0) * 0.5 + 0.5;
+        float g = SEE(paper, world.xz / 170.0).z, a = sin(at.x * 2.9 + g * 2.0) * 0.5 + 0.5, b = sin(at.y * 2.9 + g * 3.0) * 0.5 + 0.5;
         // From afar the threads are finer than a point: only their middle is left.
         float near = smoothstep(1.4, 0.5, max(fwidth(at.x), fwidth(at.y)));
         return colour * (0.62 + 0.45 * mix(0.75, max(a, b), near) + 0.35 * g);
@@ -233,18 +233,18 @@ public enum TravelBookShader {
         face.rough = 0.85;
         face.metal = 0.0;
         // Inside it is lined with paper.
-        if (local.y < -2.0) { face.colour = float3(0.80, 0.74, 0.62) * (0.97 + 0.03 * SEE(paper, world.xz / 170.0).w); face.normal = normal; }
+        if (local.y < -2.0) { face.colour = float3(0.80, 0.74, 0.62) * (0.97 + 0.03 * SEE(paper, world.xz / 170.0).z); face.normal = normal; }
         if (local.y > 2.0) {
             float mark = gold(kit, local.xz), glint = exp(-pow((dot(local.xz, float2(0.8, 0.6)) - V.tear.y) / 70.0, 2.0));
             face.colour = mix(face.colour, float3(1.15, 0.805, 0.345) * (1.0 + 1.6 * glint), mark);
-            face.rough = mix(face.rough, 0.26 + 0.2 * SEE(paper, world.xz / 40.0).w, mark);
+            face.rough = mix(face.rough, 0.26 + 0.2 * SEE(paper, world.xz / 40.0).z, mark);
             face.metal = mark;
             face.normal = mix(face.normal, normal, mark);
         }
         return face;
     }
 
-    float3 bare(WITH, float2 at) { return float3(0.86, 0.79, 0.67) * (0.93 + 0.10 * SEE(paper, at / 110.0).w); }
+    float3 bare(WITH, float2 at) { return float3(0.86, 0.79, 0.67) * (0.93 + 0.10 * SEE(paper, at / 110.0).z); }
 
     // When a piece of the closed book flies off, counted from the first (`TravelBookFarewell.starts`).
     float flownAfter(float2 at) {
@@ -415,14 +415,14 @@ public enum TravelBookShader {
         float a = high(kit, at + float2(2.0, 0.0)) - high(kit, at - float2(2.0, 0.0)), b = high(kit, at + float2(0.0, 2.0)) - high(kit, at - float2(0.0, 2.0));
         float3 normal = normalize(float3(-a * up(kit, at), 4.0, -b * up(kit, at)));
         float4 grain = SEE(paper, at / 110.0);
-        float3 paper = float3(0.86, 0.79, 0.67) * (0.93 + 0.10 * grain.w), own = paper;
+        float3 paper = float3(0.86, 0.79, 0.67) * (0.93 + 0.10 * grain.z), own = paper;
         float water = 0.0, coloured = V.land.z;
         if (V.place.w > 0.5) {
             own = finer(kit, at, HOLD(ground, uv).xyz);
             water = smoothstep(0.02, 0.10, own.z - own.x);
             float light = dot(own, float3(0.3, 0.6, 0.1));
             float3 tinted = min(mix(float3(0.80, 0.70, 0.54) * (0.55 + 1.9 * light), float3(0.56, 0.60, 0.56), water * 0.8), float3(0.9));
-            float far = length(at / float2(620.0, 520.0)), front = smoothstep(-0.12, 0.12, coloured * 1.80 - 0.30 - far + (grain.w - 0.5) * 0.25);
+            float far = length(at / float2(620.0, 520.0)), front = smoothstep(-0.12, 0.12, coloured * 1.80 - 0.30 - far + (grain.z - 0.5) * 0.25);
             paper = mix(mix(paper, tinted, 0.62 * smoothstep(0.0, 0.22, coloured)), own * 1.08, front);
             water *= front;
         } else {
@@ -430,7 +430,7 @@ public enum TravelBookShader {
             float tall = saturated(high(kit, at) / 56.0);
             float3 above = mix(float3(0.72, 0.58, 0.38), float3(0.90, 0.86, 0.78), smoothstep(0.45, 1.0, tall));
             float3 tinted = mix(float3(0.46, 0.52, 0.33), above, smoothstep(0.02, 0.5, tall));
-            paper = mix(paper, tinted * (0.90 + 0.14 * grain.w), 0.75 * coloured);
+            paper = mix(paper, tinted * (0.90 + 0.14 * grain.z), 0.75 * coloured);
             own = paper;
         }
         float fold = exp(-at.x * at.x / 70.0) * V.way.w;

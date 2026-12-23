@@ -83,7 +83,7 @@ public struct TravelBookOpening: Sendable {
         view.below = landing.below * TravelBook.smooth(7, 7.8, land)
         var frame = TravelBookFrame(view: view)
         frame.leaves = leaves(at: time)
-        frame.values = values(at: time, land: land, view: view, aspect: aspect)
+        frame.values = values(at: time, land: land, drift: clock.drift, view: view, aspect: aspect)
         frame.veil = veil(at: time, land: land, clock: clock, view: view, aspect: aspect)
         frame.showsLand = true
         let page = land < -0.28
@@ -125,7 +125,7 @@ public struct TravelBookOpening: Sendable {
             + pages.left.indices.flatMap { made(pages.left[$0], $0, back: true, score.leftPage($0)) }
     }
 
-    private func values(at time: Double, land: Double, view: TravelBookView, aspect: Double) -> TravelBookValues {
+    private func values(at time: Double, land: Double, drift: Double, view: TravelBookView, aspect: Double) -> TravelBookValues {
         var values = TravelBookValues()
         values.sight = view.projection(aspect: aspect)
         let middle = view.x, reach = TravelBook.mix(820, 620, TravelBook.smooth(-0.3, 0.7, land))
@@ -133,7 +133,7 @@ public struct TravelBookOpening: Sendable {
         values.eye = view.axes.eye.four(Float(time))
         values.sun = TravelBookSun.towards.four(0.8)
         let clear = TravelBook.smooth(7.45, 7.85, land)
-        values.wind = SIMD4(Float(sin(time * 0.9) * 9 + sin(time * 2.3) * 3 + 40), Float(cos(time * 0.7) * 7), Float(clear), 0)
+        values.wind = SIMD4(Float(sin(drift * 0.9) * 9 + sin(drift * 2.3) * 3 + 40), Float(cos(drift * 0.7) * 7), Float(clear), 0)
         let shrink = TravelBook.mix(1, country?.relief.trueShare ?? 1, TravelBook.smooth(6.1, 7.7, land))
         values.land = SIMD4(Float(max(0, (land - 0.05) * 0.6)), Float(country == nil ? 0 : shrink), Float(TravelBook.smooth(0, 2.8, land)),
                             Float(TravelBook.smooth(5.9, 7.8, land) * (Double(max(sides.count, 1)) * 0.42 + 0.3)))

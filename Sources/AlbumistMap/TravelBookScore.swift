@@ -52,6 +52,10 @@ public struct TravelBookScore: Hashable, Sendable {
     /// Seconds since the country began to rise, at the draft's pace.
     func land(_ time: Double) -> Double { (time - rises) * pace }
 
+    /// The last moment before the page to the trip itself turns, and how long the album waits there for the country at most.
+    public var holds: Double { (turns.last ?? rises) - 0.05 }
+    public static let longestHold = 6.0
+
     /// Here Apple's map takes over, under the thickest cloud. The album waits here until the map is there.
     public var cut: Double { rises + Self.cutAfter / pace }
     /// Here the last cloud is gone.
@@ -80,6 +84,8 @@ public struct TravelBookClock: Hashable, Sendable {
     public private(set) var drift = 0.0
     /// Since the tap that skips it, nil before.
     public private(set) var skipped: Double?
+    /// Seconds spent waiting on the last page before the country, because its picture was not there yet.
+    public private(set) var held = 0.0
     /// Seconds spent waiting in the clouds.
     public private(set) var waited = 0.0
     public private(set) var isRunning = true
@@ -95,8 +101,8 @@ public struct TravelBookClock: Hashable, Sendable {
     /// The album is far enough for the film to begin: Apple's map lies under thick clouds.
     public var isAtCut: Bool { time >= score.cut }
 
-    /// `ready`: the film can begin.
-    public mutating func advance(to now: Double, ready: Bool) {
+    /// `ready`: the film can begin. `landReady`: the country can rise; the album waits for it on the page before, but not for ever.
+    public mutating func advance(to now: Double, ready: Bool, landReady: Bool = true) {
         let gap = max(now - (last ?? now), 0)
         last = now
         guard isRunning, !isOver else { return }
@@ -110,6 +116,10 @@ public struct TravelBookClock: Hashable, Sendable {
             }
             if time < score.cut { time = score.cut }
         } else if time < score.cut {
+            if !landReady, held < TravelBookScore.longestHold, time + step > score.holds {
+                (time, held) = (max(time, score.holds), held + step)
+                return
+            }
             time = min(time + step, score.cut)
             return
         }

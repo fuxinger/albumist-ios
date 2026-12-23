@@ -120,6 +120,9 @@ public struct TravelBookCountry: Sendable {
     let letters: [Letter]
     let clouds: [Cloud]
 
+    /// How many things stand in it (the Mac proof's notes).
+    public var count: Int { houses.count + trees.count + prints.count + letters.count + clouds.count }
+
     static let mostTowns = 8
     static let mostTrees = 170
     static let mostPrints = 5

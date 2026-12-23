@@ -66,7 +66,7 @@ jobs:
       matrix:
         # swift test runs its six test programs one after the other. Unoptimised they outgrew one job (BEFUNDE Z302), then
         # two (Z402) and then four (Z444, TestFlight 51244689994: the new film's tests alone half an hour), each time
-        # noticed when the watchdog stopped them after 60 min. Optimised (the build step below) they are ten times faster
+        # noticed when the watchdog stopped them after 60 min. Optimised (the build step below) they are seven times faster
         # and two jobs are enough: the engine's tests, the longest program, and all others, also of a test target that
         # comes later. test_workflows.py checks on the suites in Tests/ that every test runs in exactly one of them.
         # From 30 min of tests on the job says so (below); then the engine's tests need a second job.

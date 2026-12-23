@@ -87,7 +87,7 @@ struct EarthTripSheet: View {
             Image(systemName: "xmark")
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(Color.white)
-                .frame(width: 32, height: 32)
+                .frame(minWidth: 32, minHeight: 32)
                 .background(Theme.OnPhoto.circle, in: Circle())
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Circle())

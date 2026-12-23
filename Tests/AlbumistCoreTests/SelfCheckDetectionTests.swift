@@ -105,8 +105,7 @@ struct SelfCheckDetectionTests {
 
     /// Home in the middle of Salzburg, 3 km from its airport, a few days in Rome and twenty in Singapore: a turned world is
     /// compared without the photos within reach of an airport, and then nobody lives in Salzburg and Singapore is home. The
-    /// trip to Rome is still compared; only where one moved then does nobody know why (`NothingToCompare`, a library where
-    /// that happens is in `SelfCheckCampaignTests.aHomeThatIsLostIsNoFault`).
+    /// trip to Rome is still compared; only where one moved then does nobody know why (`aWorldThatMovesTheHomeSaysNothing`).
     @Test func aHomeAtAnAirportIsStillCompared() throws {
         var builder = LibraryBuilder()
         let salzburg = GeoCoordinate(latitude: 47.799, longitude: 13.044), singapore = GeoCoordinate(latitude: 1.2834, longitude: 103.8607)
@@ -122,20 +121,47 @@ struct SelfCheckDetectionTests {
         }
     }
 
-    /// A photo at an airport alone excuses nothing: home is still home without it, and a trip a turned world moves is a
-    /// finding. (The two places on the limit of days stand for it: `onTrips` says that nobody excuses those here.)
-    @Test func aPhotoAtAnAirportExcusesNothing() throws {
+    /// A year at `home` with a photo at the airport of Munich, a few days in Rome and one in Sydney on the limit of days: a turned
+    /// world moves the two trips, and `onTrips: []` says that nobody excuses them.
+    private static func onTheLimit(home: GeoCoordinate, beside: [GeoCoordinate] = []) -> SelfCheckDetection {
         var builder = LibraryBuilder()
-        builder.daily(from: "2025-01-01", to: "2025-12-30", at: Fixture.Places.munichHome, skipping: [("2025-05-01", "2025-05-14")])
+        for place in beside { builder.daily(from: "2025-01-01", to: "2025-12-30", at: place, everyNthDay: 9, skipping: [("2025-05-01", "2025-05-14")]) }
+        builder.daily(from: "2025-01-01", to: "2025-12-30", at: home, skipping: [("2025-05-01", "2025-05-14")])
         builder.photo(at: Fixture.date("2025-05-02 09:00"), GeoCoordinate(latitude: 48.3538, longitude: 11.7861))
         builder.daily(from: "2025-05-03", to: "2025-05-05", at: Fixture.Places.rome, perDay: 5)
         builder.photo(at: Fixture.date("2025-05-05 22:30"), Fixture.Places.rome)
         for hour in 0..<30 { builder.photo(at: Fixture.date("2025-05-10 02:00").addingTimeInterval(Double(hour) * 3_600), Fixture.Places.sydney) }
-        let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar), before = try detection.baseline()
-        let found = try SelfCheckDetection.World.allCases.map {
-            try detection.difference(after: .world($0), from: before, onTrips: [], homeMayChange: true)
+        return SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
+    }
+
+    /// The worlds that move a trip and those that say they cannot tell why (`NothingToCompare`).
+    private static func worlds(_ detection: SelfCheckDetection) throws -> (moved: Int, untold: Int) {
+        let before = try detection.baseline()
+        var result = (moved: 0, untold: 0)
+        for world in SelfCheckDetection.World.allCases {
+            do {
+                if try !detection.difference(after: .world(world), from: before, onTrips: [], homeMayChange: true).isEmpty { result.moved += 1 }
+            } catch is SelfCheckDetection.NothingToCompare { result.untold += 1 }
         }
-        #expect(found.contains { !$0.isEmpty }, "\(found)")
+        return result
+    }
+
+    /// A photo at an airport alone excuses nothing: home is still home without it, and a trip a turned world moves is a finding.
+    @Test func aPhotoAtAnAirportExcusesNothing() throws {
+        let found = try Self.worlds(Self.onTheLimit(home: Fixture.Places.munichHome))
+        #expect(found.moved > 0 && found.untold == 0, "\(found)")
+    }
+
+    /// Where the photos left out held the home, in Salzburg next to its airport between two villages 28 km from it, or no photo
+    /// says where the user lives („Kein Zuhause“), nobody can tell whether the trip moved by the world or by the missing home.
+    @Test func aWorldThatMovesTheHomeSaysNothing() throws {
+        let villages = [12.670, 13.418].map { GeoCoordinate(latitude: 47.799, longitude: $0) }
+        let salzburg = try Self.worlds(Self.onTheLimit(home: GeoCoordinate(latitude: 47.799, longitude: 13.044), beside: villages))
+        #expect(salzburg.moved == 0 && salzburg.untold > 0, "Salzburg \(salzburg)")
+        var nowhere = Self.onTheLimit(home: Fixture.Places.munichHome)
+        nowhere.home.mode = .none
+        let found = try Self.worlds(nowhere)
+        #expect(found.moved == 0 && found.untold > 0, "Kein Zuhause \(found)")
     }
 
     /// What such a home does to the trips beside it is its doing too: the photo of the last morning, too few for a trip once

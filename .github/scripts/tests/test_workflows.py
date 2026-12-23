@@ -720,8 +720,8 @@ class ScreenImageLanguageTests(unittest.TestCase):
                 # screen_pass.py, tested against real Mac output (test_screen_pass.py, A71).
                 self.assertIn('python3 ../.github/scripts/screen_pass.py ../screen-images-de.txt --status "$status"\nstatus=$?', german)
                 block = text.split("      - name: Screen images in German\n", 1)[1].split("\n      - name:", 1)[0]
-                limit = {"ci.yml": 18, "ui.yml": 15}[workflow]  # ci.yml 15 -> 18: Z261, IosJobTimeLimitTests
-                self.assertRegex(block, rf"\n        timeout-minutes: {limit}\n")
+                # One limit for both (23.12.2026: 15 in ui.yml stopped a slow Mac whose pictures were all right).
+                self.assertRegex(block, rf"\n        timeout-minutes: {IosJobTimeLimitTests.LIMITS['Screen images in German']}\n")
         source = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenRendering.swift"))
         self.assertIn("all.filter { $0.english == (runLanguage == \"en\") }", source)
         tests = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenImageTests.swift"))
@@ -2874,7 +2874,7 @@ class IosJobTimeLimitTests(unittest.TestCase):
         "Core tests (macOS)": 15,
         "Fresh simulator (erased and booted)": 30,
         "Build and test app": 18,
-        "Screen images in German": 18,
+        "Screen images in German": 25,
         "Export strings for translation": 15,
     }
 

@@ -169,13 +169,18 @@ enum ScreenRendering {
         window.isHidden = false
         window.layoutIfNeeded()
         let rendered = RenderedScreen(window: window, variant: variant)
+        let start = ContinuousClock.now
         var waits = 0
         while !expecting.isEmpty, waits < 30, !rendered.shows(expecting) {
             try? await Task.sleep(for: .milliseconds(200))
             window.layoutIfNeeded()
             waits += 1
         }
+        let shown = start.duration(to: .now)
         await settle(rendered)
+        // Where a picture's time goes on the Mac (23.12.2026: the German pass ran into its time limit on a slow one).
+        print("SCREEN_FACT drawn \(variant.name): content after \(Int(shown / .milliseconds(1))) ms, "
+              + "still after \(Int(start.duration(to: .now) / .milliseconds(1))) ms")
         return rendered
     }
 

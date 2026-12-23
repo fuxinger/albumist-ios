@@ -30,7 +30,7 @@ struct PlaceAlbumsStayTests {
         let trips = open.filter { $0.kind == .trip }.map(\.assetIDs), all = open + dismissed
         let matches = AnalysisPipeline.match(open, dismissed: dismissed, against: inventory, overrides: OverrideSet(),
                                              assignments: AnalysisPipeline.assignments(records, proposals: all, inventory: inventory),
-                                             places: PlaceAlbums(records: records, found: places, proposals: all, inventory: inventory, trips: trips),
+                                             places: PlaceAlbums(records: records, found: places, proposals: all, inventory: inventory),
                                              trips: trips)
         return open.map { matches[$0.id]?.status }
     }
@@ -52,17 +52,24 @@ struct PlaceAlbumsStayTests {
         #expect(Self.matched([Self.trip("Mai", Self.ids("a", 40))], album: Self.ids("a", 40)) == [.alreadyComplete])
     }
 
-    /// Recorded for an ID nothing has today: a place's album when Albumist made it, it has a place's name and photos of several
-    /// trips. With photos of one trip only it may be that trip's own album, which the user named „Rom“.
+    /// Recorded for an ID nothing has today, an album Albumist made is some other suggestion's: only one of its name goes on with
+    /// it. The towns may just not be looked up yet (after a rebuild, or from an old safety copy on a new iPhone).
     @Test func anAlbumOfAnUnknownRecord() {
         let trips = [Self.trip("Mai", Self.ids("a", 60)), Self.trip("Oktober", Self.ids("b", 10))]
-        let old = AlbumistID("before"), ofBoth = Self.ids("a", 50).union(Self.ids("b", 5))
-        #expect(Self.matched(trips, album: ofBoth, record: old) == [.newAlbumRequired, .newAlbumRequired])
-        #expect(Self.matched(trips, album: ofBoth, record: old, made: false) == [.extendable, .newAlbumRequired])
-        #expect(Self.matched(trips, album: Self.ids("a", 50), record: old) == [.extendable, .newAlbumRequired])
-        #expect(Self.matched(trips, album: ofBoth, record: old, places: [:]) == [.extendable, .newAlbumRequired])
-        // A trip's own record stays its album.
-        #expect(Self.matched(trips, album: Self.ids("a", 50), record: trips[0].id) == [.extendable, .newAlbumRequired])
+        let old = AlbumistID("before"), ofBoth = Self.ids("a", 50).union(Self.ids("b", 5)), ofOne = Self.ids("a", 50)
+        for places in [[:], [Self.town: PlaceAlbums.Place(name: "Rom", level: .locality)]] {
+            #expect(Self.matched(trips, album: ofBoth, record: old, places: places) == [.newAlbumRequired, .newAlbumRequired])
+            #expect(Self.matched(trips, album: ofOne, record: old, places: places) == [.newAlbumRequired, .newAlbumRequired])
+            // The user's own album, only extended by Albumist once, is matched like any.
+            #expect(Self.matched(trips, album: ofBoth, record: old, made: false, places: places) == [.extendable, .newAlbumRequired])
+            // A trip's own record stays its album.
+            #expect(Self.matched(trips, album: ofOne, record: trips[0].id, places: places) == [.extendable, .newAlbumRequired])
+        }
+        // The suggestion of its name: the town again, or a trip whose album lost its ID.
+        for kind in [ProposalKind.placeCollection(.locality), .trip] {
+            let same = AlbumProposal(id: AlbumistID("now"), kind: kind, title: "Rom", assetIDs: Self.ids("a", 60), reliability: .likely)
+            #expect(Self.matched([same], album: ofOne, record: old, places: [:]) == [.extendable])
+        }
     }
 
     /// Two albums recorded for one town: no trip is added to either (second check, round 2).
@@ -223,24 +230,63 @@ struct PlaceAlbumsStayTests {
         }
     }
 
-    /// Built anew without looking places up online, the photos name only regions and countries. The album stays the town's: what
-    /// it was made for is kept with the records (third check).
-    @Test func theAlbumStaysTheTownsWhenItsNameIsNoLongerKnown() async throws {
+    /// Built anew while the photos name only regions and countries: looking places up is off, or does not answer yet. The album
+    /// stays the town's, whether what it was made for was kept with the records before (third check) or not (fourth check: the
+    /// first thing after the update, or an old safety copy).
+    @Test(arguments: [true, false], [true, false])
+    func theAlbumStaysTheTownsWhenItsNameIsNoLongerKnown(kept: Bool, lookupOff: Bool) async throws {
         let part = Set(CountryFolderPipelineTests.romePhotos().first.sorted { $0.rawValue < $1.rawValue }.prefix(30))
         let album = CollectionSnapshot(id: "album-rom", title: "Rom", assetIDs: part)
         let s = try HomePipelineTests().setup(HomePipelineTests.munichAndRome, inventory: CollectionInventory([album]))
         _ = try await s.pipeline.run()
         let id = try #require(try await s.pipeline.latestProposals()?.withheld.first { $0.title == "Rom" }?.id)
         try await s.store.saveManagedAlbums([Self.record(id, part, album: "album-rom")])
-        _ = try await s.pipeline.run()
-        var settings = s.settings
-        settings.privacy.allowOnlineGeocoding = false
-        await s.pipeline.update(settings: settings)
-        try await s.pipeline.resetAnalysis()
-        _ = try await s.pipeline.run()
+        if kept { _ = try await s.pipeline.run() }
+        #expect(try await s.store.value([AlbumistID: PlaceAlbums.Place].self, forKey: AnalysisPipeline.Key.placeAlbums)?.isEmpty != kept)
+        try await Self.withoutTownNames(s, lookupOff: lookupOff)
         let now = try #require(try await s.pipeline.latestProposals()), trips = now.proposals.filter { $0.kind == .trip }
         #expect(!PlaceAlbums.places(in: try await s.pipeline.currentFacts()).values.contains { $0.name == "Rom" }, "the case: the town is not known")
         #expect(trips.count == 2 && trips.allSatisfy { now.matches[$0.id]?.status == .newAlbumRequired })
+    }
+
+    static func withoutTownNames(_ s: HomePipelineTests.Setup, lookupOff: Bool) async throws {
+        if lookupOff {
+            var settings = s.settings
+            settings.privacy.allowOnlineGeocoding = false
+            await s.pipeline.update(settings: settings)
+        } else {
+            s.geocoder.failures = Array(repeating: .offline, count: 5_000)
+        }
+        try await s.pipeline.resetAnalysis()
+        _ = try await s.pipeline.run()
+    }
+
+    /// Hamburg is town and region in one: while only the region is known, the visits there still go on with the album made for
+    /// the town, and no second album "Hamburg" comes beside it (fourth check).
+    @Test(arguments: [true, false])
+    func theVisitsToACityStateKeepTheirAlbum(lookupOff: Bool) async throws {
+        func outings(_ lib: inout LibraryBuilder, _ days: [String]) {
+            lib.daily(from: "2025-01-01", to: "2026-10-31", at: Fixture.Places.munichHome, perDay: 2, hour: 19, skipping: days.map { ($0, $0) })
+            for day in days { lib.daily(from: day, to: day, at: HomePipelineTests.hamburg, perDay: 12, hour: 10) }
+        }
+        let before = ["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17", "2025-09-14"]
+        func visits(_ s: HomePipelineTests.Setup) async throws -> (place: AlbumProposal, match: MatchResult?) {
+            let now = try #require(try await s.pipeline.latestProposals())
+            let place = try #require(now.proposals.first { $0.title == "Hamburg" && $0.kind != .trip })
+            return (place, now.matches[place.id])
+        }
+        let first = try HomePipelineTests().setup { outings(&$0, before) }
+        _ = try await first.pipeline.run()
+        let made = try await visits(first).place
+        let s = try HomePipelineTests().setup({ outings(&$0, before + ["2025-10-12", "2026-03-08"]) },
+                                              inventory: CollectionInventory([CollectionSnapshot(id: "hh", title: "Hamburg", assetIDs: made.assetIDs)]))
+        try await s.store.saveManagedAlbums([Self.record(made.id, made.assetIDs, album: "hh")])
+        _ = try await s.pipeline.run()
+        #expect(try await visits(s).match?.status == .extendable)
+        try await Self.withoutTownNames(s, lookupOff: lookupOff)
+        let after = try await visits(s)
+        #expect(after.place.kind == .placeCollection(.administrativeArea), "the case: only the region is known")
+        #expect(after.match?.status == .extendable && after.match?.best?.albumID == "hh" && after.match?.best?.metrics.missing == 24)
     }
 
     /// At the first launch after the update: a trip accepted for the town's old album under the rules before is open again, before

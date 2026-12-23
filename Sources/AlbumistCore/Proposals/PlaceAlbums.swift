@@ -6,7 +6,7 @@ import Foundation
 ///
 /// Known by the ID an album is recorded for. Which place an ID stands for comes from the photos (`places(in:)`), so neither
 /// today's suggestions nor the switches matter, and is kept from then on: it holds when the photos no longer tell it (places
-/// known by region only after "Analyse neu aufbauen").
+/// known by region only after "Analyse neu aufbauen"). An ID that stands for nothing known protects its album as well.
 public struct PlaceAlbums: Sendable {
     public struct Place: Hashable, Sendable, Codable {
         /// Empty where only a trip's own place told the ID (suggestions of the version before).
@@ -17,49 +17,48 @@ public struct PlaceAlbums: Sendable {
     /// The places with an album, by the IDs their albums are recorded for. To be kept for the next time (`before`).
     public private(set) var places: [AlbumistID: Place]
     private var records: [ManagedAlbumState]
+    /// Every suggestion worked out, shown or not.
+    private var known: Set<AlbumistID>
+    /// What the albums made by Albumist are called, as Photos has them now.
+    private var titles: [CollectionID: String]
 
     /// - Parameters:
     ///   - records: every album Albumist made or extended.
     ///   - before: `places` as kept from the last time.
     ///   - found: `places(in:)`; without it, what `before` and the suggestions tell.
     ///   - proposals: every suggestion worked out, shown or not.
-    ///   - trips: the photos of every detected trip.
     public init(records: [ManagedAlbumState] = [], before: [AlbumistID: Place] = [:], found: [AlbumistID: Place] = [:],
-                proposals: [AlbumProposal] = [], inventory: CollectionInventory = CollectionInventory(), trips: [Set<AssetID>] = []) {
+                proposals: [AlbumProposal] = [], inventory: CollectionInventory = CollectionInventory()) {
         self.records = records
         places = before
+        known = Set(proposals.map(\.id))
+        titles = records.reduce(into: [:]) { $0[$1.albumID] = inventory[$1.albumID]?.title }
         guard !records.isEmpty else { return }
-        let told = Self.places(of: proposals), known = Set(proposals.map(\.id))
-        lazy var levels = found.values.reduce(into: [String: PlaceLevel]()) { levels, place in
-            let name = AlbumTitle.normalized(place.name)
-            levels[name] = min(levels[name] ?? place.level, place.level)
-        }
-        for record in records {
-            let ids = record.allSourceIDs
-            for id in ids { if let place = found[id] ?? places[id] ?? told[id] { places[id] = place } }
-            // A record that names nothing known (IDs of an early version) is a place's when Albumist made the album, it has a
-            // place's name and holds photos of more than one trip.
-            guard record.createdByAlbumist, ids.allSatisfy({ places[$0] == nil && !known.contains($0) }),
-                  let album = inventory[record.albumID], let level = levels[AlbumTitle.normalized(album.title)],
-                  trips.lazy.filter({ !$0.isDisjoint(with: album.assetIDs) }).prefix(2).count == 2 else { continue }
-            for id in ids { places[id] = Place(name: album.title, level: level) }
-        }
+        let told = Self.places(of: proposals)
+        for id in records.flatMap(\.allSourceIDs) { if let place = found[id] ?? places[id] ?? told[id] { places[id] = place } }
     }
 
-    /// The albums of places, each with the suggestions of `open` that go on with it: the ones it is recorded for, and the
-    /// place's own under another ID (the visits for the town, a place of its name inside it). To every other suggestion it is
-    /// another suggestion's album (`AlbumMatcher.match(ofPlaces:)`).
+    /// The albums only some of `open` may go on with, each with those: to every other suggestion it is another suggestion's
+    /// album (`AlbumMatcher.match(ofPlaces:)`).
+    /// - The album of a place: the suggestion it is recorded for, and the place's own under another ID (the visits for the town,
+    ///   a place of its name inside it).
+    /// - An album Albumist made for something it does not know (the towns are not looked up yet, an ID of an early version):
+    ///   the suggestion of its name.
     public func users(among open: [AlbumProposal]) -> [CollectionID: Set<AlbumistID>] {
-        let candidates = open.compactMap { p in
-            Self.level(of: p).map { (id: p.id, level: $0, name: AlbumTitle.normalized(p.title), keys: Self.ids(of: p.placeKeys)) }
-        }
+        let all = open.map { (id: $0.id, level: Self.level(of: $0), name: AlbumTitle.normalized($0.title), keys: Self.ids(of: $0.placeKeys)) }
         let shown = Set(open.map(\.id))
         return records.reduce(into: [:]) { result, record in
             let ids = record.allSourceIDs, its = ids.compactMap { places[$0] }
-            guard !its.isEmpty else { return }
+            if its.isEmpty {
+                guard record.createdByAlbumist, known.isDisjoint(with: ids) else { return }
+                let names = [record.lastKnownTitle, titles[record.albumID] ?? ""].map(AlbumTitle.normalized)
+                result[record.albumID] = Set(all.filter { names.contains($0.name) }.map(\.id))
+                return
+            }
             let same = its.filter { !$0.name.isEmpty }.map { (name: AlbumTitle.normalized($0.name), level: $0.level) }
-            let own = candidates.filter { p in
-                !p.keys.isDisjoint(with: ids) || same.contains { $0.name == p.name && $0.level <= p.level }
+            let own = all.filter { p in
+                guard let level = p.level else { return false }
+                return !p.keys.isDisjoint(with: ids) || same.contains { $0.name == p.name && $0.level <= level }
             }
             result[record.albumID] = ids.intersection(shown).union(own.map(\.id))
         }
@@ -96,13 +95,27 @@ public struct PlaceAlbums: Sendable {
             (town.subLocality, town.thoroughfare, town.areaOfInterest, town.ocean, town.timeZoneIdentifier) = (nil, nil, nil, nil, nil)
             return town
         })
-        var result: [AlbumistID: Place] = [:]
-        for place in distinct {
-            for level in [.country, .administrativeArea, .subAdministrativeArea, .locality, .pointOfInterest] as [PlaceLevel] {
+        let levels: [PlaceLevel] = [.country, .administrativeArea, .subAdministrativeArea, .locality, .pointOfInterest]
+        let named = distinct.map { place in
+            levels.compactMap { level in
                 // A lake names an album only as a lake, never as a sight (`ProposalEngine.primaryPlaceName`).
-                guard let name = level == .pointOfInterest ? place.inlandWater : place.name(at: level), let key = place.key(at: level) else { continue }
+                let name = level == .pointOfInterest ? place.inlandWater : place.name(at: level)
+                return name.flatMap { name in place.key(at: level).map { (level: level, name: name, key: $0) } }
+            }
+        }
+        // The towns in each region.
+        var towns: [PlaceKey: Set<PlaceKey>] = [:]
+        for place in named { if let town = place.first(where: { $0.level == .locality }) { for one in place { towns[one.key, default: []].insert(town.key) } } }
+        var result: [AlbumistID: Place] = [:]
+        for place in named {
+            for one in place {
+                // A town that is its region too (Hamburg, Wien) is that region: the visits there are the town's while only the
+                // region is known. Not where the photos have another town in the region (Salzburg).
+                let level = one.level != .locality ? one.level : place.first {
+                    $0.level > .country && towns[$0.key]?.count == 1 && AlbumTitle.normalized($0.name) == AlbumTitle.normalized(one.name)
+                }?.level ?? one.level
                 // One of two spellings, the same in every run.
-                for id in ids(of: [key]) { result[id] = Place(name: min(result[id]?.name ?? name, name), level: level) }
+                for id in ids(of: [one.key]) { result[id] = Place(name: min(result[id]?.name ?? one.name, one.name), level: level) }
             }
         }
         return result

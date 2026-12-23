@@ -209,12 +209,14 @@ Das gilt für jedes Album, das Albumist für einen Ort aufgezeichnet hat: eine S
 einen häufigen Ort (`PlaceAlbums`). Für welchen Ort eine Kennung steht, folgt aus den Orten der Fotos, nicht aus den heutigen
 Vorschlägen oder Einstellungen, und Albumist merkt es sich zu den Aufzeichnungen (`user.placeAlbums`): Es gilt weiter, wenn die
 Fotos den Ort nicht mehr nennen, etwa nach „Analyse neu aufbauen“ ohne „Orte online genauer bestimmen“. Kennt Albumist eine
-Kennung gar nicht (aus einer alten Version), gilt ein von Albumist angelegtes Album als das eines Orts, wenn es dessen Namen
-trägt und Fotos aus mehreren Reisen enthält.
+Kennung gar nicht (die Städte sind noch nicht nachgeschlagen, eine alte Sicherheitskopie auf einem neuen iPhone, eine sehr alte
+Version), führt ein von Albumist angelegtes Album nur ein Vorschlag mit genau seinem Namen weiter; jeder andere bekommt ein
+eigenes.
 
 Weiterführen kann so ein Album nur derselbe Ort: der Vorschlag, für den es aufgezeichnet ist, ein Vorschlag mit demselben Ort
 (die regelmäßigen Besuche das der Stadt) oder ein Ort gleichen Namens auf gleicher oder tieferer Stufe (die Stadt „Salzburg“ das
-des Landes „Salzburg“, nicht umgekehrt). Bekommt der Ort später Fotos, die zu keiner Reise gehören, ist es also wieder sein
+des Landes „Salzburg“, nicht umgekehrt). Ist eine Stadt zugleich ihr Bundesland (Hamburg, Wien) und haben die Fotos dort keine zweite
+Stadt, gilt beides als derselbe Ort. Bekommt der Ort später Fotos, die zu keiner Reise gehören, ist es also wieder sein
 Album. Ein anderer Ort („Wohnung in Rom“, das Land „Luxemburg“ neben der Stadt) ergänzt es nie. Das eigene Album eines Landes
 ist nicht gemeint, es schaltet der Nutzer ein.
 

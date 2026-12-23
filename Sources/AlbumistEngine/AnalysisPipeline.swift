@@ -2579,7 +2579,7 @@ public actor AnalysisPipeline {
         let assignments = Self.assignments(records, proposals: found.open + unshown, inventory: albums)
         // From the whole library: a place's album is known without a trial year's photos too.
         let placesFound = records.isEmpty ? [:] : try await offActor(unless: stop) { PlaceAlbums.places(in: library) }
-        let places = try await placeAlbums(records, found: placesFound, proposals: found.open + unshown, inventory: albums, trips: tripSets)
+        let places = try await placeAlbums(records, found: placesFound, proposals: found.open + unshown, inventory: albums)
         var matches = try await offActor(unless: stop) {
             Self.match(found.open, dismissed: unshown, against: albums, overrides: overrides, assignments: assignments,
                        places: places, trips: tripSets, unlocated: unlocated,
@@ -2591,7 +2591,7 @@ public actor AnalysisPipeline {
             let albumsNow = try await store.loadInventory(), overridesNow = OverrideSet(try await store.overrides())
             let recordsNow = try await store.managedAlbums()
             let assignmentsNow = Self.assignments(recordsNow, proposals: found.open + unshown, inventory: albumsNow)
-            let placesNow = try await placeAlbums(recordsNow, found: placesFound, proposals: found.open + unshown, inventory: albumsNow, trips: tripSets)
+            let placesNow = try await placeAlbums(recordsNow, found: placesFound, proposals: found.open + unshown, inventory: albumsNow)
             matches = try await offActor(unless: stop) {
                 Self.match(found.open, dismissed: unshown, against: albumsNow, overrides: overridesNow, assignments: assignmentsNow,
                            places: placesNow, trips: tripSets, unlocated: unlocated,
@@ -2669,10 +2669,10 @@ public actor AnalysisPipeline {
 
     /// Which albums are a place's, as far as known by now, kept for later (`Key.placeAlbums`).
     private func placeAlbums(_ records: [ManagedAlbumState], found: [AlbumistID: PlaceAlbums.Place] = [:], proposals: [AlbumProposal],
-                             inventory: CollectionInventory, trips: [Set<AssetID>]) async throws -> PlaceAlbums {
+                             inventory: CollectionInventory) async throws -> PlaceAlbums {
         typealias Places = [AlbumistID: PlaceAlbums.Place]
         let before = try await readable { try await store.value(Places.self, forKey: Key.placeAlbums) } ?? [:]
-        let now = PlaceAlbums(records: records, before: before, found: found, proposals: proposals, inventory: inventory, trips: trips)
+        let now = PlaceAlbums(records: records, before: before, found: found, proposals: proposals, inventory: inventory)
         if now.places != before { try await store.setValue(now.places, forKey: Key.placeAlbums) }
         return now
     }
@@ -3011,7 +3011,7 @@ public actor AnalysisPipeline {
         let found = snapshot
         let records = try await store.managedAlbums()
         let assignments = Self.assignments(records, proposals: found.proposals + found.unshown, inventory: inventory)
-        let places = try await placeAlbums(records, proposals: found.proposals + found.unshown, inventory: inventory, trips: trips)
+        let places = try await placeAlbums(records, proposals: found.proposals + found.unshown, inventory: inventory)
         snapshot.matches = await offActor {
             Self.match(found.proposals, dismissed: found.unshown, against: inventory, overrides: overrides, assignments: assignments,
                        places: places, trips: trips, unlocated: unlocated)

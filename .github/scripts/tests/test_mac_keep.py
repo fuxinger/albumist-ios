@@ -313,7 +313,9 @@ class SimulatorTests(Case):
         self.assertEqual(self.sim(FULL, boots=None)[0], 1)
         os.remove("sim.json")
         self.assertEqual(self.sim(FULL)[0], 0)
+        os.makedirs("build")
         self.assertEqual(self.sim(SMALL, erase=1)[0], 1)  # never the first group's state for the second
+        self.assertFalse(os.path.isdir("build"))  # nor its files, which the next step would upload as the second's
 
 
 # ---------------------------------------------------------------------------------------------
@@ -338,17 +340,17 @@ class ResultTests(Case):
             with open(os.path.join(folder, file), "w", encoding="utf-8") as f:
                 f.write(content)
 
-    def results(self, jobs=None):
-        found, self.log = self.quiet(mac_keep.results, "left", lambda number: (jobs or {})[number])
+    def results(self, jobs=None, log=None):
+        found, self.log = self.quiet(mac_keep.results, "left", lambda number: (jobs or {})[number], lambda job: log)
         return {e["group"]: e["artifact"] for e in found}
 
-    def chosen(self, *left, jobs=None):
+    def chosen(self, *left, jobs=None, log="MAC_KEEP begins full\nx\n"):
         """The group full's artifact with `left`: (name, status, text)."""
         import shutil
         shutil.rmtree("left", ignore_errors=True)
         for name, *rest in left:
             self.left(name, *rest)
-        return self.results(jobs).get("full")
+        return self.results(jobs, log).get("full")
 
     def test_what_counts(self):
         self.assertIsNone(self.chosen())
@@ -380,13 +382,15 @@ class ResultTests(Case):
         self.assertIsNone(lost(place=2))
         self.assertIsNone(lost(steps=[]))
         self.assertIn("none (no Mac came", self.log)
-        # A later result of the group counts, and a red before it too.
-        self.assertEqual(self.chosen(take, ("ui-result-full-attempt-2", 0), jobs={1: [mac_job()]}), "ui-result-full-attempt-2")
+        # A later green counts only when the lost tests left no red: a failed test in the Mac's log, or no log at all (A51).
+        for log, chosen in (("MAC_KEEP begins full\nx\n", "ui-result-full-attempt-2"), (None, "lost-5"), ("x\n", "lost-5"),
+                            ("MAC_KEEP begins full\n" + tue.FAILED_LOG, "lost-5")):
+            self.assertEqual(self.chosen(take, ("ui-result-full-attempt-2", 0), jobs={1: [mac_job()]}, log=log), chosen, log)
 
     def test_the_entries_stay_the_plans(self):
         self.left("ui-result-GROUP-attempt-1", 0)
         self.left("ui-result-GROUP-attempt-1", 1, group="small")
-        found, _ = self.quiet(mac_keep.results, "left", None)
+        found, _ = self.quiet(mac_keep.results, "left", None, None)
         self.assertEqual(found, [dict(FULL, artifact="ui-result-full-attempt-1"), dict(SMALL, artifact="ui-result-small-attempt-1")])
 
     def test_the_command(self):
@@ -685,6 +689,11 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(step["with"]["name"], f"{mac_keep.TAKE}{work}-attempt-${{{{ github.run_attempt }}}}")
             self.assertNotIn("overwrite", step["with"])
             self.assertEqual((step["continue-on-error"], step["with"]["path"]), (True, "take.txt"))
+        # What a group left is uploaded only when its own tests ran.
+        for n in (1, 2):
+            for name in ("Upload the result", "Job summary", "Upload video of the sorting show", "Upload results"):
+                self.assertTrue(self.steps["mac-1"][f"{name} ({n})"]["if"].startswith(
+                    f"${{{{ always() && steps.run_{n}.outcome != '' && steps.run_{n}.outcome != 'skipped'"), (name, n))
         for name, step in self.steps["mac-1"].items():
             outcome = {"Install XcodeGen": "take_build", "Build for testing": "take_build", "Upload build products": "take_build",
                        "Simulator for the first group": "take_1", "Run UI tests (1)": "take_1", "Simulator for the second group": "take_2",

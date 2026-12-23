@@ -1435,7 +1435,7 @@ jobs:
           echo "The tests of $GROUP ended with $status; the job \"UI ... [$GROUP ...]\" of this run is their result."
       - name: Upload the result (1)
         id: result_1
-        if: ${{ always() && steps.take_1.outcome == 'success' && hashFiles('build/ui-tests-out.txt') != '' }}
+        if: ${{ always() && steps.run_1.outcome != '' && steps.run_1.outcome != 'skipped' && hashFiles('build/ui-tests-out.txt') != '' }}
         continue-on-error: true
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1468,7 +1468,7 @@ jobs:
           retention-days: 14
           overwrite: true
       - name: Job summary (1)
-        if: ${{ always() && steps.take_1.outcome == 'success' }}
+        if: ${{ always() && steps.run_1.outcome != '' && steps.run_1.outcome != 'skipped' }}
         env:
           TITLE: UI ${{ fromJSON(steps.ask_1.outputs.entry || '{}').title }}
         run: |
@@ -1476,7 +1476,7 @@ jobs:
           for log in build/*-log.txt; do [ -f "$log" ] && args+=(--swift-log "$log"); done
           python3 .github/scripts/test_summary.py summary --title "$TITLE" "${args[@]}" >> "$GITHUB_STEP_SUMMARY" || true
       - name: Upload video of the sorting show (1)
-        if: ${{ always() && steps.take_1.outcome == 'success' && hashFiles('build/sorting-show.mp4') != '' }}
+        if: ${{ always() && steps.run_1.outcome != '' && steps.run_1.outcome != 'skipped' && hashFiles('build/sorting-show.mp4') != '' }}
         timeout-minutes: 5
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1487,7 +1487,7 @@ jobs:
           overwrite: true
       - name: Upload results (1)
         # Crash logs, screens and attachments of a failed test, as in a group's own job (at most 15 min, Z24).
-        if: ${{ always() && steps.take_1.outcome == 'success' && hashFiles('build/ui-tests-out.txt') != '' && steps.run_1.outputs.status != '0' }}
+        if: ${{ always() && steps.run_1.outcome != '' && steps.run_1.outcome != 'skipped' && hashFiles('build/ui-tests-out.txt') != '' && steps.run_1.outputs.status != '0' }}
         continue-on-error: true
         timeout-minutes: 15
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1565,7 +1565,7 @@ jobs:
           echo "The tests of $GROUP ended with $status; the job \"UI ... [$GROUP ...]\" of this run is their result."
       - name: Upload the result (2)
         id: result_2
-        if: ${{ always() && steps.take_2.outcome == 'success' && hashFiles('build/ui-tests-out.txt') != '' }}
+        if: ${{ always() && steps.run_2.outcome != '' && steps.run_2.outcome != 'skipped' && hashFiles('build/ui-tests-out.txt') != '' }}
         continue-on-error: true
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1598,7 +1598,7 @@ jobs:
           retention-days: 14
           overwrite: true
       - name: Job summary (2)
-        if: ${{ always() && steps.take_2.outcome == 'success' }}
+        if: ${{ always() && steps.run_2.outcome != '' && steps.run_2.outcome != 'skipped' }}
         env:
           TITLE: UI ${{ fromJSON(steps.ask_2.outputs.entry || '{}').title }}
         run: |
@@ -1606,7 +1606,7 @@ jobs:
           for log in build/*-log.txt; do [ -f "$log" ] && args+=(--swift-log "$log"); done
           python3 .github/scripts/test_summary.py summary --title "$TITLE" "${args[@]}" >> "$GITHUB_STEP_SUMMARY" || true
       - name: Upload video of the sorting show (2)
-        if: ${{ always() && steps.take_2.outcome == 'success' && hashFiles('build/sorting-show.mp4') != '' }}
+        if: ${{ always() && steps.run_2.outcome != '' && steps.run_2.outcome != 'skipped' && hashFiles('build/sorting-show.mp4') != '' }}
         timeout-minutes: 5
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1617,7 +1617,7 @@ jobs:
           overwrite: true
       - name: Upload results (2)
         # Crash logs, screens and attachments of a failed test, as in a group's own job (at most 15 min, Z24).
-        if: ${{ always() && steps.take_2.outcome == 'success' && hashFiles('build/ui-tests-out.txt') != '' && steps.run_2.outputs.status != '0' }}
+        if: ${{ always() && steps.run_2.outcome != '' && steps.run_2.outcome != 'skipped' && hashFiles('build/ui-tests-out.txt') != '' && steps.run_2.outputs.status != '0' }}
         continue-on-error: true
         timeout-minutes: 15
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

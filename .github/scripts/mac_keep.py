@@ -195,6 +195,8 @@ def sim(early: bool, run=subprocess.run, start=subprocess.Popen, sleep=time.slee
     if os.path.exists(SIM):
         with open(SIM, encoding="utf-8") as f:
             have = json.load(f)
+    if have and have["used"]:
+        shutil.rmtree("build", ignore_errors=True)  # the first group's files, kept as its artifacts by now: never the next one's
     if not have or have["used"] or have["key"] != key:
         done = run(ui_tests("pick", "--device", key[0]), stdout=subprocess.PIPE, text=True, check=False)
         udid = done.stdout.strip()
@@ -207,7 +209,6 @@ def sim(early: bool, run=subprocess.run, start=subprocess.Popen, sleep=time.slee
             if run(["xcrun", "simctl", "erase", udid], check=False, timeout=300).returncode != 0:
                 print("::error::the simulator could not be erased for the next group")
                 return 1
-            shutil.rmtree("build", ignore_errors=True)  # the first group's files, kept as its artifacts by now
         for path in ("sim-ready", "sim-boot.log"):
             if os.path.exists(path):
                 os.remove(path)
@@ -271,11 +272,12 @@ def began_on(jobs: list[dict], taker: str) -> str | None:
     return None
 
 
-def results(folder: str, jobs) -> list[dict]:
+def results(folder: str, jobs, logs) -> list[dict]:
     """The plan's entries whose tests ran in this run, each with "artifact": the folder of its result in `folder` (every
     artifact of the run in a folder of its name), or LOST and the Mac's job. A red comes first (finished, or cut off after
     a test had failed), then a finished green, then what the newest attempt left. Not listed: a group no Mac came to, or
-    whose Mac ended before its tests. `jobs`: attempt -> its jobs, read only for a group that left nothing."""
+    whose Mac ended before its tests. Read only for a group that left nothing: `jobs` (attempt -> its jobs) and `logs` (job
+    id -> its log, None without one)."""
     names, found = sorted(os.listdir(folder)) if os.path.isdir(folder) else [], []
     for entry in entries():
         left = {}  # attempt -> [(kind, name)]
@@ -298,7 +300,8 @@ def results(folder: str, jobs) -> list[dict]:
                 taker = text_of(os.path.join(folder, left[number][0][1]), "take.txt")
                 job = began_on(jobs(number), taker)
                 if job:
-                    rest.append(LOST + job)
+                    text = lost_text(entry["group"], job, logs)
+                    (reds if text is None or ui_evidence.red_in_log(text, entry["group"]) else rest).append(LOST + job)
         if len(reds + greens) > 1:
             print(f"::error title=UI {entry['group']}::more than one result in this run ({', '.join(reds + greens)}): a red one counts")
         chosen = (reds or greens or rest)[-1:]
@@ -369,7 +372,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "sim":
         return sim(args.early)
     if args.command == "results":
-        found = results(args.folder, lambda number: again(lambda: jobs_of(number)))
+        found = results(args.folder, lambda number: again(lambda: jobs_of(number)), ui_evidence.log_reader(ui_evidence.api))
         output(count=len(found), matrix=json.dumps({"include": found or [{"group": "none"}]}, separators=(",", ":")))
         return 0
     return replay(args.group, args.artifact)

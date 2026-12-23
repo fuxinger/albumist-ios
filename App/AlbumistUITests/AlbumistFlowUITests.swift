@@ -1390,9 +1390,8 @@ final class AlbumistFlowUITests: XCTestCase {
                 print(row.exists ? "UI_STEP_OK history after reinstalling" : "UI_STEP_MISSING history after reinstalling")
                 XCTAssertTrue(row.exists, "Deleted and installed again, Albumist forgot its changes (A173)")
             }
-            // U-12: the row's swipe offers "Rückgängig machen" with the receipt's question; cancelled,
-            // nothing changes and the receipt below still offers the undo.
-            if history && row.exists { expectRowSwipeAsksBeforeUndo(row) }
+            // U-12: the row's swipe offers "Rückgängig machen"; the receipt below takes it back.
+            if history && row.exists { expectRowSwipeOffersUndo(row) }
             // A history row opens the plan's change receipt; undo lives there.
             let opened = history && tap(row, "history row opens receipt", timeout: 10)
             let undo = app.buttons["receipt.undo"]
@@ -1412,19 +1411,10 @@ final class AlbumistFlowUITests: XCTestCase {
                 while !undo.exists && more < 10 { app.swipeUp(); more += 1 }
             }
             if opened, tap(undo, "undo in receipt", timeout: 10) {
-                // Another "Rückgängig machen" (the result card further back) can exist in
-                // the hierarchy; tap the one in the dialog that is really on screen.
-                let dialog = app.staticTexts["Diese Änderungen rückgängig machen?"].waitUntilExists(timeout: 5)
-                print(dialog ? "UI_STEP_OK undo dialog" : "UI_STEP_MISSING undo dialog")
-                shot("21b-undo-dialog")
-                let confirms = app.buttons.matching(identifier: "Rückgängig machen").allElementsBoundByIndex
-                print("UI_FACT undo confirm buttons \(confirms.count), hittable \(confirms.filter(\.isHittable).count)")
-                if let confirm = confirms.first(where: \.isHittable) {
-                    confirm.tap()
-                    print("UI_STEP_OK confirm undo")
-                } else {
-                    print("UI_STEP_MISSING confirm undo")
-                }
+                // The tap takes the change back: Albumist asks nothing itself (E30-118).
+                let asked = app.buttons["Abbrechen"].waitUntilExists(timeout: 1) // text: a dialog's way out
+                XCTAssertFalse(asked, "Albumist asked before the undo")
+                print(asked ? "UI_STEP_MISSING undo without a question" : "UI_STEP_OK undo without a question")
                 // iOS asks before an app deletes albums. All albums go in one request, so
                 // this must be one question, not one per album.
                 let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -1486,15 +1476,10 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
-    /// A history row swiped from the trailing edge shows `history.row.undo` (U-12). Its tap asks
-    /// the receipt's question; closing it without an answer leaves the plan and the list as they
-    /// are. The row is closed again so that its tap opens the receipt.
-    private func expectRowSwipeAsksBeforeUndo(_ row: XCUIElement) {
-        // The list before the swipe: a destructive role took the swiped row away, and the steps
-        // after it went on with the next change (second check of U-12, M2).
-        let rows = app.buttons.matching(identifier: "history.row")
-        let count = rows.count
-        let label = row.label
+    /// A history row swiped from the trailing edge shows `history.row.undo` (U-12). Not tapped here:
+    /// the tap takes the change back at once (E30-118), which the receipt below does. The row is
+    /// closed again so that its tap opens the receipt.
+    private func expectRowSwipeOffersUndo(_ row: XCUIElement) {
         row.swipeLeft()
         // text: "Rückgängig machen" finds the swipe action where the identifier does not reach it.
         let undo = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
@@ -1502,25 +1487,9 @@ final class AlbumistFlowUITests: XCTestCase {
         let offered = undo.waitUntilExists(timeout: 5)
         print(offered ? "UI_STEP_OK history row swipe offers undo" : "UI_STEP_MISSING history row swipe offers undo")
         XCTAssertTrue(offered, "A history row's swipe offers no \"Rückgängig machen\" (U-12)")
-        guard offered, tap(undo, "undo from the history row", timeout: 5) else {
-            row.swipeRight()
-            return
-        }
-        let question = app.staticTexts["Diese Änderungen rückgängig machen?"] // text: the receipt's question, word for word
-        let asked = question.waitUntilExists(timeout: 15)
-        print(asked ? "UI_STEP_OK history row asks before undo" : "UI_STEP_MISSING history row asks before undo")
-        XCTAssertTrue(asked, "The history row's undo did not ask first")
-        if asked { _ = settled(question, "history row undo question", tappable: false) }
-        shot("21i-history-row-undo-question")
-        // Its "Abbrechen", or on iOS 26 the popover's surroundings (smoke run 46552206215: no hittable "Abbrechen").
-        let gone = closeDialog(question, "history row undo question")
-        XCTAssertTrue(gone, "The undo question stayed after closing it without an answer")
-        // The tap closed the swipe; should it still be open, close it.
-        if undo.exists && undo.isHittable { row.swipeRight() }
+        shot("21i-history-row-undo")
+        row.swipeRight()
         _ = UITestWait.holds(timeout: 5) { !undo.exists && row.isHittable }
-        let kept = UITestWait.holds(timeout: 5) { rows.count == count && row.label == label }
-        print(kept ? "UI_STEP_OK history row stays after its question" : "UI_STEP_MISSING history row stays after its question")
-        XCTAssertTrue(kept, "The history changed after the row's undo question: \(rows.count) of \(count) rows, first \"\(row.label)\"")
     }
 
     /// Reise-Werkstatt: split a trip and merge it again, then take the changes back in the

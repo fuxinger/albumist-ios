@@ -240,6 +240,30 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
         }
     }
 
+    /// How many albums iOS asks about: those this plan still deletes or, when it deletes none, those
+    /// it made that taking it back may delete, as far as `inventory` holds them; folders are not
+    /// counted. Only for the words ("das Album", "die Alben"): whether iOS asks at all says
+    /// `deletesCollections` or `DeleteQuestion`.
+    public func albumsThatMayGo(in inventory: CollectionInventory) -> Int {
+        let open = steps.compactMap { step -> CollectionID? in
+            guard case .deleteCollection(let id, _) = step.operation, !step.state.isFinished else { return nil }
+            return id
+        }
+        let ids = open.isEmpty ? collectionsMade : Set(open)
+        return ids.filter { inventory[$0]?.kind == .userAlbum }.count
+    }
+
+    /// Whether a folder from before this plan holds nothing but what the plan made: taking the plan
+    /// back empties it, and an empty folder of Albumist's goes too (E30-23), which the words about
+    /// the plan's own albums and folders do not say (second check of E30-118, M1).
+    public func emptiesOlderFolder(in inventory: CollectionInventory) -> Bool {
+        let made = collectionsMade
+        return made.contains { id in
+            guard let parent = inventory[id]?.parentID, !made.contains(parent), let folder = inventory[parent] else { return false }
+            return folder.childIDs.allSatisfy(made.contains)
+        }
+    }
+
     /// Albums and folders this plan made in Photos, or may have made: the ids Photos gave its
     /// create steps (resolved, written down inside the change, or given back by a step that
     /// succeeded). Never one found by its name after an interruption (`adoptedKeys`): undo

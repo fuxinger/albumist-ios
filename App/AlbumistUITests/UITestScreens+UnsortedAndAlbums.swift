@@ -184,7 +184,7 @@ extension UITestScreens {
                 while !undo.exists && more < 10 { app.swipeUp(); more += 1 }
                 if undo.exists && undo.isEnabled {
                     undo.tap()
-                    if confirmUndo(app, springboard: springboard) { undone += 1 }
+                    if finishUndo(app, springboard: springboard) { undone += 1 }
                 }
                 // A receipt whose plan was taken back may go back to the history by itself (UI run
                 // 45717521559: the back tap then left the history too).
@@ -205,13 +205,10 @@ extension UITestScreens {
             return undone
         }
 
-        /// `takeBackNewestPlans`, once "Rückgängig machen" of a receipt is tapped: confirms it,
-        /// answers iOS's question before an app deletes albums ("Löschen") and waits for
-        /// "Rückgängig gemacht". False when there was nothing to confirm or it did not come.
-        private static func confirmUndo(_ app: XCUIApplication, springboard: XCUIApplication) -> Bool {
-            guard let confirm = app.buttons.matching(identifier: "Rückgängig machen").allElementsBoundByIndex
-                .first(where: \.isHittable) else { return false }
-            confirm.tap()
+        /// `takeBackNewestPlans`, once "Rückgängig machen" of a receipt is tapped (Albumist asks
+        /// nothing itself, E30-118): answers iOS's question before an app deletes albums
+        /// ("Löschen") and waits for "Rückgängig gemacht". False when it did not come.
+        private static func finishUndo(_ app: XCUIApplication, springboard: XCUIApplication) -> Bool {
             // iOS asks once before an app deletes albums.
             let end = Date().addingTimeInterval(40)
             while Date() < end && !app.staticTexts["Rückgängig gemacht"].exists {

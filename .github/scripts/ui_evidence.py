@@ -1215,7 +1215,7 @@ def current(tree=None):
 
 
 def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, now: datetime | None = None,
-         smoke: bool = False, pr: bool = False, late: bool = False, night: bool = False) -> int:
+         smoke: bool = False, pr: bool = False, late: bool = False, night: bool = False, base=None) -> int:
     """`pr`: a pull request's run; a group with "pull_requests": false (large-library) is left
     out of it, also with "all" or by name (only TestFlight, the nightly run and runs by hand
     have it); with the small gate (A184, ui_groups.Groups.small) every group but those marked for it.
@@ -1226,7 +1226,9 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     the UI build, on the Mac it frees) instead of `matrix`, so the run never asks for more Macs
     than the account has (27.11.; E30-121: after the build, no longer after core-macos). With `late` the plan also writes core-macos's
     key (core_app, core_tests: its job name) and core=reuse when that job's green for exactly
-    this key can stand for it (choice auto, no red for the key; A75), else core=run."""
+    this key can stand for it (choice auto, no red for the key; A75), else core=run.
+    build_only=true: a pull request with the small gate in which no group runs, but which changes the UI tests against
+    `base` (default: the merge commit's first parent), builds them all the same (needs_build)."""
     tree, groups, app = current(tree)
     if smoke:
         return plan_smoke(groups, app)
@@ -1263,6 +1265,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
                       "(call budget); their reds are not listed")
             if core_tests:
                 core = decide(ui_groups.CORE_GROUP, app, core_tests, entries, verifier)
+                core["night"] = night
             decisions = [decide_mode(n, app, groups, entries, verifier, quick) for n in names if not only or n in only]
             run = [d["group"] for d in decisions if d["state"] != "green"]
             decisions += smoke_red(app, groups, entries, verifier)
@@ -1281,6 +1284,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
         run = [n for n in run if n not in not_here]
         decisions = [d for d in decisions or [] if d["group"] not in not_here] or None
         print(f"UI_PLAN not in a pull request's run: {' '.join(not_here)} ({off_pull_requests(groups)})")
+    build_only = pr and not run and needs_build(groups, tree, base)
     # An empty matrix is an error in GitHub even for a skipped job: a placeholder, never run (the
     # group jobs need the build, which is skipped when count is 0; ui-late runs only when
     # late_count is not 0).
@@ -1300,6 +1304,9 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     print(f"UI_PLAN runs: {' '.join(run) or 'nothing'} (choice: {choice or 'auto'}, {mode})")
     if later:
         print(f"UI_PLAN after the UI build (ui-late): {' '.join(later)}")
+    if build_only:
+        print("UI_PLAN builds only: no group runs, but the UI tests changed, and the groups of the night use them")
+        append("GITHUB_OUTPUT", "build_only=true\n")
     md = [f"### UI groups for app {app[:ui_groups.SHORT]} (choice: {choice or 'auto'}, {mode})", ""]
     if note:
         md += [note, ""]
@@ -1353,6 +1360,23 @@ def off_pull_requests(groups) -> str:
             "before an upload, at night and by hand")
 
 
+def needs_build(groups, tree, base=None) -> bool:
+    """Whether a pull request in which no group runs must build the UI tests all the same (second check of A184, M2): with
+    the small gate a changed test of a night group starts no group here, so without the build a test that does not
+    compile would reach main and stop every build after it. With the full gate a changed test always runs its group.
+    `base` not readable: builds."""
+    if not groups.small:
+        return False
+    try:
+        base = base or ui_groups.GitTree("HEAD^1")
+        before, after = base.files(), tree.files()
+    except ValueError as error:
+        print(f"UI_PLAN the base is not readable ({error}): the UI build runs")
+        return True
+    ours = lambda files: {p: blob for p, blob in files.items() if p.startswith(ui_groups.UI_DIR)}  # noqa: E731
+    return ours(before) != ours(after)
+
+
 def core_note(core: dict | None, reuse: bool) -> str:
     """What the plan does with core-macos, in one line."""
     if reuse:
@@ -1361,7 +1385,8 @@ def core_note(core: dict | None, reuse: bool) -> str:
         return "runs (choice not auto, or earlier results not readable)"
     if core["state"] == "red":
         return ("runs: red for this key in " + ", ".join(where(e) for e in core["reds"])
-                + "; a red is never reused, the job runs and its own result decides")
+                + ("; it stays red until the app or the test changes" if core.get("night") else
+                   "; a red is never reused, the job runs and its own result decides"))
     return "runs: no green for this app and core test code yet"
 
 
@@ -1476,7 +1501,7 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     tree, groups, app = current(tree)
     names = groups.names()
     chosen = groups.night_names() if night else only.split()
-    core = core and groups.core_here(pr, night)
+    asked, core = core, core and groups.core_here(pr, night)
     unknown = [w for w in chosen if w not in names]
     size = STRESS_GROUP.match(f"stress-{stress}") if stress else None
     if unknown or (stress and not size) or (stress_only and not stress):
@@ -1496,7 +1521,10 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
         scope = f"stress pass {stress} only" if stress_only else f"{scope}, stress pass {stress}"
     if smoke_only:
         scope = "smoke test only (fast gate)"
-    core_tests = ui_groups.core_fingerprint(tree) if core else ""
+    # core-macos where this gate does not ask for it (second check of A184, M1 and K4): with the small gate the night has
+    # it, so its red is named here like that of the other groups of the night; and it stops a build for testers.
+    beside = not core and (testers or groups.small and (asked or bool(left_out)))
+    core_tests = ui_groups.core_fingerprint(tree) if core or beside else ""
     if core:
         scope += ", core-macos"
     call = counted(call or api)
@@ -1504,7 +1532,7 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
         info = {}
         entries = results(fetch_history(app, run_id, verifier, call=call, now=now,
                                         keys=keys(groups, size.groups() if size else None, core=core_tests), info=info,
-                                        core=core),
+                                        core=bool(core_tests)),
                           logs=log_reader(call), now=now)
         if info.get("older_skipped"):
             print(earlier_attempts.command("notice", "UI gate", f"{info['older_skipped']} run(s) with only older "
@@ -1547,10 +1575,17 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
         decisions.append(decide(stress_group(*size.groups()), app, stress_fingerprint(groups, *size.groups()),
                                 entries, verifier))
     if core:
-        # Ran here: this run's job decides, as before A75 (a red elsewhere only stops a reuse).
-        here = [e for e in entries if e["group"] == ui_groups.CORE_GROUP and e["run_id"] == run_id]
+        # Ran here: this run's job decides, as before A75 (a red elsewhere only stops a reuse). Not at night (A184): there
+        # the same key runs again by itself, and a red test must not turn green in the next night without a change.
+        here = [] if night else [e for e in entries if e["group"] == ui_groups.CORE_GROUP and e["run_id"] == run_id]
         decisions.append(decide(ui_groups.CORE_GROUP, app, core_tests, here or entries, verifier))
     aside = [decide_mode(n, app, groups, entries, verifier, quick) for n in left_out] if groups.small else []
+    if beside:
+        core_beside = decide(ui_groups.CORE_GROUP, app, core_tests, entries, verifier)
+        if not testers:
+            aside.append(core_beside)
+        elif core_beside["state"] == "red":
+            decisions.append(core_beside)
     flaky = flaky_notes(decisions, call)
     cleared = cleared_notes([d for d in decisions if not is_stress(d["group"]) and d["group"] != ui_groups.CORE_GROUP],
                             groups, verifier)
@@ -1607,8 +1642,8 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     md = [f"### UI groups for app {app[:ui_groups.SHORT]} ({scope}): {'NOT green' if blocked else 'green'}", "",
           table(decisions)]
     states = {d["group"]: {"green": "green", "red": "RED", "missing": "no result"}[d["state"]] for d in aside}
-    apart = [f"{n} ({states[n]})" if n in states else n for n in left_out]
-    if left_out:
+    apart = [f"{n} ({states[n]})" if n in states else n for n in left_out + [n for n in states if n not in left_out]]
+    if apart:
         md += [f"Not checked by this gate: {', '.join(apart)}.", ""]
     if flaky:
         md += ["Flaky tests in reused results (passed only on a repeat; counted, to be fixed):", ""]
@@ -1624,7 +1659,7 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
                   "app and its own test code, and none may be red for that pair.")
     append("GITHUB_STEP_SUMMARY", "\n".join(md) + "\n")
     text = f"UI groups ({scope}): " + "; ".join(parts)
-    if left_out:
+    if apart:
         text += f"; not checked: {', '.join(apart) if aside else ' '.join(left_out)}"
     append("GITHUB_OUTPUT", f"text={' '.join(text.splitlines())[:900]}\n")
     return 1 if blocked else 0

@@ -168,9 +168,10 @@ struct EarthScreen: View {
         if !earth.content.isEmpty, earth.telling == nil, model.settings.privacy.allowOnlineGeocoding {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: openMap) {
-                    // As near as the earth goes the button says that the map shows more.
+                    // As near as the earth goes the button says that the map shows more. Its words alone: a `Label` in a
+                    // bar shows only its symbol (`ToolbarWordTests`).
                     if earth.isClosest {
-                        Label("Karte öffnen", systemImage: "map").labelStyle(.titleAndIcon)
+                        Text("Karte öffnen")
                     } else {
                         Image(systemName: "map")
                     }

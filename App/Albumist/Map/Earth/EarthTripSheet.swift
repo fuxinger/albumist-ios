@@ -118,7 +118,8 @@ struct EarthTripSheet: View {
     }
 
     private var film: some View {
-        let locked = purchases.filmBadge(model.travel.freeFilm(trip.id)).isLocked
+        // The whole name, which tells two trips to one place apart, as the film buttons of the passport say it.
+        let locked = purchases.filmBadge(model.travel.freeFilm(trip.id)).isLocked, title = card?.fullTitle ?? trip.title
         return Button { playing = trip.id } label: {
             Label { Text("Film abspielen") } icon: { FilmPlayGlyph(locked: locked) }
         }

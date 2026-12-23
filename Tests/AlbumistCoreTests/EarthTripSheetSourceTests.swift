@@ -56,7 +56,8 @@ struct EarthTripSheetSourceTests {
         #expect(sheet.contains("(model.travel.places[trip.id] ?? []).map { .init(name: WorldMapText.placeName(map, $0.mainPlaceIndex)"))
         #expect(sheet.contains("return model.members(of: proposal)"))
         let words = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TripWords.swift"))
-        #expect(words.contains("if let count = places[proposal.id]?.count, count > 0 {"))
+        #expect(words.contains("let count = places[proposal.id]?.count ?? 0"))
+        #expect(sheet.contains("title = card?.fullTitle ?? trip.title"), "two trips to one place have two films")
         // Thousands of photos: only what is in sight is loaded, and small.
         #expect(sheet.contains("LazyVStack(") && sheet.contains("LazyVGrid(") && AppSource.calls(of: "AssetThumbnail(", in: sheet) == ["id: id, side: 134"])
         // A trip of nothing but sensitive documents shows none of them, as its page.

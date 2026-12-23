@@ -73,6 +73,8 @@ struct BrightPhotoSourceTests {
         for (path, place) in [
             ("App/Albumist/Views/ProposalViews.swift", ".environment(\\.photoPlace, .pageCover)"),
             ("App/Albumist/Map/World/PhotoStoryView.swift", ".environment(\\.photoPlace, .underWords)"),
+            ("App/Albumist/Views/Start/TravelHeroCard.swift", ".environment(\\.photoPlace, .underWords)"),
+            ("App/Albumist/Map/Earth/EarthCards.swift", ".environment(\\.photoPlace, showsWords ? .underWords : nil)"),
             ("App/Albumist/Views/PhotoGrid/PhotoGrid.swift", ".environment(\\.photoPlace, selecting ? .covered : nil)"),
             ("App/Albumist/Views/AssetThumbnail.swift", ".environment(\\.photoPlace, index == shown.count - 1 && all > shown.count ? .covered : nil)"),
             ("App/Albumist/Map/World/WorldMapSheet.swift", "photoPlace, offset == shown.count - 1 && ids.count > shown.count ? .covered : nil)"),

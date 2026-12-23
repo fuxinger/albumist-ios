@@ -140,6 +140,13 @@
   (Valby, Vanløse) und ausgeschriebene („Aalborg Øst“) bleiben eigene Orte, falls Apple sie so
   liefert; ein Gerätebeleg fehlt. Einmal beim Update: Entscheidungen zu einem Vorschlag
   „København V“ hängen an der alten Kennung, der Vorschlag „København“ kommt neu.
+- Fotos in ihrer eigenen Leuchtkraft (HDR, A194, 23.12.2026): Nur Fotos, die mit HDR aufgenommen sind, leuchten, und nur auf
+  einem iPhone mit HDR-Bildschirm (nicht auf dem iPhone SE). Wie hell es wird, entscheidet iOS nach Helligkeit und Umgebung; bei
+  voller Bildschirmhelligkeit in der Sonne bleibt oft kaum etwas übrig. Fotos unter 100 Punkten Kantenlänge, Videos in Rastern,
+  die kurze Bewegung eines Live Photos und der Reisefilm zeigen die gewöhnliche Helligkeit; das Leuchten eines Live Photos
+  beginnt nach der Bewegung. Liegt vom Foto nur eine kleine Fassung auf dem iPhone (iCloud, offline), bleibt es gewöhnlich, bis
+  das große da ist. Ob in Fotos „HDR vollständig anzeigen“ ausgeschaltet ist, kann eine andere App nicht lesen; Albumist
+  richtet sich nach Stromsparmodus, Hitze und „Kontrast erhöhen“.
 
 ## Ortszeit (Tage, Monate, Jahre)
 

@@ -971,7 +971,8 @@ class OwnerGateTests(tog.FilesTestCase):
         names = [name for name, _, _ in steps]
         at = names.index(self.AGAIN)
         self.assertEqual(steps[at][2].strip(), "python3 .github/scripts/owner_gate.py linux --last")
-        self.assertEqual(steps[at][1], "${{ needs.check.outputs.light == 'true' && needs.check.outputs.core_green != '' }}")
+        self.assertEqual(steps[at][1], "${{ steps.take.outcome == 'success' && needs.check.outputs.light == 'true' "
+                                       "&& needs.check.outputs.core_green != '' }}")  # A209: the Mac that took the upload
         self.assertEqual(names[at + 1:at + 3], ["UI gate again right before the upload", "App Store Connect key"])
         # Its red stops the job (R3), and it decides from recorded results alone, so a re-run hides none.
         text = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "testflight.yml"))

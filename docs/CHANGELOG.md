@@ -2,6 +2,17 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. „… von … sortiert“ und „… Fotos analysiert“ stehen jetzt ganz oben in den Einstellungen statt am Ende der Startseite
+  (A198, E30-134, Fuchs: „Ich finde das kann auch in die Einstellungen ganz oben. Nimmt nur Platz“). Auf der Startseite steht die
+  Analyse nur noch, während sie läuft, wartet, pausiert ist oder abgebrochen wurde; „Analyse fertig“ geht danach von selbst. Die
+  kurze Suche nach neuen Fotos zeigt sich erst, wenn sie länger dauert. „Was zählt, ändern“ führt direkt zu den Schaltern. Der
+  Kreis wirkte bei 97 % fast geschlossen, weil seine runden Enden über die Lücke ragten; jetzt zeigt er genau den Anteil.
+- 23.12. Ein Foto, das sich nicht lesen lässt, hält „fertig“ nicht mehr auf (Z490, Fuchs' iPhone: 14.775 von 14.776 seit fünf
+  Wochen): Häkchen und „Fertig, 1 Foto ließ sich nicht lesen“. Die Seite „Analyse“ zeigt, welches es ist und warum (nur in iCloud,
+  oder die Datei lässt sich nicht öffnen); ein Tipp öffnet es. Albumist versucht es jede Woche noch einmal.
+- 23.12. „3.347 Orte werden später genauer bestimmt“ heißt jetzt „Bei 3.347 Fotos fehlt noch der Name der Stadt“ (Z491): Es sind
+  Fotos, keine Orte. Der Diagnosebericht sagt dazu, wann die letzten Nachtläufe liefen, wie lange, wie viele Orte sie abfragten
+  und warum sie endeten.
 - 23.12. Eine Stadt ist eine Stadt (Z375): „New York“, „Singapur“ oder „Basel“ bekamen mehrere Alben („Singapur 2“) und
   standen doppelt im Reisetitel, wenn sie in mehreren Bezirken oder Regionen liegen oder Apple ihre Region anders nennt als
   unsere Karte (am Mac an 165 Orten und 45 Städten gemessen). Jetzt haben gleichnamige Orte im selben Land, deren Fotos

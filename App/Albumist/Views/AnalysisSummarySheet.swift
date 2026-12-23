@@ -103,6 +103,7 @@ struct AnalysisSummarySheet: View {
             Label("\(trying) \(trying.formatted()) Fotos konnten noch nicht gelesen werden. Albumist versucht es später noch einmal.", systemImage: "exclamationmark.icloud")
                 .font(.footnote).foregroundStyle(.noteText)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("analysis.unread.trying")
         }
         if let pending = model.analysis.lastReport?.placesPendingOnline, pending > 0 {
             // Photos, not places, and only the town is missing: "3.347 Orte werden später genauer bestimmt" said neither (Z491).
@@ -138,6 +139,7 @@ private struct GivenUpPhotos: View {
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("analysis.unread.title")
             Text("Albumist versucht es jede Woche noch einmal.")
                 .font(.footnote)
                 .foregroundStyle(.noteText)

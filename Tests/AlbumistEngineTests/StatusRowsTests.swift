@@ -153,8 +153,7 @@ struct StatusRowsSourceTests {
     @Test func theMarkerIsForUIRunsOnly() throws {
         let rows = try Self.code("App/Albumist/Views/LibraryStatusSection.swift")
         let marker = try #require(AppSource.body(of: ["struct AnalysisAtRestMarker", "var body: some View"], in: rows))
-        #expect(marker.contains("if UITestSupport.isRunning, model.analysisCard == nil, !model.analysisEnded, let line = model.doneLine {"),
-                "\(marker)")
+        #expect(marker.contains("if UITestSupport.isRunning, case .done(let line)? = model.statusRows?.analysis {"), "\(marker)")
         #expect(marker.contains("\"analysis.atRest\""))
     }
 }

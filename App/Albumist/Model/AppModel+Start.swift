@@ -138,7 +138,7 @@ extension AppModel {
 /// What the start page knows itself when it asks for its sections (`AppModel.startPage`).
 /// `analysedOnce`, `showsMosaic`, `rebuilding` and `analysing` come from the page above
 /// (`analysedOnce`, `showsScanShow`, `suggestionsRebuilding`, `analysisMayBringSuggestions`):
-/// read there, so the analysis' frequent changes redraw the ring card and not every
+/// read there, so the analysis' frequent changes redraw its card and not every
 /// suggestion's card.
 struct StartPageState {
     var visit: StartVisit

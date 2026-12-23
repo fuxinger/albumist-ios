@@ -282,7 +282,7 @@ final class AccessibilityUITests: XCTestCase {
             UITestWait.screenAtRest(app, "\(tag) start page back at the top")
         }
         // Sheets in a fitting size (DS-12b): at the largest text size every sheet opens full
-        // height (half a screen would show two lines); "Analyse" from the start page's line.
+        // height (half a screen would show two lines); "Analyse" through the settings.
         // test6 walks the largest text as "audit en xxxl dark" (second review of S5: "xxxl" alone never matched).
         if tag.contains("xxxl") {
             if UITestScreens.Analysis.openSheet(app) {
@@ -295,7 +295,7 @@ final class AccessibilityUITests: XCTestCase {
                 app.swipeDown(); app.swipeDown()
                 UITestWait.screenAtRest(app, "\(tag) start page back at the top after the sheet")
             } else {
-                XCTFail("\(tag): the sheet \"Analyse\" did not open from the start page")
+                XCTFail("\(tag): the sheet \"Analyse\" did not open from the settings")
                 // An open sheet would cover the start page for the rest of the walk.
                 UITestScreens.Analysis.closeSheet(app)
             }
@@ -1143,6 +1143,8 @@ final class AccessibilityUITests: XCTestCase {
                 // forbids changing or covering them (Z42). Since A106 they stand above the map's sheet, where the audit
                 // sees them (run 48431468988: "The size of this MKAttributionLabel is too small", 102 x 10 points).
                 reason = "Apple's map attribution (MKAttributionLabel), drawn by MapKit and not ours to change (Z42)"
+            } else if element.identifier == "analysis.atRest" {
+                reason = "the UI runs' own marker (AnalysisAtRestMarker), never drawn outside them"
             } else if type == .contrast && summary.localizedCaseInsensitiveContains("nearly") {
                 reason = "contrast nearly passed (system secondary text)"
             } else if type == .contrast && !element.isEnabled {

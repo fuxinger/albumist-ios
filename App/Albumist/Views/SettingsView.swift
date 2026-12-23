@@ -97,6 +97,7 @@ struct SettingsView: View {
                 ForEach(OrganizationArea.available.filter { model.settings.enabledAreas.contains($0) }) { area in
                     Toggle(isOn: areaBinding(area, \.primaryAreas)) { Text(area.title) }
                         .id(CountingRow(area: area))
+                        .accessibilityIdentifier("settings.counts")
                 }
             } header: {
                 Text("Zählt als sortiert")

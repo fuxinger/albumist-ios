@@ -43,8 +43,8 @@ public enum FinishNotice: Equatable, Sendable {
     }
 }
 
-/// The analysis line of the ring card when no analysis runs (overview draft B, 19.11.): one
-/// line, the details in the sheet "Analyse".
+/// The analysis line of the settings when no analysis runs (overview draft B, 19.11.; on the start page until E30-134):
+/// one line, the details in the sheet "Analyse".
 ///
 /// One statement per state (design panel A144, D-19): "Noch nicht gezählt · Die Zahl kommt,
 /// sobald die Analyse weiterläuft." stood right above "Analyse aktuell" with its check mark, and

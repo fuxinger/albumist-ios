@@ -323,7 +323,7 @@ struct AnalysisAtRestMarker: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if UITestSupport.isRunning, model.analysisCard == nil, !model.analysisEnded, let line = model.doneLine {
+        if UITestSupport.isRunning, case .done(let line)? = model.statusRows?.analysis {
             Color.clear
                 .frame(width: 1, height: 1)
                 .accessibilityElement(children: .ignore)

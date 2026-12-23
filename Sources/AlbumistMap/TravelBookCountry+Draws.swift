@@ -59,7 +59,8 @@ extension TravelBookCountry {
             let middle = turned * SIMD4(0, Float(rim / 2), Float(before), 1)
             return .thing(at: at + Vector3(x: Double(middle.x), y: Double(middle.y), z: Double(middle.z)), tip: tip, turn: side, roll: roll, scale: size)
         }
-        return (TravelBookItem(part(Vector3(x: print.wide + Self.printRim, y: rim, z: 0.8), before: 0), .paper, colour: [0.95, 0.92, 0.84], shines: 0.16, rough: 0.7),
+        return (TravelBookItem(part(Vector3(x: print.wide + Self.printRim, y: rim, z: 0.8), before: 0), .paper, colour: [0.95, 0.92, 0.84],
+                               shines: 0.16, rough: 0.7),
                 TravelBookItem(part(Vector3(x: print.wide, y: print.high, z: 1), before: 0.6), .print, shines: 0.32, rough: 0.4, part: print.part))
     }
 

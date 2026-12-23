@@ -18,6 +18,13 @@ public struct TravelBookOpening: Sendable {
             (self.x, self.z, self.distance, self.tilt, self.turn, self.below) = (x, z, distance, tilt, turn, below)
         }
 
+        var view: TravelBookView {
+            var view = TravelBookView(distance: distance, tilt: tilt, turn: turn, x: x, z: z, y: 0)
+            view.lens = 30
+            view.below = below
+            return view
+        }
+
         /// Over the middle of the trip's part of the page, before the film is there.
         static let middle = Landing(x: 60, z: 0, distance: 90, tilt: 12, turn: 0, below: 0)
     }
@@ -29,6 +36,9 @@ public struct TravelBookOpening: Sendable {
     public var sides: [Double] = []
     /// Whether there is a picture of the country; without one it keeps the colours of the paper and its heights.
     public var hasPicture = false
+    /// What stands on the pages, and which of the living photos (`TravelBookPicture.living`) can be shown by now.
+    public var pages: TravelBookPages?
+    public var living: Set<TravelBookPicture> = []
     private var path: TravelBookPath
 
     /// How the country is looked at while its name is read: photos and letters are placed for it.
@@ -77,7 +87,7 @@ public struct TravelBookOpening: Sendable {
         frame.veil = veil(at: time, land: land, clock: clock, view: view, aspect: aspect)
         frame.showsLand = true
         let page = land < -0.28
-        frame.draws = Self.furniture + book(at: time) + (page ? pages : []) + (page ? [] : things(land, turn: view.turn))
+        frame.draws = Self.furniture + book(at: time) + (page ? sheets + lively(at: time) : []) + (page ? [] : things(land, turn: view.turn))
         return frame
     }
 
@@ -88,13 +98,31 @@ public struct TravelBookOpening: Sendable {
         }
     }
 
-    private var pages: [TravelBookDraw] {
+    private var sheets: [TravelBookDraw] {
         let last = score.leaves - 1
         return (0..<score.leaves).flatMap { index in
             [TravelBookDraw(.leaf(index, back: false), [TravelBookItem(.identity, .page)], picture: .front(index)),
              TravelBookDraw(.leaf(index, back: true), [TravelBookItem(.identity, .page, first: 1, second: index == last ? 1 : 0)],
                             picture: index == last ? nil : .back(index))]
         }
+    }
+
+    /// The photos on the open pages that live just now: they come up a little, move, and lie still again before the page turns.
+    private func lively(at time: Double) -> [TravelBookDraw] {
+        guard let pages else { return [] }
+        func made(_ page: TravelBookPage, _ leaf: Int, back: Bool, _ shown: ClosedRange<Double>) -> [TravelBookDraw] {
+            page.prints.enumerated().compactMap { number, print in
+                let picture = TravelBookPicture.living(leaf: leaf, back: back, print: number), from = shown.lowerBound + (back ? 0.3 * Double(number) : 0)
+                let up = TravelBook.smooth(from, from + 0.9, time) * (1 - TravelBook.smooth(shown.upperBound - 0.35, shown.upperBound, time))
+                guard print.lives, up > 0.002, living.contains(picture) else { return nil }
+                let wide = TravelBookPage.width, tall = TravelBookPage.height
+                let part = SIMD4(Float(print.x / wide), Float(print.y / tall), Float(print.width / wide), Float(print.height / tall))
+                let item = TravelBookItem(.identity, .living, rough: Float(print.turn), first: back ? 1 : 0, second: Float(up), part: part)
+                return TravelBookDraw(.leaf(leaf, back: back), [item], picture: picture, casts: false)
+            }
+        }
+        return pages.right.indices.flatMap { made(pages.right[$0], $0, back: false, score.rightPage($0)) }
+            + pages.left.indices.flatMap { made(pages.left[$0], $0, back: true, score.leftPage($0)) }
     }
 
     private func values(at time: Double, land: Double, view: TravelBookView, aspect: Double) -> TravelBookValues {
@@ -132,8 +160,8 @@ public struct TravelBookOpening: Sendable {
 
     // MARK: The table and the book
 
-    private static let linen = SIMD3<Float>(0.006, 0.044, 0.054)
-    private static let edges = SIMD3<Float>(0.83, 0.77, 0.66)
+    static let linen = SIMD3<Float>(0.006, 0.044, 0.054)
+    static let edges = SIMD3<Float>(0.83, 0.77, 0.66)
 
     static func box(x: Double, y: Double, z: Double = 0, wide: Double, high: Double, deep: Double, _ material: TravelBookItem.Material,
                     colour: SIMD3<Float>, rough: Float = 0.85) -> TravelBookItem {

@@ -26,7 +26,9 @@ public struct TravelBookValues: Hashable, Sendable {
     public var tear = SIMD4<Float>(0, -4_000, 0, 0)
     /// Haze of the evening far away: its colour and strength.
     public var dust = SIMD4<Float>(0.92, 0.55, 0.55, 0)
-    /// The film's last picture on the page: from the book to the picture (`film`), and where it ends (`rim`).
+    /// (x: seconds since then, y: the light on the gold, z: how far the left half has closed.)
+    /// The film's last picture over the page: from the book to that picture (`film`); `rim`: whether it is there, how far beyond the page's
+    /// edge it reaches, and how much its own rim shows.
     public var film: TravelBookMatrix = .identity
     public var rim = SIMD4<Float>()
 
@@ -44,6 +46,9 @@ public struct TravelBookVeil: Hashable, Sendable {
     /// points).
     public var focus = SIMD4<Float>()
 
+    /// The evening gets darker under the closing titles: how much, and from where to where (shares of the screen's height).
+    public var night = SIMD4<Float>()
+
     public init() {}
 }
 
@@ -57,6 +62,8 @@ public struct TravelBookFrame: Sendable {
     public var leaves: [[TravelBookCorner]] = []
     /// Whether the double page (`TravelBookSheet`) is drawn at all.
     public var showsLand = true
+    /// Whether something lies behind the table's far end (the evening).
+    public var showsSky = false
 
     init(view: TravelBookView) { self.view = view }
 }

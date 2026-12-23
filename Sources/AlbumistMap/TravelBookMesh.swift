@@ -129,7 +129,7 @@ public struct TravelBookMesh: Sendable {
 public struct TravelBookItem: Hashable, Sendable {
     /// What a thing is made of; the shader knows it by this number.
     public enum Material: Int, Sendable {
-        case paper, table, linen, cover, edges, page, print, letter, card, glow
+        case paper, table, linen, cover, edges, page, print, letter, card, living, big, evening, glow, back
     }
 
     public var place: TravelBookMatrix
@@ -154,13 +154,16 @@ public enum TravelBookPicture: Hashable, Sendable {
     /// The front (right) and the back (left) of leaf `index`.
     case front(Int)
     case back(Int)
+    /// The photo `print` of such a page while it lives.
+    case living(leaf: Int, back: Bool, print: Int)
     /// The trip's photos that stand in the country, and the letters of its name.
     case prints
     case letters
-    /// The many small photos of the ending, one of its big ones, the evening photo.
+    /// The many small photos of the ending, one of its big ones, the evening photo, and one that comes back.
     case cards
     case big(Int)
     case evening
+    case returned(Int)
 }
 
 /// Some things of one shape and one picture, drawn at once.

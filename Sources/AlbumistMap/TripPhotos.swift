@@ -104,7 +104,8 @@ public struct TripPhotos: Hashable, Sendable {
             let width = Double(fact.asset.pixelWidth), height = Double(fact.asset.pixelHeight)
             looks[fact.asset.id] = PhotoPair.Look(taken: fact.asset.creationDate, keywords: fact.keywords,
                                                   aspect: width > 0 && height > 0 ? width / height : 1,
-                                                  favorite: fact.asset.isFavorite, beauty: fact.aestheticsScore)
+                                                  favorite: fact.asset.isFavorite, beauty: fact.aestheticsScore,
+                                                  moves: fact.asset.kind == .video || fact.asset.subtypes.contains(.livePhoto))
         }
         return looks
     }

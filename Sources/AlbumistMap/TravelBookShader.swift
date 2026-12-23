@@ -69,7 +69,7 @@ public enum TravelBookShader {
     }
     vertex Out bookThing(uint id [[vertex_id]], uint number [[instance_id]], constant Corner *corners [[buffer(0)]], constant Values &v [[buffer(1)]],
                          constant Item *items [[buffer(2)]]) {
-        return outOf(stand(corners[id].place, corners[id].normal, items[number].place), items[number], v.sight);
+        return outOf(stand(corners[id].place, corners[id].normal, items[number].place, items[number].how), items[number], v.sight);
     }
     vertex Out bookLand(uint id [[vertex_id]], constant Values &v [[buffer(1)]], texture2d<float> relief [[texture(7)]]) {
         Kit kit;
@@ -80,7 +80,7 @@ public enum TravelBookShader {
     }
     vertex Out bookThingDark(uint id [[vertex_id]], uint number [[instance_id]], constant Corner *corners [[buffer(0)]],
                              constant Values &v [[buffer(1)]], constant Item *items [[buffer(2)]]) {
-        return outOf(stand(corners[id].place, corners[id].normal, items[number].place), items[number], v.sunlight);
+        return outOf(stand(corners[id].place, corners[id].normal, items[number].place, items[number].how), items[number], v.sunlight);
     }
     vertex Out bookLandDark(uint id [[vertex_id]], constant Values &v [[buffer(1)]], texture2d<float> relief [[texture(7)]]) {
         Kit kit;
@@ -92,11 +92,14 @@ public enum TravelBookShader {
     fragment float4 bookPoint(Out in [[stage_in]], bool front [[front_facing]], Pictures p, constant Values &v [[buffer(1)]]) {
         return thing(kitOf(p, v), in.world, in.local, in.normal, in.uv, in.colour, in.how, in.part, front);
     }
-    fragment float4 bookLiving(Out in [[stage_in]], Pictures p, constant Values &v [[buffer(1)]]) {
-        return living(kitOf(p, v), in.world, in.normal, in.uv, in.how, in.part);
+    fragment float4 bookShown(Out in [[stage_in]], Pictures p, constant Values &v [[buffer(1)]]) {
+        return shown(kitOf(p, v), in.world, in.normal, in.uv, in.how, in.part);
+    }
+    fragment float4 bookOver(Out in [[stage_in]], Pictures p, constant Values &v [[buffer(1)]]) {
+        return over(kitOf(p, v), in.world, in.local, in.normal, in.uv, in.colour, in.how, in.part);
     }
     fragment float4 bookLandPoint(Out in [[stage_in]], Pictures p, constant Values &v [[buffer(1)]]) {
-        return country(kitOf(p, v), in.world);
+        return country(kitOf(p, v), in.world, in.local.xz);
     }
     fragment void bookPointDark(Out in [[stage_in]], Pictures p, constant Values &v [[buffer(1)]]) {
         shadowed(kitOf(p, v), in.world, in.uv, in.how, in.part);
@@ -118,8 +121,13 @@ public enum TravelBookShader {
         return float2(float(id % wide) - 155.0, float(id / wide) - 112.5) * 4.0;
     }
 
-    Seen stand(float4 corner, float4 normal, float4x4 place) {
+    Seen stand(float4 corner, float4 normal, float4x4 place, float4 how) {
         Seen seen;
+        // A piece in the air flutters: it bends across its middle.
+        if (int(how.x + 0.5) == 8) {
+            corner.y += how.w * (abs(corner.x) * 2.0 - 0.45);
+            normal.xyz = float3(-2.0 * how.w * sign(corner.x), 1.0, 0.0);
+        }
         float3 size = float3(length(place[0].xyz), length(place[1].xyz), length(place[2].xyz));
         seen.world = (place * float4(corner.xyz, 1.0)).xyz;
         seen.local = corner.xyz * size;
@@ -147,6 +155,11 @@ public enum TravelBookShader {
         seen.world = float3(at.x, high(kit, at) * up(kit, at), at.y);
         seen.local = seen.world;
         seen.normal = float3(0.0, 1.0, 0.0);
+        // The left half closes over the spine.
+        if (at.x < 0.0 && V.tear.z > 0.0) {
+            float c = cos(V.tear.z), s = sin(V.tear.z), y = seen.world.y - 0.6;
+            seen.world = float3(at.x * c + y * s, 0.6 - at.x * s + y * c, at.y);
+        }
         seen.uv = at / float2(1240.0, 900.0) + 0.5;
         return seen;
     }
@@ -235,9 +248,22 @@ public enum TravelBookShader {
 
     // When a piece of the closed book flies off, counted from the first (`TravelBookFarewell.starts`).
     float flownAfter(float2 at) {
-        float2 cell = floor(clamp((at - float2(-6.0, -462.0)) / float2(63.2, 66.0), float2(0.0), float2(9.0, 13.0)));
+        float2 cell = floor(clamp((at - float2(0.0, -462.0)) / float2(63.2, 66.0), float2(0.0), float2(9.0, 13.0)));
         float2 uv = (cell + 0.5) / float2(10.0, 14.0);
         return 1.35 * pow(((1.0 - uv.x) * 0.55 + (1.0 - uv.y) * 0.75) / 1.3, 1.15) + 0.16 * fract(cell.x * 0.618 + cell.y * 0.382);
+    }
+
+    // The film's last picture still lies over everything where it was, and shrinks with an uneven, softly glowing rim into the page.
+    float3 filmed(WITH, float3 light, float3 world) {
+        if (V.rim.x < 0.5) { return light; }
+        float4 there = V.film * float4(world, 1.0);
+        float2 uv = float2(there.x / there.w * 0.5 + 0.5, 0.5 - there.y / there.w * 0.5), rim = min(uv, 1.0 - uv), q = world.xz + float2(201.0, 437.0);
+        float2 out_ = abs(world.xz) - float2(620.0, 450.0);
+        float far = max(out_.x, out_.y) + 34.0 * sin(q.x * 0.0071 + 1.3 + sin(q.y * 0.006) * 0.8) + 20.0 * sin(q.x * 0.0163 - q.y * 0.011)
+            + 9.0 * sin(q.x * 0.041 + q.y * 0.033 + 0.7);
+        float whole = smoothstep(0.0, 0.035, min(rim.x, rim.y) + 0.045 * V.rim.z), glow = exp(-pow((far - V.rim.y) / 34.0, 2.0)) * 0.32 * whole;
+        light = mix(light, kept(HOLD(film, uv).xyz), smoothstep(V.rim.y + 46.0, V.rim.y - 46.0, far) * whole);
+        return light + float3(1.0, 0.70, 0.36) * glow;
     }
 
     float4 thing(WITH, float3 world, float3 local, float3 normalGiven, float2 uv, float4 colour, float4 how, float4 part, bool front) {
@@ -285,7 +311,7 @@ public enum TravelBookShader {
                 face.metal = mark;
                 itself = 0.0;
             } else {
-                float number = front ? fmod(part.x * 7.0 + 5.0 + how.z * 13.0, 64.0) : part.x;
+                float number = front ? fmod(part.x * 7.0 + 5.0 + how.z * 13.0, part.y) : part.x;
                 float2 cell = float2(fmod(number, 8.0), floor(number / 8.0));
                 float isIn = step(0.0, min(min(inner.x, 1.0 - inner.x), min(inner.y, 1.0 - inner.y)));
                 face.colour = mix(float3(0.93, 0.90, 0.84), HOLD(picture, (cell + clamp(inner, 0.02, 0.98)) / 8.0).xyz, isIn);
@@ -294,13 +320,43 @@ public enum TravelBookShader {
             if (!front) { face.normal = -normal; }
         }
         float3 light = lit(kit, face, world);
-        if (made == 0 || made == 6 || made == 7) {
+        if (made == 1) {
+            // The table is lost in the dark far away.
+            light = mix(light, float3(0.0060, 0.0037, 0.0024), smoothstep(3800.0, 8200.0, distance(world, V.eye.xyz)));
+        } else if (made == 0 || made == 6 || made == 7) {
             light += face.colour * itself;
         } else if (made == 8) {
             light = mix(light, kept(face.colour), itself);
             light = mix(light, kept(V.dust.xyz * 0.85), V.dust.w * (1.0 - exp(-max(0.0, distance(world, V.eye.xyz) - 2200.0) / 9000.0)));
         }
+        if (made <= 4) { light = filmed(kit, light, world); }
         return float4(light, alpha);
+    }
+
+    // The things of the ending that are pictures more than paper: a big photo with its rim, and the evening behind everything.
+    float4 shown(WITH, float3 world, float3 normalGiven, float2 uv, float4 how, float4 part) {
+        float2 inner = (uv - 0.5) / (1.0 - 2.0 * part.xy) + 0.5;
+        float isIn = step(0.0, min(min(inner.x, 1.0 - inner.x), min(inner.y, 1.0 - inner.y)));
+        if (int(how.x + 0.5) == 10) {
+            Face face;
+            face.colour = mix(float3(0.93, 0.89, 0.81), HOLD(picture, inner).xyz, isIn);
+            face.normal = normalGiven; face.rough = how.y; face.metal = 0.0;
+            return float4(mix(lit(kit, face, world), kept(face.colour), 0.92), farAway(kit, world));
+        }
+        float rim = 0.022 * how.w;
+        inner = (uv - 0.5) / (1.0 - rim * float2(2.0 / part.y, 2.0)) + 0.5;
+        isIn = step(0.0, min(min(inner.x, 1.0 - inner.x), min(inner.y, 1.0 - inner.y)));
+        float2 at = (inner - float2(0.52, 0.58)) / (1.0 + part.x) + float2(0.52, 0.58);
+        float3 colour = HOLD(picture, at).xyz;
+        if (how.z > 0.5) {
+            // No evening photo of the trip: a painted sky, from the last light up into the blue, with a few long clouds.
+            float2 drift = float2(at.x * 0.35 + V.eye.w * 0.002, at.y * 1.1);
+            float cloud = smoothstep(0.35, 0.75, SEE(leaves, drift).x * 0.6 + SEE(leaves, drift * 2.3 + 0.31).x * 0.4) * smoothstep(0.05, 0.4, at.y);
+            colour = mix(float3(0.05, 0.07, 0.20), float3(0.30, 0.17, 0.33), smoothstep(0.0, 0.42, at.y));
+            colour = mix(colour, float3(0.95, 0.42, 0.22), smoothstep(0.34, 0.74, at.y));
+            colour = mix(colour, mix(float3(0.42, 0.20, 0.32), float3(1.0, 0.55, 0.36), smoothstep(0.2, 0.7, at.y)), cloud * 0.55);
+        }
+        return float4(kept(mix(float3(0.93, 0.90, 0.84), colour, isIn)) * part.z, farAway(kit, world));
     }
 
     // A photo that has come alive: over its place on the page, a little larger while it lives (`how.w`: how much it is there).
@@ -319,7 +375,23 @@ public enum TravelBookShader {
         float soft = max(fwidth(rim), 0.01), inside = smoothstep(soft, -soft, rim), alpha = inside + (1.0 - inside) * shadow;
         if (alpha < 0.004) { DROP; }
         float3 light = lit(kit, face, world) * (1.0 + 0.10 * how.w);
-        return float4(light * inside / max(alpha, 0.001), alpha * how.w);
+        return float4(light * inside, alpha) * how.w;
+    }
+
+    // Light behind the evening photo while it comes, and the photos that come back, with round corners and a soft shadow under them.
+    float4 over(WITH, float3 world, float3 local, float3 normal, float2 uv, float4 colour, float4 how, float4 part) {
+        int made = int(how.x + 0.5);
+        if (made == 9) { return living(kit, world, normal, uv, how, part); }
+        if (made == 12) {
+            float2 at = uv - 0.5;
+            float d = dot(at, at) * 4.0, soft = (exp(-d * 9.0) * 0.75 + exp(-d * 3.0) * 0.25) * (1.0 - smoothstep(0.6, 1.0, d));
+            return float4(colour.xyz * colour.w * soft, 0.0);
+        }
+        float2 at = (uv - 0.5) * part.xy, half_ = part.zw * 0.5, rim = abs(at) - (half_ - 6.0), low = abs(at - float2(0.0, 3.0)) - (half_ - 6.0);
+        float edge = length(max(rim, 0.0)) + min(max(rim.x, rim.y), 0.0) - 6.0, under = max(length(max(low, 0.0)) - 6.0, 0.0);
+        float inside = smoothstep(0.4, -0.4, edge), shadow = 0.42 * exp(-under * under / 42.0) * (1.0 - inside);
+        float3 photo = kept(HOLD(picture, clamp(at / part.zw + 0.5, 0.0, 1.0)).xyz);
+        return float4(photo * inside, inside + shadow) * how.z;
     }
 
     float3 finer(WITH, float2 at, float3 colour) {
@@ -337,8 +409,9 @@ public enum TravelBookShader {
     }
 
     // The double page: bare paper, out of which the country comes in its own colours, from the middle outwards.
-    float4 country(WITH, float3 world) {
-        float2 at = world.xz, uv = at / float2(1240.0, 900.0) + 0.5;
+    // The double page. `at`: the point on it; `world`: where that is by now.
+    float4 country(WITH, float3 world, float2 at) {
+        float2 uv = at / float2(1240.0, 900.0) + 0.5;
         float a = high(kit, at + float2(2.0, 0.0)) - high(kit, at - float2(2.0, 0.0)), b = high(kit, at + float2(0.0, 2.0)) - high(kit, at - float2(0.0, 2.0));
         float3 normal = normalize(float3(-a * up(kit, at), 4.0, -b * up(kit, at)));
         float4 grain = SEE(paper, at / 110.0);
@@ -360,14 +433,17 @@ public enum TravelBookShader {
             paper = mix(paper, tinted * (0.90 + 0.14 * grain.w), 0.75 * coloured);
             own = paper;
         }
-        // The film's last picture, while it shrinks into the page (`TravelBookFarewell`).
         float fold = exp(-at.x * at.x / 70.0) * V.way.w;
         Face face;
         face.colour = paper * (1.0 - 0.42 * fold);
-        face.normal = normalize(normal) + float3(grain.x * 2.0 - 1.0, 0.0, grain.y * 2.0 - 1.0) * 0.10 * V.way.w;
+        if (at.x < 0.0 && V.tear.z > 0.0) {
+            float c = cos(V.tear.z), s = sin(V.tear.z);
+            normal = float3(normal.x * c + normal.y * s, normal.y * c - normal.x * s, normal.z);
+        }
+        face.normal = normal + float3(grain.x * 2.0 - 1.0, 0.0, grain.y * 2.0 - 1.0) * 0.10 * V.way.w;
         face.rough = mix(0.92, 0.46, water);
         face.metal = 0.0;
-        float3 light = mix(lit(kit, face, world), kept(own), V.wind.z);
+        float3 light = filmed(kit, mix(lit(kit, face, world), kept(own), V.wind.z), world);
         float2 line = HOLD(way, uv).xy;
         float d = line.x * 26.0;
         if (line.x < 0.995 && V.way.x > 0.0 && V.way.y > 0.0) {
@@ -393,7 +469,7 @@ public enum TravelBookShader {
     public static let metalVeil = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Values { float4 clouds, tone, focus; };
+    struct Values { float4 clouds, tone, focus, night; };
     struct Kit {
         constant Values *v;
         texture2d<float> sharp, soft, sky;
@@ -507,7 +583,7 @@ public enum TravelBookShader {
             float3 light = mix(there.xyz, HOLD(soft, uv).xyz, smoothstep(0.0005, 0.0018, blurred(kit, there.w)));
             float2 q = (uv - 0.5) * float2(0.8, 1.15);
             light *= mix(1.0, 1.0 - 0.72 * smoothstep(0.12, 0.75, dot(q, q) * 1.9), V.tone.x) * V.tone.y;
-            made = float4(onScreen(light) * V.clouds.w, V.clouds.w);
+            made = float4(onScreen(light) * (1.0 - V.night.x * smoothstep(V.night.y, V.night.z, uv.y)) * V.clouds.w, V.clouds.w);
         }
         if (V.clouds.x > 0.0) {
             float4 above = HOLD(sky, uv);

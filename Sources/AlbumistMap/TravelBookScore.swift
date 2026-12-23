@@ -63,11 +63,11 @@ public struct TravelBookScore: Hashable, Sendable {
     /// The right page `index` (0: the first one) lies open to be looked at in this time, before its leaf turns; the left page is the back
     /// of leaf `index`.
     public func rightPage(_ index: Int) -> ClosedRange<Double> {
-        let from = index == 0 ? opens.lowerBound + 1.3 : turns[index - 1] + 2.7
+        let from = index == 0 ? opens.lowerBound + 1.6 : turns[index - 1] + 3.1
         return from...max(from, turns[index] + 0.5)
     }
 
-    public func leftPage(_ index: Int) -> ClosedRange<Double> { (turns[index] + 1.0)...(turns[index] + 3.7) }
+    public func leftPage(_ index: Int) -> ClosedRange<Double> { (turns[index] + 1.1)...(turns[index] + 3.8) }
 }
 
 /// The album's own clock: it runs from the tap on, while the film behind it is still worked out, waits in the clouds until Apple's map is

@@ -22,7 +22,7 @@ extension TravelCount {
         for trip in input.trips.sorted(by: { ($0.start, $0.id.rawValue, $0.end) < ($1.start, $1.id.rawValue, $1.end) }) {
             guard seen.insert(trip.id).inserted, let list = members[trip.id] else { continue }
             let reading = TripReading(list, homes: homes, fromToday: homes.isFromToday(trip.id), flights: flights,
-                                      deviceTimeZone: input.deviceTimeZone)
+                                      deviceTimeZone: input.deviceTimeZone, takenOut: input.takenOut[trip.id] ?? [])
             if let counted = reading.counted(trip, homes: homes, input: input) {
                 count.trips.append(counted)
             }
@@ -131,6 +131,8 @@ struct GroundPhoto {
     var countryName: String?
     /// The photo for a share picture, when it can be one (`TravelCount.Cover`) and has a town.
     var cover: TravelCount.Cover?
+    /// The user took it out of the trip (`TravelCountInput.takenOut`): it only tells where the trip was.
+    var isTakenOut = false
 
     static func isOnTheGround(_ fact: AssetFacts, homes: TravelCount.Homes, fromToday: Bool, flights: FlightJudgement) -> Bool {
         fact.asset.creationDate != nil && !fact.asset.isScreenshotLike && flights.isOnTheGround(fact.id)
@@ -170,34 +172,46 @@ struct TripReading {
     var drawn = false
     var photoCount: Int
 
-    /// `fromToday`: the trip was made from today's home (`TravelCount.Homes.isFromToday`).
-    init(_ list: [AssetFacts], homes: TravelCount.Homes, fromToday: Bool, flights: FlightJudgement, deviceTimeZone: TimeZone) {
-        photoCount = list.count
-        let clock = TripClock(list, homes: homes, flights: flights, deviceTimeZone: deviceTimeZone)
+    /// `fromToday`: the trip was made from today's home (`TravelCount.Homes.isFromToday`). `takenOut`: its photos the user took
+    /// out of it (`TravelCountInput.takenOut`): they tell where the trip was (`ground`, `stops`, `stays`, `inFlight`), and
+    /// nothing else of it: not how many photos it has, nor its days, its beginning, its picture, or that it is one (`drawn`).
+    init(_ list: [AssetFacts], homes: TravelCount.Homes, fromToday: Bool, flights: FlightJudgement, deviceTimeZone: TimeZone,
+         takenOut: Set<AssetID> = []) {
+        photoCount = takenOut.isEmpty ? list.count : list.count { !takenOut.contains($0.id) }
+        let clock = TripClock(list, homes: homes, flights: flights, deviceTimeZone: deviceTimeZone, takenOut: takenOut)
         for (index, fact) in list.enumerated() {
             guard let date = fact.asset.creationDate else { continue }
-            let day = clock.day(of: index, date)
-            if firstDay.map({ day < $0 }) ?? true { firstDay = day }
-            if lastDay.map({ day > $0 }) ?? true { lastDay = day }
+            let day = clock.day(of: index, date), isTakenOut = takenOut.contains(fact.id)
+            if !isTakenOut { widen(to: day) }
             guard !homes.atHome(fact, fromToday: fromToday) else { continue }
-            if firstPhoto.map({ date < $0.date }) ?? true { firstPhoto = (date, day) }
+            if !isTakenOut, firstPhoto.map({ date < $0.date }) ?? true { firstPhoto = (date, day) }
             if !flights.isOnTheGround(fact.id) { inFlight.append((date, fact.id)) }
             guard GroundPhoto.isOnTheGround(fact, homes: homes, fromToday: fromToday, flights: flights) else { continue }
             let key = fact.gpsPlace.flatMap(MapCountries.countryKey(of:))
             if let location = fact.asset.usableLocation {
-                drawn = true
+                if !isTakenOut { drawn = true }
                 stops.append(Stop(date: date, id: fact.id, coordinate: location, key: key))
             }
             guard let place = fact.gpsPlace, let key else { continue }
             let town = place.locality.flatMap { $0.isEmpty ? nil : $0 }
-            let asset = fact.asset
-            let cover = town != nil && asset.kind == .image && PreviewRank(fact) == .photo
-                ? TravelCount.Cover(id: fact.id, favorite: asset.isFavorite, pixels: asset.pixelWidth * asset.pixelHeight) : nil
-            ground.append(GroundPhoto(date: date, day: day, coordinate: asset.usableLocation, key: key, town: town,
-                                      countryName: place.country, cover: cover))
+            ground.append(GroundPhoto(date: date, day: day, coordinate: fact.asset.usableLocation, key: key, town: town,
+                                      countryName: place.country, cover: town == nil || isTakenOut ? nil : Self.cover(fact),
+                                      isTakenOut: isTakenOut))
         }
         stops.sort { Stop.precedes(($0.date, $0.id), ($1.date, $1.id)) }
         stays = Self.stays(in: stops)
+    }
+
+    private mutating func widen(to day: LocalDay) {
+        if firstDay.map({ day < $0 }) ?? true { firstDay = day }
+        if lastDay.map({ day > $0 }) ?? true { lastDay = day }
+    }
+
+    /// The photo for a share picture, when it can be one.
+    private static func cover(_ fact: AssetFacts) -> TravelCount.Cover? {
+        let asset = fact.asset
+        guard asset.kind == .image, PreviewRank(fact) == .photo else { return nil }
+        return TravelCount.Cover(id: fact.id, favorite: asset.isFavorite, pixels: asset.pixelWidth * asset.pixelHeight)
     }
 
     private static func stays(in stops: [Stop]) -> [ClosedRange<Int>] {
@@ -238,7 +252,7 @@ struct TripReading {
             countryDays[key] = day...max(day, indices.map { ground[$0].day }.max() ?? day)
             countries[key] = TravelCount.Visit(date: ground[first].date, year: ground[first].day.year, photos: indices.count)
         }
-        let main = MainPlace(ground, byKey: byKey)
+        let main = MainPlace(ground)
         let towns = towns(leavingOut: isWithinHomeAtAnAirport(trip: trip.id, homes: homes, rules: rules) ? home : Set(transfers),
                           minimum: rules.minimumPhotos)
         var covers: [TravelCount.Town: TravelCount.Cover] = [:]
@@ -348,53 +362,5 @@ struct TripReading {
             if let name = photo.town { towns[TravelCount.Town(country: photo.key, name: name), default: 0] += 1 }
         }
         return towns.filter { $0.value >= minimum }
-    }
-}
-
-/// Where a trip mostly went: the country (or "disputed-<id>") with the most photos on the ground (of two as many the first
-/// by code), the town (else country name, else code) with the most, and a disputed area's name.
-struct MainPlace {
-    var country: String?
-    var place: String?
-    var area: String?
-
-    init(_ ground: [GroundPhoto], byKey: [String: [Int]]) {
-        country = byKey.max { ($0.value.count, $1.key) < ($1.value.count, $0.key) }?.key
-        var names: [String: Int] = [:]
-        for photo in ground { names[photo.town ?? photo.countryName ?? photo.key, default: 0] += 1 }
-        place = names.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
-        area = country.flatMap { key in
-            key.hasPrefix(MapCountries.disputedPrefix) ? byKey[key]?.lazy.compactMap({ ground[$0].countryName }).first : nil
-        }
-    }
-}
-
-/// The clocks of one trip's photos, as the map reads them (`TripGeometryBuilder`, rule P17-R3): a photo's own clock
-/// (`AssetFacts.timeZone`, else its place's zone); without one the trip's zone, the one most of its photos on the map
-/// have (of two as frequent the first by name), else the device's.
-struct TripClock {
-    private let zones: [TimeZone?]
-    private let fallback: TimeZone
-
-    init(_ list: [AssetFacts], homes: TravelCount.Homes, flights: FlightJudgement, deviceTimeZone: TimeZone) {
-        var known: [String: TimeZone?] = [:]
-        var votes: [String: Int] = [:]
-        zones = list.map { fact in
-            guard let identifier = fact.timeZone?.identifier ?? fact.gpsPlace?.timeZoneIdentifier else { return nil }
-            let zone = known[identifier] ?? TimeZone(identifier: identifier)
-            known[identifier] = zone
-            if zone != nil && Self.isOnTheMap(fact, homes: homes, flights: flights) { votes[identifier, default: 0] += 1 }
-            return zone
-        }
-        let trip = votes.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
-        fallback = trip.flatMap { known[$0] ?? nil } ?? deviceTimeZone
-    }
-
-    /// The local day of the trip's photo number `index`, taken at `date`.
-    func day(of index: Int, _ date: Date) -> LocalDay { LocalDay(date, timeZone: zones[index] ?? fallback) }
-
-    /// A photo the map draws (`MapSummary.isDrawn`, none near today's home on any trip): its votes make the trip's zone.
-    static func isOnTheMap(_ fact: AssetFacts, homes: TravelCount.Homes, flights: FlightJudgement) -> Bool {
-        fact.asset.usableLocation != nil && GroundPhoto.isOnTheGround(fact, homes: homes, fromToday: true, flights: flights)
     }
 }

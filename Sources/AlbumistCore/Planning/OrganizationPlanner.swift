@@ -50,10 +50,13 @@ public struct OrganizationPlanner: Sendable {
     public var rootFolderTitle: String
     /// Maximum assets per add step – keeps each PhotoKit transaction small and resumable.
     public var chunkSize: Int
+    /// The folders by their names in both languages (E30-128).
+    public var knownFolders: KnownFolders
 
-    public init(rootFolderTitle: String = "Albumist", chunkSize: Int = 500) {
+    public init(rootFolderTitle: String = "Albumist", chunkSize: Int = 500, knownFolders: KnownFolders = KnownFolders()) {
         self.rootFolderTitle = rootFolderTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         self.chunkSize = max(1, chunkSize)
+        self.knownFolders = knownFolders
     }
 
     public func makePlan(
@@ -63,7 +66,7 @@ public struct OrganizationPlanner: Sendable {
         overrides: OverrideSet = OverrideSet(),
         now: Date = Date()
     ) -> ChangePlan {
-        var builder = Builder(inventory: inventory, root: rootFolderTitle, planID: id, chunkSize: chunkSize)
+        var builder = Builder(inventory: inventory, root: rootFolderTitle, planID: id, chunkSize: chunkSize, knownFolders: knownFolders)
         var conflicts: [PlanConflict] = []
         var notes: [PlanNote] = []
         var respectedRemovals = 0
@@ -81,7 +84,8 @@ public struct OrganizationPlanner: Sendable {
             if case .createNew(let title, let path) = item.decision {
                 let t = title ?? named[item.proposal.id] ?? item.proposal.title
                 let p = path ?? item.proposal.folderPath
-                newTitles[(p + [AlbumTitle.normalized(t)]).joined(separator: "/"), default: []].append(item.proposal.id)
+                let folder = p.enumerated().map { knownFolders.meaning(of: $1, level: $0) }
+                newTitles[(folder + [AlbumTitle.normalized(t)]).joined(separator: "/"), default: []].append(item.proposal.id)
             }
         }
         for (key, sources) in newTitles where sources.count > 1 {
@@ -213,16 +217,18 @@ public struct OrganizationPlanner: Sendable {
         let root: String
         let planID: AlbumistID
         let chunkSize: Int
+        let knownFolders: KnownFolders
         var steps: [PlanStep] = []
         var baseline: [CollectionID: String] = [:]
-        var plannedFolders: [String: String] = [:]           // path → key
+        var plannedFolders: [String: String] = [:]           // path as `KnownFolders.meaning` → key
         var plannedAlbums: [String: [String: String]] = [:]  // parent → normalized title → key
 
-        init(inventory: CollectionInventory, root: String, planID: AlbumistID, chunkSize: Int) {
+        init(inventory: CollectionInventory, root: String, planID: AlbumistID, chunkSize: Int, knownFolders: KnownFolders) {
             self.inventory = inventory
             self.root = root
             self.planID = planID
             self.chunkSize = chunkSize
+            self.knownFolders = knownFolders
         }
 
         mutating func touch(_ id: CollectionID) {
@@ -247,36 +253,24 @@ public struct OrganizationPlanner: Sendable {
             album.parentID.map { .existing($0) } ?? .topLevel
         }
 
-        /// Resolves `[root] + path` to existing folders where possible, planning the rest.
+        /// Resolves `[root] + path` to existing folders where possible (`KnownFolders`), planning the rest: one folder also
+        /// for two suggestions that name it in different languages.
         mutating func folder(for path: [String], source: AlbumistID?) -> FolderRef {
-            let full = (root.isEmpty ? [] : [root]) + path
-            var parent: FolderRef = .topLevel
-            var walked: [String] = []
-            for title in full {
-                walked.append(title)
-                let pathKey = walked.joined(separator: "/")
-                if case .existing(let parentID) = parent, let match = childFolder(titled: title, parentID: parentID) {
-                    parent = .existing(match)
-                    continue
-                }
-                if case .topLevel = parent, let match = childFolder(titled: title, parentID: nil) {
-                    parent = .existing(match)
-                    continue
-                }
-                if let key = plannedFolders[pathKey] {
+            let full = (root.isEmpty ? [] : [root]) + path, top = root.isEmpty ? 0 : 1
+            let there = knownFolders.existing(path, root: root, in: inventory)
+            var parent: FolderRef = there.last.map { .existing($0) } ?? .topLevel
+            for index in there.count..<full.count {
+                let meant = full[...index].enumerated().map { knownFolders.meaning(of: $1, level: $0 - top) }.joined(separator: "/")
+                if let key = plannedFolders[meant] {
                     parent = .planned(key)
                     continue
                 }
-                let key = "folder:" + pathKey
-                append(.createFolder(key: key, title: title, parent: parent), source: source)
-                plannedFolders[pathKey] = key
+                let key = "folder:" + full[...index].joined(separator: "/")
+                append(.createFolder(key: key, title: full[index], parent: parent), source: source)
+                plannedFolders[meant] = key
                 parent = .planned(key)
             }
             return parent
-        }
-
-        func childFolder(titled title: String, parentID: CollectionID?) -> CollectionID? {
-            inventory.folders.first { $0.title == title && $0.parentID == parentID }?.id
         }
 
         func existingAlbum(titled title: String, in parent: FolderRef) -> CollectionID? {

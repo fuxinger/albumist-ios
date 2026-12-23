@@ -98,23 +98,27 @@
   neue Reise nach dem Wechsel kommt in einen neuen Ordner in der neuen Sprache („Trips › Italy“ neben „Reisen › Italien“), kein
   Album ist doppelt. Bei 192 von 4.138 Regionen der Karte, deren Name nur in einer der beiden Sprachen einen Bindestrich hat
   (Nordholland), wird nach dem Wechsel aus dem Vorschlag der Region ein häufiger Ort mit denselben Fotos.
-- Sprache der Albumnamen gewechselt (Prüfbefund P1-12): Länder und Regionen aller
-  gespeicherten Orte werden beim nächsten Lauf aus der Offline-Karte neu benannt (der Wechsel
-  startet einen Lauf). Städte und Ortsteile kommen von Apples Ortssuche und bleiben in der
-  Sprache, in der sie bestimmt wurden; nach einem Neustart der App kommen neue Städte in der
-  neuen Sprache, so dass „Rom“ und „Rome“ nebeneinander stehen können. Dafür bräuchte die App:
-  die Ortssuche (`SystemGeocoder`) bei einem Sprachwechsel mit der neuen Sprache neu anlegen
-  (heute nur beim Start, `AppModel`), den Zwischenspeicher der Ortssuche je Sprache führen und
-  die gespeicherten Städte zum erneuten Nachfragen vormerken (Netz und Apples Drosselung, eine
-  Entscheidung für Fuchs). Die Kennungen von Städten und Regionen hängen nicht an der Sprache
-  (fester Regionsschlüssel je Mediathek, zweite Prüfung; seit der dritten Prüfung als
-  Entscheidung gespeichert, `user.regionKeys`: er übersteht „Analyse neu aufbauen“ und kommt
-  mit der Sicherheitskopie zurück). Die Tabelle zählt wie die Reise-Kennungen
-  (`user.tripIdentities`) als Inhalt der Sicherheitskopie, auch wenn der Nutzer noch nichts
-  entschieden hat. Offen: eine Region, die die
-  Offline-Karte nicht kennt (Apple nennt sie anders als die Karte), behält ihren Namen als
-  Schlüssel; bei ihr und bei Städten, die Apple nach einem Neustart in der anderen Sprache
-  nennt („Rom“/„Rome“), entsteht nach einem Sprachwechsel eine neue Kennung.
+- Sprache der Albumnamen gewechselt (Prüfbefund P1-12): Länder und Regionen aller gespeicherten Orte werden beim nächsten
+  Lauf aus der Offline-Karte neu benannt (der Wechsel startet einen Lauf). Städte und Ortsteile kommen von Apples Ortssuche
+  und behalten die Sprache, in der die Mediathek zuerst gefragt hat, auch die von neuen Fotos (`AnalysisPipeline.townLanguage`,
+  Z471, 23.12.2026): Nach einem Wechsel zu Englisch heißt eine neue Reise „Rom, May 2026“, dafür zählt Rom nur einmal, und die
+  Heimatstadt wird nie als Album vorgeschlagen. „Analyse neu aufbauen“ fragt alle Städte in der neuen Sprache. Danach haben die
+  Städte neue Kennungen: Neben einem angelegten Album „Rom“ kann einmal „Rome“ vorgeschlagen werden. Hat eine Mediathek seit
+  Build 108 schon Städte in beiden Sprachen, bleiben die bis zum Neuaufbau nebeneinander; neue kommen in der Sprache, in der
+  die meisten Orte gefragt wurden. Städte, die Namen und Kennung zugleich in jeder Sprache behalten, bräuchten einen festen
+  Schlüssel je Ort (Liste „Später / 1.1“). Regionen haben ihn (fester Regionsschlüssel je Mediathek, zweite Prüfung; seit der
+  dritten Prüfung als Entscheidung gespeichert, `user.regionKeys`: er übersteht „Analyse neu aufbauen“ und kommt mit der
+  Sicherheitskopie zurück). Die Tabelle zählt wie die Reise-Kennungen (`user.tripIdentities`) als Inhalt der Sicherheitskopie,
+  auch wenn der Nutzer noch nichts entschieden hat. Offen: Eine Region, die die Offline-Karte nicht kennt (Apple nennt sie anders
+  als die Karte), behält ihren Namen als Schlüssel; bei ihr entsteht nach Sprachwechsel und Neuaufbau eine neue Kennung.
+- Der Ort eines Feldes (Z455, 23.12.2026): Apple wird je Feld von 5 km (über Nacht 1 km) einmal gefragt, für das Foto in der Mitte
+  der Fotos, die gerade nachgeschlagen werden; später dazugekommene Fotos bekommen dieselbe Antwort. Liegen zwei Orte in einem
+  Feld, kann die Reise darum nach dem Nachbarort heißen (höchstens rund 7 km weit), bis die Verfeinerung über Nacht genauer fragt.
+  Felder, die zuerst mit „Ausgewählte Fotos“ gefragt wurden, fragt der erste Lauf mit allen Fotos einmal neu; ohne Internet zählen
+  ihre Fotos so lange als „Ort noch offen“ und behalten den alten Namen. Wer vor diesem Stand gewechselt hat, bekommt das nicht
+  nachträglich, wohl aber mit „Analyse neu aufbauen“. Bleibt so: erst ein Probejahr, dann alle Jahre, und eine Mediathek, die mit
+  vollem Zugriff wächst; sonst wechselten die Namen von Reisen mit neuen Fotos. Felder mit Fotos aus einem Album von Albumist
+  bleiben auch, ihr Ort gehört zur Kennung des Albums.
 - Dänische Städte (U-03, Bedienbarkeits-Prüfung 28.11.): Apples Ortssuche nennt dort den
   Postbezirk und auf Dänisch, „København V“. Albumist nimmt den Bezirk weg (`TownNames`, auch
   bei schon gespeicherten Orten, einmal); die Stadt heißt „København“ in jeder Sprache, nicht

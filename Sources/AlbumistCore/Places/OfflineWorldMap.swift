@@ -306,8 +306,8 @@ public struct OfflineWorldMap: Sendable {
         let countries: [String: [Region]]
         /// Regions by "<country index>|<name in either language, normalized>".
         let regions: [String: Region]
-        /// The same keys of the names in `language` alone.
-        let own: Set<String>
+        /// The names in `language` as the map writes them, by the index of their country.
+        let own: [Int: Set<String>]
 
         /// `place` with its country and first-level region named in `language`, as far as the
         /// map knows them: the country by its code (and its name, where two share a code), the
@@ -324,7 +324,7 @@ public struct OfflineWorldMap: Sendable {
             result.country = country.name(language)
             // A region's name in this language stays: of two regions sharing a name in the other one, it could become the other
             // („México“, the state, became „Mexiko-Stadt“).
-            if let name = place.administrativeArea, !own.contains(Self.key(name, in: country.index)), let region = region(of: place, in: country) {
+            if let name = place.administrativeArea, own[country.index]?.contains(name) != true, let region = region(of: place, in: country) {
                 result.administrativeArea = region.name(language)
             }
             return result
@@ -428,7 +428,7 @@ public struct OfflineWorldMap: Sendable {
     public func renamer(to language: TitleLanguage) -> Renamer {
         var countries: [String: [Region]] = [:]
         var named: [String: Region] = [:]
-        var own = Set<String>()
+        var own: [Int: Set<String>] = [:]
         for r in regions {
             switch r.level {
             case .country:
@@ -437,7 +437,7 @@ public struct OfflineWorldMap: Sendable {
             case .region:
                 guard let parent = r.parent else { continue }
                 for key in [r.nameDE, r.nameEN].map({ Renamer.key($0, in: parent) }) where named[key] == nil { named[key] = r }
-                own.insert(Renamer.key(r.name(language), in: parent))
+                own[parent, default: []].insert(r.name(language))
             }
         }
         return Renamer(language: language, countries: countries, regions: named, own: own)

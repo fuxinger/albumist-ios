@@ -11,8 +11,8 @@
 - 23.12. Erst „Ausgewählte Fotos“, dann alle: Reisen heißen danach, wie sie mit allen Fotos von Anfang an hießen (Z455). Vorher
   konnte eine Reise zwischen zwei nahen Orten den Namen des Nachbarorts behalten.
 - 23.12. Reise-Film, nach der nachgeholten Prüfung: Fragen nach Straßen gehen nur noch zwischen Orten an Apple, an denen du
-  fotografiert hast, und nie in die Nähe deines heutigen Zuhauses oder dem zur Zeit der Reise, auch wenn du mittendrin umgezogen bist (vorher zählte nur das
-  am ersten Reisetag, Z469, Z470). Die Straße fehlt nicht mehr, wenn das beste Foto neben der Ortsmitte entstand (Z473), und die Kamera springt nicht mehr
+  fotografiert hast, und nie in die Nähe eines Zuhauses, das Albumist kennt: des heutigen, eines früheren oder
+  des einer Reise, auch wenn du mittendrin umgezogen bist (vorher zählten nur das heutige und das am ersten Reisetag, Z469, Z470). Die Straße fehlt nicht mehr, wenn das beste Foto neben der Ortsmitte entstand (Z473), und die Kamera springt nicht mehr
   an einem Ort, den sie überfliegen sollte und an dem sie doch landet (Z474).
 - 23.12. Reise-Film: Ein Fotoalbum öffnet und schließt ihn (A185, E30-124, Fuchs: „Top! Mach“ und „Passt!“ zu den Entwürfen). „Meine
   Reisen“ geht auf, Seiten anderer Reisen blättern vorbei, dann hebt sich das Land dieser Reise samt Bergen aus der letzten

@@ -1062,6 +1062,7 @@ public actor AnalysisPipeline {
         // Stored texts follow stricter masks first, whatever this run reads (it reads no photo):
         // also with the text step off, and before a failed read writes an earlier result back.
         try await remaskStoredTexts()
+        try await keepTownsTheUserKnows()
 
         runOnWaiting = onWaiting
         func shouldStop() async -> PauseReason? { await admission(lanes: 1).stop }
@@ -1927,23 +1928,39 @@ public actor AnalysisPipeline {
     /// that is another photo than with all photos: a trip whose photos lie in two towns of one cell was named after the other
     /// town than in one run with all photos.
     ///
-    /// Not where the user knows the town as an album or its suggestion (`photosOfTowns`). A library that grows with full access
-    /// keeps its answers as before, so the names of its trips stay.
+    /// Not where the user knows the town as an album or its suggestion (`keepTownsTheUserKnows`). A library that grows with full
+    /// access keeps its answers as before, so the names of its trips stay.
     private func cellsToAskAnew(_ policy: PlaceResolutionPolicy, refining: Bool) async throws -> (cells: Set<GeoCell>, photos: [AssetSnapshot]) {
         // With the lookup switched off nothing could answer.
         guard settings.privacy.allowOnlineGeocoding, policy.deepestLevel >= .locality else { return ([], []) }
-        let noted = try await notedCells()
+        try await keepTownsTheUserKnows()
+        let noted = try await notedCells(), size = policy.cellMeters(refining: refining)
         guard !noted.isEmpty, try await !seesOnlyASelection() else { return ([], []) }
+        // The finer cells of the refinement overnight are asked for there. One whose photos are all refined is needed only for
+        // photos that wait for their town in it now.
+        let photos = try await photosByCell(), places = try await store.places()
+        let waiting = Set(try await store.allAssets().compactMap { asset in
+            places[asset.id]?.precisionMeters == nil ? asset.usableLocation.map { GeoCell($0, sizeMeters: size) } : nil
+        })
+        let cells = noted.filter { photos[$0] != nil || waiting.contains($0) }
+        try await note(cells, insteadOf: noted)
+        return (cells, cells.filter { $0.sizeMeters == size }.flatMap { photos[$0] ?? [] })
+    }
+
+    /// The noted cells with photos of a town the user knows as an album or its suggestion (`photosOfTowns`) keep their answer: they
+    /// are forgotten. Also before each run and each new making of the suggestions: what the user said no to is told only by the
+    /// last result, and the next one may not have it any more (fewer photos selected, towns switched off for a while; third check
+    /// of Z455, 23.12.2026).
+    private func keepTownsTheUserKnows() async throws {
+        let noted = try await notedCells()
+        guard !noted.isEmpty else { return }
         // By where the photos are: refined overnight their town comes from a smaller cell since.
         let known = try await photosOfTowns(), sizes = Set(noted.map(\.sizeMeters))
         var kept = Set<GeoCell>()
         for asset in try await store.allAssets() where known.contains(asset.id) {
             if let at = asset.usableLocation { kept.formUnion(sizes.map { GeoCell(at, sizeMeters: $0) }) }
         }
-        // The finer cells of the refinement overnight are asked for there; one whose photos are all refined is not needed any more.
-        let photos = try await photosByCell(), cells = noted.filter { photos[$0] != nil && !kept.contains($0) }
-        try await note(cells, insteadOf: noted)
-        return (cells, cells.filter { $0.sizeMeters == policy.cellMeters(refining: refining) }.flatMap { photos[$0] ?? [] })
+        try await note(noted.subtracting(kept), insteadOf: noted)
     }
 
     /// The photos of the albums Albumist made, and of the suggestions named after a town: shown, dismissed, or kept back with a
@@ -2938,6 +2955,7 @@ public actor AnalysisPipeline {
         guard let previous = try await latestProposals() else { return nil }
         let pending = always ? nil : try await pendingHomeChange()
         guard always || pending != nil else { return try await homeChangeNotice() }
+        try await keepTownsTheUserKnows()
         // Before the trips are detected: a change stored while they are stays pending.
         let homeChange = homeGeneration
         // Always, not only when the suggestions are in another language: a paused run may have named

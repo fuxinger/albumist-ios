@@ -103,6 +103,36 @@ struct SelectionTownAlbumTests {
         #expect(albums.isEmpty || snapshot.matches[first.id]?.status != .newAlbumRequired)
     }
 
+    /// What the user said no to stays also when the last result does not have it any more (third check of Z455): after a smaller
+    /// selection with hardly a photo of it (`fewer`) or none (`none`), or with trips and places switched off for a while (`off`).
+    enum Meanwhile: CaseIterable { case fewer, none, off }
+
+    @Test(arguments: Meanwhile.allCases, [UserOverride.Decision.rejectProposal, .doNotRecreateAlbum])
+    func aNoOutlivesTheResultItWasSaidTo(_ meanwhile: Meanwhile, _ decision: UserOverride.Decision) async throws {
+        let phone = try Phone(), (all, selection) = Self.library
+        try await phone.run(.limited, selection)
+        let first = try #require(try await phone.towns().first)
+        try await phone.store.addOverride(UserOverride(scope: .source(first.id), decision: decision))
+        switch meanwhile {
+        case .fewer, .none:
+            let left = Set(first.assetIDs.sorted { $0.rawValue < $1.rawValue }.prefix(meanwhile == .fewer ? 2 : 0))
+            try await phone.run(.limited, selection.filter { !first.assetIDs.contains($0.id) || left.contains($0.id) })
+        case .off:
+            let pipeline = phone.analysis.pipeline, on = await pipeline.settings
+            var off = on
+            off.places.includesCities = false
+            off.enabledAreas.subtract([.trips, .places, .frequentPlaces])
+            _ = await pipeline.update(settings: off)
+            _ = try await pipeline.resuggest(always: true)
+            try await phone.run(.full, all)
+            _ = await pipeline.update(settings: on)
+        }
+        let last = try #require(try await phone.analysis.pipeline.latestProposals())
+        #expect(!(last.proposals + last.dismissed).contains { $0.id == first.id })
+        try await phone.run(.full, all)
+        #expect(try await phone.towns().isEmpty)
+    }
+
     /// Visits where no town prevails are called after the region, and are so only as long as none does: one more photo, and the cell
     /// asked anew for it, made them „Ostdorf“ with the photos the user had said no to.
     @Test(arguments: [UserOverride.Decision.rejectProposal, .doNotRecreateAlbum])
@@ -175,7 +205,8 @@ struct SelectionTownAlbumTests {
         #expect(try await phone.trips() == ["Ostdorf, April 2025"])
     }
 
-    /// Refined overnight between the two: in the end the towns are those of a library seen whole from the start.
+    /// Refined overnight between the two: the photos that came with full access get an answer of their own at once, not only the
+    /// next night, and in the end the towns are those of a library seen whole from the start.
     @Test func refinedInBetweenEndsTheSame() async throws {
         let once = try Phone(), steps = try Phone(), (all, western) = Towns.library()
         let selection = all.filter { western.contains($0.id) }
@@ -184,6 +215,8 @@ struct SelectionTownAlbumTests {
         try await steps.run(.limited, selection)
         try await steps.run(.limited, selection, mode: .refinement)
         try await steps.run(.full, all)
+        #expect(try await steps.trips() == ["Ostdorf, April 2025"])
+        #expect(try await steps.store.value(Set<GeoCell>.self, forKey: AnalysisPipeline.Key.selectionCells)?.contains { $0.sizeMeters > 1_000 } != true)
         try await steps.run(.full, all, mode: .refinement)
         #expect(try await steps.names() == once.names())
         #expect(try await steps.trips() == once.trips())

@@ -29,6 +29,25 @@ struct OfflineWorldMapTests {
         #expect(changed.isEmpty)
     }
 
+    /// A stored name in the other language becomes the one in this language, also where only an accent tells them apart („Quebec“ and
+    /// „Québec“; third check of Z471): all but those another region of the country has too.
+    @Test(arguments: TitleLanguage.allCases) func aNameInTheOtherLanguageIsTranslated(language: TitleLanguage) {
+        let names = Self.map.renamer(to: language), other: TitleLanguage = language == .german ? .english : .german
+        var shared: [String: Set<Int>] = [:]
+        func key(_ region: OfflineWorldMap.Region, _ name: String) -> String { "\(region.parent ?? -1)|\(PlaceKey.normalize(name))" }
+        for region in Self.map.regions { for name in [region.nameDE, region.nameEN] { shared[key(region, name), default: []].insert(region.index) } }
+        var wrong: [String] = [], checked = 0
+        for region in Self.map.regions where region.level == .region && shared[key(region, region.name(other))]?.count == 1 {
+            guard let country = region.parent.map({ Self.map.regions[$0] }), country.isoCode.count >= 2 else { continue }
+            let place = PlaceComponents(isoCountryCode: country.isoCode, country: country.name(other), administrativeArea: region.name(other))
+            let name = names.renamed(place).administrativeArea
+            checked += 1
+            if name != region.name(language) { wrong.append("\(country.isoCode) \(region.name(other)): \(name ?? "-")") }
+        }
+        #expect(checked > 3_000)
+        #expect(wrong.isEmpty, "\(wrong.count): \(wrong.prefix(20))")
+    }
+
     @Test func outlinesAreDrawableAndSimplified() throws {
         let italy = try #require(Self.map.country(code: "IT"))
         let full = Self.map.outline(of: italy)

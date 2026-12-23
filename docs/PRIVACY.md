@@ -223,8 +223,9 @@ Fotos eines Landes und die Bilder im Reisepass (Kupferstiche, Film-Bühne).
   Apples Karte nach dem Weg mit dem Auto von Station zu Station, höchstens 24 Fragen je Film. Dafür schickt er Start und Ziel
   jeder Fahrt und bis zu drei Orte dazwischen, an denen du fotografiert hast: nur Koordinaten, nie ein Foto oder einen Namen.
   Nach Fahrten, die an deinem Zuhause oder in seiner Nähe beginnen oder enden, fragt er nie: Nichts, was näher als 7 km an deinem
-  heutigen Zuhause oder dem zur Zeit der Reise liegt, geht dafür an Apple (`FilmRoadAsk.nearHome`, `DrawnPhotos`). Kennt Albumist
-  eins der beiden nicht, auch bei „Kein Zuhause“, fragt er nach keinem Weg. Dort und ohne Antwort läuft die Linie gerade (Film, 23.12.2026).
+  heutigen Zuhause, dem zur Zeit einer Reise oder einem früheren liegt, das du eingetragen hast, geht dafür an Apple
+  (`FilmRoadAsk.nearHome`, `MapHome.known`, `DrawnPhotos`). Kennt Albumist das heutige oder das am Anfang oder Ende der Reise nicht,
+  auch bei „Kein Zuhause“, fragt er nach keinem Weg. Dort und ohne Antwort läuft die Linie gerade (Film, 23.12.2026).
   Wie nah die Dinge in einem Foto sind, damit es im Film ein wenig schwenken kann, rechnet das iPhone selbst aus, mit einem
   Modell, das in der App liegt (`FilmSwingMaker`); dafür geht nichts hinaus, und das Ergebnis wird nicht gespeichert.
   Das Album, das den Film öffnet und schließt (A185), zeichnet das iPhone selbst. Für das Land, das sich aus der Seite hebt, lädt es

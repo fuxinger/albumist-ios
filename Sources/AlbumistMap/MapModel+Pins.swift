@@ -143,18 +143,18 @@ public struct MapTrip: Hashable, Sendable, Codable, Identifiable {
     /// pure change of planes, no photo from the plane), sorted: its film's end counts them (`FilmFacts`). Nil for a trip
     /// made without the count.
     public var countries: [String]?
-    /// The homes the user chose for the weeks around the trip, rounded (`MapHome.chosen`): after a move in the middle of it, or
-    /// just after, `home` is only the first. Nothing near them goes to Apple (`MapSummary.homes(of:)`). Never goes into share data.
-    public var homesAround: [GeoCoordinate]?
+    /// The home at the trip's end, rounded (`MapHome.known`): after a move in the middle of it `home` is only the first. Never goes
+    /// into share data.
+    public var homeAtEnd: RoundedHome?
 
     public init(geometry: TripGeometry, title: String, stats: TripStats, home: RoundedHome?, countries: [String]? = nil,
-                homesAround: [GeoCoordinate]? = nil) {
+                homeAtEnd: RoundedHome? = nil) {
         self.geometry = geometry
         self.title = title
         self.stats = stats
         self.home = home
         self.countries = countries
-        self.homesAround = homesAround
+        self.homeAtEnd = homeAtEnd
     }
 
     public var id: AlbumistID { geometry.id }
@@ -190,9 +190,13 @@ public struct MapSummary: Hashable, Sendable, Codable {
     /// Countries a trip only changed planes in, visited on none (rule P4-R5 of A159 point 4): drawn hatched, a tap counts
     /// one (`MapInput.countedTransfers`).
     public var transferCountries: [String]
+    /// Every home Albumist knows of, rounded (`MapHome.known`), for `homes(of:)`; nil in a summary stored before there was this
+    /// list. Never goes into share data.
+    public var everyHome: [GeoCoordinate]?
 
     public init(formatVersion: Int = MapSummary.formatVersion, computedAt: Date, home: RoundedHome?, trips: [MapTrip], countries: [MapCountry],
-                arcs: [MapArc], pins: [MapPin], numbers: WorldNumbers, years: [MapYear], focus: MapFocus?, transferCountries: [String] = []) {
+                arcs: [MapArc], pins: [MapPin], numbers: WorldNumbers, years: [MapYear], focus: MapFocus?, transferCountries: [String] = [],
+                everyHome: [GeoCoordinate]? = nil) {
         self.formatVersion = formatVersion
         self.computedAt = computedAt
         self.home = home
@@ -204,16 +208,17 @@ public struct MapSummary: Hashable, Sendable, Codable {
         self.years = years
         self.focus = focus
         self.transferCountries = transferCountries
+        self.everyHome = everyHome
     }
 
     public func trip(_ id: AlbumistID) -> MapTrip? { trips.first { $0.id == id } }
 
-    /// The homes nothing near goes to Apple when a trip's film asks for its roads (`FilmRoadAsk`, docs/PRIVACY.md): those of the
-    /// trip's time and today's, all rounded. Nil where the one at its start or today's is not known, also for "Kein Zuhause": then it
-    /// could be anywhere.
+    /// The homes nothing near goes to Apple when a trip's film asks for its roads (`FilmRoadAsk`, docs/PRIVACY.md): every one
+    /// Albumist knows of, all rounded. Nil where the one at the trip's start, at its end or today's is not known, also for "Kein
+    /// Zuhause": then it could be anywhere.
     public func homes(of trip: MapTrip) -> [GeoCoordinate]? {
-        guard let then = trip.home, let today = home else { return nil }
-        return [then.coordinate, today.coordinate] + (trip.homesAround ?? [])
+        guard let first = trip.home, let last = trip.homeAtEnd, let today = home, let everyHome else { return nil }
+        return [first, last, today].map(\.coordinate) + everyHome
     }
 
     /// The summary with each trip's pin showing the photo of `covers`, the one the trip has on every other screen

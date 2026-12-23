@@ -25,7 +25,7 @@ public struct FilmRoadAsk: Hashable, Sendable {
 
     /// What to ask for a trip with these `landings`, from where the line leaves one stop to where it ends at the next; `seen`: where
     /// photos were taken on the way of each leg (`FilmJourney.seenOnTheWay`), never the points of the smooth line drawn through them,
-    /// which are no place of the trip (Z470); `homes`: the one of the trip's time and today's, both rounded (`MapSummary.homes(of:)`).
+    /// which are no place of the trip (Z470); `homes`: every one Albumist knows of, rounded (`MapSummary.homes(of:)`).
     /// A leg that begins or ends near one of them is not asked for and runs straight, one that passes it is asked for without what it
     /// saw there. Where one of the homes is not known (nil) nothing is asked: the trip could pass it (Z469).
     public static func all(_ landings: FilmLandings, seen: [[GeoCoordinate]] = [], homes: [GeoCoordinate]?) -> [FilmRoadAsk] {

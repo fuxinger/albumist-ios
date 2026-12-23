@@ -102,7 +102,7 @@ struct FilmExactPlaceTests {
 
         let input = world.input(), made = MapSummary.make(input), trip = try #require(made.summary.trip(id)), film = try Film(id, of: input)
         let today = try #require(MapSummary.exactHomeToday(input)), homes = try #require(made.summary.homes(of: trip))
-        #expect(homes == [MapHome.rounded(World.hamburg), MapHome.rounded(today)])
+        #expect(Set(homes) == [MapHome.rounded(World.hamburg), MapHome.rounded(today)])
         // The case itself: the line passes nearer to today's home than any photo, and has bends where none was taken.
         let drawn = Set(film.photos.locations.values)
         #expect(film.stops.count == 2 && film.line.contains { GeoMath.distance($0, today) < MapHome.maximumRoundingMeters && !drawn.contains($0) })

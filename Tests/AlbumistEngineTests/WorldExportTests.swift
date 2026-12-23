@@ -191,6 +191,7 @@ struct WorldExportTests {
         }
         if rules {
             try await noteSecondRun(analysis, ruleLibrary(assets), pending: (observed.night?.report ?? report).placesPendingOnline, in: &kept)
+            kept.selfCheck = try await selfCheck(library, assets: assets, home: homeSettings, clock: clock, seed: seed)
             observed.rules = kept
         }
         return observed

@@ -28,43 +28,59 @@ struct SelfCheckCampaignTests {
         }
     }()
 
+    /// One pass of the self-check: what it looked at, and which kinds it may leave out this time.
+    struct Pass {
+        let name: String
+        let record: SelfCheckRecord?
+        var kinds = SelfCheck.afterRun
+        var mayBeSkipped: Set<SelfCheckKind> = []
+    }
+
     /// The numbers above 0 of all passes on one library, each named by its pass.
     static func alarms(_ analysis: Analysis, night: Int) async throws -> (faults: [String], suspicions: [SelfCheckKind: Int]) {
+        let (passes, unfinished) = try await passes(on: analysis, night: night)
         var faults: [String] = [], suspicions: [SelfCheckKind: Int] = [:]
-        func take(_ pass: String, _ record: SelfCheckRecord?, _ kinds: [SelfCheckKind], mayBeSkipped: Set<SelfCheckKind> = []) {
-            guard let record else { return faults.append("\(pass): not stored") }
-            for kind in kinds {
+        for pass in passes {
+            guard let record = pass.record else { faults.append("\(pass.name): not stored"); continue }
+            for kind in pass.kinds {
                 let entry = record[kind], count = entry.count ?? 0
-                if let why = entry.skipped, !mayBeSkipped.contains(kind), why != .notWithThisLibrary {
-                    faults.append("\(pass): \(kind.rawValue) not checked, \(why.rawValue)")
+                if let why = entry.skipped, !pass.mayBeSkipped.contains(kind), why != .notWithThisLibrary {
+                    faults.append("\(pass.name): \(kind.rawValue) not checked, \(why.rawValue)")
                 }
                 if kind.isSuspicion {
                     suspicions[kind] = max(suspicions[kind] ?? 0, count)
                 } else if count > 0 {
-                    faults.append("\(pass): \(kind.rawValue) \(count)")
+                    faults.append("\(pass.name): \(kind.rawValue) \(count)")
                 }
             }
         }
+        return (faults + (unfinished.map { [$0] } ?? []), suspicions)
+    }
+
+    /// The app's use of the self-check on one library, pass by pass; `unfinished` names an analysis that did not come to its end.
+    static func passes(on analysis: Analysis, night: Int) async throws -> (passes: [Pass], unfinished: String?) {
+        var passes: [Pass] = []
         // Whether the run before left something to compare with: not when it offered trips and places before its end, as the
         // first one does. The night asks for the places the runs before had no requests left for, so the run after it may differ.
         var comparable = false
-        for (pass, mode) in [("run 1", AnalysisPipeline.Mode.incremental), ("run 2", .incremental), ("run 3", .incremental), ("night", .refinement),
+        for (name, mode) in [("run 1", AnalysisPipeline.Mode.incremental), ("run 2", .incremental), ("run 3", .incremental), ("night", .refinement),
                              ("run 4", .incremental)] {
             let state = await analysis.pipeline.selfCheckUserState()
             let report = try await analysis.pipeline.run(mode: mode)
-            guard report.isComplete else { return (["\(pass): did not finish"], suspicions) }
+            guard report.isComplete else { return (passes, "\(name): did not finish") }
             guard let input = try await SelfCheckProbe.input(analysis.pipeline, settings: Analysis.settings) else {
-                return (["\(pass): no suggestions"], suspicions)
+                return (passes, "\(name): no suggestions")
             }
             let record = await analysis.pipeline.selfCheck(afterRunOn: input, startedWith: input.settings, userState: state,
                                                              offeredEarly: report.earlyProposals, build: "1")
-            take(pass, record, SelfCheck.afterRun, mayBeSkipped: comparable && mode == .incremental ? [] : [.secondRunDiffers])
+            passes.append(Pass(name: name, record: record, mayBeSkipped: comparable && mode == .incremental ? [] : [.secondRunDiffers]))
             comparable = !report.earlyProposals && report.placesPendingOnline == 0 && mode == .incremental
             if mode == .refinement {
-                take("the night's pass", await analysis.pipeline.selfCheck(atNight: night, build: "1", stoppingWhen: { false }), SelfCheckKind.night)
+                let record = await analysis.pipeline.selfCheck(atNight: night, build: "1", stoppingWhen: { false })
+                passes.append(Pass(name: "the night's pass", record: record, kinds: SelfCheckKind.night))
             }
         }
-        return (faults, suspicions)
+        return (passes, nil)
     }
 
     static func say(_ name: String, _ found: (faults: [String], suspicions: [SelfCheckKind: Int])) {

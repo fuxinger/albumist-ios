@@ -18,13 +18,14 @@ extension WorldExportTests {
     struct RuleReport {
         var checked: [String] = []
         var broken: [String: String] = [:]
+        var selfCheck = SelfCheckReport()
 
         mutating func note(_ rule: String, _ text: String?) {
             checked.append(rule)
             broken[rule] = text
         }
 
-        var json: [String: Any] { ["checked": checked, "broken": broken] }
+        var json: [String: Any] { ["checked": checked, "broken": broken].merging(selfCheck.json) { rule, _ in rule } }
     }
 
     /// The library as the rules read it. Every photo may be on a trip: F2 lets a pair at the limit of Fuchs' day count pass.

@@ -35,11 +35,18 @@ struct SelfCheckDecisionTests {
         Self.say("decisions \(test.testDescription)", try await Self.faults(user, seed: test.seed))
     }
 
-    static func say(_ name: String, _ faults: [String]) {
+    /// What was broken, in codes and fixed words only, and when; `when` names the decisions and may hold a title.
+    struct Fault: CustomStringConvertible {
+        let what: String
+        var when = ""
+        var description: String { when.isEmpty ? what : "\(what), \(when)" }
+    }
+
+    static func say(_ name: String, _ faults: [Fault]) {
         let environment = SelfCheckCampaignTests.environment
         // One line for each library, for the campaign's count.
         if environment["ALBUMIST_SELFCHECK_SEEDS"] != nil || environment["ALBUMIST_SELFCHECK_KIND_SEEDS"] != nil {
-            print("A157 \(name) faults=\(faults.isEmpty ? "none" : faults.joined(separator: "; "))")
+            print("A157 \(name) faults=\(faults.isEmpty ? "none" : faults.map(\.description).joined(separator: "; "))")
         }
         #expect(faults.isEmpty, "\(name): \(faults)")
     }
@@ -49,9 +56,9 @@ struct SelfCheckDecisionTests {
         only.split(separator: ",").compactMap { SelfCheckUser.Act(rawValue: String($0)) }
     } ?? SelfCheckUser.Act.allCases
 
-    static func faults(_ start: SelfCheckUser, seed: Int) async throws -> [String] {
+    static func faults(_ start: SelfCheckUser, seed: Int) async throws -> [Fault] {
         var user = start, chance = Seeded(state: UInt64(truncatingIfNeeded: seed) &* 0x9E37_79B9_7F4A_7C15 ^ 0xA157), done: [String] = []
-        var faults = try await Self.faults(user).map { "at the start: \($0)" }
+        var faults = try await Self.faults(user).map { Fault(what: $0, when: "at the start") }
         for _ in 1...3 {
             for _ in 0..<Int.random(in: 1...3, using: &chance) {
                 guard let act = Seeded.one(of: acts, &chance), let did = try await user.decide(act, &chance) else { continue }
@@ -59,15 +66,15 @@ struct SelfCheckDecisionTests {
             }
             // Twice: the second time nothing has changed.
             for pass in ["analysed", "again"] {
-                faults += try await Self.faults(user).map { "\($0), \(pass) after \(done)" }
+                faults += try await Self.faults(user).map { Fault(what: $0, when: "\(pass) after \(done)") }
                 done.append(pass)
             }
         }
         guard try await user.analysis.pipeline.run(mode: .refinement).isComplete,
               let night = await user.analysis.pipeline.selfCheck(atNight: seed, build: "1", stoppingWhen: { false }) else {
-            return faults + ["the night did not finish after \(done)"]
+            return faults + [Fault(what: "the night did not finish", when: "after \(done)")]
         }
-        return faults + broken(night, SelfCheckKind.night).map { "\($0), at night after \(done)" }
+        return faults + broken(night, SelfCheckKind.night).map { Fault(what: $0, when: "at night after \(done)") }
     }
 
     /// An analysis and the pass after it, as the app makes them: what is broken.

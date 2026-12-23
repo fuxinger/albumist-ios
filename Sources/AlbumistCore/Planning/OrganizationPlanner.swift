@@ -72,11 +72,12 @@ public struct OrganizationPlanner: Sendable {
             if !assets.isEmpty { wanted.append(AlbumWish(album: album, assets: assets, sourceID: source)) }
         }
 
+        let named = Self.newAlbumTitles(items, inventory: inventory)
         // Detect duplicate titles among new albums before building.
         var newTitles: [String: [AlbumistID]] = [:]
         for item in items {
             if case .createNew(let title, let path) = item.decision {
-                let t = title ?? item.proposal.title
+                let t = title ?? named[item.proposal.id] ?? item.proposal.title
                 let p = path ?? item.proposal.folderPath
                 newTitles[(p + [AlbumTitle.normalized(t)]).joined(separator: "/"), default: []].append(item.proposal.id)
             }
@@ -84,7 +85,7 @@ public struct OrganizationPlanner: Sendable {
         for (key, sources) in newTitles where sources.count > 1 {
             let parts = key.split(separator: "/").map(String.init)
             let title = items.first { $0.proposal.id == sources[0] }.map { item -> String in
-                if case .createNew(let t, _) = item.decision { return t ?? item.proposal.title }
+                if case .createNew(let t, _) = item.decision { return t ?? named[item.proposal.id] ?? item.proposal.title }
                 return item.proposal.title
             } ?? parts.last ?? key
             conflicts.append(.duplicatePlannedTitle(title: title, folderPath: Array(parts.dropLast()), sources: sources))
@@ -116,7 +117,7 @@ public struct OrganizationPlanner: Sendable {
 
             case .createNew(let title, let path):
                 if overrides.mustNotRecreate(sourceID) { notes.append(.skippedDeletedByUser(sourceID)); continue }
-                let albumTitle = AlbumTitle.sanitize(title ?? item.proposal.title)
+                let albumTitle = AlbumTitle.sanitize(title ?? named[sourceID] ?? item.proposal.title)
                 let folderPath = path ?? item.proposal.folderPath
                 let parent = builder.folder(for: folderPath, source: sourceID)
                 if let existing = builder.existingAlbum(titled: albumTitle, in: parent) {

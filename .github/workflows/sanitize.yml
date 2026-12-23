@@ -5,10 +5,10 @@ name: Thread Sanitizer
 # on a push or a pull request; CI, the UI flow and the uploaded build stay as they are.
 #
 #   linux: the core package (AlbumistCore, AlbumistEngine, AlbumistStore: the analysis pipeline,
-#          its actors, the database) with `swift test --sanitize=thread` on Linux, in four jobs side by side: the
-#          engine's tests in three, all others in one. No Mac time. Every night on main in a run of its own (conductor.py),
-#          so that no pull request waiting for a Mac cancels it (A189), and called by testflight.yml before every upload but
-#          those of the owner's own builds with the small gate (E30-125).
+#          its actors, the database) with `swift test --sanitize=thread` on Linux, in two jobs side by side: the
+#          engine's tests, and all others. No Mac time. Every night on main in a run of
+#          its own (conductor.py), so that no pull request waiting for a Mac cancels it (A189), and called by
+#          testflight.yml before every upload but those of the owner's own builds with the small gate (E30-125).
 #   mac:   the app's unit tests (scheme Albumist, hosted in the app) with xcodebuild
 #          -enableThreadSanitizer YES on the pinned Xcode and simulator. Mac time, so only in
 #          the nightly run (input mac: true) or by hand.
@@ -20,7 +20,8 @@ name: Thread Sanitizer
 # test ran (BEFUNDE Z414). A test that fails only
 # because TSan made it slow (the wall-clock limits, e.g. DecisionLifecycleTests
 # placeHeavyLibraryMatchesQuickly: 13.9 s instead of under 5 s) is listed as a warning, not red:
-# the same tests run unslowed in CI, where their limits hold.
+# the same tests run unslowed in CI, where their limits hold. The summary says what each one said:
+# one that is not about time comes from the optimised build, which CI does not test (BEFUNDE Z457).
 on:
   workflow_dispatch:
     inputs:
@@ -57,46 +58,27 @@ jobs:
     name: Thread Sanitizer, ${{ matrix.part }} (Linux)
     if: ${{ inputs.linux }}
     runs-on: ubuntu-24.04
-    # Measured on a 4-core container (21.11.): build about 6 min, tests about 20-24 min. A slow
-    # runner takes about twice as long: TestFlight run 46262181663 (29.11.), the same 2830 tests
-    # 1.86 times slower (median) than on 28.11., the build 8 instead of 4.5 min (A39). The tests outgrew one job
-    # (Z302) and then two (Z402): below.
-    timeout-minutes: 95
+    # On a GitHub runner (23.12.2026, run 51280468644): the optimised build 12 to 22 min, the tests of the engine about
+    # 12 and all others about 5. A slow runner takes about twice as long (1.86 and 1.93 times, A39 and Z402).
+    timeout-minutes: 115
     strategy:
       # Every part always runs to its end: each one's finding counts on its own.
       fail-fast: false
       matrix:
-        # swift test runs its six test programs one after the other. In one job they needed 36-59 min in the nights of
-        # 13.-17.12. and more than the watchdog's 60 on a slow runner (BEFUNDE Z302, nightly 50073367979), so since
-        # 17.12.2026 the engine's tests, the longest program, have a job of their own; "core" is every test of the
-        # package but the engine's (core, map, store, demo plan, UI test logic). On 22.12.2026 the engine's had grown
-        # from 783 to 881, most of the new ones analyse whole made-up libraries, and were stopped after 60 min
-        # (BEFUNDE Z402, TestFlight 51078660110), so now three jobs:
-        #   engine libraries: the random libraries and the rules on them (three suites),
-        #   engine cases:     the kinds of libraries, the decided and smallest cases, and the exports for the references,
-        #   engine:           every other test of the engine, also every suite that comes later.
-        # Of the engine's computing time (22.12.2026, optimised build on Linux) that is about 32, 24 and 44 %.
-        # Aim: the longest part under 40 min also on a slow runner.
-        # The engine part skips exactly the patterns of the other two, the core part the whole engine, so the four are
-        # all tests, each once (test_workflows.py checks it on the suites in Tests/). A new suite that analyses many
-        # made-up libraries belongs in one of the two named lists: from 30 min of tests on the job says so (below).
+        # swift test runs its six test programs one after the other. Unoptimised they outgrew one job (BEFUNDE Z302), then
+        # two (Z402) and then four (Z444, TestFlight 51244689994: the new film's tests alone half an hour), each time
+        # noticed when the watchdog stopped them after 60 min. Optimised (the build step below) they are seven times faster
+        # and two jobs are enough: the engine's tests, the longest program, and all others, also of a test target that
+        # comes later. test_workflows.py checks on the suites in Tests/ that every test runs in exactly one of them.
+        # From 30 min of tests on the job says so (below); then the engine's tests need a second job.
+        # Other names than before 23.12.2026: a run whose "engine" was only a part of the engine is no green (owner_gate.py).
         include:
-          - part: engine
-            select: --filter ^AlbumistEngineTests\. --skip ^AlbumistEngineTests\.(RandomLibrary|LibraryProperty|LibraryRule)Tests/ --skip ^AlbumistEngineTests\.(LibraryKind|DecidedCases|AnsweredCases|SmallestCases|SeaAndOverseas|LocalMidnight|\w+Export)Tests/
+          - part: whole engine
+            select: --filter ^AlbumistEngineTests\.
             log: tsan-engine.log
             artifact: tsan-engine-log
             kurzbefund: tsan-linux-engine
-          - part: engine libraries
-            select: --filter ^AlbumistEngineTests\.(RandomLibrary|LibraryProperty|LibraryRule)Tests/
-            log: tsan-engine-libraries.log
-            artifact: tsan-engine-libraries-log
-            kurzbefund: tsan-linux-engine-libraries
-          - part: engine cases
-            select: --filter ^AlbumistEngineTests\.(LibraryKind|DecidedCases|AnsweredCases|SmallestCases|SeaAndOverseas|LocalMidnight|\w+Export)Tests/
-            log: tsan-engine-cases.log
-            artifact: tsan-engine-cases-log
-            kurzbefund: tsan-linux-engine-cases
-          - part: core
+          - part: all but the engine
             select: --skip ^AlbumistEngineTests\.
             log: tsan-core.log
             artifact: tsan-core-log
@@ -120,8 +102,18 @@ jobs:
         # A step of its own, as in ci.yml and ui.yml since 26.11.: the watchdog counted the build,
         # and on the slow runner of run 46262181663 its 45 min (build included) stopped tests that
         # were all still moving (A39). The build cannot hang a test; the watchdog times the tests.
-        timeout-minutes: 25
-        run: docker exec swift swift build --build-tests --sanitize=thread
+        #
+        # Optimised (-O) since BEFUNDE Z444, still the debug configuration (DEBUG code and testable imports stay): in
+        # unoptimised code the Swift runtime under TSan takes one lock of the whole process at nearly every use of a
+        # generic or tuple type (`swift::once` keeps its flag at 1 instead of -1 there), so the tests waited for each
+        # other. TSan's own checks are the same: the planted data races found without -O are found with it, and sooner
+        # (sortly-review/z444/OPTIMIERT.md). What -O leaves out is `assert`; ci.yml runs the same tests with it.
+        timeout-minutes: 45
+        # From 30 min on the step says so, like the tests below, before a slow runner meets the limit.
+        run: |
+          docker exec swift swift build --build-tests --sanitize=thread -Xswiftc -O -Xswiftc -enable-testing
+          minutes=$((SECONDS / 60))
+          [ "$minutes" -lt 30 ] || echo "::warning title=Thread Sanitizer::the build took $minutes min, its limit is 45 (sanitize.yml)"
       - name: Tests with Thread Sanitizer
         id: tests
         continue-on-error: true
@@ -155,7 +147,7 @@ jobs:
       - name: Upload Kurzbefund (only when red)
         # BAU-LISTE B2 #10: what failed (the sanitizer's SUMMARY lines, failed tests), as an annotation (one REST
         # call: check-runs/{job id}/annotations) and the artifact kurzbefund-tsan-linux (the engine's:
-        # kurzbefund-tsan-linux-engine, -engine-libraries, -engine-cases). Only in a red job, never changes its result ("Upload ": machinery).
+        # kurzbefund-tsan-linux-engine). Only in a red job, never changes its result ("Upload ": machinery).
         if: failure() || cancelled()
         continue-on-error: true
         timeout-minutes: 3

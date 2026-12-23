@@ -106,6 +106,9 @@ extension AppModel {
             route = .suggestion(proposal.id)
             return .needsLook
         }
+        // The new album's name as the user sees it now, before the plan reads the albums in Photos again.
+        let said = ProposalOutcome(proposal: proposal, decision: pick, userTitle: userTitles[proposal.id], match: match(for: proposal),
+                                   inventory: inventory, overrides: userOverrides).newAlbumName
         state.creating = proposal.id
         state.setAside.begin(proposal, setAside: setAside)
         var created = false
@@ -129,7 +132,7 @@ extension AppModel {
         // The free albums are decided on both counts and the purchase read, as before a plan's
         // run (audit 9.12.2026, N-01, KAUF-02).
         await Purchases.shared.ready()
-        if let held = quickCreateHold(made, for: proposal) { return held }
+        if let held = quickCreateHold(made, for: proposal, said: said) { return held }
         // A preview open on another tab keeps its own plan (`PlanReviewView`).
         await execute(made)
         let outcome = await finishQuickCreate(made, proposal: proposal, setAside: setAside)
@@ -138,9 +141,9 @@ extension AppModel {
     }
 
     /// What keeps the plan made from a card from running now, after it is shown or said: its
-    /// page, a message or the purchase sheet. Nil when it runs.
-    private func quickCreateHold(_ made: ChangePlan, for proposal: AlbumProposal) -> QuickCreateOutcome? {
-        guard QuickCreate.mayRunWithoutPreview(made) else {
+    /// page, a message or the purchase sheet. Nil when it runs. `said`: the new album's name on the card.
+    private func quickCreateHold(_ made: ChangePlan, for proposal: AlbumProposal, said: String?) -> QuickCreateOutcome? {
+        guard QuickCreate.mayRunWithoutPreview(made, said: said) else {
             route = .suggestion(proposal.id)
             return .needsLook
         }

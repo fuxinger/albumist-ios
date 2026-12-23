@@ -106,6 +106,27 @@ class ReportTests(unittest.TestCase):
         self.assertIn("1 test(s) failed under TSan", out)
         self.assertIn("placeHeavyLibraryMatchesQuickly()", out)
 
+    def test_a_failed_test_is_named_with_what_it_said(self):
+        # Run 51284914857 (23.12.2026): green with "4 test(s) failed", all explained as wall-clock limits. One was not:
+        # everyQuestionCanStopIt read a counter back as 0, a fault of the compiler with -O (BEFUNDE Z457).
+        log = ("✘ Test everyQuestionCanStopIt() recorded an issue at TripDetectorStopTests.swift:75:9: Expectation failed: "
+               "questions > 3 && questions < assets.count / 100\n"
+               "✘ Test everyQuestionCanStopIt() recorded an issue at TripDetectorStopTests.swift:80:9: Expectation failed: later\n"
+               "✘ Test everyQuestionCanStopIt() failed after 78.351 seconds with 1 issue.\n"
+               "✘ Test \"Photos find the nearest\" recorded an issue with 1 argument n → 3 at FilmJourneyWorkTests.swift:157:9: "
+               "Expectation failed: `shares`\n"
+               "✘ Test \"Photos find the nearest\" with 2 test cases failed after 103.097 seconds with 1 issue.\n"
+               "✘ Test silent() failed after 1.0 seconds with 1 issue.\n"
+               "✘ Test run with 2737 tests in 327 suites failed after 87.565 seconds with 70 issues.\n")
+        status, out = self.run_main(["--tests", "failure"], {"core.log": log})
+        self.assertEqual(status, 0)
+        self.assertIn("3 test(s) failed under TSan", out)
+        self.assertIn("- `everyQuestionCanStopIt()`: TripDetectorStopTests.swift:75: Expectation failed: questions > 3 && ", out)
+        self.assertNotIn("later", out)
+        self.assertIn('- `"Photos find the nearest"`: FilmJourneyWorkTests.swift:157: Expectation failed: shares\n', out)
+        self.assertIn("- `silent()`\n", out)
+        self.assertIn("says nothing about time is no slow test", out)
+
     def test_a_crash_or_a_failed_step_without_a_failed_test_is_red(self):
         status, out = self.run_main(["--tests", "failure"], {"core.log": "✔ Test a() passed\nerror: Exited with unexpected signal code 11\n"})
         self.assertEqual(status, 1)

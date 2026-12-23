@@ -25,22 +25,25 @@ enum FixtureGeocoder {
 
 @Suite("Proposal engine")
 struct ProposalEngineTests {
-    func romeAnalysis() -> AnalysisSnapshot {
+    /// Rome on two trips; `passingBy` adds three photos there on a day of no trip.
+    func romeAnalysis(passingBy: Bool = false) -> AnalysisSnapshot {
         var lib = LibraryBuilder()
         lib.daily(from: "2024-01-01", to: "2026-12-31", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 2)
         lib.daily(from: "2024-05-12", to: "2024-05-19", at: Fixture.Places.rome, perDay: 6, hour: 10)
         lib.daily(from: "2025-09-03", to: "2025-09-08", at: Fixture.Places.rome, perDay: 6, hour: 10)
+        if passingBy { lib.daily(from: "2026-06-10", to: "2026-06-10", at: Fixture.Places.rome, perDay: 3, hour: 10) }
         let trips = TripDetector(calendar: Fixture.calendar).detect(in: lib.assets)
         return AnalysisSnapshot(facts: FixtureGeocoder.facts(for: lib.assets), trips: trips)
     }
 
-    /// Rome twice and Florence once: Italy is more than one trip, Rome more than one visit.
-    func italyAnalysis() -> AnalysisSnapshot {
+    /// Rome twice and Florence once: Italy is more than one trip, Rome more than one visit. `passingBy` as above.
+    func italyAnalysis(passingBy: Bool = false) -> AnalysisSnapshot {
         var lib = LibraryBuilder()
         lib.daily(from: "2024-01-01", to: "2026-12-31", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 2)
         lib.daily(from: "2024-05-12", to: "2024-05-19", at: Fixture.Places.rome, perDay: 6, hour: 10)
         lib.daily(from: "2025-09-03", to: "2025-09-08", at: Fixture.Places.rome, perDay: 6, hour: 10)
         lib.daily(from: "2026-04-02", to: "2026-04-06", at: Fixture.Places.florence, perDay: 6, hour: 10)
+        if passingBy { lib.daily(from: "2026-06-10", to: "2026-06-10", at: Fixture.Places.rome, perDay: 3, hour: 10) }
         let trips = TripDetector(calendar: Fixture.calendar).detect(in: lib.assets)
         return AnalysisSnapshot(facts: FixtureGeocoder.facts(for: lib.assets), trips: trips)
     }
@@ -68,26 +71,24 @@ struct ProposalEngineTests {
         #expect(count == 48 && place == "Rom" && start == Fixture.date("2024-05-12 10:00"))
     }
 
-    /// Scenario B: the album of the visits next to repeated trips, in the folder of their
-    /// country. With towns on (the standard since E30-23) the town's own album is that album
-    /// (I-11); without towns it is the album of the visits. With only Rome in Italy and country
-    /// albums on, "Rom" and "Italien" would be the same photos twice.
-    @Test func repeatedTripsGetPermanentPlaceCollection() {
+    /// Scenario B since E30-116: repeated trips to a town are its albums, one a trip, and no album "Rom" beside them, neither
+    /// the town's own (towns on, the standard) nor the album of the visits (towns off). Both are kept back in the folder of
+    /// their country, so that one made earlier keeps its photos sorted. A country album is the user's own switch.
+    @Test func repeatedTripsAreTheAlbumsOfTheirTown() {
         let analysis = italyAnalysis()
-        let all = engine { $0.places.includesCities = false }.proposals(for: analysis)
-        let collection = all.first { $0.isMadeOfTrips(legacyTripFolder: "Reisen") }
-        #expect(collection?.title == "Rom")
-        #expect(collection?.folderPath == ["Reisen", "Italien"])
-        let romeTrips = all.filter { $0.kind == .trip && $0.title.hasPrefix("Rom") }.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }
-        #expect(collection?.assetIDs == romeTrips)
-        #expect(!all.contains { $0.title == "Italien" }, "countries only on request (E30-23)")
+        for towns in [true, false] {
+            let suggestions = engine { $0.places.includesCities = towns }.suggestions(for: analysis)
+            let romeTrips = suggestions.open.filter { $0.kind == .trip && $0.title.hasPrefix("Rom") }
+            #expect(romeTrips.count == 2)
+            #expect(!suggestions.open.contains { $0.title == "Rom" || $0.title == "Italien" }, "\(suggestions.open.map(\.title))")
+            let back = suggestions.withheld.filter { $0.title == "Rom" }
+            #expect(back.map(\.folderPath) == [["Reisen", "Italien"]] && back.map(\.kind) == [.placeCollection(.locality)])
+            #expect(back.first?.isMadeOfTrips(legacyTripFolder: "Reisen") == !towns)
+            #expect(back.first?.assetIDs == romeTrips.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) })
+        }
 
-        let standard = engine().proposals(for: analysis).filter { $0.title == "Rom" }
-        #expect(standard.map(\.kind) == [.placeCollection(.locality)])
-        #expect(standard.first?.folderPath == ["Reisen", "Italien"])
-
-        let without = engine { $0.places.includesCities = false; $0.trips.placeCollectionForRepeatedTrips = false }.proposals(for: analysis)
-        #expect(!without.contains { $0.isMadeOfTrips(legacyTripFolder: "Reisen") })
+        let without = engine { $0.places.includesCities = false; $0.trips.placeCollectionForRepeatedTrips = false }.suggestions(for: analysis)
+        #expect(!(without.open + without.withheld).contains { $0.isMadeOfTrips(legacyTripFolder: "Reisen") })
 
         // Only Rome, with country albums: the country album already is that collection.
         let onlyRome = engine { $0.places.includesCities = false; $0.places.includesCountries = true }.proposals(for: romeAnalysis())
@@ -95,11 +96,12 @@ struct ProposalEngineTests {
         #expect(!onlyRome.contains { $0.isMadeOfTrips(legacyTripFolder: "Reisen") })
     }
 
-    /// The standard since E30-23: towns on, countries only on request. Rome, seen on two trips,
-    /// gets its album in Italy's folder; home (Munich) never does (Fuchs 2.12.2026: a town needs
-    /// more than one visit).
+    /// The standard since E30-23: towns on, countries only on request. Rome, seen on two trips and once more with a few photos
+    /// of no trip, gets its album in Italy's folder (with its trips alone it gets none, E30-116); home (Munich) never does
+    /// (Fuchs 2.12.2026: a town needs more than one visit).
     @Test func townsAreOnAndCountriesOnRequestByDefault() {
-        let places = engine().proposals(for: romeAnalysis()).filter { $0.kind.area == .places }
+        #expect(!engine().proposals(for: romeAnalysis()).contains { $0.kind.area == .places })
+        let places = engine().proposals(for: romeAnalysis(passingBy: true)).filter { $0.kind.area == .places }
         #expect(places.contains { $0.title == "Rom" && $0.kind == .placeCollection(.locality) && $0.folderPath == ["Reisen", "Italien"] })
         #expect(!places.contains { $0.kind == .placeCollection(.country) })
         #expect(!places.contains { $0.title == "München" || $0.title == "Deutschland" })
@@ -109,7 +111,7 @@ struct ProposalEngineTests {
     /// no album (it is most of the library), and Florence, seen on one trip, is that trip's album.
     @Test func placeCollectionsAreHierarchical() {
         let places = engine { $0.places.apply(.countriesAndCities) }
-            .proposals(for: italyAnalysis()).filter { $0.kind.area == .places }
+            .proposals(for: italyAnalysis(passingBy: true)).filter { $0.kind.area == .places }
         let rome = places.first { $0.title == "Rom" }
         #expect(rome?.folderPath == ["Reisen", "Italien"])
         #expect(places.contains { $0.title == "Italien" && $0.folderPath == ["Reisen", "Italien"] })

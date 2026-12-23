@@ -667,7 +667,7 @@ class ConstantsTests(unittest.TestCase):
         self.assertIn(f"vars.{ui_replace.SWITCH} != 'off'", self.ui)
         # The artifacts of a group job: its test output, its results, its retry record (two tries) and its Kurzbefund.
         self.assertEqual(self.ui.count(f"${{{{ github.job == '{ui_replace.REPLACE_JOB}' && '{ui_replace.ARTIFACT_SUFFIX}' "
-                                       "|| '' }}"), 5)
+                                       "|| '' }}"), 5 + 4)  # the groups' own steps; the job kept (A186) has four of them
         self.assertEqual(ui_replace.WATCH_JOB, mac_queue.REPLACE_WATCH)
 
     def test_the_same_signs_as_the_restart(self):

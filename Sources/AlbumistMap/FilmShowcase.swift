@@ -82,8 +82,10 @@ struct FilmDive: Sendable {
     static let gathers = 1.2
 
     /// Where the map is a picture from above on its ground, a cathedral lies flat: down until it just fills the width (Siena's, 90 m,
-    /// at the high point; from 300 m its ends were cut off), and tilted less.
-    static func toSight(orbit: Double) -> FilmDive { FilmDive(distance: 420, pitch: 50, seconds: 4.0, tilts: 3.0, orbit: orbit) }
+    /// at the high point; from 300 m its ends were cut off), and tilted less. Not nearer than this: from 430 m on Apple's map asks for
+    /// its next finer pictures, and over Siena one of them is missing, a grey square for 4 s in both recordings (51206631729 and
+    /// 51212497430: grey at 430 m, back at 440 m). A tenth more for the larger iPhones, whose maps change sooner.
+    static func toSight(orbit: Double) -> FilmDive { FilmDive(distance: 520, pitch: 50, seconds: 4.0, tilts: 3.0, orbit: orbit) }
     /// At a high point without a sight: open country is less sharp from close by.
     static func toHighPoint(orbit: Double) -> FilmDive { FilmDive(distance: 600, pitch: 50, seconds: 4.0, tilts: 3.0, orbit: orbit) }
 

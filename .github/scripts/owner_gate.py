@@ -11,7 +11,7 @@ the rules of the second review of that evening (E30-36): no red of this app pass
       control character (a line break would start a workflow command of its own). They go to $GITHUB_OUTPUT
       (words=...) for the tag message. owner_accepts with any other gate than owner is an error: it would
       accept nothing there.
-  python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15
+  python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15 [--light]
       Step "UI groups green for this app and test code" of the job ui-gate, gate owner; OWNER_ACCEPTS from the
       environment. Exits 0 only when, for exactly this app (its fingerprint, ui_groups.py) and from earlier runs
       (ui_evidence.py reads every run of ui.yml, testflight.yml and ui-stress.yml of the last 90 days):
@@ -312,12 +312,14 @@ def check_rows(states: list[dict]) -> str:
 
 
 def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress: str = "10000-15", call=None,
-         verifier=None, tree=None, now: datetime | None = None) -> int:
+         verifier=None, tree=None, now: datetime | None = None, light: bool = False) -> int:
     """The owner build's gate (see the top of this file). `must`: the groups that must be green (--groups),
-    `stress`: <photos>-<minutes> of the stress pass that must be green, `accepts`: the input owner_accepts."""
+    `stress`: <photos>-<minutes> of the stress pass that must be green, `accepts`: the input owner_accepts.
+    `light`: the run is a light one (testflight.yml, output light of the job check, which the build's tag and notes name
+    too); only then, and only while this commit holds the small gate (A184), is less asked."""
     tree, groups, app = ui_evidence.current(tree)
     names = groups.names()
-    light = groups.small
+    light = light and groups.small
     required = groups.small_names() if light else must.split()
     size = ui_evidence.STRESS_GROUP.match(f"stress-{stress}") if stress else None
     unknown = [g for g in required if g not in names]
@@ -386,6 +388,14 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
     if aside:
         parts.append("not checked: " + ", ".join(f"{called(d)} ({'no result' if d['state'] == 'missing' else d['state']})" for d in aside))
         missing = [m for m in missing if m == LINUX_WORD]
+    if light:
+        # CI's Mac job and the Release smoke test, red in an earlier run of the big gate: named like the rest of the night.
+        for s in check_states(history, app, verifier):
+            mac = [r for r in s["reds"] if s["job"] not in [c["job"] for c in checks] or r["job"]["name"].startswith(MAC_JOBS)]
+            if mac:
+                print(command("warning", f"{s['job']} red", "red for this app in " + "; ".join(red_text(r) for r in mac)
+                              + "; it holds no build of the owner's (small gate, A184), but it is a finding and stops a build "
+                              "for testers"))
     for d in decisions + smoke + [pass_of]:
         if d in aside:
             continue
@@ -516,11 +526,13 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("gate", help="the owner build's gate (OWNER_ACCEPTS from the environment)")
     g.add_argument("--groups", required=True, help="the groups that must be green for this app (no word accepts them)")
     g.add_argument("--stress", required=True, help="<photos>-<minutes>: the stress pass that must be green")
+    g.add_argument("--light", action="store_true", help="a light run (A184; testflight.yml, output light)")
     args = parser.parse_args(argv)
     if args.command == "words":
         return words()
     run_id = int(os.environ.get("GITHUB_RUN_ID", "0") or 0) or None
-    return gate(run_id, os.environ.get("OWNER_ACCEPTS", ""), must=args.groups, stress=args.stress.strip())
+    return gate(run_id, os.environ.get("OWNER_ACCEPTS", ""), must=args.groups, stress=args.stress.strip(),
+                light=args.light)
 
 
 if __name__ == "__main__":

@@ -180,8 +180,8 @@ struct UITestHelperSourceTests {
         #expect(shared.contains("\"receipt.undo\""), "the shared helper takes nothing back")
         #expect(shared.contains("springboard"), "the shared helper does not answer iOS's question before albums are deleted")
         // The answer is given in its helper, which the shared helper asks with the springboard.
-        #expect(shared.contains("confirmUndo(app, springboard: springboard)"), "the shared helper does not confirm its undo")
-        let confirm = try #require(AppSource.body(of: "private static func confirmUndo(", in: screens))
+        #expect(shared.contains("finishUndo(app, springboard: springboard)"), "the shared helper does not wait for its undo")
+        let confirm = try #require(AppSource.body(of: "private static func finishUndo(", in: screens))
         #expect(confirm.contains("springboard.alerts") && confirm.contains("\"Löschen\""),
                 "the shared helper does not answer iOS's question before albums are deleted")
         let locked = try AppSource.read("App/AlbumistUITests/AlbumistLockedUITests.swift")

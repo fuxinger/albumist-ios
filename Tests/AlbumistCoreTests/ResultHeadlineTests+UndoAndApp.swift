@@ -98,7 +98,7 @@ extension ResultHeadlineTests {
     }
 
     /// A removal is called one on the card, and "Rückgängig machen" says what it does for each
-    /// kind of plan; its question too.
+    /// kind of plan; no question of its own follows (E30-118).
     @Test func theCardNamesARemovalAndWhatUndoDoes() throws {
         let (body, file) = try Self.resultCard()
         for words in ["Album entfernt", "Alben entfernt", "Fotos herausgenommen", "Die Fotos bleiben in deiner Mediathek.",
@@ -108,7 +108,7 @@ extension ResultHeadlineTests {
             #expect(file.contains("\"\(words)\"") || file.contains("\"\(literal)\""), "PlanReviewView.swift does not say \(words)")
         }
         #expect(body.contains("ResultText.undoNote("), "the result card does not say what Rückgängig machen does")
-        #expect(body.contains("ResultText.undoQuestion("), "the undo question does not follow the kind of plan")
+        #expect(!body.contains("confirmationDialog("), "the result card asks before the undo")
     }
 
     /// Draft E3, "nur ergänzt": the card reads "12 Fotos in 3 deiner Alben ergänzt" ("12" big,

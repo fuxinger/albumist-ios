@@ -792,7 +792,7 @@ struct InterruptedPlanCard: View {
                     // Going on deletes albums (an undo, or a removal from "Alben von
                     // Albumist"): iOS asks right after the button (P3-07).
                     if plan.deletesCollections {
-                        DeleteQuestionNote.text
+                        DeleteQuestionNote.text(albums: plan.albumsThatMayGo(in: model.inventory))
                     } else {
                         Text("Deine Fotos bleiben in jedem Fall unverändert.")
                     }
@@ -811,7 +811,7 @@ struct InterruptedPlanCard: View {
             }
         } message: {
             DeleteQuestionNote.message(Text("Albumist entfernt, was sicher von Albumist ist, und sagt dir, falls etwas bleibt."),
-                                       deletes: undoDeletes)
+                                       deletes: undoDeletes, albums: plan.albumsThatMayGo(in: model.inventory))
         }
     }
 }

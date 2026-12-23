@@ -1101,7 +1101,8 @@ final class DeviceConditionUITests: XCTestCase {
         var swipes = 0
         // Up to 10: the receipt's album rows are taller since design wave 3 (DS-15 covers).
         while !(undo.exists && undo.isHittable) && swipes < 10 { app.swipeUp(); swipes += 1 }
-        guard tap(undo, "undo \(title)"), confirm("Rückgängig machen", "confirm undo of \(title)") else { return true }
+        // Taken back at the tap: only iOS asks (E30-118).
+        guard tap(undo, "undo \(title)") else { return true }
         let partial = anything("Nicht alles ließ sich rückgängig machen")
         let removed = anything("Entfernte Alben und Ordner")
         if fault == nil {
@@ -1128,10 +1129,7 @@ final class DeviceConditionUITests: XCTestCase {
         let rest = app.buttons["receipt.undoRest"]
         swipes = 0
         while !(rest.exists && rest.isHittable) && swipes < 4 { app.swipeUp(); swipes += 1 }
-        // The question about the rest says "Rest rückgängig machen" (`UndoQuestion`, second check of U-12;
-        // UI run 46569163299 looked for "Rückgängig machen" and found no button).
-        guard tap(rest, "undo the rest of \(title)"),
-              confirm("Rest rückgängig machen", "confirm undo of the rest of \(title)") else { return true }
+        guard tap(rest, "undo the rest of \(title)") else { return true }
         let asked = answerDeleteQuestion(allow: true, timeout: 30) { removed.exists && !partial.exists }
         print("UI_FACT second attempt asked by iOS: \(asked)")
         let complete = waitStable("rest of \(title) taken back", timeout: 60, stableChecks: 2) { removed.exists && !partial.exists }
@@ -1204,29 +1202,22 @@ final class DeviceConditionUITests: XCTestCase {
             return
         }
         shot("14-managed-albums")
-        guard UITestScreens.Cards.open(tile, in: app, "open the managed album"),
-              tap(UITestScreens.Albums.undo(app), "Rückgängig in the album"),
-              confirm("Album entfernen", "remove managed album") else { return }
-        guard app.navigationBars["Vorschau"].waitUntilExists(timeout: 20), tap(app.buttons["plan.apply"], "apply removal", timeout: 30) else {
-            print("UI_STEP_MISSING removal plan")
-            XCTFail("Removing the album did not open its plan")
-            return
-        }
-        let receipt = app.buttons["result.receipt"]
-        let asked = answerDeleteQuestion(allow: true, timeout: 40) { receipt.exists }
+        guard UITestScreens.Cards.open(tile, in: app, "open the managed album") else { return }
+        let undo = UITestScreens.Albums.undo(app)
+        if undo.waitUntilExists(timeout: 10) { shot("14b-album-page") }
+        guard tap(undo, "Rückgängig in the album") else { return }
+        // Removed at the tap, without a question or a preview of Albumist's (E30-118): only iOS
+        // asks, and the album's screen says that it is gone.
+        let gone = anything("gibt es nicht mehr")
+        let asked = answerDeleteQuestion(allow: true, timeout: 40) { gone.exists }
         print("UI_FACT removal asked by iOS: \(asked)")
-        let removed = receipt.waitUntilExists(timeout: 120)
+        let removed = gone.waitUntilExists(timeout: 120)
         print(removed ? "UI_STEP_OK managed album removed" : "UI_STEP_MISSING managed album removed")
         XCTAssertTrue(removed, "Removing the album did not finish")
-        // pacing: kept, the result card fades and scales in (PlanReviewView) before the
-        // screenshot; a fade moves no frame and no element says it is done.
-        sleep(1)
         shot("15-album-removed")
-        guard removed, tap(app.buttons["Rückgängig machen"].firstMatch, "undo removal"),
-              confirm("Rückgängig machen", "confirm undo of removal") else { return }
-        let undone = app.staticTexts["Rückgängig gemacht"].waitUntilExists(timeout: 120)
-        // pacing: kept, the undo's result card fades and scales in before the screenshot (as above).
-        sleep(1)
+        guard removed else { return }
+        // The way back is the history's.
+        let undone = UITestScreens.Albums.takeBackNewestPlans(app, limit: 1, "removal of \(title)") == 1
         shot("16-removal-undone")
         print(undone ? "UI_STEP_OK removal undone" : "UI_STEP_MISSING removal undone")
         XCTAssertTrue(undone, "Undoing the removal did not finish")

@@ -2800,16 +2800,6 @@
         }
       }
     },
-    "Albumist bringt zurück, was es entfernt hat." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albumist brings back what it removed."
-          }
-        }
-      }
-    },
     "Albumist ist sich hier nicht sicher. Du entscheidest, nichts passiert von selbst." : {
       "localizations" : {
         "en" : {
@@ -2956,16 +2946,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The album could not be created. Please try again in a moment."
-          }
-        }
-      }
-    },
-    "Den Rest rückgängig machen?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Undo the rest?"
           }
         }
       }
@@ -5944,16 +5924,6 @@
         }
       }
     },
-    "Diese Änderungen rückgängig machen?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Undo these changes?"
-          }
-        }
-      }
-    },
     "Dieses Album kann Albumist nicht verändern." : {
       "localizations" : {
         "en" : {
@@ -8667,16 +8637,6 @@
         }
       }
     },
-    "Änderungen rückgängig machen?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Undo changes?"
-          }
-        }
-      }
-    },
     "Öffnet Albumist und sucht nach neuen Fotos, für die es Vorschläge gibt." : {
       "localizations" : {
         "en" : {
@@ -8907,82 +8867,12 @@
         }
       }
     },
-    "Album entfernen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove Album"
-          }
-        }
-      }
-    },
     "Aus Alben genommen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Removed from albums"
-          }
-        }
-      }
-    },
-    "Die %lld %@ Fotos, die Albumist hinzugefügt hat, werden aus dem Album genommen. Alles andere bleibt, wie es ist." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@photos@"
-          },
-          "substitutions" : {
-            "photos" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "The %2$@ photo Albumist added is taken out of the album. Everything else stays as it is."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "The %2$@ photos Albumist added are taken out of the album. Everything else stays as it is."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@photos@"
-          },
-          "substitutions" : {
-            "photos" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Das %2$@ Foto, das Albumist hinzugefügt hat, wird aus dem Album genommen. Alles andere bleibt, wie es ist."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Die %2$@ Fotos, die Albumist hinzugefügt hat, werden aus dem Album genommen. Alles andere bleibt, wie es ist."
-                    }
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -9257,16 +9147,6 @@
         }
       }
     },
-    "Albumists Fotos herausnehmen" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove Albumist's Photos"
-          }
-        }
-      }
-    },
     "Tippe auf ein Album, um Albumists Änderungen daran rückgängig zu machen. Fotos, die du selbst hinzugefügt hast, bleiben drin. Deine Originale bleiben immer in der Mediathek." : {
       "localizations" : {
         "en" : {
@@ -9283,16 +9163,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Undo Albumist's changes"
-          }
-        }
-      }
-    },
-    "„%@“ rückgängig machen?" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Undo “%@”?"
           }
         }
       }
@@ -17007,22 +16877,102 @@
         }
       }
     },
-    "iOS fragt gleich noch einmal, ob Albumist die Alben löschen darf. Deine Fotos bleiben." : {
+    "Bringt zurück, was hier entfernt wurde. Deine Fotos bleiben." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS will ask once more whether Albumist may delete the albums. Your photos stay."
+            "value" : "Brings back what was removed here. Your photos stay."
           }
         }
       }
     },
-    "Albumist hat dieses Album angelegt. Es wird gelöscht. Hast du selbst Fotos hineingelegt, bleibt das Album mit diesen Fotos bestehen." : {
+    "Deine Fotos bleiben." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist created this album. It will be deleted. If you added photos yourself, the album stays with those photos."
+            "value" : "Your photos stay."
+          }
+        }
+      }
+    },
+    "Leere Ordner von Albumist gehen mit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist’s empty folders go, too."
+          }
+        }
+      }
+    },
+    "Entfernt nur, was Albumist angelegt oder hinzugefügt hat, auch leere Ordner. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes only what Albumist created or added, including empty folders. Your photos stay."
+          }
+        }
+      }
+    },
+    "Hier machst du nur rückgängig, was Albumist geändert hat. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Here you undo only what Albumist changed. Your photos stay."
+          }
+        }
+      }
+    },
+    "%@ %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ %3$@"
+          }
+        }
+      }
+    },
+    "iOS fragt nur, ob das Album weg darf." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS only asks whether the album may go."
+          }
+        }
+      }
+    },
+    "iOS fragt nur, ob die Alben weg dürfen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS only asks whether the albums may go."
+          }
+        }
+      }
+    },
+    "„Rückgängig“ entfernt nur dieses Album. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Undo” removes only this album. Your photos stay."
+          }
+        }
+      }
+    },
+    "„Rückgängig“ nimmt nur Albumists Fotos heraus. Das Album bleibt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Undo” takes out only Albumist’s photos. The album stays."
           }
         }
       }

@@ -288,6 +288,8 @@ jobs:
       count: ${{ steps.plan.outputs.count }}
       late_matrix: ${{ steps.plan.outputs.late_matrix }}
       late_count: ${{ steps.plan.outputs.late_count }}
+      # No group runs, but the UI tests changed and are built all the same (small gate, A184: ui_evidence.py needs_build).
+      build_only: ${{ steps.plan.outputs.build_only }}
       known_red: ${{ steps.plan.outputs.known_red }}
       known_red_text: ${{ steps.plan.outputs.known_red_text }}
       # No Mac job and only the Linux core tests in the verdict: documentation only, or a draft whose smoke test is no
@@ -801,7 +803,8 @@ jobs:
     # without them. A red Linux run costs the Macs of that run only.
     needs: [plan]
     if: >-
-      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' && needs.plan.outputs.docs_only != 'true' }}
+      ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.count != '0' || needs.plan.outputs.build_only == 'true')
+      && needs.plan.outputs.docs_only != 'true' }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -1268,7 +1271,8 @@ jobs:
     # "UI verdict (full)" (ci_gate.py skips it like quick and smoke; second review 27.11.).
     name: UI verdict (${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'smoke' || ((!inputs.release && github.event_name != 'pull_request' && inputs.quick && !inputs.night) && 'quick' || ((github.event_name == 'schedule' || inputs.night) && 'night' || 'full')) }})
     # ui-watch and ui-replace (Z28): the verdict waits for a replacement of a group GitHub gave no Mac.
-    needs: [plan, ui, ui-late, ui-watch, ui-replace, core-macos, core-linux]
+    # build: only a build without a group (build_only) is asked for here, any other one through its groups.
+    needs: [plan, build, ui, ui-late, ui-watch, ui-replace, core-macos, core-linux]
     # Also when the plan did not succeed (S7 second review, 30.11.): GitHub counts a job skipped
     # by its condition as passed, so a required "UI verdict (full)" would let a pull request with
     # a crashed plan, or a Dependabot one (no plan, see "plan"), merge untested. Here it is red.
@@ -1345,6 +1349,15 @@ jobs:
             answers+=("$RUNNER_TEMP/jobs-$n.json")
           done
           python3 .github/scripts/earlier_attempts.py --attempt "$ATTEMPT" --job "$CORE_JOB" "${answers[@]}"
+      - name: UI tests build (no group of this run uses them)
+        id: build_only
+        # Second check of A184 (23.12.2026), M2: a test of a night group that does not compile must not reach main.
+        if: ${{ needs.plan.outputs.build_only == 'true' }}
+        env:
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "UI build: $BUILD"
+          [ "$BUILD" = success ] || { echo "::error title=UI build::the changed UI tests must build, but the UI build is $BUILD"; exit 1; }
       - name: Documentation only (no Mac job)
         id: docs_only
         # Rebuild stage S7 (30.11.2026): the plan found a pull request with documentation only and

@@ -37,11 +37,12 @@ struct PinnedBarSourceTests {
         #expect(lines[(cap + 1)...].allSatisfy { $0.isEmpty || $0 == "}" }, "\(file): .pinnedBar() is not the bar's outermost modifier")
     }
 
-    /// Every inset at the bottom of a screen, by what it holds: the five bars above, or a note
-    /// named here, which comes with one line and "Rückgängig" and no filled button.
+    /// Every inset at the bottom of a screen, by what it holds: the four bars above, or a note
+    /// named here, which comes with one line and "Rückgängig" and no filled button, or says for the
+    /// moment an album's undo runs that iOS asks (`iOSAsksNote`, E30-118).
     /// A new bar at the bottom shows up here and is capped or named.
     @Test func everyBarAtTheBottomIsCappedOrNamed() throws {
-        let known = ["applyBar(", "actionBar(", "splitBar(", "footer", "IgnoreUndoBar()", "QuickCreateBar()", "ChangeNoteBar()",
+        let known = ["applyBar(", "actionBar(", "splitBar(", "footer", "IgnoreUndoBar()", "QuickCreateBar()", "ChangeNoteBar()", "iOSAsksNote",
                      "SelfCheckBar {"]
         var held: [String] = []
         for path in AppSource.swiftFiles(under: "App/Albumist") {
@@ -56,7 +57,8 @@ struct PinnedBarSourceTests {
             }
         }
         #expect(held.sorted() == ["ChangeNoteBar()", "IgnoreUndoBar()", "IgnoreUndoBar()", "IgnoreUndoBar()", "IgnoreUndoBar()",
-                                  "QuickCreateBar()", "SelfCheckBar {", "SelfCheckBar {", "actionBar(", "applyBar(", "footer", "splitBar("], "\(held.sorted())")
+                                  "QuickCreateBar()", "SelfCheckBar {", "SelfCheckBar {", "actionBar(", "applyBar(", "footer", "iOSAsksNote", "splitBar("],
+                "\(held.sorted())")
     }
 
     /// The buttons in those bars, by identifier: each shows its words large on a long press. The

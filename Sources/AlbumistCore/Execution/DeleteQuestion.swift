@@ -1,15 +1,16 @@
 import Foundation
 import Synchronization
 
-/// Whether a change Albumist is about to make deletes albums or folders in Photos, said in its
-/// confirmation before it runs: iOS asks once more then ("delete 15 albums and 9 folders"),
-/// and Albumist announces it (review 18.11., P3-07).
+/// Whether a change Albumist is about to make deletes albums or folders in Photos, said on the
+/// screen before it runs: iOS asks then ("delete 15 albums and 9 folders"), and Albumist
+/// announces it (review 18.11., P3-07). Albumist itself asks only before "Alles rückgängig machen"
+/// (E30-118).
 public struct DeleteQuestion: Sendable {
     /// The album list, read from Photos.
     public var listAlbums: @Sendable () async throws -> CollectionInventory
     /// One album or folder, read on its own.
     public var lookUp: @Sendable (CollectionID) async throws -> CollectionSnapshot?
-    /// How long the confirmation waits for Photos.
+    /// How long the screen waits for Photos.
     public var limit: Duration
 
     public init(listAlbums: @escaping @Sendable () async throws -> CollectionInventory,
@@ -62,7 +63,7 @@ public struct DeleteQuestion: Sendable {
     /// (W3, as `ManagedAlbumCheck` does: a list that lacks albums for a while hides none the
     /// change deletes, and one that is really gone, deleted by the user or a removal, or a
     /// create that never landed, is not counted, NIT-1). Nil when Photos does not answer, or
-    /// not within `limit` (SHOULD-2: the confirmation does not wait for a slow or hanging
+    /// not within `limit` (SHOULD-2: the button does not wait for a slow or hanging
     /// Photos); the caller then answers on the safe side.
     private func read(adding made: Set<CollectionID>) async -> CollectionInventory? {
         let listAlbums = listAlbums, lookUp = lookUp

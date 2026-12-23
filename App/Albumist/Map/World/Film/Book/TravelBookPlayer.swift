@@ -284,12 +284,21 @@ final class TravelBookPlayer {
 }
 
 /// The frame clock must not keep the player.
-private final class TravelBookTick: NSObject {
+@MainActor private final class TravelBookTick: NSObject {
     weak var player: TravelBookPlayer?
 
-    init(player: TravelBookPlayer) { self.player = player }
+    init(player: TravelBookPlayer) {
+        self.player = player
+        super.init()
+    }
 
-    @MainActor @objc func tick(_ link: CADisplayLink) { player?.tick(link.targetTimestamp) }
+    @objc func tick(_ link: CADisplayLink) {
+        guard let player else {
+            link.invalidate()
+            return
+        }
+        player.tick(link.targetTimestamp)
+    }
 }
 
 /// What the album is drawn on, over Apple's map: clear where the clouds have opened.

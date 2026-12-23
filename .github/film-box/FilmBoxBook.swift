@@ -44,8 +44,8 @@ enum FilmBoxBook {
                                                  trip("Kopenhagen", 2024, 6, copenhagen, photos: photos)], when: "September 2025 · 9 Tage", given: photos)
         let stops = FilmProofTests.stops.map(\.coordinate)
         let camera = FilmCamera(center: stops[0], distance: 6_500, pitch: 29.6, heading: 2)
-        let film = TravelBookPlayer.Film(stops: stops, line: stops, camera: camera, below: 14, photos: ["montepulciano", "san-quirico", "montalcino", "siena-dom", "san-gimignano", "florenz"].map(id),
-                                         title: "Toskana")
+        let places = ["montepulciano", "san-quirico", "montalcino", "siena-dom", "san-gimignano", "florenz"].map(id)
+        let film = TravelBookPlayer.Film(stops: stops, line: stops, camera: camera, below: 14, photos: places, title: "Toskana")
 
         // Its own pictures come within a few seconds; the opening's clock is not needed for single ones.
         let player = TravelBookPlayer(request, version: .long)

@@ -1037,9 +1037,10 @@ class LoadSampler(threading.Thread):
 # service that cannot be switched off changes nothing else. Measured 21.11. (UI run 44890874093,
 # device, SIM_TOP right after the boot): siriknowledged 30.9 % CPU at load 520.
 QUIET_HOST = (
-    ("Spotlight indexing", [["sudo", "-n", "mdutil", "-a", "-i", "off"]]),
     ("Siri knowledge (siriknowledged)", [["launchctl", "bootout", "gui/{uid}/com.apple.siriknowledged"],
                                          ["sudo", "-n", "launchctl", "bootout", "system/com.apple.siriknowledged"]]),
+    # Last: on a busy Mac it does not come back for a minute (below), and what follows it waits.
+    ("Spotlight indexing", [["sudo", "-n", "mdutil", "-a", "-i", "off"]]),
 )
 
 
@@ -1080,13 +1081,21 @@ def quiet_host(run=None, uid: int | None = None) -> list[str]:
     return lines
 
 
-def quiet_host_bounded(limit: float = 90, quiet=None, out=None) -> None:
-    """quiet_host for `boot`: in its own thread, at most `limit` s, and nothing it does can stop
-    the boot. `sh`'s timeout cannot kill a child that runs as root (sudo), and an exception there
+# How long `boot` waits for quiet_host before the simulator starts beside it (A176, 23.12.2026). In
+# 13 of 29 group jobs of the last seven full runs `mdutil` did not come back within its 60 s, although
+# the check afterwards said "Indexing disabled" every time: the simulator only started a minute later.
+QUIET_HEAD_START_S = 10
+
+
+def quiet_host_bounded(limit: float = 90, quiet=None, out=None):
+    """quiet_host for `boot`: in its own thread, waited for at most `limit` s, and nothing it does can
+    stop the boot. `sh`'s timeout cannot kill a child that runs as root (sudo), and an exception there
     (output that is not UTF-8) would end `boot` before the simulator starts (second review of
-    PR #20); either way the boot goes on and one HOST_QUIET line says why."""
+    PR #20); either way the boot goes on and one HOST_QUIET line says why.
+    Returns `late(seconds)`: what came after `limit`, printed once, for the end of the boot."""
     quiet = quiet or quiet_host
     out = out or (lambda line: print(line, flush=True))
+    started = time.monotonic()
     result: dict = {}
 
     def work() -> None:
@@ -1094,17 +1103,35 @@ def quiet_host_bounded(limit: float = 90, quiet=None, out=None) -> None:
             result["lines"] = quiet()
         except Exception as error:  # noqa: BLE001 - report only, the boot must go on
             result["error"] = f"{type(error).__name__}: {error}"
+        result["seconds"] = time.monotonic() - started
 
     worker = threading.Thread(target=work, daemon=True)
-    worker.start()
-    worker.join(timeout=limit)
-    if worker.is_alive():
-        out(f"HOST_QUIET gave up after {limit:.0f} s; the boot goes on")
-    elif "error" in result:
-        out(f"HOST_QUIET failed ({result['error'][:160]}); the boot goes on")
-    else:
+
+    def tell() -> None:
+        if "error" in result:
+            out(f"HOST_QUIET failed ({result['error'][:160]}); the boot goes on")
         for line in result.get("lines", []):
             out(line)
+
+    def late(seconds: float = 0) -> None:
+        if not waiting:
+            return
+        waiting.clear()
+        worker.join(timeout=seconds)
+        if worker.is_alive():
+            out(f"HOST_QUIET not done after {time.monotonic() - started:.0f} s")
+            return
+        out(f"HOST_QUIET done after {result['seconds']:.0f} s, beside the boot")
+        tell()
+
+    worker.start()
+    worker.join(timeout=limit)
+    waiting = [True] if worker.is_alive() else []
+    if waiting:
+        out(f"HOST_QUIET still at work after {limit:.0f} s; the boot goes on beside it")
+    else:
+        tell()
+    return late
 
 
 # One boot attempt waits at most this long for `bootstatus` (BEFUNDE Z18, 30.11.2026: a boot
@@ -1114,7 +1141,7 @@ BOOTSTATUS_LIMIT_S = 420
 BOOT_PAUSE_S = 15
 BOOT_ATTEMPTS = 3
 # What a job's "Wait for the simulator" step must wait at least (ui.yml, ui-stress.yml,
-# testflight.yml; test_workflows.BootWaitTests): quieting the host first (at most 90 s), every
+# testflight.yml; test_workflows.BootWaitTests): quieting the host (at most 90 s, today 10), every
 # attempt to its limit with a minute each for `simctl boot` and the shutdown, the pauses, and two
 # minutes for `prepare` after the boot (second review of Z18).
 BOOT_WAIT_MIN_S = 90 + BOOT_ATTEMPTS * (BOOTSTATUS_LIMIT_S + BOOT_PAUSE_S + 120) + 120
@@ -2871,8 +2898,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "boot":
         # Before the boot, in every job that boots a simulator this way (ui.yml, ui-stress.yml,
         # testflight.yml): the boot is when the Mac is most starved (SIM_SETTLE).
-        quiet_host_bounded()
+        quiet_late = quiet_host_bounded(limit=QUIET_HEAD_START_S)
         ok = boot(args.udid)
+        quiet_late()
         if BOOT_RETRIES:
             os.makedirs(args.out, exist_ok=True)
             with open(os.path.join(args.out, "boot-retries.json"), "w", encoding="utf-8") as f:

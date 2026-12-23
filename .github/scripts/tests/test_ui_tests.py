@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -2083,8 +2084,8 @@ class HostLoadTests(unittest.TestCase):
 
         lines = ui_tests.quiet_host(run=run, uid=501)
         self.assertIn(["launchctl", "bootout", "gui/501/com.apple.siriknowledged"], calls)
-        self.assertTrue(lines[0].startswith("HOST_QUIET Spotlight indexing: still on (sudo -n mdutil -a -i off: exit 3"))
-        self.assertEqual(lines[1], "HOST_QUIET Siri knowledge (siriknowledged): off "
+        self.assertTrue(lines[1].startswith("HOST_QUIET Spotlight indexing: still on (sudo -n mdutil -a -i off: exit 3"))
+        self.assertEqual(lines[0], "HOST_QUIET Siri knowledge (siriknowledged): off "
                                    "(sudo -n launchctl bootout system/com.apple.siriknowledged)")
 
     def test_quiet_host_that_hangs_does_not_hold_the_boot(self):
@@ -2094,7 +2095,41 @@ class HostLoadTests(unittest.TestCase):
         started = time.monotonic()
         ui_tests.quiet_host_bounded(limit=0.2, quiet=lambda: time.sleep(5) or [], out=lines.append)
         self.assertLess(time.monotonic() - started, 2)
-        self.assertEqual(lines, ["HOST_QUIET gave up after 0 s; the boot goes on"])
+        self.assertEqual(lines, ["HOST_QUIET still at work after 0 s; the boot goes on beside it"])
+
+    def test_what_quiet_host_did_beside_the_boot_is_told_once_after_it(self):
+        # A176: mdutil that takes a minute no longer holds the simulator's start.
+        lines, release = [], threading.Event()
+        late = ui_tests.quiet_host_bounded(limit=0.05, quiet=lambda: release.wait(5) and ["HOST_QUIET a: off (x)"], out=lines.append)
+        self.assertEqual(len(lines), 1)
+        release.set()
+        late(5)
+        late(5)
+        self.assertEqual(lines[1:], ["HOST_QUIET done after 0 s, beside the boot", "HOST_QUIET a: off (x)"])
+
+    def test_quiet_host_that_never_ends_is_said_after_the_boot(self):
+        lines = []
+        late = ui_tests.quiet_host_bounded(limit=0.05, quiet=lambda: time.sleep(5) or [], out=lines.append)
+        late()
+        self.assertEqual(lines[1:], ["HOST_QUIET not done after 0 s"])
+
+    def test_an_error_beside_the_boot_does_not_stop_it(self):
+        lines, release = [], threading.Event()
+
+        def broken():
+            release.wait(5)
+            raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad")
+
+        late = ui_tests.quiet_host_bounded(limit=0.05, quiet=broken, out=lines.append)
+        release.set()
+        late(5)
+        self.assertTrue(lines[-1].startswith("HOST_QUIET failed (UnicodeDecodeError"), lines)
+
+    def test_a_host_that_was_quiet_in_time_is_told_before_the_boot(self):
+        lines = []
+        late = ui_tests.quiet_host_bounded(quiet=lambda: ["HOST_QUIET a: off (x)"], out=lines.append)
+        late()
+        self.assertEqual(lines, ["HOST_QUIET a: off (x)"])
 
     def test_quiet_host_that_raises_does_not_stop_the_boot(self):
         lines = []
@@ -2167,6 +2202,28 @@ class HostLoadTests(unittest.TestCase):
                 mock.patch.object(ui_tests, "prepare"), tempfile.TemporaryDirectory() as out:
             self.assertEqual(ui_tests.main(["boot", "--udid", "U", "--out", out]), 0)
         self.assertEqual(order, ["quiet", "boot"])
+
+    def test_the_boot_starts_beside_a_host_that_is_slow_to_be_quiet(self):
+        order, release = [], threading.Event()
+
+        def slow():
+            release.wait(5)
+            order.append("quiet")
+            return ["HOST_QUIET a: off (x)"]
+
+        def booting(udid):
+            order.append("boot")
+            release.set()
+            time.sleep(0.1)
+            return True
+
+        with mock.patch.object(ui_tests, "quiet_host", side_effect=slow), \
+                mock.patch.object(ui_tests, "QUIET_HEAD_START_S", 0.05), \
+                mock.patch.object(ui_tests, "boot", side_effect=booting), mock.patch.object(ui_tests, "prepare"), \
+                contextlib.redirect_stdout(io.StringIO()) as out, tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(ui_tests.main(["boot", "--udid", "U", "--out", folder]), 0)
+        self.assertEqual(order, ["boot", "quiet"])
+        self.assertIn("beside the boot\nHOST_QUIET a: off (x)", out.getvalue())
 
     def test_quiet_host_command_prints_and_exits_zero(self):
         with mock.patch.object(ui_tests, "quiet_host", return_value=["HOST_QUIET a: off (x)"]), \

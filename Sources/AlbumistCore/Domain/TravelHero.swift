@@ -2,19 +2,31 @@ import Foundation
 
 /// The big trip on the start page "Reisen" (draft 1 of A95, approved by Fuchs on 4.12.2026): while the film offer
 /// shows (`FilmOffer`), the trip that plays as a film with the most favourites ("Deine Reise mit den meisten
-/// Lieblingsfotos"), or with the most photos when none of them has a favourite; afterwards the newest trip ("Neueste
-/// Reise"). The big trip is one of the shelf's trips, never one of its own. Decided here and tested on Linux.
+/// Lieblingsfotos"), or with the most photos when none of them has a favourite; afterwards the trip that began on this day
+/// a year or more ago ("Heute vor einem Jahr", `TripAnniversary`; A204, Fuchs 23.12.2026, E30-142), and on all other days the
+/// newest trip ("Neueste Reise"). The big trip is one of the shelf's trips, never one of its own. Decided here and tested on
+/// Linux.
+///
+/// The day decides, and nothing is kept: the reason changes at most once a day, and never while the page is open
+/// (`StartVisit.hero`).
 public struct TravelHero: Hashable, Sendable {
     public enum Reason: Hashable, Sendable {
         /// The offer: the trip with the most favourites.
         case mostFavorites
         /// The offer, when no trip that plays has a favourite: the trip with the most photos.
         case mostPhotos
-        /// No offer: the newest trip.
+        /// No offer: the trip that began on this day so many years ago.
+        case anniversary(years: Int)
+        /// None of them: the newest trip.
         case newest
 
         /// The big trip is the film offer.
-        public var isOffer: Bool { self != .newest }
+        public var isOffer: Bool {
+            switch self {
+            case .mostFavorites, .mostPhotos: true
+            case .anniversary, .newest: false
+            }
+        }
     }
 
     /// One trip of the shelf as the choice sees it.
@@ -26,13 +38,16 @@ public struct TravelHero: Hashable, Sendable {
         public var favorites: Int
         /// The trip plays as a film (not as a story of photos at one place, and the map is on).
         public var playsAsFilm: Bool
+        /// It began on this day so many years ago (`TripAnniversary`), nil on every other day.
+        public var anniversary: Int?
 
-        public init(id: AlbumistID, start: Date, photos: Int, favorites: Int, playsAsFilm: Bool) {
+        public init(id: AlbumistID, start: Date, photos: Int, favorites: Int, playsAsFilm: Bool, anniversary: Int? = nil) {
             self.id = id
             self.start = start
             self.photos = photos
             self.favorites = favorites
             self.playsAsFilm = playsAsFilm
+            self.anniversary = anniversary
         }
     }
 
@@ -46,8 +61,9 @@ public struct TravelHero: Hashable, Sendable {
 
     /// The big trip, if there is a trip. `offering`: the film offer may show (`StartPage.Input.offering`); without a
     /// trip that plays as a film there is none. `kept`: the big trip shown in this visit, which stays while it is still a
-    /// candidate of the same kind (nothing moves under the user's finger, `StartVisit`); once the offer is over the
-    /// newest trip takes its place.
+    /// candidate (nothing moves under the user's finger, `StartVisit`): only the offer, when it begins, takes the place of
+    /// another. Its trip stays too once a film was played and the offer is over: the photo the film began from is the one it
+    /// comes back to (A204), and the next visit has the trip of the day.
     public static func choose(_ candidates: [Candidate], offering: Bool, keeping kept: TravelHero? = nil) -> TravelHero? {
         let playing = candidates.filter(\.playsAsFilm)
         if offering, !playing.isEmpty {
@@ -56,7 +72,12 @@ public struct TravelHero: Hashable, Sendable {
             if let favourite, favourite.favorites > 0 { return TravelHero(trip: favourite.id, reason: .mostFavorites) }
             return playing.max { before($0, $1, by: \.photos) }.map { TravelHero(trip: $0.id, reason: .mostPhotos) }
         }
-        if let kept, kept.reason == .newest, candidates.contains(where: { $0.id == kept.trip }) { return kept }
+        if let kept, candidates.contains(where: { $0.id == kept.trip }) { return kept }
+        // Several on one day: the one with the most favourites, then the newer one, as the reminder of A158 has it.
+        if let today = candidates.filter({ $0.anniversary != nil }).max(by: { before($0, $1, by: \.favorites) }),
+           let years = today.anniversary {
+            return TravelHero(trip: today.id, reason: .anniversary(years: years))
+        }
         return candidates.max { newer($1, than: $0) }.map { TravelHero(trip: $0.id, reason: .newest) }
     }
 

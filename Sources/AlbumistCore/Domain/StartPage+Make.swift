@@ -57,7 +57,8 @@ extension StartPage {
         let candidates = trips.map { trip in
             let known = input.tripFacts?[trip.id]
             return TravelHero.Candidate(id: trip.id, start: trip.dateRange?.start ?? .distantPast, photos: trip.assetIDs.count,
-                                        favorites: known?.favorites ?? 0, playsAsFilm: known?.playsAsFilm ?? false)
+                                        favorites: known?.favorites ?? 0, playsAsFilm: known?.playsAsFilm ?? false,
+                                        anniversary: input.anniversaries[trip.id])
         }
         return TravelHero.choose(candidates, offering: input.offering, keeping: input.visit.hero)
     }

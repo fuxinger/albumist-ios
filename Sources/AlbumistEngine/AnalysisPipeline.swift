@@ -381,6 +381,9 @@ public actor AnalysisPipeline {
         /// Suggestions the user chose before a change in "Dein Zuhause" would have changed or
         /// dropped them: kept as chosen (`HeldSuggestions`).
         static let heldSuggestions = "user.heldSuggestions"
+        /// Which albums are a place's (`PlaceAlbums.places`). Kept with the records of the albums: "Analyse neu aufbauen" leaves
+        /// it, the safety copy carries it. Only with a record, so never in a database without a decision of the user.
+        static let placeAlbums = "user.placeAlbums"
         /// A change in "Dein Zuhause" no suggestions were made for yet (`PendingHomeChange`).
         static let pendingHomeChange = "analysis.pendingHomeChange"
         /// The clock of photos whose place tells no time zone (review P1-15, `LocalTime`): the
@@ -2572,19 +2575,27 @@ public actor AnalysisPipeline {
         let unlocated = Set(all.filter { $0.usableLocation == nil }.map(\.id))
         let found = suggestions, albums = inventory
         let unshown = found.dismissed + found.withheld
-        let assignments = Self.assignments(try await store.managedAlbums(), proposals: found.open + unshown, inventory: albums)
+        let records = try await store.managedAlbums()
+        let assignments = Self.assignments(records, proposals: found.open + unshown, inventory: albums)
+        // From the whole library: a place's album is known without a trial year's photos too.
+        let placesFound = records.isEmpty ? [:] : try await offActor(unless: stop) { PlaceAlbums.places(in: library) }
+        let places = try await placeAlbums(records, found: placesFound, proposals: found.open + unshown, inventory: albums)
         var matches = try await offActor(unless: stop) {
-            Self.match(found.open, dismissed: unshown, against: albums, overrides: overrides, assignments: assignments, trips: tripSets,
-                       unlocated: unlocated, stoppingWhen: { Task.isCancelled })
+            Self.match(found.open, dismissed: unshown, against: albums, overrides: overrides, assignments: assignments,
+                       places: places, trips: tripSets, unlocated: unlocated,
+                       stoppingWhen: { Task.isCancelled })
         }
         if generation != albumGeneration {
             // A plan was applied while this ran: match against the albums as they are now, or
             // the suggestions would offer albums that were just created.
             let albumsNow = try await store.loadInventory(), overridesNow = OverrideSet(try await store.overrides())
-            let assignmentsNow = Self.assignments(try await store.managedAlbums(), proposals: found.open + unshown, inventory: albumsNow)
+            let recordsNow = try await store.managedAlbums()
+            let assignmentsNow = Self.assignments(recordsNow, proposals: found.open + unshown, inventory: albumsNow)
+            let placesNow = try await placeAlbums(recordsNow, found: placesFound, proposals: found.open + unshown, inventory: albumsNow)
             matches = try await offActor(unless: stop) {
                 Self.match(found.open, dismissed: unshown, against: albumsNow, overrides: overridesNow, assignments: assignmentsNow,
-                           trips: tripSets, unlocated: unlocated, stoppingWhen: { Task.isCancelled })
+                           places: placesNow, trips: tripSets, unlocated: unlocated,
+                           stoppingWhen: { Task.isCancelled })
             }
         }
         for (id, match) in keptMatches where matches[id] == nil { matches[id] = match }
@@ -2630,17 +2641,19 @@ public actor AnalysisPipeline {
     /// matched together with them, so an album that spans several trips stays a broader
     /// collection for a dismissed trip too; only their results are taken from that pass.
     /// An album that already is the complete album of a dismissed suggestion stays its album:
-    /// no shown suggestion extends it (review 16.11., A10).
+    /// no shown suggestion extends it (review 16.11., A10). The albums made for a place are left
+    /// to the suggestions for that place (`PlaceAlbums`).
     /// `stop`: asked between the matchings; when it says so, what is matched so far is
     /// returned (only for work whose result is dropped then, review P4-07).
     static func match(_ open: [AlbumProposal], dismissed: [AlbumProposal], against inventory: CollectionInventory,
                       overrides: OverrideSet, assignments: [AlbumistID: CollectionID],
-                      trips: [Set<AssetID>] = [], unlocated: Set<AssetID> = [],
+                      places: PlaceAlbums = PlaceAlbums(), trips: [Set<AssetID>] = [], unlocated: Set<AssetID> = [],
                       stoppingWhen stop: () -> Bool = { false }) -> [AlbumistID: MatchResult] {
         if stop() { return [:] }
+        let ofPlaces = places.users(among: open)
         guard !dismissed.isEmpty else {
-            return AlbumMatcher().match(open, against: inventory, overrides: overrides, assignments: assignments, trips: trips,
-                                        unlocated: unlocated)
+            return AlbumMatcher().match(open, against: inventory, overrides: overrides, assignments: assignments, ofPlaces: ofPlaces,
+                                        trips: trips, unlocated: unlocated)
         }
         let all = AlbumMatcher().match(open + dismissed, against: inventory, overrides: overrides, assignments: assignments, trips: trips,
                                        unlocated: unlocated)
@@ -2649,9 +2662,23 @@ public actor AnalysisPipeline {
             all[p.id].flatMap { $0.status == .alreadyComplete && $0.best?.isEditable == true ? $0.best?.albumID : nil }
         })
         var matches = AlbumMatcher().match(open, against: inventory, overrides: overrides, assignments: assignments,
-                                           reserved: reserved, trips: trips, unlocated: unlocated)
+                                           reserved: reserved, ofPlaces: ofPlaces, trips: trips, unlocated: unlocated)
         for p in dismissed { matches[p.id] = all[p.id] }
         return matches
+    }
+
+    /// Which albums are a place's, as far as known by now, kept for later (`Key.placeAlbums`).
+    private func placeAlbums(_ records: [ManagedAlbumState], found: [AlbumistID: PlaceAlbums.Place] = [:], proposals: [AlbumProposal],
+                             inventory: CollectionInventory) async throws -> PlaceAlbums {
+        typealias Places = [AlbumistID: PlaceAlbums.Place]
+        let before = try await readable { try await store.value(Places.self, forKey: Key.placeAlbums) } ?? [:]
+        var now = PlaceAlbums(records: records, before: before, found: found, proposals: proposals, inventory: inventory)
+        if now.places != before { try await store.setValue(now.places, forKey: Key.placeAlbums) }
+        if !now.unknown.isEmpty {
+            let trips = try await readable { try await store.value([TripIdentity].self, forKey: Key.tripIdentities) } ?? []
+            now.leaveOut(trips: trips.lazy.map(\.id))
+        }
+        return now
     }
 
     /// Facts for every asset from the stored results (also used by search and status).
@@ -2986,10 +3013,12 @@ public actor AnalysisPipeline {
         let trips = (try await store.value([Trip].self, forKey: Key.trips) ?? []).map { Set($0.allAssetIDs) }
         let unlocated = try await unlocatedInPlaceAlbums(snapshot.proposals + snapshot.unshown, inventory: inventory)
         let found = snapshot
-        let assignments = Self.assignments(try await store.managedAlbums(), proposals: found.proposals + found.unshown, inventory: inventory)
+        let records = try await store.managedAlbums()
+        let assignments = Self.assignments(records, proposals: found.proposals + found.unshown, inventory: inventory)
+        let places = try await placeAlbums(records, proposals: found.proposals + found.unshown, inventory: inventory)
         snapshot.matches = await offActor {
-            Self.match(found.proposals, dismissed: found.unshown, against: inventory, overrides: overrides, assignments: assignments, trips: trips,
-                       unlocated: unlocated)
+            Self.match(found.proposals, dismissed: found.unshown, against: inventory, overrides: overrides, assignments: assignments,
+                       places: places, trips: trips, unlocated: unlocated)
         }
         snapshot.matcherVersion = AlbumMatcher.version
         return snapshot

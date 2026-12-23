@@ -8,8 +8,9 @@ Used by .github/workflows/sanitize.yml (the Thread Sanitizer run, nightly and be
 the step's own time limit stopped it). A failed step is red when a test process crashed (CRASH lines: a signal, a fatal
 error, a test that hung), when the watchdog stopped the tests at its deadline (status 124, swift_test_watch.py), when
 the status is given and not that of a test run (0, 1), when a test run that started never reported its end, and when
-xcodebuild never wrote the end of its test action; failed expectations alone are listed as a warning, because TSan makes the
-wall-clock tests several times slower and they run unslowed in CI anyway. A run's end counts only for its own start:
+xcodebuild never wrote the end of its test action; failed expectations alone are listed as a warning with what each one
+said, because TSan makes the wall-clock tests several times slower and they run unslowed in CI anyway. One that says
+nothing about time is no slow test: the Linux run builds with -O, CI's core tests do not (BEFUNDE Z457). A run's end counts only for its own start:
 `swift test` runs one program per test target, one after the other, and on 17.12.2026 (BEFUNDE Z302, nightly
 50073367979) the last of six (the core's 2,439 tests) hung until the deadline while the five before it had ended, and
 the job was green. A green step needs the same proof (BEFUNDE Z414): at least one test program reported its end with a
@@ -149,6 +150,18 @@ KNOWN_STATUSES = ("0", "1", WATCHDOG_DEADLINE)
 FAILED_TEST = re.compile(r"(?:✘ Test (?!run with )(.+?)(?: with \d+ test cases?)? (?:recorded an issue|failed)|Test Case '(.+?)' failed)")
 
 
+ISSUE = re.compile(r"✘ Test (?!run with )(.+?)(?: with \d+ test cases?)? recorded an issue (?:with .*? )?at (\S+?:\d+)(?::\d+)?: (.*)")
+
+
+def first_issues(logs: dict[str, str]) -> dict[str, str]:
+    """What the first failed expectation of each test said, with its file and line."""
+    said: dict[str, str] = {}
+    for text in logs.values():
+        for name, place, words in ISSUE.findall(text):
+            said.setdefault(name, f"{place}: {words.strip()[:200]}")
+    return said
+
+
 def test_findings(logs: dict[str, str]) -> tuple[list[str], list[str]]:
     """(crash lines, names of failed tests) in the logs."""
     crashes: list[str] = []
@@ -243,8 +256,11 @@ def main(argv: list[str]) -> int:
             print(f"::error title=Thread Sanitizer::the tests did not run through ({len(crashes)} crash line(s))",
                   file=sys.stderr)
         else:
-            print(f"**{len(failed)} test(s) failed under TSan** (expectations only, no crash; slowed several times, "
-                  "so wall-clock limits fail here and are checked in CI): " + ", ".join(f"`{n}`" for n in failed[:40]) + "\n")
+            said = first_issues(logs)
+            print(f"**{len(failed)} test(s) failed under TSan** (expectations only, no crash). Slowed several times, wall-clock "
+                  "limits fail here and are checked in CI. One that says nothing about time is no slow test: look at it, the "
+                  "Linux run builds with -O and CI's core tests do not (BEFUNDE Z457).\n")
+            print("\n".join(f"- `{n}`" + (f": {said[n].replace('`', '')}" if n in said else "") for n in failed[:40]) + "\n")
             print(f"::warning title=Thread Sanitizer::{len(failed)} test(s) failed under TSan without a crash "
                   "(see the job summary)", file=sys.stderr)
     return 1 if red else 0

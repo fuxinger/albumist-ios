@@ -248,7 +248,7 @@ struct AdjustSheetSourceTests {
         let sheet = try Self.sheet()
         let start = Self.squeezed(try #require(AppSource.body(of: "private func start(", in: sheet.all)))
         #expect(start.contains("letgiven=name?.wrappedValue??model.userTitles[proposal.id]"))
-        #expect(start.contains("title=given??(proposal.requiresUserName?\"\":proposal.title)"))
+        #expect(start.contains("title=given??(proposal.requiresUserName?\"\":ProposalOutcome.newAlbumTitle(proposal,match:match,inventory:model.inventory))"))
         let finish = Self.squeezed(sheet.finish)
         #expect(finish.contains("iflettitle=change.title{name?.wrappedValue=titlemodel.setUserTitle(title,for:proposal)}"))
         let all = Self.squeezed(sheet.all)

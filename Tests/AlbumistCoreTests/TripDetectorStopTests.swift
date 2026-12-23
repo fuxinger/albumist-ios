@@ -6,6 +6,9 @@ import AlbumistTestSupport
 /// Review P4-07, second review: a Pause in the trips step waited for the whole trip detection
 /// (6.3 s over 100,000 photos). `analyse` and `detectedHome` take a stop hook now and ask it
 /// inside their work; never stopped, they find exactly what they found before.
+/// The hooks that count are closures with a name of their own: built with `-O` but file by file, as the
+/// Thread Sanitizer's run builds, Swift 6.4.3 takes a hook written into the call of `analyse` for one that
+/// changes nothing and reads its counter back as 0 (Z457). Built as the app is (whole module) it counts right.
 @Suite("Trip detection stops when asked, and only then")
 struct TripDetectorStopTests {
     /// Home with day trips, two trips abroad, photos without a location, a place the user is
@@ -56,13 +59,14 @@ struct TripDetectorStopTests {
         var said: [Int] = []
         var asked = 0
         var stopAfter: Int?
+        let stop = { asked += 1; return stopAfter != nil }
         #expect(throws: CancellationError.self) {
             _ = try detector.analyse(in: assets, corrections: corrections, places: places,
                                      progress: { grouped, _ in said.append(grouped); if grouped >= TripDetector.progressEvery { stopAfter = said.count } },
-                                     stoppingWhen: { asked += 1; return stopAfter != nil })
+                                     stoppingWhen: stop)
         }
         #expect(said.last == TripDetector.progressEvery, "counts said after the stop: \(said)")
-        #expect(asked <= 4, "asked \(asked) times")
+        #expect(1...4 ~= asked, "asked \(asked) times")
     }
 
     /// Every place it asks can stop it: stopped at the n-th question, it throws and is asked no
@@ -71,22 +75,28 @@ struct TripDetectorStopTests {
         let (assets, corrections, places) = Self.library()
         let detector = TripDetector(calendar: Fixture.calendar)
         var questions = 0
-        _ = try detector.analyse(in: assets, corrections: corrections, places: places, stoppingWhen: { questions += 1; return false })
-        #expect(questions > 3 && questions < assets.count / 100, "\(questions) questions for \(assets.count) photos")
+        let goOn = { questions += 1; return false }
+        _ = try detector.analyse(in: assets, corrections: corrections, places: places, stoppingWhen: goOn)
+        try #require(questions > 3 && questions < assets.count / 100, "\(questions) questions for \(assets.count) photos")
         for n in 1...questions {
             var asked = 0
+            let stop = { asked += 1; return asked >= n }
             #expect(throws: CancellationError.self) {
-                _ = try detector.analyse(in: assets, corrections: corrections, places: places, stoppingWhen: { asked += 1; return asked >= n })
+                _ = try detector.analyse(in: assets, corrections: corrections, places: places, stoppingWhen: stop)
             }
             #expect(asked == n)
         }
         var homeQuestions = 0
-        _ = try detector.detectedHome(in: assets, stoppingWhen: { homeQuestions += 1; return false })
+        let goOnHome = { homeQuestions += 1; return false }
+        _ = try detector.detectedHome(in: assets, stoppingWhen: goOnHome)
+        try #require(homeQuestions > 0)
         for n in 1...homeQuestions {
             var asked = 0
+            let stop = { asked += 1; return asked >= n }
             #expect(throws: CancellationError.self) {
-                _ = try detector.detectedHome(in: assets, stoppingWhen: { asked += 1; return asked >= n })
+                _ = try detector.detectedHome(in: assets, stoppingWhen: stop)
             }
+            #expect(asked == n)
         }
     }
 }

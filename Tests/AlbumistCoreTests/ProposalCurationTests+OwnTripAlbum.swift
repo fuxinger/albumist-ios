@@ -119,20 +119,22 @@ extension ProposalCurationRuleTests {
 
     /// The album of a place visited on several trips keeps its limit of ten shots a trip (E30-58: „andere Schwellen
     /// unverändert“): two trips of six shots are two trip albums and no album of the place (the town has too few photos
-    /// for one of its own too); of twelve, the place's too.
+    /// for one of its own too); of twelve, the place's too, kept back since E30-116 because its trips hold all its photos.
     @Test func thePlaceAlbumOfRepeatedTripsKeepsItsLimit() {
-        func proposals(perDay: Int) -> [AlbumProposal] {
+        func suggestions(perDay: Int) -> Suggestions {
             let stays = [("2025-03-07", "2025-03-09"), ("2025-10-10", "2025-10-12")]
             var lib = everydayLibrary(away: stays)
             for (from, to) in stays { _ = trip(&lib, Self.marrakeshSpot, from: from, to: to, perDay: perDay) }
-            return germanEngine().proposals(for: analysis(lib, places: places))
+            return germanEngine { $0.places.includesCities = false }.suggestions(for: analysis(lib, places: places))
         }
-        let small = proposals(perDay: 2)
-        #expect(small.filter { $0.kind == .trip }.map(\.assetIDs.count) == [6, 6])
-        #expect(!small.contains { $0.kind == .placeCollection(.locality) }, "\(small.map(\.title))")
-        let big = proposals(perDay: 4)
-        #expect(big.filter { $0.kind == .trip }.map(\.assetIDs.count) == [12, 12])
-        #expect(big.filter { $0.kind == .placeCollection(.locality) }.map(\.assetIDs.count) == [24], "\(big.map(\.title))")
+        func ofThePlace(_ list: [AlbumProposal]) -> [Int] { list.filter { $0.kind == .placeCollection(.locality) }.map(\.assetIDs.count) }
+        let small = suggestions(perDay: 2)
+        #expect(small.open.filter { $0.kind == .trip }.map(\.assetIDs.count) == [6, 6])
+        #expect(ofThePlace(small.open + small.withheld).isEmpty, "\(small.withheld.map(\.title))")
+        let big = suggestions(perDay: 4)
+        #expect(big.open.filter { $0.kind == .trip }.map(\.assetIDs.count) == [12, 12])
+        #expect(ofThePlace(big.open).isEmpty, "\(big.open.map(\.title))")
+        #expect(ofThePlace(big.withheld) == [24], "\(big.withheld.map(\.title))")
     }
 
     /// The limit of the place album counts a trip's shots as before E30-58, ignored ones too (Fable K1 on e5a54d4): with
@@ -145,9 +147,10 @@ extension ProposalCurationRuleTests {
         _ = trip(&lib, Self.marrakeshSpot, from: stays[1].0, to: stays[1].1, perDay: 2)
         let ignored = OverrideSet([UserOverride(scope: .asset(try #require(ten.first)), decision: .ignoreAsset)])
         for overrides in [OverrideSet(), ignored] {
-            let proposals = germanEngine { $0.places.includesCities = false }.proposals(for: analysis(lib, places: places), overrides: overrides)
-            #expect(proposals.filter { $0.kind == .trip }.count == 2)
-            #expect(proposals.contains { $0.kind == .placeCollection(.locality) }, "\(proposals.map(\.title))")
+            let suggestions = germanEngine { $0.places.includesCities = false }.suggestions(for: analysis(lib, places: places), overrides: overrides)
+            #expect(suggestions.open.filter { $0.kind == .trip }.count == 2)
+            // Kept back since E30-116: its two trips hold all its photos.
+            #expect(suggestions.withheld.contains { $0.kind == .placeCollection(.locality) }, "\(suggestions.withheld.map(\.title))")
         }
     }
 

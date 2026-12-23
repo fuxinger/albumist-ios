@@ -90,7 +90,8 @@ extension ProposalCurationRuleTests {
         let suggestions = germanEngine().suggestions(for: AnalysisSnapshot(facts: offlineFacts(lib), trips: trips))
         let tripsThere = suggestions.open.filter { $0.kind == .trip && !town.isDisjoint(with: $0.assetIDs) }
         let album = suggestions.open.first { $0.kind != .trip && $0.assetIDs.isSuperset(of: town) }
-        #expect(album?.title == "Fehmarn")
+        // The weekends that are trips hold all photos of the town: no album of it beside them (E30-116).
+        #expect(album?.title == (inAlbum ? "Fehmarn" : nil))
         let visits = suggestions.standIns.filter { $0.suggestion == album?.id && $0.reason == .routineVisit }
         if inAlbum {
             #expect(tripsThere.isEmpty, "\(tripsThere.map(\.title))")

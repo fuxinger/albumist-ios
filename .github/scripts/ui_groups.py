@@ -1048,6 +1048,7 @@ def load_groups(tree) -> list[dict] | None:
 
 # A184 (E30-123, Fuchs 23.12.2026): the value of "merge_gate" in ui-groups.json that asks for the small gate.
 SMALL_GATE = "small"
+KEPT_GROUPS = 2  # A186: the groups one Mac of ui.yml (jobs mac-1, mac-2) can test, one after the other
 
 
 def merge_gate(tree) -> str:
@@ -1057,6 +1058,14 @@ def merge_gate(tree) -> str:
     except (ValueError, AttributeError):
         return "full"
     return SMALL_GATE if value == SMALL_GATE else "full"
+
+
+def keep_mac(tree) -> bool:
+    """The switch of A186, "keep_mac" in ui-groups.json: only the word true keeps the Macs (Groups.keeps)."""
+    try:
+        return json.loads(tree.read(GROUPS_FILE) or "{}").get("keep_mac") is True
+    except (ValueError, AttributeError):
+        return False
 
 
 def small_names(groups: list[dict]) -> list[str]:
@@ -1109,7 +1118,7 @@ class Groups:
         self.groups = load_groups(tree)
         if self.groups is None:
             raise ValueError(f"{GROUPS_FILE} is missing")
-        self.merge_gate = merge_gate(tree)
+        self.merge_gate, self.keep_mac = merge_gate(tree), keep_mac(tree)
         self.files = ui_files(tree)
         # A Swift file of the target counts by its code (comments and indentation left out), so a
         # red result stays red until the test code really changes (owner's rule of 17.11.); every
@@ -1155,6 +1164,11 @@ class Groups:
         false leaves it to TestFlight runs, the nightly run on main and runs by hand; 27.11.,
         large-library; with the small gate only the groups marked for it)."""
         return self.group(name).get("pull_requests", True) is not False and (not self.small or name in self.small_names())
+
+    def keeps(self, run: list[str]) -> bool:
+        """Whether a pull request's run of the groups `run` builds and tests on the same Macs (A186; ui.yml, jobs mac-1 and
+        mac-2; mac_keep.py): with the small gate and at most KEPT_GROUPS groups, as many as such a Mac has places for."""
+        return self.small and self.keep_mac and 0 < len(run) <= KEPT_GROUPS
 
     def night_names(self) -> list[str]:
         """The groups of ui.yml's nightly run: large-library, with the small gate every group (those of the small gate too:

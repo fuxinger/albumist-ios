@@ -1236,7 +1236,15 @@ class ReadyPullRequestTests(unittest.TestCase):
         self.assertIn("tests", [need.strip() for need in job_field(testflight, "release", "needs").split(",")])
         self.assertIn("needs.tests.result == 'success'", job_field(testflight, "release", "if"))
         self.assertIn("release", self.contexts())
-        self.assertNotIn("inputs.release", job_field(self.ci, "core-linux", "if"))  # it runs there too
+        # It runs there too, unless the owner's light build found it green before (A189); every other run ignores that input.
+        core = self.condition(self.ci, "core-linux")
+        for kind, ctx in self.contexts().items():
+            for handed in (True, False):
+                with self.subTest(kind=kind, core=handed):
+                    inputs = dict(ctx.get("inputs") or {}, core=handed)
+                    self.assertEqual(bool(gh_expr(core, dict(ctx, inputs=inputs))), kind != "release" or handed)
+            if kind != "release":
+                self.assertTrue(gh_expr(core, ctx), kind)  # a push or a pull request knows no such input
 
     def test_only_a_draft_asks_whether_it_still_needs_a_mac(self):
         # 22.12.2026 (mac_needed.py): CI asks after the Linux checks and before its Mac job, the smoke run in its plan.
@@ -3147,7 +3155,7 @@ class Build53GateTests(unittest.TestCase):
         jobs = yaml.safe_load(ci)["jobs"]
         for event in ("workflow_dispatch", "schedule", "push"):
             context = {"github": {"event_name": event, "workflow": "TestFlight", "run_id": 7, "ref": "refs/heads/main",
-                                  "event": {}}, "inputs": {"release": True, "texts": False, "mac": True}}
+                                  "event": {}}, "inputs": {"release": True, "texts": False, "mac": True, "core": True}}
             state, runs = {}, []
             for job, fields in jobs.items():  # in the file each job follows those it needs
                 needs = fields.get("needs") or []
@@ -3166,8 +3174,11 @@ class Build53GateTests(unittest.TestCase):
             self.assertNotIn("continue-on-error", jobs[job], job)
             swallowed = [step.get("name", step.get("uses")) for step in jobs[job]["steps"] if step.get("continue-on-error")]
             self.assertEqual([name for name in swallowed if not name.startswith("Upload ")], [], job)
-        for job in ("lint", "core-linux"):
-            self.assertEqual([jobs[job].get(field) for field in ("if", "needs")], [None, None], job)
+        self.assertEqual([jobs["lint"].get(field) for field in ("if", "needs")], [None, None])
+        self.assertEqual([jobs["core-linux"].get(field) for field in ("if", "needs")], ["${{ !inputs.release || inputs.core }}", None])
+        # Whoever calls CI without a word about it gets everything.
+        called = yaml.safe_load(ci)[True]["workflow_call"]["inputs"]
+        self.assertEqual({name: called[name]["default"] for name in ("mac", "core")}, {"mac": True, "core": True})
 
     def test_the_mac_job_is_found_by_its_full_name(self):
         """E30-121: its twin of a TestFlight run is skipped everywhere else; read as the Mac job it would let a red one on

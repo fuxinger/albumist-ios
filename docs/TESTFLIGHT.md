@@ -1797,7 +1797,7 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
 |---|---|---|
 | Pull Request, „UI verdict (full)“ (der Name bleibt, damit der Schutz von `main` gleich bleibt) | „Core tests (Linux)“, „UI build“, die Gruppen `flow-full` und `undo`; dazu wie immer App-Regeln, SwiftLint und CI auf Linux | `flow-other`, `device`, `contrast`, `large-library` und „Core and app tests hard (macOS)“ (`ui.yml`, 02:10 UTC) |
 | `main` nach dem Merge | Linux | der Mac-Job von CI entfällt (`changes.py`) |
-| Fuchs' Build (`small`, auch der Tagesbuild) | CI auf Linux, Thread Sanitizer (Linux), `flow-full` und `undo` grün für genau diese App und ihren Testcode, aus diesem Lauf oder übernommen | der Mac-Job von CI, der Härtetest mit 10.000 Fotos (`ui-stress.yml`), der Release-Kurztest, Tempo und langsame Bedienungstests (`nightly.yml`) |
+| Fuchs' Build (`small`, auch der Tagesbuild) | CI auf Linux, `flow-full` und `undo` grün für genau diese App und ihren Testcode, aus diesem Lauf oder übernommen (seit A189 auch die Kerntests, unten) | der Mac-Job von CI, der Härtetest mit 10.000 Fotos (`ui-stress.yml`), der Release-Kurztest, Thread Sanitizer (seit A189), Tempo und langsame Bedienungstests (`nightly.yml`) |
 | Fuchs' Sofort-Build (`owner`) | dieselben, aus früheren Läufen | dieselben; sie werden nur genannt |
 | **Build für Tester und den App Store (`big`)** | **alles wie bisher; dieses Tor liest den Schalter nicht** | nichts |
 
@@ -1820,6 +1820,18 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   war, sperrt dann wieder. Das große Tor verlangt auch ohne diesen PR alles, und ein stehendes Rot von „Core and app tests hard (macOS)“ für
   diese App und ihre Tests sperrt es ebenso.
 - **Geprüft** von `test_small_gate.py`: jedes Tor mit beiden Stellungen des Schalters, je Rot, Abbruch und „kein Mac“ im Pflichtteil.
+- **Vor Fuchs' Build läuft kein Linux-Test zweimal** (A189, E30-125, Fuchs 23.12.2026, 06:29: „Aber das muss trotzdem auf jeden Fall
+  schneller werden“, „Nicht nur den schnelltest“; Anlass: Build 105, Lauf 51244689994, war nach 71 Minuten rot, weil Thread Sanitizer auf
+  einem langsamen Rechner nicht in 60 Minuten fertig wurde). Nur in seinem eigenen Build mit dem kleinen Tor:
+  - **Thread Sanitizer** läuft einmal pro Nacht auf `main` (`nightly.yml`) und hält den Build nicht mehr auf (vorher 40 bis 71 Minuten je
+    Build). Ein Rot der Nacht ist ein Befund, und Fuchs erfährt es sofort.
+  - **„Core tests (Linux)“** (15 bis 20 Minuten) übernimmt der Job „Upload setup“ aus einem vollen oder nächtlichen UI-Lauf der letzten
+    7 Tage, wenn sie dort mit harten Zeitgrenzen grün waren, für genau diese App (Fingerabdruck) und genau diese Kerntests
+    (`owner_gate.py linux`, `core_before`). War dafür irgendein UI-Lauf rot, gibt es keinen solchen Lauf oder antwortet GitHub nicht,
+    laufen sie wie vorher. Der Lasttest (20.000 und 100.000 Fotos) gehört nur zu CI: Er läuft beim Pull Request, auf `main` direkt nach
+    dem Merge mit harten Grenzen und jede Nacht.
+  - App-Regeln (rund 1,5 Minuten) laufen weiter in jedem Build.
+  Für Tester und den App Store (`big`) und für das schnelle Tor ändert sich nichts.
 
 ### Drittes Tor: Schnell-Build nur für Fuchs (Entscheidung Fuchs 26.11.2026, Regeltext vom Koordinator freigegeben)
 
@@ -1860,8 +1872,8 @@ TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte in *
 20 Zeichen ohne Leerzeichen, mit Datum; sonst bricht „Upload setup“ im Schritt „The owner's words checked“ ab,
 `owner_gate.py words`). Der Tag nennt die Worte.
 
-- **Mit dem kleinen Tor** (A184, Schalter `merge_gate`): Es zählen nur `flow-full`, `undo`, die Linux-Prüfungen von CI und Thread
-  Sanitizer. Härtetest, die anderen Gruppen und `core-macos` werden genannt und sperren nicht; der Mac-Job von CI und der Release-Kurztest
+- **Mit dem kleinen Tor** (A184, Schalter `merge_gate`): Es zählen nur `flow-full`, `undo` und die Linux-Prüfungen von CI (die Kerntests
+  auch aus einem vollen UI-Lauf, A189). Härtetest, die anderen Gruppen, `core-macos` und Thread Sanitizer werden genannt und sperren nicht; der Mac-Job von CI und der Release-Kurztest
   sperren auch nicht und stehen noch nicht in der Zusammenfassung.
 - **Läuft**: kein neuer Test in diesem Lauf. Das UI-Tor (`owner_gate.py gate --groups flow-full --stress 10000-15`)
   liest nur frühere Ergebnisse genau dieser App (ihr Fingerabdruck) und lässt „Archive and upload to TestFlight“ nur

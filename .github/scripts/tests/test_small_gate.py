@@ -359,16 +359,17 @@ class TestFlightTests(unittest.TestCase):
         out = self.outputs("small", "flow-full undo")
         green = self.simulate(out)
         self.assertEqual({job: green[job] for job in ("tests", "ui", "stress", "tsan", "release-smoke", "ui-gate", "release")},
-                         {"tests": "success", "ui": "success", "stress": "skipped", "tsan": "success",
+                         {"tests": "success", "ui": "success", "stress": "skipped", "tsan": "skipped",
                           "release-smoke": "skipped", "ui-gate": "success", "release": "success"})
-        for job in ("tests", "ui", "tsan", "ui-gate"):
+        for job in ("tests", "ui", "ui-gate"):
             for result in ("failure", "cancelled", "skipped"):
                 if (job, result) == ("ui", "failure"):
                     continue
                 with self.subTest(job=job, result=result):
                     self.assertNotEqual(self.simulate(out, **{job.replace("-", "_"): result})["release"], "success")
-        # A stress pass or Release smoke test that is skipped counts only in a light build; red or cancelled never.
-        for job, field in (("stress", "ui-gate"), ("stress", "release"), ("release-smoke", "release")):
+        # A stress pass, Release smoke test or (A189) Thread Sanitizer that is skipped counts only in a light build; red or
+        # cancelled never.
+        for job, field in (("stress", "ui-gate"), ("stress", "release"), ("release-smoke", "release"), ("tsan", "release")):
             rule = tog.FLOW["jobs"][field]["if"]
             for light, result in itertools.product(("true", "", "false"), ("success", "failure", "cancelled", "skipped")):
                 with self.subTest(job=job, asks=field, light=light, result=result):
@@ -377,6 +378,29 @@ class TestFlightTests(unittest.TestCase):
                                   "check": {"result": "success", "outputs": dict(out, light=light)}})
                     self.assertEqual(tog.holds(rule, {"needs": needs}),
                                      result == "success" or (result == "skipped" and light == "true"))
+
+    def test_the_core_tests_are_left_out_only_when_they_were_green_before(self):
+        # A189 (E30-125): only the owner's light build, and only with the run the job check named; and the small gate alone asks.
+        handed = tog.EXPR.fullmatch(str(tog.FLOW["jobs"]["tests"]["with"]["core"]).strip()).group(1).strip()
+        for gate, groups, found in itertools.product(self.GATES, ("flow-full undo", ""), ("", "51244936801")):
+            with self.subTest(gate=gate, groups=groups, found=found):
+                out = dict(self.outputs(gate, groups), core_green=found)
+                core = tw.gh_expr(handed, {"needs": {"check": {"outputs": out}}})
+                self.assertIs(core, not (out["light"] == "true" and found != ""))
+                step = tog.step_of("check", "Core tests of this app before")
+                self.assertEqual(tog.holds(step["if"], {"steps": {"gate": {"outputs": out}}}), gate == "small" and bool(groups))
+        step = tog.step_of("check", "Core tests of this app before")
+        self.assertEqual((step["id"], step["run"], step["continue-on-error"]),
+                         ("core", "python3 .github/scripts/owner_gate.py linux", True))
+        self.assertEqual(tog.FLOW["jobs"]["check"]["outputs"]["core_green"], "${{ steps.core.outputs.core_green }}")
+        # Inside the job's own limit, with room for the steps before it.
+        self.assertLessEqual(step["timeout-minutes"] + 5, tog.FLOW["jobs"]["check"]["timeout-minutes"])
+
+    def test_the_night_runs_what_his_build_leaves_out(self):
+        nightly = yaml.safe_load(tw.read(os.path.join(ROOT, ".github", "workflows", "nightly.yml")))["jobs"]
+        self.assertEqual((nightly["tsan"]["uses"], nightly["tsan"]["if"]),
+                         ("./.github/workflows/sanitize.yml", "${{ !inputs.only_speed }}"))
+        self.assertIn("core-linux", nightly)
 
     def gate_lines(self, gate, light):
         """What both gate steps ask (the same words in the job ui-gate and right before the upload)."""
@@ -498,6 +522,13 @@ class MainAndNightTests(unittest.TestCase):
         self.assertIn(f"name: {conductor.TWIN_CALLER}\n", tog.TEXT.split("\n  stress:\n", 1)[1].split("\n    uses:", 1)[0])
 
 
+class Prefetching(tue.FakeVerifier):
+    """The made-up commits for owner_gate.py linux, which fetches them together first (ui_evidence.Verifier.prefetch)."""
+
+    def prefetch(self, shas):
+        return len([sha for sha in shas if sha])
+
+
 class OwnerGateTests(tog.FilesTestCase):
     """owner_gate.py (his build at once, on his word) with the small gate."""
 
@@ -530,6 +561,11 @@ class OwnerGateTests(tog.FilesTestCase):
         self.assertEqual(code, 0, log)
         for word in ("title=Tests red::", "title=Release build smoke test (UI) red::"):
             self.assertIn(word, log)
+        # And, since A189, the Thread Sanitizer: red, stopped by its watchdog or never run.
+        for state in ("failure", "cancelled", "skipped"):
+            code, log = self.gate([runs[0], tog.tf_run(changed=dict(self.LIGHT_RUN, **{part: state for part in tog.TSAN_PARTS}))])
+            self.assertEqual(code, 0, log)
+            self.assertEqual("title=Thread Sanitizer red::" in log, state != "skipped", log)
         self.assertNotIn("title=Tests red::", self.gate(runs)[1])
 
     def test_what_is_required_still_stops_it(self):
@@ -545,10 +581,73 @@ class OwnerGateTests(tog.FilesTestCase):
                 "rules red": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / App rules and strings": "failure"}))],
                 "rules left out": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / App rules and strings": "skipped"}))],
                 "Linux core tests left out": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / Core tests (Linux)": "skipped"}))],
-                "Thread Sanitizer red": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{tog.TSAN_PARTS[0]: "failure"}))],
                 "Linux core tests of ui.yml red": [tog.ui_run(groups=("full", "small"), core=None, linux="failure"), flight]}.items():
             with self.subTest(name):
                 self.assertEqual(self.gate(runs)[0], 1)
+
+    LEFT_OUT = dict(LIGHT_RUN, **{"Tests / Core tests (Linux)": "skipped"})
+
+    @staticmethod
+    def full_run(run_id=1, linux="success", verdict="UI verdict (full)", sha=tog.THIS, **kw):
+        """A UI run with both groups of the small gate, "Core tests (Linux)" ending `linux` and its verdict's job."""
+        made, jobs = tog.ui_run(run_id, groups=("full", "small"), core=None, linux=linux, sha=sha)
+        jobs = jobs + ([dict(tog.linux_job(job_id=run_id * 100 + 70), name=verdict)] if verdict else [])
+        return dict(made, html_url=f"https://example/run/{run_id}", **kw), jobs
+
+    def test_the_core_tests_of_a_full_ui_run_stand_for_cis(self):
+        # A189: a build that left them out can be followed by an owner build of the same app.
+        left_out = tog.tf_run(changed=self.LEFT_OUT)
+        self.assertEqual(self.gate([self.full_run(), left_out])[0], 0)
+        self.assertEqual(self.gate([self.full_run(verdict="UI verdict (night)"), left_out])[0], 0)
+        # Not those of a smoke or quick run, whose time limits only report, nor of a run without its verdict's job.
+        for verdict in ("UI verdict (smoke)", "UI verdict (quick)", None):
+            self.assertEqual(self.gate([self.full_run(verdict=verdict), left_out])[0], 1, verdict)
+        # A red of CI's own core tests is never passed over, whatever a UI run says.
+        red = tog.tf_run(run_id=4, changed=dict(self.LIGHT_RUN, **{"Tests / Core tests (Linux)": "failure"}))
+        self.assertEqual(self.gate([self.full_run(), left_out, red])[0], 1)
+        # The big gate's owner build needs them in a TestFlight run as before.
+        self.assertEqual(self.gate([self.full_run(), left_out], tree=FULL)[0], 1)
+
+    def before(self, runs, **api):
+        """owner_gate.py linux over `runs`: its exit code, what it hands on and its log."""
+        self.fresh()
+        with tempfile.TemporaryDirectory() as folder:
+            output = os.path.join(folder, "out")
+            open(output, "w").close()
+            with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": output, "GITHUB_STEP_SUMMARY": os.path.join(folder, "summary")}), \
+                    contextlib.redirect_stdout(io.StringIO()) as log:
+                code = owner_gate.linux_command(call=tue.fake_api(runs, **api), verifier=Prefetching(tog.VERIFIER.commits),
+                                                tree=SMALL, now=tue.NOW)
+            return code, tw.read(output), log.getvalue()
+
+    def test_what_the_job_check_hands_on(self):
+        self.assertEqual(self.before([self.full_run(run_id=21)])[:2], (0, "core_green=21\n"))
+        self.assertEqual(self.before([self.full_run(run_id=21, sha=tog.SAME_APP)])[:2], (0, "core_green=21\n"))
+        # Of a pull request the merge commit counts, never its head.
+        merged = tue.run(22, tog.OTHER_APP, self.full_run()[1], event="pull_request", merge=tog.THIS)
+        merged = (dict(merged[0], html_url="https://example/run/22"), merged[1])
+        self.assertEqual(self.before([merged])[:2], (0, "core_green=22\n"))
+        other_merge = tue.run(23, tog.THIS, self.full_run()[1], event="pull_request", merge=tog.OTHER_APP)
+        for name, runs in {
+                "no run": [],
+                "another app": [self.full_run(sha=tog.OTHER_APP)],
+                "another app in the merge commit": [other_merge],
+                "red": [self.full_run(linux="failure")],
+                "cancelled": [self.full_run(linux="cancelled")],
+                "left out": [self.full_run(linux=None)],
+                "only a smoke run": [self.full_run(verdict="UI verdict (smoke)")],
+                "a red beside the green": [self.full_run(run_id=1), self.full_run(run_id=2, linux="failure")],
+                "a red whose commit git cannot read": [self.full_run(run_id=1), self.full_run(run_id=2, linux="failure", sha=tog.UNREADABLE)],
+                "a red of a smoke run": [self.full_run(run_id=1), self.full_run(run_id=2, linux="failure", verdict="UI verdict (smoke)")],
+                "older than a week": [self.full_run(created_at="2026-11-10T10:00:00Z")]}.items():
+            with self.subTest(name):
+                code, handed, log = self.before(runs)
+                self.assertEqual((code, handed), (0, ""), log)
+                self.assertIn("they run in this run", log)
+        # GitHub does not answer: they run, and the job is not red.
+        code, handed, log = self.before([self.full_run()], fail=True)
+        self.assertEqual((code, handed), (0, ""))
+        self.assertIn("::warning title=Core tests::", log)
 
 
 if __name__ == "__main__":

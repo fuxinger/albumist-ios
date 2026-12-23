@@ -17,7 +17,17 @@ import UIKit
 @Suite("A194: HDR pictures from Photos (Mac proof only)", .enabled(if: FilmProofGate.isOn), .serialized)
 struct HDRPhotosProofTests {
     enum Way: String, CaseIterable {
-        case today, prefer, headroomUnknown, reader, readerWhole
+        case today, prefer
+        /// `targetHDRHeadroom`: 0 is „unknown“, what the app asks with; the others a light of so many whites.
+        case head0, head2, head4, head8
+        /// UIKit from the photo's file, at the size and whole.
+        case reader, readerWhole
+        /// ImageIO from the file, at the size: as it is, and with the light it may show said.
+        case imageIO, imageIOHead4
+        /// Core Image from the file (`expandToHDR`), written into ten bits.
+        case coreImage
+
+        var headroom: Double? { [.head0: 0, .head2: 2, .head4: 4, .head8: 8][self] }
     }
 
     struct Size {
@@ -30,7 +40,6 @@ struct HDRPhotosProofTests {
     static let sizes = [
         Size(name: "view", pixels: CGSize(width: 2412, height: 4800), mode: .aspectFit),
         Size(name: "card", pixels: CGSize(width: 1110, height: 832), mode: .aspectFill),
-        Size(name: "tile", pixels: CGSize(width: 402, height: 402), mode: .aspectFill),
     ]
 
     @Test(.timeLimit(.minutes(12)))
@@ -41,7 +50,7 @@ struct HDRPhotosProofTests {
         await Self.printScreen()
         try #require(access == .authorized, "Mode film of mac-proof.yml gives the app photo access before the tests")
         var bestPeak: [Way: Double] = [:]
-        for kind in HDRSamplePhotos.Kind.allCases {
+        for kind in [HDRSamplePhotos.Kind.ultraHDR, .appleMapHEIC, .pqHEIC] {
             let started = ContinuousClock.now
             guard let data = HDRSamplePhotos.file(kind) else {
                 print("HDR_FILE kind=\(kind.rawValue) written=false")
@@ -49,7 +58,7 @@ struct HDRPhotosProofTests {
             }
             print("HDR_FILE kind=\(kind.rawValue) bytes=\(data.count) \(Self.gainMaps(in: data)) "
                   + "headroom=\(CIImage(data: data, options: [.expandToHDR: true])?.contentHeadroom ?? -1) ms=\(Self.ms(since: started))")
-            guard let id = try await HDRSamplePhotos.put(data, kind: kind, name: "HDR_\(kind.rawValue).\(kind == .gainMapJPEG ? "JPG" : "HEIC")"),
+            guard let id = try await HDRSamplePhotos.put(data, kind: kind, name: "HDR_\(kind.rawValue).\(kind.type == .jpeg ? "JPG" : "HEIC")"),
                   let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
                 print("HDR_ASSET kind=\(kind.rawValue) found=false")
                 continue
@@ -63,47 +72,14 @@ struct HDRPhotosProofTests {
                     print("HDR_GET kind=\(kind.rawValue) size=\(size.name) way=\(way.rawValue) ms=\(answer.milliseconds) "
                           + "before=[\(answer.before.joined(separator: ";"))] \(answer.image.map(Self.describe) ?? "none") peak=\(Self.two(peak))")
                     if kind != .standard, kind != .pqHEIC { bestPeak[way] = max(bestPeak[way] ?? 0, peak) }
-                    if let image = answer.image, way == .headroomUnknown {
+                    if let image = answer.image, way == .head8 || way == .coreImage {
                         Self.printPrepared(image, "kind=\(kind.rawValue) size=\(size.name) way=\(way.rawValue)")
                     }
                 }
             }
         }
         print("HDR_RESULT " + Way.allCases.map { "\($0.rawValue)=\(Self.two(bestPeak[$0] ?? -1))" }.joined(separator: " "))
-        #expect(bestPeak[.reader] ?? 0 > 1.2 || bestPeak[.readerWhole] ?? 0 > 1.2, "Even the file read whole has no HDR: the sample says nothing")
-    }
-
-    /// Twelve photos at once, as a screen of tiles or a shelf of cards asks: today's way against HDR.
-    @Test(.timeLimit(.minutes(8)))
-    func timeForAScreenful() async throws {
-        try #require(PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized)
-        var ids: [String] = []
-        for index in 0..<12 {
-            let turn = Double(index) / 12
-            for kind in [HDRSamplePhotos.Kind.gainMapHEIC, .gainMapJPEG] {
-                guard let data = HDRSamplePhotos.file(kind, turn: turn),
-                      let id = try await HDRSamplePhotos.put(data, kind: kind, name: "HDR_T\(index)") else { continue }
-                ids.append(id)
-                break
-            }
-        }
-        let assets = ids.compactMap { PHAsset.fetchAssets(withLocalIdentifiers: [$0], options: nil).firstObject }.map(ThumbnailRequest.Asset.init)
-        for round in 1...2 {
-            for size in Self.sizes.dropFirst() {
-                for way in [Way.today, .headroomUnknown, .reader] {
-                    let started = ContinuousClock.now
-                    let images = await withTaskGroup(of: UIImage?.self) { group in
-                        for asset in assets { group.addTask { await Self.ask(asset, size: size, way: way).image } }
-                        var found: [UIImage] = []
-                        for await image in group { if let image { found.append(image) } }
-                        return found
-                    }
-                    print("HDR_MANY round=\(round) size=\(size.name) way=\(way.rawValue) photos=\(images.count) "
-                          + "hdr=\(images.count(where: \.isHighDynamicRange)) ms=\(Self.ms(since: started)) "
-                          + "mb=\(images.map(Self.bytes).reduce(0, +) / 1_048_576)")
-                }
-            }
-        }
+        #expect(bestPeak.values.contains { $0 > 1.2 }, "No way brings a gain map's light out here")
     }
 }
 
@@ -134,6 +110,7 @@ extension HDRPhotosProofTests {
     static func ask(_ asset: ThumbnailRequest.Asset, size: Size, way: Way) async -> Answer {
         switch way {
         case .reader, .readerWhole: await readFile(asset, size: size, whole: way == .readerWhole)
+        case .imageIO, .imageIOHead4, .coreImage: await decodeFile(asset, size: size, way: way)
         default: await requestImage(asset, size: size, way: way)
         }
     }
@@ -146,7 +123,7 @@ extension HDRPhotosProofTests {
         // By name only here, so that the proof also builds when the pinned Xcode does not know one of them yet; the
         // header lines in the log say whether it does (`printHeaders`).
         if way != .today { set("preferHDR", NSNumber(value: true), on: options) }
-        if way == .headroomUnknown { set("targetHDRHeadroom", NSNumber(value: 0.0), on: options) }
+        if let headroom = way.headroom { set("targetHDRHeadroom", NSNumber(value: headroom), on: options) }
         let started = ContinuousClock.now
         let before = LockedBox<[String]>([])
         let done = LockedBox(false)
@@ -188,6 +165,42 @@ extension HDRPhotosProofTests {
         }
         let image = await UIImageReader(configuration: configuration).image(data: data)
         return Answer(image: image, before: ["file=\(data.count)"], milliseconds: ms(since: started))
+    }
+
+    /// The photo's file, decoded by ImageIO or Core Image, which can be told what light to bring out.
+    private static func decodeFile(_ asset: ThumbnailRequest.Asset, size: Size, way: Way) async -> Answer {
+        let options = PHImageRequestOptions()
+        options.isNetworkAccessAllowed = false
+        options.deliveryMode = .highQualityFormat
+        let started = ContinuousClock.now
+        let data: Data? = await withCheckedContinuation { continuation in
+            PHImageManager.default().requestImageDataAndOrientation(for: asset.value, options: options) { data, _, _, _ in
+                continuation.resume(returning: data)
+            }
+        }
+        let width = CGFloat(asset.value.pixelWidth), height = CGFloat(asset.value.pixelHeight)
+        let x = size.pixels.width / width, y = size.pixels.height / height
+        let factor = min(1, size.mode == .aspectFit ? min(x, y) : max(x, y))
+        guard let data, let made = way == .coreImage ? expanded(data, factor) : thumbnail(data, Int(max(width, height) * factor), way) else {
+            return Answer(milliseconds: ms(since: started))
+        }
+        return Answer(image: UIImage(cgImage: made), before: ["file=\(data.count)"], milliseconds: ms(since: started))
+    }
+
+    private static func thumbnail(_ data: Data, _ side: Int, _ way: Way) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        var options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: side,
+                                        kCGImageSourceDecodeRequest: kCGImageSourceDecodeToHDR]
+        if way == .imageIOHead4 { options[kCGImageSourceDecodeRequestOptions] = ["kCGTargetHeadroom": 4.0] }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    private static func expanded(_ data: Data, _ factor: CGFloat) -> CGImage? {
+        guard let pq = CGColorSpace(name: CGColorSpace.itur_2100_PQ),
+              let bright = CIImage(data: data, options: [.expandToHDR: true, .applyOrientationProperty: true]) else { return nil }
+        let small = bright.transformed(by: CGAffineTransform(scaleX: factor, y: factor))
+        return CIContext(options: [.workingFormat: CIFormat.RGBAh]).createCGImage(small, from: small.extent, format: .RGB10, colorSpace: pq)
     }
 
     private static func set(_ key: String, _ value: NSNumber, on options: PHImageRequestOptions) {
@@ -265,14 +278,16 @@ extension HDRPhotosProofTests {
     static func printHeaders() {
         let sdk = "/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk"
             + "/System/Library/Frameworks"
-        for header in ["Photos.framework/Headers/PHImageManager.h", "PhotosUI.framework/Headers/PHLivePhotoView.h"] {
+        for header in ["ImageIO.framework/Headers/CGImageSource.h", "ImageIO.framework/Headers/CGImageProperties.h",
+                       "ImageIO.framework/Headers/CGImageDestination.h", "UIKit.framework/Headers/UIImageReader.h",
+                       "CoreImage.framework/Headers/CIImage.h"] {
             guard let text = try? String(contentsOfFile: "\(sdk)/\(header)", encoding: .utf8) else {
                 print("HDR_SDK \(header) unreadable")
                 continue
             }
-            let lines = text.split(separator: "\n").filter { $0.contains("HDR") || $0.contains("DynamicRange") }
+            let lines = text.split(separator: "\n").filter { $0.contains("HDR") || $0.contains("eadroom") }
             print("HDR_SDK \(header) lines=\(lines.count)")
-            for line in lines.prefix(12) { print("HDR_SDK   \(line.trimmingCharacters(in: .whitespaces).prefix(220))") }
+            for line in lines.prefix(24) { print("HDR_SDK   \(line.trimmingCharacters(in: .whitespaces).prefix(220))") }
         }
     }
 

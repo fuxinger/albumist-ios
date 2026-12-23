@@ -21,10 +21,12 @@ enum HDRSamplePhotos {
         case appleMapHEIC = "applemap-heic"
         /// A picture that is HDR by itself (ISO, PQ), as other cameras and Lightroom write it.
         case pqHEIC = "pq-heic"
+        /// A free photo with an ISO map written by Google's libultrahdr (`sonne-hdr.jpg`, six whites at the sun).
+        case ultraHDR = "ultra-hdr"
         /// An ordinary photo beside them.
         case standard = "sdr-heic"
 
-        var type: UTType { self == .gainMapJPEG ? .jpeg : .heic }
+        var type: UTType { self == .gainMapJPEG || self == .ultraHDR ? .jpeg : .heic }
     }
 
     /// How bright the brightest part is, in whites.
@@ -32,6 +34,8 @@ enum HDRSamplePhotos {
 
     /// The file of a photo of this kind, `turn` (0..<1) makes photos that differ; nil when this machine cannot write it.
     static func file(_ kind: Kind, width: Int = 4032, height: Int = 3024, turn: Double = 0) -> Data? {
+        // The simulator's app reads the Mac's files.
+        if kind == .ultraHDR { return try? Data(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "sonne-hdr.jpg")) }
         guard let linear = CGColorSpace(name: CGColorSpace.extendedLinearSRGB), let p3 = CGColorSpace(name: CGColorSpace.displayP3),
               let pq = CGColorSpace(name: CGColorSpace.itur_2100_PQ) else { return nil }
         let context = CIContext(options: [.workingFormat: CIFormat.RGBAh, .workingColorSpace: linear])
@@ -53,7 +57,7 @@ enum HDRSamplePhotos {
                                               options: [.hdrGainMapImage: highlights(of: bright)])
         case .pqHEIC:
             return try? context.heif10Representation(of: bright, colorSpace: pq, options: [:])
-        case .standard:
+        case .standard, .ultraHDR:
             return context.heifRepresentation(of: ordinary, format: .RGBA8, colorSpace: p3, options: [:])
         }
     }

@@ -756,6 +756,13 @@ class GateTests(FilesTestCase):
         self.assertEqual([run["id"] for run, _ in found], [7])
         for skipped in (5, 6, 8, 9):
             self.assertNotIn(f"actions/runs/{skipped}/jobs", call.calls)
+        # First one git call for all their commits (BEFUNDE Z449): what it leaves out is not read one by one.
+        asked = []
+        with mock.patch.object(VERIFIER, "may_have", side_effect=lambda app, shas: set(shas) - {OTHER_APP}, create=True) as may, \
+                mock.patch.object(VERIFIER, "app", side_effect=lambda sha: asked.append(sha)):
+            found = owner_gate.testflight_history(tue.APP, VERIFIER, tue.fake_api(runs), tue.NOW, {5})
+        may.assert_called_once_with(tue.APP, {OTHER_APP, UNREADABLE})
+        self.assertEqual(([run["id"] for run, _ in found], asked), ([7], [UNREADABLE]))
 
     def test_an_api_that_does_not_answer_blocks(self):
         code, log = self.gate(self.green(), fail=True)

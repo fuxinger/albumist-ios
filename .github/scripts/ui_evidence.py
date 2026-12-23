@@ -977,7 +977,7 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
     # newest first while calls are left.
     # Before that, in one git call for all, the runs of surely another app (Verifier.may_have, BEFUNDE Z449).
     shas = {tested_sha(run) for run in runs.values()} - {None}
-    maybe = verifier.may_have(target_app, shas) if hasattr(verifier, "may_have") else shas
+    maybe = verifier.may_have(target_app, shas)
     if len(maybe) < len(shas):
         print(f"UI_SOURCES {len(shas) - len(maybe)} of {len(shas)} commits have other sources than this app: not read")
     must, may = [], []
@@ -1093,7 +1093,9 @@ class Verifier:
         """Those of `shas` that may have the app fingerprint `app`, without reading each commit: a fingerprint takes 70 ms, and
         the UI runs of five weeks had 636 commits (23.12.2026: 44 s in the plan, the verdict, the gate and the upload, each
         time). Compared with HEAD, so only when `app` is HEAD's own; asked for another app, or without a HEAD to read, all of
-        them. What stays in is read one by one as before: a commit left out here never had this app."""
+        them. What stays in is read one by one as before. A commit left out here never had this app, as long as no file under
+        Sources changes its mode alone: git's folder id holds the mode, the fingerprint does not (test_ui_evidence.py keeps every
+        file there at 100644)."""
         shas = set(shas)
         head = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], cwd=self.cwd, capture_output=True,
                               text=True, env=ui_groups.no_lazy_fetch()).stdout.strip()

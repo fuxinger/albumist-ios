@@ -104,6 +104,9 @@ class FakeVerifier:
     def app(self, sha):
         return self.commits.get(sha, (None, {}))[0]
 
+    def may_have(self, app, shas):
+        return set(shas)
+
     def matches(self, entry):
         app, *fps = self.commits.get(entry["sha"], (None, {}))
         keys = {f.get(entry["group"], "")[:12] for f in fps} - {""}
@@ -428,6 +431,14 @@ class PrefetchTests(unittest.TestCase):
             self.assertEqual(ui_evidence.Verifier(cwd=empty).may_have(verifier.app(back), shas), set(shas))
         for path in ("Sources/A.swift", "Sources/AlbumistCore/Resources/A.md", "Sources/Tests/docs/A.txt"):
             self.assertTrue(ui_groups.is_app(path), path)
+
+    def test_no_file_under_sources_has_a_mode_of_its_own(self):
+        # Second review of Z449, M2: a commit that changes only a file's mode under Sources has the same app and another
+        # folder id, so its reds would be passed over. In 2,404 commits there was none; if one is ever needed here, the
+        # comparison of the folders (Verifier.with_these_sources) has to go first.
+        listed = subprocess.run(["git", "ls-tree", "-r", "HEAD", "Sources"], cwd=ui_groups.ROOT, capture_output=True, text=True, check=True)
+        modes = {line.split()[0] for line in listed.stdout.splitlines()}
+        self.assertEqual(modes, {"100644"})
 
     def test_missing_commits_come_in_one_fetch_and_are_not_asked_for_again(self):
         verifier = ui_evidence.Verifier(cwd=self.clone)

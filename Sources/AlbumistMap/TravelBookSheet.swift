@@ -17,6 +17,10 @@ public struct TravelBookSheet: Hashable, Sendable {
     /// A trip to one place still shows this much country across (metres).
     static let leastMetres = 14_000.0
 
+    init(middleX: Double, middleY: Double, scale: Double) {
+        (self.middleX, self.middleY, self.scale) = (middleX, middleY, scale)
+    }
+
     public init?(places: [GeoCoordinate]) {
         guard let first = places.first else { return nil }
         let start = Self.world(first)

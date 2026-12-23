@@ -61,10 +61,12 @@ public struct TravelBookHeights: Sendable {
 
 /// The land on the double page: how far the paper rises at each point, a grid over the whole page.
 public struct TravelBookRelief: Sendable {
-    /// The grid's points across and down, `step` of the book's points apart.
-    public static let columns = 311
-    public static let rows = 226
-    public static let step = 4.0
+    /// The grid's points across and down, `step` of the book's points apart. The paper itself bends at every other one.
+    public static let columns = 621
+    public static let rows = 451
+    public static let step = 2.0
+    public static let foldColumns = 311
+    public static let foldRows = 226
 
     /// Row by row from the north west: how high the paper stands there once it has risen, in the book's points.
     public let heights: [Float]
@@ -72,7 +74,7 @@ public struct TravelBookRelief: Sendable {
     public let trueShare: Double
 
     /// Mountains rise about this high, at most so many times their true height: flat land stays flat.
-    static let high = 60.0
+    static let high = 56.0
     static let mostTimes = 17.0
 
     /// Flat paper.
@@ -87,79 +89,117 @@ public struct TravelBookRelief: Sendable {
     public init(_ sheet: TravelBookSheet, from world: TravelBookHeights, decode: (Data) -> [UInt8]?) {
         guard let level = world.level(for: sheet) else { self = .flat; return }
         let metres = Self.metres(sheet, level: level, world: world, decode: decode)
-        let sorted = metres.filter { $0 > 1 }.sorted()
-        guard sorted.count > 40 else { self = .flat; return }
+        let sorted = stride(from: 0, to: metres.count, by: 7).map { metres[$0] }.filter { $0 > 1 }.sorted(), all = metres.count / 7
+        guard sorted.count > all / 1_700 else { self = .flat; return }
         // The ground most of the land lies on or over, so a high plain is no table mountain; sea beside it stays the lowest.
-        let hasSea = sorted.count < metres.count * 97 / 100
+        let hasSea = sorted.count < all * 97 / 100
         let ground = hasSea ? 0 : sorted[sorted.count / 50], top = sorted[sorted.count * 98 / 100]
-        let scale = 1 / sheet.metresPerPoint(z: 0), range = max(top - ground, 1)
+        let scale = 1 / sheet.metresPerPoint(z: 0), range = max(Double(top - ground), 1)
         let times = min(Self.high / range, Self.mostTimes * scale)
-        let grown = Self.roughened(metres.map { Float(max($0 - ground, 0) * times) }, seed: sheet.middleX + sheet.middleY)
-        heights = grown
+        heights = Self.carved(metres.map { max($0 - ground, 0) * Float(times) }, seed: Int((sheet.middleX + sheet.middleY) * 7_919) & 1_023)
         trueShare = min(scale / times, 1)
     }
 
-    private static func metres(_ sheet: TravelBookSheet, level: Int, world: TravelBookHeights, decode: (Data) -> [UInt8]?) -> [Double] {
+    /// The heights in metres under the grid, between the points of the pictures along a rounded curve (B-spline): no steps and no squares.
+    private static func metres(_ sheet: TravelBookSheet, level: Int, world: TravelBookHeights, decode: (Data) -> [UInt8]?) -> [Float] {
         let side = TravelBookHeights.side, across = Double(side << level)
-        var pictures: [TravelBookHeights.Tile: [UInt8]] = [:], asked: Set<TravelBookHeights.Tile> = []
-        func value(_ x: Int, _ y: Int) -> Double {
-            let tile = TravelBookHeights.Tile(level: level, x: x >> 8, y: y >> 8)
-            if asked.insert(tile).inserted, let file = world.picture(tile), let values = decode(file), values.count == side * side { pictures[tile] = values }
-            guard let picture = pictures[tile] else { return 0 }
-            let share = Double(picture[(y & 255) * side + (x & 255)]) / 255
-            return share * share * TravelBookHeights.highest
+        func pixel(_ column: Int, _ row: Int) -> (x: Double, y: Double) {
+            let at = Self.at(column, row)
+            return ((sheet.middleX + at.x / sheet.scale) * across - 0.5, (sheet.middleY + at.z / sheet.scale) * across - 0.5)
         }
-        var made: [Double] = []
-        made.reserveCapacity(columns * rows)
-        for row in 0..<rows {
-            for column in 0..<columns {
-                let at = Self.at(column, row)
-                let x = (sheet.middleX + at.x / sheet.scale) * across - 0.5, y = (sheet.middleY + at.z / sheet.scale) * across - 0.5
-                made.append(smoothly(x, y, value))
+        let first = pixel(0, 0), last = pixel(columns - 1, rows - 1)
+        let left = Int(first.x.rounded(.down)) - 1, top = Int(first.y.rounded(.down)) - 1
+        let wide = Int(last.x.rounded(.down)) + 3 - left, tall = Int(last.y.rounded(.down)) + 3 - top
+        var land = [Float](repeating: 0, count: wide * tall)
+        for y in (top >> 8)...((top + tall - 1) >> 8) {
+            for x in (left >> 8)...((left + wide - 1) >> 8) {
+                guard let file = world.picture(TravelBookHeights.Tile(level: level, x: x, y: y)), let values = decode(file),
+                      values.count == side * side else { continue }
+                for row in max(y * side, top)..<min((y + 1) * side, top + tall) {
+                    for column in max(x * side, left)..<min((x + 1) * side, left + wide) {
+                        let share = Float(values[(row - y * side) * side + column - x * side]) / 255
+                        land[(row - top) * wide + column - left] = share * share * Float(TravelBookHeights.highest)
+                    }
+                }
             }
         }
-        return made
-    }
-
-    /// Between the points of a picture along a rounded curve (B-spline): no steps and no squares in the hills.
-    private static func smoothly(_ x: Double, _ y: Double, _ value: (Int, Int) -> Double) -> Double {
-        func weights(_ share: Double) -> [Double] {
-            let left = 1 - share, two = share * share, three = two * share
-            return [left * left * left / 6, (3 * three - 6 * two + 4) / 6, (-3 * three + 3 * two + 3 * share + 1) / 6, three / 6]
+        func weights(_ at: Double) -> (first: Int, SIMD4<Float>) {
+            let share = Float(at - at.rounded(.down)), rest = 1 - share, two = share * share, three = two * share
+            return (Int(at.rounded(.down)) - 1, SIMD4(rest * rest * rest, 3 * three - 6 * two + 4, -3 * three + 3 * two + 3 * share + 1, three) / 6)
         }
-        let column = x.rounded(.down), row = y.rounded(.down), across = weights(x - column), down = weights(y - row)
-        var sum = 0.0
-        for j in 0..<4 {
-            for i in 0..<4 { sum += across[i] * down[j] * value(Int(column) + i - 1, Int(row) + j - 1) }
-        }
-        return sum
-    }
-
-    /// The folds of the paper: finer than the coarse heights know, strong where the land is steep, none on flat land and on the sea.
-    private static func roughened(_ smooth: [Float], seed: Double) -> [Float] {
-        let shift = Int((seed * 7_919).rounded()) & 1_023
-        return smooth.indices.map { index in
-            let column = index % columns, row = index / columns
-            let left = smooth[row * columns + max(column - 2, 0)], right = smooth[row * columns + min(column + 2, columns - 1)]
-            let above = smooth[max(row - 2, 0) * columns + column], under = smooth[min(row + 2, rows - 1) * columns + column]
-            let steep = Double(hypotf(right - left, under - above)), here = Double(smooth[index])
-            guard here > 0 else { return 0 }
-            let fold = noise(column + shift, row, every: 9) * 0.6 + noise(column + shift, row, every: 4) * 0.4
-            return Float(max(here + fold * min(steep * 1.1, here * 0.7, 15), 0))
+        let columnsAt = (0..<columns).map { weights(pixel($0, 0).x) }, rowsAt = (0..<rows).map { weights(pixel(0, $0).y) }
+        return land.withUnsafeBufferPointer { land in
+            var made: [Float] = []
+            made.reserveCapacity(columns * rows)
+            for (firstRow, down) in rowsAt {
+                for (firstColumn, over) in columnsAt {
+                    var sum: Float = 0
+                    for row in 0..<4 {
+                        let from = (firstRow + row - top) * wide + firstColumn - left
+                        sum += (SIMD4(land[from], land[from + 1], land[from + 2], land[from + 3]) * over).sum() * down[row]
+                    }
+                    made.append(sum)
+                }
+            }
+            return made
         }
     }
 
-    /// Smooth noise between -1 and 1, ridged: its zero lines are the ridges.
-    private static func noise(_ column: Int, _ row: Int, every: Int) -> Double {
-        func corner(_ x: Int, _ y: Int) -> Double {
-            var value = UInt32(truncatingIfNeeded: x &* 374_761_393 &+ y &* 668_265_263 &+ every)
-            value = (value ^ (value >> 13)) &* 1_274_126_177
-            return Double((value ^ (value >> 16)) & 0xFFFF) / 65_535 * 2 - 1
+    // MARK: Ridges and valleys
+
+    /// What the coarse heights do not know: rain has cut valleys down every slope. Waves run across each slope, three sizes over one
+    /// another, each following the slopes the one before has cut, strong where the land is steep, none on flat land and on the sea.
+    private static func carved(_ smooth: [Float], seed: Int) -> [Float] {
+        smooth.withUnsafeBufferPointer { land in
+            var made: [Float] = []
+            made.reserveCapacity(land.count)
+            for row in 0..<rows {
+                for column in 0..<columns {
+                    let here = land[row * columns + column]
+                    guard here > 0.05 else { made.append(max(here, 0)); continue }
+                    func height(_ i: Int, _ j: Int) -> Float { land[min(max(row + j, 0), rows - 1) * columns + min(max(column + i, 0), columns - 1)] }
+                    var slope = SIMD2(height(3, 0) - height(-3, 0), height(0, 3) - height(0, -3)) / Float(6 * step)
+                    let steep = (slope.x * slope.x + slope.y * slope.y).squareRoot()
+                    var sum: Float = 0, size: Float = 30, high = min(steep * 10, here * 0.55, 10)
+                    let at = SIMD2(Float(column) * Float(step), Float(row) * Float(step))
+                    for turn in 0..<3 {
+                        let cut = waves(at / size, along: slope, seed: seed + turn * 31)
+                        sum += cut.high * high
+                        slope += cut.slope * high / size
+                        size *= 0.5
+                        high *= 0.5
+                    }
+                    made.append(max(here + sum, 0.02))
+                }
+            }
+            return made
         }
-        let x = Double(column) / Double(every), y = Double(row) / Double(every), i = Int(x.rounded(.down)), j = Int(y.rounded(.down))
-        let u = FlightPace.smoothstep(x - Double(i)), v = FlightPace.smoothstep(y - Double(j))
-        let top = TravelBook.mix(corner(i, j), corner(i + 1, j), u), bottom = TravelBook.mix(corner(i, j + 1), corner(i + 1, j + 1), u)
-        return 1 - 3 * abs(TravelBook.mix(top, bottom, v))
+    }
+
+    /// Waves running across `slope`, put together from patches with a turn of their own, so they fork and end as valleys do: their height
+    /// (-1 ... 1) and slope at `at`.
+    private static func waves(_ at: SIMD2<Float>, along slope: SIMD2<Float>, seed: Int) -> (high: Float, slope: SIMD2<Float>) {
+        let length = max((slope.x * slope.x + slope.y * slope.y).squareRoot(), 0.0001)
+        let across = SIMD2(-slope.y, slope.x) / length * min(length * 6 + 0.35, 1) * 2 * .pi
+        let cell = at.rounded(.down), part = at - cell
+        var sum = SIMD3<Float>(), all: Float = 0
+        for j in -1...1 {
+            for i in -1...1 {
+                let middle = chance(Int(cell.x) + i, Int(cell.y) + j, seed: seed), away = part - SIMD2(Float(i), Float(j)) - middle
+                let weight = exp(-(away.x * away.x + away.y * away.y) * 2.4), wave = away.x * across.x + away.y * across.y
+                sum += SIMD3(cos(wave), -sin(wave) * across.x, -sin(wave) * across.y) * weight
+                all += weight
+            }
+        }
+        return (sum.x / all, SIMD2(sum.y, sum.z) / all)
+    }
+
+    /// Two numbers between 0 and 1, the same ones for the same place.
+    private static func chance(_ x: Int, _ y: Int, seed: Int) -> SIMD2<Float> {
+        var value = UInt32(truncatingIfNeeded: x &* 374_761_393 &+ y &* 668_265_263 &+ seed &* 1_274_126_177)
+        value = (value ^ (value >> 13)) &* 1_274_126_177
+        value ^= value >> 16
+        return SIMD2(Float(value & 0xFFFF), Float(value >> 16)) / 65_535
     }
 
     static func at(_ column: Int, _ row: Int) -> (x: Double, z: Double) {

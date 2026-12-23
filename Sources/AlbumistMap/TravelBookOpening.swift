@@ -89,10 +89,11 @@ public struct TravelBookOpening: Sendable {
     }
 
     private var pages: [TravelBookDraw] {
-        let paper = TravelBookItem(.identity, .page)
+        let last = score.leaves - 1
         return (0..<score.leaves).flatMap { index in
-            [TravelBookDraw(.leaf(index, back: false), [paper], picture: .front(index)),
-             TravelBookDraw(.leaf(index, back: true), [paper], picture: index == score.leaves - 1 ? nil : .back(index))]
+            [TravelBookDraw(.leaf(index, back: false), [TravelBookItem(.identity, .page)], picture: .front(index)),
+             TravelBookDraw(.leaf(index, back: true), [TravelBookItem(.identity, .page, first: 1, second: index == last ? 1 : 0)],
+                            picture: index == last ? nil : .back(index))]
         }
     }
 
@@ -122,10 +123,10 @@ public struct TravelBookOpening: Sendable {
         // Slowly at first, then faster into the clouds, and evenly on while the album waits in them.
         let depth = since < 0 ? 0.62 * since : since < 1.5 ? 0.62 * since + 0.24 * since * since : 0.62 * 1.5 + 0.54 + (since - 1.5) * 1.34
         veil.clouds = SIMD4(Float(clock.cloud), Float(depth + 40), Float(clock.clearing), time > score.cut ? 0 : 1)
-        veil.tone = SIMD4(Float(1 - TravelBook.smooth(7, 7.85, land)), Float(TravelBook.smooth(-0.1, 0.8, time)), Float(1 / aspect),
+        veil.tone = SIMD4(Float(1 - TravelBook.smooth(7, 7.85, land)), Float(TravelBook.smooth(-0.1, 0.8, time)), Float(aspect),
                           Float(Int(clock.drift * 60) % 977))
         let lens = 0.0046 * TravelBook.smooth(3, 40, view.tilt) * (1 - TravelBook.smooth(7, 7.8, land))
-        veil.focus = SIMD4(Float(lens * view.distance), Float(view.reach), Float(view.near), Float(view.far))
+        veil.focus = SIMD4(Float(lens * view.distance), Float(view.reach), Float(view.reach * tan(view.lens / 2 * .pi / 180)), 0)
         return veil
     }
 
@@ -183,10 +184,7 @@ public struct TravelBookOpening: Sendable {
         guard let country else { return [] }
         let gone = 1 - TravelBook.smooth(7.1, 7.75, land)
         let shrink = TravelBook.mix(1, country.relief.trueShare, TravelBook.smooth(6.1, 7.7, land))
-        func ground(_ x: Double, _ z: Double) -> Double {
-            country.relief.height(x: x, z: z) * shrink * TravelBook.spring((land - 0.05) * 0.6 - abs(x) / 620 * 0.42)
-        }
-        return country.draws(land, turn: turn, gone: gone, falls: 1, ground: ground)
+        return country.draws(land, turn: turn, gone: gone, falls: 1) { shrink * TravelBook.spring((land - 0.05) * 0.6 - abs($0) / 620 * 0.42) }
     }
 }
 

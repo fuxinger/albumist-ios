@@ -22,8 +22,13 @@ public struct TravelBookValues: Hashable, Sendable {
     public var place = SIMD4<Float>()
     /// How wide each finer picture is on the page.
     public var sides = SIMD8<Float>()
-    /// Haze of the evening in the distance: its colour and strength.
-    public var haze = SIMD4<Float>()
+    /// The ending: seconds since the closed book began to break up (0: whole), where the light runs over the gold.
+    public var tear = SIMD4<Float>(0, -4_000, 0, 0)
+    /// Haze of the evening far away: its colour and strength.
+    public var dust = SIMD4<Float>(0.92, 0.55, 0.55, 0)
+    /// The film's last picture on the page: from the book to the picture (`film`), and where it ends (`rim`).
+    public var film: TravelBookMatrix = .identity
+    public var rim = SIMD4<Float>()
 
     public init() {}
 }
@@ -33,9 +38,10 @@ public struct TravelBookVeil: Hashable, Sendable {
     /// Clouds: how thick, how far the flight through them has come, how far they have opened in the middle, and how much of the album
     /// itself is under them (0: only Apple's map).
     public var clouds = SIMD4<Float>()
-    /// Darker edges, brightness, the picture's height for its width, and a number for the grain.
+    /// Darker edges, brightness, the picture's width for its height, and a number for the grain.
     public var tone = SIMD4<Float>()
-    /// How much is out of focus away from the middle distance: the lens' opening, the distance that is sharp, near and far of the sight.
+    /// How much is out of focus: how wide the lens is open, the distance that is sharp, and half the picture's height there (all in the book's
+    /// points).
     public var focus = SIMD4<Float>()
 
     public init() {}

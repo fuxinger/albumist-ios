@@ -104,7 +104,8 @@ public struct TravelBookCountry: Sendable {
 
     struct Letter: Hashable, Sendable {
         var letter: TravelBookWord.Letter
-        var x: Double, z: Double, size: Double, delay: Double, layers: Int
+        /// How high the paper under it stands once it has risen.
+        var x: Double, z: Double, foot: Double, size: Double, delay: Double, layers: Int
     }
 
     struct Cloud: Hashable, Sendable {
@@ -141,7 +142,7 @@ public struct TravelBookCountry: Sendable {
         houses = Self.houses(at: towns, latitude: latitude, dice: &dice)
         trees = Self.trees(along: way, towns: stops, relief: relief, ground: ground, latitude: latitude, dice: &dice)
         prints = Self.prints(photos, stops: stops)
-        letters = Self.words(name: name, date: date)
+        letters = Self.words(name: name, date: date, relief: relief)
         clouds = Self.clouds(dice: &dice)
     }
 
@@ -179,7 +180,7 @@ public struct TravelBookCountry: Sendable {
             guard ground.isGreen(x: x, z: z), towns.allSatisfy({ hypot($0.x - x, $0.z - z) > 24 }) else { continue }
             for number in 0..<group where made.count < mostTrees {
                 let shade = Float(dice.roll(0.8, 1.25)), high = dice.roll(6.5, 12)
-                made.append(Tree(x: x + Double(number) * 5.2, z: z + dice.roll(-1, 2) * Double(number), high: high,
+                made.append(Tree(x: x + Double(number) * 5.2, z: z + dice.roll(-1, 2) * Double(number), high: isSlim(latitude, slim) ? high : high * 0.65,
                                  wide: Self.width(latitude, high: high, slim: slim),
                                  delay: 1 + dice.roll(0, 1.4), colour: SIMD3(0.026, 0.070, 0.016) * shade))
             }
@@ -189,10 +190,11 @@ public struct TravelBookCountry: Sendable {
 
     /// A tree's half width for its height: slim round the Mediterranean and in the like of it, a cone in the north (`isNorth`), else round.
     private static func width(_ latitude: Double, high: Double, slim: Double) -> Double {
-        let south = abs(latitude)
         if isNorth(latitude) { return high * 0.34 }
-        return (33...45).contains(south) && slim < 0.7 ? 1.9 : high * 0.42
+        return isSlim(latitude, slim) ? 1.9 : high * 0.36
     }
+
+    private static func isSlim(_ latitude: Double, _ slim: Double) -> Bool { (33...45).contains(abs(latitude)) && slim < 0.8 }
 
     static func isNorth(_ latitude: Double) -> Bool { abs(latitude) > 57 }
 
@@ -223,15 +225,22 @@ public struct TravelBookCountry: Sendable {
     }
 
     /// The name in one line or two (the app gives it both ways, `name` in one word per line), and the time under it.
-    private static func words(name: [TravelBookWord], date: TravelBookWord?) -> [Letter] {
+    private static func words(name: [TravelBookWord], date: TravelBookWord?, relief: TravelBookRelief) -> [Letter] {
         var made: [Letter] = [], number = 0
         let widest = max(name.map(\.width).max() ?? 1, 0.01), size = min(nameHeight * (name.count > 1 ? 0.72 : 1), nameRoom / widest)
         func line(_ word: TravelBookWord, size: Double, down: Double, from: Double, each: Double, layers: Int) {
+            let line = (-6...6).map { step -> Double in
+                let along = Double(step) * word.width * size / 13
+                let x = 137 + along * cos(wordTurn) + down * sin(wordTurn), z = 215 - along * sin(wordTurn) + down * cos(wordTurn)
+                return max(relief.height(x: x, z: z), relief.height(x: x + 5, z: z + 10))
+            }.reduce(0, +) / 13 + 11
             for (index, letter) in word.letters.enumerated() {
                 let along = (letter.left + letter.width / 2 - word.width / 2) * size
                 // Down the page is towards the reader, who looks along `wordTurn`.
-                made.append(Letter(letter: letter, x: 137 + along * cos(wordTurn) + down * sin(wordTurn), z: 215 - along * sin(wordTurn) + down * cos(wordTurn),
-                                   size: size, delay: from + Double(index) * each, layers: layers))
+                let x = 137 + along * cos(wordTurn) + down * sin(wordTurn), z = 215 - along * sin(wordTurn) + down * cos(wordTurn)
+                // A large letter stands on the highest ground round its foot, the small ones all on one line over it.
+                let foot = size > 30 ? [(0.0, 0.0), (-14, 7), (14, -7), (0, 16)].map { relief.height(x: x + $0.0, z: z + $0.1) }.max() ?? 0 : line
+                made.append(Letter(letter: letter, x: x, z: z, foot: foot, size: size, delay: from + Double(index) * each, layers: layers))
             }
         }
         for (index, word) in name.enumerated() {

@@ -3,6 +3,7 @@ import SwiftUI
 import Testing
 import UIKit
 import AlbumistCore
+import AlbumistEngine
 @testable import Albumist
 
 /// A202 only, never merged: the start page with free photos (FilmProof/FOTOS.md, CC0) for the owner, and the start page's checks.

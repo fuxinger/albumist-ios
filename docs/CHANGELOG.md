@@ -2,6 +2,30 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Die große Reisekarte ist ruhiger (A202, E30-137, Fuchs: „Aktuell kämpfen zwei massive reinweiße Pillen … auf demselben
+  Foto um Aufmerksamkeit“): Eine Reise ohne Film hat keinen Knopf „Reise ansehen“ mehr, das ganze Foto öffnet sie, und ein kleiner
+  Pfeil aus Glas zeigt es. „Film abspielen“ bleibt. „Neueste Reise“ steht ohne weiße Fläche in der kleinen Zeile über dem Ort,
+  zusammen mit der Zeit. Bei den größten Schriften bleibt der Knopf.
+- 23.12. Ort und Zeit stehen getrennt (A202, E30-138, E30-139): groß nur der Ort, auf der großen Karte die Zeit klein darüber, in
+  „Deine Reisen“ und im Reisepass in der Zeile darunter („Oktober 2024 · 5 Tage · 16 Fotos“). Jede Karte hat eine Zeile für den
+  Namen und eine darunter, alle auf einer Linie. „1 Ort“ entfällt. Das Album in Fotos behält seinen vollen Namen, selbst
+  vergebene Namen bleiben, wie sie sind, und VoiceOver liest beides.
+- 23.12. Weltkugel (A196, E30-133, Fuchs: „Wenn man unten auf das Album klickt sollte es sich nach oben ausklappen. Die Erde kann man
+  mit zwei Finger nicht drehen“): Ein Tipp auf die Karte einer Reise klappt sie nach oben auf, mit „Film abspielen“, ihren Orten und
+  allen Fotos; ein Ort zeigt nur seine Fotos. Die Erde bleibt darüber zu sehen und lässt sich weiter drehen, ein Tipp auf ein
+  anderes Foto wechselt die Reise. „Ganze Reise“ führt auf ihre Seite und von dort zurück in die offene Karte. Zwei Finger drehen
+  und vergrößern die Erde zugleich, der Ort dazwischen bleibt dazwischen; ein kleiner Kompass dreht Norden wieder nach oben.
+- 23.12. „… von … sortiert“ und „… Fotos analysiert“ stehen jetzt ganz oben in den Einstellungen statt am Ende der Startseite
+  (A198, E30-134, Fuchs: „Ich finde das kann auch in die Einstellungen ganz oben. Nimmt nur Platz“). Auf der Startseite steht die
+  Analyse nur noch, während sie läuft, wartet, pausiert ist oder abgebrochen wurde; „Analyse fertig“ geht danach von selbst. Die
+  kurze Suche nach neuen Fotos zeigt sich erst, wenn sie länger dauert. „Was zählt, ändern“ führt direkt zu den Schaltern. Der
+  Kreis wirkte bei 97 % fast geschlossen, weil seine runden Enden über die Lücke ragten; jetzt zeigt er genau den Anteil.
+- 23.12. Ein Foto, das sich nicht lesen lässt, hält „fertig“ nicht mehr auf (Z490, Fuchs' iPhone: 14.775 von 14.776 seit fünf
+  Wochen): Häkchen und „Fertig, 1 Foto ließ sich nicht lesen“. Die Seite „Analyse“ zeigt, welches es ist und warum (nur in iCloud,
+  oder die Datei lässt sich nicht öffnen); ein Tipp öffnet es. Albumist versucht es jede Woche noch einmal.
+- 23.12. „3.347 Orte werden später genauer bestimmt“ heißt jetzt „Bei 3.347 Fotos fehlt noch der Name der Stadt“ (Z491): Es sind
+  Fotos, keine Orte. Der Diagnosebericht sagt dazu, wann die letzten Nachtläufe liefen, wie lange, wie viele Orte sie abfragten
+  und warum sie endeten.
 - 23.12. Schlechte Fotos zeigt Albumist nicht mehr her (A180, E30-117): Verwackelte Fotos und Fehlaufnahmen kommen nie in den
   Reise-Film und werden nie Titelbild, außer eine Reise oder ein Halt hat nur solche; dann erscheint das beste davon. Von fast
   gleichen Fotos kurz hintereinander zeigen Film und Foto-Geschichte nur das beste; das vergleicht das iPhone selbst, erst kurz vor
@@ -21,6 +45,9 @@
   unsere Karte (am Mac an 165 Orten und 45 Städten gemessen). Jetzt haben gleichnamige Orte im selben Land, deren Fotos
   höchstens 25 km auseinanderliegen, ein gemeinsames Album. Was du an einem der Einträge entschieden hast (abgelehnt, benannt,
   ein Album angelegt), gilt für den gemeinsamen; ein „Singapur 2“, das schon in Fotos steht, bleibt, wie es ist.
+- 23.12. Ein abgelehntes Stadt-Album bleibt abgelehnt, auch wenn Albumist die Orte über Nacht genauer nachfragt; vorher konnte es
+  danach wieder als Vorschlag da stehen. Und nach einer Pause mitten in der Analyse steht dieselbe Stadt nicht mehr zweimal da,
+  wenn nur die Vorschläge neu entstehen (zum Beispiel nach einer Änderung an „Dein Zuhause“).
 - 23.12. Weltkugel: Die Zeile unter dem Titel („8 Länder · 12 Reisen“) ist auf dem hellen Himmel gut lesbar (vorher 3,0 : 1; Z453).
 - 23.12. Reisepass teilen: Für „Bild sichern“ fehlte der Text, mit dem iOS um Erlaubnis fragt; ohne ihn kann iOS die App dabei
   beenden (Z493). Jetzt steht er da, deutsch und englisch.
@@ -821,6 +848,18 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 23.12. Fotos, die du aus einer Reise herausnimmst, fehlen jetzt auch auf der Karte und im Film dieser Reise, im Album um den Film und
+  bei ihren Favoriten (Z350, Teil von A201, E30-136). Bisher zählte nur die Seite der Reise richtig. Tage, Orte und Fotozahl sind
+  überall gleich; „Rückgängig“ stellt alles wieder her. Länder und Städte bleiben im Reisepass, denn du warst dort; erst wenn
+  einer Reise kein Foto mehr bleibt, zählt sie nicht mehr. Welche Filme schon frei gespielt sind, ändert sich nicht.
+- 23.12. Nach einem Wechsel der Sprache des iPhones kommt eine neue Reise in den Ordner, der schon da ist: nach Italien in „Reisen ›
+  Italien“, nicht mehr in ein zweites „Trips › Italy“ (E30-128, Fuchs: „Ja“; Z431). Das gilt für alle Ordner, die Albumist
+  anlegt, in beide Richtungen. Vorhandene Ordner behalten ihren Namen; ein gleichbedeutender Ordner von dir selbst, in dem kein
+  Album von Albumist liegt, bleibt unberührt.
+- 23.12. Film aus der offenen Karte (Z387, Z489): Hat sich seit dem Öffnen dein Zuhause geändert oder hast du Fotos aus einer Reise
+  herausgenommen, rechnet die Karte vor dem Film neu, wie die Startseite. Bisher spielte sie den alten Stand.
+- 23.12. Seite einer Reise, deren Album schon angelegt ist: „„…“ passt nicht“ und „Stattdessen … ergänzen“ standen dort für immer
+  grau und ließen sich nicht antippen (Fuchs' iPhone, Z235). Jetzt stehen sie nur da, wo sie etwas tun.
 - 23.12. Fotos ohne Ort aus den Tagen regelmäßiger Ausflüge (Kamera ohne GPS, Bild aus einem Chat) zeigt jetzt auch das
   Album des Ortes unter „Vielleicht passend“, wie es bei einer Reise schon war (Z367). Von selbst kommen sie
   nicht ins Album.

@@ -146,6 +146,8 @@ final class AppModel {
         var analyzed = 0
         /// Not readable yet (no local preview, still syncing): tried again in later runs.
         var unreadable = 0
+        /// Of `unreadable`, those given up after three tries, newest first (Z490): the sheet "Analyse" shows them.
+        var givenUp: [UnreadPhoto] = []
         /// Analysed before "Themen" or "Dokumente" was turned on, still without their image
         /// labels: said apart, the analysed count stays (`DerivedLibraryStatus.labelsMissing`).
         var labelsMissing = 0
@@ -260,6 +262,14 @@ final class AppModel {
     func claimFinishMoment() -> Bool {
         guard analysisFinished != nil, isOnScreen else { return false }
         return finishMoment.claim()
+    }
+
+    /// The start page goes off screen (another tab, a page on it, another app): "Analyse fertig" was seen, so the page gets its
+    /// room back (E30-134). One not seen yet stays for the next visit.
+    func startPageLeft() {
+        guard analysisFinished != nil, finishMoment.played else { return }
+        analysisFinished = nil
+        updateCard()
     }
 
     @ObservationIgnored private var progressMailbox = ProgressMailbox()
@@ -576,7 +586,9 @@ final class AppModel {
     /// More finished plans exist than the history shows.
     var historyHasMore = false
     /// Albums Albumist created or extended, with exactly the media it added.
-    var managedAlbums: [ManagedAlbumState] = []
+    var managedAlbums: [ManagedAlbumState] = [] { didSet { knownFolders.ownAlbums = albumistAlbums } }
+    /// The folders of Albumist's albums by their names in both languages, for every plan and card (E30-128).
+    private(set) var knownFolders = KnownFolders()
     /// A plan that stopped half way because the app was closed while it ran. Its free albums
     /// are held back until it is continued, kept or taken back (it continues without a new check).
     var interruptedPlan: ChangePlan? {
@@ -863,6 +875,7 @@ final class AppModel {
             userTitles = try await store.value([AlbumistID: String].self, forKey: Key.titles) ?? [:]
             let map = await Task.detached(priority: .userInitiated) { try? WorldMapResource.load() }.value
             worldMap = map
+            knownFolders.readCountries(of: map)
             step("settings-map")
             pipeline = AnalysisPipeline(
                 store: store, reader: library,
@@ -2259,7 +2272,9 @@ final class AppModel {
 
     /// Called by the background task while charging.
     func runBackgroundRefinement() async -> Bool {
+        NightRunStore.begin()
         let (succeeded, next) = await refine()
+        NightRunStore.end(succeeded: succeeded, heldByPause: refinementHeldByPause)
         // With nothing left to do in this window: whether the trips stay when nothing that matters changes (A157).
         if succeeded, next == .nothing, !refinementHeldByPause, let pipeline { await selfCheck.lookAtNight(pipeline) }
         // What the end of the refinement asked for, once it has ended (`analysis.isRunning` is
@@ -2370,6 +2385,7 @@ final class AppModel {
         setPausedByUser(end.keepsPause)
         if let ended = end.report {
             analysis.lastReport = ended
+            NightRunStore.pass(ended)
             if end.isFinished, analysis.outcome.refined(with: ended) {
                 // Complete now: nothing to go on with (review of c772325: the card read 100 %
                 // and then "Macht da weiter · 37 %" from the marker of the run before).
@@ -2605,7 +2621,7 @@ final class AppModel {
         if note != recountNote { recountNote = note }
         if held != recount { recount = held }
         analysisCounts = AnalysisCounts(photos: derived.photos, analyzed: derived.analyzed, unreadable: derived.unreadable,
-                                        labelsMissing: derived.labelsMissing, utilityUnknown: derived.utilityUnknown)
+                                        givenUp: derived.givenUp, labelsMissing: derived.labelsMissing, utilityUnknown: derived.utilityUnknown)
     }
 
     // MARK: Proposals and decisions
@@ -3278,6 +3294,11 @@ final class AppModel {
 
     // MARK: Plan and execution
 
+    /// What every plan is made with: the user's root folder and the folders that are there already.
+    private var planner: OrganizationPlanner {
+        OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle, knownFolders: knownFolders)
+    }
+
     /// The plan of a preview of suggestions: exactly the picks of `selection` that still stand
     /// (`PreviewPicks.planned`), each as the preview picked it. The preview keeps it itself
     /// (`PlanReviewView`), so a preview on another tab never replaces it.
@@ -3296,7 +3317,7 @@ final class AppModel {
                 return ConfirmedProposal(proposal: proposal, decision: decision)
             }
             return MainThreadWatch.shared.section("make plan") {
-                OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle).makePlan(from: confirmed, inventory: current, overrides: overrides)
+                planner.makePlan(from: confirmed, inventory: current, overrides: overrides)
             }
         } catch {
             message = .failure(error.localizedDescription)
@@ -3315,8 +3336,7 @@ final class AppModel {
             if case .createNew(nil, let path) = decision, let title = userTitles[proposal.id], !title.isEmpty {
                 decision = .createNew(title: title, folderPath: path)
             }
-            let plan = OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle)
-                .makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
+            let plan = planner.makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
             return plan.steps.isEmpty ? nil : plan
         } catch {
             message = .failure(error.localizedDescription)
@@ -3673,8 +3693,7 @@ final class AppModel {
             let proposal = AlbumProposal(id: AlbumistID(), kind: .rule, title: target.title, assetIDs: [], reliability: .certain)
             let decision = ProposalDecision.merge(target: target.id, sources: albums.map(\.id), title: nil, folderPath: nil)
             let overrides = OverrideSet(try await store.overrides())
-            return OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle)
-                .makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
+            return planner.makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
         } catch {
             message = .failure(error.localizedDescription)
             return nil
@@ -3692,8 +3711,7 @@ final class AppModel {
             let proposal = AlbumProposal(id: AlbumistID(), kind: .rule, title: title, assetIDs: Set(assets), reliability: .certain)
             let decision: ProposalDecision = target.map { .extendExisting($0) } ?? .createNew(title: title, folderPath: nil)
             let overrides = OverrideSet(try await store.overrides())
-            return OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle)
-                .makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
+            return planner.makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
         } catch {
             message = .failure(error.localizedDescription)
             return nil
@@ -3965,17 +3983,20 @@ final class AppModel {
         lines.append(ForwardedMedia.diagnosticLine(facts: facts, proposals: proposals) { inventory[$0]?.title })
         if let report = analysis.lastReport {
             let last = analysis.lastRun.map { iso.string(from: $0) } ?? "?"
-            lines.append("analysis last \(last), complete \(report.isComplete), paused \(report.pausedBecause?.rawValue ?? "no"), stages \(report.completedStages.count), content \(report.contentAnalyzed), labels only \(report.labelsAdded), text \(report.textRecognized), text waiting \(report.textWaitingForOriginal), text seconds \(Int(report.textSeconds)), places pending online \(report.placesPendingOnline), places throttled \(report.placesThrottled), analyzer failing \(report.analyzerUnavailable), utility check failed \(report.utilityCheckFailed)")
+            lines.append("analysis last \(last), complete \(report.isComplete), paused \(report.pausedBecause?.rawValue ?? "no"), stages \(report.completedStages.count), content \(report.contentAnalyzed), labels only \(report.labelsAdded), text \(report.textRecognized), text waiting \(report.textWaitingForOriginal), text seconds \(Int(report.textSeconds)), places pending online \(report.placesPendingOnline) (asked in vain \(report.placesAskedInVain)), places throttled \(report.placesThrottled), analyzer failing \(report.analyzerUnavailable), utility check failed \(report.utilityCheckFailed)")
         } else {
             lines.append("analysis not run in this session")
         }
+        // Which way the photos given up could not be read (Z490).
+        let reasons = analysisCounts.givenUp.map(\.onlyInCloud)
+        let givenUpText = "given up \(reasons.count), only in iCloud \(reasons.count { $0 == true }), file \(reasons.count { $0 == false })"
         let scopeText: String
         switch analysisScope {
         case .all: scopeText = "all"
         case .year(let year): scopeText = "year \(year)"
         case .album: scopeText = "album"
         }
-        lines.append("analysis scope \(scopeText), photos \(analysisCounts.photos), analysed \(analysisCounts.analyzed), unreadable \(analysisCounts.unreadable), utility unknown \(analysisCounts.utilityUnknown), running \(analysis.isRunning), waiting \(analysis.waiting?.rawValue ?? "no"), needs resume \(analysis.needsResume), background task \(ContinuedAnalysis.isActive)")
+        lines.append("analysis scope \(scopeText), photos \(analysisCounts.photos), analysed \(analysisCounts.analyzed), unreadable \(analysisCounts.unreadable) (\(givenUpText)), utility unknown \(analysisCounts.utilityUnknown), running \(analysis.isRunning), waiting \(analysis.waiting?.rawValue ?? "no"), needs resume \(analysis.needsResume), background task \(ContinuedAnalysis.isActive)")
         // How long the card waited for the end of the last run to refresh the overview (Z181).
         let settled = lastEndSettled.map { "\(Int(($0 / .milliseconds(1)).rounded())) ms" } ?? "none"
         lines.append("analysis end refreshing \(analysisSettling), last end refreshed in \(settled)")
@@ -4017,6 +4038,7 @@ final class AppModel {
         // The self-check (A157): only kinds, numbers and made-up examples (`SelfCheckRecord.reportLines`).
         if let pipeline { lines += await pipeline.selfCheckRecord().reportLines }
         lines += BackgroundRunLog.summary
+        lines += NightRunStore.reportLines()
         lines += BatteryLog.summary + EnergyMetricsSubscriber.summary
         lines += WorldMapDiagnostics.lines() + EarthDiagnostics.lines()
         // The passport (E30-109): how many, never which.

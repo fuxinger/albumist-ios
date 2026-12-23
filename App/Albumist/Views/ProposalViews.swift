@@ -887,7 +887,7 @@ struct ProposalDetailView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if isTrip {
                     // The trip's one line, as on the start page and in its film (A144 E1, M6).
-                    Text(verbatim: model.tripWords(for: proposal, card: card).line)
+                    Text(verbatim: model.tripWords(for: proposal, card: card).lineBesideTitle)
                         .accessibilityIdentifier("proposal.tripLine")
                 } else {
                     // "16 Fotos · 12. bis 16. Oktober", "Kommt als neues Album in „Reisen › 2024“".
@@ -1217,15 +1217,16 @@ struct ProposalDetailView: View {
                 // The other way for an album Albumist leaves alone, right below the hint that
                 // says so. The hint sent the user to "Anpassen", which is behind "…" since P3-06
                 // (second review): the card offers it itself, as a small text button like
-                // "passt nicht" below. It opens "Anpassen", where the album is chosen.
-                if let album = albumLeftAlone(match) {
+                // "passt nicht" below. It opens "Anpassen", where the album is chosen. Like that one, only while the suggestion
+                // is current: made, its album is its own (Z236), and a button that waits for good reads as a dead one (Z235).
+                if isCurrent, let album = albumLeftAlone(match) {
                     Button { showAdjust = true } label: {
                         Text("Stattdessen „\(album)“ ergänzen …")
                             .font(.subheadline.weight(.semibold))
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .disabled(busy || !isCurrent)
+                    .disabled(busy)
                     .accessibilityIdentifier("proposal.addInstead")
                 }
                 if let choice = chosenAlbumText {
@@ -1233,7 +1234,8 @@ struct ProposalDetailView: View {
                         .font(.subheadline.weight(.semibold))
                 }
                 // "Passt nicht" names one album; with several albums the choice happens under "Album auswählen".
-                if let best = match.best, best.isEditable, ![.newAlbumRequired, .multipleMatches].contains(match.status) {
+                // Fuchs' iPhone, 16.12.2026 (Z235): on the page of a trip he had made, "lässt sich nicht klicken".
+                if isCurrent, let best = match.best, best.isEditable, ![.newAlbumRequired, .multipleMatches].contains(match.status) {
                     // A possible match already gets a new album: the button only stops offering it.
                     let onlyOffered = match.status == .possibleMatch
                     Button { rejectingMatch = true } label: {
@@ -1248,8 +1250,8 @@ struct ProposalDetailView: View {
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                        // A made suggestion's album is its own (Z236): "passt nicht" would offer a second one.
-                        .disabled(busy || !isCurrent)
+                        .disabled(busy)
+                        .accessibilityIdentifier("proposal.albumDoesNotFit")
                         .confirmationDialog("Dieses Album passt nicht?", isPresented: $rejectingMatch, titleVisibility: .visible) {
                             Button("Nicht mehr für diesen Vorschlag anbieten") {
                                 Task { await model.rejectMatch(best.albumID, for: proposal) }

@@ -3,10 +3,10 @@ import UserNotifications
 import AlbumistCore
 import AlbumistEngine
 
-/// The card at the end of "Alben in Fotos" (overview draft B, 19.11.; design wave 1, E1 and E6): rows
-/// under each other with a line between them, the ring on top, the analysis below, then
-/// "Bescheid sagen, wenn fertig" while it may be asked. Each row brings its own margins, so a
-/// row that opens something is highlighted edge to edge.
+/// The analysis' card on the start page (overview draft B, 19.11.; design wave 1, E1 and E6): rows
+/// under each other with a line between them, the analysis, then "Bescheid sagen, wenn fertig" while
+/// it may be asked, and the trial year. Each row brings its own margins, so a row that opens something
+/// is highlighted edge to edge. The rows of the settings' first section are the same (`LibraryStatusSection`).
 struct RingCardFrame<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.colorSchemeContrast) private var contrast
@@ -130,10 +130,8 @@ struct SortedRing<Inside: View>: View {
             Circle().stroke(Color(uiColor: .systemFill), lineWidth: width)
             if let fraction {
                 let shown = OrganizationStatusResolver.Progress.shownShare(fraction)
-                Circle()
-                    .trim(from: 0, to: max(0.001, shown))
+                RingShare(share: shown, lineWidth: width)
                     .stroke(Theme.accent, style: StrokeStyle(lineWidth: width, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
                 Text(shown, format: .percent.precision(.fractionLength(0)))
                     .font(.caption.weight(.bold))
                     .monospacedDigit()

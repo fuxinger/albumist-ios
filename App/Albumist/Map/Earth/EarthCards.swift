@@ -173,8 +173,8 @@ struct EarthCards: View {
     }
 }
 
-/// One trip: its photo with its name, when it was, and „▶“ for its film. For VoiceOver one element: opening the trip is its action, the
-/// film a second one.
+/// One trip: its photo with its name, when it was, and „▶“ for its film. For VoiceOver one element: unfolding the card is its action,
+/// the film a second one.
 private struct EarthCard: View {
     var trip: EarthContent.Trip
     var card: PassportTrip?
@@ -185,20 +185,14 @@ private struct EarthCard: View {
     var onPlay: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
-    @State private var wordsHeight: CGFloat = 0
 
     private var title: String { card?.title ?? trip.title }
     private var line: String { card?.line ?? String(trip.year) }
-    /// „6 Tage“ of „6 Tage · 1 Ort · 16 Fotos“.
-    private var shortLine: String { line.components(separatedBy: " · ").first ?? line }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous), plays = travel.plays(trip.id)
         Button(action: onOpen) {
-            CoverPhoto(ids: card?.covers ?? [trip.cover].compactMap { $0 }, aspectRatio: size.width / size.height, cornerRadius: 0,
-                       hidesPreview: card?.hidesPreview ?? false, placeholderSymbol: OrganizationArea.trips.symbol)
-                .overlay { TravelHeroVeil(wordsHeight: wordsHeight, padding: Theme.Spacing.m) }
-                .overlay(alignment: .bottomLeading) { words.padding(.trailing, plays ? 52 : 0) }
+            EarthTripCover(trip: trip, card: card, aspectRatio: size.width / size.height, isSmall: size.width < 330, trailing: plays ? 52 : 0)
         }
         .buttonStyle(.plain)
         .frame(width: size.width, height: size.height)
@@ -214,19 +208,50 @@ private struct EarthCard: View {
         .animation(.easeInOut(duration: 0.25), value: isCurrent)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(title), \(line)"))
-        .accessibilityHint(Text("Öffnet die Reise"))
+        .accessibilityHint(Text("Zeigt Fotos und Orte der Reise"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onOpen() }
         .accessibilityActions { if plays { Button("Film abspielen", action: onPlay) } }
         .accessibilityIdentifier("world.trip")
     }
+}
+
+/// A trip's photo with its name and when it was: its card, and the head of the card once it is unfolded (`EarthTripSheet`).
+struct EarthTripCover: View {
+    var trip: EarthContent.Trip
+    var card: PassportTrip?
+    var aspectRatio: CGFloat
+    /// A smaller name on a small card.
+    var isSmall = false
+    /// Room for a round button beside the words.
+    var trailing: CGFloat = 0
+    var showsWords = true
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var wordsHeight: CGFloat = 0
+
+    private var line: String { card?.line ?? String(trip.year) }
+    /// „6 Tage“ of „6 Tage · 1 Ort · 16 Fotos“.
+    private var shortLine: String { line.components(separatedBy: " · ").first ?? line }
+
+    var body: some View {
+        let photo = CoverPhoto(ids: card?.covers ?? [trip.cover].compactMap { $0 }, aspectRatio: aspectRatio, cornerRadius: 0,
+                               hidesPreview: card?.hidesPreview ?? false, placeholderSymbol: OrganizationArea.trips.symbol)
+        if showsWords {
+            photo
+                .overlay { TravelHeroVeil(wordsHeight: wordsHeight, padding: Theme.Spacing.m) }
+                .overlay(alignment: .bottomLeading) { words.padding(.trailing, trailing) }
+        } else {
+            photo
+        }
+    }
 
     private var words: some View {
-        // A copy for the transform, which runs off the main actor (`GeometryCycleWatch.noteTransform`).
-        let id = trip.id
+        // A copy for the transform, which runs off the main actor (`GeometryCycleWatch.noteTransform`); the card and its unfolded head are
+        // two places, each with its own height.
+        let id = "\(trip.id.rawValue)-\(aspectRatio)"
         return VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: title)
-                .font(size.width < 330 ? .title2.bold() : .title.bold())
+            Text(verbatim: card?.title ?? trip.title)
+                .font(isSmall ? .title2.bold() : .title.bold())
                 .lineLimit(2)
                 .minimumScaleFactor(0.6)
             Group {

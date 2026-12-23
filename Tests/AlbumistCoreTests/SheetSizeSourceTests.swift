@@ -87,7 +87,7 @@ struct SheetSizeSourceTests {
             }
         }
         #expect(short == ["AdjustProposalView", "AnalysisDetailsSheet", "AnalysisSummarySheet", "AssetDetailView",
-                          "LearnMoreSheet", "PassportSheetView", "SortedSheet", "UnlockSheet"], "\(short.sorted())")
+                          "EarthTripSheet", "LearnMoreSheet", "PassportSheetView", "SortedSheet", "UnlockSheet"], "\(short.sorted())")
         // The passport's sheet is a frame around one of several lists: the ones it shows at half height are read by name.
         let passport = ["PassportCountryList", "PassportContinentList", "PassportHomeList", "PassportTransferQuestion"]
         for view in short.subtracting(["PassportSheetView"]).sorted() + passport {
@@ -284,8 +284,8 @@ struct SheetSizeSourceTests {
             var after = index
             while after < masked.count, CharacterSet.whitespaces.contains(masked[after]) { after += 1 }
             let previous = start > 0 ? masked[start - 1] : nil
-            // A member (`.short`, `model.x`) is never the view.
-            if previous != "." { words.append((word, after < masked.count ? masked[after] : nil)) }
+            // A member (`.short`, `model.x`) and an attribute (`@MainActor () -> Void`) are never the view.
+            if previous != ".", previous != "@" { words.append((word, after < masked.count ? masked[after] : nil)) }
         }
         if let type = words.first(where: { $0.word.first?.isUppercase == true && !wrappers.contains($0.word) && ($0.next == "(" || $0.next == "{") }) {
             return type.word

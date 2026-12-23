@@ -10,6 +10,9 @@ struct TravelBookRequest: Sendable {
     var others: [TravelBookTrip]
     /// The trip's time as the film writes it („September 2025 · 9 Tage“).
     var when: String
+    /// The photo on the album's cover, cut to its shape (`TravelBookCover.shape`) and as many points wide as the screen; nil: gold words alone.
+    /// From the start page it is the very picture that stands on the stage (A204).
+    var cover: CGImage?
     /// Where the trip was: the evening photo is one taken while the sun stood low there.
     var place: GeoCoordinate?
     /// The Mac proof's photos; nil in the app.

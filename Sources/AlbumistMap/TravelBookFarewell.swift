@@ -25,6 +25,8 @@ public struct TravelBookFarewell: Sendable {
     public var big: [Double]
     public var evening: Double?
     public var landings: [Landing]
+    /// The photo on the album's cover, as in the opening (`TravelBookOpening.photo`).
+    public var photo: TravelBookCover.Photo?
     /// The screen, and where the closing titles begin on it.
     public let width: Double
     public let height: Double
@@ -115,6 +117,7 @@ public struct TravelBookFarewell: Sendable {
         values.way = SIMD4(1.02, 1, 0, Float(1 - clear))
         values.place = SIMD4(0, 0, 0, 1)
         values.tear = SIMD4(Float(max(time - Self.breaks, 0)), Float(TravelBook.mix(-700, 800, TravelBook.smooth(6.15, 7.35, time))), Float(fold), 0)
+        values.cover = TravelBookCover.look(photo)
         values.dust.w = Float(TravelBook.smooth(10.6, 12.2, time) * 0.42)
         values.film = start.projection(aspect: aspect)
         values.rim = SIMD4(time < 2.6 ? 1 : 0, Float(TravelBook.mix(780, -60, TravelBook.smooth(0.3, 2, time))), Float(clear), 0)

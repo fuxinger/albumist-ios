@@ -30,8 +30,12 @@ public struct TravelBookOpening: Sendable {
     }
 
     public let score: TravelBookScore
+    /// The start page's stage the album begins at (`TravelBookScore.fromStage`).
+    public let stage: TravelBookCover.Stage?
+    /// The trip's photo on the cover; nil: gold words alone.
+    public var photo: TravelBookCover.Photo?
     public var country: TravelBookCountry?
-    public var landing: Landing { didSet { path = Self.path(score, landing: landing) } }
+    public var landing: Landing { didSet { path = Self.path(score, stage, landing: landing) } }
     /// Finer pictures of the first place: how wide each is on the page, from wide to narrow.
     public var sides: [Double] = []
     /// Whether there is a picture of the country; without one it keeps the colours of the paper and its heights.
@@ -46,16 +50,20 @@ public struct TravelBookOpening: Sendable {
     /// How the country is looked at while its name is read: photos and letters are placed for it.
     static let looking = TravelBookView(distance: 1_340, tilt: 58, turn: 27, x: -11, z: -41, y: 26)
 
-    public init(score: TravelBookScore, landing: Landing? = nil) {
-        self.score = score
+    public init(score: TravelBookScore, stage: TravelBookCover.Stage? = nil, landing: Landing? = nil) {
+        (self.score, self.stage) = (score, score.fromStage ? stage : nil)
         self.landing = landing ?? .middle
-        path = Self.path(score, landing: self.landing)
+        path = Self.path(score, self.stage, landing: self.landing)
     }
 
-    private static func path(_ score: TravelBookScore, landing: Landing) -> TravelBookPath {
+    private static func path(_ score: TravelBookScore, _ stage: TravelBookCover.Stage?, landing: Landing) -> TravelBookPath {
         typealias Key = TravelBookPath.Key
         let open = score.opens.lowerBound
         var keys = [Key(-0.3, 1_230, 50, -24, 281, -29, 14), Key(0, 1_230, 50, -24, 281, -29, 14), Key(open, 1_480, 46, -17, 279, -22, 10)]
+        if let view = stage?.view(leaves: score.leaves) {
+            // Up from the photo until the whole album is seen; it goes on into the cover's opening without a stop.
+            keys = [Key(-0.3, view), Key(0, view), Key(open * 2.05 / TravelBookScore.opensAt, 1_960, 41, -14, 309, -3, 10)]
+        }
         if score.version == .long {
             keys += [Key(open + 2, 2_060, 37, -6, 235, 0, 14), Key(score.turns[0], 1_960, 36, -4, 239, 0, 14)]
             for turn in score.turns.dropLast() {
@@ -153,6 +161,9 @@ public struct TravelBookOpening: Sendable {
                            Float(1 - clear))
         values.place = SIMD4(Float(landing.x), Float(landing.z), Float(sides.count), hasPicture ? 1 : 0)
         for (index, side) in sides.prefix(8).enumerated() { values.sides[index] = Float(side) }
+        let way = stage == nil ? nil : score.way(time)
+        values.cover = TravelBookCover.look(photo, way: way)
+        if let way { values.tear.y = Float(TravelBook.mix(-500, 800, TravelBook.smooth(0.35, 1.75, way))) }
         return values
     }
 
@@ -162,7 +173,9 @@ public struct TravelBookOpening: Sendable {
         // Slowly at first, then faster into the clouds, and evenly on while the album waits in them.
         let depth = since < 0 ? 0.62 * since : since < 1.5 ? 0.62 * since + 0.24 * since * since : 0.62 * 1.5 + 0.54 + (since - 1.5) * 1.34
         veil.clouds = SIMD4(Float(clock.cloud), Float(depth + 40), Float(clock.clearing), time > score.cut ? 0 : 1)
-        veil.tone = SIMD4(Float(1 - TravelBook.smooth(7, 7.85, land)), Float(TravelBook.smooth(-0.1, 0.8, time)), Float(aspect),
+        // From the stage the first picture is the photo as it is: neither dark at first nor darker at its edges.
+        let way = stage == nil ? nil : score.way(time), edges = way.map { TravelBook.smooth(0.15, 1.5, $0) } ?? 1
+        veil.tone = SIMD4(Float(edges * (1 - TravelBook.smooth(7, 7.85, land))), Float(way == nil ? TravelBook.smooth(-0.1, 0.8, time) : 1), Float(aspect),
                           Float(Int(clock.drift * 60) % 977))
         let lens = 0.0046 * TravelBook.smooth(3, 40, view.tilt) * (1 - TravelBook.smooth(7, 7.8, land))
         veil.focus = SIMD4(Float(lens * view.distance), Float(view.reach), Float(view.reach * tan(view.lens / 2 * .pi / 180)), 0)

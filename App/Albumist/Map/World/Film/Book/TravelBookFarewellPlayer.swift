@@ -61,6 +61,7 @@ final class TravelBookFarewellPlayer {
         let request = book.request, printer = TravelBookPrinter(press: land.machine.press), renderer = TravelBookRenderer(machine: land.machine)
         (renderer.relief, renderer.way, renderer.ground) = (land.relief, land.way, land.ground)
         renderer.pictures[.prints] = land.prints
+        renderer.cover = land.cover
         renderer.title = await printer.title(String(localized: "Meine Reisen"), years: book.years)
         let flock = TravelBookFlock(trip: request.trip, others: request.others, place: request.place)
         let small = await request.photos(flock.small, side: Double(Self.card)), cards = flock.small.compactMap { small[$0] }
@@ -90,7 +91,7 @@ final class TravelBookFarewellPlayer {
         let start = land.sheet.landing(flight.camera(at: flight.farewell ?? flight.duration), below: flight.lens.below, height: flight.lens.height)
         var made = TravelBookFarewell(start: start, width: flight.lens.width, height: flight.lens.height, titlesTop: titlesTop, small: cards.count,
                                       big: shapes, evening: evening, landings: landings, seed: flock.small.count * 7 + landings.count)
-        made.country = land.country
+        (made.country, made.photo) = (land.country, land.cover.map(TravelBookCover.Photo.init(of:)))
         (farewell, self.renderer, isReady) = (made, renderer, true)
     }
 

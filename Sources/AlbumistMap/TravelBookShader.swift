@@ -3,6 +3,9 @@
 /// there, picture by picture, before a Mac is needed. Only what both languages know is used: no `static`, no `constexpr`, no `&`;
 /// `WITH` hands the pictures on, `V` are the numbers (`TravelBookValues`), `SEE` reads a picture that repeats, `HOLD` one that does not,
 /// `LEVEL` one from a vertex, `SLICE` one of the finer pictures, `SHADE` the sun's shadow, `DROP` leaves a point out.
+/// Everything is worked out in sRGB's colours. An iPhone's photos have stronger ones (Display P3), and the screen shows them: the cover's photo
+/// comes with them (`NARROW` gives its colours in sRGB's numbers, below 0 or over 1 where they are stronger) and the last step writes them
+/// (`WIDE`), so that the photo keeps its colours when the start page's photo becomes the cover (A204).
 public enum TravelBookShader {
     /// Metal's own beginning of `scene`: the same groups of four as `TravelBookValues`, `TravelBookItem` and `TravelBookCorner`.
     public static let metal = """
@@ -12,13 +15,13 @@ public enum TravelBookShader {
         float4x4 sight, sunlight;
         float4 eye, sun, wind, land, way, place, sidesA, sidesB, tear, dust;
         float4x4 film;
-        float4 rim;
+        float4 rim, cover;
     };
     struct Item { float4x4 place; float4 colour, how, part; };
     struct Corner { float4 place, normal; };
     struct Kit {
         constant Values *v;
-        texture2d<float> wood, woodN, paper, leaves, title, ground, way, relief, picture, film;
+        texture2d<float> wood, woodN, paper, leaves, title, ground, way, relief, picture, film, photo;
         texture2d_array<float> near;
         depth2d<float> shadow;
     };
@@ -33,6 +36,10 @@ public enum TravelBookShader {
     #define SLICE(name, uv, index, dx, dy) kit.name.sample(edgewise, uv, index, gradient2d(dx, dy))
     #define SHADE(uv, depth) kit.shadow.sample_compare(darker, float2((uv).x * 0.5 + 0.5, 0.5 - (uv).y * 0.5), depth)
     #define DROP discard_fragment()
+    #define NARROW(colour) narrowed(colour)
+    static float3 narrowed(float3 c) {
+        return float3(1.2249402 * c.x - 0.2249402 * c.y, 1.0420570 * c.y - 0.0420570 * c.x, 1.0982736 * c.z - 0.0196376 * c.x - 0.0786360 * c.y);
+    }
 
     """
 
@@ -52,12 +59,14 @@ public enum TravelBookShader {
         texture2d<float> ground [[texture(5)]], way [[texture(6)]], relief [[texture(7)]], picture [[texture(8)]], film [[texture(9)]];
         texture2d_array<float> near [[texture(10)]];
         depth2d<float> shadow [[texture(11)]];
+        texture2d<float> photo [[texture(12)]];
     };
     static Kit kitOf(Pictures p, constant Values &v) {
         Kit kit;
         kit.v = &v;
         kit.wood = p.wood; kit.woodN = p.woodN; kit.paper = p.paper; kit.leaves = p.leaves; kit.title = p.title; kit.ground = p.ground;
         kit.way = p.way; kit.relief = p.relief; kit.picture = p.picture; kit.film = p.film; kit.near = p.near; kit.shadow = p.shadow;
+        kit.photo = p.photo;
         return kit;
     }
     static Out outOf(Seen seen, Item item, float4x4 sight) {

@@ -9,6 +9,9 @@ import AlbumistMap
 /// Plays the album that opens a trip film (A185): it runs on its own clock from the first tap on, while the film behind it is still worked
 /// out (`TripFlightView.prepare`), waits in the clouds until Apple's map is there, and lets them go over the running film.
 /// Its pictures come one by one while it plays; what has not come is blank paper, never a wait.
+///
+/// From the start page (A204) it begins with the large photo there, which becomes the picture on its cover: `prepare` makes all its first
+/// picture needs before anyone taps, `start` lets it run at once.
 @MainActor @Observable
 final class TravelBookPlayer {
     /// What the country needs from the film (`film`), once that is worked out.
@@ -29,7 +32,7 @@ final class TravelBookPlayer {
         let sheet: TravelBookSheet
         let country: TravelBookCountry
         let relief, way: any MTLTexture
-        let ground, prints: (any MTLTexture)?
+        let ground, prints, cover: (any MTLTexture)?
     }
 
     /// Nothing of it is seen any more, or it cannot be shown at all.
@@ -60,7 +63,16 @@ final class TravelBookPlayer {
     @ObservationIgnored private(set) var problem: String?
     @ObservationIgnored private(set) var firstPicture: Double?
     @ObservationIgnored var countryAfter: Double?
-    @ObservationIgnored let began = CACurrentMediaTime()
+    /// When it was asked for: the tap.
+    @ObservationIgnored private(set) var began = CACurrentMediaTime()
+    /// Everything its first picture needs is there (`prepare`), and how long that took.
+    @ObservationIgnored private(set) var preparedIn: Double?
+    @ObservationIgnored private var making: Task<Void, Never>?
+    @ObservationIgnored private var isAsked = false
+    /// The first page's print, which may still be on its way when the album begins.
+    @ObservationIgnored private var first: Task<Void, Never>?
+    /// The photo on the cover, once it is made: the album's end needs it too.
+    @ObservationIgnored private(set) var cover: (any MTLTexture)?
     @ObservationIgnored private var lastTick: Double?
     @ObservationIgnored private var hitches = 0
     @ObservationIgnored private var seen: Double?
@@ -74,23 +86,44 @@ final class TravelBookPlayer {
     /// The first page's photos may take this long before the album begins without them.
     static let longestStart = Duration.milliseconds(1_600)
 
-    init(_ request: TravelBookRequest, version: TravelBookScore.Version, calendar: Calendar = .current) {
+    /// `stage`: the start page's, whose photo (`TravelBookRequest.cover`) the album begins with; without a photo it begins as everywhere.
+    init(_ request: TravelBookRequest, version: TravelBookScore.Version, stage: TravelBookCover.Stage? = nil, calendar: Calendar = .current) {
         self.request = request
         pages = TravelBookPages(trip: request.trip, others: request.others, version: version, calendar: calendar)
-        let score = TravelBookScore(version: version, leaves: pages.leaves)
+        let score = TravelBookScore(version: version, leaves: pages.leaves, fromStage: stage != nil && request.cover != nil)
         clock = TravelBookClock(score: score)
-        opening = TravelBookOpening(score: score)
+        opening = TravelBookOpening(score: score, stage: stage)
         opening.pages = pages
     }
 
     // MARK: Playing
 
+    /// The tap: it plays as soon as its first picture is there, at once when it was prepared.
     func start() {
-        guard tasks.isEmpty, !isOver else { return }
-        tasks.append(Task { [weak self] in await self?.begin() })
+        guard !isAsked, !isOver else { return }
+        (isAsked, began) = (true, CACurrentMediaTime())
+        guard preparedIn == nil else { return play() }
+        tasks.append(Task { [weak self] in
+            await self?.make()
+            self?.play()
+        })
     }
 
-    private func begin() async {
+    /// Everything the first picture needs, before anyone taps; nothing of it is seen, and the country waits for the tap.
+    func prepare() async {
+        guard !isAsked, preparedIn == nil, !isOver else { return }
+        await make()
+    }
+
+    /// Once, whoever asks first.
+    private func make() async {
+        let task = making ?? Task { [weak self] in await self?.makeFirst() ?? () }
+        making = task
+        await task.value
+    }
+
+    private func makeFirst() async {
+        let since = CACurrentMediaTime()
         switch await TravelBookMachine.made() {
         case .failure(let error):
             guard !Task.isCancelled else { return }
@@ -101,20 +134,47 @@ final class TravelBookPlayer {
             let renderer = TravelBookRenderer(machine: machine), printer = TravelBookPrinter(press: machine.press)
             self.renderer = renderer
             renderer.title = await printer.title(String(localized: "Meine Reisen"), years: years)
+            if let photo = request.cover {
+                cover = await printer.cover(photo)
+                (renderer.cover, opening.photo) = (cover, cover.map(TravelBookCover.Photo.init(of:)))
+                // From the stage a cover without the photo would be a jump; elsewhere it is the cover as it was.
+                if cover == nil, opening.stage != nil {
+                    problem = "cover"
+                    return end()
+                }
+            }
             let first = Task { [weak self] in
                 guard let self else { return }
                 await print(page: 0, back: false, printer)
             }
             tasks.append(first)
-            _ = await Self.finished(first, within: Self.longestStart)
+            // From the start page the way up to the open cover is time enough for the first page.
+            if opening.stage == nil {
+                _ = await Self.finished(first, within: Self.longestStart)
+            } else {
+                await warm(renderer)
+            }
             guard !Task.isCancelled, !isOver else { return }
-            run()
-            tasks.append(Task { [weak self] in
-                await first.value
-                await self?.printRest(printer)
-            })
-            loadLand()
+            (self.first, preparedIn) = (first, CACurrentMediaTime() - since)
         }
+    }
+
+    /// The first picture once for nobody, as large as it will be.
+    private func warm(_ renderer: TravelBookRenderer) async {
+        guard let stage = opening.stage else { return }
+        let scale = canvas.sharpest, frame = opening.frame(at: 0, clock: clock, aspect: stage.width / stage.height)
+        _ = await renderer.warm(frame, width: Int((stage.width * scale).rounded()), height: Int((stage.height * scale).rounded()))
+    }
+
+    private func play() {
+        guard let renderer, let first, link == nil, !Task.isCancelled, !isOver else { return }
+        run()
+        let printer = TravelBookPrinter(press: renderer.machine.press)
+        tasks.append(Task { [weak self] in
+            await first.value
+            await self?.printRest(printer)
+        })
+        loadLand()
     }
 
     /// Whether `task` ended in time; it goes on either way.
@@ -202,15 +262,15 @@ final class TravelBookPlayer {
         end()
         landTask?.cancel()
         landTask = nil
-        land = nil
+        (land, cover) = (nil, nil)
     }
 
     /// The album is over: nothing of it stays in memory but its country.
     func end() {
         link?.invalidate()
         link = nil
-        for task in tasks { task.cancel() }
-        tasks = []
+        for task in tasks + [making].compactMap(\.self) { task.cancel() }
+        (tasks, first, making) = ([], nil, nil)
         for index in lively.indices { lively[index].clip?.stop() }
         lively = []
         if let renderer { pictures = renderer.pace.counts }

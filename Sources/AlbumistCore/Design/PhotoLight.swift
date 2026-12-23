@@ -82,6 +82,10 @@ extension PhotoLight {
         return most(at: place)
     }
 
+    /// Whether a photo that Photos hands out without light is looked at in its own file: only where it shows all of its light,
+    /// one photo across the screen. A card or a tile would cost as much for a softened light nobody has measured yet.
+    public static func readsFile(at place: PhotoPlace) -> Bool { most(at: place) == .full }
+
     /// Whether Photos is asked for the photo's HDR picture, which then comes in over the ordinary one: only where it
     /// would show now, and only on a screen that is brighter than white (an iPhone SE's is not).
     public static func asksForHDR(at place: PhotoPlace, _ now: Conditions, screenHeadroom: Double) -> Bool {
@@ -106,6 +110,17 @@ extension PhotoLight {
             return fills ? max(across, down) : min(across, down)
         }
         return stretched(bright) <= max(1, stretched(ordinary)) * 1.15
+    }
+}
+
+extension PhotoLight {
+    /// The longer side, in pixels, a photo read from its file is decoded at: just enough to fill the pixels it is drawn at, or
+    /// to fit into them, and never larger than the photo is.
+    public static func longSide(of photo: PixelSize, at target: PixelSize, fills: Bool) -> Int {
+        guard !photo.isEmpty, !target.isEmpty else { return 1 }
+        let across = target.width / photo.width, down = target.height / photo.height
+        let scale = min(1, fills ? max(across, down) : min(across, down))
+        return max(1, Int((max(photo.width, photo.height) * scale).rounded(.up)))
     }
 }
 

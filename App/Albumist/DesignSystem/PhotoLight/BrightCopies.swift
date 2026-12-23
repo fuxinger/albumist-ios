@@ -23,9 +23,11 @@ final class BrightCopies {
     /// What the kept pictures may take together: about two screens of tiles or a dozen cards.
     static let mostBytes = 48 * 1024 * 1024
     private let kept = NSCache<NSString, UIImage>()
-    /// Photos (with the day of their last change) that have no light of their own.
-    private var ordinary: Set<String> = []
-    private static let mostOrdinary = 20_000
+    /// The photos found without light of their own, by id and last change.
+    private var known = KnownPhotoLight()
+    /// Whether a photo Photos hands out without light is looked at in its file (`PhotoFileLight`). A Mac and Fuchs' iPhone say
+    /// which way brings an iPhone photo's light; if Photos alone does, this goes, and `PhotoFileLight` with it.
+    nonisolated static let looksIntoFiles = true
     private let turns = TakeTurns(most: 2)
     private var tally = PhotoLightTally()
     /// For the tests: the pictures Photos would hand out.
@@ -38,9 +40,11 @@ final class BrightCopies {
 
     /// The HDR picture that may lie over `shown`, the ordinary one on screen; nil when the photo has none, Photos has only a
     /// small preview of it, or the caller went away. `rest`: how long the photo has to stay on screen before Photos is
-    /// asked, so scrolling through a grid asks for nothing.
-    func picture(_ wish: Wish, over shown: PixelSize, kind: PhotoLightTally.Kind, rest: Duration) async -> UIImage? {
-        guard let source = await source(of: wish.id), !Task.isCancelled, !ordinary.contains(source.version) else { return nil }
+    /// asked, so scrolling through a grid asks for nothing. `readsFile`: `PhotoLight.readsFile`.
+    func picture(_ wish: Wish, over shown: PixelSize, kind: PhotoLightTally.Kind, rest: Duration, readsFile: Bool = false) async -> UIImage? {
+        guard let source = await source(of: wish.id), !Task.isCancelled else { return nil }
+        let readsFile = readsFile && Self.looksIntoFiles, way = known.way(to: source.version, readsFile: readsFile)
+        guard way != .nowhere else { return nil }
         let key = "\(source.version)|\(Int(wish.pixels.width))x\(Int(wish.pixels.height))|\(wish.fits)" as NSString
         if let picture = kept.object(forKey: key) { return covers(picture, wish, shown) ? picture : nil }
         if rest > .zero {
@@ -48,22 +52,26 @@ final class BrightCopies {
             guard !Task.isCancelled else { return nil }
         }
         let started = ContinuousClock.now
-        // Nothing twice over: never its turn, or nothing on the iPhone.
-        let answer = await turns.run { await Self.load(source, wish) } ?? nil
-        guard let answer, !Task.isCancelled else { return nil }
-        let picture = answer.picture, isBright = picture.isHighDynamicRange
-        tally.loaded(kind, bright: isBright, milliseconds: Int((ContinuousClock.now - started) / .milliseconds(1)), bytes: picture.bytesInMemory)
-        guard isBright else {
-            // A preview says nothing about the photo itself, which may come from iCloud any time.
-            if !answer.isPreview {
-                if ordinary.count >= Self.mostOrdinary { ordinary = [] }
-                ordinary.insert(source.version)
-            }
-            return nil
-        }
+        // Nil: never its turn.
+        guard let answer = await turns.run({ await Self.load(source, wish, way, readsFile) }), !Task.isCancelled else { return nil }
+        let milliseconds = Int((ContinuousClock.now - started) / .milliseconds(1))
+        guard let picture = remember(answer, source.version, kind, milliseconds) else { return nil }
         // The photo view's pictures and the lifted one are as large as the screen: only the one on screen, never kept.
         if kind != .photoView { kept.setObject(picture, forKey: key, cost: picture.bytesInMemory) }
         return covers(picture, wish, shown) ? picture : nil
+    }
+
+    /// Counts the answer for the report and keeps in mind which photos have no light; the bright picture, if there is one.
+    private func remember(_ answer: Answer, _ version: String, _ kind: PhotoLightTally.Kind, _ milliseconds: Int) -> UIImage? {
+        var found: UIImage?
+        switch answer {
+        case .bright(let picture, _): found = picture
+        case .leftOut: known.found(nothingFor: version, sawFile: false)
+        case .ordinary: known.found(nothingFor: version, sawFile: true)
+        case .unsure: break
+        }
+        tally.loaded(kind, bright: found != nil, fromFile: answer.isFromFile, milliseconds: milliseconds, bytes: found?.bytesInMemory ?? 0)
+        return found
     }
 
     private func covers(_ picture: UIImage, _ wish: Wish, _ shown: PixelSize) -> Bool {
@@ -88,16 +96,35 @@ final class BrightCopies {
         return Source(version: "\(id.rawValue)|\(changed)", asset: asset)
     }
 
-    /// What Photos handed out; `isPreview`: a small one, the photo itself is in iCloud.
-    private struct Answer: Sendable {
-        var picture: UIImage
-        var isPreview = false
+    private enum Answer: Sendable {
+        case bright(UIImage, fromFile: Bool = false)
+        /// Photos handed the photo out without light; what its file says is not known.
+        case leftOut
+        /// Neither has any.
+        case ordinary
+        /// Nothing is known: Photos has only a small preview (the photo is in iCloud), or did not answer.
+        case unsure
+
+        var isFromFile: Bool { if case .bright(_, true) = self { true } else { false } }
     }
 
-    /// The picture in the photo's own light, decoded off the main thread; an ordinary photo comes as an ordinary picture.
-    nonisolated private static func load(_ source: Source, _ wish: Wish) async -> Answer? {
-        if let given = source.given { return Answer(picture: given) }
-        guard let asset = source.asset else { return nil }
+    /// Photos first, then the photo's file, where that may be looked at.
+    nonisolated private static func load(_ source: Source, _ wish: Wish, _ way: KnownPhotoLight.Way, _ readsFile: Bool) async -> Answer {
+        if let given = source.given { return given.isHighDynamicRange ? .bright(given) : .leftOut }
+        guard let asset = source.asset else { return .unsure }
+        if way == .photos {
+            let answer = await handedOut(asset, wish)
+            guard readsFile, case .leftOut = answer, !Task.isCancelled else { return answer }
+        }
+        switch await PhotoFileLight.look(at: asset, wish) {
+        case .picture(let picture): return picture.isHighDynamicRange ? .bright(picture, fromFile: true) : .ordinary
+        case .ordinary: return .ordinary
+        case .unread: return .unsure
+        }
+    }
+
+    /// The picture in the photo's own light as Photos hands it out, decoded off the main thread.
+    nonisolated private static func handedOut(_ asset: ThumbnailRequest.Asset, _ wish: Wish) async -> Answer {
         let answer = PhotoKitAnswer.image(fallback: Answer?.none)
         answer.limit(.seconds(15))
         let loaded = await withTaskCancellationHandler {
@@ -113,16 +140,14 @@ final class BrightCopies {
                 answer.started(PHImageManager.default().requestImage(for: asset.value, targetSize: wish.pixels,
                                                                      contentMode: wish.fits ? .aspectFit : .aspectFill, options: options) { image, info in
                     let isPreview = [PHImageResultIsInCloudKey, PHImageResultIsDegradedKey].contains { (info?[$0] as? Bool) == true }
-                    answer.finish(image.map { Answer(picture: $0, isPreview: isPreview) })
+                    answer.finish(image.map { $0.isHighDynamicRange ? .bright($0) : isPreview ? .unsure : .leftOut })
                 })
             }
         } onCancel: {
             answer.cancel()
         }
-        guard var loaded, !Task.isCancelled else { return nil }
-        guard loaded.picture.isHighDynamicRange else { return loaded }
-        loaded.picture = await loaded.picture.byPreparingForDisplay() ?? loaded.picture
-        return loaded
+        guard let loaded, !Task.isCancelled, case .bright(let picture, _) = loaded else { return loaded ?? .unsure }
+        return .bright(await picture.byPreparingForDisplay() ?? picture)
     }
 
     // MARK: The report and the tests
@@ -139,7 +164,7 @@ final class BrightCopies {
 
     func forgetGiven() {
         given = nil
-        ordinary = []
+        known.forget()
         kept.removeAllObjects()
     }
 }

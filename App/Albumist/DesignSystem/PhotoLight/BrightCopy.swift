@@ -84,7 +84,8 @@ struct BrightCopy<Picture: View>: View {
             return
         }
         let light = PhotoLight.most(at: place)
-        let found = await BrightCopies.shared.picture(request.wish, over: PixelSize(of: ordinary), kind: place.kind, rest: place.rest)
+        let found = await BrightCopies.shared.picture(request.wish, over: PixelSize(of: ordinary), kind: place.kind,
+                                                      rest: place.rest, readsFile: PhotoLight.readsFile(at: place))
         guard !Task.isCancelled else { return }
         guard let found else {
             // The one that shows was made for another size or before the photo was edited.

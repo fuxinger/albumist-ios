@@ -42,19 +42,36 @@ struct BrightPhotoSourceTests {
     /// an ordinary picture that came back is no bright one.
     @Test func askedOnlyOfTheIPhone() throws {
         let code = try Self.code(Self.copies)
-        let load = try #require(AppSource.body(of: "nonisolated private static func load(", in: code))
+        let load = try #require(AppSource.body(of: "nonisolated private static func handedOut(", in: code))
         #expect(load.contains("options.isNetworkAccessAllowed = false") && load.contains("options.preferHDR = true"))
-        #expect(load.contains("guard loaded.picture.isHighDynamicRange else { return loaded }"))
+        #expect(load.contains("$0.isHighDynamicRange ? .bright($0) : isPreview ? .unsure : .leftOut"), "a preview says nothing about the photo")
         #expect(load.contains("[PHImageResultIsInCloudKey, PHImageResultIsDegradedKey].contains"))
         let source = try #require(AppSource.body(of: "private func source(of id: AssetID)", in: code))
         #expect(source.contains("asset.value.mediaType == .image else { return nil }") && source.contains("modificationDate"))
         let picture = try #require(AppSource.body(of: "func picture(_ wish: Wish", in: code))
         // After the rest, in turn, and never one that is another picture than the one it lies over.
-        let rest = try #require(picture.range(of: "Task.sleep(for: rest)")), asked = try #require(picture.range(of: "turns.run {"))
+        let rest = try #require(picture.range(of: "Task.sleep(for: rest)")), asked = try #require(picture.range(of: "turns.run("))
         #expect(rest.lowerBound < asked.lowerBound)
-        #expect(picture.contains("if !answer.isPreview {"), "a photo that was in iCloud stays ordinary until the next launch")
+        #expect(code.contains("case .unsure: break"), "a photo that was in iCloud stays ordinary until the next launch")
         #expect(picture.components(separatedBy: "return covers(picture, wish, shown) ? picture : nil").count == 3)
         #expect(code.contains("MemoryPressure.shared.register(") && code.contains("kept.totalCostLimit = Self.mostBytes"))
+    }
+
+    /// The photo's file is only the spare way (the rule: `KnownPhotoLight`): after Photos, switched in one place, only read, only
+    /// from the iPhone, one at a time, decoded no larger than drawn. A file that could not be read says nothing.
+    @Test func theFileIsOnlyTheSpareWay() throws {
+        let code = Self.squeezed(try Self.code(Self.copies))
+        #expect(code.contains("letreadsFile=readsFile&&Self.looksIntoFiles,way=known.way(to:source.version,readsFile:readsFile)"))
+        #expect(code.contains("letanswer=awaithandedOut(asset,wish)guardreadsFile,case.leftOut=answer,!Task.isCancelledelse{returnanswer}"))
+        #expect(code.contains("case.unread:return.unsure") && code.components(separatedBy: "PhotoFileLight.look(").count == 2)
+        #expect(Self.squeezed(try Self.code(Self.copy)).contains("readsFile:PhotoLight.readsFile(at:place)"))
+        let file = try Self.code("\(Self.folder)/PhotoFileLight.swift")
+        #expect(file.contains("options.isNetworkAccessAllowed = false") && file.contains("TakeTurns(most: 1)"))
+        #expect(Self.squeezed(file).contains("kCGImageSourceThumbnailMaxPixelSize:PhotoLight.longSide(of:size,at:target,fills:fills)"))
+        for never in ["PHAssetChangeRequest", "performChanges", "CGImageDestination", "write(to"] {
+            #expect(!file.contains(never), "the photo's file is only read")
+        }
+        for (path, code) in try Self.appCode() where code.contains("PhotoFileLight.") { #expect(path == Self.copies, "\(path)") }
     }
 
     /// Every store of pictures counts what a picture really takes: an HDR one can take eight bytes a pixel, and counted as

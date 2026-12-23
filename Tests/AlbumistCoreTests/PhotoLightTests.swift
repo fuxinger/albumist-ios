@@ -75,6 +75,45 @@ struct PhotoLightTests {
         }
     }
 
+    /// Photos first; the file only for a photo Photos has no light for, and only where one photo fills the screen. A tile that
+    /// found nothing does not keep the photo view from looking into the file, and nothing is looked at twice.
+    @Test func theFileComesOnlyAfterPhotosAndOnlyForLargePhotos() {
+        let large: [PhotoPlace] = [.photoView, .lifted, .pageCover]
+        for place in large { #expect(PhotoLight.readsFile(at: place), "\(place)") }
+        for place in [PhotoPlace.cover(width: 360), .underWords, .thumbnail(side: 130), .covered] { #expect(!PhotoLight.readsFile(at: place), "\(place)") }
+        var known = KnownPhotoLight(limit: 2)
+        #expect(known.way(to: "a", readsFile: true) == .photos && known.way(to: "a", readsFile: false) == .photos)
+        known.found(nothingFor: "a", sawFile: false)
+        #expect(known.way(to: "a", readsFile: false) == .nowhere && known.way(to: "a", readsFile: true) == .file)
+        known.found(nothingFor: "a", sawFile: true)
+        known.found(nothingFor: "a", sawFile: false)
+        #expect(known.way(to: "a", readsFile: true) == .nowhere, "the file is looked at once")
+        #expect(known.way(to: "a, edited", readsFile: true) == .photos)
+        known.found(nothingFor: "b", sawFile: true)
+        known.found(nothingFor: "c", sawFile: true)
+        #expect(known.way(to: "a", readsFile: true) == .photos && known.way(to: "c", readsFile: true) == .nowhere, "full: starts over")
+        known.forget()
+        #expect(known.way(to: "c", readsFile: true) == .photos)
+    }
+
+    /// A photo read from its file is decoded as large as it is drawn, whatever its shape, and never larger than it is.
+    @Test func theFileIsDecodedAsLargeAsItIsDrawn() {
+        func side(_ photo: PixelSize, _ target: PixelSize, _ fills: Bool) -> Int { PhotoLight.longSide(of: photo, at: target, fills: fills) }
+        let wide = PixelSize(width: 4032, height: 3024), tall = PixelSize(width: 3024, height: 4032)
+        #expect(side(wide, PixelSize(width: 402, height: 402), true) == 536)
+        #expect(side(tall, PixelSize(width: 402, height: 402), true) == 536)
+        #expect(side(wide, PixelSize(width: 2412, height: 4800), false) == 2412)
+        #expect(side(tall, PixelSize(width: 2412, height: 4800), false) == 3216)
+        #expect(side(PixelSize(width: 16_000, height: 3_000), PixelSize(width: 402, height: 402), true) == 2144)
+        #expect(side(PixelSize(width: 640, height: 480), PixelSize(width: 2412, height: 4800), false) == 640)
+        #expect(side(wide, PixelSize(width: 0, height: 0), true) == 1 && side(PixelSize(width: .nan, height: 1), wide, true) == 1)
+        for (photo, target) in [(wide, PixelSize(width: 1110, height: 832)), (tall, PixelSize(width: 1110, height: 832))] {
+            let long = Double(side(photo, target, true)), scale = long / 4032
+            #expect(PhotoLight.mayCover(PixelSize(width: photo.width * scale, height: photo.height * scale), ordinary: target, at: target, fills: true)
+                    || photo.width < photo.height, "\(photo)")
+        }
+    }
+
     /// Black over the brightest photo of a level leaves it as dark as the same black over an ordinary white photo did, so
     /// white words keep their contrast. Worked out in the screen's own colours, as `Contrast.over` lays colours over each other.
     @Test func theVeilHoldsOnABrightPhoto() {
@@ -106,15 +145,15 @@ struct PhotoLightTests {
     @Test func theReportCountsPicturesNeverPhotos() {
         var tally = PhotoLightTally()
         #expect(tally.lines(headroom: 1, now: .standard) == ["photo light: screen without HDR, now standard, turned down 0 times"])
-        tally.loaded(.photoView, bright: true, milliseconds: 100, bytes: 40 * 1024)
-        tally.loaded(.photoView, bright: false, milliseconds: 50, bytes: 20 * 1024)
+        tally.loaded(.photoView, bright: true, fromFile: true, milliseconds: 100, bytes: 40 * 1024)
+        tally.loaded(.photoView, bright: false, fromFile: true, milliseconds: 50, bytes: 20 * 1024)
         tally.loaded(.thumbnail, bright: false, milliseconds: -1, bytes: 0)
         tally.turned(to: .standard)
         tally.turned(to: .full)
         #expect(tally.lines(headroom: 8, now: .full) == [
             "photo light: screen up to 8.0 x white, now full, turned down 1 times",
-            "photo light photo view: 2 loaded, 1 HDR, 75 ms each, slowest 100 ms, 30 kB each",
-            "photo light thumbnails: 1 loaded, 0 HDR, 0 ms each, slowest 0 ms, 0 kB each",
+            "photo light photo view: 2 loaded, 1 HDR (1 from the file), 75 ms each, slowest 100 ms, 40 kB each HDR",
+            "photo light thumbnails: 1 loaded, 0 HDR (0 from the file), 0 ms each, slowest 0 ms, 0 kB each HDR",
         ])
     }
 }

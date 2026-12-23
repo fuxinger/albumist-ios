@@ -1,4 +1,5 @@
 import CoreImage
+import ImageIO
 import SwiftUI
 import Testing
 import UIKit
@@ -73,6 +74,35 @@ struct BrightCopyTests {
         passing.cancel()
         #expect(await passing.value == nil)
         #expect(Self.line("thumbnails") == before)
+    }
+
+    /// A photo as the iPhone's camera writes it: an ordinary picture, and its light beside it in a map. Read from the file it is
+    /// HDR, as large as it is drawn; an ordinary file says so, and one that is no picture says nothing.
+    @Test func theFileKeepsTheLight() throws {
+        let size = CGSize(width: 1200, height: 900), context = CIContext()
+        let space = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let area = CGRect(origin: .zero, size: size), white = CIImage(color: .white).cropped(to: area)
+        // The camera's notes say how bright the map means: "33" and "48", here eight whites (Apple, "Applying Apple HDR effect").
+        var facts = white.properties
+        facts[kCGImagePropertyMakerAppleDictionary as String] = ["33": 1.0, "48": 0.0]
+        let camera = try #require(context.heifRepresentation(of: white.settingProperties(facts), format: .RGBA8, colorSpace: space,
+                                                             options: [.hdrGainMapImage: white]))
+        let ordinary = try #require(context.heifRepresentation(of: white, format: .RGBA8, colorSpace: space, options: [:]))
+        let card = PixelSize(width: 400, height: 300)
+        guard case .picture(let picture) = PhotoFileLight.look(in: camera, at: card, fills: true) else {
+            Issue.record("the map was not found")
+            return
+        }
+        #expect(picture.isHighDynamicRange, "the light stayed in the file")
+        #expect(PixelSize(of: picture) == card)
+        guard case .ordinary = PhotoFileLight.look(in: ordinary, at: card, fills: true) else {
+            Issue.record("an ordinary photo is said to have a light")
+            return
+        }
+        guard case .unread = PhotoFileLight.look(in: Data("no picture".utf8), at: card, fills: true) else {
+            Issue.record("a file that is no picture says something")
+            return
+        }
     }
 
     /// On screen: the bright picture (red here) comes in over the ordinary one (blue), and goes again when the low power

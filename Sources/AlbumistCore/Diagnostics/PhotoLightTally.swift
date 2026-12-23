@@ -7,6 +7,8 @@ public struct PhotoLightTally: Sendable, Equatable {
     struct Loads: Sendable, Equatable {
         var asked = 0
         var bright = 0
+        /// Of these, the ones whose light Photos left out: read from the photo's file.
+        var fromFile = 0
         var milliseconds = 0
         var slowest = 0
         var bytes = 0
@@ -23,14 +25,15 @@ public struct PhotoLightTally: Sendable, Equatable {
 
     public init() {}
 
-    /// A picture came from Photos: whether it is an HDR one, after how long, its decoded size.
-    public mutating func loaded(_ kind: Kind, bright: Bool, milliseconds: Int, bytes: Int) {
+    /// A picture was asked for: whether an HDR one came, and from the file, after how long, its decoded size.
+    public mutating func loaded(_ kind: Kind, bright: Bool, fromFile: Bool = false, milliseconds: Int, bytes: Int) {
         var sum = loads[kind] ?? Loads()
         sum.asked += 1
         if bright { sum.bright += 1 }
+        if bright, fromFile { sum.fromFile += 1 }
         sum.milliseconds += max(milliseconds, 0)
         sum.slowest = max(sum.slowest, milliseconds)
-        sum.bytes += max(bytes, 0)
+        if bright { sum.bytes += max(bytes, 0) }
         loads[kind] = sum
     }
 
@@ -46,8 +49,8 @@ public struct PhotoLightTally: Sendable, Equatable {
         var lines = ["photo light: \(screen), now \(now.rawValue), turned down \(turns) times"]
         for kind in Kind.allCases {
             guard let sum = loads[kind], sum.asked > 0 else { continue }
-            lines.append("photo light \(kind.rawValue): \(sum.asked) loaded, \(sum.bright) HDR, \(sum.milliseconds / sum.asked) ms each, "
-                         + "slowest \(sum.slowest) ms, \(sum.bytes / sum.asked / 1024) kB each")
+            lines.append("photo light \(kind.rawValue): \(sum.asked) loaded, \(sum.bright) HDR (\(sum.fromFile) from the file), "
+                         + "\(sum.milliseconds / sum.asked) ms each, slowest \(sum.slowest) ms, \(sum.bytes / max(sum.bright, 1) / 1024) kB each HDR")
         }
         return lines
     }

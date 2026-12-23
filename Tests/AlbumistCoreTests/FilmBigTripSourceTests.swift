@@ -21,6 +21,27 @@ extension WorldMapFilmSourceTests {
         #expect(profile.contains("beginning:plan.beginning,vias:plan.vias,roads:roads,edition:.journey)"))
     }
 
+    /// Apple's map is asked for the roads between the points the film lands at, worked out from the same wishes as the film itself
+    /// (Z473, Z474), through places of photos only, never through points of the smooth line (Z470), and with both homes (Z469).
+    /// What that means is tested in `FilmRoadLandingTests`, `FilmRoadTests` and `FilmExactPlaceTests`.
+    @Test func theRoadsAreAskedForWhereTheFilmLands() throws {
+        func code(_ file: String) throws -> String { AppSource.code(try AppSource.read(Self.film + file)).filter { !$0.isWhitespace } }
+        let profile = try code("FilmProfile.swift")
+        #expect(profile.contains("made.seen=journey.seenOnTheWay(geometry:geometry,photos:photos)"))
+        #expect(profile.contains("FilmLandings(stops,passing:passing,highlight:highlight,pairs:pairs,wholeFirst:wholeFirst,combined:combined)"))
+        let flight = try #require(profile.range(of: "case.journey(letplan):returnTripFlight(")).upperBound
+        for wish in ["passing:plan.passing,", "highlight:plan.highlight,", "pairs:plan.pairs,", "wholeFirst:plan.wholeFirst,", "combined:plan.combined,"] {
+            #expect(profile[flight...].contains(wish), "the film is made from another wish than its landings: \(wish)")
+        }
+        let view = try code("TripFlightView.swift")
+        #expect(view.contains("letlandings=journey&&!calm?plan?.landings(enrichedStops):nil"
+                              + "letroads=awaitFilmRoads.between(landings,seen:plan?.seen??[],homes:request.homes)"))
+        #expect(view.contains("Task.detached(priority:.userInitiated){[stops=enrichedStops]in"))
+        let roads = try code("FilmRoads.swift")
+        #expect(roads.contains("guardisOn,letlandingselse{return[]}letasks=FilmRoadAsk.all(landings,seen:seen,homes:homes)"))
+        #expect(try code("FilmRequest+Journey.swift").contains("self.homes=homes"))
+    }
+
     /// On the map: a dot at each place a leg's line has reached (`FilmRoute.Leg.viasReached`), where the map draws the line
     /// through it (each place is one of its leg's markers, `FilmLight.supports(through:samples:)`), as strongly as the leg.
     @Test func theLightLineShowsADotAtEveryPlaceItReached() throws {

@@ -145,7 +145,8 @@ struct TripFlightView: View {
         let enrichedStops = await FilmLookAroundProbe.enrich(
             stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
         )
-        let roads = await FilmRoads.between(journey && !calm ? enrichedStops : [], vias: plan?.vias ?? [], home: home)
+        let landings = journey && !calm ? plan?.landings(enrichedStops) : nil
+        let roads = await FilmRoads.between(landings, seen: plan?.seen ?? [], homes: request.homes)
         guard !Task.isCancelled, player == nil else { return }
         let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops] in
             let lens = FilmLens(width: size.width, height: size.height, below: below)

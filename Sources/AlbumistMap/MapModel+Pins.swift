@@ -203,6 +203,13 @@ public struct MapSummary: Hashable, Sendable, Codable {
 
     public func trip(_ id: AlbumistID) -> MapTrip? { trips.first { $0.id == id } }
 
+    /// The homes nothing near goes to Apple when a trip's film asks for its roads (`FilmRoadAsk`, docs/PRIVACY.md): the one of the
+    /// trip's time and today's, both rounded. Nil where one of them is not known, also for "Kein Zuhause": then it could be anywhere.
+    public func homes(of trip: MapTrip) -> [GeoCoordinate]? {
+        guard let then = trip.home, let today = home else { return nil }
+        return [then.coordinate, today.coordinate]
+    }
+
     /// The summary with each trip's pin showing the photo of `covers`, the one the trip has on every other screen
     /// (`SuggestionCovers`; design review 22.12.2026, point 1). The pins of places, countries and regions keep a photo
     /// taken there, and a trip without one in `covers` keeps its own.

@@ -23,14 +23,15 @@ struct FilmGateSourceTests {
         }
     }
 
-    /// Every film request of the app is made with the trip as the free films count it, by the map's data, and only as
-    /// `FilmRequest(…)`, which this finds: never by `.init`.
+    /// Every film request of the app is made with the trip as the free films count it and the homes nothing near goes to Apple
+    /// (Z469), both by the map's data, and only as `FilmRequest(…)`, which this finds: never by `.init`.
     @Test func everyFilmRequestCarriesItsFreeFilm() throws {
         var made: [String] = []
         for (file, source) in try Self.sources() {
             for arguments in AppSource.calls(of: "FilmRequest(", in: source) {
                 made.append(file)
-                #expect(arguments.hasSuffix("free: map.freeFilm(trip)") || arguments.hasSuffix("free: data.freeFilm(trip)"),
+                let given = arguments.filter { !$0.isWhitespace }
+                #expect(["map", "data"].contains { given.contains("free:\($0).freeFilm(trip),homes:\($0).summary?.homes(of:trip)") },
                         "\(file): FilmRequest(\(arguments))")
             }
             let code = AppSource.code(source)

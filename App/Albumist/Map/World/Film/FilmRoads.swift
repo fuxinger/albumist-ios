@@ -5,7 +5,7 @@ import AlbumistMap
 
 /// The ways by car between the trip's places, as Apple's map has them, for the light and the camera of the film (`FilmRoad`; Fuchs
 /// 22.12.2026: „Also die schnellste Auto Strecke von einen Punkt zum anderen?“). Apple learns the two places of each way, nothing
-/// else, and none near home (`FilmRoadAsk`, docs/PRIVACY.md). Without the internet or an answer the line runs straight.
+/// else, and none near a home (`FilmRoadAsk`, docs/PRIVACY.md). Without the internet or an answer the line runs straight.
 @MainActor
 enum FilmRoads {
     #if DEBUG
@@ -20,10 +20,11 @@ enum FilmRoads {
     /// The last trip's, for „Nochmal“.
     private static var known: [FilmRoadAsk: [GeoCoordinate]] = [:]
 
-    /// The road from each stop to the next, empty where there is none; `vias`: the places each leg passes, `home`: the trip's, rounded.
-    static func between(_ stops: [TripFlight.Stop], vias: [[GeoCoordinate]], home: GeoCoordinate?) async -> [[GeoCoordinate]] {
-        guard isOn else { return [] }
-        let asks = FilmRoadAsk.all(stops, vias: vias, home: home)
+    /// The road from each of the film's `landings` to the next, empty where there is none (and without a film, nil); `seen`: where photos
+    /// were taken on the way of each leg, `homes`: the one of the trip's time and today's, nil where one is not known (`FilmRoadAsk.all`).
+    static func between(_ landings: FilmLandings?, seen: [[GeoCoordinate]], homes: [GeoCoordinate]?) async -> [[GeoCoordinate]] {
+        guard isOn, let landings else { return [] }
+        let asks = FilmRoadAsk.all(landings, seen: seen, homes: homes)
         known = known.filter { asks.contains($0.key) }
         await withTaskGroup(of: (ask: FilmRoadAsk, way: [GeoCoordinate]).self) { group in
             for ask in asks where known[ask] == nil {

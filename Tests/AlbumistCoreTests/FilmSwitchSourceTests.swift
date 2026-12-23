@@ -248,8 +248,11 @@ struct FilmSwitchSourceTests {
     @Test func everyFilmIsTheNewFilmOnTheSatelliteMap() throws {
         for (file, data) in [("App/Albumist/Map/World/WorldMapView.swift", "data"), ("App/Albumist/Views/Start/StartTravel.swift", "map")] {
             let source = try Self.code(file)
-            #expect(source.contains("FilmRequest(journey: trip, photos: \(data).lookedPhotos(trip), map: .satellite, free: \(data).freeFilm(trip))"),
-                    "\(file)")
+            // With both homes, so no road is asked for near either of them (Z469).
+            #expect(Self.squeezed(source).contains(Self.squeezed("""
+                FilmRequest(journey: trip, photos: \(data).lookedPhotos(trip), map: .satellite, free: \(data).freeFilm(trip),
+                            homes: \(data).summary?.homes(of: trip))
+                """)), "\(file)")
             #expect(!source.contains("FilmRequest(trip: trip, film: film,"), "\(file)")
         }
     }

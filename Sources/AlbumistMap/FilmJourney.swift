@@ -100,12 +100,34 @@ public struct FilmJourney: Hashable, Sendable {
         return direction.vias.map { $0.map { points[$0] } }
     }
 
-    /// Linear `O(photos + legs)` inter-stop GPS trail extraction (`O4`) with Catmull-Rom smoothing.
+    /// The line of each leg: smooth (Catmull-Rom) through where photos were taken on the way, or without one through the places the
+    /// trip runs through. Only to draw: between the photos nobody took one at its points, so Apple's map is never asked for them
+    /// (Z470; `seenOnTheWay`).
     public func routeWaypoints(geometry: TripGeometry, photos: TripPhotos) -> [[GeoCoordinate]] {
-        let baseVias = vias(geometry: geometry)
-        let legCount = max(direction.stops.count - 1, 0)
-        guard !photos.locations.isEmpty, legCount > 0 else { return baseVias }
+        let through = vias(geometry: geometry)
+        guard !photos.locations.isEmpty else { return through }
         let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
+        return zip(photosOnTheWay(points, photos: photos), through).enumerated().map { leg, seen in
+            // One place of the trip alone stays the corner it is.
+            if seen.0.isEmpty, seen.1.count < 2 { return seen.1 }
+            return FilmRoundTrip.smoothedLegWaypoints(from: points[direction.stops[leg]], to: points[direction.stops[leg + 1]],
+                                                      rawWaypoints: seen.0.isEmpty ? seen.1 : seen.0)
+        }
+    }
+
+    /// What the trip saw on the way of each leg, in its order: where the photos between its stops were taken, or without one the
+    /// places it runs through. A photo of the trip was taken at each of them, so these are what Apple's map may be asked for
+    /// (`FilmRoadAsk`, docs/PRIVACY.md).
+    public func seenOnTheWay(geometry: TripGeometry, photos: TripPhotos) -> [[GeoCoordinate]] {
+        let points = TripFlight.stops(of: places, geometry: geometry).map(\.coordinate)
+        return zip(photosOnTheWay(points, photos: photos), vias(geometry: geometry)).map { $0.isEmpty ? $1 : $0 }
+    }
+
+    /// Where the photos between each stop and the next were taken, in time order, found in one pass (`O4`: `O(photos + legs)`);
+    /// `points`: the places' coordinates.
+    private func photosOnTheWay(_ points: [GeoCoordinate], photos: TripPhotos) -> [[GeoCoordinate]] {
+        let legCount = max(direction.stops.count - 1, 0)
+        guard !photos.locations.isEmpty, legCount > 0 else { return Array(repeating: [], count: legCount) }
 
         struct LegWindow {
             var leg: Int
@@ -143,18 +165,7 @@ public struct FilmJourney: Hashable, Sendable {
                 }
             }
         }
-
-        return (0..<legCount).map { leg in
-            let startCoord = points[direction.stops[leg]], endCoord = points[direction.stops[leg + 1]]
-            let raw = buckets[leg]
-            if raw.isEmpty {
-                let fallback = baseVias.indices.contains(leg) ? baseVias[leg] : []
-                return fallback.count >= 2
-                    ? FilmRoundTrip.smoothedLegWaypoints(from: startCoord, to: endCoord, rawWaypoints: fallback)
-                    : fallback
-            }
-            return FilmRoundTrip.smoothedLegWaypoints(from: startCoord, to: endCoord, rawWaypoints: raw)
-        }
+        return buckets
     }
 
     public func solarAnchors(geometry: TripGeometry) -> [FilmSolar.Anchor] {

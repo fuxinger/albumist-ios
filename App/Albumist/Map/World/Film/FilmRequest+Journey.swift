@@ -4,7 +4,7 @@ import AlbumistMap
 
 extension FilmRequest {
     /// The new film of `trip` (`E30-42`, `E30-94`), assembled into a single `FilmProfile.journey` value (`A9`).
-    init(journey trip: MapTrip, photos: TripPhotos, map: FilmMapLook, free: FreeFilm?) {
+    init(journey trip: MapTrip, photos: TripPhotos, map: FilmMapLook, free: FreeFilm?, homes: [GeoCoordinate]?) {
         let journey = FilmJourney(geometry: trip.geometry, photos: photos, choices: FilmPictures.choices)
         let direction = journey.direction, stations = journey.stations
         self.init(
@@ -21,5 +21,6 @@ extension FilmRequest {
             free: free,
             profile: .journey(FilmJourneyProfile.directed(from: journey, geometry: trip.geometry, map: map, photos: photos))
         )
+        self.homes = homes
     }
 }

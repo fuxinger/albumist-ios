@@ -20,6 +20,8 @@ struct FilmExactPlaceTests {
         let stops: [TripFlight.Stop]
         /// Its line between the stops (`FilmJourneyProfile.vias`), by leg.
         let vias: [[GeoCoordinate]]
+        /// What it saw on the way of each leg (`FilmJourneyProfile.seen`).
+        let seen: [[GeoCoordinate]]
         var line: [GeoCoordinate] { vias.flatMap { $0 } }
 
         init(geometry: TripGeometry, ownFacts: [AssetFacts], drawn: DrawnPhotos) {
@@ -31,11 +33,18 @@ struct FilmExactPlaceTests {
             journey = FilmJourney(geometry: geometry, photos: photos, choices: 3)
             stops = TripFlight.stops(of: journey.stations, geometry: geometry, leadCoordinates: journey.leadCoordinates)
             vias = journey.routeWaypoints(geometry: geometry, photos: photos)
+            seen = journey.seenOnTheWay(geometry: geometry, photos: photos)
         }
 
         init(_ id: AlbumistID, of input: MapInput) throws {
             let made = MapSummary.make(input)
             self.init(geometry: try #require(made.summary.trip(id)).geometry, ownFacts: input.facts.filter { $0.tripID == id }, drawn: made.drawn)
+        }
+
+        /// The roads it asks Apple's map for (`FilmJourneyProfile.landings`, `FilmRoads.between`).
+        func asks(homes: [GeoCoordinate]?) -> [FilmRoadAsk] {
+            let landings = FilmLandings(stops, passing: journey.direction.passing, highlight: journey.direction.highlight, pairs: journey.pairs, combined: true)
+            return FilmRoadAsk.all(landings, seen: seen, homes: homes)
         }
 
         /// Every point the film flies to or draws.
@@ -71,6 +80,45 @@ struct FilmExactPlaceTests {
         // „Kein Zuhause“: there is no home to keep away from, on the map as in the film.
         let without = try Film(id, of: world.input(settings: HomeSettings(mode: .none), detected: nil))
         #expect(visit.allSatisfy { without.photos.locations[$0.id] != nil })
+    }
+
+    /// Z469, Z470: the same trip from Nürnberg to Passau, with single photos at the roadside, two of them 11 km either side of the town
+    /// the user moves to in 2024. The smooth line through them passes that town: Apple's map was asked for a way that ends 3 km from
+    /// today's home, and for ways to places nobody took a photo at. Now only to where the map draws a photo, and near neither home.
+    @Test func theRoadsAreAskedForOnlyWherePhotosWereTakenAndStayAwayFromBothHomes() throws {
+        var world = World(homeUntil2024: World.hamburg)
+        let id = AlbumistID("bavaria"), plane = AzimuthalEquidistantProjection(center: World.home)
+        var photos = MapFixture.burst("nue", count: 10, at: MapFixture.at(49.4521, 11.0767), day: "2023-10-13", country: "DE", town: "Nürnberg")
+        for (index, place) in [(-45_000.0, 30_000.0), (-9_000, 6_000), (9_000, -6_000), (60_000, -30_000)].enumerated() {
+            photos += MapFixture.burst("roadside\(index)", count: 1, at: plane.unproject(x: place.0, y: place.1), day: "2023-10-14", hour: 9 + index,
+                                       jitterMeters: 1, country: "DE", town: "\(index)")
+        }
+        photos += MapFixture.burst("pas", count: 10, at: World.passau, day: "2023-10-15", country: "DE", town: "Passau")
+        let members = MapFixture.members(photos, of: id)
+        // Nobody is at home in Hamburg on these days: the photos at the roadside would count as taken in flight.
+        world.facts.removeAll { MapFixture.date("2023-10-13")...MapFixture.date("2023-10-16") ~= $0.asset.creationDate! }
+        world.facts += members
+        world.trips.append(MapFixture.trip(id, members))
+
+        let input = world.input(), made = MapSummary.make(input), trip = try #require(made.summary.trip(id)), film = try Film(id, of: input)
+        let today = try #require(MapSummary.exactHomeToday(input)), homes = try #require(made.summary.homes(of: trip))
+        #expect(homes == [MapHome.rounded(World.hamburg), MapHome.rounded(today)])
+        // The case itself: the line passes nearer to today's home than any photo, and has bends where none was taken.
+        let drawn = Set(film.photos.locations.values)
+        #expect(film.stops.count == 2 && film.line.contains { GeoMath.distance($0, today) < MapHome.maximumRoundingMeters && !drawn.contains($0) })
+        let asks = film.asks(homes: homes)
+        #expect(asks.count >= 3, "through the two photos far from home: \(asks.count)")
+        for end in asks.flatMap({ [$0.from, $0.to] }) {
+            #expect(drawn.contains(end) && GeoMath.distance(end, today) > MapHome.maximumRoundingMeters)
+        }
+        // Before the move the line may pass there; the home of the trip's time alone would let it.
+        #expect(film.asks(homes: [homes[0]]).count > asks.count)
+        // „Kein Zuhause“, or none known at the trip's time: no road is asked for, as it could pass one.
+        let without = MapSummary.make(world.input(settings: HomeSettings(mode: .none), detected: nil)).summary
+        #expect(try without.homes(of: #require(without.trip(id))) == nil)
+        var before = trip
+        before.home = nil
+        #expect(made.summary.homes(of: before) == nil && film.asks(homes: nil).isEmpty)
     }
 
     /// M1: two photos out of the plane window are favourites. They still show at the place nearest to them, but the film
@@ -124,7 +172,7 @@ struct FilmExactPlaceTests {
         let made = MapSummary.make(input)
         #expect(made.summary == MapSummary.build(input))
         let factsByTrip = Dictionary(grouping: input.facts.filter { $0.tripID != nil }) { $0.tripID! }
-        var landings = 0, exact = 0, leftOut = 0, roads = 0
+        var landings = 0, exact = 0, leftOut = 0, roads = 0, homeless = 0
         for trip in made.summary.trips {
             let own = factsByTrip[trip.id] ?? []
             let film = Film(geometry: trip.geometry, ownFacts: own, drawn: made.drawn)
@@ -132,18 +180,20 @@ struct FilmExactPlaceTests {
             #expect(film.photos.locations.count == trip.geometry.dayCounts.reduce(0) { $0 + $1.photoCount }, "\(trip.id)")
             #expect(film.asides.allSatisfy { $0 <= FilmJourney.leadReach }, "\(trip.id): \(film.asides)")
             #expect(film.points.allSatisfy { GeoMath.distance($0, home) > MapHome.maximumRoundingMeters }, "\(trip.id)")
-            // Nor does Apple's map hear of a place near a home when the film asks for the roads (`FilmRoads`).
-            let asks = FilmRoadAsk.all(film.stops, vias: film.vias, home: trip.home?.coordinate)
+            // Nor does Apple's map hear of a place near a home when the film asks for the roads (`FilmRoads`), or of any other but
+            // those of photos the map draws.
+            let homes = made.summary.homes(of: trip), asks = film.asks(homes: homes), drawn = Set(film.photos.locations.values)
             for end in asks.flatMap({ [$0.from, $0.to] }) {
-                #expect(GeoMath.distance(end, home) > MapHome.maximumRoundingMeters, "\(trip.id)")
-                if let own = trip.home?.coordinate { #expect(GeoMath.distance(end, own) > 2 * MapHome.maximumRoundingMeters, "\(trip.id)") }
+                #expect(drawn.contains(end) && GeoMath.distance(end, home) > MapHome.maximumRoundingMeters, "\(trip.id)")
+                for home in homes ?? [] { #expect(GeoMath.distance(end, home) > FilmRoadAsk.nearHome, "\(trip.id)") }
             }
+            homeless += homes == nil ? 1 : 0
             roads += asks.count
             landings += film.stops.count
             exact += film.asides.count { $0 > 0 }
         }
         print("FILM_LANDINGS trips \(made.summary.trips.count), landings \(landings), at a photo beside the place's point \(exact), "
-              + "photos with a place left out \(leftOut), roads asked for \(roads)")
+              + "photos with a place left out \(leftOut), roads asked for \(roads), trips without a known home \(homeless)")
         #expect(landings >= 100 && exact >= landings / 2 && leftOut >= 100 && roads >= 50)
     }
 }

@@ -13,6 +13,8 @@ struct FilmRequest: Identifiable {
     let facts: FilmFacts
     let stops: [TripFlight.Stop]
     let home: GeoCoordinate?
+    /// The homes nothing near goes to Apple (`MapSummary.homes(of:)`), for the roads: nil where one is not known, then none is asked for.
+    var homes: [GeoCoordinate]?
     let captions: [FilmPlayer.Caption]
     let days: [Int?]
     let photos: [[AssetID]]

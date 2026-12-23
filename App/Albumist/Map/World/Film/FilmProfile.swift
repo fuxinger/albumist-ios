@@ -26,6 +26,9 @@ struct FilmJourneyProfile: Hashable, Sendable {
     var busiestStop: Int?
     var beginning: FilmBeginning = .photoAndRide
     var vias: [[GeoCoordinate]] = []
+    /// Where photos were taken on the way of each leg (`FilmJourney.seenOnTheWay`): Apple's map is asked through these, never through
+    /// `vias`, the points of the smooth line (Z470).
+    var seen: [[GeoCoordinate]] = []
     var mostPhotos: Int?
     var directed = false
 
@@ -59,13 +62,20 @@ struct FilmJourneyProfile: Hashable, Sendable {
             busiestStop: direction.busiestStop,
             beginning: FilmDirection.beginning,
             vias: journey.vias(geometry: geometry),
+            seen: journey.vias(geometry: geometry),
             mostPhotos: direction.mostPhotos,
             directed: true
         )
         if let photos, !photos.locations.isEmpty {
             made.vias = journey.routeWaypoints(geometry: geometry, photos: photos)
+            made.seen = journey.seenOnTheWay(geometry: geometry, photos: photos)
         }
         return made
+    }
+
+    /// Where the film of `stops` lands (`FilmProfile.makeFlight` works out the same): between these points it asks for the roads.
+    func landings(_ stops: [TripFlight.Stop]) -> FilmLandings {
+        FilmLandings(stops, passing: passing, highlight: highlight, pairs: pairs, wholeFirst: wholeFirst, combined: combined)
     }
 }
 

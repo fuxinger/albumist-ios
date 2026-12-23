@@ -110,7 +110,9 @@ extension FilmProofTests {
         FilmPlayer.longestLoad = 60
         // How much sharper the ground gets when it is taken larger, and how much longer that takes (`FILM_GROUND`).
         FilmSnapshotGround.larger = 1.5
-        // Along the roads (Fuchs 22.12.2026: „Kann sich die Leicht Linien nicht durch allen Straßen schlängeln?“).
+        // Along the roads (Fuchs 22.12.2026: „Kann sich die Leicht Linien nicht durch allen Straßen schlängeln?“). The recorded trip is made
+        // up and has no home to keep away from; where a home is not known no road is asked for (`FilmRoadAsk.all`).
+        request.homes = []
         let patience = FilmRoads.hardTimeout
         FilmRoads.isOn = true
         // The photos swing with their depth (Fuchs 22.12.2026: „Das Foto evtl ein bisschen schwenken, so das es aussieht als wäre man dort?“).

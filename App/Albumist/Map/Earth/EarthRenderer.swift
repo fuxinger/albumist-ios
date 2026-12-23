@@ -29,7 +29,7 @@ final class EarthRenderer: NSObject {
     static let picturesInFlight = 3
     static let appearSeconds = 0.35
 
-    private let model: EarthModel
+    let model: EarthModel
     private let device: (any MTLDevice)?
     private let queue: (any MTLCommandQueue)?
     private weak var view: MTKView?

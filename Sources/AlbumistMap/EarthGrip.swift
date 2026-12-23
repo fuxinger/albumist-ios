@@ -18,17 +18,11 @@ public struct EarthGrip: Hashable, Sendable {
     private var ignored: Double?
     /// How far apart they were already when the hold began anew (`renew`).
     private var scaleBefore = 1.0
-    /// Where north would be without the way between globe and map, on which it is up (`EarthFrame.turning`).
+    /// How far the earth was turned; nothing once the fingers were between globe and map, where north is up (`EarthFrame.turning`).
     private var heading: Double
 
     public init(_ motion: EarthMotion, at point: EarthView.Point) {
-        (start, self.point, place) = (motion.aim, point, motion.view.place(at: point))
-        heading = Self.heading(of: motion)
-    }
-
-    private static func heading(of motion: EarthMotion) -> Double {
-        let turning = motion.turning(motion.aim.radius)
-        return turning > 0.01 ? motion.aim.heading / turning : 0
+        (start, self.point, place, heading) = (motion.aim, point, motion.view.place(at: point), motion.aim.heading)
     }
 
     /// Whether the fingers turn the earth.
@@ -64,7 +58,8 @@ public struct EarthGrip: Hashable, Sendable {
         let frame = motion.frame, last = motion.aim
         var free = start
         free.radius = radius(on: motion)
-        free.heading = EarthView.wrapped((heading - (ignored.map { rotation - $0 } ?? 0)) * motion.turning(free.radius))
+        let turned = ignored.map { rotation - $0 } ?? 0
+        free.heading = EarthView.wrapped(heading * motion.release(of: start.radius, at: free.radius) - turned * motion.turning(free.radius))
         let way = EarthView.Point(x: finger.x - point.x, y: finger.y - point.y)
         guard let place else {
             // Beside the earth there is no place to hold: it grows and turns round its middle.

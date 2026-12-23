@@ -10,21 +10,21 @@ import AlbumistWorldMap
 @MainActor
 @Suite("The globe's earth moves and rests", .serialized)
 struct EarthModelTests {
-    private static let frame = EarthFrame(width: 402, height: 874, top: 112, bottom: 612)
+    static let frame = EarthFrame(width: 402, height: 874, top: 112, bottom: 612)
 
     /// A memory of its own, empty at first.
-    private static func seen(samples: @escaping @MainActor () -> Bool = { false }) throws -> EarthSeen {
+    static func seen(samples: @escaping @MainActor () -> Bool = { false }) throws -> EarthSeen {
         let name = "EarthModelTests", defaults = try #require(UserDefaults(suiteName: name))
         defaults.removePersistentDomain(forName: name)
         return EarthSeen(defaults: defaults, hasSamples: samples)
     }
 
-    private static func geography(_ content: EarthContent) throws -> EarthGeography {
+    static func geography(_ content: EarthContent) throws -> EarthGeography {
         EarthGeography.make(map: try WorldMapResource.load(), story: content.story)
     }
 
     /// The globe over `content`, its pictures loaded and all its colours there.
-    private static func open(_ content: EarthContent, calm: Bool) throws -> EarthModel {
+    static func open(_ content: EarthContent, calm: Bool) throws -> EarthModel {
         let model = EarthModel(seen: try seen(), reducesMotion: { calm })
         model.layout(frame, sizes: .large)
         model.show(content, geography: nil)
@@ -36,12 +36,12 @@ struct EarthModelTests {
 
     /// Moves the earth on until nothing moves, a minute at most; whether it came to rest.
     @discardableResult
-    private static func rest(_ model: EarthModel) -> Bool {
+    static func rest(_ model: EarthModel) -> Bool {
         (0..<3_600).contains { _ in !model.advance(by: 1.0 / 60) }
     }
 
     /// The pictures in which the earth moved, until it rests and no fade runs.
-    private static func moves(_ model: EarthModel) async throws -> Int {
+    static func moves(_ model: EarthModel) async throws -> Int {
         var moves = 0
         for _ in 0..<400 {
             let aim = model.motion.aim, wasFaded = model.isFaded

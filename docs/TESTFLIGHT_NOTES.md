@@ -31,7 +31,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Erste Analyse: Springt im Mosaik oder bei „Schon gefunden“ etwas herum, während neue Reisen dazukommen?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
 - Karte: Zieh das Blatt „Deine Welt“ ganz herunter. Holt ein Tipp auf eine Stecknadel es wieder hoch?
-- Neu, deine Weltkugel: Unter „Deine Welt“ öffnet sie die Kachel „Weltkugel“. Drehe sie auch mit zwei Fingern, wische unten von Reise zu Reise und tippe eine Reise an: Sie klappt nach oben auf. Bleibt alles flüssig? Alle Orte zeigt der Karten-Knopf.
+- Neu, deine Weltkugel: Unter „Deine Welt“ öffnet sie die Kachel „Weltkugel“. Drehe sie mit zwei Fingern, vergrößere sie bis auf die Straße, wische unten von Reise zu Reise und tippe eine an: Sie klappt nach oben auf. Bleibt alles flüssig?
 - Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind deine Alben, der Verlauf und „Rückgängig“ ohne Frage wieder da?
 - Neu, dein Reisepass: Unter „Deine Welt“ öffnet ihn die Kachel „Reisepass“. Blättere, tippe Stempel an, halte ein Bild. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
 - Karte: Öffnet ein Tipp auf „Rechtl. Informationen“ unten links Apples Hinweise? Nennt das Blatt so viele Länder wie dein Reisepass?

@@ -189,10 +189,55 @@ struct EarthLandingTests {
         #expect(abs(motion.aim.heading - turned) < 1e-6)
         grip.move(scale: 0.13, rotation: 0, on: motion)
         motion.hold(grip, at: .init(x: 201, y: 364))
-        #expect(motion.aim.heading == 0 && motion.landing > 0 && motion.isUprightForMap)
+        #expect(motion.aim.heading == 0 && motion.landing > 0 && motion.canLand)
+    }
+
+    /// The map gets ready under an earth somebody has just turned: it stays turned, does not turn on when it is made smaller, and is
+    /// upright only when it is brought nearer. As near as the globe goes north has to be up first: the map is the next thing seen.
+    @Test(arguments: screens)
+    func aTurnedEarthStaysTurnedUntilItIsBroughtNearer(_ frame: EarthFrame) {
+        for heading in [100, -40.0] {
+            var motion = Self.motion(EarthViewTests.rome, radius: frame.near * 1.25, heading: heading, in: frame, lands: false)
+            let finger = Point(x: 201, y: 364)
+            #expect(motion.canLand)
+            motion.lands = true
+            let goesBack = motion.comeBack()
+            #expect(!goesBack && motion.aim.heading == heading && motion.landing == 0)
+            var grip = EarthGrip(motion, at: finger), last = abs(heading)
+            for scale in stride(from: 1, to: 0.3, by: -0.02) {
+                grip.move(scale: scale, rotation: 0, on: motion)
+                motion.hold(grip, at: finger)
+                #expect(abs(motion.aim.heading - heading) < 1e-9, "\(scale)")
+            }
+            for scale in stride(from: 1, to: 2.4, by: 0.01) {
+                grip.move(scale: scale, rotation: 0, on: motion)
+                motion.hold(grip, at: finger)
+                #expect(abs(motion.aim.heading) <= last + 1e-9 && (motion.landing == 0 || motion.aim.heading == 0), "\(scale)")
+                last = abs(motion.aim.heading)
+            }
+            #expect(motion.landing > 0)
+            #expect(!Self.motion(EarthViewTests.rome, radius: frame.closest, heading: heading, in: frame, lands: false).canLand)
+        }
     }
 
     // MARK: Flights
+
+    /// A card, a photo or two taps on a turned earth or map: upright wherever the far map is seen, and no jolt on the way.
+    @Test(arguments: screens, [EarthViewTests.rome, EarthViewTests.kyoto])
+    func aFlightIsUprightWhereTheTwoMeet(_ frame: EarthFrame, _ to: GeoCoordinate) {
+        for (radius, heading) in [(frame.near, 120), (frame.near * 1.3, -170), (frame.town, 170), (frame.street, -90.0)] {
+            for target in [frame.near, frame.town] {
+                var motion = Self.motion(EarthViewTests.rome, radius: radius, heading: heading, in: frame), last = motion.aim.heading
+                motion.fly(to: .init(middle: to, radius: target))
+                while motion.advance(by: 1.0 / 60) {
+                    #expect(abs(EarthView.wrapped(motion.aim.heading - last)) < 30, "\(radius) \(target)")
+                    #expect(frame.mapCamera(motion.aim).distance < FilmLens.headingLimit || motion.landing == 0 || motion.aim.heading == 0)
+                    last = motion.aim.heading
+                }
+                #expect(motion.aim == .init(middle: to, radius: target))
+            }
+        }
+    }
 
     /// From a street to another far away: up until both are in sight, across, and down; never closer than either, never farther than the
     /// whole earth, and as quick as one waits for it.

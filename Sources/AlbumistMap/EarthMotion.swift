@@ -8,9 +8,19 @@ public struct EarthMotion: Hashable, Sendable {
 
     enum Way: Hashable, Sendable {
         case still
-        case flight(from: Aim, to: Aim, seconds: Double, passed: Double, rise: Double)
+        case flight(Flight)
         case following(Aim)
         case coasting(x: Double, y: Double)
+    }
+
+    struct Flight: Hashable, Sendable {
+        var from: Aim
+        var to: Aim
+        var seconds: Double
+        var passed = 0.0
+        var rise: Double
+        /// The share of the time by which the heading is that of the end: earlier where the far map is on the way, for that is north up.
+        var turned = 1.0
     }
 
     /// The room between the title and the cards on its way to another height, beside whatever else moves (`fit`).
@@ -49,8 +59,13 @@ public struct EarthMotion: Hashable, Sendable {
     public var landing: Double { lands ? frame.landing(aim.radius) : 0 }
     /// How much of a turn is left at `radius`: all of it as long as no map comes over the earth.
     func turning(_ radius: Double) -> Double { lands ? frame.turning(radius) : 1 }
-    /// The map may come over the earth as it stands now, or north has to be up again first.
-    public var isUprightForMap: Bool { aim.heading == 0 || frame.turning(aim.radius) == 1 }
+    /// The map may come over the earth from here: it is upright, or will be before the map is seen. Else north has to be up first.
+    public var canLand: Bool { aim.heading == 0 || frame.turning(aim.radius) > 0.01 }
+    /// What is left at `radius` of a turn the earth has at `start`: it goes on the way to the map, and does not grow on the way back.
+    func release(of start: Double, at radius: Double) -> Double {
+        let before = turning(start)
+        return before > 0 ? min(1, turning(radius) / before) : 0
+    }
 
     // MARK: Starting
 
@@ -63,7 +78,12 @@ public struct EarthMotion: Hashable, Sendable {
         guard target != aim else { return way = .still }
         let time = seconds ?? (isOverMap(aim, target) ? min(2.4, max(0.62, path(aim, target).pathLength * 0.42)) : Self.eye(aim).seconds(to: Self.eye(target)))
         guard time > 0 else { return jump(to: target) }
-        way = .flight(from: aim, to: target, seconds: time, passed: 0, rise: rise)
+        var flight = Flight(from: aim, to: target, seconds: time, rise: rise)
+        if aim.heading != target.heading, isOverMap(aim, target) {
+            // The step before the first on which north is up.
+            flight.turned = (1..<120).first { frame.turning(along(flight, at: Double($0) / 120).radius) == 0 }.map { Double(max($0 - 1, 1)) / 120 } ?? 1
+        }
+        way = .flight(flight)
     }
 
     /// The cards under a finger: between two trips the earth stands between them (`EarthMotion.between`).
@@ -136,11 +156,13 @@ public struct EarthMotion: Hashable, Sendable {
         switch way {
         case .still:
             return false
-        case .flight(let from, let to, let time, let passed, let rise):
-            let now = passed + seconds
-            guard now < time else { jump(to: to); return false }
-            aim = isOverMap(from, to) ? along(from, to, at: Self.ease(now / time)) : Self.between(from, to, at: Self.ease(now / time), rise: rise)
-            way = .flight(from: from, to: to, seconds: time, passed: now, rise: rise)
+        case .flight(var flight):
+            flight.passed += seconds
+            let share = flight.passed / flight.seconds
+            guard share < 1 else { jump(to: flight.to); return false }
+            aim = isOverMap(flight.from, flight.to) ? along(flight, at: share)
+                : Self.between(flight.from, flight.to, at: Self.ease(share), rise: flight.rise)
+            way = .flight(flight)
         case .following(let goal):
             aim = Self.between(aim, goal, at: 1 - exp(-seconds * 11), rise: 0)
             if Self.eye(aim).angle(to: goal.middle) * aim.radius < 0.3, abs(aim.radius - goal.radius) < 0.5,
@@ -173,10 +195,12 @@ public struct EarthMotion: Hashable, Sendable {
         FlightPath(from: from.middle, width: frame.meters(from.radius), to: to.middle, width: frame.meters(to.radius), rho: 1.42)
     }
 
-    private func along(_ from: Aim, _ to: Aim, at t: Double) -> Aim {
-        let spot = path(from, to).at(t), turn = EarthView.wrapped(from.heading + EarthView.wrapped(to.heading - from.heading) * t)
+    private func along(_ flight: Flight, at share: Double) -> Aim {
+        let (from, to) = (flight.from, flight.to), spot = path(from, to).at(Self.ease(share))
         // From one side of the earth to the other the whole earth is enough.
-        return Aim(middle: spot.center, radius: max(min(frame.whole, from.radius, to.radius), frame.radius(across: spot.width)), heading: turn)
+        let radius = max(min(frame.whole, from.radius, to.radius), frame.radius(across: spot.width))
+        let turn = EarthView.wrapped(to.heading - from.heading) * EarthView.smooth(0, flight.turned, share)
+        return Aim(middle: spot.center, radius: radius, heading: EarthView.wrapped(from.heading + turn))
     }
 
     private static func eye(_ aim: Aim) -> EarthView { EarthView(middle: aim.middle, radius: aim.radius, heading: aim.heading) }

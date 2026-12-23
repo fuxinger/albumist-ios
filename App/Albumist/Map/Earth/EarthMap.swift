@@ -101,7 +101,7 @@ final class EarthMap: NSObject {
         }
         // Far away the map waits where it was; coming nearer it loads what it will show, a few times a second.
         let now = CACurrentMediaTime(), isSeen = model.landing > 0
-        guard isSeen || aim.radius >= frame.near * 0.99 && (rests || now - followedAt > 0.2) else {
+        guard isSeen || aim.radius >= frame.near * 0.98 && (rests || now - followedAt > 0.2) else {
             if container.alpha != 0 { container.alpha = 0 }
             return
         }
@@ -121,7 +121,7 @@ final class EarthMap: NSObject {
     }
 
     /// A trip is shown from near: the next thing may be to go nearer still.
-    private var wantsMap: Bool { model.telling == nil && !model.isCovered && model.motion.aim.radius >= model.motion.frame.near * 0.99 }
+    private var wantsMap: Bool { model.telling == nil && !model.isCovered && model.motion.aim.radius >= model.motion.frame.near * 0.98 }
 
     private func show() {
         guard let view else { return }
@@ -177,11 +177,6 @@ final class EarthMap: NSObject {
         }
         return nil
     }
-
-    #if DEBUG
-    /// AlbumistTests only: where the map puts a place, and what of it is drawn.
-    var mapForTesting: MKMapView? { view }
-    #endif
 }
 
 extension EarthMap: @preconcurrency MKMapViewDelegate {

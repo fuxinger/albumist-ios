@@ -217,13 +217,15 @@ final class EarthModel {
             motion.comeBack(calm: true)
             grip = nil
         }
+        meetMap()
         needsPicture()
     }
 
-    /// The map comes over an upright earth only, for its own globe is always north up; a hold goes on from where it is.
+    /// The map comes over an upright earth only, for its own globe is always north up; a hold goes on from where it is. An earth that
+    /// was turned stays so until it is brought nearer; only where the map would be the next thing seen it turns back by itself.
     private func meetMap() {
         if hasMap, !motion.lands, telling == nil {
-            if motion.isUprightForMap {
+            if motion.canLand {
                 motion.lands = true
                 grip?.renew(motion, at: gripPoint)
             } else if grip == nil, !motion.isMoving {

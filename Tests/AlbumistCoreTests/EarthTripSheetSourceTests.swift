@@ -14,7 +14,7 @@ struct EarthTripSheetSourceTests {
     /// to the middle first.
     @Test func theCardAndItsPhotoUnfoldIt() throws {
         let screen = try Self.screen(), code = AppSource.code(screen)
-        #expect(code.contains("EarthStage(earth: earth, covers: covers, onTrip: open)"))
+        #expect(code.contains("EarthStage(earth: earth, covers: covers, allowsMap: model.settings.privacy.allowOnlineGeocoding, onTrip: open)"))
         #expect(code.contains("EarthCards(earth: earth, cards: cards, width: width, travel: model.travel, onOpen: open, onPlay: play)"))
         #expect(code.contains("private func open(_ id: AlbumistID) { earth.unfold(id) }"))
         let cards = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthCards.swift"))

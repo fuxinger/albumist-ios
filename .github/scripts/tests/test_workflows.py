@@ -720,8 +720,8 @@ class ScreenImageLanguageTests(unittest.TestCase):
                 # screen_pass.py, tested against real Mac output (test_screen_pass.py, A71).
                 self.assertIn('python3 ../.github/scripts/screen_pass.py ../screen-images-de.txt --status "$status"\nstatus=$?', german)
                 block = text.split("      - name: Screen images in German\n", 1)[1].split("\n      - name:", 1)[0]
-                limit = {"ci.yml": 18, "ui.yml": 15}[workflow]  # ci.yml 15 -> 18: Z261, IosJobTimeLimitTests
-                self.assertRegex(block, rf"\n        timeout-minutes: {limit}\n")
+                # One limit for both (23.12.2026: 15 in ui.yml stopped a slow Mac whose pictures were all right).
+                self.assertRegex(block, rf"\n        timeout-minutes: {IosJobTimeLimitTests.LIMITS['Screen images in German']}\n")
         source = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenRendering.swift"))
         self.assertIn("all.filter { $0.english == (runLanguage == \"en\") }", source)
         tests = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenImageTests.swift"))
@@ -842,13 +842,13 @@ class HangLimitTests(unittest.TestCase):
         # step's own limit, and the step shows the time lines (TIMING_). The watchdog writes TEST_HANG and its ::error to
         # the step's own output, not to load.log (second review of 1d, K6), so the grep need not look for them.
         text = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
-        for job in ("core-linux", "macos"):
+        for job, more in (("core-linux", "|twoThousandPhotosOneByOneAndSideBySide"), ("macos", "")):
             with self.subTest(job=job):
                 run = dict((name, run) for name, _, run in job_steps(text, job))["Load tests"]
                 self.assertIn("ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes", run)
                 # One test at a time (BEFUNDE Z287): their wall-clock limits assume an otherwise idle machine, and
                 # side by side the catch-up was measured next to the journal's 100,000 photos every night.
-                self.assertIn('swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests"', run)
+                self.assertIn(f'swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests{more}"', run)
                 self.assertIn('grep -E "LOAD_|TIMING_|passed|failed|error"', run)
                 self.assertIn("exit $status", run)
                 minutes = float(re.search(r"--minutes (\d+(?:\.\d+)?)", run).group(1))
@@ -856,6 +856,48 @@ class HangLimitTests(unittest.TestCase):
                 limit = re.search(r"\n        timeout-minutes: (\d+)", block)
                 self.assertIsNotNone(limit, "the step has its own timeout-minutes")
                 self.assertLessEqual(minutes + 2, int(limit.group(1)))
+
+    # Core tests behind a switch no workflow of this repository sets, and who sets it.
+    RUN_ELSEWHERE = {
+        "WorldExportTests": "Logs repository, a140/yfcc/app.py (real photo histories, Oracle)",
+        "HomeWorldExportTests": "Research repository, kampagnen/referenz-v2-swift/zuhause.py",
+        "AlbumWorldExportTests": "Research repository, kampagnen/referenz-v2-swift/alben.py (vergleiche.sh)",
+        "BoundaryPanelExportTests": "Research repository, kampagnen/referenz-v2-swift/grenzfaelle.py (vergleiche.sh)",
+        "LatePhotosExportTests": "Research repository, kampagnen/referenz-v2-swift/spaetfotos.py (vergleiche.sh)",
+        "LifecycleExportTests": "Research repository, kampagnen/referenz-v2-swift/lebenszyklus.py (vergleiche.sh)",
+        "EarthShapesDump": "by hand for scripts/earth/build_earth_mask.py: writes the globe's mask, checks nothing",
+        "OutcomeExportTests": "Research repository, kampagnen/referenz-v2-swift/inhalte.py (vergleiche.sh)",
+    }
+
+    def test_every_core_test_behind_a_switch_runs_somewhere(self):
+        # A176 (22.12.2026): three core tests had run in no workflow for days or months: two because nothing set their
+        # switch, one because the step that set it filtered it out. A skipped test looks green in every report.
+        steps = []  # (switch, the step's --filter or None)
+        for path in WORKFLOWS:
+            text = "\n".join(strip_comment(line) for line in read(path).split("\n")).replace("\\\n", " ")
+            for match in re.finditer(r"\b(ALBUMIST_\w+)=(?!\s)[^\n]*?swift test([^\n]*)", text):
+                found = re.search(r'--filter "([^"]+)"', match[2])
+                steps.append((match[1], found and found[1]))
+            steps += [(name, None) for name in re.findall(r"(?m)^\s+(ALBUMIST_\w+): ", text)]
+        gated = {}
+        for path in sorted(glob.glob(os.path.join(ROOT, "Tests", "**", "*.swift"), recursive=True)):
+            source = read(path)
+            for match in re.finditer(r"\.enabled\(if: (?!true\))", source):
+                if re.search(r"#if os\(Linux\)\s+\.enabled\(if: true\)\s+#else\s+$", source[:match.start()]):
+                    continue  # its switch is for the Mac only, every Linux run has it
+                before = re.findall(r"(?m)^(?:struct|final class|class|extension|enum) (\w+)", source[:match.start()])
+                after = re.search(r"\b(struct|class|extension|enum|func) (\w+)", source[match.start():])  # may stand on the switch's line
+                name = after[2] if after[1] != "func" else f"{before[-1]}/{after[2]}"
+                gated[name] = set(re.findall(r'environment\["(ALBUMIST_\w+)"\]', source))
+        self.assertIn("CountsReferenceTests/aValueThatDependsOnAnAnswerIsUnmeasured", gated)
+        self.assertIn("LoadTests", gated)
+        for name, switches in gated.items():
+            if name.split("/")[0] in self.RUN_ELSEWHERE:
+                continue
+            with self.subTest(name):
+                self.assertTrue(any(switch in switches and (chosen is None or re.search(chosen, name)) for switch, chosen in steps),
+                                f"no workflow runs {name} (switch {', '.join(sorted(switches))})")
+        self.assertEqual(sorted(self.RUN_ELSEWHERE), sorted({name.split("/")[0] for name in gated} & set(self.RUN_ELSEWHERE)))
 
     def test_a_red_test_step_skips_nothing_of_the_nightly_mac_job(self):
         # BEFUNDE Z288 (nightly 49946572929, 17.12.2026): two broken load-test limits skipped the app's clean build
@@ -2005,11 +2047,12 @@ class ReplacementWiringTests(unittest.TestCase):
 
     @staticmethod
     def context(ctx, build="success", first="flow-other", attempt="1", switch=None, plan="success", watch=None,
-                started=None):
+                started=None, groups_from="1"):
         github = dict(ctx["github"], run_attempt=attempt, job="ui-watch")
         # build-started (B3) as the build: green once it has a Mac, so here green or not with it, unless `started`.
+        # `groups_from`: the attempt in which it was green, so in which the groups first started; a restart keeps it.
         needs = {"plan": {"result": plan, "outputs": {}}, "build": {"result": build},
-                 "build-started": {"result": started or build}}
+                 "build-started": {"result": started or build, "outputs": {"attempt": groups_from}}}
         if watch is not None:
             needs["ui-watch"] = watch
         return dict(ctx, github=github, needs=needs, first_group=first, vars={} if switch is None else {"UI_REPLACE_LOST": switch})
@@ -2032,7 +2075,11 @@ class ReplacementWiringTests(unittest.TestCase):
             "documentation only, every group green already, Dependabot (no plan)": (dict(build="skipped"), False),
             "Dependabot": (dict(build="skipped", plan="skipped"), False),
             "every group after core-macos (ui-late)": (dict(first="none"), False),
-            "attempt 2 (a restart by ui-requeue.yml or by hand)": (dict(attempt="2"), False),
+            "attempt 2 (a restart of single groups by ui-requeue.yml or by hand)": (dict(attempt="2"), False),
+            # 51168494683 (22.12.2026): the UI build got no Mac in attempt 1, so the groups first started in attempt 2.
+            "attempt 2, the groups' first": (dict(attempt="2", groups_from="2"), True),
+            "attempt 3 after it": (dict(attempt="3", groups_from="2"), False),
+            "attempt 2, the UI build without a Mac again": (dict(attempt="2", groups_from="", build="cancelled"), False),
             "switched off": (dict(switch="off"), False),
             "switch set otherwise": (dict(switch="on"), True),
         }
@@ -2048,6 +2095,7 @@ class ReplacementWiringTests(unittest.TestCase):
         ready = self.contexts()["ready pull request"][0]
         green = {"result": "success", "outputs": {"count": "3", "matrix": "{}"}}
         self.assertTrue(gh_expr(replace, self.context(ready, watch=green)))
+        self.assertTrue(gh_expr(replace, self.context(ready, watch=green, attempt="2", groups_from="2")))
         for kind, (change, watch) in {
             "nothing replaced": ({}, dict(green, outputs={"count": "0"})),
             "no output (the step failed)": ({}, dict(green, outputs={"count": ""})),
@@ -2055,6 +2103,7 @@ class ReplacementWiringTests(unittest.TestCase):
             "watcher red": ({}, {"result": "failure", "outputs": {"count": "3"}}),
             "watcher cancelled": ({}, {"result": "cancelled", "outputs": {"count": "3"}}),
             "attempt 2": ({"attempt": "2"}, green),
+            "attempt 3 after a replacement in attempt 2": ({"attempt": "3", "groups_from": "2"}, green),
             "UI build not green": ({"build": "cancelled"}, green),
         }.items():
             with self.subTest(kind=kind):
@@ -2072,7 +2121,11 @@ class ReplacementWiringTests(unittest.TestCase):
 
     def test_verdict_and_summary_wait_for_the_replacement(self):
         self.assertEqual(job_field(self.ui, "ui-watch", "needs"), "plan, build, build-started")
-        self.assertEqual(job_field(self.ui, "ui-replace", "needs"), "plan, build, ui-watch")
+        self.assertEqual(job_field(self.ui, "ui-replace", "needs"), "plan, build, build-started, ui-watch")
+        # The attempt they compare is the one that ran build-started: its step writes GitHub's own number.
+        started = job_blocks(self.ui)["build-started"]
+        self.assertIn("      attempt: ${{ steps.started.outputs.attempt }}\n", started)
+        self.assertIn('        id: started\n        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"', started)
         verdict = job_field(self.ui, "verdict", "needs").split(", ")
         self.assertEqual(sorted(verdict), sorted(["plan", "ui", "ui-late", "ui-watch", "ui-replace", "core-macos",
                                                   "core-linux"]))
@@ -2821,7 +2874,7 @@ class IosJobTimeLimitTests(unittest.TestCase):
         "Core tests (macOS)": 15,
         "Fresh simulator (erased and booted)": 30,
         "Build and test app": 18,
-        "Screen images in German": 18,
+        "Screen images in German": 25,
         "Export strings for translation": 15,
     }
 

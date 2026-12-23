@@ -93,10 +93,12 @@ public struct SafetyBackup: Codable, Sendable, Equatable {
     /// differ; then only the decisions are restored, not the album records and history (they
     /// would point at albums that do not exist and read as "deleted by you").
     public func matchesLibrary(albums existing: Set<CollectionID>) -> Bool {
-        let states = managedAlbumStates()
-        guard !states.isEmpty else { return true }
-        let found = states.filter { existing.contains($0.albumID) }.count
-        return found * 2 >= states.count
+        Self.areThere(managedAlbumStates().map(\.albumID), in: existing)
+    }
+
+    /// At least half of `albums` are among `existing`; also when there are none.
+    static func areThere(_ albums: [CollectionID], in existing: Set<CollectionID>) -> Bool {
+        albums.filter(existing.contains).count * 2 >= albums.count
     }
 
     /// Whether the album records and history of this copy may come back, for the photo

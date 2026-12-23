@@ -98,6 +98,11 @@ struct UnsortedTabTests {
         #expect(places == places.sorted(), "the tabs keep the decided order")
         #expect(!code.contains("Tab(\"Übersicht\"") && !code.contains("Tab(\"Mediathek\""))
         #expect(!code.contains("sparkles"), "no sparkles in the tab bar")
+        // In English too. Until A176 (22.12.2026) a launch of the frame test in English read them from the bar.
+        let catalog = try StringCatalogTests.catalog()
+        for (german, english) in [("Reisen", "Trips"), ("Unsortiert", "Unsorted"), ("Alben", "Albums"), ("Suchen", "Search")] {
+            #expect(TripWorkshopTests.english(german, in: catalog) == english, "the tab \(german) in English")
+        }
     }
 
     /// The selection's bar keeps both buttons with their words (A159 point 15). With the count

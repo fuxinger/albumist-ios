@@ -2199,10 +2199,6 @@ def run_group(args) -> int:
     if quality_gates(args.name, system_log_path, "\n".join(CONSOLES), gate,
                      watch=not getattr(args, "no_hang_watch", False), ended=SYSLOG_ENDED):
         failed, infra_only = True, False
-    try:
-        perf_report(args.name, "\n".join(p[4] for p in passes))
-    except Exception as error:  # noqa: BLE001 - a report must not hide the test result
-        print(f"::warning title=UI {args.name}::speed report failed: {error!r}", flush=True)
     if args.a11y_summary:
         joined = "\n".join(p[4] for p in passes)
         print(f"A11Y_SUMMARY {args.name} fails {joined.count('A11Y_FAIL ')} warnings {joined.count('A11Y_WARN ')}")
@@ -2671,56 +2667,6 @@ VIDEO_LOG_LIMIT = 3_000_000
 # Smaller copies first tried, largest first: the simulator records portrait, so each preset's
 # box gives a copy about half its height wide.
 VIDEO_LOG_PRESETS = ("Preset960x540", "Preset640x480")
-# "Test Case '-[AlbumistUITests.PerformanceUITests test1_LaunchTime]' measured [Duration (AppLaunch), s]
-# average: 1.234, relative standard deviation: 3.210%, values: [...]" (newer xcodebuild: "Test case
-# 'PerformanceUITests.test1_LaunchTime()' measured ...").
-PERF_MEASURED = re.compile(r"Test [Cc]ase '([^']+)' measured \[([^\]]+)\] average: ([\d.]+)"
-                           r"(?:, relative standard deviation: ([\d.]+)%)?")
-PERF_OWN = re.compile(r"UI_PERF (\w+) ([\d.]+) (\w+)")
-
-
-def perf_values(text: str) -> list[dict]:
-    """The speed measurements of a group's log (PerformanceUITests): XCTest's "measured [...]
-    average" lines and the tests' own UI_PERF lines. A value measured in two passes counts
-    from the last one."""
-    found: dict[tuple[str, str], dict] = {}
-    for m in PERF_MEASURED.finditer(text):
-        test = re.findall(r"test\w+", m.group(1))
-        test = test[-1] if test else m.group(1)
-        found[(test, m.group(2))] = {"test": test, "metric": m.group(2), "value": float(m.group(3)),
-                                     "rsd": float(m.group(4)) if m.group(4) else None}
-    for m in PERF_OWN.finditer(text):
-        key = ("own", m.group(1))
-        found[key] = {"test": "own", "metric": f"{m.group(1)} ({m.group(3)})", "value": float(m.group(2)), "rsd": None}
-    return list(found.values())
-
-
-def perf_report(name: str, text: str, summary: str | None = None) -> list[dict]:
-    """UI_PERF_VALUE lines and a table in the job summary. Report only (owner 16.11.: generous
-    limits or none): nothing here makes the run red."""
-    values = perf_values(text)
-    ran = re.search(r"Test [Cc]ase '[^']*PerformanceUITests[ .]test", text)
-    if ran and not any(v["test"] != "own" for v in values):
-        # XCTest's own values were not recognised (UI run 44875998902: only the analysis time
-        # came through): the raw lines, so the next run shows their format.
-        raw = [line.strip() for line in text.splitlines() if " measured " in line or "XCTMetric" in line][:12]
-        print(f"UI_PERF_RAW {name} no XCTest values recognised; {len(raw)} line(s) with 'measured':", flush=True)
-        for line in raw:
-            print(f"UI_PERF_RAW {line[:400]}", flush=True)
-    for v in values:
-        rsd = f", spread {v['rsd']:.1f} %" if v["rsd"] is not None else ""
-        print(f"UI_PERF_VALUE {name} {v['test']} {v['metric']}: {v['value']:g}{rsd}", flush=True)
-    path = summary if summary is not None else os.environ.get("GITHUB_STEP_SUMMARY")
-    if path and values:
-        with open(path, "a", encoding="utf-8") as out:
-            out.write(f"\n**Speed ({name}, report only; CI simulator, for trends between runs):**\n\n"
-                      "| Test | Metric | Average | Spread |\n|---|---|---|---|\n")
-            for v in values:
-                spread = f"{v['rsd']:.1f} %" if v["rsd"] is not None else "one run"
-                out.write(f"| {v['test']} | {v['metric'].replace('|', '¦')} | {v['value']:g} | {spread} |\n")
-    return values
-
-
 def quality_gates(name: str, system_log_path: str, console: str, gate: dict, watch: bool = True,
                   ended: list[str] | tuple = ()) -> bool:
     """Hang watch and Main Thread Checker for the group; True when a gate in mode 'fail' found

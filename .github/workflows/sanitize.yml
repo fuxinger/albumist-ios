@@ -15,7 +15,8 @@ name: Thread Sanitizer
 # Red: any "ThreadSanitizer:" line (a data race, a Swift access race, a lock-order inversion;
 # nothing is suppressed, every report with both stacks in the job summary,
 # .github/scripts/sanitizer_report.py), a test process that crashed, tests stopped at the watchdog's
-# deadline and a test program that never reported its end (BEFUNDE Z302). A test that fails only
+# deadline, a test program that never reported its end (BEFUNDE Z302) and a green step in which no
+# test ran (BEFUNDE Z414). A test that fails only
 # because TSan made it slow (the wall-clock limits, e.g. DecisionLifecycleTests
 # placeHeavyLibraryMatchesQuickly: 13.9 s instead of under 5 s) is listed as a warning, not red:
 # the same tests run unslowed in CI, where their limits hold.

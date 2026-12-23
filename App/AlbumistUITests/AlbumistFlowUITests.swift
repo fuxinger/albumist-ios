@@ -671,7 +671,7 @@ final class AlbumistFlowUITests: XCTestCase {
 
     /// Applies a plan, so the history holds one; the app is started again afterwards.
     @discardableResult
-    private func applyRecommended(_ what: String, relaunchWith extra: [String] = []) -> Bool {
+    private func applyRecommended(_ what: String, relaunchWith extra: [String] = [], reinstalled: Bool = false) -> Bool {
         guard openRecommendedPlan(what), tap(app.buttons["plan.apply"], "apply plan for \(what)", timeout: 30) else { return false }
         let done = button("Rückgängig machen").waitUntilExists(timeout: 900)
         print(done ? "UI_STEP_OK plan for \(what) finished" : "UI_STEP_MISSING plan for \(what) finished")
@@ -680,8 +680,22 @@ final class AlbumistFlowUITests: XCTestCase {
         // shows; no element says it is written, and the launch below ends the app.
         sleep(2)
         launch(extra)
-        startsAfterPlan(what)
+        if reinstalled { passOnboardingAfterReinstalling() } else { startsAfterPlan(what) }
         return done
+    }
+
+    /// Albumist was deleted and installed again (`UITestSupport.isReinstalled`): it knows nothing, not even the photo access,
+    /// so the user goes through the welcome screen again, and the analysis starts from nothing.
+    private func passOnboardingAfterReinstalling() {
+        let started = Date()
+        let welcome = app.buttons["onboarding.letsGo"]
+        let fresh = tap(welcome, "welcome screen after reinstalling", timeout: 30)
+        XCTAssertTrue(fresh, "Installed again, Albumist did not start with its welcome screen")
+        let tabs = fresh && UITestOnboarding.passAccessPage(app)
+        print(tabs ? "UI_STEP_OK onboarding after reinstalling" : "UI_STEP_MISSING onboarding after reinstalling")
+        XCTAssertTrue(tabs, "Installed again, the onboarding did not reach the tabs")
+        print("UI_TIMING onboarding after reinstalling \(Int(Date().timeIntervalSince(started))) s")
+        _ = waitStable("analysis idle after reinstalling", timeout: 300) { analysisIdle }
     }
 
     /// The start right after a plan: the tabs within 15 s, as every other start. UI run
@@ -1141,10 +1155,11 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
-    /// The passport (E30-109): the map's "Alle Länder als Liste" opens it with that list, a country turns to its page, under it stand
-    /// its photos, and a page is shared as a picture (the map itself: WorldMapUITests).
+    /// The passport (E30-109): from the globe (E30-111) to the map, whose "Alle Länder als Liste" opens it with that list, a country
+    /// turns to its page, under it stand its photos, and a page is shared as a picture (the map itself: WorldMapUITests).
     private func passportFromTheMap() {
         guard tap(app.buttons["startPage.map"], "open Deine Welt", timeout: 30),
+              tap(UITestScreens.World.map(app), "map button of the globe", timeout: 30),
               tap(app.buttons["worldmap.countryList"], "open the list of countries", timeout: 30),
               UITestWait.appears(app.buttons["passport.sheet.close"], "list of countries over the passport", timeout: 30) else { return }
         shot("12-countries")
@@ -1178,6 +1193,7 @@ final class AlbumistFlowUITests: XCTestCase {
             UITestWait.disappears(app.buttons["passport.sheet.close"], "share sheet closed", timeout: 10)
         }
         tap(app.buttons["passport.close"], "close the passport", timeout: 10)
+        XCTAssertTrue(UITestScreens.World.leave(app), "The globe under the passport did not close")
         // Back on the start page: the tab "Unsortiert" can be tapped (not asserted: the tab is looked for either way).
         let libraryTab = app.tabBars.buttons["Unsortiert"]
         _ = UITestWait.holds(timeout: 10) { libraryTab.exists && libraryTab.isHittable }
@@ -1344,11 +1360,14 @@ final class AlbumistFlowUITests: XCTestCase {
     }
 
     /// Undo of a plan from "Verlauf und Rückgängig" (in the tab "Alben" since 5C, no longer in
-    /// the settings): one question from iOS, everything gone.
+    /// the settings): one question from iOS, everything gone. In between Albumist is deleted and installed again (A173,
+    /// E30-108): the history and the undo are there by themselves, without a question. How that is played here, and what only
+    /// the keychain proof shows: `UITestReinstall.swift`.
     func test1c_UndoFromHistory() {
         continueAfterFailure = true
-        prepare()
-        applyRecommended("undo")
+        let remembers = [UITestOnboarding.analysedLibrary, "-AlbumistUITestAlbumMemory"]
+        prepare(then: ["-AlbumistUITestFastStart"] + remembers)
+        applyRecommended("undo", relaunchWith: remembers + ["-AlbumistUITestReinstalled"], reinstalled: true)
         // History and undo
         if tap(tabButton("Alben"), "albums tab") {
             let albumsAt = Date()
@@ -1368,6 +1387,8 @@ final class AlbumistFlowUITests: XCTestCase {
                 _ = UITestWait.holds(timeout: 10) { row.exists && row.isHittable }
                 UITestWait.atLeast(1, since: historyAt)
                 shot("21h-history")
+                print(row.exists ? "UI_STEP_OK history after reinstalling" : "UI_STEP_MISSING history after reinstalling")
+                XCTAssertTrue(row.exists, "Deleted and installed again, Albumist forgot its changes (A173)")
             }
             // U-12: the row's swipe offers "Rückgängig machen"; the receipt below takes it back.
             if history && row.exists { expectRowSwipeOffersUndo(row) }

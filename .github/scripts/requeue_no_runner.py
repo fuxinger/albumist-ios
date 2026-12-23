@@ -49,8 +49,9 @@ failing closed (in doubt, no restart):
   a runner whose group has such a second job of the same attempt with a started step is done: it is not restarted, and
   when every job without a runner is done, the run is not restarted at all ("NO_REQUEUE ... replaced in this run"). A
   red replacement blocks like any red job that ran a step (rule 2). A replacement that got no Mac itself is a job
-  without a runner like the other: the run is restarted as before, and in attempt 2 only the group's own job runs again
-  (ui-replace runs in attempt 1 only). When a job without a runner that was not replaced (the UI build, core-macos, a
+  without a runner like the other: the run is restarted as before, and then only the group's own job runs again
+  (ui-replace runs only in the attempt in which the groups first start: 1, or a later one when the UI build got no Mac
+  before). When a job without a runner that was not replaced (the UI build, core-macos, a
   group lost after the replacement) restarts the run, "Re-run failed jobs" also runs the replaced groups' own jobs
   again (it takes every cancelled job); the line names them. The watch job only collects (WATCHED); its step is
   machinery for earlier_attempts.py.
@@ -92,6 +93,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
+import speed  # noqa: E402
 import ui_evidence  # noqa: E402
 import ui_replace  # noqa: E402
 
@@ -148,7 +150,9 @@ WATCHED = {
     ".github/workflows/testflight.yml": Watched("TestFlight", ("Repeats and flaky tests (UI flow and stress pass)",
                                                                TESTFLIGHT_UI_GATE, f"UI flow / {BUILD_STARTED}",
                                                                f"UI smoke test (fast gate) / {BUILD_STARTED}"), True),
-    ".github/workflows/nightly.yml": Watched("Nightly", (), True),
+    # speed.JUDGE: it only reads the values of the speed job; without a Mac there it is red ("no value is no green") after
+    # its steps ran, and would keep the whole night from its restart (second check of package 4, 22.12.2026, M1).
+    ".github/workflows/nightly.yml": Watched("Nightly", (speed.JUDGE,), True),
     ".github/workflows/ui-stress.yml": Watched("UI stress", ("UI stress verdict",)),
     # Since E30-113 (22.12.2026) every workflow with a Mac job of its own. None of these is a gate.
     ".github/workflows/mac-proof.yml": Watched("Mac proof", (), by_title=True),
@@ -362,15 +366,15 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
     if why or (why := check_gate(watched, jobs, lost, notes)):
         return no(why)
     # Z28: a group replaced in this run is done; a replacement counts as one of the automatic starts. ui-replace
-    # runs in attempt 1 only (ui.yml), so attempt 1's jobs show whether there was one.
+    # runs in one attempt only, the first of the groups (ui.yml), so there is at most one.
     done = ui_replace.replaced(jobs, lost)
     lost = tuple(name for name in dict.fromkeys(lost) if name not in done)
     if not lost:
         return no(f"every job without a runner was replaced in this run ({'; '.join(done)}): "
                   f"{ui_replace.COUNTED} (ui.yml, ui-replace)")
-    first = jobs if attempt == 1 else job_list(earlier[0][1]) or []
-    if attempt + int(ui_replace.wave(first)) > LAST_ATTEMPT:
-        return no(f"attempt {attempt} after a replacement in attempt 1 (ui-replace): at most {LAST_ATTEMPT} automatic "
+    if attempt + int(any(ui_replace.wave(listed) for listed in [jobs, *(job_list(answer) or [] for _, answer in earlier)])) \
+            > LAST_ATTEMPT:
+        return no(f"attempt {attempt} after a replacement (ui-replace): at most {LAST_ATTEMPT} automatic "
                   "starts per run, a replacement counts as one")
     if run.get("event") == "pull_request":
         numbers = [p.get("number") if isinstance(p, dict) else None for p in run.get("pull_requests") or []]

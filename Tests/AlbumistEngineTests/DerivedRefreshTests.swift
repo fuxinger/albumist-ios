@@ -440,7 +440,7 @@ struct DerivedRefreshAppTests {
         let body = try Self.refreshBody()
         #expect(body.contains("if derived.travelCount != travelCount {"), "every refresh assigns the count anew")
         let map = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Map.swift"))
-        #expect(map.contains("let given = tripsOfCount.map { (trips: $0, count: travelCount) }"), "the map reads other trips than the count's")
+        #expect(map.contains("let count = travelCount, given = tripsOfCount.map { (trips: $0, count: count) }"), "the map reads other trips than the count's")
         #expect(map.contains("countedTrips: counted, countedTransfers: settings.countedTransfers,") && map.contains("count: given?.count)"),
                 "the map counts by itself")
         #expect(body.contains("tripsOfCount = derived.trips"), "the trips of the count are not kept with it")

@@ -1,23 +1,19 @@
 import XCTest
 
-/// UI test 5: the row „Version“ in Settings opens the hidden section „Kauf (Test)“ (E30-86) by five taps and by a hold.
+/// The row „Version“ in Settings opens the hidden section „Kauf (Test)“ (E30-86) by five taps (test 4) and by a hold (test 5).
 ///
 /// Z233 (Fuchs' iPhone, build 72, 15.12.2026): the hidden section did not show after he held Settings › „Über“ ›
-/// „Version“ for 3 s. No test had opened it the way he does. This test opens it both ways the row offers: five taps, then,
-/// in a new launch (the section stays shown until the app quits), the hold. The film's own section „Reisefilm (Test)“
+/// „Version“ for 3 s. No test had opened it the way he does. The UI tests open it both ways the row offers: five taps at
+/// the end of test 4 (`ShowAndHandwritingUITests+Handwriting.swift`), and the hold here, in a launch of its own (the
+/// section stays shown until the app quits), at night since A176 (22.12.2026). The film's own section „Reisefilm (Test)“
 /// went with E30-94 („Neuer Film wird Standard“), „Entwurf (Test)“ with E30-100 („Es wird Entwurf A“); the same row opens
 /// the one that remains. A UI run starts with its switch off (`TestUnlockStore`), so only the row can show it.
 ///
-/// An extension of the class like test 3 and 4 (`ShowAndHandwritingUITests+Handwriting.swift`), in the UI group "other
-/// flows": `.github/ui-groups.json` names the class's other tests for other groups, not this one.
+/// Test 5 is in no UI group: `nightly.yml` runs it every night after the speed tests. That the row still has its hold is
+/// checked on Linux for every change (`FilmSwitchSourceTests.theFilmHasNoSwitchAnyMore`).
 extension ShowAndHandwritingUITests {
-    func test5_TheVersionRowOpensTheHiddenSettings() {
+    func test5_HoldingTheVersionRowOpensTheHiddenSettings() {
         continueAfterFailure = true
-        prepare("hidden settings taps")
-        if let row = versionRow("hidden settings taps") {
-            row.tap(withNumberOfTaps: 5, numberOfTouches: 1)
-            expectHiddenSettings("hidden settings taps")
-        }
         prepare("hidden settings hold")
         if let row = versionRow("hidden settings hold") {
             // Longer than the app's hold (`HiddenSettingsHold.holdSeconds`, 3 s), still and in one place, as a finger.

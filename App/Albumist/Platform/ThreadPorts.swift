@@ -1,5 +1,5 @@
 // The app's threads as Mach ports, for the hang watch's readings of every thread (Z158).
-// Only Darwin, and with @preconcurrency (as in PrototypeMemory.swift): `mach_task_self_` is a C global variable, and
+// Only Darwin, and with @preconcurrency: `mach_task_self_` is a C global variable, and
 // Swift 6 rejects a reference to one as shared mutable state unless its module comes in through a @preconcurrency
 // import. Foundation or UIKit here would bring Darwin in a second time without it, so this file imports nothing else.
 @preconcurrency import Darwin

@@ -179,9 +179,15 @@ public struct ManagedAlbumTracker: Sendable {
     /// above an album found that way.
     private func completed(_ listed: CollectionInventory, states: [ManagedAlbumState], changing: Set<CollectionID>,
                            in library: any PhotoLibraryWriting) async throws -> CollectionInventory {
+        try await Self.completed(listed, with: states.map(\.albumID).filter { !changing.contains($0) }, in: library)
+    }
+
+    /// The list with every album or folder of `ids` it lacks looked up on its own, and the folders above one found that way.
+    public static func completed(_ listed: CollectionInventory, with ids: [CollectionID],
+                                 in library: any PhotoLibraryWriting) async throws -> CollectionInventory {
         var current = listed
-        for state in states where current[state.albumID] == nil && !changing.contains(state.albumID) {
-            guard let found = try await library.collection(state.albumID) else { continue }
+        for id in ids where current[id] == nil {
+            guard let found = try await library.collection(id) else { continue }
             current.upsert(found)
             var parent = found.parentID
             var depth = 0

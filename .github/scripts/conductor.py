@@ -94,7 +94,7 @@ RETRY_MINUTES = 5
 # so it also looks while a night run runs.
 LOOK_NEEDS = 270
 # Second review R1 (9): catching up after a broken chain starts one slot later than this at a time
-# (the next after RETRY_MINUTES), so five Mac workflows (six Mac jobs) do not ask for the account's
+# (the next after RETRY_MINUTES), so five Mac workflows (seven Mac jobs since A176) do not ask for the account's
 # five Macs at once.
 STAGGER_MINUTES = 10
 # A run created this long before its slot still counts for it (clock skew between GitHub's API and

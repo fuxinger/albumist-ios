@@ -363,7 +363,8 @@ class WiringTests(unittest.TestCase):
                    "ui-late": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
                    "ui-replace": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}"},
         "ci.yml": {"core-linux": "ci-core-linux", "ios": "ci-ios", "ios-release": "ci-ios"},
-        "nightly.yml": {"core-linux": "nightly-linux", "macos": "nightly-macos", "speed": "nightly-speed"},
+        "nightly.yml": {"core-linux": "nightly-linux", "macos": "nightly-macos", "speed": "nightly-speed",
+                        "release-smoke": "release-smoke"},
         # The Linux job runs in parts (BEFUNDE Z302, Z402): tsan-linux (core) and tsan-linux-engine…, from its matrix.
         "sanitize.yml": {"linux": "${{ matrix.kurzbefund }}", "mac": "tsan-mac"},
         "ui-stress.yml": {"stress": "stress"},
@@ -419,8 +420,9 @@ class WiringTests(unittest.TestCase):
         # A TestFlight run holds the jobs of ci.yml, ui.yml, ui-stress.yml and sanitize.yml too; the verdict's own is
         # "kurzbefund" (it downloads kurzbefund-*, so never its own).
         names = [artifact for wired in self.WIRED.values() for artifact in wired.values()]
-        # ui-late and ui-replace share the group's expression; ci.yml runs either ios or, for a build, ios-release.
-        self.assertEqual(len(set(names)), len(names) - 3)
+        # ui-late and ui-replace share the group's expression; ci.yml runs either ios or, for a build, ios-release; the
+        # Release smoke test has the same steps in testflight.yml and, at night, in nightly.yml (A184).
+        self.assertEqual(len(set(names)), len(names) - 4)
         # The Thread Sanitizer's parts on Linux: each its own name, none of them another job's.
         parts = [entry["kurzbefund"] for entry in self.jobs("sanitize.yml")["linux"]["strategy"]["matrix"]["include"]]
         self.assertEqual(sorted(parts), ["tsan-linux", "tsan-linux-engine", "tsan-linux-engine-cases", "tsan-linux-engine-libraries"])

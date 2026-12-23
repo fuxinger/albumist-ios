@@ -444,6 +444,8 @@ class OwnerGateTests(tog.FilesTestCase):
                 "no TestFlight run": [ui],
                 "Linux core tests red": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / Core tests (Linux)": "failure"}))],
                 "rules red": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / App rules and strings": "failure"}))],
+                "rules left out": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / App rules and strings": "skipped"}))],
+                "Linux core tests left out": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / Core tests (Linux)": "skipped"}))],
                 "Thread Sanitizer red": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{tog.TSAN_PARTS[0]: "failure"}))],
                 "Linux core tests of ui.yml red": [tog.ui_run(groups=("full", "small"), core=None, linux="failure"), flight]}.items():
             with self.subTest(name):

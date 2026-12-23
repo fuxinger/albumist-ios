@@ -142,9 +142,8 @@ struct AlbumTile: View {
 /// "Rückgängig machen" for one of Albumist's albums in a menu (the long press on its tile, "…" in
 /// the album), with the line that says what it does (draft E4, right): an album Albumist created
 /// that holds nothing else goes; from any other album only Albumist's photos come out. Worked
-/// out when the menu shows it, from the album as the list holds it, by the rule the
-/// confirmation's button follows too (`AlbumTabSections.undoEffect`), so both say the same; no
-/// removal is built for it. What the menu item starts asks once more (`albumUndo`).
+/// out when the menu shows it, from the album as the list holds it (`AlbumTabSections.undoEffect`);
+/// no removal is built for it. The tap runs it, without another question (`albumUndo`, E30-118).
 struct AlbumUndoMenuItem: View {
     var state: ManagedAlbumState
     var album: CollectionSnapshot?

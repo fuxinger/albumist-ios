@@ -220,16 +220,49 @@ extension AppModel {
         if undoRan, !execution.isRunning { execution = ExecutionState() }
     }
 
+    /// "Rückgängig machen" on one album (`AlbumUndo`): runs its removal at the tap, without the
+    /// preview (E30-118), under the gates every plan passes (`execute`: full access, one plan at a
+    /// time, an interrupted one first). True once it ran to its end. What did not work is said:
+    /// steps that failed, or why nothing ran.
+    func undoAlbum(_ removal: ChangePlan, title: String) async -> Bool {
+        guard !isExecutionClaimed, !execution.isRunning, !homeChangeRunning, !analysisResetting else {
+            message = .busy
+            return false
+        }
+        let ran = await execute(removal)
+        let ended = execution.finished
+        let failure = execution.failure
+        guard ran, let ended, ended.id == removal.id else {
+            if message == nil { message = failure.map { .failure($0) } ?? .busy }
+            if ran, !execution.isRunning { execution = ExecutionState() }
+            return false
+        }
+        // The result belongs to this album, not to a preview opened later.
+        if !execution.isRunning { execution = ExecutionState() }
+        let failed = PlanReceipt(plan: ended, inventory: inventory).failedSteps
+        if failed > 0 {
+            message = Self.partlyTakenBack(failed)
+        } else {
+            #if canImport(UIKit)
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "„\(title)“ rückgängig gemacht"))
+            #endif
+        }
+        return true
+    }
+
+    private static func partlyTakenBack(_ failed: Int) -> AppMessage {
+        AppMessage(title: String(localized: "Teilweise rückgängig gemacht"),
+                   text: String(localized: """
+                       \(failed) Schritte konnten nicht ausgeführt werden. \
+                       Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist.
+                       """))
+    }
+
     /// What is said when "Rückgängig" did not take the album back: which steps failed, why it
     /// failed, or, when nothing ran, that another plan took the turn first.
     private func quickCreateUndoMessage(_ banner: QuickCreateBanner, undoRan: Bool) -> AppMessage {
         if undoRan, let finished = execution.finished, finished.reverts == banner.plan.id {
-            let failed = PlanReceipt(plan: finished, inventory: inventory).failedSteps
-            return AppMessage(title: String(localized: "Teilweise rückgängig gemacht"),
-                              text: String(localized: """
-                                  \(failed) Schritte konnten nicht ausgeführt werden. \
-                                  Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist.
-                                  """))
+            return Self.partlyTakenBack(PlanReceipt(plan: finished, inventory: inventory).failedSteps)
         }
         if undoRan, let failure = execution.failure {
             return .failure(failure)

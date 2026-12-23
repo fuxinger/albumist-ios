@@ -220,7 +220,7 @@ struct AlbumScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // "Rückgängig" in sight, with its word (A159 point 7: before, it was behind "…" and a sentence explained it). It
-            // asks once more before anything changes (`albumUndo`).
+            // takes the album back at the tap; only iOS asks before it goes (`albumUndo`, E30-118).
             if let state = undoable {
                 ToolbarItem(placement: .primaryAction) {
                     Button {

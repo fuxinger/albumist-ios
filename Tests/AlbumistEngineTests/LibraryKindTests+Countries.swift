@@ -14,7 +14,9 @@ extension LibraryKindTests {
     /// and never the home country: not today's, nor the one the trip was made from. „Clearly“: the place search and the
     /// app's own map name the same country; near a border, where the map draws coarser, either is right. The first analysis
     /// leaves places near a border for the night: until then a country with a photo there need not count, and with a home there
-    /// the rule waits. A photo too fast after or before the next one may be taken in flight (`FlightJudgement`), and a stay
+    /// the rule waits; and one with a photo or two may count, as a field of a few kilometres has the name of one of its photos
+    /// until then (Z467, route 4887). The country of a second home is home too: the weeks before a trip may have been spent there
+    /// (T1-F2 b, twoHomes 4534). A photo too fast after or before the next one may be taken in flight (`FlightJudgement`), and a stay
     /// next to an airport may be a change of planes (T1-F8; Rio's centre lies next to one, BEFUNDE Z311).
     static func countriesFit(_ count: TravelCount, _ result: Result, in scene: Scene, night: Bool) -> String? {
         let today = scene.moved?.home.code ?? scene.home.code
@@ -27,7 +29,8 @@ extension LibraryKindTests {
             let text = "„\(trip.title)“ with \(trip.assetIDs.count) photos"
             guard let read = counted[trip.id] else { return text + " is not counted" }
             let photos = PhotosPerCountry(of: trip.assetIDs.subtracting(onTheWay), result, night: night, hurried: hurried)
-            if let fault = photos.missing(in: read, homes: [today, scene.home.code]) ?? photos.tooMany(in: read, today: today) { return text + fault }
+            let homes = Set([today, scene.home.code, scene.second?.code].compactMap { $0 })
+            if let fault = photos.missing(in: read, homes: homes) ?? photos.tooMany(in: read, today: today) { return text + fault }
         }
         return nil
     }
@@ -37,6 +40,8 @@ extension LibraryKindTests {
         /// Clearly there; `possible`: by the place search or by the app's map.
         var clear: [String: Int] = [:], possible: [String: Int] = [:]
         var notAtAnAirport = Set<String>(), nearABorder = Set<String>()
+        /// Photos near a border before the night, on either side.
+        var unsure = 0
         /// Farther than 1.5 km from any airport, and when the first and the last photo there was taken.
         var notAtTheBuilding = Set<String>(), times: [String: ClosedRange<Date>] = [:]
 
@@ -51,7 +56,10 @@ extension LibraryKindTests {
                     guard let date = result.dates[id] else { continue }
                     times[code] = times[code].map { min($0.lowerBound, date)...max($0.upperBound, date) } ?? date...date
                 }
-                if !night, !spot.mapIsCertain { nearABorder.formUnion(codes) }
+                if !night, !spot.mapIsCertain {
+                    nearABorder.formUnion(codes)
+                    unsure += 1
+                }
                 if codes.count == 1, let code = codes.first, !hurried.contains(id) { clear[code, default: 0] += 1 }
             }
         }
@@ -75,11 +83,12 @@ extension LibraryKindTests {
             return !notAtTheBuilding.contains(code) && times[code].map { $0.upperBound.timeIntervalSince($0.lowerBound) <= 6 * 3_600 } ?? false
         }
 
-        /// The home country, or one with fewer than three photos, that counts all the same.
+        /// The home country, or one with fewer than three photos, those near a border before the night with them, that counts.
         func tooMany(in read: TravelCount.CountedTrip, today: String) -> String? {
             for code in read.countries.keys.sorted() {
                 if code == today { return ": the home country \(code) counts" }
-                if possible[code, default: 0] < 3 { return ": \(code) counts with \(possible[code, default: 0]) photos" }
+                let photos = possible[code, default: 0]
+                if photos == 0 || photos + unsure < 3 { return ": \(code) counts with \(possible[code, default: 0]) photos" }
             }
             return nil
         }

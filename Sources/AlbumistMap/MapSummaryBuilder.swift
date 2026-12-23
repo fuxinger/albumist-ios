@@ -30,6 +30,9 @@ public struct MapInput: Sendable {
     public var countedTrips: Set<AlbumistID>?
     /// Countries the user counted with a tap although a trip only changed planes there (`TravelCountInput`).
     public var countedTransfers: Set<String>
+    /// The photos the user took out of each trip („Aus Vorschlag entfernen“): on the map and in the trip's film they are none of
+    /// its photos (`MapSummary.factsByTrip`, BEFUNDE Z350).
+    public var takenOut: [AlbumistID: Set<AssetID>]
     /// The one count the app already made of these inputs (`AppModel.travelCount`, A159 point 4): the map shows the
     /// same trips, countries and towns as the atlas. Nil: the map counts its input itself (`TravelCount.make`).
     public var count: TravelCount?
@@ -37,7 +40,7 @@ public struct MapInput: Sendable {
     public init(facts: [AssetFacts], trips: [Trip], tripTitles: [AlbumistID: String] = [:], homeSettings: HomeSettings = HomeSettings(),
                 detectedHome: DetectedHome? = nil, altitudes: [AssetID: Double] = [:], calendar: Calendar = .albumistDefault, now: Date = Date(),
                 analysisRunning: Bool = false, countedTrips: Set<AlbumistID>? = nil, countedTransfers: Set<String> = [],
-                count: TravelCount? = nil) {
+                takenOut: [AlbumistID: Set<AssetID>] = [:], count: TravelCount? = nil) {
         self.facts = facts
         self.trips = trips
         self.tripTitles = tripTitles
@@ -49,6 +52,7 @@ public struct MapInput: Sendable {
         self.analysisRunning = analysisRunning
         self.countedTrips = countedTrips
         self.countedTransfers = countedTransfers
+        self.takenOut = takenOut
         self.count = count
     }
 
@@ -63,7 +67,7 @@ public struct MapInput: Sendable {
     /// The input of the one count (`TravelCount`) for this map.
     public var countInput: TravelCountInput {
         TravelCountInput(facts: facts, trips: trips, countedTrips: countedTrips, homeSettings: homeSettings, detectedHome: detectedHome,
-                         countedTransfers: countedTransfers, altitudes: altitudes, deviceTimeZone: calendar.timeZone, now: now)
+                         countedTransfers: countedTransfers, takenOut: takenOut, altitudes: altitudes, deviceTimeZone: calendar.timeZone, now: now)
     }
 
     /// The trips' names on the map are their albums' names ("Kyoto, Oktober 2024"; A43, Fuchs
@@ -90,23 +94,53 @@ public struct MapInput: Sendable {
 }
 
 extension MapSummary {
+    /// The visited countries of the count (never the home country, a pure change of planes or a photo from the plane;
+    /// P4-R3 to R6), each with those of its trips the map shows (`trips`): a country stays coloured as in the passport when the
+    /// user took a trip's photos there out of it, but the trip counts on its pin only while it has one there.
+    static func countries(of count: TravelCount, trips: [MapTrip], takenOut: [AlbumistID: Set<AssetID>]) -> [MapCountry] {
+        let shown = Dictionary(trips.map { ($0.id, $0.geometry.countryPhotos) }, uniquingKeysWith: { first, _ in first })
+        return count.countries.map { country in
+            let there = country.tripIDs.filter { id in
+                guard let photos = shown[id] else { return false }
+                return takenOut[id]?.isEmpty ?? true || (photos[country.code] ?? 0) > 0
+            }
+            return MapCountry(code: country.code, firstVisit: country.firstVisit.date, firstVisitYear: country.firstVisit.year,
+                       photoCount: country.photoCount, tripIDs: there,
+                       isState: WorldStates.isState(country.code), continent: Continent.forCountryCode(country.code),
+                       region: WorldRegion.of(countryCode: country.code))
+        }
+    }
+
+    /// The countries a trip's film ends with (P4-R13): those visited on it (`countedTrip`), of a trip with photos `takenOut` those
+    /// it still has enough photos of, for its film shows nothing of the others.
+    static func countries(of countedTrip: TravelCount.CountedTrip, in geometry: TripGeometry, takenOut: Set<AssetID>, minimum: Int) -> [String] {
+        let visited = countedTrip.countries.keys.sorted()
+        return takenOut.isEmpty ? visited : visited.filter { (geometry.countryPhotos[$0] ?? 0) >= minimum }
+    }
+
+    /// The photos of every trip (`AssetFacts.tripID`), as the map and its films have them: without those the user took out of
+    /// that trip (`takenOut`; „Aus Vorschlag entfernen“). One taken out of another suggestion stays (BEFUNDE Z350).
+    /// `facts`: each photo once (`uniqueFacts`).
+    public static func factsByTrip(_ facts: [AssetFacts], takenOut: [AlbumistID: Set<AssetID>]) -> [AlbumistID: [AssetFacts]] {
+        var members: [AlbumistID: [AssetFacts]] = [:]
+        for fact in facts {
+            if let trip = trip(of: fact, takenOut: takenOut) { members[trip, default: []].append(fact) }
+        }
+        return members
+    }
+
+    /// The trip `fact` is a photo of; none when the user took it out of it (`factsByTrip`).
+    public static func trip(of fact: AssetFacts, takenOut: [AlbumistID: Set<AssetID>]) -> AlbumistID? {
+        guard let trip = fact.tripID, takenOut.isEmpty || takenOut[trip]?.contains(fact.id) != true else { return nil }
+        return trip
+    }
+
     /// Works out everything the map shows (concept §9: once per analysis state, a few hundred
     /// elements instead of every photo). `previous`: the summary shown so far; while the analysis
     /// runs no number goes below it (concept §5, "Zahlen springen nicht zurück").
     ///
     /// Each step is about linear in the photos, so 50,000 photos take a fraction of a second
     /// (`MapSummaryLoadTests`).
-    /// The visited countries of the count (never the home country, a pure change of planes or a photo from the plane;
-    /// P4-R3 to R6), each with those of its trips the map shows (`shown`).
-    static func countries(of count: TravelCount, shown: Set<AlbumistID>) -> [MapCountry] {
-        count.countries.map { country in
-            MapCountry(code: country.code, firstVisit: country.firstVisit.date, firstVisitYear: country.firstVisit.year,
-                       photoCount: country.photoCount, tripIDs: country.tripIDs.filter(shown.contains),
-                       isState: WorldStates.isState(country.code), continent: Continent.forCountryCode(country.code),
-                       region: WorldRegion.of(countryCode: country.code))
-        }
-    }
-
     public static func build(_ input: MapInput, previous: MapSummary? = nil) -> MapSummary {
         make(input, previous: previous).summary
     }
@@ -125,7 +159,7 @@ extension MapSummary {
         let drawn = DrawnPhotos(homeToday: exactHomeToday(input), flights: flights)
         var membersByTrip: [AlbumistID: [AssetFacts]] = [:]
         for fact in facts {
-            guard let trip = fact.tripID else { continue }
+            guard let trip = trip(of: fact, takenOut: input.takenOut) else { continue }
             var member = fact
             if !member.atHome, drawn.isNearTodaysHome(member) { member.atHome = true }
             membersByTrip[trip, default: []].append(member)
@@ -149,11 +183,12 @@ extension MapSummary {
             let home = homes.atStart[trip.id]
             let title = input.tripTitles[trip.id] ?? geometry.destinationName ?? geometry.mainCountryKey ?? ""
             trips.append(MapTrip(geometry: geometry, title: title, stats: TripStats.compute(geometry, home: home), home: home,
-                                 countries: countedTrip.countries.keys.sorted(),
+                                 countries: Self.countries(of: countedTrip, in: geometry, takenOut: input.takenOut[trip.id] ?? [],
+                                                           minimum: count.rules.minimumPhotos),
                                  homeAtEnd: homes.atEnd[trip.id]))
         }
 
-        let countries = Self.countries(of: count, shown: Set(trips.map(\.id)))
+        let countries = Self.countries(of: count, trips: trips, takenOut: input.takenOut)
         let cities = count.towns.count
         var numbers = WorldNumbers.compute(trips: trips, countries: countries, cities: cities, timeZone: zone, now: input.now,
                                            analysisRunning: input.analysisRunning)

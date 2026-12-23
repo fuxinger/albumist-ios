@@ -22,6 +22,10 @@ import AlbumistCore
 ///   no country, its towns count.
 /// - The days are the local days where the photos were taken (rule P17-R1), as the map counts them
 ///   (`TripGeometry.days`).
+/// - A photo the user took out of a trip („Aus Vorschlag entfernen“, `TravelCountInput.takenOut`) is none of its photos any more:
+///   not counted, no day of it, no picture; a trip without any other photo to draw does not count. It still tells where the trip
+///   was: a country or a town does not go from the passport because its photos are not to be in the album (BEFUNDE Z350,
+///   sortly-review/bau-z350/REGEL.md).
 public struct TravelCount: Sendable, Equatable {
     /// Fuchs' answers to the open questions of the rule (sortly-review/a159-sollwerte/OFFENE-FRAGEN.md). Until he
     /// answers, the recommendations: one place in the code each.
@@ -138,7 +142,7 @@ public struct TravelCount: Sendable, Equatable {
         public var mainCountry: String?
         public var mainPlace: String?
         public var areaName: String?
-        /// All its photos.
+        /// All its photos, but those the user took out of it.
         public var photoCount: Int
 
         /// Calendar days from the first to the last local day, both included (P17-R5), as `TripGeometry.days`.
@@ -217,6 +221,8 @@ public struct TravelCountInput: Sendable {
     public var detectedHome: DetectedHome?
     /// Countries the user counted with a tap although the trip only changed planes there (P4-R5).
     public var countedTransfers: Set<String>
+    /// The photos the user took out of each trip („Aus Vorschlag entfernen“; a trip's suggestion has its id).
+    public var takenOut: [AlbumistID: Set<AssetID>]
     public var altitudes: [AssetID: Double]
     /// Dates a photo whose clock is not known, on a trip without any.
     public var deviceTimeZone: TimeZone
@@ -224,15 +230,16 @@ public struct TravelCountInput: Sendable {
     public var rules: TravelCount.Rules
 
     /// Whether `other` counts as this input does with the same facts (the caller compares those): the same trips, trips
-    /// counted, homes (and home today), tapped changes of planes, altitudes, clock and rules.
+    /// counted, homes (and home today), tapped changes of planes, photos taken out, altitudes, clock and rules.
     public func countsAlike(_ other: TravelCountInput) -> Bool {
         trips == other.trips && countedTrips == other.countedTrips && homeSettings == other.homeSettings && detectedHome == other.detectedHome
-            && countedTransfers == other.countedTransfers && altitudes == other.altitudes && deviceTimeZone == other.deviceTimeZone
-            && rules == other.rules && homeSettings.home(at: now) == other.homeSettings.home(at: other.now)
+            && countedTransfers == other.countedTransfers && takenOut == other.takenOut && altitudes == other.altitudes
+            && deviceTimeZone == other.deviceTimeZone && rules == other.rules && homeSettings.home(at: now) == other.homeSettings.home(at: other.now)
     }
 
     public init(facts: [AssetFacts], trips: [Trip], countedTrips: Set<AlbumistID>? = nil, homeSettings: HomeSettings = HomeSettings(),
-                detectedHome: DetectedHome? = nil, countedTransfers: Set<String> = [], altitudes: [AssetID: Double] = [:],
+                detectedHome: DetectedHome? = nil, countedTransfers: Set<String> = [], takenOut: [AlbumistID: Set<AssetID>] = [:],
+                altitudes: [AssetID: Double] = [:],
                 deviceTimeZone: TimeZone = .current, now: Date = Date(), rules: TravelCount.Rules = .init()) {
         self.facts = facts
         self.trips = trips
@@ -240,6 +247,7 @@ public struct TravelCountInput: Sendable {
         self.homeSettings = homeSettings
         self.detectedHome = detectedHome
         self.countedTransfers = countedTransfers
+        self.takenOut = takenOut
         self.altitudes = altitudes
         self.deviceTimeZone = deviceTimeZone
         self.now = now

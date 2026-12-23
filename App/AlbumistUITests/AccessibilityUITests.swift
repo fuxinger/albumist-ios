@@ -1819,6 +1819,14 @@ final class AccessibilityUITests: XCTestCase {
         _ = app.buttons["world.story"].firstMatch.waitUntilExists(timeout: 20)
         UITestWait.screenAtRest(app, "\(tag) globe at rest")
         check("\(tag) globe", english: english)
+        // A trip's card, unfolded (E30-133), then the row again.
+        if tap(app.descendants(matching: .any)["world.trip"].firstMatch, "\(tag) card of the globe", timeout: 10),
+           opened(app.descendants(matching: .any)["world.sheet.title"].firstMatch, "\(tag) unfolded card") {
+            UITestWait.screenAtRest(app, "\(tag) unfolded card at rest")
+            check("\(tag) globe card", english: english)
+            tap(app.buttons["world.sheet.close"].firstMatch, "\(tag) fold the card up", timeout: 5)
+            UITestWait.disappears(app.buttons["world.sheet.close"].firstMatch, "\(tag) card folded up", timeout: 10)
+        }
         return tap(UITestScreens.World.map(app), "\(tag) map button of the globe", timeout: 10)
     }
 

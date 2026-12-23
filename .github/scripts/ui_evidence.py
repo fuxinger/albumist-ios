@@ -970,6 +970,11 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
         if missing:
             print(f"UI_PREFETCH {missing} commit(s) of earlier runs missing here: {getattr(verifier, 'fetches', '?')} git fetch, "
                   f"{len(getattr(verifier, 'gone', ()))} no longer on the remote, {time.monotonic() - started:.1f} s")
+    # Z449 (23.12.2026): a commit's app fingerprint takes 70 ms, and five weeks have over 600 commits; only a commit with the
+    # same folder Sources can have this app (one git call for all, 1 s). Only where the app asked for is that of HEAD.
+    maybe = None
+    if hasattr(verifier, "with_these_sources") and verifier.is_head(target_app):
+        maybe = verifier.with_these_sources({tested_sha(run) for run in runs.values() if run["id"] != run_id} - {None})
     # Must read: the current run, runs whose commit git does not know, and runs whose commit has
     # this app and the test code of one of the groups now (`keys`: their short test fingerprints,
     # full and quick). May read: runs of this app with only older test code (their reds are
@@ -978,6 +983,8 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
     must, may = [], []
     for run in sorted(runs.values(), key=lambda r: r.get("created_at", ""), reverse=True):
         sha = tested_sha(run) if run["id"] != run_id else None
+        if sha and maybe is not None and sha not in maybe:
+            continue
         app = verifier.app(sha) if sha else None
         if run["id"] == run_id or app is None:
             must.append(run)
@@ -1081,6 +1088,11 @@ class Verifier:
         if out.returncode != 0 or len(lines) != len(shas) + 1 or not lines[0].endswith(" tree"):
             return set(shas)
         return {sha for sha, line in zip(shas, lines[1:]) if line == lines[0] or not line.endswith(" tree")}
+
+    def is_head(self, app: str) -> bool:
+        """Whether this is the app of the commit checked out here."""
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.cwd, capture_output=True, text=True, env=ui_groups.no_lazy_fetch())
+        return head.returncode == 0 and self.app(head.stdout.strip()) == app
 
     def app(self, sha: str) -> str | None:
         """The app fingerprint of a commit, None when git cannot read it."""

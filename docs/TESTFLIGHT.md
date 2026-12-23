@@ -1834,11 +1834,16 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
     keinem Pull Request. Ein Rot der Nacht ist ein Befund, und Fuchs erfährt es sofort.
   - **„Core tests (Linux)“** (15 bis 20 Minuten) übernimmt der Job „Upload setup“ (`owner_gate.py linux`), wenn sie samt Lasttest
     (20.000 und 100.000 Fotos) für genau diese Dateien (derselbe Git-Baum, nicht nur dieselbe App) schon mit harten Zeitgrenzen grün
-    waren: in CI auf `main` direkt nach dem Merge oder in einem früheren TestFlight-Lauf. Läuft CI auf `main` noch, reicht für den Start
-    das Grün des vollen oder nächtlichen UI-Laufs (ohne Lasttest); direkt vor dem Hochladen wartet der Build dann auf CI, höchstens 12
-    Minuten (`linux --last`). Ohne deren Grün, nach einem Rot oder wenn GitHub nicht antwortet, wird nicht hochgeladen. Darum in diesen
-    Minuten nichts anderes nach `main` bringen: Ein neuer Push bricht CI ab, dann muss der Build neu starten.
-    Läufe aus einem Fork und reine Doku-Läufe zählen nicht. War für diese App und diese Kerntests irgendein UI-Lauf, TestFlight-Lauf oder
+    waren: in CI auf `main` direkt nach dem Merge, in einem früheren TestFlight-Lauf oder, seit A190, in CI des gerade
+    zusammengeführten Pull Requests. Dort melden die Zeitgrenzen nur; der Schritt „Time limits held on <Merge-Commit>“ läuft allein,
+    wenn alles grün war und keine einzige Grenze überschritten wurde, und nur er zählt, zusammen mit dem grünen vollen UI-Lauf desselben
+    Kopfes. Liegt nach dem Merge genau dieser Stand in `main`, wartet der Build auf nichts mehr (Build 108, 23.12.2026: 13 von 31
+    Minuten Warten auf den Lasttest, den der Pull Request eine Stunde vorher schon bestanden hatte).
+  - Fehlt dieses Grün (eine Grenze überschritten, oder `main` hat inzwischen andere Dateien) und läuft CI auf `main` noch, reicht für den
+    Start das Grün des vollen oder nächtlichen UI-Laufs (ohne Lasttest); direkt vor dem Hochladen wartet der Build dann auf CI, höchstens
+    12 Minuten (`linux --last`). Ohne deren Grün, nach einem Rot oder wenn GitHub nicht antwortet, wird nicht hochgeladen. Dann in diesen
+    Minuten nichts anderes nach `main` bringen: Ein neuer Push bricht CI ab, und der Build muss neu starten.
+  - Läufe aus einem Fork und reine Doku-Läufe zählen nicht. War für diese App und diese Kerntests irgendein UI-Lauf, TestFlight-Lauf oder
     CI auf `main` rot (auch ein Commit, den git nicht lesen kann; so weit zurück, wie GitHub Läufe behält), oder gibt es kein solches Grün,
     laufen sie wie vorher im Build selbst.
   - App-Regeln (rund 1,5 Minuten) laufen weiter in jedem Build.

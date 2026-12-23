@@ -570,6 +570,9 @@ class Prefetching(tue.FakeVerifier):
     def with_these_sources(self, shas):
         return set(shas)
 
+    def is_head(self, app):
+        return True
+
 
 class OwnerGateTests(tog.FilesTestCase):
     """owner_gate.py (his build at once, on his word) with the small gate."""
@@ -820,6 +823,79 @@ class OwnerGateTests(tog.FilesTestCase):
         # It ends well before the step's own limit, and the step's limit before the job's.
         steps = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "testflight.yml")).split(f"      - name: {self.AGAIN}\n")[1]
         self.assertEqual(int(re.search(r"timeout-minutes: (\d+)", steps).group(1)), owner_gate.LOAD_LOOKS + 4)
+
+    HEAD = "e" * 40  # the head of the pull request just merged; its merge commit has the files of main now
+
+    def merged(self, run_id=22, merge=tog.THIS, head=HEAD, **kw):
+        """The full UI run of that pull request."""
+        made, jobs = tue.run(run_id, head, self.full_run(**kw)[1], event="pull_request", merge=merge)
+        return dict(made, html_url=f"https://example/run/{run_id}"), jobs
+
+    def pull_request_ci(self, run_id=30, held=tog.THIS, step="success", linux="success", head=HEAD, failed="Build and test", **kw):
+        """CI's run of it. `held`: the commit its step "Time limits held on" names (None: a limit was exceeded)."""
+        made, jobs = self.main_ci(run_id, linux, sha=head, failed=failed)
+        if held and jobs[0].get("steps"):
+            jobs = [dict(jobs[0], steps=jobs[0]["steps"] + [{"name": owner_gate.LIMITS_HELD + held, "conclusion": step}])]
+        return dict(made, **{"event": "pull_request", "head_branch": "claude/x", **kw}), jobs
+
+    def test_the_pull_request_just_merged_stands_for_ci_on_main(self):
+        # A190: Build 108 (23.12.2026) waited 13 of its 31 minutes for the load test of CI on main, which the pull request's CI
+        # had passed on the same files an hour before.
+        running = self.main_ci(linux=None)
+        for runs in ([self.merged(), self.pull_request_ci()], [self.merged(), self.pull_request_ci(), running]):
+            self.assertEqual(self.before(runs)[:2], (0, "core_green=30\n"))
+            code, _, log = self.before(runs, last=True)  # `before` fails when it waits
+            self.assertEqual(code, 0, log)
+            self.assertIn("green with the load test on exactly this code in https://example/run/30, no red", log)
+        # An owner build after it, too.
+        left_out = tog.tf_run(changed=self.LEFT_OUT)
+        self.assertEqual(self.gate([self.merged(), left_out, self.pull_request_ci()])[0], 0)
+        self.assertEqual(self.gate([self.merged(), left_out, self.pull_request_ci(held=None)])[0], 1)
+
+    def test_what_of_a_pull_request_stands_for_nothing(self):
+        running, earlier_red = self.main_ci(linux=None), self.pull_request_ci(31, "", linux="failure")
+        earlier_red[1].extend(self.pull_request_ci(32)[1])
+        for name, runs in {
+                "a time limit exceeded": [self.merged(), self.pull_request_ci(held=None)],
+                "that step left out": [self.merged(), self.pull_request_ci(step="skipped")],
+                "another merge commit": [self.merged(), self.pull_request_ci(held=tog.OTHER_APP)],
+                "not green": [self.merged(), self.pull_request_ci(linux="cancelled")],
+                "still running": [self.merged(), self.pull_request_ci(linux=None)],
+                "its load test red": [self.merged(), self.pull_request_ci(linux="failure", failed=LOAD)],
+                "red, then green in a second attempt": [self.merged(), earlier_red],
+                "red in another run of the same head": [self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux="failure")],
+                "no full UI run": [self.pull_request_ci()],
+                "a UI run of other files": [self.merged(merge=tog.OTHER_APP), self.pull_request_ci()],
+                "only a smoke run": [self.merged(verdict="UI verdict (smoke)"), self.pull_request_ci()],
+                "another head": [self.merged(), self.pull_request_ci(head="f" * 40)],
+                "a fork's": [self.merged(), self.pull_request_ci(head_repository={"full_name": "fremd/repo"})],
+                "a run by hand": [self.merged(), self.pull_request_ci(event="workflow_dispatch")]}.items():
+            with self.subTest(name):
+                code, handed, log = self.before(runs)
+                self.assertEqual((code, handed), (0, ""), log)
+                self.assertEqual(self.before(runs, last=True)[0], 1)
+                # With CI on main still running, as before A190: the upload waits for that.
+                waited = []
+                self.before(runs + [running], last=True, sleep=waited.append)
+                self.assertEqual(len(waited), owner_gate.LOAD_LOOKS)
+        # A red of these core tests anywhere else is never passed over.
+        for name, red in self.REDS.items():
+            with self.subTest(name):
+                self.assertEqual(self.before([self.merged(), self.pull_request_ci(), red(self)])[1], "")
+                self.assertEqual(self.before([self.merged(), self.pull_request_ci(), red(self)], last=True)[0], 1)
+
+    def test_the_step_that_says_no_limit_was_exceeded(self):
+        steps = tw.job_steps(tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml")), "core-linux")
+        names = [name for name, _, _ in steps]
+        at = names.index(owner_gate.LIMITS_HELD + "${{ github.sha }}")
+        # No always() or failure(): GitHub then runs it only while every step before it passed.
+        self.assertEqual(steps[at][1], "${{ steps.limits.outputs.held == 'true' }}")
+        self.assertLess(names.index("Build and test"), names.index(LOAD))
+        self.assertEqual(names[at - 2:at], [LOAD, "Time limits reported"])
+        self.assertIn("timing_report.py --held core-linux.log load.log", steps[at - 1][2])
+        text = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml"))
+        self.assertIn("      - name: Time limits reported\n        id: limits\n", text)
+        self.assertEqual(text.count("name: " + owner_gate.LIMITS_HELD), 1)
 
     AGAIN = "Core tests of this app again right before the upload"
 

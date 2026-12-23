@@ -223,8 +223,16 @@ jobs:
           grep -E "LOAD_|passed|failed|error" load.log
           exit $status
       - name: Time limits reported
+        id: limits
         if: ${{ always() }}
-        run: python3 .github/scripts/timing_report.py core-linux.log load.log >> "$GITHUB_STEP_SUMMARY"
+        run: python3 .github/scripts/timing_report.py --held core-linux.log load.log >> "$GITHUB_STEP_SUMMARY"
+      - name: Time limits held on ${{ github.sha }}
+        # A190 (E30-125, Fuchs 23.12.2026: "Aber das muss trotzdem auf jeden Fall schneller werden"): on a pull request the
+        # limits only report. When all of them held, this green says as much as one with hard limits, load test included, for
+        # exactly the merge commit named here (the API names a pull request's head only). After the merge the owner's build
+        # takes it over when main has the same files, and no longer waits for CI on main (owner_gate.py, load_in_pull_request).
+        if: ${{ steps.limits.outputs.held == 'true' }}
+        run: "true"
       - name: Job summary
         if: always()
         run: |

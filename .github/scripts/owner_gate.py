@@ -43,11 +43,12 @@ the rules of the second review of that evening (E30-36): no red of this app pass
   python3 .github/scripts/owner_gate.py linux
       Step "Core tests of this app before" of the job "Upload setup", gate small while the small gate holds (A189). Writes
       core_green=<run id> to $GITHUB_OUTPUT when "Core tests (Linux)" passed with the hard time limits and the load test on
-      exactly these files (the same git tree) in CI on main or a TestFlight run, or, while CI on main still runs them, in a
-      full or night UI run (which has no load test); and when none of these was red for this app and these core tests. Then
+      exactly these files (the same git tree) in CI on main or a TestFlight run, or in CI of the pull request just merged when
+      no time limit was exceeded there (load_in_pull_request, A190), or, while CI on main still runs them, in a full or night
+      UI run (which has no load test); and when none of these was red for this app and these core tests. Then
       CI's own do not run a second time in this run. Anything else, also an API that does not answer, leaves it empty and
-      the tests run. Never red. With --last (right before that build's upload) the other way round: it waits for CI on main
-      while that still runs them, and is red without their green there, after any red, or when that cannot be read.
+      the tests run. Never red. With --last (right before that build's upload) the other way round: without such a green it
+      waits for CI on main while that still runs them, and is red without one after that, after any red, or when that cannot be read.
 
 Environment: that of ui_evidence.py (GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_API_URL, GITHUB_OUTPUT,
 GITHUB_STEP_SUMMARY), and GATE, OWNER_WORD, OWNER_ACCEPTS. Not part of the UI harness (ui_groups.py): no UI
@@ -94,6 +95,7 @@ NIGHT_WORDS = ("tsan", "release-smoke")
 LIGHT_CHECKS_CORE_BEFORE = (("ci", "Tests", ("App rules and strings",)),)
 LOAD_LOOKS = 12
 CI = "ci.yml"
+LIMITS_HELD = "Time limits held on "  # ci.yml, core-linux: this step and the commit it tested (A190)
 SOFT_STEP = "Documentation only (no Mac job)"  # ui.yml, job verdict: runs only where the core tests' limits only report
 # Only these verdicts belong to a UI run whose core-linux had the hard time limits (ui.yml: a draft's smoke test and the
 # quick mode only report them, or are no full result).
@@ -290,6 +292,29 @@ def load_green(elsewhere: list[tuple], same) -> dict | None:
                   and any(j.get("name") == name and j.get("conclusion") == "success" for j in jobs))
 
 
+def load_in_pull_request(call, history: list[tuple[dict, list[dict]]], linux: dict, same) -> dict | None:
+    """CI's run of the pull request just merged, when its core tests and load test passed on exactly this code and no time
+    limit was exceeded (A190, step LIMITS_HELD). Found by the head of a full UI run that passed the core tests with the hard
+    limits on this code: CI's run itself names only that head, so the step names the merge commit. None after any red of these
+    two jobs in CI's runs of that head. `history`, `linux`: as in core_before."""
+    heads = {}
+    for run, jobs in history:
+        if run["id"] in linux["greens"] and hard_run(jobs) and same(ui_evidence.tested_sha(run) or ""):
+            heads.setdefault(run.get("head_sha"), run)
+    for head in sorted(filter(None, heads), key=lambda sha: heads[sha].get("created_at") or "", reverse=True)[:2]:
+        answer = call(f"actions/workflows/{CI}/runs", head_sha=head, event="pull_request", per_page=100)
+        runs = [run for run in answer.get("workflow_runs") or [] if run.get("event") == "pull_request" and run.get("head_sha") == head
+                and (run.get("head_repository") or {}).get("full_name") == os.environ["GITHUB_REPOSITORY"]]
+        mine = [(run, job) for run in runs for job in ui_evidence.job_list(call, run) if job.get("name") == LINUX_JOB]
+        if any(earlier_attempts.red_steps(job) for _, job in mine):
+            continue
+        if found := newest(run for run, job in mine if job.get("conclusion") == "success" and any(
+                (step.get("name") or "").startswith(LIMITS_HELD) and step.get("conclusion") == "success"
+                and same(step["name"][len(LIMITS_HELD):]) for step in job.get("steps") or [])):
+            return found
+    return None
+
+
 def load_coming(run: dict, jobs: list[dict], same) -> bool:
     """Whether this run of CI on main still tests exactly this code: its core tests have not ended."""
     return ((run.get("path") or "").endswith("/" + CI) and run.get("status") != "completed" and same(run.get("head_sha") or "")
@@ -375,7 +400,7 @@ def reds_elsewhere(elsewhere: list[tuple], tests: str, verifier) -> list[dict]:
 
 def wait_for_load(call, same, now: datetime, sleep) -> None:
     """While CI on main still tests exactly this code: one look a minute, LOAD_LOOKS at most (its core tests and the load test
-    take about 20 minutes, a light build reaches its upload after about 13)."""
+    take 16 to 27 minutes, a light build reaches its upload after about 14)."""
     for look in range(LOAD_LOOKS):
         if not any(load_coming(run, ui_evidence.job_list(call, run), same) for run in main_ci(call, now, 1)):
             return
@@ -392,12 +417,19 @@ def linux_command(call=None, verifier=None, tree=None, now: datetime | None = No
     call = ui_evidence.counted(call or ui_evidence.api)
     now = now or datetime.now(timezone.utc)
     tests = ui_groups.linux_core_fingerprint(tree)
-    try:
-        if last:
-            wait_for_load(call, same, now, sleep)
+
+    def look() -> tuple:
         history = core_history(call, app, verifier, now)
         state, elsewhere = linux_core_state(history, app, tests, verifier), core_elsewhere(history)
         state["reds"] += reds_elsewhere(elsewhere, tests, verifier)
+        green = None if state["reds"] else load_green(elsewhere, same) or load_in_pull_request(call, history, state, same)
+        return history, state, elsewhere, green
+
+    try:
+        history, state, elsewhere, green = look()
+        if last and not green and not state["reds"]:
+            wait_for_load(call, same, now, sleep)
+            history, state, elsewhere, green = look()
     except (ui_evidence.ApiError, KeyError) as error:
         kind, what = ("error", "; re-run this job") if last else ("warning", ": they run in this run")
         print(command(kind, "Core tests", f"earlier results not readable ({error}){what}"))
@@ -407,14 +439,14 @@ def linux_command(call=None, verifier=None, tree=None, now: datetime | None = No
         print(command("error" if last else "warning", "Core tests red before", red_text(red)))
     if last:
         # Right before the upload: a run that ended meanwhile, or a job started again days later (M3).
-        found = None if state["reds"] else load_green(elsewhere, same)
+        found = green
         if not found and not state["reds"]:
             print(command("error", "Core tests", "no green of them with the load test on exactly this code: CI on main was "
                           "stopped (a newer push) or took too long; start CI's job there again or build the newer commit"))
         elif found:
             print(command("notice", "Core tests", f"green with the load test on exactly this code in {found.get('html_url')}, no red"))
         return 0 if found else 1
-    found = core_before(history, state, elsewhere, same)
+    found = green or core_before(history, state, elsewhere, same)
     if not found:
         print(command("notice", "Core tests", f"{'red before' if state['reds'] else 'no hard green on exactly this code'}: they run in this run"))
         return 0
@@ -510,10 +542,11 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
         # of a UI run (those of TestFlight runs count below, as before).
         try:
             main_runs = of_this_app(main_ci(call, now or datetime.now(timezone.utc)), app, verifier, call)
+            core_known = (load_green(core_elsewhere(history + main_runs), same or same_files)
+                          or load_in_pull_request(call, history, linux, same or same_files)) is not None
         except (ui_evidence.ApiError, KeyError) as error:
             print(command("error", "Owner gate", f"earlier core tests not readable ({error}); {ui_evidence.again('')}"))
             return 1
-        core_known = load_green(core_elsewhere(history + main_runs), same or same_files) is not None
         main = reds_elsewhere(core_elsewhere(main_runs), ui_groups.linux_core_fingerprint(tree), verifier)
         linux["reds"], linux["state"] = linux["reds"] + main, "red" if main else linux["state"]
     checks = check_states(history, app, verifier, light, core_known=core_known)

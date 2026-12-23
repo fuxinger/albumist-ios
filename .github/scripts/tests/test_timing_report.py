@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import timing_report  # noqa: E402
@@ -33,6 +34,26 @@ class TimingReportTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("reported only:** 2", out.getvalue())
         self.assertEqual(err.getvalue().count("::warning title=Time limit exceeded"), 2)
+
+    def test_held_only_when_every_log_is_there_and_no_limit_was_exceeded(self):
+        # A190: then the green of a pull request's CI stands for one with hard limits.
+        green = "✔ Test a() passed\n"
+        for logs, held in (([green, green], "true"), ([green, LOG], "false"), ([LOG, green], "false"), ([green, None], "false"),
+                           ([None, None], "false"), ([], "false"), ([green + "x TIMING_OVER\n"], "false")):
+            with self.subTest(logs=logs), tempfile.TemporaryDirectory() as folder:
+                output, paths = os.path.join(folder, "out"), []
+                for number, text in enumerate(logs):
+                    paths.append(os.path.join(folder, f"{number}.log"))
+                    if text is not None:
+                        with open(paths[-1], "w") as f:
+                            f.write(text)
+                for args, said in ((["--held"] + paths, f"held={held}\n"), (paths, "")):
+                    open(output, "w").close()
+                    with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": output}), redirect_stdout(io.StringIO()), \
+                            redirect_stderr(io.StringIO()):
+                        self.assertEqual(timing_report.main(args), 0)
+                    with open(output) as f:
+                        self.assertEqual(f.read(), said)
 
     def test_zero_is_said_too(self):
         out = io.StringIO()

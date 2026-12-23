@@ -1798,7 +1798,7 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
 |---|---|---|
 | Pull Request, „UI verdict (full)“ (der Name bleibt, damit der Schutz von `main` gleich bleibt) | „Core tests (Linux)“, „UI build“, die Gruppen `flow-full` und `undo`; dazu wie immer App-Regeln, SwiftLint und CI auf Linux | `flow-other`, `device`, `contrast`, `large-library` und „Core and app tests hard (macOS)“ (`ui.yml`, 02:10 UTC) |
 | `main` nach dem Merge | Linux | der Mac-Job von CI entfällt (`changes.py`) |
-| Fuchs' Build (`small`, auch der Tagesbuild) | CI auf Linux, `flow-full` und `undo` grün für genau diese App und ihren Testcode, aus diesem Lauf oder übernommen (seit A189 auch die Kerntests, unten) | der Mac-Job von CI, der Härtetest mit 10.000 Fotos (`ui-stress.yml`), der Release-Kurztest, Thread Sanitizer (seit A189), Tempo und langsame Bedienungstests (`nightly.yml`) |
+| Fuchs' Build (`small`, auch der Tagesbuild) | CI auf Linux, `flow-full` und `undo` grün für genau diese App und ihren Testcode, aus diesem Lauf oder übernommen (seit A189 auch die Kerntests, aus CI auf `main`, unten) | der Mac-Job von CI, der Härtetest mit 10.000 Fotos (`ui-stress.yml`), der Release-Kurztest, Thread Sanitizer (seit A189), Tempo und langsame Bedienungstests (`nightly.yml`) |
 | Fuchs' Sofort-Build (`owner`) | dieselben, aus früheren Läufen | dieselben; sie werden nur genannt |
 | **Build für Tester und den App Store (`big`)** | **alles wie bisher; dieses Tor liest den Schalter nicht** | nichts |
 
@@ -1827,14 +1827,15 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   - **Thread Sanitizer** läuft einmal pro Nacht auf `main` und hält den Build nicht mehr auf (vorher 40 bis 71 Minuten je Build). Weil
     er nur noch nachts läuft, hat er dort einen eigenen Lauf (`sanitize.yml`, 01:10 UTC): Er braucht keinen Mac und weicht deshalb
     keinem Pull Request. Ein Rot der Nacht ist ein Befund, und Fuchs erfährt es sofort.
-  - **„Core tests (Linux)“** (15 bis 20 Minuten) übernimmt der Job „Upload setup“ (`owner_gate.py linux`, `core_before`), wenn sie für
-    genau diese Dateien (derselbe Git-Baum, nicht nur dieselbe App) schon mit harten Zeitgrenzen grün waren: in CI auf `main` direkt nach
-    dem Merge, in einem früheren TestFlight-Lauf oder in einem vollen oder nächtlichen UI-Lauf dieses Repositorys aus den letzten 7
-    Tagen. Läufe aus einem Fork und reine Doku-Läufe zählen nicht. War für diese App und diese Kerntests irgendeiner dieser Läufe rot
-    (auch der Lasttest in CI, auch ein Commit, den git nicht lesen kann), gibt es kein solches Grün oder antwortet GitHub nicht, laufen sie
-    wie vorher. Direkt vor dem Hochladen wird noch einmal gefragt (`linux --last`): Ein Rot, das inzwischen dazukam, stoppt den Build.
-    Der Lasttest (20.000 und 100.000 Fotos) gehört nur zu CI: Er läuft auf `main` direkt nach dem Merge und jede Nacht mit harten Grenzen.
-    Kommt das Grün aus einem UI-Lauf, kann der Build vor ihm fertig sein; ist er bis dahin rot, stoppt ihn die zweite Frage.
+  - **„Core tests (Linux)“** (15 bis 20 Minuten) übernimmt der Job „Upload setup“ (`owner_gate.py linux`), wenn sie samt Lasttest
+    (20.000 und 100.000 Fotos) für genau diese Dateien (derselbe Git-Baum, nicht nur dieselbe App) schon mit harten Zeitgrenzen grün
+    waren: in CI auf `main` direkt nach dem Merge oder in einem früheren TestFlight-Lauf. Läuft CI auf `main` noch, reicht für den Start
+    das Grün des vollen oder nächtlichen UI-Laufs (ohne Lasttest); direkt vor dem Hochladen wartet der Build dann auf CI, höchstens 12
+    Minuten (`linux --last`). Ohne deren Grün, nach einem Rot oder wenn GitHub nicht antwortet, wird nicht hochgeladen. Darum in diesen
+    Minuten nichts anderes nach `main` bringen: Ein neuer Push bricht CI ab, dann muss der Build neu starten.
+    Läufe aus einem Fork und reine Doku-Läufe zählen nicht. War für diese App und diese Kerntests irgendein UI-Lauf, TestFlight-Lauf oder
+    CI auf `main` rot (auch ein Commit, den git nicht lesen kann; so weit zurück, wie GitHub Läufe behält), oder gibt es kein solches Grün,
+    laufen sie wie vorher im Build selbst.
   - App-Regeln (rund 1,5 Minuten) laufen weiter in jedem Build.
   Für Tester und den App Store (`big`) und für das schnelle Tor ändert sich nichts.
 

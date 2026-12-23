@@ -34,8 +34,8 @@ on:
         type: boolean
         default: true
       core:
-        # A189 (E30-125, 23.12.2026): false only in the owner's own build when a full UI run passed the core tests with their
-        # hard time limits for exactly this app and these tests (testflight.yml, core_green).
+        # A189 (E30-125, 23.12.2026): false only in the owner's own build when the core tests passed with their hard time
+        # limits on exactly these files before (testflight.yml, core_green).
         description: Run the core tests on Linux (only with release)
         type: boolean
         default: true

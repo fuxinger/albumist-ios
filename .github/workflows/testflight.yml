@@ -955,11 +955,12 @@ jobs:
           [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || { echo "::error::checkout is not $GITHUB_SHA"; exit 1; }
           python3 .github/scripts/archive_check.py "$ARCHIVE" --sha "$GITHUB_SHA" --build "${{ github.run_number }}" --pinned-xcode
       - name: Core tests of this app again right before the upload
-        # A189: they did not run in this run (job check, step "Core tests of this app before"), so a red of theirs that
-        # ended meanwhile, in a UI run, in CI on main or in a TestFlight run, stops the upload, as an answer that does not
-        # come. When they ran in this run, that result counted and nothing is asked again.
+        # A189: they did not run in this run (job check, step "Core tests of this app before"), so their green with the load
+        # test in CI on main (or an earlier TestFlight run) must be there now: right after a merge CI still runs, then this
+        # waits for it, 12 minutes at most. A red of theirs that ended meanwhile, in a UI run too, stops the upload, as an
+        # answer that does not come. When they ran in this run, that result counted and nothing is asked again.
         if: ${{ needs.check.outputs.light == 'true' && needs.check.outputs.core_green != '' }}
-        timeout-minutes: 5
+        timeout-minutes: 16
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/owner_gate.py linux --last

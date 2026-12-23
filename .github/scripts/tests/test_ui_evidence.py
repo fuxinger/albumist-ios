@@ -401,6 +401,28 @@ class PrefetchTests(unittest.TestCase):
         self.assertEqual(key("Tests/AlbumistCoreTests/A.swift", "// one"), first)
         self.assertIsNone(ui_evidence.Verifier(cwd=self.clone).linux_core("d" * 40))
 
+    def test_only_commits_with_these_sources_can_have_this_app(self):
+        # A189: one git call for all commits instead of a fingerprint for each (70 ms, 636 commits on 23.12.2026).
+        work, shas = os.path.join(self.root, "work"), []
+        for path, text in (("Sources/A.swift", "// one"), ("docs/A.md", "text"), ("App/B.swift", "// app"), ("Sources/A.swift", "// two"),
+                           ("Sources/A.swift", "// one")):
+            os.makedirs(os.path.dirname(os.path.join(work, path)), exist_ok=True)
+            with open(os.path.join(work, path), "w", encoding="utf-8") as f:
+                f.write(text)
+            self.git(work, "add", path)
+            self.git(work, "commit", "--quiet", "-m", path)
+            shas.append(self.git(work, "rev-parse", "HEAD"))
+        first, docs, app, other, back = shas
+        verifier, unknown = ui_evidence.Verifier(cwd=work), "d" * 40
+        before = self.git(work, "rev-parse", f"{first}~1")  # no folder Sources: git cannot tell, so it stays in
+        self.assertEqual(verifier.with_these_sources([*shas, before, unknown, None, "no commit"]), {first, docs, app, back, before, unknown})
+        self.assertEqual({sha for sha in shas if verifier.app(sha) == verifier.app(back)}, {app, back} - {other})
+        self.assertEqual(verifier.with_these_sources(shas, head=other), {other})
+        self.assertEqual(verifier.with_these_sources(shas, head=unknown), set(shas))  # nothing to compare with: all of them
+        self.assertEqual(verifier.with_these_sources([]), set())
+        for path in ("Sources/A.swift", "Sources/AlbumistCore/Resources/A.md", "Sources/Tests/docs/A.txt"):
+            self.assertTrue(ui_groups.is_app(path), path)
+
     def test_missing_commits_come_in_one_fetch_and_are_not_asked_for_again(self):
         verifier = ui_evidence.Verifier(cwd=self.clone)
         calls, run = self.counting()

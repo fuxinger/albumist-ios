@@ -979,6 +979,17 @@ class Verifier:
         self.present.update(set(fetched) - set(self._missing(fetched) if fetched else []))
         return len(missing)
 
+    def with_these_sources(self, shas, head: str = "HEAD") -> set[str]:
+        """Those of `shas` whose folder Sources is the same as in `head`, and those git cannot tell: only they can have its app
+        (every file under Sources is the app's, ui_groups.is_app). One `git cat-file --batch-check` for all."""
+        shas = [sha for sha in shas if sha and re.fullmatch(r"[0-9a-f]{40}", sha)]
+        out = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype)"], cwd=self.cwd, capture_output=True,
+                             text=True, env=ui_groups.no_lazy_fetch(), input="".join(f"{sha}:Sources\n" for sha in [head, *shas]))
+        lines = out.stdout.splitlines()
+        if out.returncode != 0 or len(lines) != len(shas) + 1 or not lines[0].endswith(" tree"):
+            return set(shas)
+        return {sha for sha, line in zip(shas, lines[1:]) if line == lines[0] or not line.endswith(" tree")}
+
     def app(self, sha: str) -> str | None:
         """The app fingerprint of a commit, None when git cannot read it."""
         if sha not in self.apps:

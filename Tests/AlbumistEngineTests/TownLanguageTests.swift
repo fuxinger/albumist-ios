@@ -13,14 +13,33 @@ import AlbumistTestSupport
 struct TownLanguageTests {
     typealias Run = AlbumNameLanguageTests.Run
 
-    /// As Apple answers: country, region and town in the language asked for.
-    static func geocoder() -> FakeGeocoder {
+    /// Four towns of a trip through Tuscany, the first close to the border with Umbria.
+    static let tuscany: [Stop] = [
+        Stop(place: GeoCoordinate(latitude: 43.2200, longitude: 12.0000), town: "Cortona"),
+        Stop(place: GeoCoordinate(latitude: 43.3188, longitude: 11.3308), town: "Siena"),
+        Stop(place: GeoCoordinate(latitude: 43.7228, longitude: 10.4017), town: "Pisa"),
+        Stop(place: GeoCoordinate(latitude: 43.4633, longitude: 11.8796), town: "Arezzo"),
+    ]
+
+    struct Stop { var place: GeoCoordinate, town: String }
+
+    /// A day in each of them.
+    static func tour() -> [AssetSnapshot] {
+        tuscany.enumerated().flatMap { later("tour\($0)", from: "2026-11-0\($0 + 2)", to: "2026-11-0\($0 + 2)", at: $1.place) }
+    }
+
+    /// As Apple answers: country, region and town in the language asked for. `stops`: also for these towns.
+    static func geocoder(stops: [Stop] = []) -> FakeGeocoder {
         typealias Places = Fixture.Places
-        return FakeGeocoder(answers: [
+        return FakeGeocoder(answers: stops.map {
+            ($0.place, .init(isoCountryCode: "IT", country: "Italien", administrativeArea: "Toskana", locality: $0.town))
+        } + [
             (Places.munichHome, .init(isoCountryCode: "DE", country: "Deutschland", administrativeArea: "Bayern", locality: "München")),
             (Places.rome, .init(isoCountryCode: "IT", country: "Italien", administrativeArea: "Latium", locality: "Rom")),
             (Places.naples, .init(isoCountryCode: "IT", country: "Italien", administrativeArea: "Kampanien", locality: "Neapel")),
-        ], englishAnswers: [
+        ], englishAnswers: stops.map {
+            ($0.place, .init(isoCountryCode: "IT", country: "Italy", administrativeArea: "Tuscany", locality: $0.town))
+        } + [
             (Places.munichHome, .init(isoCountryCode: "DE", country: "Germany", administrativeArea: "Bavaria", locality: "Munich")),
             (Places.rome, .init(isoCountryCode: "IT", country: "Italy", administrativeArea: "Lazio", locality: "Rome")),
             (Places.naples, .init(isoCountryCode: "IT", country: "Italy", administrativeArea: "Campania", locality: "Naples")),
@@ -58,8 +77,8 @@ struct TownLanguageTests {
     static func other(_ language: TitleLanguage) -> TitleLanguage { language == .german ? .english : .german }
 
     /// The app started in `language` over `store`, as it does: the suggestions named anew if need be, then a run.
-    static func start(_ assets: [AssetSnapshot], in language: TitleLanguage, over store: AlbumistStore? = nil) async throws -> Run {
-        let run = try AlbumNameLanguageTests.run(assets, geocoder: geocoder(), levels: [.country, .locality], store: store, language: language)
+    static func start(_ assets: [AssetSnapshot], in language: TitleLanguage, over store: AlbumistStore? = nil, stops: [Stop] = []) async throws -> Run {
+        let run = try AlbumNameLanguageTests.run(assets, geocoder: geocoder(stops: stops), levels: [.country, .locality], store: store, language: language)
         if await run.pipeline.suggestionsAreInAnotherLanguage() { _ = try await run.pipeline.resuggest(always: true) }
         #expect(try await run.pipeline.run().isComplete)
         return run
@@ -154,6 +173,33 @@ struct TownLanguageTests {
         #expect(again.allSatisfy { places[$0.id]?.components.administrativeArea == "Latium" })
     }
 
+    /// Which language a mixed library stays in: the one of its home town, where most days with photos are, although a trip through many
+    /// towns was asked for in the other (second check of Z471, M2: by cells, new photos at home came as „Munich“, an album of its own).
+    @Test func theHomeTownDecidesInAMixedLibrary() async throws {
+        let store = try await Self.start(Self.library.before, in: .german, stops: Self.tuscany).store
+        try await store.setValue(TitleLanguage.english, forKey: AnalysisPipeline.Key.townLanguage)
+        let assets = Self.library.before + Self.tour()
+        _ = try await Self.start(assets, in: .english, over: store, stops: Self.tuscany)
+        try await store.removeValue(forKey: AnalysisPipeline.Key.townLanguage)
+        let park = Self.later("park", from: "2026-11-08", to: "2026-11-15", at: Self.park)
+        let run = try await Self.start(assets + park, in: .german, over: store, stops: Self.tuscany)
+        #expect(try await run.store.value(TitleLanguage.self, forKey: AnalysisPipeline.Key.townLanguage) == .german)
+        #expect(try await !Self.towns(run).contains("Munich"))
+        #expect(try await !AlbumNameLanguageTests.titles(run).contains { $0.contains("Deutschland") })
+    }
+
+    /// Close to the border of a region the map is not sure of it, so its name is Apple's, in the language of the towns: it is named as
+    /// the albums are all the same (second check of Z471, M1: „Reisen/Italien/Tuscany, November 2026“).
+    @Test(arguments: TitleLanguage.allCases)
+    func aRegionAtItsBorderIsNamedAsTheAlbums(first: TitleLanguage) async throws {
+        let border = PipelineTests.map.lookup(Self.tuscany[0].place)
+        #expect(border.countryIsCertain && !border.regionIsCertain)
+        let store = try await Self.start(Self.library.before, in: first).store
+        let run = try await Self.start(Self.library.before + Self.tour(), in: Self.other(first), over: store, stops: Self.tuscany)
+        let regions = Set(try await run.store.places().values.compactMap(\.components.administrativeArea))
+        #expect(regions == (first == .german ? ["Bavaria", "Lazio", "Tuscany"] : ["Bayern", "Latium", "Toskana"]))
+    }
+
     /// „Orte online genauer bestimmen“ off: no town yet, so none to stay with. The first lookup is in the language of album names then.
     @Test func theFirstLookupIsInTheLanguageOfThen() async throws {
         let store = try AlbumistStore(url: nil)
@@ -170,10 +216,11 @@ struct TownLanguageTests {
     @Test func theAnswersTellTheirLanguage() {
         func answer(_ code: String, _ country: String?) -> PlaceComponents { PlaceComponents(isoCountryCode: code, country: country, locality: "Rom") }
         let map = PipelineTests.map
-        #expect(map.language(ofMost: [answer("IT", "Italien"), answer("DE", "Germany"), answer("AT", "Österreich")]) == .german)
-        #expect(map.language(ofMost: [answer("it", "Italy"), answer("PT", "Portugal"), answer("PT", "Portugal")]) == .english)
-        #expect(map.language(ofMost: [answer("IT", "Italien"), answer("DE", "Germany")]) == nil)
-        #expect(map.language(ofMost: [answer("PT", "Portugal"), answer("IT", nil), answer("XX", "Nirgendwo"), answer("DE", "Allemagne")]) == nil)
-        #expect(map.language(ofMost: []) == nil)
+        #expect(map.language(ofMost: [answer("IT", "Italien"): 1, answer("DE", "Germany"): 1, answer("AT", "Österreich"): 1]) == .german)
+        #expect(map.language(ofMost: [answer("it", "Italy"): 1, answer("PT", "Portugal"): 9]) == .english)
+        #expect(map.language(ofMost: [answer("IT", "Italien"): 2, answer("DE", "Germany"): 3]) == .english)
+        #expect(map.language(ofMost: [answer("IT", "Italien"): 2, answer("DE", "Germany"): 2]) == nil)
+        #expect(map.language(ofMost: [answer("PT", "Portugal"): 1, answer("IT", nil): 1, answer("XX", "Nirgendwo"): 1, answer("DE", "Allemagne"): 1]) == nil)
+        #expect(map.language(ofMost: [:]) == nil)
     }
 }

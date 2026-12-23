@@ -108,5 +108,8 @@ public struct GeoCell: Hashable, Sendable, Codable, CustomStringConvertible {
         return GeoCoordinate(latitude: min(max(latitude, -90), 90), longitude: min(max((Double(x) + 0.5) * lonStep, -180), 180))
     }
 
-    public var description: String { "\(Int(sizeMeters))m:\(x):\(y)" }
+    public var description: String { Self.description(sizeMeters: sizeMeters) + "\(x):\(y)" }
+
+    /// What the description of every cell of this size begins with.
+    public static func description(sizeMeters: Double) -> String { "\(Int(sizeMeters))m:" }
 }

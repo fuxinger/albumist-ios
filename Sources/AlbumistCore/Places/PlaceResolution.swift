@@ -143,6 +143,8 @@ public actor PlaceResolutionService {
         /// the online lookup and the user has switched it off. Not photos that only wait for it
         /// (offline, refused, the run's limit, Pause): those are in `pendingOnline`.
         public var withoutCountry: Set<AssetID> = []
+        /// The raster cells the lookup answered for in this call (`GeoCell.description`).
+        public var asked: Set<String> = []
         /// Every request was looked at (no Pause or cancellation before the end):
         /// `withoutCountry` is then complete for these requests.
         public var reachedAll = true
@@ -207,9 +209,13 @@ public actor PlaceResolutionService {
     /// only while the throttle has a free slot (the requests of earlier calls on the same
     /// `RequestLog` count) and stops at the first refusal; the rest is reported as pending
     /// (`stoppedAtRequestLimit`, `stoppedBecauseThrottled`).
+    ///
+    /// `askingAnew`: raster cells (`GeoCell.description`) asked for although they have an answer, which counts until the new one
+    /// is there.
     public func resolve(
         _ requests: [Request],
         refining: Bool = false,
+        askingAnew anew: Set<String> = [],
         maxOnlineRequests: Int? = nil,
         mayWait: Bool = true,
         shouldStop: (@Sendable () async -> Bool)? = nil,
@@ -324,7 +330,8 @@ public actor PlaceResolutionService {
             // The cell's answer is for this photo of it (also when it comes from the cache: the
             // members of a cell hardly move): a town from across a disputed line is not taken.
             let representative = Self.representative(of: members.map(\.coordinate))
-            var online = try await cache.cachedPlace(cell: cell)
+            let stored = try await cache.cachedPlace(cell: cell)
+            var online = anew.contains(cell.description) ? nil : stored
             if online != nil {
                 outcome.cacheHits += 1
             } else if !onlineDisabled, maxOnlineRequests.map({ outcome.onlineRequests < $0 }) ?? true, let geocoder {
@@ -336,6 +343,7 @@ public actor PlaceResolutionService {
                     let answer = components ?? PlaceComponents()
                     online = answer
                     try await cache.cachePlace(answer, cell: cell, resolvedAt: now())
+                    outcome.asked.insert(cell.description)
                 case .offline:
                     outcome.onlineRequests += 1
                     onlineDisabled = true
@@ -366,7 +374,8 @@ public actor PlaceResolutionService {
                 // Not cached and not asked: the run's lookup limit is used up.
                 outcome.stoppedAtRequestLimit = true
             }
-            guard let online else {
+            // Asked anew without an answer: the one it has, until a later run gets one.
+            guard let online = online ?? stored else {
                 // Without a country and with the lookup switched off they wait for nothing: not
                 // "später genauer bestimmt" (second review of P1-09). Turned on, they are asked.
                 let outOfReach = switchedOff ? Set(members.filter(hasNoCountry).map(\.assetID)) : []

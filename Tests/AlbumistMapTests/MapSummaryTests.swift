@@ -121,8 +121,7 @@ struct MapSummaryTests {
         #expect(summary.countries.map(\.code) == ["IS", "PT"])
         #expect(summary.numbers.countries == 2)
         // Three photos are enough for a country: without the filter Britain would be one.
-        let unfiltered = MapCountries.compute(facts: Self.world.facts, airborne: [], tripStarts: [:])
-        #expect(unfiltered.contains { $0.code == "GB" })
+        #expect(TravelCount.make(Self.world.input().countInput, flights: FlightJudgement()).countryCodes.contains("GB"))
     }
 
     @Test func recordsComeFromTheTripsPlaces() throws {

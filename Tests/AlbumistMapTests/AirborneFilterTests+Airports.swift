@@ -73,9 +73,15 @@ extension AirborneFilterTests {
             fact.asset = photo
             return fact
         }
-        let unfiltered = MapCountries.compute(facts: facts, airborne: [], tripStarts: [:])
-        #expect(!unfiltered.contains { $0.code == "AE" })
-        #expect(MapCountries.cityCount(facts: facts, airborne: airborne) == MapCountries.cityCount(facts: facts, airborne: []) - 1)
+        // On the ground it would be one photo too: no country, and a town only if one photo were enough.
+        var onePhoto = TravelCount.Rules()
+        onePhoto.minimumPhotos = 1
+        func count(_ flights: FlightJudgement, _ rules: TravelCount.Rules = .init()) -> TravelCount {
+            TravelCount.make(TravelCountInput(facts: facts, trips: [MapFixture.trip(trip, facts)], deviceTimeZone: MapFixture.utc, rules: rules),
+                             flights: flights)
+        }
+        #expect(!count(FlightJudgement()).countryCodes.contains("AE"))
+        #expect(count(FlightJudgement(airborne: airborne), onePhoto).towns.count == count(FlightJudgement(), onePhoto).towns.count - 1)
         let geometry = TripGeometry.build(trip: MapFixture.trip(trip, facts), facts: facts, airborne: [], timeZone: MapFixture.utc)
         #expect(!geometry.places.contains { $0.name == "Dubai" })
     }

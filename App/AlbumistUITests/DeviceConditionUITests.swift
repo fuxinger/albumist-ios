@@ -1464,7 +1464,7 @@ final class DeviceConditionUITests: XCTestCase {
         // Reached again right before the tap, and where it was then logged: UI run 45911944178
         // logged the entry at y 9 after reaching it, yet the screenshot after the step showed the
         // start page back at its top with the atlas under the tab bar, and nothing opened in 30 s.
-        // The entry was the last card of a long page (since draft 1 of A95 the tile "Karte" is near the top): the swipes
+        // The entry was the last card of a long page (since draft 1 of A95 the tile, "Weltkugel" today, is near the top): the swipes
         // of `reach` carried it to the end, its top under the bar "Vorschläge" (frame y 9 in the nightly runs 46134025743 and
         // 46251085401, A41); a tap at its middle (y 116) is at that bar's lower edge, and nothing
         // opened in 31 s. So the tap goes to the middle of the part between the bars, and only there

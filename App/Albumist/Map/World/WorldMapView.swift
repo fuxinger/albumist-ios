@@ -380,6 +380,7 @@ struct WorldMapPin: View {
     @ViewBuilder private func cover(side: CGFloat) -> some View {
         if let cover = group.pin.cover {
             AssetThumbnail(id: cover, side: side * 2).environment(\.thumbnailShowsVideoLength, false)
+                .environment(\.photoPlace, .thumbnail(side: Double(side)))
                 .frame(width: side, height: side).clipShape(Circle())
         } else {
             Image(systemName: group.pin.level == .country ? "flag.fill" : "camera.fill")

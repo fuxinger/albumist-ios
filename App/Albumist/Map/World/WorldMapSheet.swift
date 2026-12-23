@@ -183,7 +183,7 @@ struct WorldMapSheet: View {
             HStack(spacing: Theme.Spacing.m) {
                 Group {
                     if let cover = data.cover(trip) {
-                        AssetThumbnail(id: cover, side: 112).environment(\.thumbnailShowsVideoLength, false)
+                        AssetThumbnail(id: cover, side: 112).environment(\.thumbnailShowsVideoLength, false).environment(\.photoPlace, .thumbnail(side: 56))
                     } else {
                         Rectangle().fill(Color(uiColor: .tertiarySystemFill))
                     }
@@ -221,6 +221,7 @@ struct WorldMapSheet: View {
                     viewing = PhotoViewer.Start(id: id, ids: all)
                 } label: {
                     AssetThumbnail(id: id, side: 240).environment(\.thumbnailShowsVideoLength, false)
+                        .environment(\.photoPlace, offset == shown.count - 1 && ids.count > shown.count ? .covered : nil)
                         .aspectRatio(1, contentMode: .fill)
                         .overlay {
                             if offset == shown.count - 1 && ids.count > shown.count {

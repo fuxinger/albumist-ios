@@ -1,0 +1,111 @@
+import Foundation
+import Testing
+@testable import AlbumistCore
+import AlbumistTestSupport
+
+/// Photos in their own light (HDR everywhere, E30-140, A194), read from the app's source (it does not build on Linux):
+/// where a bright picture lies over the ordinary one, that it is asked for only there, and that nothing which leaves the
+/// app, nor the film, gets one. The rules are `PhotoLightTests`; how it looks only an iPhone shows.
+@Suite("Photos in their own light in the app (source)")
+struct BrightPhotoSourceTests {
+    static let folder = "App/Albumist/DesignSystem/PhotoLight"
+    static let copies = "\(folder)/BrightCopies.swift"
+    static let copy = "\(folder)/BrightCopy.swift"
+
+    static func code(_ path: String) throws -> String { AppSource.code(try AppSource.read(path)) }
+
+    static func squeezed(_ text: some StringProtocol) -> String { String(text.filter { !$0.isWhitespace }) }
+
+    static func appCode() throws -> [(path: String, code: String)] {
+        try AppSource.swiftFiles(under: "App/Albumist").map { ($0, try code($0)) }
+    }
+
+    /// One place asks Photos for HDR and one shows it; everything else goes through them.
+    @Test func oneDoorForBrightPictures() throws {
+        for (path, code) in try Self.appCode() {
+            for name in ["preferHDR", "targetHDRHeadroom", "isHighDynamicRange"] where code.contains(name) {
+                #expect(path == Self.copies, "\(path): \(name)")
+            }
+            #expect(!code.contains("allowedDynamicRange(") || path == Self.copy, "\(path) sets a light of its own")
+        }
+    }
+
+    /// The bright picture lies over a thumbnail, a cover, the photo view's still and the lifted photo, nowhere else: the
+    /// film, the passport's and the share picture draw ordinary ones.
+    @Test func brightPicturesOnlyWherePhotosShow() throws {
+        let used = Set(try Self.appCode().filter { !$0.path.hasPrefix(Self.folder) && $0.code.contains("BrightCopy(") }.map(\.path))
+        #expect(used == ["App/Albumist/Views/AssetThumbnail.swift", "App/Albumist/DesignSystem/CoverPhoto.swift",
+                         "App/Albumist/Views/PhotoViewer/ZoomablePhoto.swift", "App/Albumist/Views/Menus/PhotoMenuItems.swift"])
+    }
+
+    /// Only from what is on the iPhone, only a photo (a video's still has no light of its own), decoded off the main thread;
+    /// an ordinary picture that came back is no bright one.
+    @Test func askedOnlyOfTheIPhone() throws {
+        let code = try Self.code(Self.copies)
+        let load = try #require(AppSource.body(of: "nonisolated private static func load(", in: code))
+        #expect(load.contains("options.isNetworkAccessAllowed = false") && load.contains("options.preferHDR = true"))
+        #expect(load.contains("guard picture.isHighDynamicRange else { return picture }"))
+        let source = try #require(AppSource.body(of: "private func source(of id: AssetID)", in: code))
+        #expect(source.contains("asset.value.mediaType == .image else { return nil }") && source.contains("modificationDate"))
+        let picture = try #require(AppSource.body(of: "func picture(_ wish: Wish", in: code))
+        // After the rest, in turn, and never one that is another picture than the one it lies over.
+        let rest = try #require(picture.range(of: "Task.sleep(for: rest)")), asked = try #require(picture.range(of: "turns.run {"))
+        #expect(rest.lowerBound < asked.lowerBound)
+        #expect(picture.components(separatedBy: "return covers(picture, wish, shown) ? picture : nil").count == 3)
+        #expect(code.contains("MemoryPressure.shared.register(") && code.contains("kept.totalCostLimit = Self.mostBytes"))
+        #expect(BrightPhotoSourceTests.squeezed(code).contains("cost:Self.bytes(of:picture)"), "counted by a guess, not by its real bytes")
+    }
+
+    /// The picture keeps its level while it fades, touches and VoiceOver pass through it, and on a screen without HDR there
+    /// is nothing at all.
+    @Test func itFadesOverTheOrdinaryPicture() throws {
+        let view = try #require(AppSource.body(of: "struct BrightCopy<Picture: View>: View", in: try Self.code(Self.copy)))
+        #expect(Self.squeezed(view).contains("picture(shown.image).allowedDynamicRange(shown.light.dynamicRange).transition(.opacity)"))
+        #expect(view.contains(".allowsHitTesting(false)") && view.contains(".accessibilityHidden(true)"))
+        #expect(view.contains("if PhotoLightNow.shared.screenHeadroom > 1,"))
+        #expect(Self.squeezed(view).contains("asks=isWanted&&size.width>=1&&size.height>=1&&PhotoLight.asksForHDR(at:place,"))
+        let follow = try #require(AppSource.body(of: "private func follow(", in: view))
+        #expect(follow.contains("guard !Task.isCancelled else { return }"), "a cell that moved on keeps the new one's light")
+    }
+
+    /// Each place that is more than a card or a tile says so.
+    @Test func thePlacesSayWhereThePhotoShows() throws {
+        for (path, place) in [
+            ("App/Albumist/Views/ProposalViews.swift", ".environment(\\.photoPlace, .pageCover)"),
+            ("App/Albumist/Map/World/PhotoStoryView.swift", ".environment(\\.photoPlace, .underWords)"),
+            ("App/Albumist/Views/PhotoGrid/PhotoGrid.swift", ".environment(\\.photoPlace, selecting ? .covered : nil)"),
+            ("App/Albumist/Views/AssetThumbnail.swift", ".environment(\\.photoPlace, index == shown.count - 1 && all > shown.count ? .covered : nil)"),
+            ("App/Albumist/Map/World/WorldMapSheet.swift", "photoPlace, offset == shown.count - 1 && ids.count > shown.count ? .covered : nil)"),
+            ("App/Albumist/Map/World/WorldMapSheet.swift", ".environment(\\.photoPlace, .thumbnail(side: 56))"),
+            ("App/Albumist/Map/World/WorldMapView.swift", ".environment(\\.photoPlace, .thumbnail(side: Double(side)))"),
+            ("App/Albumist/Views/Show/SortingShowPieces.swift", ".environment(\\.photoPlace, .covered)"),
+        ] {
+            #expect(try Self.code(path).contains(place), "\(path): \(place)")
+        }
+        let viewer = Self.squeezed(try Self.code("App/Albumist/Views/PhotoViewer/ZoomablePhoto.swift"))
+        let onlyThePageShown = "ifletimage,!isVideo{BrightCopy(id:id,ordinary:image,size:size,density:Self.density,place:.photoView,fits:true,"
+            + "isWanted:isCurrent&&opening.isOpen)"
+        #expect(viewer.contains(onlyThePageShown), "the pages beside it hold no second picture as large as the screen")
+    }
+
+    /// Words and "▶" on a photo that may be brighter than white: their darkening grows with it (`PhotoLight.veil`).
+    @Test func darkeningsStandUpToTheLight() throws {
+        let veil = try Self.code("App/Albumist/Views/Start/TravelHeroVeil.swift")
+        #expect(veil.contains("PhotoLightNow.shared.light(at: .underWords, contrast: contrast)") && veil.contains(".black.opacity(light.veil($0.opacity))"))
+        let story = try #require(AppSource.body(of: "private struct PhotoStoryVeil: View", in: try Self.code("App/Albumist/Map/World/PhotoStoryView.swift")))
+        #expect(story.contains("let dark = light.veil(words), darkest = light.veil(edge)"))
+        let strengths = story[(try #require(story.range(of: "VStack("))).lowerBound...]
+        #expect(!strengths.contains("opacity(words") && !strengths.contains("opacity(edge)"), "the ordinary strength on a bright photo")
+        let play = try #require(AppSource.body(of: "struct TripCoverPlay: View", in: try Self.code("App/Albumist/Views/TripPageBar.swift")))
+        #expect(play.contains("Theme.OnPhoto.circle(on: PhotoLightNow.shared.light(at: .pageCover, contrast: contrast))"))
+        // The signs on cards keep the ordinary circle: white on it is over 3:1 (a sign's need) on a softened photo too.
+        let circle = try #require(try AppSource.read("App/Albumist/DesignSystem/Theme.swift").firstMatch(of: /circleStrength = ([\d.]+)/))
+        let strength = try #require(Double(circle.output.1))
+        let ground = Contrast.linear(Contrast.encoded(PhotoLight.softened.headroom) * (1 - strength))
+        #expect(1.05 / (ground + 0.05) >= 3)
+    }
+
+    @Test func theReportTellsIt() throws {
+        #expect(try Self.code("App/Albumist/Model/AppModel.swift").contains("lines += BrightCopies.shared.reportLines()"))
+    }
+}

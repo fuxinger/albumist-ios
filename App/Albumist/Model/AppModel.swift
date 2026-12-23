@@ -3984,6 +3984,7 @@ final class AppModel {
         await Purchases.shared.copiesRead(within: .seconds(5))
         lines.append(Purchases.shared.diagnosticLine)
         lines += CoverStats.reportLines() // Design W1 H2: how many photo-card covers were sharp, without photo ids
+        lines += BrightCopies.shared.reportLines() // A194: photos in their own light, counts only
         lines.append("decisions copy \(lastSafetyBackup.map { iso.string(from: $0) } ?? "none"), albums waiting for access \(libraryRestoreWaits), "
                      + "restore not done \(restoreFailed.map { "\($0)" } ?? "no")")
         if let store {

@@ -2,6 +2,8 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Reisepass teilen: Für „Bild sichern“ fehlte der Text, mit dem iOS um Erlaubnis fragt; ohne ihn kann iOS die App dabei
+  beenden (Z493). Jetzt steht er da, deutsch und englisch.
 - 23.12. Eine Stadt ist eine Stadt, auch wenn das iPhone die Sprache wechselt (Z471): Albumist fragt Apples Ortssuche für eine
   Mediathek immer in derselben Sprache. Bisher standen nach einem Wechsel „Rom“ und „Rome“ als zwei Städte im Reisepass, und die
   Heimatstadt konnte unter ihrem anderen Namen als Album vorgeschlagen werden. Länder, Ordner und Monate folgen weiter dem

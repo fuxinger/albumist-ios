@@ -182,6 +182,8 @@ Fotos eines Landes und die Bilder im Reisepass (Kupferstiche, Film-Bühne).
   Zugriff. Ohne Zugriff funktioniert die App nicht. Der Berechtigungstext
   (`NSPhotoLibraryUsageDescription`, Deutsch in `App/project.yml`, Englisch in
   `App/Albumist/Resources/InfoPlist.xcstrings`) nennt beides in einem Satz: aus den Fotos (Lesen) werden Alben (Schreiben).
+- Ein Bild zu den Fotos hinzufügen (`NSPhotoLibraryAddUsageDescription`): nur, wenn der Nutzer im Teilen-Blatt des Reisepasses
+  „Bild sichern“ antippt, und nur dieses Bild. Beim Teilen eines Fotos bietet Albumist „Bild sichern“ nicht an.
 - Keine Standortberechtigung: Orte stammen aus den GPS-Daten der Fotos.
 - Hintergrundverarbeitung (nachts beim Laden) und Fortsetzen der Analyse im Hintergrund mit
   Fortschritt auf dem Sperrbildschirm (`BGContinuedProcessingTask`, vom Nutzer gestartet).

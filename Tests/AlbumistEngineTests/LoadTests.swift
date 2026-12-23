@@ -251,7 +251,7 @@ struct LoadTests {
     }
 
     struct OfflineGeocoder: ReverseGeocoding {
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? { throw GeocodingError.offline }
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? { throw GeocodingError.offline }
     }
 
     /// The stress run's 50,000 photos, offline, with the overview's refresh after the early

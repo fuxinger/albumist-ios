@@ -52,6 +52,9 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     /// photos to show first: the map's film (30.11.2026), and covers, which show a poorly rated
     /// one only when nothing better is there (`PreviewPicker.isPoorlyRated`, I-07); `nil`: not known.
     public var aestheticsScore: Double?
+    /// It surely came through a messenger (`ForwardedMedia`, E30-117). Set where the facts are assembled, only for one without a
+    /// location: "Vielleicht passend" does not offer it.
+    public var isForwarded = false
 
     public init(
         asset: AssetSnapshot,

@@ -130,7 +130,7 @@ extension MapSummary {
             if !member.atHome, drawn.isNearTodaysHome(member) { member.atHome = true }
             membersByTrip[trip, default: []].append(member)
         }
-        let homes = MapHome.homes(for: input.trips, facts: facts, settings: input.homeSettings, detected: input.detectedHome)
+        let homes = MapHome.known(for: input.trips, facts: facts, settings: input.homeSettings, detected: input.detectedHome)
         // The one count (A159 point 4): the map shows its trips, countries and towns, as the atlas and the tile on „Reisen“.
         let count = input.count ?? TravelCount.make(input.countInput, facts: facts, flights: flights)
         let counted = Dictionary(count.trips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -146,10 +146,11 @@ extension MapSummary {
                   members.contains(where: { isDrawn($0, airborne: airborne, maybeInFlight: maybeInFlight) }) else { continue }
             let geometry = TripGeometry.build(trip: trip, facts: members, airborne: airborne, maybeInFlight: maybeInFlight,
                                               altitudes: input.altitudes, timeZone: zone)
-            let home = homes[trip.id]
+            let home = homes.atStart[trip.id]
             let title = input.tripTitles[trip.id] ?? geometry.destinationName ?? geometry.mainCountryKey ?? ""
             trips.append(MapTrip(geometry: geometry, title: title, stats: TripStats.compute(geometry, home: home), home: home,
-                                 countries: countedTrip.countries.keys.sorted()))
+                                 countries: countedTrip.countries.keys.sorted(),
+                                 homeAtEnd: homes.atEnd[trip.id]))
         }
 
         let countries = Self.countries(of: count, shown: Set(trips.map(\.id)))
@@ -168,7 +169,8 @@ extension MapSummary {
             numbers: numbers,
             years: MapYears.compute(trips: trips, countries: countries, through: numbers.year),
             focus: MapPins.focus(on: trips.map(\.geometry.destination)),
-            transferCountries: count.transferCountries
+            transferCountries: count.transferCountries,
+            everyHome: homes.all
         )
         return MapWork(summary: summary, drawn: drawn)
     }
@@ -232,7 +234,7 @@ extension MapSummary {
     /// - one taken at home first: if any copy says so, the photo is never drawn (privacy first,
     ///   as `TripGeometry.build` picks);
     /// - then the one most careful about showing it (`PreviewRank`: a sensitive document, then a
-    ///   document, then an analysed photo, then one not analysed yet), so a copy the analysis
+    ///   document, then an unfit photo, an analysed one, then one not analysed yet), so a copy the analysis
     ///   took for a bank card never loses to its twin not looked at yet, and an analysed photo
     ///   wins over its not yet analysed twin;
     /// - then trip, date, location, place and clock;
@@ -279,8 +281,9 @@ extension MapSummary {
         switch rank {
         case .sensitive: 0
         case .document: 1
-        case .photo: 2
-        case .unknown: 3
+        case .unfit: 2
+        case .photo: 3
+        case .unknown: 4
         }
     }
 }

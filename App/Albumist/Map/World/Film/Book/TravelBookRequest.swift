@@ -58,8 +58,10 @@ struct TravelBookSource: Sendable {
         var start: Date
         var end: Date
         var facts: [AssetFacts]
+        /// Of the film's own trip: the photos the film leaves out because it shows a better one of the same (`TripPhotos.alike`).
+        var alike: Set<AssetID>?
 
-        var told: TravelBookTrip { TravelBookTrip(id: id, title: title, start: start, end: end, facts: facts) }
+        var told: TravelBookTrip { TravelBookTrip(id: id, title: title, start: start, end: end, facts: facts, alike: alike) }
     }
 
     private let make: @Sendable () async -> TravelBookRequest?

@@ -126,13 +126,15 @@ final class StartTravel {
         guard film.kind == .film else { return nil }
         // E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“): the new film on the satellite map, for everyone, through
         // the one gate.
-        return FilmRequest(journey: trip, photos: map.lookedPhotos(trip), map: .satellite, free: map.freeFilm(trip), book: map.book(trip))
+        return FilmRequest(journey: trip, photos: map.lookedPhotos(trip), map: .satellite, free: map.freeFilm(trip),
+                           homes: map.summary?.homes(of: trip), book: map.book(trip))
     }
 
     /// The film for a tap on "Film abspielen": right after the home changed the map is made anew first, so the tap plays the
-    /// film a moment later instead of doing nothing.
+    /// film a moment later instead of doing nothing. What it leaves out is looked for first (`WorldMapData.leaveOutAlike`).
     func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest? {
         if loadedFor?.home != model.homes { await load(model, for: model.startTravelKey) }
+        if let map, let trip = map.trip(id), map.film(trip).kind == .film { await map.leaveOutAlike(trip) }
         return film(id, home: model.homes)
     }
 

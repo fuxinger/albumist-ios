@@ -156,10 +156,13 @@ struct TripFlightView: View {
         let passing = plan?.passing ?? []
         let fanCounts = request.fanCounts(plan)
         let postcardLengths = Dictionary(uniqueKeysWithValues: passing.filter { postcards.indices.contains($0) }.map { ($0, postcards[$0].joined().count) })
-        // Asked at once: what Apple has of a place's streets in 3D changes nothing in the way there.
-        async let looked = FilmLookAroundProbe.enrich(stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm)
-        async let ways = FilmRoads.between(journey && !calm ? stops : [], vias: plan?.vias ?? [], home: home)
-        let (enrichedStops, roads) = await (looked, ways)
+        // One after the other: where the film lands depends on what Apple has of a place's streets in 3D, and the roads are asked for
+        // between these points (Z473, Z474). That is one question of 0.65 s at most.
+        let enrichedStops = await FilmLookAroundProbe.enrich(
+            stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
+        )
+        let landings = journey && !calm ? plan?.landings(enrichedStops) : nil
+        let roads = await FilmRoads.between(landings, seen: plan?.seen ?? [], homes: request.homes)
         let book = await album.begun()
         guard !Task.isCancelled, player == nil else { return }
         let filmed = book == nil ? resolved : resolved.withAlbum()

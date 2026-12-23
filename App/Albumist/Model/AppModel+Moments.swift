@@ -45,7 +45,7 @@ extension AppModel {
 
     /// The covers the result after `plan` lays on its stack: which albums and which of their photos
     /// to try (`ResultCoverStack`), with the photos' ranks (never a sensitive document), dates and
-    /// favourites, the cover each suggestion's card showed, and the personal suggestions, whose
+    /// looks (favourites and beauty), the cover each suggestion's card showed, and the personal suggestions, whose
     /// albums and photos stay off the stack. `taken`: what was known of the suggestions as the
     /// plan started; without it (another screen ran the plan) they are looked at now, by the same
     /// rule. `expected`: before the run, from what the plan sets out to do, so the covers load
@@ -58,14 +58,7 @@ extension AppModel {
             sources = resultCoverSources(for: plan)
         }
         let facts = factsByID
-        var favorites = Set<AssetID>()
-        for step in plan.steps {
-            guard case .addAssets(_, let assets) = step.operation else { continue }
-            for id in assets where facts[id]?.asset.isFavorite == true { favorites.insert(id) }
-        }
-        // A dark or blurred photo only after the others, as on the cards (I-07).
-        return ResultCoverStack(plan: plan, ranks: previewRanks, dates: creationDates, favorites: favorites,
-                                covers: sources.covers, personalSources: sources.personal, expected: expected,
-                                poorlyRated: { PreviewPicker.isPoorlyRated(facts[$0]) })
+        return ResultCoverStack(plan: plan, ranks: previewRanks, dates: creationDates, covers: sources.covers,
+                                personalSources: sources.personal, expected: expected, look: facts.look)
     }
 }

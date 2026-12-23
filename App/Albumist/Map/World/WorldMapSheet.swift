@@ -23,6 +23,7 @@ struct WorldMapSheet: View {
     /// Closes the whole map (VoiceOver's escape on the trips, "Karte schließen").
     var onCloseMap: () -> Void = {}
     @State private var story: WorldPhotoStory?
+    @State private var openingStory = false
     /// Round buttons grow with the text size (their size at the default text size).
     @ScaledMetric(relativeTo: .body) private var buttonSide: CGFloat = 44
     @State private var viewing: PhotoViewer.Start?
@@ -295,7 +296,6 @@ extension WorldMapSheet {
 
     @ViewBuilder private func tripView(_ trip: MapTrip) -> some View {
         let film = data.film(trip)
-        let photos = data.photos(trip)
         // The time once: not again under a name that says it (second check 2.12.2026, M3, as in the list, S-37).
         header(trip.title, WorldMapText.rowDetail(trip), closable: true)
         switch film.kind {
@@ -303,7 +303,7 @@ extension WorldMapSheet {
             playButton(trip, locked: purchases.filmBadge(data.freeFilm(trip)).isLocked)
         case .photoStory:
             mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
-                story = WorldPhotoStory(trip: trip, photos: photos, places: Array(trip.geometry.places.indices))
+                openStory(trip, places: Array(trip.geometry.places.indices))
             }
         }
     }
@@ -351,7 +351,19 @@ extension WorldMapSheet {
             : WorldMapText.rowDetail(title: name, when: WorldMapText.when(trip.geometry), photos: photoCount)
         header(name, subtitle, closable: true)
         mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
-            story = WorldPhotoStory(trip: trip, photos: photos, places: [index])
+            openStory(trip, places: [index])
+        }
+    }
+
+    /// Opens the story once it is known what it leaves out (`WorldMapData.story`, a second at most), unless the user went on meanwhile.
+    private func openStory(_ trip: MapTrip, places: [Int]) {
+        guard !openingStory else { return }
+        openingStory = true
+        let asked = selection
+        Task {
+            defer { openingStory = false }
+            let ready = await data.story(trip, places: places)
+            if selection == asked, viewing == nil, countryPhotos == nil { story = ready }
         }
     }
 

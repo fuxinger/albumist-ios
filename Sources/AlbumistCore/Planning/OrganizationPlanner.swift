@@ -37,7 +37,9 @@ public struct ConfirmedProposal: Hashable, Sendable, Codable {
     }
 
     public var selectedAssets: Set<AssetID> {
-        proposal.assetIDs.union(acceptedOptional.intersection(proposal.optionalAssetIDs)).subtracting(excluded)
+        // One accepted stays accepted, also when it is not offered any more because it came through a messenger (E30-117).
+        let maybe = proposal.optionalAssetIDs.union(proposal.unofferedAssetIDs ?? [])
+        return proposal.assetIDs.union(acceptedOptional.intersection(maybe)).subtracting(excluded)
     }
 }
 
@@ -164,7 +166,7 @@ public struct OrganizationPlanner: Sendable {
                 guard validSources.count == sources.count else { continue }
                 var union = Set<AssetID>()
                 for s in validSources { union.formUnion(inventory[s]?.assetIDs ?? []) }
-                union.formUnion(item.selectedAssets)
+                union.formUnion(filtered(for: nil))
                 let ref: AlbumRef
                 let targetMembers: Set<AssetID>
                 if let target, requireEditable(target), let album = inventory[target] {

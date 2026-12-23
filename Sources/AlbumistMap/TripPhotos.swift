@@ -21,7 +21,15 @@ public struct TripPhotos: Hashable, Sendable {
     /// grundsätzlich nicht automatisch im Film zeigen", A70): ordinary photos, then photos the image analysis has not looked
     /// at yet (`filmRanks`), so a trip found before the analysis reached its photos still shows them. A stop with none of
     /// them shows no photo (`FilmPictures.missing`); the trip's sheet still shows them all (`preview`, `all`).
+    ///
+    /// Nor an unfit photo (`PreviewRank.unfit`, E30-117: blurred, black, a snap of nothing): those are in `unfit`.
     public var film: [AssetID]
+    /// The photos the film would show were they not unfit, the least bad first. A stop with nothing else shows the best of
+    /// them (`showsUnfitAlone`).
+    public var unfit: [AssetID]
+    /// Photos that show almost the same as a better one of the trip taken a moment before or after (`AlikePhotos`): the film
+    /// and the photo story leave them out. Empty until they were looked for, right before the film starts.
+    public var alike: Set<AssetID> = []
     /// What the new film's direction needs of each photo (`FilmDirection`, `PhotoPair.choose`): when it was taken, what
     /// the analysis saw in it, its shape, favourite and beauty. Only from what is on the iPhone, only in its memory, and
     /// only for the new film (`collect(geometry:ownFacts:looks:)`); empty for today's film.
@@ -30,12 +38,17 @@ public struct TripPhotos: Hashable, Sendable {
     /// between two stops. Empty (`collect`): it lands at its stops' places.
     public var locations: [AssetID: GeoCoordinate]
 
-    public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil, film: [AssetID]? = nil,
+    /// What a stop shows that has only unfit photos: true the best of them, so that no stop is empty, false none (Fuchs was
+    /// asked on 23.12.2026, E30-117: his own word is „nie“).
+    public static let showsUnfitAlone = true
+
+    public init(all: [AssetID], byPlace: [[AssetID]], preview: [AssetID]? = nil, film: [AssetID]? = nil, unfit: [AssetID] = [],
                 looks: [AssetID: PhotoPair.Look] = [:], locations: [AssetID: GeoCoordinate] = [:]) {
         self.all = all
         self.byPlace = byPlace
         self.preview = preview ?? all
         self.film = film ?? preview ?? all
+        self.unfit = unfit
         self.looks = looks
         self.locations = locations
     }
@@ -66,8 +79,10 @@ public struct TripPhotos: Hashable, Sendable {
             }
             if let nearest { byPlace[nearest].append(fact.asset.id) }
         }
+        let away = sorted.filter { !$0.atHome }
         return TripPhotos(all: sorted.map(\.asset.id), byPlace: byPlace, preview: showingOrder(sorted),
-                          film: showingOrder(sorted.filter { !$0.atHome }, rankOrder: filmOrder), looks: withLooks ? looks(ofSorted: sorted) : [:])
+                          film: showingOrder(away, rankOrder: filmOrder), unfit: showingOrder(away) { $0 == .unfit ? 0 : nil },
+                          looks: withLooks ? looks(ofSorted: sorted) : [:])
     }
 
     /// Where each of `ownFacts` was taken, in one linear pass: only photos the map draws (`drawn`), none out of a plane
@@ -92,10 +107,13 @@ public struct TripPhotos: Hashable, Sendable {
     }
 
     /// The `most` best photos the film may show by itself (`film`) and what is known of each, without looking for their places: for the
-    /// travel album, which asks this of every trip.
-    static func filmPhotos(_ ownFacts: [AssetFacts], most: Int) -> (photos: [AssetID], looks: [AssetID: PhotoPair.Look]) {
+    /// travel album, which asks this of every trip. `alike`: what the film of this trip leaves out (`TripPhotos.alike`), given only for the
+    /// trip the film is of: that one shows its best unfit photo when it has no other, as its film does (`showsUnfitAlone`).
+    static func filmPhotos(_ ownFacts: [AssetFacts], most: Int, alike: Set<AssetID>? = nil) -> (photos: [AssetID], looks: [AssetID: PhotoPair.Look]) {
         let sorted = ownFacts.sorted(by: takenFirst).filter { !$0.atHome }
-        let photos = Array(showingOrder(sorted, rankOrder: filmOrder).prefix(most)), wanted = Set(photos)
+        var photos = Array(showingOrder(sorted, rankOrder: filmOrder).lazy.filter { !(alike?.contains($0) ?? false) }.prefix(most))
+        if photos.isEmpty, alike != nil, showsUnfitAlone { photos = Array(showingOrder(sorted) { $0 == .unfit ? 0 : nil }.prefix(1)) }
+        let wanted = Set(photos)
         return (photos, looks(ofSorted: sorted.filter { wanted.contains($0.asset.id) }))
     }
 
@@ -118,8 +136,8 @@ public struct TripPhotos: Hashable, Sendable {
         return looks
     }
 
-    /// The ranks the film takes its photos from, best first (A70, `film`): screenshots, documents and sensitive documents
-    /// never.
+    /// The ranks the film takes its photos from, best first (A70, `film`): unfit photos, screenshots, documents and sensitive
+    /// documents never.
     static let filmRanks: [PreviewRank] = [.photo, .unknown]
 
     /// Where a rank comes among those the film shows (`filmRanks`), best first; `nil`: never in the film.
@@ -159,16 +177,30 @@ public struct TripPhotos: Hashable, Sendable {
         return ranked.map(\.id)
     }
 
-    /// The best `limit` photos of these places for the film (`film`: never a screenshot or a document).
+    /// The best `limit` photos of these places for the film (`film`: never a screenshot or a document): none that shows the
+    /// same as a better one (`alike`); where there is nothing else, the best unfit one.
     public func best(ofPlaces indices: [Int], limit: Int) -> [AssetID] {
         let wanted = Set(indices.filter { byPlace.indices.contains($0) }.flatMap { byPlace[$0] })
-        return Array(film.lazy.filter { wanted.contains($0) }.prefix(limit))
+        let own = film.lazy.filter { wanted.contains($0) }
+        let best = Array(own.filter { !alike.contains($0) }.prefix(limit))
+        guard best.isEmpty, limit > 0 else { return best }
+        return (own.first ?? (Self.showsUnfitAlone ? unfit.first { wanted.contains($0) } : nil)).map { [$0] } ?? []
     }
 
-    /// What `best(ofPlaces:limit:)` gives each of `stations` (each a list of places) with no limit: all its photos the film
-    /// may show, best first. In one pass over the trip's photos for all of them (the new film's every place, `FilmJourney`;
-    /// second check of #120, S3: a pass a place took hundreds of places times the 50,000 photos of a long trip).
-    public func best(ofStations stations: [[Int]]) -> [[AssetID]] {
+    /// The photos the story of these places shows one after another (`PhotoStoryView`), in the order they were taken; `nil`: of
+    /// the whole trip, also those at none of its places. It moves on by itself like the film, so it shows what the film may.
+    public func story(ofPlaces indices: [Int]?) -> [AssetID] {
+        let own = indices.map(photos(ofPlaces:)) ?? all, shown = Set(film)
+        let story = own.filter { shown.contains($0) && !alike.contains($0) }
+        guard story.isEmpty else { return story }
+        let wanted = Set(own)
+        return (film.first { wanted.contains($0) } ?? (Self.showsUnfitAlone ? unfit.first { wanted.contains($0) } : nil)).map { [$0] } ?? []
+    }
+
+    /// Every photo of each of `stations` (each a list of places) but screenshots and documents, best first, the unfit ones last.
+    /// In one pass over the trip's photos for all of them (the new film's every place, `FilmJourney`; second check of #120, S3:
+    /// a pass a place took hundreds of places times the 50,000 photos of a long trip).
+    public func taken(ofStations stations: [[Int]]) -> [[AssetID]] {
         // The stations each place is in (a place the trip came back to is in two), each once.
         var holding = Array(repeating: [Int](), count: byPlace.count)
         for (station, places) in stations.enumerated() {
@@ -183,11 +215,11 @@ public struct TripPhotos: Hashable, Sendable {
                 owners[id] = known
             }
         }
-        var shown = Array(repeating: [AssetID](), count: stations.count)
-        for id in film {
-            for station in owners[id] ?? [] { shown[station].append(id) }
+        var taken = Array(repeating: [AssetID](), count: stations.count)
+        for id in film + unfit {
+            for station in owners[id] ?? [] { taken[station].append(id) }
         }
-        return shown
+        return taken
     }
 
     /// The trip's photos to show of these places, best first (`preview`); all places: the whole trip.

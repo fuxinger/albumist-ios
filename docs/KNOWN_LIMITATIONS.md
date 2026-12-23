@@ -98,23 +98,30 @@
   neue Reise nach dem Wechsel kommt in einen neuen Ordner in der neuen Sprache („Trips › Italy“ neben „Reisen › Italien“), kein
   Album ist doppelt. Bei 192 von 4.138 Regionen der Karte, deren Name nur in einer der beiden Sprachen einen Bindestrich hat
   (Nordholland), wird nach dem Wechsel aus dem Vorschlag der Region ein häufiger Ort mit denselben Fotos.
-- Sprache der Albumnamen gewechselt (Prüfbefund P1-12): Länder und Regionen aller
-  gespeicherten Orte werden beim nächsten Lauf aus der Offline-Karte neu benannt (der Wechsel
-  startet einen Lauf). Städte und Ortsteile kommen von Apples Ortssuche und bleiben in der
-  Sprache, in der sie bestimmt wurden; nach einem Neustart der App kommen neue Städte in der
-  neuen Sprache, so dass „Rom“ und „Rome“ nebeneinander stehen können. Dafür bräuchte die App:
-  die Ortssuche (`SystemGeocoder`) bei einem Sprachwechsel mit der neuen Sprache neu anlegen
-  (heute nur beim Start, `AppModel`), den Zwischenspeicher der Ortssuche je Sprache führen und
-  die gespeicherten Städte zum erneuten Nachfragen vormerken (Netz und Apples Drosselung, eine
-  Entscheidung für Fuchs). Die Kennungen von Städten und Regionen hängen nicht an der Sprache
-  (fester Regionsschlüssel je Mediathek, zweite Prüfung; seit der dritten Prüfung als
-  Entscheidung gespeichert, `user.regionKeys`: er übersteht „Analyse neu aufbauen“ und kommt
-  mit der Sicherheitskopie zurück). Die Tabelle zählt wie die Reise-Kennungen
-  (`user.tripIdentities`) als Inhalt der Sicherheitskopie, auch wenn der Nutzer noch nichts
-  entschieden hat. Offen: eine Region, die die
-  Offline-Karte nicht kennt (Apple nennt sie anders als die Karte), behält ihren Namen als
-  Schlüssel; bei ihr und bei Städten, die Apple nach einem Neustart in der anderen Sprache
-  nennt („Rom“/„Rome“), entsteht nach einem Sprachwechsel eine neue Kennung.
+- Sprache der Albumnamen gewechselt (Prüfbefund P1-12): Länder und Regionen aller gespeicherten Orte werden beim nächsten
+  Lauf aus der Offline-Karte neu benannt (der Wechsel startet einen Lauf). Städte und Ortsteile kommen von Apples Ortssuche
+  und behalten die Sprache, in der die Mediathek zuerst gefragt hat, auch die von neuen Fotos (`AnalysisPipeline.townLanguage`,
+  Z471, 23.12.2026): Nach einem Wechsel zu Englisch heißt eine neue Reise „Rom, May 2026“, dafür zählt Rom nur einmal, und die
+  Heimatstadt wird nie als Album vorgeschlagen. „Analyse neu aufbauen“ fragt alle Städte in der neuen Sprache. Danach haben die
+  Städte neue Kennungen: Neben einem angelegten Album „Rom“ kann einmal „Rome“ vorgeschlagen werden. Hat eine Mediathek seit
+  Build 108 schon Städte in beiden Sprachen, bleiben die bis zum Neuaufbau nebeneinander; neue kommen in der Sprache, in der
+  die Orte der meisten Tage mit Fotos gefragt wurden, also in der der Heimatstadt. Städte, die Namen und Kennung zugleich in jeder Sprache behalten, bräuchten einen festen
+  Schlüssel je Ort (Liste „Später / 1.1“). Regionen haben ihn (fester Regionsschlüssel je Mediathek, zweite Prüfung; seit der
+  dritten Prüfung als Entscheidung gespeichert, `user.regionKeys`: er übersteht „Analyse neu aufbauen“ und kommt mit der
+  Sicherheitskopie zurück). Die Tabelle zählt wie die Reise-Kennungen (`user.tripIdentities`) als Inhalt der Sicherheitskopie,
+  auch wenn der Nutzer noch nichts entschieden hat. Offen: Eine Region, die die Offline-Karte nicht kennt (Apple nennt sie anders
+  als die Karte), behält ihren Namen als Schlüssel; bei ihr entsteht nach Sprachwechsel und Neuaufbau eine neue Kennung.
+- Der Ort eines Feldes (Z455, 23.12.2026): Apple wird je Feld von 5 km (über Nacht 1 km) einmal gefragt, für das Foto in der Mitte
+  der Fotos, die gerade nachgeschlagen werden; später dazugekommene Fotos bekommen dieselbe Antwort. Liegen zwei Orte in einem
+  Feld, kann die Reise darum nach dem Nachbarort heißen (höchstens rund 7 km weit), bis die Verfeinerung über Nacht genauer fragt.
+  Felder, die zuerst mit „Ausgewählte Fotos“ gefragt wurden, fragt der erste Lauf mit allen Fotos einmal neu; ohne Internet gilt
+  bis dahin die alte Antwort. Wer vor diesem Stand gewechselt hat, bekommt das nicht
+  nachträglich, wohl aber mit „Analyse neu aufbauen“. Bleibt so: erst ein Probejahr, dann alle Jahre, und eine Mediathek, die mit
+  vollem Zugriff wächst; sonst wechselten die Namen von Reisen mit neuen Fotos. Felder mit Fotos aus einem Album von Albumist
+  oder aus dem Vorschlag einer Stadt (offen, abgelehnt oder gelöscht) bleiben auch, ihr Ort gehört zur Kennung des Albums. Offen
+  und älter als Z455: Fragt die Verfeinerung über Nacht genauer und liegt das Feld in zwei Orten, kann neben einem angelegten
+  Stadt-Album der Nachbarort als zweites Album mit denselben Fotos vorgeschlagen werden (Befunde-Liste); auch das löst erst der
+  feste Schlüssel je Ort.
 - Gleichnamige Orte im selben Land, deren Fotos höchstens 25 km auseinanderliegen, führt die App als einen (`TownKeys`, Z375). So
   sind auch Kansas City in Missouri und Kansas City in Kansas ein Album; zwei weiter entfernte „Neustadt“ bleiben zwei. Hatte
   eine Stadt vorher mehrere Vorschläge („Singapur“, „Singapur 2“), gilt für den gemeinsamen, was der Nutzer an einem davon
@@ -512,6 +519,15 @@
   ist, kommt das beste Foto der Seite langsam näher. Ohne Internet hebt sich das Land aus Papier, ohne Apples Satellitenbild.
 - Hat die Reise kein Foto vom Abend, fliegen die Bilder am Schluss in einen gezeichneten Abendhimmel. Ob ein Foto am Abend entstand,
   sagt der Sonnenstand am ersten Ort der Reise; auf sehr weiten Reisen kann das danebenliegen.
+- Verwackelte Fotos (E30-117) erkennt Albumist an Apples Bewertung, nicht an der Unschärfe selbst. Ein leicht unscharfes Foto
+  kann also im Film stehen, ein bewusst dunkles fehlen, außer es ist ein Favorit. Fotos, die noch nicht angesehen wurden, zählen
+  als herzeigbar. Hat ein Halt nur schlechte Fotos, zeigt der Film das beste davon.
+- Das Titelbild einer Reise (E30-132) wählt Apples Bewertung der Schönheit, nicht der Bedeutung: Es kann ein schönes Bild ohne
+  Bezug zur Reise sein, und ein unpassendes Motiv (etwa eine Verletzung, Befund Z257) ist nur unwahrscheinlicher, nicht
+  ausgeschlossen. Ein Favorit geht immer vor. Bevor die Fotos angesehen sind, steht dort das ausgeloste Bild wie bisher.
+- Fast gleiche Fotos (E30-117): Albumist findet etwa die Hälfte und lässt lieber ein doppeltes stehen als ein eigenes Motiv weg.
+  Der Vergleich dauert vor dem Film höchstens eine Sekunde; was bis dahin nicht fertig ist, bleibt im Film. Die Karte unter dem
+  Film und das Blatt der Reise zeigen weiter alle Fotos.
 
 ## Häufige Orte
 
@@ -714,6 +730,16 @@
 iOS speichert keine verlässliche Quell-App. Albumist nutzt nur klare Hinweise (Messenger-
 Screenshots, vorhandene Alben, optional Dateinamen-Muster) und markiert alles andere als
 unbekannt.
+
+„Vielleicht passend“ bietet nicht an, was sicher über einen Messenger kam (E30-117, `ForwardedMedia`): ein Dateiname, wie ihn nur
+WhatsApp, Telegram oder Signal vergeben, oder das Album „WhatsApp“ oder „Telegram“ von Fotos. Was offen bleibt:
+- Bilder ohne solchen Namen und außerhalb dieser Alben (WhatsApp und Signal geben beim Sichern auf dem iPhone oft einen
+  beliebigen Namen) stehen weiter unter „Vielleicht passend“.
+- Ein Foto im Album „WhatsApp“ mit dem Namen einer Kamera („IMG_1234“) bleibt angeboten: Es kann das eigene sein. Der
+  Diagnosebericht zählt, wie viele das sind.
+- Ein Foto, dessen Dateinamen Fotos noch nicht genannt hat, bleibt angeboten, bis Albumist die Mediathek das nächste Mal ganz
+  liest, spätestens nach einer Woche.
+- Gespeicherte Vorschläge ändern sich erst mit der nächsten Analyse.
 
 ## Ring und Listen der Mediathek
 - Ring und Liste „Sortiert“ folgen derselben Regel (`OrganizationStatusResolver.ringPart`,

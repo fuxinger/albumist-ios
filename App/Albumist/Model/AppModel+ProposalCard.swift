@@ -45,8 +45,7 @@ extension AppModel {
     }
 
     /// The photos a cover of `proposal` tries, best first, by the one rule of every screen
-    /// (`SuggestionCovers`): its own cover, then favourites, then the newest analysed photos,
-    /// those Vision rates poorly (dark, blurred) after the others; never a
+    /// (`SuggestionCovers`, `BeautifulCovers`): a trip's most beautiful photo, favourites first; never a
     /// screenshot, a document or a sensitive photo, and none it no longer holds. Kept per
     /// suggestion until its photos, its cover or the photos' facts change
     /// (`CoverCandidatesCache`): the start page and the list ask for every card in each pass of
@@ -58,7 +57,7 @@ extension AppModel {
         let ranks = previewRanks
         let facts = factsByID
         let source = CoverCandidatesCache.Source(photos: proposal.assetIDs, removed: removed,
-                                                 cover: proposal.coverAssetID, favorites: facts.favorites)
+                                                 cover: proposal.coverAssetID, favorites: facts.favorites, looksMark: facts.looksMark)
         return CoverCandidatesCache.shared.candidates(of: proposal.id, from: source, dates: dates, ranks: ranks) {
             MainThreadWatch.shared.section("cover candidates") {
                 SuggestionCovers(dates: dates, ranks: ranks, facts: facts).candidates(of: proposal, removed: removed)

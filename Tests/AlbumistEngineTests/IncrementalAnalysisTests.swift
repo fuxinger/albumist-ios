@@ -148,6 +148,45 @@ struct IncrementalAnalysisTests {
         #expect(stored.originalFilename == "IMG_1.DNG")
     }
 
+    /// Photos had no file details at the first read (A180-34): they are stored when they come, the photo does not count as changed, keeps
+    /// its analysis, and the next read asks for them no more.
+    @Test func fileDetailsThatComeLaterAreStored() async throws {
+        let bare = AssetSnapshot(id: "a", creationDate: Fixture.date("2026-05-01 10:00"), pixelWidth: 10, pixelHeight: 10)
+        let store = try AlbumistStore(url: nil)
+        #expect(try await store.upsertAssets([bare]) == ["a"])
+        try await store.saveResult(TextResult(text: nil), kind: "text", asset: "a", version: 1)
+        #expect(try await store.assetsWithFileDetails().isEmpty)
+        var named = bare
+        (named.originalFilename, named.uniformTypeIdentifier) = ("IMG-20260712-WA0007.jpg", "public.jpeg")
+        #expect(try await store.upsertAssets([named]).isEmpty)
+        #expect(try await store.asset("a")?.originalFilename == "IMG-20260712-WA0007.jpg")
+        #expect(try await store.assetsWithFileDetails().keys.sorted() == ["a"])
+        #expect(try await store.result(TextResult.self, kind: "text", asset: "a") != nil)
+        let writes = await store.libraryRowWrites
+        for later in [bare, named] { #expect(try await store.upsertAssets([later]).isEmpty) }
+        #expect(await store.libraryRowWrites == writes)
+        #expect(try await store.asset("a")?.originalFilename == "IMG-20260712-WA0007.jpg")
+    }
+
+    /// The type is known, only the name is missing: it is asked for again too, or the photo would be offered for good (second check, K-1).
+    @Test func aNameThatComesLaterIsStored() async throws {
+        let nameless = AssetSnapshot(id: "a", creationDate: Fixture.date("2026-05-01 10:00"), pixelWidth: 10, pixelHeight: 10,
+                                     originalFilename: "", uniformTypeIdentifier: "public.jpeg")
+        let store = try AlbumistStore(url: nil)
+        #expect(try await store.upsertAssets([nameless]) == ["a"])
+        #expect(try await store.assetsWithFileDetails().isEmpty)
+        #expect(try await store.fileDetails(for: ["a"]).isEmpty)
+        let writes = await store.libraryRowWrites
+        #expect(try await store.upsertAssets([nameless]).isEmpty)
+        #expect(await store.libraryRowWrites == writes, "still without a name: nothing to store")
+        var named = nameless
+        named.originalFilename = "IMG-20260712-WA0007.jpg"
+        #expect(try await store.upsertAssets([named]).isEmpty)
+        #expect(try await store.asset("a") == named)
+        #expect(try await store.assetsWithFileDetails().keys.sorted() == ["a"])
+        #expect(try await store.fileDetails(for: ["a"]).keys.sorted() == ["a"])
+    }
+
     @Test func resourceScanCursorSurvivesStoreRebuild() async throws {
         let raw = AssetSnapshot(id: "raw", subtypes: [.raw], creationDate: Fixture.date("2026-05-01 10:00"),
                                 pixelWidth: 10, pixelHeight: 10, uniformTypeIdentifier: "com.adobe.raw-image")
@@ -551,9 +590,9 @@ struct IncrementalAnalysisTests {
     final class HookedGeocoder: ReverseGeocoding, @unchecked Sendable {
         let inner = FakeGeocoder()
         let onCall = Locked<(@Sendable () async -> Void)?>(nil)
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             if let hook = onCall.withLock({ $0 }) { await hook() }
-            return try await inner.reverseGeocode(coordinate)
+            return try await inner.reverseGeocode(coordinate, in: language)
         }
     }
 

@@ -7,6 +7,11 @@
   Vorschau. Was passiert, steht vorher am Knopf, auf der Seite des Albums als neue Zeile. Wo ein Album verschwindet, fragt nur
   noch iOS; davor steht größer und kürzer: „Deine Fotos bleiben. iOS fragt nur, ob das Album weg darf.“ Bleibt etwas in Fotos,
   sagt Albumist es und warum. Nur „Alles rückgängig machen“ nach einer Unterbrechung fragt weiter einmal.
+- 23.12. Eine Reise wird nicht mehr geteilt, weil man an ihrem ersten Ziel schon einmal Urlaub gemacht hat, wenn man zu
+  Hause selten fotografiert (Z327): Ein Urlaubsort gilt auch an anderen Tagen nicht mehr als Zuhause, solange es dann einen
+  anderen gewohnten Ort gibt. Wer in die Nähe eines früheren Urlaubsorts zieht, bei dem ändert sich nichts.
+- 23.12. Wer mitten in einer Reise am Flughafen zu Hause umsteigt, hat auch die Fotos von dort im Reise-Album (Z391,
+  E30-91 R4); vorher waren sie in keinem. Teilt man die Reise dort, behält jeder Teil die Fotos auf seiner Seite.
 - 23.12. Weltkugel und Reisepass: VoiceOver findet im Knopf für die Jahre keinen zweiten Knopf ohne Namen mehr.
 - 23.12. Fotos eines Ortes auf der Karte: Ort und Datum stehen auf einem dunklen Verlauf statt nur mit Schatten auf dem Foto,
   auf hellen Fotos waren sie schlecht zu lesen (Apples Kontrastprüfung).

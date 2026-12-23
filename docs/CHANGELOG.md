@@ -53,6 +53,9 @@
   unsere Karte (am Mac an 165 Orten und 45 Städten gemessen). Jetzt haben gleichnamige Orte im selben Land, deren Fotos
   höchstens 25 km auseinanderliegen, ein gemeinsames Album. Was du an einem der Einträge entschieden hast (abgelehnt, benannt,
   ein Album angelegt), gilt für den gemeinsamen; ein „Singapur 2“, das schon in Fotos steht, bleibt, wie es ist.
+- 23.12. Ein abgelehntes Stadt-Album bleibt abgelehnt, auch wenn Albumist die Orte über Nacht genauer nachfragt; vorher konnte es
+  danach wieder als Vorschlag da stehen. Und nach einer Pause mitten in der Analyse steht dieselbe Stadt nicht mehr zweimal da,
+  wenn nur die Vorschläge neu entstehen (zum Beispiel nach einer Änderung an „Dein Zuhause“).
 - 23.12. Weltkugel: Die Zeile unter dem Titel („8 Länder · 12 Reisen“) ist auf dem hellen Himmel gut lesbar (vorher 3,0 : 1; Z453).
 - 23.12. Reisepass teilen: Für „Bild sichern“ fehlte der Text, mit dem iOS um Erlaubnis fragt; ohne ihn kann iOS die App dabei
   beenden (Z493). Jetzt steht er da, deutsch und englisch.
@@ -853,6 +856,18 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 23.12. Fotos, die du aus einer Reise herausnimmst, fehlen jetzt auch auf der Karte und im Film dieser Reise, im Album um den Film und
+  bei ihren Favoriten (Z350, Teil von A201, E30-136). Bisher zählte nur die Seite der Reise richtig. Tage, Orte und Fotozahl sind
+  überall gleich; „Rückgängig“ stellt alles wieder her. Länder und Städte bleiben im Reisepass, denn du warst dort; erst wenn
+  einer Reise kein Foto mehr bleibt, zählt sie nicht mehr. Welche Filme schon frei gespielt sind, ändert sich nicht.
+- 23.12. Nach einem Wechsel der Sprache des iPhones kommt eine neue Reise in den Ordner, der schon da ist: nach Italien in „Reisen ›
+  Italien“, nicht mehr in ein zweites „Trips › Italy“ (E30-128, Fuchs: „Ja“; Z431). Das gilt für alle Ordner, die Albumist
+  anlegt, in beide Richtungen. Vorhandene Ordner behalten ihren Namen; ein gleichbedeutender Ordner von dir selbst, in dem kein
+  Album von Albumist liegt, bleibt unberührt.
+- 23.12. Film aus der offenen Karte (Z387, Z489): Hat sich seit dem Öffnen dein Zuhause geändert oder hast du Fotos aus einer Reise
+  herausgenommen, rechnet die Karte vor dem Film neu, wie die Startseite. Bisher spielte sie den alten Stand.
+- 23.12. Seite einer Reise, deren Album schon angelegt ist: „„…“ passt nicht“ und „Stattdessen … ergänzen“ standen dort für immer
+  grau und ließen sich nicht antippen (Fuchs' iPhone, Z235). Jetzt stehen sie nur da, wo sie etwas tun.
 - 23.12. Fotos ohne Ort aus den Tagen regelmäßiger Ausflüge (Kamera ohne GPS, Bild aus einem Chat) zeigt jetzt auch das
   Album des Ortes unter „Vielleicht passend“, wie es bei einer Reise schon war (Z367). Von selbst kommen sie
   nicht ins Album.

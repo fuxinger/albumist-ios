@@ -142,12 +142,13 @@ extension AnalysisPipeline {
         // on since): only while one of the two is on, and only those photos.
         let labels = try await AnalysisPipeline.photosWaitingForLabels(in: store, settings: settings)
         // The one count (A159 point 4): the trips the last analysis stored, those Albumist suggests
-        // as trips, shown or set aside (T1-F1), the home the user set or Albumist found, and the changes of planes a tap
-        // counts (P4-R5).
+        // as trips, shown or set aside (T1-F1), the home the user set or Albumist found, the changes of planes a tap
+        // counts (P4-R5), and the photos the user took out of a trip (Z350).
         let trips = try await AnalysisPipeline.storedTrips(in: store)
         let counted = MapInput.countedTrips(shown: snapshot?.proposals ?? [], dismissed: snapshot?.dismissed ?? [])
+        let removed = DerivedLibrary.removedFromProposals(stored)
         let countInput = TravelCountInput(facts: facts, trips: trips, countedTrips: counted, homeSettings: try await homeSettings(),
-                                          detectedHome: try await detectedHome(), countedTransfers: settings.countedTransfers)
+                                          detectedHome: try await detectedHome(), countedTransfers: settings.countedTransfers, takenOut: removed)
         // Side by side, with the priorities they had in the app: what the overview shows at once
         // user-initiated, the albums that overlap (only the "Alben" tab) as utility work until
         // they are awaited last (awaiting a task raises its priority to the waiting one's).
@@ -168,7 +169,7 @@ extension AnalysisPipeline {
         var result = DerivedLibrary()
         result.facts = facts
         result.inventory = inventory
-        result.removed = DerivedLibrary.removedFromProposals(stored)
+        result.removed = removed
         result.overrides = overrides
         result.status = await status.value
         result.factsOnScreen = onScreen

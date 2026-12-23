@@ -256,7 +256,7 @@ struct FilmSwitchSourceTests {
         let load = Self.squeezed(try #require(AppSource.body(of: "func load(_ model: AppModel) async", in: data)))
         #expect(load.contains("letmade=awaitmodel.mapSummary()") && load.contains("summary=made?.work.summary.showing(covers)drawn=made?.work.drawn"))
         // Each photo in the one state the map draws, should the facts list it twice (R2-K2).
-        #expect(load.contains("Dictionary(grouping:MapSummary.uniqueFacts(facts).filter"))
+        #expect(load.contains("MapSummary.factsByTrip(MapSummary.uniqueFacts(facts),takenOut:takenOut)"))
     }
 
     /// Right after the home is changed the map still draws the photos near the new one: no film starts before the map is
@@ -266,11 +266,15 @@ struct FilmSwitchSourceTests {
         let travel = try Self.code("App/Albumist/Views/Start/StartTravel.swift")
         let film = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, home: Homes) -> FilmRequest?", in: travel)))
         #expect(film.contains("guardletmap,loadedFor?.home==home,lettrip=map.trip(id)else{returnnil}"))
-        let tap = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest?", in: travel)))
-        #expect(tap.hasPrefix("{ifloadedFor?.home!=model.homes{awaitload(model,for:model.startTravelKey)}") && tap.hasSuffix("film(id,home:model.homes)}"))
+        let tapped = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest?", in: travel)))
+        #expect(tapped.hasPrefix("{ifloadedFor?.home!=model.homes||loadedFor?.takenOut!=model.removedFromProposals"
+            + "{awaitload(model,for:model.startTravelKey)}") && tapped.hasSuffix("film(id,home:model.homes)}"))
         #expect(Self.squeezed(travel).contains("init(set:HomeSettings,found:DetectedHome?){self.set=setself.found=found?.centersince=found?.since}"))
+        // Nor one with a photo just taken out of the trip, and its favourites do not count one (Z350).
+        #expect(Self.squeezed(travel).contains("iflettrip=MapSummary.trip(of:fact,takenOut:key.takenOut),wanted.contains(trip){favourites"))
+        #expect(!travel.contains("fact.tripID"))
         let start = try Self.code("App/Albumist/Model/AppModel+Start.swift")
-        #expect(Self.squeezed(try #require(AppSource.body(of: "var startTravelKey: StartTravel.Key", in: start))).contains("home:homes)"))
+        #expect(Self.squeezed(try #require(AppSource.body(of: "var startTravelKey: StartTravel.Key", in: start))).contains("home:homes,takenOut:removedFromProposals)"))
         #expect(Self.squeezed(start).contains("varhomes:StartTravel.Homes{StartTravel.Homes(set:homeSettings,found:detectedHome)}"))
     }
 
@@ -331,6 +335,21 @@ extension FilmSwitchSourceTests {
         let hold = try Self.code("App/Albumist/Views/HiddenSettingsHold.swift", keepStrings: true)
         #expect(hold.contains("static let holdSeconds = 3.0\n") && hold.contains("static let taps = 5\n"))
         #expect(Self.squeezed(hold).contains("content.contentShape(Rectangle()).onLongPressGesture("))
+    }
+
+    /// The open map plays no film from before the home changed or photos were taken out of a trip (Z387, Z489): it is made anew first,
+    /// as on the start page, and compares what its data was made with, not what it is now.
+    @Test func theMapsFilmKnowsTodaysHomeAndPhotos() throws {
+        let map = try Self.code("App/Albumist/Map/World/WorldMapView.swift")
+        let film = Self.squeezed(try #require(AppSource.body(of: "private func film(_ id: AlbumistID) async -> FilmRequest?", in: map)))
+        #expect(film.hasPrefix("{data=awaitdata.upToDate(model)"
+                               + "guardlettrip=data.trip(id),data.film(trip).kind==.filmelse{selection=.homestopFilm()returnnil}"))
+        #expect(AppSource.calls(of: "FilmRequest(", in: map).count == 1)
+        let data = Self.squeezed(try Self.code("App/Albumist/Map/World/WorldMapData.swift"))
+        #expect(data.contains("letfacts=model.facts,takenOut=model.removedFromProposals,homes=model.homesasyncletgrouped"))
+        #expect(data.contains("madeWith=(homes,takenOut)loaded=true}"))
+        #expect(data.contains("ifletmadeWith,madeWith.homes==model.homes,madeWith.takenOut==model.removedFromProposals{returnself}"
+                              + "letanew=WorldMapData()awaitanew.load(model)returnanew}"))
     }
 
     /// Both ways a trip's film starts play the new film on the satellite map (E30-94; Fuchs 18.12.2026: Satellit), and

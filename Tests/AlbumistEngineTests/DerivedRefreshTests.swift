@@ -67,12 +67,13 @@ struct DerivedRefreshTests {
     }
 
     /// The one count (A159 point 4) as a refresh makes it: of the facts, the stored trips, the trips Albumist suggests
-    /// as trips (shown or set aside, `MapInput.countedTrips`) and the home.
+    /// as trips (shown or set aside, `MapInput.countedTrips`), the home, and the photos taken out of a trip (Z350).
     static func count(_ facts: [AssetFacts], _ snapshot: ProposalSnapshot?, _ pipeline: AnalysisPipeline,
                       _ store: AlbumistStore) async throws -> TravelCount {
         let suggested = MapInput.countedTrips(shown: snapshot?.proposals ?? [], dismissed: snapshot?.dismissed ?? [])
         return TravelCount.make(TravelCountInput(facts: facts, trips: try await AnalysisPipeline.storedTrips(in: store), countedTrips: suggested,
-                                                 homeSettings: try await pipeline.homeSettings(), detectedHome: try await pipeline.detectedHome()))
+                                                 homeSettings: try await pipeline.homeSettings(), detectedHome: try await pipeline.detectedHome(),
+                                                 takenOut: DerivedLibrary.removedFromProposals(try await store.overrides())))
     }
 
     static func managed(_ snapshot: ProposalSnapshot?) -> [ManagedAlbumState] {
@@ -333,6 +334,30 @@ struct DerivedRefreshTests {
         #expect(again.library.travelCount == moved.library.travelCount)
     }
 
+    /// BEFUNDE Z350: a photo taken out of a trip leaves its number of photos in the count with the next refresh, the countries and
+    /// towns stay; put back („Rückgängig“), the count is the one before; the same photo taken out of another suggestion changes nothing.
+    @Test func theCountFollowsPhotosTakenOutOfATrip() async throws {
+        let library = try await analysed()
+        let pipeline = library.launch(), settings = library.settings
+        func counted(shown: [AssetFacts] = []) async throws -> DerivedLibrary {
+            try await pipeline.derivedRefresh(settings: settings, managed: [], scope: .all, historyLimit: 50, once: .nothing, shown: shown).library
+        }
+        let first = try await counted()
+        let trip = try #require(first.travelCount.trips.first), before = trip.photoCount
+        let photo = try #require(first.facts.first { $0.tripID == trip.id && !(first.removed[trip.id]?.contains($0.id) ?? false) }).id
+        #expect(before == first.facts.count { $0.tripID == trip.id } - (first.removed[trip.id]?.count ?? 0))
+        let other = UserOverride(scope: .assetInSource(photo, AlbumistID("another")), decision: .neverAdd)
+        try await library.store.addOverride(other)
+        #expect(try await counted(shown: first.facts).travelCount == first.travelCount)
+        let out = UserOverride(scope: .assetInSource(photo, trip.id), decision: .neverAdd)
+        try await library.store.addOverride(out)
+        let without = try await counted(shown: first.facts).travelCount
+        #expect(without.trips.first?.photoCount == before - 1)
+        #expect(without.countryCodes == first.travelCount.countryCodes && without.towns == first.travelCount.towns)
+        try await library.store.changeOverrides(removing: DerivedLibrary.takenOut([photo], of: trip.id, in: try await library.store.overrides()))
+        #expect(try await counted(shown: first.facts).travelCount == first.travelCount)
+    }
+
     /// Delta review, N3: new facts cancel what is being made for the old ones; the making then
     /// stops and gives nothing (`nil`), so a cut-off result is never taken for a whole one.
     @Test func whatIsMadeOnDemandGivesNothingOnceCancelled() async throws {
@@ -442,6 +467,7 @@ struct DerivedRefreshAppTests {
         #expect(map.contains("countedTrips: counted, countedTransfers: settings.countedTransfers,") && map.contains("count: given?.count)"),
                 "the map counts by itself")
         #expect(body.contains("tripsOfCount = derived.trips"), "the trips of the count are not kept with it")
+        #expect(map.contains("takenOut: removedFromProposals"), "the map has photos the user took out of a trip (Z350)")
         let country = AppSource.code(AppSource.body(of: "func countryPhotos(_ code: String) -> CountryPhotos", in: model) ?? "")
         #expect(country.contains("photos.tripCount = ") && country.contains("photos.firstVisit = "), "a country page counts its trips itself")
     }

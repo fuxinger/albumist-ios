@@ -585,7 +585,9 @@ final class AppModel {
     /// More finished plans exist than the history shows.
     var historyHasMore = false
     /// Albums Albumist created or extended, with exactly the media it added.
-    var managedAlbums: [ManagedAlbumState] = []
+    var managedAlbums: [ManagedAlbumState] = [] { didSet { knownFolders.ownAlbums = albumistAlbums } }
+    /// The folders of Albumist's albums by their names in both languages, for every plan and card (E30-128).
+    private(set) var knownFolders = KnownFolders()
     /// A plan that stopped half way because the app was closed while it ran. Its free albums
     /// are held back until it is continued, kept or taken back (it continues without a new check).
     var interruptedPlan: ChangePlan? {
@@ -872,6 +874,7 @@ final class AppModel {
             userTitles = try await store.value([AlbumistID: String].self, forKey: Key.titles) ?? [:]
             let map = await Task.detached(priority: .userInitiated) { try? WorldMapResource.load() }.value
             worldMap = map
+            knownFolders.readCountries(of: map)
             step("settings-map")
             pipeline = AnalysisPipeline(
                 store: store, reader: library,
@@ -3286,6 +3289,11 @@ final class AppModel {
 
     // MARK: Plan and execution
 
+    /// What every plan is made with: the user's root folder and the folders that are there already.
+    private var planner: OrganizationPlanner {
+        OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle, knownFolders: knownFolders)
+    }
+
     /// The plan of a preview of suggestions: exactly the picks of `selection` that still stand
     /// (`PreviewPicks.planned`), each as the preview picked it. The preview keeps it itself
     /// (`PlanReviewView`), so a preview on another tab never replaces it.
@@ -3304,7 +3312,7 @@ final class AppModel {
                 return ConfirmedProposal(proposal: proposal, decision: decision)
             }
             return MainThreadWatch.shared.section("make plan") {
-                OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle).makePlan(from: confirmed, inventory: current, overrides: overrides)
+                planner.makePlan(from: confirmed, inventory: current, overrides: overrides)
             }
         } catch {
             message = .failure(error.localizedDescription)
@@ -3323,8 +3331,7 @@ final class AppModel {
             if case .createNew(nil, let path) = decision, let title = userTitles[proposal.id], !title.isEmpty {
                 decision = .createNew(title: title, folderPath: path)
             }
-            let plan = OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle)
-                .makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
+            let plan = planner.makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
             return plan.steps.isEmpty ? nil : plan
         } catch {
             message = .failure(error.localizedDescription)
@@ -3681,8 +3688,7 @@ final class AppModel {
             let proposal = AlbumProposal(id: AlbumistID(), kind: .rule, title: target.title, assetIDs: [], reliability: .certain)
             let decision = ProposalDecision.merge(target: target.id, sources: albums.map(\.id), title: nil, folderPath: nil)
             let overrides = OverrideSet(try await store.overrides())
-            return OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle)
-                .makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
+            return planner.makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
         } catch {
             message = .failure(error.localizedDescription)
             return nil
@@ -3700,8 +3706,7 @@ final class AppModel {
             let proposal = AlbumProposal(id: AlbumistID(), kind: .rule, title: title, assetIDs: Set(assets), reliability: .certain)
             let decision: ProposalDecision = target.map { .extendExisting($0) } ?? .createNew(title: title, folderPath: nil)
             let overrides = OverrideSet(try await store.overrides())
-            return OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle)
-                .makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
+            return planner.makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
         } catch {
             message = .failure(error.localizedDescription)
             return nil

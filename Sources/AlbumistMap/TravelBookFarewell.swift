@@ -48,7 +48,7 @@ public struct TravelBookFarewell: Sendable {
     public static let titles = [13.2, 13.4, 13.75]
     public static let buttons = 14.2
     /// Everything stands; the evening goes on moving a little for as long as it is looked at.
-    public static let seconds = 15.0
+    public static let seconds = 15.1
     /// When each big photo leaves the album.
     public static let bigStarts = [7.75, 8.35, 8.95, 9.5, 10.05]
 

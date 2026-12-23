@@ -92,6 +92,8 @@ public struct TripFlight: Sendable {
     /// photo springing up there), and how big the standing photos are (points); nil, none and `roundSide` in every other
     /// film.
     public let runTime: ClosedRange<Double>?
+    /// When the map becomes the album's page and the album says goodbye (`FilmEnding.album`, `TravelBookFarewell`); nil in every other film.
+    public let farewell: Double?
     public let pops: [Double]
     public let standingSide: Double
     /// How far each stop's stem leans from upright at the end (radians, to the right; `standing`): 0 where its photo
@@ -249,6 +251,7 @@ public struct TripFlight: Sendable {
         openingDescent = plan.descent
         rideArc = plan.arc
         runTime = plan.run
+        farewell = plan.farewell
         pops = plan.pops
         runShares = finale.runShares
         standingSide = finale.side
@@ -266,12 +269,13 @@ public struct TripFlight: Sendable {
         func planned(_ band: Band?) -> Plan {
             ask.calm ? Self.calmPlan(stops: stops, home: setup.home, lens: lens, route: setup.route)
                 : Self.plan(stops: stops, home: setup.home, lens: lens, route: setup.route, bloom: ask.bloom, pairs: setup.pairs,
-                            overview: setup.paper == nil ? nil : setup.overview, midst: setup.midst, ending: setup.ending, band: band,
+                            overview: setup.paper == nil && setup.opening != .album ? nil : setup.overview, midst: setup.midst,
+                            album: setup.opening == .album, ending: setup.ending, band: band,
                             highlight: setup.highlight, wholeFirst: setup.wholeFirst, ride: setup.rides, passing: ask.passing,
                             postcardLengths: ask.postcardLengths, combined: setup.combines, arc: setup.arc,
                             longerCaptions: ask.longerCaptions, paperTimes: setup.times, edition: ask.edition)
         }
-        let band = setup.ending == .lightRun ? Self.standingBand(stops: stops.count, lens: lens, titles: ask.titles) : nil
+        let band = setup.ending.runsLight ? Self.standingBand(stops: stops.count, lens: lens, titles: ask.titles) : nil
         var plan = planned(band)
         if let titles = ask.titles, var lowered = band {
             for _ in 0..<3 {

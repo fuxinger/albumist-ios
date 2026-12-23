@@ -3,8 +3,7 @@ import AlbumistCore
 import AlbumistEngine
 
 /// Settings (prompt §17): how far sorting and the analysis are (`LibraryStatusSection`, E30-134), the library, areas, naming,
-/// privacy, about. "Verlauf und Rückgängig"
-/// and Albumist's albums are in the tab "Alben" (design 5C).
+/// privacy, about. "Verlauf und Rückgängig" and Albumist's albums are in the tab "Alben" (design 5C).
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(Purchases.self) private var purchases
@@ -296,6 +295,7 @@ extension SettingsView {
         }
     }
 
+    /// The full version: bought, not read from the App Store yet, or what is still free and the ways to buy it.
     private var purchaseSection: some View {
         Section("Vollversion") {
             if purchases.isUnlocked {

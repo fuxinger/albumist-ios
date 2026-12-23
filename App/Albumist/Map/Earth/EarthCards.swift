@@ -2,40 +2,50 @@ import SwiftUI
 import AlbumistCore
 import AlbumistMap
 
-/// The year, „2011 bis heute“ or which card this is, and the way back to the whole earth.
+/// The year, „2011 bis heute“ or which card this is, and the way back to the whole earth: one line over the cards at every text size
+/// (first Mac pictures: wrapped words made them high enough to cover the earth). They grow up to the first accessibility size, as the
+/// app's pinned bars do; held, the buttons show their words large.
 struct EarthTools: View {
     var earth: EarthModel
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: Theme.Spacing.m) {
+        ViewThatFits(in: .horizontal) {
+            row(EarthToolStyle(), storyInWords: true)
+            row(EarthToolStyle(font: .footnote), storyInWords: true)
+            row(EarthToolStyle(), storyInWords: false)
+        }
+        .padding(.horizontal, EarthCards.margin)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private func row(_ style: EarthToolStyle, storyInWords: Bool) -> some View {
+        HStack(spacing: Theme.Spacing.s) {
             year
             Spacer(minLength: 0)
             if earth.showsPhotos {
-                if !typeSize.isAccessibilitySize, let place = position { place }
+                if storyInWords, let place = position {
+                    place.lineLimit(1).padding(.horizontal, Theme.Spacing.m).frame(minHeight: 32).glassEffect(.regular, in: .capsule)
+                }
             } else if earth.canTell, let since = earth.content.sinceYear {
                 Button { earth.tellStory() } label: {
-                    if typeSize.isAccessibilitySize {
-                        Image(systemName: "play.fill")
-                    } else {
+                    if storyInWords {
                         Label("\(String(since)) bis heute", systemImage: "play.fill").labelStyle(.titleAndIcon)
+                    } else {
+                        Image(systemName: "play.fill")
                     }
                 }
-                .fontWeight(.semibold)
                 .accessibilityLabel(Text("\(String(since)) bis heute ansehen"))
+                .accessibilityShowsLargeContentViewer { Label("\(String(since)) bis heute", systemImage: "play.fill") }
                 .accessibilityIdentifier("world.story")
             }
             if !earth.showsAll {
                 Button { earth.showWhole() } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }
                     .accessibilityLabel(Text("Ganze Erde zeigen"))
+                    .accessibilityShowsLargeContentViewer { Label("Ganze Erde zeigen", systemImage: "arrow.down.right.and.arrow.up.left") }
                     .accessibilityIdentifier("world.whole")
             }
         }
-        .foregroundStyle(Theme.accent)
-        .buttonStyle(.glass)
-        .controlSize(.large)
-        .padding(.horizontal, 28)
-        .frame(minHeight: 50)
+        .buttonStyle(style)
     }
 
     private var year: some View {
@@ -50,7 +60,6 @@ struct EarthTools: View {
                 earth.year.map { Text(verbatim: String($0)) } ?? Text("Alle Jahre")
                 Image(systemName: "chevron.down").imageScale(.small)
             }
-            .fontWeight(.semibold)
         }
         .menuStyle(.button)
         .accessibilityLabel(Text("Jahr"))
@@ -64,6 +73,24 @@ struct EarthTools: View {
         guard trips.count > 1, let index = trips.firstIndex(where: { $0.id == earth.current }) else { return nil }
         return Text("\((index + 1).formatted()) von \(trips.count.formatted())")
             .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(EarthStyle.note)
+    }
+}
+
+/// Words or a symbol on a capsule of glass, as low and narrow as a finger allows: the system's large glass buttons would not leave room
+/// for the year, „2011 bis heute“ and the whole earth on one line of an iPhone (draft 1).
+private struct EarthToolStyle: ButtonStyle {
+    var font = Font.subheadline
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(font.weight(.semibold))
+            .foregroundStyle(Theme.accent)
+            .lineLimit(1)
+            .padding(.horizontal, Theme.Spacing.m)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.capsule)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -149,6 +176,8 @@ private struct EarthCard: View {
 
     private var title: String { card?.title ?? trip.title }
     private var line: String { card?.line ?? String(trip.year) }
+    /// „August 2025“ of „August 2025 · 3 Tage“.
+    private var month: String { line.components(separatedBy: " · ").first ?? line }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous), plays = travel.plays(trip.id)
@@ -187,10 +216,18 @@ private struct EarthCard: View {
                 .font(size.height < 150 ? .title2.bold() : .title.bold())
                 .lineLimit(typeSize.isAccessibilitySize ? 1 : 2)
                 .minimumScaleFactor(0.6)
-            Text(verbatim: line)
-                .font(.subheadline.weight(.medium))
-                .lineLimit(typeSize.isAccessibilitySize ? 1 : 2)
-                .minimumScaleFactor(0.7)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // Large there is room for the month alone, never for a line that breaks off (first Mac pictures).
+                    ViewThatFits(in: .horizontal) {
+                        Text(verbatim: line).lineLimit(1)
+                        Text(verbatim: month).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                } else {
+                    Text(verbatim: line).lineLimit(2).minimumScaleFactor(0.7)
+                }
+            }
+            .font(.subheadline.weight(.medium))
         }
         .foregroundStyle(.white)
         .multilineTextAlignment(.leading)
@@ -237,6 +274,7 @@ struct EarthLandWords: View {
             if !words.line.isEmpty { Text(verbatim: words.line).font(.subheadline).foregroundStyle(.noteText) }
         }
         .multilineTextAlignment(.leading)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 

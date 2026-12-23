@@ -232,3 +232,13 @@ struct SortedSheet: View {
         }
     }
 }
+
+extension SortedSheet {
+    /// With the numbers as they stand (nil ring: counted again just now).
+    init(model: AppModel, onChange: @escaping () -> Void) {
+        let words = SortedWords(model: model)
+        let ring: SortedCountCard.Ring? = if case .ring(let ring) = model.sortedCount { ring } else { nil }
+        self.init(ring: ring, subject: words.subject, explanation: words.meaning, areas: words.areas,
+                  notCounted: ring.flatMap { words.notCounted($0.notCounted, besidesRing: true) }, onChange: onChange)
+    }
+}

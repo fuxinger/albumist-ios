@@ -31,8 +31,10 @@ struct SettingsView: View {
                     goesToCounting = false
                     countingRequests += 1
                 }, content: { sheet in
-                    LibraryStatusSheetContent(sheet: sheet) { goesToCounting = true }
-                        .sheetSize(.short)
+                    switch sheet {
+                    case .sorted: SortedSheet(model: model) { goesToCounting = true }.sheetSize(.short)
+                    case .analysis: AnalysisSummarySheet().sheetSize(.short)
+                    }
                 })
         }
     }

@@ -342,6 +342,38 @@ struct AnalysisReliabilityTests {
         #expect(grid.allSatisfy { places[$0.id]?.components.isoCountryCode == "DE" })
     }
 
+    /// Z491 (Fuchs, 23.12.2026: 3,347 photos without the name of their town after five weeks): the report tells the photos
+    /// whose answer does not fit them (here one from across the border) from those never asked about. Asking again brings
+    /// the same answer from the cache, so they stay open; an answer that only names no town is an answer.
+    @Test func aPhotoAskedInVainIsToldFromOneNeverAsked() async throws {
+        let abroad = PlaceComponents(isoCountryCode: "AT", country: "Austria", administrativeArea: "Tyrol", locality: "Kufstein")
+        let geocoder = FakeGeocoder(answers: [(Fixture.Places.munichHome, abroad)])
+        let s = try setup(photos: 0, geocoder: geocoder, foregroundOnlineBudget: 60)
+        // North of Munich: the map is sure of the country.
+        let grid = gridPhotos(100).map { photo in
+            var photo = photo
+            photo.location?.latitude += 0.6
+            return photo
+        }
+        await s.reader.set(assets: grid)
+        let first = try await s.pipeline.run()
+        #expect(first.placesPendingOnline == 100)
+        #expect(first.placesAskedInVain == RequestThrottle.apple.maxRequests, "\(first.placesAskedInVain)")
+        // The night asks about the rest; every photo is open still, now all of them asked about.
+        let night = try await s.pipeline.run(mode: .refinement)
+        #expect(night.placesPendingOnline == 100 && night.placesAskedInVain == 100, "\(night)")
+        let asked = geocoder.calls.count
+        let next = try await s.pipeline.run(mode: .refinement)
+        #expect(next.placesPendingOnline == 100 && next.placesAskedInVain == 100, "\(next)")
+        #expect(geocoder.calls.count == asked, "asked again for an answer it has")
+
+        let noTown = PlaceComponents(isoCountryCode: "DE", country: "Germany", administrativeArea: "Bavaria")
+        let plain = try setup(photos: 0, geocoder: FakeGeocoder(answers: [(Fixture.Places.munichHome, noTown)]), foregroundOnlineBudget: 60)
+        await plain.reader.set(assets: Array(grid.prefix(30)))
+        let named = try await plain.pipeline.run()
+        #expect(named.placesPendingOnline == 0 && named.placesAskedInVain == 0, "\(named)")
+    }
+
     /// The requests of the run before count for the minute: a run right after it (photos added,
     /// "Neu prüfen") asks only for what is left of the 40 and does not wait either.
     @Test func runRightAfterARunCountsItsRequests() async throws {

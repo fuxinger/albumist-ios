@@ -159,7 +159,7 @@ private struct GivenUpPhotos: View {
     private func row(_ photo: UnreadPhoto) -> some View {
         Button { open(photo.id) } label: {
             HStack(spacing: Theme.Spacing.m) {
-                AssetThumbnail(id: photo.id, side: min(side, 96))
+                AssetThumbnail(id: photo.id, side: min(side, 96)).environment(\.thumbnailShowsVideoLength, false)
                     .frame(width: min(side, 96), height: min(side, 96))
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
                     .accessibilityHidden(true) // the words beside it name it

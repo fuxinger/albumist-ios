@@ -223,26 +223,6 @@ enum LibraryStatusSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// The sheets "Sortiert" and "Analyse" over the settings, with the numbers as they stand (nil ring: counted again just now).
-struct LibraryStatusSheetContent: View {
-    @Environment(AppModel.self) private var model
-    var sheet: LibraryStatusSheet
-    /// "Was zählt, ändern" in the sheet "Sortiert".
-    var showCounting: () -> Void
-
-    var body: some View {
-        switch sheet {
-        case .sorted:
-            let ring: SortedCountCard.Ring? = if case .ring(let ring) = model.sortedCount { ring } else { nil }
-            let words = SortedWords(model: model)
-            SortedSheet(ring: ring, subject: words.subject, explanation: words.meaning, areas: words.areas,
-                        notCounted: ring.flatMap { words.notCounted($0.notCounted, besidesRing: true) }, onChange: showCounting)
-        case .analysis:
-            AnalysisSummarySheet()
-        }
-    }
-}
-
 /// The ring's row (draft B): the ring with its percent and a small "i" that says what
 /// "sortiert" means (`LearnMore`), then "495 von 3.114" with what it counts and a chevron to the
 /// sheet "Sortiert". Two buttons side by side, never one inside the other; at the accessibility

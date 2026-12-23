@@ -193,22 +193,23 @@ struct StartPageSourceTests {
         #expect(body.contains("if typeSize.isAccessibilitySize {"), "\(body)")
     }
 
-    /// "Alben in Fotos" never stands alone, and the ring card, which asks for nothing, closes the page (E30-100).
-    @Test func theRingCardClosesThePage() throws {
+    /// "Alben in Fotos" never stands alone, and the page's own card (a longer check, the trial year), which asks for nothing,
+    /// closes the page (E30-100, E30-134).
+    @Test func theNoteClosesThePage() throws {
         let body = AppSource.code(try #require(AppSource.body(of: ["struct StartSections", "var body: some View"],
                                                               in: try Self.startSections())), keepStrings: true)
-        #expect(body.contains("if split != nil, showsRing || !albums.isEmpty {"))
+        #expect(body.contains("if split != nil, showsNote || !albums.isEmpty {"))
         let title = try #require(body.range(of: "StartSectionHeader(title: Text(\"Alben in Fotos\"))"))
         let cards = try #require(body.range(of: "ForEach(albums)"))
-        let ring = try #require(body.range(of: "if showsRing { ring }"))
-        #expect(title.upperBound < cards.lowerBound && cards.upperBound < ring.lowerBound)
+        let note = try #require(body.range(of: "if showsNote { note }"))
+        #expect(title.upperBound < cards.lowerBound && cards.upperBound < note.lowerBound)
     }
 
     /// Finding 8: at the largest text sizes on a small iPhone "Was heißt sortiert?" is taller
     /// than the room beside the ring: it scrolls then, as it is at every other size.
     @Test func whatSortedScrollsWhenItDoesNotFit() throws {
-        let overview = AppSource.code(try AppSource.read("App/Albumist/Views/OverviewView.swift"))
-        let popover = try #require(AppSource.body(of: ".popover(isPresented: $showsWhat)", in: overview))
+        let section = AppSource.code(try AppSource.read("App/Albumist/Views/LibraryStatusSection.swift"))
+        let popover = try #require(AppSource.body(of: ".popover(isPresented: $showsWhat)", in: section))
         #expect(popover.contains("ViewThatFits(in: .vertical)"))
         #expect(popover.contains("ScrollView"))
     }
@@ -223,7 +224,7 @@ struct StartPageSourceTests {
         #expect(rows.contains("if case .year(let year) = model.analysisScope, trialNoteShows(empty: empty) {"))
         let note = try #require(AppSource.body(of: "private func trialNoteShows(", in: overview))
         #expect(note.contains("return empty?.offersAllYears != true"), "\(note)")
-        #expect(overview.contains("analysisRows(empty: empty)"))
+        #expect(overview.contains("analysisRows(empty: empty, withAnalysis: place != .settingsOnly)"))
         let screens = try UITestScreensSource.read()
         let trialYear = try #require(AppSource.body(of: "enum TrialYear", in: screens))
         let shown = try #require(AppSource.body(of: "static func shown(", in: trialYear), "the UI tests know the trial year by its note only")

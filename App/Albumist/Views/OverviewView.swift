@@ -111,7 +111,6 @@ struct OverviewView: View {
         // middle of all the cards (review C of design wave 2, M1).
         .suggestionMenuFlows(menuFlows)
         .background(Theme.background)
-        .background(alignment: .topLeading) { AnalysisAtRestMarker() }
         .navigationTitle("Reisen")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -123,6 +122,7 @@ struct OverviewView: View {
                 .accessibilityIdentifier("overview.settings")
             }
         }
+        .background(alignment: .topLeading) { AnalysisAtRestMarker() }
         .sheet(isPresented: $showSettings) {
             NavigationRoot { SettingsView() }
                 .sheetSize(.page)

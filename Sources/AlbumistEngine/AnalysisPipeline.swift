@@ -253,9 +253,9 @@ public actor AnalysisPipeline {
         public var setAside = 0
         public var placesResolved = 0
         public var placesPendingOnline = 0
-        /// Of `placesPendingOnline`: photos Apple was asked about, with an answer that names no town (Z491). Asking again
-        /// brings the same answer from the cache; the others were never asked (diagnostic report).
-        public var placesAnsweredWithoutTown = 0
+        /// Of `placesPendingOnline`: photos Apple was asked about, with an answer that does not fit them (Z491,
+        /// `PlaceResolutionService.Outcome.askedInVain`); the others were never asked about (diagnostic report).
+        public var placesAskedInVain = 0
         public var onlineRequests = 0
         public var contentAnalyzed = 0
         /// Of `contentAnalyzed`: photos analysed before that got their labels now: only their
@@ -1184,7 +1184,7 @@ public actor AnalysisPipeline {
         let placeOutcome = try await resolvePlaces(scoped, trips: trips, frequent: frequent, refining: mode == .refinement, onProgress: onProgress)
         report.placesResolved = placeOutcome.resolved
         report.placesPendingOnline = placeOutcome.pendingOnline.count
-        report.placesAnsweredWithoutTown = placeOutcome.answeredWithoutTown.count
+        report.placesAskedInVain = placeOutcome.askedInVain.count
         report.onlineRequests = placeOutcome.onlineRequests
         report.placesThrottled = placeOutcome.stoppedBecauseThrottled
         // After a Pause nothing is suggested in this run; the next one does it.

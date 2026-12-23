@@ -624,10 +624,9 @@ struct OverviewNumbersTests {
         #expect(leftOutText.contains("case .noAreaCounts: \"\(hint)\""), "\(leftOutText)")
         #expect(AppSource.code(library).contains("if let reason = leftOutText { Text(reason) }"))
         #expect(AppSource.code(library).contains("} else if leftOut == nil, let reason = reasonText {"))
-        // The empty list offers the way out the overview's card offers ("Einstellungen öffnen",
-        // `OverviewView` `.noMainAreaChosen`), and opens the settings with it.
-        let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
-        #expect(Self.caseBody(".noMainAreaChosen", in: overview).contains("\"Einstellungen öffnen\""))
+        // The empty list leads to the settings, where the row of the sorted count leads on to the switches.
+        let section = try AppSource.read("App/Albumist/Views/LibraryStatusSection.swift")
+        #expect(Self.caseBody(".noMainAreaChosen", in: section).contains("Button(action: showCounting)"))
         let content = try #require(AppSource.body(of: "private func content", in: library))
         let chosen = try #require(content.range(of: "== .noMainAreaChosen"), "the empty list has no branch for it")
         let button = try #require(content.range(of: "Button(\"Einstellungen öffnen\") { showSettings = true }"),
@@ -654,26 +653,33 @@ struct OverviewNumbersTests {
     /// access names the photos Albumist sees, not the ring's: with "Nur 2026" those were only
     /// the photos of 2026 ("sieht nur die 12 Fotos" of 40 shared). The App does not build on
     /// Linux, so its code is read (`AppSource`).
-    @Test func theOverviewShowsTheCardDecidedHere() throws {
+    @Test func theSettingsShowTheCardDecidedHere() throws {
         let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
+        let start = try AppSource.read("App/Albumist/Model/AppModel+Start.swift")
+        let section = try AppSource.read("App/Albumist/Views/LibraryStatusSection.swift")
         let emptyCard = try AppSource.read("App/Albumist/Views/EmptyLibraryCard.swift")
         // The card's facts, in one place for the card and the analysis line below it (D-19).
-        let made = AppSource.calls(of: "SortedCountCard.Input(", in: overview)
+        let made = AppSource.calls(of: "SortedCountCard.Input(", in: start)
         let evaluated = AppSource.calls(of: "EmptyLibraryState.evaluate(", in: emptyCard)
         #expect(made.count == 1, "\(made)")
-        #expect(AppSource.calls(of: "SortedCountCard.make(", in: overview) == ["countInput"])
+        #expect(AppSource.calls(of: "SortedCountCard.make(", in: start) == ["countInput"])
         #expect(evaluated.count == 1, "\(evaluated)")
-        let card = Self.labelled(made.first ?? ""), empty = Self.labelled(evaluated.first ?? "")
+        let card = Self.labelled(made.first ?? "")
+        let empty = Self.labelled((evaluated.first ?? "").replacingOccurrences(of: "model.", with: ""))
         for label in ["analysisRunning", "analysisPaused", "analysedOnce"] {
             #expect(card[label] != nil && card[label] == empty[label],
                     "\(label): \(card[label] ?? "missing") here, \(empty[label] ?? "missing") for the empty library")
         }
         // The spinner follows the analysis card below (`Input.analysisWorks`).
-        #expect(card["analysisCard"] == "model.analysisCard", "\(card["analysisCard"] ?? "missing")")
-        let status = AppSource.code(AppSource.body(of: "private var statusCard", in: overview) ?? "")
-        #expect(status.contains("switch sortedCount"), "the first card does not show `SortedCountCard`")
+        #expect(card["analysisCard"] == "analysisCard", "\(card["analysisCard"] ?? "missing")")
+        let rows = AppSource.calls(of: "StatusRows.make(", in: start)
+        #expect(rows == ["count: sortedCount, card: analysisCard, ended: analysisEnded, done: doneLine"], "\(rows)")
+        let shown = AppSource.code(AppSource.body(of: ["struct LibraryStatusSection", "var body: some View"], in: section) ?? "")
+        #expect(shown.contains("if let rows = model.statusRows {") && shown.contains("countRow(count)"), "\(shown)")
+        let status = AppSource.code(AppSource.body(of: "private func countRow(", in: section) ?? "")
+        #expect(status.contains("switch count {"), "the first row does not show `SortedCountCard`")
         for own in ["model.progress", "model.leftOut"] {
-            #expect(!status.contains(own), "the first card reads \(own) itself")
+            #expect(!status.contains(own), "the first row reads \(own) itself")
         }
         // "Noch nicht gezählt" and the held count waiting have no spinner: the analysis does not
         // work then.
@@ -687,8 +693,9 @@ struct OverviewNumbersTests {
         // The groups in the core's order, and only the last one said with a clause (a comma
         // inside the group): "…, 3 ignorierte Fotos und 6 Fotos, für die sich kein eigenes
         // Album lohnt." (`theGroupSaidWithAClauseComesLast`).
-        let list = AppSource.body(of: "private func notCountedText", in: overview) ?? ""
-        #expect(AppSource.code(list).contains("notCounted.groups"), "the overview orders the groups itself")
+        let sheet = try AppSource.read("App/Albumist/Views/SortedSheet.swift")
+        let list = AppSource.body(of: ["struct SortedWords", "func notCounted("], in: sheet) ?? ""
+        #expect(AppSource.code(list).contains("notCounted.groups"), "the settings order the groups themselves")
         let groups = Self.localized(in: list).filter { !$0.hasPrefix("Außerdem nicht mitgezählt") && !$0.hasPrefix("Nicht mitgezählt") }
         #expect(groups.count >= 6, "\(groups)")
         let withAClause = groups.filter { $0.contains(",") }
@@ -699,7 +706,7 @@ struct OverviewNumbersTests {
     }
 
     /// The code of one case of a `switch` in `code`: from `case <pattern>` to the next `case .`
-    /// at the same place in the text (the cases of `statusCard` hold no other switch).
+    /// at the same place in the text (the cases of `countRow` hold no other switch).
     static func caseBody(_ pattern: String, in code: String) -> String {
         guard let start = code.range(of: "case " + pattern) else { return "" }
         let rest = code[start.upperBound...]

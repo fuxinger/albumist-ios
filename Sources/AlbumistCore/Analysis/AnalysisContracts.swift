@@ -218,7 +218,7 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
     public static let givenUpRetrySpacing: TimeInterval = 7 * 86_400
 
     /// A photo given up as unreadable whose last try is `givenUpRetrySpacing` ago (or unknown). One given up before the reason
-    /// was kept is due at once, a single time: the sheet "Analyse" says why it could not be read (Z490).
+    /// was kept is due at the next look (once a day), a single time: the sheet "Analyse" says why it could not be read (Z490).
     public func isGivenUpAndDueAgain(now: Date) -> Bool {
         guard isGivenUp else { return false }
         guard let lastAttempt, failedInCloud != nil else { return true }

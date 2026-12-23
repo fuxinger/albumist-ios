@@ -23,7 +23,7 @@ public struct NightRunLog: Codable, Equatable, Sendable {
         /// Photos without the name of their town at its end, and of them those Apple was asked about and named none for.
         /// Nil: the run did not get that far.
         public var open: Int?
-        public var answeredWithoutTown: Int?
+        public var askedInVain: Int?
 
         public init(started: Date) {
             self.started = started
@@ -46,12 +46,12 @@ public struct NightRunLog: Codable, Equatable, Sendable {
     }
 
     /// A pass of the run in progress ended with these counts; a run has up to three passes.
-    public mutating func pass(lookups: Int, throttled: Bool, open: Int, answeredWithoutTown: Int, stopped: String?) {
+    public mutating func pass(lookups: Int, throttled: Bool, open: Int, askedInVain: Int, stopped: String?) {
         guard var run = runs.last, run.ended == nil else { return }
         run.lookups += lookups
         run.throttled = throttled
         run.open = open
-        run.answeredWithoutTown = answeredWithoutTown
+        run.askedInVain = askedInVain
         run.stopped = stopped
         runs[runs.count - 1] = run
     }
@@ -73,9 +73,9 @@ public struct NightRunLog: Codable, Equatable, Sendable {
         return ["night runs \(count)"] + runs.reversed().map { run in
             let took = run.ended.map { "\(Self.minutes($0.timeIntervalSince(run.started))), \(run.outcome ?? "?")" } ?? "no end"
             let open = run.open.map { "\($0)" } ?? "?"
-            let unnamed = run.answeredWithoutTown.map { "\($0)" } ?? "?"
+            let unnamed = run.askedInVain.map { "\($0)" } ?? "?"
             return "night run \(stamp(run.started)), \(took), lookups \(run.lookups), throttled \(run.throttled), "
-                + "towns open \(open), of them asked and no town named \(unnamed), \(run.device ?? "-")"
+                + "towns open \(open), of them asked in vain \(unnamed), \(run.device ?? "-")"
         }
     }
 

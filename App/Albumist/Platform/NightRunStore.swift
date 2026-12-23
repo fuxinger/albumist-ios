@@ -32,7 +32,7 @@ enum NightRunStore {
     static func pass(_ report: AnalysisPipeline.Report) {
         update {
             $0.pass(lookups: report.onlineRequests, throttled: report.placesThrottled, open: report.placesPendingOnline,
-                    answeredWithoutTown: report.placesAnsweredWithoutTown, stopped: report.pausedBecause?.rawValue)
+                    askedInVain: report.placesAskedInVain, stopped: report.pausedBecause?.rawValue)
         }
     }
 

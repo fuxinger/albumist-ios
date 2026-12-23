@@ -125,8 +125,8 @@ struct SelfCheckCampaignTests {
     }
 
     /// Found by the campaign as well, on the clock of the library's home as in the app. Home in the middle of Salzburg, 3 km from
-    /// its airport: without the photos there Singapore was home (304009). With every photo twice Auckland, home by its many
-    /// photos a day, no longer was, and ten photos there joined the trip before (404004).
+    /// its airport: without the photos there Singapore was home (304009); since Z327 a place only visited is none. With every
+    /// photo twice Auckland, home by its many photos a day, no longer was, and ten photos there joined the trip before (404004).
     @Test(arguments: [LibraryKindTests.Case(kind: .backToBack, seed: 304_009), .init(kind: .sparse, seed: 404_004)])
     func aHomeThatIsLostIsNoFault(_ test: LibraryKindTests.Case) throws {
         let scene = LibraryKindTests.scene(test.kind, seed: test.seed)
@@ -136,7 +136,7 @@ struct SelfCheckCampaignTests {
                                            home: LibraryKindTests.answer(scene.library, in: scene) ?? .init())
         let found = AnalysisPipeline.findings(of: detection, stored: try detection.baseline().trips, night: test.seed) { false }
         #expect(found.counts.filter { !$0.key.isSuspicion && $0.value > 0 }.isEmpty, "\(found)")
-        #expect(found.skipped == (test.kind == .backToBack ? [.tripsChangeInAnotherWorld: .notWithThisLibrary] : [:]), "\(found)")
+        #expect(found.skipped.isEmpty, "\(found)")
     }
 
     /// Found by the campaign of 22.12.2026: a photo at the airport of home, taken changing planes between two far places, hid the
@@ -151,18 +151,19 @@ struct SelfCheckCampaignTests {
     }
 
     /// The same campaign, after „Kein Zuhause“ in a library with two homes: at eleven hours later another of the two was the place
-    /// lived at, and 36 trips were others. Midnight says nothing here then; the order of the photos still does.
+    /// lived at, and 36 trips were others. All of them are told by that since 23.12.2026 (`photosWithAnotherHome`).
     @Test(arguments: [608_013, 506_018])
     func someoneWithoutAHomeIsNoFault(_ seed: Int) throws {
         var home = HomeSettings()
         home.mode = .none
         let detection = SelfCheckDetection(assets: LibraryKindTests.scene(.twoHomes, seed: seed).library.assets, calendar: Fixture.calendar, home: home)
         let before = try detection.baseline(), hours = SelfCheckDetection.changes(ofNight: seed)[1]
-        #expect(throws: SelfCheckDetection.NothingToCompare.self) { try detection.difference(after: hours, from: before, homeMayChange: true) }
+        let told = try detection.difference(after: hours, from: before, homeMayChange: true)
+        #expect(told.isEmpty && told.byHome > 0, "\(told.count) trips are others, \(told.byHome) by the home")
         #expect(try !detection.difference(after: hours, from: before).isEmpty, "the library no longer shows it")
         let found = AnalysisPipeline.findings(of: detection, stored: before.trips, night: seed) { false }
         #expect(found.counts.filter { !$0.key.isSuspicion && $0.value > 0 }.isEmpty, "\(found)")
         #expect(found.counts[.tripsChangeWithTheOrder] == 0 && found.skipped.values.allSatisfy { $0 == .notWithThisLibrary }, "\(found)")
-        #expect(found.skipped[.tripsChangeWithMidnight] == .notWithThisLibrary, "\(found)")
+        #expect(found.skipped[.tripsChangeWithMidnight] == nil, "\(found)")
     }
 }

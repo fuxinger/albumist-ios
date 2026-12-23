@@ -80,7 +80,7 @@ extension LibraryRuleTests {
             builder.daily(from: "2025-02-01", to: "2025-04-25", at: Fixture.Places.munichHome)
             let ids = shots.map { builder.photo(at: Fixture.date($0.at), $0.place, jitterMeters: 0) }
             let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
-            return detection.dayLimit(movedBy: .hoursLater(hours), detectedHome: try detection.baseline().detectedHome,
+            return detection.dayLimit(movedBy: .hoursLater(hours),
                                       onTrips: [Set(zip(ids, shots).filter(\.1.onTrip).map(\.0))]).count
         }
         let florence = DayShot(at: "2025-05-01 21:30", place: Fixture.Places.florence)

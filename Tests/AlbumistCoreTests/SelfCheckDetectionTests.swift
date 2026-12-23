@@ -197,7 +197,7 @@ struct SelfCheckDetectionTests {
             return SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
         }
         let airport = library(GeoCoordinate(latitude: 48.3538, longitude: 11.7861)), before = try airport.baseline()
-        #expect(before.trips.count == 1, "\(before.trips.map(\.count)), at home \(before.atHome.count), \(String(describing: before.detectedHome?.center))")
+        #expect(before.trips.count == 1, "\(before.trips.map(\.count)), at home \(before.atHome.count)")
         let moved = try SelfCheckDetection.hours.map { try airport.difference(after: .hoursLater($0), from: before, homeMayChange: true) }
         #expect(moved.contains { $0.after == 2 }, "no hour moves the pair across the limit: \(moved)")
         #expect(moved.allSatisfy { $0.isEmpty }, "\(moved)")
@@ -214,7 +214,7 @@ struct SelfCheckDetectionTests {
         let town = library(freising), apart = try town.baseline()
         #expect(apart.trips.count == 2)
         for hours in SelfCheckDetection.hours {
-            #expect(town.dayLimit(movedBy: .hoursLater(hours), detectedHome: apart.detectedHome, onTrips: apart.trips).isEmpty)
+            #expect(town.dayLimit(movedBy: .hoursLater(hours), onTrips: apart.trips).isEmpty)
         }
     }
 

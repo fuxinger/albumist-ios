@@ -27,17 +27,16 @@ public struct SelfCheckDetection: Sendable {
         self.home = home
     }
 
-    /// The trips as they are, and the home the detection finds: what the changed copies are compared with.
+    /// The trips as they are: what the changed copies are compared with.
     public struct Baseline: Sendable {
         public var trips: Trips
-        public var detectedHome: DetectedHome?
         /// The photos at home (`TripAnalysis.atHome`).
         public var atHome: Set<AssetID> = []
     }
 
     public func baseline(stoppingWhen stop: () -> Bool = { false }) throws -> Baseline {
         let analysis = try analysis(stoppingWhen: stop)
-        return Baseline(trips: Self.trips(analysis), detectedHome: analysis.detectedHome, atHome: analysis.atHome)
+        return Baseline(trips: Self.trips(analysis), atHome: analysis.atHome)
     }
 
     private func analysis(stoppingWhen stop: () -> Bool) throws -> TripAnalysis {
@@ -161,6 +160,8 @@ public struct SelfCheckDetection: Sendable {
         public var after: Int
         /// Changed trips left out because another place is home after the change (`homeMayChange`).
         public var byHome = 0
+        /// The trips at the limit of the day count, left out of `gone` and `new`.
+        var atTheDayLimit: Trips = []
 
         public var isEmpty: Bool { gone.isEmpty && new.isEmpty }
         /// A trip cut in two or two joined count once, by the side that has more of them.
@@ -201,7 +202,7 @@ public struct SelfCheckDetection: Sendable {
     /// that moved with a turned world are `NothingToCompare` where the home is at an airport: without the photos there the user
     /// lives nowhere, or where a holiday was (home in the middle of Salzburg, 3 km from its airport: Singapore), and what
     /// excuses a trip far from home no longer does. So are those of someone who said „Kein Zuhause“: a place they lived at for
-    /// months counts as home all the same (`HabitualArea.lived`), an hour decides which one, and no photo is told to be there.
+    /// months counts as home all the same (`HabitualArea.lived`), and no photo is told to be there.
     public func difference(after change: Change, from baseline: Baseline, ignoring: Set<AssetID> = [], onTrips: Set<AssetID>? = nil,
                            homeMayChange: Bool = false, stoppingWhen stop: () -> Bool = { false }) throws -> Difference {
         var side = self, before = baseline, homeIsLost = false
@@ -221,11 +222,17 @@ public struct SelfCheckDetection: Sendable {
         var found = side.compared(after, after: change, from: before, ignoring: ignoring, onTrips: onTrips)
         if homeMayChange {
             let twice = change == .everyPhotoTwice, home = twice ? Self.withCopies(before.atHome) : before.atHome
+            var moved = home.symmetricDifference(analysis.atHome)
+            // No photo keeps another day in a turned world, so there a photo at home on both sides says enough.
+            if !found.isEmpty, change.kind != .tripsChangeInAnotherWorld {
+                let others = side.photosWithAnotherHome(after: change)
+                moved.formUnion(twice ? Self.withCopies(others) : others)
+            }
             // With every photo twice only the trips that are gone count (`compared`), and the ones there now connect them.
-            found.leaveOut(movedBy: home.symmetricDifference(analysis.atHome), beside: twice ? after : [])
+            found.leaveOut(movedBy: moved, beside: found.atTheDayLimit.union(twice ? after : []))
         }
-        // Another order of the same photos moves no home.
-        let livesNowhere = homeMayChange && home.currentMode == .none && change.kind != .tripsChangeWithTheOrder
+        // No photo is at home then, so nothing shows whether the photos at the airports held the place lived at.
+        let livesNowhere = homeMayChange && home.currentMode == .none && change.kind == .tripsChangeInAnotherWorld
         if (homeIsLost || livesNowhere) && !found.isEmpty { throw NothingToCompare() }
         return found
     }
@@ -241,12 +248,13 @@ public struct SelfCheckDetection: Sendable {
         let settled = { (trips: Trips) in Set(trips.map { $0.subtracting(ignoring) }.filter { !$0.isEmpty }) }
         let old = settled(baseline.trips), new = settled(after)
         var gone = old.subtracting(new), added = new.subtracting(old)
+        let changed = gone.union(added)
         if !gone.isEmpty || !added.isEmpty {
-            let limit = dayLimit(movedBy: change, detectedHome: baseline.detectedHome, onTrips: onTrips.map { [$0] } ?? gone.union(added))
+            let limit = dayLimit(movedBy: change, onTrips: onTrips.map { [$0] } ?? changed)
             gone = gone.filter { $0.isDisjoint(with: limit) }
             added = added.filter { $0.isDisjoint(with: limit) }
         }
-        return Difference(gone: gone, new: added, before: old.count, after: new.count)
+        return Difference(gone: gone, new: added, before: old.count, after: new.count, atTheDayLimit: changed.subtracting(gone).subtracting(added))
     }
 
     /// The photos of the pairs that Fuchs' day count splits on one clock and keeps together on the other: two photos one
@@ -256,7 +264,10 @@ public struct SelfCheckDetection: Sendable {
     /// Foto dazwischen liegen“ (E30-69 (2), Z290). The rule counts days, by the sun over the photo, so moving midnight or
     /// the world may move such a pair across its limit; a changed trip without one is a finding. Without a home every place
     /// is far away, as for the detection.
-    func dayLimit(movedBy change: Change, detectedHome: DetectedHome?, onTrips trips: Trips) -> Set<AssetID> {
+    ///
+    /// „Home“ is the one of the photo's date, as for the detection: someone who moved from Hamburg to Munich was far from home
+    /// in Munich before (sparse random timelines, 23.12.2026: 480 km from the old home, 6 km from the new one).
+    func dayLimit(movedBy change: Change, onTrips trips: Trips) -> Set<AssetID> {
         let shift: TimeInterval, move: (GeoCoordinate) -> GeoCoordinate
         switch change {
         case .hoursLater(let hours): (shift, move) = (TimeInterval(hours) * 3_600, { $0 })
@@ -264,18 +275,9 @@ public struct SelfCheckDetection: Sendable {
         case .order, .everyPhotoTwice: return []
         }
         let onTrips = trips.reduce(into: Set<AssetID>()) { $0.formUnion($1) }
-        func isFar(_ place: GeoCoordinate, at date: Date) -> Bool {
-            let center: GeoCoordinate? = switch home.home(at: date) {
-            case .chosen(let home): home.center
-            case .none: nil
-            case .detected: detectedHome?.center
-            }
-            return center.map { GeoMath.distance(place, $0) > configuration.farAwayMeters } ?? true
-        }
-        // The photos the detection goes through, in its order (`TripDetector.located`): none the user took out, no screenshots.
-        let located = assets.filter { !$0.isScreenshotLike && !corrections.excludedAssets.contains($0.id) }.compactMap { asset in
-            asset.creationDate.flatMap { date in asset.usableLocation.map { (id: asset.id, date: date, place: $0) } }
-        }.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+        let photos = located, homes = homes(photos)
+        func isFar(_ place: GeoCoordinate, at date: Date) -> Bool { homes.distanceToHome(place, at: date) > configuration.farAwayMeters }
+        let located = photos.map { (id: $0.id, date: $0.creationDate!, place: $0.usableLocation!) }
         let detector = TripDetector(configuration: configuration, calendar: calendar)
         var limit = Set<AssetID>(), last: Int?
         for (index, b) in located.enumerated() where onTrips.contains(b.id) {

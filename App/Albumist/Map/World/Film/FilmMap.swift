@@ -160,7 +160,7 @@ final class FilmMap: NSObject {
             }
         }
         updateAttributionIfNeeded()
-        patches?.follow(time)
+        patches?.follow(time, distance: camera.distance)
         showLight(frame, camera: camera, time: time, now: now)
     }
 

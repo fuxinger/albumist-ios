@@ -40,8 +40,12 @@ final class FilmGroundPatches {
         }
     }
 
-    /// The film is at `time`: the pictures it needs around now lie on the map, no others.
-    func follow(_ time: Double) {
+    /// The film is at `time`, its camera `distance` away: the pictures it needs around now lie on the map, no others.
+    func follow(_ time: Double, distance: Double) {
+        for case let (stop, overlay?) in laid {
+            guard let opacity = pictures[stop]?.patch.opacity(at: distance) else { continue }
+            view?.renderer(for: overlay)?.alpha = max(CGFloat(opacity), FilmGroundPatchRenderer.hidden)
+        }
         for (stop, picture) in pictures where picture.patch.shows.contains(time) != laid.keys.contains(stop) {
             if let old = laid.removeValue(forKey: stop) {
                 if let old { view?.removeOverlay(old) }
@@ -113,6 +117,14 @@ final class FilmGroundPatchOverlay: NSObject, MKOverlay {
 
 /// Draws it, its edges going over into the map.
 final class FilmGroundPatchRenderer: MKOverlayRenderer {
+    /// Not to be seen, yet drawn by the map, so it is ready when it comes in.
+    static let hidden: CGFloat = 0.01
+
+    override init(overlay: any MKOverlay) {
+        super.init(overlay: overlay)
+        alpha = Self.hidden
+    }
+
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         guard let patch = overlay as? FilmGroundPatchOverlay else { return }
         let place = rect(for: patch.boundingMapRect)

@@ -103,6 +103,13 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
    trägt es nicht, sonst startet der volle Lauf nicht. Den Rauchtest nur, wenn der Strang ihn braucht
    (Fuchs 2.12.2026, E30-26). Wer nur die Linux-Prüfungen eines Entwurfs braucht, schreibt `[linux]` in die Nachricht
    des letzten Commits: Dann laufen weder der Mac-Job von CI noch der Rauchtest (`docs/TESTFLIGHT.md`, seit 22.12.2026).
+   Kleines Tor, solange nur Fuchs testet (Fuchs 23.12.2026, 02:48, E30-123: „Das hat einfach keine Zukunft“ über die langen
+   Läufe, dann „Ja“ auf den Vorschlag): Vor `main` und vor seinem Build laufen nur alle Linux-Tests, der Bau der App und auf
+   dem Mac der Hauptablauf samt Alben anlegen und rückgängig machen (Gruppen `flow-full` und `undo`). Alles andere, also
+   Kontrast, größte Schrift, seltene Abläufe, die Kerntests auf dem Mac und der Test mit 10.000 Fotos, läuft einmal pro
+   Nacht auf `main`, hält nichts auf, und Funde werden am nächsten Tag behoben; ein Absturz oder falsche Alben sofort. Der
+   Schalter ist `merge_gate` in `.github/ui-groups.json` (`docs/TESTFLIGHT.md`, „Kleines Tor, solange nur Fuchs testet“).
+   Ein Build für Tester oder den App Store braucht unverändert das volle Programm.
 6. Erst messen, dann optimieren, auch bei Tests und Bau-Strecke: Laufzeit vorher und nachher in den PR.
 7. Der Diagnosebericht wächst mit neuen Funktionen mit.
 8. Ein neuer Testansatz (neue Test-Maschinerie, neue Art von Test, neue Testdaten auf dem Mac) bekommt zuerst einen

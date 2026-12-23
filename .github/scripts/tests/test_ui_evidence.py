@@ -139,9 +139,10 @@ def fake_api(runs, annotations=None, fail=False, per_page=None, logs=None):
             raise ui_evidence.ApiError("down")
         match = re.fullmatch(r"actions/workflows/(\S+)/runs", path)
         if match:
-            low, high = params["created"].split("..")
+            low, high = params.get("created", "..~").split("..")
             listed = [r for r, _ in runs if r["path"].endswith("/" + match.group(1)) and low <= r["created_at"] <= high
-                      and params.get("event") in (None, r["event"]) and params.get("branch") in (None, r.get("head_branch"))]
+                      and params.get("event") in (None, r["event"]) and params.get("branch") in (None, r.get("head_branch"))
+                      and params.get("head_sha") in (None, r["head_sha"])]
             listed.sort(key=lambda r: r["created_at"], reverse=True)
             size = per_page or params.get("per_page", 100)
             page = params.get("page", 1)

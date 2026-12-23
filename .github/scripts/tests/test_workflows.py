@@ -1070,6 +1070,10 @@ class HangLimitTests(unittest.TestCase):
         # No pattern that the shell would split or expand ($SELECT stands without quotes on purpose).
         for part in parts:
             self.assertNotRegex(part["select"], r"""[*?\[\]'"$`]""", part["part"])
+            # Swift Testing looks for a pattern anywhere in "Module.Suite/test()/File.swift:12:6", the names below end
+            # before the file: only a pattern that starts at the start means the same for both.
+            for pattern in part["select"].split(" ")[1::2]:
+                self.assertRegex(pattern, r"^\^Albumist\w+Tests\\\.", part["part"])
         # Every type of every test target, as Swift Testing names its tests ("Module.Suite/test()"), and one of each
         # target that nobody has written yet.
         targets = re.findall(r'testTarget\(\s*name: "(\w+)"', read(os.path.join(ROOT, "Package.swift")))

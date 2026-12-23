@@ -681,6 +681,12 @@ class GateTests(FilesTestCase):
                     code, log = self.gate([ui_run(), stress_run(), run])
                     self.assertEqual(code, 1)
                     self.assertIn(missing, log)
+        # A run from before Z444: all its four parts green, the map's tests in "core". On the safe side no green.
+        old = tf_run(but=tuple(part for part in TSAN_PARTS if ", map" in part))
+        code, log = self.gate([ui_run(), stress_run(), old])
+        self.assertEqual(code, 1)
+        self.assertIn(missing, log)
+        self.assertEqual(self.gate([ui_run(), stress_run(), old], accepts="tsan")[0], 0)
 
     def test_the_mac_job_of_ci_under_its_name_in_a_testflight_run_and_the_one_before(self):
         # Since E30-121 (23.12.2026) the Mac job of a TestFlight run has a name of its own; the plain one is left out there.

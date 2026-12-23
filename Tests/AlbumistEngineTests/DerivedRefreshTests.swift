@@ -539,7 +539,8 @@ struct DerivedRefreshAppTests {
     /// capture dates made again after a memory warning (`AppModel.creationDates`), the preview
     /// ranks when they did not come with the facts (`AppModel.previewRanks`, a fallback).
     static let passesOverAllPhotos = ["HomeCandidates.make(", "HomeCandidates.stayStart(", "HomeName.components(", "TravelCount.make(",
-                                      "DerivedLibrary.namedHome(", "LibraryStatus.searchStatuses(", "LibraryBuckets.make(", "FactsByID(", "Dictionary(", ".mapValues("]
+                                      "DerivedLibrary.namedHome(", "LibraryStatus.searchStatuses(", "LibraryBuckets.make(", "FactsByID(",
+                                      "Dictionary(", ".mapValues("]
 
     /// `AppModel.setFactsForTesting` (DEBUG only): the image tests' fixture sets facts and their
     /// index together, as a refresh hands them over (Mac proof run 46355105217). It is no path of

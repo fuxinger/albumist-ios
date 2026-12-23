@@ -612,6 +612,10 @@ final class AppModel {
     /// Whether the trips on screen include the user's trip changes (`TripChangeLedger`): the trip
     /// controls wait and the workshop says done only by it, not by the run's end alone.
     private(set) var tripChangeLedger = TripChangeLedger()
+    /// The self-check after every complete analysis and at night (A157).
+    let selfCheck = SelfCheckStore()
+    /// The stored results, for the settings.
+    func loadSelfCheck() async { await selfCheck.load(pipeline) }
     /// `TripChangeLedger.State` for the workshop.
     var tripChangeState: TripChangeLedger.State { tripChangeLedger.state }
     /// The user's answers to "Bist du hier öfter?", for the settings.
@@ -777,6 +781,9 @@ final class AppModel {
         self.facts = facts
         factsIndex = FactsByID(facts)
     }
+
+    /// AlbumistTests only: the stored trips the suggestions were made from (`tripsOfCount`).
+    func setTripsForTesting(_ trips: [Trip]) { tripsOfCount = trips }
 
     /// AlbumistTests only: the one count, as a refresh hands it over (the passport's screens).
     func setTravelCountForTesting(_ count: TravelCount) {
@@ -1608,6 +1615,7 @@ final class AppModel {
                 // Kept in the mailbox; the card's tick takes the newest every 250 ms (S2: no task
                 // per report on the main actor).
                 let mailbox = progressMailbox
+                await selfCheck.runBegins(pipeline, settings: settings)
                 let report = try await pipeline.run(mode: mode, control: control, onProgress: { progress in
                     mailbox.post(progress)
                 }, onWaiting: { reason in
@@ -1708,6 +1716,7 @@ final class AppModel {
                 // Shown as it is now (limited or none), so the overview offers the way back.
                 access = await library.access()
             }
+            selfCheck.runEnds(finished: end.isFinished)
             await refreshDerived()
             tripChangeLedger.runSettled(generation)
             // Trip identities (names and corrections stay with their trip) are kept in the copy.
@@ -1734,6 +1743,7 @@ final class AppModel {
             }
             // The overview is refreshed after this end: the card shows the analysis as it is now (Z181).
             runEndSettled(generation)
+            selfCheck.look(afterRun: end.report, isNewest: analysisGeneration == generation, pipeline: pipeline)
             BackgroundWork.scheduleRefinement()
             if end.isFinished { retry.reset() }
             follow(settled.next, after: generation)
@@ -2251,6 +2261,8 @@ final class AppModel {
     /// Called by the background task while charging.
     func runBackgroundRefinement() async -> Bool {
         let (succeeded, next) = await refine()
+        // With nothing left to do in this window: whether the trips stay when nothing that matters changes (A157).
+        if succeeded, next == .nothing, !refinementHeldByPause, let pipeline { await selfCheck.lookAtNight(pipeline) }
         // What the end of the refinement asked for, once it has ended (`analysis.isRunning` is
         // false again): changes in Photos meanwhile get their pass. Before, only runs in the app
         // took that request, and a change during the refinement waited for some later run
@@ -2337,7 +2349,8 @@ final class AppModel {
         // really ended before it clears the tables (audit 2, 4.1).
         let mailbox = progressMailbox
         let run = Task {
-            try await pipeline.run(mode: .refinement, control: control, onProgress: { progress in
+            await selfCheck.runBegins(pipeline, settings: settings)
+            return try await pipeline.run(mode: .refinement, control: control, onProgress: { progress in
                 mailbox.post(progress)
             }, onWaiting: { reason in
                 mailbox.wait(reason)
@@ -2400,7 +2413,9 @@ final class AppModel {
             tripChangeLedger.runSettled(generation)
             return (false, end.next, generation)
         }
+        selfCheck.runEnds(finished: end.isFinished)
         await refreshDerived()
+        selfCheck.look(afterRun: end.report, isNewest: analysisGeneration == generation, pipeline: pipeline)
         tripChangeLedger.runSettled(generation)
         saveSafetyBackup(immediately: true)
         return (ran.pausedBecause == nil, end.next, generation)
@@ -2537,6 +2552,7 @@ final class AppModel {
             userOverrides = derived.overrides
             MainThreadWatch.shared.section("refresh: status") { assignDerived(derived.status, snapshot: snapshot, call: call) }
             tripChangeLedger.refreshShown(call)
+            selfCheck.overviewShown(derived, snapshot: snapshot, settings: settings)
         } catch {
             // An older call that fails says nothing: a newer one shows its result or its error.
             if derivedCalls.isNewest(call) { message = .failure(error.localizedDescription) }
@@ -3998,6 +4014,8 @@ final class AppModel {
                 lines.append("database files kept beside \(DatabaseFile.name): " + sizes.joined(separator: ", "))
             }
         }
+        // The self-check (A157): only kinds, numbers and made-up examples (`SelfCheckRecord.reportLines`).
+        if let pipeline { lines += await pipeline.selfCheckRecord().reportLines }
         lines += BackgroundRunLog.summary
         lines += BatteryLog.summary + EnergyMetricsSubscriber.summary
         lines += WorldMapDiagnostics.lines() + EarthDiagnostics.lines()

@@ -19,6 +19,7 @@ extension WorldExportTests {
         var checked: [String] = []
         var broken: [String: String] = [:]
         var homeMoved: [String] = []
+        var selfCheck = SelfCheckReport()
 
         /// Where the variant of a rule moved the home, the rule was not looked at (`LibraryRuleTests.homeMoved`): the harness
         /// counts it as not measured, and `home_moved` says why.
@@ -28,7 +29,9 @@ extension WorldExportTests {
             broken[rule] = text
         }
 
-        var json: [String: Any] { ["checked": checked, "broken": broken, "home_moved": homeMoved] }
+        var json: [String: Any] {
+            ["checked": checked, "broken": broken, "home_moved": homeMoved].merging(selfCheck.json) { rule, _ in rule }
+        }
     }
 
     /// The library as the rules read it. Every photo may be on a trip: F2 lets a pair at the limit of Fuchs' day count pass.
@@ -56,6 +59,7 @@ extension WorldExportTests {
             ("F12", LibraryRuleTests.namesAndDatesFit),
         ]
         for (name, check) in checks { report.note(night ? name + "n" : name, check(result)) }
+        report.note(night ? "A157n" : "A157", try await SelfCheckProbe.faults(analysis.pipeline, settings: LibraryRuleTests.Analysis.settings))
     }
 
     /// F5 comes last, so that its second analysis changes nothing the others look at, and only once every place is known:
@@ -66,11 +70,11 @@ extension WorldExportTests {
         report.note("F5", try await LibraryRuleTests.secondRunInFull(result))
     }
 
-    static func noteDetection(_ library: LibraryRuleTests.Library, seed: Int, in report: inout RuleReport) {
-        report.note("F2", LibraryRuleTests.hoursLater(library, seed: seed, real: true))
-        report.note("F13a", LibraryRuleTests.turnedWorld(library, seed: seed, real: true))
-        report.note("F13c", LibraryRuleTests.anyOrder(library, seed: seed))
-        report.note("F13d", LibraryRuleTests.everyPhotoTwice(library, real: true))
+    static func noteDetection(_ library: LibraryRuleTests.Library, seed: Int, in report: inout RuleReport) throws {
+        report.note("F2", try LibraryRuleTests.hoursLater(library, seed: seed, real: true))
+        report.note("F13a", try LibraryRuleTests.turnedWorld(library, seed: seed))
+        report.note("F13c", try LibraryRuleTests.anyOrder(library, seed: seed))
+        report.note("F13d", try LibraryRuleTests.everyPhotoTwice(library, real: true))
     }
 
     // MARK: Tests
@@ -100,7 +104,7 @@ extension WorldExportTests {
         let library = try Self.library(named: true)
         let observed = try await Self.observe(library, home: nil, night: true, rules: true)
         let report = try #require(observed.rules)
-        #expect(report.checked == ["F1", "F7", "F12", "F2", "F13a", "F13c", "F13d", "F1n", "F7n", "F12n", "F5"])
+        #expect(report.checked == ["F1", "F7", "F12", "A157", "F2", "F13a", "F13c", "F13d", "F1n", "F7n", "F12n", "A157n", "F5"])
         #expect(report.broken.isEmpty, "\(report.broken)")
         let row = Row(case: "c", fixture: "f", fixtureSha256: String(repeating: "b", count: 64), confirmedHome: nil)
         let object = try JSONSerialization.jsonObject(with: try observed.json(row: row, commit: String(repeating: "a", count: 40)))
@@ -145,9 +149,9 @@ extension WorldExportTests {
 
     /// Where an hour more gives the library a home it did not have, the trips differ and F2 says nothing about them
     /// (`homeOnTheEdge`); the made-up libraries know no such word.
-    @Test func aHomeThatMovesWithMidnightIsNoWordAboutTheTrips() {
+    @Test func aHomeThatMovesWithMidnightIsNoWordAboutTheTrips() throws {
         let library = Self.ruleLibrary(Self.homeOnTheEdge())
-        #expect(LibraryRuleTests.hoursLater(library, seed: 1, real: true) == LibraryRuleTests.homeMoved)
-        #expect(LibraryRuleTests.hoursLater(library, seed: 1)?.hasPrefix("1 hours later: ") == true)
+        #expect(try LibraryRuleTests.hoursLater(library, seed: 1, real: true) == LibraryRuleTests.homeMoved)
+        #expect(try LibraryRuleTests.hoursLater(library, seed: 1)?.hasPrefix("1 hours later: ") == true)
     }
 }

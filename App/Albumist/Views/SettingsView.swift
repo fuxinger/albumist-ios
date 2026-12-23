@@ -228,6 +228,12 @@ struct SettingsView: View {
             #endif
 
             Section {
+                SelfCheckRow()
+            } footer: {
+                Text("Albumist prüft nach jeder vollständigen Analyse sein eigenes Ergebnis.")
+            }
+
+            Section {
                 // Where the app speaks of itself: its own sign (the Glass Stack, as on the
                 // welcome page and in the purchase sheet; DS-11), never on content.
                 HStack(spacing: Theme.Spacing.m) { // Design W3 H13: app icon
@@ -250,7 +256,7 @@ struct SettingsView: View {
             } header: {
                 Text("Über")
             } footer: {
-                Text("Die Diagnose hilft bei Problemen. Sie enthält nur Zustände und Zahlen, keine Fotos, Albumnamen oder Orte, und du siehst sie vor dem Senden.")
+                Text("Die Diagnose enthält nur Zustände, Zahlen und erfundene Beispiele, keine Fotos, Albumnamen oder Orte. Du siehst den Text vor dem Senden.")
             }
 
             // Hidden (E30-86): the test unlock of Fuchs' own builds; the film's switch went with E30-94, the drafts' with E30-100.
@@ -673,7 +679,7 @@ struct PrivacyView: View {
                     Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus.
                     """)
                 Text("Käufe laufen über Apple. Albumist sieht keine Zahlungsdaten.")
-                Text("Die Diagnose nur, wenn du sie selbst teilst: Zustände und Zahlen, keine Fotos, Namen oder Orte.")
+                Text("Die Diagnose nur, wenn du sie selbst teilst: Zustände, Zahlen und erfundene Beispiele, keine Fotos, Namen oder Orte.")
             }
             Section("Löschen") {
                 Text("""

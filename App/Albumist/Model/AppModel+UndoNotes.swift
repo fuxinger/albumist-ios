@@ -20,6 +20,8 @@ struct ChangeNote: Identifiable, Equatable {
         case notATrip(PlaceAnswer, before: PlaceAnswer?)
         /// "Aus Vorschlag entfernen": the photos go back into the suggestion.
         case takenOut(Set<AssetID>, from: AlbumProposal)
+        /// „Stimmt“ in the self-check: the answers it gave.
+        case confirmed(SelfCheckSummary.Confirmed)
     }
 
     let id = UUID()
@@ -118,6 +120,12 @@ extension AppModel {
         announce(changeNote)
     }
 
+    /// Shows `note` and lets VoiceOver say it.
+    func show(_ note: ChangeNote) {
+        changeNote = note
+        announce(note)
+    }
+
     /// "Rückgängig" in the note: exactly the choice it names, taken back, once. `note` is the note its button showed, so the
     /// tap undoes it even when that same tap ended the note (second review of A159 D1, S1: it read the note from the model
     /// afterwards, found none, and did nothing). What changed since stays: a name given by hand, an answer changed in
@@ -138,6 +146,8 @@ extension AppModel {
             done = await restoreRecurringPlace(given, to: before)
         case .takenOut(let assets, let proposal):
             done = await putBack(assets, into: proposal)
+        case .confirmed(let given):
+            done = await takeBackConfirmed(given)
         }
         guard done else { return }
         state.undone = note.id

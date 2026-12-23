@@ -60,6 +60,14 @@
   zu seiner Seite im Reisepass. Apples Karte mit allen Orten liegt hinter dem Karten-Knopf. Die Erde zeichnet das iPhone
   selbst aus Bildern in der App, nichts wird geladen; umstrittene Gebiete bleiben ohne Farbe. Bei „Bewegung reduzieren“
   blendet sie über. Der alte, nie gezeigte Globus aus der Messphase ist entfernt.
+- 22.12. Selbsttest auf dem iPhone (A157, E30-112): Nach jeder vollständigen Analyse und nachts am Strom prüft Albumist sein
+  Ergebnis selbst: Fehlt eine Reise, liegt ein Foto in zwei Reisen, passen Zeit, Ort und Titelbild, stimmen die Zahlen
+  überall überein, kommt beim zweiten Mal dasselbe heraus? Die Einstellungen zeigen das Ergebnis in der Zeile „Selbsttest“,
+  verdächtige Reisen Tag für Tag neben den Fotos von zu Hause. Alles bleibt auf dem iPhone; im Diagnosebericht stehen nur Art
+  und Anzahl.
+- 22.12. Der Diagnosebericht sagt jetzt auch, wie oft iOS Albumist beendet hat, während es offen war, und warum (zum Beispiel
+  „memory limit“), wie viel Speicher die App höchstens brauchte und wie lange sie zum Öffnen braucht (S-26). Bisher sah ein
+  iPhone, dem bei der Analyse der Speicher ausging, im Bericht aus wie eines, auf dem nichts war. Die Zahlen misst iOS.
 - 22.12. Ein Tag in einer Stadt direkt neben ihrem Flughafen (Salzburg, Billund) zählt auch dann als besucht, wenn es auf
   der Reise noch ein Foto am Abflughafen, beim Umsteigen oder aus dem Flugzeug gibt (Z388). Vorschläge und Zählung
   urteilen über Stunden am Flughafen jetzt mit derselben Rechnung: kein Stadtalbum ab dem dritten Mal (Z389), und auch im

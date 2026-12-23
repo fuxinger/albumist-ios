@@ -301,15 +301,20 @@ def load_in_pull_request(call, history: list[tuple[dict, list[dict]]], linux: di
     core_before.
 
     It spares the owner's build the wait for CI on main, a second look at the same tests. So nothing may speak against it: no
-    run of CI on that branch in the last PULL_REQUEST_DAYS, whatever its commit (a red names no merge commit) or event, was
-    red in this job or exceeded a time limit, and none of the same head is still to come (second review of A190, S1, K2)."""
+    run of CI on that branch in the last PULL_REQUEST_DAYS, whatever its commit or event, and none of the same head, on any
+    branch at any time, was red in this job or exceeded a time limit, and none of that head is still to come (second review of
+    A190, S1, K2, M2)."""
     tested = [run for run, jobs in history if run["id"] in linux["greens"] and hard_run(jobs) and run.get("head_sha")
               and run.get("head_branch") not in (None, "main") and same(ui_evidence.tested_sha(run) or "")]
     heads, green = {run["head_sha"] for run in tested}, []
-    for branch in sorted({run["head_branch"] for run in tested}):
-        for run in ui_evidence.list_runs(call, CI, now - timedelta(days=PULL_REQUEST_DAYS), now + timedelta(hours=1), branch=branch):
-            if (run.get("head_repository") or {}).get("full_name") != os.environ["GITHUB_REPOSITORY"]:
+    looks = [(PULL_REQUEST_DAYS, {"branch": branch}) for branch in sorted({run["head_branch"] for run in tested})]
+    looks += [(ui_evidence.HISTORY_DAYS, {"head_sha": head}) for head in sorted(heads)]
+    read = set()
+    for days, only in looks:
+        for run in ui_evidence.list_runs(call, CI, now - timedelta(days=days), now + timedelta(hours=1), **only):
+            if run["id"] in read or (run.get("head_repository") or {}).get("full_name") != os.environ["GITHUB_REPOSITORY"]:
                 continue
+            read.add(run["id"])
             jobs = [job for job in ui_evidence.job_list(call, run) if job.get("name") == LINUX_JOB]
             limits = [step for job in jobs if job.get("conclusion") == "success" for step in job.get("steps") or []
                       if (step.get("name") or "").startswith(LIMITS_HELD)]  # none before A190: says nothing

@@ -879,6 +879,13 @@ class OwnerGateTests(tog.FilesTestCase):
                 "a limit exceeded in another run of the head": [self.merged(), self.pull_request_ci(), self.pull_request_ci(33, step="skipped")],
                 "red in a run by hand": [
                     self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux="failure", event="workflow_dispatch")],
+                # Round 2, M2: the same head on another branch, or long ago.
+                "red at the same head on another branch": [
+                    self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux="failure", failed=LOAD, head_branch="claude/y")],
+                "red at the same head by hand on another branch": [self.merged(), self.pull_request_ci(), self.pull_request_ci(
+                    33, linux="failure", head_branch="claude/y", event="workflow_dispatch")],
+                "red at the same head days ago": [
+                    self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux="failure", created_at="2026-11-15T10:00:00Z")],
                 "a second run of the head still running": [self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux=None)],
                 "a second run of the head without a job yet": [
                     self.merged(), self.pull_request_ci(), (dict(self.pull_request_ci(33)[0], status="queued"), [])]}.items():

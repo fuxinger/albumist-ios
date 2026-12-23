@@ -1843,7 +1843,7 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
     zusammengeführten Pull Requests. Dort melden die Zeitgrenzen nur; der Schritt „Time limits held on <Merge-Commit>“ läuft nur,
     wenn alles grün war und keine einzige Grenze überschritten wurde, und nur er zählt, zusammen mit dem grünen vollen UI-Lauf desselben
     Kopfes. Es zählt nicht, wenn CI auf diesem Zweig in den letzten drei Tagen irgendwo rot war oder eine Zeitgrenze riss (auch an einem
-    anderen Commit, in einem ersten Versuch oder von Hand gestartet) oder für diesen Kopf noch läuft. Liegt nach dem Merge genau dieser Stand in `main`, wartet der Build auf nichts mehr (Build 108, 23.12.2026: 13 von 31
+    anderen Commit, in einem ersten Versuch oder von Hand gestartet) oder wenn CI für diesen Kopf irgendwo rot war oder noch läuft. Liegt nach dem Merge genau dieser Stand in `main`, wartet der Build auf nichts mehr (Build 108, 23.12.2026: 13 von 31
     Minuten Warten auf den Lasttest, den der Pull Request eine Stunde vorher schon bestanden hatte).
   - Fehlt dieses Grün (etwas davon trifft zu, oder `main` hat inzwischen andere Dateien) und läuft CI auf `main` noch, reicht für den
     Start das Grün des vollen oder nächtlichen UI-Laufs (ohne Lasttest); direkt vor dem Hochladen wartet der Build dann auf CI, höchstens

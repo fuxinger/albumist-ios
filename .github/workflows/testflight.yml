@@ -361,8 +361,8 @@ jobs:
       - name: Core tests of this app before
         # A189 (E30-125, Fuchs 23.12.2026: "Aber das muss trotzdem auf jeden Fall schneller werden", "Nicht nur den
         # schnelltest"): CI on main, CI of the pull request (A190, every time limit held) or its full UI run passed them
-        # minutes ago on exactly these files. Without such a green, after any red of them, or when GitHub does not answer, they run in
-        # this run as before (owner_gate.py linux).
+        # minutes ago on exactly these files. Without such a green, after any red of them, or when GitHub does not answer, they
+        # run in this run as before (owner_gate.py linux).
         id: core
         if: ${{ steps.gate.outputs.gate == 'small' && steps.gate.outputs.light == 'true' }}
         timeout-minutes: 4
@@ -964,8 +964,8 @@ jobs:
       - name: Core tests of this app again right before the upload
         # A189: they did not run in this run (job check, step "Core tests of this app before"), so their green with the load
         # test in CI on main, CI of the pull request just merged (A190) or an earlier TestFlight run must be there now. When
-        # only CI on main can still bring it, this waits for that, 12 minutes at most. A red of theirs that ended meanwhile, in a UI run too, stops the upload, as an
-        # answer that does not come. When they ran in this run, that result counted and nothing is asked again.
+        # only CI on main can still bring it, this waits for that, 12 minutes at most. A red of theirs that ended meanwhile, in
+        # a UI run too, stops the upload, as an answer that does not come. When they ran in this run, that result counted and nothing is asked again.
         if: ${{ needs.check.outputs.light == 'true' && needs.check.outputs.core_green != '' }}
         timeout-minutes: 16
         env:

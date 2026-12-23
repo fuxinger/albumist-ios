@@ -7,7 +7,12 @@ public struct OrganizationSettings: Hashable, Sendable, Codable {
     /// Areas that count as "main organization" for the inbox (prompt §6.1).
     public var primaryAreas: Set<OrganizationArea>
     public var rootFolderTitle: String
+    /// The language of the album names (Settings, "Sprache der Albumnamen"): the iPhone's, unless the user picked another
+    /// one there (`pickedTitleLanguage`, `followTitleLanguage(of:)`).
     public var titleLanguage: TitleLanguage
+    /// Did the user pick another language than the iPhone's? `nil`: not known yet (nothing stored, or stored by a version
+    /// that did not keep it, Z430).
+    public private(set) var titleLanguageIsPicked: Bool?
     /// May one photo appear in several albums of the same area hierarchy (country + city)?
     public var allowMultipleAssignments: Bool
     public var automation: AutomationPolicy
@@ -53,6 +58,25 @@ public struct OrganizationSettings: Hashable, Sendable, Codable {
     }
 
     public static let `default` = OrganizationSettings()
+
+    /// The language as Settings shows and sets it. The iPhone's own language picked there follows the iPhone again.
+    public var pickedTitleLanguage: TitleLanguage {
+        get { titleLanguage }
+        set { pickTitleLanguage(newValue, device: .deviceDefault) }
+    }
+
+    public mutating func pickTitleLanguage(_ language: TitleLanguage, device: TitleLanguage) {
+        titleLanguage = language
+        titleLanguageIsPicked = language != device
+    }
+
+    /// At each start: the album names follow the iPhone's language unless the user picked another one. The settings are
+    /// stored as a whole, so any change of a setting used to keep the language of that day for good (Z430). Settings
+    /// stored before this was kept: a language other than the iPhone's may be the user's own choice and stays.
+    public mutating func followTitleLanguage(of device: TitleLanguage) {
+        if titleLanguageIsPicked == nil { titleLanguageIsPicked = titleLanguage != device }
+        if titleLanguageIsPicked == false { titleLanguage = device }
+    }
 }
 
 public struct PlaceSettings: Hashable, Sendable, Codable {

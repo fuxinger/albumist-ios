@@ -73,6 +73,31 @@ struct RoutinePlaces {
     }
 }
 
+extension AlbumProposal {
+    /// This album with `photos` offered beside its own (`optionalAssetIDs`): the ones without a location from the days of
+    /// the visits it stands for, as a trip offers its own (BEFUNDE Z367). Never in the album by themselves; it says how many.
+    func offering(_ photos: Set<AssetID>) -> AlbumProposal {
+        let offered = optionalAssetIDs.union(photos).subtracting(assetIDs)
+        guard offered != optionalAssetIDs else { return self }
+        var result = self
+        result.offer(offered)
+        return result
+    }
+
+    /// Offers only those of its photos that are in `photos` (some are deleted or not shared), and says how many are left.
+    public mutating func offerOnly(_ photos: Set<AssetID>) {
+        let offered = optionalAssetIDs.intersection(photos)
+        if offered != optionalAssetIDs { offer(offered) }
+    }
+
+    private mutating func offer(_ photos: Set<AssetID>) {
+        optionalAssetIDs = photos
+        let sentence: [ProposalReason] = photos.isEmpty ? [] : [.inferredWithoutLocation(count: photos.count)]
+        let said = reasons.firstIndex { if case .inferredWithoutLocation = $0 { true } else { false } }
+        if let said { reasons.replaceSubrange(said...said, with: sentence) } else { reasons += sentence }
+    }
+}
+
 extension ProposalEngine {
     /// `album` with `photos` of the visits to its place, which it takes over from their album: its count, its days and
     /// its time say so. Its name, folder and cover stay.

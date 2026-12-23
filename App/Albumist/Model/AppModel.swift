@@ -851,6 +851,7 @@ final class AppModel {
                     Bitte prüfe sie in den Einstellungen.
                     """))
             }
+            await followTitleLanguage(store)
             await dropOldRootFolderDefault(store)
             decisions = try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) ?? [:]
             userTitles = try await store.value([AlbumistID: String].self, forKey: Key.titles) ?? [:]
@@ -899,6 +900,15 @@ final class AppModel {
             step("failed")
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// The album names follow the iPhone's language unless the user picked another one (Z430). Settings stored by an earlier
+    /// version keep from now on which of the two holds; without stored settings there is nothing to write.
+    private func followTitleLanguage(_ store: AlbumistStore) async {
+        let read = settings
+        settings.followTitleLanguage(of: .deviceDefault)
+        guard settings != read, ((try? await store.value(OrganizationSettings.self, forKey: Key.settings)) ?? nil) != nil else { return }
+        try? await store.setValue(settings, forKey: Key.settings)
     }
 
     /// Decision 15.11. (Fuchs): no "Albumist" folder above the albums. Earlier installs that
@@ -1211,6 +1221,7 @@ final class AppModel {
         settings = (try? await store.value(OrganizationSettings.self, forKey: Key.settings, defaults: OrganizationSettings())) ?? settings
         // A more private choice the app holds and the database does not (storing it failed meanwhile)
         // stays, before any run reads the settings, and is stored anew (second review of PRIV-14, N3).
+        settings.followTitleLanguage(of: .deviceDefault)
         let privacy = settings.privacy.keepingStricterChoices(of: chosen.privacy)
         let keepsChoice = privacy != settings.privacy
         settings.privacy = privacy

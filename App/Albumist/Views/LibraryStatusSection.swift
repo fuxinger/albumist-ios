@@ -137,36 +137,8 @@ struct LibraryStatusSection: View {
             } detail: {
                 Text("Die Zahl kommt, sobald die Analyse weiterläuft.")
             }
-        case .recounting(let recount):
-            // Rebuilding: no false 0 %, the last count marked as being recounted.
-            RingCardRow(title: Text("Wird neu gezählt"), titleFont: Self.ringTitleFont) {
-                SortedRing(fraction: nil) {
-                    ProgressView()
-                        .accessibilityHidden(true) // "Wird neu gezählt" beside it says it
-                }
-            } detail: {
-                if recount.isForLabels {
-                    // Photos analysed before "Themen" or "Dokumente" became a main area get
-                    // their labels: the count would fall photo by photo meanwhile
-                    // (`RecountState`).
-                    Text("Zuletzt \(recount.fully.formatted()) von \(recount.total.formatted()) sortiert. Die neue Zahl kommt, sobald die Fotos für die neuen Bereiche angesehen sind.")
-                } else {
-                    Text("Zuletzt \(recount.fully.formatted()) von \(recount.total.formatted()) sortiert. Die neue Zahl kommt mit den ersten Vorschlägen.")
-                }
-            }
-        case .recountWaiting(let recount):
-            // The same held count while the analysis does not work (paused, waiting for the
-            // device or for Photos, ended early): it stands still, nothing turns, the analysis
-            // below says why (third look at P3-03).
-            RingCardRow(title: Text("Zuletzt \(recount.fully.formatted()) von \(recount.total.formatted()) sortiert"),
-                        titleFont: Self.ringTitleFont) {
-                Image(systemName: "hourglass")
-                    .font(.title2)
-                    .foregroundStyle(.noteText)
-                    .accessibilityHidden(true) // the held count beside it says it
-            } detail: {
-                Text("Wird weitergezählt, sobald die Analyse weiterläuft.")
-            }
+        case .recounting(let recount): recounting(recount)
+        case .recountWaiting(let recount): heldCount(recount)
         case .noMainAreaChosen:
             // No main area counts (none chosen, or the chosen ones turned off): the ring
             // stayed at "0 von 300 sortiert" for good. The row leads to the switches further down.
@@ -182,23 +154,7 @@ struct LibraryStatusSection: View {
             }
             .buttonStyle(RingCardRowButtonStyle())
             .accessibilityIdentifier("settings.chooseCounting")
-        case .nothingToSort(let notCounted):
-            // Counted, and every photo is left out (all of them ignored, for example):
-            // said in words, not as "0 von 0 sortiert" (question to Fuchs, 18.11.).
-            RingCardRow(title: Text("Nichts zu sortieren"), titleFont: Self.ringTitleFont) {
-                Image(systemName: "checkmark.circle")
-                    .font(.title2)
-                    .foregroundStyle(Theme.accent)
-                    .accessibilityHidden(true)
-            } detail: {
-                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                    Text(SortedWords(model: model).areas)
-                    if let text = SortedWords(model: model).notCounted(notCounted, besidesRing: false) {
-                        Text(text)
-                    }
-                }
-                .monospacedDigit()
-            }
+        case .nothingToSort(let notCounted): nothingToSort(notCounted)
         case .nothingSortedYet:
             // Nothing the ring counts is sorted yet (U-01, decision Fuchs 29.11.2026, changes the earlier ring decision):
             // no "0 %" beside "Alle 247 Fotos analysiert". The ring comes with the first sorted photo (`StatusRows`).
@@ -209,6 +165,62 @@ struct LibraryStatusSection: View {
                           recounted: model.recountNote != nil) {
                 sheet = .sorted
             }
+        }
+    }
+
+    /// Rebuilding: no false 0 %, the last count marked as being recounted.
+    private func recounting(_ recount: RecountState) -> some View {
+        RingCardRow(title: Text("Wird neu gezählt"), titleFont: Self.ringTitleFont) {
+            SortedRing(fraction: nil) {
+                ProgressView()
+                    .accessibilityHidden(true) // "Wird neu gezählt" beside it says it
+            }
+        } detail: {
+            if recount.isForLabels {
+                // Photos analysed before "Themen" or "Dokumente" became a main area get
+                // their labels: the count would fall photo by photo meanwhile
+                // (`RecountState`).
+                Text("""
+                    Zuletzt \(recount.fully.formatted()) von \(recount.total.formatted()) sortiert. \
+                    Die neue Zahl kommt, sobald die Fotos für die neuen Bereiche angesehen sind.
+                    """)
+            } else {
+                Text("Zuletzt \(recount.fully.formatted()) von \(recount.total.formatted()) sortiert. Die neue Zahl kommt mit den ersten Vorschlägen.")
+            }
+        }
+    }
+
+    /// The same held count while the analysis does not work (paused, waiting for the
+    /// device or for Photos, ended early): it stands still, nothing turns, the analysis
+    /// below says why (third look at P3-03).
+    private func heldCount(_ recount: RecountState) -> some View {
+        RingCardRow(title: Text("Zuletzt \(recount.fully.formatted()) von \(recount.total.formatted()) sortiert"),
+                    titleFont: Self.ringTitleFont) {
+            Image(systemName: "hourglass")
+                .font(.title2)
+                .foregroundStyle(.noteText)
+                .accessibilityHidden(true) // the held count beside it says it
+        } detail: {
+            Text("Wird weitergezählt, sobald die Analyse weiterläuft.")
+        }
+    }
+
+    /// Counted, and every photo is left out (all of them ignored, for example):
+    /// said in words, not as "0 von 0 sortiert" (question to Fuchs, 18.11.).
+    private func nothingToSort(_ notCounted: SortedCountCard.NotCounted) -> some View {
+        RingCardRow(title: Text("Nichts zu sortieren"), titleFont: Self.ringTitleFont) {
+            Image(systemName: "checkmark.circle")
+                .font(.title2)
+                .foregroundStyle(Theme.accent)
+                .accessibilityHidden(true)
+        } detail: {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                Text(SortedWords(model: model).areas)
+                if let text = SortedWords(model: model).notCounted(notCounted, besidesRing: false) {
+                    Text(text)
+                }
+            }
+            .monospacedDigit()
         }
     }
 

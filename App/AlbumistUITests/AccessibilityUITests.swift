@@ -1138,13 +1138,8 @@ final class AccessibilityUITests: XCTestCase {
                 abs($0.minX - frame.minX) < 1 && abs($0.width - frame.width) < 1 && abs($0.height - frame.height) < 1
             }
             let frames = [frame] + before
-            if issue.detailedDescription.contains("MKAttributionLabel") {
-                // MapKit's own logo and legal link: Apple draws them at its size and colour, and Apple's licence for maps
-                // forbids changing or covering them (Z42). Since A106 they stand above the map's sheet, where the audit
-                // sees them (run 48431468988: "The size of this MKAttributionLabel is too small", 102 x 10 points).
-                reason = "Apple's map attribution (MKAttributionLabel), drawn by MapKit and not ours to change (Z42)"
-            } else if element.identifier == "analysis.atRest" {
-                reason = "the UI runs' own marker (AnalysisAtRestMarker), never drawn outside them"
+            if let given = Self.notOurs(issue, element) {
+                reason = given
             } else if type == .contrast && summary.localizedCaseInsensitiveContains("nearly") {
                 reason = "contrast nearly passed (system secondary text)"
             } else if type == .contrast && !element.isEnabled {
@@ -1179,6 +1174,17 @@ final class AccessibilityUITests: XCTestCase {
             print("A11Y_DETAIL \(screen) | \(String(issue.detailedDescription.prefix(400)))")
             auditFailures.append("\(Self.name(of: type)) '\(label.prefix(40))'")
         }
+    }
+
+    /// Why nobody can change this element; nil: it is the app's own.
+    private static func notOurs(_ issue: XCUIAccessibilityAuditIssue, _ element: XCUIElement) -> String? {
+        if issue.detailedDescription.contains("MKAttributionLabel") {
+            // MapKit's own logo and legal link: Apple draws them at its size and colour, and Apple's licence for maps
+            // forbids changing or covering them (Z42). Since A106 they stand above the map's sheet, where the audit
+            // sees them (run 48431468988: "The size of this MKAttributionLabel is too small", 102 x 10 points).
+            return "Apple's map attribution (MKAttributionLabel), drawn by MapKit and not ours to change (Z42)"
+        }
+        return element.identifier == "analysis.atRest" ? "the UI runs' own marker (AnalysisAtRestMarker), never drawn outside them" : nil
     }
 
     /// Why "Text clipped" on this frame is no failure; nil: it is one.

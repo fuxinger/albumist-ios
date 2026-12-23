@@ -78,7 +78,10 @@ struct AnalysisSummarySheet: View {
             // photos (review of the labels fix, M2); both in one line (second review, nit).
             Group {
                 if report.newPhotosAnalyzed > 0 && report.labelsAdded > 0 {
-                    Text("Beim Prüfen \(report.newPhotosAnalyzed) \(report.newPhotosAnalyzed.formatted()) neue Fotos analysiert und \(report.labelsAdded) \(report.labelsAdded.formatted()) weitere für die neuen Bereiche angesehen.")
+                    Text("""
+                        Beim Prüfen \(report.newPhotosAnalyzed) \(report.newPhotosAnalyzed.formatted()) neue Fotos analysiert \
+                        und \(report.labelsAdded) \(report.labelsAdded.formatted()) weitere für die neuen Bereiche angesehen.
+                        """)
                 } else if report.newPhotosAnalyzed > 0 {
                     Text("Beim Prüfen \(report.newPhotosAnalyzed) \(report.newPhotosAnalyzed.formatted()) neue Fotos analysiert.")
                 } else if report.labelsAdded > 0 {
@@ -100,7 +103,8 @@ struct AnalysisSummarySheet: View {
         // Those given up have their own part below (Z490).
         let trying = counts.unreadable - counts.givenUp.count
         if trying > 0 {
-            Label("\(trying) \(trying.formatted()) Fotos konnten noch nicht gelesen werden. Albumist versucht es später noch einmal.", systemImage: "exclamationmark.icloud")
+            Label("\(trying) \(trying.formatted()) Fotos konnten noch nicht gelesen werden. Albumist versucht es später noch einmal.",
+                  systemImage: "exclamationmark.icloud")
                 .font(.footnote).foregroundStyle(.noteText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("analysis.unread.trying")

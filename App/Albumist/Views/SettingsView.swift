@@ -208,44 +208,7 @@ struct SettingsView: View {
                 Text("Löscht nur Albumists eigene Analyse. Deine Fotos und Alben bleiben, wie sie sind.")
             }
 
-            Section("Vollversion") {
-                if purchases.isUnlocked {
-                    Label("Freigeschaltet", systemImage: "checkmark.seal.fill").foregroundStyle(Theme.accent)
-                } else if !purchases.hasReadEntitlements {
-                    // Not read yet (KAUF-02): no counts and no purchase, so a buyer never reads "noch 0 von 3".
-                    Text("Albumist fragt den App Store noch, ob du die Vollversion hast.")
-                        .foregroundStyle(.noteText)
-                        .accessibilityIdentifier("settings.purchaseNotRead")
-                    Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
-                        .disabled(purchases.isPurchasing)
-                } else {
-                    // What is still free without the purchase (E30-21): the films on this iPhone, and the albums.
-                    LabeledContent {
-                        Text("noch \(purchases.remainingFreeFilms) von \(FreeFilmLedger.limit) kostenlos")
-                    } label: {
-                        Text("Reisen als Film")
-                    }
-                    .accessibilityIdentifier("settings.freeFilms")
-                    LabeledContent {
-                        Text("noch \(purchases.remainingFreeAlbums) von \(Purchases.freeAlbumLimit) kostenlos")
-                    } label: {
-                        Text("Alben")
-                    }
-                    .accessibilityIdentifier("settings.freeAlbums")
-                    UnlockButton() // without a price: "Preis wird geladen …", not tappable (W7)
-                    Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
-                        .disabled(purchases.isPurchasing)
-                    Button("Code einlösen") { redeeming = true }
-                    if let error = purchases.lastError {
-                        ErrorNote(text: error, event: purchases.errorEvents, source: .purchases)
-                    }
-                }
-            }
-            // The price comes from StoreKit; a start without network is made up for here.
-            .task { await purchases.loadProductIfNeeded() }
-            .offerCodeRedemption(isPresented: $redeeming) { _ in
-                Task { await purchases.refreshEntitlements(mayLock: false) }
-            }
+            purchaseSection
 
             SamplePhotosSection()
 
@@ -327,9 +290,50 @@ extension SettingsView {
         withAnimation(reduceMotion ? nil : .smooth) {
             if let first {
                 proxy.scrollTo(CountingRow(area: first), anchor: .center)
-            } else {
-                proxy.scrollTo(OrganizationArea.available.first?.id, anchor: .center)
+            } else if let area = OrganizationArea.available.first {
+                proxy.scrollTo(area.id, anchor: .center)
             }
+        }
+    }
+
+    private var purchaseSection: some View {
+        Section("Vollversion") {
+            if purchases.isUnlocked {
+                Label("Freigeschaltet", systemImage: "checkmark.seal.fill").foregroundStyle(Theme.accent)
+            } else if !purchases.hasReadEntitlements {
+                // Not read yet (KAUF-02): no counts and no purchase, so a buyer never reads "noch 0 von 3".
+                Text("Albumist fragt den App Store noch, ob du die Vollversion hast.")
+                    .foregroundStyle(.noteText)
+                    .accessibilityIdentifier("settings.purchaseNotRead")
+                Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
+                    .disabled(purchases.isPurchasing)
+            } else {
+                // What is still free without the purchase (E30-21): the films on this iPhone, and the albums.
+                LabeledContent {
+                    Text("noch \(purchases.remainingFreeFilms) von \(FreeFilmLedger.limit) kostenlos")
+                } label: {
+                    Text("Reisen als Film")
+                }
+                .accessibilityIdentifier("settings.freeFilms")
+                LabeledContent {
+                    Text("noch \(purchases.remainingFreeAlbums) von \(Purchases.freeAlbumLimit) kostenlos")
+                } label: {
+                    Text("Alben")
+                }
+                .accessibilityIdentifier("settings.freeAlbums")
+                UnlockButton() // without a price: "Preis wird geladen …", not tappable (W7)
+                Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
+                    .disabled(purchases.isPurchasing)
+                Button("Code einlösen") { redeeming = true }
+                if let error = purchases.lastError {
+                    ErrorNote(text: error, event: purchases.errorEvents, source: .purchases)
+                }
+            }
+        }
+        // The price comes from StoreKit; a start without network is made up for here.
+        .task { await purchases.loadProductIfNeeded() }
+        .offerCodeRedemption(isPresented: $redeeming) { _ in
+            Task { await purchases.refreshEntitlements(mayLock: false) }
         }
     }
 

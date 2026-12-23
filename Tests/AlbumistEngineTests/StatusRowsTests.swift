@@ -156,4 +156,22 @@ struct StatusRowsSourceTests {
         #expect(marker.contains("if UITestSupport.isRunning, case .done(let line)? = model.statusRows?.analysis {"), "\(marker)")
         #expect(marker.contains("\"analysis.atRest\""))
     }
+
+    /// The line is in the settings since E30-134: the way there, and back to the start page however the sheet is closed.
+    @Test func theAnalysisSheetIsReachedThroughTheSettings() throws {
+        let screens = try AppSource.read("App/AlbumistUITests/UITestScreens+Analysis.swift")
+        let open = try #require(AppSource.body(of: "static func openSheet(", in: screens))
+        let settings = try #require(open.range(of: "guard openSettings(app) else { return false }"))
+        let row = try #require(open.range(of: "app.buttons[\"analysis.summary\"]"))
+        #expect(settings.lowerBound < row.lowerBound)
+        let close = try #require(AppSource.body(of: "static func closeSheet(", in: screens))
+        #expect(close.contains("[\"analysis.summary.done\", \"settings.done\"]"), "\(close)")
+        let again = try #require(AppSource.body(of: "static func checkAgain(", in: screens))
+        let tapped = try #require(again.range(of: "reachable(again).tap()"))
+        #expect(again[tapped.upperBound...].contains("closeSheet(app)"), "the settings stay open over the check: \(again)")
+        // What the tests read on the start page is the app's marker, with the line's words.
+        #expect(try #require(AppSource.body(of: "static func line(", in: screens)).contains("[\"analysis.atRest\"]"))
+        let app = try AppSource.read("App/Albumist/Views/LibraryStatusSection.swift")
+        #expect(app.contains("\"analysis.atRest\"") && app.contains("\"analysis.summary\""))
+    }
 }

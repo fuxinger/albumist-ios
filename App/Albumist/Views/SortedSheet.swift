@@ -15,7 +15,12 @@ struct WhatSorted {
         WhatSorted(
             short: travel ? Text("Sortiert heißt: in allen Reisealben, in die das Foto gehört.")
                 : Text("Sortiert heißt: in allen Alben, in die das Foto gehört und die zählen."),
-            full: Text("Ein Foto ist sortiert, wenn es in allen Alben liegt, in die es gehört. Ein Foto deiner Romreise 2024 gehört zum Beispiel in die Alben „Rom 2024“ und „Rom“. Liegt es erst in einem davon, ist es teilweise sortiert. Welche Alben zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die in keines dieser Alben gehören, zählen gar nicht mit."))
+            full: Text("""
+                Ein Foto ist sortiert, wenn es in allen Alben liegt, in die es gehört. Ein Foto deiner Romreise 2024 \
+                gehört zum Beispiel in die Alben „Rom 2024“ und „Rom“. Liegt es erst in einem davon, ist es teilweise sortiert. \
+                Welche Alben zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. \
+                Fotos, die in keines dieser Alben gehören, zählen gar nicht mit.
+                """))
     }
 }
 
@@ -128,7 +133,11 @@ struct SortedSheet: View {
                         // (`RecountState.LowerNote`): said once, so the lower number is not
                         // read as one going back.
                         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                            Text("Neu gezählt: Zuvor waren es \(note.held.formatted()) sortiert. Die neue Zahl zählt alles, was sich seitdem geändert hat, etwa Fotos mit Themen oder Dokumenten, die jetzt auch ein passendes Album brauchen.")
+                            Text("""
+                                Neu gezählt: Zuvor waren es \(note.held.formatted()) sortiert. \
+                                Die neue Zahl zählt alles, was sich seitdem geändert hat, \
+                                etwa Fotos mit Themen oder Dokumenten, die jetzt auch ein passendes Album brauchen.
+                                """)
                                 .font(.subheadline)
                                 .foregroundStyle(.noteText)
                                 .monospacedDigit()

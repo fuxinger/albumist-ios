@@ -873,9 +873,8 @@ struct AnalysisDetailsSheet: View {
                 case .running:
                     ZStack {
                         Circle().stroke(Color(uiColor: .systemFill), lineWidth: 3)
-                        Circle().trim(from: 0, to: max(0.02, fraction))
+                        RingShare(share: fraction, lineWidth: 3)
                             .stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
                     }
                     .padding(2)
                 case .later:

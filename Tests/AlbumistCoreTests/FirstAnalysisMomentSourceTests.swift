@@ -191,8 +191,14 @@ struct FirstAnalysisMomentSourceTests {
         let moment = try #require(card.range(of: "if case .finished = state { FirstAnalysisMomentHeader() }"), "\(card)")
         let finished = try #require(card.range(of: "AnalysisProgressCard(state: state) { showAnalysis = true }"))
         #expect(moment.upperBound < finished.lowerBound, "the moment is not above the card")
-        // Besides, only a moment cut short, above the done line (verification review V12).
-        #expect(card.components(separatedBy: "FirstAnalysisMomentHeader(").count - 1 == 2, "\(card)")
+        #expect(card.components(separatedBy: "FirstAnalysisMomentHeader(").count - 1 == 1, "\(card)")
+        // Besides, only a moment cut short, above "Analyse fertig" once more (verification review V12).
+        let page = try Self.body(["struct OverviewView", "var body: some View"], in: overview)
+        #expect(overview.components(separatedBy: "FirstAnalysisMomentHeader(").count - 1 == 2, "shown from another place too")
+        let again = try #require(page.range(of: "} else if firstFinishAgain {"), "\(page)")
+        let header = try #require(page.range(of: "FirstAnalysisMomentHeader(again: true)"))
+        let line = try #require(page.range(of: "AnalysisFinishedView { showAnalysis = true }"))
+        #expect(again.upperBound < header.lowerBound && header.upperBound < line.lowerBound)
         let raw = try AppSource.read(Self.overview)
         #expect(raw.contains("if case .finished = state { FirstAnalysisMomentHeader() } \(Self.mark): the first 100 %"))
         for path in AppSource.swiftFiles(under: "App/Albumist") where !path.hasSuffix("OverviewView.swift") && !path.hasSuffix("Start/RingCard.swift") {
@@ -254,12 +260,12 @@ struct FirstAnalysisMomentSourceTests {
         let told = try #require(after.range(of: "store.cardWent()"), "the card's going ends the moment: \(view)")
         #expect(own.upperBound < told.lowerBound, "\(view)")
         #expect(!view.contains("store.ended()"), "the card's going ends the moment: \(view)")
-        // A run that replaced its card leaves the start page on its done line once it ended: the
-        // moment cut short plays there (only then, never one due for the first time).
+        // Once the run that replaced its card is over, that card comes back for the moment cut short (only then, never for
+        // one due for the first time), and goes with it: nothing else of the analysis stays on the start page (E30-134).
         let overview = try Self.code(Self.overview)
-        let done = try #require(overview.range(of: "FirstAnalysisMomentHeader(again: true)"), "the done line cannot play it")
-        let row = try #require(overview[done.upperBound...].range(of: "doneRow"), "not above the done line")
-        #expect(overview[done.upperBound..<row.lowerBound].count < 80, "not right above the done line")
+        let again = try Self.body(["struct OverviewView", "private var firstFinishAgain: Bool"], in: overview)
+        #expect(again.contains("guard model.analysisCard == nil else { return false }"), "\(again)")
+        #expect(again.contains("return moment.playing || (moment.cutShort && moment.isDue(at: .now))"), "\(again)")
         let raw = try AppSource.read(Self.overview)
         #expect(raw.contains("FirstAnalysisMomentHeader(again: true) \(Self.mark)"), "unmarked")
         let start = try Self.body(["struct FirstAnalysisMomentHeader", "private func start()"], in: ring)

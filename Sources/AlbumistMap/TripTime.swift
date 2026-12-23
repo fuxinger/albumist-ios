@@ -27,6 +27,19 @@ public enum TripTime {
         return "\(startFull) – \(lastFull)"
     }
 
+    /// A trip's name and its time apart, as its cards show them (Fuchs 23.12.2026, E30-138, E30-139): the place alone, "Kyoto",
+    /// and "Oktober 2024" over or under it. The name Albumist gave ("Kyoto, Oktober 2024", `ownName`) loses the time at its
+    /// end; where it names the days, which tells two trips to one place in one month apart, the time is its own words
+    /// ("12.–16. Oktober 2024"). A name the user gave stays whole, with the time only where it does not say it (`words`).
+    public static func apart(from first: LocalDay, to last: LocalDay, title: String, ownName: Bool,
+                             locale: Locale = .current) -> (name: String, when: String) {
+        let years = min(first.year, last.year)...max(first.year, last.year)
+        guard ownName, let ending = NameSaysWhen.ending(of: title), ending.years.allSatisfy(years.contains) else {
+            return (title, words(from: first, to: last, title: title, locale: locale))
+        }
+        return (ending.name, ending.namesDays ? ending.time : words(from: first, to: last, title: ending.name, locale: locale))
+    }
+
     private static func text(_ day: LocalDay, withYear: Bool, _ locale: Locale) -> String {
         var calendar = Calendar(identifier: .gregorian)
         let utc = TimeZone(secondsFromGMT: 0) ?? .current
@@ -37,12 +50,19 @@ public enum TripTime {
 }
 
 extension FilmJourney {
-    /// How many places the film of a trip counts (`FilmDirection.placeCount`, what its paper and its closing titles say),
-    /// from the trip's photos as the film takes them (`TripPhotos.collect` with their looks): the start page and the
-    /// trip's page say the same number. They counted the stations of today's film (`TripFilm`), at most 14, and the film
-    /// said another number a tap later (second check 22.12.2026, M1). About linear in the photos: off the main thread.
-    public static func placeCount(geometry: TripGeometry, ownFacts: [AssetFacts], choices: Int) -> Int {
+    /// The places the film of a trip counts, in the trip's order (`FilmDirection.placeCount`, what its paper and its closing
+    /// titles say), from the trip's photos as the film takes them (`TripPhotos.collect` with their looks): the start page,
+    /// the trip's page and its card on the globe say the same number and the same places. They counted the stations of
+    /// today's film (`TripFilm`), at most 14, and the film said another number a tap later (second check 22.12.2026, M1).
+    /// A place the trip came back to stands twice, as in the film. About linear in the photos: off the main thread.
+    public static func countedPlaces(geometry: TripGeometry, ownFacts: [AssetFacts], choices: Int) -> [TripFilmStation] {
         let photos = TripPhotos.collect(geometry: geometry, ownFacts: ownFacts, looks: true)
-        return FilmJourney(geometry: geometry, photos: photos, choices: choices).direction.placeCount
+        return FilmJourney(geometry: geometry, photos: photos, choices: choices).countedPlaces
+    }
+
+    /// From the film's first stop to its last (`FilmDirection.placeCount`).
+    public var countedPlaces: [TripFilmStation] {
+        guard let first = direction.stops.first, let last = direction.stops.last else { return [] }
+        return Array(places[first...last])
     }
 }

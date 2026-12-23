@@ -416,6 +416,29 @@ public struct LatestCall: Sendable {
 
 // MARK: Everything the overview derives from the analysis, in one pass off the main actor
 
+/// A photo given up as unreadable (Z490), as the sheet "Analyse" shows it.
+public struct UnreadPhoto: Sendable, Equatable, Identifiable {
+    public var id: AssetID
+    public var date: Date?
+    /// True: only in iCloud; false: its file could not be read; nil: not known (`ContentAnalysis.failedInCloud`).
+    public var onlyInCloud: Bool?
+    public init(id: AssetID, date: Date?, onlyInCloud: Bool?) {
+        self.id = id
+        self.date = date
+        self.onlyInCloud = onlyInCloud
+    }
+
+    /// Of the `unreadable` photos those given up, newest first. Most libraries have none: nothing is gone through then.
+    static func list(_ unreadable: Set<AssetID>, facts: [AssetFacts], scopedIDs: Set<AssetID>?,
+                     contents: [AssetID: ContentAnalysis]) -> [UnreadPhoto] {
+        let givenUp = unreadable.filter { contents[$0]?.isGivenUp == true && scopedIDs?.contains($0) != false }
+        guard !givenUp.isEmpty else { return [] }
+        return facts.filter { givenUp.contains($0.id) }
+            .map { UnreadPhoto(id: $0.id, date: $0.asset.creationDate, onlyInCloud: contents[$0.id]?.failedInCloud) }
+            .sorted { ($0.date ?? .distantPast, $1.id.rawValue) > ($1.date ?? .distantPast, $0.id.rawValue) }
+    }
+}
+
 /// What `AppModel.refreshDerived` shows: the photo states, the ring's progress, what it leaves
 /// out, and how many photos are analysed. All of it is O(photos); it used to be computed on
 /// the main actor (only the states were detached), which with 50,000 photos was seconds of
@@ -430,6 +453,9 @@ public struct DerivedLibraryStatus: Sendable {
     public var photos = 0
     public var analyzed = 0
     public var unreadable = 0
+    /// Of `unreadable`, the photos given up (`ContentAnalysis.isGivenUp`), newest first: only these open, the analysis is
+    /// done and says so (Z490, `AnalysisDoneLine.unreadable`); the sheet "Analyse" shows which they are.
+    public var givenUp: [UnreadPhoto] = []
     /// Of `analyzed`, the photos whose utility check failed and that no later look answered
     /// (`ContentAnalysis.utilityCheckFailed`, Z200): they count as not looked at for previews and
     /// covers. For the diagnostic report: the run's own count says nothing once a later run ran.
@@ -508,6 +534,7 @@ public struct DerivedLibraryStatus: Sendable {
             result.unreadable = unreadable.intersection(scoped).count
             result.utilityUnknown = utilityUnknown.intersection(scoped).count
         }
+        result.givenUp = UnreadPhoto.list(unreadable, facts: facts, scopedIDs: scopedIDs, contents: contents)
         // Over the set from the store (empty once the labels are caught up), not over every
         // photo; of the analysed photos only (one not readable yet is said as such).
         // `labelsRetrying`: of them, those whose labels could not be read yet

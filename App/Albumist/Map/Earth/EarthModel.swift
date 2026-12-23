@@ -30,6 +30,8 @@ final class EarthModel {
     var rowTarget: RowTarget?
     var tapped: EarthContent.Land?
     var telling: Telling?
+    /// The card of the trip in the middle is unfolded (`EarthTripSheet`): the earth stands above it.
+    var isUnfolded = false
     /// The earth cannot be drawn (no Metal, a picture gone): the cards and the map still work.
     private(set) var problem: String?
     /// The earth is drawn and its colours have come or are on their way.
@@ -43,6 +45,8 @@ final class EarthModel {
     private(set) var showsAll = true
     private(set) var showsPhotos = false
     private(set) var isClosest = false
+    /// The compass direction at the top, in degrees; 0 while north is up, and then there is no compass.
+    private(set) var heading = 0.0
     /// Land runs under the title, which ends at `titleBottom`.
     private(set) var isVeiled = false
     private(set) var titleBottom = 112.0
@@ -58,8 +62,10 @@ final class EarthModel {
         var opacity: Double
     }
 
-    @ObservationIgnored var motion = EarthMotion(frame: EarthFrame(width: 402, height: 874, top: 112, bottom: 600),
-                                                              aim: .init(middle: GeoCoordinate(latitude: 40, longitude: 10), radius: 190))
+    @ObservationIgnored var motion = EarthMotion(frame: EarthModel.firstRoom, aim: .init(middle: GeoCoordinate(latitude: 40, longitude: 10), radius: 190))
+    /// What the screen leaves the earth between the title and the cards (`layout`).
+    @ObservationIgnored private var room = EarthModel.firstRoom
+    private static let firstRoom = EarthFrame(width: 402, height: 874, top: 112, bottom: 600)
     @ObservationIgnored var colours = EarthColours()
     @ObservationIgnored var show: EarthShow?
     @ObservationIgnored private var sizes = EarthPins.Sizes.large
@@ -70,6 +76,8 @@ final class EarthModel {
     @ObservationIgnored private var isOpen = false
     @ObservationIgnored var isReady = false
     @ObservationIgnored private var fades = 0
+    /// Two fingers hold the earth.
+    @ObservationIgnored var grip: EarthGrip?
     /// The finger on the earth ended the story.
     @ObservationIgnored var endsStory = false
     /// The film or Apple's map covers the earth: its pictures may go when the iPhone runs short of memory.
@@ -114,6 +122,8 @@ final class EarthModel {
         guard isNew || !bloomed else { return needsPicture() }
         if let year, !content.years.contains(year) { self.year = nil }
         if !trips.contains(where: { $0.id == current }) {
+            // Its trip is gone, and with it the unfolded card.
+            fold()
             current = trips.first?.id
             if isOpen, let current { rowTarget = RowTarget(trip: current, isAnimated: false) }
         }
@@ -129,17 +139,18 @@ final class EarthModel {
 
     /// Where the earth stands: between the title and the buttons over the cards.
     func layout(_ frame: EarthFrame, sizes: EarthPins.Sizes) {
-        guard frame != motion.frame || sizes != self.sizes, frame.width > 0, frame.bottom > frame.top + 80 else { return }
+        guard frame != room || sizes != self.sizes, frame.width > 0, frame.bottom > frame.top + 80 else { return }
         let atRest = !motion.isMoving, wasAll = motion.showsAll
-        motion.frame = frame
+        room = frame
+        motion.fit(free)
         self.sizes = sizes
         change(\.titleBottom, to: frame.top)
-        if !isOpen || !bloomed {
+        if !isOpen || !bloomed, !isUnfolded {
             motion.jump(to: frame.opening(over: trips.map(\.place)))
         } else if atRest {
             // The same picture in the new room (a larger text, another year's cards).
             let radius = wasAll ? frame.whole : min(frame.closest, max(frame.whole, motion.aim.radius))
-            motion.jump(to: .init(middle: motion.aim.middle, radius: radius))
+            motion.jump(to: .init(middle: motion.aim.middle, radius: radius, heading: motion.aim.heading))
         }
         needsPicture()
     }
@@ -186,6 +197,7 @@ final class EarthModel {
         change(\.showsAll, to: motion.showsAll)
         change(\.showsPhotos, to: motion.showsPhotos)
         change(\.isClosest, to: motion.isClosest && telling == nil)
+        change(\.heading, to: telling == nil ? motion.aim.heading : 0)
         change(\.isVeiled, to: view.radius > frame.width * 1.24)
         // Without the earth (`problem`) nothing stands in an empty sky; the cards and the lists are there all the same.
         change(\.pins, to: telling == nil && problem == nil
@@ -206,6 +218,15 @@ final class EarthModel {
 
     // MARK: Moving
 
+    /// The earth's room now: less while a card is unfolded.
+    private var free: EarthFrame { isUnfolded ? room.unfolded : room }
+
+    /// The card unfolded or folded up: the earth glides with it, with Reduce Motion it fades to its new place.
+    func makeRoom() {
+        if calm { fade { _ in } } else { motion.fit(free, seconds: 0.45) }
+        needsPicture()
+    }
+
     /// Turns the earth, or with Reduce Motion fades to the other picture.
     func go(to aim: EarthFrame.Aim, seconds: Double? = nil) {
         if calm {
@@ -225,6 +246,7 @@ final class EarthModel {
             try? await Task.sleep(for: .milliseconds(210))
             // A later one goes somewhere else.
             guard mine == fades else { return }
+            motion.fit(free)
             change(self)
             needsPicture()
             withAnimation(.easeInOut(duration: 0.2)) { isFaded = false }

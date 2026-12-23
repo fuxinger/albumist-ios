@@ -133,6 +133,10 @@ public actor PlaceResolutionService {
         /// Assets that still need an online lookup (offline, disabled, rate limit, budget). Not
         /// those in `withoutCountry`.
         public var pendingOnline: Set<AssetID> = []
+        /// Of `pendingOnline`, the photos whose answer does not fit them (Z491): the photo asked about for their cell lies
+        /// across a border or in a disputed area. Another lookup brings the same answer from the cache; the others were not
+        /// asked about yet. For the diagnostic report.
+        public var askedInVain: Set<AssetID> = []
         public var onlineRequests = 0
         public var cacheHits = 0
         public var stoppedBecauseOffline = false
@@ -401,6 +405,7 @@ public actor PlaceResolutionService {
                     if member.isAskedAnew { continue }
                     if online != PlaceComponents(), !(online.namesNoLand && map?.isOpenWater(GeoCell(member.coordinate, sizeMeters: 100).center) == true) {
                         outcome.pendingOnline.insert(member.assetID)
+                        outcome.askedInVain.insert(member.assetID)
                     } else if hasNoCountry(member) {
                         outcome.withoutCountry.insert(member.assetID)
                     }
@@ -408,11 +413,17 @@ public actor PlaceResolutionService {
                 }
                 if member.hasTown, !merged.townIsValid {
                     // Only a country came back: the stored town stays.
-                    if !member.isAskedAnew { outcome.pendingOnline.insert(member.assetID) }
+                    if !member.isAskedAnew {
+                        outcome.pendingOnline.insert(member.assetID)
+                        outcome.askedInVain.insert(member.assetID)
+                    }
                     continue
                 }
                 batch[member.assetID] = ResolvedPlace(components: merged.components, source: .gpsReverseGeocoded, resolvedAt: now(), precisionMeters: merged.townIsValid ? cellMeters : nil)
-                if !merged.townIsValid { outcome.pendingOnline.insert(member.assetID) }
+                if !merged.townIsValid {
+                    outcome.pendingOnline.insert(member.assetID)
+                    outcome.askedInVain.insert(member.assetID)
+                }
             }
             if !batch.isEmpty {
                 try await sink(batch)

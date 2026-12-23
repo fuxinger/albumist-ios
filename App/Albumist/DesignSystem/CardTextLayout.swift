@@ -24,6 +24,9 @@ enum CardTextMetrics {
     /// one line. Narrower, the action goes below the texts.
     static let minimumTextBesideAction: CGFloat = 176
 
+    /// How small a single line may be written before it is cut (E30-139): 85 %.
+    static let smallestSingleLine: CGFloat = 0.85
+
     /// Whether a title of `height` takes two lines.
     static func titleTakesTwoLines(_ height: CGFloat, _ lines: Lines) -> Bool {
         height > (lines.titleOne + lines.titleTwo) / 2
@@ -45,6 +48,10 @@ enum CardTextMetrics {
         max(lines.titleTwo + spacing + lines.subtitleOne, lines.titleOne + spacing + lines.subtitleTwo)
     }
 
+    /// The height a card of single lines keeps for its texts (`PhotoCard.singleLines`): one line of the title over one of the
+    /// subtitle, whatever is written there, also where a long name is written smaller.
+    static func singleHeight(lines: Lines, spacing: CGFloat) -> CGFloat { lines.titleOne + spacing + lines.subtitleOne }
+
     /// Whether a large card's action fits beside its texts in `width`: the texts keep
     /// `minimumTextWidth` next to the action's own width.
     static func actionBesideText(width: CGFloat, actionWidth: CGFloat, spacing: CGFloat, minimumTextWidth: CGFloat) -> Bool {
@@ -58,10 +65,13 @@ enum CardTextMetrics {
 /// `reservesLines`: the height of three lines whatever the texts (`CardTextMetrics.reservedHeight`),
 /// the texts at the top. Subviews: the title, four hidden probes (one and two lines of the
 /// title's font, then of the subtitle's), then the subtitle if there is one. A text offered less
-/// height than it needs ends its last line in "…".
+/// height than it needs ends its last line in "…". `singleLines`: both texts have one line, on the
+/// same base line on every card side by side (`CardTextMetrics.singleHeight`), also a name written
+/// a little smaller.
 struct CardTextLayout: Layout {
     var limitsLines: Bool
     var reservesLines: Bool
+    var singleLines = false
     var spacing: CGFloat
 
     private static let subtitleIndex = 5
@@ -82,6 +92,10 @@ struct CardTextLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let measured = measure(width: bounds.width, subviews: subviews)
+        if singleLines, subviews.count >= Self.subtitleIndex {
+            placeSingleLines(in: bounds, measured, subviews: subviews)
+            return
+        }
         for (index, subview) in subviews.enumerated() {
             switch index {
             case 0:
@@ -95,6 +109,22 @@ struct CardTextLayout: Layout {
                 subview.place(at: bounds.origin, anchor: .topLeading, proposal: .zero)
             }
         }
+    }
+
+    /// The title on the base line of a whole line in its font (the first probe), whatever its own size: a name written smaller
+    /// stands on the line of its neighbours. The subtitle at the bottom of its own line, never moved up by the title.
+    private func placeSingleLines(in bounds: CGRect, _ measured: Measured, subviews: Subviews) {
+        let whole = subviews[1].dimensions(in: .unspecified)
+        let title = ProposedViewSize(width: bounds.width, height: measured.title.height)
+        let down = whole[.lastTextBaseline] - subviews[0].dimensions(in: title)[.lastTextBaseline]
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + down), anchor: .topLeading, proposal: title)
+        for probe in 1..<Self.subtitleIndex {
+            subviews[probe].place(at: bounds.origin, anchor: .topLeading, proposal: .zero)
+        }
+        guard let subtitle = measured.subtitle else { return }
+        let bottom = bounds.minY + whole.height + spacing + subviews[3].sizeThatFits(.unspecified).height
+        subviews[Self.subtitleIndex].place(at: CGPoint(x: bounds.minX, y: bottom), anchor: .bottomLeading,
+                                           proposal: ProposedViewSize(width: bounds.width, height: subtitle.height))
     }
 
     private func measure(width: CGFloat?, subviews: Subviews) -> Measured {
@@ -115,7 +145,11 @@ struct CardTextLayout: Layout {
             subtitleSize = size
         }
         var height = titleSize.height + (subtitleSize.map { spacing + $0.height } ?? 0)
-        if reservesLines { height = max(height, CardTextMetrics.reservedHeight(lines: lines, spacing: spacing)) }
+        if singleLines {
+            height = CardTextMetrics.singleHeight(lines: lines, spacing: spacing)
+        } else if reservesLines {
+            height = max(height, CardTextMetrics.reservedHeight(lines: lines, spacing: spacing))
+        }
         return Measured(title: titleSize, subtitle: subtitleSize, height: height)
     }
 }

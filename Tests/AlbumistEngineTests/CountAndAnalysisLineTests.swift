@@ -34,7 +34,7 @@ struct CountAndAnalysisLineTests {
                                 analysisRunning: s.running, analysisPaused: s.paused, analysedOnce: s.once, analysisCard: s.card,
                                 openSuggestions: proposals)
                             let card = SortedCountCard.make(input)
-                            let line = AnalysisDoneLine.make(photos: photos, analyzed: analyzed, later: later,
+                            let line = AnalysisDoneLine.make(photos: photos, analyzed: analyzed, givenUp: 0, later: later,
                                                              wentThrough: input.wentThrough)
                             let state = "photos \(photos), analysed \(analyzed), later \(later), proposals \(proposals), "
                                 + "running \(s.running), paused \(s.paused), once \(s.once), card \(String(describing: s.card)): "
@@ -67,7 +67,7 @@ struct CountAndAnalysisLineTests {
         }
         // A finished analysis says so: every photo analysed, nothing running, paused or left to go on with.
         if wentThrough, photos > 0, analyzed == photos, line?.isDone != true { found.append("no done line after a finished analysis") }
-        // Part way is said with its numbers, wherever the analysis stands.
+        // Part way is said with its numbers, wherever the analysis stands (none given up here).
         if analyzed < photos, line != .partly(analyzed: analyzed, photos: photos) { found.append("part way without its numbers") }
         return found
     }
@@ -76,11 +76,18 @@ struct CountAndAnalysisLineTests {
     /// it); a run that ended before it counted a photo has none either (the count card says the count comes); every
     /// photo looked at, the analysis not through, no "Alle 300 Fotos analysiert" under "Noch nicht gezählt".
     @Test func thePanelsScreensHaveOneStatementEach() {
-        #expect(AnalysisDoneLine.make(photos: 0, analyzed: 0, later: 0, wentThrough: true) == nil)
-        #expect(AnalysisDoneLine.make(photos: 0, analyzed: 0, later: 0, wentThrough: false) == nil)
-        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 300, later: 0, wentThrough: false) == nil)
-        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 300, later: 12, wentThrough: false) == nil)
-        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 58, later: 0, wentThrough: false) == .partly(analyzed: 58, photos: 300))
+        #expect(AnalysisDoneLine.make(photos: 0, analyzed: 0, givenUp: 0, later: 0, wentThrough: true) == nil)
+        #expect(AnalysisDoneLine.make(photos: 0, analyzed: 0, givenUp: 0, later: 0, wentThrough: false) == nil)
+        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 300, givenUp: 0, later: 0, wentThrough: false) == nil)
+        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 300, givenUp: 0, later: 12, wentThrough: false) == nil)
+        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 58, givenUp: 0, later: 0, wentThrough: false) == .partly(analyzed: 58, photos: 300))
+        // Only photos given up are open: done, once the analysis went through (Z490); any other photo open keeps the count.
+        #expect(AnalysisDoneLine.make(photos: 14_776, analyzed: 14_775, givenUp: 1, later: 3_347, wentThrough: true) == .unreadable(photos: 1))
+        #expect(AnalysisDoneLine.make(photos: 14_776, analyzed: 14_775, givenUp: 1, later: 0, wentThrough: false)
+            == .partly(analyzed: 14_775, photos: 14_776))
+        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 297, givenUp: 2, later: 0, wentThrough: true) == .partly(analyzed: 297, photos: 300))
+        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 0, givenUp: 300, later: 0, wentThrough: true) == .unreadable(photos: 300))
+        #expect(AnalysisDoneLine.unreadable(photos: 1).isDone && !AnalysisDoneLine.unreadable(photos: 1).restFollows)
         // "Ended on an error" before the first analysis went through, no suggestion yet: the count card waits.
         let ended = SortedCountCard.Input(progress: .init(), settings: OverviewNumbersTests.germanSettings(), hasSuggestions: false,
                                           analysisRunning: false, analysisPaused: false, analysedOnce: false)
@@ -92,32 +99,20 @@ struct CountAndAnalysisLineTests {
         #expect(!AnalysisDoneLine.partly(analyzed: 58, photos: 300).isDone)
     }
 
-    /// The overview draws what is decided here (the App does not build on Linux, so its code is read): the line from
-    /// the count card's own facts, no line and no empty card frame when it has nothing to say, a separator only
-    /// between two rows, the check mark only for done, and no "Analyse aktuell" on the page.
-    @Test func theOverviewDrawsTheLineDecidedHere() throws {
-        let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
-        let code = AppSource.code(overview)
-        let line = AppSource.code(try #require(AppSource.body(of: "private var doneLine", in: overview)))
-        #expect(line.contains("AnalysisDoneLine.make(photos: counts.photos, analyzed: counts.analyzed, later: later,"), "\(line)")
+    /// The model and the settings use what is decided here (the App does not build on Linux, so its code is read): the line
+    /// from the count's own facts, the check mark only for done, and no "Analyse aktuell" in it. Where it shows:
+    /// `StatusRowsSourceTests`.
+    @Test func theSettingsDrawTheLineDecidedHere() throws {
+        let start = try AppSource.read("App/Albumist/Model/AppModel+Start.swift")
+        let line = AppSource.code(try #require(AppSource.body(of: "var doneLine: AnalysisDoneLine?", in: start)))
+        #expect(line.contains("AnalysisDoneLine.make(photos: counts.photos, analyzed: counts.analyzed, givenUp: counts.givenUp.count,"),
+                "\(line)")
         #expect(line.contains("wentThrough: countInput.wentThrough)"), "the line reads its own facts: \(line)")
-        let card = AppSource.code(try #require(AppSource.body(of: "private var analysisCard", in: overview)))
-        #expect(card.contains("} else if let line = doneLine {"), "\(card)")
-        #expect(AppSource.calls(of: "doneRow(", in: code) == ["line"], "the done line drawn elsewhere too")
-        let shows = AppSource.code(try #require(AppSource.body(of: "private var analysisShows", in: overview)))
-        #expect(shows.contains("model.analysisCard != nil || model.analysis.lastReport?.pausedBecause != nil || doneLine != nil"),
-                "\(shows)")
-        // The empty library's card says it all: no frame below it with nothing in it.
-        #expect(code.contains("if analysisShows || trialNoteShows(empty: empty) {\n"), "the empty card's frame is always drawn")
-        let rows = AppSource.code(try #require(AppSource.body(of: "private func analysisRows", in: overview)))
-        #expect(rows.contains("let analysis = withAnalysis && analysisShows"), "\(rows)")
-        #expect(rows.contains("if belowCount { RingCardSeparator() }"), "\(rows)")
-        #expect(rows.contains("if analysis || belowCount { RingCardSeparator() }"), "\(rows)")
-        #expect(code.contains("analysisRows(empty: nil, withAnalysis: !analysisOnTop, belowCount: statusShows)"), "the ring card's rows")
-        #expect(!code.contains("if !analysisOnTop { RingCardSeparator() }"), "a separator above an analysis with nothing to say")
-        let row = AppSource.code(try #require(AppSource.body(of: "private func doneRow", in: overview)))
+        let section = try AppSource.read("App/Albumist/Views/LibraryStatusSection.swift")
+        let row = AppSource.code(try #require(AppSource.body(of: "private func doneRow", in: section)))
         #expect(row.contains("line.isDone ?"), "\(row)")
-        let words = AppSource.code(try #require(AppSource.body(of: "private func doneTitle", in: overview)), keepStrings: true)
+        let words = AppSource.code(try #require(AppSource.body(of: "static func title(_ line: AnalysisDoneLine)", in: section)), keepStrings: true)
         #expect(!words.contains("Analyse aktuell"), "\(words)")
+        #expect(words.contains("Fertig, \\(photos) \\(photos.formatted()) Fotos ließen sich nicht lesen"), "\(words)")
     }
 }

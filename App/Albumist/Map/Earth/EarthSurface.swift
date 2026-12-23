@@ -2,6 +2,7 @@ import MetalKit
 import SwiftUI
 import UIKit
 import AlbumistCore
+import AlbumistMap
 
 /// The earth in SwiftUI: the view Metal draws in, and the fingers on it.
 struct EarthSurface: UIViewRepresentable {
@@ -41,14 +42,14 @@ final class EarthMetalView: MTKView {
     }
 }
 
-/// One finger turns the earth, two make it larger, a tap asks for a trip or a country, two taps bring it nearer.
+/// One finger pulls the earth round, two make it larger and turn it, a tap asks for a trip or a country, two taps bring it nearer.
 @MainActor
 final class EarthFingers: NSObject {
     private let model: EarthModel
     let renderer: EarthRenderer
     var onTrip: (AlbumistID) -> Void = { _ in }
     private weak var view: EarthMetalView?
-    private var radius = 0.0
+    private let pinch = UIPinchGestureRecognizer(), rotation = UIRotationGestureRecognizer()
 
     init(model: EarthModel) {
         self.model = model
@@ -61,12 +62,13 @@ final class EarthFingers: NSObject {
         view.onTouch = { [model] in model.touched() }
         let pan = UIPanGestureRecognizer(target: self, action: #selector(turn(_:)))
         pan.maximumNumberOfTouches = 2
-        let pinch = UIPinchGestureRecognizer(target: self, action: #selector(zoom(_:)))
+        pinch.addTarget(self, action: #selector(hold(_:)))
+        rotation.addTarget(self, action: #selector(hold(_:)))
         let twice = UITapGestureRecognizer(target: self, action: #selector(tapTwice(_:)))
         twice.numberOfTapsRequired = 2
         let once = UITapGestureRecognizer(target: self, action: #selector(tap(_:)))
         once.require(toFail: twice)
-        for recognizer in [pan, pinch, twice, once] {
+        for recognizer in [pan, pinch, rotation, twice, once] {
             recognizer.delegate = self
             view.addGestureRecognizer(recognizer)
         }
@@ -89,13 +91,21 @@ final class EarthFingers: NSObject {
         }
     }
 
-    @objc private func zoom(_ pinch: UIPinchGestureRecognizer) {
-        switch pinch.state {
-        case .began: radius = model.motion.aim.radius
-        case .changed: model.pinched(to: radius * pinch.scale)
-        case .ended, .cancelled, .failed: model.endPinch()
-        default: break
+    /// Zooming and turning are one hold on the earth, whichever of the two iOS recognizes first. With one of the fingers up the other
+    /// pulls the earth alone; when a second one is back, the hold begins anew there.
+    @objc private func hold(_ recognizer: UIGestureRecognizer) {
+        guard let view else { return }
+        // Each counts from where it is recognized: the one that joins later never makes the earth jump.
+        if recognizer.state == .began { if recognizer === pinch { pinch.scale = 1 } else { rotation.rotation = 0 } }
+        let active = [pinch, rotation].filter { $0.state == .began || $0.state == .changed }
+        guard !active.isEmpty else { return model.endGrip() }
+        guard recognizer.numberOfTouches >= 2 else { return model.endGrip() }
+        let point = recognizer.location(in: view), middle = EarthView.Point(x: point.x, y: point.y)
+        if model.grip == nil {
+            (pinch.scale, rotation.rotation) = (1, 0)
+            model.gripped(at: middle)
         }
+        model.held(at: middle, scale: active.contains(pinch) ? pinch.scale : 1, rotation: active.contains(rotation) ? rotation.rotation : 0)
     }
 
     @objc private func tap(_ tap: UITapGestureRecognizer) {
@@ -121,6 +131,7 @@ extension EarthFingers: @preconcurrency UIGestureRecognizerDelegate {
     /// The swipe from the left edge still goes back.
     func gestureRecognizer(_ own: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
         guard own.view !== other.view, !(own is UITapGestureRecognizer) else { return false }
-        return !(other is UIScreenEdgePanGestureRecognizer) && (other is UIPanGestureRecognizer || other is UIPinchGestureRecognizer)
+        return !(other is UIScreenEdgePanGestureRecognizer) && (other is UIPanGestureRecognizer || other is UIPinchGestureRecognizer
+            || other is UIRotationGestureRecognizer)
     }
 }

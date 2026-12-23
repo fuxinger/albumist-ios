@@ -194,6 +194,8 @@ enum EarthStyle {
     static let dot = PassportStyle.adaptive(0x7C8A3A, 0xFFD28A)
     static let dotRim = PassportStyle.adaptive(0xFFFDF4, 0x3A2C10)
     static let house = PassportStyle.adaptive(0xFFFFFF, 0x1C2228)
+    /// The needle's half that shows north.
+    static let north = PassportStyle.adaptive(0xC8321F, 0xFF6B57)
     /// Small words on the paper or the night.
     static let note = PassportStyle.adaptive(0x55504A, 0xB9C2CC)
 

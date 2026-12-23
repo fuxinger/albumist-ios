@@ -57,6 +57,31 @@ struct TripTimeTests {
         #expect(words("Roma", end, october) == "Oktober 2024")
     }
 
+    /// The place and its time apart, as the big trip and the shelf show them (Fuchs 23.12.2026, E30-138, E30-139): only of a
+    /// name Albumist gave, and two trips to one place in one month keep their days.
+    @Test func thePlaceAndItsTimeApart() {
+        let october = LocalDay(year: 2024, month: 10, day: 12), end = LocalDay(year: 2024, month: 10, day: 16)
+        func apart(_ title: String, own: Bool = true, _ first: LocalDay? = nil, _ last: LocalDay? = nil, _ locale: Locale = Self.german) -> [String] {
+            let parts = TripTime.apart(from: first ?? october, to: last ?? end, title: title, ownName: own, locale: locale)
+            return [parts.name, parts.when]
+        }
+        #expect(apart("Kyoto, Oktober 2024") == ["Kyoto", "Oktober 2024"])
+        #expect(apart("Kyoto, Oktober 2024", october, end, Self.english) == ["Kyoto", "October 2024"], "in the app's language")
+        #expect(apart("Roma 2024") == ["Roma", "Oktober 2024"] && apart("Roma") == ["Roma", "Oktober 2024"])
+        #expect(apart("Kyoto, 12.–16. Oktober 2024") == ["Kyoto", "12.–16. Oktober 2024"])
+        #expect(apart("Kyoto, 12.–16. Oktober 2024") != apart("Kyoto, 20.–23. Oktober 2024"), "two trips in one month look alike")
+        // A name the user gave stays as it is, with the time only where it does not say it.
+        #expect(apart("Kyoto, Oktober 2024", own: false) == ["Kyoto, Oktober 2024", ""])
+        #expect(apart("Roma 2024", own: false) == ["Roma 2024", "Oktober"] && apart("Hochzeit", own: false) == ["Hochzeit", "Oktober 2024"])
+        // Nothing but a time, and a year that is not the trip's: whole.
+        let july = LocalDay(year: 2025, month: 7, day: 20), august = LocalDay(year: 2025, month: 8, day: 2)
+        #expect(apart("Juli–August 2025", july, august) == ["Juli–August 2025", ""])
+        #expect(apart("Expo 2020", july, august) == ["Expo 2020", "Juli – August 2025"])
+        #expect(apart("Kreta, Juli–August 2025", july, august) == ["Kreta", "Juli – August 2025"])
+        let january = LocalDay(year: 2025, month: 1, day: 3)
+        #expect(apart("Roma, Oktober 2024 – Januar 2025", october, january) == ["Roma", "Oktober 2024 – Januar 2025"])
+    }
+
     @Test func aWallDayIsTheSameDay() {
         #expect(LocalDay(wallDay: 0) == LocalDay(year: 2001, month: 1, day: 1))
         #expect(LocalDay(wallDay: -1) == LocalDay(year: 2000, month: 12, day: 31))
@@ -91,7 +116,7 @@ struct TripTimeTests {
         for count in [2, 14, 15, 29] {
             let points = apart(count), geometry = PlaybackFixture.geometry(points)
             let facts = points.enumerated().flatMap { FilmJourneyTests.facts("p\($0)", 6, at: $1.0, day: $1.1, trip: geometry.id) }
-            #expect(FilmJourney.placeCount(geometry: geometry, ownFacts: facts, choices: 3) == count)
+            #expect(FilmJourney.countedPlaces(geometry: geometry, ownFacts: facts, choices: 3).count == count)
             #expect(TripFilm(geometry: geometry).stations.count <= 14)
         }
         let points = apart(5), geometry = PlaybackFixture.geometry(points)
@@ -99,9 +124,14 @@ struct TripTimeTests {
             let facts = points.enumerated().flatMap {
                 FilmJourneyTests.facts("p\($0)", 6, at: $1.0, day: $1.1, trip: geometry.id, screenshots: $0 == screenshots)
             }
-            #expect(FilmJourney.placeCount(geometry: geometry, ownFacts: facts, choices: 3) == (screenshots == 2 ? 5 : 4), "\(screenshots)")
+            #expect(FilmJourney.countedPlaces(geometry: geometry, ownFacts: facts, choices: 3).count == (screenshots == 2 ? 5 : 4), "\(screenshots)")
         }
+        // The globe's card names the places it counts, in the trip's order (E30-133); one the trip came back to stands twice, as in the film.
+        let named = FilmJourney.countedPlaces(geometry: geometry, ownFacts: points.enumerated().flatMap {
+            FilmJourneyTests.facts("p\($0)", 6, at: $1.0, day: $1.1, trip: geometry.id, screenshots: $0 == 4)
+        }, choices: 3)
+        #expect(named.map(\.mainPlaceIndex) == [0, 1, 2, 3])
         // The sample trip: the page said 14, the film 16.
-        #expect(FilmJourney.placeCount(geometry: DemoTrip.iceland().geometry, ownFacts: [], choices: 3) == 16)
+        #expect(FilmJourney.countedPlaces(geometry: DemoTrip.iceland().geometry, ownFacts: [], choices: 3).count == 16)
     }
 }

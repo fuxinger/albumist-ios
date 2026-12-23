@@ -4,11 +4,12 @@ import AlbumistEngine
 import AlbumistMap
 
 /// A trip of the shelf "Deine Reisen" as a photo card (Entwurf A „Plakat“, E30-100; E1 of A144, D-2; design rule 1: the
-/// name and the line below the photo, never on it): it shows the trip, not an album's order. Its one line of facts ("Juli
-/// 2025 · 12 Tage · 9 Orte · 214 Fotos"), "▶" on the photo's upper corner when it plays as a film (K6: the tab bar's glass
-/// never lies over it on the iPhone SE), and no button of its own; tapping the card opens the trip, whose page has its
-/// album. A long press makes the album from here too; meanwhile a turning ring stands where "▶" was. The card is the
-/// container the UI tests find by its identifier.
+/// name and the line below the photo, never on it): it shows the trip, not an album's order. The place alone on one line,
+/// under it when it was and its facts ("Juli 2025 · 12 Tage · 9 Orte · 214 Fotos"; E30-139), so all cards stand on one base
+/// line; "▶" on the photo's upper corner when it plays as a film (K6: the tab bar's glass never lies over it on the iPhone
+/// SE), and no button of its own; tapping the card opens the trip, whose page has its album. A long press makes the album
+/// from here too; meanwhile a turning ring stands where "▶" was. The card is the container the UI tests find by its
+/// identifier.
 struct StartTripCard: View {
     var trip: AlbumProposal
     var text: ProposalCardText
@@ -47,7 +48,7 @@ struct StartTripCard: View {
     /// The card with the long press's menu, which lifts the card itself: the photo it shows, what it hides hidden, in its
     /// shape (review C of design wave 2, M2). No menu once its album is made or while it works.
     private var photoCard: some View {
-        PhotoCard(coverIDs: covers, title: Text(verbatim: text.title), subtitle: Text(verbatim: words.line),
+        PhotoCard(coverIDs: covers, title: Text(verbatim: words.name), subtitle: Text(verbatim: words.line),
                   hidesPreview: text.hidesPreview, aspectRatio: aspectRatio, style: .compact,
                   placeholderSymbol: OrganizationArea.trips.symbol, onOpen: onOpen) {
             EmptyView()
@@ -55,6 +56,7 @@ struct StartTripCard: View {
             menuItems
         }
         .menuOffered(SuggestionMenu.isOffered(made: made, working: working, selecting: false))
+        .singleLines(words.lines, spoken: words.spoken(title: text.title))
         .menuAccessibilityActions(voiceOverItems)
         .coverAccessory(corner)
         .coverStamp(country.map { AnyView(TripStamp(country: $0, action: onCountry)) })

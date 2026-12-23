@@ -1,10 +1,10 @@
 import Foundation
 import AlbumistCore
 
-/// What the overview's first card says about the sorted count (`OverviewView.statusCard`), as
-/// pure values: the app only renders them (review P3-03 of 18.11.2026).
+/// What the first row of the settings says about the sorted count (`LibraryStatusSection`; on the start page until E30-134),
+/// as pure values: the app only renders them (review P3-03 of 18.11.2026).
 ///
-/// Every number on it agrees with the analysis card below it ("Alle 246 Fotos analysiert"): the
+/// Every number on it agrees with the analysis row below it ("Alle 246 Fotos analysiert"): the
 /// ring's total and the groups it leaves out (`NotCounted`) add up to those photos, each photo
 /// in exactly one of them. Before, "82 von 176 sortiert" and "Außerdem nicht mitgezählt: 57 Fotos
 /// von zu Hause" stood next to "Alle 246 Fotos analysiert", and the 13 photos without a place

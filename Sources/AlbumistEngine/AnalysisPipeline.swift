@@ -554,9 +554,7 @@ public actor AnalysisPipeline {
     /// - "Album fürs Zuhause vorschlagen" (review P1-10),
     /// - "Städte als eigene Alben" (finding U-15: the towns are known already for the trips, so no
     ///   run comes, and the city albums waited for the next one),
-    /// - "Länder als eigene Alben" (E30-23: the countries are known already for the trips' folders),
-    /// - an area switched on or off ("Reisen", "Orte" …, finding Z426: its suggestions stayed, or
-    ///   stayed away, until the next analysis).
+    /// - "Länder als eigene Alben" (E30-23: the countries are known already for the trips' folders).
     /// When the change needs a run as well (`settingsChangeNeedsRun`), the run makes them.
     public static func settingsChangeRemakesSuggestions(from old: OrganizationSettings, to new: OrganizationSettings) -> Bool {
         old.frequentPlaces.suggestHome != new.frequentPlaces.suggestHome || old.places != new.places

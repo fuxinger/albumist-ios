@@ -93,6 +93,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
+import speed  # noqa: E402
 import ui_evidence  # noqa: E402
 import ui_replace  # noqa: E402
 
@@ -149,7 +150,9 @@ WATCHED = {
     ".github/workflows/testflight.yml": Watched("TestFlight", ("Repeats and flaky tests (UI flow and stress pass)",
                                                                TESTFLIGHT_UI_GATE, f"UI flow / {BUILD_STARTED}",
                                                                f"UI smoke test (fast gate) / {BUILD_STARTED}"), True),
-    ".github/workflows/nightly.yml": Watched("Nightly", (), True),
+    # speed.JUDGE: it only reads the values of the speed job; without a Mac there it is red ("no value is no green") after
+    # its steps ran, and would keep the whole night from its restart (second check of package 4, 22.12.2026, M1).
+    ".github/workflows/nightly.yml": Watched("Nightly", (speed.JUDGE,), True),
     ".github/workflows/ui-stress.yml": Watched("UI stress", ("UI stress verdict",)),
     # Since E30-113 (22.12.2026) every workflow with a Mac job of its own. None of these is a gate.
     ".github/workflows/mac-proof.yml": Watched("Mac proof", (), by_title=True),

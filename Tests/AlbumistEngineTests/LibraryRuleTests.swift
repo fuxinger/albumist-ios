@@ -51,7 +51,8 @@ struct LibraryRuleTests {
         let dates: [AssetID: Date]
         /// Where each photo was taken.
         let places: [AssetID: GeoCoordinate]
-        /// The photos the analysis knows a country for; one at sea has none.
+        /// The photos the library has a country for; one at sea has none. Never what the analysis found: a country the app
+        /// lost would be no country to miss (second check of package 4, 22.12.2026, M5).
         let inACountry: Set<AssetID>
         /// Photos of which the library does not say whether they are everyday life or a trip (`LibraryKindTests`: photos
         /// of somebody else, a second home); none in the random libraries.
@@ -79,7 +80,7 @@ struct LibraryRuleTests {
                 located: Set(located.map(\.id)), travelled: Set(library.trips.flatMap(\.photos)),
                 dates: Dictionary(library.assets.compactMap { asset in asset.creationDate.map { (asset.id, $0) } }) { first, _ in first },
                 places: Dictionary(located.compactMap { asset in asset.usableLocation.map { (asset.id, $0) } }) { first, _ in first },
-                inACountry: Set(facts.filter { $0.gpsPlace?.name(at: .country)?.isEmpty == false }.map(\.id)),
+                inACountry: Set(located.map(\.id)).subtracting(library.withoutCountry),
                 unsettled: unsettled)
         }
 

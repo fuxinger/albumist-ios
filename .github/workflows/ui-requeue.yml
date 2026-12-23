@@ -38,7 +38,8 @@ name: Requeue jobs without a Mac
 #     gate only while each of its errors names just what the jobs without a runner left without a
 #     result (Z77, 2.12.2026): red for another reason (an older red, an entry of
 #     .github/ui-report-only.json before a build for testers) it would be red again, no restart.
-#   Nightly (nightly.yml): its Mac job and the Thread Sanitizer's Mac job (sanitize.yml, called).
+#   Nightly (nightly.yml): its two Mac jobs and the Thread Sanitizer's (sanitize.yml, called). The job that judges the
+#     speed's values is red without them; it blocks no restart (22.12.2026).
 #   UI stress (ui-stress.yml): the stress pass at night and by hand; its verdict may be red.
 #   Mac proof (mac-proof.yml): the proof of a new test approach and the film's recordings, since
 #     22.12.2026 (16 of that day's 39 jobs without a Mac). Proofs of one branch run side by side, so

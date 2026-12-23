@@ -14,28 +14,33 @@ import AlbumistTestSupport
 extension WorldExportTests {
     static let rules = environment["ALBUMIST_WORLDS_RULES"] == "1"
 
-    /// The rules looked at and what broke the red ones.
+    /// The rules looked at, what broke the red ones, and those that say nothing because the home moved.
     struct RuleReport {
         var checked: [String] = []
         var broken: [String: String] = [:]
+        var homeMoved: [String] = []
 
-        /// Where the variant of a rule moved the home, the rule was not looked at (`LibraryRuleTests.homeMoved`).
+        /// Where the variant of a rule moved the home, the rule was not looked at (`LibraryRuleTests.homeMoved`): the harness
+        /// counts it as not measured, and `home_moved` says why.
         mutating func note(_ rule: String, _ text: String?) {
-            guard text != LibraryRuleTests.homeMoved else { return }
+            guard text != LibraryRuleTests.homeMoved else { return homeMoved.append(rule) }
             checked.append(rule)
             broken[rule] = text
         }
 
-        var json: [String: Any] { ["checked": checked, "broken": broken] }
+        var json: [String: Any] { ["checked": checked, "broken": broken, "home_moved": homeMoved] }
     }
 
     /// The library as the rules read it. Every photo may be on a trip: F2 lets a pair at the limit of Fuchs' day count pass.
-    static func ruleLibrary(_ assets: [AssetSnapshot]) -> LibraryRuleTests.Library {
+    /// `world`: its places name their countries; one without a name is in none, as for the geocoder (`WorldGeocoder`).
+    static func ruleLibrary(_ assets: [AssetSnapshot], in world: Library? = nil) -> LibraryRuleTests.Library {
         let dates = assets.compactMap(\.creationDate), place = assets.lazy.compactMap(\.usableLocation).first
         let all = place.map { place in
             RandomLibraryTests.PlannedTrip(start: dates.min() ?? .distantPast, days: 1, destination: place, photos: assets.map(\.id))
         }
-        return .init(assets: assets, trips: all.map { [$0] } ?? [], albums: [], description: "\(assets.count) photos")
+        let withoutCountry = world?.assets.filter { $0.location != nil && $0.location?.country == nil }.map { AssetID($0.id) } ?? []
+        return .init(assets: assets, trips: all.map { [$0] } ?? [], albums: [], description: "\(assets.count) photos",
+                     withoutCountry: Set(withoutCountry))
     }
 
     /// The rules on what the last run left.
@@ -115,6 +120,16 @@ extension WorldExportTests {
         #expect(observed.proposals.filter { $0.kind == .trip }.map(\.folderPath) == [["Reisen"]])
         let report = try #require(observed.rules)
         #expect(report.checked.contains("F12") && report.broken.isEmpty, "\(report.broken)")
+
+        // Only because the world itself has no country there: the same trip where it names one is in the wrong folder (M5 of
+        // the second check of package 4: the rule asked the analysis, so a country the app lost was none to miss).
+        let assets = try Self.assets(library), trip = try #require(observed.proposals.first { $0.kind == .trip })
+        let atSea = Self.ruleLibrary(assets, in: library).withoutCountry
+        #expect(trip.assetIDs.isSubset(of: atSea))
+        #expect(Self.ruleLibrary(assets, in: try Self.library(named: true)).withoutCountry.isEmpty)
+        let dates = Dictionary(assets.compactMap { asset in asset.creationDate.map { (asset.id, $0) } }) { first, _ in first }
+        #expect(LibraryRuleTests.tripFits(trip, dates: dates, inACountry: Set(assets.map(\.id)).subtracting(atSea)) == nil)
+        #expect(LibraryRuleTests.tripFits(trip, dates: dates, inACountry: trip.assetIDs) == "in the folder [\"Reisen\"], not „Reisen › country“")
     }
 
     /// A broken rule reaches the report by its name, a kept one only as looked at.
@@ -124,7 +139,8 @@ extension WorldExportTests {
         report.note("F7", nil)
         #expect(report.checked == ["F1", "F7"] && Array(report.broken.keys) == ["F1"])
         report.note("F2", LibraryRuleTests.homeMoved)
-        #expect(report.checked == ["F1", "F7"] && Array(report.broken.keys) == ["F1"])
+        #expect(report.checked == ["F1", "F7"] && Array(report.broken.keys) == ["F1"] && report.homeMoved == ["F2"])
+        #expect(report.json["home_moved"] as? [String] == ["F2"])
     }
 
     /// Where an hour more gives the library a home it did not have, the trips differ and F2 says nothing about them

@@ -233,7 +233,7 @@ Actions > **TestFlight feedback** > Run workflow.
 
 ## UI-Tests: nur betroffene Gruppen (Regel Fuchs, 17.11.2026)
 
-Die UI-Tests laufen in fünf Gruppen (`.github/ui-groups.json`): große Mediathek und
+Die UI-Tests laufen in sechs Gruppen (`.github/ui-groups.json`): große Mediathek und
 Durchklick-Test (`large-library`, seit 27.11.: nicht in Pull Requests, sondern vor jedem Upload,
 nachts um 02:10 UTC auf main und von Hand), Apples Audit einmal auf dem kleinen iPhone
 (`contrast`; bis S5, 29.11., dazu `accessibility`: der Rundgang ist jetzt Bildtest im Mac-Job von CI,
@@ -263,11 +263,12 @@ DeviceConditionUITests test08 in `flow-other` (vor dem Kauf-Test verbrauchten Fl
 die Vorschläge der Demo-Mediathek, er musste erst Pläne zurücknehmen: 345 statt 111 s).
 **Seit A176 (22.12.2026, Fuchs: „Bau das aus was Linux machen kann“):** Die Leistungsmessungen (`PerformanceUITests`), „100 Prozent
 nur einmal“ (Show test1) und das Halten der Versionszeile (Show test5) laufen jede Nacht statt in jedem vollen Lauf (Abschnitt
-„Nachtlauf: Tempo und langsame Bedienungstests“); die Karte (`WorldMapUITests`) kam von `flow-other` nach `flow-full`. Test-Minuten je
+„Nachtlauf: Tempo und langsame Bedienungstests“) und als sechste Gruppe `slow-tests` vor jedem Build für Tester (nur das große Tor
+prüft sie, denn den Nachtlauf liest kein Tor; ein Mac mehr, rund 34 Minuten, nur wenn sie für diese App noch nicht grün sind); die Karte (`WorldMapUITests`) kam von `flow-other` nach `flow-full`. Test-Minuten je
 Gruppe, Median der vollen Läufe 19.–22.12. und danach erwartet: flow-other 45 → 27, device 35 → 26, flow-full 26 → 27, contrast 16; dazu
 je Job 6–14 Minuten Bau übernehmen und Simulator starten. Ziel: kein Mac-Job eines vollen Laufs über 40 Minuten (vorher bis 54).
-Ein Pull Request läuft also mit vier Gruppen, und sein „UI verdict (full)“ prüft `large-library` nicht; das
-große Tor jedes TestFlight-Laufs prüft sie (das kleine und das schnelle Tor prüfen wie bisher nur
+Ein Pull Request läuft also mit vier Gruppen, und sein „UI verdict (full)“ prüft `large-library` und `slow-tests` nicht; das
+große Tor jedes TestFlight-Laufs prüft beide (das kleine und das schnelle Tor prüfen wie bisher nur
 ihre Gruppen). Ein Release (`ci_gate.py`) zählt Läufe von Pull Requests und den Nachtlauf
 („UI verdict (night)“) nicht mehr und braucht einen vollen Lauf von Hand auf dem Commit. Die Zählung großer Listen (0 bis 50.000 Fotos) prüfen die
 Linux-Tests bei jeder Änderung (`ListBoundaryTests`). Seit 18.11. läuft
@@ -1191,10 +1192,14 @@ average“ (`speed.py`):
   keinen, 78 volle Läufe vom 5. bis 22.12. ohne einen), und die Analyse verglich niemand.
 - **Grenze**: rot, wenn ein Wert fehlt oder über dem Faktor mal dem Median der letzten 14 Nächte auf `main` liegt (gleiches Xcode, iOS und
   Gerät; Analyse 1,6, App-Start 2,0; unter sieben Nächten nur gemeldet). Die Analyse lag in 78 Läufen nie über dem 1,41-Fachen des Medians
-  der 14 davor. Das zeigt einen Trend im Simulator, nie das Tempo eines iPhones.
+  der 14 davor. Das zeigt einen Trend im Simulator, nie das Tempo eines iPhones. Zum Median zählen nur Nächte, deren Tempo-Urteil grün
+  war: Mit den roten wäre doppelt so langsam nach sieben Nächten das Übliche und von selbst grün. Ist ein langsamerer Wert gewollt, kommt
+  die Nummer des letzten roten Laufs mit dem Grund in `speed.COUNT_FROM`; dann melden sieben Nächte nur und bilden den neuen Mittelwert.
 - **Langsame Bedienungstests**: „100 Prozent nur einmal“ (Show test1, 7,7 Minuten: zwei gebremste volle Analysen) und das Halten der
   Versionszeile (Show test5, 1 Minute). Beide verließen den vollen Lauf erst, als eingebaute Fehler zeigten, dass Linux dieselben fängt
   (`docs/TEST_PLAN.md`, „A176“).
+- **Dauer**: 34 Minuten auf einem Mac (Bau 9,0, Tempo 13,5, langsame Tests 10,7; Lauf 51186967641). Bekommt der Job keinen Mac, wird er
+  neu gestartet wie die anderen Mac-Jobs der Nacht; das rote Tempo-Urteil ohne Werte hält das nicht auf.
 - Auf einem Zweig: `gh workflow run nightly.yml --ref <Zweig> -f only_speed=true` (ein Mac).
 
 ## Nachtläufe pünktlich (A72, Fuchs 30.11.2026 „Ok“; Befund Z29)

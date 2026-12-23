@@ -704,16 +704,19 @@ gelöscht. Die Minuten sind der Median aus sieben vollen Läufen (17. bis 22.12.
 | Was | Minuten je vollem Lauf | Vorher | Jetzt | Fängt den Fehler vor dem Merge |
 |---|---|---|---|---|
 | Kerntests noch einmal auf dem Mac | 14,6 | jeder volle Lauf | nachts und vor jedem TestFlight-Build; im vollen Lauf auf Linux, Zeitgrenzen hart | „Core tests (Linux)“ (`docs/TESTFLIGHT.md`) |
-| `PerformanceUITests` test1 bis test3 | 6,5 | `flow-full`, konnte nicht rot werden | nachts, rot über dem eigenen Mittelwert | nichts; sie maßen nur (Anzeigen, die stehen, fängt weiter der Hänger-Wächter in jeder Gruppe) |
-| „100 Prozent nur einmal“, Show test1 | 7,7 | `device` | nachts | `FirstAnalysisMomentTests`, `…OnScreenTests`, `…SourceTests`, `…UIRunSourceTests` |
-| Versionszeile halten, Show test5 | 1,0 | `flow-other` | nachts | `FilmSwitchSourceTests.theFilmHasNoSwitchAnyMore` |
+| `PerformanceUITests` test1 bis test3 | 6,5 | `flow-full`, konnte nicht rot werden | nachts, rot über dem eigenen Mittelwert, und vor jedem Build für Tester (Gruppe `slow-tests`) | Das Tempo selbst nichts: Die Werte konnten nie rot werden. Dass die App beim schnellen Blättern nicht hängt oder abstürzt: Frame test1 blättert mit (seit der Zweitprüfung); dass die Analyse fertig wird: jede Gruppe |
+| „100 Prozent nur einmal“, Show test1 | 7,7 | `device` | nachts und in `slow-tests` | `FirstAnalysisMomentTests`, `…OnScreenTests`, `…SourceTests`, `…UIRunSourceTests` |
+| Versionszeile halten, Show test5 | 1,0 | `flow-other` | nachts und in `slow-tests` | `FilmSwitchSourceTests.theFilmHasNoSwitchAnyMore` |
 | Versionszeile fünfmal tippen | 0,9 → 0,1 | `flow-other`, eigener Start | am Ende von Show test4 (Über-Seite), `flow-full` | derselbe Test |
 | Tab-Namen, runder Such-Knopf, drei Filter, Frame test1 und test2 | 1,3 → 0,7 | `device`, drei Starts | ein Test, ein Start; die englischen Namen auf Linux | derselbe Test; Englisch: `UnsortedTabTests.theTabsAreNamedAsDecided`, dazu geht `AccessibilityUITests.test6` auf Englisch durch die Tabs |
 
 Eingebaute Fehler (alle zwölf auf Linux gefangen, 22.12.2026): die Karte nimmt den Moment nie; er wird nach dem Zeigen nicht gemerkt; der
 gemerkte Stand wird beim Start nicht gelesen; der Kopf fehlt auf der Karte; das Ende des Laufs wird nicht gemeldet; er klappt nicht
 zusammen; die Kennung fehlt; er sagt die 100 Prozent nicht; die Regel im Kern gibt ihn nach der nächsten Analyse wieder frei; das Halten
-der Versionszeile öffnet nichts; die Versionszeile hat gar keine Geste; ein Tab heißt auf Englisch falsch.
+der Versionszeile öffnet nichts; die Versionszeile hat gar keine Geste; ein Tab heißt auf Englisch falsch. Die Zweitprüfung baute zehn
+weitere ein; drei fing Linux nicht: das Ende des Laufs meldet den Moment nur unter einer Bedingung; die Versionszeile will 30 statt 3
+Sekunden gehalten werden; nur ihr Text nimmt den Finger an, nicht die ganze Zeile. Alle drei fängt es jetzt. Diese Linux-Tests lesen den
+Code, sie führen ihn nicht aus; darum laufen die beiden Bedienungstests zusätzlich vor jedem Build für Tester.
 
 Drei Kerntests hinter einem Schalter liefen in keinem Ablauf und sahen in jedem Bericht wie übersprungen aus:
 `CountsReferenceTests` und `TravelReferenceTests.aValueThatDependsOnAnAnswerIsUnmeasured`,

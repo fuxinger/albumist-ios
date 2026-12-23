@@ -114,6 +114,7 @@ REPLACE_WATCH = "UI groups without a Mac (replace once, Z28)"
 LENGTHS = (("[flow-other ", 49.1, 59.6), ("[device ", 44.9, 49.3), ("[flow-full ", 35.4, 38.0),
            # core: measured with the load test; A100 1e took it out (median 5.4 min), so less until measured anew.
            ("[contrast ", 25.0, 29.3), ("[core ", 33.6, 37.1), ("[smoke ", 21.7, 23.4), ("[large-library ", 68.0, 75.0),
+           ("[slow-tests ", 34.0, 40.0),  # one night's job (51186967641)
            ("[stress-", 49.9, 52.1), ("UI build", 3.4, 3.8), ("iOS build and tests (macOS)", 39.4, 47.1),
            ("Mac proof (one test class)", 15.8, 17.7), ("Release build smoke test (UI)", 28.6, 32.5))
 OTHER_LENGTH = (30.0, 45.0)

@@ -102,7 +102,6 @@ extension WorldExportTests {
             return ["mode": home.currentMode.rawValue, "detected": detected]
         }
 
-        /// The trips of the detection (before any suggestion), each as its photos.
         /// The photos at home that were taken at an airport: the only ones of home a trip may hold, on its way out and back
         /// (E30-91, R4). Which trip holds which of them is the harness's question.
         func homeAtAnAirport() -> [String] {
@@ -113,6 +112,7 @@ extension WorldExportTests {
             }.map(\.id))
         }
 
+        /// The trips of the detection (before any suggestion), each as its photos.
         func coreTrips() -> [[String]] { coreTrips(facts) }
 
         func coreTrips(_ facts: [AssetFacts]) -> [[String]] {

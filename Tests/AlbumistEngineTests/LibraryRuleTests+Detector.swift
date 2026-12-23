@@ -17,10 +17,12 @@ extension LibraryRuleTests {
         return "\(before.count) trips before, \(after.count) after; with \(gone) photos only before, with \(new) only after"
     }
 
-    /// What a rule says of a real photo timeline (`WorldExportTests`) when the trips differ because the home the detection
-    /// finds is another one: no word about the trips. The home rests on days and shares (a quarter of the photo days around
-    /// a date, three weeks from the first to the last, one point for a day), and most real timelines have few photos: where
-    /// midnight falls, or which photo stands for a day, can move it. The made-up libraries know their home and never get here.
+    /// What F2 and F13 d say of a real photo timeline (`WorldExportTests`) when the trips differ because the home the
+    /// detection finds is another one: no word about the trips. The home rests on days and shares (a quarter of the photo
+    /// days around a date, three weeks from the first to the last, one point for a day), and most real timelines have few
+    /// photos: where midnight falls, or which photo stands for a day, can move it. The report names the rule
+    /// (`WorldExportTests.RuleReport.homeMoved`). The made-up libraries know their home and never get here; nor does F13 a: in
+    /// a turned world every photo keeps its day, so a home that moves there is a fault (second check of package 4, M6).
     static let homeMoved = "the home the detection finds moved"
 
     /// Whether both detections find the same photos at home.
@@ -129,6 +131,8 @@ extension LibraryRuleTests {
     /// The world mirrored or turned, every distance the same, gives the same trips (F13 a). Home then lies south of the
     /// equator, in America or across the date line, which the libraries here never have. One of four for each seed. The days
     /// go by the sun over the photo, so, as in F2, only a pair at the limit of Fuchs' day count may change (`dayBoundary`).
+    /// `real`: a real timeline, first without its photos at an airport, here or where they come to lie: the airports, which
+    /// the detection knows, do not turn with the world. The made-up libraries leave theirs out themselves.
     static func turnedWorld(_ library: Library, seed: Int, unsettled: Set<AssetID> = [], real: Bool = false) -> String? {
         var random = LibraryPropertyTests.random(seed, 0xA148_F13A)
         let variants: [(name: String, move: (GeoCoordinate) -> GeoCoordinate)] = [
@@ -138,6 +142,12 @@ extension LibraryRuleTests {
             ("turned 95° west", { GeoCoordinate(latitude: $0.latitude, longitude: wrapped($0.longitude - 95)) }),
         ]
         let variant = variants[Int.random(in: 0..<variants.count, using: &random)]
+        var library = library
+        if real {
+            library.assets.removeAll { asset in
+                asset.location.map { Airports.airport(at: $0) != nil || Airports.airport(at: variant.move($0)) != nil } ?? false
+            }
+        }
         let moved = library.assets.map { asset in
             var asset = asset
             asset.location = asset.location.map(variant.move)
@@ -145,10 +155,28 @@ extension LibraryRuleTests {
         }
         let before = trips(library.assets), after = trips(moved)
         guard before != after else { return nil }
-        if real, !sameHome(library.assets, moved) { return homeMoved }
         let boundary = dayBoundary(library, unsettled: unsettled, move: variant.move)
         let isTheDayCount = before.symmetricDifference(after).allSatisfy { !$0.isDisjoint(with: boundary) }
         return isTheDayCount ? nil : variant.name + ": " + compare(before, after)
+    }
+
+    /// The airports do not turn with the world: a photo at the airport of home between Florence and Rome is a change of
+    /// planes, and where that place is no airport a day at home, which ends the trip. On a real timeline (`real`) the rule
+    /// looks at the other photos alone.
+    @Test func theAirportsDoNotTurnWithTheWorld() {
+        var builder = LibraryBuilder()
+        builder.daily(from: "2025-02-01", to: "2025-04-25", at: Fixture.Places.munichHome)
+        builder.daily(from: "2025-05-01", to: "2025-05-03", at: Fixture.Places.florence)
+        builder.photo(at: Fixture.date("2025-05-03 17:00"), DecidedCasesTests.munichAirport, jitterMeters: 0)
+        builder.photo(at: Fixture.date("2025-05-03 21:00"), Fixture.Places.rome, jitterMeters: 0)
+        builder.daily(from: "2025-05-04", to: "2025-05-07", at: Fixture.Places.rome)
+        let library = Library(assets: builder.assets, trips: [], albums: [], description: "a change of planes at home")
+        #expect(Self.trips(library.assets).count == 1)
+        for seed in 1...12 {
+            let strict = Self.turnedWorld(library, seed: seed)
+            #expect(strict?.contains("1 trips before, 2 after") == true, "seed \(seed): \(strict ?? "nothing")")
+            #expect(Self.turnedWorld(library, seed: seed, real: true) == nil, "seed \(seed)")
+        }
     }
 
     /// A longitude back into -180…180.

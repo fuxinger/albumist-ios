@@ -9,7 +9,8 @@ name: Nightly
 #   - Thread Sanitizer on the core (Linux) and the app's unit tests (macOS), sanitize.yml,
 #   - the app's speed in the simulator against its own average (PerformanceUITests, speed.py; since A176,
 #     22.12.2026, no longer in every full UI run, where a slow value could not turn anything red), and two
-#     slow UI tests whose faults the Linux tests catch in every pull request (A176 too).
+#     slow UI tests (A176 too). A pull request has the Linux tests of what they show, which read the code
+#     and do not run it; before a build for testers all five run in the UI group slow-tests.
 # conductor.yml starts it on main at night (A72). It tests the commit it runs on: main at night,
 # or the branch chosen under "Run workflow" when started by hand.
 on:
@@ -232,7 +233,8 @@ jobs:
     name: Speed and slow UI tests (macOS)
     # On a simulator of its own: after the large library or next to other tests the values would not be comparable. The three
     # tests took 6.8 min in the full UI run (17.12.2026: 123, 85 and 200 s); here they also make the demo library. The slow
-    # tests come after them, on the library they made: about 9 min.
+    # tests come after them, on the library they made. Measured (run 51186967641, 22.12.2026): 34 min, of it the build 9.0,
+    # the speed tests 13.5 and the slow ones 10.7. The same five tests are the UI group slow-tests of the big TestFlight gate.
     runs-on: xcode-27
     timeout-minutes: 65
     steps:
@@ -314,6 +316,7 @@ jobs:
           path: |
             build-log.txt
             build/*-log.txt
+            build/flaky-*.json
           retention-days: 7
 
   speed-limit:

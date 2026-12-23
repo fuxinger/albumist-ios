@@ -82,7 +82,7 @@ final class FrameUITests: XCTestCase {
 
     /// The tabs are called as the design says (decision 6B, the first one since draft 1 of A95): "Reisen", "Unsortiert"
     /// and "Alben" before the search. None of the names from before ("Übersicht", "Mediathek", "Overview", "Library",
-    /// "Vorschläge", "Suggestions") is left. Then the filters of "Unsortiert" (`checkTheFilters`), in the same launch
+    /// "Vorschläge", "Suggestions") is left. Then the filters of "Unsortiert" and its photos (`checkTheFilters`), in the same launch
     /// since A176 (22.12.2026; before, each check started the app of its own, and the names in English a third time).
     /// The names in English: `UnsortedTabTests.theTabsAreNamedAsDecided` reads them from the catalog, and the
     /// accessibility test walks the tabs of the app in English by them (`AccessibilityUITests.test6`).
@@ -162,6 +162,21 @@ final class FrameUITests: XCTestCase {
                 print("UI_FACT filters selected: \(zip(areas, chips).map { "\($0.0)=\($0.1.isSelected)" })")
             }
         }
+        scrollThePhotosFast()
+    }
+
+    /// `test1`: the photos of "Unsortiert" glide under a fast finger, up and back. An app that stops answering or ends
+    /// meanwhile is red (`UI_MAIN_HANG`, .github/hang-gate.json). `PerformanceUITests.test2`, which scrolls longer, left the
+    /// full run with A176: it runs at night and before a build for testers.
+    private func scrollThePhotosFast() {
+        let photos = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
+        guard UITestWait.appears(photos, "the photos to scroll", timeout: 10) else { return }
+        for _ in 1...2 {
+            photos.swipeUp(velocity: .fast)
+            photos.swipeDown(velocity: .fast)
+        }
+        XCTAssertTrue(photos.exists, "The photos of \"Unsortiert\" are gone after scrolling")
+        print("UI_STEP_OK scrolled fast")
     }
 
     // MARK: 3 Anlegen on a card

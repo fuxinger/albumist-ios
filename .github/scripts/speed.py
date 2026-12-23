@@ -7,9 +7,14 @@ runs from 5. to 22.12., and the result bundle's table PerformanceMetrics is empt
 themselves and print it (UI_PERF), and this script reads those lines from the log of the Mac job, of this run and of the nights
 before on main. Red when:
 
-- a value of LIMITS is missing (no value is no green);
+- a value of LIMITS is missing (no value is no green), or the log does not say on what it was measured;
 - a value is above its factor times the median of the last NIGHTS nights with the same Xcode, iOS and simulator (SPEED_ON,
   from toolchain.json). With fewer than NEEDED such nights it only reports; a new Xcode starts a new average.
+
+Only a night whose own verdict was green counts. With the red ones a slowdown would become the usual after seven nights and
+turn green with nobody having done anything (second check of package 4, 22.12.2026, M3). So it stays red until the app is
+fast again, or until somebody accepts the new level: set COUNT_FROM to the number of the last red run, with the reason
+beside it; the next NEEDED nights only report and make the new average.
 
 The factor of the analysis: 78 runs, median 147 s, 80 % between 128 and 166 s, the slowest 215 s; no run was above 1.41 times the
 median of the 14 before it. So 1.6 stays quiet on a busy Mac and finds an analysis that takes two thirds longer. The launch has no
@@ -35,8 +40,10 @@ import ui_evidence  # noqa: E402
 
 TOOLCHAIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "toolchain.json")
 JOB = "Speed and slow UI tests (macOS)"
+JUDGE = "Speed against its own average"  # the job of `judge`
 WORKFLOW = "nightly.yml"
 NIGHTS, NEEDED = 14, 7
+COUNT_FROM = 0  # only nights after this run count; a new level that somebody has accepted (above)
 LIMITS = {"launch": 2.0, "analysis": 1.6}  # what PerformanceUITests prints -> its factor
 VALUE = re.compile(r"(?:^|\s)UI_PERF (\w+) (\d+(?:\.\d+)?) s\s*$", re.M)
 ON = re.compile(r"(?:^|\s)SPEED_ON (.+?)\s*$", re.M)
@@ -70,6 +77,9 @@ def judged(now: dict, nights: list[dict]) -> tuple[list[dict], list[str]]:
         if value is None:
             state = "NOT MEASURED"
             errors.append(f"{name}: no value of this run (UI_PERF {name}); no value is no green")
+        elif now["on"] is None:
+            state = "NOT COMPARED"
+            errors.append(f"{name}: the log does not say on what it was measured (SPEED_ON); without that nothing is compared")
         elif len(before) < NEEDED:
             state = f"reported only: {len(before)} of {NEEDED} nights"
         elif value > factor * usual:
@@ -81,16 +91,20 @@ def judged(now: dict, nights: list[dict]) -> tuple[list[dict], list[str]]:
 
 
 def history(call, run_id: int, branch: str) -> tuple[dict, list[dict]]:
-    """of_log of run `run_id` and of the nights before it on `branch`, the newest first."""
-    def of_run(run: dict) -> dict:
-        # A red job counts with the values it has: a slow UI test beside them may have failed.
-        jobs = [j for j in ui_evidence.job_list(call, run) if j.get("name") == JOB and j.get("conclusion") in ("success", "failure")]
+    """of_log of run `run_id` and of the nights before it on `branch` whose own verdict was green, the newest first."""
+    def of_run(run: dict, past: bool = True) -> dict:
+        listed = ui_evidence.job_list(call, run)
+        if past and not any(j.get("name") == JUDGE and j.get("conclusion") == "success" for j in listed):
+            return {}
+        # A red speed job counts with the values it has: a slow UI test beside them may have failed.
+        jobs = [j for j in listed if j.get("name") == JOB and j.get("conclusion") in ("success", "failure")]
         return of_log(ui_evidence.log_reader(call)(max(jobs, key=lambda j: j["id"])["id"]) if jobs else None)
-    now = of_run({"id": run_id})
-    answer = call(f"actions/workflows/{WORKFLOW}/runs", branch=branch, status="completed", per_page=2 * NIGHTS)
+    now = of_run({"id": run_id}, past=False)
+    # More runs than nights are needed: the red ones between them do not count.
+    answer = call(f"actions/workflows/{WORKFLOW}/runs", branch=branch, status="completed", per_page=50)
     nights = []
     for run in sorted(answer["workflow_runs"], key=lambda r: r["id"], reverse=True):
-        if run["id"] != run_id and len(nights) < NIGHTS and len(found := of_run(run)) > 1:
+        if COUNT_FROM < run["id"] != run_id and len(nights) < NIGHTS and len(found := of_run(run)) > 1:
             nights.append(found)
     return now, nights
 

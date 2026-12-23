@@ -863,8 +863,9 @@ jobs:
     # could else hold the free Macs and wait for a build that waits for a Mac). Linux, no Mac. Red
     # when the build ended otherwise (then no group starts, as before); it only waits, so a build
     # that got no runner is still restarted (requeue_no_runner.py WATCHED).
-    # `attempt`: the attempt in which the groups first started, for ui-watch and ui-replace. "Re-run failed jobs"
-    # keeps a green job with its outputs, so a later restart of single groups reads the old number.
+    # `attempt`: the attempt in which this job was green, so the first in which groups could start, for ui-watch and
+    # ui-replace. "Re-run failed jobs" keeps a green job with its outputs, so a later restart of single groups reads the old
+    # number; so does one after a build that got its Mac and then failed (no group is replaced there: the safe side).
     name: UI build has a Mac
     needs: [plan]
     if: >-

@@ -47,7 +47,10 @@ struct FirstAnalysisMomentSourceTests {
         let owed = try #require(run.range(of: "finishMoment.runEnded(finished: end.isFinished, celebrates: celebrate)"))
         let told = try #require(run.range(of: "firstAnalysisRunEnded(finished: end.isFinished, celebrates: celebrate)"),
                                 "the end of a run does not tell the first analysis moment")
-        #expect(owed.upperBound < told.lowerBound)
+        // Told at every end, right after what the card owes: a condition around it, and the 100 % never comes (planted in the
+        // second check of package 4, 22.12.2026; the test that sees it on the screen runs at night only).
+        #expect(run[owed.upperBound..<told.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                "something stands between the end of a run and the first analysis moment")
         for later in ["AnalysisMarker.finished()", "endCard()", "await refreshDerived()", "finishMoment.afterWait("] {
             let at = try #require(run.range(of: later), "\(later)")
             #expect(told.upperBound < at.lowerBound, "told after \(later)")

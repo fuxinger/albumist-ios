@@ -336,3 +336,14 @@ private extension FilmSwitchSourceTests {
         try #require(AppSource.body(of: "func \(name)(", in: AppSource.read("App/AlbumistUITests/ShowAndHandwritingUITests+\(part).swift")))
     }
 }
+
+extension FilmSwitchSourceTests {
+    /// The version row takes a hold of three seconds or five taps, on the whole row and not only on its words. The UI test
+    /// that holds it (3.5 s) runs at night and before a build for testers only; in the second check of package 4
+    /// (22.12.2026) 30 seconds and a row without its shape stayed unseen before a merge.
+    @Test func theVersionRowIsHeldForThreeSecondsAnywhere() throws {
+        let hold = try Self.code("App/Albumist/Views/HiddenSettingsHold.swift", keepStrings: true)
+        #expect(hold.contains("static let holdSeconds = 3.0\n") && hold.contains("static let taps = 5\n"))
+        #expect(Self.squeezed(hold).contains("content.contentShape(Rectangle()).onLongPressGesture("))
+    }
+}

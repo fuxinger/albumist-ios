@@ -45,6 +45,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
 import requeue_no_runner  # noqa: E402
+import speed  # noqa: E402
 import ui_evidence  # noqa: E402
 import ui_groups  # noqa: E402
 from test_workflows import dispatch_context, gh_expr, job_blocks, job_field, pr_context, strip_comment  # noqa: E402
@@ -396,6 +397,51 @@ class RealRunTests(unittest.TestCase):
         api = Api(F)
         self.assertEqual(decide(api), requeue_no_runner.Decision(False, "UI flow", "the run ended success: nothing to restart"))
         self.assertEqual(len(api.calls), 1)
+
+
+class NightTests(unittest.TestCase):
+    """The night run (nightly.yml) whose Mac jobs got no Mac (second check of package 4, 22.12.2026, M1)."""
+
+    MAC = "Clean build, stress, load and app tests (macOS)"
+    TSAN = "Thread Sanitizer / Thread Sanitizer, app unit tests (macOS)"
+    NOTE = "The job was not acquired by Runner of type hosted even after multiple attempts"
+
+    def decide(self, lost, red=()):
+        """The guard's answer for a night whose jobs `lost` got no Mac and whose jobs `red` failed with one."""
+        jobs = []
+        for number, name in enumerate(("Stress and load tests (Linux)", self.MAC, self.TSAN, speed.JOB, speed.JUDGE), 1):
+            # The judge runs also after a speed job without a Mac, and is red without its values.
+            ended = "failure" if name in red or name == speed.JUDGE and speed.JOB in lost else "success"
+            steps = [{"name": "Run", "status": "completed", "conclusion": ended, "number": 1, "started_at": "2026-12-23T01:05:00Z"}]
+            jobs.append({"id": number, "name": name, "status": "completed", "conclusion": "cancelled" if name in lost else ended,
+                         "runner_id": 0 if name in lost else 7, "run_attempt": 1, "steps": [] if name in lost else steps})
+        run = {"id": 5, "path": ".github/workflows/nightly.yml", "run_attempt": 1, "status": "completed", "conclusion": "failure",
+               "event": "workflow_dispatch", "head_repository": {"full_name": REPO}, "repository": {"full_name": REPO}, "run_number": 50,
+               "workflow_id": 77, "head_branch": "main", "head_sha": "a" * 40}
+
+        def call(path, **params):
+            if path == "actions/runs/5":
+                return copy.deepcopy(run)
+            if path.endswith("/jobs"):
+                return {"total_count": len(jobs), "jobs": copy.deepcopy(jobs)}
+            if path.startswith("check-runs/"):
+                name = jobs[int(path.split("/")[1]) - 1]["name"]
+                return [{"annotation_level": "failure", "message": self.NOTE if name in lost else "Process completed with exit code 1."}]
+            return {"total_count": 1, "workflow_runs": [copy.deepcopy(run)]}
+        return requeue_no_runner.decide(5, 1, call, REPO)
+
+    def test_every_job_without_a_mac_is_restarted(self):
+        for lost in ((self.MAC,), (speed.JOB,), (self.MAC, speed.JOB), (self.MAC, self.TSAN, speed.JOB)):
+            with self.subTest(lost=lost):
+                self.assertEqual(self.decide(lost), requeue_no_runner.Decision(True, "Nightly", REQUEUED, lost))
+
+    def test_a_red_job_of_the_night_blocks_the_restart(self):
+        for red in (self.MAC, speed.JOB, self.TSAN):
+            with self.subTest(red=red):
+                lost = self.TSAN if red == self.MAC else self.MAC
+                found = self.decide((lost,), (red,))
+                self.assertFalse(found.requeue)
+                self.assertIn("after its steps had started", found.reason)
 
 
 class RuleTests(unittest.TestCase):

@@ -69,6 +69,17 @@ class SpeedTests(unittest.TestCase):
             self.assertEqual(errors, ["analysis: no value of this run (UI_PERF analysis); no value is no green"])
         self.assertEqual(len(speed.judged({"on": None}, [])[1]), 2)
 
+    def test_values_measured_on_nothing_known_are_red(self):
+        # Without the line SPEED_ON no night was ever like this one: "reported only" for ever (second check of package 4, K4).
+        rows, errors = speed.judged(night(on=None), [night()] * 14)
+        self.assertEqual([r["state"] for r in rows], ["NOT COMPARED"] * 2)
+        self.assertEqual(len(errors), 2)
+
+    @staticmethod
+    def jobs(number, conclusion="success", verdict="success"):
+        """The jobs of a night: the speed job and the one that judged it."""
+        return [{"id": number, "name": speed.JOB, "conclusion": conclusion}, {"id": number + 1000, "name": speed.JUDGE, "conclusion": verdict}]
+
     def judge(self, logs, jobs=None, branch="main"):
         """`logs`: {run id: log of its speed job}; run 100 is this one."""
         self.asked = []
@@ -79,7 +90,7 @@ class SpeedTests(unittest.TestCase):
                 return {"total_count": len(logs), "workflow_runs": [{"id": i} for i in sorted(logs)]}
             number = int(re.search(r"/(?:runs|jobs)/(\d+)/", path).group(1))
             if path.endswith("/jobs"):
-                listed = (jobs or {}).get(number, [{"id": number, "name": speed.JOB, "conclusion": "success"}])
+                listed = (jobs or {}).get(number, self.jobs(number))
                 return {"total_count": len(listed), "jobs": listed}
             if logs[number] is None:
                 raise ui_evidence.LogGone("404")
@@ -102,10 +113,36 @@ class SpeedTests(unittest.TestCase):
         gone = {**{i: None for i in range(80, 100)}, 100: log(analysis=300.0)}
         self.assertEqual(self.judge(gone)[0], 0)
         for conclusion, status in (("cancelled", 0), ("failure", 1)):
-            others = {i: [{"id": i, "name": speed.JOB, "conclusion": conclusion}] for i in range(80, 100)}
+            others = {i: self.jobs(i, conclusion) for i in range(80, 100)}
             self.assertEqual(self.judge({**logs, 100: log(analysis=300.0)}, jobs=others)[0], status, conclusion)
+        # Nor is a night of before the judge.
+        for verdict in ("failure", "cancelled"):
+            others = {i: self.jobs(i, verdict=verdict) for i in range(80, 100)}
+            self.assertIn("| 0 | 1.6 times | reported only: 0 of 7 nights |", self.judge(logs, jobs=others)[1])
+        self.assertEqual(self.judge({**logs, 100: log(analysis=300.0)}, jobs={i: self.jobs(i)[:1] for i in range(80, 100)})[0], 0)
         self.assertEqual(self.judge({**logs, 100: log(analysis=None)})[0], 1)
         self.assertEqual(self.judge({**logs, 100: None})[0], 1)
+
+    def test_a_slowdown_stays_red_until_somebody_accepts_it(self):
+        # Second check of package 4 (22.12.2026, M3): with the red nights in the average, twice the time was green from the
+        # eighth night on.
+        logs, jobs = {i: log() for i in range(60, 74)}, {}
+
+        def night_of(number, analysis):
+            """The verdict of the night `number`, kept for the nights after it."""
+            tonight = {**{100: log(analysis=analysis)}, **logs}
+            status, _ = self.judge(tonight, jobs=jobs)
+            logs[number], jobs[number] = log(analysis=analysis), self.jobs(number, verdict="failure" if status else "success")
+            return status
+        for number in range(74, 90):
+            self.assertEqual(night_of(number, 300.0), 1, number)
+        self.assertEqual(night_of(90, 150.0), 0)
+        self.assertEqual(night_of(91, 300.0), 1)
+        # Accepted: the next seven nights make the new average, after them its limit holds.
+        with mock.patch.object(speed, "COUNT_FROM", 91):
+            self.assertEqual([night_of(number, 300.0) for number in range(92, 99)], [0] * 7)
+            self.assertEqual(night_of(99, 500.0), 1)
+        self.assertEqual(speed.COUNT_FROM, 0)
 
     def test_the_machine_is_the_pinned_one(self):
         with open(os.path.join(ROOT, ".github", "toolchain.json"), encoding="utf-8") as f:
@@ -126,6 +163,7 @@ class SpeedWiringTests(unittest.TestCase):
         blocks = tw.job_blocks(self.nightly)
         self.assertIn(f"    name: {speed.JOB}\n", blocks["speed"])
         self.assertIn("    needs: speed\n", blocks["speed-limit"])
+        self.assertIn(f"    name: {speed.JUDGE}\n", blocks["speed-limit"])
         self.assertNotIn("continue-on-error", blocks["speed-limit"])
         steps = {name: (rule, run) for name, rule, run in tw.job_steps(self.nightly, "speed")}
         self.assertIn("--only PerformanceUITests", steps["Speed tests"][1])
@@ -136,7 +174,7 @@ class SpeedWiringTests(unittest.TestCase):
         self.assertGreater(list(steps).index("Slow UI tests"), list(steps).index("Speed tests"))
         slow = steps["Slow UI tests"][1]
         asked = re.findall(r"--only (\S+)", steps["Speed tests"][1] + slow)
-        self.assertEqual(sorted(asked), sorted(test_ui_tests.GroupTests.AT_NIGHT))  # what no group runs, runs here
+        self.assertEqual(sorted(asked), sorted(test_ui_tests.GroupTests.SLOW))  # what a pull request leaves out, runs here
         context = tw.dispatch_context("refs/heads/main")
         for outcome, runs in (("success", True), ("failure", True), ("skipped", False)):
             for rule, known in ((steps["Slow UI tests"][0], {"steps": {"speed": {"outcome": outcome}}}),

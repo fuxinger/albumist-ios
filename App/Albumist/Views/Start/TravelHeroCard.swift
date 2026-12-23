@@ -5,20 +5,26 @@ import AlbumistMap
 /// The big trip, the start page's one main card with its one action (Entwurf A „Plakat“, Fuchs 21.12.2026, E30-100: „Es
 /// wird Entwurf A“; E1 of A144, version 2): the film's title card on the page, the only place of the page with words on a
 /// photo (a moment to show, CLAUDE.md, "Maßstab"). The photo 4:3 (D-16: photo, name and button above the tab bar when the
-/// page opens, also on the iPhone SE); on it the time in the film's gold, the name large, the facts in small capitals and
-/// "Film abspielen"; the free films' line under the photo, so the veil darkens only behind the words (M9). At large text the
-/// photo grows as high as "Neueste Reise" and the words need (`TravelHero.posterAspect`). A trip without
-/// a film (the map off, or all at one place) says "Reise ansehen" there, so the card always has its one button (A159,
-/// point 2). "Neueste Reise" over the newest trip, nothing over the film offer: why its trip was chosen is the app's sum
-/// (Fuchs 17.12.2026: „Warum eigentlich deine Reisen mit den meisten Lieblingsfotos? Wer soll das wissen?“).
+/// page opens, also on the iPhone SE); on it one small line in the film's gold, "Neueste Reise · Oktober 2024", the place
+/// large, the facts in small capitals and "Film abspielen"; the free films' line under the photo, so the veil darkens only
+/// behind the words (M9). At large text the photo grows as high as the words need (`TravelHero.posterAspect`).
+///
+/// The whole photo opens the trip. A trip without a film (the map off, or all at one place) has no button beside it: a small
+/// arrow of Apple's glass says so (Fuchs 23.12.2026, E30-137, instead of "Reise ansehen" of A159, point 2: „Aktuell kämpfen
+/// zwei massive reinweiße Pillen … auf demselben Foto um Aufmerksamkeit“; "Neueste Reise" was the other one). The time stands
+/// over the place, not in its name (E30-138, `TripWords.name`); a name the user gave stays whole. "Neueste Reise" over the
+/// newest trip, nothing over the film offer: why its trip was chosen is the app's sum (Fuchs 17.12.2026: „Warum eigentlich
+/// deine Reisen mit den meisten Lieblingsfotos? Wer soll das wissen?“).
 ///
 /// At the accessibility sizes the name and the button come first and the photo under them (A159, point 18: „die Hauptaktion
-/// … oben über dem Foto“), so the button is above the tab bar on the iPhone SE too; the name takes two lines at most
-/// there, smaller where it is long: a third line pushed the button under the tab bar (second check 22.12.2026, M6).
+/// … oben über dem Foto“), so the button is above the tab bar on the iPhone SE too, "Reise ansehen" as well: an arrow would
+/// be missed there. The name takes two lines at most there, smaller where it is long: a third line pushed the button under
+/// the tab bar (second check 22.12.2026, M6).
 struct TravelHeroCard: View {
     var hero: TravelHero
+    /// The whole name, for VoiceOver and the film's button.
     var title: String
-    /// Its time and facts (`StartTravel.words`).
+    /// The place alone, its time and its facts (`StartTravel.words`).
     var words: TripWords
     var covers: [AssetID]
     var hidesPreview: Bool
@@ -33,9 +39,9 @@ struct TravelHeroCard: View {
     @Environment(\.colorSchemeContrast) private var contrast
     /// The words over the photo with their padding, measured for the veil (`TravelHeroVeil`) and the photo's shape.
     @State private var wordsHeight: CGFloat = 0
-    /// "Neueste Reise" with its padding, and the card's width, for the photo's shape (`TravelHero.posterAspect`).
-    @State private var badgeHeight: CGFloat = 0
+    /// The card's width, for the photo's shape (`TravelHero.posterAspect`).
     @State private var width: CGFloat = 0
+    @ScaledMetric(relativeTo: .subheadline) private var arrowSide: CGFloat = 36
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous)
@@ -64,43 +70,48 @@ struct TravelHeroCard: View {
 
     /// The photo with the words and the button on it.
     private func poster(_ badge: FilmBadge) -> some View {
-        let newestShows = !hero.reason.isOffer
-        return photo(aspectRatio: TravelHero.posterAspect(width: width, words: wordsHeight, badge: newestShows ? badgeHeight : 0))
+        photo(aspectRatio: TravelHero.posterAspect(width: width, words: wordsHeight))
             .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("TravelHeroCard.width", $0.size.width) } action: {
                 GeometryCycleWatch.note("TravelHeroCard.width", $0)
                 width = $0
             }
             .overlay { TravelHeroVeil(wordsHeight: wordsHeight, padding: Theme.Spacing.l) }
-            .overlay(alignment: .topLeading) {
-                if newestShows { newestOnPhoto }
-            }
             .overlay(alignment: .bottomLeading) { wordsOnPhoto(locked: badge.isLocked) }
     }
 
-    /// The badge with its space over and beside it; the words bring the space under it with their own padding.
-    private var newestOnPhoto: some View {
-        newest
-            .padding([.top, .leading], Theme.Spacing.m)
-            .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("TravelHeroCard.badge", $0.size.height) } action: {
-                GeometryCycleWatch.note("TravelHeroCard.badge", $0)
-                badgeHeight = $0
-            }
-    }
-
+    /// The words let touches through to the photo, the button that opens the trip; only "Film abspielen" takes its own.
     private func wordsOnPhoto(locked: Bool) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             VStack(alignment: .leading, spacing: 4) {
-                when(words.when)
-                name(onPhoto: true)
-                facts(words.rest, onPhoto: true)
+                newestAndWhen
+                HStack(alignment: .bottom, spacing: Theme.Spacing.m) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        name(onPhoto: true)
+                        facts(words.rest, onPhoto: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if !plays { arrow }
+                }
             }
-            mainButton(onPhoto: true, locked: locked)
+            .allowsHitTesting(false)
+            if plays { mainButton(onPhoto: true, locked: locked) }
         }
         .padding(Theme.Spacing.l)
         .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("TravelHeroCard.words", $0.size.height) } action: {
             GeometryCycleWatch.note("TravelHeroCard.words", $0)
             wordsHeight = $0
         }
+    }
+
+    /// A sign that the photo opens the trip, no button of its own and nothing for VoiceOver, which hears the photo's: an arrow
+    /// on clear glass, as Apple has it over a photo (white on it stands on the veil).
+    private var arrow: some View {
+        Image(systemName: "chevron.right")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.white)
+            .frame(width: arrowSide, height: arrowSide)
+            .glassEffect(.clear, in: .circle)
+            .accessibilityHidden(true)
     }
 
     /// At the accessibility sizes: the name, the button, then the photo as a low strip, the free films and the facts.
@@ -128,24 +139,12 @@ struct TravelHeroCard: View {
                        placeholderSymbol: OrganizationArea.trips.symbol)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: Counted.join([title, words.when, words.rest].filter { !$0.isEmpty }, separator: ", ")))
+        .accessibilityLabel(Text(verbatim: Counted.join([title, words.whenBesideTitle, words.rest].filter { !$0.isEmpty }, separator: ", ")))
         .accessibilityValue(hero.reason.isOffer ? Text(verbatim: "") : Text("Neueste Reise"))
+        // Voice Control hears the name it shows, not the whole line.
+        .accessibilityInputLabels([Text(verbatim: words.name)])
         .accessibilityHint(Text("Öffnet die Reise"))
         .accessibilityIdentifier("startPage.hero.open")
-    }
-
-    /// "Neueste Reise", black on solid white (Apple's audit failed the black words through 10 % of the photo once, PR #102).
-    /// A rounded rectangle, not a capsule, capped at AX1 as the cards' badges (A144, D-22).
-    private var newest: some View {
-        Text("Neueste Reise")
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Color.black)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .fixedSize(horizontal: false, vertical: true)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .accessibilityHidden(true)
     }
 
     /// Increase Contrast: an edge around the card (as `Card`).
@@ -157,23 +156,30 @@ struct TravelHeroCard: View {
         }
     }
 
-    /// The time in the film's gold above the name, as the film's title card has it.
+    /// The small line over the place in the film's gold: "Neueste Reise · Oktober 2024", over the film offer the time alone. Where
+    /// both do not fit beside each other (large text, a trip over two months) the time stands under "Neueste Reise".
     @ViewBuilder
-    private func when(_ when: String) -> some View {
-        if !when.isEmpty {
-            Text(verbatim: when)
-                .font(.subheadline.weight(.semibold))
-                .textCase(.uppercase)
-                .tracking(1.2)
-                .foregroundStyle(FilmStyle.warm)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .accessibilityHidden(true)
+    private var newestAndWhen: some View {
+        let parts = [hero.reason.isOffer ? "" : String(localized: "Neueste Reise"), words.when].filter { !$0.isEmpty }
+        if !parts.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                Text(verbatim: Counted.join(parts)).lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(parts, id: \.self) { part in
+                        Text(verbatim: part).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
+            }
+            .font(.footnote.weight(.semibold))
+            .textCase(.uppercase)
+            .tracking(0.8)
+            .foregroundStyle(FilmStyle.warm)
+            .accessibilityHidden(true)
         }
     }
 
     private func name(onPhoto: Bool) -> some View {
-        Text(verbatim: title)
+        Text(verbatim: words.name)
             .font(onPhoto ? Font.largeTitle.weight(.bold) : Font.title.weight(.bold))
             .lineLimit(2)
             .minimumScaleFactor(onPhoto ? 0.7 : 0.6)
@@ -209,7 +215,8 @@ struct TravelHeroCard: View {
         }
     }
 
-    /// The card's one action: the trip's film, or the trip itself where it has none.
+    /// The card's one button: the trip's film, or at the accessibility sizes the trip itself where it has none (on the photo an
+    /// arrow says it, `wordsOnPhoto`).
     @ViewBuilder
     private func mainButton(onPhoto: Bool, locked: Bool) -> some View {
         if plays {

@@ -84,13 +84,13 @@ public struct TravelHero: Hashable, Sendable {
     /// How far above the words the veil begins, as a fraction of the card's height.
     static let veilRise = 0.3
 
-    /// The shape of the big trip's photo (its width by its height): 4:3 (D-16), higher where "Neueste Reise" at its top
-    /// and the words at its bottom need more, which is at large text on a small iPhone: there the golden line ran into the
-    /// badge (second check 22.12.2026, M8). `words` and `badge`: their heights with their padding, 0 before they are
-    /// measured or without a badge.
-    public static func posterAspect(width: Double, words: Double, badge: Double) -> Double {
-        guard width.isFinite, width > 0, words.isFinite, badge.isFinite else { return 4.0 / 3.0 }
-        return width / max(width * 3 / 4, max(words, 0) + max(badge, 0))
+    /// The shape of the big trip's photo (its width by its height): 4:3 (D-16), higher where the words on it need more, which
+    /// is at large text on a small iPhone. `words`: their height with their padding, 0 before they are measured. Nothing
+    /// stands over them any more: "Neueste Reise", which the golden line ran into (second check 22.12.2026, M8), is a part of
+    /// that line since 23.12.2026 (E30-137).
+    public static func posterAspect(width: Double, words: Double) -> Double {
+        guard width.isFinite, width > 0, words.isFinite else { return 4.0 / 3.0 }
+        return width / max(width * 3 / 4, words)
     }
 
     /// `a` ranks below `b`: fewer of `count`, else the older one (ties: the smaller id).

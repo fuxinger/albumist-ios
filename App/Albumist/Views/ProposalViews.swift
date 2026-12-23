@@ -887,7 +887,7 @@ struct ProposalDetailView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if isTrip {
                     // The trip's one line, as on the start page and in its film (A144 E1, M6).
-                    Text(verbatim: model.tripWords(for: proposal, card: card).line)
+                    Text(verbatim: model.tripWords(for: proposal, card: card).lineBesideTitle)
                         .accessibilityIdentifier("proposal.tripLine")
                 } else {
                     // "16 Fotos · 12. bis 16. Oktober", "Kommt als neues Album in „Reisen › 2024“".

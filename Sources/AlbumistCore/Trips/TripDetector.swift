@@ -1264,7 +1264,7 @@ extension HabitualArea {
         for (cluster, list) in allClusterDays.enumerated() where habitual.contains(cluster) {
             for stay in stays(of: cluster, in: list, length: { $0 < Self.minimumHomeSpread })
             where stay.days.contains(where: { homesByDay[days[$0].day]?.contains(cluster) == true }) {
-                guard let home = homeAround(stay, at: cluster, answeredTrips: answeredTrips, orOnTheWay: true) else { continue }
+                guard let home = homeAround(stay, at: cluster, answeredTrips: answeredTrips) else { continue }
                 result.append(Sojourn(cluster: cluster, start: stay.start, end: stay.end, home: home))
             }
         }
@@ -1338,8 +1338,8 @@ extension HabitualArea {
 
     /// The place the user came from and went back to (`placeBeforeAndAfter`) where `stay` is time away from it: over the
     /// home radius away, and theirs more than the stay's place in the year around, or the user called that place trips.
-    private func homeAround(_ stay: Stay, at cluster: Int, answeredTrips: Set<Int>, orOnTheWay: Bool = false) -> Int? {
-        guard let found = placeBeforeAndAfter(stay, at: cluster) ?? (orOnTheWay ? placeBefore(stay, at: cluster) : nil),
+    private func homeAround(_ stay: Stay, at cluster: Int, answeredTrips: Set<Int>) -> Int? {
+        guard let found = placeBeforeAndAfter(stay, at: cluster),
               GeoMath.distance(clusterCentroids[found.place], clusterCentroids[cluster]) > homeRadius else { return nil }
         let lower = stay.start.addingTimeInterval(-Self.returnHorizon), upper = stay.end.addingTimeInterval(Self.returnHorizon)
         let away = answeredTrips.contains(cluster)
@@ -1364,41 +1364,6 @@ extension HabitualArea {
         guard let before = mostPresentPlace(from: lower, to: stay.start.addingTimeInterval(-1), besides: cluster),
               before == mostPresentPlace(from: stay.end.addingTimeInterval(1), to: upper, besides: cluster) else { return nil }
         return (before, true)
-    }
-
-    /// On the way home there is no after yet (Z466): many open the app before the first photo at home, and a holiday at a town of an
-    /// earlier one was no trip until then. While the library ends less than three weeks after the stay, the place the user was at
-    /// most in the year before stands for the one they go back to, if they came back to it from every time at the stay's place
-    /// (`cameBackEveryTime`) and, until the last one, were there at least as much as at the stay's place. Otherwise coming home would
-    /// be a stay away on that very day, and the place of the longer holidays home: with few photo days at home, a while after a move,
-    /// or after a visit to the old town (second checks of 23.12.2026).
-    private func placeBefore(_ stay: Stay, at cluster: Int) -> (place: Int, returned: Bool)? {
-        let lower = stay.start.addingTimeInterval(-Self.returnHorizon), end = stay.start.addingTimeInterval(-1)
-        guard let last = days.last?.day, last.timeIntervalSince(stay.end) < Self.minimumHomeSpread,
-              let before = mostPresentPlace(from: lower, to: end, besides: cluster),
-              cameBackEveryTime(to: before, from: cluster, before: stay.days.lowerBound) else { return nil }
-        if let visit = days[dayIndices(from: lower, to: end)].last(where: { $0.cluster == cluster })?.day,
-           presence(of: before, from: lower, to: visit) < presence(of: cluster, from: lower, to: visit) { return nil }
-        let nearest = nearestHabitualPlace(from: stay.days.lowerBound - 1, step: -1, until: lower)
-        return nearest == cluster ? nil : (before, nearest != before)
-    }
-
-    /// Whether, up to the day at `index`, the user was at `home` before and after every time at `cluster`, none of three weeks or more:
-    /// holidays there. Whoever moved there has photo days weeks apart there and none at the old home between. And whether they were at
-    /// `home` over three weeks or more, as at any home: a library that begins with a few days in Rome has no home there afterwards.
-    private func cameBackEveryTime(to home: Int, from cluster: Int, before index: Int) -> Bool {
-        var atHome: (first: Date, last: Date)?, arrived: Date?
-        for d in days[..<index] where d.cluster == home || d.cluster == cluster {
-            if d.cluster == home {
-                atHome = (atHome?.first ?? d.day, d.day)
-                arrived = nil
-                continue
-            }
-            guard atHome != nil, d.day.timeIntervalSince(arrived ?? d.day) < Self.minimumHomeSpread else { return false }
-            arrived = arrived ?? d.day
-        }
-        guard let atHome, arrived == nil else { return false }
-        return atHome.last.timeIntervalSince(atHome.first) >= Self.minimumHomeSpread
     }
 
     /// For a place before and after a stay that was not habitual then: the user was at `home` at least as much as at

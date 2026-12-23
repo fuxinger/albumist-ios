@@ -72,7 +72,8 @@ extension AppModel {
     func tripWords(for proposal: AlbumProposal, card: ProposalCardText) -> TripWords {
         let removed = removedFromProposals[proposal.id] ?? []
         return travel.words(for: proposal, card: card,
-                            days: removed.isEmpty ? factsByID.tripDays[proposal.id] : factsByID.days(of: proposal.assetIDs.subtracting(removed)))
+                            days: removed.isEmpty ? factsByID.tripDays[proposal.id] : factsByID.days(of: proposal.assetIDs.subtracting(removed)),
+                            named: userTitles[proposal.id] != nil)
     }
 
     /// The sections of the start page for this visit, with what the page knows itself (`page`).
@@ -88,10 +89,59 @@ extension AppModel {
     }
 }
 
+// MARK: - How the analysis stands (E30-134)
+
+/// What the start page and the first section of the settings say about the sorted count and the analysis
+/// (`AnalysisPlace`, `StatusRows`): one set of facts for both, so they never disagree.
+extension AppModel {
+    /// What the ring's row says about the sorted count, decided in `SortedCountCard` (tested on
+    /// Linux, review P3-03): with the same facts about the analysis as the card for an
+    /// empty library (`EmptyLibraryCard.state(for:)`), so the two never both stay away and
+    /// "0 von 0 sortiert" never shows; and with the analysis card, so "Wird gezählt"
+    /// turns only while that card shows the analysis working.
+    var sortedCount: SortedCountCard { SortedCountCard.make(countInput) }
+
+    /// The facts of the sorted count, also read by the analysis line below it (`doneLine`): whether the analysis went
+    /// through is one fact for both (D-19).
+    var countInput: SortedCountCard.Input {
+        SortedCountCard.Input(
+            progress: progress, leftOut: leftOut, recount: recount, settings: settings,
+            hasSuggestions: !proposals.isEmpty, analysisRunning: analysisRunsOrSettles,
+            analysisPaused: analysisEnded || analysis.needsResume, analysedOnce: analysedOnce,
+            analysisCard: analysisCard, openSuggestions: startOpenCount,
+            recounted: recountNote != nil)
+    }
+
+    /// The last run was ended by the device, iOS or the photo access: the start page shows the reason and "Fortsetzen".
+    var analysisEnded: Bool { analysis.lastReport?.pausedBecause != nil }
+
+    /// Where the analysis shows now.
+    var analysisPlace: AnalysisPlace {
+        AnalysisPlace.make(card: analysisCard, refining: analysis.refining, ended: analysisEnded)
+    }
+
+    /// The first section of the settings.
+    var statusRows: StatusRows? {
+        StatusRows.make(count: sortedCount, card: analysisCard, ended: analysisEnded, done: doneLine)
+    }
+
+    /// Nothing runs: what the analysis has to say (`AnalysisDoneLine`), nil when it has nothing: no photo, or the
+    /// analysis not through with every photo looked at (the count above says that it comes, D-19).
+    var doneLine: AnalysisDoneLine? {
+        let counts = analysisCounts
+        let report = analysis.lastReport
+        // Each of these has its count in the sheet. Photos given up are said by themselves (Z490).
+        let later = counts.unreadable - counts.givenUp.count + counts.labelsMissing + (report?.placesPendingOnline ?? 0)
+            + (report?.textWaitingForOriginal ?? 0)
+        return AnalysisDoneLine.make(photos: counts.photos, analyzed: counts.analyzed, givenUp: counts.givenUp.count,
+                                     later: later, wentThrough: countInput.wentThrough)
+    }
+}
+
 /// What the start page knows itself when it asks for its sections (`AppModel.startPage`).
 /// `analysedOnce`, `showsMosaic`, `rebuilding` and `analysing` come from the page above
 /// (`analysedOnce`, `showsScanShow`, `suggestionsRebuilding`, `analysisMayBringSuggestions`):
-/// read there, so the analysis' frequent changes redraw the ring card and not every
+/// read there, so the analysis' frequent changes redraw its card and not every
 /// suggestion's card.
 struct StartPageState {
     var visit: StartVisit

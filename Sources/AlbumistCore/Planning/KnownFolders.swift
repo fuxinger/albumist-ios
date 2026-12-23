@@ -5,8 +5,8 @@ import Foundation
 /// „Trips › Italy“ next to „Reisen › Italien“. A folder is known by its name in either language: the areas by `Labels`, the
 /// countries by the offline map. The plan (`OrganizationPlanner`) and the suggestion's card (`ProposalOutcome`) both ask here.
 ///
-/// A folder by the other language's name counts at the top only when it holds an album Albumist made: „Places“ or
-/// „Documents“ may well be the user's own.
+/// A folder by the other language's name counts only when it holds an album Albumist made, a country's as well as an area's: „Places“,
+/// „Documents“ or „Italy“ may well be the user's own, and „Georgia“ a state of the USA (second check of 23.12.2026, B-1).
 public struct KnownFolders: Sendable {
     /// The albums Albumist made (`ManagedAlbumState.createdByAlbumist`).
     public var ownAlbums: Set<CollectionID>
@@ -55,7 +55,7 @@ public struct KnownFolders: Sendable {
             let here = folders.filter { $0.parentID == parent }, meant = meaning(of: full[index], level: index - top)
             let named = here.first { $0.title == full[index] }.map { [$0.id] } ?? []
             let others = here.filter { $0.title != full[index] && meaning(of: $0.title, level: index - top) == meant }.map(\.id)
-                .filter { index > top || holdsOwnAlbum($0, in: inventory) }
+                .filter { holdsOwnAlbum($0, in: inventory) }
             let next = named + others
             return next.isEmpty ? [[]] : next.flatMap { id in ways(from: id, at: index + 1).map { [id] + $0 } }
         }

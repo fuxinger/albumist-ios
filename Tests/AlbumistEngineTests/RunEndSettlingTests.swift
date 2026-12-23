@@ -212,8 +212,9 @@ struct RunEndSettlingTests {
         // The sorted count and the empty library read the analysis as running until then
         // (`OverviewNumbersTests.theOverviewShowsTheCardDecidedHere`: both alike).
         // The card's facts, in one place for the card and the analysis line below it (D-19).
-        let made = AppSource.calls(of: "SortedCountCard.Input(", in: overview)
-        #expect(OverviewNumbersTests.labelled(made.first ?? "")["analysisRunning"] == "model.analysisRunsOrSettles")
+        let start = try AppSource.read("App/Albumist/Model/AppModel+Start.swift")
+        let made = AppSource.calls(of: "SortedCountCard.Input(", in: start)
+        #expect(OverviewNumbersTests.labelled(made.first ?? "")["analysisRunning"] == "analysisRunsOrSettles")
         let notice = try code("private var finishNotice: FinishNotice?", in: overview, file: "OverviewView.swift")
         #expect(notice.contains("!model.analysisCardHeld"), "\"Bescheid sagen\" stays on a run that has ended")
         // Running for the overview exactly while the card is held (M2), the end of the start page
@@ -222,7 +223,6 @@ struct RunEndSettlingTests {
         let runsOrSettlesCode = runsOrSettles.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         #expect(runsOrSettlesCode.contains("analysis.isRunning || analysisCardHeld") && !runsOrSettlesCode.contains("analysisSettling"),
                 "\(runsOrSettlesCode)")
-        let start = try AppSource.read("App/Albumist/Model/AppModel+Start.swift")
         let bringsSuggestions = try code("var analysisMayBringSuggestions: Bool", in: start, file: "AppModel+Start.swift")
         #expect(bringsSuggestions.contains("analysisRunsOrSettles &&"), "\(bringsSuggestions)")
         let report = AppSource.code(try #require(AppSource.body(of: "func diagnosticReport(", in: model)), keepStrings: true)

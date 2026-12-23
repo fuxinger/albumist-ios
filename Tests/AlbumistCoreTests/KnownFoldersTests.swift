@@ -87,6 +87,19 @@ struct KnownFoldersTests {
         #expect(Self.made([Self.trip("New", ["Trips", "Spain"])], in: both, own: ["Reisen/Italien/Rom"]).folders == ["Reisen/Spain"])
     }
 
+    /// So is a country's folder of the user's own beside Albumist's: in the other language's trips folder, in today's, and one that only has
+    /// a country's name (second check of 23.12.2026, B-1). With an album of Albumist's in it, it is the country's folder.
+    @Test func aCountrysFolderOfTheUsersOwnIsLeftAlone() {
+        func made(_ path: [String], _ albums: [String], own: Set<CollectionID>) -> [String] {
+            Self.made([Self.trip("New", path)], in: Self.photos(albums), own: own).albums
+        }
+        #expect(made(["Trips", "Italy"], ["Trips/Italien/Mine"], own: []) == ["Trips/Italy/New"])
+        #expect(made(["Trips", "Italy"], ["Reisen/Italien/Mine", "Reisen/Spanien/Madrid"], own: ["Reisen/Spanien/Madrid"]) == ["Reisen/Italy/New"])
+        #expect(made(["Reisen", "Italien"], ["Reisen/Italy/Mine", "Reisen/Spanien/Madrid"], own: ["Reisen/Spanien/Madrid"]) == ["Reisen/Italien/New"])
+        #expect(made(["Reisen", "Georgien"], ["Reisen/Georgia/Atlanta"], own: []) == ["Reisen/Georgien/New"])
+        #expect(made(["Reisen", "Georgien"], ["Reisen/Georgia/Tbilisi"], own: ["Reisen/Georgia/Tbilisi"]) == ["Reisen/Georgia/New"])
+    }
+
     /// Both are there already, from before E30-128: a country goes where its folder is, and with both, or neither, to the one of
     /// today's language.
     @Test func withFoldersInBothLanguagesACountryStaysTogether() {

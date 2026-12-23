@@ -150,21 +150,33 @@ struct UnreadableOfflineRunTests {
     }
 }
 
-/// The sheet "Analyse"'s notes as the App's overview says them (`OverviewView`), read from its
+/// The sheet "Analyse"'s notes as the App says them (`AnalysisSummarySheet`), read from its
 /// code: the sentences DeviceConditionUITests.test04 looked for on the simulator.
 @Suite("Unreadable photos, iCloud only, offline: the sheet's words")
 struct UnreadableOfflineWordsTests {
     @Test(arguments: [
-        ("counts.unreadable", "Fotos konnten noch nicht gelesen werden. Albumist versucht es später noch einmal."),
-        ("placesPendingOnline", "Orte werden später genauer bestimmt."),
+        ("trying", "Fotos konnten noch nicht gelesen werden. Albumist versucht es später noch einmal."),
+        ("placesPendingOnline", "Fotos fehlt noch der Name der Stadt."),
         ("textWaitingForOriginal", "Dokumente liegen nur in iCloud und werden später gelesen."),
     ])
     func eachNoteSaysWhatWaits(number: String, words: String) throws {
-        let code = AppSource.code(try AppSource.read("App/Albumist/Views/OverviewView.swift"), keepStrings: true)
+        let code = AppSource.code(try AppSource.read("App/Albumist/Views/AnalysisSummarySheet.swift"), keepStrings: true)
         let lines = code.split(separator: "\n", omittingEmptySubsequences: false)
-        let shown = try #require(lines.firstIndex { $0.contains(number) && $0.contains("> 0") }, "The overview shows no note for \(number)")
+        let shown = try #require(lines.firstIndex { $0.contains(number) && $0.contains("> 0") }, "The sheet shows no note for \(number)")
         // The note is the Label right under its condition.
         let label = lines[(shown + 1)...].prefix(2).joined(separator: "\n")
         #expect(label.contains("Label(") && label.contains(words), "The note for \(number) does not say \"\(words)\": \(label)")
+    }
+
+    /// The photos given up are not among those still tried: they have their own part, which shows them (Z490).
+    @Test func thePhotosGivenUpAreSaidByThemselves() throws {
+        let code = AppSource.code(try AppSource.read("App/Albumist/Views/AnalysisSummarySheet.swift"), keepStrings: true)
+        let summary = try #require(AppSource.body(of: ["struct AnalysisSummarySheet", "private var summary: some View"], in: code))
+        #expect(summary.contains("let trying = counts.unreadable - counts.givenUp.count"), "\(summary)")
+        #expect(summary.contains("if !counts.givenUp.isEmpty {") && summary.contains("GivenUpPhotos(photos: counts.givenUp)"), "\(summary)")
+        // A tap opens the photo; each says when it was taken and, once known, why it could not be read.
+        #expect(code.contains("PhotoViewer(ids: start.ids, current: start.id, showsInfo: true)"))
+        let row = try #require(AppSource.body(of: ["struct GivenUpPhotos", "private func row("], in: code))
+        #expect(row.contains("open(photo.id)") && row.contains("Text(taken(photo))") && row.contains("Self.reason(photo)"), "\(row)")
     }
 }

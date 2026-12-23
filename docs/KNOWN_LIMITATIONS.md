@@ -318,9 +318,10 @@
   dann einen anderen gewohnten Ort gibt: Eine Reise, die vom Ort zweier Urlaube weiterging, war geteilt (Test
   `aTownOfTwoHolidaysIsNoHomeOnTheDaysAfterOne`). Ist der Urlaubsort dann der einzige gewohnte Ort, bleibt es, wie es war:
   Jeder Ort, den man stattdessen einsetzte, teilte andere Reisen, nach einem Umzug die am alten Wohnort vorbei (Test
-  `aJourneyPastTheOldHomeStaysOneTrip`). Drei
+  `aJourneyPastTheOldHomeStaysOneTrip`). Vier
   Grenzen bleiben, wie vor Z327: Zwei Reisen über Wien nach Mailand, zu Hause nur alle 45 Tage ein Foto, werden auf manchen
-  Uhren geteilt (Z347, Test `aTripToTwoTownsTwiceIsOneTripEach`). Zu
+  Uhren geteilt (Z347, Test `aTripToTwoTownsTwiceIsOneTripEach`). Endet die Mediathek mit einem Tagesausflug in den Ort eines früheren Urlaubs, fehlt der
+  Urlaub in der Nachbarstadt bis zum ersten Foto zu Hause (Test `aHolidayNextToTheTownOfAnEarlierOneIsATripOnceHome`). Zu
   Hause nur alle 45 Tage ein Foto und viele Fototage an einem Urlaubsort, dann gilt dieser an Tagen ohne gewohnten Ort
   als Zuhause, und die Urlaube dort fehlen (Test `aHomePhotographedEverySixWeeksIsHomeAmongHolidaysFullOfPhotos`); das
   Zuhause nach der verbrachten Zeit zu bestimmen, hat das behoben und dafür in anderen Mediatheken den Urlaubsort zum
@@ -329,15 +330,6 @@
   paar Wochen fotografiert, kann ein Besuch in der alten Stadt fehlen, solange die Mediathek dort die meisten Fototage hat
   (Test `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`). Das Zuhause unter „Dein Zuhause“ hilft in den beiden
   letzten Fällen für die Zeit, für die es gilt.
-  Seit Z466 ist auch der Urlaub schon da, von dem man gerade zurückkommt: Endet die Mediathek weniger als drei Wochen nach dem
-  Aufenthalt, zählt der Ort, an dem man im Jahr davor am meisten war, als Zuhause danach. Dafür muss man dort über mindestens drei
-  Wochen gewesen sein, vor und nach jedem früheren Aufenthalt am Urlaubsort (keiner davon drei Wochen lang) und bis zum letzten davon
-  mindestens so viel wie dort. Die Folge: Wer in eine Stadt zieht, die er vorher besucht hat, sieht die ersten drei Wochen dort als
-  Reise, wie bei jedem anderen neuen Wohnort; danach verschwindet sie von selbst (Test
-  `theFirstWeeksAtANewHomeAreATripWhetherVisitedBeforeOrNot`). Weiter fehlen kann die Reise bis kurz nach der Rückkehr, wenn man zu
-  Hause an weniger Tagen fotografiert hat als am Urlaubsort oder die Mediathek dort beginnt. Dann rät die App nicht: Sonst würden
-  Fotos zu Hause zur Reise (Tests `comingHomeToFewPhotosIsNoTrip`, `backHomeFromTheOldTownIsNoTrip`,
-  `aLibraryThatBeginsWithAHolidayHasNoTripAtHome`).
   Die Regel gilt nur für einen Urlaubsort, in dessen Nähe (150 km) man nur zu Besuch war, also davor und danach am selben
   anderen Ort. Wer dorthin zieht, bei dem bleibt alles wie vor Z327 (Tests `lifeNextToATownOfFormerHolidaysIsNoTrip`,
   `everyPhotoAtTheNewHomeIsEverydayLife`, `theFirstWeeksAfterAMoveStayAsTheyWere`); eine Reise, die dort schon vorher geteilt

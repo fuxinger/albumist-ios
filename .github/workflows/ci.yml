@@ -28,6 +28,11 @@ on:
         description: Export the strings for translation too (the daily build, gate small; only with release)
         type: boolean
         default: false
+      mac:
+        # A184 (E30-123, 23.12.2026): false only in the owner's own build while the small gate holds (testflight.yml, light).
+        description: Run the Mac job (only with release)
+        type: boolean
+        default: true
 
 # Read-only token: no job writes to the repository.
 permissions:
@@ -623,7 +628,7 @@ jobs:
     # (macOS)" is a required check of main that a second, skipped job of that name could answer for.
     name: iOS build and tests (macOS, TestFlight)
     needs: lint
-    if: ${{ !cancelled() && inputs.release && needs.lint.result == 'success' }}
+    if: ${{ !cancelled() && inputs.release && inputs.mac && needs.lint.result == 'success' }}
     runs-on: xcode-27
     timeout-minutes: 75  # as ios
     steps: *ios-steps

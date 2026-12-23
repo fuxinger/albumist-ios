@@ -114,11 +114,11 @@ def needs_of(spec):
     return [needs] if isinstance(needs, str) else list(needs)
 
 
-def tag_message(gate, owner_word="", accepted="", ui_gate=""):
+def tag_message(gate, owner_word="", accepted="", ui_gate="", light=""):
     """The message of the tag step's own shell lines (gh is a stand-in: no tag yet, it prints what it would create)."""
     step = next(s for s in FLOW["jobs"]["tag"]["steps"] if "git/tags" in s.get("run", ""))
     stub = 'gh() { case "$*" in *git/ref/tags/*) return 1 ;; *) echo "gh $*" ;; esac; }\n'
-    env = {"GATE": gate, "UI_GATE": ui_gate, "OWNER_WORD": owner_word, "ACCEPTED": accepted, "TAG": "build-58",
+    env = {"GATE": gate, "UI_GATE": ui_gate, "OWNER_WORD": owner_word, "ACCEPTED": accepted, "LIGHT": light, "TAG": "build-58",
            "GITHUB_RUN_NUMBER": "58", "GITHUB_SHA": "a" * 40, "GITHUB_RUN_ID": "1", "GITHUB_RUN_ATTEMPT": "1",
            "GITHUB_REPOSITORY": "o/r", "GITHUB_STEP_SUMMARY": os.devnull, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
     out = subprocess.run(BASH + [stub + step["run"]], env=env, capture_output=True, text=True, check=True).stdout
@@ -1096,13 +1096,16 @@ class WiringTests(unittest.TestCase):
     def test_main_reads_owner_accepts_and_the_run_from_the_environment(self):
         seen = {}
 
-        def gate(run_id, accepts, must, stress):
-            seen.update(run_id=run_id, accepts=accepts, must=must, stress=stress)
+        def gate(run_id, accepts, must, stress, light):
+            seen.update(run_id=run_id, accepts=accepts, must=must, stress=stress, light=light)
             return 0
         with mock.patch.object(owner_gate, "gate", gate), \
                 mock.patch.dict(os.environ, {"OWNER_ACCEPTS": "contrast ci", "GITHUB_RUN_ID": "46938410115"}):
             self.assertEqual(owner_gate.main(["gate", "--groups", "flow-full", "--stress", "10000-15"]), 0)
-        self.assertEqual(seen, {"run_id": 46938410115, "accepts": "contrast ci", "must": "flow-full", "stress": "10000-15"})
+            self.assertEqual(seen, {"run_id": 46938410115, "accepts": "contrast ci", "must": "flow-full", "stress": "10000-15",
+                                    "light": False})
+            self.assertEqual(owner_gate.main(["gate", "--groups", "flow-full", "--stress", "10000-15", "--light"]), 0)
+        self.assertTrue(seen["light"])
 
 
 # ---------------------------------------------------------------------------------------------

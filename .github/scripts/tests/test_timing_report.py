@@ -53,7 +53,7 @@ class TimingReportTests(unittest.TestCase):
         # The merge gate holds the limits hard: since A176 (22.12.2026) the core tests on Linux in a full run (until then
         # the same tests on the Mac, core-macos). test_workflows.py HardTimeLimitTests evaluates the setting per run.
         self.assertIn("core-macos:", ui)
-        self.assertIn("needs: [plan, ui, ui-late, ui-watch, ui-replace, core-macos, core-linux]", ui)
+        self.assertIn("needs: [plan, build, ui, ui-late, ui-watch, ui-replace, core-macos, core-linux]", ui)
         linux = ui.split("\n  core-linux:", 1)[1].split("\n  core-macos:", 1)[0]
         self.assertIn("&& 'report' || 'hard' }}", linux)
         self.assertIn("python3 .github/scripts/timing_report.py core-linux.log", linux)

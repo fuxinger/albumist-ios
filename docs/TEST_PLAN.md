@@ -47,6 +47,9 @@ Fälle“):
 | ein Fall mit ⛔ | nein | ja |
 | ein Fall mit ⚪ oder 📱, eine Lücke in den Tests (G5, unten) | nein | nein |
 
+Solange nur Fuchs testet (Schalter `merge_gate` auf `small`, A184, 23.12.2026), hält das kleine Tor nur ein Rot auf Linux oder in `flow-full`
+und `undo` auf; der Rest läuft einmal pro Nacht (`docs/TESTFLIGHT.md`, „Kleines Tor, solange nur Fuchs testet“). Das große Tor bleibt.
+
 Für einen ✅-Fall heißt das: ist sein schneller Test rot, hält er beide Tore auf, ist nur sein
 UI-Test rot, das große (`flow-full` und `contrast` auch das kleine). Vor dem **Start im App Store** zusätzlich: der volle Härtetest (50.000
 Fotos) grün, alle Punkte unter „Am iPhone prüfen“ von Fuchs geprüft, jeder ⚪-Fall und jede Lücke
@@ -56,7 +59,7 @@ So wird es heute durchgesetzt:
 - Beide Tore laufen in `.github/workflows/testflight.yml` (Eingabe **gate**, `docs/TESTFLIGHT.md`,
   „Zwei Tore“). Großes Tor: CI, alle UI-Gruppen mit vollem Ergebnis und der kleine Härtetest
   müssen grün sein. Kleines Tor (täglicher Build, `daily-build.yml`): CI, die UI-Gruppen
-  `flow-full`, `contrast` und der kleine Härtetest. Hochgeladen wird von selbst, nur von `main` und nur,
+  `flow-full`, `undo`, `contrast` und der kleine Härtetest. Hochgeladen wird von selbst, nur von `main` und nur,
   wenn alle Tore des Laufs grün sind; ein UI-Rot, das die Liste „nur melden, gezählt“ abdeckt, zählt
   dabei als gemeldet (Entscheidung Fuchs 19.11.2026, Umgebung `testflight-upload`;
   `docs/TESTFLIGHT.md`, „Hochladen ohne Klick“ und „Nur melden, gezählt“).

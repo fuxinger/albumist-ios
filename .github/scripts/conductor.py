@@ -127,6 +127,7 @@ NO_STRESS_PASS = ("TestFlight fast build", "TestFlight owner build")
 # job stress), with the key of the night pass (ui_evidence.stress_group). A skipped job carries no key and proves nothing.
 TWIN_PASS = "Stress pass / UI stress 10000 photos [stress-10000-15 "
 TWIN_PLAN = "Stress pass / Stress plan (key, reuse)"  # its plan; ended without the pass job: this run tests none
+TWIN_CALLER = "Stress pass"  # testflight.yml's job that calls ui-stress.yml
 TWIN_RUNS = 3  # TestFlight runs of main's commit whose jobs are read, newest first (one call each)
 # E30-31 (1): a red test in a Swift log (Swift Testing "✘ Test x() recorded an issue" or "failed after"; XCTest on
 # Linux "Test Case 'x' failed ("); a test whose name only holds "failed" ("◇ Test failedStep() started.") is none.
@@ -392,7 +393,9 @@ def testflight_beside(now: dt.datetime, get=None) -> Twin:
                 return Twin(running)
             return Twin(running, f"TestFlight run {run['id']}: its stress pass of {head[:7]} ended green at "
                                  f"{last.get('completed_at')}")
-        planned = any(job.get("name") == TWIN_PLAN and job.get("status") == "completed" for job in jobs)
+        # Left out by the caller (the owner's build while the small gate holds, A184): one skipped job with its plain name.
+        planned = any(job.get("name") == TWIN_PLAN and job.get("status") == "completed"
+                      or job.get("name") == TWIN_CALLER and job.get("conclusion") == "skipped" for job in jobs)
         if run.get("status") != "completed" and (passes or not planned) and not running:
             running = f"TestFlight run {run['id']} ({run.get('status')}, since {run.get('created_at')}) tests {head[:7]}"
     return Twin(running)

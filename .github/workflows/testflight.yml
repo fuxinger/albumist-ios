@@ -24,8 +24,14 @@ run-name: >-
 #     when the app changed, and it can be started by hand): CI, the UI groups flow-full and
 #     contrast (the small iPhone, Apple's audit once; about 15-40 min each, after CI; until S5,
 #     29.11., accessibility too), the small stress pass (beside CI, A166), the UI gate over
-#     those two groups. No other UI group. The run name, the tag message and "Was testen" say "small
-#     gate"; such a build is not given to testers.
+#     those two groups (with undo since A184). No other UI group. The run name, the tag message and
+#     "Was testen" say "small gate"; such a build is not given to testers.
+#     Lighter while "merge_gate" in .github/ui-groups.json says "small" (A184, E30-123, the owner's
+#     "Ja" of 23.12.2026, only he tests): CI's Linux jobs, Thread Sanitizer and the UI groups marked
+#     "small" there (flow-full, undo). CI's Mac job, the stress pass and the Release smoke test run
+#     once a night on main instead (output light of the job check; docs/TESTFLIGHT.md, "Kleines Tor,
+#     solange nur Fuchs testet"). The gate owner below asks for the same less then. The gate big
+#     never reads that switch.
 #   - fast (the owner's decision of 26.11.2026, rule text approved by the coordinator that day):
 #     a build only for the owner as internal tester, in about 30-40 min. CI with every fast
 #     test (data safety, undo and purchases included; hard time limits), the Release build smoke
@@ -170,7 +176,7 @@ on:
   workflow_dispatch:
     inputs:
       gate:
-        description: 'Gate: big (for testers and the App Store: every UI group, stress pass), small (daily build only for the owner: CI, the UI groups flow-full and contrast, stress pass) or fast (internal build only for the owner, about 30-40 min: CI, Release smoke test, UI smoke test; refused when analysis, albums, purchases, data or the pipeline changed) or owner (upload on the word of the owner in owner_word, without a new test, when the full flow and the 10,000-photo stress pass of this app are green from an earlier run; internal only)'
+        description: 'Gate: big (for testers and the App Store: every UI group, stress pass), small (daily build only for the owner: CI, the UI groups flow-full, undo and contrast, stress pass; while merge_gate in ui-groups.json says small: CI on Linux, flow-full and undo) or fast (internal build only for the owner, about 30-40 min: CI, Release smoke test, UI smoke test; refused when analysis, albums, purchases, data or the pipeline changed) or owner (upload on the word of the owner in owner_word, without a new test, when the full flow and the 10,000-photo stress pass of this app are green from an earlier run; internal only)'
         type: choice
         options: [big, small, fast, owner]
         default: big
@@ -234,6 +240,9 @@ jobs:
       gate: ${{ steps.gate.outputs.gate }}
       ui_groups: ${{ steps.gate.outputs.ui_groups }}
       gate_groups: ${{ steps.gate.outputs.gate_groups }}
+      # "true" only for the owner's own builds (gate small or owner) while the switch "merge_gate" of ui-groups.json says
+      # small (A184, E30-123): no Mac job of CI, no stress pass and no Release smoke test in this run. Never with big or fast.
+      light: ${{ steps.gate.outputs.light }}
       # The owner's words once checked (gate owner, or fast with his words), for the tag message.
       owner_word: ${{ steps.words.outputs.words }}
     steps:
@@ -278,25 +287,36 @@ jobs:
           GATE: ${{ inputs.gate || 'big' }}
           UI_GROUPS: ${{ inputs.ui_groups || 'auto' }}
           OWNER_WORD: ${{ inputs.owner_word }}
-          # The small gate's UI groups (docs/TESTFLIGHT.md, "Zwei Tore"): the full flow with video
-          # and the small iPhone (contrast: Apple's audit once; since S5, 29.11., the accessibility
+          # The small gate's UI groups (docs/TESTFLIGHT.md, "Zwei Tore"): the full flow with video,
+          # what takes albums back (undo, until A184 part of the group device) and the small iPhone (contrast: Apple's audit once; since S5, 29.11., the accessibility
           # walk is image tests in CI's macOS job). The UI flow runs only those of them without a
           # green for exactly this app and test code ("auto" with their names, E30-33 (1), P1,
           # Fuchs 2.12.2026; before, both ran again in every daily build, about 60 Mac minutes);
-          # the gate checks both, from this run or an earlier one.
-          SMALL_GATE_GROUPS: flow-full contrast
+          # the gate checks them, from this run or an earlier one. With the switch of A184 the groups
+          # it names instead.
+          SMALL_GATE_GROUPS: flow-full undo contrast
         run: |
+          # The groups of the small gate, empty while the full gate holds (A184). Not readable: the full one.
+          LIGHT_GROUPS=$(python3 .github/scripts/ui_groups.py small-gate) \
+            || { LIGHT_GROUPS=""; echo "::warning title=Gate::ui-groups.json not readable, the full gate holds"; }
+          light=""
           case "$GATE" in
             big) groups="$UI_GROUPS"; checked="" ;;
-            small) groups="auto $SMALL_GATE_GROUPS"; checked="$SMALL_GATE_GROUPS" ;;
+            small)
+              if [ -n "$LIGHT_GROUPS" ]; then SMALL_GATE_GROUPS="$LIGHT_GROUPS"; light=true; fi
+              groups="auto $SMALL_GATE_GROUPS"; checked="$SMALL_GATE_GROUPS" ;;
             fast) groups=""; checked="" ;;
             owner)
               [ "${#OWNER_WORD}" -ge 20 ] || { echo "::error title=Gate::the gate owner needs the owner's words in owner_word (at least 20 characters)"; exit 1; }
               echo "::warning title=Owner build::no new test in this run, on the owner's word: $OWNER_WORD"
+              if [ -n "$LIGHT_GROUPS" ]; then light=true; fi
               groups=""; checked="" ;;
             *) echo "::error title=Gate::unknown gate $GATE (big, small, fast or owner)"; exit 1 ;;
           esac
-          { echo "gate=$GATE"; echo "ui_groups=$groups"; echo "gate_groups=$checked"; } >> "$GITHUB_OUTPUT"
+          { echo "gate=$GATE"; echo "ui_groups=$groups"; echo "gate_groups=$checked"; echo "light=$light"; } >> "$GITHUB_OUTPUT"
+          if [ "$light" = true ]; then
+            echo "Small gate of ui-groups.json (A184): Linux checks, UI build and $LIGHT_GROUPS; everything else runs at night." >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "### Gate: $GATE (UI groups: ${groups:-the smoke test only})" >> "$GITHUB_STEP_SUMMARY"
       - name: The owner's words checked
         # Every gate (second review of 2.12.2026, K1). Gate owner: his words are needed; gate fast:
@@ -336,6 +356,8 @@ jobs:
       release: true
       # The strings for translation only in the daily build (small gate); 2.7-4.2 min of the Mac job in any other (E30-121).
       texts: ${{ needs.check.outputs.gate == 'small' }}
+      # A184: without its Mac job only in the owner's own light build; anything but exactly "true" runs it.
+      mac: ${{ needs.check.outputs.light != 'true' }}
     # CI's changes job (changes.yml) asks for actions: read and pull-requests: read; it is skipped
     # here, but a called workflow may never ask for more than its caller grants.
     permissions:
@@ -392,7 +414,8 @@ jobs:
     # pass ran for nothing, one Mac for 33-63 min (its result still counts for this app and test code), and the
     # run ends only with it: a restart and the next TestFlight run (concurrency group testflight) wait that long.
     needs: check
-    if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'fast' && needs.check.outputs.gate != 'owner' }}
+    if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'fast' && needs.check.outputs.gate != 'owner'
+      && needs.check.outputs.light != 'true' }}
     uses: ./.github/workflows/ui-stress.yml
     # actions: read for its "Stress plan" (earlier passes, reuse by content); checks: read for its
     # "UI stress verdict", which is skipped here (release) but must not ask for more than it gets.
@@ -448,7 +471,7 @@ jobs:
     # start, and the upload no longer waits CI's ~20 min plus this job's ~25. A red CI still
     # blocks the upload (job release).
     needs: check
-    if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner' }}
+    if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner' && needs.check.outputs.light != 'true' }}
     runs-on: xcode-27
     timeout-minutes: 75
     steps:
@@ -701,7 +724,7 @@ jobs:
       ${{ !cancelled() && needs.check.outputs.ready == 'true' && ((needs.check.result == 'success' && needs.check.outputs.gate == 'owner')
       || (needs.tests.result == 'success'
       && ((needs.check.outputs.gate != 'fast' && (needs.ui.result == 'success' || needs.ui.result == 'failure')
-      && needs.stress.result == 'success')
+      && (needs.stress.result == 'success' || (needs.check.outputs.light == 'true' && needs.stress.result == 'skipped')))
       || (needs.check.outputs.gate == 'fast' && (needs.ui-fast.result == 'success' || needs.ui-fast.result == 'failure'))))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -726,8 +749,9 @@ jobs:
         id: gate
         env:
           GH_TOKEN: ${{ github.token }}
-          # Empty for the big gate (every group); the small gate's two groups.
+          # Empty for the big gate (every group); the small gate's groups.
           GATE_GROUPS: ${{ needs.check.outputs.gate_groups }}
+          LIGHT: ${{ needs.check.outputs.light }}
           GATE: ${{ needs.check.outputs.gate }}
           # Owner build: what the owner accepts although it is not green (his words, read by owner_gate.py).
           OWNER_ACCEPTS: ${{ inputs.owner_accepts }}
@@ -751,14 +775,16 @@ jobs:
             # Sanitizer and the Release smoke test green in an earlier TestFlight run of it; nothing
             # of this app red (every group, core-macos, CI, TSan, Release smoke test), except what he
             # names in owner_accepts (owner_gate.py).
-            python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15
+            python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15 ${LIGHT:+--light}
           elif [ "$GATE" = fast ]; then
             if [ "$UI_FAST_RESULT" = failure ]; then red=(--ui-red "UI smoke test (fast gate)"); fi
             python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"
           else
             if [ "$UI_RESULT" = failure ]; then red=(--ui-red "UI flow"); fi
-            if [ -n "$GATE_GROUPS" ]; then
-              python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"
+            if [ "$GATE" = small ] && [ -n "$GATE_GROUPS" ]; then
+              stress=(--stress 10000-15)
+              if [ "$LIGHT" = true ]; then stress=(); fi  # A184: the 10,000 photos run at night
+              python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" "${stress[@]}" "${red[@]}"
             else
               python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"
             fi
@@ -779,9 +805,10 @@ jobs:
       && ((needs.check.result == 'success' && needs.check.outputs.gate == 'owner')
       || (needs.tests.result == 'success'
       && ((needs.check.outputs.gate != 'fast' && (needs.ui.result == 'success' || needs.ui.result == 'failure')
-      && needs.stress.result == 'success')
+      && (needs.stress.result == 'success' || (needs.check.outputs.light == 'true' && needs.stress.result == 'skipped')))
       || (needs.check.outputs.gate == 'fast' && (needs.ui-fast.result == 'success' || needs.ui-fast.result == 'failure')))
-      && needs.tsan.result == 'success' && needs.release-smoke.result == 'success')) }}
+      && needs.tsan.result == 'success' && (needs.release-smoke.result == 'success'
+      || (needs.check.outputs.light == 'true' && needs.release-smoke.result == 'skipped')))) }}
     # No click since the owner's decision of 19.11.2026 (it replaced decision 5 of 18.11.): the job
     # starts when every gate above is green, in the environment testflight-upload, which only
     # the branch main may use (job check made sure it exists with that rule, so this job never
@@ -917,6 +944,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GATE_GROUPS: ${{ needs.check.outputs.gate_groups }}
+          LIGHT: ${{ needs.check.outputs.light }}
           GATE: ${{ needs.check.outputs.gate }}
           OWNER_ACCEPTS: ${{ inputs.owner_accepts }}
           UI_RESULT: ${{ needs.ui.result }}
@@ -924,14 +952,16 @@ jobs:
         run: |
           red=()
           if [ "$GATE" = owner ]; then
-            python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15
+            python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15 ${LIGHT:+--light}
           elif [ "$GATE" = fast ]; then
             if [ "$UI_FAST_RESULT" = failure ]; then red=(--ui-red "UI smoke test (fast gate)"); fi
             python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"
           else
             if [ "$UI_RESULT" = failure ]; then red=(--ui-red "UI flow"); fi
-            if [ -n "$GATE_GROUPS" ]; then
-              python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"
+            if [ "$GATE" = small ] && [ -n "$GATE_GROUPS" ]; then
+              stress=(--stress 10000-15)
+              if [ "$LIGHT" = true ]; then stress=(); fi  # A184: the 10,000 photos run at night
+              python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" "${stress[@]}" "${red[@]}"
             else
               python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"
             fi
@@ -988,13 +1018,14 @@ jobs:
         env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          LIGHT: ${{ needs.check.outputs.light }}
           GATE: ${{ needs.check.outputs.gate }}
           # Owner build: what the owner accepted although not green (UI gate, owner_gate.py); its own line.
           ACCEPTED: ${{ needs.ui-gate.outputs.accepted }}
         run: |
           python3 .github/scripts/testflight_notes.py upload --notes docs/TESTFLIGHT_NOTES.md \
             --build "${{ github.run_number }}" --sha "$GITHUB_SHA" --bundle-id app.albumist.ios \
-            --wait-minutes 20 --gate "$GATE" --accepted "$ACCEPTED"
+            --wait-minutes 20 --gate "$GATE" --accepted "$ACCEPTED" ${LIGHT:+--light}
       - name: Remove key
         if: always()
         run: if [ -n "${KEY_PATH:-}" ]; then rm -rf "$(dirname "$KEY_PATH")"; fi
@@ -1026,6 +1057,7 @@ jobs:
           # Which UI groups ran in this run and which green results were reused (ui_evidence.py).
           UI_GATE: ${{ needs.ui-gate.outputs.text }}
           GATE: ${{ needs.check.outputs.gate }}
+          LIGHT: ${{ needs.check.outputs.light }}
           # The owner's words as the job check found them (gate owner, or fast with them; K1), and what
           # he accepted although not green (owner build). Through env, never written into the script.
           OWNER_WORD: ${{ needs.check.outputs.owner_word }}
@@ -1034,11 +1066,21 @@ jobs:
           about="TestFlight build $GITHUB_RUN_NUMBER of $GITHUB_SHA (run $GITHUB_RUN_ID, attempt ${ATTEMPT:-$GITHUB_RUN_ATTEMPT}${EARLIER:+; $EARLIER}${UI_GATE:+; $UI_GATE})"
           if [ "$GATE" = small ]; then
             message="$about: small gate (daily build for the owner, not for testers): CI, the UI groups of the small gate and the stress pass green"
+            if [ "$LIGHT" = true ]; then
+              message="$about: small gate (build for the owner, not for testers; A184): the Linux checks and the UI groups of"
+              message="$message the small gate green; the other UI groups, the app's unit tests, 10,000 photos and the Release"
+              message="$message smoke test run at night and did not hold this build"
+            fi
           elif [ "$GATE" = owner ]; then
             # daily_build.py (OWNER_TAG) knows an owner build by "owner build (internal only, on the owner's word".
             message="$about: owner build (internal only, on the owner's word: $OWNER_WORD): no new test in this run;"
-            message="$message this app's full flow and stress pass green in an earlier run, CI, Thread Sanitizer and the"
-            message="$message Release smoke test in an earlier TestFlight run of it, nothing of it red"
+            if [ "$LIGHT" = true ]; then
+              message="$message this app's UI groups of the small gate green in an earlier run, CI's Linux checks and Thread"
+              message="$message Sanitizer in an earlier TestFlight run of it (A184: everything else runs at night)"
+            else
+              message="$message this app's full flow and stress pass green in an earlier run, CI, Thread Sanitizer and the"
+              message="$message Release smoke test in an earlier TestFlight run of it, nothing of it red"
+            fi
             message="$message${ACCEPTED:+, except what he accepted although not green: $ACCEPTED}"
           elif [ "$GATE" = fast ]; then
             message="$about: fast gate (internal build for the owner only, never for external testers or the App Store): CI, the Release smoke test and the UI smoke test green; no stress pass, no other UI group"

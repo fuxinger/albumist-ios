@@ -299,7 +299,7 @@ class GroupTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(after.fingerprint(name), before.fingerprint(name))
                 self.assertEqual(after.matrix_entry(name, "a" * 64)["budget_min"], 25)
-        self.assertEqual(ui_groups.REPORT_ONLY, ("budget_min", "after_build", "after_core"))
+        self.assertEqual(ui_groups.REPORT_ONLY, ("budget_min", "after_build", "after_core", "small", "night"))
         # after_build only says when ui.yml starts a group (job ui-late), not what it runs; until 23.12.2026 the key was
         # after_core, and a green of a commit from before still counts.
         old = ui_groups.Groups(repo(**{".github__ui-groups.json": json.dumps(
@@ -779,7 +779,8 @@ class PullRequestGroupsTests(unittest.TestCase):
         with open(os.path.join(root, ".github", "ui-groups.json"), encoding="utf-8") as f:
             listed = json.load(f)["groups"]
         self.assertEqual([g["group"] for g in listed if g.get("pull_requests", True) is False], ["large-library", "slow-tests"])
-        fake = type("G", (), {"group": lambda self, name: next(g for g in listed if g["group"] == name)})()
+        # With the full gate; the small one leaves out more (A184, test_small_gate.py).
+        fake = type("G", (), {"group": lambda self, name: next(g for g in listed if g["group"] == name), "small": False})()
         left_out = [g["group"] for g in listed if not ui_groups.Groups.on_pull_requests(fake, g["group"])]
         self.assertEqual(left_out, ["large-library", "slow-tests"])
 
@@ -789,8 +790,9 @@ class PullRequestGroupsTests(unittest.TestCase):
             workflow = f.read()
         self.assertIn("UI_PR: ${{ (!inputs.release && github.event_name == 'pull_request') && 'true' || '' }}", workflow)
         self.assertRegex(workflow, r"ui_evidence\.py plan --groups \"\$UI_GROUPS\" .*\$\{UI_PR:\+--pr\}")
-        self.assertRegex(workflow, r"ui_evidence\.py gate .*\$\{UI_PR:\+--pr\} \$\{UI_NIGHT:\+--groups large-library\}")
-        self.assertIn("(github.event_name == 'schedule' && 'large-library')", workflow)
+        self.assertRegex(workflow, r"ui_evidence\.py gate .*\$\{UI_PR:\+--pr\} \$\{UI_NIGHT:\+--night\}")
+        # The night's groups come from ui_groups.night_names in both (A184): large-library, with the small gate all.
+        self.assertRegex(workflow, r"ui_evidence\.py plan --groups \"\$UI_GROUPS\" .*\$\{UI_NIGHT:\+--night\}")
         # Since A72 step 2 (1.12.2026) conductor.yml starts the night at 02:10 UTC (input night).
         import conductor
         self.assertIn(("ui.yml", "02:10", (("night", "true"),)), [(x.workflow, x.time, x.inputs) for x in conductor.TIMETABLE])

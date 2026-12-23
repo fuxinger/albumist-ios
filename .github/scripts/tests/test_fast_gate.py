@@ -72,10 +72,10 @@ class RefusedTests(unittest.TestCase):
         # The owner build (his word of 2.12.2026, E30-36): owner_gate.py, on the earlier results of this app
         # (test_owner_gate.py).
         self.assertEqual([line.strip() for line in gate.splitlines() if "owner_gate.py gate" in line], [
-            'python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15'])
+            'python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15 ${LIGHT:+--light}'])
         self.assertEqual([line.strip() for line in gate.splitlines() if "ui_evidence.py gate" in line], [
             'python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"',
-            'python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" --stress 10000-15 "${red[@]}"',
+            'python3 .github/scripts/ui_evidence.py gate --groups "$GATE_GROUPS" "${stress[@]}" "${red[@]}"',
             'python3 .github/scripts/ui_evidence.py gate --stress 10000-15 --testers "${red[@]}"'])
 
 

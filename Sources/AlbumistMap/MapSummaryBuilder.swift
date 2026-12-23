@@ -149,7 +149,8 @@ extension MapSummary {
             let home = homes[trip.id]
             let title = input.tripTitles[trip.id] ?? geometry.destinationName ?? geometry.mainCountryKey ?? ""
             trips.append(MapTrip(geometry: geometry, title: title, stats: TripStats.compute(geometry, home: home), home: home,
-                                 countries: countedTrip.countries.keys.sorted()))
+                                 countries: countedTrip.countries.keys.sorted(),
+                                 homesAround: MapHome.chosen(from: trip.start, to: trip.end, settings: input.homeSettings)))
         }
 
         let countries = Self.countries(of: count, shown: Set(trips.map(\.id)))

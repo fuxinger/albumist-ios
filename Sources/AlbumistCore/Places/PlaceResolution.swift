@@ -115,12 +115,16 @@ public actor PlaceResolutionService {
         /// the map pass does not check it again, it counts as checked from the start (review
         /// of 9f0bc40: after a Pause the "geprüft" count started lower again).
         public var hasCountry: Bool
-        public init(assetID: AssetID, coordinate: GeoCoordinate, priority: Int = 0, hasTown: Bool = false, hasCountry: Bool = false) {
+        /// The photo has its town and counts as resolved; only the new answer of a cell `askingAnew` is saved over it.
+        public var isAskedAnew: Bool
+        public init(assetID: AssetID, coordinate: GeoCoordinate, priority: Int = 0, hasTown: Bool = false, hasCountry: Bool = false,
+                    isAskedAnew: Bool = false) {
             self.assetID = assetID
             self.coordinate = coordinate
             self.priority = priority
             self.hasTown = hasTown
             self.hasCountry = hasCountry
+            self.isAskedAnew = isAskedAnew
         }
     }
 
@@ -143,8 +147,8 @@ public actor PlaceResolutionService {
         /// the online lookup and the user has switched it off. Not photos that only wait for it
         /// (offline, refused, the run's limit, Pause): those are in `pendingOnline`.
         public var withoutCountry: Set<AssetID> = []
-        /// The raster cells the lookup answered for in this call (`GeoCell.description`).
-        public var asked: Set<String> = []
+        /// The raster cells the lookup answered for in this call.
+        public var asked: Set<GeoCell> = []
         /// Every request was looked at (no Pause or cancellation before the end):
         /// `withoutCountry` is then complete for these requests.
         public var reachedAll = true
@@ -210,12 +214,12 @@ public actor PlaceResolutionService {
     /// `RequestLog` count) and stops at the first refusal; the rest is reported as pending
     /// (`stoppedAtRequestLimit`, `stoppedBecauseThrottled`).
     ///
-    /// `askingAnew`: raster cells (`GeoCell.description`) asked for although they have an answer, which counts until the new one
-    /// is there.
+    /// `askingAnew`: raster cells asked for although they have an answer, which counts until the new one is there; the requests
+    /// of the photos that have it are marked (`Request.isAskedAnew`).
     public func resolve(
         _ requests: [Request],
         refining: Bool = false,
-        askingAnew anew: Set<String> = [],
+        askingAnew anew: Set<GeoCell> = [],
         maxOnlineRequests: Int? = nil,
         mayWait: Bool = true,
         shouldStop: (@Sendable () async -> Bool)? = nil,
@@ -226,6 +230,7 @@ public actor PlaceResolutionService {
         waiting: (@Sendable (Duration?) async -> Void)? = nil,
         sink: Sink
     ) async throws -> Outcome {
+        let settled = requests.filter(\.isAskedAnew), requests = settled.isEmpty ? requests : requests.filter { !$0.isAskedAnew }
         var outcome = Outcome()
         onWait = waiting
         defer { onWait = nil }
@@ -300,10 +305,12 @@ public actor PlaceResolutionService {
         await progress?(processed)
         await checked?(requests.count)
 
-        // One online request per raster cell, highest priority and biggest cells first.
+        // One online request per raster cell, highest priority and biggest cells first; those with an answer already last.
         let cellMeters = policy.cellMeters(refining: refining)
-        let groups = Dictionary(grouping: needsOnline) { GeoCell($0.coordinate, sizeMeters: cellMeters) }
+        let groups = Dictionary(grouping: needsOnline + settled) { GeoCell($0.coordinate, sizeMeters: cellMeters) }
             .sorted { a, b in
+                let waitsA = !a.value.allSatisfy(\.isAskedAnew), waitsB = !b.value.allSatisfy(\.isAskedAnew)
+                if waitsA != waitsB { return waitsA }
                 let pa = a.value.map(\.priority).max() ?? 0, pb = b.value.map(\.priority).max() ?? 0
                 if pa != pb { return pa > pb }
                 if a.value.count != b.value.count { return a.value.count > b.value.count }
@@ -319,7 +326,8 @@ public actor PlaceResolutionService {
         }
         for (cell, members) in groups {
             let pendingBefore = outcome.pendingOnline.count
-            if Task.isCancelled { outcome.pendingOnline.formUnion(members.map(\.assetID)); outcome.reachedAll = false; continue }
+            let open = members.filter { !$0.isAskedAnew }
+            if Task.isCancelled { outcome.pendingOnline.formUnion(open.map(\.assetID)); outcome.reachedAll = false; continue }
             // Pause, heat or low battery: no more online lookups; cached cells still count.
             if !onlineDisabled, let shouldStop, await shouldStop() { onlineDisabled = true; outcome.stoppedAsking = true }
             // The user's consent is read for every cell, and again right before each request to
@@ -331,7 +339,7 @@ public actor PlaceResolutionService {
             // members of a cell hardly move): a town from across a disputed line is not taken.
             let representative = Self.representative(of: members.map(\.coordinate))
             let stored = try await cache.cachedPlace(cell: cell)
-            var online = anew.contains(cell.description) ? nil : stored
+            var online = anew.contains(cell) ? nil : stored
             if online != nil {
                 outcome.cacheHits += 1
             } else if !onlineDisabled, maxOnlineRequests.map({ outcome.onlineRequests < $0 }) ?? true, let geocoder {
@@ -343,7 +351,7 @@ public actor PlaceResolutionService {
                     let answer = components ?? PlaceComponents()
                     online = answer
                     try await cache.cachePlace(answer, cell: cell, resolvedAt: now())
-                    outcome.asked.insert(cell.description)
+                    outcome.asked.insert(cell)
                 case .offline:
                     outcome.onlineRequests += 1
                     onlineDisabled = true
@@ -378,18 +386,19 @@ public actor PlaceResolutionService {
             guard let online = online ?? stored else {
                 // Without a country and with the lookup switched off they wait for nothing: not
                 // "später genauer bestimmt" (second review of P1-09). Turned on, they are asked.
-                let outOfReach = switchedOff ? Set(members.filter(hasNoCountry).map(\.assetID)) : []
+                let outOfReach = switchedOff ? Set(open.filter(hasNoCountry).map(\.assetID)) : []
                 outcome.withoutCountry.formUnion(outOfReach)
-                outcome.pendingOnline.formUnion(members.map(\.assetID).filter { !outOfReach.contains($0) })
+                outcome.pendingOnline.formUnion(open.map(\.assetID).filter { !outOfReach.contains($0) })
                 continue
             }
             var batch: [AssetID: ResolvedPlace] = [:]
             let sample = offlineMatch(representative, memo: &offlineCache)
-            for member in members {
+            for member in outcome.asked.contains(cell) ? members : open {
                 let match = offlineMatch(member.coordinate, memo: &offlineCache)
                 guard let merged = merge(online: online, offline: match, at: member.coordinate, sample: sample) else {
                     // An empty answer will not get better by asking again, nor will one that names no land out at sea
                     // ("Nordsee" and its time zone, Z313): kept in the cache, it left the photo open for ever.
+                    if member.isAskedAnew { continue }
                     if online != PlaceComponents(), !(online.namesNoLand && map?.isOpenWater(GeoCell(member.coordinate, sizeMeters: 100).center) == true) {
                         outcome.pendingOnline.insert(member.assetID)
                     } else if hasNoCountry(member) {
@@ -399,7 +408,7 @@ public actor PlaceResolutionService {
                 }
                 if member.hasTown, !merged.townIsValid {
                     // Only a country came back: the stored town stays.
-                    outcome.pendingOnline.insert(member.assetID)
+                    if !member.isAskedAnew { outcome.pendingOnline.insert(member.assetID) }
                     continue
                 }
                 batch[member.assetID] = ResolvedPlace(components: merged.components, source: .gpsReverseGeocoded, resolvedAt: now(), precisionMeters: merged.townIsValid ? cellMeters : nil)
@@ -409,7 +418,7 @@ public actor PlaceResolutionService {
                 try await sink(batch)
                 outcome.resolved += batch.keys.filter { !savedFromMap.contains($0) }.count
             }
-            let final = members.count - (outcome.pendingOnline.count - pendingBefore)
+            let final = open.count - (outcome.pendingOnline.count - pendingBefore)
             if final > 0 {
                 processed += final
                 await progress?(processed)

@@ -306,6 +306,8 @@ public struct OfflineWorldMap: Sendable {
         let countries: [String: [Region]]
         /// Regions by "<country index>|<name in either language, normalized>".
         let regions: [String: Region]
+        /// The same keys of the names in `language` alone.
+        let own: Set<String>
 
         /// `place` with its country and first-level region named in `language`, as far as the
         /// map knows them: the country by its code (and its name, where two share a code), the
@@ -320,7 +322,9 @@ public struct OfflineWorldMap: Sendable {
             guard let country = country(of: place) else { return place }
             var result = place
             result.country = country.name(language)
-            if let region = region(of: place, in: country) {
+            // A region's name in this language stays: of two regions sharing a name in the other one, it could become the other
+            // („México“, the state, became „Mexiko-Stadt“).
+            if let name = place.administrativeArea, !own.contains(Self.key(name, in: country.index)), let region = region(of: place, in: country) {
                 result.administrativeArea = region.name(language)
             }
             return result
@@ -343,8 +347,10 @@ public struct OfflineWorldMap: Sendable {
 
         /// The map's first-level region of a stored place, by its name in either language.
         func region(of place: PlaceComponents, in country: Region) -> Region? {
-            place.administrativeArea.flatMap { regions["\(country.index)|\(PlaceKey.normalize($0))"] }
+            place.administrativeArea.flatMap { regions[Self.key($0, in: country.index)] }
         }
+
+        static func key(_ region: String, in country: Int) -> String { "\(country)|\(PlaceKey.normalize(region))" }
 
         /// A name for the map's region of `place` that no language changes ("DE|DE-BY|bavaria"),
         /// or nil when the map does not know the region. Reads only the parts in `RegionQuery`
@@ -422,6 +428,7 @@ public struct OfflineWorldMap: Sendable {
     public func renamer(to language: TitleLanguage) -> Renamer {
         var countries: [String: [Region]] = [:]
         var named: [String: Region] = [:]
+        var own = Set<String>()
         for r in regions {
             switch r.level {
             case .country:
@@ -429,12 +436,11 @@ public struct OfflineWorldMap: Sendable {
                 countries[String(r.isoCode.prefix(2)).uppercased(), default: []].append(r)
             case .region:
                 guard let parent = r.parent else { continue }
-                for name in [r.nameDE, r.nameEN] where named["\(parent)|\(PlaceKey.normalize(name))"] == nil {
-                    named["\(parent)|\(PlaceKey.normalize(name))"] = r
-                }
+                for key in [r.nameDE, r.nameEN].map({ Renamer.key($0, in: parent) }) where named[key] == nil { named[key] = r }
+                own.insert(Renamer.key(r.name(language), in: parent))
             }
         }
-        return Renamer(language: language, countries: countries, regions: named)
+        return Renamer(language: language, countries: countries, regions: named, own: own)
     }
 
     /// One place named in `language` (see `Renamer`).

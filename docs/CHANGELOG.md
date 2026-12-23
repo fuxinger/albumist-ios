@@ -9,8 +9,8 @@
 - 23.12. Erst „Ausgewählte Fotos“, dann alle: Reisen heißen danach, wie sie mit allen Fotos von Anfang an hießen (Z455). Vorher
   konnte eine Reise zwischen zwei nahen Orten den Namen des Nachbarorts behalten.
 - 23.12. Reise-Film, nach der nachgeholten Prüfung: Fragen nach Straßen gehen nur noch zwischen Orten an Apple, an denen du
-  fotografiert hast, und nie in die Nähe deines heutigen Zuhauses oder dem zur Zeit der Reise (vorher zählte nur das zweite, Z469,
-  Z470). Die Straße fehlt nicht mehr, wenn das beste Foto neben der Ortsmitte entstand (Z473), und die Kamera springt nicht mehr
+  fotografiert hast, und nie in die Nähe deines heutigen Zuhauses oder dem zur Zeit der Reise, auch wenn du mittendrin umgezogen bist (vorher zählte nur das
+  am ersten Reisetag, Z469, Z470). Die Straße fehlt nicht mehr, wenn das beste Foto neben der Ortsmitte entstand (Z473), und die Kamera springt nicht mehr
   an einem Ort, den sie überfliegen sollte und an dem sie doch landet (Z474).
 - 23.12. Alben nur passend ergänzen (A178, E30-90 Punkt 16, Befund Z415): Ein eigenes Album mit dem Namen eines Vorschlags wird
   nur noch ergänzt, wenn es schon mindestens ein Foto davon enthält. Sonst bleibt es unberührt, und der Vorschlag bekommt ein

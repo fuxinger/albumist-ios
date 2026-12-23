@@ -143,13 +143,18 @@ public struct MapTrip: Hashable, Sendable, Codable, Identifiable {
     /// pure change of planes, no photo from the plane), sorted: its film's end counts them (`FilmFacts`). Nil for a trip
     /// made without the count.
     public var countries: [String]?
+    /// The homes the user chose for the weeks around the trip, rounded (`MapHome.chosen`): after a move in the middle of it, or
+    /// just after, `home` is only the first. Nothing near them goes to Apple (`MapSummary.homes(of:)`). Never goes into share data.
+    public var homesAround: [GeoCoordinate]?
 
-    public init(geometry: TripGeometry, title: String, stats: TripStats, home: RoundedHome?, countries: [String]? = nil) {
+    public init(geometry: TripGeometry, title: String, stats: TripStats, home: RoundedHome?, countries: [String]? = nil,
+                homesAround: [GeoCoordinate]? = nil) {
         self.geometry = geometry
         self.title = title
         self.stats = stats
         self.home = home
         self.countries = countries
+        self.homesAround = homesAround
     }
 
     public var id: AlbumistID { geometry.id }
@@ -203,11 +208,12 @@ public struct MapSummary: Hashable, Sendable, Codable {
 
     public func trip(_ id: AlbumistID) -> MapTrip? { trips.first { $0.id == id } }
 
-    /// The homes nothing near goes to Apple when a trip's film asks for its roads (`FilmRoadAsk`, docs/PRIVACY.md): the one of the
-    /// trip's time and today's, both rounded. Nil where one of them is not known, also for "Kein Zuhause": then it could be anywhere.
+    /// The homes nothing near goes to Apple when a trip's film asks for its roads (`FilmRoadAsk`, docs/PRIVACY.md): those of the
+    /// trip's time and today's, all rounded. Nil where the one at its start or today's is not known, also for "Kein Zuhause": then it
+    /// could be anywhere.
     public func homes(of trip: MapTrip) -> [GeoCoordinate]? {
         guard let then = trip.home, let today = home else { return nil }
-        return [then.coordinate, today.coordinate]
+        return [then.coordinate, today.coordinate] + (trip.homesAround ?? [])
     }
 
     /// The summary with each trip's pin showing the photo of `covers`, the one the trip has on every other screen

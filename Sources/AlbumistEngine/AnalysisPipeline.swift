@@ -359,7 +359,7 @@ public actor AnalysisPipeline {
         /// Photos whose country cannot be found (`PlaceResolutionService.Outcome.withoutCountry`,
         /// review P1-09): they count like photos without a location.
         static let placesWithoutCountry = "analysis.placesWithoutCountry"
-        /// The raster cells whose town was first asked for while Albumist saw only "Ausgewählte Fotos" (`GeoCell.description`):
+        /// The raster cells whose town was first asked for while Albumist saw only "Ausgewählte Fotos" (`Set<GeoCell>`):
         /// with all photos they are asked anew, once (`cellsToAskAnew`, Z455).
         static let selectionCells = "analysis.selectionCells"
         /// When the image step last looked for photos given up as unreadable that are due for
@@ -1818,7 +1818,7 @@ public actor AnalysisPipeline {
         let existing = try await store.places()
         let tripMembers = Set(trips.flatMap(\.geotaggedAssetIDs))
         let frequentMembers = Set(frequent.flatMap(\.assetIDs))
-        let anew = try await cellsToAskAnew(cellMeters: policy.cellMeters(refining: refining))
+        let anew = try await cellsToAskAnew(policy, refining: refining)
         let askedAnew = Set(anew.photos.map(\.id))
         // With all photos of those cells, also from the years a trial leaves out.
         let requests: [PlaceResolutionService.Request] = (all.filter { !askedAnew.contains($0.id) } + anew.photos).compactMap { asset in
@@ -1830,8 +1830,8 @@ public actor AnalysisPipeline {
             }
             let priority = tripMembers.contains(asset.id) ? 10 : (frequentMembers.contains(asset.id) ? 5 : 0)
             let stored = existing[asset.id]
-            return .init(assetID: asset.id, coordinate: coordinate, priority: priority,
-                         hasTown: stored?.precisionMeters != nil, hasCountry: stored != nil && stored?.precisionMeters == nil)
+            return .init(assetID: asset.id, coordinate: coordinate, priority: priority, hasTown: stored?.precisionMeters != nil,
+                         hasCountry: stored != nil && stored?.precisionMeters == nil, isAskedAnew: askedAnew.contains(asset.id))
         }
         guard !requests.isEmpty else {
             try await saveWithoutCountry(.init())
@@ -1844,7 +1844,9 @@ public actor AnalysisPipeline {
         // Counted over every photo with a location, not only this run's requests: a run that
         // starts again after a pause goes on from the real state instead of from zero.
         let total = all.filter { $0.usableLocation != nil }.count
-        let before = max(0, total - requests.count)
+        // Those asked anew have their town.
+        let waiting = requests.count { !$0.isAskedAnew }
+        let before = max(0, total - waiting)
         let askedRecently = lastForegroundOnlineLookup.map { now().timeIntervalSince($0) < Self.foregroundOnlineCooldown } ?? false
         let budget = refining ? nil : (askedRecently ? 0 : foregroundOnlineBudget)
         onProgress(Progress(stage: .places, completed: before, total: total))
@@ -1863,7 +1865,7 @@ public actor AnalysisPipeline {
                                          },
                                          checked: { checked in
                                              onProgress(Progress(stage: .places, completed: shown.withLock { $0 }, total: total,
-                                                                 mapPass: MapPass(checked: checked, of: requests.count)))
+                                                                 mapPass: MapPass(checked: checked, of: waiting)))
                                          },
                                          paused: { control?.isPaused ?? false },
                                          waiting: { left in
@@ -1911,8 +1913,8 @@ public actor AnalysisPipeline {
         guard try await seesOnlyASelection() else { return }
         let before = try await notedCells()
         var noted = before
-        for cell in Set(requests.map({ GeoCell($0.coordinate, sizeMeters: cellMeters) })) where !noted.contains(cell.description) {
-            if try await store.cachedPlace(cell: cell) == nil { noted.insert(cell.description) }
+        for cell in Set(requests.map({ GeoCell($0.coordinate, sizeMeters: cellMeters) })) where !noted.contains(cell) {
+            if try await store.cachedPlace(cell: cell) == nil { noted.insert(cell) }
         }
         try await note(noted, insteadOf: before)
     }
@@ -1925,43 +1927,53 @@ public actor AnalysisPipeline {
     /// that is another photo than with all photos: a trip whose photos lie in two towns of one cell was named after the other
     /// town than in one run with all photos.
     ///
-    /// Not those with photos of an album Albumist made or of a town's suggestion, open or dismissed: the town is part of what they
-    /// are (`PlaceAlbums`), and under another one the album would be suggested a second time, or what the user said no to again. A
-    /// library that grows with full access keeps its answers as before, so the names of its trips stay.
-    private func cellsToAskAnew(cellMeters: Double) async throws -> (cells: Set<String>, photos: [AssetSnapshot]) {
+    /// Not where the user knows the town as an album or its suggestion (`photosOfTowns`). A library that grows with full access
+    /// keeps its answers as before, so the names of its trips stay.
+    private func cellsToAskAnew(_ policy: PlaceResolutionPolicy, refining: Bool) async throws -> (cells: Set<GeoCell>, photos: [AssetSnapshot]) {
         // With the lookup switched off nothing could answer.
-        guard settings.privacy.allowOnlineGeocoding else { return ([], []) }
+        guard settings.privacy.allowOnlineGeocoding, policy.deepestLevel >= .locality else { return ([], []) }
         let noted = try await notedCells()
         guard !noted.isEmpty, try await !seesOnlyASelection() else { return ([], []) }
-        let photos = try await photosByCell().filter { noted.contains($0.key) }
-        var settled = Set(try await store.managedAlbums().flatMap { $0.lastKnownMembers.union($0.addedByAlbumist) })
-        if let shown = try await readable({ try await self.latestProposals() }) {
-            for proposal in shown.proposals + shown.dismissed {
-                if case .placeCollection(let level) = proposal.kind, level >= .locality { settled.formUnion(proposal.assetIDs) }
-            }
+        // By where the photos are: refined overnight their town comes from a smaller cell since.
+        let known = try await photosOfTowns(), sizes = Set(noted.map(\.sizeMeters))
+        var kept = Set<GeoCell>()
+        for asset in try await store.allAssets() where known.contains(asset.id) {
+            if let at = asset.usableLocation { kept.formUnion(sizes.map { GeoCell(at, sizeMeters: $0) }) }
         }
-        let cells = noted.subtracting(photos.filter { !settled.isDisjoint(with: $0.value.map(\.id)) }.keys)
+        // The finer cells of the refinement overnight are asked for there; one whose photos are all refined is not needed any more.
+        let photos = try await photosByCell(), cells = noted.filter { photos[$0] != nil && !kept.contains($0) }
         try await note(cells, insteadOf: noted)
-        // The finer cells of the refinement overnight are asked for there.
-        let ofThisSize = GeoCell.description(sizeMeters: cellMeters)
-        return (cells, photos.filter { cells.contains($0.key) && $0.key.hasPrefix(ofThisSize) }.flatMap(\.value))
+        return (cells, cells.filter { $0.sizeMeters == policy.cellMeters(refining: refining) }.flatMap { photos[$0] ?? [] })
     }
 
-    private func notedCells() async throws -> Set<String> {
-        try await readable { try await store.value(Set<String>.self, forKey: Key.selectionCells) } ?? []
+    /// The photos of the albums Albumist made, and of the suggestions named after a town: shown, dismissed, or kept back with a
+    /// decision of the user. The town is part of what they are (`PlaceAlbums`), also where none prevails and the visits are called
+    /// after the region: under another one the album would be suggested a second time, or what the user said no to again.
+    private func photosOfTowns() async throws -> Set<AssetID> {
+        var photos = Set(try await store.managedAlbums().flatMap { $0.lastKnownMembers.union($0.addedByAlbumist) })
+        guard let last = try await readable({ try await self.latestProposals() }) else { return photos }
+        let decided = OverrideSet(try await store.overrides())
+        for proposal in last.proposals + last.dismissed + last.withheld.filter({ decided.isRejected($0.id) || decided.mustNotRecreate($0.id) }) {
+            if case .placeCollection(let level) = proposal.kind, level >= .locality || proposal.madeOfTrips == true { photos.formUnion(proposal.assetIDs) }
+        }
+        return photos
     }
 
-    private func note(_ cells: Set<String>, insteadOf noted: Set<String>) async throws {
+    private func notedCells() async throws -> Set<GeoCell> {
+        try await readable { try await store.value(Set<GeoCell>.self, forKey: Key.selectionCells) } ?? []
+    }
+
+    private func note(_ cells: Set<GeoCell>, insteadOf noted: Set<GeoCell>) async throws {
         guard cells != noted else { return }
         if cells.isEmpty { try await store.removeValue(forKey: Key.selectionCells) } else { try await store.setValue(cells, forKey: Key.selectionCells) }
     }
 
-    /// The photos with a town by the raster cell it was asked for (`GeoCell.description`).
-    private func photosByCell() async throws -> [String: [AssetSnapshot]] {
+    /// The photos with a town by the raster cell it was asked for.
+    private func photosByCell() async throws -> [GeoCell: [AssetSnapshot]] {
         let places = try await store.places()
         return try await store.allAssets().reduce(into: [:]) { photos, asset in
             guard let size = places[asset.id]?.precisionMeters, let at = asset.usableLocation else { return }
-            photos[GeoCell(at, sizeMeters: size).description, default: []].append(asset)
+            photos[GeoCell(at, sizeMeters: size), default: []].append(asset)
         }
     }
 
@@ -2079,7 +2091,7 @@ public actor AnalysisPipeline {
 
     /// The answers of the lookup, with the days that have photos in their cells, one more for each cell (its photos may be gone).
     private func daysOfTheAnswers() async throws -> [PlaceComponents: Int] {
-        let photos = try await photosByCell()
+        let photos = Dictionary(uniqueKeysWithValues: try await photosByCell().map { ($0.key.description, $0.value) })
         return try await store.cachedPlaces().reduce(into: [:]) { days, answer in
             let inCell = Set((photos[answer.key] ?? []).compactMap { $0.creationDate.map { Int($0.timeIntervalSince1970 / 86_400) } })
             days[answer.value, default: 0] += 1 + inCell.count

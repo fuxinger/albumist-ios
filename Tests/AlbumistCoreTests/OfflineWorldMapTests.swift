@@ -15,6 +15,20 @@ struct OfflineWorldMapTests {
         #expect(Self.map.country(code: "IT")?.nameEN == "Italy")
     }
 
+    /// Every new answer of Apple's lookup is named in the language of album names (Z471): one that is in it already stays, also where two
+    /// regions share a name in the other language („México“, the state, became „Mexiko-Stadt“).
+    @Test(arguments: TitleLanguage.allCases) func aNameInItsLanguageStays(language: TitleLanguage) {
+        let names = Self.map.renamer(to: language)
+        var changed: [String] = []
+        for region in Self.map.regions {
+            guard let country = region.level == .country ? region : region.parent.map({ Self.map.regions[$0] }), country.isoCode.count >= 2 else { continue }
+            let place = PlaceComponents(isoCountryCode: country.isoCode, country: country.name(language),
+                                        administrativeArea: region.level == .region ? region.name(language) : nil)
+            if names.renamed(place) != place { changed.append("\(country.isoCode) \(region.name(language))") }
+        }
+        #expect(changed.isEmpty)
+    }
+
     @Test func outlinesAreDrawableAndSimplified() throws {
         let italy = try #require(Self.map.country(code: "IT"))
         let full = Self.map.outline(of: italy)

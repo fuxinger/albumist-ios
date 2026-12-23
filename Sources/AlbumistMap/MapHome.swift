@@ -132,6 +132,15 @@ public enum MapHome {
         return result
     }
 
+    /// The homes the user chose (current and former) that held at some time from `moveLookback` before `start` to as long after
+    /// `end`, rounded.
+    public static func chosen(from start: Date, to end: Date, settings: HomeSettings) -> [GeoCoordinate] {
+        let first = start - moveLookback, last = end + moveLookback
+        var places = settings.former.filter { ($0.from ?? .distantPast) <= last && $0.until > first }.map(\.place)
+        if case .confirmed = settings.currentMode, let home = settings.confirmed, (settings.confirmedFrom ?? .distantPast) <= last { places.append(home) }
+        return places.map(\.center).filter(\.isPlausible).map(rounded)
+    }
+
     /// Today's home, rounded: the house in the app. By `settings.home(at: now)`: a chosen home;
     /// none for "Kein Zuhause"; left to the detection: `detected` (country from the photos at
     /// home near it), else where the photos at home of the `lookback` up to the newest of them

@@ -28,12 +28,12 @@ struct SelectionTownAlbumTests {
     }()
 
     struct Phone {
-        let geocoder = FakeGeocoder(answers: FakeGeocoder.defaultAnswers.filter { $0.1.locality == "München" }
-            + [(Towns.west, Towns.town("Westdorf")), (Towns.east, Towns.town("Ostdorf"))])
+        let geocoder: FakeGeocoder
         let store: AlbumistStore
         let analysis: LibraryPropertyTests.Analysis
 
-        init() throws {
+        init(towns: [(GeoCoordinate, String)] = [(Towns.west, "Westdorf"), (Towns.east, "Ostdorf")]) throws {
+            geocoder = FakeGeocoder(answers: FakeGeocoder.defaultAnswers.filter { $0.1.locality == "München" } + towns.map { ($0, Towns.town($1)) })
             store = try AlbumistStore(url: nil)
             analysis = LibraryPropertyTests.Analysis(
                 reader: InMemoryLibraryReader(assets: []), store: store, conditions: FakeConditions(pauseAfterChecks: nil),
@@ -76,10 +76,12 @@ struct SelectionTownAlbumTests {
         }
     }
 
-    @Test(arguments: Decision.allCases)
-    func whatTheUserDidStays(_ decision: Decision) async throws {
+    /// `refined`: the selection was looked up more closely overnight, so its photos have their town from a smaller cell.
+    @Test(arguments: Decision.allCases, [false, true])
+    func whatTheUserDidStays(_ decision: Decision, refined: Bool) async throws {
         let phone = try Phone(), (all, selection) = Self.library
         try await phone.run(.limited, selection)
+        if refined { try await phone.run(.limited, selection, mode: .refinement) }
         let first = try #require(try await phone.towns().first)
         #expect(first.title == "Westdorf")
         var albums: [CollectionSnapshot] = []
@@ -99,6 +101,66 @@ struct SelectionTownAlbumTests {
         let snapshot = try #require(try await phone.analysis.pipeline.latestProposals())
         #expect(try await phone.towns().map(\.id) == (albums.isEmpty ? [] : [first.id]))
         #expect(albums.isEmpty || snapshot.matches[first.id]?.status != .newAlbumRequired)
+    }
+
+    /// Visits where no town prevails are called after the region, and are so only as long as none does: one more photo, and the cell
+    /// asked anew for it, made them „Ostdorf“ with the photos the user had said no to.
+    @Test(arguments: [UserOverride.Decision.rejectProposal, .doNotRecreateAlbum])
+    func visitsCalledAfterTheRegionStayDecided(_ decision: UserOverride.Decision) async throws {
+        func east(_ km: Double) -> GeoCoordinate { RandomLibraryTests.offset(Towns.middle, km: abs(km), bearing: km < 0 ? 270 : 90) }
+        let west = [east(-0.6), east(1.4)], middle = east(0.4), nextCell = east(3)
+        var library = LibraryBuilder()
+        let weekends = [("2025-02-15", "2025-02-16"), ("2025-04-12", "2025-04-13"), ("2025-06-14", "2025-06-15")]
+        library.daily(from: "2025-01-01", to: "2025-06-30", at: RandomLibraryTests.homes[1], perDay: 1, hour: 18, skipping: weekends)
+        for (saturday, sunday) in weekends {
+            for (place, hour) in zip(west, [8, 11]) { library.daily(from: saturday, to: saturday, at: place, perDay: 3, hour: hour) }
+            library.daily(from: sunday, to: sunday, at: nextCell, perDay: 6, hour: 8)
+        }
+        let selection = library.assets
+        library.daily(from: "2025-06-14", to: "2025-06-14", at: middle, perDay: 1, hour: 15)
+        let phone = try Phone(towns: west.map { ($0, "Westdorf") } + [(middle, "Ostdorf"), (nextCell, "Ostdorf")])
+        try await phone.run(.limited, selection)
+        let region = try #require(try await phone.towns().first)
+        #expect(!["Westdorf", "Ostdorf"].contains(region.title))
+        try await phone.store.addOverride(UserOverride(scope: .source(region.id), decision: decision))
+        try await phone.run(.full, library.assets)
+        #expect(try await phone.towns().isEmpty)
+    }
+
+    /// Asked anew, a photo has its town all the time: the count of places never goes back from one run to the next, though a run in the
+    /// app asks for 40 cells at most, and the cells end up asked for once each.
+    @Test func theCountOfPlacesNeverGoesBack() async throws {
+        var library = LibraryBuilder()
+        library.daily(from: "2025-01-01", to: "2025-02-20", at: RandomLibraryTests.homes[1], perDay: 1, hour: 18)
+        let stops = (0..<50).map { RandomLibraryTests.offset(Fixture.Places.rome, km: Double($0) * 9, bearing: 0) }
+        for (i, stop) in stops.enumerated() {
+            let day = "2025-05-\(String(format: "%02d", i / 5 + 1))"
+            library.daily(from: day, to: day, at: stop, perDay: 2, hour: 7 + 2 * (i % 5))
+        }
+        let selection = library.assets
+        for (i, stop) in stops.enumerated() {
+            let day = "2025-05-\(String(format: "%02d", i / 5 + 1))"
+            library.daily(from: day, to: day, at: RandomLibraryTests.offset(stop, km: 0.4, bearing: 90), perDay: 3, hour: 7 + 2 * (i % 5))
+        }
+        let phone = try Phone(), counts = Locked<[Int]>([])
+        func run(_ access: LibraryAccess, _ assets: [AssetSnapshot]) async throws -> Int {
+            phone.analysis.later(by: 7_200)
+            await phone.analysis.reader.set(access: access)
+            await phone.analysis.reader.set(assets: assets)
+            let before = phone.geocoder.calls.count
+            _ = try await phone.analysis.pipeline.run(onProgress: { step in
+                if step.stage == .places, step.total > 0 { counts.withLock { $0.append(step.completed) } }
+            })
+            return phone.geocoder.calls.count - before
+        }
+        while try await run(.limited, selection) > 0 {}
+        counts.withLock { $0 = [] }
+        var asked: [Int] = []
+        repeat { asked.append(try await run(.full, library.assets)) } while asked.last != 0 && asked.count < 6
+        let seen = counts.withLock { $0 }
+        #expect(seen == seen.sorted())
+        #expect(asked.count == 3 && asked[0] == 40, "\(asked)")
+        #expect(try await phone.store.value(Set<GeoCell>.self, forKey: AnalysisPipeline.Key.selectionCells) == nil)
     }
 
     /// Without internet the photos that came with full access get the answer there is, and the next run asks.

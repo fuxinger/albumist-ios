@@ -7,7 +7,7 @@ import Foundation
 /// and with 0x574F44 (6.4 : 1, run 51209013622), never the line in ink (11.7 : 1) between them.
 public enum PassportPrint {
     public static let light: UInt32 = 0x3A342B
-    public static let dark: UInt32 = 0xDDD3C3
+    public static let dark: UInt32 = 0xDFD5C5
     /// Only for what is drawn, never for words: waves, dashed rings, hatching.
     public static let lineLight: UInt32 = 0x574F44
     public static let lineDark: UInt32 = 0xB9AE9E

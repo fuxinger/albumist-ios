@@ -368,3 +368,12 @@ struct PhotoCardPiecesTests {
                                     + "no sharp photo on the device 2 (only a blurry preview 0, nothing 2)"])
     }
 }
+
+extension PhotoCardPiecesTests {
+    /// The cards of a shelf of trips (E30-139): one line over one line, whatever the name, so their lines meet; lower than the
+    /// cards of up to three lines.
+    @Test func cardsOfSingleLinesAreAllAsHigh() {
+        #expect(CardTextMetrics.singleHeight(lines: compactLines, spacing: 2) == 42)
+        #expect(CardTextMetrics.singleHeight(lines: compactLines, spacing: 2) < CardTextMetrics.reservedHeight(lines: compactLines, spacing: 2))
+    }
+}

@@ -32,14 +32,24 @@ public struct EarthFrame: Hashable, Sendable {
 
     public var middleY: Double { top + (bottom - top) / 2 }
 
+    /// The room while a trip's card is unfolded (E30-133): it covers the lower half of the screen, the earth stands above it.
+    public var unfolded: EarthFrame {
+        var frame = self
+        frame.bottom = min(bottom, height / 2)
+        return frame
+    }
+
     /// The camera for `middle` in the middle of what is free and `radius`: between the whole earth and the photos the earth sinks
-    /// behind the cards, so its edge stands under the title.
-    public func view(of middle: GeoCoordinate, radius: Double) -> EarthView {
+    /// behind the cards, so its edge stands under the title. `heading` is up.
+    public func view(of middle: GeoCoordinate, radius: Double, heading: Double = 0) -> EarthView {
         let sink = sink(radius)
         // The earth sinks by that much, the place stays where it was: the camera looks at a place farther up.
         let tilt = asin(min(0.9, max(0, sink / max(radius, 1)))) * 180 / .pi
-        return EarthView(middle: GeoCoordinate(latitude: max(-89, middle.latitude - tilt), longitude: middle.longitude), radius: radius,
-                         centre: .init(x: width / 2, y: middleY + sink))
+        var view = EarthView(middle: middle, radius: radius, centre: .init(x: width / 2, y: middleY + sink), heading: heading)
+        // Turned, or close to the South Pole, down the screen is not south.
+        if heading != 0 || middle.latitude - tilt < -89 { return view.lowered(by: tilt) }
+        view.middle.latitude -= tilt
+        return view
     }
 
     /// How far below the middle the earth stands.
@@ -49,14 +59,17 @@ public struct EarthFrame: Hashable, Sendable {
 
     // MARK: What it shows
 
-    /// Where the camera looks (its `middle` before the sinking) and how large the earth is.
+    /// Where the camera looks (its `middle` before the sinking), how large the earth is and which direction is up: north, unless two
+    /// fingers turned it.
     public struct Aim: Hashable, Sendable {
         public var middle: GeoCoordinate
         public var radius: Double
+        public var heading: Double
 
-        public init(middle: GeoCoordinate, radius: Double) {
+        public init(middle: GeoCoordinate, radius: Double, heading: Double = 0) {
             self.middle = middle
             self.radius = radius
+            self.heading = heading
         }
     }
 

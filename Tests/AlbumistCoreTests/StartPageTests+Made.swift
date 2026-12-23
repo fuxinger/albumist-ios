@@ -175,9 +175,9 @@ extension StartPageTests {
     /// ersten Alben" yet (the best albums come from the whole library), nothing says "Alles erledigt".
     @Test func aCutOffAnalysisSaysHowFarItGot() {
         for wentThrough in [false, true] {
-            #expect(AnalysisDoneLine.make(photos: 246, analyzed: 58, later: 0, wentThrough: wentThrough) == .partly(analyzed: 58, photos: 246))
-            #expect(AnalysisDoneLine.make(photos: 246, analyzed: 58, later: 12, wentThrough: wentThrough) == .partly(analyzed: 58, photos: 246))
-            #expect(AnalysisDoneLine.make(photos: 246, analyzed: 0, later: 0, wentThrough: wentThrough) == .partly(analyzed: 0, photos: 246))
+            #expect(AnalysisDoneLine.make(photos: 246, analyzed: 58, givenUp: 0, later: 0, wentThrough: wentThrough) == .partly(analyzed: 58, photos: 246))
+            #expect(AnalysisDoneLine.make(photos: 246, analyzed: 58, givenUp: 0, later: 12, wentThrough: wentThrough) == .partly(analyzed: 58, photos: 246))
+            #expect(AnalysisDoneLine.make(photos: 246, analyzed: 0, givenUp: 0, later: 0, wentThrough: wentThrough) == .partly(analyzed: 0, photos: 246))
         }
         let all = [Self.kyoto, Self.rome, Self.split, Self.italy]
         let page = Self.page(all, analysedOnce: false, starterSet: 4)
@@ -214,11 +214,11 @@ extension StartPageTests {
 
     @Test func theDoneLineSaysWhetherSomethingFollows() {
         // No photo: no line (the card for an empty library or the count card says it, D-19).
-        #expect(AnalysisDoneLine.make(photos: 0, analyzed: 0, later: 0, wentThrough: true) == nil)
-        #expect(AnalysisDoneLine.make(photos: 14_381, analyzed: 14_381, later: 0, wentThrough: true) == .all(photos: 14_381))
-        #expect(AnalysisDoneLine.make(photos: 14_381, analyzed: 14_380, later: 0, wentThrough: true) == .partly(analyzed: 14_380, photos: 14_381))
-        #expect(AnalysisDoneLine.make(photos: 14_381, analyzed: 14_381, later: 998, wentThrough: true) == .restLater)
-        #expect(AnalysisDoneLine.make(photos: 1, analyzed: 1, later: 0, wentThrough: true) == .all(photos: 1))
+        #expect(AnalysisDoneLine.make(photos: 0, analyzed: 0, givenUp: 0, later: 0, wentThrough: true) == nil)
+        #expect(AnalysisDoneLine.make(photos: 14_381, analyzed: 14_381, givenUp: 0, later: 0, wentThrough: true) == .all(photos: 14_381))
+        #expect(AnalysisDoneLine.make(photos: 14_381, analyzed: 14_380, givenUp: 0, later: 0, wentThrough: true) == .partly(analyzed: 14_380, photos: 14_381))
+        #expect(AnalysisDoneLine.make(photos: 14_381, analyzed: 14_381, givenUp: 0, later: 998, wentThrough: true) == .restLater)
+        #expect(AnalysisDoneLine.make(photos: 1, analyzed: 1, givenUp: 0, later: 0, wentThrough: true) == .all(photos: 1))
         // "Den Rest holt Albumist später nach" under the line, or when Albumist last looked.
         #expect(AnalysisDoneLine.partly(analyzed: 58, photos: 246).restFollows)
         #expect(AnalysisDoneLine.restLater.restFollows)

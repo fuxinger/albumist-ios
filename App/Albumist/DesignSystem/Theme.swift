@@ -170,6 +170,32 @@ struct Card<Content: View>: View {
     }
 }
 
+/// The part of a ring that shows a share, to be stroked with round ends and the same `lineWidth`: the ends count with it, so
+/// 97 % has a gap and only the whole looks closed (`RingArc`).
+struct RingShare: Shape {
+    var share: Double
+    var lineWidth: CGFloat
+
+    var animatableData: Double {
+        get { share }
+        set { share = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let diameter = min(rect.width, rect.height)
+        let arc = RingArc(share: share, lineWidth: Double(lineWidth), diameter: Double(diameter))
+        var path = Path()
+        let circle = CGRect(x: rect.midX - diameter / 2, y: rect.midY - diameter / 2, width: diameter, height: diameter)
+        if arc.isFull {
+            path.addEllipse(in: circle)
+        } else {
+            path.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: diameter / 2,
+                        startAngle: .degrees(arc.from * 360 - 90), endAngle: .degrees(arc.to * 360 - 90), clockwise: false)
+        }
+        return path
+    }
+}
+
 /// Progress ring for the organized share. Below 1 it shows at most 99 % (`Progress.shownShare`):
 /// the percent format rounds to the nearest, and 199 of 200 read "100 %" with a photo still open.
 struct ProgressRing: View {
@@ -180,10 +206,8 @@ struct ProgressRing: View {
         let shown = OrganizationStatusResolver.Progress.shownShare(fraction)
         ZStack {
             Circle().stroke(Color(uiColor: .systemFill), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: max(0.001, shown))
+            RingShare(share: shown, lineWidth: lineWidth)
                 .stroke(Theme.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
             Text(shown, format: .percent.precision(.fractionLength(0)))
                 .font(.title3.weight(.bold))
                 .monospacedDigit()

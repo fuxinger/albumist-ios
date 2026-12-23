@@ -37,6 +37,7 @@ struct DecorativeThumbnailVideoLengthTests {
             "App/Albumist/Views/Passport/PassportCountrySection.swift", // the same under its page in the passport
             "App/Albumist/Views/Trips/TripTimelineViews.swift",    // a day's photos on a trip's timeline
             "App/Albumist/Views/SelfCheck/SelfCheckTripView.swift", // a day's photos of a trip beside those at home
+            "App/Albumist/Map/Earth/EarthTripSheet.swift",         // a trip's photos in its unfolded card on the globe
         ]
         var callers = Set<String>()
         for path in AppSource.swiftFiles(under: "App/Albumist") where path != "App/Albumist/Views/AssetThumbnail.swift" {

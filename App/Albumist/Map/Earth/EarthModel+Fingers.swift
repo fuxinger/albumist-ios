@@ -43,6 +43,20 @@ extension EarthModel {
         go(to: aim)
     }
 
+    /// A tap on the card in the middle or on its photo (E30-133): the card unfolds upwards, the earth stands above it.
+    func unfold(_ id: AlbumistID) {
+        guard telling == nil, !isUnfolded, trips.contains(where: { $0.id == id }) else { return }
+        isUnfolded = true
+        makeRoom()
+        select(id, radius: motion.aim.radius)
+    }
+
+    func fold() {
+        guard isUnfolded else { return }
+        isUnfolded = false
+        makeRoom()
+    }
+
     func choose(year: Int?) {
         guard year != self.year else { return }
         self.year = year
@@ -59,13 +73,15 @@ extension EarthModel {
 
     /// A finger came down: what moves stops; the story ends.
     func touched() {
+        grip = nil
         endsStory = telling != nil
         if endsStory { return skip() }
         motion.halt()
     }
 
+    /// One finger, or two before they zoom or turn, pulls the earth along.
     func turned(byX x: Double, y: Double) {
-        guard telling == nil else { return }
+        guard telling == nil, grip == nil else { return }
         tapped = nil
         motion.turn(byX: x, y: y)
         needsPicture()
@@ -74,28 +90,43 @@ extension EarthModel {
     func letGo(x: Double, y: Double) {
         guard telling == nil else { return }
         let limit = 2_600.0
-        if !calm { motion.coast(x: min(limit, max(-limit, x)), y: min(limit, max(-limit, y))) }
+        if !motion.comeBack(calm: calm), !calm { motion.coast(x: min(limit, max(-limit, x)), y: min(limit, max(-limit, y))) }
         settle()
         needsPicture()
     }
 
-    func pinched(to radius: Double) {
+    /// Two fingers began to zoom or turn, or a second finger is back: from here on what lies between them stays there.
+    func gripped(at point: EarthView.Point) {
         guard telling == nil else { return }
         tapped = nil
-        motion.zoom(to: radius)
+        grip = EarthGrip(motion, at: point)
+    }
+
+    /// `scale` and `rotation` (clockwise, in radians) since `gripped(at:)`.
+    func held(at point: EarthView.Point, scale: Double, rotation: Double) {
+        guard telling == nil, grip != nil else { return }
+        grip?.move(scale: scale, rotation: rotation)
+        if let grip { motion.hold(grip, at: point) }
         needsPicture()
     }
 
-    func endPinch() {
-        guard telling == nil else { return }
-        motion.endZoom(calm: calm)
+    func endGrip() {
+        guard grip != nil else { return }
+        grip = nil
+        motion.comeBack(calm: calm)
         settle()
         needsPicture()
     }
 
-    /// After a turn by hand the trip nearest to the middle comes up in the cards; the earth stays where the finger left it.
+    /// The compass: north is up again, the earth stays where it is.
+    func north() {
+        go(to: .init(middle: motion.aim.middle, radius: motion.aim.radius), seconds: 0.4)
+    }
+
+    /// After a turn by hand the trip nearest to the middle comes up in the cards; the earth stays where the finger left it. An unfolded
+    /// card stays the one the user opened.
     private func settle() {
-        guard motion.aim.radius > motion.frame.whole * 1.2 else { return }
+        guard !isUnfolded, motion.aim.radius > motion.frame.whole * 1.2 else { return }
         let middle = GlobeVector(motion.aim.middle)
         let nearest = trips.map { (id: $0.id, away: middle.angle(to: GlobeVector($0.place))) }.min { $0.away < $1.away }
         guard let nearest, nearest.away < 1.1, nearest.id != current else { return }
@@ -103,11 +134,16 @@ extension EarthModel {
         rowTarget = RowTarget(trip: nearest.id, isAnimated: true)
     }
 
-    /// A tap on the earth: a photo, else the country there. A tap on the photo in the middle opens its trip.
+    /// A tap on the earth: a photo, else the country there. A tap on the photo in the middle unfolds its card; over an unfolded one a tap
+    /// on another photo changes to its trip, and beside the photos the card folds up, as on Apple's maps.
     func tap(atX x: Double, y: Double) -> AlbumistID? {
         // The same tap ended the story: it asks for nothing more.
         guard telling == nil, !endsStory else { return nil }
         if let pin = pins.pin(atX: x, y: y) { return tap(pin) }
+        if isUnfolded {
+            fold()
+            return nil
+        }
         let slack = 14 / motion.view.radius * 180 / .pi
         let land = motion.view.place(at: .init(x: x, y: y)).flatMap { content.tapped($0, in: shapes, slack: slack) }
         tapped = land == tapped ? nil : land

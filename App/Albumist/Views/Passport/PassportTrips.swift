@@ -6,9 +6,15 @@ import AlbumistMap
 /// page, and without one (dismissed, or its album made long ago) with what the count knows of it.
 struct PassportTrip: Identifiable {
     var id: AlbumistID
+    /// The place alone (`TripWords.name`), as on the start page.
     var title: String
     /// When it was and how many photos it has, as under its card on the start page.
     var line: String
+    /// `line` shorter and shorter, for a card of single lines (`TripWords.lines`).
+    var lines: [String]
+    /// The whole name, which tells two trips to one place apart, for its film's button; and all of it for VoiceOver.
+    var fullTitle: String
+    var spoken: Text
     var covers: [AssetID]
     var hidesPreview: Bool
     /// Its page, where there is one.
@@ -22,11 +28,13 @@ struct PassportTrip: Identifiable {
                 let photos = String(localized: "\(trip.photoCount) \(trip.photoCount.formatted()) Fotos")
                 let month = trip.start.formatted(.dateTime.month(.wide).year())
                 let place = trip.mainPlace ?? trip.areaName ?? trip.mainCountry.map(PassportStyle.countryName) ?? String(localized: "Reise")
-                return PassportTrip(id: trip.id, title: place, line: [month, photos].joined(separator: " · "),
+                let line = Counted.join([month, photos])
+                return PassportTrip(id: trip.id, title: place, line: line, lines: [line, month], fullTitle: place, spoken: Text(verbatim: "\(place), \(line)"),
                                     covers: trip.covers.values.max().map { [$0.id] } ?? [], hidesPreview: false)
             }
-            let text = model.proposalCard(for: proposal)
-            return PassportTrip(id: trip.id, title: text.title, line: model.tripWords(for: proposal, card: text).line,
+            let text = model.proposalCard(for: proposal), words = model.tripWords(for: proposal, card: text)
+            return PassportTrip(id: trip.id, title: words.name, line: words.line, lines: words.lines, fullTitle: text.title,
+                                spoken: words.spoken(title: text.title),
                                 covers: text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal), hidesPreview: text.hidesPreview, proposal: proposal)
         }
     }
@@ -53,13 +61,14 @@ struct PassportTripShelf: View {
         if trip.proposal != nil { open = { onOpen(trip.id) } }
         return PhotoCard(coverIDs: trip.covers, title: Text(verbatim: trip.title), subtitle: Text(verbatim: trip.line), hidesPreview: trip.hidesPreview,
                          aspectRatio: shape, style: .compact, placeholderSymbol: OrganizationArea.trips.symbol, onOpen: open)
+            .singleLines(trip.lines, spoken: trip.spoken)
             .coverAccessory(play(trip))
             .accessibilityIdentifier("passport.trip")
     }
 
     private func play(_ trip: PassportTrip) -> AnyView? {
         guard travel.plays(trip.id) else { return nil }
-        return AnyView(TripPlayButton(title: trip.title, free: travel.freeFilm(trip.id)) { onPlay(trip.id) })
+        return AnyView(TripPlayButton(title: trip.fullTitle, free: travel.freeFilm(trip.id)) { onPlay(trip.id) })
     }
 }
 

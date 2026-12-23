@@ -39,7 +39,7 @@ struct LaunchTextsTests {
     @Test func reviewNotesSayWhatGoesToApple() throws {
         let notes = try Self.block(after: "## English (paste this block)", in: "docs/launch/APP_REVIEW_NOTES.md")
         let german = try Self.flat("docs/launch/APP_REVIEW_NOTES.md")
-        for said in ["the roads between the trip’s places and for Look Around", "it sends their coordinates, never photos or names",
+        for said in ["the roads between the trip’s places and for Look Around", "it sends photo coordinates, never photos or names", "sample trip movies never count",
                      "the start page (“Trips”)", "“Globe”", "Map images come from Apple"] {
             #expect(notes.contains(said), "missing: \(said)")
         }
@@ -54,13 +54,17 @@ struct LaunchTextsTests {
         let films = FreeFilmLedger.limit
         #expect(try Self.text("App/Albumist/Platform/Purchases.swift").contains("static let freeAlbumLimit = 10"))
         let store = [("docs/launch/APP_STORE_DE.md", "**Beschreibung**", "Die ersten \(films) Reisen als Film und die ersten 10 Alben sind kostenlos.",
-                      "beliebig viele Reise-Filme und Alben", "- Startwoche: `", "- Beschreibung (max. 45): `", "Filme und Alben"),
+                      "beliebig viele Reise-Filme und Alben", "- Startwoche: `", "- Beschreibung (max. 45): `", "Filme und Alben",
+                      "Mitgezählt werden auch eigene Alben, die Albumist ergänzt."),
                      ("docs/launch/APP_STORE_EN.md", "**Description**", "Play your first \(films) trips as movies and create your first 10 albums for free.",
-                      "unlimited trip movies and albums", "- Launch week: `", "- Description (max 45): `", "movies and albums")]
-        for (path, heading, free, unlocked, launchWeek, purchase, both) in store {
+                      "unlimited trip movies and albums", "- Launch week: `", "- Description (max 45): `", "movies and albums",
+                      "Adding to an album you already have counts, too.")]
+        for (path, heading, free, unlocked, launchWeek, purchase, both, counts) in store {
             let description = try Self.block(after: heading, in: path)
             #expect(description.count <= 4000, "\(path): \(description.count)")
             #expect(description.contains(free) && description.contains(unlocked), "\(path) does not say what is free")
+            // An album of the user's that Albumist adds to takes a free slot as well (`FreeAlbumLedger.cost(of:)`).
+            #expect(description.contains(counts), "\(path) does not say that added-to albums count")
             for (field, limit) in [(launchWeek, 170), (purchase, 45)] {
                 let rest = try #require(try Self.text(path).components(separatedBy: field).dropFirst().first, "\(path): \(field)")
                 let value = rest.prefix { $0 != "`" }
@@ -176,6 +180,9 @@ struct LaunchTextsTests {
     /// next flight's areas a little earlier (second check of the film 2.12.2026, K7).
     static let mapImagesDE = "Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt."
     static let mapImagesEN = "The “Your World” map loads its map images from Apple, only for the areas it shows."
+    /// The app says it for the trip movies too: they load their own map images, from the start page as well (A191).
+    static let appMapImagesDE = "Die Karte „Deine Welt“ und die Reise-Filme laden ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigen."
+    static let appMapImagesEN = "The “Your World” map and trip movies load their map images from Apple, only for the areas they show."
 
     /// R-04: the website's privacy policy names the map images from Apple, as PRIVACY.md does,
     /// and that the map follows the place-name switch.
@@ -202,12 +209,13 @@ struct LaunchTextsTests {
     /// them off; in both languages.
     @Test func theAppNamesTheMapImages() throws {
         let settings = try Self.flat("App/Albumist/Views/SettingsView.swift")
-        #expect(settings.components(separatedBy: Self.mapImagesDE).count - 1 == 2, "the footer's sentence and the privacy page")
+        #expect(settings.components(separatedBy: Self.appMapImagesDE).count - 1 == 2, "the footer's sentence and the privacy page")
         // The privacy page's text over three lines of code (SwiftLint's line_length): the catalog's
         // key is the joined text (`check_strings.py` finds every text of the app there).
         let catalog = try Self.flat("App/Albumist/Resources/Localizable.xcstrings")
-        #expect(catalog.contains(Self.mapImagesDE + " Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto,"
-                                 + " einen Namen oder eine Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus."))
-        #expect(catalog.components(separatedBy: Self.mapImagesEN).count - 1 == 2, "the English of both")
+        #expect(catalog.contains(Self.appMapImagesDE + " Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto,"
+                                 + " einen Namen oder eine Stecknadel. Auch das schaltest du unter „Orte online genauer bestimmen“ aus; dann gibt es"
+                                 + " keine Karte und keine Reise-Filme."))
+        #expect(catalog.components(separatedBy: Self.appMapImagesEN).count - 1 == 2, "the English of both")
     }
 }

@@ -82,7 +82,7 @@ Albumist ändert nichts ohne Zustimmung. Vor dem Anlegen zeigt die App jedes Alb
 
 Neben Reisen legt Albumist auf Wunsch auch Alben an: für Länder und Städte, für Orte, an denen man oft ist, für Screenshots wie Bestellungen, Tickets und Rezepte, für Dokumente wie Rechnungen und Kassenbons sowie für Themen, Monate und Jahre. Die Suche findet Fotos über Stichwörter wie „Hunde Italien 2023“; auf iPhone-Modellen mit Apple Intelligence versteht sie auch Beschreibungen in eigenen Worten wie „Grillen bei Oma letzten Sommer“.
 
-Ein Höhepunkt ist „Deine Welt“: eine Karte mit allen Orten, an denen man fotografiert hat, mit Ländern, Reisen und Orten als Stecknadeln zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend.
+Ein Höhepunkt ist „Deine Welt“: eine Karte mit allen Orten, an denen man fotografiert hat, mit Ländern, Reisen und Orten als Stecknadeln zum Antippen. „Reise abspielen“ macht aus einer Reise einen ruhigen Film: Er fliegt auf der Karte von Ort zu Ort und zeigt die Fotos dazu.
 
 Dazu kommt der Reisepass: ein Heft zum Blättern mit einem Stempel für jedes Land, in dem man auf Reisen war, einer Seite je Land und einer Weltkarte. Jede Seite lässt sich als Bild teilen, ohne Ortsnamen und ohne Fotos.
 
@@ -127,7 +127,7 @@ Albumist doesn’t change anything without the user’s approval. Before anythin
 
 Beyond trips, Albumist can create albums for countries and cities, places people visit often, screenshots (orders, tickets, recipes), documents such as invoices and receipts, topics, and months and years. Search finds photos by keywords like “dogs Italy 2023”; on iPhone models with Apple Intelligence, it also understands natural-language searches like “barbecue at Grandma’s last summer.”
 
-One highlight is “Your World,” a map of every place where the user has taken photos, with countries, trips, and places as pins to tap. “Play Trip” shows a trip as a calm movie over the area.
+One highlight is “Your World,” a map of every place where the user has taken photos, with countries, trips, and places as pins to tap. “Play Trip” turns a trip into a calm movie that flies across the map from place to place and shows the photos along the way.
 
 There’s also the Passport, a booklet to leaf through with a stamp for every country visited, a page for each, and a world map. Any page can be shared as an image, without place names or photos.
 

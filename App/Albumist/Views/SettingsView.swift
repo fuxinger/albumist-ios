@@ -128,7 +128,7 @@ struct SettingsView: View {
                 // One line on every iPhone, the whole sentence behind "Mehr erfahren" (I-01, Fuchs'
                 // iPhone 2.12.: "zu lange und unverständlich"; decision 8A).
                 LearnMore(short: Text("Kein Foto wird hochgeladen."),
-                          full: Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt."),
+                          full: Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ und die Reise-Filme laden ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigen."),
                           title: Text("Datenschutz"))
             }
 
@@ -660,16 +660,17 @@ struct PrivacyView: View {
             Section("Was Albumist speichert") {
                 Text("Eine kleine Datenbank auf deinem Gerät: Datum, Ort und Analyseergebnisse deiner Fotos sowie deine Entscheidungen. Keine Bildkopien. Sie ist verschlüsselt und nicht im Backup.")
                 Text("Eine kleine Kopie deiner Entscheidungen gehört zum Backup deines Geräts, damit sie einen Gerätewechsel übersteht: Regeln, Ausnahmen, Einstellungen, eigene Namen, dein Zuhause mit Zeitzone und eigene Orte, welche Fotos zu welcher Reise gehören, die Regionen deiner Fotos, ausgewählte Vorschläge und der Verlauf mit den Albumnamen. Die Fotos selbst und erkannter Text gehören nicht dazu. Geschützt ist sie wie dein Backup.")
-                Text("Ausweise und medizinische Dokumente werden nicht als Text gespeichert. IBANs und Kartennummern werden unkenntlich gemacht.")
+                Text("Ausweise und medizinische Dokumente, die Albumist erkennt, werden nicht als Text gespeichert. IBANs und Kartennummern werden unkenntlich gemacht.")
             }
             Section("Was dein Gerät verlässt") {
                 Text("Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst. Das schaltest du unter „Orte online genauer bestimmen“ aus. Albumist lädt keine Fotos hoch.")
                 // The map images from Apple (R-04, Z47), as the website and PRIVACY.md say; "die Ausschnitte", because the
                 // trip film loads the next flight's areas a little earlier (second check of the film 2.12.2026, K7).
                 Text("""
-                    Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt. \
-                    Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine \
-                    Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus.
+                    Die Karte „Deine Welt“ und die Reise-Filme laden ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie \
+                    zeigen. Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine \
+                    Stecknadel. Auch das schaltest du unter „Orte online genauer bestimmen“ aus; dann gibt es keine Karte und keine \
+                    Reise-Filme.
                     """)
                 Text("Käufe laufen über Apple. Albumist sieht keine Zahlungsdaten.")
                 Text("Die Diagnose nur, wenn du sie selbst teilst: Zustände und Zahlen, keine Fotos, Namen oder Orte.")

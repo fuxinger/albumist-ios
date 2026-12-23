@@ -789,7 +789,7 @@ struct AnalysisDetailsSheet: View {
                         }
                     }
                     Label(model.settings.privacy.allowOnlineGeocoding
-                        ? "Alles passiert auf deinem iPhone. Nur für Städtenamen fragt Albumist bei Apple nach."
+                        ? "Die Analyse läuft auf deinem iPhone. Nur für Ortsnamen gehen Koordinaten an Apple, nie ein Foto."
                         : "Alles passiert auf deinem iPhone.", systemImage: "lock")
                         .font(.footnote)
                         .foregroundStyle(.noteText)

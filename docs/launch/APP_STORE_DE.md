@@ -89,13 +89,13 @@ zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum
 „app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
 wollen; das macht Albumist nicht).
 
-**Beschreibung** (max. 4.000; diese Fassung 3.170 Zeichen mit Zeilenumbrüchen):
+**Beschreibung** (max. 4.000; diese Fassung 3.356 Zeichen mit Zeilenumbrüchen):
 
 ```
 Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
 
 REISEN WERDEN ALBEN
-Albumist erkennt Urlaube und Ausflüge von selbst, auch solche, die Jahre zurückliegen, und trennt sie vom Alltag zu Hause. Jede Reise bekommt ein eigenes Album mit Ort und Zeit im Namen, etwa „Gardasee, August 2026“. Die Alben erscheinen in Apples Fotos-App, mit iCloud-Fotos auch auf Mac und iPad.
+Albumist erkennt Urlaube und Ausflüge von selbst, auch solche, die Jahre zurückliegen, und trennt sie vom Alltag zu Hause. Reisen bekommen ein eigenes Album mit Ort und Zeit im Namen, etwa „Gardasee, August 2026“. Die Alben erscheinen in Apples Fotos-App, mit iCloud-Fotos auch auf Mac und iPad.
 
 ERST ANSEHEN, DANN ANLEGEN
 Albumist zeigt dir vorher jedes Album mit seinen Fotos. Nimm Fotos heraus, ändere Namen, teile Reisen auf oder lege sie zusammen. Erst wenn du bestätigst, ändert sich etwas.
@@ -104,7 +104,7 @@ ANDERS ÜBERLEGT?
 Eine Liste zeigt genau, was Albumist angelegt hat, und „Rückgängig machen“ nimmt es zurück. Bleibt doch etwas, sagt dir die App das. Deine Fotos löscht und verändert Albumist nie. Hast du schon passende Alben, ergänzt Albumist sie, statt sie doppelt anzulegen.
 
 DEINE WELT
-Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend. Dazu dein Reisepass zum Blättern: ein Stempel für jedes Land, in dem du warst, auch als Bild zum Teilen.
+Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ macht aus einer Reise einen ruhigen Film: Er fliegt auf der Karte von Ort zu Ort und zeigt deine Fotos. Dazu dein Reisepass zum Blättern: ein Stempel für jedes Land, in dem du auf Reisen fotografiert hast, auch als Bild zum Teilen.
 
 AUS SUCHTREFFERN WERDEN ALBEN
 Gib „Hunde Italien 2023“ ein, und Albumist zeigt dir die passenden Fotos. Auf iPhone-Modellen mit Apple Intelligence versteht die Suche auch Beschreibungen in eigenen Worten wie „Grillen bei Oma letzten Sommer“. Aus den Treffern legst du auf Wunsch gleich ein Album an.
@@ -121,13 +121,13 @@ Dazu kommen Alben für:
 
 PRIVAT VON ANFANG AN
 Die ganze Analyse läuft auf deinem iPhone. Kein Foto wird hochgeladen, und es gibt kein Konto, kein Tracking und keine Werbung. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst – das kannst du in den Einstellungen ausschalten.
-Kartenbilder kommen von Apple, nur für die Gegenden, die Karte und Reise-Film zeigen. Auch das kannst du ausschalten.
+Kartenbilder kommen von Apple, nur für die Gegenden, die Karte und Reise-Film zeigen. Derselbe Schalter stellt auch das ab; dann gibt es keine Karte und keine Reise-Filme.
 
 LÄUFT IM HINTERGRUND WEITER
 Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten.
 
 EINMAL ZAHLEN, KEIN ABO
-Die ersten 3 Reisen als Film und die ersten 10 Alben sind kostenlos. Danach schaltest du mit einem einmaligen Kauf beliebig viele Reise-Filme und Alben frei.
+Die ersten 3 Reisen als Film und die ersten 10 Alben sind kostenlos. Mitgezählt werden auch eigene Alben, die Albumist ergänzt. Danach schaltest du mit einem einmaligen Kauf beliebig viele Reise-Filme und Alben frei.
 
 Albumist unterstützt VoiceOver, „Größerer Text“, den Dunkelmodus und „Bewegung reduzieren“.
 
@@ -230,7 +230,7 @@ version information). Vorlage für das erste Update, mit echten Änderungen fül
 
 **In-App-Kauf** (`app.albumist.ios.unlock`, Nicht-Verbrauchsartikel):
 - Anzeigename (max. 30): `Albumist freischalten` (21)
-- Beschreibung (max. 45): `Beliebig viele Filme und Alben. Einmalkauf.` (43)
+- Beschreibung (max. 45): `Reise-Filme und Alben ohne Limit. Einmalkauf.` (45)
 
 > Korrektur 26.11.: Die Grenzen sind 30 und 45 Zeichen (App Store Connect Hilfe, In-App Purchase
 > information), nicht 35 und 55. Die alte Beschreibung (50 Zeichen) hätte App Store Connect

@@ -53,7 +53,19 @@ struct EnglishMeaningTests {
     @Test func sensitiveDocumentsPromiseNoMoreThanTheGerman() throws {
         let texts = try Self.english { $0.hasPrefix("Ausweise und medizinische Dokumente") }
         #expect(!texts.isEmpty)
-        for (key, text) in texts { #expect(!text.contains("never") && text.contains("passports"), "\(key): \(text)") }
+        for (key, text) in texts {
+            #expect(!text.contains("never") && text.contains("passports"), "\(key): \(text)")
+            #expect(key.contains("die Albumist erkennt") && text.contains("recognizes"), "\(key): \(text)")
+        }
+    }
+
+    /// What goes to Apple is said where the analysis runs: "Everything happens on your iPhone" and "only for city names" beside
+    /// it said two things at once, and left out that coordinates go out.
+    @Test func theProgressCardNamesWhatGoesToApple() throws {
+        let card = try PromiseWordingTests.flat("App/Albumist/Views/AnalysisProgressCard.swift")
+        let german = "Die Analyse läuft auf deinem iPhone. Nur für Ortsnamen gehen Koordinaten an Apple, nie ein Foto."
+        #expect(card.contains(german))
+        #expect(try Self.english { $0 == german }.map(\.text) == ["The analysis runs on your iPhone. Only coordinates go to Apple, for place names, never a photo."])
     }
 
     /// The passport counts countries. "The 195 states" are federal states to an American.

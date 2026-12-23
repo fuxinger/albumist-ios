@@ -685,7 +685,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist could not read the backup of your decisions, so it starts without it. The backup is kept unchanged. Your photos and albums in Photos stay as they are. “Look up places online” is therefore off until you turn it on in Settings."
+            "value" : "Albumist could not read the backup of your decisions, so it starts without it. The backup is kept unchanged. Your photos and albums in Photos stay as they are. To be safe, “Look up places online” is off until you turn it on in Albumist’s settings."
           }
         }
       }
@@ -2990,12 +2990,12 @@
         }
       }
     },
-    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt." : {
+    "Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ und die Reise-Filme laden ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigen." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The analysis always runs on your device. For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service, never a photo. The “Your World” map loads its map images from Apple, only for the areas it shows."
+            "value" : "The analysis always runs on your device. For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service, never a photo. The “Your World” map and trip movies load their map images from Apple, only for the areas they show."
           }
         }
       }
@@ -5839,7 +5839,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diagnostics help with problems. They contain only states and numbers, no photos, album names or places, and you see them before sending."
+            "value" : "Diagnostics help with problems. They contain only status information and numbers, no photos, album names, or places, and you see them before sending."
           }
         }
       }
@@ -5849,7 +5849,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diagnostics only when you share them yourself: states and numbers, no photos, names or places."
+            "value" : "Diagnostics, only when you share them yourself: status information and numbers, no photos, names, or places."
           }
         }
       }
@@ -7269,7 +7269,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Selected photos only"
+            "value" : "Selected Photos Only"
           }
         }
       }
@@ -7759,7 +7759,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist will analyze only the photos you select and show you suggestions for them. To create albums, it needs Full Access, which you can allow later."
+            "value" : "Albumist will analyze only the photos you selected and show you suggestions for them. To create albums, it needs full access, which you can allow later."
           }
         }
       }
@@ -9867,12 +9867,12 @@
         }
       }
     },
-    "Ausweise und medizinische Dokumente werden nicht als Text gespeichert. IBANs und Kartennummern werden unkenntlich gemacht." : {
+    "Ausweise und medizinische Dokumente, die Albumist erkennt, werden nicht als Text gespeichert. IBANs und Kartennummern werden unkenntlich gemacht." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Text from IDs, passports, and medical documents isn’t saved. IBANs and card numbers are masked."
+            "value" : "When Albumist recognizes IDs, passports, or medical documents, it doesn’t save their text. IBANs and card numbers are masked."
           }
         }
       }
@@ -9892,17 +9892,17 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service. You can turn this off under “Look up places online”. Albumist never uploads your photos."
+            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service. You can turn this off with the “Look up places online” switch. Albumist never uploads your photos."
           }
         }
       }
     },
-    "Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt. Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus." : {
+    "Die Karte „Deine Welt“ und die Reise-Filme laden ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigen. Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine Stecknadel. Auch das schaltest du unter „Orte online genauer bestimmen“ aus; dann gibt es keine Karte und keine Reise-Filme." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The “Your World” map loads its map images from Apple, only for the areas it shows. Apple sees those areas and your device’s IP address, never a photo, a name, or a pin. You can turn the map off under “Look up places online”, too."
+            "value" : "The “Your World” map and trip movies load their map images from Apple, only for the areas they show. Apple sees those areas and your device’s IP address, never a photo, a name, or a pin. “Look up places online” turns this off, too; then there’s no map and there are no trip movies."
           }
         }
       }
@@ -10621,13 +10621,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Albumist can only see the %2$@ photo you selected. To make albums from your whole library, it needs full access."
+                      "value" : "Albumist can only see the %2$@ photo you selected. To create albums from your whole library, it needs full access."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Albumist can only see the %2$@ photos you selected. To make albums from your whole library, it needs full access."
+                      "value" : "Albumist can only see the %2$@ photos you selected. To create albums from your whole library, it needs full access."
                     }
                   }
                 }
@@ -14797,12 +14797,12 @@
         }
       }
     },
-    "Alles passiert auf deinem iPhone. Nur für Städtenamen fragt Albumist bei Apple nach." : {
+    "Die Analyse läuft auf deinem iPhone. Nur für Ortsnamen gehen Koordinaten an Apple, nie ein Foto." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Everything happens on your iPhone. Albumist only asks Apple for town names."
+            "value" : "The analysis runs on your iPhone. Only coordinates go to Apple, for place names, never a photo."
           }
         }
       }
@@ -15032,7 +15032,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Countries on your iPhone, town names from Apple."
+            "value" : "Countries on your iPhone, city names from Apple."
           }
         }
       }
@@ -15482,7 +15482,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You haven’t given Albumist access to any photos yet. Choose photos above."
+            "value" : "You haven’t given Albumist access to any photos yet. Tap “Change Selection” above."
           }
         }
       }
@@ -15652,7 +15652,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist can only remove its sample photos when it has access to all your photos. Allow Full Access in Settings, then try again."
+            "value" : "Albumist can only remove its sample photos when it has access to all your photos. Allow Full Access in the Settings app, then try again."
           }
         }
       }
@@ -16622,7 +16622,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist undid everything it’s certain was its own."
+            "value" : "Albumist undid everything it knows for certain was its own work."
           }
         }
       }
@@ -17912,7 +17912,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service, never a photo. You can turn this off in Albumist’s settings under “Look up places online”."
+            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service, never a photo. You can turn this off with the “Look up places online” switch in Albumist’s settings."
           }
         }
       }
@@ -18092,7 +18092,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To see the map and trip movies, turn on “Look up places online” in Settings › Privacy."
+            "value" : "To see the map and trip movies, turn on “Look up places online” in Albumist’s settings, under Privacy."
           }
         }
       }
@@ -18972,7 +18972,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Look up places online” is off now. You can turn it on in Settings."
+            "value" : "“Look up places online” is off now. You can turn it on in Albumist’s settings."
           }
         }
       }

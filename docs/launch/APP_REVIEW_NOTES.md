@@ -39,18 +39,18 @@ Albumist finds the trips, places, and other themes in the user’s own photo lib
 
 See everything in about one minute:
 1. Launch the app, tap “Let’s Go”, then tap “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
-2. If the analysis finds nothing to suggest (for example, too few photos or none with location data), the start page (“Trips”) says so (for example “Not Enough Photos Yet” or “Photos Without a Place”) and offers “Try It with Sample Photos”. First, the app explains that the sample photos are really added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
+2. If the analysis finds nothing to suggest (for example, too few photos or none with location data), the start page (“Trips”) says so (for example “Not Enough Photos Yet” or “Photos Without a Place”) and offers “Try It with Sample Photos”. First, the app explains that the sample photos are added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
 3. After a few seconds, the start page shows the trips, newest first. Under “Your First Albums”, tap “View Albums”, review the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a card in a list (“See All”) creates that one new album right away, with “Undo”; changes to the user’s own albums always show the preview first.
 4. “Undo” on the result card takes back what was created and added; Albums › “History and Undo” lists every change.
 5. Settings (the gear on the start page) › “Remove Sample Photos” deletes only the app’s own sample photos (found by their stored identifiers, including edited ones and ones added to other albums) and the albums made only from them. iOS asks for confirmation; the photos then stay in Recently Deleted for 30 days. This needs full photo access and isn’t possible while albums are being created.
 
-Purchase: The first 3 trips played as movies and the first 10 albums are free; sample trips never count. A one-time, non-consumable in-app purchase (“Unlock Albumist”) removes both limits; it is submitted with this version. “Restore Purchase” and “Redeem Code” are in Settings › “Full Version”.
+Purchase: The first 3 trips played as movies and the first 10 albums are free; sample trip movies never count. A one-time, non-consumable in-app purchase (“Unlock Albumist”) removes both limits; it is submitted with this version. “Restore Purchase” and “Redeem Code” are in Settings › “Full Version”.
 
-Privacy: Photos are never uploaded, and all analysis happens on the device. If “Look up places online” is on (on from the start; the app says so before the first analysis), coordinates and the language for place names are sent to Apple’s map service for place names and trip movies; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
+Privacy: Photos are never uploaded, and all analysis happens on the device. If “Look up places online” is on (on from the start; the app says so before the first analysis), photo coordinates and the language for place names are sent to Apple’s map service for place names and trip movies; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and takes added photos back out. The only photos it ever deletes are its own sample photos (step 5).
 
 Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can continue after the user leaves the app; iOS shows its progress on the Lock Screen and can stop it at any time. The local “Analysis complete” notification comes only if notifications are allowed.
 
-Map (“Your World”): “Globe” is drawn on the device; its map button opens Apple’s map. Map images come from Apple, only for the areas shown. Before a trip movie, the app asks Apple’s map service for the roads between the trip’s places and for Look Around at one or two of them: it sends their coordinates, never photos or names. With “Look up places online” off, there is no map and no movie, only the Passport with its built-in world map. With the sample photos, play the trip of February 2025 (three stops in the Dolomites).
+Map (“Your World”): “Globe” is drawn on the device; its map button opens Apple’s map. Map images come from Apple, only for the areas shown. Before a trip movie, the app asks Apple’s map service for the roads between the trip’s places and for Look Around at one or two of them: it sends photo coordinates, never photos or names. With “Look up places online” off, there is no map and no movie, only the Passport with its built-in world map. With the sample photos, play the February 2025 trip (three stops in the Dolomites).
 
 Siri and Shortcuts: “Sort new photos with Albumist” starts an analysis of new photos; Spotlight lists countries and pending suggestions.
 
@@ -87,7 +87,7 @@ Entwicklers.
    danach liegen sie 30 Tage unter „Zuletzt gelöscht“. Das braucht vollen Fotozugriff und geht
    nicht, während Alben angelegt werden.
 
-**Kauf:** Die ersten 3 Reisen als Film und die ersten 10 Alben sind kostenlos, Beispielreisen zählen
+**Kauf:** Die ersten 3 Reisen als Film und die ersten 10 Alben sind kostenlos, Filme von Beispielreisen zählen
 nie. Ein einmaliger Kauf („Albumist freischalten“, Nicht-Verbrauchsartikel) hebt beide Grenzen auf;
 er wird mit dieser Version eingereicht. „Kauf
 wiederherstellen“ und „Code einlösen“ unter Einstellungen › Vollversion.
@@ -96,7 +96,7 @@ wiederherstellen“ und „Code einlösen“ unter Einstellungen › Vollversion
 genauer bestimmen“ an (von Anfang an; die App sagt es vor der ersten Analyse), gehen Koordinaten und die Sprache der Ortsnamen an Apples
 Kartendienst, für Ortsnamen und Reise-Filme; an mich geht nichts. Originalfotos werden nie
 verändert. Nach der Bestätigung legt die App Alben an und ergänzt vorhandene passende Alben;
-„Rückgängig machen“ entfernt die angelegten Alben und die hinzugefügten Fotos wieder. Fotos löscht
+„Rückgängig machen“ entfernt die angelegten Alben und nimmt hinzugefügte Fotos wieder aus den Alben heraus. Fotos löscht
 sie nur, wenn es ihre eigenen Beispielfotos sind (Schritt 5).
 
 **Hintergrund und Mitteilungen:** Eine lange erste Analyse läuft als fortgesetzte Aufgabe
@@ -107,7 +107,7 @@ Mitteilung „Analyse fertig“ kommt nur, wenn Mitteilungen erlaubt sind.
 **Karte („Deine Welt“):** Die „Weltkugel“ zeichnet das Gerät selbst; ihr Karten-Knopf öffnet Apples Karte.
 Kartenbilder kommen von Apple, nur für die Gegenden, die zu sehen sind. Vor einem Reise-Film fragt die App
 Apples Kartendienst nach den Straßen zwischen den Orten der Reise und bei einem oder zwei davon nach
-„Umsehen“: Sie schickt deren Koordinaten, nie Fotos oder Namen. Ist „Orte online genauer bestimmen“ aus, gibt es
+„Umsehen“: Sie schickt Koordinaten von Fotos dieser Orte und der Strecke dazwischen, nie Fotos oder Namen. Ist „Orte online genauer bestimmen“ aus, gibt es
 keine Karte und keinen Film, nur den Reisepass mit seiner eingebauten Weltkarte. Mit den Beispielfotos auf den
 Abspielen-Knopf der Reise vom Februar 2025 (drei Stationen in den Dolomiten) tippen.
 

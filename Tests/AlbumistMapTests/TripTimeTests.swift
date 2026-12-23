@@ -99,6 +99,9 @@ struct TripTimeTests {
                                fact("e", before, "two"), fact("f", nil, "three")], zone: zone)
         #expect(index.tripDays == [AlbumistID("one"): 100...103, AlbumistID("two"): 99...99])
         #expect(FactsByID().tripDays.isEmpty)
+        // Without the photos the user took out of the trip (Z350): those left, each day once more on its own clock.
+        #expect(index.days(of: ["a", "d"], zone: zone) == 100...103 && index.days(of: ["d", "b"], zone: zone) == 103...103)
+        #expect(index.days(of: ["b"], zone: zone) == nil && index.days(of: ["gone"], zone: zone) == nil && index.days(of: [], zone: zone) == nil)
     }
 
     /// The page's number of places is the film's (M1): over 14 places, where today's film merges them, and with a first or a

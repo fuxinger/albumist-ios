@@ -24,7 +24,7 @@ final class FrameUITests: XCTestCase {
 
     /// An onboarded demo library whose analysis is done (made here when no test before made
     /// it), in German, with the start page at rest; `extra` for the launch.
-    private func prepare(_ test: String, _ extra: [String] = []) {
+    func prepare(_ test: String, _ extra: [String] = []) {
         // The analysed library (rebuild stage S4): these tests do not test the analysis.
         launch([UITestOnboarding.analysedLibrary] + extra)
         UITestOnboarding.completeIfNeeded(app, in: test)

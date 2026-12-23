@@ -38,14 +38,17 @@ actor FilmSwingMaker {
     private func work(_ photo: UIImage, window: PhotoPair.Rect, focus: (x: Double, y: Double),
                       for wanted: FilmShowcaseWanted?) -> (pictures: FilmSwingPictures?, note: String) {
         guard !Task.isCancelled, let pipeline = FilmSwingPipeline.shared, let image = photo.cgImage else { return (nil, "cannot be drawn") }
+        let clock = ContinuousClock(), start = clock.now
         guard let (small, raw) = depth(of: photo) else { return (nil, "no depth") }
+        let seen = clock.now
         let near = FilmDepthWindows.stretched(raw), cutout = wanted == nil ? nil : FilmCutoutPictures.cutout(photo)
         let subject = cutout?.share(width: small.width, height: small.height)
         guard !Task.isCancelled, let layers = FilmSwingLayers(photo: small, depth: near, subject: subject), !Task.isCancelled else {
             return (nil, "no layers")
         }
-        let people = FilmDepthExtractor.analyzeScene(image).faces.count, quality = layers.quality
-        let note = String(format: "hidden=%.3f edges=%.3f busy=%.4f people=%ld", quality.hidden, quality.edges, quality.busy, people)
+        let apart = clock.now, people = FilmDepthExtractor.analyzeScene(image).faces.count, quality = layers.quality
+        let note = String(format: "depth=%.1f layers=%.1f faces=%.1f hidden=%.3f edges=%.3f busy=%.4f people=%ld", (seen - start) / .seconds(1),
+                          (apart - seen) / .seconds(1), (clock.now - apart) / .seconds(1), quality.hidden, quality.edges, quality.busy, people)
         guard let swing = FilmSwing(layers, depth: raw, people: people),
               let textures = FilmSwingTextures(layers, photo: photo, on: pipeline.device) else { return (nil, note) }
         var made = FilmSwingPictures(swing: swing, textures: textures, window: window, focus: focus)

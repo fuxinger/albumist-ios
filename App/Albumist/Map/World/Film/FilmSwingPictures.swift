@@ -43,7 +43,8 @@ extension FilmPictures {
         let part = isWhole ? PhotoPair.Rect(x: 0, y: 0, width: 1, height: 1)
             : PhotoPair.Rect(x: window.minX, y: window.minY, width: window.width, height: window.height)
         let about = (x: Double(window.minX + focus.x * window.width), y: Double(window.minY + focus.y * window.height))
-        swingLoads[stop] = Task(priority: .utility) { [weak self] in
+        // Not `.utility`: that keeps to the slow cores, and the photo has to be ready when the camera lands.
+        swingLoads[stop] = Task(priority: .medium) { [weak self] in
             let answer = await FilmSwingMaker.shared.make(whole, window: part, focus: about, for: wanted)
             guard !Task.isCancelled, let self else { return }
             self.swingLoads[stop] = nil

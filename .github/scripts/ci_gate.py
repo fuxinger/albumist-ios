@@ -51,7 +51,7 @@ SHA = os.environ["SHA"]
 WAIT = float(os.environ.get("WAIT_MINUTES", "180")) * 60
 NO_RUN = float(os.environ.get("NO_RUN_MINUTES", "15")) * 60
 POLL = 60
-CI, CI_JOB = "ci.yml", "iOS build and tests"
+CI, CI_JOB = "ci.yml", "iOS build and tests (macOS)"
 UI = "ui.yml"
 UI_VERDICT, UI_QUICK_VERDICT = "UI verdict (full)", "UI verdict (quick)"
 # A draft pull request's smoke run (rebuild stage 1, 26.11.2026): never counts, like a quick run.

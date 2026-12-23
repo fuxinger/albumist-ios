@@ -623,10 +623,10 @@ def job_steps(text, job):
 
 class StringsExportTests(unittest.TestCase):
     """E30-33 (3), Fuchs 2.12.2026: the strings export for translation (no test, about 5.6 Mac minutes each) runs only
-    in a TestFlight run (the daily build; testflight.yml calls ci.yml with release) or in a run of CI by hand, never on
-    main, a draft or a pull request. The Texte strands take it from the daily build (docs/TESTFLIGHT.md, "Texte-Export")."""
+    in the daily build (testflight.yml calls ci.yml with release and, for the small gate, texts; the fast and the big gate
+    export none since E30-121, 23.12.2026) or in a run of CI by hand, never on main, a draft or a pull request. The Texte strands take it from the daily build (docs/TESTFLIGHT.md, "Texte-Export")."""
 
-    def test_only_testflight_and_a_run_by_hand_export_the_strings(self):
+    def test_only_the_daily_build_and_a_run_by_hand_export_the_strings(self):
         ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
         conditions = {name: cond for name, cond, _ in job_steps(ci, "ios")
                       if name in ("Export strings for translation", "Upload strings")}
@@ -639,14 +639,17 @@ class StringsExportTests(unittest.TestCase):
         def exports(event, inputs, udid="ABC"):
             return bool(gh_expr(expr, {"github": {"event_name": event}, "inputs": inputs,
                                        "steps": {"sim": {"outputs": {"udid": udid}}}}))
-        self.assertTrue(exports("workflow_dispatch", {"release": True}))  # the daily build, started by daily-build.yml
-        self.assertTrue(exports("push", {"release": True}))  # a TestFlight run whatever started it
+        self.assertTrue(exports("workflow_dispatch", {"release": True, "texts": True}))  # the daily build
+        self.assertFalse(exports("workflow_dispatch", {"release": True, "texts": False}))  # a TestFlight run with another gate
         self.assertTrue(exports("workflow_dispatch", {}))  # CI by hand
         self.assertFalse(exports("push", {}))  # main
         self.assertFalse(exports("pull_request", {}))  # a draft's push
-        self.assertFalse(exports("workflow_dispatch", {"release": True}, udid=""))  # no simulator: nothing was built
+        self.assertFalse(exports("workflow_dispatch", {"release": True, "texts": True}, udid=""))  # no simulator: nothing was built
         caller = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         self.assertRegex(caller, r"uses: \./\.github/workflows/ci\.yml\n(?:.*\n){0,6}?\s+release: true\n")
+        texts = re.search(r"\n      texts: \$\{\{ (.*) \}\}\n", caller).group(1)
+        for gate, wanted in (("small", True), ("fast", False), ("big", False)):
+            self.assertEqual(bool(gh_expr(texts, {"needs": {"check": {"outputs": {"gate": gate}}}})), wanted, gate)
 
 
 class CompileFirstTests(unittest.TestCase):
@@ -1175,12 +1178,14 @@ class ReadyPullRequestTests(unittest.TestCase):
 
     def test_ci_mac_job_skips_only_ready_pull_requests(self):
         ios = self.condition(self.ci, "ios")
-        expected = {"draft": True, "ready": False, "main": True, "hand": True, "release": True, "dependabot": False}
+        expected = {"draft": True, "ready": False, "main": True, "hand": True, "release": False, "dependabot": False}
         green = {"changes": {"outputs": {"code": "true"}}, "lint": {"result": "success"},
                  "swiftlint": {"result": "success"}, "core-linux": {"result": "success"}}
         for kind, ctx in self.contexts().items():
             with self.subTest(kind=kind):
                 self.assertEqual(bool(gh_expr(ios, dict(ctx, needs=green))), expected[kind])
+                # Its twin runs in a TestFlight run and nowhere else (test_a_testflight_run_starts_the_mac_beside_linux).
+                self.assertEqual(bool(gh_expr(self.condition(self.ci, "ios-release"), dict(ctx, needs=green))), kind == "release")
         # Wherever CI's macOS job is left out, the full UI run's macOS job runs, and the verdict
         # (the merge check) needs it green.
         # 22.12.2026: nor for a draft that needs no Mac (job mac-needed); an answer that is missing leaves it in.
@@ -1200,6 +1205,32 @@ class ReadyPullRequestTests(unittest.TestCase):
         # pull requests get the checks too, without a Mac (DocsOnlyPullRequestTests).
         for text in (self.ci, self.ui):
             self.assertNotIn("paths-ignore", text.split("  pull_request:\n", 1)[1].split("\n  workflow_dispatch:", 1)[0])
+
+    def test_a_testflight_run_starts_the_mac_beside_linux(self):
+        # E30-121 (23.12.2026): the Mac job of a TestFlight run waited 13.1 to 18.1 min for the Linux core tests.
+        twin = self.condition(self.ci, "ios-release")
+        release = self.contexts()["release"]
+        self.assertEqual(job_field(self.ci, "ios-release", "needs"), "lint")
+        self.assertTrue(gh_expr(twin, dict(release, needs={"lint": {"result": "success"}})))
+        for lint in ("failure", "cancelled", "skipped"):
+            with self.subTest(lint=lint):
+                self.assertFalse(gh_expr(twin, dict(release, needs={"lint": {"result": lint}})))
+        # The very same steps on the same Mac with the same limit, and a name that is no required check of main.
+        jobs = yaml.safe_load(self.ci)["jobs"] if yaml else {}
+        if jobs:
+            for field in ("steps", "runs-on", "timeout-minutes"):
+                self.assertEqual(jobs["ios-release"][field], jobs["ios"][field], field)
+            self.assertEqual((jobs["ios"]["name"], jobs["ios-release"]["name"]),
+                             ("iOS build and tests (macOS)", "iOS build and tests (macOS, TestFlight)"))
+        self.assertIn("\n    steps: *ios-steps\n", self.ci)
+        # Nothing of the steps may ask for a job only `ios` waits for.
+        self.assertNotIn("needs.", "\n".join(rule + run for _, rule, run in job_steps(self.ci, "ios")))
+        # The upload still needs both: the caller's job "Tests" is this whole workflow.
+        testflight = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
+        self.assertIn("tests", [need.strip() for need in job_field(testflight, "release", "needs").split(",")])
+        self.assertIn("needs.tests.result == 'success'", job_field(testflight, "release", "if"))
+        self.assertIn("release", self.contexts())
+        self.assertNotIn("inputs.release", job_field(self.ci, "core-linux", "if"))  # it runs there too
 
     def test_only_a_draft_asks_whether_it_still_needs_a_mac(self):
         # 22.12.2026 (mac_needed.py): CI asks after the Linux checks and before its Mac job, the smoke run in its plan.
@@ -1703,7 +1734,9 @@ class ReleaseSkipTests(unittest.TestCase):
         ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         build = "\n".join(run for _, _, run in job_steps(ui, "build"))
-        left_out = [(name, run) for name, rule, run in job_steps(ci, "ios") if "!inputs.release" in rule.replace(" ", "")]
+        # (The strings export is no test and has a switch of its own: StringsExportTests.)
+        left_out = [(name, run) for name, rule, run in job_steps(ci, "ios") if "!inputs.release" in rule.replace(" ", "")
+                    and "inputs.texts" not in rule]
         self.assertEqual([name for name, _ in left_out], ["Build UI tests"])
         for name, run in left_out:
             with self.subTest(step=name):
@@ -1781,11 +1814,20 @@ class ReleaseSmokeTests(unittest.TestCase):
         self.assertLess(build, boot)
         self.assertLess(boot, names.index("Wait for the simulator"))
         self.assertLess(names.index("Wait for the simulator"), names.index("Run UI tests"))
+        # E30-121 (23.12.2026): the night's speed tests too (their build took 9.0 min beside the boot, run 51186967641,
+        # 3.1-4.4 alone in ui.yml's UI build).
+        for workflow, job, tests in (("nightly.yml", "speed", "Speed tests"),):
+            with self.subTest(workflow=workflow):
+                names = [name for name, _, _ in job_steps(read(os.path.join(ROOT, ".github", "workflows", workflow)), job)]
+                order = [names.index(name) for name in ("Install XcodeGen", "Build for testing",
+                                                        "Boot simulator (in the background)", "Wait for the simulator", tests)]
+                self.assertEqual(order, sorted(order))
 
     def test_a_testflight_run_never_needs_more_than_five_macs(self):
         # Second review of C7: the account runs five Macs at once. After CI's Mac job (the UI flow
         # waits for it), a TestFlight run has the UI groups (max-parallel in release mode), the
         # stress pass and the smoke test at the same time; the UI build job runs before the groups.
+        # Since E30-121 (23.12.2026) CI's Mac job starts with those two instead of after the Linux tests: still three.
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         found = re.search(r"\n      max-parallel: \$\{\{ inputs\.release && (\d) \|\| (\d) \}\}\n", ui)
         self.assertIsNotNone(found, "ui.yml: max-parallel ${{ inputs.release && N || 4 }}")
@@ -2353,7 +2395,7 @@ class LinuxGateWiringTests(unittest.TestCase):
 
     def test_ci_mac_job_waits_for_swiftlint(self):
         # A71: CI's own Mac job (drafts, main, by hand) starts only after SwiftLint passed too; a
-        # TestFlight run has no SwiftLint job (release) and keeps its Mac job.
+        # TestFlight run has no SwiftLint job, and its Mac job (ios-release) does not ask for it.
         self.assertIn("swiftlint", job_field(self.ci, "ios", "needs"))
         ios = ReadyPullRequestTests.condition(self.ci, "ios")
         needs = {"changes": {"outputs": {"code": "true"}}, "lint": {"result": "success"},
@@ -2364,8 +2406,8 @@ class LinuxGateWiringTests(unittest.TestCase):
                 red = dict(needs, swiftlint={"result": "failure"})
                 self.assertFalse(gh_expr(ios, dict(contexts[kind], needs=red)))
         skipped = dict(needs, swiftlint={"result": "skipped"})
-        self.assertTrue(gh_expr(ios, dict(contexts["release"], needs=skipped)))
         self.assertFalse(gh_expr(ios, dict(contexts["main"], needs=skipped)))
+        self.assertEqual(job_field(self.ci, "ios-release", "needs"), "lint")
 
 def gh_expr(expr, ctx):
     """Evaluates the small part of GitHub's expression language the concurrency groups and job
@@ -3046,6 +3088,40 @@ class Build53GateTests(unittest.TestCase):
             with self.subTest(**override):
                 self.assertFalse(self.runs("ui-gate", self.needs(**override)))
                 self.assertFalse(self.runs("release", self.needs(**override)))
+
+    def test_a_red_or_stopped_linux_test_beside_a_green_mac_job_stops_the_upload(self):
+        """E30-121 (23.12.2026): in a TestFlight run CI's Mac job starts beside the Linux core tests, not after their
+        green. The upload asks for the whole called workflow "Tests" as before. The real run of build 53 with the Mac
+        job's name of today: green uploads; each job of "Tests" red, stopped or without a machine never does, with the
+        Mac job green beside it, under every gate that runs tests."""
+        old, mac = "Tests / iOS build and tests (macOS)", "Tests / iOS build and tests (macOS, TestFlight)"
+        real = [dict(job, name=mac if job["name"] == old else job["name"]) for job in self.jobs]
+        self.assertEqual([job["conclusion"] for job in real if job["name"] == mac], ["success"])
+
+        def uploads(jobs, gate):
+            self.jobs = jobs
+            needs = self.needs(ui="success", ui_fast="success", stress="success")
+            needs["check"] = {"result": "success", "outputs": {"ready": "true", "gate": gate}}
+            # The gate job's own result: it only passes when it ran.
+            needs["ui-gate"] = {"result": "success" if self.runs("ui-gate", needs) else "skipped"}
+            return needs["tests"]["result"], needs["ui-gate"]["result"], self.runs("release", needs)
+
+        for gate in ("small", "big", "fast"):
+            self.assertEqual(uploads(real, gate), ("success", "success", True), gate)
+            for name in ("Tests / Core tests (Linux)", "Tests / App rules and strings", mac):
+                for conclusion in ("failure", "cancelled"):
+                    with self.subTest(gate=gate, job=name, conclusion=conclusion):
+                        changed = [dict(job, conclusion=conclusion) if job["name"] == name else job for job in real]
+                        self.assertNotEqual(changed, real)
+                        self.assertEqual(uploads(changed, gate), (conclusion, "skipped", False))
+        # GitHub counts a red job of the called workflow only when nothing there swallows it.
+        ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        for job in ("lint", "core-linux", "ios-release"):
+            self.assertNotRegex(job_blocks(ci)[job], r"(?m)^    continue-on-error:")
+        # No other job of testflight.yml that uploads or tags runs without that green.
+        blocks = job_blocks(self.text)
+        self.assertEqual([job for job, block in blocks.items() if "altool" in block or "testflight_notes.py upload" in block],
+                         ["release"])
 
     def gate_command(self, **env):
         """The gate step's own shell lines, run with `env`; python3 is a stand-in that prints its arguments."""

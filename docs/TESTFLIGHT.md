@@ -1166,10 +1166,11 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   Lauf mit anderem Inhalt; der Wackler wird gezählt und repariert (Befund Z34). So entschieden vom Koordinator am
   1.12.2026; zurück auf den alten Stand geht es mit einem kleinen PR (`MAIN_SKIP_WORKFLOW` in `changes.py`).
 - **Texte-Export** (E30-33 (3), Fuchs 2.12.2026): Der Mac-Job von CI exportiert die Texte für Übersetzungen
-  (`xcodebuild -exportLocalizations`, Englisch) nur noch im TestFlight-Lauf, also im Tagesbuild, und in einem CI-Lauf
+  (`xcodebuild -exportLocalizations`, Englisch) nur noch im Tagesbuild (kleines Tor; seit E30-121, 23.12.2026, nicht mehr
+  mit den anderen Toren, wo er 2,7 bis 4,2 Minuten des Builds kostete) und in einem CI-Lauf
   von Hand, nicht mehr auf `main`, in Entwürfen oder Pull Requests. Kein Test und kein Skript liest ihn; vorher kostete
   er in jedem dieser Läufe rund 5,6 Mac-Minuten (vom 30.11. bis 2.12. 18 Exporte, 100 Mac-Minuten). **Texte-Stränge
-  holen den Export aus dem Tagesbuild:** Lauf „TestFlight daily build …“, Job „Tests / iOS build and tests (macOS)“,
+  holen den Export aus dem Tagesbuild:** Lauf „TestFlight daily build …“, Job „Tests / iOS build and tests (macOS, TestFlight)“,
   Schritt „Export strings for translation“. Er schreibt die Datei als Zeilen `XLIFF <base64>` ins Job-Log
   (`gh api repos/<owner>/<repo>/actions/jobs/<job>/logs`, dann `sed -n 's/^[^ ]* XLIFF //p' | tr -d '\n' | base64 -d`)
   und als Artefakt `localizations` (7 Tage; im Cloud-Container sperrt der Proxy Artefakte, das Log geht). Brauchen sie
@@ -1178,8 +1179,11 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   wie der nächtliche Zeitplan: nur `large-library`, Urteil „UI verdict (night)“, ohne „Core and app tests hard
   (macOS)“, nie schnell. So kann ein Taktgeber den Nachtlauf pünktlich starten, statt auf GitHubs Zeitplan zu warten,
   der Stunden zu spät kam (Z29).
-- **Noch nicht** (A72, Abschnitt „Nachtläufe pünktlich“): die Nachtläufe (große Mediathek, nightly, CodeQL Swift,
-  Periphery) nur, wenn sich `main` seit dem letzten grünen geändert hat. Pünktlich starten sie seit 1.12.2026.
+- **Der Mac-Teil von CI startet im TestFlight-Lauf neben den Linux-Tests** (E30-121, 23.12.2026; Job `ios-release`,
+  dieselben Schritte wie `ios`). Vorher wartete er dort 13,1 bis 18,1 Minuten auf Tests, die auf `main` schon grün waren
+  (Läufe 50925747529, 51078660110, 50563516933). Ist einer rot oder abgebrochen, lädt der Lauf wie bisher nichts hoch: Das
+  UI-Tor und der Upload verlangen den ganzen aufgerufenen Ablauf „Tests“ grün (`test_workflows.py`,
+  `test_a_red_or_stopped_linux_test_beside_a_green_mac_job_stops_the_upload`).
 
 ## Nachtlauf: Tempo und langsame Bedienungstests (A176, 22.12.2026)
 

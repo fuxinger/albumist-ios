@@ -145,8 +145,6 @@ struct TripFlightView: View {
         let enrichedStops = await FilmLookAroundProbe.enrich(
             stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
         )
-        // Closed meanwhile: nothing more is asked of Apple.
-        guard !Task.isCancelled, player == nil else { return }
         let landings = journey && !calm ? plan?.landings(enrichedStops) : nil
         let roads = await FilmRoads.between(landings, seen: plan?.seen ?? [], homes: request.homes)
         guard !Task.isCancelled, player == nil else { return }

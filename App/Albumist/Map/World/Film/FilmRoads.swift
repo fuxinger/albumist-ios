@@ -21,9 +21,10 @@ enum FilmRoads {
     private static var known: [FilmRoadAsk: [GeoCoordinate]] = [:]
 
     /// The road from each of the film's `landings` to the next, empty where there is none (and without a film, nil); `seen`: where photos
-    /// were taken on the way of each leg, `homes`: the one of the trip's time and today's, nil where one is not known (`FilmRoadAsk.all`).
+    /// were taken on the way of each leg, `homes`: those of the trip's time and today's, nil where one is not known (`FilmRoadAsk.all`).
+    /// Closed meanwhile, the film asks for none.
     static func between(_ landings: FilmLandings?, seen: [[GeoCoordinate]], homes: [GeoCoordinate]?) async -> [[GeoCoordinate]] {
-        guard isOn, let landings else { return [] }
+        guard isOn, !Task.isCancelled, let landings else { return [] }
         let asks = FilmRoadAsk.all(landings, seen: seen, homes: homes)
         known = known.filter { asks.contains($0.key) }
         await withTaskGroup(of: (ask: FilmRoadAsk, way: [GeoCoordinate]).self) { group in

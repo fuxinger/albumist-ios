@@ -38,7 +38,7 @@ extension WorldMapFilmSourceTests {
                               + "letroads=awaitFilmRoads.between(landings,seen:plan?.seen??[],homes:request.homes)"))
         #expect(view.contains("Task.detached(priority:.userInitiated){[stops=enrichedStops]in"))
         let roads = try code("FilmRoads.swift")
-        #expect(roads.contains("guardisOn,letlandingselse{return[]}letasks=FilmRoadAsk.all(landings,seen:seen,homes:homes)"))
+        #expect(roads.contains("guardisOn,!Task.isCancelled,letlandingselse{return[]}letasks=FilmRoadAsk.all(landings,seen:seen,homes:homes)"))
         #expect(try code("FilmRequest+Journey.swift").contains("self.homes=homes"))
     }
 

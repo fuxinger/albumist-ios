@@ -1,0 +1,56 @@
+import Foundation
+
+/// Everything the shader needs for one picture of the album besides the things themselves: only groups of four numbers, in this order in
+/// `TravelBookShader` too.
+public struct TravelBookValues: Hashable, Sendable {
+    public var sight: TravelBookMatrix = .identity
+    /// From the book to the sun's picture of it (the shadows).
+    public var sunlight: TravelBookMatrix = .identity
+    /// The eye, and the time in w.
+    public var eye = SIMD4<Float>()
+    /// Towards the sun, and in w how much of the leaves' shadow lies on everything.
+    public var sun = SIMD4<Float>()
+    /// The leaves' shadow moves by x and y; z: how far the light gives way to the pictures' own colours (at the end of the dive); w: Increase Contrast.
+    public var wind = SIMD4<Float>()
+    /// The country: how far it has risen (`TravelBook.spring` runs over it), its height, how far its colour has come, how far the finer
+    /// pictures of the first place have (one after the other).
+    public var land = SIMD4<Float>()
+    /// The way: how much of it the light has drawn, how strongly it shows, whether only the right half of the double page is there (1),
+    /// how much the page's fold shows.
+    public var way = SIMD4<Float>()
+    /// The first place on the page (x, z), how many finer pictures of it there are, and whether there is a picture of the country at all.
+    public var place = SIMD4<Float>()
+    /// How wide each finer picture is on the page.
+    public var sides = SIMD8<Float>()
+    /// Haze of the evening in the distance: its colour and strength.
+    public var haze = SIMD4<Float>()
+
+    public init() {}
+}
+
+/// What lies over the whole picture: darker edges, the clouds.
+public struct TravelBookVeil: Hashable, Sendable {
+    /// Clouds: how thick, how far the flight through them has come, how far they have opened in the middle, and how much of the album
+    /// itself is under them (0: only Apple's map).
+    public var clouds = SIMD4<Float>()
+    /// Darker edges, brightness, the picture's height for its width, and a number for the grain.
+    public var tone = SIMD4<Float>()
+    /// How much is out of focus away from the middle distance: the lens' opening, the distance that is sharp, near and far of the sight.
+    public var focus = SIMD4<Float>()
+
+    public init() {}
+}
+
+/// One picture of the album: the app draws exactly this (`TravelBookRenderer`).
+public struct TravelBookFrame: Sendable {
+    public var values = TravelBookValues()
+    public var veil = TravelBookVeil()
+    public var view: TravelBookView
+    public var draws: [TravelBookDraw] = []
+    /// The corners of the leaves, by their number.
+    public var leaves: [[TravelBookCorner]] = []
+    /// Whether the double page (`TravelBookSheet`) is drawn at all.
+    public var showsLand = true
+
+    init(view: TravelBookView) { self.view = view }
+}

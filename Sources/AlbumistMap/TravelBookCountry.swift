@@ -1,0 +1,256 @@
+import Foundation
+
+/// The same numbers for the same trip every time: houses, trees and the swarm stand where they stood the last time.
+struct TravelBookDice {
+    private var state: UInt64
+
+    init(_ seed: Int) { state = UInt64(bitPattern: Int64(seed)) &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407 }
+
+    /// 0 ... 1.
+    mutating func roll() -> Double {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return Double((state ^ (state >> 29)) >> 33 & 0xFFFFFF) / Double(0xFFFFFF)
+    }
+
+    mutating func roll(_ low: Double, _ high: Double) -> Double { low + (high - low) * roll() }
+}
+
+/// What the ground looks like on the double page, coarsely, from the picture that lies on it: trees stand only where it is green, and
+/// nothing stands on water.
+public struct TravelBookGround: Sendable {
+    public static let columns = 124
+    public static let rows = 90
+
+    /// Row by row from the north west, 4 bytes a point (red, green, blue, unused).
+    private let colours: [UInt8]
+
+    public init?(rgba: [UInt8]) {
+        guard rgba.count == Self.columns * Self.rows * 4 else { return nil }
+        colours = rgba
+    }
+
+    private func colour(_ x: Double, _ z: Double) -> (red: Double, green: Double, blue: Double) {
+        let column = min(max(Int((x / TravelBookSheet.width + 0.5) * Double(Self.columns)), 0), Self.columns - 1)
+        let row = min(max(Int((z / TravelBookSheet.height + 0.5) * Double(Self.rows)), 0), Self.rows - 1), at = 4 * (row * Self.columns + column)
+        return (Double(colours[at]), Double(colours[at + 1]), Double(colours[at + 2]))
+    }
+
+    func isWater(x: Double, z: Double) -> Bool {
+        let at = colour(x, z)
+        return at.blue > at.red + 14 && at.blue >= at.green - 4
+    }
+
+    func isGreen(x: Double, z: Double) -> Bool {
+        let at = colour(x, z)
+        return !isWater(x: x, z: z) && at.green > at.red + 2 && at.green > at.blue + 8
+    }
+}
+
+/// A word that stands up in the country as paper letters: its letters' widths, for a height of 1, as the app's typeface has them.
+public struct TravelBookWord: Hashable, Sendable {
+    public struct Letter: Hashable, Sendable {
+        /// How far its left edge lies from the word's, and how wide it is, both for a height of 1.
+        public var left: Double
+        public var width: Double
+        /// Its part of the letters' picture; that part is `wide` by `tall` for a height of 1, the letter's foot `foot` above its lower edge.
+        public var part: SIMD4<Float>
+        public var wide: Double
+        public var tall: Double
+        public var foot: Double
+
+        public init(left: Double, width: Double, part: SIMD4<Float>, wide: Double, tall: Double, foot: Double) {
+            (self.left, self.width, self.part, self.wide, self.tall, self.foot) = (left, width, part, wide, tall, foot)
+        }
+    }
+
+    public var letters: [Letter]
+    public var width: Double
+
+    public init(letters: [Letter], width: Double) {
+        self.letters = letters
+        self.width = width
+    }
+}
+
+/// The trip's country in the album: what stands on the double page once it has risen, everything where it belongs (`TravelBookSheet`).
+/// Only simple shapes that are true everywhere: small houses at the trip's places, trees where the ground is green, never a sight that
+/// does not stand there. The trip's own photos fold up beside their places, its name stands in front as paper letters.
+public struct TravelBookCountry: Sendable {
+    /// A photo that folds up: at which place, and how wide it is for its height.
+    public struct Photo: Hashable, Sendable {
+        public var stop: Int
+        public var aspect: Double
+        /// Its part of the picture of all of them (`TravelBookPicture.prints`).
+        public var part: SIMD4<Float>
+
+        public init(stop: Int, aspect: Double, part: SIMD4<Float>) {
+            (self.stop, self.aspect, self.part) = (stop, aspect, part)
+        }
+    }
+
+    struct House: Hashable, Sendable {
+        var x: Double, z: Double, wide: Double, deep: Double, high: Double, turn: Double, delay: Double
+        var wall: SIMD3<Float>, roof: SIMD3<Float>
+    }
+
+    struct Tree: Hashable, Sendable {
+        var x: Double, z: Double, high: Double, wide: Double, delay: Double
+        var colour: SIMD3<Float>
+    }
+
+    struct Print: Hashable, Sendable {
+        var x: Double, z: Double, wide: Double, high: Double, delay: Double, part: SIMD4<Float>
+    }
+
+    struct Letter: Hashable, Sendable {
+        var letter: TravelBookWord.Letter
+        var x: Double, z: Double, size: Double, delay: Double, layers: Int
+    }
+
+    struct Cloud: Hashable, Sendable {
+        var x: Double, y: Double, z: Double, delay: Double, puffs: [SIMD4<Double>]
+    }
+
+    public let relief: TravelBookRelief
+    let latitude: Double
+    let houses: [House]
+    let trees: [Tree]
+    let prints: [Print]
+    let letters: [Letter]
+    let clouds: [Cloud]
+
+    static let mostTowns = 8
+    static let mostTrees = 170
+    static let mostPrints = 5
+    static let printWidth = 96.0
+    static let printRim = 8.0
+    /// The letters stand turned as the camera is while they are read.
+    static let wordTurn = 0.5
+    /// The name's height, and the room for it across; a long name takes two lines before it gets smaller than this.
+    static let nameHeight = 76.0
+    static let nameRoom = 290.0
+    static let smallestLine = 44.0
+
+    /// `stops`: the trip's places on the page, in order. `way`: the line between them. `latitude`: of the page's middle.
+    public init(stops: [(x: Double, z: Double)], way: [SIMD2<Double>], relief: TravelBookRelief, ground: TravelBookGround?, latitude: Double,
+                photos: [Photo], name: [TravelBookWord], date: TravelBookWord?, seed: Int) {
+        self.relief = relief
+        self.latitude = latitude
+        var dice = TravelBookDice(seed)
+        let towns = Self.apart(stops, by: 30, most: Self.mostTowns).filter { ground?.isWater(x: $0.x, z: $0.z) != true }
+        houses = Self.houses(at: towns, latitude: latitude, dice: &dice)
+        trees = Self.trees(along: way, towns: stops, relief: relief, ground: ground, latitude: latitude, dice: &dice)
+        prints = Self.prints(photos, stops: stops)
+        letters = Self.words(name: name, date: date)
+        clouds = Self.clouds(dice: &dice)
+    }
+
+    /// The first places that do not crowd one another.
+    private static func apart(_ places: [(x: Double, z: Double)], by least: Double, most: Int) -> [(x: Double, z: Double)] {
+        var kept: [(x: Double, z: Double)] = []
+        for place in places where kept.count < most && kept.allSatisfy({ hypot($0.x - place.x, $0.z - place.z) >= least }) { kept.append(place) }
+        return kept
+    }
+
+    private static func houses(at towns: [(x: Double, z: Double)], latitude: Double, dice: inout TravelBookDice) -> [House] {
+        let walls: [SIMD3<Float>] = [[0.87, 0.76, 0.60], [0.77, 0.54, 0.32], [0.84, 0.80, 0.70]]
+        // Tiles in the south, slate in the north and the far south; paper either way, no town's own colours.
+        let warm = abs(latitude) < 52, roofs: [SIMD3<Float>] = warm ? [[0.46, 0.10, 0.035], [0.40, 0.12, 0.05]] : [[0.10, 0.11, 0.13], [0.30, 0.08, 0.045]]
+        var made: [House] = []
+        for (index, town) in towns.enumerated() {
+            for number in 0..<5 {
+                let angle = Double(number) * 1.257 + dice.roll(-0.3, 0.3), away = number == 0 ? 0 : dice.roll(9, 14)
+                made.append(House(x: town.x + cos(angle) * away, z: town.z + sin(angle) * away * 0.8, wide: dice.roll(8, 12.5), deep: dice.roll(7.5, 10),
+                                  high: number == 0 ? 15 : dice.roll(7.5, 13), turn: dice.roll(-0.35, 0.35),
+                                  delay: 1.2 + min(Double(index) * 0.11, 0.6) + Double(number) * 0.03,
+                                  wall: walls[number % walls.count], roof: roofs[(index + number) % roofs.count]))
+            }
+        }
+        return made
+    }
+
+    private static func trees(along way: [SIMD2<Double>], towns: [(x: Double, z: Double)], relief: TravelBookRelief, ground: TravelBookGround?,
+                              latitude: Double, dice: inout TravelBookDice) -> [Tree] {
+        guard let ground, !way.isEmpty else { return [] }
+        var made: [Tree] = []
+        for _ in 0..<2_400 where made.count < mostTrees {
+            let at = way[min(Int(dice.roll() * Double(way.count)), way.count - 1)]
+            let x = at.x + dice.roll(-60, 60), z = at.y + dice.roll(-60, 60), group = 1 + Int(dice.roll() * 3.99), slim = dice.roll()
+            guard ground.isGreen(x: x, z: z), towns.allSatisfy({ hypot($0.x - x, $0.z - z) > 24 }) else { continue }
+            for number in 0..<group where made.count < mostTrees {
+                let shade = Float(dice.roll(0.8, 1.25)), high = dice.roll(6.5, 12)
+                made.append(Tree(x: x + Double(number) * 5.2, z: z + dice.roll(-1, 2) * Double(number), high: high,
+                                 wide: Self.width(latitude, high: high, slim: slim),
+                                 delay: 1 + dice.roll(0, 1.4), colour: SIMD3(0.026, 0.070, 0.016) * shade))
+            }
+        }
+        return made
+    }
+
+    /// A tree's half width for its height: slim round the Mediterranean and in the like of it, a cone in the north (`isNorth`), else round.
+    private static func width(_ latitude: Double, high: Double, slim: Double) -> Double {
+        let south = abs(latitude)
+        if isNorth(latitude) { return high * 0.34 }
+        return (33...45).contains(south) && slim < 0.7 ? 1.9 : high * 0.42
+    }
+
+    static func isNorth(_ latitude: Double) -> Bool { abs(latitude) > 57 }
+
+    /// Each photo beside its place, where it covers no other and stands well inside the screen while the country is looked at.
+    private static func prints(_ photos: [Photo], stops: [(x: Double, z: Double)]) -> [Print] {
+        let looked = TravelBookOpening.looking, screen = (width: 402.0, height: 874.0)
+        let beside: [(Double, Double)] = [(42, -34), (58, -18), (-30, 58), (74, -4), (-70, -24), (4, -62), (-66, 34), (56, 48), (-100, 6), (104, 30), (0, 84),
+                                          (120, -50), (-120, -50), (30, -110), (-40, -110)]
+        var made: [Print] = [], taken: [(left: Double, right: Double, top: Double, bottom: Double)] = []
+        for photo in photos where made.count < mostPrints && stops.indices.contains(photo.stop) {
+            let aspect = min(max(photo.aspect, 0.66), 1.7), wide = aspect >= 1 ? printWidth : printWidth * 0.8 * max(aspect, 0.72), high = wide / aspect
+            for (x, z) in beside {
+                let at = (x: stops[photo.stop].x + x, z: stops[photo.stop].z + z)
+                guard let foot = looked.shown(Vector3(x: at.x, y: 20, z: at.z), width: screen.width, height: screen.height),
+                      let head = looked.shown(Vector3(x: at.x, y: 20 + high + printRim, z: at.z), width: screen.width, height: screen.height) else { continue }
+                let half = (foot.y - head.y) / (high + printRim) * (wide + printRim) / 2
+                let box = (left: foot.x - half, right: foot.x + half, top: head.y, bottom: foot.y)
+                let isFree = taken.allSatisfy {
+                    box.right < $0.left + 5 || box.left > $0.right - 5 || box.bottom < $0.top + 5 || box.top > $0.bottom - 5
+                }
+                guard isFree, box.left > 6, box.right < screen.width - 6, box.top > 118, box.bottom < 520 else { continue }
+                taken.append(box)
+                made.append(Print(x: at.x, z: at.z, wide: wide, high: high, delay: 1.5 + Double(made.count) * 0.36, part: photo.part))
+                break
+            }
+        }
+        return made
+    }
+
+    /// The name in one line or two (the app gives it both ways, `name` in one word per line), and the time under it.
+    private static func words(name: [TravelBookWord], date: TravelBookWord?) -> [Letter] {
+        var made: [Letter] = [], number = 0
+        let widest = max(name.map(\.width).max() ?? 1, 0.01), size = min(nameHeight * (name.count > 1 ? 0.72 : 1), nameRoom / widest)
+        func line(_ word: TravelBookWord, size: Double, down: Double, from: Double, each: Double, layers: Int) {
+            for (index, letter) in word.letters.enumerated() {
+                let along = (letter.left + letter.width / 2 - word.width / 2) * size
+                // Down the page is towards the reader, who looks along `wordTurn`.
+                made.append(Letter(letter: letter, x: 137 + along * cos(wordTurn) + down * sin(wordTurn), z: 215 - along * sin(wordTurn) + down * cos(wordTurn),
+                                   size: size, delay: from + Double(index) * each, layers: layers))
+            }
+        }
+        for (index, word) in name.enumerated() {
+            let count = max(Double(word.letters.count), 1)
+            line(word, size: size, down: Double(index - (name.count - 1)) * size * 0.95, from: 3.15 + Double(index) * 0.2,
+                 each: min(0.085, 0.7 / count), layers: 6)
+            number += word.letters.count
+        }
+        if let date, number > 0 { line(date, size: min(17, nameRoom / max(date.width, 0.01)), down: 42, from: 3.95, each: 0.022, layers: 3) }
+        return made
+    }
+
+    private static func clouds(dice: inout TravelBookDice) -> [Cloud] {
+        [(-351.0, 43.0, 130.0), (129, -202, 150), (-271, -137, 135), (339, 18, 140), (359, 203, 125), (-431, 163, 140)].enumerated().map { index, at in
+            let puffs = (0..<17).map { number -> SIMD4<Double> in
+                let along = (Double(number) / 16 - 0.5) * 2, size = dice.roll(7, 14) * (1.25 - 0.75 * along * along)
+                return SIMD4(along * 38 + dice.roll(-4, 4), size * 0.62 + dice.roll(-1.5, 1.5), dice.roll(-10, 10) * (1 - 0.6 * along * along), size)
+            }
+            return Cloud(x: at.0, y: at.2, z: at.1, delay: 1.9 + Double(index) * 0.18, puffs: puffs)
+        }
+    }
+}

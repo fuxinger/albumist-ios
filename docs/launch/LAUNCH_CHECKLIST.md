@@ -26,7 +26,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 - [ ] **Freigabe-Zahlen F1–F13** für genau den Stand erfüllt, der eingereicht wird (Umfang 1.0 und Zahlen freigegeben
       29.11.2026, `docs/DECISIONS.md`); eingereicht wird erst, wenn alle erfüllt sind und Fuchs es sagt
       (`docs/TESTFLIGHT.md`, „Kandidaten-Stopp“).
-- [ ] **Liste „nur melden“ leer** (`.github/ui-report-only.json`) vor dem Build, der eingereicht wird, sonst Fuchs'
+- [ ] **Listen „nur melden“ und „bekannte Hänger“ leer** (`.github/ui-report-only.json`, `known` in `.github/hang-gate.json`) vor dem Build, der eingereicht wird, sonst Fuchs'
       Freigabe je Eintrag (E30-15, Punkt 13); `ui_evidence.py` prüft es.
 - [ ] **Kein versteckter Schalter nur für Fuchs** im Stand, der eingereicht wird (`.github/hidden-switches.json` leer;
       E30-42, Apples Prüfregel 2.5.19: keine versteckten, ruhenden oder nicht dokumentierten Funktionen; seit 16.10.2026,

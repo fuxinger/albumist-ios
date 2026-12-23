@@ -239,7 +239,9 @@
   nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
   (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die
   Reise schon ganz, legt Albumist dort keine angenommenen Fotos ohne Ort nach, die dem Album fehlen; das geht von Hand in
-  Fotos.
+  Fotos. Beim Album eines regelmäßig besuchten Ortes zählen sie im eigenen Album nie mit (Z367): Trägt es einen anderen
+  Namen und enthält neben allen Fotos des Ortes viele ohne Ort, nennt Albumist es nur „möglicherweise passend“ und legt,
+  wenn man es nicht auswählt, ein eigenes Album an.
 - Reisen als Alben (A102): Fotos hängt neue Alben hinten an einen Ordner; die neueste Reise steht im
   Ordner ihres Landes also unten, nicht oben (Befunde-Liste S-41, Kandidat für 1.0.1).
 - Urlaube am selben Ort bei wenigen Fotos zu Hause (Befunde Z193, Z207, Z218, Z219, Z223, Z231, Z255; Entscheidung Fuchs
@@ -371,8 +373,6 @@
   die Besuche ganz hält (E30-50), und im Album des Orts, an dem es entstand. So ist es auch bei einer Reise und dem
   Album ihrer Stadt. Mit „Länder als eigene Alben“ (nicht ab Werk) kann das Album der Stadt nach dem Dazunehmen dieselben
   Fotos halten wie das seines Landes; beide bleiben stehen.
-- Fotos ohne Ort während eines Routine-Besuchs: Eine Reise nennt sie („… Fotos ohne Ort passen zeitlich dazu und
-  sind nur vorgeschlagen.“), das Album eines Ortes aus mehreren Besuchen nicht (gefunden bei Z330, bisher schon so).
 - „Seit wann wohnst du dort?“ schlägt den ersten Einzug vor, auch nach einer Zeit woanders und zurück (E30-77), aber
   nur nach höchstens einem Jahr woanders, an derselben Grenze, an der die Analyse eine Zeit weg von einem Umzug
   unterscheidet. Nach mehr als einem Jahr ist die Rückkehr der Vorschlag, sonst würden die Jahre woanders nach „Stimmt“

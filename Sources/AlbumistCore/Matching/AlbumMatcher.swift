@@ -386,8 +386,10 @@ public struct AlbumMatcher: Sendable {
         // The suggestion's own maybe photos (a trip's photos without a place from its days, „Vielleicht passend“) in an
         // album: neither its photos nor photos of something else. The user's album of the trip with them is the trip, not
         // an album with other photos too (A160 F13: 83 of 83 and „37 weitere“, 34 of them these, made a second album).
+        // Only a trip's: the album of routine visits offers such photos too (Z367), but which album of the user's is a
+        // place's album is judged as for any place, without them (`placeOnly`).
         var maybeIn: [CollectionID: Int] = [:]
-        for asset in proposal.optionalAssetIDs where !proposal.assetIDs.contains(asset) {
+        for asset in proposal.optionalAssetIDs where proposal.kind == .trip && !proposal.assetIDs.contains(asset) {
             let albums = membership[asset] ?? []
             stats.membershipReads += albums.count
             for album in albums { maybeIn[album, default: 0] += 1 }
@@ -455,14 +457,13 @@ public struct AlbumMatcher: Sendable {
         // is mostly photos without a place from the trip's days („Feier“, a chat) is about something else and is not
         // filled with the trip (Fable review of A160 F13, M1). Not in an album Albumist made for another suggestion: that
         // one counts only when it is exactly this set (a period of the same days stays its own album, the trip gets one).
-        // Only trips have maybe photos, and a trip is never `placeOnly`; the photos without a place of a place's album
-        // leave the maybe photos out anyway, so no photo is left out twice.
+        // Only a trip's maybe photos count here (`maybeIn`), and a trip is never `placeOnly`: no photo is left out twice.
         func overlap(_ album: CollectionSnapshot, shared: Int, maybeLeftOut: Bool = true) -> OverlapMetrics {
             var count = album.assetIDs.count - (maybeLeftOut ? min(maybeIn[album.id] ?? 0, shared) : 0)
             if placeOnly, AlbumTitle.normalized(album.title) == ownName {
                 if albumUnlocated[album.id] == nil {
                     albumUnlocated[album.id] = album.assetIDs.reduce(0) {
-                        $0 + (unlocated.contains($1) && !proposal.assetIDs.contains($1) && !proposal.optionalAssetIDs.contains($1) ? 1 : 0)
+                        $0 + (unlocated.contains($1) && !proposal.assetIDs.contains($1) ? 1 : 0)
                     }
                 }
                 count -= albumUnlocated[album.id] ?? 0

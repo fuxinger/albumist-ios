@@ -6,7 +6,7 @@ import AlbumistCore
 /// coast, north through the east, west along the north and back south to near Reykjavík, with a
 /// burst of photos at each of its 17 places (real coordinates, 412 photos in all). No real
 /// person's data: the photo ids are made up (the app shows quiet tiles instead of photos), the home
-/// is the demo traveller's rounded one near Regensburg (`GlobeScene.demo`). Built from synthetic
+/// is the demo traveller's rounded one near Regensburg. Built from synthetic
 /// photo facts through `Trip.make`, `TripGeometry.build` and `TripStats.compute` like a real trip,
 /// and the same every time, so measurements on different iPhones and builds compare.
 public enum DemoTrip {

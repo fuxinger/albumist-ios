@@ -18,6 +18,8 @@ enum WorldMapSelection: Hashable {
 @MainActor @Observable
 final class WorldMapData {
     private(set) var summary: MapSummary?
+    /// The count the summary was made with.
+    @ObservationIgnored private(set) var count: TravelCount?
     private(set) var loaded = false
     /// The facts of each trip's photos.
     @ObservationIgnored private(set) var factsByTrip: [AlbumistID: [AssetFacts]] = [:]
@@ -46,6 +48,7 @@ final class WorldMapData {
         // Each trip with the photo it has on every other screen (`SuggestionCovers`).
         covers = await model.proposalCovers()
         (factsByTrip, filmTrips) = await grouped
+        count = made?.count
         summary = made?.work.summary.showing(covers)
         drawn = made?.work.drawn
         pinsByID = Dictionary((summary?.pins ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })

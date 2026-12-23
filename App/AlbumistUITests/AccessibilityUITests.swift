@@ -383,8 +383,10 @@ final class AccessibilityUITests: XCTestCase {
             backOnStartPage(w, "\(tag) starter plan")
         }
 
-        // Map and passport (E30-109): the tile "Karte" opens the map, its "Alle Länder als Liste" the passport with that list.
+        // Globe, map and passport (E30-109, E30-111): the tile "Weltkugel" opens the globe, its map button Apple's map, whose "Alle
+        // Länder als Liste" the passport with that list.
         if tap(app.buttons["startPage.map"], "\(tag) open Deine Welt", timeout: 20),
+           auditGlobe(tag, english: english),
            auditMap(tag, english: english),
            tapOverMap(app.buttons["worldmap.countryList"], "\(tag) open the list of countries", timeout: 30),
            opened(app.buttons["passport.sheet.close"], "\(tag) countries") {
@@ -393,6 +395,7 @@ final class AccessibilityUITests: XCTestCase {
             if accessibilitySize { checkCountryRows(tag) }
             auditPassport(tag, w, english: english, short: short)
             tap(app.buttons["passport.close"], "\(tag) close the passport", timeout: 5)
+            XCTAssertTrue(UITestScreens.World.leave(app), "\(tag): the globe under the passport did not close")
             backOnStartPage(w, "\(tag) passport")
         }
 
@@ -1194,7 +1197,7 @@ final class AccessibilityUITests: XCTestCase {
     private static let germanWords: Set<String> = [
         "und", "oder", "nicht", "der", "die", "das", "Der", "Die", "Das", "dein", "deine", "deinen", "deiner", "deinem",
         "Dein", "Deine", "mit", "für", "Alle", "alle",
-        "werden", "wird", "ist", "sind", "jetzt", "noch", "Fotos", "Alben", "Aufnahmen", "Vorschläge", "Vorschlag",
+        "werden", "wird", "ist", "sind", "jetzt", "noch", "von", "Fotos", "Alben", "Aufnahmen", "Vorschläge", "Vorschlag",
         "Einstellungen", "Übersicht", "Mediathek", "Unsortiert", "Startpaket", "Reisen", "Länder", "Orte", "Städte", "anlegen", "prüfen",
         "Zurück", "Fertig", "Weiter", "Abbrechen", "Schließen", "Analyse", "sortiert", "Sortiert", "Jahre", "Tage",
     ]
@@ -1755,6 +1758,16 @@ final class AccessibilityUITests: XCTestCase {
         UITestWait.screenAtRest(app, "\(step): after the drags")
         let moved = XCUIScreen.main.screenshot().pngRepresentation != before
         print("UI_FACT \(step): the drags \(moved ? "moved the page" : "moved nothing either")")
+    }
+
+    /// The globe (E30-111) with its trips and its words, then its map button: Apple's audit and the tree checks of `check`.
+    private func auditGlobe(_ tag: String, english: Bool) -> Bool {
+        guard opened(app.descendants(matching: .any)["world.trip"].firstMatch, "\(tag) globe") else { return false }
+        // The buttons come with the shapes of the countries, the colours a moment later.
+        _ = app.buttons["world.story"].firstMatch.waitUntilExists(timeout: 20)
+        UITestWait.screenAtRest(app, "\(tag) globe at rest")
+        check("\(tag) globe", english: english)
+        return tap(UITestScreens.World.map(app), "\(tag) map button of the globe", timeout: 10)
     }
 
     /// The map "Deine Welt" on the small iPhone (senior reviews 3 and 4, Mac part, 1.12.2026): its sheet with the trips,

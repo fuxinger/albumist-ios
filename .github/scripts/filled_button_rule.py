@@ -66,6 +66,7 @@ NOT_FILLED = {
     "SecondaryButtonStyle": "a grey capsule with the primary text colour, beside the one filled button",
     "CardActionButtonStyle": "tinted: the accent as text on a light fill of it, the actions of cards",
     "RingCardRowButtonStyle": "a row of the ring card, grey only while it is held",
+    "EarthToolStyle": "a clear glass capsule with the accent as text, over the cards of the globe",
     "PressReportingButtonStyle": "plain; it says when the card is held",
     ".plain": "the label alone",
     "PlainButtonStyle": "the label alone",

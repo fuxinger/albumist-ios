@@ -116,7 +116,11 @@ extension SafetyBackup {
     /// (`safetyBackupSnapshot`), also not by a later start, and each start brings what is still
     /// missing, even when the user changed something since (audit 9.12.2026, PRIV-14, N-07). A part
     /// that fails is the outcome's `failed`: nothing is swallowed.
-    public func restoreAtLaunch(into store: AlbumistStore, belongs: @Sendable () async -> Bool?) async -> SafetyBackupRestore {
+    ///
+    /// `keepAlbums` puts the album records and history of a copy that is not this library's in a place of their own, before the
+    /// copy may be renewed without them (`AlbumsAside`, audit 9.12.2026, PRIV-15). False: that failed, and the copy stays.
+    public func restoreAtLaunch(into store: AlbumistStore, belongs: @Sendable () async -> Bool?,
+                                keepAlbums: @Sendable () async -> Bool = { true }) async -> SafetyBackupRestore {
         var result = SafetyBackupRestore()
         guard let (open, due) = await dueParts(in: store) else {
             // The database could not be asked: what of the copy it may still need counts as not done
@@ -144,7 +148,7 @@ extension SafetyBackup {
                 return result
             }
         }
-        if due.library { await bringBackAlbums(into: store, belongs: belongs, result: &result) }
+        if due.library { await bringBackAlbums(into: store, belongs: belongs, keepAlbums: keepAlbums, result: &result) }
         return result
     }
 
@@ -195,7 +199,8 @@ extension SafetyBackup {
     }
 
     /// The album records and history, once `belongs` says the copy is this library's.
-    private func bringBackAlbums(into store: AlbumistStore, belongs: @Sendable () async -> Bool?, result: inout SafetyBackupRestore) async {
+    private func bringBackAlbums(into store: AlbumistStore, belongs: @Sendable () async -> Bool?, keepAlbums: @Sendable () async -> Bool,
+                                 result: inout SafetyBackupRestore) async {
         switch await belongs() {
         case true?:
             do {
@@ -207,8 +212,12 @@ extension SafetyBackup {
                 result.failed = .albums
             }
         case false?:
-            // Another library: only the decisions come back; the mark ends, and the copy is renewed
-            // without the album records.
+            // Another library: only the decisions come back; the album records and the history are put aside, in case their
+            // albums turn up after all, the mark ends, and the copy is renewed without them.
+            guard await keepAlbums() else {
+                result.failed = .albums
+                return
+            }
             await Self.endOpenRestore(in: store)
             result.albums = .otherLibrary
         case nil:
@@ -231,7 +240,11 @@ extension SafetyBackup {
                                        belongs: @Sendable (SafetyBackup) async -> Bool?) async -> SafetyBackupRestore {
         switch find(at: url) {
         case .copy(let backup):
-            var result = await backup.restoreAtLaunch(into: store) { await belongs(backup) }
+            var result = await backup.restoreAtLaunch(into: store) {
+                await belongs(backup)
+            } keepAlbums: {
+                await AlbumsAside(copy: url).keep(backup, now: now)
+            }
             result.copyDate = backup.createdAt
             return result
         case .none:

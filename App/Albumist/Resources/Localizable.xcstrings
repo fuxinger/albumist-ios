@@ -72,6 +72,27 @@
         }
       }
     },
+    "%@ bis heute" : {
+      "comment" : "Button: plays the story of the globe from the first year on",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ to Today"
+          }
+        }
+      }
+    },
+    "%@ bis heute ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch %@ to today"
+          }
+        }
+      }
+    },
     "davon %lld der %lld Staaten" : {
       "comment" : "World map: Hong Kong is a country of the passport and no state",
       "localizations" : {
@@ -163,6 +184,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your Trip"
+          }
+        }
+      }
+    },
+    "Die Weltkugel lässt sich auf diesem iPhone gerade nicht zeichnen. Deine Reisen und die Karte sind da." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The globe can’t be drawn on this iPhone right now. Your trips and the map are here."
           }
         }
       }
@@ -260,6 +291,17 @@
         }
       }
     },
+    "Farbe haben: %@." : {
+      "comment" : "VoiceOver; %@ is a list of countries the user has visited",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In color: %@."
+          }
+        }
+      }
+    },
     "Finger aufs Bild halten: dein Foto in Farbe" : {
       "localizations" : {
         "en" : {
@@ -290,12 +332,33 @@
         }
       }
     },
+    "Ganze Erde zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the whole Earth"
+          }
+        }
+      }
+    },
     "Hier bist du nur umgestiegen. Das zählt nicht als bereistes Land, außer du möchtest es." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You only changed planes here. That does not count as a visited country unless you want it to."
+          }
+        }
+      }
+    },
+    "hier warst du noch nicht" : {
+      "comment" : "Under a country's name on the globe",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "you haven’t been here yet"
           }
         }
       }
@@ -318,6 +381,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ in your passport, first visit %@"
+          }
+        }
+      }
+    },
+    "%@ ist dein Zuhause." : {
+      "comment" : "VoiceOver; %@ is a country",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is your home."
+          }
+        }
+      }
+    },
+    "Karte öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Map"
+          }
+        }
+      }
+    },
+    "Karte öffnen, mit allen Orten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open map with all places"
           }
         }
       }
@@ -370,6 +464,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "NO."
+          }
+        }
+      }
+    },
+    "%@ · %@ Land" : {
+      "comment" : "Globe story: a country and its place in the order, „Japan · 6. Land“, “Japan · 6th country”",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ country"
           }
         }
       }
@@ -841,6 +946,76 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Farbe bekommt sie von Fotos mit einem Aufnahmeort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It gets its color from photos with a location."
+          }
+        }
+      }
+    },
+    "Mit deiner ersten Reise bekommt sie Farbe. Dafür brauchen deine Fotos einen Aufnahmeort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your first trip gives it color. For that, your photos need a location."
+          }
+        }
+      }
+    },
+    "Noch ist die Erde aus Papier." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Earth is still made of paper."
+          }
+        }
+      }
+    },
+    "nur umgestiegen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "layover only"
+          }
+        }
+      }
+    },
+    "nur umgestiegen, zählt mit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "layover only, counted"
+          }
+        }
+      }
+    },
+    "Öffnet die Seite im Reisepass" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the page in the passport"
+          }
+        }
+      }
+    },
+    "Öffnet die Weltkugel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the globe"
           }
         }
       }
@@ -3527,6 +3702,38 @@
         }
       }
     },
+    "Weltkugel" : {
+      "comment" : "Title of the globe screen and its tile on the start page (E30-111)",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globe"
+          }
+        }
+      }
+    },
+    "Weltkugel wird geladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading the globe"
+          }
+        }
+      }
+    },
+    "Weltkugel." : {
+      "comment" : "VoiceOver, first words for the earth itself",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globe."
+          }
+        }
+      }
+    },
     "Zählen nicht mit. Du kannst sie jederzeit zurückholen." : {
       "localizations" : {
         "en" : {
@@ -4647,6 +4854,16 @@
         }
       }
     },
+    "Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom %@ übernommen. Die Alben von Albumist sind in dieser Mediathek gerade nicht zu sehen, darum beginnt der Verlauf hier neu. Tauchen sie wieder auf, kommt er zurück. Deine Alben in Fotos bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist restored your decisions and settings from the backup of %@. The albums from Albumist can’t be seen in this library right now, so the history starts fresh here. If they show up again, it comes back. Your albums in Photos stay as they are."
+          }
+        }
+      }
+    },
     "Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom %@ übernommen. Die Alben von Albumist und der Verlauf folgen, sobald Albumist alle Fotos sehen darf." : {
       "localizations" : {
         "en" : {
@@ -4663,16 +4880,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Albumist restored your decisions and settings from the backup of %@. Your photos are being analyzed again."
-          }
-        }
-      }
-    },
-    "Albumist hat deine Entscheidungen und Einstellungen aus der Sicherung vom %@ übernommen. Die Sicherung stammt aus einer anderen Mediathek, darum beginnt der Verlauf hier neu. Deine Alben in Fotos bleiben, wie sie sind." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albumist restored your decisions and settings from the backup of %@. The backup comes from another library, so the history starts fresh here. Your albums in Photos stay as they are."
           }
         }
       }
@@ -6267,12 +6474,12 @@
         }
       }
     },
-    "Kartendaten: Natural Earth (gemeinfrei). Ortsnamen online: Apple." : {
+    "Karten: Natural Earth. Erde: NASA. Beides gemeinfrei. Ortsnamen online: Apple." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Map data: Natural Earth (public domain). Online place names: Apple."
+            "value" : "Maps: Natural Earth. Earth: NASA. Both in the public domain. Online place names: Apple."
           }
         }
       }
@@ -9830,12 +10037,12 @@
         }
       }
     },
-    "„Analyse neu aufbauen“ löscht alle Analysedaten, deine Entscheidungen bleiben. Wenn du die App löschst, ist alles weg, auch die Kopie; nur die Zahl der genutzten Gratis-Alben bleibt im Schlüsselbund. Deine Alben in Fotos bleiben." : {
+    "„Analyse neu aufbauen“ löscht alle Analysedaten, deine Entscheidungen bleiben. Wenn du die App löschst, sind ihre Daten weg, auch die Kopie. Im Schlüsselbund dieses iPhones bleibt nur, was du gratis genutzt hast und welche Alben Albumist gemacht oder gefüllt hat, als Kennungen ohne Namen und Orte. So findet Albumist sie nach einer Neuinstallation wieder. Deine Alben in Fotos bleiben." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Rebuild Analysis” deletes all analysis data; your decisions stay. If you delete the app, everything is gone, including the copy; only the number of free albums used stays in the keychain. Your albums in Photos stay."
+            "value" : "“Rebuild Analysis” deletes all analysis data; your decisions stay. If you delete the app, its data is gone, including the copy. Only what you used for free and which albums Albumist made or filled stay in this iPhone’s keychain, as identifiers without names or places. That way Albumist finds them again after you reinstall it. Your albums in Photos stay."
           }
         }
       }

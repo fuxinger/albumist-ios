@@ -47,6 +47,7 @@ final class StartTravel {
 
     /// Loads once per key, whoever asks: a page that goes meanwhile does not end the load the other one waits for.
     func load(_ model: AppModel, for key: Key) async {
+        if !key.online { dropMap() }
         // No big trip and no film before the first analysis went through (draft 1: "noch ohne Film").
         guard key.analysedOnce, key != loadedFor else { return }
         if let running, running.key == key { return await running.task.value }
@@ -57,6 +58,19 @@ final class StartTravel {
         // This load, not one for the same key begun since (online, offline, online, offline in quick succession): that one was no
         // longer ended by the next, and an old state could follow a newer one (Z392).
         if running?.task == task { running = nil }
+    }
+
+    /// The switch off takes the map away at once, also while no load may run (before a new analysis went through), and one on its way
+    /// brings none any more: a film shows Apple's map (second check of the globe, 22.12.2026, S2). With the switch on again it is loaded
+    /// anew.
+    private func dropMap() {
+        if running?.key.online == true {
+            running?.task.cancel()
+            running = nil
+        }
+        guard map != nil else { return }
+        (map, places, loadedFor) = (nil, [:], nil)
+        facts = facts?.mapValues { StartPage.TripFacts(favorites: $0.favorites, playsAsFilm: false) }
     }
 
     private func work(_ model: AppModel, for key: Key) async {
@@ -137,19 +151,25 @@ final class StartTravel {
 /// A trip's film from the start page over the whole screen (A92), as the map plays it: "Nochmal" plays the trip as it
 /// is now again, through the gate of the free films (`FilmStarter`): a trip that took its free film plays again for
 /// good; one that found none left when it counted shows the purchase sheet in the film. It closes when the trip plays
-/// no film any more (a new analysis meanwhile).
+/// no film any more (a new analysis meanwhile). It flies over Apple's map: with "Orte online genauer bestimmen" turned off while a
+/// tap still waited for the App Store, it closes before the map is there (second check of the globe, round 2, M2).
 struct StartFilm: View {
     @State var request: FilmRequest
     var again: (AlbumistID) -> FilmRequest?
     var onClose: () -> Void
+    @Environment(AppModel.self) private var model
     @Environment(Purchases.self) private var purchases
     @State private var films = FilmStarter()
 
     var body: some View {
+        let isAllowed = model.settings.privacy.allowOnlineGeocoding
         ZStack {
-            TripFlightView(request: request, onClose: onClose, onAgain: playAgain)
-                .id(request.id)
+            if isAllowed {
+                TripFlightView(request: request, onClose: onClose, onAgain: playAgain)
+                    .id(request.id)
+            }
         }
+        .task(id: isAllowed) { if !isAllowed { onClose() } }
         .filmGate(films) { request = $0 }
     }
 

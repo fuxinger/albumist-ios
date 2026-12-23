@@ -723,8 +723,8 @@ class ScreenImageLanguageTests(unittest.TestCase):
                 # screen_pass.py, tested against real Mac output (test_screen_pass.py, A71).
                 self.assertIn('python3 ../.github/scripts/screen_pass.py ../screen-images-de.txt --status "$status"\nstatus=$?', german)
                 block = text.split("      - name: Screen images in German\n", 1)[1].split("\n      - name:", 1)[0]
-                limit = {"ci.yml": 18, "ui.yml": 15}[workflow]  # ci.yml 15 -> 18: Z261, IosJobTimeLimitTests
-                self.assertRegex(block, rf"\n        timeout-minutes: {limit}\n")
+                # One limit for both (23.12.2026: 15 in ui.yml stopped a slow Mac whose pictures were all right).
+                self.assertRegex(block, rf"\n        timeout-minutes: {IosJobTimeLimitTests.LIMITS['Screen images in German']}\n")
         source = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenRendering.swift"))
         self.assertIn("all.filter { $0.english == (runLanguage == \"en\") }", source)
         tests = read(os.path.join(ROOT, "App", "AlbumistTests", "ScreenImageTests.swift"))
@@ -868,6 +868,7 @@ class HangLimitTests(unittest.TestCase):
         "BoundaryPanelExportTests": "Research repository, kampagnen/referenz-v2-swift/grenzfaelle.py (vergleiche.sh)",
         "LatePhotosExportTests": "Research repository, kampagnen/referenz-v2-swift/spaetfotos.py (vergleiche.sh)",
         "LifecycleExportTests": "Research repository, kampagnen/referenz-v2-swift/lebenszyklus.py (vergleiche.sh)",
+        "EarthShapesDump": "by hand for scripts/earth/build_earth_mask.py: writes the globe's mask, checks nothing",
         "OutcomeExportTests": "Research repository, kampagnen/referenz-v2-swift/inhalte.py (vergleiche.sh)",
     }
 
@@ -887,9 +888,8 @@ class HangLimitTests(unittest.TestCase):
             for match in re.finditer(r"\.enabled\(if: (?!true\))", source):
                 if re.search(r"#if os\(Linux\)\s+\.enabled\(if: true\)\s+#else\s+$", source[:match.start()]):
                     continue  # its switch is for the Mac only, every Linux run has it
-                line = source.index("\n", match.start())
                 before = re.findall(r"(?m)^(?:struct|final class|class|extension|enum) (\w+)", source[:match.start()])
-                after = re.search(r"\b(struct|class|extension|enum|func) (\w+)", source[line:])
+                after = re.search(r"\b(struct|class|extension|enum|func) (\w+)", source[match.start():])  # may stand on the switch's line
                 name = after[2] if after[1] != "func" else f"{before[-1]}/{after[2]}"
                 gated[name] = set(re.findall(r'environment\["(ALBUMIST_\w+)"\]', source))
         self.assertIn("CountsReferenceTests/aValueThatDependsOnAnAnswerIsUnmeasured", gated)
@@ -2923,7 +2923,7 @@ class IosJobTimeLimitTests(unittest.TestCase):
         "Core tests (macOS)": 15,
         "Fresh simulator (erased and booted)": 30,
         "Build and test app": 18,
-        "Screen images in German": 18,
+        "Screen images in German": 25,
         "Export strings for translation": 15,
     }
 

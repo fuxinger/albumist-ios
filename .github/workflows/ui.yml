@@ -662,8 +662,10 @@ jobs:
         # in the English run above a German picture showed it in English. Built by the step
         # above; theRunDrawsInItsOwnLanguage fails a pass that does not come up in German.
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.fresh.outcome == 'success' }}
-        # 5 variants x 19 screens, each drawn twice, at most about 8 s a drawing: about 3-8 min.
-        timeout-minutes: 15
+        # 15 -> 25 (23.12.2026): with the passport's pictures the step took 12.2 min on a usual Mac (run 51153668329) and
+        # ran into 15 min on a slow one with every finished picture right (51105347887, 51188863441: about 16 needed); the
+        # globe adds about 2. The same limit as in ci.yml (docs/IMPROVEMENTS.md, "Zeitgrenze gelockert").
+        timeout-minutes: 25
         run: |
           set +e
           cd App

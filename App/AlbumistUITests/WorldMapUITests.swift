@@ -175,15 +175,14 @@ final class WorldMapUITests: XCTestCase {
         continueAfterFailure = true
         prepareLibrary()
 
-        // "Deine Welt" on the start page names the map and opens it (U-05: before, the map hid
-        // behind a globe without words).
+        // "Deine Welt" on the start page opens the globe (E30-111), and the globe Apple's map.
         if app.tabBars.buttons[UITestScreens.Tabs.german.suggestions].exists { tabButton(UITestScreens.Tabs.german.suggestions).tap() }
         // Before the map, the big trip's "Film abspielen" above it (draft 1 of A95).
         startPageFilm()
         let cardCountries = countries(in: page("startPage.passport"))
-        guard tap(page("startPage.map"), "open Deine Welt", timeout: 30) else { return }
+        globe(countries: cardCountries)
         // The close button shows the map opened: "Alle Reisen" comes only once something is chosen (Z246).
-        guard UITestWait.appears(page("worldmap.close"), "map for laypeople", timeout: 30) else { return }
+        guard openMap(page("startPage.map"), "for laypeople") else { return }
         sameCountries(asCard: cardCountries)
         // The toolbar comes with the push (the map keeps its animations): watched for a second, as XCTest's own wait
         // gave it before A100 1c (second review of 1a-1c, M1).
@@ -298,7 +297,10 @@ extension WorldMapUITests {
     /// film's station card, each shot a second after its tap at the earliest, then the passport. Its own
     /// function since the waits from the tap on (K4) made the test too complex for SwiftLint.
     func mapTripAndFilm(_ card: XCUIElement, _ look: String) {
-        guard tap(card, "open Deine Welt \(look)") else { return }
+        guard tap(card, "open Deine Welt \(look)"), UITestWait.appears(page("world.trip"), "globe \(look)", timeout: 30) else { return }
+        UITestWait.screenAtRest(app, "globe \(look)")
+        shot("w6-globe-\(look)", since: Date())
+        guard tap(page("world.map"), "map button of the globe \(look)") else { return }
         let map = Date()
         guard UITestWait.appears(page("worldmap.close"), "map \(look)", timeout: 30) else { return }
         shot("w6-map-\(look)", since: map)
@@ -338,7 +340,7 @@ extension WorldMapUITests {
             return
         }
         UITestScreens.Cards.reach(card, in: app)
-        guard tap(card, "open Deine Welt (new film)"), UITestWait.appears(page("worldmap.close"), "map (new film)", timeout: 30),
+        guard openMap(card, "(new film)"),
               UITestWait.appears(page("worldmap.trip"), "trip list (new film)", timeout: 15) else { return }
         guard page("worldmap.trip.play").waitUntilExists(timeout: 5) else {
             print("UI_STEP_MISSING new film (no trip of the list plays as a film)")

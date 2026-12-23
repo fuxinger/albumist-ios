@@ -1183,6 +1183,8 @@ public actor AnalysisPipeline {
         report.placesPendingOnline = placeOutcome.pendingOnline.count
         report.onlineRequests = placeOutcome.onlineRequests
         report.placesThrottled = placeOutcome.stoppedBecauseThrottled
+        // After a Pause nothing is suggested in this run; the next one does it.
+        if !control.isPaused { try await keyTowns(of: all) }
         trips = try await inDestinationTime(trips, all: all)
         // Frequent places count a place's days by the clocks of its photos' places (P1-15), which
         // a first run learns only now: detected again before anything is suggested, or the next
@@ -1523,6 +1525,8 @@ public actor AnalysisPipeline {
         // 7. Proposals
         if let reason = await shouldStop() { report.pausedBecause = reason; return report }
         onProgress(Progress(stage: .proposals, completed: 0, total: 0))
+        // Again: the images may have taken hours, and the user may have decided on what the screen showed meanwhile.
+        try await keyTowns(of: all)
         if let fresh = try await patternsAfterAHomeChange(since: &patternsGeneration, all: all) { (trips, frequent) = fresh }
         let snapshot: ProposalSnapshot
         do {
@@ -1900,6 +1904,34 @@ public actor AnalysisPipeline {
         let changed = keys.fix(places, with: renamer)
         if keys != before { try await store.setValue(keys, forKey: Key.regionKeys) }
         return changed
+    }
+
+    /// Gives each town one key (`TownKeys`), over the whole library also in a run over one year: a town is no other one in a part of it.
+    private func keyTowns(of all: [AssetSnapshot]) async throws {
+        let locations = Dictionary(all.map { ($0.id, $0.usableLocation) }, uniquingKeysWith: { first, _ in first })
+        let decided = try await decidedSuggestions()
+        let changed = TownKeys.fixed(try await store.places(), at: { locations[$0] ?? nil }, isDecided: { path in
+            ProposalEngine.suggestions(ofTown: path).contains(where: decided.contains)
+        })
+        if !changed.isEmpty { try await store.setPlaces(changed) }
+    }
+
+    /// The suggestions something of the user's hangs on: a decision, a name, an album, photos taken out, or that they stay
+    /// (`Key.heldSuggestions`). Values this build cannot read count as none.
+    func decidedSuggestions() async throws -> Set<AlbumistID> {
+        let titles = try await readable { try await store.value([AlbumistID: String].self, forKey: Key.titles) } ?? [:]
+        let decisions = try await readable { try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) } ?? [:]
+        var result = Set(titles.filter { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.keys)
+        result.formUnion(decisions.filter { $0.value != .undecided }.keys)
+        result.formUnion(try await heldSuggestions().map(\.id))
+        for state in try await store.managedAlbums() { result.formUnion(state.allSourceIDs) }
+        for override in try await store.overrides() {
+            switch override.scope {
+            case .source(let id), .assetInSource(_, let id), .albumForSource(_, let id): result.insert(id)
+            case .asset, .assetInAlbum, .album, .area: break
+            }
+        }
+        return result
     }
 
     /// The library's region keys. A table this build cannot read counts as none: the keys the

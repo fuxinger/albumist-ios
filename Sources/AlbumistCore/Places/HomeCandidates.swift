@@ -52,6 +52,7 @@ public enum HomeCandidates {
                 isoCountryCode: place.isoCountryCode, country: place.country, administrativeArea: place.administrativeArea,
                 subAdministrativeArea: key.level == .locality ? place.subAdministrativeArea : nil,
                 locality: key.level == .locality ? place.locality : nil, administrativeAreaKey: place.administrativeAreaKey,
+                localityKey: key.level == .locality ? place.localityKey : nil,
                 disputedArea: place.disputedArea))
             group.coordinates.append(c)
             if let date = f.asset.creationDate, let wall = f.wallClock(or: calendar.timeZone) {

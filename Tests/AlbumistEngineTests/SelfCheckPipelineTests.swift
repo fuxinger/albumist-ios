@@ -242,8 +242,8 @@ struct SelfCheckPipelineTests {
         #expect(fields(photo.asset) == ["burstIdentifier", "creationDate", "duration", "id", "isFavorite", "kind", "location", "locationAccuracy",
                                         "modificationDate", "originalFilename", "pixelHeight", "pixelWidth", "subtypes", "uniformTypeIdentifier"])
         #expect(fields(PlaceComponents()) == ["administrativeArea", "administrativeAreaKey", "areaOfInterest", "country", "disputedArea",
-                                              "inlandWater", "isoCountryCode", "locality", "ocean", "subAdministrativeArea", "subLocality",
-                                              "thoroughfare", "timeZoneIdentifier"])
+                                              "inlandWater", "isoCountryCode", "locality", "localityKey", "ocean", "subAdministrativeArea",
+                                              "subLocality", "thoroughfare", "timeZoneIdentifier"])
     }
 
     /// Each field of a photo changes the digest, the order of the photos does not, nor what the analysis made of them.
@@ -271,6 +271,9 @@ struct SelfCheckPipelineTests {
         for (change, digest) in zip(changes, digests) { #expect(digest != base, "\(change.0)") }
         #expect(Set(digests).count == digests.count)
         #expect(library { $0.tripID = AlbumistID("t"); $0.atHome.toggle(); $0.frequentPlaceID = AlbumistID("f") } == base)
+        // The key of its town is worked out anew in every run (`TownKeys`): another one on the same photos and decisions is what
+        // this check must find, not a reason to compare nothing.
+        #expect(library { $0.place?.localityKey = "DE|x|y" } == base)
         var turned = input
         turned.facts.reverse()
         #expect(SelfCheckRun(turned, user: 0, build: "1").library == base)

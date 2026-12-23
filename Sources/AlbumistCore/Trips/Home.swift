@@ -407,7 +407,8 @@ public struct HomeName: Hashable, Sendable {
         if let town = best(towns) {
             return PlaceComponents(isoCountryCode: town.isoCountryCode, country: town.country, administrativeArea: town.administrativeArea,
                                    subAdministrativeArea: town.subAdministrativeArea, locality: town.locality,
-                                   administrativeAreaKey: town.administrativeAreaKey, disputedArea: town.disputedArea)
+                                   administrativeAreaKey: town.administrativeAreaKey, localityKey: town.localityKey,
+                                   disputedArea: town.disputedArea)
         }
         return best(regions).map { PlaceComponents(isoCountryCode: $0.isoCountryCode, country: $0.country, administrativeArea: $0.administrativeArea,
                                                    administrativeAreaKey: $0.administrativeAreaKey, disputedArea: $0.disputedArea) }

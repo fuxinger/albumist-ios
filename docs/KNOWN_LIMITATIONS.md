@@ -115,6 +115,16 @@
   Offline-Karte nicht kennt (Apple nennt sie anders als die Karte), behält ihren Namen als
   Schlüssel; bei ihr und bei Städten, die Apple nach einem Neustart in der anderen Sprache
   nennt („Rom“/„Rome“), entsteht nach einem Sprachwechsel eine neue Kennung.
+- Gleichnamige Orte im selben Land, deren Fotos höchstens 25 km auseinanderliegen, führt die App als einen (`TownKeys`, Z375). So
+  sind auch Kansas City in Missouri und Kansas City in Kansas ein Album; zwei weiter entfernte „Neustadt“ bleiben zwei. Hatte
+  eine Stadt vorher mehrere Vorschläge („Singapur“, „Singapur 2“), gilt für den gemeinsamen, was der Nutzer an einem davon
+  entschieden hat (abgelehnt, benannt, ein Foto herausgenommen, ein Album angelegt), auch nach „Analyse neu aufbauen“ und einer
+  Wiederherstellung: Wer nur „Singapur 2“ abgelehnt hatte, findet das ganze „Singapur“ unter den abgelehnten. Hat er an
+  mehreren etwas entschieden, gilt die Entscheidung am größeren, und nimmt er sie zurück, die andere. Ein Album, das schon in
+  Fotos steht, bleibt unverändert, auch „Singapur 2“. Ein Album mehrerer Reisen dorthin heißt jetzt nach der Stadt, wo es nach
+  dem Land hieß, weil kein Stadtteil genug Fotos hatte; was am alten entschieden war, gilt für das neue nicht.
+- Nahe der Grenze einer Region steht Apples Name für sie neben dem der Karte („TX“ neben „Texas“, „BS“ neben „Kanton
+  Basel-Stadt“; am Mac gemessen 23.12.2026). Das betrifft nur Alben je Region und Reisetitel nach einer Region, keine Städte.
 - Dänische Städte (U-03, Bedienbarkeits-Prüfung 28.11.): Apples Ortssuche nennt dort den
   Postbezirk und auf Dänisch, „København V“. Albumist nimmt den Bezirk weg (`TownNames`, auch
   bei schon gespeicherten Orten, einmal); die Stadt heißt „København“ in jeder Sprache, nicht

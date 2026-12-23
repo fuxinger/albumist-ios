@@ -35,6 +35,7 @@ extension UITestScreens {
                     print("UI_STEP_MISSING \(what): \(step)")
                     return false
                 }
+                UITestWait.enabled(element, "\(what): \(step)")
                 // Into view where it is not (the bars' buttons always are).
                 var swipes = 0
                 while !element.isHittable && swipes < 3 {

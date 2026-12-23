@@ -198,13 +198,9 @@ def red(jobs: list[dict]) -> list[dict]:
 
 
 def only_judges(watched: Watched, job: dict) -> bool:
-    """Whether the job only judges or collects what others did: a verdict, or "Core tests (Linux)" whose only red step says
-    that not every part of the core tests is green (Z413). The parts are jobs of this list themselves and are read as every
-    other job. A run from before the parts has the tests in that job: a red step of its own, never passed over."""
-    if job.get("name") in watched.verdicts:
-        return True
-    return ((job.get("name") or "").rpartition(" / ")[2] == earlier_attempts.CORE_LINUX
-            and earlier_attempts.failed_steps(job) == [earlier_attempts.CORE_LINUX_SUM])
+    """Whether the job only judges or collects what others did: a verdict, or the sum of the parts of the core tests (Z413),
+    which are jobs of this list themselves and are read as every other job."""
+    return job.get("name") in watched.verdicts or earlier_attempts.only_sum(job)
 
 
 def check_jobs(watched: Watched, jobs: list[dict]) -> str | None:

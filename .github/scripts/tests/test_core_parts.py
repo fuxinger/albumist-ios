@@ -1,12 +1,14 @@
 """The core tests on Linux in parts (core_parts.py, 23.12.2026, BEFUNDE Z413 and Z509): every test runs in exactly one part, a
 part that ran nothing is red, and every gate decides on the parts as it did on the one job that ran them all."""
 import contextlib
+import datetime as dt
 import io
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -147,6 +149,14 @@ class PartsTests(unittest.TestCase):
             self.assertEqual(core_parts.echo(["bash", "-c", script], dict(os.environ)), (3, 1221))
         self.assertIn("passed after 494.351 seconds", out.getvalue())
 
+    def test_a_helper_left_behind_is_no_hang(self):
+        # The program ended green; something it started still holds its output open.
+        started = time.monotonic()
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(core_parts, "REST_SECONDS", 1):
+            self.assertEqual(core_parts.echo(["bash", "-c", "echo '✔ Test run with 7 tests passed'; sleep 20 & exit 0"], dict(os.environ)),
+                             (0, 7))
+        self.assertLess(time.monotonic() - started, 10)
+
     def test_a_hang_still_says_where_every_thread_stands(self):
         """The watchdog's SIGQUIT goes to every process of the session. Swift's runtime answers it with its backtraces, and they
         reach the log only while core_parts.py, which stands between them since 23.12.2026, lives on."""
@@ -240,6 +250,45 @@ class OtherRunsInParts(tlg.OtherRunsTests):
 class OwnerGateInParts(InParts, tog.GateTests):
     def read(self, path):
         return super().read(path).replace(PART, earlier_attempts.CORE_LINUX)
+
+
+class GreenOnlyFromTheSumTests(unittest.TestCase):
+    """Before an upload: some parts green, one without a runner or still to come. split() above makes one part of a job; here the
+    parts end differently (second check, 23.12.2026, M1)."""
+
+    @staticmethod
+    def job(number, name, conclusion, *steps):
+        return {"id": number, "name": name, "conclusion": conclusion, "started_at": f"2026-12-23T22:0{number}:00Z",
+                "completed_at": "2026-12-23T22:09:00Z", "steps": [{"name": step, "conclusion": conclusion} for step in steps]}
+
+    def jobs(self, whole):
+        listed = [self.job(1, PART, "success", "Build and test"), self.job(2, "Core tests, engine (Linux)", "failure")]
+        return listed + ([self.job(3, earlier_attempts.CORE_LINUX, whole, SUM)] if whole else [])
+
+    def test_a_green_part_alone_is_no_green(self):
+        run = {"id": 5, "path": ".github/workflows/" + owner_gate.UI_FLOW, "head_sha": "a" * 40, "created_at": "2026-12-23T22:00:00Z"}
+        verifier = mock.Mock(app=lambda sha: "app", linux_core=lambda sha: "tests")
+        with mock.patch.object(owner_gate.ui_evidence, "tested_sha", lambda run: run["head_sha"]):
+            for whole, state, greens in (("failure", "missing", set()), (None, "missing", set()), ("success", "green", {5})):
+                found = owner_gate.linux_core_state([(run, self.jobs(whole))], "app", "tests", verifier)
+                self.assertEqual((found["state"], found["greens"]), (state, greens), whole)
+
+    def test_parts_without_their_sum_are_still_to_come(self):
+        sha, held = "a" * 40, {"name": owner_gate.LIMITS_HELD + "b" * 40, "conclusion": "success"}
+        ui = {"id": 5, "head_sha": sha, "head_branch": "claude/x"}
+        ci = {"id": 6, "head_sha": sha, "event": "pull_request", "status": "in_progress", "head_repository": {"full_name": "owner/repo"},
+              "created_at": "2026-12-23T22:00:00Z"}
+        older = dict(ci, id=7, status="completed", created_at="2026-12-23T21:00:00Z")
+        parts = [self.job(n, f"Core tests, {part} (Linux)", "success", "Build and test") for n, part in enumerate(core_parts.PARTS, 1)]
+        whole = dict(self.job(9, earlier_attempts.CORE_LINUX, "success", SUM))
+        whole["steps"] = whole["steps"] + [held]
+        for newer, found in ((parts, None), (parts + [whole], 6)):
+            listed = {6: newer, 7: parts + [whole]}
+            with mock.patch.multiple(owner_gate.ui_evidence, tested_sha=lambda run: "b" * 40, list_runs=lambda *a, **k: [ci, older],
+                                     job_list=lambda call, run: listed[run["id"]]), mock.patch.object(owner_gate, "hard_run", lambda jobs: True):
+                run = owner_gate.load_in_pull_request(None, [(ui, [])], {"greens": {5}}, lambda commit: True,
+                                                      dt.datetime(2026, 12, 23, 23, tzinfo=dt.timezone.utc))
+            self.assertEqual(run and run["id"], found)
 
 
 class LinuxGateInParts(unittest.TestCase):

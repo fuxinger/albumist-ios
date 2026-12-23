@@ -292,10 +292,11 @@ class EvidenceTests(unittest.TestCase):
                 self.assertEqual(plan(path), ("2", None, "true"))
         self.assertEqual(plan(), ("2", None, None))
         self.assertEqual(plan("docs/A.md", script, "Tests/AlbumistCoreTests/ATests.swift"), ("2", None, None))
-        # Every group is green for this app already: a changed test still gets its build, a changed app alone does not (the
-        # build of that green run compiled the tests).
+        # Every group is green for this app already: a changed test still gets its build, a changed app alone does not, or each
+        # note added after the full run would cost another Mac. Its green run compiled the tests; one that main brought in
+        # since shows only at night (docs/TESTFLIGHT.md).
         self.assertEqual(plan(swift, runs=greens), ("0", "true", "true"))
-        self.assertEqual(plan(app, runs=greens), ("0", None, "true"))
+        self.assertEqual(plan(app, runs=greens), ("0", None, None))
         # The full gate, the night and a run by hand build and run them in core-macos.
         self.assertIsNone(plan(swift, tree=FULL)[2])
         self.assertIsNone(plan(swift, pr=False)[2])

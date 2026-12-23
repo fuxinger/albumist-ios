@@ -1461,7 +1461,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     if build_only:
         print("UI_PLAN builds only: no group runs, but the UI tests or the app's own tests changed, and the night runs them")
         append("GITHUB_OUTPUT", "build_only=true\n")
-    if app_tests:
+    if app_tests and (run or build_only):
         print("UI_PLAN the UI build compiles the app's own tests too (Z507): they, the app or this workflow changed")
         append("GITHUB_OUTPUT", "app_tests=true\n")
     md = [f"### UI groups for app {app[:ui_groups.SHORT]} (choice: {choice or 'auto'}, {mode})", ""]
@@ -1537,10 +1537,10 @@ def needs_build(groups, tree, base=None) -> bool:
 
 
 def needs_app_tests(groups, tree, base=None) -> bool:
-    """Whether the UI build of a pull request compiles the app's own unit tests (App/AlbumistTests) as well: the small gate
-    runs them only at night, and on 23.12.2026 two lines that did not compile reached main that way (BEFUNDE Z507). A
-    changed test can break them, a changed app too, and a changed ui.yml must show that its step works. With the full gate
-    core-macos builds and runs them. `base` not readable: compiles them."""
+    """Whether the UI build of a pull request, when it runs (a group runs, or needs_build), compiles the app's own unit tests
+    (App/AlbumistTests) as well: the small gate runs them only at night, and on 23.12.2026 two lines that did not compile
+    reached main that way (BEFUNDE Z507). A changed test can break them, a changed app too, and a changed ui.yml must show
+    that its step works. With the full gate core-macos builds and runs them. `base` not readable: compiles them."""
     return groups.small and any_change(tree, base, lambda p: p == UI_WORKFLOW or ui_groups.is_app(p)
                                     or p.startswith(ui_groups.MAC_ONLY_TEST_PREFIXES))
 

@@ -21,6 +21,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 
 # The engine's suites over many made-up libraries: half of its time in six of its 164 suites (measured 23.12.2026: the program
 # took 448 s in one piece, 219 and 228 s in these two).
@@ -41,6 +42,7 @@ PARTS = {
     "load": ((ENGINE, ("--filter", LOAD_TESTS)), ("AlbumistMapTests", ("--filter", LOAD_TESTS))),
 }
 LOAD = "load"  # ci.yml only
+REST_SECONDS = 30  # for the rest of the output once a program has ended
 RAN = re.compile(r"Test run with (\d+) tests? ")
 
 
@@ -57,15 +59,23 @@ def echo(command: list[str], env: dict) -> tuple[int, int]:
     # On a hang the watchdog (swift_test_watch.py) sends SIGQUIT to every process of the session: Swift's runtime then writes
     # where each thread stands. This script must live on and pass that on. A handler, not SIG_IGN, which `command` would inherit.
     signal.signal(signal.SIGQUIT, lambda *_: None)
-    ran = 0
-    with subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
-                          bufsize=1) as process:
+    ran: list[int] = []
+    process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+                               bufsize=1)
+
+    def pump() -> None:
         for line in process.stdout:
             sys.stdout.write(line)
             sys.stdout.flush()
             if found := RAN.search(line):
-                ran += int(found.group(1))
-    return process.returncode, ran
+                ran.append(int(found.group(1)))
+
+    reader = threading.Thread(target=pump, daemon=True)
+    reader.start()
+    status = process.wait()
+    # A helper the tests left behind may hold the output open: no hang of a test (as in swift_test_watch.py).
+    reader.join(timeout=REST_SECONDS)
+    return status, sum(ran)
 
 
 def test(part: str, run=echo) -> int:

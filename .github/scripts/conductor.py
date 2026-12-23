@@ -82,6 +82,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import earlier_attempts  # noqa: E402
 import kurzbefund  # noqa: E402
 import mac_queue  # noqa: E402
 import requeue_no_runner  # noqa: E402
@@ -447,6 +448,8 @@ def red_before_cancel(run: dict, get=None, log_of=None) -> tuple[bool, str]:
     cut = cut or run.get("updated_at") or ""
     for job in jobs:
         name, steps = job.get("name") or "", job.get("steps") or []
+        if earlier_attempts.only_sum(job):
+            continue  # its parts are in this list; one that only got no runner is no red (Z413)
         if job.get("conclusion") in ("failure", "timed_out") and (not cut or (job.get("completed_at") or "") <= cut):
             return True, f"job '{name}' failed before the cancel"
         if job.get("conclusion") != "cancelled":

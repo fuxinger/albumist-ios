@@ -1853,7 +1853,9 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   „UI build“ (3 bis 4 Minuten auf einem Mac), und das Urteil verlangt ihn grün (`ui_evidence.py needs_build`). Dasselbe gilt für die
   App-Tests (`App/AlbumistTests`, Z507): Ändern sich sie, die App oder `ui.yml`, übersetzt „UI build“ sie mit (`needs_app_tests`, Zeile
   `APP_TESTS_BUILD` im Log mit der Dauer); ausgeführt werden sie weiter nachts. Bis zum 23.12.2026 fiel das erst nachts auf: Zwei Zeilen aus
-  #227, die sich nicht übersetzen ließen, kamen so nach `main`.
+  #227, die sich nicht übersetzen ließen, kamen so nach `main`. Bekannte Grenze: Sind alle Gruppen für diese App schon grün und kommt nur
+  aus `main` ein neuer App-Test dazu, der nicht zu ihr passt, läuft kein Bau, und erst die Nacht zeigt es. Sonst kostete jede Notiz nach
+  dem vollen Lauf noch einmal einen Mac.
 - **Zurück auf das volle Tor** (vor dem ersten Build für Tester): `"merge_gate": "full"` in einem eigenen PR. Sein voller Lauf holt alle
   Gruppen nach, die für diesen Stand kein Grün haben. Der Schalter ändert keinen Fingerabdruck: Was nachts grün war, gilt weiter, was rot
   war, sperrt dann wieder. Das große Tor verlangt auch ohne diesen PR alles, und ein stehendes Rot von „Core and app tests hard (macOS)“ für

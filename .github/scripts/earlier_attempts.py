@@ -138,6 +138,12 @@ def failed_steps(job: dict) -> list[str]:
             if s.get("conclusion") not in PASSED_STEP and (s.get("conclusion") or s.get("started_at"))]
 
 
+def only_sum(job: dict) -> bool:
+    """Whether the job is "Core tests (Linux)" of any flow whose one red step says that not every part is green: it judges, and
+    the parts beside it say why. A run from before the parts has the tests in that job, a red step of its own: not this."""
+    return (job.get("name") or "").rpartition(" / ")[2] == CORE_LINUX and failed_steps(job) == [CORE_LINUX_SUM]
+
+
 def red_steps(job: dict) -> list[str]:
     """The steps outside the machinery that make a job a red of its commit, for a reader of other runs: every one it did
     not pass; of a cancelled job only a failed one. A newer push cancels the runs of older commits, and the step it stops

@@ -236,6 +236,36 @@ class ClockTests(unittest.TestCase):
         self.assertIn("::warning::CONDUCTOR_MISSED", "\n".join(said))
         self.assertNotIn("::error::", "\n".join(said))
 
+    def test_a_cancelled_sanitizer_run_is_missed_and_a_cancelled_daily_build_stays_done(self):
+        # BEFUNDE Z450: the Thread Sanitizer never gives way, like the daily build; so its run cancelled by hand counted as
+        # done, and no build of the owner's looks at it any more (A189): a night without it that nobody heard of. It is not
+        # started again either (second review of Z450, M1): a green second run would hide a data race the first had found.
+        def cancelled(workflow, times=1):
+            runs = self.night_done("2026-12-02", but=(workflow,))
+            hour = {"sanitize.yml": "01", "nightly.yml": "01", "daily-build.yml": "03"}[workflow]
+            runs[workflow] = [{"id": 70 + i, "event": "workflow_dispatch", "head_branch": "main", "conclusion": "cancelled",
+                               "created_at": f"2026-12-02T{hour}:3{i}:00Z", "actor": {"login": conductor.BOT}} for i in range(times)]
+            return runs
+
+        def said_of(workflow, now, since):
+            actions = conductor.decide(t(now), t(since), FakeGitHub(FakeClock(now), cancelled(workflow)).reader(t("2026-11-29T00:00:00Z")))
+            return [(a, detail) for a, slot, moment, detail in actions if slot.workflow == workflow and moment.day == 2]
+
+        self.assertEqual(said_of("sanitize.yml", "2026-12-02T02:00:00Z", "2026-12-02T01:55:00Z"), [])
+        self.assertEqual(said_of("sanitize.yml", "2026-12-02T04:12:00Z", "2026-12-02T04:05:00Z"),
+                         [("missed", "1 run(s) cancelled, none finished")])
+        self.assertEqual(said_of("nightly.yml", "2026-12-02T02:00:00Z", "2026-12-02T01:55:00Z"),
+                         [("start", "restart: run 70 was cancelled (1 of 2)")])
+        self.assertEqual([a for a, _ in said_of("daily-build.yml", "2026-12-02T04:00:00Z", "2026-12-02T03:55:00Z")], ["done"])
+        self.assertEqual({(slot.workflow, slot.cancelled) for slot in conductor.TIMETABLE if slot.cancelled != "restart"},
+                         {("daily-build.yml", "done"), ("kennzahl.yml", "done"), ("sanitize.yml", "missed")})
+        self.assertTrue(all(slot.cancelled == "restart" for slot in conductor.TIMETABLE if slot.yields))
+        # The clock itself: no second start, and red when the window closes.
+        _, problems, github, _, said = hop("2026-12-02T04:00:00Z", since="2026-12-02T03:55:00Z", runs=cancelled("sanitize.yml"))
+        self.assertNotIn("sanitize.yml", [w for w, _, _ in github.started])
+        self.assertEqual(problems, 1)
+        self.assertEqual("\n".join(said).count("::error::CONDUCTOR_MISSED sanitize.yml slot=2026-12-02T01:10:00Z: 1 run(s) cancelled"), 1)
+
     def test_missed_slots_are_red_once_along_the_chain(self):
         runs = self.night_done("2026-12-01")
         del runs["daily-build.yml"]

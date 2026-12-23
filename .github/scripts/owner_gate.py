@@ -195,15 +195,11 @@ def testflight_history(app: str, verifier, call, now: datetime | None, read: set
     repo = os.environ["GITHUB_REPOSITORY"]
     now = (now or datetime.now(timezone.utc)).replace(microsecond=0)
     start = max(now - timedelta(days=ui_evidence.HISTORY_DAYS), ui_evidence.FINGERPRINTS_SINCE)
-    found = []
-    for run in ui_evidence.list_runs(call, TESTFLIGHT, start, now + timedelta(hours=1)):
-        if run["id"] in read or (run.get("head_repository") or {}).get("full_name") != repo:
-            continue
-        sha = ui_evidence.tested_sha(run)
-        mine = verifier.app(sha) if sha else None
-        if mine is None or mine == app:
-            found.append((run, ui_evidence.job_list(call, run)))
-    return found
+    runs = [run for run in ui_evidence.list_runs(call, TESTFLIGHT, start, now + timedelta(hours=1))
+            if run["id"] not in read and (run.get("head_repository") or {}).get("full_name") == repo]
+    maybe = verifier.may_have(app, {ui_evidence.tested_sha(run) for run in runs} - {None})  # one git call first (BEFUNDE Z449)
+    return [(run, ui_evidence.job_list(call, run)) for run in runs
+            if (sha := ui_evidence.tested_sha(run)) is None or sha in maybe and verifier.app(sha) in (None, app)]
 
 
 def own_jobs(jobs: list[dict], name: str) -> list[dict]:

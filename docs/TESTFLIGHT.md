@@ -1288,7 +1288,8 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   neu gelesen): nie einen fremden Lauf, nie einen Lauf von Hand, nie den Tagesbuild oder TestFlight. Ein abgebrochener
   Nachtlauf gilt nicht als erledigt: Er startet in einer Lücke seines Fensters neu, höchstens zweimal; sonst wird der
   Taktgeber rot (`CONDUCTOR_MISSED`, oder `CONDUCTOR_YIELDED`, wenn erst nach dem Fensterende abgebrochen wurde). Ein
-  abgebrochener Tagesbuild bleibt wie bisher erledigt. Nach dem Abbruch prüft der Taktgeber die fertigen Jobs und Logs,
+  abgebrochener Tagesbuild bleibt wie bisher erledigt; ein abgebrochener Nachtlauf von Thread Sanitizer dagegen
+  startet nicht neu und wird am Ende seines Fensters als `CONDUCTOR_MISSED` rot gemeldet (Z450, 23.12.2026). Nach dem Abbruch prüft der Taktgeber die fertigen Jobs und Logs,
   weil GitHub das Log eines laufenden Jobs nicht herausgibt (404): Ein Rot, das vor dem Abbruch feststand, bleibt rot
   (`CONDUCTOR_NIGHT_RED`; für UI-Logs entscheidet `ui_evidence.red_in_log`, für die Kerntests die Swift-Zeilen,
   für Datenrennen die Meldung von Thread Sanitizer), ein verlorenes oder nicht lesbares Log ebenso; alles andere ist kein Ergebnis, nie grün. Solange ein eigener Nachtlauf
@@ -1423,6 +1424,10 @@ Mac, während der frühere 46748528487 auch noch wartete.
   aber nicht mehr geteilt, der Rest kommt einzeln wie früher. Ein verschwundener Commit ergibt wie vorher kein
   App-Ergebnis. Die Zeile `UI_PREFETCH` nennt fehlende Commits, Abrufe, verschwundene und Sekunden. Gemessen im vollen
   Lauf 46889634897: „Plan the UI groups“ 72 → 25 s, Urteil 188 → 26 s, zusammen rund 3,5 Minuten je vollem Lauf.
+  Seit 23.12.2026 (Z449) liest es danach nur noch die Commits, deren Ordner `Sources` derselbe ist wie in diesem Stand
+  (`Verifier.may_have`, ein einziger git-Aufruf für alle; nur wenn nach der App dieses Stands gefragt ist): Jeder andere hat
+  sicher eine andere App, solange unter `Sources` nur gewöhnliche Dateien liegen (ein Script-Test hält das fest: git
+  vergleicht dort auch das Ausführen-Recht einer Datei, der Fingerabdruck nicht). Die Zeile `UI_SOURCES` nennt, wie viele es nicht las.
 - **Simulator hochfahren, während der UI-Build läuft** (BAU-LISTE B3, A103 Nr. 6; Fuchs 2.12.2026 „Kürzen zum
   Schluss?“; `wait_build.py`). Gemessen in den vollen Läufen 46889634897, 46866312711 und 46848285102: Eine Gruppe
   braucht 4,5 bis 5 Minuten, bis ihr Simulator bereit ist (Start 150–165 s, Fotozugriff 40–65 s, Statusleiste rund

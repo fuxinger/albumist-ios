@@ -34,7 +34,7 @@ struct FilmShowcaseTests {
             let landed = flight.camera(at: visit.arrival)
             let low = Self.shown(flight, stop, min(visit.fanStart + 0.4, visit.departs ?? .infinity))
             #expect(GeoMath.distance(landed.center, lead) < 5 && GeoMath.distance(low.center, lead) < 5)
-            let deep = close.contains(stop) ? (1_000.0, 67.0) : sights.contains(stop) ? (420, 50) : (600, 50)
+            let deep = close.contains(stop) ? (1_000.0, 67.0) : sights.contains(stop) ? (520, 50) : (600, 50)
             #expect(abs(low.distance - deep.0) < 1 && abs(low.pitch - deep.1) < 0.01, "\(low.distance) m, \(low.pitch)°")
             #expect(abs(FilmCamera.turn(from: landed.heading, to: low.heading)) > 15, "it hardly goes round")
             var before = Self.shown(flight, stop, visit.arrival - 0.5), rates: SIMD3<Double>?

@@ -18,7 +18,7 @@ struct TravelBookOpeningLayer: View {
                 .accessibilityHint(Text("Überspringt das Album und zeigt den Film"))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { book.skip() }
-                .accessibilityIdentifier("worldmap.film.album")
+                .accessibilityIdentifier("worldmap.film.book")
         }
     }
 

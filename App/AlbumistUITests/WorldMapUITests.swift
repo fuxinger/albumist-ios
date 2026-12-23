@@ -208,6 +208,7 @@ final class WorldMapUITests: XCTestCase {
         }
         // The new film behind the hidden switch (E30-42), a short pass.
         newFilm()
+        albumFilm()
         // „Dein Reisepass ist da“, in a launch that asks for it.
         passportMoment()
     }

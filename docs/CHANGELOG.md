@@ -2,6 +2,13 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Reise-Film: Ein Fotoalbum öffnet und schließt ihn (A185, E30-124, Fuchs: „Top! Mach“ und „Passt!“ zu den Entwürfen). „Meine
+  Reisen“ geht auf, Seiten anderer Reisen blättern vorbei, dann hebt sich das Land dieser Reise samt Bergen aus der letzten
+  Seite, und die Kamera taucht durch Wolken auf Apples echte Karte. Videos und Live Photos auf den Seiten bewegen sich kurz und
+  ohne Ton. Ein Tipp überspringt das Album; hat man die Reise schon gesehen, kommt eine kurze Fassung. Am Ende liegt die Karte
+  als Doppelseite im Album, es klappt zu, löst sich in Fotos und Videos auf, die in ein Abendfoto der Reise fliegen, und fünf der
+  schönsten kommen über Namen und Zahlen zurück; ein Tipp springt dorthin. Das iPhone zeichnet alles selbst (Metal). Die 10 Sekunden
+  eines Gratis-Films zählen erst nach dem Album.
 - 23.12. „Rückgängig“ geht mit einem Tipp, ohne eigene Warnung von Albumist (A181, E30-118, Fuchs: „Ich finde rückgängig
   solle ohne Warnung gemacht werden“): im Beleg, nach dem Anlegen, im Verlauf und bei einem einzelnen Album, dort auch ohne
   Vorschau. Was passiert, steht vorher am Knopf, auf der Seite des Albums als neue Zeile. Wo ein Album verschwindet, fragt nur

@@ -1432,8 +1432,9 @@ final class AccessibilityUITests: XCTestCase {
             // "Vereinigte Staaten, seit Mai 2011 · 2 Reisen": the name is the part before the comma.
             let parts = row.label.components(separatedBy: ", ")
             let words = max(1, (parts.first ?? row.label).split(whereSeparator: { $0 == " " || $0 == "-" }).count)
+            // The arrow grows with the type: at the largest size "October 2024" beside it takes two lines of 370 pt (Mac proof 51316384826).
             let underneath = (parts.dropFirst().joined(separator: ", ") as NSString)
-                .boundingRect(with: CGSize(width: frame.width - 60, height: 2_000), options: .usesLineFragmentOrigin, attributes: [.font: small], context: nil)
+                .boundingRect(with: CGSize(width: frame.width - 80, height: 2_000), options: .usesLineFragmentOrigin, attributes: [.font: small], context: nil)
                 .height
             let allowed = 48 + CGFloat(words + 1) * nameLine + underneath + 2 * 8
             if frame.height > allowed {

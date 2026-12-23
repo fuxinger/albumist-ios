@@ -24,12 +24,12 @@ struct PlanReceiptView: View {
     /// in "Rückgängig gemacht".
     private var keptByUndos: [UndoRemainder.Collection] { PlanReceipt.kept(by: undos) }
     @State private var showAllAlbums = false
-    @State private var confirmUndo = false
-    /// The undo deletes albums or folders: the confirmation says that iOS asks next (P3-07).
+    /// The undo deletes albums or folders: the line under its button says that iOS asks (P3-07).
+    /// Worked out when the button shows, before any tap: Albumist does not ask itself (E30-118).
     @State private var undoDeletes = false
-    /// Albumist reads the albums to see whether the undo deletes any: a spinner beside the
-    /// button, and no second tap meanwhile (third review of P3-07, SHOULD-2).
-    @State private var askingUndo = false
+    /// From the tap until the undo ended: a spinner beside the button, and no second tap
+    /// meanwhile (third review of P3-07, SHOULD-2).
+    @State private var startingUndo = false
     /// "Erneut versuchen": the plan with what is missing, opened in the normal review.
     @Environment(Navigator.self) private var navigator: Navigator?
     /// "Fehlendes erneut versuchen" is building its plan: the button waits (a second tap
@@ -369,11 +369,12 @@ struct PlanReceiptView: View {
                             .font(.subheadline).foregroundStyle(.noteText)
                     }
                     ReceiptKeptLines(kept: keptByUndos, reasons: undos.flatMap(\.keptReasons))
-                    askingFirst(Button(role: .destructive) { askUndo() } label: {
-                        Text("Rest rückgängig machen").checkingBeside(askingUndo)
+                    Button(role: .destructive) { startUndo() } label: {
+                        Text("Rest rückgängig machen").checkingBeside(startingUndo)
                     }
-                        .disabled(model.execution.isRunning || retrying || askingUndo)
-                        .accessibilityIdentifier("receipt.undoRest"))
+                    .disabled(model.execution.isRunning || retrying || startingUndo)
+                    .accessibilityIdentifier("receipt.undoRest")
+                    .task(id: undos.count) { undoDeletes = await model.undoDeletesCollections(plan) }
                 } else {
                     if !undo.isSettled {
                         Text("Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist.")
@@ -386,49 +387,59 @@ struct PlanReceiptView: View {
                 Text("Rückgängig gemacht")
             } footer: {
                 if partlyUndone {
-                    Text("Macht nur rückgängig, was noch von Albumist ist. Was du inzwischen selbst geändert hast, bleibt.")
+                    VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                        Text("Macht nur rückgängig, was noch von Albumist ist. Was du inzwischen selbst geändert hast, bleibt.")
+                        if undoDeletes { deleteNote }
+                    }
                 }
             }
         } else if PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) {
             Section {
-                askingFirst(Button(role: .destructive) { askUndo() } label: {
-                    Text("Rückgängig machen").checkingBeside(askingUndo)
+                Button(role: .destructive) { startUndo() } label: {
+                    Text("Rückgängig machen").checkingBeside(startingUndo)
                 }
-                    .disabled(model.execution.isRunning || retrying || askingUndo)
-                    .accessibilityIdentifier("receipt.undo"))
+                .disabled(model.execution.isRunning || retrying || startingUndo)
+                .accessibilityIdentifier("receipt.undo")
+                .task { undoDeletes = await model.undoDeletesCollections(plan) }
             } footer: {
-                Text("Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
+                undoFooter(receipt)
             }
         }
     }
 
-    /// The question before an undo, on the button that asks it, where its tip points (Z338); the page shows one of the two.
-    private func askingFirst(_ button: some View) -> some View {
-        button.confirmationDialog(UndoQuestion.title(rest: partlyUndone), isPresented: $confirmUndo, titleVisibility: .visible) {
-            Button(role: .destructive) {
-                Task {
-                    await model.undo(plan)
-                    await model.refreshDerived()
-                }
-            } label: {
-                UndoQuestion.button(rest: partlyUndone)
-            }
-        } message: {
-            DeleteQuestionNote.message(UndoQuestion.note(rest: partlyUndone), deletes: undoDeletes)
+    /// What "Rückgängig machen" does, said before the tap: nothing asks after it but iOS, and only
+    /// when an album goes (E30-118). Folders Albumist made earlier go too once they are empty
+    /// (E30-23). Without a deletion in the result's words (`ResultText.undoNote`): photos come out
+    /// of the user's albums, or what a removal took away comes back.
+    @ViewBuilder
+    private func undoFooter(_ receipt: PlanReceipt) -> some View {
+        if undoDeletes {
+            DeleteQuestionNote.message(Text("Alben, Zuordnungen und leere Ordner von Albumist werden entfernt."), deletes: true,
+                                       albums: plan.albumsThatMayGo(in: model.inventory))
+                .font(.subheadline)
+        } else {
+            let headline = ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)
+            Text(verbatim: ResultText.undoNote(headline.undoNote ?? .general, folders: headline.newFolders.count))
+                .font(.subheadline)
         }
     }
 
-    /// "Rückgängig machen" and "Rest rückgängig machen" ask first, and say whether iOS asks too
-    /// (from the albums read fresh from Photos, a moment after the tap).
-    private func askUndo() {
-        guard !askingUndo else { return }
-        askingUndo = true
+    /// That iOS asks before the album goes, larger than the footer around it (A181).
+    private var deleteNote: some View {
+        DeleteQuestionNote.text(albums: plan.albumsThatMayGo(in: model.inventory))
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// "Rückgängig machen" and "Rest rückgängig machen" take the change back at the tap, without a
+    /// question of Albumist's own (Fuchs 22.12.2026, E30-118); full access is asked for first.
+    private func startUndo() {
+        guard !startingUndo else { return }
+        startingUndo = true
         Task {
-            // Full access first: not "not possible" after the dialog was confirmed.
-            guard await model.changesHaveFullAccess() else { askingUndo = false; return }
-            undoDeletes = await model.undoDeletesCollections(plan)
-            askingUndo = false
-            confirmUndo = true
+            await model.undo(plan)
+            await model.refreshDerived()
+            startingUndo = false
         }
     }
 
@@ -717,24 +728,6 @@ enum ReceiptText {
             lines += keptLines(PlanReceipt.kept(by: undos), reasons: undos.flatMap(\.keptReasons))
         }
         return lines.joined(separator: "\n")
-    }
-}
-
-/// The question before an undo, the same on the receipt and on a history row (second check of
-/// U-12). `rest`: the plan was taken back in part before, so the rest is taken back.
-enum UndoQuestion {
-    static func title(rest: Bool) -> Text {
-        rest ? Text("Den Rest rückgängig machen?") : Text("Diese Änderungen rückgängig machen?")
-    }
-
-    static func button(rest: Bool) -> Text {
-        rest ? Text("Rest rückgängig machen") : Text("Rückgängig machen")
-    }
-
-    static func note(rest: Bool) -> Text {
-        // Empty folders of Albumist go too, also those of an earlier change (E30-23, draft A102).
-        rest ? Text("Macht nur rückgängig, was noch von Albumist ist. Was du inzwischen selbst geändert hast, bleibt.")
-            : Text("Alben, Zuordnungen und leere Ordner von Albumist werden entfernt.")
     }
 }
 

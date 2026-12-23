@@ -22,6 +22,7 @@ or a red covered by .github/ui-report-only.json there like in any other group's 
 
   mac_keep.py ask build|1|2      on the Mac: outputs go (whether there is work to take: the build, or a first or second
                                  group) and that group (group, entry)
+  mac_keep.py left               on the Mac, at its end: red when a group is open that nobody could take
   mac_keep.py more               on Linux: waits MORE_AFTER seconds; outputs first and second: true for a Mac not there yet
   mac_keep.py products           on the Mac: waits for the build of the other Mac
   mac_keep.py sim [--early]      on the Mac: a fresh simulator for the group in $ENTRY; --early only starts it
@@ -53,6 +54,8 @@ RUN_STEP = "Run UI tests"  # on the Mac with the place behind it: "Run UI tests 
 OUT, STATUS, INFRA = "ui-tests-out.txt", "ui-status", "no-test-result"  # the last: ui_tests.py, with the exit code below
 NO_TEST_RESULT = 75  # ui_tests.py: every pass failed on the simulator or XCTest alone
 LOST = "lost-"  # with the id of the Mac's job behind it
+# The attempt and the Mac a result comes from: two Macs with a result of one group never overwrite each other's.
+ATTEMPT = r"-attempt-(\d+)(?:-by-[a-z0-9-]+)?"
 BEGINS = "MAC_KEEP begins "  # with the group behind it: the first line of its tests in the Mac's log (ui.yml)
 # The build has 30 min (ui.yml); the taker's upload and its XcodeGen come on top.
 PRODUCTS_LIMIT, PRODUCTS_POLL = 40 * 60, 20
@@ -121,7 +124,7 @@ def again(ask_github, tries: int = 5, pause: float = 15, sleep=time.sleep):
 
 def finished(names: set[str], group: str) -> bool:
     """Whether the group has a finished result, green or red, in any attempt: it is never tested again in this run."""
-    return any(re.fullmatch(re.escape(RESULT + group) + r"-attempt-\d+", n) for n in names)
+    return any(re.fullmatch(re.escape(RESULT + group) + ATTEMPT, n) for n in names)
 
 
 def open_groups(names: set[str], number: int) -> list[dict]:
@@ -139,6 +142,16 @@ def ask(what: str, names: set[str]) -> dict:
     if what == "build":  # the products of an earlier attempt are this commit's: one run, one commit
         return {"go": "false" if names & {PRODUCTS, f"{TAKE}build-attempt-{attempt()}"} else "true"}
     return {"go": "true", "group": left[0]["group"], "entry": json.dumps(left[0], separators=(",", ":"))}
+
+
+def left_open(names: set[str]) -> int:
+    """After a Mac's second place: every group is finished or somebody has taken it, else GitHub's artifact service refused
+    the taking. Then this Mac is red, so that "Re-run failed jobs" asks for it again."""
+    left = [e["group"] for e in open_groups(names, attempt())]
+    if left:
+        print(f"::error title=UI Mac::nobody could take {' '.join(left)} (the artifact service refused it): no test ran; "
+              "\"Re-run failed jobs\" is allowed")
+    return 1 if left else 0
 
 
 def more(read_jobs, sleep=time.sleep) -> dict:
@@ -261,15 +274,15 @@ def jobs_of(number: int, get=read) -> list[dict]:
     return answer["jobs"]
 
 
-def began_on(jobs: list[dict], taker: str) -> str | None:
-    """The id of the Mac's job on which the tests of the group that `taker` ("<job id> <place>") took began, None when
+def began_on(jobs: list[dict], taker: str) -> dict | None:
+    """The Mac's job on which the tests of the group that `taker` ("<job id> <place>") took began, None when
     they did not."""
     job_id, _, place = taker.strip().partition(" ")
     for job in jobs:
         if base(job) == MACS.get(job_id) and any(
                 s.get("name") == f"{RUN_STEP} ({place})" and s.get("started_at") and s.get("conclusion") != "skipped"
                 for s in job.get("steps") or []):
-            return str(job["id"])
+            return job
     return None
 
 
@@ -284,7 +297,7 @@ def results(folder: str, jobs, logs) -> list[dict]:
         left = {}  # attempt -> [(kind, name)]
         for name in names:
             for kind in (TAKE, RESULT, NO_RESULT, STOPPED):
-                number = re.fullmatch(re.escape(kind + entry["group"]) + r"-attempt-(\d+)", name)
+                number = re.fullmatch(re.escape(kind + entry["group"]) + ATTEMPT, name)
                 if number:
                     left.setdefault(int(number[1]), []).append((kind, name))
         reds, greens, rest = [], [], []
@@ -301,8 +314,10 @@ def results(folder: str, jobs, logs) -> list[dict]:
                 taker = text_of(os.path.join(folder, left[number][0][1]), "take.txt")
                 job = began_on(jobs(number), taker)
                 if job:
-                    text = lost_text(entry["group"], job, logs)
-                    (reds if text is None or ui_evidence.red_in_log(text, entry["group"]) else rest).append(LOST + job)
+                    # A log that ended lately may still come (late_log), as for any group's job.
+                    text = lost_text(entry["group"], ui_evidence.late_log(logs, job))
+                    red = not approved(job["id"]) if text is None else ui_evidence.red_in_log(text, entry["group"])
+                    (reds if red else rest).append(f"{LOST}{job['id']}")
         if len(reds + greens) > 1:
             print(f"::error title=UI {entry['group']}::more than one result in this run ({', '.join(reds + greens)}): a red one counts")
         chosen = (reds or greens or rest)[-1:]
@@ -312,21 +327,32 @@ def results(folder: str, jobs, logs) -> list[dict]:
     return found
 
 
-def lost_text(group: str, job: str, logs) -> str | None:
-    """What the Mac's own log (job id `job`) says of the group's tests, None without a log or without them in it."""
-    log = logs(job)
-    begin = max((m.end() for m in re.finditer(rf"^.*{re.escape(BEGINS + group)}\s*$", log or "", re.M)), default=None)
-    return None if begin is None else re.sub(r"(?m)^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ", "", log[begin:].lstrip("\n"))
+def approved(job_id) -> bool:
+    """Whether the owner approved that this job without a log counts as no result (.github/ui-evidence-unreadable.json)."""
+    return int(job_id) in ui_evidence.approved_unreadable()
+
+
+def lost_text(group: str, log: str | None) -> str | None:
+    """What the Mac's own log says of the group's tests: None without a log, "" when it ends before they began."""
+    if not (log or "").strip():
+        return None
+    begin = max((m.end() for m in re.finditer(rf"^.*{re.escape(BEGINS + group)}\s*$", log, re.M)), default=len(log))
+    return re.sub(r"(?m)^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ", "", log[begin:].lstrip("\n"))
 
 
 def replay(group: str, artifact: str, folder: str = "build", logs=None) -> int:
     """The step "Run UI tests" on Linux: prints the Mac's output and ends as its tests did."""
     if artifact.startswith(LOST):
-        text = again(lambda: lost_text(group, artifact[len(LOST):], logs or ui_evidence.log_reader(ui_evidence.api)))
+        job_id = artifact[len(LOST):]
+        text = lost_text(group, again(lambda: (logs or ui_evidence.log_reader(ui_evidence.api))(job_id)))
         status = ""
         print("::warning title=UI group lost::the Mac was lost while these tests ran; what its log says of them follows")
-        if text is None:
-            text = f"no log of these tests: that counts as red until the app or the test changes (A51)\nUI_RESULT {group} fail"
+        if text is None and approved(job_id):
+            text = f"no log of job {job_id}, approved as no result (.github/ui-evidence-unreadable.json)"
+        elif text is None:
+            # ui_evidence.py knows this line (MAC_LOG_GONE): an approval for the Mac's job lifts this red later too.
+            text = (f"no log of these tests: that counts as red until the app or the test changes (A51)\nUI_RESULT {group} fail\n"
+                    f"MAC_LOG_GONE job {job_id}")
     else:
         text, status = text_of(folder, OUT), text_of(folder, STATUS).strip()
     sys.stdout.write(text if text.endswith("\n") else text + "\n")
@@ -347,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("ask").add_argument("what", choices=["build", "1", "2"])
+    sub.add_parser("left")
     sub.add_parser("more")
     sub.add_parser("products")
     sub.add_parser("sim").add_argument("--early", action="store_true")
@@ -361,6 +388,8 @@ def main(argv: list[str] | None = None) -> int:
             f.write(f"{os.environ['GITHUB_JOB']} {args.what}\n")
         output(**out)
         return 0
+    if args.command == "left":
+        return left_open(again(artifacts))
     if args.command == "more":
         output(**more(lambda: again(wait_build.attempt_jobs)))
         return 0

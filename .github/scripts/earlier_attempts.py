@@ -93,7 +93,7 @@ MACHINERY_STEPS = {
     "The first group this Mac tests", "Take the first group", "Simulator for the first group",
     "The second group this Mac tests", "Take the second group", "Simulator for the second group",
     "Wait before the second try of the result (1)", "Wait before the second try of the result (2)",
-    "Which groups have one",
+    "Which groups have one", "No group left that nobody took",
 }
 MACHINERY_PREFIXES = ("Upload ", "Download ", "Post ", "Run actions/checkout@")
 NOT_PASSED = ("failure", "timed_out", "cancelled")

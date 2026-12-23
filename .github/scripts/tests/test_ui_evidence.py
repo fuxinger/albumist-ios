@@ -1003,6 +1003,24 @@ class CommandTests(unittest.TestCase):
                                     quick=quick, now=NOW)
         return code, log.getvalue()
 
+    def test_a_red_on_a_mac_that_still_tests_holds_the_gate(self):
+        # A186, second check M1: another run of this content; its Mac ended a group red and tests the next one. The red shows
+        # under the group's name only at that run's end, and a green verdict in between would not know it.
+        def mac(ended):
+            return {"id": 700, "name": "UI Mac 1", "status": "in_progress", "conclusion": None, "run_attempt": 1, "steps": [
+                {"name": "Run UI tests (1)", "status": "completed", "conclusion": "success"},
+                {"name": "Upload results (1)", "status": "completed", "conclusion": ended}]}
+        green = [run(9, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])]
+        self.assertEqual(self.gate(green + [run(8, "b" * 40, [mac("skipped")])])[0], 0)
+        code, log = self.gate(green + [run(8, "b" * 40, [mac("success")])])
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=UI red not settled::", log)
+        self.assertIn("NOT green", self.read(self.summary))
+        # Its groups' jobs are there: they decide, green or red.
+        says = [dict(job("small", *how, tests=TEST_ONLY_FPS["small"], job_id=701), status="completed")
+                for how in ((), ("failure", "failure"))]
+        self.assertEqual([self.gate(green + [run(8, "b" * 40, [mac("success"), said])])[0] for said in says], [0, 1])
+
     # Last night: a full UI run on commit a, then a test-only commit b (FlowUITests.swift).
     NIGHT = [run(1, "a" * 40, [job(g) for g in NAMES], event="pull_request")]
 

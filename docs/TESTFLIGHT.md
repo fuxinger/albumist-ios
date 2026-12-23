@@ -1821,15 +1821,20 @@ am ersten echten Lauf.
 - **Je Gruppe ein eigenes Ergebnis mit ihrem Fingerabdruck**: der Job `kept` auf Linux unter dem gewohnten Namen „UI <Titel> [<Gruppe> app …
   tests …]“. Sein Schritt „Run UI tests“ druckt die Ausgabe des Macs und endet wie die Tests dort; `ui_evidence.py` liest ihn wie jede Gruppe.
 - **Ein Rot bleibt rot**: Eine Gruppe mit fertigem Ergebnis testet in diesem Lauf niemand noch einmal. Von mehreren zählt das rote, auch ein
-  abgebrochenes, in dem schon ein Test gescheitert war. Ging der Mac mitten im Test verloren, zählt, was in seinem Log steht; fehlt es, rot
-  (A51). Ohne Ergebnis gibt es keinen Job, und das Urteil ist rot („missing“).
+  abgebrochenes, in dem schon ein Test gescheitert war; jeder Mac legt seines unter eigenem Namen ab (`…-attempt-<n>-by-<job>`). Ging der Mac
+  mitten im Test verloren, zählt, was in seinem Log steht; fehlt es, rot, bis Fuchs die Nummer des Mac-Jobs in
+  `.github/ui-evidence-unreadable.json` freigibt (A51). Ohne Ergebnis gibt es keinen Job, und das Urteil ist rot („missing“).
+- **Zwei Läufe mit demselben Stand zugleich**: Der Job einer Gruppe erscheint erst, wenn alle Macs seines Laufs fertig sind. Hat dort ein Mac
+  eine Gruppe nicht grün beendet, ist das Urteil eines anderen Laufs so lange rot („UI red not settled“); danach dort „Re-run failed jobs“.
 - **Der überzählige Mac hält nichts auf**: Seine Anfragen enden nach höchstens 22 Minuten, früher ist ein Lauf ohnehin nicht fertig. Findet er
   nichts mehr zu tun, endet er sofort. Ein grünes Urteil startet nichts neu (`requeue_no_runner.py`), und der nächste volle Lauf wartet nur auf den
   ersten Mac (`mac_queue.py`).
 - **Schalter**: `"keep_mac"` in `.github/ui-groups.json`. Nur `true` schaltet es ein; er ändert keinen Fingerabdruck. Alle anderen Läufe (Nacht,
   von Hand, TestFlight, volles Tor, mehr als zwei Gruppen) laufen wie bisher mit `build`, `ui` und `ui-replace`.
-- **Grenze**: Ist der Mac, der baut, verloren oder der Build rot, endet auch der andere rot, ohne Test; bei verlorenem Mac dann „Re-run
-  failed jobs“ von Hand.
+- **Pull Requests aus fremden Konten** gehen den alten Weg: je Teil eine Anfrage, keine zweite.
+- **Grenze**: Ist der Mac, der baut, verloren oder der Build rot, endet auch der andere rot, ohne Test. Bei verlorenem Mac dann von Hand
+  „Re-run all jobs“, nicht nur die roten: Die nachgefragten Macs gibt es nur in Versuch 1. Fertige Gruppen testet auch dann niemand noch
+  einmal. Endet `ui_tests.py` ohne sein Wort `UI_RESULT` (Absturz des Skripts), hilft nur ein neuer Lauf.
 - **Geprüft** von `test_mac_keep.py`: jede Reihenfolge der ersten zehn Schritte zweier Macs, jedes Ende einer Gruppe, die Bedingungen der Jobs.
 
 ### Drittes Tor: Schnell-Build nur für Fuchs (Entscheidung Fuchs 26.11.2026, Regeltext vom Koordinator freigegeben)

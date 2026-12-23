@@ -291,7 +291,8 @@ jobs:
       # No group runs, but the UI tests changed and are built all the same (small gate, A184: ui_evidence.py needs_build).
       build_only: ${{ steps.plan.outputs.build_only }}
       # The run's Macs build and test (A186): jobs mac-1, mac-2 and kept instead of build and ui.
-      keep: ${{ steps.plan.outputs.keep }}
+      # Not for a fork's pull request: as before A186, one request for each part and no second one.
+      keep: ${{ !github.event.pull_request.head.repo.fork && steps.plan.outputs.keep || '' }}
       known_red: ${{ steps.plan.outputs.known_red }}
       known_red_text: ${{ steps.plan.outputs.known_red_text }}
       # No Mac job and only the Linux core tests in the verdict: documentation only, or a draft whose smoke test is no
@@ -1279,7 +1280,6 @@ jobs:
     # The build (30), two groups as long as a group's own job may take (150 each, with a full repeat), the uploads.
     timeout-minutes: 345
     env: &mac-env
-      GH_TOKEN: ${{ github.token }}
       PLAN_MATRIX: ${{ needs.plan.outputs.matrix }}
       # As in the job ui; a pull request's run is never a quick one.
       TEST_RUNNER_ALBUMIST_UI_QUICK: ''
@@ -1291,6 +1291,8 @@ jobs:
         run: python3 .github/scripts/toolchain.py xcode --runtime
       - name: What is still to do
         id: ask_build
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/mac_keep.py ask build
       - name: Take the build
         id: take_build
@@ -1303,6 +1305,7 @@ jobs:
           name: ui-take-build-attempt-${{ github.run_attempt }}
           path: take.txt
           retention-days: 14
+          if-no-files-found: error
       - name: Install XcodeGen
         if: ${{ steps.take_build.outcome == 'success' }}
         run: python3 .github/scripts/toolchain.py xcodegen
@@ -1348,6 +1351,8 @@ jobs:
         id: ask_1
         # Before the wait for the build: the Mac that does not build takes the long group and boots its simulator meanwhile;
         # the one that builds comes here after it and takes what is left. A Mac nobody needs ends here.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/mac_keep.py ask 1
       - name: Take the first group
         id: take_1
@@ -1360,6 +1365,7 @@ jobs:
           name: ui-take-${{ steps.ask_1.outputs.group }}-attempt-${{ github.run_attempt }}
           path: take.txt
           retention-days: 14
+          if-no-files-found: error
       - name: Start the simulator of the first group
         if: ${{ steps.take_1.outcome == 'success' }}
         env:
@@ -1368,6 +1374,8 @@ jobs:
       - name: Wait for the UI build
         if: ${{ steps.ask_1.outputs.go == 'true' && steps.take_build.outcome != 'success' }}
         timeout-minutes: 45
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/mac_keep.py products
       - name: Download build products
         if: ${{ steps.ask_1.outputs.go == 'true' && steps.take_build.outcome != 'success' }}
@@ -1442,7 +1450,7 @@ jobs:
         with:
           # ui-result-: finished (green, red or its time limit), never tested again in this run. ui-noresult-: every pass
           # failed on the simulator or XCTest alone. ui-stopped-: cancelled in the middle.
-          name: ${{ hashFiles('build/ui-status') == '' && steps.run_1.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_1.outputs.group }}-attempt-${{ github.run_attempt }}
+          name: ${{ hashFiles('build/ui-status') == '' && steps.run_1.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_1.outputs.group }}-attempt-${{ github.run_attempt }}-by-${{ github.job }}
           path: |
             build/ui-tests-out.txt
             build/ui-status
@@ -1459,7 +1467,7 @@ jobs:
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ hashFiles('build/ui-status') == '' && steps.run_1.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_1.outputs.group }}-attempt-${{ github.run_attempt }}
+          name: ${{ hashFiles('build/ui-status') == '' && steps.run_1.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_1.outputs.group }}-attempt-${{ github.run_attempt }}-by-${{ github.job }}
           path: |
             build/ui-tests-out.txt
             build/ui-status
@@ -1505,6 +1513,8 @@ jobs:
       - name: The second group this Mac tests
         id: ask_2
         if: ${{ steps.ask_1.outputs.go == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/mac_keep.py ask 2
       - name: Take the second group
         id: take_2
@@ -1517,6 +1527,7 @@ jobs:
           name: ui-take-${{ steps.ask_2.outputs.group }}-attempt-${{ github.run_attempt }}
           path: take.txt
           retention-days: 14
+          if-no-files-found: error
       - name: Simulator for the second group
         id: sim_2
         if: ${{ steps.take_2.outcome == 'success' }}
@@ -1571,7 +1582,7 @@ jobs:
         with:
           # ui-result-: finished (green, red or its time limit), never tested again in this run. ui-noresult-: every pass
           # failed on the simulator or XCTest alone. ui-stopped-: cancelled in the middle.
-          name: ${{ hashFiles('build/ui-status') == '' && steps.run_2.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_2.outputs.group }}-attempt-${{ github.run_attempt }}
+          name: ${{ hashFiles('build/ui-status') == '' && steps.run_2.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_2.outputs.group }}-attempt-${{ github.run_attempt }}-by-${{ github.job }}
           path: |
             build/ui-tests-out.txt
             build/ui-status
@@ -1588,7 +1599,7 @@ jobs:
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ hashFiles('build/ui-status') == '' && steps.run_2.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_2.outputs.group }}-attempt-${{ github.run_attempt }}
+          name: ${{ hashFiles('build/ui-status') == '' && steps.run_2.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_2.outputs.group }}-attempt-${{ github.run_attempt }}-by-${{ github.job }}
           path: |
             build/ui-tests-out.txt
             build/ui-status
@@ -1631,6 +1642,11 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
           overwrite: true
+      - name: No group left that nobody took
+        if: ${{ steps.ask_1.outputs.go == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/mac_keep.py left
       - name: No test result (simulator or XCTest failed in every pass)
         # Red, so that "Re-run failed jobs" asks for this Mac again (ui_tests.py ended with 75 in one of its groups).
         if: ${{ steps.run_1.outputs.status == '75' || steps.run_2.outputs.status == '75' }}
@@ -1810,7 +1826,8 @@ jobs:
           quiet: "true"
       - name: Keep the retry record for the run summary
         id: flaky_upload
-        if: always()
+        # Once: when a Mac starts again, this job says an earlier attempt's result once more.
+        if: ${{ always() && contains(matrix.artifact, format('-attempt-{0}-', github.run_attempt)) }}
         continue-on-error: true
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

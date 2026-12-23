@@ -221,6 +221,15 @@ class AskTests(Case):
         self.assertEqual(len(calls), 5)
 
 
+class LeftOpenTests(Case):
+    def test_red_only_for_a_group_nobody_could_take(self):
+        for names, code in (({"ui-take-full-attempt-1", "ui-take-small-attempt-1"}, 0), ({"ui-take-full-attempt-1"}, 1), (set(), 1),
+                            ({"ui-take-full-attempt-1", "ui-result-small-attempt-1-by-mac-1"}, 0)):
+            with mock.patch.object(mac_keep, "artifacts", lambda: names):  # noqa: B023
+                answer, out = self.quiet(mac_keep.main, ["left"])
+            self.assertEqual((answer, "small" in out), (code, code == 1), names)
+
+
 class ProductsTests(Case):
     TAKEN = "ui-take-build-attempt-1"
 
@@ -393,9 +402,34 @@ class ResultTests(Case):
         self.assertIsNone(lost(steps=[]))
         self.assertIn("none (no Mac came", self.log)
         # A later green counts only when the lost tests left no red: a failed test in the Mac's log, or no log at all (A51).
-        for log, chosen in (("MAC_KEEP begins full\nx\n", "ui-result-full-attempt-2"), (None, "lost-5"), ("x\n", "lost-5"),
+        later = "ui-result-full-attempt-2"
+        for log, chosen in (("MAC_KEEP begins full\nx\n", later), (None, "lost-5"), ("", "lost-5"), ("x\n", later),
                             ("MAC_KEEP begins full\n" + tue.FAILED_LOG, "lost-5")):
-            self.assertEqual(self.chosen(take, ("ui-result-full-attempt-2", 0), jobs={1: [mac_job()]}, log=log), chosen, log)
+            self.assertEqual(self.chosen(take, (later, 0), jobs={1: [mac_job()]}, log=log), chosen, log)
+        # The owner approved that the Mac's job without a log counts as no result: then the later green stands.
+        with mock.patch.object(ui_evidence, "approved_unreadable", lambda: {5}):
+            self.assertEqual(self.chosen(take, (later, 0), jobs={1: [mac_job()]}, log=None), later)
+            self.assertEqual(self.chosen(take, jobs={1: [mac_job()]}, log=None), "lost-5")
+            self.assertEqual(self.chosen(take, (later, 0), jobs={1: [mac_job()]}, log="MAC_KEEP begins full\n" + tue.FAILED_LOG), "lost-5")
+
+    def test_a_log_that_comes_late(self):
+        # GitHub often stores a job's log only a while after its end (27.11.2026): asked for again, as for any group's job.
+        self.left("ui-take-GROUP-attempt-1", "mac-1 1\n")
+        answers, waits = [None, "", "MAC_KEEP begins full\nx\n"], []
+        with mock.patch.object(ui_evidence, "ended_lately", lambda job: True), mock.patch.object(ui_evidence.time, "sleep", waits.append), \
+                mock.patch.object(ui_evidence, "late_tries_left", [6]), mock.patch.object(ui_evidence, "red_in_log", wraps=ui_evidence.red_in_log) as red:
+            self.quiet(mac_keep.results, "left", lambda number: [mac_job()], lambda job: answers.pop(0))
+        self.assertEqual((answers, len(waits), red.call_count), ([], 2, 1))
+
+    def test_two_macs_with_one_group_overwrite_nothing(self):
+        # Cannot happen while GitHub refuses the second "Take ..."; should it once not, the red of the two counts.
+        green, red = ("ui-result-full-attempt-1-by-mac-2-again", 0), ("ui-result-full-attempt-1-by-mac-1", 1, FAIL)
+        self.assertEqual(self.chosen(green, red), red[0])
+        self.assertEqual(self.chosen(("ui-result-full-attempt-1-by-mac-1", 0), ("ui-result-full-attempt-1-by-mac-2", 1, FAIL)),
+                         "ui-result-full-attempt-1-by-mac-2")
+        self.assertEqual(self.chosen(green), green[0])
+        self.assertTrue(mac_keep.finished({green[0]}, "full"))
+        self.assertFalse(mac_keep.finished({"ui-stopped-full-attempt-1-by-mac-1", "ui-noresult-full-attempt-1-by-mac-1"}, "full"))
 
     def test_the_entries_stay_the_plans(self):
         self.left("ui-result-GROUP-attempt-1", 0)
@@ -493,9 +527,21 @@ class ReplayTests(Case):
         self.assertEqual(self.verdict("lost-5", logs=log(("full", PASS))), "none")
         # The other group's red before it is not this group's.
         self.assertEqual(self.verdict("lost-5", logs=log(("small", tue.FAILED_LOG), ("full", "x\n"))), "none")
-        # No log, or none of these tests in it: red (A51), as for any group.
-        for logs in (lambda job: None, lambda job: "", log(("small", PASS))):
+        # Lost in the first second of the step: the log ends before the tests began. No result, as for any group.
+        self.assertEqual(self.verdict("lost-5", logs=log(("small", PASS))), "none")
+        # No log: red (A51), until the owner approves that the Mac's job counts as no result, before or after this job ran.
+        for logs in (lambda job: None, lambda job: ""):
             self.assertEqual(self.verdict("lost-5", logs=logs), "red")
+            for approved, result in (({5}, "none"), ({1}, "none"), ({6}, "red")):
+                with mock.patch.object(ui_evidence, "approved_unreadable", lambda: approved):  # noqa: B023
+                    self.assertEqual(self.verdict("lost-5", logs=logs), result, approved)
+        code, out = self.replay("lost-5", logs=lambda job: None)
+        self.assertEqual((code, out.splitlines()[-2]), (1, "MAC_LOG_GONE job 5"))
+        for approved, state in ((set(), ("red", "gone")), ({5}, ("none", "gone, approved as no result"))):
+            with mock.patch.object(ui_evidence, "approved_unreadable", lambda: approved):  # noqa: B023
+                job = tue.job("full", "failure", "failure", job_id=1)
+                found = ui_evidence.results([tue.run(1, "a" * 40, [job])], logs=lambda _: out)[0]
+                self.assertEqual((found["result"], found["log"]), state)
 
     def test_the_output_is_there_word_for_word(self):
         text = "UI_FLAKY_RETRY full test01_Hot\nUI_LIVE x\n" + PASS
@@ -635,6 +681,21 @@ class WorkflowTests(unittest.TestCase):
         for job in ("mac-results", "kept", "mac-more"):
             self.assertEqual(self.jobs[job]["runs-on"], "ubuntu-24.04")
 
+    def test_a_forks_pull_request_goes_the_old_way(self):
+        # As before A186: one request for each part, no second one (ui-watch leaves forks out too).
+        expr = self.jobs["plan"]["outputs"]["keep"].replace("${{", "").replace("}}", "").strip()
+        for fork, keep in ((False, "true"), (True, "")):
+            ctx = tw.pr_context()
+            ctx["github"]["event"]["pull_request"]["head"] = {"repo": {"fork": fork}}
+            self.assertEqual(tw.gh_expr(expr, dict(ctx, steps={"plan": {"outputs": {"keep": "true"}}})), keep)
+
+    def test_the_token_is_there_only_where_github_is_asked(self):
+        self.assertNotIn("GH_TOKEN", self.jobs["mac-1"]["env"])
+        asks = {name for name, step in self.steps["mac-1"].items() if "GH_TOKEN" in step.get("env", {})}
+        self.assertEqual(asks, {name for name, step in self.steps["mac-1"].items()
+                                if re.search(r"mac_keep\.py (ask|products|left)", step.get("run", ""))})
+        self.assertEqual(len(asks), 5)
+
     def test_the_macs_are_alike(self):
         for job, name in mac_keep.MACS.items():
             here = self.jobs[job]
@@ -686,7 +747,7 @@ class WorkflowTests(unittest.TestCase):
         for old, new in (("first group", "second group"), ("_1", "_2"), ("(1)", "(2)"), ("ask 1", "ask 2"), ("run_id }}-1", "run_id }}-2")):
             one = one.replace(old, new)
         self.assertEqual(one, two)
-        self.assertEqual(names[second + length:], ["No test result (simulator or XCTest failed in every pass)",
+        self.assertEqual(names[second + length:], ["No group left that nobody took", "No test result (simulator or XCTest failed in every pass)",
                                                            "Upload Kurzbefund (only when red)"])
 
     def test_the_build_is_the_same(self):
@@ -708,6 +769,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(step["with"]["name"], f"{mac_keep.TAKE}{work}-attempt-${{{{ github.run_attempt }}}}")
             self.assertNotIn("overwrite", step["with"])
             self.assertEqual((step["continue-on-error"], step["with"]["path"]), (True, "take.txt"))
+            self.assertEqual(step["with"]["if-no-files-found"], "error")  # else an upload of nothing would count as taken
         # What a group left is uploaded only when its own tests ran.
         for n in (1, 2):
             for name in ("Upload the result", "Job summary", "Upload video of the sorting show", "Upload results"):
@@ -736,10 +798,68 @@ class WorkflowTests(unittest.TestCase):
     def test_the_result_is_read_like_any_groups(self):
         steps = self.steps["kept"]
         self.assertIn("mac_keep.py replay", steps[ui_evidence.TEST_STEP]["run"])
-        for name in ("No test result (simulator or XCTest failed in every pass)", "Upload test output",
-                     "Keep the retry record for the run summary", "Keep the retry record for the run summary (second try)"):
-            self.assertEqual(steps[name], self.steps["ui"][name], name)
+        record = "Keep the retry record for the run summary"
+        for name in ("No test result (simulator or XCTest failed in every pass)", "Upload test output", record, f"{record} (second try)"):
+            if name != record:
+                self.assertEqual(steps[name], self.steps["ui"][name], name)
+        self.assertEqual({k: v for k, v in steps[record].items() if k != "if"}, {k: v for k, v in self.steps["ui"][record].items() if k != "if"})
+        # The retry record counts once: not again when this job repeats the result of an earlier attempt.
+        expr = steps[record]["if"].replace("${{ always() && contains(matrix.artifact, ", "").replace(") }}", "")
+        self.assertEqual(expr, "format('-attempt-{0}-', github.run_attempt)")
+        for n in (1, 2):
+            self.assertTrue(self.steps["mac-1"][f"Upload the result ({n})"]["with"]["name"].endswith(
+                f"-${{{{ steps.ask_{n}.outputs.group }}}}-attempt-${{{{ github.run_attempt }}}}-by-${{{{ github.job }}}}"))
         self.assertEqual(steps["Download the Mac's result"]["if"], "${{ !startsWith(matrix.artifact, '" + mac_keep.LOST + "') }}")
+
+
+class UnsettledTests(unittest.TestCase):
+    """A red on a Mac that still tests its second group, seen by another run's verdict (ui_evidence.py, unsettled)."""
+
+    class Verifier:
+        def __init__(self, own):
+            self.own = own
+
+        def test_keys(self, sha):
+            return self.own
+
+    @staticmethod
+    def mac(ended, second="in_progress", conclusion=None):
+        steps = [{"name": "Run UI tests (1)", "status": "completed", "conclusion": "success"},
+                 {"name": "Upload results (1)", "status": "completed", "conclusion": ended},
+                 {"name": "Run UI tests (2)", "status": second, "conclusion": conclusion},
+                 {"name": "Upload results (2)", "status": "queued", "conclusion": None}]
+        return {"id": 5, "name": "UI Mac 1", "status": "in_progress", "steps": steps}
+
+    def ask(self, *jobs, own=("k",), sha="a" * 40, run_id=8):
+        run = {"id": run_id, "event": "push", "head_sha": sha, "html_url": "u"}
+        return ui_evidence.unsettled([(run, list(jobs))], 9, {"k"}, self.Verifier(set(own)))
+
+    def test_a_group_that_ended_not_green_holds_the_verdict_until_its_job_says_which(self):
+        self.assertEqual(self.ask(self.mac("success")), ["u"])
+        self.assertEqual(self.ask(dict(self.mac("success"), name="UI flow / UI Mac 2 (asked for once more)")), ["u"])
+        self.assertEqual(self.ask(self.mac("skipped")), [])  # green so far
+        self.assertEqual(self.ask(self.mac("skipped", "completed", "cancelled")), ["u"])
+        self.assertEqual(self.ask(self.mac("success"), run_id=9), [])  # this run: its verdict waits for its groups anyway
+        waits, ended = dict(tue.job("full", None, None), status="in_progress"), dict(tue.job("small", "failure", "failure"), status="completed")
+        self.assertEqual(self.ask(self.mac("success"), ended), [])
+        self.assertEqual(self.ask(self.mac("success"), ended, waits), ["u"])
+
+    def test_only_for_a_run_with_one_of_these_keys(self):
+        self.assertEqual(self.ask(self.mac("success"), own=("other",)), [])
+        self.assertEqual(self.ask(self.mac("success"), own=()), ["u"])  # its test code cannot be read
+        self.assertEqual(self.ask(self.mac("success"), own=("other",), sha=None), ["u"])
+
+    def test_the_steps_are_those_of_the_workflow(self):
+        with open(os.path.join(ROOT, ".github", "workflows", "ui.yml"), encoding="utf-8") as f:
+            text = f.read()
+        for n in (1, 2):
+            self.assertIn(f"      - name: Upload results ({n})\n", text)
+            step = text.split(f"      - name: Upload results ({n})\n")[1].split("      - name: ")[0]
+            self.assertIn(f"steps.run_{n}.outputs.status != '0' }}}}", step)
+            self.assertTrue(ui_evidence.MAC_NOT_GREEN.match(f"Upload results ({n})") and ui_evidence.MAC_TESTS.match(f"Run UI tests ({n})"))
+        self.assertFalse(ui_evidence.MAC_NOT_GREEN.match("Upload results") or ui_evidence.UI_MAC.search("UI results of the Macs"))
+        for name in mac_keep.MACS.values():
+            self.assertTrue(ui_evidence.UI_MAC.search(name))
 
 
 class OtherScriptsTests(unittest.TestCase):

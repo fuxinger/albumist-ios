@@ -154,6 +154,8 @@ STRESS_GROUP = re.compile(r"^stress-([1-9][0-9]{0,5})-([1-9][0-9]{0,5})$")
 # The passes whose keys every commit is checked for: the small one before each upload and the
 # weekly full one.
 STRESS_PASSES = (("10000", "15"), ("50000", "45"))
+# A186 (mac_keep.py): a Mac that tests one group after the other, and its steps.
+UI_MAC, MAC_TESTS, MAC_NOT_GREEN = (re.compile(p) for p in (r"(?:^| / )UI Mac \d", r"Run UI tests \(\d\)$", r"Upload results \(\d\)$"))
 JOB_NAME = re.compile(r"\[([a-z0-9-]+) app ([0-9a-f]{12}) tests ([0-9a-f]{12})\]$")
 # The test steps of ui.yml's job core-macos: its green counts only when each of them passed (a
 # step skipped by its condition, e.g. without a simulator, tested nothing). test_workflows.py
@@ -398,6 +400,10 @@ def late_log(logs, job: dict):
 # instead of red (never as green: the group runs again and must be green). Each entry says why
 # and who approved it (coordinator 27.11.: device job 140302168847, cancelled by a newer push).
 UNREADABLE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui-evidence-unreadable.json")
+
+
+# The job of a group whose Mac was lost and has no log says so (A186, mac_keep.py replay): it is as good as its Mac's log.
+MAC_LOG_GONE = re.compile(r"MAC_LOG_GONE job (\d+)\s*$", re.M)
 
 
 def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
@@ -745,7 +751,10 @@ def results(runs_and_jobs, logs=None, now: datetime | None = None) -> list[dict]
                 if text is None:
                     text = kept_log(job, match.group(1))
                     log_state = "" if text is None else "kept by the job (GitHub has no log)"
-                if text is None and job.get("id") in approved_unreadable():
+                ids = {job.get("id")}
+                if text is not None and (gone := MAC_LOG_GONE.search(text)):
+                    text, ids = None, ids | {int(gone.group(1))}
+                if text is None and ids & approved_unreadable():
                     result, log_state = "none", "gone, approved as no result"
                 elif text is None:
                     log_state = "gone"  # red: whether a test failed cannot be checked any more
@@ -1056,6 +1065,29 @@ class Verifier:
             return ui_groups.changed_files(sha, "HEAD", self.cwd)
         except ValueError:
             return None
+
+
+def unsettled(history: list[tuple[dict, list[dict]]], run_id: int | None, wanted: set[str], verifier) -> list[str]:
+    """The other runs of this app in which a Mac that goes on testing (A186, jobs "UI Mac n") has ended a group's tests not
+    green, while the group's own job, which says which group and which test code (kept), has not ended yet: that red may be
+    this content's. It shows on the Mac's job alone: its step "Upload results (n)" runs only then. `wanted`: the keys of now;
+    a run whose commit has none of them does not count."""
+    found = []
+    for run, jobs in history:
+        if run["id"] == run_id or not any(
+                UI_MAC.search(job.get("name", "")) and any(
+                    MAC_NOT_GREEN.match(s.get("name", "")) and s.get("status") in ("in_progress", "completed") and s.get("conclusion") != "skipped"
+                    or MAC_TESTS.match(s.get("name", "")) and s.get("conclusion") in ("failure", "cancelled", "timed_out")
+                    for s in job.get("steps") or []) for job in jobs):
+            continue
+        groups = [job for job in jobs if (m := JOB_NAME.search(job.get("name", ""))) and m.group(1) != ui_groups.CORE_GROUP]
+        if groups and all(job.get("status") == "completed" for job in groups):
+            continue
+        sha = tested_sha(run)
+        own = verifier.test_keys(sha) if sha else set()
+        if not own or own & wanted:
+            found.append(run.get("html_url") or f"run {run['id']}")
+    return found
 
 
 def sha_groups(verifier, sha: str) -> bool:
@@ -1534,10 +1566,10 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     call = counted(call or api)
     try:
         info = {}
-        entries = results(fetch_history(app, run_id, verifier, call=call, now=now,
-                                        keys=keys(groups, size.groups() if size else None, core=core_tests), info=info,
-                                        core=bool(core_tests)),
-                          logs=log_reader(call), now=now)
+        wanted = keys(groups, size.groups() if size else None, core=core_tests)
+        history = fetch_history(app, run_id, verifier, call=call, now=now, keys=wanted, info=info, core=bool(core_tests))
+        entries = results(history, logs=log_reader(call), now=now)
+        waiting = unsettled(history, run_id, wanted, verifier) if checked else []
         if info.get("older_skipped"):
             print(earlier_attempts.command("notice", "UI gate", f"{info['older_skipped']} run(s) with only older "
                                            "test code of this app not read (call budget); the warning 'UI red cleared "
@@ -1594,7 +1626,12 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     cleared = cleared_notes([d for d in decisions if not is_stress(d["group"]) and d["group"] != ui_groups.CORE_GROUP],
                             groups, verifier)
     expired, unreleased = report_only_notes(now, testers)
-    parts, blocked = [], bool(unreleased) or bool(flow_reds)
+    parts, blocked = [], bool(unreleased) or bool(flow_reds) or bool(waiting)
+    for url in waiting:
+        parts.append("another run of this app has a red group whose result is not there yet")
+        print(earlier_attempts.command("error", "UI red not settled", f"{url} tests this app too, and a group ended red or without a "
+                                       "result on its Mac; which one shows when that run has ended. Then \"Re-run failed jobs\" here "
+                                       "(its Macs or \"UI results of the Macs\" failed: there first)."))
     for note in flow_reds:
         parts.append(note)
         print(earlier_attempts.command("error", "UI flow red", note + ". With a red UI flow only a red that "

@@ -1052,8 +1052,9 @@ class HangLimitTests(unittest.TestCase):
         # BEFUNDE Z302 (17.12.2026): in one job the six test programs needed more than the watchdog's 60 min on a slow
         # runner, and the core's tests were cut off; so the engine's tests got a job of their own. BEFUNDE Z402
         # (22.12.2026, TestFlight 51078660110): the engine's 881 tests alone were cut off after 60 min, so now three
-        # jobs for them. Every test must be in exactly one part, also one of a suite that comes later. Each part reports
-        # its own log, with the watchdog's exit status, and keeps its own artifacts.
+        # jobs for them. BEFUNDE Z444 (23.12.2026, TestFlight 51244689994): the map's tests, most of them the new film's,
+        # took 50 of the core part's 60 min, so three jobs for them. Every test must be in exactly one part, also one of a suite that comes
+        # later. Each part reports its own log, with the watchdog's exit status, and keeps its own artifacts.
         text = read(os.path.join(ROOT, ".github", "workflows", "sanitize.yml"))
         job = yaml.safe_load(text)["jobs"]["linux"]
         self.assertEqual(job["name"], "Thread Sanitizer, ${{ matrix.part }} (Linux)")
@@ -1063,7 +1064,8 @@ class HangLimitTests(unittest.TestCase):
         self.assertEqual((sorted(job["strategy"]), sorted(job["strategy"]["matrix"])), (["fail-fast", "matrix"], ["include"]))
         self.assertIs(job["strategy"]["fail-fast"], False)
         parts = job["strategy"]["matrix"]["include"]
-        self.assertEqual(sorted(part["part"] for part in parts), ["core", "engine", "engine cases", "engine libraries"])
+        self.assertEqual(sorted(part["part"] for part in parts),
+                         ["core", "engine", "engine cases", "engine libraries", "map", "map film", "map ground"])
         chosen = {part["part"]: self.selected(part["select"]) for part in parts}
         # No pattern that the shell would split or expand ($SELECT stands without quotes on purpose).
         for part in parts:
@@ -1073,15 +1075,19 @@ class HangLimitTests(unittest.TestCase):
         targets = re.findall(r'testTarget\(\s*name: "(\w+)"', read(os.path.join(ROOT, "Package.swift")))
         self.assertIn("AlbumistCoreTests", targets)
         self.assertIn("AlbumistEngineTests", targets)
+        self.assertIn("AlbumistMapTests", targets)
         suites = {target: self.types(os.path.join(ROOT, "Tests", target)) for target in targets}
         self.assertGreater(len(suites["AlbumistEngineTests"]), 100)
         self.assertGreater(len(suites["AlbumistCoreTests"]), 100)
+        self.assertGreater(len(suites["AlbumistMapTests"]), 100)
+        of_its_own = {"AlbumistEngineTests": "engine", "AlbumistMapTests": "map"}  # the first word of their parts' names
         members = {name: set() for name in chosen}
         for target in targets:
-            for test in [f"{suite}/test()" for suite in suites[target] | {"ASuiteThatComesLaterTests"}] + ["aTestWithoutASuite()"]:
+            for test in [f"{suite}/test()" for suite in suites[target] | {"ASuiteThatComesLaterTests", "FilmThatComesLaterTests",
+                                                                          "FilmGroundThatComesLaterTests"}] + ["aTestWithoutASuite()"]:
                 runs = [name for name, runs in chosen.items() if runs(f"{target}.{test}")]
                 self.assertEqual(len(runs), 1, f"{target}.{test} runs in {runs or 'no part'}")
-                self.assertEqual(runs[0] == "core", target != "AlbumistEngineTests", f"{target}.{test}")
+                self.assertEqual(runs[0].split(" ")[0], of_its_own.get(target, "core"), f"{target}.{test}")
                 members[runs[0]].add(test.split("/")[0])
         self.assertIn("ASuiteThatComesLaterTests", members["engine"])
         # The suites with a part of their own are there under these names (a renamed one would quietly go back to
@@ -1093,6 +1099,12 @@ class HangLimitTests(unittest.TestCase):
                 self.assertTrue([m for m in members[part] if re.fullmatch(name + "Tests", m)], f"{part}: {name}")
         self.assertLessEqual({"RandomLibraryTests", "LibraryPropertyTests", "LibraryRuleTests"}, members["engine libraries"])
         self.assertIn("LibraryKindTests", members["engine cases"])
+        # The map's: what took the most time by itself (23.12.2026) is not all in one part.
+        self.assertLessEqual({"FilmGroundPicturesTests", "FilmGroundMeetsMapTests", "FilmGroundFansTests", "FilmReliefTests",
+                              "FilmGroundThatComesLaterTests"}, members["map ground"])
+        self.assertLessEqual({"FilmDepthCardTests", "FilmAnywhereTests", "FilmCutoutTests", "FilmAppleLensTests",
+                              "FilmThatComesLaterTests"}, members["map film"])
+        self.assertLessEqual({"TripFlightTests", "MapSummaryTests", "PassportTests"}, members["map"])
         for key in ("log", "artifact", "kurzbefund"):
             self.assertEqual(len({part[key] for part in parts}), len(parts), key)
         # The core part keeps the names from before the split (its log, artifact and job name).

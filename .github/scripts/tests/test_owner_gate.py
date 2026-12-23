@@ -138,7 +138,8 @@ VERIFIER = tue.FakeVerifier({THIS: (tue.APP, ALL_KEYS), SAME_APP: (tue.APP, ALL_
 # The jobs of CI, Thread Sanitizer and the Release smoke test in a TestFlight run, named as GitHub names them (a called
 # workflow's jobs are "<its job in testflight.yml> / <its own job>"; fixtures/owner, run 46916890340), and the jobs of
 # them that a TestFlight run skips.
-TSAN_PARTS = tuple(f"Thread Sanitizer / Thread Sanitizer, {part} (Linux)" for part in ("core", "engine", "engine libraries", "engine cases"))
+TSAN_PARTS = tuple(f"Thread Sanitizer / Thread Sanitizer, {part} (Linux)"
+                   for part in ("core", "engine", "engine libraries", "engine cases", "map", "map film", "map ground"))
 MAC_CI, OLD_MAC_CI = "Tests / iOS build and tests (macOS, TestFlight)", "Tests / iOS build and tests (macOS)"
 CHECK_JOBS = ("Tests / App rules and strings", "Tests / Core tests (Linux)", MAC_CI, *TSAN_PARTS, "Release build smoke test (UI)")
 NOT_IN_TESTFLIGHT = ("Tests / SwiftLint", "Tests / Changes", OLD_MAC_CI,
@@ -666,7 +667,7 @@ class GateTests(FilesTestCase):
                               "Needed for an owner build, unless the owner names ci in owner_accepts", log)
 
     def test_every_part_of_the_thread_sanitizer_must_be_green(self):
-        # BEFUNDE Z302 and Z402: sanitize.yml runs its tests in four jobs beside each other. Each is named since E30-121
+        # BEFUNDE Z302, Z402 and Z444: sanitize.yml runs its tests in seven jobs beside each other. Each is named since E30-121
         # (23.12.2026, the audit's BUG-3): before, a run without one of them counted as green when the others were.
         missing = "::error title=Owner gate%3A Thread Sanitizer::no green in a TestFlight run whose commit has this app"
         for part in TSAN_PARTS:
@@ -764,7 +765,7 @@ class RealRunsTests(FilesTestCase):
     def setUp(self):
         super().setUp()
         self.daily, self.daily_jobs = real_run("testflight-46916890340.json")
-        # On 2.12. one job of the Thread Sanitizer held every test; its parts since then (Z302, Z402) as it ended.
+        # On 2.12. one job of the Thread Sanitizer held every test; its parts since then (Z302, Z402, Z444) as it ended.
         core = next(job for job in self.daily_jobs if job["name"] == TSAN_PARTS[0])
         self.daily_jobs += [dict(core, id=core["id"] + n, name=name) for n, name in enumerate(TSAN_PARTS[1:], 1)]
         self.owner, self.owner_jobs = real_run("testflight-46938410115.json")

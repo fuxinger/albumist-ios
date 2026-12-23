@@ -369,7 +369,8 @@ class WiringTests(unittest.TestCase):
         "ci.yml": {"core-linux": "ci-core-linux", "ios": "ci-ios", "ios-release": "ci-ios"},
         "nightly.yml": {"core-linux": "nightly-linux", "macos": "nightly-macos", "speed": "nightly-speed",
                         "release-smoke": "release-smoke"},
-        # The Linux job runs in parts (BEFUNDE Z302, Z402): tsan-linux (core) and tsan-linux-engine…, from its matrix.
+        # The Linux job runs in parts (BEFUNDE Z302, Z402, Z444): tsan-linux (core), tsan-linux-engine… and tsan-linux-map…,
+        # from its matrix.
         "sanitize.yml": {"linux": "${{ matrix.kurzbefund }}", "mac": "tsan-mac"},
         "ui-stress.yml": {"stress": "stress"},
         "testflight.yml": {"release-smoke": "release-smoke"},
@@ -433,7 +434,8 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(len(set(names)), len(names) - 4 - 3 - 1)
         # The Thread Sanitizer's parts on Linux: each its own name, none of them another job's.
         parts = [entry["kurzbefund"] for entry in self.jobs("sanitize.yml")["linux"]["strategy"]["matrix"]["include"]]
-        self.assertEqual(sorted(parts), ["tsan-linux", "tsan-linux-engine", "tsan-linux-engine-cases", "tsan-linux-engine-libraries"])
+        self.assertEqual(sorted(parts), ["tsan-linux", "tsan-linux-engine", "tsan-linux-engine-cases", "tsan-linux-engine-libraries",
+                                         "tsan-linux-map", "tsan-linux-map-film", "tsan-linux-map-ground"])
         self.assertFalse(set(parts) & set(names))
 
     def test_a_testflight_run_says_why_it_is_red(self):

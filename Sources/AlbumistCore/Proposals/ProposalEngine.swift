@@ -152,6 +152,12 @@ public struct ProposalEngine: Sendable {
 
     // MARK: Places (4.1)
 
+    /// The ids of the suggestions for the town with this key (`TownKeys`).
+    public static func suggestions(ofTown path: String) -> [AlbumistID] {
+        let town = PlaceKey(level: .locality, path: path)
+        return [PlaceAlbums.id(ofPlace: town), PlaceAlbums.id(ofVisitsTo: town)]
+    }
+
     /// The place albums (E30-23): each in its country's folder under "Reisen", with the trips
     /// there ("Reisen › Italien › Rom"); a country's own album in that folder too ("Reisen ›
     /// Italien › Italien"). `levels`: the levels that get albums (`PlaceSettings.albumLevels`).
@@ -161,19 +167,20 @@ public struct ProposalEngine: Sendable {
         let levels = (wanted ?? settings.places.albumLevels).sorted()
         guard !levels.isEmpty else { return [] }
         var groups: [PlaceKey: (components: PlaceComponents, assets: Set<AssetID>)] = [:]
+        func add(_ f: AssetFacts, at place: PlaceComponents, to key: PlaceKey) {
+            groups[key, default: (place, [])].assets.insert(f.id)
+            // A town in several regions lies in the folder of the one in its key, whichever photo came first (Z375).
+            if key.level == .locality, place.localityKey == nil, groups[key]?.components.localityKey != nil { groups[key]?.components = place }
+        }
         for f in facts {
             guard let place = f.gpsPlace else { continue }
             var deepest: PlaceKey?
             for level in levels {
                 guard let key = place.key(at: level) else { continue }
                 deepest = key
-                if settings.allowMultipleAssignments {
-                    groups[key, default: (place, [])].assets.insert(f.id)
-                }
+                if settings.allowMultipleAssignments { add(f, at: place, to: key) }
             }
-            if !settings.allowMultipleAssignments, let deepest {
-                groups[deepest, default: (place, [])].assets.insert(f.id)
-            }
+            if !settings.allowMultipleAssignments, let deepest { add(f, at: place, to: deepest) }
         }
         // One suggestion per country or region name: photos whose country came without its
         // code (or with another spelling of it) formed a second "Deutschland" next to the

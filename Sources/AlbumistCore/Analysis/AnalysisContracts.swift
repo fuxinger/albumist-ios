@@ -179,6 +179,9 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
     public var failedAttempts: Int?
     /// When the image could last not be read (`nil` in records of older versions).
     public var lastAttempt: Date?
+    /// Why the last read failed (Z490): true, the photo is only in iCloud; false, its file is on the iPhone and could not
+    /// be read. `nil`: read, or a failure stored before the reason was kept.
+    public var failedInCloud: Bool?
     /// Vision's aesthetics score (-1…1, higher = better composed, sharper, better lit), for
     /// picking covers. `nil` in results stored before it was computed (they stay valid).
     public var aestheticsScore: Double?
@@ -199,6 +202,9 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
     /// gap, three of them gave a photo up for good before its preview had even arrived.
     public static let retrySpacing: TimeInterval = 3600
 
+    /// Given up as unreadable (`maxFailedAttempts`): nothing more is read for it but one try a week.
+    public var isGivenUp: Bool { (failedAttempts ?? 0) >= Self.maxFailedAttempts }
+
     /// Whether a photo that could not be read is due for another try.
     public func isDueForRetry(now: Date) -> Bool {
         guard failedAttempts != nil, let lastAttempt else { return true }
@@ -211,10 +217,11 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
     /// it is given up again at once.
     public static let givenUpRetrySpacing: TimeInterval = 7 * 86_400
 
-    /// A photo given up as unreadable whose last try is `givenUpRetrySpacing` ago (or unknown).
+    /// A photo given up as unreadable whose last try is `givenUpRetrySpacing` ago (or unknown). One given up before the reason
+    /// was kept is due at the next look (once a day), a single time: the sheet "Analyse" says why it could not be read (Z490).
     public func isGivenUpAndDueAgain(now: Date) -> Bool {
-        guard let failedAttempts, failedAttempts >= Self.maxFailedAttempts else { return false }
-        guard let lastAttempt else { return true }
+        guard isGivenUp else { return false }
+        guard let lastAttempt, failedInCloud != nil else { return true }
         return now.timeIntervalSince(lastAttempt) >= Self.givenUpRetrySpacing
     }
 

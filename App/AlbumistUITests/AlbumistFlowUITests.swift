@@ -215,6 +215,7 @@ final class AlbumistFlowUITests: XCTestCase {
             XCTFail("Missing: \(step)")
             return false
         }
+        UITestWait.enabled(element, step)
         // Scroll the element into view. Content above the screen or under the navigation bar
         // still counts as "hittable" for XCUITest, but a tap there lands on the bar, so it is
         // scrolled back down; content below the screen is scrolled up.
@@ -288,17 +289,16 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
-    /// U-01 (decision Fuchs 29.11.2026) as Entwurf A shows it (E30-100; A159, point 1): before the first album no ring at
-    /// "0 %" and no number of suggestions but the one of "Weitere Alben"; under the trips "Deine ersten Alben" offers the
-    /// preview, and "Weitere Alben" opens the list of everything that is no trip. Then the page goes back up for the steps
-    /// after it.
+    /// Entwurf A (E30-100; A159, point 1): before the first album no number of suggestions but the one of "Weitere Alben";
+    /// under the trips "Deine ersten Alben" offers the preview, and "Weitere Alben" opens the list of everything that is no
+    /// trip. Then the page goes back up for the steps after it. The ring is in the settings (E30-134), and not there before
+    /// the first album (U-01, `StatusRowsTests`).
     private func expectAlbumsWithoutARing() {
         let starter = UITestScreens.StartPage.starterSet(app)
         let offered = starter.waitUntilExists(timeout: 10)
         print(offered ? "UI_STEP_OK first albums offered: \(starter.label)"
                       : "UI_STEP_MISSING first albums offered before the first album: \(UITestScreens.StartPage.facts(app))")
         XCTAssertTrue(offered, "Before the first album the start page does not offer \"Deine ersten Alben\" (starterSet.create)")
-        XCTAssertFalse(app.descendants(matching: .any)["overview.sorted"].exists, "A ring at \"0 %\" before the first album (U-01)")
         let more = app.buttons["startPage.all.more"]
         guard more.waitUntilExists(timeout: 5) else {
             print("UI_STEP_MISSING Weitere Alben: \(UITestScreens.StartPage.facts(app))")
@@ -414,9 +414,8 @@ final class AlbumistFlowUITests: XCTestCase {
         return false
     }
 
-    /// The start page says the analysis is done ("Alle 412 Fotos analysiert", or "Analyse
-    /// fertig" right after a long run: its line `analysis.summary` or `analysis.finished`) and
-    /// nothing runs (no "Pause"). The Pause button first: while the analysis runs it is there,
+    /// The start page shows the analysis at rest (`UITestScreens.Analysis.line`, the marker
+    /// `analysis.atRest`) and nothing runs (no "Pause"). The Pause button first: while the analysis runs it is there,
     /// and one query answers. Queries that read the whole screen held the app's main thread for
     /// 16 to 48 s during the analysis (UI run 43979263666: each long stall began within half a
     /// second of a check of this wait); these two ask for one element each.
@@ -1202,6 +1201,7 @@ final class AlbumistFlowUITests: XCTestCase {
     func test1b_AtlasLibrarySearch() {
         continueAfterFailure = true
         prepare()
+        UITestScreens.Settings.sortedLeadsToWhatCounts(app, albumsMade: UITestOnboarding.fullFlowReachedItsEnd)
         passportFromTheMap()
 
         // The tab "Unsortiert" (6B: the library's tab of before)

@@ -449,11 +449,11 @@ struct AnalysisStartCauseTests {
                                                 // what was asked for (audit 9.12.2026, PRIV-14), as after "Dein Zuhause".
                                                 ["private func startAnalysisAfterRestore("]],
             "App/Albumist/Views/EmptyLibraryCard.swift": [["struct EmptyLibraryCard", "var body: some View"]],
-            "App/Albumist/Views/SettingsView.swift": [["struct SettingsView", "var body: some View"]],
+            "App/Albumist/Views/SettingsView.swift": [["struct SettingsView", "private var form: some View"]],
             "App/Albumist/Views/OverviewView.swift": [["var analysisCard: some View"], ["struct LimitedAccessCard", "var body: some View"],
-                                                    ["func presentPicker("],
-                                                    // "Neu prüfen" in the summary sheet: a tap (S-03 review, 30.11.2026).
-                                                    ["struct AnalysisSummarySheet", "var summary: some View"]],
+                                                    ["func presentPicker("]],
+            // "Neu prüfen" in the summary sheet: a tap (S-03 review, 30.11.2026).
+            "App/Albumist/Views/AnalysisSummarySheet.swift": [["struct AnalysisSummarySheet", "var summary: some View"]],
             "App/Albumist/Views/AnalysisProgressCard.swift": [["struct AnalysisProgressCard", "var control: some View"]],
             "App/Albumist/Platform/UITestSwitches.swift": [["static func didLaunch("]],
             "App/Albumist/Platform/DemoLibrary.swift": [["func seed(then model:"]],

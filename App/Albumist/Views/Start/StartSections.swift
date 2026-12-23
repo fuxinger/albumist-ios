@@ -7,7 +7,7 @@ import AlbumistMap
 /// 21.12.2026, E30-100, tidied up with A159, points 1 and 2): the photo mosaic of the first analysis, the big trip with the
 /// page's one main action, the shelf "Deine Reisen" with the others ("Schon gefunden" while the first analysis runs),
 /// "Deine Welt" with the tile of the map, then "Alben in Fotos": "Deine ersten Alben", or one calm card that says why when
-/// nothing is open, the one line "Weitere Alben", and the ring card (`ring`, from the page above) at the end.
+/// nothing is open, the one line "Weitere Alben", and at the end the page's own card (`note`) while it has something to say.
 ///
 /// Its own view with plain values from the page above, so the analysis' many changes do not redraw the cards: it reads
 /// the suggestions, the decisions, the purchases and what the page knows of the trips (`StartTravel`). What it keeps
@@ -15,7 +15,7 @@ import AlbumistMap
 /// everything else keeps the page's margin. What a card's long press opens ("Anpassen", the trip workshop, "Keine
 /// Reise?") is the page's scroll view's (`suggestionMenuFlows(_:)` in `OverviewView`), not this tall stack's (review C
 /// of design wave 2, M1).
-struct StartSections<Ring: View>: View {
+struct StartSections<Note: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(Purchases.self) private var purchases
     @Environment(Navigator.self) private var navigator: Navigator?
@@ -38,10 +38,10 @@ struct StartSections<Ring: View>: View {
     var travel: StartTravel
     /// Plays a trip's film (`OverviewView` presents it); on the main actor, so the free films' gate (`FilmStarter`) may.
     var playFilm: @MainActor (FilmRequest) -> Void
-    /// The ring card has something to say (`OverviewView`): the title "Alben in Fotos" never stands alone.
-    var showsRing: Bool
-    /// The ring card: how much is sorted and the analysis once it is done, at the end of "Alben in Fotos".
-    var ring: Ring
+    /// The page's card at the end has something to say (`OverviewView`): the title "Alben in Fotos" never stands alone.
+    var showsNote: Bool
+    /// The page's card at the end of "Alben in Fotos": a longer check for new photos, the trial year.
+    var note: Note
 
     @State private var visit = StartVisit()
     /// The suggestion whose preview ("Ergänzen …") is being made.
@@ -60,7 +60,7 @@ struct StartSections<Ring: View>: View {
     private static var tripAspect: CGFloat { 4.0 / 3.0 }
     init(libraryHint: Bool, analysedOnce: Bool, showsMosaic: Bool, rebuilding: Bool, analysing: Bool, travel: StartTravel,
          playFilm: @escaping @MainActor (FilmRequest) -> Void,
-         showsRing: Bool, @ViewBuilder ring: () -> Ring) {
+         showsNote: Bool, @ViewBuilder note: () -> Note) {
         self.libraryHint = libraryHint
         self.analysedOnce = analysedOnce
         self.showsMosaic = showsMosaic
@@ -68,8 +68,8 @@ struct StartSections<Ring: View>: View {
         self.analysing = analysing
         self.travel = travel
         self.playFilm = playFilm
-        self.showsRing = showsRing
-        self.ring = ring()
+        self.showsNote = showsNote
+        self.note = note()
     }
 
     var body: some View {
@@ -86,14 +86,14 @@ struct StartSections<Ring: View>: View {
             ForEach(trips) { section in
                 self.section(section, page: page, proposals: byID)
             }
-            if split != nil, showsRing || !albums.isEmpty {
+            if split != nil, showsNote || !albums.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                     StartSectionHeader(title: Text("Alben in Fotos"))
                         .accessibilityIdentifier("startPage.suggestions")
                     ForEach(albums) { section in
                         self.section(section, page: page, proposals: byID)
                     }
-                    if showsRing { ring }
+                    if showsNote { note }
                 }
                 .padding(.horizontal, Theme.Spacing.l)
             }

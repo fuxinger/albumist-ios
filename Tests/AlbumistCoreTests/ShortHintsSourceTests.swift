@@ -42,8 +42,8 @@ struct ShortHintsSourceTests {
     }
 
     @Test func theSheetSortiertSaysOneLineAndKeepsTheNumbersBehindMehrErfahren() throws {
-        let overview = try Self.code("App/Albumist/Views/OverviewView.swift")
-        let sheet = try #require(AppSource.body(of: ["struct SortedSheet", "var body"], in: overview))
+        let file = try Self.code("App/Albumist/Views/SortedSheet.swift")
+        let sheet = try #require(AppSource.body(of: ["struct SortedSheet", "var body"], in: file))
         let squeezed = Self.squeezed(sheet)
         #expect(squeezed.contains("LearnMore(short:explanation.short,full:explanation.full,title:Text(\"Washeißtsortiert?\"),details:details)"))
         #expect(!squeezed.contains("explanation.full.font"), "the long paragraph stands on the sheet again")
@@ -51,12 +51,12 @@ struct ShortHintsSourceTests {
         #expect(!squeezed.contains("Text(notCounted)"), "the photos left out stand on the sheet again")
         #expect(squeezed.contains("Button(\"Waszählt,ändern\")"))
         // Behind "Mehr erfahren": the photos sorted in part, the areas, every photo left out.
-        let details = Self.squeezed(try #require(AppSource.body(of: ["struct SortedSheet", "private var details"], in: overview)))
+        let details = Self.squeezed(try #require(AppSource.body(of: ["struct SortedSheet", "private var details"], in: file)))
         // A literal over two lines of code (SwiftLint's line_length): the catalog's key is the joined line.
         #expect(details.contains("Fotossindteilweisesortiert:\\SieliegenschonineinempassendenAlbum,abernochnichtinallen."))
         #expect(details.contains("lines.append(Text(areas))"))
         #expect(details.contains("ifletnotCounted{lines.append(Text(notCounted))}"))
-        let numbers = Self.squeezed(try #require(AppSource.body(of: ["struct SortedSheet", "private var numbers"], in: overview)))
+        let numbers = Self.squeezed(try #require(AppSource.body(of: ["struct SortedSheet", "private var numbers"], in: file)))
         #expect(!numbers.contains("teilweise"), "\"teilweise sortiert\" stands under the ring again")
     }
 

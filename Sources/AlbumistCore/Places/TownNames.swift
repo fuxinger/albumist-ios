@@ -29,6 +29,7 @@ public enum TownNames {
         }
         var result = place
         result.locality = base
+        result.localityKey = nil
         return result
     }
 }

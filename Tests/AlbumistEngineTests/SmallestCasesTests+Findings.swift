@@ -59,7 +59,7 @@ extension SmallestCasesTests {
                                 longitude: 103.7578, zone: "Asia/Kuala_Lumpur")
 
     /// Z375: the key of a town holds the name of its region. Where the app's map is certain of the region it takes the map's
-    /// name („Central Singapore“), elsewhere the place search's („Singapur“), so one town becomes two.
+    /// name („Central Singapore“), elsewhere the place search's („Singapur“), so one town was two until 23.12.2026.
     @Test func aTownWithTwoNamesForItsRegionIsOneTown() async throws {
         let around = (-8...8).flatMap { y in (-8...8).map { x in
             GeoCoordinate(latitude: Self.singapore.latitude + Double(y) * 0.005, longitude: Self.singapore.longitude + Double(x) * 0.005)
@@ -74,8 +74,6 @@ extension SmallestCasesTests {
         Self.photos(&life, Self.johor, day: 102)
         let told = try await Self.told(life)
         let trip = try #require(told.snapshot.proposals.first { $0.kind == .trip })
-        withKnownIssue("Z375: a town with two names for its region is two towns") {
-            #expect(LibraryKindTests.namedTwice(trip.title) == nil, "\(trip.title)")
-        }
+        #expect(LibraryKindTests.namedTwice(trip.title) == nil, "\(trip.title)")
     }
 }

@@ -79,7 +79,6 @@ struct EarthScreen: View {
             .onChange(of: Room(size: size, top: insets.top, bottom: insets.bottom, foot: footHeight), initial: true) { _, room in room.lay(earth) }
         }
         .navigationTitle("Weltkugel")
-        .navigationSubtitle(Text(verbatim: earth.telling == nil && isLoaded ? EarthWords.subtitle(earth.content, year: earth.year) : ""))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
@@ -159,6 +158,16 @@ struct EarthScreen: View {
 
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
+        // Not `navigationSubtitle`: its grey has 3.0 : 1 on the light sky (night run 51261275913). As large as the system's gets.
+        if earth.telling == nil, isLoaded {
+            ToolbarItem(placement: .subtitle) {
+                Text(verbatim: EarthWords.subtitle(earth.content, year: earth.year))
+                    .font(.caption)
+                    .foregroundStyle(.noteText)
+                    .lineLimit(1)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            }
+        }
         ToolbarItem(placement: .topBarLeading) {
             Button { dismiss() } label: { Image(systemName: "xmark") }
                 .accessibilityLabel(Text("Schließen"))

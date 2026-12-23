@@ -178,6 +178,7 @@ extension PlaceComponents {
         result.country = area.name(language)
         result.administrativeArea = nil
         result.administrativeAreaKey = nil
+        result.localityKey = nil
         result.disputedArea = area.id
         return result
     }

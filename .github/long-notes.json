@@ -53,7 +53,7 @@
       "reason": "Bestand vor der Regel (2.12.2026); kürzen: eine oder zwei Zeilen, der Rest hinter „Mehr erfahren“ (Befund Z50)"
     },
     {
-      "file": "App/Albumist/Views/OverviewView.swift",
+      "file": "App/Albumist/Views/SortedSheet.swift",
       "starts": "Das unterbrochene Rückgängigmachen zählt, sobald",
       "reason": "Bestand vor der Regel (2.12.2026); kürzen: eine oder zwei Zeilen, der Rest hinter „Mehr erfahren“ (Befund Z50)"
     },
@@ -63,7 +63,7 @@
       "reason": "Bestand vor der Regel (2.12.2026); kürzen: eine oder zwei Zeilen, der Rest hinter „Mehr erfahren“ (Befund Z50)"
     },
     {
-      "file": "App/Albumist/Views/OverviewView.swift",
+      "file": "App/Albumist/Views/SortedSheet.swift",
       "starts": "Neu gezählt: Zuvor waren es # sortiert. Die neue",
       "reason": "Bestand vor der Regel (2.12.2026); kürzen: eine oder zwei Zeilen, der Rest hinter „Mehr erfahren“ (Befund Z50)"
     },

@@ -4354,66 +4354,6 @@
         }
       }
     },
-    "%lld %@ Orte werden später genauer bestimmt." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@places@"
-          },
-          "substitutions" : {
-            "places" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ place will be refined later."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ places will be refined later."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@places@"
-          },
-          "substitutions" : {
-            "places" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ Ort wird später genauer bestimmt."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ Orte werden später genauer bestimmt."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld Schritte konnten nicht ausgeführt werden. Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist." : {
       "localizations" : {
         "de" : {
@@ -6570,6 +6510,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favorite destination: %@"
+          }
+        }
+      }
+    },
+    "Liegt nur in iCloud, nicht auf dem iPhone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only in iCloud, not on your iPhone."
           }
         }
       }
@@ -12327,6 +12277,16 @@
         }
       }
     },
+    "Wähle unter „Zählt als sortiert“, welche Bereiche zählen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose which areas count under “Counts as Sorted”."
+          }
+        }
+      }
+    },
     "Rückgängig wurde unterbrochen" : {
       "localizations" : {
         "en" : {
@@ -14747,6 +14707,66 @@
         }
       }
     },
+    "Bei %lld %@ Fotos fehlt noch der Name der Stadt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Bei %2$@ Foto fehlt noch der Name der Stadt."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Bei %2$@ Fotos fehlt noch der Name der Stadt."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "The town name is still missing for %2$@ photo."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "The town name is still missing for %2$@ photos."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Analyse zu %lld %% fertig" : {
       "localizations" : {
         "en" : {
@@ -14883,6 +14903,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Done %1$@ around %2$@"
+          }
+        }
+      }
+    },
+    "Fertig, %lld %@ Fotos ließen sich nicht lesen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Fertig, %2$@ Foto ließ sich nicht lesen"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Fertig, %2$@ Fotos ließen sich nicht lesen"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Done, %2$@ photo couldn’t be read"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Done, %2$@ photos couldn’t be read"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -16537,6 +16617,16 @@
         }
       }
     },
+    "Die Datei lässt sich nicht öffnen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file can’t be opened."
+          }
+        }
+      }
+    },
     "Albumist war gerade ausgelastet und hat diese Änderung nicht an Fotos geschickt – sie ist nicht passiert. Versuche es gleich noch einmal – bei einem Plan mit „Fortsetzen“ auf der Seite „Reisen“." : {
       "localizations" : {
         "en" : {
@@ -17468,6 +17558,66 @@
                     "stringUnit" : {
                       "state" : "translated",
                       "value" : "%2$@ Fotos herausgenommen"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld %@ Fotos ließen sich nicht lesen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Foto ließ sich nicht lesen"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Fotos ließen sich nicht lesen"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photo couldn’t be read"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photos couldn’t be read"
                     }
                   }
                 }
@@ -19267,6 +19417,16 @@
         }
       }
     },
+    "Auf der Startseite geht es weiter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue it on the first tab."
+          }
+        }
+      }
+    },
     "Zu Hause" : {
       "localizations" : {
         "en" : {
@@ -19413,6 +19573,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Albumist checks its own result after every complete analysis."
+          }
+        }
+      }
+    },
+    "Albumist versucht es jede Woche noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist tries again every week."
           }
         }
       }
@@ -19708,6 +19878,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elevation Data"
+          }
+        }
+      }
+    },
+    "Wie weit sie ist, siehst du auf der Startseite." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can see its progress on the first tab."
           }
         }
       }

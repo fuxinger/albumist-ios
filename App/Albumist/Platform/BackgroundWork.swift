@@ -40,9 +40,11 @@ enum BackgroundWork {
         request.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
         do {
             try BGTaskScheduler.shared.submit(request)
+            NightRunStore.asked(refusal: nil)
         } catch {
             // Not available in the simulator or when Background App Refresh is off;
             // the app then refines on the next launch instead.
+            NightRunStore.asked(refusal: String(describing: error))
         }
     }
 }

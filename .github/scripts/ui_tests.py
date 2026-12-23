@@ -2253,7 +2253,8 @@ def run_group(args) -> int:
     # simulator or XCTest, as the SwiftUI warnings above. Until A110 it became "no result" then, and a green re-run
     # of the job dropped the measured hang (second check of PR #117, M1).
     if quality_gates(args.name, system_log_path, "\n".join(CONSOLES), gate,
-                     watch=not getattr(args, "no_hang_watch", False), ended=SYSLOG_ENDED):
+                     watch=not getattr(args, "no_hang_watch", False), ended=SYSLOG_ENDED,
+                     output="\n".join(p[4] for p in passes)):
         failed, infra_only = True, False
     if args.a11y_summary:
         joined = "\n".join(p[4] for p in passes)
@@ -2345,6 +2346,135 @@ def parse_hangs(text: str, limit_ms: int) -> list[dict]:
     return hangs
 
 
+# What the app's own file says of a stall of its main thread (UITestStalls prints it): how long it was, the whole stack read
+# 2 s, 5 s and then every 5 s into it (MainThreadWatch.nextStackAt), and at 10 s one line for every thread (StallThreads).
+STALL_LENGTH = re.compile(r"UI_FACT main stall (\d+(?:\.\d+)?) s from (\S+) UTC")
+STALL_READING = re.compile(r"UI_FACT main stack after (\d+(?:\.\d+)?) s of the stall from (\S+) UTC:(.*)")
+READING_HEAD = re.compile(r"UI_FACT UI_STALL_THREADS after \S+ s of the (.*?)(\S+) UTC: (\d+) threads")
+READING_THREAD = re.compile(r"UI_FACT (UI_STALL_THREAD (\d+)/(\d+) (.*))")
+READING_LIMIT = 1000  # StallThreads.lineLimit: a line of this length was cut
+# At most this long before the first reading, between two and after the last one: shorter than fail_ms, so code of ours that no
+# reading saw cannot have stood that long at a stretch.
+READING_GAP = 6.0
+# So many readings at least: fewer than three say too little of a hang that counts (2 s, 5 s and 10 s into it).
+READINGS = 3
+# A reading that was due this short before the stall ended may be missing.
+READING_LATE = 0.3
+
+
+def shader_up_to(settings: dict) -> int:
+    """Up to how many ms a hang can be Metal's (the gate's 'shader_up_to_ms'); without a whole number of ms none is, with a
+    warning when something else stands there: a typo must not make the gate weaker (as known_up_to)."""
+    value = settings.get("shader_up_to_ms")
+    if value is None:
+        return 0
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        print(f"::warning::{GATE_FILE}: shader_up_to_ms {value!r} is no whole number of ms: every hang of ours counts", flush=True)
+        return 0
+    return value
+
+
+def is_entry_frame(frame: str) -> bool:
+    """The entry point at the bottom of every stack of the main thread (as HangKind.isAppFrame)."""
+    image, _, symbol = frame.strip().partition(" ")
+    symbol = re.sub(r" \+ \d+$", "", symbol)
+    return image in OWN_IMAGES and (symbol == "main" or "$main" in symbol or "entry_point" in symbol)
+
+
+def in_shader_compiler(stack: str) -> bool:
+    """Whether a whole stack of the main thread waits for Metal's shader compiler with nothing of ours on it but the entry
+    point: no frame that names Albumist in any way. Without the entry point the stack was cut, and what called Metal is
+    not known."""
+    frames = [frame.strip() for frame in stack.split(" | ")]
+    entries = [frame for frame in frames if is_entry_frame(frame)]
+    return (bool(entries) and not any("Albumist" in frame for frame in frames if frame not in entries)
+            and any(frame.startswith("Metal ") and "MTLCompiler" in frame for frame in frames))
+
+
+def may_hold_the_compiler(thread: str) -> bool:
+    """Whether a thread's line (StallThreads.line) can be code of ours that the main thread waits for: a frame of ours on a
+    thread that waits or is in Metal itself (the globe and the film make their pipelines off the main thread), or a cut line."""
+    text = READING_THREAD.search(thread)
+    describe, _, stack = text[4].partition(": ") if text else ("", "", "")
+    if not stack or len(text[1]) >= READING_LIMIT:
+        return True
+    if describe.startswith("'main' "):
+        return False
+    return "Albumist" in stack and (" running " not in f"{describe} " or "Metal " in stack or "MTL" in stack)
+
+
+class StallReadings:
+    """The app's readings of its stalls in the passes' output, by the time of day a stall began."""
+
+    def __init__(self, output: str):
+        self.lengths: dict[str, float] = {}
+        self.stacks: dict[str, dict[float, str]] = {}
+        self.threads: dict[str, dict[int, str]] = {}
+        self.thread_count: dict[str, int] = {}
+        reading = None  # the stall the UI_STALL_THREAD lines below a head belong to
+        for line in output.splitlines():
+            if match := STALL_READING.search(line):
+                self.keep(self.stacks.setdefault(match[2], {}), float(match[1]), match[3].strip())
+            elif match := STALL_LENGTH.search(line):
+                self.lengths[match[2]] = max(float(match[1]), self.lengths.get(match[2], 0.0))
+            elif match := READING_HEAD.search(line):
+                reading = match[2] if match[1] == "stall from " else None
+                if reading:
+                    self.thread_count[reading] = max(int(match[3]), self.thread_count.get(reading, 0))
+            elif reading and (match := READING_THREAD.search(line)):
+                self.keep(self.threads.setdefault(reading, {}), int(match[2]), line)
+
+    @staticmethod
+    def keep(seen: dict, key, text: str) -> None:
+        """Two different texts for one moment: two launches that stalled at the same time of day, so neither is known."""
+        seen[key] = text if seen.get(key, text) == text else ""
+
+    def in_the_compiler(self, start: str) -> str:
+        """What proves that the stall from `start` was a wait for Metal's shader compiler; empty when nothing does."""
+        length, seen, threads = self.lengths[start], self.stacks.get(start, {}), self.threads.get(start, {})
+        due = 1 + int(max(length - READING_LATE, 0) // 5)
+        times = [0.0, *sorted(seen), length]
+        if len(seen) < max(READINGS, due) or any(later - earlier > READING_GAP for earlier, later in zip(times, times[1:])):
+            return ""
+        if not all(in_shader_compiler(stack) for stack in seen.values()):
+            return ""
+        count = self.thread_count.get(start, 0)
+        if not count or set(threads) != set(range(1, count + 1)) or any(may_hold_the_compiler(line) for line in threads.values()):
+            return ""
+        return f"read {', '.join(f'{t:.1f}' for t in sorted(seen))} s into the stall from {start} UTC, {count} threads read"
+
+
+def shader_waits(hangs: list[dict], output: str, slack: float = 0.06) -> dict[int, str]:
+    """{index in `hangs`: the readings} of the app hangs in which the main thread waited for Metal's shader compiler (Z168).
+    A hang's kind comes from one reading 0.2 s into it. In UI run 51352477410 (23.12.2026, group undo) that one saw a card
+    being laid out, and the four readings from 2 s to 15 s all saw Apple's drawing wait for the simulator's compiler, on a
+    Mac with a load of 411: 18.2 s that were not ours. Only what the readings prove counts (StallReadings.in_the_compiler):
+    every reading that was due, at least READINGS, none further apart than READING_GAP from the start to the end, each in the
+    compiler, and no thread of ours that could hold it. A hang is found by its length; when a stall of the same length is not
+    proven, or there are fewer stalls than hangs of any kind, none of them is (a stall that ran past the end of a test has no
+    line)."""
+    readings = StallReadings(output)
+    proven = {}
+    for index, hang in enumerate(hangs):
+        same = [start for start, length in readings.lengths.items() if abs(length - hang["ms"] / 1000) <= slack]
+        proofs = [readings.in_the_compiler(start) for start in same]
+        alike = sum(abs(other["ms"] - hang["ms"]) <= 2000 * slack for other in hangs)
+        if hang["kind"] == "app" and proofs and all(proofs) and alike <= len(proofs):
+            proven[index] = "; ".join(proofs)
+    return proven
+
+
+def proven_shader_waits(hangs: list[dict], output: str, settings: dict, fail: int) -> dict[int, str]:
+    """shader_waits for the hangs that would count, up to the gate's limit. An error in it must not open the gate
+    (quality_gates turns one into 'not red' for the whole group): then every hang counts, with a warning."""
+    try:
+        most = shader_up_to(settings)
+        return {i: proof for i, proof in shader_waits(hangs, output).items() if fail - MAIN_HANG_SLACK_MS <= hangs[i]["ms"] <= most}
+    except Exception as error:  # noqa: BLE001 - see above
+        print(f"::warning::the later readings of the main thread could not be checked ({error!r}): every hang of ours counts", flush=True)
+        return {}
+
+
 def gate_fail_ms(settings: dict) -> int:
     """From how many ms an app hang counts for the gate (A110, 10.12.2026): the gate's 'fail_ms',
     never below 'limit_ms'. Without it every reported app hang counts (as before A110). A value
@@ -2362,7 +2492,7 @@ def gate_fail_ms(settings: dict) -> int:
 
 
 def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None, watch: bool = True,
-                ended: list[str] | tuple = ()) -> tuple[int, int]:
+                ended: list[str] | tuple = (), output: str = "") -> tuple[int, int]:
     """The group's hangs of 250 ms or more (UI_MAIN_HANG lines of the app, from the system log of
     every pass): UI_HANG_COUNT per kind, UI_HANG_APP per place of Albumist's code (count, longest,
     sections), UI_HANG_GATE, a table in the job summary; UI_HANG_UNCHECKED when the log holds no
@@ -2371,7 +2501,8 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
     log without its lines is no blind pass. Returns (new app hangs, all app hangs); new = of the
     gate's fail_ms or more (gate_fail_ms; measured up to MAIN_HANG_SLACK_MS short, as limit_ms) and
     not in the gate's 'known' list, or longer than its entry there accepts (known_up_to). Shorter app
-    hangs are reported the same way, but never count."""
+    hangs are reported the same way, but never count. `output`: the passes' test output with the app's
+    later readings; a hang they prove to be Metal's is `system`, never silently (shader_waits)."""
     settings = gate["hangs"]
     limit = int(settings["limit_ms"])
     fail = gate_fail_ms(settings)
@@ -2381,6 +2512,14 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
     except OSError:
         text = ""
     hangs = parse_hangs(text, limit - MAIN_HANG_SLACK_MS)
+    waits = proven_shader_waits(hangs, output, settings, fail)
+    for index, proof in waits.items():
+        hang = hangs[index]
+        hang["kind"] = "system"
+        print(f"UI_HANG_SHADER {name} {hang['ms']} ms counts as system: the main thread waited for Metal's shader compiler, "
+              f"{proof}; its first reading saw: {hang['stack']}", flush=True)
+        print(f"::warning title=UI {name} hangs::a hang of {hang['ms']} ms was not Albumist's code but Metal's shader compiler "
+              f"({proof}; UI_HANG_SHADER, docs/TESTFLIGHT.md, Hänger-Tor)", flush=True)
     # Every launch of the app in a UI run writes its Main Thread Checker line (MainThreadCheckerProbe.launched).
     # Without one, and without any hang line, the log stream recorded nothing of the app: in Mac proof 48641983678
     # (10.12.2026) the simulator was not booted when the stream started ("Process spawn via launchd failed because
@@ -2458,7 +2597,8 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
                else "no app hang")
     if watch and ended:
         longest += f"; unchecked: pass {', '.join(ended)}"
-    print(f"UI_HANG_GATE {name} mode {settings['mode']}, counts from {fail} ms: {new} new, {known} known ({longest})",
+    shader = f", {len(waits)} in Metal's shader compiler" if waits else ""
+    print(f"UI_HANG_GATE {name} mode {settings['mode']}, counts from {fail} ms: {new} new, {known} known{shader} ({longest})",
           flush=True)
     if settings["mode"] == "fail" and new:
         print(f"::error title=UI {name} hangs::{new} hang(s) of {fail} ms or more in Albumist's own code, not in "
@@ -2475,7 +2615,7 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
         with open(path, "a", encoding="utf-8") as out:
             out.write(f"\n**Hangs ≥ {limit} ms ({name}, mode {settings['mode']}, app hangs count from {fail} ms; "
                       f"measured up to {MAIN_HANG_SLACK_MS} ms short, so counted from {limit - MAIN_HANG_SLACK_MS} ms):** "
-                      f"{counts}\n")
+                      f"{counts}{shader}\n")
             if rows:
                 out.write("\n| Count | Longest | Status | Sections | Albumist frames |\n|---|---|---|---|---|\n")
                 out.write("\n".join(rows[:25]) + "\n")
@@ -2724,12 +2864,12 @@ VIDEO_LOG_LIMIT = 3_000_000
 # box gives a copy about half its height wide.
 VIDEO_LOG_PRESETS = ("Preset960x540", "Preset640x480")
 def quality_gates(name: str, system_log_path: str, console: str, gate: dict, watch: bool = True,
-                  ended: list[str] | tuple = ()) -> bool:
+                  ended: list[str] | tuple = (), output: str = "") -> bool:
     """Hang watch and Main Thread Checker for the group; True when a gate in mode 'fail' found
     something new. Never raises: a report that cannot be made is a warning, not a red run.
-    `watch` and `ended`: hang_report."""
+    `watch`, `ended` and `output`: hang_report."""
     try:
-        new_hangs, _ = hang_report(name, system_log_path, gate, watch=watch, ended=ended)
+        new_hangs, _ = hang_report(name, system_log_path, gate, watch=watch, ended=ended, output=output)
         try:
             with open(system_log_path, encoding="utf-8", errors="replace") as f:
                 system_log = f.read()

@@ -2,6 +2,23 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. „… von … sortiert“ und „… Fotos analysiert“ stehen jetzt ganz oben in den Einstellungen statt am Ende der Startseite
+  (A198, E30-134, Fuchs: „Ich finde das kann auch in die Einstellungen ganz oben. Nimmt nur Platz“). Auf der Startseite steht die
+  Analyse nur noch, während sie läuft, wartet, pausiert ist oder abgebrochen wurde; „Analyse fertig“ geht danach von selbst. Die
+  kurze Suche nach neuen Fotos zeigt sich erst, wenn sie länger dauert. „Was zählt, ändern“ führt direkt zu den Schaltern. Der
+  Kreis wirkte bei 97 % fast geschlossen, weil seine runden Enden über die Lücke ragten; jetzt zeigt er genau den Anteil.
+- 23.12. Ein Foto, das sich nicht lesen lässt, hält „fertig“ nicht mehr auf (Z490, Fuchs' iPhone: 14.775 von 14.776 seit fünf
+  Wochen): Häkchen und „Fertig, 1 Foto ließ sich nicht lesen“. Die Seite „Analyse“ zeigt, welches es ist und warum (nur in iCloud,
+  oder die Datei lässt sich nicht öffnen); ein Tipp öffnet es. Albumist versucht es jede Woche noch einmal.
+- 23.12. „3.347 Orte werden später genauer bestimmt“ heißt jetzt „Bei 3.347 Fotos fehlt noch der Name der Stadt“ (Z491): Es sind
+  Fotos, keine Orte. Der Diagnosebericht sagt dazu, wann die letzten Nachtläufe liefen, wie lange, wie viele Orte sie abfragten
+  und warum sie endeten.
+- 23.12. Eine Stadt ist eine Stadt (Z375): „New York“, „Singapur“ oder „Basel“ bekamen mehrere Alben („Singapur 2“) und
+  standen doppelt im Reisetitel, wenn sie in mehreren Bezirken oder Regionen liegen oder Apple ihre Region anders nennt als
+  unsere Karte (am Mac an 165 Orten und 45 Städten gemessen). Jetzt haben gleichnamige Orte im selben Land, deren Fotos
+  höchstens 25 km auseinanderliegen, ein gemeinsames Album. Was du an einem der Einträge entschieden hast (abgelehnt, benannt,
+  ein Album angelegt), gilt für den gemeinsamen; ein „Singapur 2“, das schon in Fotos steht, bleibt, wie es ist.
+- 23.12. Weltkugel: Die Zeile unter dem Titel („8 Länder · 12 Reisen“) ist auf dem hellen Himmel gut lesbar (vorher 3,0 : 1; Z453).
 - 23.12. Reise-Film: Ein Fotoalbum öffnet und schließt ihn (A185, E30-124, Fuchs: „Top! Mach“ und „Passt!“ zu den Entwürfen). „Meine
   Reisen“ geht auf, Seiten anderer Reisen blättern vorbei, dann hebt sich das Land dieser Reise samt Bergen aus der letzten
   Seite, und die Kamera taucht durch Wolken auf Apples echte Karte. Videos und Live Photos auf den Seiten bewegen sich kurz und
@@ -34,7 +51,6 @@
   anderen gewohnten Ort gibt. Wer in die Nähe eines früheren Urlaubsorts zieht, bei dem ändert sich nichts.
 - 23.12. Wer mitten in einer Reise am Flughafen zu Hause umsteigt, hat auch die Fotos von dort im Reise-Album (Z391,
   E30-91 R4); vorher waren sie in keinem. Teilt man die Reise dort, behält jeder Teil die Fotos auf seiner Seite.
-- 23.12. Weltkugel und Reisepass: VoiceOver findet im Knopf für die Jahre keinen zweiten Knopf ohne Namen mehr.
 - 23.12. Fotos eines Ortes auf der Karte: Ort und Datum stehen auf einem dunklen Verlauf statt nur mit Schatten auf dem Foto,
   auf hellen Fotos waren sie schlecht zu lesen (Apples Kontrastprüfung).
 - 23.12. Reise-Film (Fuchs 22.12.2026): Das erste Foto an jedem Ort schwenkt ein wenig, als stünde man dort („Das Foto evtl ein

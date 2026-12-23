@@ -15,6 +15,9 @@ and reports it when that chain sets a small font: `.footnote`, `.caption`, `.cap
 `.subheadline`. Where the system grey is right on purpose (text the system itself draws on
 its own background), the line carries `// secondary-text: system (<reason>)`.
 
+`.navigationSubtitle(` is always reported: the bar draws it small in that grey (3.0:1 on the globe's light sky, night
+run 51261275913). `ToolbarItem(placement: .subtitle)` stands in the same place and takes a colour.
+
 Usage: secondary_text_rule.py <repo root>; prints offenders and exits 1 if there are any.
 """
 import glob
@@ -26,6 +29,7 @@ FOREGROUND = re.compile(r"\.foreground(?:Style|Color)\(")
 SYSTEM_GREY = re.compile(r"(?<![\w])(?:Color)?\.secondary(?:Label)?\b")
 # Also `.font(selected ? .subheadline.weight(.semibold) : .subheadline)`.
 SMALL_FONT = re.compile(r"\.font\([^)]*?(?<![\w])\.(?:footnote|caption2?|subheadline)\b")
+BAR_SUBTITLE = ".navigationSubtitle("
 ALLOWED = "// secondary-text: system ("
 
 
@@ -57,9 +61,12 @@ def offenders_in(text):
     lines = text.split("\n")
     found = []
     for index, line in enumerate(lines):
-        if line.lstrip().startswith("//") or not grey_arguments(_code(line)):
+        if line.lstrip().startswith("//") or ALLOWED in line:
             continue
-        if ALLOWED in line:
+        if BAR_SUBTITLE in _code(line):
+            found.append((index + 1, line.strip()))
+            continue
+        if not grey_arguments(_code(line)):
             continue
         # The chain: up while the line is a modifier line, then the lines below that start with a dot.
         start = index

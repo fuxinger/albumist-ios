@@ -27,6 +27,16 @@ extension UITestWait {
         return XCTWaiter().wait(for: [gone], timeout: rest) == .completed
     }
 
+    /// `element` can be tapped: a greyed out button takes no tap, and the test goes on as if it had (Z445). Asked by every `tap` of the UI
+    /// tests; waits up to a minute and says so. Fails nothing: what the tap should have opened is missing then.
+    @discardableResult
+    static func enabled(_ element: XCUIElement, _ step: String) -> Bool {
+        if element.isEnabled { return true }
+        let enabled = holds(timeout: 60) { element.isEnabled }
+        print("UI_FACT \(step) was greyed out, can be tapped now: \(enabled)")
+        return enabled
+    }
+
     /// The quick looks of an element's wait: for its first `UITestPolling.quickFor` seconds (at
     /// most `timeout`), a look at once and then one after each `UITestPolling.quickPause`.
     private static func quickly(within timeout: TimeInterval, _ look: () -> Bool) -> Bool {

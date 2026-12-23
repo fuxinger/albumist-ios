@@ -81,6 +81,7 @@ final class ShowAndHandwritingUITests: XCTestCase {
             XCTFail("Missing: \(step)")
             return false
         }
+        UITestWait.enabled(element, step)
         var swipes = 0
         while !element.isHittable && swipes < 4 {
             app.swipeUp()

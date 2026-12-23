@@ -253,6 +253,9 @@ public actor AnalysisPipeline {
         public var setAside = 0
         public var placesResolved = 0
         public var placesPendingOnline = 0
+        /// Of `placesPendingOnline`: photos Apple was asked about, with an answer that does not fit them (Z491,
+        /// `PlaceResolutionService.Outcome.askedInVain`); the others were never asked about (diagnostic report).
+        public var placesAskedInVain = 0
         public var onlineRequests = 0
         public var contentAnalyzed = 0
         /// Of `contentAnalyzed`: photos analysed before that got their labels now: only their
@@ -1181,8 +1184,11 @@ public actor AnalysisPipeline {
         let placeOutcome = try await resolvePlaces(scoped, trips: trips, frequent: frequent, refining: mode == .refinement, onProgress: onProgress)
         report.placesResolved = placeOutcome.resolved
         report.placesPendingOnline = placeOutcome.pendingOnline.count
+        report.placesAskedInVain = placeOutcome.askedInVain.count
         report.onlineRequests = placeOutcome.onlineRequests
         report.placesThrottled = placeOutcome.stoppedBecauseThrottled
+        // After a Pause nothing is suggested in this run; the next one does it.
+        if !control.isPaused { try await keyTowns(of: all) }
         trips = try await inDestinationTime(trips, all: all)
         // Frequent places count a place's days by the clocks of its photos' places (P1-15), which
         // a first run learns only now: detected again before anything is suggested, or the next
@@ -1284,7 +1290,7 @@ public actor AnalysisPipeline {
             // five of them ended every run as "Analyse nicht verfügbar" (second review of P1-08).
             // Not when the run is stopped, Photos does not answer or the access was taken away.
             let triedAgain = Set(stored.compactMap { id, previous in
-                (previous.failedAttempts ?? 0) >= ContentAnalysis.maxFailedAttempts ? id : nil
+                previous.isGivenUp ? id : nil
             })
             var contentDone = 0
             var cursor: AssetSnapshot?
@@ -1436,7 +1442,7 @@ public actor AnalysisPipeline {
                             }
                             // The analyzer works: the photos it failed on just before were the problem.
                             for id in suspects {
-                                if try await recordFailure(id, labelsOnly: labelsOnlyIDs.contains(id)) { finished.append(id) }
+                                if try await recordFailure(id, labelsOnly: labelsOnlyIDs.contains(id), inCloud: false) { finished.append(id) }
                             }
                             suspects = []
                         case .failure(let error):
@@ -1461,7 +1467,8 @@ public actor AnalysisPipeline {
                             } else if await accessChanged() {
                                 // Not the photo: the access was taken away. Nothing is counted.
                                 stopped = .accessRevoked
-                            } else if try await recordFailure(asset.id, labelsOnly: labelsOnlyIDs.contains(asset.id)) {
+                            } else if try await recordFailure(asset.id, labelsOnly: labelsOnlyIDs.contains(asset.id),
+                                                              inCloud: error as? AnalysisError == .originalNotAvailable) {
                                 // Not readable right now (no local preview yet, still syncing): tried
                                 // again in later runs, and given up only after a few of them.
                                 finished.append(asset.id)
@@ -1523,6 +1530,8 @@ public actor AnalysisPipeline {
         // 7. Proposals
         if let reason = await shouldStop() { report.pausedBecause = reason; return report }
         onProgress(Progress(stage: .proposals, completed: 0, total: 0))
+        // Again: the images may have taken hours, and the user may have decided on what the screen showed meanwhile.
+        try await keyTowns(of: all)
         if let fresh = try await patternsAfterAHomeChange(since: &patternsGeneration, all: all) { (trips, frequent) = fresh }
         let snapshot: ProposalSnapshot
         do {
@@ -1767,19 +1776,21 @@ public actor AnalysisPipeline {
 
     /// Counts a failed read against a photo. Returns true when the photo is done with: read
     /// before (the image is unchanged, its earlier labels stay valid) or given up.
-    private func recordContentFailure(_ id: AssetID) async throws -> Bool {
+    private func recordContentFailure(_ id: AssetID, inCloud: Bool) async throws -> Bool {
         let previous = try? await store.result(ContentAnalysis.self, kind: "content", asset: id)
         if let previous, previous.failedAttempts == nil { return true }
         let attempts = (previous?.failedAttempts ?? 0) + 1
         var failed = ContentAnalysis()
         failed.failedAttempts = attempts
         failed.lastAttempt = now()
+        failed.failedInCloud = inCloud
         try await store.saveResult(failed, kind: "content", asset: id, version: Self.contentVersion)
         return attempts >= ContentAnalysis.maxFailedAttempts
     }
 
-    private func recordFailure(_ id: AssetID, labelsOnly: Bool) async throws -> Bool {
-        labelsOnly ? try await recordLabelsFailure(id) : try await recordContentFailure(id)
+    /// `inCloud`: the photo is only in iCloud, not damaged (`ContentAnalysis.failedInCloud`).
+    private func recordFailure(_ id: AssetID, labelsOnly: Bool, inCloud: Bool) async throws -> Bool {
+        labelsOnly ? try await recordLabelsFailure(id) : try await recordContentFailure(id, inCloud: inCloud)
     }
 
     /// Counts a failed read against a photo that only needed its labels. Returns true when it
@@ -1900,6 +1911,34 @@ public actor AnalysisPipeline {
         let changed = keys.fix(places, with: renamer)
         if keys != before { try await store.setValue(keys, forKey: Key.regionKeys) }
         return changed
+    }
+
+    /// Gives each town one key (`TownKeys`), over the whole library also in a run over one year: a town is no other one in a part of it.
+    private func keyTowns(of all: [AssetSnapshot]) async throws {
+        let locations = Dictionary(all.map { ($0.id, $0.usableLocation) }, uniquingKeysWith: { first, _ in first })
+        let decided = try await decidedSuggestions()
+        let changed = TownKeys.fixed(try await store.places(), at: { locations[$0] ?? nil }, isDecided: { path in
+            ProposalEngine.suggestions(ofTown: path).contains(where: decided.contains)
+        })
+        if !changed.isEmpty { try await store.setPlaces(changed) }
+    }
+
+    /// The suggestions something of the user's hangs on: a decision, a name, an album, photos taken out, or that they stay
+    /// (`Key.heldSuggestions`). Values this build cannot read count as none.
+    func decidedSuggestions() async throws -> Set<AlbumistID> {
+        let titles = try await readable { try await store.value([AlbumistID: String].self, forKey: Key.titles) } ?? [:]
+        let decisions = try await readable { try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) } ?? [:]
+        var result = Set(titles.filter { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.keys)
+        result.formUnion(decisions.filter { $0.value != .undecided }.keys)
+        result.formUnion(try await heldSuggestions().map(\.id))
+        for state in try await store.managedAlbums() { result.formUnion(state.allSourceIDs) }
+        for override in try await store.overrides() {
+            switch override.scope {
+            case .source(let id), .assetInSource(_, let id), .albumForSource(_, let id): result.insert(id)
+            case .asset, .assetInAlbum, .album, .area: break
+            }
+        }
+        return result
     }
 
     /// The library's region keys. A table this build cannot read counts as none: the keys the

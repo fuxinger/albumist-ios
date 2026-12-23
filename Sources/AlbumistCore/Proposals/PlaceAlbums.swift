@@ -115,8 +115,15 @@ public struct PlaceAlbums: Sendable {
             for level in [.country, .administrativeArea, .subAdministrativeArea, .locality, .pointOfInterest] as [PlaceLevel] {
                 // A lake names an album only as a lake, never as a sight (`ProposalEngine.primaryPlaceName`).
                 guard let name = level == .pointOfInterest ? place.inlandWater : place.name(at: level), let key = place.key(at: level) else { continue }
+                var keys = [key]
+                // A town made of several (`TownKeys`): the album made for one of them stays this town's.
+                if level == .locality, place.localityKey != nil {
+                    var own = place
+                    own.localityKey = nil
+                    if let part = own.key(at: level) { keys.append(part) }
+                }
                 // One of two spellings, the same in every run.
-                for id in ids(of: [key]) { result[id] = Place(name: min(result[id]?.name ?? name, name), level: level) }
+                for id in ids(of: keys) { result[id] = Place(name: min(result[id]?.name ?? name, name), level: level) }
             }
         }
         return result

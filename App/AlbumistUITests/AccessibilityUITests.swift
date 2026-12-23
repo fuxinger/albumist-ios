@@ -106,6 +106,14 @@ final class AccessibilityUITests: XCTestCase {
         let label: String
         let line: String
         let detail: String
+        let frame: CGRect?
+
+        init(_ issue: XCUIAccessibilityAuditIssue, label: String, line: String) {
+            self.label = label
+            self.line = line
+            detail = String(issue.detailedDescription.prefix(400))
+            frame = issue.element?.frame
+        }
     }
 
     private static let largestText = "UICTContentSizeCategoryAccessibilityXXXL"
@@ -274,7 +282,7 @@ final class AccessibilityUITests: XCTestCase {
             UITestWait.screenAtRest(app, "\(tag) start page back at the top")
         }
         // Sheets in a fitting size (DS-12b): at the largest text size every sheet opens full
-        // height (half a screen would show two lines); "Analyse" from the start page's line.
+        // height (half a screen would show two lines); "Analyse" through the settings.
         // test6 walks the largest text as "audit en xxxl dark" (second review of S5: "xxxl" alone never matched).
         if tag.contains("xxxl") {
             if UITestScreens.Analysis.openSheet(app) {
@@ -287,7 +295,7 @@ final class AccessibilityUITests: XCTestCase {
                 app.swipeDown(); app.swipeDown()
                 UITestWait.screenAtRest(app, "\(tag) start page back at the top after the sheet")
             } else {
-                XCTFail("\(tag): the sheet \"Analyse\" did not open from the start page")
+                XCTFail("\(tag): the sheet \"Analyse\" did not open from the settings")
                 // An open sheet would cover the start page for the rest of the walk.
                 UITestScreens.Analysis.closeSheet(app)
             }
@@ -1072,15 +1080,46 @@ final class AccessibilityUITests: XCTestCase {
             print("A11Y_AUDIT_ERROR \(screen) contrast confirmation \(error.localizedDescription)")
             again = Set(pending.map { $0.label })
         }
+        let picture = again.isEmpty ? nil : app.screenshot().image.cgImage
         for finding in pending {
             if again.contains(finding.label) {
-                print("A11Y_FAIL \(finding.line)")
-                print("A11Y_DETAIL \(screen) | \(finding.detail)")
-                auditFailures.append("contrast '\(finding.label.prefix(40))'")
+                judge(finding, shown: finding.frame.flatMap { pictureContrast($0, in: picture, screen: bounds) }, screen: screen)
             } else {
                 print("A11Y_WARN \(finding.line) | did not repeat in a second contrast audit (measured mid-movement)")
             }
         }
+    }
+
+    /// A finding of both audits, by the contrast the picture of the screen shows (`shown`; nil: not measured).
+    private func judge(_ finding: PendingContrast, shown: Double?, screen: String) {
+        let value = shown.map { String(format: "the picture shows %.1f to 1", $0) } ?? "not measured in the picture"
+        if let shown, shown >= PictureContrast.enough {
+            print("A11Y_WARN \(finding.line) | \(value): readable, the audit misreads text on glass and paper (Z453)")
+            return
+        }
+        print("A11Y_FAIL \(finding.line)")
+        print("A11Y_DETAIL \(screen) | \(finding.detail) | \(value)")
+        auditFailures.append("contrast '\(finding.label.prefix(40))'")
+    }
+
+    /// The contrast of a text as `picture`, the screen's, shows it (`PictureContrast`). Nil where it cannot be measured, for example
+    /// when the picture lies on its side: then the audit's finding stands.
+    private func pictureContrast(_ frame: CGRect, in picture: CGImage?, screen: CGRect) -> Double? {
+        guard let picture, screen.width > 0, screen.height > 0, screen.contains(frame) else { return nil }
+        let scale = CGFloat(picture.width) / screen.width
+        guard abs(CGFloat(picture.height) / screen.height - scale) < 0.05 else { return nil }
+        let part = PictureContrast.part(of: frame)
+        let area = CGRect(x: part.minX * scale, y: part.minY * scale, width: part.width * scale, height: part.height * scale).integral
+        guard let cut = picture.cropping(to: area), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: cut.width * cut.height * 4)
+        let isDrawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: cut.width, height: cut.height, bitsPerComponent: 8, bytesPerRow: cut.width * 4,
+                                          space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            context.draw(cut, in: CGRect(x: 0, y: 0, width: cut.width, height: cut.height))
+            return true
+        }
+        guard isDrawn else { return nil }
+        return PictureContrast.ratio(PictureContrast.Pixels(rgb: stride(from: 0, to: bytes.count, by: 4).flatMap { bytes[$0..<$0 + 3] }))
     }
 
     private func record(_ issue: XCUIAccessibilityAuditIssue, screen: String, chrome: [CGRect], bounds: CGRect, barOverContent: Bool) {
@@ -1099,11 +1138,8 @@ final class AccessibilityUITests: XCTestCase {
                 abs($0.minX - frame.minX) < 1 && abs($0.width - frame.width) < 1 && abs($0.height - frame.height) < 1
             }
             let frames = [frame] + before
-            if issue.detailedDescription.contains("MKAttributionLabel") {
-                // MapKit's own logo and legal link: Apple draws them at its size and colour, and Apple's licence for maps
-                // forbids changing or covering them (Z42). Since A106 they stand above the map's sheet, where the audit
-                // sees them (run 48431468988: "The size of this MKAttributionLabel is too small", 102 x 10 points).
-                reason = "Apple's map attribution (MKAttributionLabel), drawn by MapKit and not ours to change (Z42)"
+            if let given = Self.notOurs(issue, element) {
+                reason = given
             } else if type == .contrast && summary.localizedCaseInsensitiveContains("nearly") {
                 reason = "contrast nearly passed (system secondary text)"
             } else if type == .contrast && !element.isEnabled {
@@ -1132,12 +1168,23 @@ final class AccessibilityUITests: XCTestCase {
         if let reason {
             print("A11Y_WARN \(line) | \(reason)")
         } else if type == .contrast {
-            pendingContrast.append(PendingContrast(label: label, line: line, detail: String(issue.detailedDescription.prefix(400))))
+            pendingContrast.append(PendingContrast(issue, label: label, line: line))
         } else {
             print("A11Y_FAIL \(line)")
             print("A11Y_DETAIL \(screen) | \(String(issue.detailedDescription.prefix(400)))")
             auditFailures.append("\(Self.name(of: type)) '\(label.prefix(40))'")
         }
+    }
+
+    /// Why nobody can change this element; nil: it is the app's own.
+    private static func notOurs(_ issue: XCUIAccessibilityAuditIssue, _ element: XCUIElement) -> String? {
+        if issue.detailedDescription.contains("MKAttributionLabel") {
+            // MapKit's own logo and legal link: Apple draws them at its size and colour, and Apple's licence for maps
+            // forbids changing or covering them (Z42). Since A106 they stand above the map's sheet, where the audit
+            // sees them (run 48431468988: "The size of this MKAttributionLabel is too small", 102 x 10 points).
+            return "Apple's map attribution (MKAttributionLabel), drawn by MapKit and not ours to change (Z42)"
+        }
+        return element.identifier == "analysis.atRest" ? "the UI runs' own marker (AnalysisAtRestMarker), never drawn outside them" : nil
     }
 
     /// Why "Text clipped" on this frame is no failure; nil: it is one.
@@ -1271,7 +1318,8 @@ final class AccessibilityUITests: XCTestCase {
             if visible && !inChrome {
                 switch type {
                 case .button, .link, .switch, .toggle:
-                    if (label.isEmpty && (type == .button || type == .link)) || label == "-" || Self.looksLikeSymbolName(label) {
+                    let isMenus = type == .button && label.isEmpty && SideShelfCheck.isMenusOwnButton(frame, ancestors: ancestors)
+                    if !isMenus, (label.isEmpty && (type == .button || type == .link)) || label == "-" || Self.looksLikeSymbolName(label) {
                         fail("no VoiceOver label (\(type.rawValue))", label, frame)
                         print("A11Y_DETAIL \(screen) | id '\(node.identifier)' in \(ancestors.suffix(3).map(\.name)), "
                               + "holds \(node.children.map { "type \($0.elementType.rawValue) '\($0.label)'" })")
@@ -1291,7 +1339,7 @@ final class AccessibilityUITests: XCTestCase {
                SideShelfCheck.isShelfCard(frame, ancestors: ancestors, screen: bounds) {
                 shelfCards.append(frame)
             }
-            let below = ancestors + [SideShelfCheck.Ancestor(frame: frame, isScrollView: type == .scrollView,
+            let below = ancestors + [SideShelfCheck.Ancestor(frame: frame, isScrollView: type == .scrollView, isNamedButton: type == .button && !label.isEmpty,
                                                              name: "type \(type.rawValue) '\(node.identifier)'")]
             for child in node.children { visit(child, ancestors: below) }
         }
@@ -1392,8 +1440,9 @@ final class AccessibilityUITests: XCTestCase {
             // "Vereinigte Staaten, seit Mai 2011 · 2 Reisen": the name is the part before the comma.
             let parts = row.label.components(separatedBy: ", ")
             let words = max(1, (parts.first ?? row.label).split(whereSeparator: { $0 == " " || $0 == "-" }).count)
+            // The arrow grows with the type: at the largest size "October 2024" beside it takes two lines of 370 pt (Mac proof 51316384826).
             let underneath = (parts.dropFirst().joined(separator: ", ") as NSString)
-                .boundingRect(with: CGSize(width: frame.width - 60, height: 2_000), options: .usesLineFragmentOrigin, attributes: [.font: small], context: nil)
+                .boundingRect(with: CGSize(width: frame.width - 80, height: 2_000), options: .usesLineFragmentOrigin, attributes: [.font: small], context: nil)
                 .height
             let allowed = 48 + CGFloat(words + 1) * nameLine + underneath + 2 * 8
             if frame.height > allowed {
@@ -1902,6 +1951,7 @@ final class AccessibilityUITests: XCTestCase {
             XCTFail("Missing: \(step)")
             return false
         }
+        UITestWait.enabled(element, step)
         // Content under the tab bar also counts as hittable, but a tap there lands on the bar
         // (contrast run 43918684247: the atlas teaser sat under the tab bar on a fresh simulator,
         // the tap opened nothing, and `back()` then tapped the overview's settings button). The

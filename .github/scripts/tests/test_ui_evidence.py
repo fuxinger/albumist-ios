@@ -420,6 +420,12 @@ class PrefetchTests(unittest.TestCase):
         self.assertEqual(verifier.with_these_sources(shas, head=other), {other})
         self.assertEqual(verifier.with_these_sources(shas, head=unknown), set(shas))  # nothing to compare with: all of them
         self.assertEqual(verifier.with_these_sources([]), set())
+        # Z449: asked with the app's fingerprint. HEAD is `back`; any other app cannot be compared with it, so nothing is left out.
+        self.assertEqual(verifier.may_have(verifier.app(back), [*shas, unknown, "no commit"]), {first, docs, app, back, unknown, "no commit"})
+        self.assertEqual(verifier.may_have(verifier.app(other), [*shas, unknown]), {*shas, unknown})
+        with tempfile.TemporaryDirectory() as empty:
+            self.git(empty, "init", "--quiet")  # no HEAD to compare with
+            self.assertEqual(ui_evidence.Verifier(cwd=empty).may_have(verifier.app(back), shas), set(shas))
         for path in ("Sources/A.swift", "Sources/AlbumistCore/Resources/A.md", "Sources/Tests/docs/A.txt"):
             self.assertTrue(ui_groups.is_app(path), path)
 
@@ -569,6 +575,41 @@ class PrefetchTests(unittest.TestCase):
             ui_evidence.fetch_history(APP, 9, Prefetching(VERIFIER.commits), call=fake_api(runs), now=NOW)
         self.assertRegex(out.getvalue(), r"^UI_PREFETCH 3 commit\(s\) of earlier runs missing here: 2 git fetch, "
                                          r"1 no longer on the remote, \d+\.\d s\n$")
+
+    def test_fetch_history_reads_the_fingerprints_of_runs_with_these_sources_alone(self):
+        # Z449: the history is the same with and without `may_have`; without it every commit's fingerprint was read.
+        work, shas = os.path.join(self.root, "sources"), {}
+        self.git(self.root, "init", "--quiet", work)
+        for name, path, text in (("old", "Sources/A.swift", "// old"), ("mine", "Sources/A.swift", "// now"), ("docs", "docs/A.md", "text"),
+                                 ("app", "App/Albumist/B.swift", "// app"), ("back", "App/Albumist/B.swift", "// now"), ("head", "docs/A.md", "more")):
+            os.makedirs(os.path.dirname(os.path.join(work, path)), exist_ok=True)
+            with open(os.path.join(work, path), "w", encoding="utf-8") as f:
+                f.write(text)
+            self.git(work, "add", path)
+            self.git(work, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--quiet", "-m", name)
+            shas[name] = self.git(work, "rev-parse", "HEAD")
+        runs = [run(i, sha, [job("device")]) for i, sha in enumerate([*shas.values(), "d" * 40], 1)]
+        runs.append(run(9, shas["old"], [job("other")], workflow="testflight.yml"))  # the current run: always read
+        app = ui_evidence.Verifier(cwd=work).app(shas["head"])
+        self.assertEqual(app, ui_evidence.Verifier(cwd=work).app(shas["back"]))
+        found = {}
+        for with_filter in (True, False):
+            verifier = ui_evidence.Verifier(cwd=work)
+            if not with_filter:
+                verifier.may_have = lambda app, shas: set(shas)
+            with mock.patch.object(ui_groups, "app_fingerprint", side_effect=ui_groups.app_fingerprint) as read, \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                history = ui_evidence.fetch_history(app, 9, verifier, call=fake_api(runs), now=NOW)
+            self.assertEqual("UI_SOURCES 1 of 7 commits have other sources than this app: not read\n" in out.getvalue(), with_filter)
+            found[with_filter] = ([r["id"] for r, _ in history], read.call_count)
+        self.assertEqual(sorted(found[True][0]), [5, 6, 7, 9])  # the two of this app, the unknown commit, the current run
+        self.assertEqual(found[True][0], found[False][0])
+        self.assertEqual((found[True][1], found[False][1]), (5, 6))  # all but the one with other sources
+        # An app that is not HEAD's: nothing is left out unread.
+        other = ui_evidence.Verifier(cwd=work).app(shas["old"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            history = ui_evidence.fetch_history(other, 9, ui_evidence.Verifier(cwd=work), call=fake_api(runs), now=NOW)
+        self.assertEqual(sorted(r["id"] for r, _ in history), [1, 7, 9])
 
     def test_a_check_that_fails_leaves_every_commit_to_have(self):
         import subprocess

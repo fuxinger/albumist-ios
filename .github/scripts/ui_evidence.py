@@ -975,9 +975,16 @@ def fetch_history(target_app: str, run_id: int | None, verifier, call=None,
     # full and quick). May read: runs of this app with only older test code (their reds are
     # listed, "red with older test code", and feed the "cleared by a shared change" warning),
     # newest first while calls are left.
+    # Before that, in one git call for all, the runs of surely another app (Verifier.may_have, BEFUNDE Z449).
+    shas = {tested_sha(run) for run in runs.values()} - {None}
+    maybe = verifier.may_have(target_app, shas) if hasattr(verifier, "may_have") else shas
+    if len(maybe) < len(shas):
+        print(f"UI_SOURCES {len(shas) - len(maybe)} of {len(shas)} commits have other sources than this app: not read")
     must, may = [], []
     for run in sorted(runs.values(), key=lambda r: r.get("created_at", ""), reverse=True):
         sha = tested_sha(run) if run["id"] != run_id else None
+        if sha and sha not in maybe:
+            continue
         app = verifier.app(sha) if sha else None
         if run["id"] == run_id or app is None:
             must.append(run)
@@ -1081,6 +1088,18 @@ class Verifier:
         if out.returncode != 0 or len(lines) != len(shas) + 1 or not lines[0].endswith(" tree"):
             return set(shas)
         return {sha for sha, line in zip(shas, lines[1:]) if line == lines[0] or not line.endswith(" tree")}
+
+    def may_have(self, app: str, shas) -> set[str]:
+        """Those of `shas` that may have the app fingerprint `app`, without reading each commit: a fingerprint takes 70 ms, and
+        the UI runs of five weeks had 636 commits (23.12.2026: 44 s in the plan, the verdict, the gate and the upload, each
+        time). Compared with HEAD, so only when `app` is HEAD's own; asked for another app, or without a HEAD to read, all of
+        them. What stays in is read one by one as before: a commit left out here never had this app."""
+        shas = set(shas)
+        head = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], cwd=self.cwd, capture_output=True,
+                              text=True, env=ui_groups.no_lazy_fetch()).stdout.strip()
+        # `with_these_sources` answers for commit ids alone; what is none (never seen) is for `app` to say.
+        odd = {sha for sha in shas if not re.fullmatch(r"[0-9a-f]{40}", sha)}
+        return self.with_these_sources(shas - odd, head) | odd if head and self.app(head) == app else shas
 
     def app(self, sha: str) -> str | None:
         """The app fingerprint of a commit, None when git cannot read it."""

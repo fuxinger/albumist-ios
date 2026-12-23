@@ -236,6 +236,30 @@ class ClockTests(unittest.TestCase):
         self.assertIn("::warning::CONDUCTOR_MISSED", "\n".join(said))
         self.assertNotIn("::error::", "\n".join(said))
 
+    def test_a_cancelled_sanitizer_run_starts_again_and_a_cancelled_daily_build_stays_done(self):
+        # BEFUNDE Z450: the Thread Sanitizer never gives way, like the daily build; so its run cancelled by hand counted as
+        # done, and no build of the owner's looks at it any more (A189): a night without it that nobody heard of.
+        def cancelled(workflow, times):
+            runs = self.night_done("2026-12-02", but=(workflow,))
+            runs[workflow] = [{"id": 70 + i, "event": "workflow_dispatch", "head_branch": "main", "conclusion": "cancelled",
+                               "created_at": f"2026-12-02T{'01' if workflow == 'sanitize.yml' else '03'}:3{i}:00Z",
+                               "actor": {"login": conductor.BOT}} for i in range(times)]
+            return runs
+
+        def said_of(workflow, runs, now, since):
+            clock = FakeClock(now)
+            actions = conductor.decide(t(now), t(since), FakeGitHub(clock, runs).reader(t("2026-11-29T00:00:00Z")))
+            return [(a, detail) for a, slot, moment, detail in actions if slot.workflow == workflow and moment.day == 2]
+
+        restart = said_of("sanitize.yml", cancelled("sanitize.yml", 1), "2026-12-02T02:00:00Z", "2026-12-02T01:55:00Z")
+        self.assertEqual(restart, [("start", "restart: run 70 was cancelled (1 of 2)")])
+        self.assertEqual(said_of("sanitize.yml", cancelled("sanitize.yml", 3), "2026-12-02T02:00:00Z", "2026-12-02T01:55:00Z"), [])
+        missed = said_of("sanitize.yml", cancelled("sanitize.yml", 3), "2026-12-02T04:12:00Z", "2026-12-02T04:05:00Z")
+        self.assertEqual(missed, [("missed", "3 run(s) cancelled, none finished")])
+        stays = said_of("daily-build.yml", cancelled("daily-build.yml", 1), "2026-12-02T04:00:00Z", "2026-12-02T03:55:00Z")
+        self.assertEqual([a for a, _ in stays], ["done"])
+        self.assertEqual({slot.workflow for slot in conductor.TIMETABLE if slot.cancel_stands}, {"daily-build.yml", "kennzahl.yml"})
+
     def test_missed_slots_are_red_once_along_the_chain(self):
         runs = self.night_done("2026-12-01")
         del runs["daily-build.yml"]

@@ -2645,8 +2645,11 @@ public actor AnalysisPipeline {
         let all = AlbumMatcher().match(open + dismissed, against: inventory, overrides: overrides, assignments: assignments, trips: trips,
                                        unlocated: unlocated)
         if stop() { return [:] }
-        let reserved = Set(dismissed.compactMap { p in
-            all[p.id].flatMap { $0.status == .alreadyComplete && $0.best?.isEditable == true ? $0.best?.albumID : nil }
+        let reserved = Set(dismissed.compactMap { p -> CollectionID? in
+            guard let match = all[p.id], let best = match.best, best.isEditable else { return nil }
+            // The album made for a place whose photos all lie in trips now (E30-116) stays as it is: no trip is added to it.
+            if case .placeCollection = p.kind, assignments[p.id] == best.albumID { return best.albumID }
+            return match.status == .alreadyComplete ? best.albumID : nil
         })
         var matches = AlbumMatcher().match(open, against: inventory, overrides: overrides, assignments: assignments,
                                            reserved: reserved, trips: trips, unlocated: unlocated)

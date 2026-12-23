@@ -203,10 +203,18 @@ extension ProposalEngine {
         var onTrips = Set<AssetID>(), keptTrips = Set<AlbumistID>()
         for (offset, _) in ranked {
             let p = list[offset]
-            // A town or region whose photos all lie in trips has no album of its own (E30-116).
-            if case .placeCollection(let level) = p.kind, level > .country, !p.assetIDs.isEmpty, p.assetIDs.isSubset(of: onTrips) {
+            var shared: [Int: Int] = [:]
+            for id in p.assetIDs { for k in keptOf[id] ?? [] { shared[k, default: 0] += 1 } }
+            /// The visits to a place are in its own album too, nearby photos aside (I-11).
+            func isTownOfVisits(_ q: AlbumProposal) -> Bool {
+                isVisitsAlbum(p) && isPlaceAlbum(q) && !Set(q.placeKeys).isDisjoint(with: p.placeKeys)
+            }
+            // A town or region whose photos all lie in trips has no album of its own (E30-116). The album of the visits
+            // still gives way to its town's own album where that stays, and is not kept back beside it: one album a place.
+            if case .placeCollection(let level) = p.kind, level > .country, !p.assetIDs.isEmpty, p.assetIDs.isSubset(of: onTrips),
+               !shared.keys.contains(where: { isTownOfVisits(list[$0]) }) {
                 dropped.insert(offset)
-                insideTrips.append(p)
+                if !insideTrips.contains(where: isTownOfVisits) { insideTrips.append(p) }
                 for trip in list where trip.kind == .trip && keptTrips.contains(trip.id) {
                     let photos = p.assetIDs.intersection(trip.assetIDs)
                     if !photos.isEmpty {
@@ -215,8 +223,6 @@ extension ProposalEngine {
                 }
                 continue
             }
-            var shared: [Int: Int] = [:]
-            for id in p.assetIDs { for k in keptOf[id] ?? [] { shared[k, default: 0] += 1 } }
             func isPlace(_ q: AlbumProposal) -> Bool {
                 switch q.kind {
                 case .frequentPlace, .trip, .placeCollection: return true
@@ -234,8 +240,7 @@ extension ProposalEngine {
                 if isUsersPlace && isPlace(other) { return false }
                 // Another trip's album is not the visits' (Z330).
                 if other.kind == .trip && holdsVisits.contains(p.id) { return false }
-                // The visits to a place are in its own album too, nearby photos aside (I-11).
-                if isVisitsAlbum(p) && isPlaceAlbum(other) && !Set(other.placeKeys).isDisjoint(with: p.placeKeys) { return true }
+                if isTownOfVisits(other) { return true }
                 // One name in one area is one album to the user: the photos of the less telling
                 // one need only be mostly in the other (I-11: 632 of a town's 734 photos).
                 let sameName = other.kind.area == p.kind.area && AlbumTitle.normalized(other.title) == name

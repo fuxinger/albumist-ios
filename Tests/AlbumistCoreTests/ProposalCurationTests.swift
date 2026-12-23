@@ -116,15 +116,17 @@ struct SimulatedLibraryProposalTests {
         #expect(!Self.defaults.contains { $0.title == "Häufiger Ort in Augsburg" })
     }
 
-    /// Towns by default (E30-23): only those visited more than once (Fuchs 2.12.2026), never the
-    /// home town, each in its country's folder under "Reisen". Countries only with their switch:
-    /// then those visited more than once.
+    /// Towns by default (E30-23): only those visited more than once (Fuchs 2.12.2026) with photos of no
+    /// trip (Augsburg's routine visits; Sölden's are all in its two trips, E30-116), never the home town,
+    /// each in its country's folder under "Reisen". Countries only with their switch: then those visited
+    /// more than once.
     @Test func placesAreTheTownsAndCountriesVisitedMoreThanOnce() {
         let towns = Self.defaults.filter { $0.kind == .placeCollection(.locality) }
         let names = towns.map(\.title)
         #expect(!names.contains("München"))
         #expect(!names.contains("Rom") && !names.contains("Marrakesch") && !names.contains("Lissabon"))
-        #expect(names.contains("Sölden") && names.contains("Augsburg"))
+        #expect(names.contains("Augsburg") && !names.contains("Sölden"), "\(names)")
+        #expect(Self.defaults.filter { $0.kind == .trip && $0.title.hasPrefix("Sölden") }.count == 2)
         #expect(towns.allSatisfy { $0.folderPath.count == 2 && $0.folderPath.first == "Reisen" }, "\(towns.map(\.folderPath))")
         #expect(!Self.defaults.contains { $0.kind == .placeCollection(.country) })
         let countries = Set(Self.before.filter { $0.kind == .placeCollection(.country) }.map(\.title))
@@ -223,6 +225,11 @@ struct ProposalCurationRuleTests {
         lib.daily(from: from, to: to, at: coordinate, perDay: perDay, hour: 10)
     }
 
+    /// Three photos on one day: too few for a trip, so a town seen on trips too has a photo of no trip and its own album (E30-116).
+    func passingBy(_ lib: inout LibraryBuilder, _ coordinate: GeoCoordinate, on day: String) -> [AssetID] {
+        trip(&lib, coordinate, from: day, to: day, perDay: 3)
+    }
+
     func analysis(_ lib: LibraryBuilder, places: [(GeoCoordinate, PlaceComponents)]) -> AnalysisSnapshot {
         let trips = TripDetector(calendar: Fixture.calendar).detect(in: lib.assets)
         let facts = lib.assets.map { a -> AssetFacts in
@@ -268,15 +275,20 @@ struct ProposalCurationRuleTests {
         // No country or town album beside them (not even with countries switched on), nothing for home.
         let withCountries = germanEngine { $0.places.includesCountries = true }.proposals(for: analysis(lib, places: places))
         #expect(Set(withCountries.map(\.title)) == titles)
-        // A second trip to Marrakesh: now the town is more than one trip (towns by default since
-        // E30-23), and with countries switched on and towns off, the country.
+        // A second trip to Marrakesh: the town is its two trips, no album beside them (E30-116); with countries
+        // switched on and towns off, the country.
         _ = trip(&lib, Self.marrakeshSpot, from: "2026-03-01", to: "2026-03-05", perDay: 8)
         let later = germanEngine().proposals(for: analysis(lib, places: places))
-        #expect(later.contains { $0.title == "Marrakesch" && $0.kind == .placeCollection(.locality) && $0.folderPath == ["Reisen", "Marokko"] })
+        #expect(later.filter { $0.kind == .trip && $0.title.hasPrefix("Marrakesch") }.count == 2)
+        #expect(!later.contains { $0.kind == .placeCollection(.locality) }, "\(later.map(\.title))")
         #expect(!later.contains { $0.title == "Marokko" })
         let countries = germanEngine { $0.places.includesCountries = true; $0.places.includesCities = false }
             .proposals(for: analysis(lib, places: places))
         #expect(countries.contains { $0.title == "Marokko" && $0.folderPath == ["Reisen", "Marokko"] })
+        // Three photos of no trip there: now the town's album holds more than its trips.
+        let more = passingBy(&lib, Self.marrakeshSpot, on: "2026-06-10")
+        let town = germanEngine().proposals(for: analysis(lib, places: places)).first { $0.kind == .placeCollection(.locality) }
+        #expect(town?.title == "Marrakesch" && town?.folderPath == ["Reisen", "Marokko"] && town?.assetIDs.isSuperset(of: more) == true)
     }
 
     @Test func aRejectedTripStillStandsForItsCountry() throws {
@@ -418,7 +430,8 @@ struct ProposalCurationRuleTests {
 extension ProposalCurationRuleTests {
     /// Three day trips to one place are routine visits only when they begin within 365 days
     /// (E30-50, Fuchs 14.12.2026: like the question „Bist du hier öfter?“, the first days count);
-    /// further apart they stay three trips. The town, seen on all of them, has its album either way.
+    /// further apart they stay three trips. The town has its album for the routine visits; three trips
+    /// hold all its photos themselves (E30-116).
     @Test(arguments: [("2026-01-04", true), ("2026-01-05", false)])
     func threeDayTripsAreRoutineOnlyWithinAYear(last: String, routine: Bool) {
         var lib = everydayLibrary()
@@ -428,7 +441,7 @@ extension ProposalCurationRuleTests {
         let a = analysis(lib, places: places)
         let proposals = germanEngine().proposals(for: a)
         #expect(proposals.filter { $0.kind == .trip }.count == (routine ? 0 : 3), "\(proposals.map(\.title))")
-        #expect(proposals.contains { $0.title == "Innsbruck" && $0.kind == .placeCollection(.locality) })
+        #expect(proposals.contains { $0.title == "Innsbruck" && $0.kind == .placeCollection(.locality) } == routine)
         let regular = germanEngine().regularDestinations(a.trips, facts: Dictionary(a.facts.map { ($0.id, $0) }, uniquingKeysWith: { f, _ in f }))
         #expect(regular.outings.count == (routine ? 3 : 0))
     }

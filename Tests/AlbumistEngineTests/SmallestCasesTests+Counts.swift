@@ -70,10 +70,12 @@ extension SmallestCasesTests {
 
     // MARK: Places
 
-    /// 18 (E30-91, R15): the album of the home country holds the trips there, no photo from home.
+    /// 18 (E30-91, R15): an album of a place in the home country holds the trips there, no photo from home. With three
+    /// photos of no trip there: with its trips alone the town has no album (E30-116).
     @Test func theAlbumOfTheHomeCountryHasNoPhotoFromHome() async throws {
         var life = Self.year(away: 100...103, 150...153)
         for day in [100, 101, 102, 103, 150, 151, 152, 153] { Self.photos(&life, Cases.berlin, day: day) }
+        Self.photos(&life, Cases.berlin, day: 180, hours: Array(Self.five.prefix(3)))
         let analysis = try Cases.analysis(life)
         try await analysis.pipeline.setHomeSettings(Self.home)
         _ = try await Cases.told(analysis)

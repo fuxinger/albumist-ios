@@ -165,7 +165,7 @@ extension DecidedCasesTests {
     }
 
     /// Visits in the home country with a change of planes abroad: the hours at that airport take nothing from the visits. As
-    /// without them, three weekends make the album of the town, and two weeks its album beside the trips.
+    /// without them, three weekends make the album of the town, and two weeks are two trips, no album beside them (E30-116).
     @Test(arguments: [Visits(visits: 3, days: 2, perDay: 8, atTheAirport: 3), Visits(visits: 3, days: 2, perDay: 3, atTheAirport: 5),
                       Visits(visits: 2, days: 7, perDay: 8, atTheAirport: 3)])
     func visitsAtHomeKeepTheirAlbumWithAChangeOfPlanesAbroad(visits: Visits) async throws {
@@ -191,7 +191,8 @@ extension DecidedCasesTests {
         func titles(_ told: Told) -> [String] {
             told.snapshot.proposals.filter { $0.kind != .frequentPlace }.map(\.title).sorted()
         }
-        #expect(titles(direct).contains("Berlin"), "\(direct.text)")
+        #expect(titles(direct).contains("Berlin") == (visits.visits == 3), "\(direct.text)")
+        #expect(titles(direct).filter { $0.hasPrefix("Berlin,") }.count == (visits.visits == 3 ? 0 : 2), "\(direct.text)")
         #expect(titles(changing) == titles(direct), "\(changing.text)")
         #expect(changing.count.countryCodes.isEmpty, "\(changing.count.countryCodes)")
         // The weekends are no trips of their own then: their album holds every photo of them (E30-50).

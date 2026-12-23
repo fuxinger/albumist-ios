@@ -13,6 +13,9 @@ struct QuickCreateTests {
     static let kyoto = AlbumProposal(id: AlbumistID("kyoto"), kind: .trip, title: "Kyoto, Oktober 2024", folderPath: ["Reisen"],
                                      assetIDs: ["k1", "k2", "k3"])
 
+    /// With the card saying the plan's own name.
+    static func runsAtOnce(_ plan: ChangePlan) -> Bool { QuickCreate.mayRunWithoutPreview(plan, said: QuickCreate.albumTitle(of: plan)) }
+
     static func confirmed(_ plan: ChangePlan) -> ChangePlan {
         var p = plan
         p.confirmedAt = Date()
@@ -89,7 +92,7 @@ struct QuickCreateTests {
         let plan = Self.plan(Self.kyoto, .createNew(title: nil, folderPath: nil))
         // The folders it needs are made too ("Albumist", "Reisen").
         #expect(plan.summary.newFolders == 2)
-        #expect(QuickCreate.mayRunWithoutPreview(plan))
+        #expect(Self.runsAtOnce(plan))
     }
 
     /// A plan that adds to, renames, moves, empties or deletes an album of the user's, makes
@@ -97,34 +100,52 @@ struct QuickCreateTests {
     @Test func everyOtherPlanGoesThroughThePreview() {
         let mine = CollectionSnapshot(id: "mine", title: "Japan", assetIDs: ["k1"])
         let inventory = CollectionInventory([mine])
-        #expect(!QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, .extendExisting("mine"), inventory: inventory)))
-        #expect(!QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, .renameExisting("mine", newTitle: "Kyoto", extend: false), inventory: inventory)))
-        // An album of the same name in the same folder: said in the preview, never made beside it unseen.
+        #expect(!Self.runsAtOnce(Self.plan(Self.kyoto, .extendExisting("mine"), inventory: inventory)))
+        #expect(!Self.runsAtOnce(Self.plan(Self.kyoto, .renameExisting("mine", newTitle: "Kyoto", extend: false), inventory: inventory)))
+        // A name the user gave that an album in the same folder has: said in the preview, never made beside it unseen.
         let root = CollectionSnapshot(id: "root", title: "Albumist", kind: .folder)
         let trips = CollectionSnapshot(id: "trips", title: "Reisen", kind: .folder, parentID: "root")
         let same = CollectionSnapshot(id: "same", title: "Kyoto, Oktober 2024", parentID: "trips", assetIDs: ["x"])
-        let twin = Self.plan(Self.kyoto, .createNew(title: nil, folderPath: nil), inventory: CollectionInventory([root, trips, same]))
+        let twin = Self.plan(Self.kyoto, .createNew(title: same.title, folderPath: nil), inventory: CollectionInventory([root, trips, same]))
         #expect(!twin.conflicts.isEmpty)
-        #expect(!QuickCreate.mayRunWithoutPreview(twin))
+        #expect(!Self.runsAtOnce(twin))
+        // Without a name of the user's the new album says its period (E30-90 point 16): no name twice, nothing to point out.
+        let other = Self.plan(Self.kyoto, .createNew(title: nil, folderPath: nil), inventory: CollectionInventory([root, trips, same]))
+        #expect(Self.runsAtOnce(other) && QuickCreate.albumTitle(of: other) != same.title)
         // Every photo ignored: an empty album is no album.
         let overrides = OverrideSet(Self.kyoto.assetIDs.map { UserOverride(scope: .asset($0), decision: .ignoreAsset) })
         let empty = Self.plan(Self.kyoto, .createNew(title: nil, folderPath: nil), overrides: overrides)
-        #expect(!QuickCreate.mayRunWithoutPreview(empty))
+        #expect(!Self.runsAtOnce(empty))
         // Two albums are the preview's.
         let rome = AlbumProposal(id: AlbumistID("rome"), kind: .trip, title: "Rom", folderPath: ["Reisen"], assetIDs: ["r1"])
         let two = OrganizationPlanner().makePlan(from: [
             ConfirmedProposal(proposal: Self.kyoto, decision: .createNew(title: nil, folderPath: nil)),
             ConfirmedProposal(proposal: rome, decision: .createNew(title: nil, folderPath: nil)),
         ], inventory: CollectionInventory())
-        #expect(!QuickCreate.mayRunWithoutPreview(two))
+        #expect(!Self.runsAtOnce(two))
         #expect(QuickCreate.albumTitle(of: two) == nil)
         // An undo or a retry is never "Anlegen".
         var undo = Self.plan(Self.kyoto, .createNew(title: nil, folderPath: nil))
         undo.reverts = AlbumistID("earlier")
-        #expect(!QuickCreate.mayRunWithoutPreview(undo))
+        #expect(!Self.runsAtOnce(undo))
         var retry = Self.plan(Self.kyoto, .createNew(title: nil, folderPath: nil))
         retry.retries = AlbumistID("earlier")
-        #expect(!QuickCreate.mayRunWithoutPreview(retry))
+        #expect(!Self.runsAtOnce(retry))
+    }
+
+    /// The card said „Kyoto, Oktober 2024“, then an album of that name came into Photos: the plan's new album is named otherwise,
+    /// so it is looked at first (second check of A178, B3).
+    @Test func aNameTheCardDidNotSayIsLookedAtFirst() {
+        let decision = ProposalDecision.createNew(title: nil, folderPath: nil), before = CollectionInventory()
+        let said = ProposalOutcome(proposal: Self.kyoto, decision: decision, userTitle: nil, match: nil, inventory: before).newAlbumName
+        #expect(said == "Kyoto, Oktober 2024")
+        #expect(QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, decision, inventory: before), said: said))
+        let now = CollectionInventory([CollectionSnapshot(id: "new", title: "Kyoto, Oktober 2024", assetIDs: ["x"])])
+        #expect(!QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, decision, inventory: now), said: said))
+        // A name of the user's is the name of the album, whatever is there.
+        let own = ProposalOutcome(proposal: Self.kyoto, decision: decision, userTitle: " Japan ", match: nil, inventory: now).newAlbumName
+        #expect(QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, .createNew(title: "Japan", folderPath: nil), inventory: now), said: own))
+        #expect(ProposalOutcome(proposal: Self.kyoto, decision: .undecided, userTitle: nil, match: nil, inventory: now).newAlbumName == nil)
     }
 
     // MARK: The banner
@@ -200,7 +221,7 @@ struct QuickCreateTests {
         let decision = ProposalDecision.recommended(for: Self.kyoto, match: nil)
         #expect(QuickCreate.mayCreateAtOnce(Self.kyoto, decision: decision))
         let plan = Self.plan(Self.kyoto, decision, inventory: before)
-        #expect(QuickCreate.mayRunWithoutPreview(plan))
+        #expect(Self.runsAtOnce(plan))
         let banner = try #require(QuickCreateBanner(plan: plan, proposalID: Self.kyoto.id))
 
         let executor = ChangeExecutor(library: library, store: InMemoryPlanStore())
@@ -260,9 +281,9 @@ struct QuickCreateTests {
             #expect(found == found.sorted(), "asked in another order than \(order)")
         }
         expectOrder(["QuickCreate.mayCreateAtOnce(", "selectForPreview(", "singlePlan(for:",
-                     "if let held = quickCreateHold(made, for: proposal) { return held }", "execute("], in: create)
+                     "if let held = quickCreateHold(made, for: proposal, said: said) { return held }", "execute("], in: create)
         // The free albums per album (KAUF-03), decided once the purchase is read (`createNow` waits for it, N-01).
-        expectOrder(["QuickCreate.mayRunWithoutPreview(", "PlanGate.refusal(for:", ".decide(made.freeAlbums(applied: false))"], in: hold)
+        expectOrder(["QuickCreate.mayRunWithoutPreview(made, said: said)", "PlanGate.refusal(for:", ".decide(made.freeAlbums(applied: false))"], in: hold)
         #expect(create.contains("endPreview("), "the selection of the suggestion is never given back")
         #expect(hold.contains("purchase ="), "used-up free albums do not open the purchase sheet")
     }

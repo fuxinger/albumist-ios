@@ -994,7 +994,9 @@ class HangLimitTests(unittest.TestCase):
         names = [name for name, _, _ in steps]
         runs = dict((name, run) for name, _, run in steps)
         build, tests = "Build the core and its tests with Thread Sanitizer", "Tests with Thread Sanitizer"
-        self.assertIn("swift build --build-tests --sanitize=thread", runs[build])
+        # Optimised, but no release build: DEBUG code and testable imports stay (BEFUNDE Z444).
+        self.assertIn("swift build --build-tests --sanitize=thread -Xswiftc -O -Xswiftc -enable-testing\n", runs[build] + "\n")
+        self.assertNotRegex(runs[build] + runs[tests], r"-c release|--configuration")
         self.assertLess(names.index(build), names.index(tests))
         self.assertIn("swift test --sanitize=thread --skip-build --parallel", runs[tests])
         # A hang or crash must reach the report: nothing may swallow the tests' exit status.
@@ -1046,57 +1048,59 @@ class HangLimitTests(unittest.TestCase):
                 self.assertEqual(done.returncode, status, done.stderr)
                 self.assertEqual(read(output), f"status={status}\n")
                 self.assertEqual("::warning title=Thread Sanitizer::tsan-engine.log: the tests took" in done.stdout, warns, done.stdout)
+        # The build says so too (second review of Z444, K3), and one that fails still fails the step.
+        run = steps["Build the core and its tests with Thread Sanitizer"]["run"]
+        command = re.search(r"docker exec swift swift build .*\n", run).group(0)
+        for seconds, status, warns in ((1740, 0, False), (1800, 0, True), (1800, 1, False)):
+            done = subprocess.run(["bash", "-e", "-c", run.replace(command, f"SECONDS={seconds}; (exit {status})\n")],
+                                  capture_output=True, text=True)
+            self.assertEqual(done.returncode, status, done.stderr)
+            self.assertEqual("::warning title=Thread Sanitizer::the build took" in done.stdout, warns, done.stdout)
 
     @unittest.skipIf(yaml is None, "needs PyYAML")
     def test_the_thread_sanitizer_parts_are_every_test(self):
         # BEFUNDE Z302 (17.12.2026): in one job the six test programs needed more than the watchdog's 60 min on a slow
-        # runner, and the core's tests were cut off; so the engine's tests got a job of their own. BEFUNDE Z402
-        # (22.12.2026, TestFlight 51078660110): the engine's 881 tests alone were cut off after 60 min, so now three
-        # jobs for them. Every test must be in exactly one part, also one of a suite that comes later. Each part reports
-        # its own log, with the watchdog's exit status, and keeps its own artifacts.
+        # runner, and the core's tests were cut off; so the engine's tests got a job of their own (Z402 and Z444 made it
+        # four and seven until the build was optimised). Every test must be in exactly one part, also one of a suite or a
+        # test target that comes later. Each part reports its own log, with the watchdog's exit status, and keeps its own
+        # artifacts.
         text = read(os.path.join(ROOT, ".github", "workflows", "sanitize.yml"))
         job = yaml.safe_load(text)["jobs"]["linux"]
         self.assertEqual(job["name"], "Thread Sanitizer, ${{ matrix.part }} (Linux)")
         # Nothing else on the job: a continue-on-error or an if there would keep a red part from the upload's gate, a
         # second axis or an exclude would change the parts (second review of Z402, K1).
-        self.assertEqual(sorted(job), ["name", "runs-on", "steps", "strategy", "timeout-minutes"])
+        self.assertEqual(sorted(job), ["if", "name", "runs-on", "steps", "strategy", "timeout-minutes"])
+        self.assertEqual(job["if"], "${{ inputs.linux }}")  # on unless a caller says otherwise (nightly.yml, test_conductor.py)
         self.assertEqual((sorted(job["strategy"]), sorted(job["strategy"]["matrix"])), (["fail-fast", "matrix"], ["include"]))
         self.assertIs(job["strategy"]["fail-fast"], False)
         parts = job["strategy"]["matrix"]["include"]
-        self.assertEqual(sorted(part["part"] for part in parts), ["core", "engine", "engine cases", "engine libraries"])
+        self.assertEqual(sorted(part["part"] for part in parts), ["all but the engine", "whole engine"])
         chosen = {part["part"]: self.selected(part["select"]) for part in parts}
         # No pattern that the shell would split or expand ($SELECT stands without quotes on purpose).
         for part in parts:
             self.assertNotRegex(part["select"], r"""[*?\[\]'"$`]""", part["part"])
+            # Swift Testing looks for a pattern anywhere in "Module.Suite/test()/File.swift:12:6", the names below end
+            # before the file: only a pattern that starts at the start means the same for both.
+            for pattern in part["select"].split(" ")[1::2]:
+                self.assertRegex(pattern, r"^\^Albumist\w+Tests\\\.", part["part"])
         # Every type of every test target, as Swift Testing names its tests ("Module.Suite/test()"), and one of each
         # target that nobody has written yet.
         targets = re.findall(r'testTarget\(\s*name: "(\w+)"', read(os.path.join(ROOT, "Package.swift")))
         self.assertIn("AlbumistCoreTests", targets)
         self.assertIn("AlbumistEngineTests", targets)
+        self.assertIn("AlbumistMapTests", targets)
         suites = {target: self.types(os.path.join(ROOT, "Tests", target)) for target in targets}
         self.assertGreater(len(suites["AlbumistEngineTests"]), 100)
         self.assertGreater(len(suites["AlbumistCoreTests"]), 100)
-        members = {name: set() for name in chosen}
-        for target in targets:
-            for test in [f"{suite}/test()" for suite in suites[target] | {"ASuiteThatComesLaterTests"}] + ["aTestWithoutASuite()"]:
+        self.assertGreater(len(suites["AlbumistMapTests"]), 100)
+        for target in [*targets, "ATargetThatComesLaterTests"]:
+            for test in [f"{suite}/test()" for suite in suites.get(target, set()) | {"ASuiteThatComesLaterTests"}] + ["aTestWithoutASuite()"]:
                 runs = [name for name, runs in chosen.items() if runs(f"{target}.{test}")]
-                self.assertEqual(len(runs), 1, f"{target}.{test} runs in {runs or 'no part'}")
-                self.assertEqual(runs[0] == "core", target != "AlbumistEngineTests", f"{target}.{test}")
-                members[runs[0]].add(test.split("/")[0])
-        self.assertIn("ASuiteThatComesLaterTests", members["engine"])
-        # The suites with a part of their own are there under these names (a renamed one would quietly go back to
-        # the engine's part) and are what took the time: the random libraries and the kinds of libraries.
-        for part in ("engine libraries", "engine cases"):
-            pattern = next(p["select"] for p in parts if p["part"] == part).split(" ")[1]
-            names = re.fullmatch(r"\^AlbumistEngineTests\\\.\(([\w|\\+]+)\)Tests/", pattern).group(1).split("|")
-            for name in names:
-                self.assertTrue([m for m in members[part] if re.fullmatch(name + "Tests", m)], f"{part}: {name}")
-        self.assertLessEqual({"RandomLibraryTests", "LibraryPropertyTests", "LibraryRuleTests"}, members["engine libraries"])
-        self.assertIn("LibraryKindTests", members["engine cases"])
+                self.assertEqual(runs, ["whole engine" if target == "AlbumistEngineTests" else "all but the engine"], f"{target}.{test}")
         for key in ("log", "artifact", "kurzbefund"):
             self.assertEqual(len({part[key] for part in parts}), len(parts), key)
-        # The core part keeps the names from before the split (its log, artifact and job name).
-        core = next(part for part in parts if part["part"] == "core")
+        # The part with the core's tests keeps the names from before the split (its log and artifact).
+        core = next(part for part in parts if part["part"] == "all but the engine")
         self.assertEqual((core["log"], core["artifact"], core["kurzbefund"]), ("tsan-core.log", "tsan-core-log", "tsan-linux"))
         steps = {step.get("name"): step for step in job["steps"]}
         tests = steps["Tests with Thread Sanitizer"]
@@ -1236,7 +1240,15 @@ class ReadyPullRequestTests(unittest.TestCase):
         self.assertIn("tests", [need.strip() for need in job_field(testflight, "release", "needs").split(",")])
         self.assertIn("needs.tests.result == 'success'", job_field(testflight, "release", "if"))
         self.assertIn("release", self.contexts())
-        self.assertNotIn("inputs.release", job_field(self.ci, "core-linux", "if"))  # it runs there too
+        # It runs there too, unless the owner's light build found it green before (A189); every other run ignores that input.
+        core = self.condition(self.ci, "core-linux")
+        for kind, ctx in self.contexts().items():
+            for handed in (True, False):
+                with self.subTest(kind=kind, core=handed):
+                    inputs = dict(ctx.get("inputs") or {}, core=handed)
+                    self.assertEqual(bool(gh_expr(core, dict(ctx, inputs=inputs))), kind != "release" or handed)
+            if kind != "release":
+                self.assertTrue(gh_expr(core, ctx), kind)  # a push or a pull request knows no such input
 
     def test_only_a_draft_asks_whether_it_still_needs_a_mac(self):
         # 22.12.2026 (mac_needed.py): CI asks after the Linux checks and before its Mac job, the smoke run in its plan.
@@ -1874,7 +1886,8 @@ class DocsOnlyPullRequestTests(unittest.TestCase):
     so they can be required checks of main; a pull request of documentation only gets them
     green within minutes and starts no Mac job (ui_evidence.py docs-only, changes.py)."""
 
-    MAC_JOBS = ("core-macos", "build", "ui", "ui-late", "ui-replace")
+    # The last four (A186) start only with the plan's output keep: test_mac_keep.py, test_a_run_goes_one_way_or_the_other.
+    MAC_JOBS = ("core-macos", "build", "ui", "ui-late", "ui-replace", "mac-1", "mac-2", "mac-1-again", "mac-2-again")
 
     def setUp(self):
         self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
@@ -2042,10 +2055,10 @@ class LateGroupConditionTests(unittest.TestCase):
         }
         for kind, (ctx, first, late, build, started, ui, ui_late, runs) in cases.items():
             with self.subTest(kind=kind):
-                # ui-replace (Z28) is skipped in all of these: no group went without a Mac.
+                # ui-replace (Z28) is skipped in all of these: no group went without a Mac. kept (A186) too: no run kept one.
                 needs = {"plan": {"result": "success", "outputs": {"late_count": late}}, "build": {"result": build},
                          "build-started": {"result": started}, "ui": {"result": ui}, "ui-late": {"result": ui_late},
-                         "ui-replace": {"result": "skipped"}}
+                         "ui-replace": {"result": "skipped"}, "kept": {"result": "skipped"}}
                 context = dict(ctx, needs=needs, first_group=first)
                 self.assertEqual(tuple(bool(gh_expr(self.condition(job), context)) for job in ("ui", "ui-late", "summary")),
                                  runs)
@@ -2180,8 +2193,8 @@ class ReplacementWiringTests(unittest.TestCase):
         self.assertIn("      attempt: ${{ steps.started.outputs.attempt }}\n", started)
         self.assertIn('        id: started\n        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"', started)
         verdict = job_field(self.ui, "verdict", "needs").split(", ")
-        self.assertEqual(sorted(verdict), sorted(["plan", "build", "ui", "ui-late", "ui-watch", "ui-replace", "core-macos",
-                                                  "core-linux"]))
+        self.assertEqual(sorted(verdict), sorted(["plan", "build", "ui", "ui-late", "ui-watch", "ui-replace", "kept",
+                                                  "core-macos", "core-linux"]))
         self.assertIn("ui-replace", job_field(self.ui, "summary", "needs").split(", "))
         summary = self.condition("summary")
         skipped = {"result": "skipped"}
@@ -2191,7 +2204,7 @@ class ReplacementWiringTests(unittest.TestCase):
             "nothing ran": (("skipped", "skipped", "skipped"), False),
         }.items():
             with self.subTest(kind=kind):
-                needs = {job: {"result": result} for job, result in zip(("ui", "ui-late", "ui-replace"), results)}
+                needs = {job: {"result": result} for job, result in zip(("ui", "ui-late", "ui-replace", "kept"), (*results, "skipped"))}
                 self.assertEqual(bool(gh_expr(summary, dict(pr_context(), needs=needs))), runs)
         testflight = dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call")
         needs = {"ui": {"result": "success"}, "ui-late": skipped, "ui-replace": skipped}
@@ -2349,10 +2362,13 @@ class LinuxGateWiringTests(unittest.TestCase):
         again = job_blocks(self.ui)["plan"].split(f"- name: {self.AGAIN}\n", 1)[1].split("\n      - ", 1)[0]
         self.assertNotIn("continue-on-error", again)  # a red there fails the plan job
         self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha }}", again)
-        for job in ("build", "core-macos"):
+        for job in ("build", "core-macos", "mac-1", "mac-2", "mac-1-again", "mac-2-again"):
             with self.subTest(job=job):
                 self.assertIn("plan", job_field(self.ui, job, "needs"))
-                self.assertIn("needs.plan.result == 'success'", job_field(self.ui, job, "if"))
+                self.assertIn({"mac-1-again": "needs.mac-more.outputs.first == 'true'",
+                               "mac-2-again": "needs.mac-more.outputs.second == 'true'"}.get(job, "needs.plan.result == 'success'"),
+                              job_field(self.ui, job, "if"))
+        self.assertIn("needs.plan.result == 'success'", job_field(self.ui, "mac-more", "if"))
         # The groups of ui need build-started (BAU-LISTE B3), which needs the plan passed like build; ui-late the build.
         self.assertIn("plan", job_field(self.ui, "build-started", "needs"))
         self.assertIn("needs.plan.result == 'success'", job_field(self.ui, "build-started", "if"))
@@ -3147,7 +3163,7 @@ class Build53GateTests(unittest.TestCase):
         jobs = yaml.safe_load(ci)["jobs"]
         for event in ("workflow_dispatch", "schedule", "push"):
             context = {"github": {"event_name": event, "workflow": "TestFlight", "run_id": 7, "ref": "refs/heads/main",
-                                  "event": {}}, "inputs": {"release": True, "texts": False, "mac": True}}
+                                  "event": {}}, "inputs": {"release": True, "texts": False, "mac": True, "core": True}}
             state, runs = {}, []
             for job, fields in jobs.items():  # in the file each job follows those it needs
                 needs = fields.get("needs") or []
@@ -3166,8 +3182,11 @@ class Build53GateTests(unittest.TestCase):
             self.assertNotIn("continue-on-error", jobs[job], job)
             swallowed = [step.get("name", step.get("uses")) for step in jobs[job]["steps"] if step.get("continue-on-error")]
             self.assertEqual([name for name in swallowed if not name.startswith("Upload ")], [], job)
-        for job in ("lint", "core-linux"):
-            self.assertEqual([jobs[job].get(field) for field in ("if", "needs")], [None, None], job)
+        self.assertEqual([jobs["lint"].get(field) for field in ("if", "needs")], [None, None])
+        self.assertEqual([jobs["core-linux"].get(field) for field in ("if", "needs")], ["${{ !inputs.release || inputs.core }}", None])
+        # Whoever calls CI without a word about it gets everything.
+        called = yaml.safe_load(ci)[True]["workflow_call"]["inputs"]
+        self.assertEqual({name: called[name]["default"] for name in ("mac", "core")}, {"mac": True, "core": True})
 
     def test_the_mac_job_is_found_by_its_full_name(self):
         """E30-121: its twin of a TestFlight run is skipped everywhere else; read as the Mac job it would let a red one on

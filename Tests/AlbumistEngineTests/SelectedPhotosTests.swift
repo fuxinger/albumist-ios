@@ -576,4 +576,26 @@ struct SelectedPhotosTests {
         _ = HeldSuggestions.apply([held], decisions: decisions, library: all, inView: [], to: &dismissed)
         #expect(dismissed.open.isEmpty && dismissed.dismissed.isEmpty)
     }
+
+    /// Photos offered without a location that were deleted since, or are not shared, leave the number a held suggestion
+    /// says too (second check of Z367): four of six left, two of them shared. With none left it says nothing.
+    @Test func aHeldSuggestionSaysHowManyPhotosItStillOffers() throws {
+        let own: Set<AssetID> = ["a", "b"], six = Set((1...6).map { AssetID("maybe-\($0)") })
+        let place = AlbumProposal(id: AlbumistID("trip-place-x"), kind: .placeCollection(.locality), title: "Regensburg", assetIDs: own, optionalAssetIDs: six,
+                                  reasons: [.inferredWithoutLocation(count: 6), .photosInPlace(count: 2, place: "Regensburg")])
+        let decisions: [AlbumistID: ProposalDecision] = [place.id: .createNew(title: nil, folderPath: nil)]
+        func held(library: Set<AssetID>, inView: Set<AssetID>? = nil) throws -> (kept: AlbumProposal, shown: AlbumProposal) {
+            var suggestions = Suggestions(open: [])
+            let kept = HeldSuggestions.apply([place], decisions: decisions, library: library, inView: inView, to: &suggestions)
+            return (try #require(kept.first), try #require(suggestions.open.first))
+        }
+        let four = own.union(six.sorted().prefix(4)), two = own.union(six.sorted().prefix(2))
+        let whole = try held(library: own.union(six))
+        #expect(whole.kept == place && whole.shown == place)
+        let left = try held(library: four, inView: two)
+        #expect(left.kept.reasons == [.inferredWithoutLocation(count: 4), .photosInPlace(count: 2, place: "Regensburg")])
+        #expect(left.shown.optionalAssetIDs.count == 2)
+        #expect(left.shown.reasons == [.inferredWithoutLocation(count: 2), .photosInPlace(count: 2, place: "Regensburg")])
+        #expect(try held(library: own).kept.reasons == [.photosInPlace(count: 2, place: "Regensburg")])
+    }
 }

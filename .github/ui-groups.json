@@ -1,6 +1,8 @@
 {
   "merge_gate": "small",
   "_merge_gate": "The one switch of A184 (E30-123, Fuchs 23.12.2026, 'Ja' to: only what protects his library before main and before his own build, everything else once a night, while only he tests). small: a pull request's 'UI verdict (full)' and the owner's build (testflight.yml, gates small and owner) need the Linux checks, the UI build and the groups with small: true; every other group and 'Core and app tests hard (macOS)' run once a night on main (ui.yml, input night), speed and 10,000 photos too (nightly.yml, ui-stress.yml). Anything else, or this line missing, is the full gate. A build for testers or the App Store (gate big, release.yml) never reads this line and always needs everything. Before the first build for testers it goes back to full (docs/TESTFLIGHT.md, 'Kleines Tor').",
+  "keep_mac": true,
+  "_keep_mac": "A186 (Fuchs 23.12.2026, 04:30: 'Wir müssen du mac Logik von Github durschauen'). true: a pull request's run with the small gate asks for two Macs at once, and each builds or tests whatever is still to do; one is enough for everything (ui.yml, jobs mac-1, mac-2 and kept; mac_keep.py). Anything else: the UI build gives its Mac back and every group asks for its own, as before. Not in any fingerprint.",
   "_comment": [
     "The UI test groups of ui.yml, one job each (read by .github/scripts/ui_groups.py, which also makes the job matrix).",
     "only / skip: 'Class' or 'Class/testMethod' of AlbumistUITests, separated by spaces (-only-testing / -skip-testing).",

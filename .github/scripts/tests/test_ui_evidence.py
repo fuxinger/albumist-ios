@@ -104,6 +104,9 @@ class FakeVerifier:
     def app(self, sha):
         return self.commits.get(sha, (None, {}))[0]
 
+    def may_have(self, app, shas):
+        return set(shas)
+
     def matches(self, entry):
         app, *fps = self.commits.get(entry["sha"], (None, {}))
         keys = {f.get(entry["group"], "")[:12] for f in fps} - {""}
@@ -136,8 +139,10 @@ def fake_api(runs, annotations=None, fail=False, per_page=None, logs=None):
             raise ui_evidence.ApiError("down")
         match = re.fullmatch(r"actions/workflows/(\S+)/runs", path)
         if match:
-            low, high = params["created"].split("..")
-            listed = [r for r, _ in runs if r["path"].endswith(match.group(1)) and low <= r["created_at"] <= high]
+            low, high = params.get("created", "..~").split("..")
+            listed = [r for r, _ in runs if r["path"].endswith("/" + match.group(1)) and low <= r["created_at"] <= high
+                      and params.get("event") in (None, r["event"]) and params.get("branch") in (None, r.get("head_branch"))
+                      and params.get("head_sha") in (None, r["head_sha"])]
             listed.sort(key=lambda r: r["created_at"], reverse=True)
             size = per_page or params.get("per_page", 100)
             page = params.get("page", 1)
@@ -400,6 +405,42 @@ class PrefetchTests(unittest.TestCase):
         self.assertEqual(key("Tests/AlbumistCoreTests/A.swift", "// one"), first)
         self.assertIsNone(ui_evidence.Verifier(cwd=self.clone).linux_core("d" * 40))
 
+    def test_only_commits_with_these_sources_can_have_this_app(self):
+        # A189: one git call for all commits instead of a fingerprint for each (70 ms, 636 commits on 23.12.2026).
+        work, shas = os.path.join(self.root, "work"), []
+        for path, text in (("Sources/A.swift", "// one"), ("docs/A.md", "text"), ("App/B.swift", "// app"), ("Sources/A.swift", "// two"),
+                           ("Sources/A.swift", "// one")):
+            os.makedirs(os.path.dirname(os.path.join(work, path)), exist_ok=True)
+            with open(os.path.join(work, path), "w", encoding="utf-8") as f:
+                f.write(text)
+            self.git(work, "add", path)
+            self.git(work, "commit", "--quiet", "-m", path)
+            shas.append(self.git(work, "rev-parse", "HEAD"))
+        first, docs, app, other, back = shas
+        verifier, unknown = ui_evidence.Verifier(cwd=work), "d" * 40
+        before = self.git(work, "rev-parse", f"{first}~1")  # no folder Sources: git cannot tell, so it stays in
+        self.assertEqual(verifier.with_these_sources([*shas, before, unknown, None, "no commit"]), {first, docs, app, back, before, unknown})
+        self.assertEqual({sha for sha in shas if verifier.app(sha) == verifier.app(back)}, {app, back} - {other})
+        self.assertEqual(verifier.with_these_sources(shas, head=other), {other})
+        self.assertEqual(verifier.with_these_sources(shas, head=unknown), set(shas))  # nothing to compare with: all of them
+        self.assertEqual(verifier.with_these_sources([]), set())
+        # Z449: asked with the app's fingerprint. HEAD is `back`; any other app cannot be compared with it, so nothing is left out.
+        self.assertEqual(verifier.may_have(verifier.app(back), [*shas, unknown, "no commit"]), {first, docs, app, back, unknown, "no commit"})
+        self.assertEqual(verifier.may_have(verifier.app(other), [*shas, unknown]), {*shas, unknown})
+        with tempfile.TemporaryDirectory() as empty:
+            self.git(empty, "init", "--quiet")  # no HEAD to compare with
+            self.assertEqual(ui_evidence.Verifier(cwd=empty).may_have(verifier.app(back), shas), set(shas))
+        for path in ("Sources/A.swift", "Sources/AlbumistCore/Resources/A.md", "Sources/Tests/docs/A.txt"):
+            self.assertTrue(ui_groups.is_app(path), path)
+
+    def test_no_file_under_sources_has_a_mode_of_its_own(self):
+        # Second review of Z449, M2: a commit that changes only a file's mode under Sources has the same app and another
+        # folder id, so its reds would be passed over. In 2,404 commits there was none; if one is ever needed here, the
+        # comparison of the folders (Verifier.with_these_sources) has to go first.
+        listed = subprocess.run(["git", "ls-tree", "-r", "HEAD", "Sources"], cwd=ui_groups.ROOT, capture_output=True, text=True, check=True)
+        modes = {line.split()[0] for line in listed.stdout.splitlines()}
+        self.assertEqual(modes, {"100644"})
+
     def test_missing_commits_come_in_one_fetch_and_are_not_asked_for_again(self):
         verifier = ui_evidence.Verifier(cwd=self.clone)
         calls, run = self.counting()
@@ -546,6 +587,41 @@ class PrefetchTests(unittest.TestCase):
             ui_evidence.fetch_history(APP, 9, Prefetching(VERIFIER.commits), call=fake_api(runs), now=NOW)
         self.assertRegex(out.getvalue(), r"^UI_PREFETCH 3 commit\(s\) of earlier runs missing here: 2 git fetch, "
                                          r"1 no longer on the remote, \d+\.\d s\n$")
+
+    def test_fetch_history_reads_the_fingerprints_of_runs_with_these_sources_alone(self):
+        # Z449: the history is the same with and without `may_have`; without it every commit's fingerprint was read.
+        work, shas = os.path.join(self.root, "sources"), {}
+        self.git(self.root, "init", "--quiet", work)
+        for name, path, text in (("old", "Sources/A.swift", "// old"), ("mine", "Sources/A.swift", "// now"), ("docs", "docs/A.md", "text"),
+                                 ("app", "App/Albumist/B.swift", "// app"), ("back", "App/Albumist/B.swift", "// now"), ("head", "docs/A.md", "more")):
+            os.makedirs(os.path.dirname(os.path.join(work, path)), exist_ok=True)
+            with open(os.path.join(work, path), "w", encoding="utf-8") as f:
+                f.write(text)
+            self.git(work, "add", path)
+            self.git(work, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--quiet", "-m", name)
+            shas[name] = self.git(work, "rev-parse", "HEAD")
+        runs = [run(i, sha, [job("device")]) for i, sha in enumerate([*shas.values(), "d" * 40], 1)]
+        runs.append(run(9, shas["old"], [job("other")], workflow="testflight.yml"))  # the current run: always read
+        app = ui_evidence.Verifier(cwd=work).app(shas["head"])
+        self.assertEqual(app, ui_evidence.Verifier(cwd=work).app(shas["back"]))
+        found = {}
+        for with_filter in (True, False):
+            verifier = ui_evidence.Verifier(cwd=work)
+            if not with_filter:
+                verifier.may_have = lambda app, shas: set(shas)
+            with mock.patch.object(ui_groups, "app_fingerprint", side_effect=ui_groups.app_fingerprint) as read, \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                history = ui_evidence.fetch_history(app, 9, verifier, call=fake_api(runs), now=NOW)
+            self.assertEqual("UI_SOURCES 1 of 7 commits have other sources than this app: not read\n" in out.getvalue(), with_filter)
+            found[with_filter] = ([r["id"] for r, _ in history], read.call_count)
+        self.assertEqual(sorted(found[True][0]), [5, 6, 7, 9])  # the two of this app, the unknown commit, the current run
+        self.assertEqual(found[True][0], found[False][0])
+        self.assertEqual((found[True][1], found[False][1]), (5, 6))  # all but the one with other sources
+        # An app that is not HEAD's: nothing is left out unread.
+        other = ui_evidence.Verifier(cwd=work).app(shas["old"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            history = ui_evidence.fetch_history(other, 9, ui_evidence.Verifier(cwd=work), call=fake_api(runs), now=NOW)
+        self.assertEqual(sorted(r["id"] for r, _ in history), [1, 7, 9])
 
     def test_a_check_that_fails_leaves_every_commit_to_have(self):
         import subprocess
@@ -889,7 +965,7 @@ class RedFromTheLogTests(unittest.TestCase):
                           dict(entry, extended_until="2026-12-10"),
                           dict(entry, extended_until="2026-11-28", extended_by="Fuchs 6.12.2026: „Ok, verlängern“"),
                           dict(entry, extended_by="Fuchs 6.12.2026: „Ok, verlängern“"),
-                          dict(entry, testers_ok="ok")):
+                          dict(entry, testers_ok="ok"), dict(entry, testers_ok="Fuchs hat zugestimmt, siehe Chat")):
                 with open(path, "w") as f:
                     json.dump({"entries": [vague]}, f)
                 with self.assertRaises(ValueError, msg=vague):
@@ -921,6 +997,77 @@ class RedFromTheLogTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(ui_evidence.main(["gate", "--testers"] + extra), 1, extra)
             self.assertIn("--testers is the big gate", out.getvalue())
+
+    def test_a_build_for_testers_needs_an_empty_list_of_accepted_hangs(self):
+        """Z395 (22.12.2026): what .github/hang-gate.json accepts turned a group green; a build for testers or the App
+        Store needs his release of every entry there too, and stops when the file does not say what is accepted."""
+        hang = {"stack": "SwiftUICore SwiftUI.LazyState.init", "up_to_ms": 15000, "why": "Z395, first build of the home screen"}
+        report = {"api": "-[UIView init]", "why": "Z999, a deliberate report"}
+        words = {"testers_ok": "Fuchs 2.1.2027: „Ja, der Build darf so an die Tester“"}
+
+        def file(hangs=(), reports=()):
+            return {"hangs": {"mode": "fail", "known": list(hangs)}, "main_thread_checker": {"mode": "fail", "known": list(reports)}}
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "hang-gate.json")
+            # His words need their date (second check of Z395, M3), as in owner_gate.py.
+            undated = [{**hang, "testers_ok": text} for text in ("noch nicht freigegeben, Frage offen", "Fuchs hat zugestimmt, siehe Chat")]
+            for content, named in (
+                    (file(undated), ["no date in them", "no date in them"]),
+                    # In the mode "report", or without one, no finding is red: everything is accepted (K1).
+                    ({**file(), "main_thread_checker": {"mode": "report", "known": []}}, ["main_thread_checker.mode is 'report'"]),
+                    ({**file(), "hangs": {"known": []}}, ["hangs.mode is None"]),
+                    (file(), []), (file([{**hang, **words}], [{**report, **words}]), []),
+                    (file([hang]), ["Z395, first build"]), (file(reports=[report]), ["Z999"]),
+                    (file([hang, {**hang, **words}], [report]), ["Z395, first build", "Z999"]),
+                    (file([{**hang, "testers_ok": "ok"}]), ["Z395, first build"]), (file([{**hang, "testers_ok": None}]), ["Z395, first build"]),
+                    (file([{"stack": "x"}]), ["an entry without a reason"]),
+                    # Not to be read as "nothing accepted".
+                    ({}, ["could not be read"]), ([], ["could not be read"]), ({"hangs": {"known": []}}, ["could not be read"]),
+                    ({**file(), "hangs": {"known": {}}}, ["could not be read"]), (file(["Z395"]), ["could not be read"]),
+                    ({**file(), "main_thread_checker": None}, ["could not be read"])):
+                with self.subTest(content=content):
+                    with open(path, "w", encoding="utf-8") as f:
+                        json.dump(content, f)
+                    notes = ui_evidence.hang_gate_notes(path)
+                    self.assertEqual(len(notes), len(named), notes)
+                    for note, text in zip(notes, named):
+                        self.assertIn(text, note)
+                        self.assertIn("a build for testers or the App Store", note)
+                        # Never like an error that a job without a runner explains (requeue_no_runner.py, K3).
+                        self.assertTrue(note.startswith(".github/hang-gate.json"), note)
+            with open(path, "w") as f:
+                f.write("{")
+            self.assertEqual(len(ui_evidence.hang_gate_notes(path)), 1)
+            self.assertEqual(len(ui_evidence.hang_gate_notes(os.path.join(folder, "gone.json"))), 1)
+        # The file of this repository can be read, whatever it lists.
+        self.assertFalse([n for n in ui_evidence.hang_gate_notes() if "could not be read" in n or ".mode is" in n])
+
+    def test_the_first_job_of_a_build_for_testers_stops_for_what_the_lists_accept(self):
+        """Second check of Z395 (M1, M2): the lists stand in the commit, so the gate big ends before any Mac, and so does a
+        gate unknown here; the owner's builds go on. The step stands in testflight.yml's first job, before the gate is chosen."""
+        entry = {"test": "AccessibilityUITests/test2_EnglishMainScreens", "failure": "one exact text of at least 20 characters",
+                 "finding": "A28", "evidence": "two jobs", "jobs": [1, 2], "since": "2026-12-20"}
+        hang = {"stack": "MainTabs.init", "up_to_ms": 15000, "why": "Z395, first build of the home screen"}
+        words = {"testers_ok": "Fuchs 2.1.2027: „Ja, der Build darf so an die Tester“"}
+        with tempfile.TemporaryDirectory() as folder:
+            lists, gate = os.path.join(folder, "ui-report-only.json"), os.path.join(folder, "hang-gate.json")
+            for entries, hangs, titles in (([], [], []), ([{**entry, **words}], [{**hang, **words}], []),
+                                           ([entry], [], ["UI report only before a build for testers"]),
+                                           ([], [hang], ["UI hangs accepted before a build for testers"]),
+                                           ([entry], [hang], ["UI report only before a build for testers",
+                                                              "UI hangs accepted before a build for testers"]),
+                                           ("no list", [], ["UI report only before a build for testers"])):
+                with open(lists, "w", encoding="utf-8") as f:
+                    json.dump({"entries": entries}, f)
+                with open(gate, "w", encoding="utf-8") as f:
+                    json.dump({"hangs": {"mode": "fail", "known": hangs}, "main_thread_checker": {"mode": "fail", "known": []}}, f)
+                for name in ("big", "", "Big", "small", "fast", "owner"):
+                    with self.subTest(titles=titles, gate=name), mock.patch.object(ui_evidence, "REPORT_ONLY_FILE", lists), \
+                            mock.patch.object(ui_evidence, "HANG_GATE_FILE", gate), contextlib.redirect_stdout(io.StringIO()) as out:
+                        code = ui_evidence.main(["testers-lists", "--gate", name])
+                    held = [] if name in ("small", "fast", "owner") else titles
+                    self.assertEqual(code, 1 if held else 0, out.getvalue())
+                    self.assertEqual(re.findall(r"^::error title=([^:]*)::", out.getvalue(), re.M), held)
 
     def test_only_an_approved_job_without_a_log_is_no_result(self):
         """Coordinator 27.11.: device job 140302168847 of run 45936196002, cancelled by a newer
@@ -1002,6 +1149,24 @@ class CommandTests(unittest.TestCase):
             code = ui_evidence.gate(run_id, call=fake_api(runs, annotations), verifier=verifier, tree=tree,
                                     quick=quick, now=NOW)
         return code, log.getvalue()
+
+    def test_a_red_on_a_mac_that_still_tests_holds_the_gate(self):
+        # A186, second check M1: another run of this content; its Mac ended a group red and tests the next one. The red shows
+        # under the group's name only at that run's end, and a green verdict in between would not know it.
+        def mac(ended):
+            return {"id": 700, "name": "UI Mac 1", "status": "in_progress", "conclusion": None, "run_attempt": 1, "steps": [
+                {"name": "Run UI tests (1)", "status": "completed", "conclusion": "success"},
+                {"name": "Upload results (1)", "status": "completed", "conclusion": ended}]}
+        green = [run(9, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])]
+        self.assertEqual(self.gate(green + [run(8, "b" * 40, [mac("skipped")])])[0], 0)
+        code, log = self.gate(green + [run(8, "b" * 40, [mac("success")])])
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=UI red not settled::", log)
+        self.assertIn("NOT green", self.read(self.summary))
+        # Its groups' jobs are there: they decide, green or red.
+        says = [dict(job("small", *how, tests=TEST_ONLY_FPS["small"], job_id=701), status="completed")
+                for how in ((), ("failure", "failure"))]
+        self.assertEqual([self.gate(green + [run(8, "b" * 40, [mac("success"), said])])[0] for said in says], [0, 1])
 
     # Last night: a full UI run on commit a, then a test-only commit b (FlowUITests.swift).
     NIGHT = [run(1, "a" * 40, [job(g) for g in NAMES], event="pull_request")]
@@ -2561,9 +2726,13 @@ class UiRedGateTests(unittest.TestCase):
         with open(os.path.join(ui_groups.ROOT, ".github", "workflows", "ui.yml"), encoding="utf-8") as f:
             jobs = yaml.safe_load(f)["jobs"]
         groups = {n: job["steps"] for n, job in jobs.items() if any(s.get("name") == ui_evidence.TEST_STEP for s in job.get("steps", []))}
-        self.assertEqual(set(groups), {"ui", "ui-late", "ui-replace"})
+        self.assertEqual(set(groups), {"ui", "ui-late", "ui-replace", "kept"})
         for name, steps in groups.items():
-            self.assertEqual({s["name"] for s in steps if s.get("continue-on-error")}, ui_evidence.MAY_FAIL_STEPS, name)
+            may = {s["name"] for s in steps if s.get("continue-on-error")}
+            # kept (A186) only hands on what a Mac left: it has no video and no result bundles.
+            self.assertLessEqual(may, ui_evidence.MAY_FAIL_STEPS, name)
+            if name != "kept":
+                self.assertEqual(may, ui_evidence.MAY_FAIL_STEPS, name)
 
 
 class ReplacementEvidenceTests(unittest.TestCase):

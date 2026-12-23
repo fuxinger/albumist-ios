@@ -2,6 +2,14 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Alben nur passend ergänzen (A178, E30-90 Punkt 16, Befund Z415): Ein eigenes Album mit dem Namen eines Vorschlags wird
+  nur noch ergänzt, wenn es schon mindestens ein Foto davon enthält. Sonst bleibt es unberührt, und der Vorschlag bekommt ein
+  neues Album mit seinem Zeitraum im Namen („Lissabon, 10.–12. Mai 2024“, „Rom 2024–2025“). Bisher füllte Albumist jedes
+  gleichnamige Album, auch ein leeres oder eines mit ganz anderen Fotos.
+- 23.12. Kein doppeltes Orts-Album (A178, E30-116, Fuchs: „würde ich nicht auch noch ein ganzes Album von dem Ort anlegen“):
+  Liegen alle Fotos einer Stadt oder Region schon in Reisen, schlägt Albumist für sie kein eigenes Album mehr vor, auch nicht
+  als „Häufiger Ort in …“, solange du dem Ort keinen Namen gegeben hast. Schon angelegte Alben bleiben, wie sie sind: Keine
+  Reise und kein anderer Ort ergänzt sie.
 - 23.12. „Rückgängig“ geht mit einem Tipp, ohne eigene Warnung von Albumist (A181, E30-118, Fuchs: „Ich finde rückgängig
   solle ohne Warnung gemacht werden“): im Beleg, nach dem Anlegen, im Verlauf und bei einem einzelnen Album, dort auch ohne
   Vorschau. Was passiert, steht vorher am Knopf, auf der Seite des Albums als neue Zeile. Wo ein Album verschwindet, fragt nur
@@ -768,10 +776,17 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 23.12. Fotos ohne Ort aus den Tagen regelmäßiger Ausflüge (Kamera ohne GPS, Bild aus einem Chat) zeigt jetzt auch das
+  Album des Ortes unter „Vielleicht passend“, wie es bei einer Reise schon war (Z367). Von selbst kommen sie
+  nicht ins Album.
+- 23.12. Die Sprache der Albumnamen folgt dem iPhone, solange man unter „Alben“ keine andere gewählt hat. Vorher blieb sie
+  stehen, sobald man irgendeine Einstellung geändert hatte (Z430). Wer schon vorher eine andere Sprache als die des iPhones
+  eingestellt hat, behält sie.
+- 23.12. Auf iOS 26 wartet die Oberfläche nicht mehr auf die Antwort des Systems, ob Apple Intelligence da ist: Die Frage
+  läuft im Hintergrund, die Suche und der Titelvorschlag kommen dazu, sobald sie beantwortet ist (Z399).
 - 22.12. Wechselt man die Sprache des iPhones, tragen die Vorschläge beim nächsten Öffnen sofort Monat, Ordner und Land in der
   neuen Sprache. Vorher standen sie bis zum Ende der nächsten Analyse in der alten da, bei pausierter Analyse auch länger, und
-  ein Album hieß dann „Kyoto, October 2024“ (Z425). Wer schon eine Einstellung
-  geändert hat, behält die Sprache von damals; ändern lässt sie sich unter „Alben“.
+  ein Album hieß dann „Kyoto, October 2024“ (Z425).
 - 22.12. Ein Bereich wie „Reisen“, in den Einstellungen aus- und wieder eingeschaltet, bringt seine Vorschläge sofort zurück,
   nicht erst mit der nächsten Analyse (Z426).
 - 22.12. Der Film ohne Grauschleier und mit ruhigem Zielpunkt (Fuchs: „hat die map an vielen Teilen einen grauschleier. Man

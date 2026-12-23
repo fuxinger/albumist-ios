@@ -118,6 +118,16 @@ struct ReachPlanTests {
         }
     }
 
+    /// Night run 51261275913 (23.12.2026, Z447): one swipe flung the first card up to y -163, `reach` does not turn back, and
+    /// the long press at its middle went off the screen. No press there, and one drag brings it wholly under the bar.
+    @Test func aCardFlungUnderTheNavigationBarComesBack() throws {
+        var card = CGRect(x: 16, y: -163, width: 266, height: 282)
+        #expect(ReachPlan.swipe(for: card, top: 116, bottom: 791, after: .up) == nil)
+        #expect(card.midY < 0 && ReachPlan.tapPoint(for: card, top: 116, bottom: 791, left: 0, right: 402) == nil)
+        card.origin.y += try #require(ReachPlan.drag(for: card, top: 116, bottom: 791))
+        #expect(card.minY == 116 && ReachPlan.drag(for: card, top: 116, bottom: 791) == nil)
+    }
+
     /// An element between the bars, or within a finger's slop of them, is not dragged; nor one without a size. One taller
     /// than the band comes in until its other edge would leave, and rests there.
     @Test func aDragStopsWhereNothingIsWon() {

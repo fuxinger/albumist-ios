@@ -36,15 +36,15 @@ extension FrameUITests {
     /// `pressLong` on a card of the sideways shelf, whose frame (`frame`, read before the press) can stand partly beyond
     /// the screen's side: then on the middle of its part on the screen, as `UITestScreens.Cards.tapAction` taps since
     /// PR #103. A press on the middle of such a card lands beside the screen and no menu comes (Z295: PR #171, runs
-    /// 49984242243 and 50002752018, the shelf's second card from x 294 on a screen 402 pt wide, twice no menu).
+    /// 49984242243 and 50002752018, the shelf's second card from x 294 on a screen 402 pt wide, twice no menu). The same
+    /// for one whose middle lies under a bar or off the top (Z447).
     func pressLongOnScreen(_ element: XCUIElement, frame: CGRect, _ step: String) {
-        let screen = app.frame
+        let screen = app.frame, band = UITestScreens.Cards.visibleBand(app)
         print("UI_FACT \(step) at \(frame.integral) on a screen of \(screen.integral)")
-        guard frame.minX < screen.minX || frame.maxX > screen.maxX else {
+        guard frame.minX < screen.minX || frame.maxX > screen.maxX || frame.midY < band.top || frame.midY > band.bottom else {
             pressLong(element, step)
             return
         }
-        let band = UITestScreens.Cards.visibleBand(app)
         guard let point = ReachPlan.tapPoint(for: frame, top: band.top, bottom: band.bottom, left: screen.minX,
                                              right: screen.maxX) else {
             print("UI_FACT \(step): no part of it on the screen, pressed at its middle")
@@ -52,7 +52,7 @@ extension FrameUITests {
             return
         }
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).press(forDuration: 1.2)
-        print("UI_FACT \(step) stood beyond the screen's side, pressed at \(Int(point.x)),\(Int(point.y))")
+        print("UI_FACT \(step) stood beyond the screen's side or a bar, pressed at \(Int(point.x)),\(Int(point.y))")
         print("UI_STEP_OK long press: \(step)")
     }
 
@@ -111,6 +111,9 @@ extension FrameUITests {
         }
         let body = card.buttons["photoCard.body"]
         UITestScreens.Cards.reach(body, in: app)
+        // One swipe can fling the card from under the tab bar up under the navigation bar, and `reach` does not turn back
+        // (Z447, night run 51261275913: the card at y -163 to 119, pressed at y -22, no menu).
+        UITestScreens.Cards.bring(body, in: app)
         // Read before the press: the lifted card is drawn apart from the page.
         let identifier = card.identifier
         let name = body.label

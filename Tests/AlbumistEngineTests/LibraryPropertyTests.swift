@@ -245,9 +245,9 @@ struct LibraryPropertyTests {
     }
 
     /// The libraries where two stages once differed (Z273, A137 Linux runs 23 to 26: the cover the app draws by the id), in
-    /// every run besides the seeds (Fable test plan B14). 940 017 is a frequent place, not a trip.
+    /// every run besides the seeds (Fable test plan B14). 940 017 is a frequent place, not a trip. 3 040 001: the region's key (Z329).
     static let stageSeeds = seeds + [690_164, 750_062, 750_275, 760_189, 770_399, 830_285, 860_363, 870_201, 870_361,
-                                     900_199, 930_356, 940_017, 940_185, 950_078].filter { !seeds.contains($0) }
+                                     900_199, 930_356, 940_017, 940_185, 950_078, 3_040_001].filter { !seeds.contains($0) }
 
     @Test(arguments: stageSeeds)
     func twoStagesGiveWhatOneGives(seed: Int) async throws {

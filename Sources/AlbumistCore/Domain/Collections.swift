@@ -78,6 +78,18 @@ public struct CollectionInventory: Sendable, Codable, Hashable {
     public var albums: [CollectionSnapshot] {
         collections.values.filter { $0.kind != .folder }.sorted { $0.id < $1.id }
     }
+    /// The names of all albums, in any folder, also of shared and smart ones, as `AlbumTitle.normalized` gives them.
+    public var albumNames: Set<String> {
+        Set(collections.values.lazy.filter { $0.kind != .folder }.map { AlbumTitle.normalized($0.title) })
+    }
+    /// Whether one of `albumNames` is `name`, for one question: only titles with the same figures are normalized, the slow part.
+    public func hasAlbum(named name: String) -> Bool {
+        func figures(_ text: String) -> some Sequence<UInt8> { text.utf8.lazy.filter { (0x30...0x39).contains($0) } }
+        let wanted = Array(figures(name))
+        return collections.values.contains {
+            $0.kind != .folder && figures($0.title).elementsEqual(wanted) && AlbumTitle.normalized($0.title) == name
+        }
+    }
     public var folders: [CollectionSnapshot] {
         collections.values.filter { $0.kind == .folder }.sorted { $0.id < $1.id }
     }

@@ -243,6 +243,18 @@ struct UITestHelperSourceTests {
         }
     }
 
+    /// Night run 51261275913 (23.12.2026, Z447): test4 pressed the first card at y -22, off the screen, because the swipe
+    /// that brought it had flung it under the navigation bar. It is dragged between the bars before its frame is read.
+    @Test func theLongPressedCardIsBroughtBetweenTheBars() throws {
+        let source = try AppSource.read("App/AlbumistUITests/FrameUITests+LongPress.swift")
+        let press = try #require(AppSource.body(of: "func longPressACard()", in: source))
+        let reached = try #require(press.range(of: "Cards.reach(body, in: app)")), brought = try #require(press.range(of: "Cards.bring(body, in: app)"))
+        let read = try #require(press.range(of: "let pressed = body.frame"))
+        #expect(reached.upperBound <= brought.lowerBound && brought.upperBound <= read.lowerBound)
+        let point = try #require(AppSource.body(of: "func pressLongOnScreen(", in: source))
+        #expect(point.contains("frame.midY < band.top || frame.midY > band.bottom"), "a card whose middle lies under a bar is pressed there")
+    }
+
     /// The large library's atlas entry is the last card of a long start page: `reach` swipes it
     /// to the end of the page, its top under the bar "Vorschläge" (frame y 9), and a tap at its
     /// middle (y 116) met the bar's lower edge. The nightly runs 46134025743 and 46251085401 (A41)

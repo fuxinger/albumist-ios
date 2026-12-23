@@ -211,7 +211,8 @@ public enum ProposalOutcome: Equatable, Sendable {
 
     /// What accepting the suggestion does with `decision`, as `AppModel.buildPlan` hands it to
     /// the planner: a new album without a name of its own takes the user's name for it
-    /// (`userTitle`), else the suggestion's title; the planner tidies it (`AlbumTitle.sanitize`)
+    /// (`userTitle`), else the suggestion's title, with its period when an album has that name (`newAlbumTitle`); the
+    /// planner tidies it (`AlbumTitle.sanitize`)
     /// and puts it below the root folder. A name typed but not stored yet may be passed as
     /// `userTitle` too: blank is no name (`UserTitle.stored`). The photos an album of the user's
     /// gets are those the planner adds: not one the user took out of the suggestion (`removed`),
@@ -230,7 +231,8 @@ public enum ProposalOutcome: Equatable, Sendable {
         case .undecided, .reject:
             self = proposal.requiresUserName && name == nil ? .needsName(folderPath: folder(nil)) : .chooseAlbum
         case .createNew(let title, let path):
-            self = .newAlbum(title: AlbumTitle.sanitize(title ?? name ?? proposal.title), folderPath: folder(path))
+            self = .newAlbum(title: (title ?? name).map(AlbumTitle.sanitize) ?? Self.newAlbumTitle(proposal, match: match, inventory: inventory),
+                             folderPath: folder(path))
         case .keepExisting(let id):
             self = albums.existing(id, adds: false)
         case .extendExisting(let id):
@@ -247,6 +249,19 @@ public enum ProposalOutcome: Equatable, Sendable {
             }
         }
     }
+
+    /// The name the planner gives a new album nobody named (`AlbumProposal.newAlbumTitle`). Other albums are read
+    /// only where the match found one with the suggestion's name, and then few (`hasAlbum`): a list of cards asks this for each.
+    public static func newAlbumTitle(_ proposal: AlbumProposal, match: MatchResult?, inventory: CollectionInventory) -> String {
+        let own = AlbumTitle.normalized(AlbumTitle.sanitize(proposal.title))
+        guard let same = match?.sameNameAlbums, same.contains(where: { inventory[$0].map { AlbumTitle.normalized($0.title) } == own }) else {
+            return AlbumTitle.sanitize(proposal.title)
+        }
+        return proposal.newAlbumTitle { $0 == own || inventory.hasAlbum(named: $0) }
+    }
+
+    /// The name of the new album this makes, nil when it makes none.
+    public var newAlbumName: String? { if case .newAlbum(let title, _) = self { title } else { nil } }
 
     /// The user's albums as a decision for the suggestion's photos (`members`) meets them: in
     /// the inventory, or out of reach (limited access, a sync) as the match measured them.

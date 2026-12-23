@@ -153,7 +153,9 @@ public struct AlbumMatcher: Sendable {
     ///    its photos (A160 F16), and in any album of the user that holds it whole, also next to a fuller match (Fable M2):
     ///    saved matches that offered a second album of the trip, „anderer Inhalt“ with every photo shared, or several
     ///    albums with one of them complete, are matched again.
-    public static let version = 7
+    /// 8: "Gleicher Name gewinnt" only for an album that holds a photo of the suggestion (Fuchs 17.12.2026, E30-90 point 16):
+    ///    saved matches that would fill another album of the same name are matched again.
+    public static let version = 8
 
     /// The version since which the album named exactly like a suggestion is its album whatever it
     /// holds (P1-02). Decisions accepted under older rules that go against it are reopened once
@@ -178,6 +180,8 @@ public struct AlbumMatcher: Sendable {
     ///     (the country Italien must not grow the trip album "Rom · 2024").
     ///   - reserved: albums that already are the complete album of a suggestion outside this
     ///     run (a dismissed one). No suggestion of this run extends them.
+    ///   - ofPlaces: the albums made for a place, each with the suggestions that go on with it (E30-116, `PlaceAlbums`). To every
+    ///     other suggestion they are another suggestion's album: never extended, and its own only with exactly its photos.
     ///   - trips: the photos of every detected trip. A place album that holds photos of one
     ///     trip only is a part of the place (`isPart`), whatever its name.
     ///   - unlocated: photos without a usable location. For places (countries, regions, towns,
@@ -202,11 +206,12 @@ public struct AlbumMatcher: Sendable {
                       overrides: OverrideSet = OverrideSet(),
                       assignments: [AlbumistID: CollectionID] = [:],
                       reserved: Set<CollectionID> = [],
+                      ofPlaces: [CollectionID: Set<AlbumistID>] = [:],
                       trips: [Set<AssetID>] = [],
                       unlocated: Set<AssetID> = []) -> [AlbumistID: MatchResult] {
         var stats = Stats()
         return match(proposals, against: inventory, overrides: overrides, assignments: assignments,
-                     reserved: reserved, trips: trips, unlocated: unlocated, stats: &stats)
+                     reserved: reserved, ofPlaces: ofPlaces, trips: trips, unlocated: unlocated, stats: &stats)
     }
 
     /// Work counted during one run, for tests that must not depend on the clock.
@@ -227,8 +232,8 @@ public struct AlbumMatcher: Sendable {
 
     func match(_ proposals: [AlbumProposal], against inventory: CollectionInventory,
                overrides: OverrideSet, assignments: [AlbumistID: CollectionID],
-               reserved: Set<CollectionID>, trips: [Set<AssetID>], unlocated: Set<AssetID> = [],
-               stats: inout Stats) -> [AlbumistID: MatchResult] {
+               reserved: Set<CollectionID>, ofPlaces: [CollectionID: Set<AlbumistID>] = [:], trips: [Set<AssetID>],
+               unlocated: Set<AssetID> = [], stats: inout Stats) -> [AlbumistID: MatchResult] {
         let membership = inventory.albumMembershipIndex()
         // Detected trips (also those too small for a suggestion), for parts of a place.
         var tripOf: [AssetID: Int] = [:]
@@ -270,7 +275,8 @@ public struct AlbumMatcher: Sendable {
         // album in this run, not even as complete (offered under "Anpassen" only).
         var ceded: [AlbumistID: Set<CollectionID>] = [:]
         func run(_ proposal: AlbumProposal) {
-            let claimed = Set(owners.compactMap { albumID, ids in ids.contains(proposal.id) ? nil : albumID })
+            var claimed = Set(owners.compactMap { albumID, ids in ids.contains(proposal.id) ? nil : albumID })
+            for (albumID, ids) in ofPlaces where !ids.contains(proposal.id) { claimed.insert(albumID) }
             let family = proposal.kind.familyKey
             var counts = siblingCounts[family, default: [:]]
             results[proposal.id] = match(
@@ -386,8 +392,10 @@ public struct AlbumMatcher: Sendable {
         // The suggestion's own maybe photos (a trip's photos without a place from its days, „Vielleicht passend“) in an
         // album: neither its photos nor photos of something else. The user's album of the trip with them is the trip, not
         // an album with other photos too (A160 F13: 83 of 83 and „37 weitere“, 34 of them these, made a second album).
+        // Only a trip's: the album of routine visits offers such photos too (Z367), but which album of the user's is a
+        // place's album is judged as for any place, without them (`placeOnly`).
         var maybeIn: [CollectionID: Int] = [:]
-        for asset in proposal.optionalAssetIDs where !proposal.assetIDs.contains(asset) {
+        for asset in proposal.optionalAssetIDs where proposal.kind == .trip && !proposal.assetIDs.contains(asset) {
             let albums = membership[asset] ?? []
             stats.membershipReads += albums.count
             for album in albums { maybeIn[album, default: 0] += 1 }
@@ -455,14 +463,13 @@ public struct AlbumMatcher: Sendable {
         // is mostly photos without a place from the trip's days („Feier“, a chat) is about something else and is not
         // filled with the trip (Fable review of A160 F13, M1). Not in an album Albumist made for another suggestion: that
         // one counts only when it is exactly this set (a period of the same days stays its own album, the trip gets one).
-        // Only trips have maybe photos, and a trip is never `placeOnly`; the photos without a place of a place's album
-        // leave the maybe photos out anyway, so no photo is left out twice.
+        // Only a trip's maybe photos count here (`maybeIn`), and a trip is never `placeOnly`: no photo is left out twice.
         func overlap(_ album: CollectionSnapshot, shared: Int, maybeLeftOut: Bool = true) -> OverlapMetrics {
             var count = album.assetIDs.count - (maybeLeftOut ? min(maybeIn[album.id] ?? 0, shared) : 0)
             if placeOnly, AlbumTitle.normalized(album.title) == ownName {
                 if albumUnlocated[album.id] == nil {
                     albumUnlocated[album.id] = album.assetIDs.reduce(0) {
-                        $0 + (unlocated.contains($1) && !proposal.assetIDs.contains($1) && !proposal.optionalAssetIDs.contains($1) ? 1 : 0)
+                        $0 + (unlocated.contains($1) && !proposal.assetIDs.contains($1) ? 1 : 0)
                     }
                 }
                 count -= albumUnlocated[album.id] ?? 0
@@ -570,13 +577,16 @@ public struct AlbumMatcher: Sendable {
 
         // Gleicher Name gewinnt (decision Fuchs 16.11., ENTWURF-BEDIENUNG point 8; review P1-02):
         // the user's album named exactly like the suggestion is its album, whatever else it holds
-        // and however little of it: it is extended, never a second album of that name made. Two
+        // and however little of it: it is extended. Since 17.12.2026 (Fuchs, E30-90 point 16; E30-92
+        // T3-F1) only when it holds at least one of its photos already, the maybe ones aside: „0 von
+        // 30“ is another album of the same name, also an empty one, and the suggestion gets a new
+        // one with its period in the name (`AlbumProposal.newAlbumTitle`). Two
         // such albums: the content picks one (the most of the suggestion's photos, then the
         // score); when they fit exactly alike, the user picks. Not an album the user said does
         // not fit, another suggestion's album, one given up to another suggestion in this run,
         // or when Albumist already made or extended an album for this suggestion (`assigned`).
         let named = assigned != nil ? [] : sameName.filter { id in
-            inventory[id]?.isEditableAlbum == true && !overrides.isRejectedMatch(id, for: proposal.id)
+            (intersections[id] ?? 0) > 0 && inventory[id]?.isEditableAlbum == true && !overrides.isRejectedMatch(id, for: proposal.id)
                 && !claimedByOthers.contains(id) && !taken.contains(id) && !ceded.contains(id)
         }
         // Another album of the user already holds the whole suggestion ("Italia" with every

@@ -239,7 +239,9 @@
   nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
   (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die
   Reise schon ganz, legt Albumist dort keine angenommenen Fotos ohne Ort nach, die dem Album fehlen; das geht von Hand in
-  Fotos.
+  Fotos. Beim Album eines regelmäßig besuchten Ortes zählen sie im eigenen Album nie mit (Z367): Trägt es einen anderen
+  Namen und enthält neben allen Fotos des Ortes viele ohne Ort, nennt Albumist es nur „möglicherweise passend“ und legt,
+  wenn man es nicht auswählt, ein eigenes Album an.
 - Reisen als Alben (A102): Fotos hängt neue Alben hinten an einen Ordner; die neueste Reise steht im
   Ordner ihres Landes also unten, nicht oben (Befunde-Liste S-41, Kandidat für 1.0.1).
 - Urlaube am selben Ort bei wenigen Fotos zu Hause (Befunde Z193, Z207, Z218, Z219, Z223, Z231, Z255; Entscheidung Fuchs
@@ -357,9 +359,28 @@
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab
   Werk), stehen drei seltene Tagesausflüge an einen Ort in keinem Album. Teilt man eine Reise in der Reise-Werkstatt in
   drei kurze Teile, gelten sie als Routine-Besuche und kommen in das Album des Ortes (Befund Z271).
-- Album eines Ortes aus mehreren Reisen (Befund Z269, E30-58 „andere Schwellen unverändert“): Es nimmt nur Reisen ab 10
-  Aufnahmen auf. Eine kleinere Reise zum selben Ort (5 bis 9 Aufnahmen) hat ihr eigenes Album, steht aber nicht im Album
-  des Ortes (Test `thePlaceAlbumOfRepeatedTripsKeepsItsLimit`).
+- Album eines Ortes mit Reisen und anderen Fotos (Befund Z269, E30-58 „andere Schwellen unverändert“): Es nimmt nur Reisen
+  ab 10 Aufnahmen auf. Eine kleinere Reise zum selben Ort (5 bis 9 Aufnahmen) hat ihr eigenes Album, steht aber nicht im
+  Album des Ortes (Test `thePlaceAlbumOfRepeatedTripsKeepsItsLimit`). Liegen alle Fotos des Ortes in Reisen, gibt es sein
+  Album seit dem 23.12.2026 nicht mehr (E30-116); ein schon angelegtes bleibt in Fotos und bekommt keine neuen Fotos, bis
+  der Ort wieder welche hat, die zu keiner Reise gehören. Eine Reise mit „Nicht jetzt“ zählt dabei weiter als Reise: Wer
+  sie zurückstellt, bekommt auch kein Album ihrer Stadt. Das gilt auch für einen häufigen Ort ohne Namen, dessen Fotos alle
+  in Reisen liegen („Häufiger Ort in Rom“, ein Ferienhaus); hat der Nutzer ihn benannt oder gewählt, bleibt er.
+- Albumist neu installiert, ohne Sicherheitskopie (A178): Hat der Nutzer das Album einer Reise umbenannt und hat sich die Reise
+  seither deutlich verändert, erkennt Albumist beides nicht mehr als dasselbe und schlägt für die Reise ein neues Album vor.
+- Das Album regelmäßiger Besuche in einer Stadt, die zugleich Bundesland ist (Hamburg, Berlin, Wien; A178): Baut der Nutzer die
+  Analyse neu auf und kennt Albumist danach erst das Land, weil „Orte online genauer bestimmen“ aus ist oder noch nicht
+  antwortet, schlägt es so lange ein neues Album mit Zeitraum vor („Hamburg 2025–2026“), statt das der Stadt zu ergänzen. Das
+  Album eines Landes gleichen Namens („Salzburg“) darf das der Stadt nie füllen, und beides lässt sich dann nicht unterscheiden.
+- Zeitraum im Namen eines neuen Albums neben einem gleichnamigen (E30-90 Punkt 16, Befund Z306): Er sagt, von wann bis wann
+  die Fotos beim Anlegen waren. Wächst das Album später („Rom 2024–2025“ um Fotos von 2026), bleibt der Name, denn Albumist
+  benennt kein Album von selbst um. Bis zur ersten Analyse nach dem Update kennen gespeicherte Vorschläge ihren Zeitraum noch
+  nicht; so lange bekommt das neue Album eine Zahl („Rom (2)“). Auch Fotos, die der Nutzer aus dem Vorschlag genommen hat,
+  zählen für den Zeitraum mit. Auf einem neuen iPhone ohne Albumists Aufzeichnungen gilt „Portugal 2019–2024“ wegen der
+  Jahre im Namen als Teil: Kommen Fotos dazu, legt Albumist „Portugal 2019–2025“ an, statt es zu ergänzen.
+- Ein Album, das nach einem abgebrochenen Plan leer blieb und erst später in Fotos auftaucht, füllte Albumist bisher über den
+  Namen. Seit E30-90 Punkt 16 zählt ein leeres gleichnamiges Album nicht mehr: Der Vorschlag bekommt dann ein zweites mit
+  Zeitraum, das leere bleibt (nur gelesen, nicht nachgestellt; kein Foto ist falsch).
 - Routine-Besuche an einem Ort ohne Namen (Befund Z251, E30-69): Sie bleiben einzelne Reisen „Unbekannter
   Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Darum gilt auch, was
   für einen einzelnen Besuch gilt: Besuche mit weniger als 5 Aufnahmen mit Ort (E30-58), und Tagesausflüge, solange
@@ -371,8 +392,6 @@
   die Besuche ganz hält (E30-50), und im Album des Orts, an dem es entstand. So ist es auch bei einer Reise und dem
   Album ihrer Stadt. Mit „Länder als eigene Alben“ (nicht ab Werk) kann das Album der Stadt nach dem Dazunehmen dieselben
   Fotos halten wie das seines Landes; beide bleiben stehen.
-- Fotos ohne Ort während eines Routine-Besuchs: Eine Reise nennt sie („… Fotos ohne Ort passen zeitlich dazu und
-  sind nur vorgeschlagen.“), das Album eines Ortes aus mehreren Besuchen nicht (gefunden bei Z330, bisher schon so).
 - „Seit wann wohnst du dort?“ schlägt den ersten Einzug vor, auch nach einer Zeit woanders und zurück (E30-77), aber
   nur nach höchstens einem Jahr woanders, an derselben Grenze, an der die Analyse eine Zeit weg von einem Umzug
   unterscheidet. Nach mehr als einem Jahr ist die Rückkehr der Vorschlag, sonst würden die Jahre woanders nach „Stimmt“

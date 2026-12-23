@@ -154,6 +154,8 @@ class RealDayTests(unittest.TestCase):
         main = {r["workflow"]: r for r in self.report["main"]}
         self.assertEqual(list(main), list(kennzahl.MAIN_WORKFLOWS))
         self.assertEqual((main["ui.yml"]["run"], main["ui.yml"]["conclusion"]), (48210837545, "failure"))
+        # The Thread Sanitizer has a night run of its own since A189 (23.12.2026); on 9.12. it had none on main.
+        self.assertEqual(main.pop("sanitize.yml"), {"workflow": "sanitize.yml", "run": None})
         self.assertEqual({r["sha"] for r in main.values()}, {"6b364654"})
         # build-65 is an annotated tag: its commit, not the tag object (dafb129b).
         self.assertEqual(self.report["build"], {"tag": "build-65", "sha": "6b364654"})
@@ -177,7 +179,7 @@ class RealDayTests(unittest.TestCase):
 
     def test_the_log_lines_and_the_notices(self):
         lines = kennzahl.log_lines(self.report)
-        self.assertEqual(lines[0], "KENNZAHL_WINDOW since=2026-12-08T10:31:51Z until=2026-12-09T10:31:51Z days=1 calls=35")
+        self.assertEqual(lines[0], "KENNZAHL_WINDOW since=2026-12-08T10:31:51Z until=2026-12-09T10:31:51Z days=1 calls=36")
         self.assertTrue(lines[1].startswith("KENNZAHL_LIMIT OVER full UI run under 70 min"), lines[1])
         self.assertTrue(lines[2].startswith("KENNZAHL_LIMIT to_judge at most 1 in 10"), lines[2])
         self.assertIn("KENNZAHL_BUILD tag=build-65 sha=6b364654", lines)

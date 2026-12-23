@@ -25,7 +25,7 @@ failing closed (in doubt, no restart):
      listed. Z77 (2.12.2026, second review of Build 53, round 2, N2): TestFlight's UI gate only
      judges as long as each of its errors names only what the jobs without a runner left without a
      result (check_gate). Red for another reason (an older red of a group, an entry of
-     .github/ui-report-only.json before a build for testers) it is red again after a restart,
+     .github/ui-report-only.json or hang-gate.json before a build for testers) it is red again after a restart,
      which would only take a Mac (A71): no restart.
   3. The run comes from this repository (head repository = repository).
   4. A pull request run: every pull request the run lists is open and its head is still the run's
@@ -95,6 +95,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
 import speed  # noqa: E402
 import ui_evidence  # noqa: E402
+import mac_keep  # noqa: E402
 import ui_replace  # noqa: E402
 
 NOT_ACQUIRED = "was not acquired by Runner"
@@ -140,8 +141,9 @@ GITHUB_EXIT = re.compile(r"Process completed with exit code \d+\.")  # GitHub's 
 # that build got no runner (or ended red otherwise, which stays red in the build's own job). Its red must not stop
 # the restart of the build; in TestFlight under the names of the two calls of ui.yml.
 BUILD_STARTED = "UI build has a Mac"
+VERDICT = "UI verdict (full)"
 WATCHED = {
-    ".github/workflows/ui.yml": Watched("UI flow", ("UI verdict (full)", "UI verdict (quick)", "UI verdict (smoke)",
+    ".github/workflows/ui.yml": Watched("UI flow", (VERDICT, "UI verdict (quick)", "UI verdict (smoke)",
                                                     "UI verdict (night)", "UI summary (retries and flaky tests)",
                                                     BUILD_STARTED,
                                                     # Z28: it only reads the run's jobs and hands on plan entries.
@@ -372,7 +374,11 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
     if not lost:
         return no(f"every job without a runner was replaced in this run ({'; '.join(done)}): "
                   f"{ui_replace.COUNTED} (ui.yml, ui-replace)")
-    if attempt + int(any(ui_replace.wave(listed) for listed in [jobs, *(job_list(answer) or [] for _, answer in earlier)])) \
+    # A186: a run that keeps its Macs asks for two, and one is enough (mac_keep.py). A green verdict: nothing is missing.
+    if all(mac_keep.base({"name": name}) in mac_keep.MACS.values() for name in lost) and any(
+            job.get("name") == VERDICT and job.get("conclusion") == "success" for job in jobs):
+        return no("the verdict is green: the other Mac of this run did everything (A186)")
+    if attempt + int(any(ui_replace.wave(listed) or mac_keep.asked_again(listed) for listed in [jobs, *(job_list(answer) or [] for _, answer in earlier)])) \
             > LAST_ATTEMPT:
         return no(f"attempt {attempt} after a replacement (ui-replace): at most {LAST_ATTEMPT} automatic "
                   "starts per run, a replacement counts as one")

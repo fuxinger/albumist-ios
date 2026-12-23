@@ -43,7 +43,8 @@ Einstellungen (auch Länder, in denen du nur umgestiegen bist und die für dich 
 Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
 (Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
 (`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
-(`user.heldSuggestions`), die Titel im Hinweis nach einem Wechsel des Zuhauses
+(`user.heldSuggestions`), die Namen der Orte, für die Albumist ein Album angelegt hat
+(`user.placeAlbums`), die Titel im Hinweis nach einem Wechsel des Zuhauses
 (`user.homeChangeNotice`) und deine Antworten „Stimmt“ im Selbsttest (Kennungen der Reisen und der Fotos
 mit Datum in der Zukunft, `user.selfCheckConfirmed`). Die Datei selbst ist nur komprimiert, nicht eigens verschlüsselt:
 geschützt ist sie wie das Backup (verschlüsselt in iCloud-Backups und verschlüsselten

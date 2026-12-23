@@ -53,7 +53,7 @@ class TimingReportTests(unittest.TestCase):
         # The merge gate holds the limits hard: since A176 (22.12.2026) the core tests on Linux in a full run (until then
         # the same tests on the Mac, core-macos). test_workflows.py HardTimeLimitTests evaluates the setting per run.
         self.assertIn("core-macos:", ui)
-        self.assertIn("needs: [plan, build, ui, ui-late, ui-watch, ui-replace, core-macos, core-linux]", ui)
+        self.assertIn("needs: [plan, build, ui, ui-late, ui-watch, ui-replace, kept, core-macos, core-linux]", ui)
         linux = ui.split("\n  core-linux:", 1)[1].split("\n  core-macos:", 1)[0]
         self.assertIn("&& 'report' || 'hard' }}", linux)
         self.assertIn("python3 .github/scripts/timing_report.py core-linux.log", linux)
@@ -73,7 +73,9 @@ class TimingReportTests(unittest.TestCase):
         with open(os.path.join(root, ".github", "workflows", "ci.yml")) as f:
             ci = f.read()
         linux = ci.split("\n  core-linux:\n", 1)[1].split("\n  ios:\n", 1)[0]
-        self.assertNotIn("\n    if:", linux.split("\n    steps:", 1)[0])  # also in TestFlight's run (release)
+        # Also in TestFlight's run (release), unless the owner's own build found it green before (A189, test_small_gate.py).
+        self.assertEqual([line for line in linux.split("\n    steps:", 1)[0].splitlines() if line.startswith("    if:")],
+                         ["    if: ${{ !inputs.release || inputs.core }}"])
         self.assertIn("swift test --skip-build --filter LoadTests", linux)
         # Switched on, in a step without a condition of its own: without ALBUMIST_LOAD_TEST=1 LoadTests and
         # JournalLoadTests skip themselves and the step stays green (second review of 1e, K5).

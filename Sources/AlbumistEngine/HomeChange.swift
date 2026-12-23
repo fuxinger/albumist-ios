@@ -37,13 +37,13 @@ public enum HeldSuggestions {
         var still: [AlbumProposal] = []
         for var p in held where decisions[p.id]?.isAccepted == true {
             p.assetIDs.formIntersection(library)
-            p.optionalAssetIDs.formIntersection(library)
+            p.offerOnly(library)
             guard !p.assetIDs.isEmpty else { continue }
             p.coverAssetID = cover(of: p)
             var shown = p
             if let inView {
                 shown.assetIDs.formIntersection(inView)
-                shown.optionalAssetIDs.formIntersection(inView)
+                shown.offerOnly(inView)
                 shown.coverAssetID = cover(of: shown)
             }
             if let i = suggestions.open.firstIndex(where: { $0.id == p.id }) {

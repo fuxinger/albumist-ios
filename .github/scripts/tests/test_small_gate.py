@@ -9,6 +9,7 @@ import io
 import itertools
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,7 @@ sys.path.insert(0, HERE)
 os.environ.setdefault("GITHUB_REPOSITORY", "owner/repo")
 import changes  # noqa: E402
 import conductor  # noqa: E402
+import earlier_attempts  # noqa: E402
 import owner_gate  # noqa: E402
 import testflight_notes  # noqa: E402
 import test_owner_gate as tog  # noqa: E402
@@ -123,7 +125,20 @@ class SwitchTests(unittest.TestCase):
 
 class EvidenceTests(unittest.TestCase):
     """ui.yml's plan and verdict."""
-    setUp, read, outputs = tue.CommandTests.setUp, tue.CommandTests.read, tue.CommandTests.outputs
+    read, outputs = tue.CommandTests.read, tue.CommandTests.outputs
+
+    def setUp(self):
+        tue.CommandTests.setUp(self)
+        # No accepted hang (Z395), whatever .github/hang-gate.json lists today.
+        self.hang_gate = os.path.join(os.path.dirname(self.output), "hang-gate.json")
+        self.accepts()
+        patch = mock.patch.object(ui_evidence, "HANG_GATE_FILE", self.hang_gate)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def accepts(self, *hangs):
+        with open(self.hang_gate, "w", encoding="utf-8") as f:
+            json.dump({"hangs": {"mode": "fail", "known": list(hangs)}, "main_thread_checker": {"mode": "fail", "known": []}}, f)
 
     def call(self, function, *args, runs=(), tree=SMALL, **kw):
         for path in (self.output, self.summary):
@@ -257,6 +272,27 @@ class EvidenceTests(unittest.TestCase):
                 raise ValueError("no commit")
         self.assertEqual(built(base=Unreadable()), ("0", "true"))
 
+    def test_an_accepted_hang_stops_only_a_build_for_testers(self):
+        """Z395: every group is green, one because .github/hang-gate.json accepts a hang. Red for testers and the App Store,
+        named in the log and the summary; the owner's build and a pull request are not held up."""
+        everything = run(tue.NAMES)
+        self.accepts({"stack": "MainTabs.init", "up_to_ms": 15000, "why": "Z395, first build of the home screen"})
+        code, log = self.gate([everything], core=False, testers=True)
+        self.assertEqual(code, 1, log)
+        self.assertRegex(log, r"::error title=UI hangs accepted before a build for testers::\.github/hang-gate\.json .*Z395, first build")
+        self.assertIn("Accepted hangs (.github/hang-gate.json)", self.read(self.summary))
+        self.assertIn("**Not green**", self.read(self.summary))
+        self.assertEqual(self.gate([everything], core=False)[0], 0)
+        self.assertEqual(self.gate([everything], pr=True)[0], 0)
+        self.accepts({"stack": "MainTabs.init", "up_to_ms": 15000, "why": "Z395", "testers_ok": "Fuchs 2.1.2027: „Ja, so an die Tester“"})
+        self.assertEqual(self.gate([everything], core=False, testers=True)[0], 0)
+        # An entry of .github/ui-report-only.json alone stops it too (K6).
+        listed = [{"test": "DeviceUITests/test01_Hot", "finding": "Z1", "since": "2026-11-20"}]
+        with mock.patch.object(ui_evidence, "report_only_entries", return_value=listed):
+            code, log = self.gate([everything], core=False, testers=True)
+        self.assertEqual(code, 1, log)
+        self.assertIn("::error title=UI report only before a build for testers::", log)
+
     def test_question_1_the_testers_gate_does_not_know_the_switch(self):
         everything = run(tue.NAMES)
         for tree in (SMALL, FULL):
@@ -359,16 +395,17 @@ class TestFlightTests(unittest.TestCase):
         out = self.outputs("small", "flow-full undo")
         green = self.simulate(out)
         self.assertEqual({job: green[job] for job in ("tests", "ui", "stress", "tsan", "release-smoke", "ui-gate", "release")},
-                         {"tests": "success", "ui": "success", "stress": "skipped", "tsan": "success",
+                         {"tests": "success", "ui": "success", "stress": "skipped", "tsan": "skipped",
                           "release-smoke": "skipped", "ui-gate": "success", "release": "success"})
-        for job in ("tests", "ui", "tsan", "ui-gate"):
+        for job in ("tests", "ui", "ui-gate"):
             for result in ("failure", "cancelled", "skipped"):
                 if (job, result) == ("ui", "failure"):
                     continue
                 with self.subTest(job=job, result=result):
                     self.assertNotEqual(self.simulate(out, **{job.replace("-", "_"): result})["release"], "success")
-        # A stress pass or Release smoke test that is skipped counts only in a light build; red or cancelled never.
-        for job, field in (("stress", "ui-gate"), ("stress", "release"), ("release-smoke", "release")):
+        # A stress pass, Release smoke test or (A189) Thread Sanitizer that is skipped counts only in a light build; red or
+        # cancelled never.
+        for job, field in (("stress", "ui-gate"), ("stress", "release"), ("release-smoke", "release"), ("tsan", "release")):
             rule = tog.FLOW["jobs"][field]["if"]
             for light, result in itertools.product(("true", "", "false"), ("success", "failure", "cancelled", "skipped")):
                 with self.subTest(job=job, asks=field, light=light, result=result):
@@ -377,6 +414,29 @@ class TestFlightTests(unittest.TestCase):
                                   "check": {"result": "success", "outputs": dict(out, light=light)}})
                     self.assertEqual(tog.holds(rule, {"needs": needs}),
                                      result == "success" or (result == "skipped" and light == "true"))
+
+    def test_the_core_tests_are_left_out_only_when_they_were_green_before(self):
+        # A189 (E30-125): only the owner's light build, and only with the run the job check named; and the small gate alone asks.
+        handed = tog.EXPR.fullmatch(str(tog.FLOW["jobs"]["tests"]["with"]["core"]).strip()).group(1).strip()
+        for gate, groups, found in itertools.product(self.GATES, ("flow-full undo", ""), ("", "51244936801")):
+            with self.subTest(gate=gate, groups=groups, found=found):
+                out = dict(self.outputs(gate, groups), core_green=found)
+                core = tw.gh_expr(handed, {"needs": {"check": {"outputs": out}}})
+                self.assertIs(core, not (out["light"] == "true" and found != ""))
+                step = tog.step_of("check", "Core tests of this app before")
+                self.assertEqual(tog.holds(step["if"], {"steps": {"gate": {"outputs": out}}}), gate == "small" and bool(groups))
+        step = tog.step_of("check", "Core tests of this app before")
+        self.assertEqual((step["id"], step["run"], step["continue-on-error"]),
+                         ("core", "python3 .github/scripts/owner_gate.py linux", True))
+        self.assertEqual(tog.FLOW["jobs"]["check"]["outputs"]["core_green"], "${{ steps.core.outputs.core_green }}")
+        # Inside the job's own limit, with room for the steps before it.
+        self.assertLessEqual(step["timeout-minutes"] + 5, tog.FLOW["jobs"]["check"]["timeout-minutes"])
+
+    def test_the_night_runs_what_his_build_leaves_out(self):
+        nightly = yaml.safe_load(tw.read(os.path.join(ROOT, ".github", "workflows", "nightly.yml")))["jobs"]
+        self.assertEqual((nightly["tsan"]["uses"], nightly["tsan"]["if"]),
+                         ("./.github/workflows/sanitize.yml", "${{ !inputs.only_speed }}"))
+        self.assertIn("core-linux", nightly)
 
     def gate_lines(self, gate, light):
         """What both gate steps ask (the same words in the job ui-gate and right before the upload)."""
@@ -498,14 +558,33 @@ class MainAndNightTests(unittest.TestCase):
         self.assertIn(f"name: {conductor.TWIN_CALLER}\n", tog.TEXT.split("\n  stress:\n", 1)[1].split("\n    uses:", 1)[0])
 
 
+LOAD = "Load test (20,000 and 100,000 photos, time and memory limits)"  # ci.yml, job core-linux
+
+
+class Prefetching(tue.FakeVerifier):
+    """The made-up commits for owner_gate.py linux, which fetches them together first (ui_evidence.Verifier.prefetch)."""
+
+    def prefetch(self, shas):
+        return len([sha for sha in shas if sha])
+
+    def with_these_sources(self, shas):
+        return set(shas)
+
+
 class OwnerGateTests(tog.FilesTestCase):
     """owner_gate.py (his build at once, on his word) with the small gate."""
 
-    def gate(self, runs, tree=SMALL, accepts="", must="full", light=True):
+    def setUp(self):
+        super().setUp()
+        own = mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "owner/repo"})  # on GitHub it is the real one
+        own.start()
+        self.addCleanup(own.stop)
+
+    def gate(self, runs, tree=SMALL, accepts="", must="full", light=True, same=lambda sha: sha == tog.THIS):
         self.fresh()
         with contextlib.redirect_stdout(io.StringIO()) as log:
-            code = owner_gate.gate(None, accepts, must=must, stress="10000-15", call=tue.fake_api(runs), verifier=tog.VERIFIER,
-                                   tree=tree, now=tue.NOW, light=light)
+            code = owner_gate.gate(None, accepts, must=must, stress="10000-15", call=tue.fake_api(runs),
+                                   verifier=Prefetching(tog.VERIFIER.commits), tree=tree, now=tue.NOW, light=light, same=same)
         return code, log.getvalue()
 
     LIGHT_RUN = {tog.MAC_CI: "skipped", "Release build smoke test (UI)": "skipped"}
@@ -530,6 +609,11 @@ class OwnerGateTests(tog.FilesTestCase):
         self.assertEqual(code, 0, log)
         for word in ("title=Tests red::", "title=Release build smoke test (UI) red::"):
             self.assertIn(word, log)
+        # And, since A189, the Thread Sanitizer: red, stopped by its watchdog or never run.
+        for state in ("failure", "cancelled", "skipped"):
+            code, log = self.gate([runs[0], tog.tf_run(changed=dict(self.LIGHT_RUN, **{part: state for part in tog.TSAN_PARTS}))])
+            self.assertEqual(code, 0, log)
+            self.assertEqual("title=Thread Sanitizer red::" in log, state != "skipped", log)
         self.assertNotIn("title=Tests red::", self.gate(runs)[1])
 
     def test_what_is_required_still_stops_it(self):
@@ -545,10 +629,388 @@ class OwnerGateTests(tog.FilesTestCase):
                 "rules red": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / App rules and strings": "failure"}))],
                 "rules left out": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / App rules and strings": "skipped"}))],
                 "Linux core tests left out": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / Core tests (Linux)": "skipped"}))],
-                "Thread Sanitizer red": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{tog.TSAN_PARTS[0]: "failure"}))],
                 "Linux core tests of ui.yml red": [tog.ui_run(groups=("full", "small"), core=None, linux="failure"), flight]}.items():
             with self.subTest(name):
                 self.assertEqual(self.gate(runs)[0], 1)
+
+    LEFT_OUT = dict(LIGHT_RUN, **{"Tests / Core tests (Linux)": "skipped"})
+
+    @staticmethod
+    def full_run(run_id=1, linux="success", verdict="UI verdict (full)", sha=tog.THIS, docs_only="skipped", ended="success", **kw):
+        """A UI run with both groups of the small gate, "Core tests (Linux)" ending `linux` and its verdict's job, which
+        `ended` so and its step "Documentation only (no Mac job)" `docs_only`."""
+        made, jobs = tog.ui_run(run_id, groups=("full", "small"), core=None, linux=linux, sha=sha)
+        steps = [{"name": "UI groups", "conclusion": "success"}]
+        steps += [{"name": owner_gate.SOFT_STEP, "conclusion": docs_only}] if docs_only else []
+        jobs = jobs + ([dict(tog.linux_job(job_id=run_id * 100 + 70), name=verdict, steps=steps, conclusion=ended)] if verdict else [])
+        return dict(made, html_url=f"https://example/run/{run_id}", **kw), jobs
+
+    def test_the_core_tests_of_ci_on_main_stand_for_those_of_a_testflight_run(self):
+        # A189: a build that left them out can be followed by an owner build of the same app.
+        left_out = tog.tf_run(changed=self.LEFT_OUT)
+        self.assertEqual(self.gate([self.full_run(), left_out, self.main_ci()])[0], 0)
+        # Only their green with the load test on exactly this code: not a UI run's (no load test), none of another state of the
+        # files, none that still runs or was stopped.
+        for name, runs, same in (("only a UI run", [], True), ("other files", [self.main_ci()], False),
+                                 ("running", [self.main_ci(linux=None)], True), ("stopped", [self.main_ci(linux="cancelled")], True)):
+            with self.subTest(name):
+                self.assertEqual(self.gate([self.full_run(), left_out] + runs, same=lambda sha: same)[0], 1)  # noqa: B023
+        # A red of CI on main is one of this app, its load test included; only the owner's word passes it.
+        code, log = self.gate([self.full_run(), left_out, self.main_ci(9), self.main_ci(8, "failure", failed=LOAD)])
+        self.assertEqual(code, 1, log)
+        self.assertIn("red in a UI run of this app or in CI on main: Core tests (Linux): failure in Load test", log)
+        self.assertEqual(self.gate([self.full_run(), left_out, self.main_ci(9), self.main_ci(8, "failure")], accepts="core-linux")[0], 0)
+        # So is one of a TestFlight run, whatever CI on main says.
+        red = tog.tf_run(run_id=4, changed=dict(self.LIGHT_RUN, **{"Tests / Core tests (Linux)": "failure"}))
+        self.assertEqual(self.gate([self.full_run(), left_out, self.main_ci(), red])[0], 1)
+        # The big gate's owner build needs them in a TestFlight run as before, and reads no CI on main.
+        self.assertEqual(self.gate([self.full_run(), left_out, self.main_ci()], tree=FULL)[0], 1)
+
+    @staticmethod
+    def main_ci(run_id=8, linux="success", sha=tog.THIS, failed="Build and test", **kw):
+        """A run of CI (ci.yml) for a push to main; linux=None: its core tests still run; "cancelled": a newer push stopped
+        them (GitHub's own answer)."""
+        job = tog.linux_job("success" if failed == LOAD or linux is None else linux, failed, job_id=run_id * 100)
+        job["steps"].insert(4, {"name": LOAD, "conclusion": linux if failed == LOAD else "success"})
+        job.update(conclusion=linux, status="completed" if linux else "in_progress")
+        job = dict(tog.NEWER_PUSH) if linux == "cancelled" else job
+        made, jobs = tue.run(run_id, sha, [job], event="push", workflow="ci.yml")
+        return dict(made, **{"head_branch": "main", "html_url": f"https://example/run/{run_id}",
+                             "status": "completed" if linux else "in_progress", **kw}), jobs
+
+    def before(self, runs, last=False, same=lambda sha: sha in (tog.THIS, tog.SAME_APP), sleep=None, **api):
+        """owner_gate.py linux over `runs`: its exit code, what it hands on and its log."""
+        self.fresh()
+        with tempfile.TemporaryDirectory() as folder:
+            output = os.path.join(folder, "out")
+            open(output, "w").close()
+            with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": output, "GITHUB_STEP_SUMMARY": os.path.join(folder, "summary")}), \
+                    contextlib.redirect_stdout(io.StringIO()) as log:
+                code = owner_gate.linux_command(call=tue.fake_api(runs, **api), verifier=Prefetching(tog.VERIFIER.commits), tree=SMALL,
+                                                now=tue.NOW, same=same, last=last, sleep=sleep or (lambda seconds: self.fail("waits")))
+            return code, tw.read(output), log.getvalue()
+
+    @staticmethod
+    def flight(linux, sha=tog.THIS):
+        """A TestFlight run whose core tests ended `linux`."""
+        return tog.tf_run(run_id=6, sha=sha, changed={"Tests / Core tests (Linux)": linux})
+
+    REDS = {
+        "UI run": lambda self: self.full_run(run_id=2, linux="failure"),
+        "UI run of a draft": lambda self: self.full_run(run_id=2, linux="failure", verdict="UI verdict (smoke)"),
+        # Second review, R2: as long as the gate owner reads them, not only for a week.
+        "UI run three weeks ago": lambda self: self.full_run(run_id=2, linux="failure", created_at="2026-11-18T10:00:00Z"),
+        "UI run whose commit git cannot read": lambda self: self.full_run(run_id=2, linux="failure", sha=tog.UNREADABLE),
+        "TestFlight run": lambda self: self.flight("failure"),
+        "TestFlight run whose commit git cannot read": lambda self: self.flight("failure", sha=tog.UNREADABLE),
+        "CI on main": lambda self: self.main_ci(88, "failure"),
+        "load test of CI on main": lambda self: self.main_ci(88, "failure", failed=LOAD),
+        "CI on main whose commit git cannot read": lambda self: self.main_ci(88, "failure", sha=tog.UNREADABLE),
+        "CI on main two weeks ago": lambda self: self.main_ci(88, "failure", created_at="2026-11-18T09:00:00Z"),
+    }
+
+    def test_what_the_job_check_hands_on(self):
+        # CI on main passed them with their load test, or an earlier TestFlight run did; the newest counts.
+        self.assertEqual(self.before([self.main_ci()])[:2], (0, "core_green=8\n"))
+        self.assertEqual(self.before([self.main_ci(sha=tog.SAME_APP)])[:2], (0, "core_green=8\n"))
+        self.assertEqual(self.before([self.flight("success")])[:2], (0, "core_green=6\n"))
+        self.assertEqual(self.before([self.flight("success"), self.main_ci(created_at="2026-11-19T10:30:00Z")])[1], "core_green=8\n")
+        # Right after a merge CI on main still runs them: then those of the full UI run before it (the upload waits for CI).
+        running = self.main_ci(linux=None)
+        self.assertEqual(self.before([self.full_run(run_id=21), running])[:2], (0, "core_green=21\n"))
+        self.assertEqual(self.before([self.full_run(run_id=21, verdict="UI verdict (night)"), running])[1], "core_green=21\n")
+        queued = (self.main_ci(status="queued")[0], [])
+        self.assertEqual(self.before([self.full_run(run_id=21), queued])[1], "core_green=21\n")
+        # Of a pull request the merge commit counts, never its head.
+        merged = tue.run(22, tog.OTHER_APP, self.full_run()[1], event="pull_request", merge=tog.THIS)
+        self.assertEqual(self.before([(dict(merged[0], html_url="https://example/run/22"), merged[1]), running])[1], "core_green=22\n")
+        other_merge = tue.run(23, tog.THIS, self.full_run()[1], event="pull_request", merge=tog.OTHER_APP)
+        for name, runs in {
+                "no run": [],
+                "CI on main still runs, no UI run": [running],
+                # R1: a UI run has no load test. Without CI on main running it, it stands for nothing.
+                "only a UI run": [self.full_run()],
+                "a UI run, CI on main was stopped": [self.full_run(), self.main_ci(linux="cancelled")],
+                "a UI run, CI on main left them out": [self.full_run(), self.main_ci(linux="skipped")],
+                "a UI run, CI on main tests other files": [self.full_run(), self.main_ci(linux=None, sha=tog.OTHER_APP)],
+                "CI on main of another app": [self.main_ci(sha=tog.OTHER_APP)],
+                "TestFlight run that left them out": [self.flight("skipped")],
+                # CI of a pull request only reports its limits; in a fork its branch may be called main too (R3).
+                "CI of another branch": [self.main_ci(head_branch="claude/x")],
+                "CI of a pull request from a branch main": [self.main_ci(event="pull_request")],
+                "CI of a fork": [self.main_ci(head_repository={"full_name": "fremd/repo"})],
+                "another app": [running, self.full_run(sha=tog.OTHER_APP)],
+                "another app in the merge commit": [running, other_merge],
+                "cancelled": [running, self.full_run(linux="cancelled")],
+                "left out": [running, self.full_run(linux=None)],
+                "only a smoke run": [running, self.full_run(verdict="UI verdict (smoke)")],
+                "a run without its verdict": [running, self.full_run(verdict=None)],
+                # Second review, S2: whoever sends a pull request from a fork writes its ui.yml and tests.
+                "a fork's": [running, self.full_run(head_repository={"full_name": "fremd/repo"})],
+                "a deleted fork's": [running, self.full_run(head_repository=None)],
+                # M1: time limits only reported.
+                "documentation only": [running, self.full_run(docs_only="success")],
+                "a verdict without that step": [running, self.full_run(docs_only=None)],
+                "a red verdict": [running, self.full_run(ended="failure")]}.items():
+            with self.subTest(name):
+                code, handed, log = self.before(runs)
+                self.assertEqual((code, handed), (0, ""), log)
+                self.assertIn("they run in this run", log)
+        # M2: the same app and tests, but another file of the job itself, a script or a document.
+        self.assertEqual(self.before([self.main_ci()], same=lambda sha: False)[:2], (0, ""))
+        self.assertEqual(self.before([self.full_run(), running], same=lambda sha: False)[:2], (0, ""))
+        # GitHub does not answer: they run, and the job is not red.
+        code, handed, log = self.before([self.main_ci()], fail=True)
+        self.assertEqual((code, handed), (0, ""))
+        self.assertIn("::warning title=Core tests::", log)
+
+    def test_a_red_of_them_anywhere_is_never_passed_over(self):
+        # Second review of A189, S1.
+        for name, red in self.REDS.items():
+            for green in (self.main_ci(), self.main_ci(created_at="2026-11-19T12:00:00Z")):
+                with self.subTest(name):
+                    code, handed, log = self.before([green, red(self)])
+                    self.assertEqual((code, handed), (0, ""), log)
+                    self.assertIn("::warning title=Core tests red before::", log)
+                    self.assertIn("red before: they run in this run", log)
+                    code, _, log = self.before([green, red(self)], last=True)
+                    self.assertEqual(code, 1, log)
+                    self.assertIn("::error title=Core tests red before::", log)
+        # What holds nothing: another app's red, a branch's in CI (its app is tested before the merge), a newer push.
+        for name, run in {"another app": self.main_ci(88, "failure", sha=tog.OTHER_APP),
+                          "another branch": self.main_ci(88, "failure", head_branch="claude/x"),
+                          "TestFlight of another app": self.flight("failure", sha=tog.OTHER_APP),
+                          "a fork's": self.full_run(run_id=2, linux="failure", head_repository={"full_name": "fremd/repo"}),
+                          "a newer push": tue.run(88, tog.THIS, [tog.NEWER_PUSH], event="push", workflow="ci.yml")}.items():
+            with self.subTest(name):
+                self.assertEqual(self.before([self.main_ci(), run])[:2], (0, "core_green=8\n"))
+        # A red with other core tests than these is cleared by their green (linux_core_state's rule).
+        older = tue.FakeVerifier(dict(tog.VERIFIER.commits, **{"d" * 40: (tue.APP, dict(tog.ALL_KEYS, **{"core-linux": "0" * 64}))}))
+        with mock.patch.object(tog, "VERIFIER", older):
+            self.assertEqual(self.before([self.main_ci(), self.main_ci(88, "failure", sha="d" * 40)])[1], "core_green=8\n")
+
+    def test_the_last_look_before_the_upload(self):
+        # M3 and R1: the green with the load test must be there, else nothing is uploaded.
+        code, handed, log = self.before([self.full_run(), self.main_ci()], last=True)
+        self.assertEqual((code, handed), (0, ""), log)
+        self.assertIn("::notice title=Core tests::green with the load test on exactly this code in https://example/run/8, no red", log)
+        self.assertEqual(self.before([self.flight("success")], last=True)[0], 0)
+        for name, runs in {"no answer": [], "only the UI run": [self.full_run()],
+                           "stopped by a newer push": [self.full_run(), self.main_ci(linux="cancelled")]}.items():
+            with self.subTest(name):
+                code, _, log = self.before(runs, last=True)
+                self.assertEqual(code, 1)
+                self.assertIn("::error title=Core tests::no green of them with the load test on exactly this code", log)
+        self.assertEqual(self.before([self.main_ci()], last=True, same=lambda sha: False)[0], 1)
+        code, _, log = self.before([self.main_ci()], last=True, fail=True)
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=Core tests::earlier results not readable", log)
+
+    def test_the_last_look_waits_for_ci_on_main(self):
+        for after, how, expected in ((3, "success", 0), (1, "failure", 1), (2, "cancelled", 1), (99, "success", 1)):
+            with self.subTest(after=after, how=how):
+                runs, waited = [self.full_run(), self.main_ci(linux=None)], []
+
+                def sleep(seconds):
+                    waited.append(seconds)
+                    if len(waited) == after:  # noqa: B023
+                        runs[1] = self.main_ci(linux=how)  # noqa: B023
+                code, _, log = self.before(runs, last=True, sleep=sleep)
+                self.assertEqual((code, waited), (expected, [60] * min(after, owner_gate.LOAD_LOOKS)), log)
+        # It ends well before the step's own limit, and the step's limit before the job's.
+        steps = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "testflight.yml")).split(f"      - name: {self.AGAIN}\n")[1]
+        self.assertEqual(int(re.search(r"timeout-minutes: (\d+)", steps).group(1)), owner_gate.LOAD_LOOKS + 4)
+
+    HEAD = "e" * 40  # the head of the pull request just merged; its merge commit has the files of main now
+
+    def merged(self, run_id=22, merge=tog.THIS, head=HEAD, **kw):
+        """The full UI run of that pull request."""
+        made, jobs = tue.run(run_id, head, self.full_run(**kw)[1], event="pull_request", merge=merge)
+        return dict(made, html_url=f"https://example/run/{run_id}", head_branch="claude/x"), jobs
+
+    def pull_request_ci(self, run_id=30, held=tog.THIS, step="success", linux="success", head=HEAD, failed="Build and test", **kw):
+        """CI's run of it. `held`: the commit its step "Time limits held on" names (None: a limit was exceeded)."""
+        made, jobs = self.main_ci(run_id, linux, sha=head, failed=failed)
+        if held and jobs[0].get("steps"):
+            jobs = [dict(jobs[0], steps=jobs[0]["steps"] + [{"name": owner_gate.LIMITS_HELD + held, "conclusion": step}])]
+        return dict(made, **{"event": "pull_request", "head_branch": "claude/x", **kw}), jobs
+
+    def test_the_pull_request_just_merged_stands_for_ci_on_main(self):
+        # A190: Build 108 (23.12.2026) waited 13 of its 31 minutes for the load test of CI on main, which the pull request's CI
+        # had passed on the same files an hour before.
+        running = self.main_ci(linux=None)
+        for runs in ([self.merged(), self.pull_request_ci()], [self.merged(), self.pull_request_ci(), running]):
+            self.assertEqual(self.before(runs)[:2], (0, "core_green=30\n"))
+            code, _, log = self.before(runs, last=True)  # `before` fails when it waits
+            self.assertEqual(code, 0, log)
+            self.assertIn("green with the load test on exactly this code in https://example/run/30, no red", log)
+        # An owner build after it, too.
+        left_out = tog.tf_run(changed=self.LEFT_OUT)
+        self.assertEqual(self.gate([self.merged(), left_out, self.pull_request_ci()])[0], 0)
+        self.assertEqual(self.gate([self.merged(), left_out, self.pull_request_ci(held=None)])[0], 1)
+
+    def test_what_of_a_pull_request_stands_for_nothing(self):
+        running, earlier_red = self.main_ci(linux=None), self.pull_request_ci(31, "", linux="failure")
+        earlier_red[1].extend(self.pull_request_ci(32)[1])
+        again = self.pull_request_ci(31, step="skipped")
+        again[1].extend(self.pull_request_ci(32)[1])
+        for name, runs in {
+                "a time limit exceeded": [self.merged(), self.pull_request_ci(held=None)],
+                "that step left out": [self.merged(), self.pull_request_ci(step="skipped")],
+                "another merge commit": [self.merged(), self.pull_request_ci(held=tog.OTHER_APP)],
+                "not green": [self.merged(), self.pull_request_ci(linux="cancelled")],
+                "still running": [self.merged(), self.pull_request_ci(linux=None)],
+                "its load test red": [self.merged(), self.pull_request_ci(linux="failure", failed=LOAD)],
+                "red, then green in a second attempt": [self.merged(), earlier_red],
+                "red in another run of the same head": [self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux="failure")],
+                "no full UI run": [self.pull_request_ci()],
+                "a UI run of other files": [self.merged(merge=tog.OTHER_APP), self.pull_request_ci()],
+                "only a smoke run": [self.merged(verdict="UI verdict (smoke)"), self.pull_request_ci()],
+                "another head": [self.merged(), self.pull_request_ci(head="f" * 40)],
+                "a fork's": [self.merged(), self.pull_request_ci(head_repository={"full_name": "fremd/repo"})],
+                "a run by hand": [self.merged(), self.pull_request_ci(event="workflow_dispatch")],
+                # Second review of A190, S1: a red or an exceeded limit of the same branch, whatever its head and event.
+                "red at the head before, which had no full UI run": [
+                    self.merged(), self.pull_request_ci(), self.pull_request_ci(29, linux="failure", failed=LOAD, head="f" * 40)],
+                "red at the head before, green in its own full UI run": [
+                    self.merged(), self.merged(21, head="f" * 40), self.pull_request_ci(),
+                    self.pull_request_ci(29, linux="failure", failed=LOAD, head="f" * 40)],
+                "a limit exceeded, then held in a second attempt": [self.merged(), again],
+                "a limit exceeded in another run of the head": [self.merged(), self.pull_request_ci(), self.pull_request_ci(33, step="skipped")],
+                "red in a run by hand": [
+                    self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux="failure", event="workflow_dispatch")],
+                # Round 2, M2: the same head on another branch, or long ago.
+                "red at the same head on another branch": [
+                    self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux="failure", failed=LOAD, head_branch="claude/y")],
+                "red at the same head by hand on another branch": [self.merged(), self.pull_request_ci(), self.pull_request_ci(
+                    33, linux="failure", head_branch="claude/y", event="workflow_dispatch")],
+                "red at the same head days ago": [
+                    self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux="failure", created_at="2026-11-15T10:00:00Z")],
+                "a second run of the head still running": [self.merged(), self.pull_request_ci(), self.pull_request_ci(33, linux=None)],
+                "a second run of the head without a job yet": [
+                    self.merged(), self.pull_request_ci(), (dict(self.pull_request_ci(33)[0], status="queued"), [])]}.items():
+            with self.subTest(name):
+                code, handed, log = self.before(runs)
+                self.assertEqual((code, handed), (0, ""), log)
+                self.assertEqual(self.before(runs, last=True)[0], 1)
+                # With CI on main still running, as before A190: the upload waits for that.
+                waited = []
+                self.before(runs + [running], last=True, sleep=waited.append)
+                self.assertEqual(len(waited), owner_gate.LOAD_LOOKS)
+        # Not in the way: a run a newer push stopped, one of before A190, another branch's red, and one that is long ago.
+        for other in (self.pull_request_ci(29, linux="cancelled", failed="", head="f" * 40), self.pull_request_ci(29, held=None, head="f" * 40),
+                      self.pull_request_ci(29, linux="failure", head="f" * 40, head_branch="claude/y"),
+                      self.pull_request_ci(29, linux="failure", head="f" * 40, created_at="2026-11-15T10:00:00Z"),
+                      self.pull_request_ci(29, linux=None, head="f" * 40)):
+            self.assertEqual(self.before([self.merged(), self.pull_request_ci(), other])[1], "core_green=30\n")
+        # Two heads with these files, both passed: the newer run of CI is named.
+        both = [self.merged(), self.merged(21, head="f" * 40), self.pull_request_ci(),
+                self.pull_request_ci(31, head="f" * 40, created_at="2026-11-19T10:05:00Z")]
+        self.assertEqual(self.before(both)[1], "core_green=31\n")
+        # A red of these core tests anywhere else is never passed over.
+        for name, red in self.REDS.items():
+            with self.subTest(name):
+                self.assertEqual(self.before([self.merged(), self.pull_request_ci(), red(self)])[1], "")
+                # At once: `before` fails when it waits for the CI on main that still runs.
+                self.assertEqual(self.before([self.merged(), self.pull_request_ci(), red(self), running], last=True)[0], 1)
+        # The full UI run had the same app but other files.
+        self.assertEqual(self.before([self.merged(merge=tog.SAME_APP), self.pull_request_ci()], same=lambda sha: sha == tog.THIS)[1], "")
+
+    def test_a_list_of_the_pull_requests_runs_that_is_not_whole_is_no_green(self):
+        # Second review of A190, M1: GitHub counts two runs and lists only the green one.
+        runs = [self.merged(), self.pull_request_ci()]
+        whole = tue.fake_api(runs)
+
+        def call(path, **params):
+            answer = whole(path, **params)
+            return dict(answer, total_count=2) if params.get("branch") == "claude/x" else answer
+
+        with self.assertRaises(ui_evidence.ApiError):
+            owner_gate.load_in_pull_request(call, runs[:1], {"greens": [22]}, lambda sha: True, tue.NOW)
+        self.assertEqual(owner_gate.load_in_pull_request(whole, runs[:1], {"greens": [22]}, lambda sha: True, tue.NOW)["id"], 30)
+        # Only a whole commit id counts, not a name git would resolve here ("HEAD" has the same files, of course).
+        named = [self.merged(), self.pull_request_ci(held="HEAD")]
+        self.assertIsNone(owner_gate.load_in_pull_request(tue.fake_api(named), named[:1], {"greens": [22]}, lambda sha: True, tue.NOW))
+
+    def test_the_step_that_says_no_limit_was_exceeded(self):
+        steps = tw.job_steps(tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml")), "core-linux")
+        names = [name for name, _, _ in steps]
+        at = names.index(owner_gate.LIMITS_HELD + "${{ github.sha }}")
+        # No always() or failure(): GitHub then runs it only while every step before it passed.
+        self.assertEqual(steps[at][1], "${{ steps.limits.outputs.held == 'true' }}")
+        self.assertLess(names.index("Build and test"), names.index(LOAD))
+        self.assertEqual(names[at - 3:at], [LOAD, "Time limits reported", "Whether all time limits held"])
+        self.assertEqual(steps[at - 1][2].strip(), "python3 .github/scripts/owner_gate.py held core-linux.log load.log")
+        self.assertFalse(steps[at - 1][1])
+        text = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml"))
+        self.assertIn("      - name: Whether all time limits held\n        id: limits\n", text)
+        self.assertEqual(text.count("name: " + owner_gate.LIMITS_HELD), 1)
+
+    def test_held_only_when_every_log_is_there_and_no_limit_was_exceeded(self):
+        # The first text is from a real run (51294771983, 23.12.2026), the second is what TimingLimit.swift prints.
+        green = "LOAD_TIMING first-run 8842 ms | second-run 2784 ms\n✔ Test run with 2 tests in 1 suite passed\n"
+        over = green + "TIMING_OVER first run of 20,000 photos: 31.0 seconds over 30.0 seconds at LoadTests.swift:88\n"
+        for logs, held in (([green, green], True), ([green, over], False), ([over, green], False), ([green, None], False),
+                           ([None, green], False), ([green, ""], False), ([None, None], False),
+                           ([green, "LOAD_TIMING first-run 8842 ms"], False)):  # cut off: no test passed in it
+            with self.subTest(logs=logs), tempfile.TemporaryDirectory() as folder:
+                output, paths = os.path.join(folder, "out"), [os.path.join(folder, f"{number}.log") for number in range(len(logs))]
+                for path, text in zip(paths, logs):
+                    if text is not None:
+                        with open(path, "w", encoding="utf-8") as log:
+                            log.write(text)
+                with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": output}), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(owner_gate.main(["held"] + paths), 0)
+                with open(output, encoding="utf-8") as out:
+                    self.assertEqual(out.read(), f"held={'true' if held else 'false'}\n")
+
+    AGAIN = "Core tests of this app again right before the upload"
+
+    def test_the_upload_asks_again_only_when_they_did_not_run(self):
+        steps = tw.job_steps(tw.read(os.path.join(tw.ROOT, ".github", "workflows", "testflight.yml")), "release")
+        names = [name for name, _, _ in steps]
+        at = names.index(self.AGAIN)
+        self.assertEqual(steps[at][2].strip(), "python3 .github/scripts/owner_gate.py linux --last")
+        self.assertEqual(steps[at][1], "${{ needs.check.outputs.light == 'true' && needs.check.outputs.core_green != '' }}")
+        self.assertEqual(names[at + 1:at + 3], ["UI gate again right before the upload", "App Store Connect key"])
+        # Its red stops the job (R3), and it decides from recorded results alone, so a re-run hides none.
+        text = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "testflight.yml"))
+        step = text.split(f"      - name: {self.AGAIN}\n")[1].split("\n      - ")[0]
+        self.assertNotIn("continue-on-error", step)
+        self.assertIn(self.AGAIN, earlier_attempts.MACHINERY_STEPS)
+
+    def test_a_build_for_testers_runs_the_thread_sanitizer_on_linux(self):
+        # R3: sanitize.yml can leave its Linux part out since A189; only the night's Mac run may.
+        text = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "testflight.yml"))
+        call = text.split("    uses: ./.github/workflows/sanitize.yml\n")
+        self.assertEqual(len(call), 2)
+        self.assertEqual(re.match(r"    with:\n((?:      .+\n)*)", call[1]).group(1), "      mac: false\n")
+
+    def test_the_names_are_those_of_the_workflows(self):
+        ui, ci = (tw.read(os.path.join(tw.ROOT, ".github", "workflows", name)) for name in ("ui.yml", "ci.yml"))
+        self.assertEqual(ui.count(f"      - name: {owner_gate.SOFT_STEP}\n"), 1)
+        for text in (ui, ci):
+            self.assertIn(f"    name: {owner_gate.LINUX_JOB}\n", text)
+        self.assertIn(f"      - name: {LOAD}\n", ci)
+
+    def test_the_same_files_means_the_same_tree(self):
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tw.ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        self.assertTrue(owner_gate.same_files(head))
+        for sha in ("", tog.UNREADABLE):
+            self.assertFalse(owner_gate.same_files(sha), sha)
+        tree = subprocess.run(["git", "rev-parse", "HEAD:docs"], cwd=tw.ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        self.assertFalse(owner_gate.same_files(tree))
+
+    def test_words_for_what_only_runs_at_night_are_no_typo(self):
+        # K2: Build 107 (23.12.2026) had "tsan" in owner_accepts; with the small gate nothing asks for it any more.
+        runs = [tog.ui_run(groups=("full", "small"), core=None), tog.tf_run(changed=self.LIGHT_RUN)]
+        for word in ("tsan", "release-smoke"):
+            code, log = self.gate(runs, accepts=word, light=False)  # a big gate's: its word is used, or an error as before
+            self.assertNotIn("runs at night", log)
+            code, log = self.gate(runs, accepts=word)
+            self.assertEqual(code, 0, log)
+            self.assertIn(f"::notice title=Owner accepts::{word} runs at night", log)
+        self.assertEqual(self.gate(runs, accepts="ci")[0], 1)
 
 
 if __name__ == "__main__":

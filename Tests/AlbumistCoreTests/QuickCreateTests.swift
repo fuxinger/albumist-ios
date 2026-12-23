@@ -99,13 +99,16 @@ struct QuickCreateTests {
         let inventory = CollectionInventory([mine])
         #expect(!QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, .extendExisting("mine"), inventory: inventory)))
         #expect(!QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, .renameExisting("mine", newTitle: "Kyoto", extend: false), inventory: inventory)))
-        // An album of the same name in the same folder: said in the preview, never made beside it unseen.
+        // A name the user gave that an album in the same folder has: said in the preview, never made beside it unseen.
         let root = CollectionSnapshot(id: "root", title: "Albumist", kind: .folder)
         let trips = CollectionSnapshot(id: "trips", title: "Reisen", kind: .folder, parentID: "root")
         let same = CollectionSnapshot(id: "same", title: "Kyoto, Oktober 2024", parentID: "trips", assetIDs: ["x"])
-        let twin = Self.plan(Self.kyoto, .createNew(title: nil, folderPath: nil), inventory: CollectionInventory([root, trips, same]))
+        let twin = Self.plan(Self.kyoto, .createNew(title: same.title, folderPath: nil), inventory: CollectionInventory([root, trips, same]))
         #expect(!twin.conflicts.isEmpty)
         #expect(!QuickCreate.mayRunWithoutPreview(twin))
+        // Without a name of the user's the new album says its period (E30-90 point 16): no name twice, nothing to point out.
+        let other = Self.plan(Self.kyoto, .createNew(title: nil, folderPath: nil), inventory: CollectionInventory([root, trips, same]))
+        #expect(QuickCreate.mayRunWithoutPreview(other) && QuickCreate.albumTitle(of: other) != same.title)
         // Every photo ignored: an empty album is no album.
         let overrides = OverrideSet(Self.kyoto.assetIDs.map { UserOverride(scope: .asset($0), decision: .ignoreAsset) })
         let empty = Self.plan(Self.kyoto, .createNew(title: nil, folderPath: nil), overrides: overrides)

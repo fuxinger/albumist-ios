@@ -111,12 +111,16 @@ struct MatchingTests {
         #expect(r.status == .alreadyComplete)
     }
 
-    /// "Gleicher Name gewinnt" (Fuchs 16.11., review P1-02): the user's "Rom" is extended, whatever
-    /// it holds, not a second "Rom" made. Only once the user said it does not fit is it a name
-    /// conflict (a new album).
-    @Test func sameNameDifferentContentIsExtendedNotMadeTwice() throws {
+    /// "Gleicher Name gewinnt" (Fuchs 16.11., review P1-02): the user's "Rom" is extended, whatever else it holds, when one
+    /// photo of the suggestion is in it (Fuchs 17.12.2026, E30-90 point 16). Without one, or once the user said it does not
+    /// fit, it is a name conflict: a new album, never a second "Rom" (`SameNameAlbumTests`).
+    @Test func sameNameDifferentContentIsExtendedOnlyWithAPhotoOfTheSuggestion() throws {
         let p = tripProposal("p", ids("t", 0..<100), title: "Rom")
-        let inventory = CollectionInventory([CollectionSnapshot(id: "x", title: "Rom", assetIDs: ids("other", 0..<80))])
+        let other = CollectionInventory([CollectionSnapshot(id: "x", title: "Rom", assetIDs: ids("other", 0..<80))])
+        let none = try #require(matcher.match([p], against: other)[p.id])
+        #expect(none.status == .nameConflict && none.best == nil && none.sameNameAlbums == ["x"])
+        #expect(none.reasons.contains(.sameNameDifferentContent(album: "Rom", sharedItems: 0)))
+        let inventory = CollectionInventory([CollectionSnapshot(id: "x", title: "Rom", assetIDs: ids("other", 0..<80).union(ids("t", 0..<1)))])
         let r = try #require(matcher.match([p], against: inventory)[p.id])
         #expect(r.status == .extendable)
         #expect(r.best?.albumID == "x")

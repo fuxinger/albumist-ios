@@ -791,11 +791,11 @@ struct UnusualLibraryProposalTests {
         #expect(!none.contains { $0.kind == .trip })
     }
 
-    /// B17: the user already has an album of the trip's name with other photos. Since "Gleicher
-    /// Name gewinnt" (Fuchs 16.11., ENTWURF-BEDIENUNG point 8; review P1-02: no share of the
-    /// content asked for) it is the trip's album: the plan adds the trip's photos to it (shown
-    /// in the preview, undoable) and makes no second "Rom, Mai 2025". Because the album holds
-    /// other photos, the suggestion is not chosen without the user looking at it.
+    /// B17: the user already has an album of the trip's name with other photos. With one photo of the
+    /// trip among them it is the trip's album ("Gleicher Name gewinnt", Fuchs 16.11., ENTWURF-BEDIENUNG
+    /// point 8; 17.12.2026, E30-90 point 16; without one: `SameNameAlbumTests`): the plan adds the trip's
+    /// photos to it (shown in the preview, undoable) and makes no second "Rom, Mai 2025". Because the
+    /// album holds other photos, the suggestion is not chosen without the user looking at it.
     @Test func titleTakenByAUserAlbumWithOtherContent() throws {
         var lib = LibraryBuilder()
         lib.daily(from: "2025-01-01", to: "2025-12-31", at: Fixture.Places.munichHome, perDay: 1, hour: 18,
@@ -807,7 +807,7 @@ struct UnusualLibraryProposalTests {
         let trip = try #require(proposals.first { $0.kind == .trip })
         #expect(trip.title == "Rom, Mai 2025")
         let others = Set(lib.assets.prefix(20).map(\.id)).subtracting(rome)
-        let userAlbum = CollectionSnapshot(id: "mine", title: "Rom, Mai 2025", assetIDs: others)
+        let userAlbum = CollectionSnapshot(id: "mine", title: "Rom, Mai 2025", assetIDs: others.union(rome.prefix(1)))
         let inventory = CollectionInventory([userAlbum])
         let match = AlbumMatcher().match([trip], against: inventory)[trip.id]
         #expect(match?.status == .extendable)
@@ -825,7 +825,7 @@ struct UnusualLibraryProposalTests {
         let added = plan.steps.reduce(into: Set<AssetID>()) { result, step in
             if case .addAssets(.existing("mine"), let assets) = step.operation { result.formUnion(assets) }
         }
-        #expect(added == trip.assetIDs)
+        #expect(added == trip.assetIDs.subtracting(rome.prefix(1)))
         #expect(!plan.steps.contains { step in
             switch step.operation {
             case .renameCollection("mine", _, _), .moveCollection("mine", _, _), .deleteCollection("mine", _): true

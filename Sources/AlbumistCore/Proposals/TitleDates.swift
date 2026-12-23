@@ -62,9 +62,10 @@ extension ProposalEngine {
         let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let names = Set(proposals.map { AlbumTitle.normalized($0.title) })
         var finder = TimeZoneFinder()
+        func isCalendar(_ p: AlbumProposal) -> Bool { if case .chronology = p.kind { true } else { false } }
         return proposals.map { p in
             var result = p
-            if p.titleDates == nil, p.kind.area != .chronology { result.titleDates = titleDates(of: p.assetIDs, facts: byID, finder: &finder) }
+            if p.titleDates == nil, !isCalendar(p) { result.titleDates = titleDates(of: p.assetIDs, facts: byID, finder: &finder) }
             if var dates = result.titleDates {
                 let own = AlbumTitle.normalized(p.title)
                 dates.endings = zip(dates.endings, dates.names(for: p.title)).filter { _, name in

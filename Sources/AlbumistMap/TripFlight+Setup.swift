@@ -24,6 +24,8 @@ struct FilmAsk {
     var longerCaptions: Bool
     var beginning: FilmBeginning
     var vias: [[GeoCoordinate]]
+    /// The trip's places each leg passes without a stop, by the stop it leaves; nil: `vias` are these (`FilmRoute.Leg.placeShares`).
+    var places: [[GeoCoordinate]]?
     /// The road of each leg as Apple's map has it (`FilmRoad`), by the stop it leaves; empty where the film knows none.
     var roads: [[GeoCoordinate]] = []
     /// Which film (`FilmEdition`): today's takes none of the options above but the stops, home, lens and calm (`asToday`).
@@ -87,7 +89,7 @@ struct FilmSetup {
         // stop: never from home (decided 2.12.2026, 22:36: the film starts at the first stop). A trip that no view up to
         // Apple's reach shows whole keeps the title card.
         // The big trip (film review 4.12.2026, probe 5): each leg runs through the places between its stops (`vias`).
-        let line = FilmRoute(stops.map(\.coordinate), vias: ask.vias, roads: ask.roads)
+        let line = FilmRoute(stops.map(\.coordinate), vias: ask.vias, places: ask.places, roads: ask.roads)
         // The album comes down the same way, over a trip that no view shows whole from over its first stop; it draws no paper.
         let isAlbum = ask.opening == .album && !calm && !stops.isEmpty
         let whole = calm || !(ask.opening == .signature || isAlbum) ? nil : TripFlight.overview(stops: stops, route: line, lens: lens)
@@ -115,7 +117,9 @@ struct FilmSetup {
         } : nil
         let kept = paper != nil || midst || isAlbum ? nil : ask.home.flatMap { TripFlight.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
         home = kept
-        route = kept.map { FilmRoute([$0] + stops.map(\.coordinate) + [$0], vias: [[]] + ask.vias, roads: [[]] + ask.roads) } ?? line
+        route = kept.map {
+            FilmRoute([$0] + stops.map(\.coordinate) + [$0], vias: [[]] + ask.vias, places: ask.places.map { [[]] + $0 }, roads: [[]] + ask.roads)
+        } ?? line
         ending = calm || stops.isEmpty ? FilmEnding.closingTitles : ask.ending
     }
 }

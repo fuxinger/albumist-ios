@@ -12,6 +12,10 @@
 - 23.12. Reise-Film: Beim Anflug auf Siena war am unteren Rand kurz (0,3 s) ein graues Dreieck zu sehen, weil Apples Karte dort auf
   feinere Bilder wechselt. Rund um diesen Wechsel liegt jetzt Apples eigenes Bild vom Boden darunter (Fuchs: „Die Kleinigkeiten
   noch raus“).
+- 23.12. Reise-Film, Funde der nachgeholten Prüfung: „Orte“ am Anfang zählt nur noch die Orte der Reise, nicht mehr die Fotos unterwegs
+  (eine Reise mit 3 Orten zeigte bis zu 33). Lädt ein Film ohne Album länger, dreht sich ein Ladezeichen. Verlässt man die App, während
+  das nächste Foto vorbereitet wird, ist es danach nicht mehr dunkel. Schließt man den Film gleich wieder, hört auch die Arbeit an seinen
+  Fotos auf.
 - 23.12. „Rückgängig“ geht mit einem Tipp, ohne eigene Warnung von Albumist (A181, E30-118, Fuchs: „Ich finde rückgängig
   solle ohne Warnung gemacht werden“): im Beleg, nach dem Anlegen, im Verlauf und bei einem einzelnen Album, dort auch ohne
   Vorschau. Was passiert, steht vorher am Knopf, auf der Seite des Albums als neue Zeile. Wo ein Album verschwindet, fragt nur

@@ -77,6 +77,8 @@ struct TravelBookMachine: @unchecked Sendable {
         blank = try press.plain([201, 223, 233, 255], isColour: true)
         none = try press.plain([0, 0, 0, 0], isColour: false)
         noStack = try press.stacked([], side: 1)
+        // The app was left right after the tap: the surfaces may be black, so rather no album this time.
+        guard queue.isAnswering else { throw TravelBookError(message: "in the background") }
         let asked = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.deep, width: Self.shadowSide, height: Self.shadowSide, mipmapped: false)
         (asked.usage, asked.storageMode) = ([.renderTarget, .shaderRead], .private)
         guard let shadow = device.makeTexture(descriptor: asked) else { throw TravelBookError(message: "shadow") }

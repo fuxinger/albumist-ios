@@ -36,7 +36,7 @@ struct FilmTitleCard: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: request.facts)))
-            .accessibilityValue(player?.waitsForMap == true ? Text("Karte wird geladen") : Text(verbatim: ""))
+            .accessibilityValue(player?.waitsForMap ?? true ? Text("Karte wird geladen") : Text(verbatim: ""))
             .accessibilityIdentifier("worldmap.film.title")
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Spacing.xl)

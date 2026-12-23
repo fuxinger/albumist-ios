@@ -22,6 +22,10 @@ public struct FilmRoute: Hashable, Sendable {
         public var vias: [GeoCoordinate] = []
         /// The share of the way (`point(along:)`) at each of `vias`.
         public var viaShares: [Double] = []
+        /// The share of the way at each place of the trip the leg passes without a stop, in the trip's order: a small dot each, and only they
+        /// count as „Orte“. `vias` are these places, unless the leg runs through other points as well: the photos taken on the way
+        /// (`FilmJourney.routeWaypoints`) lead the line, but they are no places (a trip to 3 places said „33 Orte“, 23.12.2026).
+        public var placeShares: [Double] = []
         /// The way on the ground in metres, along its points.
         public var length: Double = 0
         /// The road the leg runs along, if the film has one (`FilmRoad`): then `points` are some of its points, for what looks at the
@@ -41,11 +45,25 @@ public struct FilmRoute: Hashable, Sendable {
         /// `vias`, without places between them straight from `from` to `to` (their great circle, as main).
         public var way: Double { isStraight ? GeoMath.distance(from, to) : length }
 
-        /// The places of `vias` the line has reached when it is drawn up to `tip` (a share of the way, as
-        /// `FilmFrame.lineTips`), by their index in `vias`: the light line over the map shows a small dot at each, as the
-        /// paper does (`FilmPaperRoute.viasReached(_:)`).
-        public func viasReached(_ tip: Double) -> [Int] {
-            viaShares.indices.filter { viaShares[$0] <= tip + 1e-9 }
+        /// The places it passes (`placeShares`) that the line has reached when it is drawn up to `tip` (a share of the way, as
+        /// `FilmFrame.lineTips`): the light line over the map shows a small dot at each, as the paper does
+        /// (`FilmPaperRoute.viasReached(_:)`).
+        public func placesReached(_ tip: Double) -> [Double] { placeShares.filter { $0 <= tip + 1e-9 } }
+
+        /// The share of the way where the line passes nearest to `place`, from `share` on.
+        func nearest(to place: GeoCoordinate, from share: Double = 0) -> Double {
+            if let road { return road.nearest(to: place, from: share) }
+            let last = points.count - 1, start = min(max(share, 0), 1) * Double(last), narrow = cos(place.latitude * .pi / 180)
+            var best = (at: start, away: Double.infinity)
+            for index in min(Int(start), last - 1)..<last {
+                let a = points[index], b = points[index + 1]
+                let x = remainder(a.longitude - place.longitude, 360) * narrow, y = a.latitude - place.latitude
+                let east = (b.longitude - a.longitude) * narrow, north = b.latitude - a.latitude, length = east * east + north * north
+                let from = max(start - Double(index), 0), along = length > 0 ? min(max(-(x * east + y * north) / length, from), 1) : from
+                let away = hypot(x + east * along, y + north * along)
+                if away < best.away { best = (Double(index) + along, away) }
+            }
+            return best.at / Double(last)
         }
 
         /// The point `along` (0 ... 1) of the way, its longitude in -180 ... 180 (for the map's markers).
@@ -102,12 +120,21 @@ public struct FilmRoute: Hashable, Sendable {
     static let pointsPerLeg = 65
 
     /// `vias`: for each leg (by the stop it leaves) the places it runs through (`Leg.vias`); none where it has none. `roads`: for
-    /// each leg the points of the road it runs along (`FilmRoad`), straight where there is none.
-    public init(_ stops: [GeoCoordinate], vias: [[GeoCoordinate]] = [], roads: [[GeoCoordinate]] = []) {
+    /// each leg the points of the road it runs along (`FilmRoad`), straight where there is none. `places`: for each leg the trip's places
+    /// it passes (`Leg.placeShares`); nil: `vias` are these.
+    public init(_ stops: [GeoCoordinate], vias: [[GeoCoordinate]] = [], places: [[GeoCoordinate]]? = nil, roads: [[GeoCoordinate]] = []) {
         legs = zip(stops, stops.dropFirst()).enumerated().map { index, ends in
             let through = vias.indices.contains(index) ? vias[index] : []
             let road = roads.indices.contains(index) ? FilmRoad(roads[index], from: ends.0, to: ends.1, past: through) : nil
-            return road.map { Self.leg(from: ends.0, to: ends.1, through: through, on: $0) } ?? Self.leg(from: ends.0, to: ends.1, through: through)
+            var leg = road.map { Self.leg(from: ends.0, to: ends.1, through: through, on: $0) } ?? Self.leg(from: ends.0, to: ends.1, through: through)
+            guard let places else {
+                leg.placeShares = leg.viaShares
+                return leg
+            }
+            for place in places.indices.contains(index) ? places[index] : [] {
+                leg.placeShares.append(leg.nearest(to: place, from: leg.placeShares.last ?? 0))
+            }
+            return leg
         }
     }
 

@@ -196,14 +196,15 @@ extension TripFlight {
             let scale = camera.distance * FilmLens.extentPerDistance / lens.height
             let pieces = leg.road.map { max(min(Int($0.length / scale / paperRoadStep), paperRoadPieces), paperPieces) }
                 ?? paperPieces * (1 + leg.vias.count)
-            let alongs = (Set((1...pieces).map { Double($0) / Double(pieces) }).union(leg.viaShares)).sorted()
+            let alongs = Set((1...pieces).map { Double($0) / Double(pieces) }).union(leg.viaShares).union(leg.placeShares).sorted()
             for along in alongs {
                 let place = leg.shown(along: along, scale: scale)
                 guard let next = point(place) else { continue }
                 points.append(next)
                 places.append(place)
                 spots.append(FilmRun.Spot(leg: index, along: along))
-                if leg.viaShares.contains(along) { vias.append(points.count - 1) }
+                // Two places can be passed at the same point of the way: both count.
+                for share in leg.placeShares where share == along { vias.append(points.count - 1) }
             }
             indices.append(points.count - 1)
         }

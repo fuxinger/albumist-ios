@@ -156,10 +156,10 @@ struct TripFlightView: View {
         let passing = plan?.passing ?? []
         let fanCounts = request.fanCounts(plan)
         let postcardLengths = Dictionary(uniqueKeysWithValues: passing.filter { postcards.indices.contains($0) }.map { ($0, postcards[$0].joined().count) })
-        let enrichedStops = await FilmLookAroundProbe.enrich(
-            stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
-        )
-        let roads = await FilmRoads.between(journey && !calm ? enrichedStops : [], vias: plan?.vias ?? [], home: home)
+        // Asked at once: what Apple has of a place's streets in 3D changes nothing in the way there.
+        async let looked = FilmLookAroundProbe.enrich(stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm)
+        async let ways = FilmRoads.between(journey && !calm ? stops : [], vias: plan?.vias ?? [], home: home)
+        let (enrichedStops, roads) = await (looked, ways)
         let book = await album.begun()
         guard !Task.isCancelled, player == nil else { return }
         let filmed = book == nil ? resolved : resolved.withAlbum()
@@ -190,13 +190,15 @@ struct TripFlightView: View {
                                     fanIDs: plan?.fanPhotos ?? [],
                                     finaleIDs: plan?.finalePhotos ?? [:])
         pictures.showcases = FilmShowcaseWanted.all(flight, names: request.shownCaptions(flight).map(\.place), top: Self.insets.top)
-        if journey && !calm {
-            await pictures.preloadInitialBuffer()
-            guard !Task.isCancelled, player == nil, !closing else { return }
-        }
+        if journey && !calm { await pictures.preloadInitialBuffer() }
         // Making Apple's map takes the screen for a moment: not while a page turns.
         await book?.calm()
-        guard !Task.isCancelled, player == nil, !closing else { return }
+        guard !Task.isCancelled, player == nil, !closing else {
+            // Closed meanwhile: only the film's player stops its pictures, and there is none (second check of 23.12.2026: two photos were
+            // still taken apart, and the depth model stayed in memory until the next film was over).
+            pictures.stopAll()
+            return
+        }
         let made = FilmPlayer(title: request.title, when: request.when, facts: flight.counted(request.facts), flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               postcardWords: journey ? request.postcardWords(flight) : [], postcardLines: postcards, pictures: pictures, size: size,

@@ -39,7 +39,7 @@ extension WorldMapFilmSourceTests {
         #expect(profile.contains("titles:titles,legLines:plan.legLines,highlight:plan.highlight,lineupPhotos:plan.lineupPhotos,"
                                  + "wholeFirst:plan.wholeFirst,ride:plan.ride,passing:plan.passing,postcardLengths:postcardLengths,"
                                  + "combined:plan.combined,longerCaptions:plan.combined&&accessibilityText,beginning:plan.beginning,"
-                                 + "vias:plan.vias,roads:roads,edition:.journey)"))
+                                 + "vias:plan.vias,places:plan.places,roads:roads,edition:.journey)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         // The new film's line only (E30-42).
         #expect(stage.contains("FilmCaption(player:player)ifjourney{FilmLegLineView(player:player)"))

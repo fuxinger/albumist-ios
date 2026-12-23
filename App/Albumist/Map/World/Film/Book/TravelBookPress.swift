@@ -76,17 +76,13 @@ struct TravelBookPress: @unchecked Sendable {
         let asked = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: true)
         if isStack { (asked.textureType, asked.arrayLength) = (.type2DArray, sheets.count) }
         (asked.usage, asked.storageMode) = ([.shaderRead, .renderTarget], .shared)
-        guard let texture = device.makeTexture(descriptor: asked), let commands = queue.makeCommandBuffer() else { throw TravelBookError(message: "picture") }
+        guard let texture = device.makeTexture(descriptor: asked) else { throw TravelBookError(message: "picture") }
         for (index, sheet) in sheets.enumerated() {
             guard let bytes = sheet.data else { throw TravelBookError(message: "picture") }
             texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, slice: index, withBytes: bytes, bytesPerRow: width * 4,
                             bytesPerImage: 0)
         }
-        guard texture.mipmapLevelCount > 1 else { return texture }
-        guard let smaller = commands.makeBlitCommandEncoder() else { throw TravelBookError(message: "picture") }
-        smaller.generateMipmaps(for: texture)
-        smaller.endEncoding()
-        commands.commit()
-        return texture
+        guard let finished = queue.withSmallerSizes(texture) else { throw TravelBookError(message: "picture") }
+        return finished
     }
 }

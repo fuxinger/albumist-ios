@@ -211,12 +211,12 @@ Vorschlägen oder Einstellungen, und Albumist merkt es sich zu den Aufzeichnunge
 Fotos den Ort nicht mehr nennen, etwa nach „Analyse neu aufbauen“ ohne „Orte online genauer bestimmen“. Kennt Albumist eine
 Kennung gar nicht (die Städte sind noch nicht nachgeschlagen, eine alte Sicherheitskopie auf einem neuen iPhone, eine sehr alte
 Version), führt ein von Albumist angelegtes Album nur ein Vorschlag mit genau seinem Namen weiter; jeder andere bekommt ein
-eigenes.
+eigenes. Das gilt nicht für Alben, die der Nutzer in Albumist von Hand angelegt hat, und nicht für die einer Reise, an die sich
+Albumist erinnert (`TripIdentity`): Sie werden abgeglichen wie jedes andere Album.
 
 Weiterführen kann so ein Album nur derselbe Ort: der Vorschlag, für den es aufgezeichnet ist, ein Vorschlag mit demselben Ort
 (die regelmäßigen Besuche das der Stadt) oder ein Ort gleichen Namens auf gleicher oder tieferer Stufe (die Stadt „Salzburg“ das
-des Landes „Salzburg“, nicht umgekehrt). Ist eine Stadt zugleich ihr Bundesland (Hamburg, Wien) und haben die Fotos dort keine zweite
-Stadt, gilt beides als derselbe Ort. Bekommt der Ort später Fotos, die zu keiner Reise gehören, ist es also wieder sein
+des Landes „Salzburg“, nicht umgekehrt). Bekommt der Ort später Fotos, die zu keiner Reise gehören, ist es also wieder sein
 Album. Ein anderer Ort („Wohnung in Rom“, das Land „Luxemburg“ neben der Stadt) ergänzt es nie. Das eigene Album eines Landes
 ist nicht gemeint, es schaltet der Nutzer ein.
 

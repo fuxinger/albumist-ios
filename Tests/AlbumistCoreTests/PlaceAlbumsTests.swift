@@ -56,24 +56,6 @@ struct PlaceAlbumsTests {
         #expect(names(lake) == ["Italien", "Venetien", "Gardasee"] && names(sight) == ["Italien"] && names(lake, .contentInferred).isEmpty)
     }
 
-    /// A town that is its region too is kept as the region, unless the photos have another town there. Photos whose town is not
-    /// known yet say nothing.
-    @Test func aCityStateIsItsRegion() {
-        func level(of town: String, in region: String, with others: [String?]) -> PlaceLevel? {
-            let facts = ([town] + others).enumerated().map { index, name in
-                AssetFacts(asset: AssetSnapshot(id: AssetID("a\(index)")), place: PlaceComponents(isoCountryCode: "DE", country: "Deutschland",
-                                                                                                administrativeArea: region, locality: name),
-                           placeSource: .gpsReverseGeocoded)
-            }
-            let key = facts[0].gpsPlace?.key(at: .locality)
-            return key.flatMap { PlaceAlbums.places(in: facts)[PlaceAlbums.id(ofPlace: $0)]?.level }
-        }
-        #expect(level(of: "Hamburg", in: "Hamburg", with: []) == .administrativeArea)
-        #expect(level(of: "Hamburg", in: "Hamburg", with: [nil, "Hamburg"]) == .administrativeArea)
-        #expect(level(of: "Bremen", in: "Bremen", with: ["Bremerhaven"]) == .locality)
-        #expect(level(of: "München", in: "Bayern", with: []) == .locality)
-    }
-
     /// Who goes on with the album "Rom" recorded for the town.
     @Test func onlyTheSamePlaceGoesOnWithAnAlbum() {
         let id = PlaceAlbums.id(ofPlace: Self.rome)
@@ -100,6 +82,23 @@ struct PlaceAlbumsTests {
         #expect(goesOn(suggestion("Rom", .placeCollection(.locality)), region, recorded: AlbumistID("region")))
         // The suggestion it is recorded for, whatever it is.
         #expect(goesOn(suggestion("x", .trip), recorded: AlbumistID("x")))
+    }
+
+    /// What Albumist made an album for without knowing it now: not a suggestion's, a place's or a remembered trip's ID, nor the
+    /// random one of an album made by hand, nor what it only added to an album of the user.
+    @Test func whatIsUnknown() {
+        func record(_ id: AlbumistID, made: Bool = true) -> ManagedAlbumState {
+            ManagedAlbumState(albumID: CollectionID(id.rawValue), sourceID: id, lastKnownTitle: "x", lastKnownParentID: nil, lastKnownMembers: [],
+                              addedByAlbumist: [], createdByAlbumist: made)
+        }
+        let town = PlaceAlbums.id(ofPlace: Self.rome), trip = AlbumistID.stable("trip", "a"), theme = AlbumistID.stable("theme", "b"), hand = AlbumistID()
+        #expect(hand.isRandom && !town.isRandom && !trip.isRandom)
+        let records = [record(town), record(trip), record(theme), record(hand), record(.stable("theirs"), made: false)]
+        var albums = PlaceAlbums(records: records, proposals: [AlbumProposal(id: theme, kind: .imageCategory("b"), title: "b", assetIDs: [])])
+        #expect(albums.unknown == [town, trip])
+        albums.leaveOut(trips: [trip])
+        #expect(albums.unknown == [town])
+        #expect(PlaceAlbums(records: records, before: [town: Place(name: "Rom", level: .locality)]).unknown == [trip, theme])
     }
 
     /// What an ID stood for once is kept, also when nothing tells it any more; what the photos say now goes first.

@@ -2672,7 +2672,11 @@ public actor AnalysisPipeline {
                              inventory: CollectionInventory) async throws -> PlaceAlbums {
         typealias Places = [AlbumistID: PlaceAlbums.Place]
         let before = try await readable { try await store.value(Places.self, forKey: Key.placeAlbums) } ?? [:]
-        let now = PlaceAlbums(records: records, before: before, found: found, proposals: proposals, inventory: inventory)
+        var now = PlaceAlbums(records: records, before: before, found: found, proposals: proposals, inventory: inventory)
+        if !now.unknown.isEmpty {
+            let trips = try await readable { try await store.value([TripIdentity].self, forKey: Key.tripIdentities) } ?? []
+            now.leaveOut(trips: trips.lazy.map(\.id))
+        }
         if now.places != before { try await store.setValue(now.places, forKey: Key.placeAlbums) }
         return now
     }

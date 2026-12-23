@@ -72,6 +72,26 @@ struct PlaceAlbumsStayTests {
         }
     }
 
+    /// The album of a trip that became part of another one is the bigger trip's to go on with, as before. One recorded for a trip
+    /// and for something unknown is only the trip's.
+    @Test func theAlbumOfARememberedTripIsMatchedLikeAny() {
+        let both = Self.trip("Mai bis Juni", Self.ids("a", 60)), part = AlbumistID("part"), album = Self.ids("a", 50)
+        let inventory = CollectionInventory([CollectionSnapshot(id: "rom", title: "Rom, Mai", assetIDs: album)])
+        func status(_ p: AlbumProposal, _ record: ManagedAlbumState, remembered: [AlbumistID], dismissed: [AlbumProposal] = []) -> MatchStatus? {
+            var places = PlaceAlbums(records: [record], proposals: [p] + dismissed, inventory: inventory)
+            places.leaveOut(trips: remembered)
+            let matches = AnalysisPipeline.match([p], dismissed: dismissed, against: inventory, overrides: OverrideSet(), assignments: [:], places: places)
+            return matches[p.id]?.status
+        }
+        #expect(status(both, Self.record(part, album), remembered: []) == .newAlbumRequired)
+        #expect(status(both, Self.record(part, album), remembered: [part, both.id]) == .extendable)
+        var two = Self.record(part, album)
+        two.otherSourceIDs = [AlbumistID("unknown town")]
+        let later = AlbumProposal(id: part, kind: .trip, title: "Rom, Mai", assetIDs: Self.ids("a", 55), reliability: .likely)
+        #expect(status(later, two, remembered: [part]) == .extendable)
+        #expect(status(both, two, remembered: [part, both.id], dismissed: [later]) == .newAlbumRequired)
+    }
+
     /// Two albums recorded for one town: no trip is added to either (second check, round 2).
     @Test func bothAlbumsOfOneTownStayAsTheyAre() {
         let trips = [Self.trip("Mai", Self.ids("a", 100)), Self.trip("Oktober", Self.ids("b", 10))]
@@ -261,32 +281,37 @@ struct PlaceAlbumsStayTests {
         _ = try await s.pipeline.run()
     }
 
-    /// Hamburg is town and region in one: while only the region is known, the visits there still go on with the album made for
-    /// the town, and no second album "Hamburg" comes beside it (fourth check).
-    @Test(arguments: [true, false])
-    func theVisitsToACityStateKeepTheirAlbum(lookupOff: Bool) async throws {
-        func outings(_ lib: inout LibraryBuilder, _ days: [String]) {
-            lib.daily(from: "2025-01-01", to: "2026-10-31", at: Fixture.Places.munichHome, perDay: 2, hour: 19, skipping: days.map { ($0, $0) })
-            for day in days { lib.daily(from: day, to: day, at: HomePipelineTests.hamburg, perDay: 12, hour: 10) }
+    /// An album the user made by hand in Albumist ("Zu Album hinzufügen …", "Neues Album") is matched like any: the trip goes on
+    /// with it or is complete in it, whatever it is called, and gets no second album (fifth check). After the update a trip
+    /// accepted for it stays accepted.
+    @Test(arguments: [("Urlaub Rom", 48, 8), ("Urlaub Rom", 30, 0), ("Unsere Woche in Rom", 40, 0)])
+    func anAlbumMadeByHandIsMatchedLikeAny(title: String, ofTrip: Int, others: Int) async throws {
+        let rome = CountryFolderPipelineTests.romePhotos(), trip = rome.first.sorted { $0.rawValue < $1.rawValue }
+        let home = try HomePipelineTests().setup(HomePipelineTests.munichAndRome).lib.assets.map(\.id).filter { !rome.first.union(rome.second).contains($0) }
+        let members = Set(trip.prefix(ofTrip) + home.sorted { $0.rawValue < $1.rawValue }.prefix(others))
+        // As the app does it: the album's plan, carried out and recorded.
+        let hand = AlbumProposal(id: AlbumistID(), kind: .rule, title: title, assetIDs: members, reliability: .certain)
+        let confirmed = ConfirmedProposal(proposal: hand, decision: .createNew(title: title, folderPath: nil))
+        var plan = OrganizationPlanner(rootFolderTitle: "").makePlan(from: [confirmed], inventory: CollectionInventory())
+        for i in plan.steps.indices {
+            var made: CollectionID?
+            if case .createAlbum(let key, _, _) = plan.steps[i].operation { (made, plan.resolvedKeys[key]) = ("hand", "hand") }
+            plan.steps[i].state = .succeeded(createdID: made, verifiedAt: Fixture.date("2026-11-01"))
         }
-        let before = ["2025-05-04", "2025-06-08", "2025-07-13", "2025-08-17", "2025-09-14"]
-        func visits(_ s: HomePipelineTests.Setup) async throws -> (place: AlbumProposal, match: MatchResult?) {
-            let now = try #require(try await s.pipeline.latestProposals())
-            let place = try #require(now.proposals.first { $0.title == "Hamburg" && $0.kind != .trip })
-            return (place, now.matches[place.id])
-        }
-        let first = try HomePipelineTests().setup { outings(&$0, before) }
-        _ = try await first.pipeline.run()
-        let made = try await visits(first).place
-        let s = try HomePipelineTests().setup({ outings(&$0, before + ["2025-10-12", "2026-03-08"]) },
-                                              inventory: CollectionInventory([CollectionSnapshot(id: "hh", title: "Hamburg", assetIDs: made.assetIDs)]))
-        try await s.store.saveManagedAlbums([Self.record(made.id, made.assetIDs, album: "hh")])
+        plan.status = .completed
+        let inventory = CollectionInventory([CollectionSnapshot(id: "hand", title: title, assetIDs: members)])
+        let records = ManagedAlbumTracker().record(plan, into: [], inventory: inventory)
+        #expect(records.map(\.sourceID) == [hand.id] && records.allSatisfy(\.createdByAlbumist), "the case")
+        let s = try HomePipelineTests().setup(HomePipelineTests.munichAndRome, inventory: inventory)
+        try await s.store.saveManagedAlbums(records)
         _ = try await s.pipeline.run()
-        #expect(try await visits(s).match?.status == .extendable)
-        try await Self.withoutTownNames(s, lookupOff: lookupOff)
-        let after = try await visits(s)
-        #expect(after.place.kind == .placeCollection(.administrativeArea), "the case: only the region is known")
-        #expect(after.match?.status == .extendable && after.match?.best?.albumID == "hh" && after.match?.best?.metrics.missing == 24)
+        var now = try #require(try await s.pipeline.latestProposals())
+        let place = try #require(now.proposals.first { $0.kind == .trip && $0.assetIDs == rome.first })
+        #expect(now.matches[place.id]?.status == (ofTrip == 48 ? .alreadyComplete : .extendable) && now.matches[place.id]?.best?.albumID == "hand")
+        now.matcherVersion = 7
+        try await s.store.setValue(now, forKey: AnalysisPipeline.Key.proposals)
+        try await s.store.setValue([place.id: ProposalDecision.extendExisting("hand")], forKey: AnalysisPipeline.Key.decisions)
+        #expect(try await s.pipeline.refreshMatchesIfOutdated().reopened.isEmpty)
     }
 
     /// At the first launch after the update: a trip accepted for the town's old album under the rules before is open again, before

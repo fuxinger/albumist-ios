@@ -328,6 +328,24 @@ final class TravelBookPlayer {
     #endif
 }
 
+// MARK: - Back onto the start page's stage
+
+extension TravelBookPlayer {
+    /// The photo can go back onto the start page's stage the way it came (A204).
+    var canTurnBack: Bool { isShown && !isOver && clock.canTurnBack }
+    /// ... and lies there again.
+    var isBack: Bool { clock.isBack }
+
+    func turnBack() {
+        clock.turnBack()
+        lastTick = nil
+        link?.isPaused = false
+    }
+
+    /// The photo on the cover is seen just now.
+    var showsCover: Bool { cover != nil && !isOver && clock.skipped == nil && clock.score.showsCover(at: clock.time) }
+}
+
 /// The frame clock must not keep the player.
 @MainActor private final class TravelBookTick: NSObject {
     weak var player: TravelBookPlayer?

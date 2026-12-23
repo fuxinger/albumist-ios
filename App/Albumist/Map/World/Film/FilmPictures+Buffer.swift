@@ -22,6 +22,9 @@ extension FilmPictures {
     static let openingWait: Duration = .milliseconds(1_400)
     #endif
 
+    /// The photo the film's end shows of `stop`, for the album that closes it (`TravelBookFarewellPlayer.Title`).
+    func closingPhoto(of stop: Int) -> AssetID? { finalePrints[stop] == nil ? leadAssetID[stop] : finaleIDs[stop] }
+
     /// Filtered fan companion prints for `stop`, dynamically excluding `leadAssetID[stop]` so a fallback change of the
     /// lead photo (`choice[stop]`) can never show the same photo twice in one stop fan (`M4`).
     func resolvedFanExtras(for stop: Int) -> [FilmDecodedPrint] {

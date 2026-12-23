@@ -9,14 +9,19 @@ struct FilmStage: View {
     let player: FilmPlayer
     let onClose: () -> Void
     let onAgain: () -> Void
+    /// The start page's stage, if the film began there (A204).
+    var stage: TravelBookStage?
+    /// The last picture goes over onto it: only that and the closing titles are left here.
+    private var isLeaving: Bool { stage?.isLeaving ?? false }
 
     var body: some View {
         ZStack {
             FilmMapView(map: player.map)
+                .opacity(isLeaving ? 0 : 1)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
             // The new film's layers (E30-42) only: today's film shows main's layers alone.
-            let journey = player.flight.edition == .journey
+            let journey = player.flight.edition == .journey && !isLeaving
             if journey {
                 FilmAtmosphereLayer(map: player.map)
                     .ignoresSafeArea()
@@ -29,12 +34,14 @@ struct FilmStage: View {
                 FilmVeil(player: player)
             }
             FilmBackdropLayer(player: player)
+                .opacity(isLeaving ? 0 : 1)
             if journey {
                 FilmFinalPhotoLayer(player: player)
                 FilmNameScrim(player: player)
                     .ignoresSafeArea()
             }
             FilmPhotoLayer(player: player)
+                .opacity(isLeaving ? 0 : 1)
                 .ignoresSafeArea()
             if journey {
                 FilmStopFanLayer(player: player)
@@ -53,6 +60,7 @@ struct FilmStage: View {
                 FilmApproachLayer(player: player)
             }
             FilmClosingTitles(player: player, onClose: onClose, onAgain: onAgain)
+                .modifier(TravelBookStageTitles(stage: stage))
         }
     }
 }

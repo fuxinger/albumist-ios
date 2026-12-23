@@ -9,7 +9,7 @@ struct TravelBookOpeningLayer: View {
 
     var body: some View {
         if !book.isOver {
-            TravelBookCanvasView(canvas: book.canvas)
+            TravelBookCanvasView(canvas: book.canvas, stage: request.stage)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture { book.skip() }
@@ -44,14 +44,6 @@ struct TravelBookFarewellLayer: View {
                 .transition(.opacity)
         }
     }
-}
-
-private struct TravelBookCanvasView: UIViewRepresentable {
-    let canvas: TravelBookCanvas
-
-    func makeUIView(context: Context) -> TravelBookCanvas { canvas }
-
-    func updateUIView(_ view: TravelBookCanvas, context: Context) {}
 }
 
 extension FilmPlayer {

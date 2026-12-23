@@ -27,14 +27,18 @@ public struct TravelStageMeasurement: Codable, Hashable, Sendable {
     public mutating func picture(after gap: Double, period: Double, isBack: Bool) {
         guard gap > 0, gap.isFinite, period > 0 else { return }
         let due = max(Int((gap / period).rounded()), 1)
-        if isBack { (backPictures, backDropped) = (backPictures + due, backDropped + due - 1) } else { (pictures, dropped) = (pictures + due, dropped + due - 1) }
+        if isBack {
+            (backPictures, backDropped) = (backPictures + due, backDropped + due - 1)
+        } else {
+            (pictures, dropped) = (pictures + due, dropped + due - 1)
+        }
     }
 
     public var line: String {
         let begin = if let problem { "none (\(problem))" } else {
             "\(version ?? "-"), ready \(prepared == nil ? "no" : "yes") (\(FilmMeasurement.seconds(prepared)) s, \(FilmMeasurement.count(megabytes)) MB), "
-                + "first picture \(FilmMeasurement.seconds(firstPicture)) s, waited \(FilmMeasurement.yesNo(waited)), took \(FilmMeasurement.seconds(seconds)) s, "
-                + "pictures \(pictures), dropped \(dropped)"
+                + "first picture \(FilmMeasurement.seconds(firstPicture)) s, waited \(FilmMeasurement.yesNo(waited)), "
+                + "took \(FilmMeasurement.seconds(seconds)) s, pictures \(pictures), dropped \(dropped)"
         }
         let end = back.map { "\($0) in \(FilmMeasurement.seconds(backSeconds)) s, pictures \(backPictures), dropped \(backDropped)" } ?? "-"
         return "start page way: \(begin); back \(end)"

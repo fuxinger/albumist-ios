@@ -146,6 +146,9 @@ public struct TravelStageWay: Hashable, Sendable {
         }
     }
 
+    /// Nothing moves any more until something happens.
+    public var isStill: Bool { phase == .rest || (phase == .film && time >= length) }
+
     /// On the way back the sheet comes so late that it lies there together with the photo.
     private var sheetStarts: Double { max(rewinds - 0.56, 0) }
 
@@ -162,6 +165,7 @@ public struct TravelStageWay: Hashable, Sendable {
             parts.table = isOverTable ? min(time / Self.table, 1) : 0
             parts.film = from.film * (1 - FlightPace.smoothstep((time - begins) / (length - begins)))
             parts.buttons = from.buttons * max(1 - time / 0.15, 0)
+            parts.titles = from.titles
         case .grow: grow(&parts)
         }
         return parts

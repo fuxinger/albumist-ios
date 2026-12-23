@@ -113,7 +113,9 @@ struct TravelStageWayTests {
         var way = Way(isCalm: false)
         way.begin()
         for _ in 0..<200 { way.advance(by: Self.step) }
+        #expect(way.isStill, "while the film plays nothing here takes any time")
         way.leave(overTable: overTable)
+        #expect(!way.isStill && way.parts.titles == 1, "the closing titles fade with the film's screen, they do not go before it")
         var film = 1.0, count = 0, table = 0.0
         #expect(way.parts.film == 1, "it begins with the picture that is seen")
         while way.phase != .rest, count < 100 {
@@ -213,9 +215,11 @@ struct TravelStageWayTests {
         way.leave(overTable: true)
         #expect(way == leaving)
     }
+}
 
-    // MARK: The row and the photo that grows
+// MARK: - The row and the photo that grows
 
+extension TravelStageWayTests {
     @Test("The start page's photo lies in the middle of the row, no photo lies there twice, and the others stay the film's own")
     func row() {
         let ids = (0..<9).map { AssetID("p\($0)") }, title = ids[0]

@@ -180,7 +180,9 @@ struct StartFilm: View {
     }
 
     private func playAgain() {
-        guard let id = request.tripID, let next = again(id) else { return onClose() }
+        guard let id = request.tripID, var next = again(id) else { return onClose() }
+        // It still ends on the start page's stage if it began there (A204).
+        next.stage = request.stage
         films.start(next, purchases: purchases) { request = $0 }
     }
 }

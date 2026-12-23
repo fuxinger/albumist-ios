@@ -26,6 +26,18 @@ final class TravelBookFarewellPlayer {
     private var task: Task<Void, Never>?
     private var link: CADisplayLink?
     private var after: (since: Double, time: Double)?
+    /// The start page's photo in the middle of the closing row (A204); nil: the film did not begin on its stage.
+    var title: Title?
+    private var titleIndex: Int?
+    private var shownAt: Double?
+
+    struct Title {
+        let photo: AssetID
+        let picture: CGImage
+        /// Which photo the film shows of a stop, and the stop's other ones, the best first.
+        let own: @MainActor (Int) -> AssetID?
+        let more: [[AssetID]]
+    }
 
     /// The film begins with it so many seconds before it is seen.
     static let before = 22.0
@@ -112,8 +124,20 @@ final class TravelBookFarewellPlayer {
     private func landings(_ favourite: @MainActor (Int) -> UIImage?, _ printer: TravelBookPrinter,
                           _ renderer: TravelBookRenderer) async -> [TravelBookFarewell.Landing] {
         var landings: [TravelBookFarewell.Landing] = []
-        for slot in FilmEditorialFinale.layoutPrints(selectedStops: flight.editorialFinale.selectedStops, lens: flight.lens, titlesTop: titlesTop) {
-            guard let image = favourite(slot.stop), !Task.isCancelled else { continue }
+        let slots = FilmEditorialFinale.layoutPrints(selectedStops: flight.editorialFinale.selectedStops, lens: flight.lens, titlesTop: titlesTop)
+        let row = title.map { title in
+            TravelBookFlock.row(own: slots.map { title.own($0.stop) }, more: slots.map { title.more.indices.contains($0.stop) ? title.more[$0.stop] : [] },
+                                title: title.photo)
+        }
+        for (index, slot) in slots.enumerated() {
+            let image: UIImage? = switch row?[index] ?? .own {
+            case .title: title.map { UIImage(cgImage: $0.picture) }
+            case .own: favourite(slot.stop)
+            case .middle: favourite(slots[TravelBookFlock.middle(of: slots.count)].stop)
+            case .other(let photo): await book.request.photo(photo, side: 600)
+            }
+            guard let image, !Task.isCancelled else { continue }
+            if row?[index] == .title { titleIndex = landings.count }
             let size = Self.size(slot.width / slot.height, longest: 400)
             renderer.pictures[.returned(landings.count)] = await printer.photo(image, width: size.width, height: size.height)
             landings.append(.init(x: slot.x, y: slot.y, width: slot.width, height: slot.height))
@@ -158,8 +182,18 @@ final class TravelBookFarewellPlayer {
         }
     }
 
+    /// Where the start page's photo lies in the row just now; nil: it is not there yet.
+    var titlePlace: TravelBookFarewell.Landing? {
+        guard let farewell, let titleIndex, let shownAt else { return nil }
+        return farewell.print(titleIndex, at: shownAt)
+    }
+
+    /// The closed album lies there, with the photo on its cover.
+    var showsCover: Bool { shownAt.map { farewell?.showsCover(at: $0) == true } ?? false }
+
     func show(at time: Double) {
         guard let farewell, let renderer else { return }
+        shownAt = time
         move(at: time, renderer)
         if renderer.pace.isShort { canvas.coarser(renderer.pace) }
         renderer.show(farewell.frame(at: time), on: canvas.metal)

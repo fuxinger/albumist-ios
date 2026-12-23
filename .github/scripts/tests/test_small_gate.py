@@ -570,9 +570,6 @@ class Prefetching(tue.FakeVerifier):
     def with_these_sources(self, shas):
         return set(shas)
 
-    def is_head(self, app):
-        return True
-
 
 class OwnerGateTests(tog.FilesTestCase):
     """owner_gate.py (his build at once, on his word) with the small gate."""

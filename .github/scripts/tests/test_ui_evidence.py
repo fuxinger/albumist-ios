@@ -402,32 +402,6 @@ class PrefetchTests(unittest.TestCase):
         self.assertEqual(key("Tests/AlbumistCoreTests/A.swift", "// one"), first)
         self.assertIsNone(ui_evidence.Verifier(cwd=self.clone).linux_core("d" * 40))
 
-    def test_the_history_reads_no_fingerprint_of_a_commit_with_other_sources(self):
-        # Z449 (23.12.2026): 70 ms a commit, over 600 commits, in the plan, the verdict, the gate and on the Mac before an upload.
-        class Counting(FakeVerifier):
-            asked, head, maybe = [], True, set()
-
-            def is_head(self, app):
-                return self.head and app == APP
-
-            def with_these_sources(self, shas):
-                return set(shas) & self.maybe
-
-            def app(self, sha):
-                self.asked.append(sha)
-                return super().app(sha)
-
-        mine, other, unknown = (letter * 40 for letter in "123")
-        verifier = Counting({mine: (APP, {}), other: ("other app", {})})
-        verifier.maybe = {mine, unknown}  # git cannot tell `unknown`: it is read, as before
-        runs = [run(1, mine, []), run(2, other, []), run(3, unknown, []), run(9, other, [])]
-        for head, asked in ((True, {mine, unknown}), (False, {mine, other, unknown})):  # not HEAD's app: every commit is asked
-            verifier.head, verifier.asked = head, []
-            with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "owner/repo"}):
-                history = ui_evidence.fetch_history(APP, 9, verifier, call=fake_api(runs), now=NOW)
-            self.assertEqual({made["id"] for made, _ in history}, {1, 3, 9})  # the same history; the current run always
-            self.assertEqual(set(verifier.asked), asked)
-
     def test_only_commits_with_these_sources_can_have_this_app(self):
         # A189: one git call for all commits instead of a fingerprint for each (70 ms, 636 commits on 23.12.2026).
         work, shas = os.path.join(self.root, "work"), []

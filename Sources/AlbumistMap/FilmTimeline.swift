@@ -18,6 +18,8 @@ import Foundation
 /// - In beginning A (`FilmOpening.signature`) the light draws the route slower while the hidden map still loads (Fable:
 ///   „Lädt die Karte noch, zeichnet der Lichtpunkt langsamer: Die Linie ist die Ladeanzeige.“): within `slowWindow` the
 ///   film runs at `slowPace` until the map is drawn.
+/// - Under the album (`FilmOpening.album`) the film stands at its reveal at 0 until the album's clouds are thickest (`isHeld`); the album in
+///   turn waits in its clouds until the map is there (`isLoaded`). While the album closes, a tap runs on to the end (`hurry`).
 public struct FilmTimeline: Sendable {
     /// The longest the film waits at a reveal for the map: then it shows what is there.
     public static let longestWait = 4.0
@@ -67,6 +69,11 @@ public struct FilmTimeline: Sendable {
     /// How long the title card has shown so far, pauses not counted (seconds): from when it appeared (`titleSince`,
     /// else the first frame) until the reveal at 0 or before.
     public private(set) var titleSeconds = 0.0
+    /// The map is there for the reveal at 0, or has had its time: the film may show (`isHeld`).
+    public private(set) var isLoaded = false
+    /// The user has tapped while the album closes: the film's time runs `hurried` times as fast to its end.
+    public private(set) var isHurried = false
+    static let hurried = 9.0
     /// The waits at reveals so far: how long each took and whether it ended because the map was drawn.
     public private(set) var waits: [Wait] = []
 
@@ -134,8 +141,8 @@ public struct FilmTimeline: Sendable {
 
     /// The film's time for the frame shown at `now` (the screen's clock, seconds). `mapDrawn`: the map has drawn
     /// everything since the camera last moved, and the hidden map has no views left to visit before the reveal.
-    /// `ready`: the film may start (`longestReady`).
-    public mutating func advance(to now: Double, mapDrawn: Bool, ready: Bool = true) -> Double {
+    /// `ready`: the film may start (`longestReady`). `isHeld`: the album still hides the map, so the film stays at the reveal at 0.
+    public mutating func advance(to now: Double, mapDrawn: Bool, ready: Bool = true, isHeld: Bool = false) -> Double {
         guard isRunning, !isFinished else {
             lastNow = nil
             return time
@@ -150,12 +157,7 @@ public struct FilmTimeline: Sendable {
             return time
         }
         if let since = waitingSince {
-            let waited = max(now - since, 0)
-            let over = isUnderTitle ? titleLeft <= 0 : waited >= Self.longestWait
-            guard mapDrawn || over else { return time }
-            waits.append(Wait(seconds: waited, mapDrawn: mapDrawn))
-            waitingSince = nil
-            nextReveal += 1
+            wait(max(now - since, 0), mapDrawn: mapDrawn, isHeld: isHeld)
             return time
         }
         let step = min(gap ?? 0, Self.longestStep)
@@ -164,9 +166,10 @@ public struct FilmTimeline: Sendable {
             let change = step / Self.paceEase * (1 - Self.slowPace)
             pace = wanted < pace ? max(pace - change, wanted) : min(pace + change, wanted)
         }
-        var next = min(time + step * pace, end)
+        var next = min(time + step * pace * (isHurried ? Self.hurried : 1), end)
         if nextReveal < reveals.count, next >= reveals[nextReveal] {
-            if mapDrawn {
+            if isUnderTitle, mapDrawn { isLoaded = true }
+            if mapDrawn, !(isHeld && isUnderTitle) {
                 nextReveal += 1
             } else {
                 next = reveals[nextReveal]
@@ -176,6 +179,21 @@ public struct FilmTimeline: Sendable {
         time = next
         return time
     }
+
+    /// The film stands at a reveal, `waited` seconds by now: it goes on with the next frame once the map is there or has had its time.
+    private mutating func wait(_ waited: Double, mapDrawn: Bool, isHeld: Bool) {
+        let over = isUnderTitle ? titleLeft <= 0 : waited >= Self.longestWait
+        guard mapDrawn || over || (isLoaded && isUnderTitle) else { return }
+        // What the film stands on for the album is no wait for the map.
+        if !isLoaded || !isUnderTitle { waits.append(Wait(seconds: waited, mapDrawn: mapDrawn)) }
+        if isUnderTitle { isLoaded = true }
+        guard !(isHeld && isUnderTitle) else { return }
+        waitingSince = nil
+        nextReveal += 1
+    }
+
+    /// A tap while the album closes: on to the end, as fast as it still can be seen.
+    public mutating func hurry() { isHurried = true }
 
     /// Before the film starts: counts the frames that came at the screen's pace (`gap`: since the frame before), and
     /// waits for `ready` at most `longestReady`.

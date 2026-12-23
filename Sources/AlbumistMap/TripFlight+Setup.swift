@@ -24,6 +24,8 @@ struct FilmAsk {
     var longerCaptions: Bool
     var beginning: FilmBeginning
     var vias: [[GeoCoordinate]]
+    /// The trip's places each leg passes without a stop, by the stop it leaves; nil: `vias` are these (`FilmRoute.Leg.placeShares`).
+    var places: [[GeoCoordinate]]?
     /// The road of each leg as Apple's map has it (`FilmRoad`), by the stop it leaves; empty where the film knows none.
     var roads: [[GeoCoordinate]] = []
     /// Which film (`FilmEdition`): today's takes none of the options above but the stops, home, lens and calm (`asToday`).
@@ -71,7 +73,7 @@ struct FilmSetup {
     /// The camera rides the light to the first stop (`TripFlight.ride`).
     var rides: Bool { origin != nil }
     var legLines: Bool { ask.legLines && !ask.calm }
-    var lineupPhotos: Bool { ask.lineupPhotos && ending == .lightRun }
+    var lineupPhotos: Bool { ask.lineupPhotos && ending.runsLight }
 
     init(_ asked: FilmAsk) {
         var ask = asked.edition == .today ? asked.asToday : asked
@@ -87,31 +89,37 @@ struct FilmSetup {
         // stop: never from home (decided 2.12.2026, 22:36: the film starts at the first stop). A trip that no view up to
         // Apple's reach shows whole keeps the title card.
         // The big trip (film review 4.12.2026, probe 5): each leg runs through the places between its stops (`vias`).
-        let line = FilmRoute(stops.map(\.coordinate), vias: ask.vias, roads: ask.roads)
-        let overview = calm || ask.opening != .signature ? nil : TripFlight.overview(stops: stops, route: line, lens: lens)
-        let paper = overview.flatMap { TripFlight.paperRoute(route: line, stops: stops, camera: $0, lens: lens) }
+        let line = FilmRoute(stops.map(\.coordinate), vias: ask.vias, places: ask.places, roads: ask.roads)
+        // The album comes down the same way, over a trip that no view shows whole from over its first stop; it draws no paper.
+        let isAlbum = ask.opening == .album && !calm && !stops.isEmpty
+        let whole = calm || !(ask.opening == .signature || isAlbum) ? nil : TripFlight.overview(stops: stops, route: line, lens: lens)
+        let overview = whole ?? (isAlbum ? stops.first.map { TripFlight.over($0) } : nil)
+        let paper = isAlbum ? nil : overview.flatMap { TripFlight.paperRoute(route: line, stops: stops, camera: $0, lens: lens) }
         self.overview = overview
         self.paper = paper
         // Beginning B starts in the middle of the trip's first place, never from home either.
         let midst = ask.opening == .midst && !calm && !stops.isEmpty
         self.midst = midst
-        opening = paper != nil ? ask.opening : midst ? .midst : .titleCard
+        opening = paper != nil || isAlbum ? ask.opening : midst ? .midst : .titleCard
         // The combined film's beginning with the photo first and no ride (`FilmBeginning.photoThenDrawing`) rides nothing.
         let sinks = ask.combined && ask.beginning == .photoThenDrawing
-        let origin = ask.ride && !sinks && paper != nil ? overview.flatMap { TripFlight.rideOrigin(overview: $0, lens: lens) } : nil
+        let origin = ask.ride && !sinks && (paper != nil || isAlbum) ? overview.flatMap { TripFlight.rideOrigin(overview: $0, lens: lens) } : nil
         self.origin = origin
-        let combines = ask.combined && paper != nil && (origin != nil || sinks)
+        let combines = ask.combined && (paper != nil || isAlbum) && (origin != nil || sinks)
         self.combines = combines
         let beginning = combines ? ask.beginning : .photoAndRide
         self.beginning = beginning
         let times = TripFlight.paperTimes(combined: combines, ride: origin != nil, beginning: beginning)
         self.times = times
-        arc = combines && origin != nil ? origin.flatMap {
+        // The camera's curve runs on the film's own times; of the album's way down only its straight last part shows.
+        arc = combines && origin != nil && !isAlbum ? origin.flatMap {
             TripFlight.rideArc(from: $0.coordinate, stops: stops, route: line, start: times.setOff ?? times.fade)
         } : nil
-        let kept = paper != nil || midst ? nil : ask.home.flatMap { TripFlight.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
+        let kept = paper != nil || midst || isAlbum ? nil : ask.home.flatMap { TripFlight.keepsHome($0, stops: stops, lens: lens) ? $0 : nil }
         home = kept
-        route = kept.map { FilmRoute([$0] + stops.map(\.coordinate) + [$0], vias: [[]] + ask.vias, roads: [[]] + ask.roads) } ?? line
+        route = kept.map {
+            FilmRoute([$0] + stops.map(\.coordinate) + [$0], vias: [[]] + ask.vias, places: ask.places.map { [[]] + $0 }, roads: [[]] + ask.roads)
+        } ?? line
         ending = calm || stops.isEmpty ? FilmEnding.closingTitles : ask.ending
     }
 }

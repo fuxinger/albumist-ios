@@ -37,8 +37,8 @@ struct FilmSwitchSourceTests {
 
     /// The film's stage: today's film shows main's layers alone, in main's order; the new film's layers only in it.
     @Test func todaysStageIsMains() throws {
-        let view = try Self.code(Self.film + "TripFlightView.swift")
-        let stage = Self.squeezed(try #require(AppSource.body(of: ["private struct FilmStage", "var body"], in: view)))
+        let view = try Self.code(Self.film + "FilmStage.swift")
+        let stage = Self.squeezed(try #require(AppSource.body(of: ["struct FilmStage", "var body"], in: view)))
         // main 21f0d3f, `FilmStage.body`.
         // E30-94: today's stage is no longer pinned to main's (it is only the calm version); the new film's layers stay its.
         #expect(stage.contains("letjourney=player.flight.edition==.journey"))
@@ -88,8 +88,9 @@ struct FilmSwitchSourceTests {
         #expect(phase == "{ifscenePhase!=.active{player?.pause()}ifscenePhase!=.active,player==nil,pausedEarly==nil,edition==.journey{pauseEarly()}}")
         #expect(AppSource.calls(of: "pauseEarly(", in: view).count == 1, "the early pause is called elsewhere too")
         #expect(view.contains("private var edition: FilmEdition { request.resolvedProfile(reduceMotion: reduceMotion).edition }"))
-        let prepare = Self.squeezed(try #require(AppSource.body(of: "private func prepare()", in: view)))
-        #expect(prepare.hasSuffix("made.start()ifletpausedEarly{made.pause(at:pausedEarly)}elseifscenePhase!=.active{made.pause()}}"))
+        #expect(Self.squeezed(try #require(AppSource.body(of: "private func prepare()", in: view))).hasSuffix("player=madebegin(made)}"))
+        let begin = Self.squeezed(try #require(AppSource.body(of: "private func begin(_ made: FilmPlayer)", in: view)))
+        #expect(begin.hasSuffix("made.start()ifletpausedEarly{made.pause(at:pausedEarly)}elseifscenePhase!=.active{made.pause()}}"))
     }
 
     /// The map: today's film has the line the map draws itself, with main's pen and markers, on the satellite map; the
@@ -160,7 +161,7 @@ struct FilmSwitchSourceTests {
     @Test func todaysFramesAndReportAreMains() throws {
         let player = try Self.code(Self.film + "FilmPlayer.swift")
         #expect(player.contains("let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan,"))
-        #expect(player.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)"))
+        #expect(player.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete,"))
         let show = try #require(AppSource.body(of: "private func show(_ frame: FilmFrame, screenTime: Double?)", in: player))
         #expect(show.contains("if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }"))
         #expect(show.contains("if newFilm { measureMemory() }"))
@@ -240,17 +241,6 @@ struct FilmSwitchSourceTests {
             for word in ["\"Reisefilm (Test)\"", "\"Neuer Film\"", "\"Gezeichnet\"", "\"Satellit\"", "FilmSwitchStore", "film.edition"] {
                 #expect(!source.contains(word), "\(file): \(word)")
             }
-        }
-    }
-
-    /// Both ways a trip's film starts play the new film on the satellite map (E30-94; Fuchs 18.12.2026: Satellit), and
-    /// both go through the one gate (`FilmGateSourceTests`).
-    @Test func everyFilmIsTheNewFilmOnTheSatelliteMap() throws {
-        for (file, data) in [("App/Albumist/Map/World/WorldMapView.swift", "data"), ("App/Albumist/Views/Start/StartTravel.swift", "map")] {
-            let source = try Self.code(file)
-            #expect(source.contains("FilmRequest(journey: trip, photos: \(data).lookedPhotos(trip), map: .satellite, free: \(data).freeFilm(trip))"),
-                    "\(file)")
-            #expect(!source.contains("FilmRequest(trip: trip, film: film,"), "\(file)")
         }
     }
 
@@ -345,5 +335,17 @@ extension FilmSwitchSourceTests {
         let hold = try Self.code("App/Albumist/Views/HiddenSettingsHold.swift", keepStrings: true)
         #expect(hold.contains("static let holdSeconds = 3.0\n") && hold.contains("static let taps = 5\n"))
         #expect(Self.squeezed(hold).contains("content.contentShape(Rectangle()).onLongPressGesture("))
+    }
+
+    /// Both ways a trip's film starts play the new film on the satellite map (E30-94; Fuchs 18.12.2026: Satellit), and
+    /// both go through the one gate (`FilmGateSourceTests`).
+    @Test func everyFilmIsTheNewFilmOnTheSatelliteMap() throws {
+        for (file, data) in [("App/Albumist/Map/World/WorldMapView.swift", "data"), ("App/Albumist/Views/Start/StartTravel.swift", "map")] {
+            let source = try Self.code(file)
+            // With the album around it (A185).
+            #expect(Self.squeezed(source).contains("FilmRequest(journey:trip,photos:\(data).lookedPhotos(trip),map:.satellite,free:\(data).freeFilm(trip),"
+                                                   + "book:\(data).book(trip))"), "\(file)")
+            #expect(!source.contains("FilmRequest(trip: trip, film: film,"), "\(file)")
+        }
     }
 }

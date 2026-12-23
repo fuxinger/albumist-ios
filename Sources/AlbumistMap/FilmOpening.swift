@@ -21,6 +21,11 @@ public enum FilmOpening: Hashable, Sendable {
     /// to the place, where the first photo blooms (`FilmMidstFrame`). The map loads under the paper first (Fable:
     /// „Bedingung: Die Karte ist geladen“). Not in the calm film (Reduce Motion), which keeps the title card.
     case midst
+    /// The album (A185, Fuchs 23.12.2026: „Top! Mach“, „Passt!“): „Meine Reisen“ opens, its pages turn to this trip, its country rises from the
+    /// paper, and the camera dives into it through clouds, onto the first stop. The app plays all that on a clock of its own
+    /// (`TravelBookClock`); the film begins under the thickest clouds (its 0), `albumDistance` over the first stop, on the way down that
+    /// beginning A takes, and loads its map until then. Not in the calm film (Reduce Motion), which keeps the title card.
+    case album
 }
 
 /// Beginning A while the paper shows (`FilmFrame.opening`).
@@ -191,14 +196,15 @@ extension TripFlight {
             let scale = camera.distance * FilmLens.extentPerDistance / lens.height
             let pieces = leg.road.map { max(min(Int($0.length / scale / paperRoadStep), paperRoadPieces), paperPieces) }
                 ?? paperPieces * (1 + leg.vias.count)
-            let alongs = (Set((1...pieces).map { Double($0) / Double(pieces) }).union(leg.viaShares)).sorted()
+            let alongs = Set((1...pieces).map { Double($0) / Double(pieces) }).union(leg.viaShares).union(leg.placeShares).sorted()
             for along in alongs {
                 let place = leg.shown(along: along, scale: scale)
                 guard let next = point(place) else { continue }
                 points.append(next)
                 places.append(place)
                 spots.append(FilmRun.Spot(leg: index, along: along))
-                if leg.viaShares.contains(along) { vias.append(points.count - 1) }
+                // Two places can be passed at the same point of the way: both count.
+                for share in leg.placeShares where share == along { vias.append(points.count - 1) }
             }
             indices.append(points.count - 1)
         }
@@ -238,7 +244,7 @@ extension TripFlight {
     /// there as the paper goes, fading as the camera sinks to the first stop; then each leg grows with its flight as
     /// before (Fable's idea 1). Fable says nothing of the line after the paper; a line already drawn would hide idea 1.
     func openingLine(at t: Double) -> Double {
-        guard opening == .signature, let descent = openingDescent else { return 0 }
+        guard opening == .signature || opening == .album, let descent = openingDescent else { return 0 }
         return 1 - Self.ramp(t, from: descent.lowerBound, seconds: descent.upperBound - descent.lowerBound)
     }
 }

@@ -22,6 +22,11 @@ enum FilmSoftPicture {
         return images
     }
 
+    /// The picture as Apple took it (`FilmGroundPatches`), unpacked once.
+    @concurrent static func unpacked(_ data: Data) async -> CGImage? {
+        UIImage(data: data)?.preparingForDisplay()?.cgImage
+    }
+
     /// The picture with one pixel for each of the film's points, in its own colours: red, green, blue and an unused byte each.
     static func points(_ picture: CGImage, width: Int, height: Int) -> [UInt8]? {
         guard let space = space(of: picture),

@@ -47,7 +47,7 @@ struct WorldMapPhotosSourceTests {
 struct WorldMapFilmSourceTests {
     @Test func theFilmPlaysFrameByFrameAndWaitsForTheMap() throws {
         let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
-        let tick = try #require(AppSource.body(of: "fileprivate func tick", in: player))
+        let tick = try #require(AppSource.body(of: "func tick(_ link: CADisplayLink)", in: player))
         // The film's clock is the screen's (only the test build's Mac proof may play it slower, `proofTime`).
         #expect(tick.contains("let screen = link.targetTimestamp") && tick.contains("let now = screen"))
         // What each frame shows comes from the film's clock and the hidden map together (`FilmPlayback`, played on
@@ -61,7 +61,8 @@ struct WorldMapFilmSourceTests {
         #expect(tick.contains(worked))
         // Under its title it also waits for the pictures of its flights' ground (Fuchs 22.12.2026: „Von mir aus kann es auch
         // 10-15 Sekunden am Anfang vorladen“; at most `FilmTimeline.longestLoad`).
-        #expect(tick.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)"))
+        #expect(tick.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete,")
+                && tick.contains("isHeld: book.map { !$0.isAtCut } ?? false)"))
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
         let mayStart = try #require(AppSource.body(of: "var mayStart: Bool", in: frames))
         // Sprint A: the first photo may be the cold open's own; a photo the iPhone could not give does not hold the film.
@@ -143,7 +144,8 @@ struct WorldMapFilmSourceTests {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         // Sprint A: the film's plan comes from its profile (`FilmProfile.makeFlight`), for this screen.
         #expect(view.contains("let lens = FilmLens(width: size.width, height: size.height, below: below)"))
-        #expect(view.contains("let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,"))
+        #expect(view.contains("let filmed = book == nil ? resolved : resolved.withAlbum()"))
+        #expect(view.contains("let flight = filmed.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,"))
         let profile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmProfile.swift"))
         #expect(profile.contains("bloom: plan.bloom,") && profile.contains("pairs: plan.pairs,") && profile.contains("titles: titles,"))
         // Fable's idea 9: the whole trip above the closing titles, measured on a hidden copy of them before the film is
@@ -152,7 +154,8 @@ struct WorldMapFilmSourceTests {
         #expect(view.contains("onAgain: {}, onBand: { titlesTop = $0 })"))
         #expect(view.contains("let size = screen, calm = reduceMotion, stops = request.stops, home = request.home"))
         #expect(view.contains("if scenePhase != .active { player?.pause() }"))
-        #expect(view.contains(".onDisappear { player?.stop() }"))
+        // The album beside it stops too (A185).
+        #expect(view.filter { !$0.isWhitespace }.contains(".onDisappear{player?.stop()album.close()}"))
         let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
         #expect(world.contains("if playing == nil { map } else { Color.black }"))
         #expect(world.contains("TripFlightView(request: playing) {"))
@@ -179,7 +182,8 @@ struct WorldMapFilmSourceTests {
         #expect(controls.contains("pause(running: player.isRunning)"))
         let prepare = try #require(AppSource.body(of: "private func prepare", in: view))
         #expect(prepare.contains("titleSince: titleSince + pausedEarlyFor"))
-        #expect(prepare.contains("made.pause(at: pausedEarly)"))
+        #expect(prepare.contains("begin(made)"))
+        #expect(try #require(AppSource.body(of: "private func begin(_ made: FilmPlayer)", in: view)).contains("made.pause(at: pausedEarly)"))
         let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
         #expect(player.contains("playback.pause(at: now)") && player.contains("playback.resume(at: CACurrentMediaTime())"))
     }
@@ -206,7 +210,8 @@ struct WorldMapFilmSourceTests {
         let band = try #require(AppSource.body(of: ["private struct FilmEndBand", "var body"], in: titles))
         #expect(band.contains(".black.opacity(opacity * cover)") && band.contains(".offset(y: Self.below)"))
         let closing = try #require(AppSource.body(of: ["struct FilmClosingTitles", "var body"], in: titles))
-        #expect(closing.contains("cover: player.lineup.finalPhoto"))
+        // The closing album covers the map too: in recording 51295351566 the band ended in a hard edge under the buttons.
+        #expect(closing.contains("cover: player.isInAlbum ? 1 : player.lineup.finalPhoto"))
         #expect(end.contains("ScrollView { words }"))
         let style = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStyle.swift"))
         #expect(style.contains("static let largestType = DynamicTypeSize.accessibility5"))

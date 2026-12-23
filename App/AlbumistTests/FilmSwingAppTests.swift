@@ -83,6 +83,23 @@ struct FilmSwingAppTests {
         }
     }
 
+    /// In the background iOS refuses to make them (`FilmSmallerSizes`): the photo then goes without, and is still the photo.
+    @Test("A photo has its smaller sizes; without them it is the same photo in one size")
+    func smallerSizes() throws {
+        let pipeline = try #require(FilmSwingPipeline.shared)
+        let form = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 8, height: 8, mipmapped: true)
+        let grey = [UInt8](repeating: 128, count: 8 * 8 * 4), photo = try #require(pipeline.device.makeTexture(descriptor: form))
+        photo.replace(region: MTLRegionMake2D(0, 0, 8, 8), mipmapLevel: 0, withBytes: grey, bytesPerRow: 32)
+        let made = try #require(pipeline.queue.withSmallerSizes(photo)), alone = try #require(photo.withoutSmallerSizes)
+        #expect(pipeline.queue.isAnswering && made.mipmapLevelCount == 4 && alone.mipmapLevelCount == 1 && alone.width == 8)
+        for (texture, level) in [(made, 2), (alone, 0)] {
+            let side = 8 >> level
+            var bytes = [UInt8](repeating: 0, count: side * side * 4)
+            texture.getBytes(&bytes, bytesPerRow: side * 4, from: MTLRegionMake2D(0, 0, side, side), mipmapLevel: level)
+            #expect(bytes.allSatisfy { abs(Int($0) - 128) <= 1 }, "level \(level): \(bytes.prefix(4))")
+        }
+    }
+
     @Test("The depth model lies in the app and tells the sky from the roofs before it")
     func theModelAnswers() async throws {
         let place = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("FilmProof/siena.jpg").path

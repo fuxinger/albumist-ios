@@ -65,6 +65,28 @@ struct FilmAppleLensTests {
         }
     }
 
+    /// The album that closes the film begins with a still of the film's last map: nothing may jump when it comes over the map.
+    @Test("A still by its own camera shows exactly what the map on the screen shows",
+          arguments: [0.0, 15.2, 34, 60], [900.0, 21_000, 741_299, 6_000_000])
+    func still(pitch: Double, distance: Double) throws {
+        guard pitch <= FilmLens.maximumPitch(at: distance) else { return }
+        let south = GeoCoordinate(latitude: -33.9, longitude: 151.2), dateLine = GeoCoordinate(latitude: 69.6, longitude: 179.9)
+        for center in [FilmFingerprint.tuscany[3].coordinate, south, dateLine] {
+            for heading in [0.0, 95, 305] {
+                let camera = FilmCamera(center: center, distance: distance, pitch: pitch, heading: heading, aim: 322)
+                for lens in [AppleMap.pro, FilmGroundPicturesTests.small, FilmLens(width: 440, height: 956)] {
+                    let still = try #require(lens.still(of: camera)), taken = FilmLens(width: lens.width, height: lens.height).apple
+                    #expect(abs(still.pitch - pitch) < 1 && still.distance / distance > 0.98 && still.distance / distance < 1.02)
+                    for (x, y) in [(0.0, 0.0), (1, 0), (0.5, 0.5), (0.2, 0.7), (1, 1)] {
+                        guard let ground = lens.apple.ground(x: x * lens.width, y: y * lens.height, camera: camera) else { continue }
+                        let at = try #require(taken.project(ground, height: 322, camera: still))
+                        #expect(hypot(at.x - x * lens.width, at.y - y * lens.height) < 0.01, "\(at)")
+                    }
+                }
+            }
+        }
+    }
+
     @Test("Where the pictures come over Apple's map or go, the ground lies at the same place in both, on every trip",
           arguments: FilmGroundPicturesTests.trips.indices, [AppleMap.pro, FilmGroundPicturesTests.small])
     func onTheMap(trip: Int, lens: FilmLens) {

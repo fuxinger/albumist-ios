@@ -441,6 +441,8 @@ struct HistoryRowUndoState {
     var running: AlbumistID?
     /// It deletes albums or folders: the row says that iOS asks (P3-07).
     var deletes = false
+
+    var isBusy: Bool { running != nil }
 }
 
 /// One executed plan; opens its change receipt (with "Rückgängig machen" there). Its cover shows
@@ -530,7 +532,7 @@ struct HistoryRowUndo: ViewModifier {
     /// then whether iOS will ask, then the undo, if it is still offered (taken back meanwhile, a
     /// run started).
     private func start() {
-        guard undo.running == nil else { return }
+        guard !undo.isBusy else { return }
         undo = HistoryRowUndoState(running: plan.id)
         Task {
             defer { undo = HistoryRowUndoState() }

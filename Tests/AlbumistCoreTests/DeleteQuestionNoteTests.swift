@@ -456,13 +456,11 @@ struct DeleteQuestionNoteTests {
             deleting.append(place)
             #expect(dialog.message.contains(Self.note), "\(place): the confirmation does not announce the iOS question")
         }
-        // The confirmations the review names, and the one on the result card: none is lost by a
-        // change in how they are written.
+        // Albumist asks only before "Alles rückgängig machen" (E30-118), on the start page and in
+        // the history: neither is lost by a change in how they are written, and no other comes back.
         let files = Set(deleting.map { $0.split(separator: ":").first.map(String.init) ?? "" })
-        for named in ["PlanReceiptView.swift", "OverviewView.swift", "SettingsView.swift", "ManagedAlbumsView.swift", "PlanReviewView.swift"] {
-            #expect(files.contains(named), "no confirmation before deleting found in \(named): \(deleting)")
-        }
-        #expect(deleting.count >= 5, "\(deleting)")
+        #expect(files == ["OverviewView.swift", "SettingsView.swift"], "\(deleting)")
+        #expect(deleting.count == 2, "\(deleting)")
         // Alerts are read too (none of them deletes today).
         #expect(try Self.dialogs().contains { $0.kind == "alert" && !$0.message.isEmpty })
     }
@@ -525,6 +523,32 @@ struct DeleteQuestionNoteTests {
             }
         }
         #expect(checked.count >= 3, "\(checked)")
+    }
+
+    /// Every other undo runs at the tap, without a question of Albumist's own (Fuchs 22.12.2026,
+    /// E30-118: "Ich finde rückgängig solle ohne Warnung gemacht werden"): the receipt, the result,
+    /// a history row and one album. The view with the button says that iOS asks, only when an
+    /// album goes, and larger than the notes around it.
+    @Test func everyUndoWithoutAQuestionAnnouncesTheIOSQuestion() throws {
+        var checked: [String] = []
+        for file in AppSource.swiftFiles(under: "App/Albumist/Views") {
+            let source = try AppSource.read(file)
+            let code = Self.scalars(AppSource.code(source))
+            for call in ["model.undo(", "model.undoAlbum("] {
+                for site in AppSource.callSites(of: call, in: source) {
+                    let body = try #require(Self.enclosingType(of: site.offset, in: source).map { Self.string(code[$0]) },
+                                            "\(file): \(call) outside a view")
+                    let name = String(file.split(separator: "/").last ?? "")
+                    checked.append(name)
+                    #expect(!body.contains("confirmationDialog("), "\(name): \(call) asks before it")
+                    let uses = body.components(separatedBy: "\(Self.note).text")
+                    #expect(uses.count > 1, "\(name): \(call) without announcing the iOS question")
+                    #expect(uses.dropFirst().allSatisfy { $0.prefix(80).contains(".font(.subheadline)") }, "\(name): the note is small")
+                    #expect(body.contains(/if [^{\n]*[dD]eletes \{/), "\(name): the note shows without a deletion")
+                }
+            }
+        }
+        #expect(checked.sorted() == ["ManagedAlbumsView.swift", "PlanReceiptView.swift", "PlanReviewView.swift", "SettingsView.swift"], "\(checked)")
     }
 
     /// The innermost `struct` around `offset`.

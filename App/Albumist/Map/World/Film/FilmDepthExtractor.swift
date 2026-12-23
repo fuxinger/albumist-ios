@@ -90,21 +90,14 @@ struct FilmSceneAnalysis: Sendable {
 /// 4-tier local on-device depth extractor (`Sprint C`): CoreML -> Native HEIC Disparity -> Foreground Mask -> Synthesis.
 enum FilmDepthExtractor {
     private struct ModelState: @unchecked Sendable {
-        var custom: VNCoreMLModel?
         var bundled: VNCoreMLModel?
         var checkedBundle = false
     }
 
     private static let modelLock = OSAllocatedUnfairLock(initialState: ModelState())
 
-    nonisolated static func setCustomCoreMLModel(_ model: MLModel?) {
-        let wrapped = model.flatMap { try? VNCoreMLModel(for: $0) }
-        modelLock.withLockUnchecked { state in state.custom = wrapped }
-    }
-
     private nonisolated static func activeCoreMLModel() -> VNCoreMLModel? {
         let existing: (model: VNCoreMLModel?, needsLoad: Bool) = modelLock.withLockUnchecked { state in
-            if let custom = state.custom { return (custom, false) }
             if state.checkedBundle { return (state.bundled, false) }
             state.checkedBundle = true
             return (nil, true)

@@ -105,7 +105,7 @@ extension FilmProofTests {
         request.opening = .signature
         request.ending = .lightRun
         request.legLines = true
-        request.highlight = TripFlight.highPoint(photos: Self.testPhotoCounts)
+        request.highlight = 3 // Siena, 87 photos (`testPhotoCounts`)
         XCTAssertEqual(request.highlight, 3)
         request.lineTones = true
         request.lineupPhotos = true

@@ -39,8 +39,8 @@ struct FilmUnfitTests {
         #expect(journey.best.map(\.count) == plain.journey.best.map(\.count))
         // The trip keeps them all.
         #expect(photos.all.count == 48 && photos.byPlace == plain.photos.byPlace && Set(photos.preview) == Set(plain.photos.preview))
-        // Today's film and the story too.
-        #expect(photos.best(ofPlaces: [1], limit: 3).map(\.rawValue) == ["p1-9", "p1-10", "p1-11"])
+        // Each stop's own photos and the story too.
+        #expect(journey.best[1].map(\.rawValue) == ["p1-9", "p1-10", "p1-11"])
         #expect(photos.story(ofPlaces: nil).count == 12 && photos.story(ofPlaces: [2]).map(\.rawValue) == ["p2-9", "p2-10", "p2-11"])
     }
 
@@ -58,8 +58,7 @@ struct FilmUnfitTests {
         #expect(journey.pairs[1] == nil && journey.seconds[1] == nil)
         #expect(!journey.coldOpenPhotos.contains("p1-0") && !journey.finalePhotos.values.contains("p1-0"))
         #expect(Set(journey.shownPhotos).intersection(photos.unfit) == ["p1-0"])
-        #expect(photos.best(ofPlaces: [1], limit: 3) == ["p1-0"] && photos.story(ofPlaces: [1]) == ["p1-0"])
-        #expect(photos.best(ofPlaces: [1], limit: 0).isEmpty)
+        #expect(photos.story(ofPlaces: [1]) == ["p1-0"])
         #expect(!photos.story(ofPlaces: nil).contains("p1-0"))
     }
 

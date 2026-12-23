@@ -22,7 +22,6 @@ enum FilmStyle {
     static let veilInkIncreased = Color(red: 0.13, green: 0.09, blue: 0.05)
     static let paperLine = Color(red: 0.80, green: 0.42, blue: 0.10)
     static let paperLineIncreased = Color(red: 0.58, green: 0.27, blue: 0.04)
-    static let largestType = DynamicTypeSize.accessibility5
     static let controlsClearance: CGFloat = 72
 
     // Solar live-grading tones (pure `srcOver` alpha compositing, no backdrop readback).

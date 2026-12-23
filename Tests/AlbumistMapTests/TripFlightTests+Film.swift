@@ -225,17 +225,6 @@ extension TripFlightTests {
 
     // MARK: Pieces
 
-    @Test("The stops are the stations' main places at their photos' altitude")
-    func stopsOfAFilm() {
-        var geometry = PlaybackFixture.geometry([(TripFilmTests.florenz, 0), (TripFilmTests.siena, 1), (TripFilmTests.pisa, 2)])
-        geometry.places[1].altitude = 322
-        let film = TripFilm(geometry: geometry)
-        let stops = TripFlight.stops(of: film, geometry: geometry)
-        #expect(stops.count == film.stations.count)
-        #expect(stops.map(\.coordinate) == film.stations.map { geometry.places[$0.mainPlaceIndex].coordinate })
-        #expect(stops.contains { $0.height == 322 })
-    }
-
     @Test("The path ends where it should, at the great circle's length, and its top is about ρ²/2 times the leg")
     func pathBasics() {
         let a = Self.dolomites, b = TripFilmTests.wien

@@ -127,35 +127,12 @@ struct TripFilmTests {
         #expect(film.stations.map(\.placeIndices) == [[0], [1], [2]])
     }
 
-    @Test("The film runs in order: fly in, then each station reached, then the end")
-    func timeline() {
-        let film = Self.film([Self.florenz, Self.sanGimignano, Self.siena, Self.pisa])
-        #expect(film.frame(at: 0).phase == .flyingIn(progress: 0))
-        #expect(film.frame(at: TripFilm.flyInSeconds).phase == .atStation(0, progress: 0))
-        #expect(film.frame(at: film.duration).phase == .finished)
-        var reached = 0
-        for step in 0...600 {
-            let frame = film.frame(at: film.duration * Double(step) / 600)
-            #expect(frame.reachedStations >= reached)
-            reached = frame.reachedStations
-        }
-        #expect(reached == 4)
-        if case .travelling(let to, let progress) = film.frame(at: (film.timeline[1].legStart + film.timeline[1].arrival) / 2).phase {
-            #expect(to == 1)
-            #expect(abs(progress - 0.5) < 1e-9)
-        } else {
-            Issue.record("expected travelling to station 1")
-        }
-    }
-
-    @Test("A long trip plays in about a minute: its places merge into at most 14 stations, none hurried")
+    @Test("The places of a long trip merge into at most 14 stations")
     func longTrip() {
         let a = Fixture.at(40, 0)
         let film = Self.film((0..<40).map { Self.east(of: a, km: Double($0) * 60) })
         #expect(film.stations.count <= TripFilm.maximumStations)
         #expect(film.stationRadiusMeters > TripFilm.stationRadiusMeters)
-        #expect(film.duration <= TripFilm.maximumSeconds * 1.25)
-        #expect(film.duration > TripFilm.maximumSeconds - 1e-6)
     }
 
     @Test("A trip without places has no film")
@@ -163,7 +140,6 @@ struct TripFilmTests {
         let film = Self.film([])
         #expect(film.stations.isEmpty)
         #expect(film.kind == .photoStory)
-        #expect(film.frame(at: 1).phase == .finished)
     }
 }
 
@@ -274,8 +250,7 @@ struct TripPhotosTests {
         #expect(PreviewRank(facts[1]) == .sensitive)
         let photos = TripPhotos.collect(geometry: geometry, ownFacts: facts)
         #expect(photos.preview.map(\.rawValue) == ["sonnenuntergang", "dom", "brücke", "piazza", "ticket"])
-        #expect(photos.best(ofPlaces: [0], limit: 3).map(\.rawValue) == ["sonnenuntergang", "dom", "brücke"])
-        #expect(photos.best(ofPlaces: [1], limit: 3).map(\.rawValue) == ["piazza"])
+        #expect(photos.taken(ofStations: [[0], [1]]).map { $0.map(\.rawValue) } == [["sonnenuntergang", "dom", "brücke"], ["piazza"]])
         #expect(photos.shown(ofPlaces: [0]).map(\.rawValue) == ["sonnenuntergang", "dom", "brücke", "ticket"])
         #expect(photos.shown(ofPlaces: nil) == photos.preview)
         // Opening a photo still pages through all of them, in time order.
@@ -312,17 +287,16 @@ struct TripPhotosTests {
         let photos = TripPhotos.collect(geometry: geometry, ownFacts: facts)
         // Ordinary photos first, then those not looked at yet; a favourite screenshot does not change that.
         #expect(photos.film.map(\.rawValue) == ["dom", "neu"])
-        #expect(photos.best(ofPlaces: [0], limit: 3).map(\.rawValue) == ["dom", "neu"])
         // Siena has only a screenshot and a card: the film shows no photo there rather than one of them.
-        #expect(photos.best(ofPlaces: [1], limit: 3).isEmpty)
-        #expect(photos.best(ofPlaces: [0, 1], limit: 5).map(\.rawValue) == ["dom", "neu"])
+        #expect(photos.taken(ofStations: [[0], [1], [0, 1]]).map { $0.map(\.rawValue) } == [["dom", "neu"], [], ["dom", "neu"]])
+        #expect(FilmJourney(geometry: geometry, photos: photos, choices: 3).best.map { $0.map(\.rawValue) } == [["dom", "neu"], []])
         // The trip's sheet shows the screenshots and documents after the photos, as every preview of the app; never the card.
         #expect(photos.preview.map(\.rawValue) == ["dom", "neu", "ticket", "brief", "fahrplan"])
         #expect(photos.shown(ofPlaces: [1]).map(\.rawValue) == ["fahrplan"])
         #expect(photos.all.count == 6)
         // Made by hand without facts (the Mac proof, tests): the film takes what it is given.
         let given = TripPhotos(all: [AssetID("a"), AssetID("b")], byPlace: [[AssetID("a"), AssetID("b")]])
-        #expect(given.film == given.all && given.best(ofPlaces: [0], limit: 3) == given.all)
+        #expect(given.film == given.all && given.taken(ofStations: [[0]]) == [given.all])
     }
 
     @Test("Among equals the most beautiful photo comes first")

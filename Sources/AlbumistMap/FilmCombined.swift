@@ -104,14 +104,6 @@ extension TripFlight {
     /// Whether the film opens on its first place's photo (`coldOpen`): the combined film, but for its tight ride.
     public var opensOnPhoto: Bool { combined && beginning != .tightRide && opening != .album }
 
-    /// The high point by the trip's own numbers (film review 4.12.2026, decision 9: „Höhepunkt nur mit belegtem Satz“): the
-    /// place with the most photos, from three places on, and only when no other place has as many (a tie: no high point
-    /// and no line „Hier hast du die meisten Fotos gemacht“). `photos`: each stop's number of photos.
-    public static func highPoint(photos: [Int]) -> Int? {
-        guard photos.count >= 3, let most = photos.max(), most > 0, photos.filter({ $0 == most }).count == 1 else { return nil }
-        return photos.firstIndex(of: most)
-    }
-
     /// The combined film's line tone (`lineTone(at:)`): it changes only while a photo covers the whole map, and stays the
     /// same in each flight (film review 4.12.2026: the tone changing in flight ran through greens for about 1.5 s in one
     /// change of four, the drawn map's own colour). From the photo on, the line has the next landing's tone, so in each
@@ -138,13 +130,6 @@ extension TripFlight {
     static let lineupFadeStagger = 0.18
     /// Out on the stem up to this share of its way, in at its place from 1 minus it.
     static let lineupFadeOut = 0.45
-
-    /// How strongly stop `index`'s photo shows on its stem and at its place in the row at `t` (`lineupFades`).
-    public func lineupLook(_ index: Int, at t: Double) -> (stem: Double, row: Double) {
-        let share = lineup(index, at: t)
-        guard lineupFades else { return (share > 0 ? 0 : 1, share > 0 ? 1 : 0) }
-        return Self.fadeLook(share)
-    }
 
     /// How strongly a photo `share` of its way into the row (`FilmFrame.lineup`) shows on its stem and at its place, when
     /// the row fades its photos in (`lineupFades`).

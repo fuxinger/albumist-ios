@@ -177,20 +177,6 @@ struct FilmRequest: Identifiable {
         return last - first
     }
 
-    init(trip: MapTrip, film: TripFilm, photos: TripPhotos, free: FreeFilm?) {
-        self.free = free
-        tripID = trip.id
-        title = trip.title
-        when = WorldMapText.when(trip.geometry)
-        facts = FilmFacts(trip: trip, film: film)
-        stops = TripFlight.stops(of: film, geometry: trip.geometry)
-        home = trip.home?.coordinate
-        captions = FilmTexts.captions(trip, film)
-        days = film.stations.map { $0.dayNumber(in: trip.geometry) }
-        self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }
-        profile = .today
-    }
-
     init(tripID: AlbumistID?, title: String, when: String, facts: FilmFacts, stops: [TripFlight.Stop], home: GeoCoordinate?,
          captions: [FilmPlayer.Caption], days: [Int?], photos: [[AssetID]], free: FreeFilm?, profile: FilmProfile) {
         self.tripID = tripID

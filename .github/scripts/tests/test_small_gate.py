@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 try:
     import yaml
@@ -65,6 +66,20 @@ def run(groups, core=None, run_id=9, **changed):
 
 
 class SwitchTests(unittest.TestCase):
+    def test_the_command_reads_the_switch_alone(self):
+        # testflight.yml asks before anything else: a test file that cannot be read must not change its answer.
+        class OnlyTheSwitch(ui_groups.DictTree):
+            def read(self, path):
+                if path != ui_groups.GROUPS_FILE:
+                    raise ValueError(f"{path} unreadable")
+                return super().read(path)
+        for value, marked, says in (("small", ("full", "small"), "full small"), ("full", ("full", "small"), ""), ("small", (), "")):
+            with self.subTest(value=value, marked=marked), mock.patch.object(
+                    ui_groups, "GitTree", lambda commit: OnlyTheSwitch(switched(value, marked).contents)):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(ui_groups.main(["small-gate"]), 0)
+                self.assertEqual(out.getvalue().strip(), says)
+
     def test_only_the_exact_word_is_the_small_gate(self):
         self.assertTrue(ui_groups.Groups(SMALL).small)
         for value in (None, "", "full", "Small", "small ", True, 1, ["small"], {"small": 1}):
@@ -179,6 +194,68 @@ class EvidenceTests(unittest.TestCase):
         for core in ("failure", "cancelled", None):
             with self.subTest(core=core):
                 self.assertEqual(self.gate([run(tue.NAMES, core=core)], night=True)[0], 1)
+
+    def test_core_macos_red_in_one_night_stays_red_in_the_next(self):
+        # Second check, M1: the same app and tests run again every night by themselves; that must not clear a red one.
+        first, second = run([], core="failure", run_id=8), run(tue.NAMES, core="success")
+        code, log = self.gate([first, second], night=True)
+        self.assertEqual(code, 1, log)
+        self.assertIn("core red", self.read(self.output))
+        self.assertEqual(self.gate([second], night=True)[0], 0)
+        # Other core tests or another app: another key, so the red no longer counts.
+        for other in (dict(tests="f" * 12), dict(app="e" * 12)):
+            with self.subTest(**other):
+                old = tue.run(8, "a" * 40, [tue.core_job("failure", **{**dict(tests=tog.CORE_KEY), **other}, job_id=850,
+                                                         failed=ui_evidence.CORE_TEST_STEPS[0])])
+                self.assertEqual(self.gate([old, second], night=True)[0], 0)
+        # The plan of that night says so and runs it again.
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            ui_evidence.plan("auto", late=True, night=True, call=tue.fake_api([first]), verifier=VERIFIER, tree=SMALL, now=tue.NOW)
+        self.assertRegex(log.getvalue(), r"UI_PLAN core: runs: red .* it stays red until the app or the test changes")
+        # In a pull request with the full gate this run's own job decides, as before.
+        self.assertEqual(self.gate([first, second], pr=True, tree=FULL)[0], 0)
+
+    def test_core_macos_red_at_night_is_named_and_stops_a_build_for_testers(self):
+        night = run(["device", "other"], core="failure", run_id=8)
+        for kw in (dict(pr=True), dict(core=False, only="full small")):  # a pull request, the owner's build
+            with self.subTest(**kw):
+                code, log = self.gate([night, run(["full", "small"])], **kw)
+                self.assertEqual(code, 0, log)
+                self.assertRegex(log, r"::warning title=UI core red at night::")
+                self.assertIn("core (RED)", self.read(self.summary))
+                self.assertIn("core (RED)", self.read(self.output))
+        green = run(tue.NAMES)
+        for tree in (SMALL, FULL):
+            with self.subTest(tree=tree is SMALL):
+                code, log = self.gate([night, green], tree=tree, core=False, testers=True)
+                self.assertEqual(code, 1, log)
+                self.assertIn("core red", self.read(self.output))
+                # Without a red nothing more is asked: the app's tests run in CI's Mac job of that build.
+                self.assertEqual(self.gate([green], tree=tree, core=False, testers=True)[0], 0)
+        # The full gate of a pull request names nothing beside it.
+        self.assertNotIn("not checked", self.gate([run(tue.NAMES, core="success")], pr=True, tree=FULL)[1])
+
+    def test_a_changed_test_of_a_night_group_is_built(self):
+        # Second check, M2: no group of the small gate runs for it, so only the build shows that it does not compile.
+        changed = {path: text for path, text in SMALL.contents.items()}
+        path = next(p for p in sorted(changed) if p.startswith(ui_groups.UI_DIR))
+        changed[path] += "\n// changed\n"
+        base = ui_groups.DictTree(changed)
+        greens = [run(["full", "small"])]
+
+        def built(tree=SMALL, runs=greens, **kw):
+            code, log = self.call(ui_evidence.plan, "auto", runs=runs, tree=tree, **dict(dict(late=True, pr=True, base=base), **kw))
+            self.assertEqual(code, 0, log)
+            return self.outputs().get("count"), self.outputs().get("build_only")
+        self.assertEqual(built(), ("0", "true"))
+        self.assertEqual(built(base=SMALL), ("0", None))  # no test changed
+        self.assertEqual(built(runs=()), ("2", None))  # its groups run, and with them the build
+        self.assertEqual(built(tree=FULL, runs=[run(tue.NAMES, core="success")]), ("0", None))  # a changed test always runs there
+
+        class Unreadable:
+            def files(self):
+                raise ValueError("no commit")
+        self.assertEqual(built(base=Unreadable()), ("0", "true"))
 
     def test_question_1_the_testers_gate_does_not_know_the_switch(self):
         everything = run(tue.NAMES)
@@ -348,7 +425,7 @@ class TestFlightTests(unittest.TestCase):
 
 @unittest.skipIf(yaml is None, tog.NO_YAML)
 class UiWorkflowTests(unittest.TestCase):
-    """ui.yml: core-macos starts where the plan does not say off, and the verdict takes a skip only then."""
+    """ui.yml: the build without a group; core-macos starts where the plan does not say off, and the verdict takes a skip only then."""
 
     def setUp(self):
         self.text = tw.read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
@@ -360,6 +437,22 @@ class UiWorkflowTests(unittest.TestCase):
         for ctx, core in itertools.product((ready, night), ("run", "", "off", "reuse")):
             needs = {"plan": {"result": "success", "outputs": {"docs_only": "false", "core": core}}}
             self.assertEqual(tog.holds(rule, dict(ctx, needs=needs)), core in ("run", ""), core)
+
+    def test_the_build_without_a_group(self):
+        rule = self.jobs["build"]["if"]
+        for count, only, docs in itertools.product(("0", "2"), ("true", ""), ("true", "false")):
+            needs = {"plan": {"result": "success", "outputs": {"docs_only": docs, "count": count, "build_only": only}}}
+            with self.subTest(count=count, build_only=only, docs_only=docs):
+                self.assertEqual(tog.holds(rule, dict(tw.pr_context(), needs=needs)),
+                                 docs == "false" and (count != "0" or only == "true"))
+        self.assertIn("build", self.jobs["verdict"]["needs"])
+        step = next(s for s in self.jobs["verdict"]["steps"] if s.get("id") == "build_only")
+        self.assertEqual(step["if"], "${{ needs.plan.outputs.build_only == 'true' }}")
+        for result in ("success", "failure", "cancelled", "skipped", ""):
+            env = {"PATH": os.environ["PATH"], "BUILD": result}
+            code = subprocess.run(tog.BASH + [step["run"]], env=env, capture_output=True, cwd=ROOT).returncode
+            with self.subTest(result=result):
+                self.assertEqual(code == 0, result == "success")
 
     def test_the_verdict_takes_a_skipped_core_macos_only_when_the_plan_says_off(self):
         step = next(s for s in self.jobs["verdict"]["steps"] if s.get("name") == "macOS core tests with hard time limits")
@@ -408,11 +501,11 @@ class MainAndNightTests(unittest.TestCase):
 class OwnerGateTests(tog.FilesTestCase):
     """owner_gate.py (his build at once, on his word) with the small gate."""
 
-    def gate(self, runs, tree=SMALL, accepts="", must="full"):
+    def gate(self, runs, tree=SMALL, accepts="", must="full", light=True):
         self.fresh()
         with contextlib.redirect_stdout(io.StringIO()) as log:
             code = owner_gate.gate(None, accepts, must=must, stress="10000-15", call=tue.fake_api(runs), verifier=tog.VERIFIER,
-                                   tree=tree, now=tue.NOW)
+                                   tree=tree, now=tue.NOW, light=light)
         return code, log.getvalue()
 
     LIGHT_RUN = {tog.MAC_CI: "skipped", "Release build smoke test (UI)": "skipped"}
@@ -422,6 +515,8 @@ class OwnerGateTests(tog.FilesTestCase):
         code, log = self.gate(runs)
         self.assertEqual(code, 0, log)
         self.assertEqual(self.gate(runs, tree=FULL)[0], 1)  # with the full gate not
+        # Nor in a run whose job check did not find the switch: its tag and notes would say "full".
+        self.assertEqual(self.gate(runs, light=False)[0], 1)
         # A red of the night is named and holds nothing.
         night = tue.run(7, tog.THIS, [tue.job("device", "failure", "failure", job_id=701),
                                       tue.core_job("failure", tests=tog.CORE_KEY, job_id=702, failed=ui_evidence.CORE_TEST_STEPS[0])])
@@ -431,7 +526,11 @@ class OwnerGateTests(tog.FilesTestCase):
             self.assertIn(word, log)
         # So does CI's Mac job or the Release smoke test, red in an earlier run of the big gate.
         big = tog.tf_run(run_id=2, changed={tog.MAC_CI: "failure", "Release build smoke test (UI)": "failure"})
-        self.assertEqual(self.gate(runs + [big])[0], 0)
+        code, log = self.gate(runs + [big])
+        self.assertEqual(code, 0, log)
+        for word in ("title=Tests red::", "title=Release build smoke test (UI) red::"):
+            self.assertIn(word, log)
+        self.assertNotIn("title=Tests red::", self.gate(runs)[1])
 
     def test_what_is_required_still_stops_it(self):
         ui, flight = tog.ui_run(groups=("full", "small"), core=None), tog.tf_run(changed=self.LIGHT_RUN)

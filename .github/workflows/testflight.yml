@@ -775,7 +775,7 @@ jobs:
             # Sanitizer and the Release smoke test green in an earlier TestFlight run of it; nothing
             # of this app red (every group, core-macos, CI, TSan, Release smoke test), except what he
             # names in owner_accepts (owner_gate.py).
-            python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15
+            python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15 ${LIGHT:+--light}
           elif [ "$GATE" = fast ]; then
             if [ "$UI_FAST_RESULT" = failure ]; then red=(--ui-red "UI smoke test (fast gate)"); fi
             python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"
@@ -952,7 +952,7 @@ jobs:
         run: |
           red=()
           if [ "$GATE" = owner ]; then
-            python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15
+            python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15 ${LIGHT:+--light}
           elif [ "$GATE" = fast ]; then
             if [ "$UI_FAST_RESULT" = failure ]; then red=(--ui-red "UI smoke test (fast gate)"); fi
             python3 .github/scripts/ui_evidence.py gate --smoke-only "${red[@]}"

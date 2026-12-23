@@ -2180,7 +2180,7 @@ class ReplacementWiringTests(unittest.TestCase):
         self.assertIn("      attempt: ${{ steps.started.outputs.attempt }}\n", started)
         self.assertIn('        id: started\n        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"', started)
         verdict = job_field(self.ui, "verdict", "needs").split(", ")
-        self.assertEqual(sorted(verdict), sorted(["plan", "ui", "ui-late", "ui-watch", "ui-replace", "core-macos",
+        self.assertEqual(sorted(verdict), sorted(["plan", "build", "ui", "ui-late", "ui-watch", "ui-replace", "core-macos",
                                                   "core-linux"]))
         self.assertIn("ui-replace", job_field(self.ui, "summary", "needs").split(", "))
         summary = self.condition("summary")

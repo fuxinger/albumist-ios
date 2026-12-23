@@ -28,6 +28,7 @@ final class ReleaseSmokeUITests: XCTestCase {
     @discardableResult
     private func tap(_ element: XCUIElement, _ step: String, timeout: TimeInterval) -> Bool {
         guard UITestWait.appears(element, step, timeout: timeout) else { return false }
+        UITestWait.enabled(element, step)
         var swipes = 0
         while !element.isHittable && swipes < 8 {
             app.swipeUp()

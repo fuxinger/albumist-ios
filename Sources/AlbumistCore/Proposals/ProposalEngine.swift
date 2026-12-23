@@ -161,19 +161,20 @@ public struct ProposalEngine: Sendable {
         let levels = (wanted ?? settings.places.albumLevels).sorted()
         guard !levels.isEmpty else { return [] }
         var groups: [PlaceKey: (components: PlaceComponents, assets: Set<AssetID>)] = [:]
+        func add(_ f: AssetFacts, at place: PlaceComponents, to key: PlaceKey) {
+            groups[key, default: (place, [])].assets.insert(f.id)
+            // A town in several regions lies in the folder of the one in its key, whichever photo came first (Z375).
+            if key.level >= .locality, place.localityKey == nil, groups[key]?.components.localityKey != nil { groups[key]?.components = place }
+        }
         for f in facts {
             guard let place = f.gpsPlace else { continue }
             var deepest: PlaceKey?
             for level in levels {
                 guard let key = place.key(at: level) else { continue }
                 deepest = key
-                if settings.allowMultipleAssignments {
-                    groups[key, default: (place, [])].assets.insert(f.id)
-                }
+                if settings.allowMultipleAssignments { add(f, at: place, to: key) }
             }
-            if !settings.allowMultipleAssignments, let deepest {
-                groups[deepest, default: (place, [])].assets.insert(f.id)
-            }
+            if !settings.allowMultipleAssignments, let deepest { add(f, at: place, to: deepest) }
         }
         // One suggestion per country or region name: photos whose country came without its
         // code (or with another spelling of it) formed a second "Deutschland" next to the

@@ -47,6 +47,7 @@ final class FrameUITests: XCTestCase {
             XCTFail("Missing: \(step)")
             return false
         }
+        UITestWait.enabled(element, step)
         element.tap()
         print("UI_STEP_OK \(step)")
         return true
@@ -68,8 +69,7 @@ final class FrameUITests: XCTestCase {
         let text = data.base64EncodedString()
         let size = 4000
         let total = (text.count + size - 1) / size
-        var index = 0
-        var start = text.startIndex
+        var (index, start) = (0, text.startIndex)
         while start < text.endIndex {
             let end = text.index(start, offsetBy: size, limitedBy: text.endIndex) ?? text.endIndex
             print("PREVIEW_JPEG ui-frame-\(name) \(index + 1)/\(total) \(text[start..<end])")

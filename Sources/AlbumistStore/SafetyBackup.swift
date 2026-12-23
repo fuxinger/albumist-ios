@@ -236,7 +236,7 @@ extension AlbumistStore {
     /// the decisions hang on their ids; but they are no decisions: they never make a database hold
     /// decisions (`hasSafetyData`, which would refuse the restore for good) or a snapshot not empty
     /// (`SafetyBackup.isEmpty`, which would let it replace a full copy).
-    public static let automaticValues: Set<String> = ["user.homeTimeZone", "user.tripIdentities", "user.regionKeys", "user.heldSuggestions"]
+    public static let automaticValues: Set<String> = ["user.homeTimeZone", "user.tripIdentities", "user.regionKeys", "user.townKeys", "user.heldSuggestions"]
 
     /// Whether a value is the user's own: kept in the copy and not one a run stores by itself.
     public static func isDecisionValue(_ key: String) -> Bool {

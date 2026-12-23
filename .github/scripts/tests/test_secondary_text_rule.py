@@ -61,6 +61,10 @@ class SecondaryTextRuleTests(unittest.TestCase):
     def test_a_system_fill_is_not_the_grey(self):
         self.assertEqual(self.lines('Text("a").font(.footnote).background(Color(uiColor: .secondarySystemFill))\n'), [])
 
+    def test_the_bars_own_subtitle_is_found(self):
+        self.assertEqual(self.lines('List {}\n    .navigationSubtitle("12 Reisen")\n'), [2])
+        self.assertEqual(self.lines('ToolbarItem(placement: .subtitle) {\n    Text("a").font(.caption).foregroundStyle(.noteText)\n}\n'), [])
+
     def test_a_commented_line_is_skipped(self):
         self.assertEqual(self.lines('// Text("a").font(.footnote).foregroundStyle(.secondary)\n'), [])
 

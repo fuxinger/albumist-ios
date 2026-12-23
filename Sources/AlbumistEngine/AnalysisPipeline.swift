@@ -347,6 +347,10 @@ public actor AnalysisPipeline {
         static let townNamesVersion = "analysis.townNamesVersion"
         /// The `OfflineWorldMap.countryNamesVersion` the stored places' countries are named by (`renameCountries`).
         static let countryNamesVersion = "analysis.countryNamesVersion"
+        /// The `OfflineWorldMap.regionNamesVersion` the stored places' regions are named by (`renamePlaces`).
+        static let regionNamesVersion = "analysis.regionNamesVersion"
+        /// The towns that have several keys, each with the one it uses (`TownKeys`): kept like `regionKeys`.
+        static let townKeys = "user.townKeys"
         /// The region part of place keys, fixed per region (`OfflineWorldMap.RegionKeys`). The
         /// user's decisions hang on the ids made from it, so it is kept like them: "Analyse neu
         /// aufbauen" leaves it and the safety copy carries it (third review of P1-12).
@@ -449,6 +453,8 @@ public actor AnalysisPipeline {
     var lastCount: (input: TravelCountInput, count: TravelCount)?
     /// Finds the map region of stored places for `keyedRegions` (built once; its language is not used).
     private var regionRenamer: OfflineWorldMap.Renamer?
+    /// The towns of this run's stored places and their keys (`keyedPlaces`), made anew at the start of each places step.
+    private var townKeys: TownKeys?
     static let foregroundOnlineCooldown: TimeInterval = 60 * 60
 
     /// "Analyse neu aufbauen" cleared the place cache: the next run asks Apple again at once,
@@ -1800,8 +1806,9 @@ public actor AnalysisPipeline {
         onProgress(Progress(stage: .places, completed: 0, total: 0))
         let policy = PlaceResolutionPolicy(settings: settings)
         // Keys first, from the names as they are, then the names in the language.
-        let stored = try await store.places()
-        let keyed = try await keyedRegions(stored)
+        let locations = Dictionary(all.map { ($0.id, $0.usableLocation) }, uniquingKeysWith: { first, _ in first })
+        townKeys = nil
+        let keyed = try await keyedPlaces(try await store.places(), at: locations, areStored: true)
         if !keyed.isEmpty { try await store.setPlaces(keyed) }
         try await renamePlaces(to: policy.language)
         try await renameTowns()
@@ -1855,9 +1862,15 @@ public actor AnalysisPipeline {
                                          waiting: { left in
                                              onProgress(Progress(stage: .places, completed: shown.withLock { $0 }, total: total, waitLeft: left))
                                          }) { [weak self] batch in
-            // New places get the key their region has, whatever language they are named in.
-            let keyed = try await self?.keyedRegions(batch) ?? [:]
+            // New places get the keys their region and their town have, whatever language they are named in.
+            let keyed = try await self?.keyedPlaces(batch, at: locations, areStored: false) ?? [:]
             try await store.setPlaces(batch.merging(keyed) { $1 })
+        }
+        // Photos between two parts of a town came after both: one town already in this run, not only in the next.
+        if townKeys?.hasTownsToJoin == true {
+            townKeys = nil
+            let joined = try await keyedPlaces(try await store.places(), at: locations, areStored: true)
+            if !joined.isEmpty { try await store.setPlaces(joined) }
         }
         // Only a refusal, a used-up lookup limit (the budget, or the throttle's free slots: a run
         // in the app does not wait for them) or a Pause in the middle of asking starts the hour.
@@ -1896,6 +1909,31 @@ public actor AnalysisPipeline {
         let before = keys
         let changed = keys.fix(places, with: renamer)
         if keys != before { try await store.setValue(keys, forKey: Key.regionKeys) }
+        return changed
+    }
+
+    /// The places of `places` whose region or town key changed, with it fixed (`RegionKeys`, `TownKeys`); new keys are
+    /// recorded at once, so a run that stops halfway keeps them.
+    /// - Parameter areStored: places of an earlier run. A town among them whose region is understood only now ("TX" is
+    ///   Texas, `RegionNames`) keeps the key it had, and with it the user's decisions.
+    private func keyedPlaces(_ places: [AssetID: ResolvedPlace], at locations: [AssetID: GeoCoordinate?],
+                             areStored: Bool) async throws -> [AssetID: ResolvedPlace] {
+        var changed = try await keyedRegions(places)
+        if areStored {
+            for (id, var place) in changed {
+                guard let key = places[id]?.components.key(at: .locality), key != place.components.key(at: .locality) else { continue }
+                place.components.localityKey = key.path
+                changed[id] = place
+            }
+        }
+        var keys: TownKeys
+        if let townKeys { keys = townKeys } else {
+            keys = try await readable({ try await store.value(TownKeys.self, forKey: Key.townKeys) }) ?? TownKeys()
+        }
+        let before = keys.aliases
+        changed.merge(keys.fix(changed.isEmpty ? places : places.merging(changed) { $1 }, at: { locations[$0] ?? nil })) { $1 }
+        townKeys = keys
+        if keys.aliases != before { try await store.setValue(keys, forKey: Key.townKeys) }
         return changed
     }
 
@@ -1944,7 +1982,10 @@ public actor AnalysisPipeline {
     }
 
     private func renamePlaces(to language: TitleLanguage) async throws {
-        guard let map, try await store.value(TitleLanguage.self, forKey: Key.placesLanguage) != language else { return }
+        guard let map else { return }
+        let named = try await store.value(TitleLanguage.self, forKey: Key.placesLanguage)
+        let version = try await store.value(Int.self, forKey: Key.regionNamesVersion)
+        guard named != language || version != OfflineWorldMap.regionNamesVersion else { return }
         let renamer = map.renamer(to: language)
         var renamed: [AssetID: ResolvedPlace] = [:]
         // Also the places of photos set aside under "Ausgewählte Fotos": they come back renamed.
@@ -1956,6 +1997,7 @@ public actor AnalysisPipeline {
         }
         if !renamed.isEmpty { try await store.setPlaces(renamed) }
         try await store.setValue(language, forKey: Key.placesLanguage)
+        try await store.setValue(OfflineWorldMap.regionNamesVersion, forKey: Key.regionNamesVersion)
     }
 
     struct TextOutcome {

@@ -22,7 +22,7 @@ public struct OfflineWorldMap: Sendable {
 
         public func name(_ language: TitleLanguage) -> String { language == .german ? nameDE : nameEN }
 
-        /// The size of its bounding box: which of two countries is the larger one, not how large.
+        /// The size of its bounding box: which of two countries or regions is the larger one, not how large.
         var span: Int64 { Int64(maxLat - minLat) * Int64(maxLon - minLon) }
     }
 
@@ -77,6 +77,8 @@ public struct OfflineWorldMap: Sendable {
     private let regionsByCountry: [Int: [Int]]
     /// The map's country of each code (`country(code:)`), as its index in `regions`.
     private let countryOfCode: [String: Int]
+    /// The regions by the names Apple's place search gives them, too (`RegionNames`, Z375); made at the first question.
+    private let regionNames: RegionNames.Later
 
     public init(data: Data, borderMarginMeters: Double = 1_500) throws {
         var reader = ByteReader(bytes: [UInt8](data))
@@ -150,6 +152,7 @@ public struct OfflineWorldMap: Sendable {
         self.ringCounts = counts
         self.regionsByCountry = byCountry
         self.countryOfCode = Self.countryOfCode(in: regions)
+        self.regionNames = RegionNames.Later(regions)
         self.borderMarginMeters = borderMarginMeters
     }
 
@@ -261,12 +264,18 @@ public struct OfflineWorldMap: Sendable {
         countryOfCode[code.uppercased()].map { regions[$0] }
     }
 
+    /// The first-level region a place search calls `name` in `country` ("TX", "Osaka", `RegionNames`).
+    func region(named name: String, in country: Region) -> Region? { regionNames.value.region(name, in: country.index).map { regions[$0] } }
+
     private static func countryOfCode(in regions: [Region]) -> [String: Int] {
         Dictionary(grouping: regions.filter { $0.level == .country }) { $0.isoCode.uppercased() }.compactMapValues { matches in
             let undisputed = matches.filter { DisputedAreas.area(mapCountry: $0.nameEN, mapRegion: nil) == nil }
             return (undisputed.isEmpty ? matches : undisputed).max { ($0.span, $1.index) < ($1.span, $0.index) }?.index
         }
     }
+
+    /// Raised when `RegionNames` understands more names: stored places are then named once more (`Renamer.renamed`).
+    public static let regionNamesVersion = 1
 
     /// Changes when `country(code:)` names countries differently: stored places are then named once more
     /// (`countryName(corrected:at:in:)`).
@@ -291,8 +300,9 @@ public struct OfflineWorldMap: Sendable {
         public let language: TitleLanguage
         /// Countries by two-letter code (Cyprus and Northern Cyprus share one).
         let countries: [String: [Region]]
-        /// Regions by "<country index>|<name in either language, normalized>".
-        let regions: [String: Region]
+        /// The regions of the map, and which of them a name means.
+        let regions: [Region]
+        let regionNames: RegionNames
 
         /// `place` with its country and first-level region named in `language`, as far as the
         /// map knows them: the country by its code (and its name, where two share a code), the
@@ -321,9 +331,10 @@ public struct OfflineWorldMap: Sendable {
                 ?? candidates.first { $0.isoCode.uppercased() == code }
         }
 
-        /// The map's first-level region of a stored place, by its name in either language.
+        /// The map's first-level region of a stored place, by its name in either language or as Apple's place search
+        /// writes it (`RegionNames`).
         func region(of place: PlaceComponents, in country: Region) -> Region? {
-            place.administrativeArea.flatMap { regions["\(country.index)|\(PlaceKey.normalize($0))"] }
+            place.administrativeArea.flatMap { regionNames.region($0, in: country.index) }.map { regions[$0] }
         }
 
         /// A name for the map's region of `place` that no language changes ("DE|DE-BY|bavaria"),
@@ -400,21 +411,8 @@ public struct OfflineWorldMap: Sendable {
     }
 
     public func renamer(to language: TitleLanguage) -> Renamer {
-        var countries: [String: [Region]] = [:]
-        var named: [String: Region] = [:]
-        for r in regions {
-            switch r.level {
-            case .country:
-                guard r.isoCode.count >= 2 else { continue }
-                countries[String(r.isoCode.prefix(2)).uppercased(), default: []].append(r)
-            case .region:
-                guard let parent = r.parent else { continue }
-                for name in [r.nameDE, r.nameEN] where named["\(parent)|\(PlaceKey.normalize(name))"] == nil {
-                    named["\(parent)|\(PlaceKey.normalize(name))"] = r
-                }
-            }
-        }
-        return Renamer(language: language, countries: countries, regions: named)
+        let countries = Dictionary(grouping: regions.filter { $0.level == .country && $0.isoCode.count >= 2 }) { $0.isoCode.prefix(2).uppercased() }
+        return Renamer(language: language, countries: countries, regions: regions, regionNames: regionNames.value)
     }
 
     /// One place named in `language` (see `Renamer`).

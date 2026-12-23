@@ -40,7 +40,7 @@ Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist 
 Einstellungen (auch Länder, in denen du nur umgestiegen bist und die für dich trotzdem zählen), eigene
 Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
 (Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
-(`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
+(`user.regionKeys`), Städte, die in mehreren Regionen oder Bezirken liegen, nur mit Namen (`user.townKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
 (`user.heldSuggestions`) und die Titel im Hinweis nach einem Wechsel des Zuhauses
 (`user.homeChangeNotice`). Die Datei selbst ist nur komprimiert, nicht eigens verschlüsselt:
 geschützt ist sie wie das Backup (verschlüsselt in iCloud-Backups und verschlüsselten

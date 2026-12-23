@@ -44,6 +44,8 @@ extension XCUIApplication {
     func tap(id: String, _ what: String? = nil, timeout: TimeInterval,
              file: StaticString = #filePath, line: UInt = #line) {
         let element = waitFor(id: id, what, timeout: timeout, file: file, line: line)
-        if element.exists { element.tap() }
+        guard element.exists else { return }
+        UITestWait.enabled(element, what ?? id)
+        element.tap()
     }
 }

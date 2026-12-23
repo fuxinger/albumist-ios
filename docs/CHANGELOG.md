@@ -2,6 +2,13 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Eine Stadt ist eine Stadt (Z375): „New York“, „Singapur“ oder „Basel“ bekamen mehrere Alben („Singapur 2“) und
+  standen doppelt im Reisetitel, wenn sie in mehreren Bezirken oder Regionen liegen oder Apple ihre Region anders nennt als
+  unsere Karte („TX“, „BS“, „SG“; am Mac an 165 Orten und 45 Städten gemessen). Jetzt haben gleichnamige Orte im selben
+  Land, deren Fotos höchstens 25 km auseinanderliegen, ein gemeinsames Album. Regionen heißen überall wie auf unserer
+  Karte („Texas“ statt „TX“). Die Stadt führt den Eintrag mit den meisten Fotos weiter, mit allem, was du dort entschieden
+  hast; ein „Singapur 2“, das schon in Fotos steht, bleibt, wie es ist.
+- 23.12. Weltkugel: Die Zeile unter dem Titel („8 Länder · 12 Reisen“) ist auf dem hellen Himmel gut lesbar (vorher 3,0 : 1; Z453).
 - 23.12. „Rückgängig“ geht mit einem Tipp, ohne eigene Warnung von Albumist (A181, E30-118, Fuchs: „Ich finde rückgängig
   solle ohne Warnung gemacht werden“): im Beleg, nach dem Anlegen, im Verlauf und bei einem einzelnen Album, dort auch ohne
   Vorschau. Was passiert, steht vorher am Knopf, auf der Seite des Albums als neue Zeile. Wo ein Album verschwindet, fragt nur
@@ -12,7 +19,6 @@
   anderen gewohnten Ort gibt. Wer in die Nähe eines früheren Urlaubsorts zieht, bei dem ändert sich nichts.
 - 23.12. Wer mitten in einer Reise am Flughafen zu Hause umsteigt, hat auch die Fotos von dort im Reise-Album (Z391,
   E30-91 R4); vorher waren sie in keinem. Teilt man die Reise dort, behält jeder Teil die Fotos auf seiner Seite.
-- 23.12. Weltkugel und Reisepass: VoiceOver findet im Knopf für die Jahre keinen zweiten Knopf ohne Namen mehr.
 - 23.12. Fotos eines Ortes auf der Karte: Ort und Datum stehen auf einem dunklen Verlauf statt nur mit Schatten auf dem Foto,
   auf hellen Fotos waren sie schlecht zu lesen (Apples Kontrastprüfung).
 - 23.12. Reise-Film (Fuchs 22.12.2026): Das erste Foto an jedem Ort schwenkt ein wenig, als stünde man dort („Das Foto evtl ein

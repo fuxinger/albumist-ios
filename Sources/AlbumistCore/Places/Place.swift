@@ -44,6 +44,9 @@ public struct PlaceComponents: Hashable, Sendable, Codable {
     /// its key does not: a town's or region's suggestion keeps its id, and with it the user's
     /// decisions, when the language changes (second review of P1-12). `nil`: the name is the key.
     public var administrativeAreaKey: String?
+    /// The key of the town (`key(at: .locality)`) where it is not made from the names here: a town that lies in several
+    /// regions or districts has one key for all its photos (`TownKeys`). `nil`: the names are the key.
+    public var localityKey: String?
     /// The disputed area the place lies in (`DisputedAreas`), by its id. Such a place has the
     /// area's name as `country`, no country code and no region: Albumist takes no side there
     /// (decision Fuchs 18.11.2026). `nil` everywhere else.
@@ -62,6 +65,7 @@ public struct PlaceComponents: Hashable, Sendable, Codable {
         ocean: String? = nil,
         timeZoneIdentifier: String? = nil,
         administrativeAreaKey: String? = nil,
+        localityKey: String? = nil,
         disputedArea: String? = nil
     ) {
         self.isoCountryCode = isoCountryCode?.uppercased()
@@ -76,6 +80,7 @@ public struct PlaceComponents: Hashable, Sendable, Codable {
         self.ocean = ocean
         self.timeZoneIdentifier = timeZoneIdentifier
         self.administrativeAreaKey = administrativeAreaKey
+        self.localityKey = localityKey
         self.disputedArea = disputedArea
     }
 
@@ -114,7 +119,9 @@ public struct PlaceComponents: Hashable, Sendable, Codable {
                 parts.append(code.lowercased())
                 continue
             }
-            if let value = name(at: current) {
+            if current == .locality, locality != nil, let localityKey {
+                parts = [localityKey]
+            } else if let value = name(at: current) {
                 parts.append(current == .administrativeArea ? administrativeAreaKey ?? PlaceKey.normalize(value) : PlaceKey.normalize(value))
             } else if current == level {
                 return nil

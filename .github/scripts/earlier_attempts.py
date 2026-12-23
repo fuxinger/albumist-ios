@@ -35,6 +35,10 @@ import os
 import re
 import sys
 
+# The core tests on Linux in ci.yml and ui.yml: this job says in its first step whether all of its parts are green, the parts
+# run the tests (since 23.12.2026, core_parts.py; before, this job ran them itself).
+CORE_LINUX = "Core tests (Linux)"
+CORE_LINUX_SUM = "Every part of the core tests green"
 MACHINERY_STEPS = {
     "Set up job", "Initialize containers", "Stop containers", "Complete job",
     "Install SQLite headers", "Install XcodeGen",
@@ -74,7 +78,7 @@ MACHINERY_STEPS = {
     "Key of this pass and whether it runs", "Stress pass green for this app and test code",
     # ci.yml and ui.yml, job core-linux: decides from the results of its parts alone. Which test, build or download of a part
     # was red stands in the part's own job, which every reader of the core tests reads too (of_core_linux).
-    "Every part of the core tests green",
+    CORE_LINUX_SUM,
     # ui.yml: the build products without tests (a build or artifact problem, not a test), and
     # a group whose every pass failed on the simulator or XCTest alone (ui_tests.py exit 75):
     # there is no test result, so a re-run hides none.
@@ -104,9 +108,6 @@ MACHINERY_STEPS = {
 MACHINERY_PREFIXES = ("Upload ", "Download ", "Post ", "Run actions/checkout@")
 NOT_PASSED = ("failure", "timed_out", "cancelled")
 PASSED_STEP = ("success", "skipped", "neutral")
-# The core tests on Linux in ci.yml and ui.yml: this job says whether all of its parts are green, the parts run the tests
-# (since 23.12.2026, core_parts.py; before, this job ran them itself).
-CORE_LINUX = "Core tests (Linux)"
 CORE_LINUX_PART = re.compile(r"Core tests, .+ \(Linux\)")
 
 

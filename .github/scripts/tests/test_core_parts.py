@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -17,14 +18,17 @@ import core_parts  # noqa: E402
 import earlier_attempts  # noqa: E402
 import linux_gate  # noqa: E402
 import owner_gate  # noqa: E402
+import swift_test_watch  # noqa: E402
 import test_linux_gate as tlg  # noqa: E402
 import test_owner_gate as tog  # noqa: E402
 import test_small_gate as tsg  # noqa: E402
 import test_ui_evidence as tue  # noqa: E402
 import test_workflows as tw  # noqa: E402
 
-SUM = "Every part of the core tests green"
+SUM = earlier_attempts.CORE_LINUX_SUM
 PART = "Core tests, map (Linux)"
+# The runs of the gate's tests belong to "owner/repo"; on GitHub the variable names this repository.
+setUpModule, tearDownModule = tog.setUpModule, tog.tearDownModule
 
 
 def workflow(name):
@@ -142,6 +146,22 @@ class PartsTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(core_parts.echo(["bash", "-c", script], dict(os.environ)), (3, 1221))
         self.assertIn("passed after 494.351 seconds", out.getvalue())
+
+    def test_a_hang_still_says_where_every_thread_stands(self):
+        """The watchdog's SIGQUIT goes to every process of the session. Swift's runtime answers it with its backtraces, and they
+        reach the log only while core_parts.py, which stands between them since 23.12.2026, lives on."""
+        program = ("import signal, sys, time\ndef quit(*_):\n    print('BACKTRACE thread 0', flush=True)\n    sys.exit(3)\n"
+                   "signal.signal(signal.SIGQUIT, quit)\nprint('◇ Test hangs() started.', flush=True)\ntime.sleep(60)\n")
+        script = (f"import os, sys\nsys.path.insert(0, {os.path.dirname(core_parts.__file__)!r})\nimport core_parts\n"
+                  f"sys.exit(core_parts.echo([sys.executable, '-c', {program!r}], dict(os.environ))[0])\n")
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            log = os.path.join(folder, "log.txt")
+            with mock.patch.dict(os.environ, GITHUB_STEP_SUMMARY=os.path.join(folder, "summary.md")):
+                self.assertEqual(swift_test_watch.main(["--seconds", "2", "--grace", "5", "--log", log, "--", sys.executable, "-c", script]),
+                                 124)
+            logged = tw.read(log)
+        self.assertIn("TEST_HANG hangs() running for", logged)
+        self.assertIn("BACKTRACE thread 0", logged)
 
     def test_the_build_stops_at_the_first_red_program(self):
         for part, answers, code, built in (("load", [0, 0], 0, 2), ("core", [0, 1], 1, 2), ("libraries", [0], 0, 1)):

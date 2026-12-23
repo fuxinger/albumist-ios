@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import re
+import signal
 import subprocess
 import sys
 
@@ -53,6 +54,9 @@ def build(part: str, run=subprocess.call) -> int:
 
 def echo(command: list[str], env: dict) -> tuple[int, int]:
     """Runs `command`, its output passed on line by line: (exit status, number of tests it reports)."""
+    # On a hang the watchdog (swift_test_watch.py) sends SIGQUIT to every process of the session: Swift's runtime then writes
+    # where each thread stands. This script must live on and pass that on. A handler, not SIG_IGN, which `command` would inherit.
+    signal.signal(signal.SIGQUIT, lambda *_: None)
     ran = 0
     with subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
                           bufsize=1) as process:

@@ -122,6 +122,8 @@ import tempfile
 import threading
 import time
 
+import standstill
+
 TARGET = "AlbumistUITests"
 BUNDLE_ID = "app.albumist.ios"
 
@@ -1870,8 +1872,14 @@ def run_pass(args, label: str, chosen: list[str], build: bool) -> tuple[int, str
         sampler.start()
         echo = StallThreadEcho(swiftui_path, stall_offset)
         echo.start()
+        # Mac proof only (mac-proof.yml, mode ui): what the app does while XCTest waits for it to come to rest (A176).
+        still = standstill.Standstill(log_path) if os.environ.get("UI_STANDSTILL") else None
+        if still:
+            still.start()
         status, hung = wait_until(process, getattr(args, "deadline", 0) or 0)
         sampler.halt()
+        if still:
+            still.stop()
         grants.stop()
         echo.stop()
         watchdog.stop()

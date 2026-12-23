@@ -166,7 +166,7 @@ public struct OrganizationPlanner: Sendable {
                 guard validSources.count == sources.count else { continue }
                 var union = Set<AssetID>()
                 for s in validSources { union.formUnion(inventory[s]?.assetIDs ?? []) }
-                union.formUnion(item.selectedAssets)
+                union.formUnion(filtered(for: nil))
                 let ref: AlbumRef
                 let targetMembers: Set<AssetID>
                 if let target, requireEditable(target), let album = inventory[target] {

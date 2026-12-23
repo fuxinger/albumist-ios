@@ -7,11 +7,14 @@ import Foundation
 /// Stricter than `MessengerClassifier`, whose hints make the suggestions "Messenger" and stay as they are: there an album "Signal
 /// Iduna Park" is a hint, here it says nothing. The rules and their cases were written down before this (A180, R1–R9, Z1, Z2, G).
 public enum ForwardedMedia {
-    public static func isForwarded(_ asset: AssetSnapshot, albumTitles: some Sequence<String>) -> Bool {
+    /// `inMessengerAlbum`: whether one of its albums is a messenger's (`isMessengerAlbum`).
+    public static func isForwarded(_ asset: AssetSnapshot, inMessengerAlbum: @autoclosure () -> Bool) -> Bool {
         // Without its name nothing is sure yet: it stays offered until the name was read.
         guard let name = asset.originalFilename.map(normalized), !name.isEmpty else { return false }
-        return hasMessengerName(name) || albumTitles.contains { messengerAlbums.contains(normalized($0)) } && !isOwnCamera(asset, name: name)
+        return hasMessengerName(name) || inMessengerAlbum() && !isOwnCamera(asset, name: name)
     }
+
+    public static func isMessengerAlbum(_ title: String) -> Bool { messengerAlbums.contains(normalized(title)) }
 
     /// The albums a messenger makes by itself, by their whole name. Not "Signal": it makes none, and the word has other meanings.
     static let messengerAlbums: Set<String> = ["whatsapp", "whatsapp images", "whatsapp video", "telegram"]
@@ -117,9 +120,12 @@ extension ForwardedMedia {
         var byName = 0, byAlbum = 0, cameraName = 0, unread = 0
         for fact in facts where offered.contains(fact.id) || unoffered.contains(fact.id) {
             let name = fact.asset.originalFilename.map(normalized) ?? ""
-            let inAlbum = fact.albumIDs.contains { albumTitle($0).map { messengerAlbums.contains(normalized($0)) } ?? false }
+            let inAlbum = fact.albumIDs.contains { albumTitle($0).map(isMessengerAlbum) ?? false }
             if fact.isForwarded {
                 if hasMessengerName(name) { byName += 1 } else { byAlbum += 1 }
+            } else if !offered.contains(fact.id) {
+                // The user ignores or excluded it.
+                continue
             } else if name.isEmpty {
                 unread += 1
             } else if inAlbum {

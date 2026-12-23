@@ -168,6 +168,25 @@ struct IncrementalAnalysisTests {
         #expect(try await store.asset("a")?.originalFilename == "IMG-20260712-WA0007.jpg")
     }
 
+    /// The type is known, only the name is missing: it is asked for again too, or the photo would be offered for good (second check, K-1).
+    @Test func aNameThatComesLaterIsStored() async throws {
+        let nameless = AssetSnapshot(id: "a", creationDate: Fixture.date("2026-05-01 10:00"), pixelWidth: 10, pixelHeight: 10,
+                                     originalFilename: "", uniformTypeIdentifier: "public.jpeg")
+        let store = try AlbumistStore(url: nil)
+        #expect(try await store.upsertAssets([nameless]) == ["a"])
+        #expect(try await store.assetsWithFileDetails().isEmpty)
+        #expect(try await store.fileDetails(for: ["a"]).isEmpty)
+        let writes = await store.libraryRowWrites
+        #expect(try await store.upsertAssets([nameless]).isEmpty)
+        #expect(await store.libraryRowWrites == writes, "still without a name: nothing to store")
+        var named = nameless
+        named.originalFilename = "IMG-20260712-WA0007.jpg"
+        #expect(try await store.upsertAssets([named]).isEmpty)
+        #expect(try await store.asset("a") == named)
+        #expect(try await store.assetsWithFileDetails().keys.sorted() == ["a"])
+        #expect(try await store.fileDetails(for: ["a"]).keys.sorted() == ["a"])
+    }
+
     @Test func resourceScanCursorSurvivesStoreRebuild() async throws {
         let raw = AssetSnapshot(id: "raw", subtypes: [.raw], creationDate: Fixture.date("2026-05-01 10:00"),
                                 pixelWidth: 10, pixelHeight: 10, uniformTypeIdentifier: "com.adobe.raw-image")

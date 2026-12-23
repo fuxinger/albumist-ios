@@ -720,7 +720,8 @@ WhatsApp, Telegram oder Signal vergeben, oder das Album „WhatsApp“ oder „T
   beliebigen Namen) stehen weiter unter „Vielleicht passend“.
 - Ein Foto im Album „WhatsApp“ mit dem Namen einer Kamera („IMG_1234“) bleibt angeboten: Es kann das eigene sein. Der
   Diagnosebericht zählt, wie viele das sind.
-- Ein Foto, dessen Dateinamen Fotos noch nicht genannt hat, bleibt bis zur nächsten Analyse angeboten.
+- Ein Foto, dessen Dateinamen Fotos noch nicht genannt hat, bleibt angeboten, bis Albumist die Mediathek das nächste Mal ganz
+  liest, spätestens nach einer Woche.
 - Gespeicherte Vorschläge ändern sich erst mit der nächsten Analyse.
 
 ## Ring und Listen der Mediathek

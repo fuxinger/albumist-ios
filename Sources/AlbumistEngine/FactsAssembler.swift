@@ -95,6 +95,7 @@ public enum FactsAssembler {
         let membership = inventory.albumMembershipIndex()
         let titles = inventory.collections.mapValues(\.title)
         let messenger = MessengerClassifier()
+        let messengerAlbums = Set(titles.lazy.filter { ForwardedMedia.isMessengerAlbum($0.value) }.map(\.key))
         let clocks = homeTimeZone.map { PhotoClocks(places: placeZones ?? LocalTime.placeZones(of: assets, places: places), trips: trips, home: $0) }
 
         func facts(of asset: AssetSnapshot) -> AssetFacts {
@@ -131,7 +132,7 @@ public enum FactsAssembler {
             )
             facts.timeZone = clocks?.zone(of: asset.id)
             facts.aestheticsScore = content?.aestheticsScore.flatMap { $0.isFinite ? $0 : nil }
-            facts.isForwarded = asset.usableLocation == nil && ForwardedMedia.isForwarded(asset, albumTitles: albums.lazy.compactMap { titles[$0] })
+            facts.isForwarded = asset.usableLocation == nil && ForwardedMedia.isForwarded(asset, inMessengerAlbum: !messengerAlbums.isDisjoint(with: albums))
             return facts
         }
 

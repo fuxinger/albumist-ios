@@ -6,8 +6,8 @@ Quelle: `Sources/AlbumistCore/Matching/AlbumMatcher.swift`, Tests: `Tests/Albumi
 Für jeden Vorschlag P wird jedes vorhandene Album A über die **Inhalte** verglichen. Ein
 invertierter Index (Foto → Alben) macht das auch bei großen Mediatheken in einem Durchgang
 möglich. Der Name entscheidet in einem Fall allein: Ein bearbeitbares Album des Nutzers mit
-genau dem Namen des Vorschlags ist dessen Album, was es auch enthält („Gleicher Name gewinnt“,
-siehe „Ein Album pro Lauf für einen Vorschlag“), außer ein anderes Album enthält den Vorschlag schon ganz.
+genau dem Namen des Vorschlags ist dessen Album, sobald es mindestens ein Foto davon enthält („Gleicher Name
+gewinnt“, siehe „Ein Album pro Lauf für einen Vorschlag“), außer ein anderes Album enthält den Vorschlag schon ganz.
 Sonst dienen Namen als Gleichstand-Entscheider, zum Erkennen von Teilen („Italien 2019“) und
 von Namenskonflikten.
 
@@ -39,7 +39,7 @@ weniger als 0,15 Punkte auseinander, gilt „mehrere passende Alben“.
 | Vorhandenes Album wird ergänzt | fehlende Fotos hinzufügen |
 | Ähnliches Album gefunden (passt vermutlich) | **neues Album**; das vorhandene bleibt unverändert und wird unter „Anpassen“ angeboten; zählt nicht als sortiert, nicht in „Deine ersten Alben“ |
 | Mehrere passende Alben | Nutzer wählt unter „Anpassen“ |
-| Gleicher Name, anderer Inhalt | nur noch, wenn das Album des Namens nicht in Frage kommt (nicht bearbeitbar, vom Nutzer unter „Anpassen“ abgelehnt, Album eines anderen Vorschlags): neues Album, Konflikt wird angezeigt. Sonst wird das Album des Namens ergänzt |
+| Gleicher Name, anderer Inhalt | das Album des Namens enthält kein Foto des Vorschlags oder kommt nicht in Frage (nicht bearbeitbar, vom Nutzer unter „Anpassen“ abgelehnt, Album eines anderen Vorschlags): neues Album mit dem Zeitraum im Namen (siehe „Neues Album neben einem gleichnamigen“). Sonst wird das Album des Namens ergänzt |
 | Neues Album | anlegen im Ordner unter dem Hauptordner |
 | Nicht eindeutig | Nutzer entscheidet |
 | Album nicht bearbeitbar | (z. B. geteiltes Album) neues Album |
@@ -73,6 +73,9 @@ Namen gegeben hat), und eine Entscheidung über ein Album des Nutzers, das jetzt
 seines Namens gehört (die Reise „Italien · Mai 2019“, die „Italien“ behalten oder ergänzen
 sollte). Diese zählen nicht für den Hinweis in der Übersicht, dessen Text („nur noch, wenn
 sie sicher passen“) einen anderen Grund nennt.
+Seit Version 8 (E30-90 Punkt 16) ist auch „ergänzen“ wieder offen, wenn das gleichnamige Album kein Foto des Vorschlags
+enthält, auch wenn der Nutzer es selbst gewählt hatte (gespeichert ist nicht, von wem die Wahl kam); er wählt es dann
+unter „Anpassen“ noch einmal.
 Ausgeführte und angefangene Pläne bleiben unberührt. Neue Ergebnisse mit Versionsstempel,
 die wieder geöffneten Entscheidungen und die Zahl für die Übersicht werden in einem Schritt
 gespeichert: Endet die App mittendrin, ist nichts gespeichert, und der nächste Start
@@ -136,17 +139,18 @@ In einem Abgleich ändert Albumist ein Album des Nutzers für höchstens einen V
   es ergänzen will oder schon ganz darin steckt, und auch gegenüber zurückgestellten
   Vorschlägen. Das Land ergänzt dann „Italien“ (in der Vorschau unter „Ergänzt“, rückgängig
   zu machen); die Reise „Italien · Mai 2019“ bekommt ein eigenes Album und sieht „Italien“
-  nur unter „Anpassen“. Das gilt unabhängig vom Inhalt (Prüfungen 18. und 19.11.2026,
-  P1-02; vorher erst ab 25 % des Vorschlags und 80 % des Albums, sonst kam ein zweites
-  „Italien“): Gibt es genau ein bearbeitbares Album mit genau dem Namen des Vorschlags,
+  nur unter „Anpassen“. Dafür reicht ein Foto des Vorschlags im Album (Fuchs 17.12.2026, E30-90 Punkt 16,
+  E30-92 T3-F1; vom 18.11. bis 22.12.2026 galt es auch ohne ein gemeinsames Foto, P1-02, davor erst ab 25 % des
+  Vorschlags und 80 % des Albums): Gibt es genau ein bearbeitbares Album mit genau dem Namen des Vorschlags,
   empfiehlt Albumist, es zu ergänzen, auch wenn es wenig davon (17 % des Landes nach fünf
-  Reisen), andere Fotos dazu oder noch gar keins davon enthält; nie ein zweites Album
-  gleichen Namens. Enthält es schon alles, heißt es „Album so lassen“. Fotos ohne Ort zählen
+  Reisen) oder andere Fotos dazu enthält. Enthält es keins davon, ist es ein anderes Album gleichen Namens, auch ein
+  leeres: Es bleibt, wie es ist, und der Vorschlag bekommt ein neues Album mit seinem Zeitraum im Namen. Fotos ohne Ort,
+  die nur „vielleicht passen“, zählen dafür nicht. Enthält es schon alles, heißt es „Album so lassen“. Fotos ohne Ort zählen
   bei Ländern, Orten und Reisezielen nicht gegen die Reinheit dieses Albums (150 Fotos aus
   Italien und 160 ohne Ort sind ein reines Italien-Album); nur bei ihm, nicht bei Alben
   anderen Namens („Alle Fotos“, „iPhone-Export“ mit dem ganzen Land bleiben nach A1/A3 kein
   Album des Landes, dritte Prüfung 19.11.2026, S6). Enthält das Album auch andere
-  Fotos mit Ort, oder fehlen ihm Fotos des Vorschlags ganz, wählt „Empfohlene auswählen“ es
+  Fotos mit Ort, wählt „Empfohlene auswählen“ es
   nicht von selbst aus; die Empfehlung bleibt „ergänzen“. Bei zwei bearbeitbaren Alben
   dieses Namens wählt der Inhalt eines davon (das mit mehr Fotos des Vorschlags), nie ein
   drittes; enthalten beide gleich viel, wählt der Nutzer unter „Anpassen“. Hat der Nutzer
@@ -173,6 +177,49 @@ In einem Abgleich ändert Albumist ein Album des Nutzers für höchstens einen V
 - Wollen mehrere Vorschläge dasselbe Album ergänzen, bekommt es der, dem es am ähnlichsten
   ist (Jaccard, dann Wert). Die anderen bekommen ein eigenes Album und sehen das vorhandene
   nur unter „Anpassen“.
+
+### Neues Album neben einem gleichnamigen (Fuchs 17.12.2026, E30-90 Punkt 16; E30-92 T3-F2 bis T3-F8)
+Hat irgendein Album in Fotos schon den Namen des Vorschlags, in jedem Ordner, auch ein geteiltes, ein intelligentes, ein
+abgelehntes oder das eines anderen Vorschlags, und wird es nicht ergänzt, bekommt das neue Album seinen Zeitraum in den Namen
+(`AlbumProposal.newAlbumTitle`, `TitleDates`). Nie entstehen so zwei Alben gleichen Namens:
+- Reise: die Tage statt des Monats („Lissabon, 10.–12. Mai 2024“).
+- Stadt, Land, Ort, Thema und eigener Zeitraum: innerhalb eines Jahres die Monate („Rom, Mai–August 2024“), sonst die Jahre
+  („Rom 2024–2025“). Gezählt wird vom ersten bis zum letzten Foto, beide an dem Tag, den sie am Aufnahmeort hatten.
+- Ist auch dieser Name vergeben (oder heißt ein anderer Vorschlag so), kommt der nächstgenauere: Jahre, Monate, Tage. Ist
+  jeder vergeben, eine Zahl in Klammern („Rom 2024–2025 (2)“).
+- Jahr, Monat und Jahreszeit sagen ihren Zeitraum schon selbst; sie bekommen gleich die Zahl („2024 (2)“).
+- Namen gelten als gleich ohne Rücksicht auf Groß- und Kleinschreibung, Akzente und überzählige Leerzeichen. Ordner zählen
+  nie. Ist kein Album gleichen Namens da, bleibt der Name ohne Zeitraum.
+- Ein Name, den der Nutzer selbst eingibt, bleibt immer, wie er ihn schreibt.
+
+Karte, Blatt „Anpassen“, Vorschau und Anlegen fragen dieselbe Regel; der Name, der dort steht, ist der des neuen Albums.
+In zwei Fällen nennt erst die Vorschau den endgültigen Namen: Tragen mehrere Vorschläge eines Plans denselben Namen, behält
+ihn der erste, und der zweite bekommt den nächsten; und kam das gleichnamige Album erst nach dem letzten Abgleich in Fotos
+dazu, weiß die Karte noch nichts davon. „Anlegen“ auf der Karte legt dann nichts an, sondern öffnet den Vorschlag
+(`QuickCreate.mayRunWithoutPreview`): Ein Name, den der Nutzer nicht gesehen hat, entsteht nie ungesehen.
+
+### Alben, die es nicht mehr neu gibt: Orte nur aus Reisen (Fuchs 22.12.2026, E30-116)
+Eine Stadt oder Region, deren Fotos alle in Reise-Alben liegen, hat keinen eigenen Vorschlag mehr, ebenso ein häufiger Ort,
+dem niemand einen Namen gegeben hat („Häufiger Ort in Rom“ wäre dasselbe Album noch einmal). Hatte Albumist für einen solchen
+Ort schon ein Album angelegt, bleibt es unberührt: Keine Reise ergänzt es, auch keine neue an diesen Ort, und es steht nicht
+mehr unter den Vorschlägen. Eine Reise gilt in ihm auch nicht als erledigt, nur weil die meisten seiner Fotos ihre sind; sie
+bekommt ihr eigenes Album, außer es enthält genau ihre Fotos.
+
+Das gilt für jedes Album, das Albumist für einen Ort aufgezeichnet hat: eine Stadt, eine Region, einen See, die Besuche dort,
+einen häufigen Ort (`PlaceAlbums`). Für welchen Ort eine Kennung steht, folgt aus den Orten der Fotos, nicht aus den heutigen
+Vorschlägen oder Einstellungen, und Albumist merkt es sich zu den Aufzeichnungen (`user.placeAlbums`): Es gilt weiter, wenn die
+Fotos den Ort nicht mehr nennen, etwa nach „Analyse neu aufbauen“ ohne „Orte online genauer bestimmen“. Kennt Albumist eine
+Kennung gar nicht (die Städte sind noch nicht nachgeschlagen, eine alte Sicherheitskopie auf einem neuen iPhone, eine sehr alte
+Version), führt ein von Albumist angelegtes Album nur ein Vorschlag mit genau seinem Namen weiter; jeder andere bekommt ein
+eigenes. Das gilt nicht für Alben, die der Nutzer in Albumist von Hand angelegt hat, nicht für die einer Reise, an die sich Albumist
+erinnert (`TripIdentity`), und nicht für das eigene Album eines Landes: Sie werden abgeglichen wie jedes andere Album. Ein Album
+aus einem Bereich, den der Nutzer ausgeschaltet hat („Mai 2025“), bleibt dagegen geschützt, als wäre der Bereich an.
+
+Weiterführen kann so ein Album nur derselbe Ort: der Vorschlag, für den es aufgezeichnet ist, ein Vorschlag mit demselben Ort
+(die regelmäßigen Besuche das der Stadt) oder ein Ort gleichen Namens auf gleicher oder tieferer Stufe (die Stadt „Salzburg“ das
+des Landes „Salzburg“, nicht umgekehrt). Bekommt der Ort später Fotos, die zu keiner Reise gehören, ist es also wieder sein
+Album. Ein anderer Ort („Wohnung in Rom“, das Land „Luxemburg“ neben der Stadt) ergänzt es nie. Das eigene Album eines Landes
+ist nicht gemeint, es schaltet der Nutzer ein.
 
 ### Mehrere passende Alben
 Albumist ergänzt dann nichts von sich aus. Die Erklärung nennt jedes passende Album; der

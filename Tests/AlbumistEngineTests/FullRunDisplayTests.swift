@@ -278,9 +278,14 @@ struct FullRunDisplayTests {
     }
 
     /// P16, point 3: the suggestions offered before the image analysis ("Schon fertig: …",
-    /// "Ansehen") keep their ids in the final set, so a decision made on them stays.
+    /// "Ansehen") keep their ids in the final set, so a decision made on them stays. With albums of the countries: every
+    /// photo away from home is one of a trip here, so no town has an album beside them (E30-116).
     @Test func earlyProposalsKeepTheirIDs() async throws {
         let sim = try Sim(scale: 0.2)
+        var settings = OrganizationSettings()
+        settings.titleLanguage = .german
+        settings.places.includesCountries = true
+        await sim.pipeline.update(settings: settings)
         let paused = await sim.run("early", pause: .when(stage: .content, atLeast: 0.2))
         #expect(paused.report?.earlyProposals == true)
         let early = try #require(try await sim.pipeline.latestProposals())

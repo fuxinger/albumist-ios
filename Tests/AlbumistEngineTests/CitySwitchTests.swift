@@ -61,16 +61,19 @@ struct CitySwitchTests {
         #expect(readsAfter == readsBefore, "no photo is read again")
     }
 
-    /// The towns' own albums. The album of the two Rome trips is there without towns too: with
-    /// countries off by default (E30-23) no album "Italien" holds the same photos.
+    /// The towns' own albums, not the album of the trips to a town that takes their place without towns.
     static func cityTitles(_ snapshot: ProposalSnapshot?) -> [String] {
         (snapshot?.proposals ?? []).filter { $0.kind == .placeCollection(.locality) && $0.madeOfTrips != true }.map(\.title).sorted()
     }
 
     /// The reported case: a run with cities off, then the switch on. No run is needed, and the
-    /// suggestions made again at once hold the city albums; switched off, they go again.
+    /// suggestions made again at once hold the city albums; switched off, they go again. Rome was seen
+    /// on two trips and once more with three photos of no trip (without them it has no album, E30-116).
     @Test func switchingCitiesOnBringsTheCityAlbumsWithoutARun() async throws {
-        let s = try HomePipelineTests().setup(HomePipelineTests.munichAndRome)
+        let s = try HomePipelineTests().setup { lib in
+            HomePipelineTests.munichAndRome(&lib)
+            lib.daily(from: "2025-12-06", to: "2025-12-06", at: Fixture.Places.rome, perDay: 3, hour: 10)
+        }
         #expect(s.settings.places.includesCities, "on by default since E30-23")
         var off = s.settings
         off.places.includesCities = false

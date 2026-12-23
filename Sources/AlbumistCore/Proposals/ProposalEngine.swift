@@ -64,8 +64,7 @@ public struct ProposalEngine: Sendable {
         if stop() { return none }
         let home = HomeContext(settings: analysis.home, profile: profile, facts: usable, radius: settings.trips.advanced.homeRadiusMeters)
         var result: [AlbumProposal] = []
-        var standIns: [StandIn] = []
-        var withheld: [AlbumProposal] = []
+        var standIns: [StandIn] = [], withheld: [AlbumProposal] = [], insideTrips: [AlbumProposal] = []
         let areas = settings.enabledAreas
         let atAirports = analysis.airportStays.values.reduce(into: Set<AssetID>()) { $0.formUnion($1.photos) }
         if areas.contains(.places) {
@@ -107,11 +106,11 @@ public struct ProposalEngine: Sendable {
         // its country, which would otherwise come back as the same photos under another name.
         // One name in one area, one album (I-11): what curation left under one name is told
         // apart by where its photos were taken (looked up only then).
-        let kept = Self.distinctTitles(curated(result, home: home, standIns: &standIns, users: users.union(named), facts: usable), labels: labels,
-                                       placeOf: Self.lazyPlaces(of: usable))
+        let curatedOnce = curated(result, home: home, standIns: &standIns, insideTrips: &insideTrips, users: users.union(named), facts: usable)
+        let kept = withTitleDates(Self.distinctTitles(curatedOnce, labels: labels, placeOf: Self.lazyPlaces(of: usable)), facts: usable)
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
-        if !withheld.isEmpty { withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) }
+        withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) + insideTrips
         let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
         return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
                            standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)
@@ -123,6 +122,7 @@ public struct ProposalEngine: Sendable {
     /// - the towns between the photos any place needs and the more a town needs now, so that an
     ///   album Albumist made for one when fewer were enough keeps counting (second check of
     ///   A102, B2).
+    /// The towns and regions whose photos all lie in trips join them after curation (E30-116).
     func placeSuggestions(_ facts: [AssetFacts], profile: LibraryProfile) -> (shown: [AlbumProposal], withheld: [AlbumProposal]) {
         var shown: [AlbumProposal] = []
         var withheld: [AlbumProposal] = []
@@ -142,9 +142,9 @@ public struct ProposalEngine: Sendable {
     func keptBack(_ withheld: [AlbumProposal], trips: [AlbumProposal], home: HomeContext) -> [AlbumProposal] {
         func curatedAlone(_ some: [AlbumProposal]) -> [AlbumProposal] {
             guard !some.isEmpty else { return [] }
-            var unused: [StandIn] = []
+            var unused: [StandIn] = [], insideTrips: [AlbumProposal] = []
             let ids = Set(some.map(\.id))
-            return curated(trips + some, home: home, standIns: &unused).filter { ids.contains($0.id) }
+            return curated(trips + some, home: home, standIns: &unused, insideTrips: &insideTrips).filter { ids.contains($0.id) } + insideTrips
         }
         let isTown = { (p: AlbumProposal) in p.kind == .placeCollection(.locality) }
         return curatedAlone(withheld.filter(isTown)) + curatedAlone(withheld.filter { !isTown($0) })
@@ -217,7 +217,7 @@ public struct ProposalEngine: Sendable {
             // (decision Fuchs 18.11.2026), so the user decides, never Albumist.
             let disputed = key.level == .country && value.components.disputedArea != nil
             return AlbumProposal(
-                id: .stable("place", key.description),
+                id: PlaceAlbums.id(ofPlace: key),
                 kind: .placeCollection(key.level),
                 title: name,
                 folderPath: path,
@@ -382,7 +382,8 @@ public struct ProposalEngine: Sendable {
                 reasons: [.photosInPlaceDuringPeriod(count: d.trip.albumAssetIDs.count, place: visited, start: d.trip.start, end: d.trip.end)]
                     + (d.trip.inferredAssetIDs.isEmpty ? [] : [.inferredWithoutLocation(count: d.trip.inferredAssetIDs.count)]),
                 dateRange: DateInterval(start: d.trip.start, end: d.trip.end),
-                placeKeys: d.key.map { [$0] } ?? []
+                placeKeys: d.key.map { [$0] } ?? [],
+                titleDates: Self.titleDates(ofTrip: d.title, start: d.trip.start, end: d.trip.end, formatter: d.formatter)
             )
         }
         guard collections else { return result.sorted(by: Self.byStart) }
@@ -400,7 +401,7 @@ public struct ProposalEngine: Sendable {
             if let key = d.key { tripsPerPlace[key, default: []].append(d) }
         }
         for (key, repeated) in tripsPerPlace where repeated.count >= 2 && gathersAlbum(key) {
-            let id = AlbumistID.stable("trip-place", key.description)
+            let id = PlaceAlbums.id(ofVisitsTo: key)
             guard made.insert(id).inserted else { continue }
             let members = repeated.flatMap(\.trip.geotaggedAssetIDs)
             result.append(collection(id: id, name: repeated[0].name, key: key, members: members, facts: byID))
@@ -442,7 +443,7 @@ public struct ProposalEngine: Sendable {
         var albums: [(id: AlbumistID, album: Shared)] = []
         for place in places.named {
             let destination = place.destination
-            let id = AlbumistID.stable("trip-place", place.key?.description ?? destination.anchor)
+            let id = place.key.map(PlaceAlbums.id(ofVisitsTo:)) ?? .stable("trip-place", destination.anchor)
             let i = albums.firstIndex { $0.id == id } ?? albums.count
             if i == albums.count { albums.append((id, Shared(name: place.name, key: place.key))) }
             albums[i].album.members += place.members

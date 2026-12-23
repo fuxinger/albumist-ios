@@ -18,12 +18,13 @@ struct CountryFolderPipelineTests {
         return (Set(first.map { $0.id }), Set(rome.map { $0.id }).subtracting(first.map { $0.id }))
     }
 
-    /// The album of the Rome visits Albumist made before E30-23 lies in "Reisen" itself and holds
-    /// the first trip. Now Rome's album belongs in "Reisen › Italien": the suggestion "Rom" fills
-    /// the old album where it is (with towns on, the standard, and without them), it never makes
-    /// a second "Rom"; the trips are albums of their own in Italy's folder, and no "Italien" is made.
+    /// The album of the Rome visits Albumist made before lies in "Reisen" itself and holds the first trip. Since E30-116 no
+    /// album "Rom" is suggested beside the trips that hold all its photos (with towns on, the standard, and without them).
+    /// The old album stays as it is, where it is: the trip it holds is complete in it, the other one is an album of its own
+    /// in Italy's folder, nothing is added to the old one, no second "Rom" and no "Italien" is made. A second analysis says
+    /// the same.
     @Test(arguments: [true, false])
-    func theOldAlbumOfAPlaceGetsTheNewPhotosWhereItIs(towns: Bool) async throws {
+    func theOldAlbumOfAPlaceStaysAsItIsBesideItsTrips(towns: Bool) async throws {
         let rome = Self.romePhotos()
         #expect(rome.first.count == 48 && rome.second.count == 30)
         let folder = CollectionSnapshot(id: "reisen", title: "Reisen", kind: .folder, childIDs: ["album-rom"])
@@ -35,25 +36,43 @@ struct CountryFolderPipelineTests {
         var settings = s.settings
         settings.places.includesCities = towns
         await s.pipeline.update(settings: settings)
+        for _ in 1...2 {
+            _ = try await s.pipeline.run()
+            let snapshot = try #require(try await s.pipeline.latestProposals())
+            #expect(!snapshot.proposals.contains { ["Rom", "Italien"].contains($0.title) }, "\(snapshot.proposals.map(\.title))")
+            let trips = snapshot.proposals.filter { $0.kind == .trip }.sorted { $0.title < $1.title }
+            #expect(trips.map(\.title) == ["Rom, April 2026", "Rom, Mai 2025"])
+            #expect(trips.map(\.assetIDs) == [rome.second, rome.first] && trips.allSatisfy { $0.folderPath == ["Reisen", "Italien"] })
+            #expect(trips.map { snapshot.matches[$0.id]?.status } == [.newAlbumRequired, .alreadyComplete])
+            #expect(trips.last.flatMap { snapshot.matches[$0.id]?.best?.albumID } == "album-rom")
+            // Kept back, and still the old album's suggestion. So is the frequent place there, which nobody named.
+            #expect(snapshot.withheld.map(\.title).sorted() == ["Häufiger Ort in Rom", "Italien", "Rom"])
+            let place = try #require(snapshot.withheld.first { $0.title == "Rom" })
+            #expect(place.assetIDs == rome.first.union(rome.second))
+            #expect(place.madeOfTrips == !towns, "with towns the town's own album, without them the album of the visits")
+            #expect(snapshot.matches[place.id]?.best?.albumID == "album-rom")
+        }
+    }
+
+    /// Of the first trip the old album "Rom" holds only a part: the trip does not fill it up. It is the album of the place,
+    /// which stays as it is (E30-116); the trip gets an album of its own.
+    @Test func aTripIsNotAddedToTheOldAlbumOfItsPlace() async throws {
+        let rome = Self.romePhotos()
+        let part = Set(rome.first.sorted { $0.rawValue < $1.rawValue }.prefix(30))
+        let album = CollectionSnapshot(id: "album-rom", title: "Rom", assetIDs: part)
+        let before = try HomePipelineTests().setup(HomePipelineTests.munichAndRome)
+        _ = try await before.pipeline.run()
+        let id = try #require(try await before.pipeline.latestProposals()?.withheld.first { $0.title == "Rom" }?.id)
+        let s = try HomePipelineTests().setup(HomePipelineTests.munichAndRome, inventory: CollectionInventory([album]))
+        try await s.store.saveManagedAlbums([ManagedAlbumState(albumID: "album-rom", sourceID: id, lastKnownTitle: "Rom", lastKnownParentID: nil,
+                                                               lastKnownMembers: part, addedByAlbumist: part, createdByAlbumist: true)])
         _ = try await s.pipeline.run()
         let snapshot = try #require(try await s.pipeline.latestProposals())
-
-        let named = snapshot.proposals.filter { $0.title == "Rom" }
-        #expect(named.count == 1, "\(named.map(\.kind))")
-        let place = try #require(named.first)
-        #expect(place.assetIDs == rome.first.union(rome.second))
-        #expect(place.madeOfTrips == !towns, "with towns the town's own album, without them the album of the visits")
-        let match = try #require(snapshot.matches[place.id])
-        #expect(match.status == .extendable)
-        #expect(match.best?.albumID == "album-rom")
-        // Nothing else is put into the old album, and nothing else is called "Rom".
-        #expect(!snapshot.proposals.contains { $0.id != place.id && snapshot.matches[$0.id]?.best?.albumID == "album-rom"
-                    && [.extendable, .alreadyComplete].contains(snapshot.matches[$0.id]?.status) })
+        let place = try #require(snapshot.withheld.first { $0.title == "Rom" })
+        #expect(snapshot.matches[place.id]?.best?.albumID == "album-rom")
         let trips = snapshot.proposals.filter { $0.kind == .trip }
-        #expect(trips.map(\.title).sorted() == ["Rom, April 2026", "Rom, Mai 2025"])
-        #expect(trips.allSatisfy { $0.folderPath == ["Reisen", "Italien"] && snapshot.matches[$0.id]?.status == .newAlbumRequired })
-        #expect(!snapshot.proposals.contains { $0.title == "Italien" })
-        #expect(snapshot.withheld.map(\.title) == ["Italien"])
+        #expect(trips.count == 2 && trips.allSatisfy { snapshot.matches[$0.id]?.status == .newAlbumRequired },
+                "\(trips.map { "\($0.title) \(String(describing: snapshot.matches[$0.id]?.status))" })")
     }
 
     /// "Rückgängig machen" as the app plans it (`AppModel.undo`): from the album records and from

@@ -382,15 +382,14 @@ struct InterruptedPlanUndoTests {
     // MARK: K2 One plan at a time
 
     /// While a plan that was cut off is open, its suggestions are still selected. A new plan of
-    /// the same suggestions would make "Paris" a second time (only with a warning), so it does
+    /// the same suggestions would make the album of "Paris" a second time, so it does
     /// not run until the interrupted plan was continued, taken back or kept. Those ways out
     /// always may run.
     @Test func newPlanWaitsWhileAnInterruptedPlanIsOpen() async throws {
         let library = library()
         let interrupted = try await interruptedAfterCreatingRome(library)
         let again = confirmed(parisAndRome(try await library.currentInventory()))
-        #expect(again.steps.contains { if case .createAlbum(_, "Paris", _) = $0.operation { true } else { false } })
-        #expect(again.conflicts.contains { if case .titleExistsInFolder(title: "Paris", _) = $0 { true } else { false } })
+        #expect(again.steps.contains { if case .createAlbum(_, "Paris (2)", _) = $0.operation { true } else { false } })
         #expect(!again.conflicts.contains { $0.isBlocking })
 
         #expect(PlanGate.refusal(for: again, interrupted: interrupted) == .interruptedPlanOpen)

@@ -1109,6 +1109,33 @@ Abfrage der Jobs und einer Anmerkung, damit auch die Rechte gezeigt sind). Das z
 „UI verdict (quick)“ bleibt rot, weil die anderen Gruppen nicht liefen; seine Tabelle zeigt contrast grün „here“ aus dem
 Ersatz. Ohne die Eingabe `replace_proof` ändert sich an keinem Lauf etwas.
 
+## Wie GitHub die Macs vergibt (A186, A187, Fuchs 23.12.2026, 04:46: „Ein richtig guter Test in git.“)
+
+Gemessen an allen 2.190 Anfragen vom 13.11. bis 23.12.2026, bei denen nicht unsere eigene Fünfer-Grenze bremste:
+
+- GitHub sieht genau dreimal nach einem Mac: sofort, nach 5 und nach 10 Minuten. Nach 15 Minuten bricht es den Job ab.
+- Wer wartet, hat keinen Platz in einer Schlange: Oft bekommt eine spätere Anfrage vor der älteren einen Mac. Eine Abfrage „ist ein Mac frei?“ gibt es nicht.
+- Knappheit kommt in Phasen von mehreren Stunden, vor allem werktags zwischen 13 und 22 Uhr deutscher Zeit. Von 4 bis 10 Uhr und am Wochenende gibt es
+  fast immer Macs. An Knappheitstagen ging jede zweite Anfrage sofort durch.
+- Nie im Minutentakt neu anfragen: GitHubs Bedingungen für Actions verbieten eine Last ohne Verhältnis zum Nutzen, bis zur Sperre des Kontos.
+
+`.github/scripts/mac_waits.py` spielt damit durch, wie ein kurzer Lauf (A184) am besten zu seinen Macs kommt. Es lernt die Phasen aus der Aufzeichnung
+(`tests/fixtures/mac_waits.json`, nur Zeiten) und fragt GitHub dafür nichts. An 213 echten Startzeiten aus Knappheitstagen:
+
+| Plan | 9 von 10 Läufen fertig nach | Anfragen je Lauf |
+|---|---|---|
+| wie heute: Bau, dann je Testteil ein eigener Mac | 59 min | 3,5 |
+| Mac behalten: Der Mac, der baut, testet weiter | 50 min | 3,3 |
+| dazu nur ein weiterer Mac, jeder nimmt den längsten offenen Teil, zweite Anfrage nach 6 Minuten (Plan für A186) | 43 min | 2,5 |
+| alles auf einem Mac | 66 min | 1,2 |
+
+Das Modell ist etwas zu günstig: An Knappheitstagen sagt es 53 % „sofort ein Mac“ voraus, in echt waren es 48 %. Die Pläne rechnen alle mit denselben Phasen,
+ihr Abstand ist darum verlässlicher als die einzelne Zahl. Kein Ablauf nutzt das Skript, es ist nie ein Tor.
+
+- Vor jeder Änderung, wie ein Lauf seine Macs anfragt: `mac_waits.py best`. Der Test `test_it_is_the_best_plan_we_may_use` wird rot, sobald ein anderer Plan besser ist.
+- Für den Morgenbericht: `mac_waits.py day 1`. Der Film steht dort in einer eigenen Zeile.
+- Neue Zeiten dazu: `mac_waits.py record <von> <bis> <Datei> <alte Aufzeichnung>`; es lernt die Phasen gleich neu.
+
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
 Gemessen vom 27.11. bis 1.12.2026 (rund 4 Tage, an den echten Läufen; Skript und Zahlen im Pull Request): Der

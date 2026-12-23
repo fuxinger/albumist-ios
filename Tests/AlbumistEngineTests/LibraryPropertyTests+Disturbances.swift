@@ -50,10 +50,14 @@ extension LibraryPropertyTests {
                 return "not complete after \(starts) starts (one run without an end makes \(checks) checks)"
             }
             starts += 1
+            // An app that ended writes nothing more; the early suggestions it was still making did here, into the file the next
+            // start had open ("database is locked", Z328, seeds 2270161 and 2400238).
+            await analysis.pipeline.waitForEarlyLeftBehind()
             analysis = try analysis.restarted(at: file.url,
                                               pauseAfterChecks: Int.random(in: max(1, checks / 8)...max(1, checks / 2), using: &random))
         }
         analysis.later(by: AnalysisPipeline.foregroundOnlineCooldown + 60)
+        await analysis.pipeline.waitForEarlyLeftBehind()
         analysis = try analysis.restarted(at: file.url, pauseAfterChecks: nil)
         guard try await analysis.pipeline.run().isComplete, let resumed = try await analysis.outcome() else {
             return "the start after the hour did not finish (after \(starts) starts)"

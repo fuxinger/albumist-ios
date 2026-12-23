@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import UIKit
 import AlbumistCore
 #if canImport(FoundationModels)
@@ -9,19 +10,19 @@ import FoundationModels
 /// Everything here is a bonus: when the model is unavailable (older iPhone, feature off,
 /// unsupported language) the app works exactly as without it. Nothing leaves the device.
 enum SmartAssistant {
-    /// Whether the model can be used, as last asked. Views read this in their `body` (search
-    /// field prompt, suggested album titles; the atlas story left 1.0 with E30-70), and asking
-    /// the system blocked the main thread for 0.7 to 1 s on a cold start (hang watch, UI run
-    /// 44870948643: SearchView, AtlasView, ProposalDetailView). So the system is asked off the
-    /// main thread at launch and whenever the app comes back on screen (Apple Intelligence can be
-    /// switched on or its model can finish downloading meanwhile); only a read before the first
-    /// answer asks directly.
-    static var isAvailable: Bool {
-        if let known = known.withLock({ $0 }) { return known }
-        return refreshNow()
-    }
+    /// Whether the model can be used, as last asked; no until the system's first answer. Views read this in their `body`
+    /// (search field prompt, suggested album titles; the atlas story left 1.0 with E30-70) and change with the answer.
+    /// Asking the system blocked the main thread for 0.7 to 1 s on a cold start (hang watch, UI run 44870948643: SearchView,
+    /// AtlasView, ProposalDetailView), and a read before the first answer still did, on a slow device for as long as the
+    /// answer takes (Z399). So it is only ever asked off the main thread: at launch and whenever the app comes back on
+    /// screen (Apple Intelligence can be switched on or its model can finish downloading meanwhile).
+    @MainActor static var isAvailable: Bool { Answer.shared.isAvailable }
 
-    private static let known = Locked<Bool?>(nil)
+    @MainActor @Observable
+    fileprivate final class Answer {
+        static let shared = Answer()
+        var isAvailable = false
+    }
 
     /// Launch (`AlbumistApp.init`): asks once in the background now and again each time the app
     /// becomes active.
@@ -33,24 +34,28 @@ enum SmartAssistant {
     }
 
     private static func refreshInBackground() {
-        DispatchQueue.global(qos: .utility).async { _ = refreshNow() }
+        DispatchQueue.global(qos: .utility).async {
+            let available = askTheSystem()
+            Task { @MainActor in
+                // Only a new answer: each write redraws the views that read it.
+                if Answer.shared.isAvailable != available { Answer.shared.isAvailable = available }
+            }
+        }
     }
 
-    @discardableResult
-    private static func refreshNow() -> Bool {
-        var available = false
+    /// Can take seconds: never on the main thread.
+    private static func askTheSystem() -> Bool {
         #if canImport(FoundationModels)
-        if case .available = SystemLanguageModel.default.availability { available = true }
+        if case .available = SystemLanguageModel.default.availability { return true }
         #endif
-        known.withLock { $0 = available }
-        return available
+        return false
     }
 
     /// Turns a sentence like "Fotos vom Grillen bei Oma letzten Sommer" into the keywords
     /// Albumist's search understands ("Grillen Sommer 2025"). Returns nil when unavailable.
     static func searchKeywords(for sentence: String, now: Date = Date()) async -> String? {
         #if canImport(FoundationModels)
-        guard isAvailable else { return nil }
+        guard await isAvailable else { return nil }
         let year = Calendar.current.component(.year, from: now)
         let session = LanguageModelSession(instructions: """
         Du zerlegst Suchanfragen für eine Fotomediathek in Suchbegriffe. Heute ist \(now.formatted(date: .long, time: .omitted)), das aktuelle Jahr ist \(year).
@@ -74,7 +79,7 @@ enum SmartAssistant {
     /// Suggests a short, natural album title for a trip ("Toskana-Rundreise"), without date.
     static func tripTitle(currentTitle: String, details: [String], language: TitleLanguage) async -> String? {
         #if canImport(FoundationModels)
-        guard isAvailable else { return nil }
+        guard await isAvailable else { return nil }
         // Album names follow the language chosen in Settings, not the system language.
         let instructions = switch language {
         case .german: """

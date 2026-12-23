@@ -357,7 +357,8 @@ class CheckJobTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         job = FLOW["jobs"]["check"]
         names = [step.get("name") for step in job["steps"]]
-        self.assertEqual(names[names.index(self.STEPS[0]):], list(self.STEPS))  # the job's last steps, in this order
+        # The job's last steps, in this order; the one after them (A189) only asks what a small light build may leave out.
+        self.assertEqual(names[names.index(self.STEPS[0]):], [*self.STEPS, "Core tests of this app before"])
         ctx = {"inputs": {"gate": gate, "ui_groups": "", "owner_word": word, "owner_accepts": accepts},
                "steps": {}, "github": {"ref": "refs/heads/main", "run_number": 58}, "vars": {}}
         results, failed = {}, False

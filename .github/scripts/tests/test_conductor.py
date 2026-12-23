@@ -84,6 +84,7 @@ class TimetableTests(unittest.TestCase):
         table = {(s.workflow, s.time, s.days) for s in conductor.TIMETABLE}
         self.assertEqual(table, {("code-checks.yml", "23:30", conductor.DAILY), ("ui-stress.yml", "00:40", (6,)),
                                  ("ui-stress.yml", "00:40", (0, 1, 2, 3, 4, 5)), ("nightly.yml", "01:00", conductor.DAILY),
+                                 ("sanitize.yml", "01:10", conductor.DAILY),
                                  ("codeql.yml", "01:30", conductor.DAILY), ("ui.yml", "02:10", conductor.DAILY),
                                  ("daily-build.yml", "03:30", conductor.DAILY), ("kennzahl.yml", "07:00", (0, 1, 2, 4, 5, 6)),
                                  ("kennzahl.yml", "07:00", (3,))})
@@ -100,6 +101,7 @@ class TimetableTests(unittest.TestCase):
         self.assertEqual(found, [("code-checks.yml", "2026-12-05T23:30:00Z", None),
                                  ("ui-stress.yml", "2026-12-06T00:40:00Z", "50000"),
                                  ("nightly.yml", "2026-12-06T01:00:00Z", None),
+                                 ("sanitize.yml", "2026-12-06T01:10:00Z", None),
                                  ("codeql.yml", "2026-12-06T01:30:00Z", None),
                                  ("ui.yml", "2026-12-06T02:10:00Z", None),
                                  ("daily-build.yml", "2026-12-06T03:30:00Z", None)])
@@ -109,7 +111,7 @@ class TimetableTests(unittest.TestCase):
 
     def test_next_slot(self):
         self.assertEqual(conductor.iso(conductor.next_slot(t("2026-12-01T18:40:00Z"))), "2026-12-01T23:30:00Z")
-        self.assertEqual(conductor.iso(conductor.next_slot(t("2026-12-02T01:00:00Z"))), "2026-12-02T01:30:00Z")
+        self.assertEqual(conductor.iso(conductor.next_slot(t("2026-12-02T01:00:00Z"))), "2026-12-02T01:10:00Z")
 
 
 class WhatCountsTests(unittest.TestCase):
@@ -137,10 +139,10 @@ class ClockTests(unittest.TestCase):
         self.assertEqual(problems, 0, said)
         self.assertEqual([(w, when) for w, when, _ in github.started],
                          [("code-checks.yml", "2026-12-01T23:30:00Z"), ("ui-stress.yml", "2026-12-02T00:40:00Z"),
-                          ("nightly.yml", "2026-12-02T01:00:00Z"), ("codeql.yml", "2026-12-02T01:30:00Z"),
-                          ("ui.yml", "2026-12-02T02:10:00Z")])
+                          ("nightly.yml", "2026-12-02T01:00:00Z"), ("sanitize.yml", "2026-12-02T01:10:00Z"),
+                          ("codeql.yml", "2026-12-02T01:30:00Z"), ("ui.yml", "2026-12-02T02:10:00Z")])
         self.assertEqual(github.started[1][2], {"night": "true", "photos": "10000", "minutes": "15"})
-        self.assertEqual(github.started[4][2], {"night": "true"})
+        self.assertEqual(github.started[5][2], {"night": "true"})
         # The run ends at its hop's end, not earlier (else the chain would start runs back to back).
         self.assertEqual(conductor.iso(checked), "2026-12-02T03:00:00Z")
         self.assertLessEqual(max(clock.slept), 1800)
@@ -225,7 +227,7 @@ class ClockTests(unittest.TestCase):
         on_time = [(w, when) for w, when, _ in github.started if w in ("daily-build.yml", "kennzahl.yml")]
         self.assertEqual(on_time, [("daily-build.yml", "2026-12-02T03:30:00Z"), ("kennzahl.yml", "2026-12-02T07:00:00Z")])
         late = [(w, when) for w, when, _ in github.started if (w, when) not in on_time]
-        self.assertEqual(sorted(w for w, _ in late), ["code-checks.yml", "codeql.yml", "nightly.yml", "ui-stress.yml", "ui.yml"])
+        self.assertEqual(sorted(w for w, _ in late), ["code-checks.yml", "codeql.yml", "nightly.yml", "sanitize.yml", "ui-stress.yml", "ui.yml"])
         times = [t(when) for _, when in late]
         self.assertTrue(all(b - a >= dt.timedelta(minutes=conductor.RETRY_MINUTES) for a, b in zip(times, times[1:])), late)
         self.assertIn("late=10740s", "\n".join(said))  # code-checks, 23:30 -> 02:29
@@ -515,7 +517,7 @@ class YieldTests(unittest.TestCase):
         runs = {conductor.workflow_of(r): [r] for r in NIGHT["night_runs"]}
         runs["daily-build.yml"] = [dict(runs["daily-build.yml"][0], conclusion="cancelled")]
         actions = {(a, s.workflow) for a, s, m, d in conductor.decide(t("2026-12-02T03:40:00Z"), t("2026-12-02T03:35:00Z"),
-                                                                     runs.get)}
+                                                                     lambda workflow: runs.get(workflow, []))}
         self.assertIn(("start", "ui.yml"), actions)  # 02:10 + 180 min: still in its window, so it starts again
         self.assertIn(("done", "daily-build.yml"), actions)
 
@@ -620,10 +622,35 @@ class YieldTests(unittest.TestCase):
         self.assertEqual(problems, 0)
         self.assertIn("::warning::CONDUCTOR_NIGHT_RED ui.yml run 46792965880 slot=2026-12-02T02:10:00Z", text)
         self.assertIn("::warning::CONDUCTOR_YIELDED nightly.yml run 46783598100", text)
-        # The five night slots (none finished) and the numbers of 07:00, whose workflow came later.
-        self.assertEqual(text.count("::warning::CONDUCTOR_MISSED"), 6)
+        # The five night slots (none finished), the Thread Sanitizer's and the numbers of 07:00, whose slots came later.
+        self.assertEqual(text.count("::warning::CONDUCTOR_MISSED"), 7)
         self.assertIn("::warning::CONDUCTOR_MISSED kennzahl.yml slot=2026-12-02T07:00:00Z", text)
         self.assertIn("CONDUCTOR_DONE daily-build.yml", text)
+
+    def test_a_data_race_before_the_cancel_stays_red(self):
+        # Second review of A189, M4: the Thread Sanitizer's own words were no red test, so a race in a cancelled job was lost.
+        job = {"id": 7, "name": "Thread Sanitizer / Thread Sanitizer, core (Linux)", "conclusion": "cancelled",
+               "completed_at": "2026-12-23T01:40:00Z", "steps": [{"name": "Tests", "number": 3, "conclusion": "cancelled"}]}
+        script = "2026-12-23T01:10:00Z ##[group]Run grep -aE \"error:|ThreadSanitizer:\" ../build/tsan-app.log\n"
+        race = script + "2026-12-23T01:30:00Z WARNING: ThreadSanitizer: data race (pid=1)\n"
+        self.assertEqual(self.judge(5, [job], {7: race}), (True, f"a data race in the log of '{job['name']}' (job 7)"))
+        self.assertEqual(self.judge(5, [job], {7: script})[0], False)
+
+    def test_the_thread_sanitizer_at_night_gives_way_to_nothing(self):
+        # It needs no Mac, and no build of the owner's runs it any more (A189, E30-125): the night has to.
+        slot = next(s for s in conductor.TIMETABLE if s.workflow == "sanitize.yml")
+        self.assertEqual((slot.yields, slot.inputs), (False, ()))
+        run = dict(next(iter(NIGHT["night_runs"])), path=".github/workflows/sanitize.yml", status="in_progress", conclusion=None)
+        self.assertFalse(conductor.own(run))
+        self.assertTrue(conductor.own(dict(run, path=".github/workflows/nightly.yml")))
+        root = os.path.join(HERE, "..", "..", "..")
+        with open(os.path.join(root, ".github", "workflows", "sanitize.yml"), encoding="utf-8") as f:
+            sanitize = f.read()
+        self.assertEqual(sanitize.count("      linux:\n"), 2)  # started by the clock and called: on unless said otherwise
+        self.assertEqual(re.findall(r"      linux:\n        description: .+\n        type: boolean\n        default: (\w+)", sanitize), ["true", "true"])
+        self.assertIn("(Linux)\n    if: ${{ inputs.linux }}\n", sanitize)
+        with open(os.path.join(root, ".github", "workflows", "nightly.yml"), encoding="utf-8") as f:
+            self.assertIn("      mac: ${{ !inputs.only_tsan }}\n      linux: ${{ inputs.only_tsan }}\n", f.read())
 
     def test_a_night_run_gives_way_and_starts_again_in_a_gap(self):
         runs = ClockTests.night_done("2026-12-03", but=("ui.yml", "daily-build.yml"))
@@ -1117,7 +1144,7 @@ class UnchangedMainTests(unittest.TestCase):
     def test_which_slots_are_left_out(self):
         # The stress pass reuses its green by itself (ui-stress.yml), the daily build looks for something new by itself.
         self.assertEqual([s.workflow for s in conductor.TIMETABLE if s.unchanged],
-                         ["code-checks.yml", "nightly.yml", "codeql.yml", "ui.yml"])
+                         ["code-checks.yml", "nightly.yml", "sanitize.yml", "codeql.yml", "ui.yml"])
 
 
 class TestFlightWaitsTests(unittest.TestCase):

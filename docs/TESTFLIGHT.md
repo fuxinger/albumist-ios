@@ -981,7 +981,7 @@ der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut 
   nie rot.
 - **TestFlight-Tor nur wegen Jobs ohne Mac rot (Z77, 2.12.2026):** Das Tor zählt beim Neustart nur dann als „urteilt
   nur“, wenn jeder seiner Fehler nur nennt, was die Jobs ohne Mac ohne Ergebnis ließen (`check_gate`). Ist es aus einem
-  anderen Grund rot (ein älteres Rot einer Gruppe, ein Eintrag in `ui-report-only.json` vor einem Build für Tester),
+  anderen Grund rot (ein älteres Rot einer Gruppe, ein Eintrag in `ui-report-only.json` oder `hang-gate.json` vor einem Build für Tester),
   startet `ui-requeue.yml` nicht neu, denn das Tor wäre danach wieder rot. GitHub zeigt höchstens 10 Fehler je Schritt;
   steht der andere Grund weiter hinten, kann ein unnötiger Neustart passieren (nur Mac-Zeit, nie ein falscher Upload).
 - **Kein Wiederholen bis grün**: Ein roter Job, der Schritte begonnen hat, verhindert den Neustart. Ab Versuch 2 auch
@@ -1263,6 +1263,7 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   | 23:30 | `code-checks.yml` | | 3 h |
   | 00:40 | `ui-stress.yml` | `night`, sonntags 50.000 Fotos / 45 min (nie übernommen), sonst 10.000 / 15 (wartet auf den Härtetest von TestFlight desselben Stands, übernimmt ihn ohne Mac; Z128) | 3 h |
   | 01:00 | `nightly.yml` | | 3 h |
+  | 01:10 | `sanitize.yml` (Thread Sanitizer, nur Linux, weicht nie; seit A189, vorher ein Teil von `nightly.yml`) | | 3 h |
   | 01:30 | `codeql.yml` | | 3 h |
   | 02:10 | `ui.yml` | `night` | 3 h |
   | 03:30 | `daily-build.yml` | | 6 h |
@@ -1289,8 +1290,8 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   Taktgeber rot (`CONDUCTOR_MISSED`, oder `CONDUCTOR_YIELDED`, wenn erst nach dem Fensterende abgebrochen wurde). Ein
   abgebrochener Tagesbuild bleibt wie bisher erledigt. Nach dem Abbruch prüft der Taktgeber die fertigen Jobs und Logs,
   weil GitHub das Log eines laufenden Jobs nicht herausgibt (404): Ein Rot, das vor dem Abbruch feststand, bleibt rot
-  (`CONDUCTOR_NIGHT_RED`; für UI-Logs entscheidet `ui_evidence.red_in_log`, für die Kerntests die Swift-Zeilen), ein
-  verlorenes oder nicht lesbares Log ebenso; alles andere ist kein Ergebnis, nie grün. Solange ein eigener Nachtlauf
+  (`CONDUCTOR_NIGHT_RED`; für UI-Logs entscheidet `ui_evidence.red_in_log`, für die Kerntests die Swift-Zeilen,
+  für Datenrennen die Meldung von Thread Sanitizer), ein verlorenes oder nicht lesbares Log ebenso; alles andere ist kein Ergebnis, nie grün. Solange ein eigener Nachtlauf
   läuft, sieht der Taktgeber alle 5 Minuten nach. Ein Rot in Schritten ohne Zeilen während des Laufs (App-Tests, Thread
   Sanitizer, Builds, CodeQL) bleibt „kein Ergebnis“, auch wenn der Kurzbefund es nach dem Abbruch zitiert (er zählt dabei
   nicht mit, Zweitprüfung M3); ohne fertigen Neustart endet der Termin als `CONDUCTOR_MISSED`.
@@ -1318,7 +1319,7 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   **Sie weichen auch einem TestFlight-Lauf (E30-121, Fuchs 23.12.2026):** Am 22.12. wartete das Hochladen von Lauf 50925747529
   neben den Nachtläufen 18,7 Minuten auf einen Mac. Ein wartender Mac-Job eines TestFlight-Laufs zählt jetzt wie der eines
   PR-Laufs: kein neuer Nachtlauf, nach 180 s weicht der neueste eigene (`mac_waiting`).
-  **Nächte ohne Änderung (E30-121):** `code-checks.yml`, `nightly.yml`, `codeql.yml` und der UI-Nachtlauf entfallen, wenn `main` zur
+  **Nächte ohne Änderung (E30-121):** `code-checks.yml`, `nightly.yml`, `sanitize.yml`, `codeql.yml` und der UI-Nachtlauf entfallen, wenn `main` zur
   Zeit des Termins noch genau der Commit war, den ihr letzter Nachtlauf grün geprüft hat (`CONDUCTOR_UNCHANGED`, weder
   gestartet noch verpasst; `main_unchanged`). Es zählt nur der neueste beendete Nachtlauf (nach einem roten läuft er wieder)
   und nur sechs Nächte lang: Was sich ohne Commit ändert (Datum, Mac-Abbild von GitHub), wird mindestens einmal in der Woche
@@ -1556,6 +1557,11 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
   longer“), und ohne ganze Zahl dort gilt der Eintrag gar nicht (mit Warnung). `stack` nennt die Stelle ab dem innersten
   Rahmen ihrer Zeile, damit andere Arbeit an derselben Ansicht rot bleibt. Ein Eintrag kommt nur mit Beleg aus
   `UI_STALL_THREADS` hinein, dass die Stelle nur rechnet, und jeder angenommene Hänger ab `fail_ms` ist eine Warnung am Lauf.
+- **Leer vor einem Build für Tester oder den App Store (Z395, seit 23.12.2026).** Das große Tor ist rot, solange in `known`
+  (Hänger oder Main Thread Checker) ein Eintrag ohne Fuchs' Freigabe steht (`testers_ok`, seine Worte mit Datum), wie bei
+  „nur melden“ (E30-15), auch wenn alle Gruppen grün sind; ebenso, wenn `mode` nicht `fail` ist oder die Datei nicht lesbar.
+  Es hält schon im ersten Job an, vor jedem Mac (`ui_evidence.py testers-lists`, beide Listen), und sein UI-Tor prüft es noch
+  einmal (`gate --testers`). Die Builds nur für Fuchs prüfen das nicht.
 - **Bekannte Stellen (Stand 22.12.2026, eine):** Z395, erster Aufbau der Startseite (`MainTabs.init` aus `RootView.body`), bis
   15 s. Im vollen Lauf 51024167950 von #206 (Gerätegruppe, Job 157589944545) stand der Hauptfaden dort 11,8 s, in 1 von
   35 Starts. Dieser Start war schon vor dem ersten Code der App langsam: 30,8 s bis dahin (die anderen 34: 4,6 bis 8,8 s),
@@ -1750,7 +1756,7 @@ Die Spalte „Kleines Tor“ dieser Tabelle gilt wieder, wenn der Schalter dort 
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
 | UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d; seit A176 auch die Karte mit Film und Reisepass, rund 8,5, dafür ohne die Leistungsmessungen, 6,5) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander, nach CI; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
-| UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu ist `.github/ui-report-only.json` leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
+| UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu sind `.github/ui-report-only.json` und die angenommenen Hänger (`known` in `.github/hang-gate.json`, Z395) leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
 | Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben CI (A166, 22.12.2026) | ja |
 | Release-Kurztest | ja (P5-03: die Release-Fassung einmal gestartet), daneben | ja |
 | Bis zum UI-Tor, ohne Warten auf Macs | 50–67 Minuten (A166: CI und Härtetest nebeneinander; vorher 85–133), wenn beide UI-Gruppen übernommen sind | 2–2,5 Stunden (ohne UI-Gruppen wie das kleine Tor) |
@@ -1797,7 +1803,7 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
 |---|---|---|
 | Pull Request, „UI verdict (full)“ (der Name bleibt, damit der Schutz von `main` gleich bleibt) | „Core tests (Linux)“, „UI build“, die Gruppen `flow-full` und `undo`; dazu wie immer App-Regeln, SwiftLint und CI auf Linux | `flow-other`, `device`, `contrast`, `large-library` und „Core and app tests hard (macOS)“ (`ui.yml`, 02:10 UTC) |
 | `main` nach dem Merge | Linux | der Mac-Job von CI entfällt (`changes.py`) |
-| Fuchs' Build (`small`, auch der Tagesbuild) | CI auf Linux, Thread Sanitizer (Linux), `flow-full` und `undo` grün für genau diese App und ihren Testcode, aus diesem Lauf oder übernommen | der Mac-Job von CI, der Härtetest mit 10.000 Fotos (`ui-stress.yml`), der Release-Kurztest, Tempo und langsame Bedienungstests (`nightly.yml`) |
+| Fuchs' Build (`small`, auch der Tagesbuild) | CI auf Linux, `flow-full` und `undo` grün für genau diese App und ihren Testcode, aus diesem Lauf oder übernommen (seit A189 auch die Kerntests, aus CI auf `main`, unten) | der Mac-Job von CI, der Härtetest mit 10.000 Fotos (`ui-stress.yml`), der Release-Kurztest, Thread Sanitizer (seit A189), Tempo und langsame Bedienungstests (`nightly.yml`) |
 | Fuchs' Sofort-Build (`owner`) | dieselben, aus früheren Läufen | dieselben; sie werden nur genannt |
 | **Build für Tester und den App Store (`big`)** | **alles wie bisher; dieses Tor liest den Schalter nicht** | nichts |
 
@@ -1820,6 +1826,23 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   war, sperrt dann wieder. Das große Tor verlangt auch ohne diesen PR alles, und ein stehendes Rot von „Core and app tests hard (macOS)“ für
   diese App und ihre Tests sperrt es ebenso.
 - **Geprüft** von `test_small_gate.py`: jedes Tor mit beiden Stellungen des Schalters, je Rot, Abbruch und „kein Mac“ im Pflichtteil.
+- **Vor Fuchs' Build läuft kein Linux-Test zweimal** (A189, E30-125, Fuchs 23.12.2026, 06:29: „Aber das muss trotzdem auf jeden Fall
+  schneller werden“, „Nicht nur den schnelltest“; Anlass: Build 105, Lauf 51244689994, war nach 71 Minuten rot, weil Thread Sanitizer auf
+  einem langsamen Rechner nicht in 60 Minuten fertig wurde). Nur in seinem eigenen Build mit dem kleinen Tor:
+  - **Thread Sanitizer** läuft einmal pro Nacht auf `main` und hält den Build nicht mehr auf (vorher 40 bis 71 Minuten je Build). Weil
+    er nur noch nachts läuft, hat er dort einen eigenen Lauf (`sanitize.yml`, 01:10 UTC): Er braucht keinen Mac und weicht deshalb
+    keinem Pull Request. Ein Rot der Nacht ist ein Befund, und Fuchs erfährt es sofort.
+  - **„Core tests (Linux)“** (15 bis 20 Minuten) übernimmt der Job „Upload setup“ (`owner_gate.py linux`), wenn sie samt Lasttest
+    (20.000 und 100.000 Fotos) für genau diese Dateien (derselbe Git-Baum, nicht nur dieselbe App) schon mit harten Zeitgrenzen grün
+    waren: in CI auf `main` direkt nach dem Merge oder in einem früheren TestFlight-Lauf. Läuft CI auf `main` noch, reicht für den Start
+    das Grün des vollen oder nächtlichen UI-Laufs (ohne Lasttest); direkt vor dem Hochladen wartet der Build dann auf CI, höchstens 12
+    Minuten (`linux --last`). Ohne deren Grün, nach einem Rot oder wenn GitHub nicht antwortet, wird nicht hochgeladen. Darum in diesen
+    Minuten nichts anderes nach `main` bringen: Ein neuer Push bricht CI ab, dann muss der Build neu starten.
+    Läufe aus einem Fork und reine Doku-Läufe zählen nicht. War für diese App und diese Kerntests irgendein UI-Lauf, TestFlight-Lauf oder
+    CI auf `main` rot (auch ein Commit, den git nicht lesen kann; so weit zurück, wie GitHub Läufe behält), oder gibt es kein solches Grün,
+    laufen sie wie vorher im Build selbst.
+  - App-Regeln (rund 1,5 Minuten) laufen weiter in jedem Build.
+  Für Tester und den App Store (`big`) und für das schnelle Tor ändert sich nichts.
 
 ### Drittes Tor: Schnell-Build nur für Fuchs (Entscheidung Fuchs 26.11.2026, Regeltext vom Koordinator freigegeben)
 
@@ -1860,8 +1883,8 @@ TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte in *
 20 Zeichen ohne Leerzeichen, mit Datum; sonst bricht „Upload setup“ im Schritt „The owner's words checked“ ab,
 `owner_gate.py words`). Der Tag nennt die Worte.
 
-- **Mit dem kleinen Tor** (A184, Schalter `merge_gate`): Es zählen nur `flow-full`, `undo`, die Linux-Prüfungen von CI und Thread
-  Sanitizer. Härtetest, die anderen Gruppen und `core-macos` werden genannt und sperren nicht; der Mac-Job von CI und der Release-Kurztest
+- **Mit dem kleinen Tor** (A184, Schalter `merge_gate`): Es zählen nur `flow-full`, `undo` und die Linux-Prüfungen von CI (die Kerntests
+  auch aus einem vollen UI-Lauf, A189). Härtetest, die anderen Gruppen, `core-macos` und Thread Sanitizer werden genannt und sperren nicht; der Mac-Job von CI und der Release-Kurztest
   sperren auch nicht und stehen noch nicht in der Zusammenfassung.
 - **Läuft**: kein neuer Test in diesem Lauf. Das UI-Tor (`owner_gate.py gate --groups flow-full --stress 10000-15`)
   liest nur frühere Ergebnisse genau dieser App (ihr Fingerabdruck) und lässt „Archive and upload to TestFlight“ nur

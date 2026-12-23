@@ -888,11 +888,29 @@ class OwnerGateTests(tog.FilesTestCase):
         # No always() or failure(): GitHub then runs it only while every step before it passed.
         self.assertEqual(steps[at][1], "${{ steps.limits.outputs.held == 'true' }}")
         self.assertLess(names.index("Build and test"), names.index(LOAD))
-        self.assertEqual(names[at - 2:at], [LOAD, "Time limits reported"])
-        self.assertIn("timing_report.py --held core-linux.log load.log", steps[at - 1][2])
+        self.assertEqual(names[at - 3:at], [LOAD, "Time limits reported", "Whether all time limits held"])
+        self.assertEqual(steps[at - 1][2].strip(), "python3 .github/scripts/owner_gate.py held core-linux.log load.log")
+        self.assertFalse(steps[at - 1][1])
         text = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml"))
-        self.assertIn("      - name: Time limits reported\n        id: limits\n", text)
+        self.assertIn("      - name: Whether all time limits held\n        id: limits\n", text)
         self.assertEqual(text.count("name: " + owner_gate.LIMITS_HELD), 1)
+
+    def test_held_only_when_every_log_is_there_and_no_limit_was_exceeded(self):
+        # The first text is from a real run (51294771983, 23.12.2026), the second is what TimingLimit.swift prints.
+        green = "LOAD_TIMING first-run 8842 ms | second-run 2784 ms\n✔ Test run with 2 tests in 1 suite passed\n"
+        over = green + "TIMING_OVER first run of 20,000 photos: 31.0 seconds over 30.0 seconds at LoadTests.swift:88\n"
+        for logs, held in (([green, green], True), ([green, over], False), ([over, green], False), ([green, None], False),
+                           ([None, green], False), ([green, ""], False), ([None, None], False)):
+            with self.subTest(logs=logs), tempfile.TemporaryDirectory() as folder:
+                output, paths = os.path.join(folder, "out"), [os.path.join(folder, f"{number}.log") for number in range(len(logs))]
+                for path, text in zip(paths, logs):
+                    if text is not None:
+                        with open(path, "w", encoding="utf-8") as log:
+                            log.write(text)
+                with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": output}), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(owner_gate.main(["held"] + paths), 0)
+                with open(output, encoding="utf-8") as out:
+                    self.assertEqual(out.read(), f"held={'true' if held else 'false'}\n")
 
     AGAIN = "Core tests of this app again right before the upload"
 

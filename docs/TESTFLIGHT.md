@@ -1835,7 +1835,7 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   - **„Core tests (Linux)“** (15 bis 20 Minuten) übernimmt der Job „Upload setup“ (`owner_gate.py linux`), wenn sie samt Lasttest
     (20.000 und 100.000 Fotos) für genau diese Dateien (derselbe Git-Baum, nicht nur dieselbe App) schon mit harten Zeitgrenzen grün
     waren: in CI auf `main` direkt nach dem Merge, in einem früheren TestFlight-Lauf oder, seit A190, in CI des gerade
-    zusammengeführten Pull Requests. Dort melden die Zeitgrenzen nur; der Schritt „Time limits held on <Merge-Commit>“ läuft allein,
+    zusammengeführten Pull Requests. Dort melden die Zeitgrenzen nur; der Schritt „Time limits held on <Merge-Commit>“ läuft nur,
     wenn alles grün war und keine einzige Grenze überschritten wurde, und nur er zählt, zusammen mit dem grünen vollen UI-Lauf desselben
     Kopfes. Liegt nach dem Merge genau dieser Stand in `main`, wartet der Build auf nichts mehr (Build 108, 23.12.2026: 13 von 31
     Minuten Warten auf den Lasttest, den der Pull Request eine Stunde vorher schon bestanden hatte).

@@ -50,6 +50,10 @@ the rules of the second review of that evening (E30-36): no red of this app pass
       the tests run. Never red. With --last (right before that build's upload) the other way round: without such a green it
       waits for CI on main while that still runs them, and is red without one after that, after any red, or when that cannot be read.
 
+  python3 .github/scripts/owner_gate.py held LOG LOG
+      CI's job "Core tests (Linux)" (A190): writes held=true to $GITHUB_OUTPUT when both logs are there and none names an
+      exceeded time limit (TIMING_OVER, only reported on a pull request), else held=false. Never red.
+
 Environment: that of ui_evidence.py (GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_API_URL, GITHUB_OUTPUT,
 GITHUB_STEP_SUMMARY), and GATE, OWNER_WORD, OWNER_ACCEPTS. Not part of the UI harness (ui_groups.py): no UI
 workflow runs it, so a change here leaves every group's green standing.
@@ -313,6 +317,22 @@ def load_in_pull_request(call, history: list[tuple[dict, list[dict]]], linux: di
                 and same(step["name"][len(LIMITS_HELD):]) for step in job.get("steps") or [])):
             return found
     return None
+
+
+def limits_held(logs: list[str]) -> int:
+    """The command held: whether every log is there, has text and no exceeded time limit (timing_report.py counts those)."""
+    texts = []
+    for path in logs:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as log:
+                texts.append(log.read())
+        except OSError:
+            texts.append("")
+    held = bool(texts) and all(text.strip() and "TIMING_OVER" not in text for text in texts)
+    print(f"LIMITS_HELD {'yes' if held else 'no'}: {len(logs)} logs")
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+        out.write(f"held={'true' if held else 'false'}\n")
+    return 0
 
 
 def load_coming(run: dict, jobs: list[dict], same) -> bool:
@@ -720,6 +740,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("words", help="the owner's words (GATE, OWNER_WORD, OWNER_ACCEPTS from the environment)")
     b = sub.add_parser("linux", help="whether the core tests of this app were green before (A189)")
     b.add_argument("--last", action="store_true", help="right before the upload: red when any of them was red")
+    held = sub.add_parser("held", help="whether no time limit was exceeded in these logs (A190)")
+    held.add_argument("logs", nargs="+")
     g = sub.add_parser("gate", help="the owner build's gate (OWNER_ACCEPTS from the environment)")
     g.add_argument("--groups", required=True, help="the groups that must be green for this app (no word accepts them)")
     g.add_argument("--stress", required=True, help="<photos>-<minutes>: the stress pass that must be green")
@@ -729,6 +751,8 @@ def main(argv: list[str] | None = None) -> int:
         return words()
     if args.command == "linux":
         return linux_command(last=args.last)
+    if args.command == "held":
+        return limits_held(args.logs)
     run_id = int(os.environ.get("GITHUB_RUN_ID", "0") or 0) or None
     return gate(run_id, os.environ.get("OWNER_ACCEPTS", ""), must=args.groups, stress=args.stress.strip(),
                 light=args.light)

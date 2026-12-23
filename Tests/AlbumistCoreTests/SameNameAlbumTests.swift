@@ -101,7 +101,8 @@ struct SameNameAlbumTests {
         let rejected = OverrideSet([UserOverride(scope: .albumForSource("u", Self.portugal.id), decision: .notMatchingAlbum)])
         let own = Self.album("u", "Portugal", Self.ids("p", 1...10).union(Self.ids("z", 1...5)))
         let outcome = Self.outcome(Self.portugal, [own], overrides: rejected)
-        #expect(outcome.new == "Portugal 2019–2024" && outcome.added == [nil: Self.ids("p", 1...30)])
+        // Shares photos with it: seen by the user before it is made (second check, K4).
+        #expect(outcome == .init(new: "Portugal 2019–2024", added: [nil: Self.ids("p", 1...30)], unseen: false))
     }
 
     /// C11a: the album Albumist made for another suggestion of the name.
@@ -110,7 +111,8 @@ struct SameNameAlbumTests {
                                   assetIDs: Self.ids("h", 1...20).union(Self.ids("p", 1...10)))
         let made = Self.album("made", "Portugal", other.assetIDs)
         let outcome = Self.outcome(Self.portugal, [made], assignments: [other.id: "made"], beside: [other])
-        #expect(outcome.new == "Portugal 2019–2024" && outcome.added == [nil: Self.ids("p", 1...30)])
+        // Shares photos with it: seen by the user before it is made (second check, K4).
+        #expect(outcome == .init(new: "Portugal 2019–2024", added: [nil: Self.ids("p", 1...30)], unseen: false))
     }
 
     /// C24 and one more: the name with the years is taken too, then the one with the months, then every one.
@@ -217,5 +219,21 @@ struct SameNameAlbumTests {
         let titles = plan.steps.compactMap { if case .createAlbum(_, let title, _) = $0.operation { title } else { nil } }
         #expect(Set(titles) == ["Portugal 2019–2024", "Portugal, Mai 2019 – September 2024"] && titles.count == 2)
         #expect(!plan.conflicts.contains { $0.isBlocking })
+        // From two areas, without an album of the name: the first keeps it (second check, K1).
+        second.folderPath = ["Orte"]
+        let areas = [Self.portugal, second].map { ConfirmedProposal(proposal: $0, decision: .createNew(title: nil, folderPath: nil)) }
+        let names = OrganizationPlanner.newAlbumTitles(areas, inventory: CollectionInventory())
+        #expect(names == [Self.portugal.id: "Portugal", second.id: "Portugal 2019–2024"])
+    }
+
+    /// The card asks for one name at a time, the plan reads all of them: the same answer.
+    @Test func oneNameAskedIsAmongAllNames() {
+        let titles = ["Rom 2024–2025", " ROM, 2024 2025", "Rom", "Köln (2)", "Koln 2", "Straße", "Strasse 7", "2024", ""]
+        let inventory = CollectionInventory(titles.enumerated().map { Self.album("u\($0.offset)", $0.element, []) }
+            + [CollectionSnapshot(id: "f", title: "Ordner", kind: .folder)])
+        for title in titles + ["Rom 2024–2026", "Rom 2025–2024", "köln 2", "strasse", "Straße 7", "Ordner", "Paris"] {
+            let name = AlbumTitle.normalized(title)
+            #expect(inventory.hasAlbum(named: name) == inventory.albumNames.contains(name), "\(title)")
+        }
     }
 }

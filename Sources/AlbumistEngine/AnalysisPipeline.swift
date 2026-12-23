@@ -113,6 +113,8 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
     /// for a town's album (`Suggestions.withheld`, E30-23): never shown; an album that fits one
     /// still counts as sorted. Matched with the dismissed suggestions.
     public var withheld: [AlbumProposal] = []
+    /// The towns and regions without an album because trips hold their photos (`Suggestions.placesInTrips`, E30-116).
+    public var placesInTrips: [AlbumistID: String] = [:]
 
     public init(generatedAt: Date, scope: OrganizationScope, proposals: [AlbumProposal], matches: [AlbumistID: MatchResult],
                 dismissed: [AlbumProposal] = [], standIns: [StandIn] = [], isEarly: Bool = false,
@@ -129,6 +131,7 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case generatedAt, scope, proposals, matches, dismissed, standIns, isEarly, matcherVersion, datedAfterwards, homePlaces, withheld
+        case placesInTrips
     }
 
     /// Snapshots stored before dismissed suggestions and stand-ins were kept still load.
@@ -145,6 +148,7 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
         datedAfterwards = try c.decodeIfPresent(Set<AssetID>.self, forKey: .datedAfterwards) ?? []
         homePlaces = try c.decodeIfPresent(Set<AlbumistID>.self, forKey: .homePlaces) ?? []
         withheld = try c.decodeIfPresent([AlbumProposal].self, forKey: .withheld) ?? []
+        placesInTrips = try c.decodeIfPresent([AlbumistID: String].self, forKey: .placesInTrips) ?? [:]
     }
 
     /// The suggestions matched with the dismissed ones (`AnalysisPipeline.match`): never shown,
@@ -2574,8 +2578,8 @@ public actor AnalysisPipeline {
         let unshown = found.dismissed + found.withheld
         let assignments = Self.assignments(try await store.managedAlbums(), proposals: found.open + unshown, inventory: albums)
         var matches = try await offActor(unless: stop) {
-            Self.match(found.open, dismissed: unshown, against: albums, overrides: overrides, assignments: assignments, trips: tripSets,
-                       unlocated: unlocated, stoppingWhen: { Task.isCancelled })
+            Self.match(found.open, dismissed: unshown, against: albums, overrides: overrides, assignments: assignments,
+                       placesInTrips: found.placesInTrips, trips: tripSets, unlocated: unlocated, stoppingWhen: { Task.isCancelled })
         }
         if generation != albumGeneration {
             // A plan was applied while this ran: match against the albums as they are now, or
@@ -2584,7 +2588,7 @@ public actor AnalysisPipeline {
             let assignmentsNow = Self.assignments(try await store.managedAlbums(), proposals: found.open + unshown, inventory: albumsNow)
             matches = try await offActor(unless: stop) {
                 Self.match(found.open, dismissed: unshown, against: albumsNow, overrides: overridesNow, assignments: assignmentsNow,
-                           trips: tripSets, unlocated: unlocated, stoppingWhen: { Task.isCancelled })
+                           placesInTrips: found.placesInTrips, trips: tripSets, unlocated: unlocated, stoppingWhen: { Task.isCancelled })
             }
         }
         for (id, match) in keptMatches where matches[id] == nil { matches[id] = match }
@@ -2592,6 +2596,7 @@ public actor AnalysisPipeline {
                                         dismissed: suggestions.dismissed, standIns: suggestions.standIns, isEarly: early)
         snapshot.homePlaces = suggestions.homePlaces
         snapshot.withheld = suggestions.withheld
+        snapshot.placesInTrips = suggestions.placesInTrips
         snapshot.datedAfterwards = Set(facts.filter { ($0.asset.creationDate ?? .distantPast) > snapshot.generatedAt }.map(\.id))
         var values: [String: any Encodable & Sendable] = [
             Key.proposals: snapshot, Key.heldSuggestions: held, Key.suggestionsLanguage: engine.settings.titleLanguage,
@@ -2630,31 +2635,49 @@ public actor AnalysisPipeline {
     /// matched together with them, so an album that spans several trips stays a broader
     /// collection for a dismissed trip too; only their results are taken from that pass.
     /// An album that already is the complete album of a dismissed suggestion stays its album:
-    /// no shown suggestion extends it (review 16.11., A10).
+    /// no shown suggestion extends it (review 16.11., A10). The albums made for the places of
+    /// `placesInTrips` stay as they are (`albumsOfPlaces`).
     /// `stop`: asked between the matchings; when it says so, what is matched so far is
     /// returned (only for work whose result is dropped then, review P4-07).
     static func match(_ open: [AlbumProposal], dismissed: [AlbumProposal], against inventory: CollectionInventory,
                       overrides: OverrideSet, assignments: [AlbumistID: CollectionID],
-                      trips: [Set<AssetID>] = [], unlocated: Set<AssetID> = [],
+                      placesInTrips: [AlbumistID: String] = [:], trips: [Set<AssetID>] = [], unlocated: Set<AssetID> = [],
                       stoppingWhen stop: () -> Bool = { false }) -> [AlbumistID: MatchResult] {
         if stop() { return [:] }
+        let shown = Set(open.map(\.id))
+        let ofPlaces = albumsOfPlaces(placesInTrips, unshown: Set(dismissed.map(\.id)), records: assignments.filter { !shown.contains($0.key) },
+                                      inventory: inventory, trips: trips)
         guard !dismissed.isEmpty else {
-            return AlbumMatcher().match(open, against: inventory, overrides: overrides, assignments: assignments, trips: trips,
-                                        unlocated: unlocated)
+            return AlbumMatcher().match(open, against: inventory, overrides: overrides, assignments: assignments, ofPlaces: ofPlaces,
+                                        trips: trips, unlocated: unlocated)
         }
         let all = AlbumMatcher().match(open + dismissed, against: inventory, overrides: overrides, assignments: assignments, trips: trips,
                                        unlocated: unlocated)
         if stop() { return [:] }
-        let reserved = Set(dismissed.compactMap { p -> CollectionID? in
-            guard let match = all[p.id], let best = match.best, best.isEditable else { return nil }
-            // The album made for a place whose photos all lie in trips now (E30-116) stays as it is: no trip is added to it.
-            if case .placeCollection = p.kind, assignments[p.id] == best.albumID { return best.albumID }
-            return match.status == .alreadyComplete ? best.albumID : nil
+        let reserved = Set(dismissed.compactMap { p in
+            all[p.id].flatMap { $0.status == .alreadyComplete && $0.best?.isEditable == true ? $0.best?.albumID : nil }
         })
         var matches = AlbumMatcher().match(open, against: inventory, overrides: overrides, assignments: assignments,
-                                           reserved: reserved, trips: trips, unlocated: unlocated)
+                                           reserved: reserved, ofPlaces: ofPlaces, trips: trips, unlocated: unlocated)
         for p in dismissed { matches[p.id] = all[p.id] }
         return matches
+    }
+
+    /// The albums Albumist made for a town, a region or the visits to one that have no suggestion now because trips hold their
+    /// photos (E30-116: „Bestehende Alben bleiben unberührt“). To the suggestions shown they are another suggestion's album: no
+    /// trip fills one, and a trip with most of its photos still gets an album of its own. Known by the record. An album whose
+    /// record names no suggestion of today (IDs changed over the versions) is a place's when it has the place's name and holds
+    /// photos of more than one trip. `records`: the albums recorded for what is not shown; `unshown`: the IDs known among it.
+    static func albumsOfPlaces(_ places: [AlbumistID: String], unshown: Set<AlbumistID>, records: [AlbumistID: CollectionID],
+                               inventory: CollectionInventory, trips: [Set<AssetID>]) -> Set<CollectionID> {
+        guard !places.isEmpty else { return [] }
+        let names = Set(places.values.map(AlbumTitle.normalized))
+        return Set(records.compactMap { id, album -> CollectionID? in
+            if places[id] != nil { return album }
+            guard !unshown.contains(id), let found = inventory[album], names.contains(AlbumTitle.normalized(found.title)),
+                  trips.lazy.filter({ !$0.isDisjoint(with: found.assetIDs) }).prefix(2).count == 2 else { return nil }
+            return album
+        })
     }
 
     /// Facts for every asset from the stored results (also used by search and status).
@@ -2991,8 +3014,8 @@ public actor AnalysisPipeline {
         let found = snapshot
         let assignments = Self.assignments(try await store.managedAlbums(), proposals: found.proposals + found.unshown, inventory: inventory)
         snapshot.matches = await offActor {
-            Self.match(found.proposals, dismissed: found.unshown, against: inventory, overrides: overrides, assignments: assignments, trips: trips,
-                       unlocated: unlocated)
+            Self.match(found.proposals, dismissed: found.unshown, against: inventory, overrides: overrides, assignments: assignments,
+                       placesInTrips: found.placesInTrips, trips: trips, unlocated: unlocated)
         }
         snapshot.matcherVersion = AlbumMatcher.version
         return snapshot

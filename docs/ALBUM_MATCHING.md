@@ -193,13 +193,18 @@ abgelehntes oder das eines anderen Vorschlags, und wird es nicht ergänzt, bekom
 - Ein Name, den der Nutzer selbst eingibt, bleibt immer, wie er ihn schreibt.
 
 Karte, Blatt „Anpassen“, Vorschau und Anlegen fragen dieselbe Regel; der Name, der dort steht, ist der des neuen Albums.
-Eine Ausnahme bleibt: Nehmen mehrere Vorschläge desselben Plans denselben neuen Namen, bekommt der zweite in der Vorschau
-den nächsten.
+In zwei Fällen nennt erst die Vorschau den endgültigen Namen: Tragen mehrere Vorschläge eines Plans denselben Namen, behält
+ihn der erste, und der zweite bekommt den nächsten; und kam das gleichnamige Album erst nach dem letzten Abgleich in Fotos
+dazu, weiß die Karte noch nichts davon. „Anlegen“ auf der Karte legt dann nichts an, sondern öffnet den Vorschlag
+(`QuickCreate.mayRunWithoutPreview`): Ein Name, den der Nutzer nicht gesehen hat, entsteht nie ungesehen.
 
 ### Alben, die es nicht mehr neu gibt: Orte nur aus Reisen (Fuchs 22.12.2026, E30-116)
 Eine Stadt oder Region, deren Fotos alle in Reise-Alben liegen, hat keinen eigenen Vorschlag mehr. Hatte Albumist für sie
 schon ein Album angelegt, bleibt es unberührt: Es wird nicht ergänzt, auch nicht um eine neue Reise an diesen Ort, und steht
-nicht mehr unter den Vorschlägen. Bekommt der Ort später Fotos, die zu keiner Reise gehören, ist es wieder sein Album.
+nicht mehr unter den Vorschlägen. Eine Reise gilt in ihm auch nicht als erledigt, nur weil die meisten seiner Fotos ihre sind;
+sie bekommt ihr eigenes Album, außer es enthält genau ihre Fotos. Erkannt wird es an der Aufzeichnung (für den Ort, die
+Region oder die Besuche dort, `Suggestions.placesInTrips`, `AnalysisPipeline.albumsOfPlaces`), bei einer Kennung aus einer
+alten Version am Namen des Orts und an Fotos aus mehreren Reisen. Bekommt der Ort später Fotos, die zu keiner Reise gehören, ist es wieder sein Album.
 
 ### Mehrere passende Alben
 Albumist ergänzt dann nichts von sich aus. Die Erklärung nennt jedes passende Album; der

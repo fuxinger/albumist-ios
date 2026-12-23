@@ -55,14 +55,19 @@ public struct Suggestions: Sendable {
     /// countries off leaves no photo unsorted for good. Home and countries or towns seen on one
     /// trip only are not among them (curation rules 1 and 2).
     public var withheld: [AlbumProposal] = []
+    /// The towns, regions and albums of visits to one that have no album because trips hold their photos (rules 2 and 3 of
+    /// `curated`), with their names: an album Albumist made for one earlier stays as it is (Fuchs 22.12.2026, E30-116:
+    /// „Bestehende Alben bleiben unberührt“; `AnalysisPipeline.albumsOfPlaces`).
+    public var placesInTrips: [AlbumistID: String] = [:]
 
     public init(open: [AlbumProposal], dismissed: [AlbumProposal] = [], standIns: [StandIn] = [], homePlaces: Set<AlbumistID> = [],
-                withheld: [AlbumProposal] = []) {
+                withheld: [AlbumProposal] = [], placesInTrips: [AlbumistID: String] = [:]) {
         self.open = open
         self.dismissed = dismissed
         self.standIns = standIns
         self.homePlaces = homePlaces
         self.withheld = withheld
+        self.placesInTrips = placesInTrips
     }
 }
 
@@ -200,7 +205,7 @@ extension ProposalEngine {
         var keptOf: [AssetID: [Int]] = [:]
         var dropped = Set<Int>()
         /// The photos of the trips that stay. Complete before the first place album: trips rank before them.
-        var onTrips = Set<AssetID>(), keptTrips = Set<AlbumistID>()
+        var onTrips = Set<AssetID>()
         for (offset, _) in ranked {
             let p = list[offset]
             var shared: [Int: Int] = [:]
@@ -215,11 +220,9 @@ extension ProposalEngine {
                !shared.keys.contains(where: { isTownOfVisits(list[$0]) }) {
                 dropped.insert(offset)
                 if !insideTrips.contains(where: isTownOfVisits) { insideTrips.append(p) }
-                for trip in list where trip.kind == .trip && keptTrips.contains(trip.id) {
-                    let photos = p.assetIDs.intersection(trip.assetIDs)
-                    if !photos.isEmpty {
-                        standIns.append(StandIn(area: p.kind.area, suggestion: trip.id, dropped: p.id, assetIDs: photos, reason: .partOfTrip))
-                    }
+                for trip in shared.keys.sorted().map({ list[$0] }) where trip.kind == .trip {
+                    standIns.append(StandIn(area: p.kind.area, suggestion: trip.id, dropped: p.id,
+                                            assetIDs: p.assetIDs.intersection(trip.assetIDs), reason: .partOfTrip))
                 }
                 continue
             }
@@ -256,10 +259,7 @@ extension ProposalEngine {
                                         assetIDs: whole ? p.assetIDs : p.assetIDs.intersection(kept.assetIDs), reason: .samePhotos))
             } else {
                 for id in p.assetIDs { keptOf[id, default: []].append(offset) }
-                if p.kind == .trip {
-                    onTrips.formUnion(p.assetIDs)
-                    keptTrips.insert(p.id)
-                }
+                if p.kind == .trip { onTrips.formUnion(p.assetIDs) }
             }
         }
         if takenOver.contains(where: { !$0.value.isEmpty }) {
@@ -267,6 +267,15 @@ extension ProposalEngine {
             for (offset, photos) in takenOver { list[offset] = takingOver(photos, into: list[offset], facts: byID) }
         }
         return list.enumerated().filter { !dropped.contains($0.offset) }.map(\.element)
+    }
+
+    /// `Suggestions.placesInTrips`: which of `places` (the suggestions before curation) were left out as part of trips. Not a
+    /// country, whose album the user switches on.
+    static func placesInTrips(_ places: [AlbumProposal], leftOut: [StandIn]) -> [AlbumistID: String] {
+        let inTrips = Set(leftOut.lazy.filter { $0.reason == .partOfTrip }.compactMap(\.dropped))
+        return places.reduce(into: [:]) { result, p in
+            if case .placeCollection(let level) = p.kind, level > .country, inTrips.contains(p.id) { result[p.id] = p.title }
+        }
     }
 
     /// Photos on a trip that no place suggestion holds (their country is the home country or

@@ -46,22 +46,23 @@ extension AlbumProposal {
 }
 
 extension OrganizationPlanner {
-    /// The names of the new albums nobody named (`AlbumProposal.newAlbumTitle`): not one an album has, and where the period
-    /// comes in for that, not one of another new album of the plan either (two in one folder would block it).
+    /// The names of the new albums nobody named (`AlbumProposal.newAlbumTitle`): not one an album has, nor one of another new
+    /// album of the plan (of two suggestions of one name, from two areas, the first keeps it).
     static func newAlbumTitles(_ items: [ConfirmedProposal], inventory: CollectionInventory) -> [AlbumistID: String] {
         let unnamed = items.filter { if case .createNew(nil, _) = $0.decision { true } else { false } }
         guard !unnamed.isEmpty else { return [:] }
         let albums = inventory.albumNames
-        var planned = Set(items.compactMap { item -> String? in
-            guard case .createNew(let title, _) = item.decision else { return nil }
-            return AlbumTitle.normalized(title ?? item.proposal.title)
+        var given = Set(items.compactMap { item -> String? in
+            guard case .createNew(let title?, _) = item.decision else { return nil }
+            return AlbumTitle.normalized(title)
         })
+        let own = Set(unnamed.map { AlbumTitle.normalized($0.proposal.title) })
         var result: [AlbumistID: String] = [:]
         for proposal in unnamed.map(\.proposal).sorted(by: { $0.id.rawValue < $1.id.rawValue }) {
-            let own = AlbumTitle.normalized(proposal.title)
-            let title = proposal.newAlbumTitle { albums.contains($0) || $0 != own && planned.contains($0) }
+            let name = AlbumTitle.normalized(proposal.title)
+            let title = proposal.newAlbumTitle { albums.contains($0) || given.contains($0) || $0 != name && own.contains($0) }
             result[proposal.id] = title
-            planned.insert(AlbumTitle.normalized(title))
+            given.insert(AlbumTitle.normalized(title))
         }
         return result
     }

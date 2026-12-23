@@ -339,7 +339,12 @@
 - Zeitraum im Namen eines neuen Albums neben einem gleichnamigen (E30-90 Punkt 16, Befund Z306): Er sagt, von wann bis wann
   die Fotos beim Anlegen waren. Wächst das Album später („Rom 2024–2025“ um Fotos von 2026), bleibt der Name, denn Albumist
   benennt kein Album von selbst um. Bis zur ersten Analyse nach dem Update kennen gespeicherte Vorschläge ihren Zeitraum noch
-  nicht; so lange bekommt das neue Album eine Zahl („Rom (2)“).
+  nicht; so lange bekommt das neue Album eine Zahl („Rom (2)“). Auch Fotos, die der Nutzer aus dem Vorschlag genommen hat,
+  zählen für den Zeitraum mit. Auf einem neuen iPhone ohne Albumists Aufzeichnungen gilt „Portugal 2019–2024“ wegen der
+  Jahre im Namen als Teil: Kommen Fotos dazu, legt Albumist „Portugal 2019–2025“ an, statt es zu ergänzen.
+- Ein Album, das nach einem abgebrochenen Plan leer blieb und erst später in Fotos auftaucht, füllte Albumist bisher über den
+  Namen. Seit E30-90 Punkt 16 zählt ein leeres gleichnamiges Album nicht mehr: Der Vorschlag bekommt dann ein zweites mit
+  Zeitraum, das leere bleibt (nur gelesen, nicht nachgestellt; kein Foto ist falsch).
 - Routine-Besuche an einem Ort ohne Namen (Befund Z251, E30-69): Sie bleiben einzelne Reisen „Unbekannter
   Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Darum gilt auch, was
   für einen einzelnen Besuch gilt: Besuche mit weniger als 5 Aufnahmen mit Ort (E30-58), und Tagesausflüge, solange

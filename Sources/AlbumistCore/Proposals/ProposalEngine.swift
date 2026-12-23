@@ -64,8 +64,7 @@ public struct ProposalEngine: Sendable {
         if stop() { return none }
         let home = HomeContext(settings: analysis.home, profile: profile, facts: usable, radius: settings.trips.advanced.homeRadiusMeters)
         var result: [AlbumProposal] = []
-        var standIns: [StandIn] = []
-        var withheld: [AlbumProposal] = [], insideTrips: [AlbumProposal] = []
+        var standIns: [StandIn] = [], withheld: [AlbumProposal] = [], insideTrips: [AlbumProposal] = []
         let areas = settings.enabledAreas
         let atAirports = analysis.airportStays.values.reduce(into: Set<AssetID>()) { $0.formUnion($1.photos) }
         if areas.contains(.places) {
@@ -111,10 +110,11 @@ public struct ProposalEngine: Sendable {
         let kept = withTitleDates(Self.distinctTitles(curatedOnce, labels: labels, placeOf: Self.lazyPlaces(of: usable)), facts: usable)
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
-        withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) + insideTrips
+        let back = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home)
         let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
-        return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
-                           standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)
+        let inTrips = Self.placesInTrips(result + withheld, leftOut: standIns + back.leftOut)
+        return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed), standIns: Self.resolved(standIns, kept: kept),
+                           homePlaces: notHome.homes, withheld: back.places + insideTrips, placesInTrips: inTrips)
     }
 
     /// The place albums to show, and the places worked out all the same and kept back so that
@@ -139,16 +139,20 @@ public struct ProposalEngine: Sendable {
     /// country or town seen on one trip only is that trip's album. Otherwise "Marokko" would take
     /// the user's own album "Marokko" from the trip it belongs to when albums are matched. Towns
     /// and countries apart: one kept back never goes for another (rule 3), each keeps the albums
-    /// that fit it.
-    func keptBack(_ withheld: [AlbumProposal], trips: [AlbumProposal], home: HomeContext) -> [AlbumProposal] {
+    /// that fit it. `leftOut`: what stands for those that go.
+    func keptBack(_ withheld: [AlbumProposal], trips: [AlbumProposal], home: HomeContext) -> (places: [AlbumProposal], leftOut: [StandIn]) {
+        var leftOut: [StandIn] = []
         func curatedAlone(_ some: [AlbumProposal]) -> [AlbumProposal] {
             guard !some.isEmpty else { return [] }
-            var unused: [StandIn] = [], insideTrips: [AlbumProposal] = []
+            var standIns: [StandIn] = [], insideTrips: [AlbumProposal] = []
             let ids = Set(some.map(\.id))
-            return curated(trips + some, home: home, standIns: &unused, insideTrips: &insideTrips).filter { ids.contains($0.id) } + insideTrips
+            let kept = curated(trips + some, home: home, standIns: &standIns, insideTrips: &insideTrips).filter { ids.contains($0.id) }
+            leftOut += standIns
+            return kept + insideTrips
         }
         let isTown = { (p: AlbumProposal) in p.kind == .placeCollection(.locality) }
-        return curatedAlone(withheld.filter(isTown)) + curatedAlone(withheld.filter { !isTown($0) })
+        let places = curatedAlone(withheld.filter(isTown)) + curatedAlone(withheld.filter { !isTown($0) })
+        return (places, leftOut)
     }
 
     // MARK: Places (4.1)

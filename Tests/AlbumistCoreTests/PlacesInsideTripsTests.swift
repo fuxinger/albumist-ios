@@ -60,6 +60,22 @@ struct PlacesInsideTripsTests {
         }
     }
 
+    /// What was left out inside trips is remembered with its name, to protect an album made for it earlier: with several trips
+    /// (E30-116), nearly all in one (rule 2), also the album of the visits. Not a country, nor a place that stays.
+    @Test func placesInsideTripsAreRemembered() {
+        let trips = [Self.trip("A", 0..<20), Self.trip("B", 20..<40)]
+        var visits = Self.place(.locality, 0..<40, title: "Mailand")
+        visits.id = AlbumistID("visits")
+        visits.madeOfTrips = true
+        let several = Self.place(.locality, 5..<35), nearlyOne = Self.place(.administrativeArea, 0..<21, title: "Latium")
+        let country = Self.place(.country, 0..<20, title: "Italien"), stays = Self.place(.locality, 30..<60, title: "Bari")
+        let places = [several, nearlyOne, visits, country, stays]
+        let result = Self.curate(trips + places)
+        #expect(result.kept == [AlbumistID("A"), AlbumistID("B"), stays.id])
+        #expect(ProposalEngine.placesInTrips(trips + places, leftOut: result.standIns)
+            == [several.id: "Rom", nearlyOne.id: "Latium", visits.id: "Mailand"])
+    }
+
     /// The town goes with its trips, the region around it holds photos of no trip and stays: rule 3 must not have given
     /// the region up for the town before.
     @Test func theRegionWithPhotosOfNoTripStaysWithoutItsTown() {

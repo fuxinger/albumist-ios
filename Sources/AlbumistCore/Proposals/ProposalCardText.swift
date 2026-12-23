@@ -250,13 +250,18 @@ public enum ProposalOutcome: Equatable, Sendable {
         }
     }
 
-    /// The name the planner gives a new album nobody named (`AlbumProposal.newAlbumTitle`). The names of all albums are read
-    /// only where the match found one with the suggestion's name: a list of cards asks this for each.
+    /// The name the planner gives a new album nobody named (`AlbumProposal.newAlbumTitle`). Other albums are read
+    /// only where the match found one with the suggestion's name, and then few (`hasAlbum`): a list of cards asks this for each.
     public static func newAlbumTitle(_ proposal: AlbumProposal, match: MatchResult?, inventory: CollectionInventory) -> String {
-        guard match?.sameNameAlbums.isEmpty == false else { return AlbumTitle.sanitize(proposal.title) }
-        let names = inventory.albumNames
-        return proposal.newAlbumTitle { names.contains($0) }
+        let own = AlbumTitle.normalized(AlbumTitle.sanitize(proposal.title))
+        guard let same = match?.sameNameAlbums, same.contains(where: { inventory[$0].map { AlbumTitle.normalized($0.title) } == own }) else {
+            return AlbumTitle.sanitize(proposal.title)
+        }
+        return proposal.newAlbumTitle { $0 == own || inventory.hasAlbum(named: $0) }
     }
+
+    /// The name of the new album this makes, nil when it makes none.
+    public var newAlbumName: String? { if case .newAlbum(let title, _) = self { title } else { nil } }
 
     /// The user's albums as a decision for the suggestion's photos (`members`) meets them: in
     /// the inventory, or out of reach (limited access, a sync) as the match measured them.

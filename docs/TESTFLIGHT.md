@@ -1517,21 +1517,6 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
 
-## Unbenutzter Code: Wächter A179 (23.12.2026)
-
-Beim Aufräumen (A179, Fuchs 23.12.2026: „Passt“) lagen Teile im Code, die nichts mehr benutzte, manche seit Wochen, obwohl
-Periphery sie jede Nacht nannte: Der Bericht machte nie rot. Seitdem scheitert der Ablauf „Code checks“ bei neuem.
-
-- **Wo:** `code-checks.yml`, nachts um 23:30 UTC auf `main` (nur nach einer Änderung), von Hand und in einem Pull Request, der
-  den Wächter selbst ändert. Kein Merge wartet darauf; er steht wie jeder Nachtlauf in der Kennzahl und im Morgenbericht.
-- **Bekannt** ist, was in `.github/periphery-baseline.json` steht: je Datei die Deklaration und wie oft. Ohne Zeilennummer,
-  Verschieben ändert also nichts. Darin stehen Teile, deren Nutzung Periphery nicht sieht (Kurzbefehle, Vorschauen, nur vom
-  Kern-Test auf Linux benutzt), und kleine Reste.
-- **Was rot macht:** nur ein Fund „unused“ über die Liste hinaus (`PERIPHERY_NEW` im Log, Hinweis an der Zeile). Nur
-  geschriebene Werte und unnötiges `public` werden gezählt, nie rot.
-- **Dann:** den Code entfernen, oder ihn eintragen, wenn er doch benutzt wird. Die passende Liste des Laufs liegt als
-  `baseline.json` im Artefakt „periphery“; verschwundene Einträge nennt das Log als `PERIPHERY_GONE`.
-
 ## Hänger-Tor: rot ab 10 Sekunden (A110, S-27, 10.12.2026)
 
 Der Hänger-Wächter der UI-Läufe (Fuchs 16.11.2026, „Hänger-Wächter 250 ms“) meldet seit dem 21.11. jeden Stillstand

@@ -751,13 +751,20 @@ final class DeviceConditionUITests: XCTestCase {
         return answered
     }
 
-    /// Taps the button of an open dialog (another button with the same label can sit behind it).
-    /// Only an enabled one: the button that opens the dialog has the same label and is disabled
-    /// while the app checks whether iOS will ask (up to 3 s, review of P3-07); tapped then, the
-    /// dialog that opens after it was never confirmed.
-    @discardableResult
-    private func confirm(_ label: String, _ step: String) -> Bool {
-        let tapped = UITestWait.holds(timeout: 8) {
+    /// Answers the dialog that asks `question` with its button `label`: first the question itself, then the button, looked for at
+    /// least once after it. The button that opens the dialog has the same label and stays behind it; it is disabled while the app
+    /// checks whether iOS will ask (up to 3 s, review of P3-07); tapped then, the dialog that opens after it was never confirmed.
+    /// Question and button had 8 s together until 23.12.2026: at a Mac load of 431 to 542 the app drew the question for 8.8 s and
+    /// the test gave up in front of it (run 51367907259, Z492). A question later than those 8 s is counted (`UI_FLAKY_RETRY`).
+    private func confirm(_ question: String, with label: String, _ step: String) -> Bool {
+        let since = Date()
+        let asked = app.staticTexts[question].waitUntilExists(timeout: 30)
+        let took = Date().timeIntervalSince(since)
+        print("UI_TIMING \(step), the question \(String(format: "%.1f", took)) s (\(asked ? "shown" : "not shown"))")
+        if asked, took >= 8 {
+            print("UI_FLAKY_RETRY \(UITestWait.testID(self)) \(step): the question came only \(Int(took)) s after the tap, waited for")
+        }
+        let tapped = asked && UITestWait.holds(timeout: 8) {
             let candidates = app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
             guard let hit = candidates.last(where: { $0.exists && $0.isEnabled && $0.isHittable }) else { return false }
             hit.tap()
@@ -1184,7 +1191,8 @@ final class DeviceConditionUITests: XCTestCase {
             XCTAssertEqual(albumRowCount(continued), 1, "The album stands more than once in the albums tab")
         }
         if let undone = interruptManualPlan("Testalbum Zurueck"), tap(app.buttons["Alles rückgängig machen"].firstMatch, "undo interrupted plan") {
-            confirm("Alles rückgängig machen", "confirm undo of interrupted plan")
+            // Without the answer the plan stays open: said once, by `confirm`.
+            guard confirm("Alles rückgängig machen?", with: "Alles rückgängig machen", "confirm undo of interrupted plan") else { return }
             let asked = answerDeleteQuestion(allow: true, timeout: 30) { !card.exists }
             print("UI_FACT undo of interrupted plan asked by iOS: \(asked)")
             let done = waitGone(card, timeout: 120)
@@ -1202,7 +1210,7 @@ final class DeviceConditionUITests: XCTestCase {
         continueAfterFailure = true
         let title = "Testalbum Wiederhergestellt" // no sweep-skip word in it (see test07)
         prepare(then: [])
-        guard applyManualPlan(title) else { return }
+        guard !UITestScreens.StartPage.hasPlanLeftOpen(app), applyManualPlan(title) else { return }
         start()
         guard tap(tabButton("Alben"), "albums tab for the managed album", timeout: 20) else { return }
         // The album's tile on the shelf "Von Albumist" (newest first), or behind its "Alle N".

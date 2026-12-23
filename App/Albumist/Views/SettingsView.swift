@@ -397,7 +397,7 @@ struct HistoryView: View {
     @State private var covers: [AlbumistID: PlanCovers.Mosaic] = [:]
     /// A row's "Rückgängig machen" (U-12): the list keeps the one undo that runs, so a second row
     /// starts none beside it.
-    @State private var rowUndo = HistoryRowUndoState()
+    @State private var rowUndo = RowUndoState()
 
     var body: some View {
         List {
@@ -436,7 +436,7 @@ struct HistoryView: View {
 }
 
 /// The undo a history row started (U-12): one row at a time.
-struct HistoryRowUndoState {
+struct RowUndoState {
     /// The change being taken back, from the tap until it ended.
     var running: AlbumistID?
     /// It deletes albums or folders: the row says that iOS asks (P3-07).
@@ -454,7 +454,7 @@ struct HistoryRow: View {
     /// The change's cover (`PlanCovers.mosaic`); nil while the history works it out.
     var cover: PlanCovers.Mosaic?
     /// The list's one undo from a row (`HistoryView`), shown on the row it is about.
-    @Binding var rowUndo: HistoryRowUndoState
+    @Binding var rowUndo: RowUndoState
 
     var body: some View {
         PushLink(.receipt(PlanToken(plan))) {
@@ -489,7 +489,7 @@ struct HistoryRowUndo: ViewModifier {
     @Environment(AppModel.self) private var model
     var plan: ChangePlan
     /// The list's one undo from a row (`HistoryView`).
-    @Binding var undo: HistoryRowUndoState
+    @Binding var undo: RowUndoState
 
     private var offered: Bool {
         PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) && !model.execution.isRunning
@@ -533,9 +533,9 @@ struct HistoryRowUndo: ViewModifier {
     /// run started).
     private func start() {
         guard !undo.isBusy else { return }
-        undo = HistoryRowUndoState(running: plan.id)
+        undo = RowUndoState(running: plan.id)
         Task {
-            defer { undo = HistoryRowUndoState() }
+            defer { undo = RowUndoState() }
             guard await model.changesHaveFullAccess() else { return }
             undo.deletes = await model.undoDeletesCollections(plan)
             guard offered else { return }

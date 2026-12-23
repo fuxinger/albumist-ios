@@ -237,7 +237,10 @@ struct QuickCreateTests {
     /// a library call or a run of its own.
     @Test func theAppHasNoSecondWayIntoPhotos() throws {
         let code = AppSource.code(try AppSource.read(Self.model))
-        #expect(AppSource.calls(of: "execute(", in: code).count == 1, "make the album only through AppModel.execute")
+        // Twice: the album made at once, and one album's removal without a preview (`undoAlbum`, E30-118).
+        #expect(AppSource.calls(of: "execute(", in: code).count == 2, "make the album only through AppModel.execute")
+        let removal = try #require(AppSource.body(of: "func undoAlbum(", in: code))
+        #expect(AppSource.calls(of: "execute(", in: removal).count == 1, "remove an album only through AppModel.execute")
         #expect(AppSource.calls(of: "undo(", in: code).count == 1, "take it back only through AppModel.undo")
         for forbidden in ["ChangeExecutor(", "performChanges(", "library.", "run(", "UndoPlanner("] {
             #expect(AppSource.calls(of: forbidden, in: code).isEmpty && !code.contains(forbidden), "\(forbidden) in \(Self.model)")

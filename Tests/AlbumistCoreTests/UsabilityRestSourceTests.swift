@@ -55,7 +55,7 @@ struct UsabilityRestSourceTests {
         let row = try #require(AppSource.body(of: "struct HistoryRow: View", in: settings))
         let undo = try #require(AppSource.body(of: "struct HistoryRowUndo: ViewModifier", in: settings))
         // The list keeps the one undo that runs and hands it to every row.
-        #expect(list.contains("@State private var rowUndo = HistoryRowUndoState()"), "\(list)")
+        #expect(list.contains("@State private var rowUndo = RowUndoState()"), "\(list)")
         #expect(list.contains("HistoryRow(plan: plan, cover: covers[plan.id], rowUndo: $rowUndo)"), "\(list)")
         #expect(row.contains(".modifier(HistoryRowUndo(plan: plan, undo: $rowUndo))"), "\(row)")
         #expect(undo.contains("PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id))"))
@@ -86,7 +86,8 @@ struct UsabilityRestSourceTests {
     @Test func theUITestsExpectNoQuestionBeforeAnUndo() throws {
         for file in AppSource.swiftFiles(under: "App/AlbumistUITests") {
             let code = try Self.code(file)
-            for words in ["Diese Änderungen rückgängig machen?", "Den Rest rückgängig machen?", "confirm undo"] {
+            for words in ["Diese Änderungen rückgängig machen?", "Den Rest rückgängig machen?",
+                          "confirm(\"Rückgängig machen\"", "confirm(\"Rest rückgängig machen\""] {
                 #expect(!code.contains(words), "\(file) still waits for \"\(words)\"")
             }
         }

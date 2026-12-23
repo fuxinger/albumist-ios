@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import UIKit
 import AlbumistCore
@@ -18,6 +19,18 @@ struct TravelBookRequest: Sendable {
         var photos: [AssetID: UIImage]
         /// Each stop's best photo.
         var stops: [AssetID]
+        /// The videos of those that move.
+        var films: [AssetID: URL] = [:]
+    }
+
+    /// It is a video or a Live Photo.
+    func moves(_ id: AssetID) -> Bool { ([trip] + others).contains { $0.looks[id]?.moves == true } }
+
+    /// Its motion, if it is on the iPhone.
+    @MainActor
+    func motion(_ id: AssetID) async -> PhotoMotion.Found? {
+        if let given { return given.films[id].map { PhotoMotion.Found(film: AVURLAsset(url: $0), isLivePhoto: false) } }
+        return await PhotoMotion.load(id)
     }
 
     /// A photo of the library, at least `side` wide where the iPhone has it that large; nil when it is only in iCloud.

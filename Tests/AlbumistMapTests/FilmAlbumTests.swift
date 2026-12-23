@@ -158,12 +158,12 @@ struct FilmAlbumTests {
         film.book = book
         #expect(film.lines.last == "map film album: long, first picture 0.4 s, country 3.2 s, seen 25.8 s, skipped no, pictures 1540, slow 3, longest 21 ms, "
             + "hitches 1, photos 14, moving 3; at the end -")
-        (film.book?.ending, film.book?.endPictures, film.book?.endLongest) = ("shown", 900, 14)
-        #expect(film.lines.last?.hasSuffix("at the end shown, pictures 900, slow 0, longest 14 ms") == true)
-        film.book?.ending = "late"
-        #expect(film.lines.last?.hasSuffix("at the end none (late)") == true)
-        film.book = TravelBookMeasurement()
-        film.book?.problem = "low power"
-        #expect(film.lines.last == "map film album: none (low power); at the end -")
+        (book.ending, book.endPictures, book.endLongest) = ("shown", 900, 14)
+        #expect(book.line.hasSuffix("at the end shown, pictures 900, slow 0, longest 14 ms"))
+        book.ending = "late"
+        #expect(book.line.hasSuffix("at the end none (late)"))
+        book = TravelBookMeasurement()
+        book.problem = "low power"
+        #expect(book.line == "map film album: none (low power); at the end -")
     }
 }

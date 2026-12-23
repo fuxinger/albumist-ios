@@ -86,6 +86,16 @@ struct TravelBookPrinter: Sendable {
         context.restoreGState()
     }
 
+    /// The same for a video's picture, which is upright already.
+    nonisolated static func fill(_ place: CGRect, with picture: CGImage, _ context: CGContext) {
+        let window = TravelBookPages.window(photo: Double(picture.width) / Double(max(picture.height, 1)), place: place.width / max(place.height, 1))
+        let wide = place.width / window.width, tall = place.height / window.height
+        context.saveGState()
+        context.clip(to: place)
+        TravelBookPress.put(picture, in: CGRect(x: place.minX - window.left * wide, y: place.minY - window.top * tall, width: wide, height: tall), of: context)
+        context.restoreGState()
+    }
+
     // MARK: Photos
 
     /// Up to `columns` * `rows` photos in one picture, each cell `side` wide; the parts of the picture they lie in, by photo.

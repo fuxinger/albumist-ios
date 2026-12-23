@@ -49,6 +49,15 @@ final class TravelBookPlayer {
     @ObservationIgnored private(set) var renderer: TravelBookRenderer?
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    private struct Lively {
+        let picture: TravelBookPicture
+        let print: TravelBookPrint
+        let life: ClosedRange<Double>
+        var clip: TravelBookClip?
+        var isDone = false
+    }
+
+    @ObservationIgnored private var lively: [Lively] = []
     @ObservationIgnored private var landIsReady = false
     /// Goes on after the album's opening is over: its end needs the country too.
     @ObservationIgnored private var landTask: Task<Void, Never>?
@@ -195,6 +204,7 @@ final class TravelBookPlayer {
         (made.version, made.problem) = (clock.score.version == .long ? "long" : "short", problem)
         (made.firstPicture, made.country, made.seconds, made.skipped) = (firstPicture, countryAfter, seen, clock.skipped != nil)
         (made.pictures, made.slow, made.longest, made.hitches) = (counts.all, counts.slow, counts.longest, hitches)
+        made.moving = opening.moving.count
         made.photos = Set((pages.right + pages.left).flatMap { $0.prints.map(\.photo) }).count
         return made
     }
@@ -213,6 +223,8 @@ final class TravelBookPlayer {
         link = nil
         for task in tasks { task.cancel() }
         tasks = []
+        for index in lively.indices { lively[index].clip?.stop() }
+        lively = []
         if let renderer { pictures = renderer.pace.counts }
         renderer = nil
         canvas.empty()
@@ -238,6 +250,7 @@ final class TravelBookPlayer {
         if renderer.pace.isShort { canvas.coarser(renderer.pace) }
         let size = canvas.bounds.size
         guard size.width > 0, size.height > 0 else { return }
+        move(at: clock.time, renderer)
         renderer.show(opening.frame(at: clock.time, clock: clock, aspect: size.width / size.height), on: canvas.metal)
         if firstPicture == nil { firstPicture = CACurrentMediaTime() - began }
         if !isShown { isShown = true }
@@ -276,7 +289,53 @@ final class TravelBookPlayer {
         let when = plan.trip == request.trip.id ? request.when : trip?.start.formatted(.dateTime.month(.wide).year()) ?? ""
         let page = await printer.page(TravelBookPrinter.Page(plan: plan, title: trip?.title ?? "", when: when, photos: photos))
         renderer?.pictures[back ? .back(index) : .front(index)] = page
+        for (number, print) in plan.prints.enumerated() where print.lives {
+            guard let photo = photos[print.photo] else { continue }
+            let size = Self.size(of: print), picture = TravelBookPicture.living(leaf: index, back: back, print: number)
+            let texture = await printer.photo(photo, width: size.width, height: size.height)
+            guard !Task.isCancelled, let texture, let renderer else { return }
+            renderer.pictures[picture] = texture
+            opening.living.insert(picture)
+            if print.moves { lively.append(Lively(picture: picture, print: print, life: opening.life(leaf: index, back: back, print: number))) }
+        }
     }
+
+    private static func size(of print: TravelBookPrint) -> TravelBookClip.Size {
+        TravelBookClip.Size(width: Int(print.width * TravelBookPrinter.share), height: Int(print.height * TravelBookPrinter.share))
+    }
+
+    /// The photos that move by themselves: each is read from a moment before it lives on, and has to be there as it begins; else it stays the
+    /// still photo that comes nearer.
+    private func move(at time: Double, _ renderer: TravelBookRenderer) {
+        for index in lively.indices {
+            let life = lively[index].life, picture = lively[index].picture
+            if time > life.upperBound || clock.skipped != nil {
+                lively[index].clip?.stop()
+                lively[index].clip = nil
+                lively[index].isDone = true
+            }
+            guard !lively[index].isDone, time > life.lowerBound - Self.early else { continue }
+            if let clip = lively[index].clip {
+                guard time >= life.lowerBound else { continue }
+                if !opening.moving.contains(picture) {
+                    guard clip.isReady else {
+                        clip.stop()
+                        (lively[index].clip, lively[index].isDone) = (nil, true)
+                        continue
+                    }
+                    opening.moving.insert(picture)
+                }
+                if let texture = clip.picture(at: time - life.lowerBound) { renderer.pictures[picture] = texture }
+            } else if time < life.lowerBound {
+                let photo = lively[index].print.photo
+                lively[index].clip = TravelBookClip(seconds: life.upperBound - life.lowerBound, size: Self.size(of: lively[index].print),
+                                                    press: renderer.machine.press) { [request] in await request.motion(photo) }
+            }
+        }
+    }
+
+    /// A photo's motion is fetched so many seconds before it is seen.
+    private static let early = 2.6
 
     /// The film is worked out: the country can be made.
     func film(_ film: Film) {

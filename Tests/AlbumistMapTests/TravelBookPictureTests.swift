@@ -105,7 +105,7 @@ struct TravelBookPictureTests {
     }
 
     @Test("Photos live only while their page lies open, at most two at once")
-    func livingPhotos() {
+    func livingPhotos() throws {
         var opening = Self.opening(.long, landing: Self.landings[0])
         let clock = TravelBookClock(score: opening.score)
         func alive(_ time: Double) -> [TravelBookPicture] {
@@ -121,6 +121,21 @@ struct TravelBookPictureTests {
         let counts = stride(from: 0, to: opening.score.end, by: 0.1).map { alive($0).count }
         #expect(counts.contains { $0 > 0 } && counts.allSatisfy { $0 <= 3 }, "\(counts.max() ?? 0)")
         #expect(alive(0.5).isEmpty && alive(opening.score.cut).isEmpty)
+        // One without a motion of its own comes nearer, slowly and never past its edge; one with a motion is shown as it is.
+        let life = opening.life(leaf: 0, back: false, print: opening.pages?.right[0].prints.firstIndex(where: \.lives) ?? 0)
+        func near(_ time: Double) -> SIMD4<Float>? {
+            opening.frame(at: time, clock: clock, aspect: 0.46).draws.first { $0.paint == .living }?.items.first?.colour
+        }
+        var before: Float = 1
+        for time in stride(from: life.lowerBound + 0.1, to: life.upperBound - 0.1, by: 0.05) {
+            let look = try #require(near(time))
+            #expect(look.z >= before && look.z - before < 0.004)
+            #expect(0.5 / look.z + abs(look.x) <= 0.5 && 0.5 / look.z + abs(look.y) <= 0.5, "past the photo's edge at \(time)")
+            before = look.z
+        }
+        #expect(before > 1.05)
+        opening.moving = opening.living
+        #expect(near(life.upperBound - 0.5).map { $0.x == 0 && $0.y == 0 && $0.z == 1 } == true)
     }
 
     @Test("Without its country, its pages or a picture the opening still plays")

@@ -51,6 +51,8 @@ public struct TravelBookFarewell: Sendable {
     public static let seconds = 15.1
     /// When each big photo leaves the album.
     public static let bigStarts = [7.75, 8.35, 8.95, 9.5, 10.05]
+    /// So long a large one is near enough to be seen moving.
+    public static let bigStay = 3.6
 
     /// `start`: the film's last camera over the page (`TravelBookOpening.Landing` is the same for its first).
     public init(start: TravelBookOpening.Landing, width: Double, height: Double, titlesTop: Double, small: Int, big: [Double], evening: Double?,

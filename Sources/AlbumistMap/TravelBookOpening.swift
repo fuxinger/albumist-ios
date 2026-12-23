@@ -39,6 +39,8 @@ public struct TravelBookOpening: Sendable {
     /// What stands on the pages, and which of the living photos (`TravelBookPicture.living`) can be shown by now.
     public var pages: TravelBookPages?
     public var living: Set<TravelBookPicture> = []
+    /// Those of them with a motion of their own (a video, a Live Photo); the others are looked at from a little nearer.
+    public var moving: Set<TravelBookPicture> = []
     private var path: TravelBookPath
 
     /// How the country is looked at while its name is read: photos and letters are placed for it.
@@ -107,22 +109,31 @@ public struct TravelBookOpening: Sendable {
         }
     }
 
+    /// While a photo on a page lives, by the album's time.
+    public func life(leaf: Int, back: Bool, print: Int) -> ClosedRange<Double> {
+        let shown = back ? score.leftPage(leaf) : score.rightPage(leaf), from = shown.lowerBound + (back ? 0.3 * Double(print) : 0)
+        return from...max(from, shown.upperBound)
+    }
+
     /// The photos on the open pages that live just now: they come up a little, move, and lie still again before the page turns.
     private func lively(at time: Double) -> [TravelBookDraw] {
         guard let pages else { return [] }
-        func made(_ page: TravelBookPage, _ leaf: Int, back: Bool, _ shown: ClosedRange<Double>) -> [TravelBookDraw] {
+        func made(_ page: TravelBookPage, _ leaf: Int, back: Bool) -> [TravelBookDraw] {
             page.prints.enumerated().compactMap { number, print in
-                let picture = TravelBookPicture.living(leaf: leaf, back: back, print: number), from = shown.lowerBound + (back ? 0.3 * Double(number) : 0)
-                let up = TravelBook.smooth(from, from + 0.9, time) * (1 - TravelBook.smooth(shown.upperBound - 0.35, shown.upperBound, time))
+                let picture = TravelBookPicture.living(leaf: leaf, back: back, print: number), life = life(leaf: leaf, back: back, print: number)
+                let (from, to) = (life.lowerBound, life.upperBound)
+                let up = TravelBook.smooth(from, from + 0.9, time) * (1 - TravelBook.smooth(to - 0.35, to, time))
                 guard print.lives, up > 0.002, living.contains(picture) else { return nil }
                 let wide = TravelBookPage.width, tall = TravelBookPage.height
                 let part = SIMD4(Float(print.x / wide), Float(print.y / tall), Float(print.width / wide), Float(print.height / tall))
-                let item = TravelBookItem(.identity, .living, rough: Float(print.turn), first: back ? 1 : 0, second: Float(up), part: part)
+                // Nearer and a little aside, slowly, for as long as it is looked at; a photo that moves by itself is shown as it is.
+                let share = moving.contains(picture) ? 0 : (time - from) / max(to - from, 1)
+                let near: SIMD3<Float> = [Float(0.014 * sin(share * .pi / 2)), Float(-0.008 * share), Float(1 + 0.07 * share)]
+                let item = TravelBookItem(.identity, .living, colour: near, rough: Float(print.turn), first: back ? 1 : 0, second: Float(up), part: part)
                 return TravelBookDraw(.leaf(leaf, back: back), [item], picture: picture, casts: false)
             }
         }
-        return pages.right.indices.flatMap { made(pages.right[$0], $0, back: false, score.rightPage($0)) }
-            + pages.left.indices.flatMap { made(pages.left[$0], $0, back: true, score.leftPage($0)) }
+        return pages.right.indices.flatMap { made(pages.right[$0], $0, back: false) } + pages.left.indices.flatMap { made(pages.left[$0], $0, back: true) }
     }
 
     private func values(at time: Double, land: Double, drift: Double, view: TravelBookView, aspect: Double) -> TravelBookValues {

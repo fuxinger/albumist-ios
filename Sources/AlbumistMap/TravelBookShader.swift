@@ -378,7 +378,8 @@ public enum TravelBookShader {
     }
 
     // A photo that has come alive: over its place on the page, a little larger while it lives (`how.w`: how much it is there).
-    float4 living(WITH, float3 world, float3 normalGiven, float2 uv, float4 how, float4 part) {
+    // `near`: how far aside the photo is looked at, and from how near.
+    float4 living(WITH, float3 world, float3 normalGiven, float2 uv, float3 near, float4 how, float4 part) {
         float2 at = (float2(how.z > 0.5 ? 1.0 - uv.x : uv.x, uv.y) - part.xy) * float2(1240.0, 1800.0);
         float turn = how.y, lift = 1.0 + 0.055 * how.w;
         float2 on = float2(at.x * cos(turn) + at.y * sin(turn), at.y * cos(turn) - at.x * sin(turn)) / lift;
@@ -387,7 +388,7 @@ public enum TravelBookShader {
         float2 under = max(abs(on - float2(0.0, 14.0 * how.w)) - half_ - 24.0, 0.0);
         float shadow = 0.40 * exp(-dot(under, under) / 260.0);
         Face face;
-        face.colour = max(out_.x, out_.y) > 0.0 ? float3(0.965, 0.935, 0.875) : HOLD(picture, on / (2.0 * half_) + 0.5).xyz;
+        face.colour = max(out_.x, out_.y) > 0.0 ? float3(0.965, 0.935, 0.875) : HOLD(picture, on / (2.0 * half_ * near.z) + 0.5 + near.xy).xyz;
         face.normal = how.z > 0.5 ? -normalize(normalGiven) : normalize(normalGiven);
         face.rough = 0.6; face.metal = 0.0;
         float soft = max(fwidth(rim), 0.01), inside = smoothstep(soft, -soft, rim), alpha = inside + (1.0 - inside) * shadow;
@@ -399,7 +400,7 @@ public enum TravelBookShader {
     // Light behind the evening photo while it comes, and the photos that come back, with round corners and a soft shadow under them.
     float4 over(WITH, float3 world, float3 local, float3 normal, float2 uv, float4 colour, float4 how, float4 part) {
         int made = int(how.x + 0.5);
-        if (made == 9) { return living(kit, world, normal, uv, how, part); }
+        if (made == 9) { return living(kit, world, normal, uv, colour.xyz, how, part); }
         if (made == 12) {
             float2 at = uv - 0.5;
             float d = dot(at, at) * 4.0, soft = (exp(-d * 9.0) * 0.75 + exp(-d * 3.0) * 0.25) * (1.0 - smoothstep(0.6, 1.0, d));

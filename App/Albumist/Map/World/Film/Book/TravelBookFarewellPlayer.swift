@@ -27,7 +27,17 @@ final class TravelBookFarewellPlayer {
     /// The film begins with it so many seconds before it is seen.
     static let before = 22.0
     /// Sizes of the small photos' picture and of a large one, in pixels.
-    private static let card = 192, large = 1_100
+    private static let card = 192, large = 1_100, moved = 720
+
+    /// A large photo with a motion of its own: it moves while it comes near.
+    private struct Moving {
+        let photo: AssetID
+        let size: (width: Int, height: Int)
+        var clip: TravelBookClip?
+        var hasBegun = false
+    }
+
+    private var moving: [Int: Moving] = [:]
 
     init(book: TravelBookPlayer, flight: TripFlight, titlesTop: Double) {
         (self.book, self.flight, self.titlesTop) = (book, flight, titlesTop)
@@ -61,6 +71,7 @@ final class TravelBookFarewellPlayer {
             guard let image = await request.photo(photo, side: Double(Self.large)), !Task.isCancelled else { continue }
             let shape = Self.shape(image), size = Self.size(shape, longest: Self.large)
             renderer.pictures[.big(shapes.count)] = await printer.photo(image, width: size.width, height: size.height)
+            if request.moves(photo) { moving[shapes.count] = Moving(photo: photo, size: Self.size(shape, longest: Self.moved)) }
             shapes.append(shape)
         }
         var evening: Double?
@@ -105,8 +116,27 @@ final class TravelBookFarewellPlayer {
         }
     }
 
+    private func move(at time: Double, _ renderer: TravelBookRenderer) {
+        for (index, big) in moving {
+            let age = time - TravelBookFarewell.bigStarts[index]
+            if age > TravelBookFarewell.bigStay || (age >= 0 && !big.hasBegun && big.clip?.isReady != true) {
+                // Its last picture stays as it flies off; one whose motion did not come in time stays the photo.
+                big.clip?.stop()
+                moving[index] = nil
+            } else if let clip = big.clip {
+                guard age >= 0 else { continue }
+                moving[index]?.hasBegun = true
+                if let texture = clip.picture(at: age) { renderer.pictures[.big(index)] = texture }
+            } else if age > -2.6 {
+                moving[index]?.clip = TravelBookClip(seconds: TravelBookFarewell.bigStay, size: .init(width: big.size.width, height: big.size.height),
+                                                     press: renderer.machine.press) { [request = book.request] in await request.motion(big.photo) }
+            }
+        }
+    }
+
     func show(at time: Double) {
         guard let farewell, let renderer else { return }
+        move(at: time, renderer)
         if renderer.pace.isShort { canvas.coarser(renderer.pace) }
         renderer.show(farewell.frame(at: time), on: canvas.metal)
     }
@@ -148,6 +178,8 @@ final class TravelBookFarewellPlayer {
     func close() {
         rest()
         task?.cancel()
+        for big in moving.values { big.clip?.stop() }
+        moving = [:]
         (task, renderer, farewell, isReady) = (nil, nil, nil, false)
         canvas.empty()
     }

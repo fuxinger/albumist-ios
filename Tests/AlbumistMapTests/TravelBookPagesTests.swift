@@ -94,7 +94,12 @@ struct TravelBookPagesTests {
         let pages = Self.pages(Self.trip("own", 2025, 8, moves: [2, 4, 5]), [Self.trip("a", 2020, 5, moves: [0, 1, 2, 3, 4])])
         for page in pages.right + pages.left { #expect(page.prints.filter(\.lives).count == (page.hasTitle ? 1 : 2)) }
         #expect(pages.right.last?.prints.first(where: \.lives)?.photo == AssetID("own-2"))
-        #expect(!Self.pages(Self.trip("own", 2025, 5), []).right[0].prints.contains { $0.lives })
+        #expect((pages.right + pages.left).allSatisfy { page in page.prints.filter(\.lives).allSatisfy(\.moves) })
+        // Where nothing moves by itself, the best one comes nearer; that is all.
+        let still = Self.pages(Self.trip("own", 2025, 5), [Self.trip("a", 2020, 6)])
+        for page in still.right + still.left {
+            #expect(page.prints.filter(\.lives).map(\.photo.rawValue) == [page.prints.map(\.photo.rawValue).min()] && !page.prints.contains(where: \.moves))
+        }
     }
 
     @Test("Of photos taken one right after the other only one is on the pages")

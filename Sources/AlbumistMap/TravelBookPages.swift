@@ -34,8 +34,10 @@ public struct TravelBookPrint: Hashable, Sendable {
     public var width: Double
     public var height: Double
     public var turn: Double
-    /// It is a video or a Live Photo and comes alive while the page is looked at.
+    /// It comes up a little while the page is looked at.
     public var lives: Bool
+    /// It is a video or a Live Photo: what comes up is its motion.
+    public var moves: Bool
 }
 
 public struct TravelBookPage: Hashable, Sendable {
@@ -175,11 +177,12 @@ public struct TravelBookPages: Hashable, Sendable {
         }
         guard let best else { return TravelBookPage(trip: trip.id, hasTitle: hasTitle, prints: []) }
         let moving = photos.indices.filter { trip.looks[photos[$0]]?.moves == true }
-        // At most two come alive at once, on a page with a title only one, as in the draft: the eye has one place to go.
-        let alive = Set(moving.prefix(hasTitle ? 1 : 2))
+        // At most two come alive at once, on a page with a title only one, as in the draft: the eye has one place to go. Where none has a
+        // motion of its own the best one comes nearer.
+        let alive = moving.isEmpty ? [0] : Set(moving.prefix(hasTitle ? 1 : 2))
         return TravelBookPage(trip: trip.id, hasTitle: hasTitle, prints: zip(best.places, best.order).map { place, photo in
             TravelBookPrint(photo: photos[photo], x: place.x, y: place.y, width: place.width, height: place.height, turn: place.turn,
-                            lives: alive.contains(photo))
+                            lives: alive.contains(photo), moves: moving.contains(photo))
         })
     }
 

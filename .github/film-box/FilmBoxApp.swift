@@ -30,6 +30,7 @@ enum FilmBox {
                 try await FilmBoxLook.run()
                 return end()
             }
+            if ["book", "album", "album-short"].contains(probe) { FilmProofTests.albumFilms = await FilmBoxFilms.make() }
             if probe == "book" {
                 try await FilmBoxBook.run()
                 return end()

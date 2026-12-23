@@ -55,7 +55,18 @@ struct BrightPhotoSourceTests {
         #expect(picture.contains("if !answer.isPreview {"), "a photo that was in iCloud stays ordinary until the next launch")
         #expect(picture.components(separatedBy: "return covers(picture, wish, shown) ? picture : nil").count == 3)
         #expect(code.contains("MemoryPressure.shared.register(") && code.contains("kept.totalCostLimit = Self.mostBytes"))
-        #expect(BrightPhotoSourceTests.squeezed(code).contains("cost:Self.bytes(of:picture)"), "counted by a guess, not by its real bytes")
+    }
+
+    /// Every store of pictures counts what a picture really takes: an HDR one can take eight bytes a pixel, and counted as
+    /// four the store would hold twice its limit.
+    @Test func picturesCountWithTheirRealBytes() throws {
+        for path in [Self.copies, "App/Albumist/Views/ThumbnailCache.swift", "App/Albumist/Views/ThumbnailCache+Covers.swift"] {
+            let code = Self.squeezed(try Self.code(path))
+            #expect(code.contains("cost:picture.bytesInMemory)") || code.contains("cost:image.bytesInMemory)"), "\(path) guesses")
+            #expect(!code.contains("image.scale*4"), "\(path) guesses")
+        }
+        let bytes = try #require(AppSource.body(of: "var bytesInMemory: Int", in: try Self.code("App/Albumist/Views/ThumbnailCache+Covers.swift")))
+        #expect(bytes.contains("cgImage.bytesPerRow * cgImage.height"))
     }
 
     /// The picture keeps its level while it fades, touches and VoiceOver pass through it, and on a screen without HDR there

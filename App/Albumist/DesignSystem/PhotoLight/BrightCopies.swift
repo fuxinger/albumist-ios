@@ -52,7 +52,7 @@ final class BrightCopies {
         let answer = await turns.run { await Self.load(source, wish) } ?? nil
         guard let answer, !Task.isCancelled else { return nil }
         let picture = answer.picture, isBright = picture.isHighDynamicRange
-        tally.loaded(kind, bright: isBright, milliseconds: Int((ContinuousClock.now - started) / .milliseconds(1)), bytes: Self.bytes(of: picture))
+        tally.loaded(kind, bright: isBright, milliseconds: Int((ContinuousClock.now - started) / .milliseconds(1)), bytes: picture.bytesInMemory)
         guard isBright else {
             // A preview says nothing about the photo itself, which may come from iCloud any time.
             if !answer.isPreview {
@@ -62,7 +62,7 @@ final class BrightCopies {
             return nil
         }
         // The photo view's pictures and the lifted one are as large as the screen: only the one on screen, never kept.
-        if kind != .photoView { kept.setObject(picture, forKey: key, cost: Self.bytes(of: picture)) }
+        if kind != .photoView { kept.setObject(picture, forKey: key, cost: picture.bytesInMemory) }
         return covers(picture, wish, shown) ? picture : nil
     }
 
@@ -123,11 +123,6 @@ final class BrightCopies {
         guard loaded.picture.isHighDynamicRange else { return loaded }
         loaded.picture = await loaded.picture.byPreparingForDisplay() ?? loaded.picture
         return loaded
-    }
-
-    nonisolated private static func bytes(of picture: UIImage) -> Int {
-        guard let image = picture.cgImage else { return Int(picture.size.width * picture.scale * picture.size.height * picture.scale) * 4 }
-        return image.bytesPerRow * image.height
     }
 
     // MARK: The report and the tests

@@ -5,7 +5,7 @@ import AlbumistMap
 @testable import Albumist
 
 /// The map for laypeople said its pins in German in every language: names on the map and VoiceOver
-/// came from the globe prototype's German `GlobePinLabel` ("Nordeuropa", "Reise", "1 Foto",
+/// came from the globe prototype's German texts ("Nordeuropa", "Reise", "1 Foto",
 /// "und 2 weitere Stecknadeln"). Found 28.11.2026 by the map thread; `WorldMapPinText` says them
 /// in the user's language.
 @Suite("Map pins in English")
@@ -57,11 +57,13 @@ struct WorldMapPinTextTests {
         #expect(WorldMapPinText.countryName("disputed-1", bundle: en) == "Disputed area")
     }
 
-    /// German says what the globe prototype said.
+    /// German says what the globe prototype said (gone since the globe of E30-111, its words are fixed here).
     @Test func germanStaysAsBefore() throws {
         let german = try language("de")
-        for (p, size) in [(pin(.country, title: "Portugal", count: 3), 3), (pin(.trip, count: 1), 2), (pin(.worldRegion, region: .caribbean, count: 1), 1)] {
-            #expect(WorldMapPinText.label(for: p, groupSize: size, bundle: german) == GlobePinLabel.text(for: p, groupSize: size))
+        for (p, size, said) in [(pin(.country, title: "Portugal", count: 3), 3, "Portugal, 3 Reisen, und 2 weitere Stecknadeln"),
+                                (pin(.trip, count: 1), 2, "Reise, 1 Foto, und 1 weitere Stecknadel"),
+                                (pin(.worldRegion, region: .caribbean, count: 1), 1, "Karibik, 1 Land")] {
+            #expect(WorldMapPinText.label(for: p, groupSize: size, bundle: german) == said)
         }
     }
 }

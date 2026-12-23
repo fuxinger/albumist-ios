@@ -207,14 +207,18 @@ public enum ScreenChecks {
     // MARK: Layout
 
     /// Texts and buttons that lie on one another by more than `slack` points both ways, neither inside the other: „Zuhause: Deutschland“
-    /// lay on „Kontinente“ in the passport (Mac run 51079186577), and nothing else here noticed. For pages whose parts have fixed places.
+    /// lay on „Kontinente“ in the passport (Mac run 51079186577), and nothing else here noticed. `slack` is for the areas a finger may
+    /// tap; two texts share a quarter of a line at most, and one text is never inside another. For pages whose parts have fixed places.
     public static func overlaps(in elements: [Element], screen: CGRect, slack: Double = 12) -> [String] {
         let shown = elements.filter { [.text, .header, .button, .link].contains($0.kind) && !$0.frame.isEmpty && $0.frame.intersects(screen) }
         return shown.indices.flatMap { first in
             shown[(first + 1)...].compactMap { other -> String? in
                 let one = shown[first], both = one.frame.intersection(other.frame)
-                guard !both.isNull, Double(both.width) > slack, Double(both.height) > slack,
-                      !one.frame.contains(other.frame), !other.frame.contains(one.frame) else { return nil }
+                let areTexts = [one, other].allSatisfy { $0.kind == .text || $0.kind == .header }
+                let most = areTexts ? min(slack, Double(min(one.frame.height, other.frame.height)) / 4) : slack
+                guard !both.isNull, Double(both.width) > most, Double(both.height) > most else { return nil }
+                // A button on its card, a text in its button: with a point to spare, frames are rounded.
+                if !areTexts, one.frame.insetBy(dx: -1, dy: -1).contains(other.frame) || other.frame.insetBy(dx: -1, dy: -1).contains(one.frame) { return nil }
                 return "'\(one.label.prefix(40))' and '\(other.label.prefix(40))' share \(Int(both.width)) x \(Int(both.height)) pt"
             }
         }

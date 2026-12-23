@@ -3998,7 +3998,7 @@ final class AppModel {
         }
         lines += BackgroundRunLog.summary
         lines += BatteryLog.summary + EnergyMetricsSubscriber.summary
-        lines += WorldMapDiagnostics.lines()
+        lines += WorldMapDiagnostics.lines() + EarthDiagnostics.lines()
         // The passport (E30-109): how many, never which.
         lines.append("passport countries \(travelCount.countries.count), trips \(travelCount.trips.count), towns \(travelCount.towns.count), changes of "
                      + "planes counted \(settings.countedTransfers.count), countries seen stamped \(PassportMomentStore.shared.seen)")

@@ -82,7 +82,8 @@ Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ ge
 Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), der Stand der Frage nach dem
 Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen) und
 ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, für den Reisepass, welche Länder schon gestempelt gezeigt wurden (nur
-ihre Länderkürzel, damit „Neues Land!“ einmal kommt) und welche Hinweise du schon befolgt hast, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
+ihre Länderkürzel, damit „Neues Land!“ einmal kommt) und welche Hinweise du schon befolgt hast, für die Weltkugel, welche Länder ihre Farbe
+schon bekommen haben (auch nur ihre Länderkürzel), und wie lange ihre Bilder zum Laden brauchten, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
 Film und welche Karte, nur zwei Wörter, E30-42).
 Die verbrauchten Gratis-Alben (je Album seine Kennung in Fotos und die Kennungen der Pläne, die es angelegt
 oder ergänzt haben; aus älteren Versionen je Plan eine Kennung und eine Zahl) und die gespielten Gratis-Filme
@@ -201,7 +202,8 @@ Fotos eines Landes und die Bilder im Reisepass (Kupferstiche, Film-Bühne).
   noch eine Antwort bringen (Prüfung 9.12.2026; Grenzen in `KNOWN_LIMITATIONS.md`). Namen, die du
   Orten gibst, und Suchbegriffe gehen nie dorthin: Die Suche nach einem selbst benannten Ort liest
   den Namen nur aus dem Suchindex im Speicher des iPhones.
-- **Apples Karte („Deine Welt“):** Die Karte lädt ihre Kartenbilder von Apple, nur für die
+- **Weltkugel („Deine Welt“):** Sie zeichnet das iPhone selbst aus Bildern, die in der App liegen; dafür geht nichts ins Internet.
+- **Apples Karte („Deine Welt“):** Sie öffnet sich über den Karten-Knopf der Weltkugel. Die Karte lädt ihre Kartenbilder von Apple, nur für die
   Ausschnitte, die sie zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des
   Geräts. Weil die Karte deine Reisen zeigt, liegt dieser Ausschnitt meist um deine Reiseziele:
   Apple erfährt daraus ungefähr die Gegend. Der Reise-Film zeigt auf dieser Karte

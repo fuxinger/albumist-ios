@@ -48,8 +48,8 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       (E30-15, Punkt 16).
 - [ ] **Pressemappe** (`docs/launch/PRESS_KIT.md`) fertig, sobald Design und Karte stehen, mit Fuchs' eigenen
       Sätzen für Zitat und „Über dich“ (A19).
-- [ ] **Bilder der Erde nur frei:** Der Globus nutzt NASAs gemeinfreies „Blue Marble“
-      (`App/Albumist/Map/Resources/EarthImageSource.txt`); vor dem Einreichen prüfen, dass kein anderes Erdbild im
+- [ ] **Bilder der Erde nur frei:** Die Weltkugel (E30-111) nutzt NASAs gemeinfreies „Blue Marble“ und die gemeinfreien Nachtlichter
+      der NASA, dazu Relief und Meerestiefe von Natural Earth (`App/Albumist/Map/Resources/EarthImageSource.txt`); vor dem Einreichen prüfen, dass kein anderes Erdbild im
       App-Paket steckt.
 
 ## App Store Connect: Pflichtangaben beim Einreichen (Plugin-Prüfung 15.11., W7, W8, K6)

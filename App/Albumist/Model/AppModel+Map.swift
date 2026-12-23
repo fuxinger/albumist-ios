@@ -4,6 +4,14 @@ import AlbumistEngine
 import AlbumistMap
 import AlbumistStore
 
+/// The map's summary with the count it belongs to: `AppModel.travelCount` may be another one by the time the summary is made (a new
+/// analysis), and the globe never shows the new count on the places of before.
+struct MadeMap: Sendable {
+    let work: MapWork
+    let count: TravelCount
+    let milliseconds: Int
+}
+
 extension AppModel {
     /// The map summary of the user's own trips (stored trips + facts + home settings), made off
     /// the main thread, which photos it draws (`DrawnPhotos`, for the new film; only ever in memory), and how long
@@ -14,9 +22,9 @@ extension AppModel {
     /// Its trips, countries and towns are the one count the atlas shows (`travelCount`, A159 point 4),
     /// with the trips it was made from (`tripsOfCount`, Fable B1-W1); before the first refresh the
     /// stored trips and a count of its own.
-    func mapSummary() async -> (work: MapWork, milliseconds: Int)? {
+    func mapSummary() async -> MadeMap? {
         guard let store else { return nil }
-        let given = tripsOfCount.map { (trips: $0, count: travelCount) }
+        let count = travelCount, given = tripsOfCount.map { (trips: $0, count: count) }
         var trips = given?.trips ?? []
         if given == nil { trips = (try? await AnalysisPipeline.storedTrips(in: store)) ?? [] }
         let titles = MapInput.tripTitles(shown: proposals, dismissed: snapshot?.dismissed ?? [], userTitles: userTitles,
@@ -25,13 +33,13 @@ extension AppModel {
         let input = MapInput(facts: facts, trips: trips, tripTitles: titles, homeSettings: homeSettings, detectedHome: detectedHome,
                              analysisRunning: analysis.isRunning, countedTrips: counted, countedTransfers: settings.countedTransfers,
                              count: given?.count)
-        return await Task.detached(priority: .userInitiated) { () -> (work: MapWork, milliseconds: Int) in
+        return await Task.detached(priority: .userInitiated) { () -> MadeMap in
             let clock = ContinuousClock()
             let started = clock.now
             let work = MapSummary.make(input)
             let elapsed = clock.now - started
             let milliseconds = Int((elapsed / .milliseconds(1)).rounded())
-            return (work: work, milliseconds: milliseconds)
+            return MadeMap(work: work, count: count, milliseconds: milliseconds)
         }.value
     }
 

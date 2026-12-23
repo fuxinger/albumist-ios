@@ -22,6 +22,8 @@ extension WorldMapUITests {
         UITestWait.screenAtRest(app, "the passport's overview")
         shot("w4-passport")
         tap(page("passport.close"), "close the passport", timeout: 10)
+        // The map was opened from the globe: it lies under the passport.
+        XCTAssertTrue(UITestScreens.World.leave(app, timeout: 15), "The globe under the passport did not close")
         UITestWait.appears(page("startPage.passport"), "start page after the passport", timeout: 15)
     }
 

@@ -72,6 +72,27 @@
         }
       }
     },
+    "%@ bis heute" : {
+      "comment" : "Button: plays the story of the globe from the first year on",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ to Today"
+          }
+        }
+      }
+    },
+    "%@ bis heute ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch %@ to today"
+          }
+        }
+      }
+    },
     "davon %lld der %lld Staaten" : {
       "comment" : "World map: Hong Kong is a country of the passport and no state",
       "localizations" : {
@@ -163,6 +184,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your Trip"
+          }
+        }
+      }
+    },
+    "Die Weltkugel lässt sich auf diesem iPhone gerade nicht zeichnen. Deine Reisen und die Karte sind da." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The globe can’t be drawn on this iPhone right now. Your trips and the map are here."
           }
         }
       }
@@ -260,6 +291,17 @@
         }
       }
     },
+    "Farbe haben: %@." : {
+      "comment" : "VoiceOver; %@ is a list of countries the user has visited",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In color: %@."
+          }
+        }
+      }
+    },
     "Finger aufs Bild halten: dein Foto in Farbe" : {
       "localizations" : {
         "en" : {
@@ -290,12 +332,33 @@
         }
       }
     },
+    "Ganze Erde zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the whole Earth"
+          }
+        }
+      }
+    },
     "Hier bist du nur umgestiegen. Das zählt nicht als bereistes Land, außer du möchtest es." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You only changed planes here. That does not count as a visited country unless you want it to."
+          }
+        }
+      }
+    },
+    "hier warst du noch nicht" : {
+      "comment" : "Under a country's name on the globe",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "you haven’t been here yet"
           }
         }
       }
@@ -318,6 +381,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ in your passport, first visit %@"
+          }
+        }
+      }
+    },
+    "%@ ist dein Zuhause." : {
+      "comment" : "VoiceOver; %@ is a country",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is your home."
+          }
+        }
+      }
+    },
+    "Karte öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Map"
+          }
+        }
+      }
+    },
+    "Karte öffnen, mit allen Orten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open map with all places"
           }
         }
       }
@@ -370,6 +464,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "NO."
+          }
+        }
+      }
+    },
+    "%@ · %@ Land" : {
+      "comment" : "Globe story: a country and its place in the order, „Japan · 6. Land“, “Japan · 6th country”",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ country"
           }
         }
       }
@@ -841,6 +946,76 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Farbe bekommt sie von Fotos mit einem Aufnahmeort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It gets its color from photos with a location."
+          }
+        }
+      }
+    },
+    "Mit deiner ersten Reise bekommt sie Farbe. Dafür brauchen deine Fotos einen Aufnahmeort." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your first trip gives it color. For that, your photos need a location."
+          }
+        }
+      }
+    },
+    "Noch ist die Erde aus Papier." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Earth is still made of paper."
+          }
+        }
+      }
+    },
+    "nur umgestiegen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "layover only"
+          }
+        }
+      }
+    },
+    "nur umgestiegen, zählt mit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "layover only, counted"
+          }
+        }
+      }
+    },
+    "Öffnet die Seite im Reisepass" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the page in the passport"
+          }
+        }
+      }
+    },
+    "Öffnet die Weltkugel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the globe"
           }
         }
       }
@@ -3523,6 +3698,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "World map %@"
+          }
+        }
+      }
+    },
+    "Weltkugel" : {
+      "comment" : "Title of the globe screen and its tile on the start page (E30-111)",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globe"
+          }
+        }
+      }
+    },
+    "Weltkugel wird geladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading the globe"
+          }
+        }
+      }
+    },
+    "Weltkugel." : {
+      "comment" : "VoiceOver, first words for the earth itself",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globe."
           }
         }
       }
@@ -6267,12 +6474,12 @@
         }
       }
     },
-    "Kartendaten: Natural Earth (gemeinfrei). Ortsnamen online: Apple." : {
+    "Karten: Natural Earth. Erde: NASA. Beides gemeinfrei. Ortsnamen online: Apple." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Map data: Natural Earth (public domain). Online place names: Apple."
+            "value" : "Maps: Natural Earth. Earth: NASA. Both in the public domain. Online place names: Apple."
           }
         }
       }

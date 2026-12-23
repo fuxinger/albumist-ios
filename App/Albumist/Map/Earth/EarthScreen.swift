@@ -1,0 +1,256 @@
+import SwiftUI
+import AlbumistCore
+import AlbumistMap
+import AlbumistWorldMap
+
+/// „Weltkugel“ behind the tile „Karte“ of the start page (draft 1, „So bauen“, Fuchs 22.12.2026, E30-111): where the user has been, the
+/// earth has its colours; everywhere else it is paper, and in the dark appearance only visited countries have their lights on. The
+/// earth is drawn on the iPhone from pictures in the app (`EarthRenderer`), nothing is loaded; Apple's map with every place is one tap
+/// away for everything nearer.
+struct EarthScreen: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Purchases.self) private var purchases
+    @Environment(Navigator.self) private var navigator: Navigator?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    var zoom: Namespace.ID?
+    /// Shown instead of the app's own trips: the screen images, which have no store.
+    var given: EarthContent?
+    static let zoomSource = "world"
+
+    @State private var earth = EarthModel()
+    @State private var cards: [PassportTrip] = []
+    @State private var isLoaded = false
+    @State private var footHeight: CGFloat = 0
+    @State private var map: MapRequest?
+    /// „Alle Länder als Liste“ of Apple's map: the passport opens once the map is gone.
+    @State private var listAsked = false
+    @State private var film: FilmRequest?
+    @State private var films = FilmStarter()
+
+    struct MapRequest: Identifiable {
+        let id = UUID()
+        var start: WorldMapView.Start
+    }
+
+    var body: some View {
+        if let zoom {
+            screen.navigationTransition(.zoom(sourceID: Self.zoomSource, in: zoom))
+        } else {
+            screen
+        }
+    }
+
+    private var screen: some View {
+        GeometryReader { proxy in
+            let insets = proxy.safeAreaInsets
+            let size = CGSize(width: proxy.size.width, height: proxy.size.height + insets.top + insets.bottom)
+            ZStack {
+                EarthStage(earth: earth, covers: covers, onTrip: open)
+                    .ignoresSafeArea()
+                VStack(spacing: Theme.Spacing.m) {
+                    Spacer(minLength: 0)
+                    if let land = earth.tapped, earth.telling == nil {
+                        EarthLandWords(land: land, onOpen: openCountry)
+                            .transition(.opacity)
+                    }
+                    foot(width: size.width)
+                        .onGeometryChange(for: CGFloat.self) {
+                            GeometryCycleWatch.noteTransform("EarthScreen.foot", $0.size.height)
+                        } action: { height in
+                            GeometryCycleWatch.note("EarthScreen.foot", height)
+                            footHeight = height
+                        }
+                        .opacity(earth.telling == nil ? 1 : 0)
+                        .offset(y: earth.telling == nil || reduceMotion ? 0 : 60)
+                        .allowsHitTesting(earth.telling == nil)
+                        .accessibilityHidden(earth.telling != nil)
+                }
+                .padding(.bottom, insets.bottom > 0 ? 0 : Theme.Spacing.m)
+                if let telling = earth.telling {
+                    EarthStoryWords(telling: telling) { earth.skip() }
+                        .transition(.opacity)
+                }
+                if !isLoaded { ProgressView().accessibilityLabel(Text("Weltkugel wird geladen")) }
+            }
+            .animation(.easeInOut(duration: 0.3), value: earth.telling == nil)
+            .animation(.easeOut(duration: 0.18), value: earth.tapped)
+            .onChange(of: Room(size: size, top: insets.top, bottom: insets.bottom, foot: footHeight), initial: true) { _, room in room.lay(earth) }
+        }
+        .navigationTitle("Weltkugel")
+        .navigationSubtitle(Text(verbatim: earth.telling == nil && isLoaded ? EarthWords.subtitle(earth.content, year: earth.year) : ""))
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden()
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbar { bar }
+        .accessibilityAction(.escape) { if earth.telling != nil { earth.skip() } else { dismiss() } }
+        .filmGate(films) { film = $0 }
+        .fullScreenCover(item: $film) { request in
+            StartFilm(request: request, again: { model.travel.film($0, home: model.homes) }, onClose: { film = nil })
+        }
+        .fullScreenCover(item: $map, onDismiss: mapClosed) { request in
+            WorldMapView(onCountryList: { listAsked = true }, start: request.start)
+                .environment(model)
+        }
+        // Back in the app: iOS may have dropped the picture meanwhile.
+        .onChange(of: phase) { _, now in if now == .active { earth.needsPicture() } }
+        .onAppear { earth.needsPicture() }
+        .onChange(of: film != nil || map != nil) { _, isCovered in earth.isCovered = isCovered }
+        .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
+        .task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init))) { await load() }
+    }
+
+    /// What the globe shows: again for every new count, and once the map made for it is there, with which the cards say their days and
+    /// places and the house stands at the new home (second check, round 2, M1).
+    private struct Moment: Equatable {
+        var count: TravelCount
+        var map: ObjectIdentifier?
+    }
+
+    /// What the earth's place on the screen depends on.
+    private struct Room: Equatable {
+        var size: CGSize
+        var top: CGFloat
+        var bottom: CGFloat
+        var foot: CGFloat
+
+        @MainActor
+        func lay(_ earth: EarthModel) {
+            guard size.width > 0, foot > 0 else { return }
+            let gap = bottom > 0 ? bottom : Theme.Spacing.m
+            earth.layout(EarthFrame(width: size.width, height: size.height, top: top, bottom: size.height - gap - foot),
+                         sizes: size.width < 390 ? .small : .large)
+        }
+    }
+
+    // MARK: Data
+
+    private var covers: [AlbumistID: AssetID] {
+        Dictionary(cards.compactMap { card in card.covers.first.map { (card.id, $0) } }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func load() async {
+        guard let (content, trips) = await content(), !Task.isCancelled else { return }
+        cards = PassportTrip.make(trips.reversed(), model: model)
+        // The trips first; the shapes of the countries take longer.
+        earth.show(content, geography: nil)
+        isLoaded = true
+        let known = model.worldMap
+        let geography = await Task.detached(priority: .userInitiated) {
+            (known ?? (try? WorldMapResource.load())).map { EarthGeography.make(map: $0, story: content.story) }
+        }.value
+        guard !Task.isCancelled, let geography else { return }
+        earth.show(content, geography: geography)
+    }
+
+    /// Count and places of one moment, never the new count on the places of before: the map the start page made only while it was made
+    /// with today's count, for after an analysis it comes later than the count (second check, S1).
+    private func content() async -> (EarthContent, [TravelCount.CountedTrip])? {
+        if let given { return (given, model.travelCount.trips) }
+        if let map = model.travel.map, let summary = map.summary, let count = map.count, count == model.travelCount {
+            return (EarthContent(count: count, summary: summary), count.trips)
+        }
+        return await model.mapSummary().map { (EarthContent(count: $0.count, summary: $0.work.summary), $0.count.trips) }
+    }
+
+    // MARK: The bar
+
+    @ToolbarContentBuilder
+    private var bar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button { dismiss() } label: { Image(systemName: "xmark") }
+                .accessibilityLabel(Text("Schließen"))
+                .accessibilityIdentifier("world.close")
+        }
+        // With "Orte online genauer bestimmen" off there is no map of Apple's (`show`).
+        if !earth.content.isEmpty, earth.telling == nil, model.settings.privacy.allowOnlineGeocoding {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: openMap) {
+                    // As near as the earth goes the button says that the map shows more.
+                    if earth.isClosest {
+                        Label("Karte öffnen", systemImage: "map").labelStyle(.titleAndIcon)
+                    } else {
+                        Image(systemName: "map")
+                    }
+                }
+                .accessibilityLabel(Text("Karte öffnen, mit allen Orten"))
+                .accessibilityIdentifier("world.map")
+            }
+        }
+    }
+
+    // MARK: Under the earth
+
+    @ViewBuilder
+    private func foot(width: CGFloat) -> some View {
+        if earth.content.isEmpty, isLoaded {
+            VStack(spacing: Theme.Spacing.s) {
+                Text("Noch ist die Erde aus Papier.").font(.title3.weight(.semibold))
+                Group {
+                    if earth.content.tripCount(year: nil) == 0 {
+                        Text("Mit deiner ersten Reise bekommt sie Farbe. Dafür brauchen deine Fotos einen Aufnahmeort.")
+                    } else {
+                        Text("Farbe bekommt sie von Fotos mit einem Aufnahmeort.")
+                    }
+                }
+                .font(.subheadline).foregroundStyle(EarthStyle.note)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Theme.Spacing.xl)
+            .padding(.bottom, Theme.Spacing.xl)
+        } else {
+            VStack(spacing: Theme.Spacing.m) {
+                if earth.problem != nil {
+                    Text("Die Weltkugel lässt sich auf diesem iPhone gerade nicht zeichnen. Deine Reisen und die Karte sind da.")
+                        .font(.subheadline).foregroundStyle(EarthStyle.note).multilineTextAlignment(.center)
+                        .padding(.horizontal, Theme.Spacing.xl)
+                }
+                EarthTools(earth: earth)
+                EarthCards(earth: earth, cards: cards, width: width, travel: model.travel, onOpen: open, onPlay: play)
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    /// A trip put aside („Nicht jetzt“) counts but has no page: Apple's map shows it.
+    private func open(_ id: AlbumistID) {
+        if let proposal = model.proposals.first(where: { $0.id == id }) {
+            Navigator.push(.proposal(ProposalRef(proposal)), on: navigator)
+        } else {
+            show(.trip(id))
+        }
+    }
+
+    private func openCountry(_ code: String) {
+        earth.closeWords()
+        Navigator.push(.passport(PassportEntry(country: code)), on: navigator)
+    }
+
+    /// Near a trip the map opens at it, else with all of them.
+    private func openMap() {
+        show(earth.showsPhotos ? earth.current.map(WorldMapView.Start.trip) ?? .home : .home)
+    }
+
+    /// The only way to Apple's map, which loads its pictures from Apple: never with "Orte online genauer bestimmen" off, also when it was
+    /// turned off while the globe stood under another page (docs/PRIVACY.md); the passport lists all countries and trips instead.
+    private func show(_ start: WorldMapView.Start) {
+        guard model.settings.privacy.allowOnlineGeocoding else {
+            return Navigator.push(.passport(PassportEntry(listsCountries: true)), on: navigator)
+        }
+        map = MapRequest(start: start)
+    }
+
+    private func mapClosed() {
+        guard listAsked else { return }
+        listAsked = false
+        Navigator.push(.passport(PassportEntry(listsCountries: true)), on: navigator)
+    }
+
+    private func play(_ id: AlbumistID) {
+        films.start({ await model.travel.film(id, in: model) }, purchases: purchases, play: { film = $0 })
+    }
+}

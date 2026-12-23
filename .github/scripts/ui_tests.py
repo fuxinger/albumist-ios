@@ -128,8 +128,14 @@ BUNDLE_ID = "app.albumist.ios"
 # Lines of the xcodebuild log that go into the job log. PREVIEW_JPEG lines carry the
 # screenshots (the gallery is built from them), A11Y_ lines the accessibility findings.
 REPORT = re.compile(r"error:|UI_STEP|UI_SWEEP|UI_TIMING|UI_PERF|UI_FACT|UI_HOST|UI_STRESS|UI_FLAKY|A11Y_|PREVIEW_JPEG|Test Case|Executed|\*\* |"
-                    r"Testing failed|Fatal error|crashed|Restarting after|unexpected exit|encountered an error")
+                    r"Testing failed|Fatal error|crashed|Restarting after|unexpected exit|encountered an error|"
+                    r"notification not received, will attempt to continue")
 REPORT_LIMIT = 15000
+
+# XCTest waits up to 60 s for the app to come to rest before and after each touch, and then says so ("App animations
+# complete notification not received, will attempt to continue.", Apple forum 74466). Measured on six full runs
+# (17.-22.12.2026): test1e stood still for three minutes in four of them, right on a trip's page. Counted per test.
+NEVER_AT_REST = re.compile(r"\bApp (.+?) notification not received, will attempt to continue")
 
 # Explicit failures of the simulator service or of the test runner before its first test
 # (seen on the hosted Macs, Nov 2026). Matched per line.
@@ -1911,6 +1917,19 @@ def wait_until(process, deadline: float, grace: float = 30) -> tuple[int, bool]:
     return process.wait() or 1, True
 
 
+def never_at_rest(text: str) -> list[str]:
+    """One line per test in which XCTest gave up waiting for the app to come to rest, with how often and for what."""
+    test, counts = "before the first test", {}
+    for line in text.splitlines():
+        if begun := re.search(r"Test Case '-\[\w+\.(\w+) (\w+)\]' started", line):
+            test = f"{begun.group(1)}.{begun.group(2)}"
+        elif waited := NEVER_AT_REST.search(line):
+            kinds = counts.setdefault(test, {})
+            kinds[waited.group(1)] = kinds.get(waited.group(1), 0) + 1
+    return [f"UI_NEVER_AT_REST {test} " + ", ".join(f"{kind} {count}" for kind, count in sorted(kinds.items()))
+            for test, kinds in counts.items()]
+
+
 def report(text: str, status: int, label: str) -> None:
     printed = 0
     for line in text.splitlines():
@@ -1920,6 +1939,8 @@ def report(text: str, status: int, label: str) -> None:
             if printed >= REPORT_LIMIT:
                 print(f"UI_REPORT_CUT {label}: more than {REPORT_LIMIT} lines")
                 break
+    for line in never_at_rest(text):
+        print(line)
     # A pass that fails before any test runs leaves nothing for the filter above.
     if status != 0 and "Test Case" not in text:
         for line in [l for l in text.splitlines() if "PREVIEW_JPEG" not in l][-40:]:

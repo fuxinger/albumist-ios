@@ -2353,7 +2353,8 @@ class LinuxGateWiringTests(unittest.TestCase):
         for job in ("build", "core-macos", "mac-1", "mac-2", "mac-1-again", "mac-2-again"):
             with self.subTest(job=job):
                 self.assertIn("plan", job_field(self.ui, job, "needs"))
-                self.assertIn("needs.mac-more.outputs.more == '1'" if job.endswith("-again") else "needs.plan.result == 'success'",
+                self.assertIn({"mac-1-again": "needs.mac-more.outputs.first == 'true'",
+                               "mac-2-again": "needs.mac-more.outputs.second == 'true'"}.get(job, "needs.plan.result == 'success'"),
                               job_field(self.ui, job, "if"))
         self.assertIn("needs.plan.result == 'success'", job_field(self.ui, "mac-more", "if"))
         # The groups of ui need build-started (BAU-LISTE B3), which needs the plan passed like build; ui-late the build.

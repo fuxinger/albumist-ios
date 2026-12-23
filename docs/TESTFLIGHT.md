@@ -729,7 +729,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Kontrastprüfung hängt zweimal, die drei anderen Prüfarten werden fertig (Koordinator 27.11.) | genau einmal nur die Kontrastprüfung, nachdem die App im Hintergrund war und zurückkam (derselbe Bildschirm), `UI_FLAKY_RETRY` (`AccessibilityUITests.contrastHangRetry`); hängt sie wieder: echter Befund. Wird sie fertig und findet etwas: nie wiederholt | Log, Zusammenfassung | ja, in der Tageskennzahl ausgewiesen |
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
 | Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal); seit 22.12.2026 (Bau-Strang nach E30-63, mit Zweitprüfung): die Zeile „Analyse fertig“ zog genau beim Tipp in die Analyse-Karte um, weil die Nachprüfung der App begann (Z305: nur wenn sie binnen 3 s nach dem Tipp weg ist, noch ein Tipp an ihrem neuen Platz), Tipp neben ein Popover ohne Wirkung nach 5 s (Z314: noch einer, nur solange Popover und freie Fläche unverändert dastehen) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
-| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30; sechs statt zwei Neustarts seit 22.12., E30-113) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur in dem Versuch, in dem die Gruppen zum ersten Mal starten, eine Welle, genau der Eintrag des Plans); behält der Lauf seine Macs (A186, 23.12.2026), statt dessen einmal zwei weitere Anfragen, wenn nach 2,5 Minuten kein Mac da ist (`mac-1-again`, `mac-2-again`, nur in Versuch 1, zählt als ein Neustart); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, Härtetest, seit 22.12.2026 auch Mac-Probe, CodeQL und Code checks, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 6 Neustarts je Lauf, sofort (E30-113, Fuchs 22.12.2026; vorher 2), `ui-requeue.yml`, für Läufe des Taktgebers dieser selbst; ein Ersatz zählt als einer davon. Nur Jobs, die keinen Schritt liefen, nie ein roter Test, nie ein überholter Stand (ein neuerer Lauf desselben Ablaufs; bei einem Pull Request auch ein neuerer Commit) | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
+| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30; sechs statt zwei Neustarts seit 22.12., E30-113) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur in dem Versuch, in dem die Gruppen zum ersten Mal starten, eine Welle, genau der Eintrag des Plans); behält der Lauf seine Macs (A186, 23.12.2026), statt dessen eine zweite Anfrage je Mac, der nach 6 Minuten nicht da ist (`mac-1-again`, `mac-2-again`, nur in Versuch 1, zählt als ein Neustart); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, Härtetest, seit 22.12.2026 auch Mac-Probe, CodeQL und Code checks, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 6 Neustarts je Lauf, sofort (E30-113, Fuchs 22.12.2026; vorher 2), `ui-requeue.yml`, für Läufe des Taktgebers dieser selbst; ein Ersatz zählt als einer davon. Nur Jobs, die keinen Schritt liefen, nie ein roter Test, nie ein überholter Stand (ein neuerer Lauf desselben Ablaufs; bei einem Pull Request auch ein neuerer Commit) | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
 | Nachtlauf wich einem PR-Lauf (E30-22, Fuchs 2.12.2026) | Neustart im Fenster des Termins, höchstens 2-mal, `CONDUCTOR_DISPATCH … restart: run N was cancelled (k of 2)`; ein Rot vor dem Abbruch bleibt rot (`CONDUCTOR_NIGHT_RED`) | Lauf des Taktgebers | ja, im Log des Taktgebers |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
@@ -1801,13 +1801,20 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
 UI-Build seinen Mac erst im dritten Versuch, gab ihn nach vier Minuten zurück, und beide Gruppen warteten danach 25 Minuten.
 
 **Wie**: Ein Pull Request mit dem kleinen Tor fragt zwei Macs gleichzeitig an (`mac-1`, `mac-2`; bei nur einer Gruppe einen). Beide tun
-dasselbe: Sie nehmen sich, was noch offen ist. Wer zuerst kommt, baut und testet dann die längere Gruppe; der andere startet inzwischen seinen
-Simulator und nimmt die kürzere. Kommt nur einer, macht er alles nacheinander. Ist nach zweieinhalb Minuten noch gar kein Mac da, fragt der
-Lauf einmal zwei weitere an (`mac-more`, dann `mac-1-again` und `mac-2-again`, nur in Versuch 1); danach gilt der Neustart des ganzen Laufs
-wie bisher.
+dasselbe: Sie nehmen sich, was noch offen ist, das Längste zuerst. Wer zuerst kommt, baut. Kommt der andere währenddessen, nimmt er sich die
+längere Gruppe und startet schon seinen Simulator; wer gebaut hat, nimmt danach, was übrig ist. Kommt nur einer, macht er alles nacheinander.
+Ein Mac, der nach sechs Minuten nicht da ist, wird einmal nachgefragt (`mac-more`, dann `mac-1-again` oder `mac-2-again`, nur in Versuch 1);
+danach gilt der Neustart des ganzen Laufs wie bisher.
 
-**Durchgerechnet** mit allen Anfragen seit 1.12.2026 (`mac-warten/spiel3.py`, Tage mit wenig Macs, ohne Linux und Urteil): vorher Mitte 42
-Minuten, neun von zehn Läufen unter 73, 3,9 Anfragen je Lauf; jetzt 32, 51 und 2,9. Nachgemessen wird am ersten echten Lauf.
+**Durchgerechnet** mit allen 2.190 Anfragen seit 13.11.2026 (`mac_waits.py`; Bau und Tests samt Warten, ohne Linux und Urteil). Nachgemessen wird
+am ersten echten Lauf.
+
+| | Mitte | neun von zehn | 99 von 100 | Anfragen je Lauf |
+|---|---|---|---|---|
+| Tage mit wenig Macs, vorher | 32 min | 59 min | 106 min | 3,5 |
+| Tage mit wenig Macs, jetzt | 31 min | 43 min | 70 min | 2,5 |
+| übrige Tage, vorher | 28 min | 34 min | 64 min | 3,1 |
+| übrige Tage, jetzt | 28 min | 34 min | 44 min | 2,1 |
 
 - **Nie zwei gleiche Teile zugleich**: Ein Mac nimmt sich eine Arbeit, indem er das Artefakt `ui-take-<Arbeit>-attempt-<n>` hochlädt. Jeden
   Namen gibt es je Lauf nur einmal, GitHub lehnt den zweiten ab (`mac_keep.py ask`).
@@ -1816,8 +1823,9 @@ Minuten, neun von zehn Läufen unter 73, 3,9 Anfragen je Lauf; jetzt 32, 51 und 
 - **Ein Rot bleibt rot**: Eine Gruppe mit fertigem Ergebnis testet in diesem Lauf niemand noch einmal. Von mehreren zählt das rote, auch ein
   abgebrochenes, in dem schon ein Test gescheitert war. Ging der Mac mitten im Test verloren, zählt, was in seinem Log steht; fehlt es, rot
   (A51). Ohne Ergebnis gibt es keinen Job, und das Urteil ist rot („missing“).
-- **Der überzählige Mac hält nichts auf**: Seine Anfragen enden nach höchstens 18 Minuten, früher ist ein Mac allein nicht fertig; kommt er danach, findet er nichts mehr zu tun. Ein grünes Urteil startet nichts neu (`requeue_no_runner.py`), und der
-  nächste volle Lauf wartet nur auf den ersten Mac (`mac_queue.py`).
+- **Der überzählige Mac hält nichts auf**: Seine Anfragen enden nach höchstens 22 Minuten, früher ist ein Lauf ohnehin nicht fertig. Findet er
+  nichts mehr zu tun, endet er sofort. Ein grünes Urteil startet nichts neu (`requeue_no_runner.py`), und der nächste volle Lauf wartet nur auf den
+  ersten Mac (`mac_queue.py`).
 - **Schalter**: `"keep_mac"` in `.github/ui-groups.json`. Nur `true` schaltet es ein; er ändert keinen Fingerabdruck. Alle anderen Läufe (Nacht,
   von Hand, TestFlight, volles Tor, mehr als zwei Gruppen) laufen wie bisher mit `build`, `ui` und `ui-replace`.
 - **Grenze**: Ist der Mac, der baut, verloren oder der Build rot, endet auch der andere rot, ohne Test; bei verlorenem Mac dann „Re-run

@@ -1344,38 +1344,10 @@ jobs:
           retention-days: 3
           compression-level: 0
           overwrite: true
-      - name: Simulator beside the other Mac's build
-        if: ${{ steps.ask_build.outputs.left == 'true' && steps.take_build.outcome != 'success' }}
-        env:
-          ENTRY: ${{ steps.ask_build.outputs.entry }}
-        run: python3 .github/scripts/mac_keep.py sim --early
-      - name: Wait for the UI build
-        if: ${{ steps.ask_build.outputs.left == 'true' && steps.take_build.outcome != 'success' }}
-        timeout-minutes: 45
-        run: python3 .github/scripts/mac_keep.py products
-      - name: Download build products
-        if: ${{ steps.ask_build.outputs.left == 'true' && steps.take_build.outcome != 'success' }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ui-products
-          path: .
-      - name: Unpack build products
-        if: ${{ steps.ask_build.outputs.left == 'true' }}
-        run: |
-          mkdir -p products
-          tar -xzf ui-products.tgz -C products
-          ls products
-      - name: Built tests present
-        if: ${{ steps.ask_build.outputs.left == 'true' }}
-        id: built
-        run: |
-          XCTESTRUN=$(find products -maxdepth 1 -name '*.xctestrun' | sort | head -1)
-          [ -n "$XCTESTRUN" ] || { echo "::error::no .xctestrun in the build products"; exit 1; }
-          echo "xctestrun=$XCTESTRUN" >> "$GITHUB_OUTPUT"
       - name: The first group this Mac tests
         id: ask_1
-        # Not when there was nothing left to do, or the build of the other Mac failed.
-        if: ${{ steps.ask_build.outputs.left == 'true' }}
+        # Before the wait for the build: the Mac that does not build takes the long group and boots its simulator meanwhile;
+        # the one that builds comes here after it and takes what is left. A Mac nobody needs ends here.
         run: python3 .github/scripts/mac_keep.py ask 1
       - name: Take the first group
         id: take_1
@@ -1388,6 +1360,34 @@ jobs:
           name: ui-take-${{ steps.ask_1.outputs.group }}-attempt-${{ github.run_attempt }}
           path: take.txt
           retention-days: 14
+      - name: Start the simulator of the first group
+        if: ${{ steps.take_1.outcome == 'success' }}
+        env:
+          ENTRY: ${{ steps.ask_1.outputs.entry }}
+        run: python3 .github/scripts/mac_keep.py sim --early
+      - name: Wait for the UI build
+        if: ${{ steps.ask_1.outputs.go == 'true' && steps.take_build.outcome != 'success' }}
+        timeout-minutes: 45
+        run: python3 .github/scripts/mac_keep.py products
+      - name: Download build products
+        if: ${{ steps.ask_1.outputs.go == 'true' && steps.take_build.outcome != 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-products
+          path: .
+      - name: Unpack build products
+        if: ${{ steps.ask_1.outputs.go == 'true' }}
+        run: |
+          mkdir -p products
+          tar -xzf ui-products.tgz -C products
+          ls products
+      - name: Built tests present
+        if: ${{ steps.ask_1.outputs.go == 'true' }}
+        id: built
+        run: |
+          XCTESTRUN=$(find products -maxdepth 1 -name '*.xctestrun' | sort | head -1)
+          [ -n "$XCTESTRUN" ] || { echo "::error::no .xctestrun in the build products"; exit 1; }
+          echo "xctestrun=$XCTESTRUN" >> "$GITHUB_OUTPUT"
       - name: Simulator for the first group
         id: sim_1
         if: ${{ steps.take_1.outcome == 'success' }}
@@ -1504,8 +1504,7 @@ jobs:
           overwrite: true
       - name: The second group this Mac tests
         id: ask_2
-        # Not when there was nothing left to do, or the build of the other Mac failed.
-        if: ${{ steps.ask_build.outputs.left == 'true' }}
+        if: ${{ steps.ask_1.outputs.go == 'true' }}
         run: python3 .github/scripts/mac_keep.py ask 2
       - name: Take the second group
         id: take_2
@@ -1665,21 +1664,22 @@ jobs:
     steps: *mac-steps
 
   mac-more:
-    # No Mac after two and a half minutes: ask for two more, once. GitHub looks for a free Mac at once, after 5 and after 10
-    # minutes, so these look in between. Played through with every request since 1.12.2026 (sortly-review/bau-strecke/
-    # mac-warten): on days with few Macs nine of ten runs then take at most 51 min, before 73, with 2.9 requests a run, before
-    # 3.9. Only in attempt 1; after that ui-requeue.yml restarts the run. A Mac that comes too late finds nothing to do.
-    name: UI Macs (two more after 2.5 minutes without one)
+    # A Mac that has not come after six minutes is asked for once more: GitHub looks for a free Mac at once, after 5 and after
+    # 10 minutes, so the second request looks right after the first one's second look found none. Replayed with all 2,190
+    # requests since 13.11.2026 (mac_waits.py): on days with few Macs nine of ten runs then take at most 43 min instead of
+    # 59, with 2.5 requests a run instead of 3.5. Only in attempt 1; after that ui-requeue.yml restarts the run. A Mac that
+    # nobody needs any more ends at once.
+    name: UI Macs (asked for once more after 6 minutes)
     needs: [plan]
     if: ${{ !cancelled() && github.run_attempt == 1 && needs.plan.result == 'success' && needs.plan.outputs.keep == 'true' && needs.plan.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read
     outputs:
-      # The attempt it stands for: "Re-run failed jobs" carries outputs over.
-      more: ${{ steps.more.outputs.more }}
+      first: ${{ steps.more.outputs.first }}
+      second: ${{ steps.more.outputs.second }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1695,7 +1695,7 @@ jobs:
   mac-1-again:
     name: UI Mac 1 (asked for once more)
     needs: [plan, mac-more]
-    if: ${{ !cancelled() && github.run_attempt == 1 && needs.mac-more.outputs.more == '1' && vars.UI_REPLACE_LOST != 'off' }}
+    if: ${{ !cancelled() && github.run_attempt == 1 && needs.mac-more.outputs.first == 'true' && vars.UI_REPLACE_LOST != 'off' }}
     runs-on: xcode-27
     permissions:
       contents: read
@@ -1707,7 +1707,7 @@ jobs:
   mac-2-again:
     name: UI Mac 2 (asked for once more)
     needs: [plan, mac-more]
-    if: ${{ !cancelled() && github.run_attempt == 1 && needs.mac-more.outputs.more == '1' && vars.UI_REPLACE_LOST != 'off' && needs.plan.outputs.count == '2' }}
+    if: ${{ !cancelled() && github.run_attempt == 1 && needs.mac-more.outputs.second == 'true' && vars.UI_REPLACE_LOST != 'off' }}
     runs-on: xcode-27
     permissions:
       contents: read

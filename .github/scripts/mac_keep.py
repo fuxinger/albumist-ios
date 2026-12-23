@@ -6,8 +6,8 @@ once, after 5 and after 10 minutes, and drops the job after 15. In run 512294084
 the third attempt, gave it back at 03:17, and both groups then waited in vain. So in a pull request's run with the small gate
 (ui-groups.json "keep_mac": true; ui_evidence.py plan, output keep) two Macs are asked for at once (ui.yml, jobs mac-1 and
 mac-2, one when a single group runs), and each does whatever is still to do: whoever comes first builds, then both test one
-group after the other. One Mac is enough for everything. Without any Mac after MORE_AFTER seconds two more are asked for,
-once (`more`; mac-1-again, mac-2-again, attempt 1 only); after that ui-requeue.yml restarts the run, as every other.
+group after the other. One Mac is enough for everything. A Mac that has not come after MORE_AFTER seconds is asked for once
+more (`more`; mac-1-again, mac-2-again, attempt 1 only); after that ui-requeue.yml restarts the run, as every other.
 
 Never the same work twice: a Mac takes a piece of work by uploading the artifact ui-take-<work>-attempt-<n>. GitHub keeps an
 artifact's name once per run and refuses the second upload, so exactly one Mac has it, also when both ask in the same second.
@@ -21,8 +21,8 @@ or a red covered by .github/ui-report-only.json there like in any other group's 
     are red, as for any group (`results`, LOST; ui_evidence.py, red_in_log).
 
   mac_keep.py ask build|1|2      on the Mac: outputs go (whether there is work to take: the build, or a first or second
-                                 group), left (whether a group is open at all), and that group (group, entry)
-  mac_keep.py more               on Linux: waits MORE_AFTER seconds; output more=<attempt> when no Mac has come
+                                 group) and that group (group, entry)
+  mac_keep.py more               on Linux: waits MORE_AFTER seconds; outputs first and second: true for a Mac not there yet
   mac_keep.py products           on the Mac: waits for the build of the other Mac
   mac_keep.py sim [--early]      on the Mac: a fresh simulator for the group in $ENTRY; --early only starts it
   mac_keep.py results DIR        on Linux: outputs matrix and count, the plan's entries whose tests ran
@@ -57,7 +57,7 @@ BEGINS = "MAC_KEEP begins "  # with the group behind it: the first line of its t
 # The build has 30 min (ui.yml); the taker's upload and its XcodeGen come on top.
 PRODUCTS_LIMIT, PRODUCTS_POLL = 40 * 60, 20
 TAKEN_GRACE = 2 * 60  # how long nobody may have the build before the wait fails
-MORE_AFTER = 150  # GitHub looks at once, after 5 and after 10 min; a request in between looks when the first does not
+MORE_AFTER = 6 * 60  # GitHub looks at once, after 5 and after 10 min: right after its second look found none (mac_waits.py)
 SIM = "sim.json"  # the simulator this Mac has: {"udid", "key", "used"}
 
 
@@ -135,21 +135,22 @@ def ask(what: str, names: set[str]) -> dict:
     """The outputs of `ask`: whether there is work to take, and which."""
     left = open_groups(names, attempt())
     if not left:
-        return {"go": "false", "left": "false"}
-    # Beside the build of the other Mac: the group that one leaves, as it is the first to ask (its simulator boots early).
-    entry = left[1] if what == "build" and len(left) > 1 else left[0]
-    # The products of an earlier attempt are this commit's: one run, one commit.
-    go = what != "build" or not names & {PRODUCTS, f"{TAKE}build-attempt-{attempt()}"}
-    return {"go": "true" if go else "false", "left": "true", "group": entry["group"], "entry": json.dumps(entry, separators=(",", ":"))}
+        return {"go": "false"}
+    if what == "build":  # the products of an earlier attempt are this commit's: one run, one commit
+        return {"go": "false" if names & {PRODUCTS, f"{TAKE}build-attempt-{attempt()}"} else "true"}
+    return {"go": "true", "group": left[0]["group"], "entry": json.dumps(left[0], separators=(",", ":"))}
 
 
 def more(read_jobs, sleep=time.sleep) -> dict:
-    """The output of `more`. In doubt none: two more Macs nobody needs only cost the others theirs."""
+    """The outputs of `more`: for each Mac asked for whether it has not come yet. Not listed: not asked for (one group)."""
     sleep(MORE_AFTER)
-    macs = [j for j in read_jobs() if base(j) in MACS.values()]
-    came = [base(j) for j in macs if j.get("status") in ("in_progress", "completed")]
-    print(f"MAC_KEEP after {MORE_AFTER} s: {', '.join(came) or 'no Mac'} of {len(macs)} asked for", flush=True)
-    return {"more": attempt() if macs and not came else ""}
+    status = {base(j): j.get("status") for j in read_jobs()}
+    out = {}
+    for job, key in (("mac-1", "first"), ("mac-2", "second")):
+        state = status.get(MACS[job])
+        out[key] = "true" if state not in (None, "in_progress", "completed") else "false"
+        print(f"MAC_KEEP after {MORE_AFTER} s: {MACS[job]} {state or 'not asked for'}", flush=True)
+    return out
 
 
 def products(read_names, read_jobs, limit=PRODUCTS_LIMIT, sleep=time.sleep, clock=time.monotonic) -> tuple[int, str]:

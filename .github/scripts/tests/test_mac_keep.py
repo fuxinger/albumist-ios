@@ -100,15 +100,16 @@ class Run:
             self.done.append((job, "build"))
             yield
             self.names.add(mac_keep.PRODUCTS)
-        while first["left"] == "true" and mac_keep.PRODUCTS not in self.names:
-            yield "waits"
-        if first["left"] != "true":
-            return
         for place in ("1", "2"):
             asked = self.ask(job, place)
             yield
-            if asked["go"] == "true" and self.take(asked["group"]):
-                yield
+            if asked["go"] != "true":
+                return
+            mine = self.take(asked["group"])
+            yield
+            while mac_keep.PRODUCTS not in self.names:
+                yield "waits"
+            if mine:
                 self.done.append((job, asked["group"]))
                 yield
                 if asked["group"] not in fails:
@@ -129,9 +130,18 @@ class AskTests(Case):
             self.assertEqual(run.done, [(job, "build"), (job, "full"), (job, "small")])
         with mock.patch.dict(os.environ, {"PLAN_MATRIX": json.dumps({"include": [SMALL, FULL]})}):
             self.assertEqual(Run().ask("mac-1", "1")["group"], "full")
-            # Beside the other Mac's build a simulator boots for the group that one will leave.
-            self.assertEqual(Run().ask("mac-1", "build")["group"], "small")
-            self.assertEqual(Run(names={"ui-result-small-attempt-1"}).ask("mac-1", "build")["group"], "full")
+            self.assertEqual(Run(names={"ui-result-full-attempt-1"}).ask("mac-1", "1")["group"], "small")
+
+    def test_the_mac_that_does_not_build_takes_the_long_group_at_once(self):
+        # So its simulator boots beside the other Mac's build, and the one that builds takes the short group after it.
+        run = Run()
+        builds, waits = run.mac("mac-2"), run.mac("mac-1")
+        for _ in range(3):
+            next(builds)
+        self.assertEqual([next(waits) for _ in range(5)][-1], "waits")
+        self.assertEqual(run.names, {"ui-take-build-attempt-1", "ui-take-full-attempt-1"})
+        list(builds), list(waits)
+        self.assertEqual(run.done, [("mac-2", "build"), ("mac-2", "small"), ("mac-1", "full")])
 
     def test_two_macs_in_every_order_do_everything_once(self):
         # Every way two Macs can share the first ten steps, then each to its end, in both orders.
@@ -151,13 +161,12 @@ class AskTests(Case):
     def test_a_mac_that_comes_late_finds_nothing_or_the_rest(self):
         run = Run(names={mac_keep.PRODUCTS, "ui-take-build-attempt-1", "ui-take-full-attempt-1"})
         self.assertEqual(run.ask("mac-2", "build")["go"], "false")
-        self.assertEqual(run.ask("mac-2", "build")["left"], "true")
         self.assertEqual(Run(names={"ui-take-build-attempt-1"}).ask("mac-2", "build")["go"], "false")  # while the other builds
         self.assertEqual(Run(names={mac_keep.PRODUCTS}).ask("mac-2", "build")["go"], "false")
         self.assertEqual(run.ask("mac-2", "1")["group"], "small")
         run.names.add("ui-take-small-attempt-1")
         for what in ("build", "1", "2"):
-            self.assertEqual(run.ask("mac-2", what), {"go": "false", "left": "false"})
+            self.assertEqual(run.ask("mac-2", what), {"go": "false"})
 
     def test_a_later_attempt_does_only_what_has_no_result(self):
         # A finished group, green or red, is never tested again in this run; its products are this commit's.
@@ -252,20 +261,21 @@ class ProductsTests(Case):
 
 
 class MoreTests(Case):
-    def more(self, *states, attempt="1"):
+    def more(self, *states):
         jobs = [{"name": f"UI Mac {n}", "status": state} for n, state in enumerate(states, 1)]
         waits = []
-        with mock.patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": attempt}):
-            answer, _ = self.quiet(mac_keep.more, lambda: jobs + [{"name": "Core tests (Linux)", "status": "in_progress"}], sleep=waits.append)
-        self.assertEqual(waits, [150])
-        return answer["more"]
+        answer, _ = self.quiet(mac_keep.more, lambda: jobs + [{"name": "Core tests (Linux)", "status": "queued"}], sleep=waits.append)
+        self.assertEqual(waits, [360])
+        self.assertEqual(set(answer), {"first", "second"})
+        return answer["first"], answer["second"]
 
-    def test_only_without_any_mac(self):
-        self.assertEqual(self.more("queued", "queued"), 1)
-        self.assertEqual(self.more("queued"), 1)
-        self.assertEqual(self.more("queued", "queued", attempt="2"), 2)
-        for states in (("in_progress", "queued"), ("queued", "in_progress"), ("completed", "queued"), ()):
-            self.assertEqual(self.more(*states), "", states)
+    def test_only_for_a_mac_that_has_not_come(self):
+        for states, asks in ((("queued", "queued"), ("true", "true")), (("in_progress", "queued"), ("false", "true")),
+                             (("queued", "in_progress"), ("true", "false")), (("in_progress", "in_progress"), ("false", "false")),
+                             (("completed", "queued"), ("false", "true")), ((), ("false", "false")),
+                             # One group: the second Mac was never asked for, its job is skipped.
+                             (("queued", "completed"), ("true", "false")), (("queued",), ("true", "false"))):
+            self.assertEqual(self.more(*states), asks, states)
 
 
 class SimulatorTests(Case):
@@ -589,24 +599,24 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(self.starts("mac-2", self.plan(count="1")))
 
     def test_the_second_request(self):
-        for job in ("mac-1-again", "mac-2-again"):
-            ask = lambda more, count="2", **kw: self.starts(  # noqa: E731
-                job, dict(self.plan(count=count), **{"mac-more": {"result": "success", "outputs": {"more": more}}}), **kw)  # noqa: B023
-            self.assertTrue(ask("1"))
-            self.assertEqual(ask("1", count="1"), job == "mac-1-again")
-            for more in ("", None, "2"):
-                self.assertFalse(ask(more), more)
+        for job, mine, other in (("mac-1-again", "first", "second"), ("mac-2-again", "second", "first")):
+            ask = lambda more, others="false", **kw: self.starts(  # noqa: E731
+                job, dict(self.plan(), **{"mac-more": {"result": "success", "outputs": {mine: more, other: others}}}), **kw)  # noqa: B023
+            self.assertTrue(ask("true"))
+            for more in ("false", "", None):
+                self.assertFalse(ask(more, others="true"), more)
             # Once in a run; not after a cancelled run; the switch of Z28 stops it too.
-            self.assertFalse(ask("1", attempt=2))
-            self.assertFalse(ask("1", cancelled=True))
-            self.assertFalse(ask("1", switch="off"))
+            self.assertFalse(ask("true", attempt=2))
+            self.assertFalse(ask("true", cancelled=True))
+            self.assertFalse(ask("true", switch="off"))
             self.assertEqual(self.jobs[job]["needs"], ["plan", "mac-more"])
         self.assertTrue(self.starts("mac-more", self.plan()))
         for kw in ({"attempt": 2}, {"cancelled": True}):
             self.assertFalse(self.starts("mac-more", self.plan(), **kw))
         for needs in (self.plan(keep=None), self.plan(docs="true"), self.plan(result="failure")):
             self.assertFalse(self.starts("mac-more", needs))
-        self.assertEqual(self.jobs["mac-more"]["outputs"], {"more": "${{ steps.more.outputs.more }}"})
+        self.assertEqual(self.jobs["mac-more"]["outputs"], {
+            "first": "${{ steps.more.outputs.first }}", "second": "${{ steps.more.outputs.second }}"})
         self.assertGreater(self.jobs["mac-more"]["timeout-minutes"] * 60, mac_keep.MORE_AFTER + 5 * 60)
 
     def test_the_results(self):
@@ -660,14 +670,21 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_two_places_are_alike(self):
         names = [s.get("name") or "" for s in self.jobs["mac-1"]["steps"]]
-        first, second = names.index("The first group this Mac tests"), names.index("The second group this Mac tests")
-        text = lambda steps: json.dumps(steps)  # noqa: E731
-        one = text(self.jobs["mac-1"]["steps"][first:second])
-        two = text(self.jobs["mac-1"]["steps"][second:second + second - first])
+        take, first, second = (names.index(n) for n in ("The first group this Mac tests", "Simulator for the first group",
+                                                        "The second group this Mac tests"))
+        steps = self.jobs["mac-1"]["steps"]
+        # The first group is taken before the wait for the products, the second one asked for only when there was a first.
+        self.assertEqual(names[take + 2:first], ["Start the simulator of the first group", "Wait for the UI build", "Download build products",
+                                                 "Unpack build products", "Built tests present"])
+        self.assertNotIn("if", steps[take])
+        self.assertEqual(steps[second]["if"], "${{ steps.ask_1.outputs.go == 'true' }}")
+        length = 2 + second - first
+        one = json.dumps(steps[take:take + 2] + steps[first:second])
+        two = json.dumps([{k: v for k, v in steps[second].items() if k != "if"}, *steps[second + 1:second + length]])
         for old, new in (("first group", "second group"), ("_1", "_2"), ("(1)", "(2)"), ("ask 1", "ask 2"), ("run_id }}-1", "run_id }}-2")):
             one = one.replace(old, new)
         self.assertEqual(one, two)
-        self.assertEqual(names[second + second - first:], ["No test result (simulator or XCTest failed in every pass)",
+        self.assertEqual(names[second + length:], ["No test result (simulator or XCTest failed in every pass)",
                                                            "Upload Kurzbefund (only when red)"])
 
     def test_the_build_is_the_same(self):

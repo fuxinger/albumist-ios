@@ -677,6 +677,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(names[take + 2:first], ["Start the simulator of the first group", "Wait for the UI build", "Download build products",
                                                  "Unpack build products", "Built tests present"])
         self.assertNotIn("if", steps[take])
+        for step in steps[take + 3:take + 5]:  # the Mac that built has the products
+            self.assertEqual(step["if"], "${{ steps.ask_1.outputs.go == 'true' && steps.take_build.outcome != 'success' }}")
         self.assertEqual(steps[second]["if"], "${{ steps.ask_1.outputs.go == 'true' }}")
         length = 2 + second - first
         one = json.dumps(steps[take:take + 2] + steps[first:second])

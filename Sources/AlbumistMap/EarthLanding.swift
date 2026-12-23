@@ -34,23 +34,35 @@ extension EarthFrame {
     /// Apple's map is seen from an eye this many points over the ground, whatever its size (`FilmLens.appleFieldOfView`, measured).
     var eyeHeight: Double { height / 2 / tan(FilmLens.appleFieldOfView / 2 * .pi / 180) }
 
-    /// The globe is seen from far away. On its way to the map the eye comes down to where that map's is: towards the edge of the screen
-    /// the ground lies elsewhere then, and the two pictures would not cover each other.
-    func eye(_ radius: Double) -> EarthView.Eye {
-        let share = EarthView.smooth(near, closest, radius)
-        return share > 0 ? .init(over: height / 2 - middleY, closeness: share / eyeHeight) : .far
+    /// On its way to the map the globe rolls out as flat as that is: towards the edge of the screen the ground would lie elsewhere, and the
+    /// two pictures would not cover each other. Far up, on Svalbard, a flat map as large as the screen would reach round to the back of the
+    /// earth: there the globe stays round until it is near enough.
+    func flat(_ radius: Double, at middle: GeoCoordinate) -> Double {
+        guard radius > near else { return 0 }
+        let up = min(85, abs(middle.latitude)) * .pi / 180, wide = radius * cos(up)
+        // The corner of the flat map that lies farthest round, towards the equator: how far in front the globe has it.
+        let corner = tanh(atanh(sin(up)) - max(middleY, height - middleY) / wide)
+        let front = sin(up) * corner + cos(up) * (1 - corner * corner).squareRoot() * cos(min(.pi, width / 2 / wide))
+        return EarthView.smooth(near, closest, radius) * EarthView.smooth(0, 0.45, front)
     }
 
     /// The camera of Apple's map that shows what the globe shows at `aim`: the map is as large as the screen, and its free part the
     /// globe's (`top` to `bottom`), in whose middle it shows the place it looks at.
     public func mapCamera(_ aim: Aim) -> FilmCamera {
-        let slant = atan((height / 2 - middleY) / eyeHeight)
-        return FilmCamera(center: aim.middle, distance: GeoMath.earthRadiusMeters * eyeHeight / max(aim.radius, 1) / cos(slant), pitch: 0, heading: aim.heading)
+        let slant = atan((height / 2 - middleY) / eyeHeight), ground = GeoMath.earthRadiusMeters * Self.flattening(at: aim.middle.latitude)
+        return FilmCamera(center: aim.middle, distance: ground * eyeHeight / max(aim.radius, 1) / cos(slant), pitch: 0, heading: aim.heading)
+    }
+
+    /// Apple's map counts its distance on the real earth, which is a little flatter at the poles: without this it was 0.6 % too small in
+    /// Bangkok and 0.14 % too large in Reykjavik (Mac proof 51449028313), three points at the edge of the screen.
+    static func flattening(at latitude: Double) -> Double {
+        let squared = 0.006_694_38, up = sin(latitude * .pi / 180)
+        return (1 - squared) / pow(1 - squared * up * up, 1.5)
     }
 
     // MARK: Which way is up
 
-    /// So far away Apple's map shows the globe, always with north up (`FilmLens.headingLimit`, measured): from here on it can be turned.
+    /// So far away Apple's map always has north up (`FilmLens.headingLimit`, measured): from here on it can be turned.
     var turns: Double { GeoMath.earthRadiusMeters * eyeHeight / FilmLens.headingLimit }
 
     /// How much of a turn is left at `radius`: the globe is upright before the map comes over it, and the map turns only near.

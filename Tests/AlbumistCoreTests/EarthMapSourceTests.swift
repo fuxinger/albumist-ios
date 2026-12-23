@@ -67,5 +67,29 @@ struct EarthMapSourceTests {
         // Apple's link has to work: the one thing on the map a finger reaches.
         let surface = AppSource.code(try AppSource.read("\(Self.folder)/EarthSurface.swift"))
         #expect(surface.contains("return link(point, event) ?? self") && surface.contains("map?.legalLink(at: point, with: event)"))
+        #expect(surface.contains("!(own is UITapGestureRecognizer) || touch.view === own.view"), "a tap on the link means the earth too")
+        let link = AppSource.code(try #require(AppSource.body(of: "func legalLink(at point: CGPoint, with event: UIEvent?) -> UIView?", in: try Self.map())))
+        #expect(link.contains("model.landing == 1, Self.legalRoom(in: model.motion.frame).contains(point)"))
+        #expect(link.contains("return view.hitTest(point, with: event)"))
+    }
+
+    /// The globe rolls out as flat as Apple's map is, so that must be the flat one, and the earth's picture must know how flat it is: its
+    /// numbers reach the shader field by field, in the same order (a value more on one side only would shift all after it).
+    @Test func bothAreAsFlat() throws {
+        #expect(AppSource.code(try Self.map()).contains("MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)"))
+        let shader = try AppSource.read("\(Self.folder)/EarthShader.swift"), renderer = try AppSource.read("\(Self.folder)/EarthRenderer.swift")
+        let metal = try #require(shader.components(separatedBy: "struct EarthUniforms {").last?.components(separatedBy: "};").first)
+        let fields = metal.split(separator: "\n").compactMap { line -> String? in
+            let words = line.split(separator: ";")[0].split(separator: " ")
+            return line.contains(";") && words.count == 2 ? "\(words[1]):\(words[0].dropFirst(5))" : nil
+        }
+        let swift = AppSource.code(try #require(AppSource.body(of: "struct Uniforms", in: renderer)))
+        let own = swift.split(separator: "\n").filter { $0.contains("var ") }.flatMap { line -> [String] in
+            let parts = line.split(separator: ":"), wide = parts[1].contains("SIMD4") ? "4" : parts[1].contains("SIMD2") ? "2" : ""
+            return parts[0].replacingOccurrences(of: "var", with: "").split(separator: ",").map { "\($0.trimmingCharacters(in: .whitespaces)):\(wide)" }
+        }
+        #expect(fields == own && fields.count == 14 && fields.last == "sheet:4", "\(fields) \(own)")
+        let size = fields.map { Int($0.split(separator: ":", omittingEmptySubsequences: false)[1]) ?? 1 }.reduce(0, +)
+        #expect(size % 4 == 0 && AppSource.code(renderer).contains("rolled: Float(camera.flat)") && shader.contains("if (u.rolled > 0.0)"))
     }
 }

@@ -13,9 +13,10 @@ final class EarthRenderer: NSObject {
     struct Uniforms {
         var right, up, back: SIMD4<Float>
         var size, middle: SIMD2<Float>
-        var radius, scale, dark, contrast, appear: Float
+        var radius, scale, dark, contrast, appear, rolled, longitude: Float
         /// To the end of a row of four.
-        var unused0: Float = 0, unused1: Float = 0, unused2: Float = 0
+        var unused0: Float = 0
+        var sheet: SIMD4<Float>
     }
 
     /// `EarthInk` in the shader.
@@ -247,11 +248,13 @@ final class EarthRenderer: NSObject {
     #endif
 
     private func uniforms(size: CGSize, scale: Double, appear: Double) -> Uniforms {
-        let camera = model.view, axes = camera.axes
+        let camera = model.view, axes = camera.axes, sheet = camera.sheet, turn = camera.heading * .pi / 180
         func four(_ v: GlobeVector) -> SIMD4<Float> { SIMD4(Float(v.x), Float(v.y), Float(v.z), 0) }
         return Uniforms(right: four(axes.right), up: four(axes.up), back: four(axes.back), size: SIMD2(Float(size.width), Float(size.height)),
                         middle: SIMD2(Float(camera.centre.x), Float(camera.centre.y)), radius: Float(camera.radius), scale: Float(scale),
-                        dark: isDark ? 1 : 0, contrast: highContrast ? 1 : 0, appear: Float(appear))
+                        dark: isDark ? 1 : 0, contrast: highContrast ? 1 : 0, appear: Float(appear), rolled: Float(camera.flat),
+                        longitude: Float(camera.middle.longitude * .pi / 180),
+                        sheet: SIMD4(Float(sheet.wide), Float(sheet.north), Float(cos(turn)), Float(sin(turn))))
     }
 
     private func fill(_ buffer: any MTLBuffer) {

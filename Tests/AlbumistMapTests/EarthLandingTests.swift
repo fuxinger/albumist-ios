@@ -18,30 +18,33 @@ struct EarthLandingTests {
         return motion
     }
 
-    // MARK: One camera
+    // MARK: One picture
 
-    /// Seen from as near as Apple's map, a place still stands under the finger that means it, wherever the earth's middle stands.
-    @Test(arguments: [0.0, 61, -40])
-    func fromNearThePlaceUnderAFingerIsTheSame(_ over: Double) throws {
-        let eye = EarthView.Eye(over: over, closeness: 1 / 1631)
-        for (radius, heading) in [(700, 75), (1_100, 0), (20_000, 0), (20_000, 75), (1e7, -130.0)] {
-            let view = EarthView(middle: EarthViewTests.kyoto, radius: radius, centre: .init(x: 201, y: 376), heading: heading, eye: eye)
-            #expect(view.point(of: view.middle).point.distance(to: view.centre) < 1e-6 && view.point(of: view.middle).front > 0.99)
-            for point in [Point(x: 201, y: 376), Point(x: 10, y: 90), Point(x: 390, y: 700), Point(x: 60, y: 860)] {
-                let place = try #require(view.place(at: point), "\(radius) \(point)"), seen = view.point(of: place)
-                #expect(seen.point.distance(to: point) < 1e-3 && seen.front > 0, "\(radius) \(point) \(seen)")
+    /// Rolled out a little, half or wholly, a place still stands under the finger that means it.
+    @Test(arguments: [0.05, 0.5, 0.95, 1])
+    func rolledOutThePlaceUnderAFingerIsTheSame(_ flat: Double) throws {
+        for middle in Self.places + [EarthViewTests.kyoto, Self.svalbard] {
+            for (radius, heading) in [(Self.frame.closest, 0.0), (Self.frame.closest, 75), (Self.frame.landed, 0), (20_000, 75), (1e7, -130)] {
+                let view = EarthView(middle: middle, radius: radius, centre: .init(x: 201, y: 376), heading: heading, flat: flat)
+                #expect(view.point(of: middle).point.distance(to: view.centre) < 1e-6 && view.point(of: middle).front > 0.99)
+                for point in [Point(x: 201, y: 376), Point(x: 10, y: 90), Point(x: 390, y: 700), Point(x: 60, y: 860)] {
+                    let place = try #require(view.place(at: point), "\(middle) \(radius) \(point)"), seen = view.point(of: place)
+                    // As large as the screen the flat map of Svalbard reaches round to the back: `EarthFrame.flat` keeps the globe round there.
+                    guard seen.front > 0.05 else { continue }
+                    #expect(seen.point.distance(to: point) < 1e-3, "\(middle) \(radius) \(heading) \(point) \(seen)")
+                }
             }
         }
-        // Beside the earth there is nothing, and what lies behind it is not in front.
-        let small = EarthView(middle: EarthViewTests.rome, radius: 150, centre: .init(x: 201, y: 376), eye: eye)
-        #expect(small.place(at: .init(x: 201, y: 40)) == nil && small.point(of: EarthViewTests.auckland).front < 0)
+        // What lies behind the earth is not in front.
+        let half = EarthView(middle: EarthViewTests.rome, radius: 1_000, centre: .init(x: 201, y: 376), flat: flat)
+        #expect(half.point(of: EarthViewTests.auckland).front < 0)
     }
 
-    /// The film's lens is measured on Apple's map (`FilmLens.apple`): the globe shows every place of the screen where that lens shows it.
+    static let svalbard = GeoCoordinate(latitude: 78.2, longitude: 15.6)
+
+    /// Apple's flat map is Mercator, as large as its camera is near: from `closest` on the globe shows every place where that shows it.
     @Test(arguments: screens)
     func theGlobeShowsWhatApplesMapShows(_ frame: EarthFrame) throws {
-        // Where Apple's map shows the place it looks at: in the middle of its free part.
-        let lens = FilmLens(width: frame.width, height: frame.height, below: frame.middleY - frame.height / 2).apple
         for place in Self.places {
             for radius in [frame.closest, frame.landed, frame.turns * 1.8, frame.street] {
                 let aim = EarthFrame.Aim(middle: place, radius: radius, heading: radius > frame.turns ? 40 : 0)
@@ -49,26 +52,56 @@ struct EarthLandingTests {
                 for x in [0, 0.5, 1.0] {
                     for y in [0, 0.3, 0.7, 1.0] {
                         let point = Point(x: x * frame.width, y: y * frame.height), there = try #require(view.place(at: point))
-                        let seen = try #require(lens.project(there, camera: camera), "\(place) \(radius) \(point)")
-                        #expect(hypot(seen.x - point.x, seen.y - point.y) < 0.3, "\(place) \(radius) \(point) \(seen)")
+                        let seen = Self.onApplesMap(there, camera, frame)
+                        #expect(seen.distance(to: point) < 0.1, "\(place) \(radius) \(point) \(seen)")
                     }
                 }
             }
         }
     }
 
-    /// The eye comes down on the way, so little at a time that nobody sees it.
-    @Test(arguments: screens)
-    func theEyeComesDownWithoutAJolt(_ frame: EarthFrame) throws {
-        let place = EarthViewTests.rome, corner = Point(x: 0, y: frame.top)
-        var last: Double?
-        for step in 0...200 {
-            let radius = frame.near * 0.98 * pow(frame.landed / frame.near / 0.98, Double(step) / 200)
-            let there = try #require(frame.view(of: place, radius: radius).place(at: corner)), away = GeoMath.distance(place, there) * radius
-            if let last { #expect(abs(away / last - 1) < 0.02, "\(radius)") }
-            last = away
+    /// Where Apple's flat map has a place: Mercator, the place it looks at in the middle of its free part, seen from an eye
+    /// `camera.distance` away that sees 30 degrees from top to bottom.
+    static func onApplesMap(_ place: GeoCoordinate, _ camera: FilmCamera, _ frame: EarthFrame) -> Point {
+        let focal = frame.height / 2 / tan(FilmLens.appleFieldOfView * .pi / 360), below = frame.height / 2 - frame.middleY
+        // One metre of ground at the camera's place, in points; the eye stands over the middle of the screen, `below` it the place.
+        let metre = hypot(focal, below) / camera.distance, latitude = camera.center.latitude * .pi / 180
+        // How many metres a radian to the north is on the real earth (WGS 84), whose size is Apple's mean one here.
+        let meridian = GeoMath.earthRadiusMeters * (1 - 0.00669438) / pow(1 - 0.00669438 * pow(sin(latitude), 2), 1.5)
+        func up(_ latitude: Double) -> Double { log(tan(.pi / 4 + latitude * .pi / 360)) }
+        let radian = metre * meridian * cos(latitude), turn = camera.heading * .pi / 180
+        let east = EarthView.wrapped(place.longitude - camera.center.longitude) * .pi / 180 * radian
+        let north = (up(place.latitude) - up(camera.center.latitude)) * radian
+        return Point(x: frame.width / 2 + east * cos(turn) - north * sin(turn), y: frame.middleY - north * cos(turn) - east * sin(turn))
+    }
+
+    /// Apple counts the distance on the real, flatter earth: how large the map was in the Mac proof 51449028313 with the mean earth.
+    @Test(arguments: [(43.7696, 0.9982), (64.1466, 1.0015), (13.7563, 0.9940)])
+    func theMapIsAsLargeAsMeasured(_ latitude: Double, _ measured: Double) {
+        #expect(abs(EarthFrame.flattening(at: latitude) - measured) < 0.0002)
+    }
+
+    /// The globe rolls out on the way, so little at a time that nobody sees it; before that it is round.
+    @Test(arguments: screens, places + [svalbard, GeoCoordinate(latitude: 64.1, longitude: -21.9)])
+    func itRollsOutWithoutAJolt(_ frame: EarthFrame, _ place: GeoCoordinate) throws {
+        let corners = [Point(x: 0, y: 0), Point(x: frame.width, y: frame.bottom)]
+        var last: [(place: GeoCoordinate, from: Point)] = [], most = 0.0
+        for step in 0...400 {
+            let radius = frame.near * 0.98 * pow(frame.landed / frame.near / 0.98, Double(step) / 400)
+            let view = frame.view(of: place, radius: radius)
+            // What stood in the corners a quarter of a percent farther away moves by a few points at most.
+            for (there, from) in last { most = max(most, view.point(of: there).point.distance(to: from)) }
+            last = try corners.map { corner in
+                let there = try #require(view.place(at: corner), "\(radius)"), (seen, front) = view.point(of: there)
+                // Nothing of the earth's back, and nothing twice.
+                #expect(front > 0.05 && seen.distance(to: corner) < 0.01, "\(radius) \(there)")
+                return (there, corner)
+            }
         }
-        #expect(frame.eye(frame.near) == .far && abs(frame.eye(frame.closest).closeness * frame.eyeHeight - 1) < 1e-9)
+        // The zoom alone moves them by 1.3 to 2; at the North Cape and on Svalbard, where Mercator tears the ground most, it is more.
+        #expect(most < (place.latitude < 60 ? 2.2 : place.latitude < 65 ? 3.5 : place.latitude < 75 ? 6 : 12), "\(most)")
+        #expect(frame.flat(frame.near, at: place) == 0 && frame.flat(frame.street, at: place) == 1)
+        #expect(place == Self.svalbard || frame.flat(frame.closest, at: place) == 1)
     }
 
     // MARK: Down and up

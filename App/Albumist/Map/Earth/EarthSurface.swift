@@ -146,6 +146,11 @@ extension EarthFingers: @preconcurrency UIGestureRecognizerDelegate {
         own.view === other.view && !(own is UITapGestureRecognizer) && !(other is UITapGestureRecognizer)
     }
 
+    /// A tap on Apple's legal link is the map's.
+    func gestureRecognizer(_ own: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        !(own is UITapGestureRecognizer) || touch.view === own.view
+    }
+
     /// The page opens out of its tile, and iOS closes such a page with a pull down or two fingers: on the earth those turn and zoom it.
     /// The swipe from the left edge still goes back.
     func gestureRecognizer(_ own: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {

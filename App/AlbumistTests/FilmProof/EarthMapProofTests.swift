@@ -56,19 +56,20 @@ struct EarthMapProofTests {
     private func bothShowTheSame(_ stage: EarthMapProofStage) async throws {
         let earth = stage.earth, frame = earth.motion.frame
         stage.mark("frame \(frame) insets=\(stage.window.safeAreaInsets) margins=\(stage.map?.layoutMargins ?? .zero) map=\(stage.map?.bounds ?? .zero)")
-        let middle = (frame.closest * frame.landed).squareRoot(), near = frame.radius(across: 900_000)
+        // The map turns only where its camera is nearer than 1,000 km (`EarthFrame.turning`).
+        let middle = (frame.closest * frame.landed).squareRoot(), near = frame.radius(across: 900_000), turned = frame.radius(across: 140_000)
         for (index, place) in Self.places.enumerated() {
-            for (radius, heading) in [(frame.closest * 1.01, 0), (middle, 0), (frame.landed, 0), (near, 0), (near, 50), (frame.town, -120),
+            for (radius, heading) in [(frame.closest * 1.01, 0), (middle, 0), (frame.landed, 0), (near, 0), (turned, 50), (frame.town, -120),
                                       (frame.street, 0.0)] {
                 earth.motion.jump(to: .init(middle: place, radius: radius, heading: heading))
                 earth.needsPicture()
                 try await stage.wait(0.7)
                 guard let away = stage.away() else { Issue.record("no map"); return }
                 stage.mark("match place=\(index) wide=\(Int(frame.meters(radius) / 1_000)) km heading=\(Int(heading)) landing=\(earth.landing) \(away)")
-                #expect(away.most < 6, "place \(index), \(Int(frame.meters(radius))) m wide, heading \(heading): \(away)")
+                #expect(away.most < 2, "place \(index), \(Int(frame.meters(radius))) m wide, heading \(heading): \(away)")
             }
         }
-        stage.markLink()
+        #expect(stage.linkIsReached(), "no finger reaches Apple's legal link")
     }
 
     /// The recording's part: a trip from near, down to the street in one hold, turned there, and all the way back.

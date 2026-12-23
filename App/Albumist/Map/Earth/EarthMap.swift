@@ -63,7 +63,9 @@ final class EarthMap: NSObject {
         waiting = nil
         guard isAllowed, view == nil, container.bounds.width > 0 else { return }
         let map = MKMapView(frame: container.bounds)
-        let look = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
+        // Flat as the globe has rolled out by then (`EarthFrame.flat`). With mountains it might be a globe of its own from far away, and their
+        // coarse shapes lay torn over the coasts (Mac proof 51449028313).
+        let look = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
         look.pointOfInterestFilter = .excludingAll
         map.preferredConfiguration = look
         map.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -167,15 +169,17 @@ final class EarthMap: NSObject {
 
     // MARK: Apple's link
 
-    /// What a finger at `point` of the earth's view means besides the earth: Apple's legal link, where the map is seen.
+    /// What a finger at `point` of the earth's view means besides the earth: Apple's legal link, where the map is seen. It stands with
+    /// Apple's name at the lower left of the free room (`layoutMargins`); there the map itself says what the finger meets, for the link is
+    /// no control of its own that could be asked for (Mac proof 51449028313).
     func legalLink(at point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard let view, model.landing == 1 else { return nil }
-        var found = view.hitTest(point, with: event)
-        while let candidate = found, candidate !== view {
-            if candidate is UIControl || candidate is UILabel { return candidate }
-            found = candidate.superview
-        }
-        return nil
+        guard let view, model.landing == 1, Self.legalRoom(in: model.motion.frame).contains(point) else { return nil }
+        return view.hitTest(point, with: event)
+    }
+
+    /// Measured: Apple's name from the margin on, then the link, 10 points high and up to 198 points from the left, 11 over the edge.
+    static func legalRoom(in frame: EarthFrame) -> CGRect {
+        CGRect(x: Theme.Spacing.l, y: frame.bottom - 30, width: 210 - Theme.Spacing.l, height: 30)
     }
 }
 

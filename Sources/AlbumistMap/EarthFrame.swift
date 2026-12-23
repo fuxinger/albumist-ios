@@ -53,7 +53,8 @@ public struct EarthFrame: Hashable, Sendable {
         let sink = sink(radius)
         // The earth sinks by that much, the place stays where it was: the camera looks at a place farther up.
         let tilt = asin(min(0.9, max(0, sink / max(radius, 1)))) * 180 / .pi
-        var view = EarthView(middle: middle, radius: radius, centre: .init(x: width / 2, y: middleY + sink), heading: heading, eye: eye(radius))
+        var view = EarthView(middle: middle, radius: radius, centre: .init(x: width / 2, y: middleY + sink), heading: heading,
+                             flat: flat(radius, at: middle))
         // Turned, or close to the South Pole, down the screen is not south.
         if heading != 0 || middle.latitude - tilt < -89 { return view.lowered(by: tilt) }
         view.middle.latitude -= tilt

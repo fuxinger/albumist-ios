@@ -116,19 +116,28 @@ final class EarthMapProofStage {
         mark("pins globe=\(earth.pins.pins.count) map=\(stands.count) apart=\(stands.joined(separator: ","))")
     }
 
-    /// Apple's name and link have to stand over the cards, and a finger has to reach the link.
-    func markLink() {
-        guard let map, let surface = Self.first(EarthMetalView.self, in: window) else { return mark("link: no map") }
+    /// Apple's name and link have to stand over the cards, and a finger has to reach what answers a tap on the link.
+    func linkIsReached() -> Bool {
+        guard let map, let surface = Self.first(EarthMetalView.self, in: window) else { return false }
         func found(_ view: UIView) -> [UIView] {
             view.subviews.flatMap { inside in
                 (inside is UIControl || inside is UILabel || String(describing: type(of: inside)).contains("Attribution") ? [inside] : []) + found(inside)
             }
         }
+        var isReached = false
         for part in found(map) where !part.isHidden {
             let place = part.convert(part.bounds, to: surface), hit = surface.hitTest(CGPoint(x: place.midX, y: place.midY), with: nil)
+            var answers: [String] = [], next = hit
+            while let view = next, view !== surface {
+                let recognizers = (view.gestureRecognizers ?? []).filter { $0.isEnabled }
+                answers.append("\(type(of: view))(\(recognizers.map { "\(type(of: $0))" }.joined(separator: " ")))")
+                if view is UIControl || recognizers.contains(where: { $0 is UITapGestureRecognizer }) { isReached = true }
+                next = view.superview
+            }
             mark("link \(type(of: part)) frame=\(Int(place.minX)),\(Int(place.minY)),\(Int(place.width)),\(Int(place.height)) "
-                 + "cards from \(Int(earth.motion.frame.bottom)) reached=\(hit !== surface && hit != nil)")
+                 + "cards from \(Int(earth.motion.frame.bottom)) own=\(part.gestureRecognizers?.count ?? 0) reached=\(answers.joined(separator: ">"))")
         }
+        return isReached
     }
 
     // MARK: Fingers

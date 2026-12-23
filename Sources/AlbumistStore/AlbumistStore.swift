@@ -540,6 +540,16 @@ public actor AlbumistStore: PlanJournal {
         try decode(PlaceComponents.self, db.query("SELECT components FROM place_cache WHERE cell = ?", [.text(cell.description)]).first?["components"])
     }
 
+    /// Whether a lookup has answered yet.
+    public func hasCachedPlaces() throws -> Bool {
+        try !db.query("SELECT 1 FROM place_cache LIMIT 1").isEmpty
+    }
+
+    /// All answers, as the lookup gave them (they are never named anew).
+    public func cachedPlaces() throws -> [PlaceComponents] {
+        try db.query("SELECT components FROM place_cache").compactMap { try decode(PlaceComponents.self, $0["components"]) }
+    }
+
     public func cachePlace(_ components: PlaceComponents, cell: GeoCell, resolvedAt: Date = Date()) throws {
         try db.execute("INSERT OR REPLACE INTO place_cache (cell, components, resolved_at) VALUES (?, ?, ?)", [
             .text(cell.description), try json(components), Self.date(resolvedAt),
@@ -561,6 +571,15 @@ public actor AlbumistStore: PlanJournal {
     /// Writes many places in one transaction (geocoding results arrive in batches).
     public func setPlaces(_ places: [AssetID: ResolvedPlace]) throws {
         try db.transaction {
+            for (asset, place) in places { try setPlace(place, for: asset) }
+        }
+    }
+
+    /// The towns of `places` are asked for again: saved as open, and the answers of `cells` (`GeoCell.description`) are
+    /// forgotten, together or not at all.
+    public func reopenPlaces(_ places: [AssetID: ResolvedPlace], cells: Set<String>) throws {
+        try db.transaction {
+            for cell in cells { try db.execute("DELETE FROM place_cache WHERE cell = ?", [.text(cell)]) }
             for (asset, place) in places { try setPlace(place, for: asset) }
         }
     }

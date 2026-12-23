@@ -3,7 +3,8 @@ import Synchronization
 
 /// Online reverse geocoding (Apple's geocoder, `CLGeocoder`, on iOS). Implementations throw `GeocodingError`.
 public protocol ReverseGeocoding: Sendable {
-    func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents?
+    /// `language`: the one the names come in, for every lookup of a library the same (`PlaceResolutionPolicy.townLanguage`).
+    func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents?
 }
 
 public enum GeocodingError: Error, Equatable, Sendable {
@@ -24,7 +25,11 @@ public struct PlaceResolutionPolicy: Hashable, Sendable {
     /// Deepest level any enabled area needs (places levels, trip names).
     public var deepestLevel: PlaceLevel
     public var onlineAllowed: Bool
+    /// The language of the countries and regions, which the offline map has in both.
     public var language: TitleLanguage
+    /// The language Apple is asked for the towns in: the library's own, whatever language its albums are named in now, so no town
+    /// has two names (`AnalysisPipeline.townLanguage`, Z471).
+    public var townLanguage: TitleLanguage
     /// Raster for town names in the first pass (≈ 5 km: a village may get the next town).
     public var fastCellMeters: Double = 5_000
     /// Raster for streets, districts and places of interest.
@@ -36,6 +41,7 @@ public struct PlaceResolutionPolicy: Hashable, Sendable {
         self.deepestLevel = deepestLevel
         self.onlineAllowed = onlineAllowed
         self.language = language
+        townLanguage = language
     }
 
     public init(settings: OrganizationSettings) {
@@ -523,7 +529,7 @@ public actor PlaceResolutionService {
             case .full: return .noSlot
             }
             do {
-                return .found(try await geocoder.reverseGeocode(coordinate))
+                return .found(try await geocoder.reverseGeocode(coordinate, in: policy.townLanguage))
             } catch let error as GeocodingError {
                 switch error {
                 case .rateLimited(let retryAfter):

@@ -31,13 +31,11 @@ final class NetworkStatus: @unchecked Sendable {
 /// the region, district, lake, sea and landmark that trip names and place keys use, so Albumist
 /// stays with it for now (A79, decided 1.12.2026: docs/KNOWN_LIMITATIONS.md, docs/DECISIONS.md).
 struct SystemGeocoder: ReverseGeocoding {
-    var locale: Locale
-
-    func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+    func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
         let geocoder = CLGeocoder()
         let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
         do {
-            let placemarks = try await geocoder.reverseGeocodeLocation(location, preferredLocale: locale)
+            let placemarks = try await geocoder.reverseGeocodeLocation(location, preferredLocale: Locale(identifier: language.rawValue))
             guard let p = placemarks.first else { return nil }
             return PlaceComponents(
                 isoCountryCode: p.isoCountryCode,

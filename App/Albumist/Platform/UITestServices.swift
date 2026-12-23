@@ -256,7 +256,7 @@ final class UnreadablePhotos: @unchecked Sendable {
 
 /// No network: every lookup fails the way `SystemGeocoder` fails offline.
 struct OfflineGeocoder: ReverseGeocoding {
-    func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+    func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
         throw GeocodingError.offline
     }
 }

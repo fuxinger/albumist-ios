@@ -284,6 +284,20 @@ public struct OfflineWorldMap: Sendable {
         return country.name(language)
     }
 
+    /// The language most `answers` of Apple's lookup name their country in, for a library that did not note the one it asked in
+    /// (`AnalysisPipeline.townLanguage`); nil where none tells, as with „Portugal“ or a name this map does not have.
+    public func language(ofMost answers: [PlaceComponents]) -> TitleLanguage? {
+        let renamer = renamer(to: .german)
+        var german = 0, english = 0
+        for answer in answers {
+            guard let country = renamer.country(of: answer), let name = answer.country.map(PlaceKey.normalize) else { continue }
+            let named = (german: PlaceKey.normalize(country.nameDE) == name, english: PlaceKey.normalize(country.nameEN) == name)
+            if named.german, !named.english { german += 1 }
+            if named.english, !named.german { english += 1 }
+        }
+        return german == english ? nil : german > english ? .german : .english
+    }
+
     /// Names stored places in one language (review P1-12: after the language of album names was
     /// switched, stored places kept the country and region names of the old one). Built once
     /// for many places.

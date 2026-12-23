@@ -1215,7 +1215,7 @@ final class DeviceConditionUITests: XCTestCase {
         shot("15-album-removed")
         guard removed else { return }
         // The way back is the history's.
-        let undone = UITestScreens.Albums.takeBackNewestPlans(app, limit: 1, label: "removal of \(title)") == 1
+        let undone = UITestScreens.Albums.takeBackNewestPlans(app, limit: 1, "removal of \(title)") == 1
         shot("16-removal-undone")
         print(undone ? "UI_STEP_OK removal undone" : "UI_STEP_MISSING removal undone")
         XCTAssertTrue(undone, "Undoing the removal did not finish")

@@ -544,7 +544,8 @@ struct DeleteQuestionNoteTests {
                     let uses = body.components(separatedBy: "\(Self.note).text")
                     #expect(uses.count > 1, "\(name): \(call) without announcing the iOS question")
                     #expect(uses.dropFirst().allSatisfy { $0.prefix(80).contains(".font(.subheadline)") }, "\(name): the note is small")
-                    #expect(body.contains(/if [^{\n]*[dD]eletes \{/), "\(name): the note shows without a deletion")
+                    let shownOnlyThen = body.contains("if undoDeletes {") || body.contains("&& undo.deletes {") || body.contains("&& deletes {")
+                    #expect(shownOnlyThen, "\(name): the note shows without a deletion")
                 }
             }
         }

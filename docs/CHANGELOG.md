@@ -2,6 +2,11 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. „Rückgängig“ geht mit einem Tipp, ohne eigene Warnung von Albumist (A181, E30-118, Fuchs: „Ich finde rückgängig
+  solle ohne Warnung gemacht werden“): im Beleg, nach dem Anlegen, im Verlauf und bei einem einzelnen Album, dort auch ohne
+  Vorschau. Was passiert, steht vorher am Knopf, auf der Seite des Albums als neue Zeile. Wo ein Album verschwindet, fragt nur
+  noch iOS; davor steht größer und kürzer: „Deine Fotos bleiben. iOS fragt nur, ob das Album weg darf.“ Bleibt etwas in Fotos,
+  sagt Albumist es und warum. Nur „Alles rückgängig machen“ nach einer Unterbrechung fragt weiter einmal.
 - 22.12. Albumist gelöscht und neu installiert: Seine Alben, der Verlauf und „Rückgängig“ sind ohne Frage wieder da, sobald
   Albumist alle Fotos sehen darf (A173, E30-108, Fuchs: „Es muss einfach 100% funktionieren ohne Fragen“). Dafür merkt es
   sich im Schlüsselbund dieses iPhones die Kennungen seiner Alben und je hinzugefügtem Foto einen Prüfwert, keine Namen und

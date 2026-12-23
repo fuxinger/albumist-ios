@@ -222,8 +222,10 @@ extension AppModel {
 
     /// "Rückgängig machen" on one album (`AlbumUndo`): runs its removal at the tap, without the
     /// preview (E30-118), under the gates every plan passes (`execute`: full access, one plan at a
-    /// time, an interrupted one first). True once it ran to its end. What did not work is said:
-    /// steps that failed, or why nothing ran.
+    /// time, an interrupted one first). True once nothing of Albumist's is left in the album:
+    /// everything was done, or the album stays only for photos the user put there meanwhile
+    /// (Z204). Otherwise it does not count as taken back ("Nicht erlauben" in the iOS question).
+    /// What stays, and why nothing ran, is said.
     func undoAlbum(_ removal: ChangePlan, title: String) async -> Bool {
         guard !isExecutionClaimed, !execution.isRunning, !homeChangeRunning, !analysisResetting else {
             message = .busy
@@ -232,37 +234,37 @@ extension AppModel {
         let ran = await execute(removal)
         let ended = execution.finished
         let failure = execution.failure
+        // The result belongs to this album, not to a preview opened later.
+        if ran, !execution.isRunning { execution = ExecutionState() }
         guard ran, let ended, ended.id == removal.id else {
             if message == nil { message = failure.map { .failure($0) } ?? .busy }
-            if ran, !execution.isRunning { execution = ExecutionState() }
             return false
         }
-        // The result belongs to this album, not to a preview opened later.
-        if !execution.isRunning { execution = ExecutionState() }
-        let failed = PlanReceipt(plan: ended, inventory: inventory).failedSteps
-        if failed > 0 {
-            message = Self.partlyTakenBack(failed)
-        } else {
+        let receipt = PlanReceipt(plan: ended, inventory: inventory)
+        if receipt.isComplete {
             #if canImport(UIKit)
             UIAccessibility.post(notification: .announcement, argument: String(localized: "„\(title)“ rückgängig gemacht"))
             #endif
+        } else {
+            let why = StepProblemText.texts(receipt.problems + receipt.keptReasons)
+            let title = receipt.isSettled ? String(localized: "Etwas bleibt in Fotos") : String(localized: "Nicht vollständig rückgängig gemacht")
+            message = AppMessage(title: title,
+                                 text: why.isEmpty ? String(localized: "Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist.")
+                                                   : why.joined(separator: "\n"))
         }
-        return true
-    }
-
-    private static func partlyTakenBack(_ failed: Int) -> AppMessage {
-        AppMessage(title: String(localized: "Teilweise rückgängig gemacht"),
-                   text: String(localized: """
-                       \(failed) Schritte konnten nicht ausgeführt werden. \
-                       Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist.
-                       """))
+        return receipt.isSettled
     }
 
     /// What is said when "Rückgängig" did not take the album back: which steps failed, why it
     /// failed, or, when nothing ran, that another plan took the turn first.
     private func quickCreateUndoMessage(_ banner: QuickCreateBanner, undoRan: Bool) -> AppMessage {
         if undoRan, let finished = execution.finished, finished.reverts == banner.plan.id {
-            return Self.partlyTakenBack(PlanReceipt(plan: finished, inventory: inventory).failedSteps)
+            let failed = PlanReceipt(plan: finished, inventory: inventory).failedSteps
+            return AppMessage(title: String(localized: "Teilweise rückgängig gemacht"),
+                              text: String(localized: """
+                                  \(failed) Schritte konnten nicht ausgeführt werden. \
+                                  Was Albumist nicht rückgängig machen konnte, bleibt, wie es ist.
+                                  """))
         }
         if undoRan, let failure = execution.failure {
             return .failure(failure)

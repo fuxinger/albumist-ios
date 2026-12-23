@@ -35,8 +35,7 @@ struct FullAccessForChangesTests {
     /// The buttons that ask before an undo ask for full access before their dialog, not after
     /// the user confirmed it (second look at S2).
     @Test func theUndoDialogsAskForFullAccessFirst() throws {
-        for path in ["App/Albumist/Views/OverviewView.swift", "App/Albumist/Views/PlanReceiptView.swift",
-                     "App/Albumist/Views/PlanReviewView.swift", "App/Albumist/Views/SettingsView.swift"] {
+        for path in ["App/Albumist/Views/OverviewView.swift", "App/Albumist/Views/SettingsView.swift"] {
             let code = AppSource.code(try AppSource.read(path))
             var searchFrom = code.startIndex
             var asks = 0
@@ -49,5 +48,23 @@ struct FullAccessForChangesTests {
             }
             #expect(asks > 0, "\(path): no undo dialog found")
         }
+    }
+
+    /// The receipt and the result ask nothing of their own any more (E30-118): they work out the
+    /// note about iOS while they show, and the tap goes straight to `AppModel.undo`, which asks for
+    /// full access before anything else (above). One album's undo asks before it makes the removal.
+    @Test func theUndosWithoutADialogLeaveTheAccessToTheModelOrAskFirst() throws {
+        for path in ["App/Albumist/Views/PlanReceiptView.swift", "App/Albumist/Views/PlanReviewView.swift"] {
+            let code = AppSource.code(try AppSource.read(path))
+            let worksOut = AppSource.calls(of: "undoDeletesCollections(", in: code).count
+            let shown = code.matches(of: /\.task(?:\(id: [a-z.]+\))? \{ undoDeletes = await model\.undoDeletesCollections\(plan\) \}/).count
+            #expect(worksOut > 0 && worksOut == shown, "\(path): \(worksOut) worked out, \(shown) while the view shows")
+            #expect(AppSource.calls(of: "model.undo(", in: code).count == 1, "\(path)")
+        }
+        let view = AppSource.code(try AppSource.read("App/Albumist/Views/ManagedAlbumsView.swift"))
+        let start = try #require(AppSource.body(of: "func start(", in: view))
+        let access = try #require(start.range(of: "guard await model.changesHaveFullAccess() else"))
+        let removal = try #require(start.range(of: "model.removalPlan("))
+        #expect(access.lowerBound < removal.lowerBound, "\(start)")
     }
 }

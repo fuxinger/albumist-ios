@@ -501,7 +501,7 @@ struct HistoryRowUndo: ViewModifier {
             content
                 .checkingBeside(undo.running == plan.id)
             if undo.running == plan.id && undo.deletes {
-                DeleteQuestionNote.text
+                DeleteQuestionNote.text(albums: plan.albumsThatMayGo(in: model.inventory))
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -522,7 +522,11 @@ struct HistoryRowUndo: ViewModifier {
                 Button(role: .destructive) { start() } label: {
                     Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
                     // A second Text in the label is the item's second line, as on an album.
-                    Text("Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
+                    if PlanReceipt.Kind(plan) == .removed {
+                        Text("Bringt zurück, was hier entfernt wurde. Deine Fotos bleiben.")
+                    } else {
+                        Text("Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
+                    }
                 }
             }
         }
@@ -585,8 +589,8 @@ struct InterruptedHistoryRow: View {
             // Going on deletes albums (an undo, or a removal from "Alben von Albumist"): iOS
             // asks right after the button (P3-07).
             if plan.deletesCollections {
-                DeleteQuestionNote.text
-                    .font(.footnote).foregroundStyle(.noteText)
+                DeleteQuestionNote.text(albums: plan.albumsThatMayGo(in: model.inventory))
+                    .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -596,7 +600,7 @@ struct InterruptedHistoryRow: View {
             }
         } message: {
             DeleteQuestionNote.message(Text("Albumist entfernt, was sicher von Albumist ist, und sagt dir, falls etwas bleibt."),
-                                       deletes: undoDeletes)
+                                       deletes: undoDeletes, albums: plan.albumsThatMayGo(in: model.inventory))
         }
     }
 

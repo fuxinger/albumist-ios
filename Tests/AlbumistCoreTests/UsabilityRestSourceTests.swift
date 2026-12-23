@@ -63,6 +63,9 @@ struct UsabilityRestSourceTests {
         // The menu's line says before the tap what goes and that the photos stay.
         let menu = try #require(AppSource.body(of: ".contextMenu", in: undo))
         #expect(menu.contains("Text(\"Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.\")"), "\(menu)")
+        // A removal in the history comes back instead: its own words.
+        #expect(menu.contains("if PlanReceipt.Kind(plan) == .removed {")
+            && menu.contains("Text(\"Bringt zurück, was hier entfernt wurde. Deine Fotos bleiben.\")"), "\(menu)")
         // The swipe needs its own tap, and its button has no role: a destructive one made iOS take
         // the row away at the tap (smoke run 46547347846).
         let swipe = try #require(AppSource.body(of: ".swipeActions(edge: .trailing, allowsFullSwipe: false)", in: undo))

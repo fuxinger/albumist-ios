@@ -74,8 +74,9 @@ struct UndoSaysFoldersTests {
         }
         let sentence = "Alben, Zuordnungen und leere Ordner von Albumist werden entfernt."
         let receipt = AppSource.code(try AppSource.read("App/Albumist/Views/PlanReceiptView.swift"), keepStrings: true)
-        let said = try #require(AppSource.body(of: "func undoSection(", in: receipt))
-        #expect(said.contains("\"\(sentence)\""), "the receipt does not say it below its button: \(said)")
+        let section = try #require(AppSource.body(of: "func undoSection(", in: receipt))
+        let said = try #require(AppSource.body(of: "func undoFooter(", in: receipt))
+        #expect(section.contains("undoFooter") && said.contains("\"\(sentence)\""), "the receipt does not say it below its button: \(said)")
 
         // One and several albums in both languages, as the note without folders.
         for key in ["Entfernt die %lld neuen Alben und den neuen Ordner. Deine Fotos bleiben.",

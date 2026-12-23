@@ -25,8 +25,12 @@ import AlbumistTestSupport
 /// - Without a dialog (`directCalls`) it checks the `if` the note stands in, next to the call.
 @Suite("Announcing the iOS question before albums are deleted")
 struct DeleteQuestionNoteTests {
-    static let german = "Deine Fotos bleiben. iOS fragt nur, ob das Album weg darf."
-    static let english = "Your photos stay. iOS only asks whether the album may go."
+    /// The sentences it is made of, German and English.
+    static let sentences = [
+        "Deine Fotos bleiben.": "Your photos stay.",
+        "iOS fragt nur, ob das Album weg darf.": "iOS only asks whether the album may go.",
+        "iOS fragt nur, ob die Alben weg dürfen.": "iOS only asks whether the albums may go.",
+    ]
     /// What the views use to say it.
     static let note = "DeleteQuestionNote"
     /// The ways into the plan executor that can delete albums or folders: an undo, the undo of
@@ -541,10 +545,12 @@ struct DeleteQuestionNoteTests {
                     let name = String(file.split(separator: "/").last ?? "")
                     checked.append(name)
                     #expect(!body.contains("confirmationDialog("), "\(name): \(call) asks before it")
-                    let uses = body.components(separatedBy: "\(Self.note).text")
+                    // On its own under an `if`, or after the sentence that says what the undo does.
+                    let uses = body.components(separatedBy: "\(Self.note).")
                     #expect(uses.count > 1, "\(name): \(call) without announcing the iOS question")
-                    #expect(uses.dropFirst().allSatisfy { $0.prefix(80).contains(".font(.subheadline)") }, "\(name): the note is small")
+                    #expect(uses.dropFirst().allSatisfy { $0.prefix(200).contains(".font(.subheadline)") }, "\(name): the note is small")
                     let shownOnlyThen = body.contains("if undoDeletes {") || body.contains("&& undo.deletes {") || body.contains("&& deletes {")
+                        || body.contains("\(Self.note).after(undoNote, deletes: undoDeletes,")
                     #expect(shownOnlyThen, "\(name): the note shows without a deletion")
                 }
             }
@@ -578,21 +584,50 @@ struct DeleteQuestionNoteTests {
         return found
     }
 
-    /// One sentence, in German and English, kept in one place.
-    @Test func theSentenceIsOneStringWithEnglish() throws {
+    /// One note, in German and English, kept in one place.
+    @Test func theNoteIsWrittenOnceWithEnglish() throws {
         let file = try #require(AppSource.swiftFiles(under: "App/Albumist").first {
             (try? AppSource.code(AppSource.read($0)).contains("enum \(Self.note)")) == true
         }, "no enum \(Self.note) in the App")
         let source = AppSource.code(try AppSource.read(file), keepStrings: true)
-        #expect(source.contains("\"\(Self.german)\""))
         let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: AppSource.root.appendingPathComponent("App/Albumist/Resources/Localizable.xcstrings"))) as? [String: Any]
         let strings = try #require(catalog?["strings"] as? [String: Any])
-        let entry = try #require(strings[Self.german] as? [String: Any])
-        let english = ((entry["localizations"] as? [String: Any])?["en"] as? [String: Any])?["stringUnit"] as? [String: Any]
-        #expect(english?["value"] as? String == Self.english)
+        for (german, english) in Self.sentences {
+            #expect(source.contains("\"\(german)\""), "\(german)")
+            let entry = try #require(strings[german] as? [String: Any], "\(german)")
+            let unit = ((entry["localizations"] as? [String: Any])?["en"] as? [String: Any])?["stringUnit"] as? [String: Any]
+            #expect(unit?["value"] as? String == english, "\(german)")
+        }
         // Said only here: no second wording of the same sentence in the views.
         for other in AppSource.swiftFiles(under: "App/Albumist") where other != file {
-            #expect(!AppSource.code(try AppSource.read(other), keepStrings: true).contains(Self.german), "\(other)")
+            #expect(!AppSource.code(try AppSource.read(other), keepStrings: true).contains("iOS fragt nur"), "\(other)")
         }
+    }
+
+    /// "das Album" for one, "die Alben" for several: counted from the albums the plan made and
+    /// Photos still has, or from those an undo or a removal still deletes; folders do not count.
+    @Test func theNoteCountsTheAlbumsThatMayGo() {
+        func made(_ key: String, _ id: CollectionID, folder: Bool = false) -> PlanStep {
+            let operation: PlannedOperation = folder ? .createFolder(key: key, title: key, parent: .topLevel)
+                                                     : .createAlbum(key: key, title: key, parent: .topLevel)
+            return PlanStep(id: key, operation: operation, sourceID: nil, state: .succeeded(createdID: id, verifiedAt: Date()))
+        }
+        let folder = CollectionSnapshot(id: "f", title: "Reisen", kind: .folder)
+        let rome = CollectionSnapshot(id: "a", title: "Rom", assetIDs: ["x"])
+        let paris = CollectionSnapshot(id: "b", title: "Paris", assetIDs: ["y"])
+        let plan = Self.plan([made("F", "f", folder: true), made("A", "a"), made("B", "b")])
+        #expect(plan.albumsThatMayGo(in: CollectionInventory([folder, rome, paris])) == 2)
+        // One is gone already (an undo in part, or the user deleted it): one is left to ask about.
+        #expect(plan.albumsThatMayGo(in: CollectionInventory([folder, rome])) == 1)
+
+        var undo = Self.plan([
+            PlanStep(id: "0", operation: .deleteCollection("a", title: "Rom"), sourceID: nil, state: .pending),
+            PlanStep(id: "1", operation: .deleteCollection("b", title: "Paris"), sourceID: nil, state: .pending),
+            PlanStep(id: "2", operation: .deleteCollection("f", title: "Reisen"), sourceID: nil, state: .pending),
+        ])
+        let all = CollectionInventory([folder, rome, paris])
+        #expect(undo.albumsThatMayGo(in: all) == 2)
+        undo.steps[0].state = Self.done
+        #expect(undo.albumsThatMayGo(in: all) == 1)
     }
 }

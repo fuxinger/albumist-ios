@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import AlbumistCore
+import AlbumistTestSupport
 
 /// The albums tab inside a folder, the undo of one album, and large libraries (`AlbumTabDesignTests`).
 extension AlbumTabDesignTests {
@@ -115,5 +116,21 @@ extension AlbumTabDesignTests {
         #expect(sections.rows.compactMap { if case .folder(_, let albums) = $0 { albums } else { nil } } == [100, 100, 100])
         #expect(sections.yours.count == 40)
         #expect(Self.listedOnce(sections))
+    }
+}
+
+extension AlbumTabDesignTests {
+    /// The album's page says what "Rückgängig" in its bar does before the tap, as the long press's
+    /// item does: nothing asks after it but iOS, and that only when the album goes (E30-118;
+    /// photo protection: no silent change). Only while the undo has something to do.
+    @Test func theAlbumsPageSaysWhatUndoDoesBeforeTheTap() throws {
+        let code = AppSource.code(try AppSource.read("App/Albumist/Views/AlbumsView.swift"), keepStrings: true)
+        let photos = try #require(AppSource.body(of: "func photos(", in: code))
+        #expect(photos.contains("undoLine(album)"))
+        let line = try #require(AppSource.body(of: "func undoLine(", in: code))
+        #expect(line.contains("let state = undoable") && line.contains("AlbumTabSections.undoEffect(state, album: album)"), "\(line)")
+        #expect(line.contains("if effect.doesSomething {") && line.contains("effect.deletesAlbum ?"), "\(line)")
+        #expect(line.contains("„Rückgängig“ entfernt nur dieses Album. Deine Fotos bleiben."), "\(line)")
+        #expect(line.contains("„Rückgängig“ nimmt nur Albumists Fotos heraus. Das Album bleibt."), "\(line)")
     }
 }

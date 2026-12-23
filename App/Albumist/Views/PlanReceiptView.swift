@@ -402,22 +402,31 @@ struct PlanReceiptView: View {
                 .accessibilityIdentifier("receipt.undo")
                 .task { undoDeletes = await model.undoDeletesCollections(plan) }
             } footer: {
-                // What the tap does, said before it: nothing asks after it but iOS (E30-118).
-                VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                    if undoDeletes {
-                        Text("Alben, Zuordnungen und leere Ordner von Albumist werden entfernt.")
-                        deleteNote
-                    } else {
-                        Text("Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
-                    }
-                }
+                undoFooter(receipt)
             }
+        }
+    }
+
+    /// What "Rückgängig machen" does, said before the tap: nothing asks after it but iOS, and only
+    /// when an album goes (E30-118). Folders Albumist made earlier go too once they are empty
+    /// (E30-23). Without a deletion in the result's words (`ResultText.undoNote`): photos come out
+    /// of the user's albums, or what a removal took away comes back.
+    @ViewBuilder
+    private func undoFooter(_ receipt: PlanReceipt) -> some View {
+        if undoDeletes {
+            DeleteQuestionNote.message(Text("Alben, Zuordnungen und leere Ordner von Albumist werden entfernt."), deletes: true,
+                                       albums: plan.albumsThatMayGo(in: model.inventory))
+                .font(.subheadline)
+        } else {
+            let headline = ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)
+            Text(verbatim: ResultText.undoNote(headline.undoNote ?? .general, folders: headline.newFolders.count))
+                .font(.subheadline)
         }
     }
 
     /// That iOS asks before the album goes, larger than the footer around it (A181).
     private var deleteNote: some View {
-        DeleteQuestionNote.text
+        DeleteQuestionNote.text(albums: plan.albumsThatMayGo(in: model.inventory))
             .font(.subheadline)
             .fixedSize(horizontal: false, vertical: true)
     }

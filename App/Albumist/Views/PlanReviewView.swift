@@ -598,7 +598,7 @@ struct PlanReviewView: View {
         // right after this button, and this screen is the confirmation before it (review
         // 18.11., P3-07).
         if summary.deletedContainers > 0 {
-            DeleteQuestionNote.text
+            DeleteQuestionNote.text(albums: summary.deletedContainers)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -946,14 +946,12 @@ struct ResultCard: View {
             .accessibilityIdentifier("result.receipt")
             if let undoNote {
                 undoButton
-                note(undoNote)
-                // iOS asks before an album goes: said here, before the tap, and larger (A181).
-                if undoDeletes {
-                    DeleteQuestionNote.text
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                // What the tap does and, when an album goes, that iOS asks: one paragraph before
+                // the tap, larger than the other notes (E30-118).
+                DeleteQuestionNote.after(undoNote, deletes: undoDeletes, albums: plan.albumsThatMayGo(in: model.inventory))
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

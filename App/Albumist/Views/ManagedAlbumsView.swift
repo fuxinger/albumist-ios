@@ -76,7 +76,7 @@ extension View {
 /// The undo of one album of Albumist's, the same wherever it is offered (decision 5C: "an jedem
 /// Album"; 17.11.: "…" in the album, the long press as a shortcut). At the tap, without a question
 /// of Albumist's own and without a preview (Fuchs 22.12.2026, E30-118): the menu's line says
-/// before what it does (`AlbumUndoMenuItem`). First the photo access is asked for (as every undo
+/// before what it does (`AlbumUndoMenuItem`, a line on the album's page). First the photo access is asked for (as every undo
 /// button does, second look at S2); the removal is made from what Photos holds then, so an album
 /// the user put photos into meanwhile stays with them. While it runs and an album goes, a note
 /// says that iOS asks (review 18.11., P3-07). What did not work is said (`AppMessage`), never
@@ -98,7 +98,7 @@ struct AlbumUndo: ViewModifier {
                 start(state)
             }
             .safeAreaInset(edge: .bottom) {
-                if running && deletes { note }
+                if running && deletes { iOSAsksNote }
             }
             .animation(.calmSnappy, value: running && deletes)
             .alert("Nichts zu tun", isPresented: $nothingToDo) {
@@ -108,9 +108,10 @@ struct AlbumUndo: ViewModifier {
             }
     }
 
-    /// That iOS asks before the album goes, in the panel the other undo notes use.
-    private var note: some View {
-        DeleteQuestionNote.text
+    /// That iOS asks before the album goes, in the panel the other undo notes use. Only while the
+    /// removal runs and without a button, so its text is not capped (`PinnedBarSourceTests`).
+    private var iOSAsksNote: some View {
+        DeleteQuestionNote.text(albums: 1)
             .font(.subheadline)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)

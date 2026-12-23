@@ -54,7 +54,7 @@ struct AlbumTile: View {
     /// - Parameters:
     ///   - managed: Albumist's record of the album, when Albumist created or extended it.
     ///   - viewPhotos: "Fotos ansehen": the screen shows the photos in full screen.
-    ///   - undo: "Rückgängig machen": the screen asks first (`albumUndo`).
+    ///   - undo: "Rückgängig machen": the screen runs it at the tap (`albumUndo`).
     init(album: CollectionSnapshot, managed: ManagedAlbumState? = nil,
          viewPhotos: @escaping @MainActor (PhotoViewer.Start) -> Void,
          undo: @escaping @MainActor (ManagedAlbumState) -> Void = { _ in }) {

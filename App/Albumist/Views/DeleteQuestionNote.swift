@@ -8,15 +8,28 @@ import SwiftUI
 /// only before "Alles rückgängig machen" (E30-118); `DeleteQuestionNoteTests` finds every
 /// confirmation, and every undo without one, by what its button calls.
 enum DeleteQuestionNote {
-    /// The sentence itself, the one place it is written.
-    static var text: Text {
-        Text("Deine Fotos bleiben. iOS fragt nur, ob das Album weg darf.")
+    /// The note itself, the one place it is written: "Deine Fotos bleiben. iOS fragt nur, ob das
+    /// Album weg darf." `albums`: how many albums iOS asks about (`ChangePlan.albumsThatMayGo`).
+    static func text(albums: Int) -> Text {
+        let photosStay = Text("Deine Fotos bleiben.")
+        return Text("\(photosStay) \(question(albums: albums))")
+    }
+
+    /// The part about iOS, after a sentence that already says that the photos stay.
+    static func question(albums: Int) -> Text {
+        albums > 1 ? Text("iOS fragt nur, ob die Alben weg dürfen.") : Text("iOS fragt nur, ob das Album weg darf.")
+    }
+
+    /// `sentence` says what the undo does and that the photos stay; the iOS question follows it
+    /// when `deletes`, in the same paragraph.
+    static func after(_ sentence: String, deletes: Bool, albums: Int) -> Text {
+        deletes ? Text("\(sentence) \(question(albums: albums))") : Text(verbatim: sentence)
     }
 
     /// A confirmation's message: `lead`, then the iOS question when `deletes`, otherwise that
     /// the photos stay (the note says that too, so it is never said twice).
-    static func message(_ lead: Text, deletes: Bool) -> Text {
-        let tail = deletes ? text : Text("Deine Fotos bleiben unverändert.")
+    static func message(_ lead: Text, deletes: Bool, albums: Int) -> Text {
+        let tail = deletes ? text(albums: albums) : Text("Deine Fotos bleiben unverändert.")
         return Text("\(lead) \(tail)")
     }
 }

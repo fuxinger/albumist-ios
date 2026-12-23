@@ -2241,7 +2241,7 @@ class SleepRuleTests(unittest.TestCase):
     # when a sleep becomes a condition wait.
     CEILING = {
         "AccessibilityUITests.swift": 4,
-        "DeviceConditionUITests.swift": 11,
+        "DeviceConditionUITests.swift": 9,
         "SearchUITests.swift": 1,
         "AlbumistFlowUITests.swift": 38,
         "AlbumistLockedUITests.swift": 1,

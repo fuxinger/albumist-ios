@@ -4096,7 +4096,7 @@ final class AppModel {
     // MARK: Announcing the iOS question (review 18.11., P3-07)
     //
     // iOS asks once more before Albumist deletes albums or folders ("delete 15 albums and 9
-    // folders"). The confirmation before says so (`DeleteQuestionNote`), but only when the
+    // folders"). The screen with the button says so first (`DeleteQuestionNote`), but only when the
     // change deletes one. `DeleteQuestion` works it out at the tap, the way the change itself
     // plans: from the album list read from Photos (the app's list lacks albums an interrupted
     // plan made), an album of the plan the list lacks looked up on its own, and the results of

@@ -270,6 +270,7 @@ struct AlbumScreen: View {
                 AlbumTile.line(album, managed: managed)
                     .font(.subheadline)
                     .foregroundStyle(.noteText)
+                undoLine(album)
                 if !album.isEditableAlbum {
                     Label("Dieses Album kann Albumist nicht verändern.", systemImage: "lock")
                         .font(.footnote).foregroundStyle(.noteText)
@@ -284,6 +285,24 @@ struct AlbumScreen: View {
             .padding(Theme.Spacing.l)
         }
         .navigationTitle(album.title)
+    }
+
+    /// What "Rückgängig" above does, said before the tap: nothing asks after it but iOS, and only
+    /// when the album goes (E30-118). The item of the album's long press says the same
+    /// (`AlbumUndoMenuItem`).
+    @ViewBuilder
+    private func undoLine(_ album: CollectionSnapshot) -> some View {
+        if let state = undoable {
+            let effect = AlbumTabSections.undoEffect(state, album: album)
+            if effect.doesSomething {
+                (effect.deletesAlbum ? Text("„Rückgängig“ entfernt nur dieses Album. Deine Fotos bleiben.")
+                                     : Text("„Rückgängig“ nimmt nur Albumists Fotos heraus. Das Album bleibt."))
+                    .font(.subheadline)
+                    .foregroundStyle(.noteText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("album.undoLine")
+            }
+        }
     }
 
     /// One photo of the album: a tap opens it; the long press lifts it with what an album's

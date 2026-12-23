@@ -16857,12 +16857,62 @@
         }
       }
     },
-    "Deine Fotos bleiben. iOS fragt nur, ob das Album weg darf." : {
+    "Bringt zurück, was hier entfernt wurde. Deine Fotos bleiben." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your photos stay. iOS only asks whether the album may go."
+            "value" : "Brings back what was removed here. Your photos stay."
+          }
+        }
+      }
+    },
+    "Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your photos stay."
+          }
+        }
+      }
+    },
+    "iOS fragt nur, ob das Album weg darf." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS only asks whether the album may go."
+          }
+        }
+      }
+    },
+    "iOS fragt nur, ob die Alben weg dürfen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS only asks whether the albums may go."
+          }
+        }
+      }
+    },
+    "„Rückgängig“ entfernt nur dieses Album. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Undo” removes only this album. Your photos stay."
+          }
+        }
+      }
+    },
+    "„Rückgängig“ nimmt nur Albumists Fotos heraus. Das Album bleibt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Undo” takes out only Albumist’s photos. The album stays."
           }
         }
       }

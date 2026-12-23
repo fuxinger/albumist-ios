@@ -9,6 +9,9 @@
   als Doppelseite im Album, es klappt zu, löst sich in Fotos und Videos auf, die in ein Abendfoto der Reise fliegen, und fünf der
   schönsten kommen über Namen und Zahlen zurück; ein Tipp springt dorthin. Das iPhone zeichnet alles selbst (Metal). Die 10 Sekunden
   eines Gratis-Films zählen erst nach dem Album.
+- 23.12. Reise-Film: Beim Anflug auf Siena war am unteren Rand kurz (0,3 s) ein graues Dreieck zu sehen, weil Apples Karte dort auf
+  feinere Bilder wechselt. Rund um diesen Wechsel liegt jetzt Apples eigenes Bild vom Boden darunter (Fuchs: „Die Kleinigkeiten
+  noch raus“).
 - 23.12. „Rückgängig“ geht mit einem Tipp, ohne eigene Warnung von Albumist (A181, E30-118, Fuchs: „Ich finde rückgängig
   solle ohne Warnung gemacht werden“): im Beleg, nach dem Anlegen, im Verlauf und bei einem einzelnen Album, dort auch ohne
   Vorschau. Was passiert, steht vorher am Knopf, auf der Seite des Albums als neue Zeile. Wo ein Album verschwindet, fragt nur

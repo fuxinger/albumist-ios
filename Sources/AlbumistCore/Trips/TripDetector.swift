@@ -266,7 +266,9 @@ public struct TripDetector: Sendable {
                         segments.append(seg.members)
                         spans.append(Span(trip: seg.span, atHome: seg.atHome, joins: seg.joins, isSplitOff: currentSplit))
                         splitBefore.append(currentSplit)
-                        current = Segment(members: [asset], lastAway: date, lastCoordinate: coordinate, span: index...index)
+                        // Split again where the user had joined two trips: still a join, so each part gets the photos its trip had.
+                        current = Segment(members: [asset], lastAway: date, lastCoordinate: coordinate, span: index...index,
+                                          joins: endsHere && !naturalBreak ? [index] : [])
                         // Only the user's split made two parts here.
                         currentSplit = mustBreak && !naturalBreak
                     } else {

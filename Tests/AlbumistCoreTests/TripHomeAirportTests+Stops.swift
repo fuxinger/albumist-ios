@@ -130,6 +130,20 @@ extension TripHomeAirportTests {
         #expect(Set(world.trips().flatMap(\.albumAssetIDs)).isSubset(of: inAlbum))
     }
 
+    /// M6 (seventh check): two trips to Rome joined and split again at midnight, where the photos at the airport on the way back lie on
+    /// both sides of the split: none of them is lost.
+    @Test func splittingWhereTwoTripsWereJoinedLosesNoPhoto() {
+        let (world, inAlbum) = world([
+            Leg(Self.threeDays, Self.rome, true), Leg(["2025-05-12 23:40", "2025-05-13 00:10"], Self.airport, true),
+            Leg(["2025-05-13 10:00", "2025-05-13 20:00", "2025-05-14 09:00"], Self.home, false),
+            Leg(["2025-05-15 12:00", "2025-05-15 17:00", "2025-05-16 10:00", "2025-05-16 15:00", "2025-05-17 11:00"], Self.rome, true)])
+        let joined = TripCorrections(forcedJoins: [DateInterval(start: Fixture.date("2025-05-10 10:00"), end: Fixture.date("2025-05-17 11:00"))])
+        #expect(world.trips().count == 2 && world.trips().flatMap(\.albumAssetIDs) == inAlbum)
+        #expect(world.trips(joined).map(\.albumAssetIDs) == [inAlbum])
+        let split = world.trips(joined.splitting(at: Fixture.date("2025-05-13 00:00")))
+        #expect(split.count == 2 && split.flatMap(\.albumAssetIDs) == inAlbum)
+    }
+
     /// M2: a trip split at midnight while the user changed planes: each part keeps the photos at the airport on its side, so both
     /// together have as many as the trip had (the workshop's preview counts them so).
     @Test(arguments: [salzburg, oslo])

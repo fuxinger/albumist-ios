@@ -1155,10 +1155,11 @@ final class AlbumistFlowUITests: XCTestCase {
         }
     }
 
-    /// The passport (E30-109): the map's "Alle Länder als Liste" opens it with that list, a country turns to its page, under it stand
-    /// its photos, and a page is shared as a picture (the map itself: WorldMapUITests).
+    /// The passport (E30-109): from the globe (E30-111) to the map, whose "Alle Länder als Liste" opens it with that list, a country
+    /// turns to its page, under it stand its photos, and a page is shared as a picture (the map itself: WorldMapUITests).
     private func passportFromTheMap() {
         guard tap(app.buttons["startPage.map"], "open Deine Welt", timeout: 30),
+              tap(UITestScreens.World.map(app), "map button of the globe", timeout: 30),
               tap(app.buttons["worldmap.countryList"], "open the list of countries", timeout: 30),
               UITestWait.appears(app.buttons["passport.sheet.close"], "list of countries over the passport", timeout: 30) else { return }
         shot("12-countries")
@@ -1192,6 +1193,7 @@ final class AlbumistFlowUITests: XCTestCase {
             UITestWait.disappears(app.buttons["passport.sheet.close"], "share sheet closed", timeout: 10)
         }
         tap(app.buttons["passport.close"], "close the passport", timeout: 10)
+        XCTAssertTrue(UITestScreens.World.leave(app), "The globe under the passport did not close")
         // Back on the start page: the tab "Unsortiert" can be tapped (not asserted: the tab is looked for either way).
         let libraryTab = app.tabBars.buttons["Unsortiert"]
         _ = UITestWait.holds(timeout: 10) { libraryTab.exists && libraryTab.isHittable }

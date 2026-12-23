@@ -8,6 +8,9 @@ happened, "source" which calls and what is derived. The jobs keep their times an
     (11:02:47-11:17:48 UTC), device got its Mac after 5 min; ui-requeue.yml restarted the run at 11:48:20.
   - pr75-build-no-mac-46848285102-1: PR #75, UI flow: the UI build got no Mac (09:11:41-09:26:41 UTC).
   - pr79-healthy-46889634897-1: PR #79, UI flow: every group got its Mac (device after 7:16 min), verdict green.
+  - pr207-attempt-2-groups-no-mac-51168494683-2: PR #207, UI flow, attempt 2 (22.12.2026, read at 22:30 UTC): attempt 1
+    lost the UI build, so the groups first started in attempt 2; flow-full and contrast got no Mac, 75 s apart, device
+    and flow-other ran on. ui-watch ran only in attempt 1 then; device ended red, so nothing restarted the two groups.
 The watcher reads its attempt's job list about once a minute while the run goes on; GitHub keeps only the list at
 the end. `GitHub` replays the list as it was at each moment of a simulated clock (test_mac_queue.job_at: a job is
 listed from its creation, queued until it started, a job that never got a runner until it ended, then running until
@@ -45,6 +48,7 @@ REQUEUE = os.path.join(HERE, "fixtures", "requeue")
 PR74 = "pr74-three-groups-no-mac-46866312711-1"
 PR75 = "pr75-build-no-mac-46848285102-1"
 PR79 = "pr79-healthy-46889634897-1"
+PR207 = "pr207-attempt-2-groups-no-mac-51168494683-2"
 BY_HAND = "e-ui-cancelled-by-hand-46472044986-1"
 SUPERSEDED = "e-ui-superseded-46393323491-1"
 CONTRAST_RED = "d-ui-contrast-red-46456160253-1"
@@ -186,9 +190,9 @@ class GitHub:
         raise AssertionError(f"ui_replace.py does not read {path}")
 
 
-def watch(github, text, max_calls=ui_replace.MAX_CALLS, **kw):
+def watch(github, text, max_calls=ui_replace.MAX_CALLS, attempt=1, **kw):
     api = mac_queue.Api(github.get, max_calls=max_calls, reserve=ui_replace.RESERVE)
-    return ui_replace.watch(text, github.run_id, 1, api, github.clock, github.sleep, **kw), api
+    return ui_replace.watch(text, github.run_id, attempt, api, github.clock, github.sleep, **kw), api
 
 
 def derived_74(**ends):
@@ -240,6 +244,20 @@ class RealRunTests(unittest.TestCase):
         decided = when(github.moment())
         self.assertLessEqual((decided - when("2026-12-02T11:17:48Z")).total_seconds(), ui_replace.POLL + 10)
         self.assertGreater((when("2026-12-02T11:48:20Z") - decided).total_seconds(), 29 * 60)
+
+    def test_pr207_both_groups_lost_in_attempt_2_whenever_the_watch_began(self):
+        # GitHub cancelled flow-full at 21:46:41 and contrast at 21:47:56. ui-watch reads once a minute, so its first
+        # sight of the loss depends on the second it began; with SETTLE at 60 s two of these twelve left contrast behind.
+        doc = load(Z28, PR207)
+        text = plan_text(jobs_of(doc, 2))
+        for second in range(0, 60, 5):
+            with self.subTest(second=second):
+                github = GitHub(doc, f"2026-12-22T21:23:{second:02d}Z")
+                outcome, _ = watch(github, text, attempt=2)
+                self.assertEqual(outcome.kind, ui_replace.COUNTED)
+                self.assertEqual([entry["group"] for entry in outcome.entries], ["flow-full", "contrast"])
+                self.assertIn("run 51168494683 attempt 2: GitHub gave no Mac (jobs 158045269218, 158045269219,", outcome.line)
+                self.assertLess(github.moment(), "2026-12-22T21:49:00Z")  # device ran until 22:28:15, the run until 22:28:35
 
     def test_pr79_a_healthy_run_replaces_nothing(self):
         doc = load(Z28, PR79)
@@ -324,7 +342,8 @@ class WaveTests(unittest.TestCase):
         self.assertTrue(outcome.line.endswith("replaced once in this run (job ui-replace); still waiting for a Mac then, "
                                               "not replaced: UI other flows, purchase and search [flow-other app "
                                               "c6f6ade6a6e7 tests ff45243fad37]"), outcome.line)
-        self.assertLess(github.moment(), "2026-12-02T11:20:00Z")
+        waited = (when(github.moment()) - when("2026-12-02T11:17:48Z")).total_seconds()
+        self.assertLessEqual(waited, ui_replace.SETTLE + ui_replace.POLL + 10)  # three minutes; at most five (ERGEBNIS-Z28.md 4.3)
 
     def test_a_loss_after_70_minutes_is_still_seen(self):
         # GitHub's longest wait before "not acquired" seen so far: 70.6 min (46724749468). Derived: the three groups

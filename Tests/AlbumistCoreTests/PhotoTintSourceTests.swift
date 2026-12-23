@@ -303,7 +303,7 @@ struct PhotoTintSourceTests {
         let image = try Self.code("App/Albumist/DesignSystem/AppIconImage.swift")
         #expect(image.contains(".accessibilityHidden(true)"), "the icon speaks for itself")
         let test = AppSource.code(try AppSource.read(Self.handwritingUITest), keepStrings: true)
-        let body = try Self.body(["extension ShowAndHandwritingUITests", "func test4_SettingsAboutShowsTheAppsIconAndName()"], in: test)
+        let body = try Self.body(["extension ShowAndHandwritingUITests", "func test4_SettingsAboutShowsTheAppsIconAndItsTapsOpenTheHiddenSettings()"], in: test)
         #expect(body.contains("node.identifier == \"settings.about.app\""), "UI test 4 does not find the row by its identifier: \(body)")
         #expect(body.contains("XCTAssertEqual(row.label, \"Albumist\""), "\(body)")
         #expect(body.contains("XCTAssertGreaterThanOrEqual(row.frame.height, 48"), "UI test 4 does not look at the icon: \(body)")

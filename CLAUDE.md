@@ -162,7 +162,7 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
 
 | Stufe | Bereiche | Was nötig ist |
 |---|---|---|
-| A | Analyse, Zählung, Alben anlegen oder rückgängig machen, Käufe, Hintergrundarbeit | alle Fälle der Prüfliste in den Projektvorgaben als Tests, dazu eine Zweitprüfung |
+| A | Analyse, Zählung, Alben anlegen oder rückgängig machen, Käufe, Hintergrundarbeit | alle Fälle der Prüfliste in den Projektvorgaben als Tests, dazu eine Zweitprüfung (wann: E30-120, unten) |
 | A | Datenschutz und Datenspeicher: alles, was Daten aus der App bringt oder dauerhaft ablegt (Netz, Teilen, Sicherung, Diagnose, Zugriffsrechte, Datenschutz-Manifest, Datenbank-Umbau) | wie oben; im selben PR `docs/PRIVACY.md` und die Außentexte abgleichen (`PromiseWordingTests`) |
 | A | Bau-Strecke und Upload-Tor | die eigene Prüfliste unten als Tests; Zweitprüfung bei Änderungen an Toren, Upload, Secrets, Wiederholungen, Fingerabdrücken und Abbrüchen |
 | B | Bildschirme | Entwurf für Fuchs vor dem Bau, auf den Zielgeräten mit aktuellem iOS („Zielgeräte und iOS“), bei neuen Bildschirmen oder geänderter Anordnung und Bedienung (nicht bei Korrekturen bestehender Bildschirme aus Fuchs' eigenen Befunden, E30-26), sonst Bildschirmfotos im PR; Bildschirmfotos hell, dunkel, größte Schrift; für jede neue Ansicht VoiceOver-Namen und -Reihenfolge, „Bewegung reduzieren“ und „Kontrast erhöhen“ (Test oder Bildschirmfoto); betroffene Fälle der Prüfliste |
@@ -182,6 +182,14 @@ Speicherung, neuem Ablauf über mehrere Bildschirme oder mehr als rund 400 Zeile
 Texte, Aussehen und kleinere Bedienungs-Änderungen bekommen keine eigene Zweitprüfung, auch nicht in den Bereichen der
 Stufe A: Sie prüfen der Entwurf vorher (Stufe B), die Bildschirmfotos im PR und vor jedem Build für Tester, Fuchs am
 iPhone und die Tester. Ebenso keine für Änderungen der Bau-Strecke, die kein Tor berühren (bisher eine kurze Runde).
+Solange nur Fuchs testet, kommt der größte Teil später (Fuchs 23.12.2026, 00:26, E30-119: „Kannst du später auch prüfen. Ich
+teste ja nur. Das ist noch eine Test app!!!“; E30-120, „Ja“ auf „Soll das für alles gelten, was nur du testest?“): Vor dem
+Zusammenführen wird nur noch geprüft, was in welches Album kommt und was Alben anlegt, ändert, entfernt oder rückgängig
+macht, denn das trifft seine echte Mediathek, dazu wie bisher die Tore der Bau-Strecke. Alles andere aus dem Absatz oben
+(Zählung, Käufe, Hintergrundarbeit, Datenwege, Film, neue Bildschirme, große Änderungen) wird gesammelt vor dem ersten Build
+für Tester geprüft. Der Strang nennt die aufgeschobene Prüfung im PR und trägt sie mit Bereich und Commit in
+`sortly-review/a113-tester-build.md` ein; ohne sie alle gibt es keinen Build für Tester und keine Einreichung. Tests, voller
+Lauf und der Schutz der Fotos bleiben unverändert.
 Fable ruht seit 22.12.2026, bis Fuchs es zurückholt (E30-114: „Lass uns fable erstmal nciht mehr nutzen.“); das ersetzt
 E30-19 und E30-96, soweit sie Fable vorschreiben. Jede Zweitprüfung macht ein frischer Opus-Agent ohne die
 Schlussfolgerung des Autors, immer mit Denkstufe max (siehe unten). Ändert sich die Logik von Analyse, Zählung, Alben

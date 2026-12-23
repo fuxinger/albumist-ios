@@ -3,7 +3,7 @@ import AlbumistMap
 
 /// What a pin of the map for laypeople says, in the user's language: its name on the map and its
 /// VoiceOver label ("Portugal, 3 Reisen, und 2 weitere Stecknadeln"; in English "Portugal,
-/// 3 trips, and 2 more pins"). The globe prototype keeps its German `GlobePinLabel`.
+/// 3 trips, and 2 more pins").
 ///
 /// `bundle` is the app's own; tests pass the English one to see the English words.
 enum WorldMapPinText {

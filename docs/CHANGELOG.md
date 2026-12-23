@@ -17,6 +17,14 @@
   sich dort zurücknehmen; vorher blieb es namenlos liegen (N-02).
 - 22.12. Zeigt Fotos nach dem Wiederherstellen eines iPhones noch nicht alle Alben, gehen Verlauf und Albumists Alben nicht
   mehr verloren: Albumist fragt genauer nach und holt sie sonst später zurück (PRIV-15).
+- 22.12. Weltkugel (E30-111, Fuchs: „So bauen“ zu Entwurf 1; A145, A53): Die Kachel „Weltkugel“ auf der Startseite
+  öffnet die eigene Erde. Wo du warst, hat sie ihre Farben, der Rest ist Papier; im Dunkeln brennt nur in deinen
+  Ländern Licht. Beim ersten Öffnen laufen die Farben ein, danach nur noch in neuen Ländern. Unter der Erde liegen die
+  Reisen als Karten: Ziehen dreht sie von Reise zu Reise, ein Tipp öffnet die Reise, „▶“ den Film. „2011 bis heute“
+  erzählt, wie ein Land zum anderen kam; ein Jahr lässt sich einzeln ansehen. Ein Tipp auf ein Land nennt es und führt
+  zu seiner Seite im Reisepass. Apples Karte mit allen Orten liegt hinter dem Karten-Knopf. Die Erde zeichnet das iPhone
+  selbst aus Bildern in der App, nichts wird geladen; umstrittene Gebiete bleiben ohne Farbe. Bei „Bewegung reduzieren“
+  blendet sie über. Der alte, nie gezeigte Globus aus der Messphase ist entfernt.
 - 22.12. Ein Tag in einer Stadt direkt neben ihrem Flughafen (Salzburg, Billund) zählt auch dann als besucht, wenn es auf
   der Reise noch ein Foto am Abflughafen, beim Umsteigen oder aus dem Flugzeug gibt (Z388). Vorschläge und Zählung
   urteilen über Stunden am Flughafen jetzt mit derselben Rechnung: kein Stadtalbum ab dem dritten Mal (Z389), und auch im
@@ -740,7 +748,8 @@
 ### Korrigiert
 - 22.12. Wechselt man die Sprache des iPhones, tragen die Vorschläge beim nächsten Öffnen sofort Monat, Ordner und Land in der
   neuen Sprache. Vorher standen sie bis zum Ende der nächsten Analyse in der alten da, bei pausierter Analyse auch länger, und
-  ein Album hieß dann „Kyoto, October 2024“ (Z425). Wer unter „Alben“ eine Sprache gewählt hat, behält sie.
+  ein Album hieß dann „Kyoto, October 2024“ (Z425). Wer schon eine Einstellung
+  geändert hat, behält die Sprache von damals; ändern lässt sie sich unter „Alben“.
 - 22.12. Ein Bereich wie „Reisen“, in den Einstellungen aus- und wieder eingeschaltet, bringt seine Vorschläge sofort zurück,
   nicht erst mit der nächsten Analyse (Z426).
 - 22.12. Der Film ohne Grauschleier und mit ruhigem Zielpunkt (Fuchs: „hat die map an vielen Teilen einen grauschleier. Man

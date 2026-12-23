@@ -207,8 +207,39 @@ struct ScreenChecksTests {
         // A button on its card belongs there.
         let card = ScreenChecks.Element(.button, "Italien", frame: CGRect(x: 0, y: 200, width: 375, height: 200))
         #expect(ScreenChecks.overlaps(in: [card, continents], screen: screen).isEmpty)
+        // Also when rounding lets it stand out by a third of a point.
+        let badge = ScreenChecks.Element(.button, "Film", frame: CGRect(x: 0, y: 199.67, width: 60, height: 44))
+        #expect(ScreenChecks.overlaps(in: [card, badge], screen: screen).isEmpty)
         // "9 von 195" stood in the English passport.
         #expect(ScreenChecks.germanWord(in: "Countries of the world, 9 von 195") == "von")
+    }
+
+    /// Two lines of small text on each other: what a finger may share, words may not (second check of 238222f, K1).
+    @Test(arguments: [0.0, 4, 10])
+    func aTextOnATextIsFound(_ away: Double) {
+        let one = ScreenChecks.Element(.text, "Seit 2011 unterwegs", frame: CGRect(x: 40, y: 300, width: 180, height: 16))
+        let other = ScreenChecks.Element(.text, "9 Länder", frame: CGRect(x: 60, y: 300 + away, width: 70, height: 16))
+        let between = ScreenChecks.Element(.text, "Italien", frame: CGRect(x: 40, y: 500, width: 80, height: 16))
+        #expect(ScreenChecks.overlaps(in: [one, between, other], screen: screen).count == 1)
+    }
+
+    /// Lines right under each other, whose frames touch by a point or two.
+    @Test func linesUnderEachOtherAreFine() {
+        let one = ScreenChecks.Element(.header, "Italien", frame: CGRect(x: 40, y: 300, width: 180, height: 24))
+        let under = ScreenChecks.Element(.text, "3 Reisen", frame: CGRect(x: 40, y: 322, width: 70, height: 16))
+        #expect(ScreenChecks.overlaps(in: [one, under], screen: screen).isEmpty)
+    }
+
+    /// The walk through the app in English knows the same German words as the screen images do.
+    @Test func bothListsOfGermanWordsAreTheSame() throws {
+        func words(_ path: String) throws -> Set<String> {
+            let source = try ChangeCoversSourceTests.code(path)
+            let list = try #require(source.range(of: "germanWords: Set<String> = [").map { source[$0.upperBound...].prefix { $0 != "]" } })
+            return Set(list.split(separator: "\"").map(String.init).filter { $0.contains(where: \.isLetter) })
+        }
+        let walk = try words("App/AlbumistUITests/AccessibilityUITests.swift")
+        #expect(walk == (try words("Sources/AlbumistTestSupport/ScreenChecks.swift")))
+        #expect(walk.contains("von"))
     }
 
     /// "+…" instead of "+24" (P3-18): a count narrower than it needs even at half its size.

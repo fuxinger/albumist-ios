@@ -86,7 +86,8 @@ RESULT = re.compile(r"^UI_RESULT (?P<group>\S+) (?P<result>pass|fail|infra)\s*$"
 CRASH = re.compile(r"\bUI_CRASH_REPORT\b|Restarting after|Fatal error: |Thread \d+ Crashed|\bEXC_BAD_ACCESS\b|\bSIGABRT\b|\bSIGSEGV\b"
                    r"|crashed in |\bterminated due to signal\b")
 # A test still running at the job's deadline (ui_tests.py stops xcodebuild); the gate keeps it red.
-HUNG = re.compile(r"^UI_HANG pass ")
+# A UI pass, or the core tests stopped by their watchdog (swift_test_watch.py writes it into the log too).
+HUNG = re.compile(r"^(?:UI_HANG pass |TEST_HANG )")
 # The app's own main-thread hangs over the pass (reported; red only by the hang gate, .github/hang-gate.json).
 APP_HANGS = re.compile(r"^UI_HANG_COUNT \S+ app (?P<count>\d+) \(longest (?P<ms>\d+) ms")
 # Messages of the Mac or XCTest, not of the app (BEFUNDE Z22, Z120-Z122, Z146): a red test with one of these is

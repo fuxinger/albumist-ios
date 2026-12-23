@@ -767,17 +767,17 @@ if __name__ == "__main__":
 
 
 class PullRequestGroupsTests(unittest.TestCase):
-    """27.11.: a group with "pull_requests": false (large-library) runs before uploads, at night
+    """27.11.: a group with "pull_requests": false (large-library; slow-tests since 22.12.) runs before uploads, at night
     and by hand only."""
 
     def test_the_flag_and_the_real_groups(self):
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
         with open(os.path.join(root, ".github", "ui-groups.json"), encoding="utf-8") as f:
             listed = json.load(f)["groups"]
-        self.assertEqual([g["group"] for g in listed if g.get("pull_requests", True) is False], ["large-library"])
+        self.assertEqual([g["group"] for g in listed if g.get("pull_requests", True) is False], ["large-library", "slow-tests"])
         fake = type("G", (), {"group": lambda self, name: next(g for g in listed if g["group"] == name)})()
-        self.assertFalse(ui_groups.Groups.on_pull_requests(fake, "large-library"))
-        self.assertTrue(all(ui_groups.Groups.on_pull_requests(fake, g["group"]) for g in listed if g["group"] != "large-library"))
+        left_out = [g["group"] for g in listed if not ui_groups.Groups.on_pull_requests(fake, g["group"])]
+        self.assertEqual(left_out, ["large-library", "slow-tests"])
 
     def test_ui_yml_hands_the_pull_request_mode_to_plan_and_verdict_and_runs_the_group_at_night(self):
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
@@ -790,7 +790,7 @@ class PullRequestGroupsTests(unittest.TestCase):
         # Since A72 step 2 (1.12.2026) conductor.yml starts the night at 02:10 UTC (input night).
         import conductor
         self.assertIn(("ui.yml", "02:10", (("night", "true"),)), [(x.workflow, x.time, x.inputs) for x in conductor.TIMETABLE])
-        # TestFlight's gate never passes --pr: it checks large-library too.
+        # TestFlight's gate never passes --pr: it checks both too.
         with open(os.path.join(root, ".github", "workflows", "testflight.yml"), encoding="utf-8") as f:
             self.assertNotIn("--pr", f.read())
 

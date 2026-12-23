@@ -8,11 +8,11 @@ import UIKit
 /// A class of its own, in the UI group "device" since 28.11. (`.github/ui-groups.json`; before in
 /// "flow-other"), after the device-condition tests (XCTest runs the classes in alphabetical
 /// order, and the tests of a class too; test10 before it gives the photo access back). Test 4 runs
-/// in "flow-full" since 2.12. (A100 1d), after the speed report. Each test brings the app to an
-/// onboarded, analysed demo library by itself (`prepare`), which does not reset the library.
-/// Test 1 rebuilds the database twice, without the backup copy: the tests after it find every
-/// suggestion open. Test 3 needs that (open trip suggestions), so it stays in "device": in
-/// "flow-full" the flow's test1 applies every trip first.
+/// in "flow-full" since 2.12. (A100 1d). Tests 1 and 5 run every night (`nightly.yml`, after the speed
+/// tests) and in no group since A176 (22.12.2026). Each test brings the app to an onboarded, analysed
+/// demo library by itself (`prepare`), which does not reset the library. Test 3 needs open trip
+/// suggestions, so it stays in "device", whose tests take back what they apply: in "flow-full" the
+/// flow's test1 applies every trip first.
 /// Tests 3 and 4, the "Handschrift" half (DS-11), are an extension of this class in
 /// `ShowAndHandwritingUITests+Handwriting.swift`; the helpers it uses are internal.
 ///
@@ -201,6 +201,11 @@ final class ShowAndHandwritingUITests: XCTestCase {
     /// lane), so each full analysis of the demo library's 241 photos runs well over the 30 s that
     /// "Analyse fertig" needs, on any Mac: the second finish is celebrated, and the check that
     /// the moment stays away has teeth (verification review V7).
+    ///
+    /// Two slowed full analyses took 7.7 min of every full UI run and never found a fault of the app; since A176
+    /// (22.12.2026) it runs at night. For every change Linux checks the same: when the moment is owed, comes and is
+    /// spent (`FirstAnalysisMomentTests`), and that the run's end, the store and the ring card are joined as
+    /// written (`FirstAnalysisMomentSourceTests`). The faults planted to show it are in the pull request.
     func test1_FirstFullAnalysisShowsItsHundredPercentOnce() {
         continueAfterFailure = true
         prepare("first 100 %")

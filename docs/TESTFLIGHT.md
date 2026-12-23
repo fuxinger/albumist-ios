@@ -233,7 +233,7 @@ Actions > **TestFlight feedback** > Run workflow.
 
 ## UI-Tests: nur betroffene Gruppen (Regel Fuchs, 17.11.2026)
 
-Die UI-Tests laufen in fünf Gruppen (`.github/ui-groups.json`): große Mediathek und
+Die UI-Tests laufen in sechs Gruppen (`.github/ui-groups.json`): große Mediathek und
 Durchklick-Test (`large-library`, seit 27.11.: nicht in Pull Requests, sondern vor jedem Upload,
 nachts um 02:10 UTC auf main und von Hand), Apples Audit einmal auf dem kleinen iPhone
 (`contrast`; bis S5, 29.11., dazu `accessibility`: der Rundgang ist jetzt Bildtest im Mac-Job von CI,
@@ -261,8 +261,14 @@ Neustart und machte sie zur längsten (45 Min., Lauf 45973048317). Verteilung se
 AlbumistFlowUITests test5 und test7 in `flow-full`,
 DeviceConditionUITests test08 in `flow-other` (vor dem Kauf-Test verbrauchten Flow-Test 5 und 7
 die Vorschläge der Demo-Mediathek, er musste erst Pläne zurücknehmen: 345 statt 111 s).
-Ein Pull Request läuft also mit vier Gruppen, und sein „UI verdict (full)“ prüft `large-library` nicht; das
-große Tor jedes TestFlight-Laufs prüft sie (das kleine und das schnelle Tor prüfen wie bisher nur
+**Seit A176 (22.12.2026, Fuchs: „Bau das aus was Linux machen kann“):** Die Leistungsmessungen (`PerformanceUITests`), „100 Prozent
+nur einmal“ (Show test1) und das Halten der Versionszeile (Show test5) laufen jede Nacht statt in jedem vollen Lauf (Abschnitt
+„Nachtlauf: Tempo und langsame Bedienungstests“) und als sechste Gruppe `slow-tests` vor jedem Build für Tester (nur das große Tor
+prüft sie, denn den Nachtlauf liest kein Tor; ein Mac mehr, rund 34 Minuten, nur wenn sie für diese App noch nicht grün sind); die Karte (`WorldMapUITests`) kam von `flow-other` nach `flow-full`. Test-Minuten je
+Gruppe, Median der vollen Läufe 19.–22.12. und danach erwartet: flow-other 45 → 27, device 35 → 26, flow-full 26 → 27, contrast 16; dazu
+je Job 6–14 Minuten Bau übernehmen und Simulator starten. Ziel: kein Mac-Job eines vollen Laufs über 40 Minuten (vorher bis 54).
+Ein Pull Request läuft also mit vier Gruppen, und sein „UI verdict (full)“ prüft `large-library` und `slow-tests` nicht; das
+große Tor jedes TestFlight-Laufs prüft beide (das kleine und das schnelle Tor prüfen wie bisher nur
 ihre Gruppen). Ein Release (`ci_gate.py`) zählt Läufe von Pull Requests und den Nachtlauf
 („UI verdict (night)“) nicht mehr und braucht einen vollen Lauf von Hand auf dem Commit. Die Zählung großer Listen (0 bis 50.000 Fotos) prüfen die
 Linux-Tests bei jeder Änderung (`ListBoundaryTests`). Seit 18.11. läuft
@@ -718,7 +724,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Kontrastprüfung hängt zweimal, die drei anderen Prüfarten werden fertig (Koordinator 27.11.) | genau einmal nur die Kontrastprüfung, nachdem die App im Hintergrund war und zurückkam (derselbe Bildschirm), `UI_FLAKY_RETRY` (`AccessibilityUITests.contrastHangRetry`); hängt sie wieder: echter Befund. Wird sie fertig und findet etwas: nie wiederholt | Log, Zusammenfassung | ja, in der Tageskennzahl ausgewiesen |
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
 | Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal); seit 22.12.2026 (Bau-Strang nach E30-63, mit Zweitprüfung): die Zeile „Analyse fertig“ zog genau beim Tipp in die Analyse-Karte um, weil die Nachprüfung der App begann (Z305: nur wenn sie binnen 3 s nach dem Tipp weg ist, noch ein Tipp an ihrem neuen Platz), Tipp neben ein Popover ohne Wirkung nach 5 s (Z314: noch einer, nur solange Popover und freie Fläche unverändert dastehen) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
-| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30; sechs statt zwei Neustarts seit 22.12., E30-113) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur Versuch 1, eine Welle, genau der Eintrag des Plans); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, Härtetest, seit 22.12.2026 auch Mac-Probe, CodeQL und Code checks, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 6 Neustarts je Lauf, sofort (E30-113, Fuchs 22.12.2026; vorher 2), `ui-requeue.yml`, für Läufe des Taktgebers dieser selbst; ein Ersatz zählt als einer davon. Nur Jobs, die keinen Schritt liefen, nie ein roter Test, nie ein überholter Stand (ein neuerer Lauf desselben Ablaufs; bei einem Pull Request auch ein neuerer Commit) | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
+| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30; sechs statt zwei Neustarts seit 22.12., E30-113) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur in dem Versuch, in dem die Gruppen zum ersten Mal starten, eine Welle, genau der Eintrag des Plans); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, Härtetest, seit 22.12.2026 auch Mac-Probe, CodeQL und Code checks, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 6 Neustarts je Lauf, sofort (E30-113, Fuchs 22.12.2026; vorher 2), `ui-requeue.yml`, für Läufe des Taktgebers dieser selbst; ein Ersatz zählt als einer davon. Nur Jobs, die keinen Schritt liefen, nie ein roter Test, nie ein überholter Stand (ein neuerer Lauf desselben Ablaufs; bei einem Pull Request auch ein neuerer Commit) | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
 | Nachtlauf wich einem PR-Lauf (E30-22, Fuchs 2.12.2026) | Neustart im Fenster des Termins, höchstens 2-mal, `CONDUCTOR_DISPATCH … restart: run N was cancelled (k of 2)`; ein Rot vor dem Abbruch bleibt rot (`CONDUCTOR_NIGHT_RED`) | Lauf des Taktgebers | ja, im Log des Taktgebers |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
@@ -1019,9 +1025,12 @@ Bis 2.12. kam eine Testgruppe ohne Mac erst nach dem Ende des ganzen Laufs wiede
 flow-full, contrast und flow-other ohne Mac von 11:02:47 bis 11:17:48 UTC, Neustart durch `ui-requeue.yml` um 11:48:20.
 Seither ersetzt der volle Lauf eines Pull Requests eine solche Gruppe sofort, einmal und gezählt. Die Regeln stehen in
 `.github/scripts/ui_replace.py`, die Prüfung in `tests/test_ui_replace.py` (gegen die gespeicherten echten Joblisten
-von #74, #75 und #79, Minute für Minute nachgespielt).
+von #74, #75, #79 und #207, Minute für Minute nachgespielt).
 
-- **Wo**: nur im vollen Lauf eines fertigen Pull Requests aus diesem Repository, nur in Versuch 1. Der Job heißt
+- **Wo**: nur im vollen Lauf eines fertigen Pull Requests aus diesem Repository, nur in dem Versuch, in dem die Gruppen
+  zum ersten Mal starten. Das ist Versuch 1 oder, wenn vorher schon der UI-Build keinen Mac bekam, der Versuch, in dem er
+  einen hat (seit 22.12.2026, E30-113: Lauf 51168494683 verlor in Versuch 1 den UI-Build und in Versuch 2
+  flow-full und contrast; dann wurde device rot, und niemand startete die beiden neu). Der Job heißt
   „UI groups without a Mac (replace once, Z28)“ (`ui-watch`, Linux). Nie in TestFlight (auch nicht im Tagesbuild), in
   CI, im Nachtlauf, in einem Entwurf, einem Fork, bei Dependabot oder in einem Lauf von Hand (außer dem Mac-Beweis
   unten).
@@ -1032,7 +1041,7 @@ von #74, #75 und #79, Minute für Minute nachgespielt).
   …“ steht, wie für `ui-requeue.yml`. Steht dort „The run was canceled by …“ (Abbruch von Hand oder durch
   `ui-supersede.yml` nach einem neuen Push), ist das kein Verlust: kein Ersatz.
 - **Eine Welle**: Ab dem ersten Verlust wartet der Wächter, bis keine Gruppe mehr auf einen Mac wartet, höchstens
-  60 Sekunden. Dann gibt er alle bis dahin verlorenen Gruppen auf einmal an den Job `ui-replace` und endet. Eine Gruppe,
+  120 Sekunden (bis 22.12.2026 60; in 51168494683 brach GitHub zwei Gruppen 75 Sekunden nacheinander ab). Dann gibt er alle bis dahin verlorenen Gruppen auf einmal an den Job `ui-replace` und endet. Eine Gruppe,
   die erst danach verloren geht, und ein Ersatz, der selbst keinen Mac bekommt, gehen den alten Weg (Neustart nach dem
   Lauf).
 - **Genau der Plan**: `ui-replace` bekommt den Eintrag der Gruppe aus der Matrix des Plans Byte für Byte, also dieselben
@@ -1046,8 +1055,7 @@ von #74, #75 und #79, Minute für Minute nachgespielt).
   Gruppen bekommen hätten (höchstens vier Gruppen zugleich, ohne Deckel, E30-32).
 - **Neustart danach** (`requeue_no_runner.py`): Ein Job ohne Mac, dessen Gruppe im selben Lauf einen Ersatz mit
   begonnenem Schritt hat, ist erledigt. Sind alle erledigt, gibt es keinen Neustart (`NO_REQUEUE … replaced in this
-  run`). Ein Ersatz zählt als einer der zwei automatischen Starts: Nach einem Ersatz wird nur noch Versuch 1 neu
-  gestartet. Der Wächter selbst sperrt keinen Neustart; er liest nur, und sein Schritt gilt für `earlier_attempts.py`
+  run`). Ein Ersatz zählt als einer der sechs automatischen Starts, in welchem Versuch er auch lief. Der Wächter selbst sperrt keinen Neustart; er liest nur, und sein Schritt gilt für `earlier_attempts.py`
   als Technik.
 - **Grenzen**: Der Wächter schaut höchstens 72 Minuten (GitHubs längste gesehene Wartezeit bis „not acquired“: 70,6
   Minuten, 46724749468). Er liest höchstens 100-mal (rund einmal je Minute, dazu die Anmerkungen verlorener Gruppen)
@@ -1172,6 +1180,27 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   der Stunden zu spät kam (Z29).
 - **Noch nicht** (A72, Abschnitt „Nachtläufe pünktlich“): die Nachtläufe (große Mediathek, nightly, CodeQL Swift,
   Periphery) nur, wenn sich `main` seit dem letzten grünen geändert hat. Pünktlich starten sie seit 1.12.2026.
+
+## Nachtlauf: Tempo und langsame Bedienungstests (A176, 22.12.2026)
+
+`nightly.yml` hat dafür einen eigenen Mac-Job, „Speed and slow UI tests (macOS)“, und einen kurzen Linux-Job, „Speed against its own
+average“ (`speed.py`):
+
+- **Tempo**: `PerformanceUITests` misst App-Start (Median aus fünf), Blättern (nur unter dem Hänger-Wächter) und eine ganze Analyse der
+  Demo-Mediathek. Die Tests nehmen die Zeit selbst und schreiben sie ins Log (`UI_PERF`). Bis A176 liefen sie in jedem vollen Lauf (6,5
+  Mac-Minuten) und konnten nicht rot werden: App-Start und Blättern hatten seit mindestens dem 16.11. gar keinen Wert (XCTest schrieb
+  keinen, 78 volle Läufe vom 5. bis 22.12. ohne einen), und die Analyse verglich niemand.
+- **Grenze**: rot, wenn ein Wert fehlt oder über dem Faktor mal dem Median der letzten 14 Nächte auf `main` liegt (gleiches Xcode, iOS und
+  Gerät; Analyse 1,6, App-Start 2,0; unter sieben Nächten nur gemeldet). Die Analyse lag in 78 Läufen nie über dem 1,41-Fachen des Medians
+  der 14 davor. Das zeigt einen Trend im Simulator, nie das Tempo eines iPhones. Zum Median zählen nur Nächte, deren Tempo-Urteil grün
+  war: Mit den roten wäre doppelt so langsam nach sieben Nächten das Übliche und von selbst grün. Ist ein langsamerer Wert gewollt, kommt
+  die Nummer des letzten roten Laufs mit dem Grund in `speed.COUNT_FROM`; dann melden sieben Nächte nur und bilden den neuen Mittelwert.
+- **Langsame Bedienungstests**: „100 Prozent nur einmal“ (Show test1, 7,7 Minuten: zwei gebremste volle Analysen) und das Halten der
+  Versionszeile (Show test5, 1 Minute). Beide verließen den vollen Lauf erst, als eingebaute Fehler zeigten, dass Linux dieselben fängt
+  (`docs/TEST_PLAN.md`, „A176“).
+- **Dauer**: 34 Minuten auf einem Mac (Bau 9,0, Tempo 13,5, langsame Tests 10,7; Lauf 51186967641). Bekommt der Job keinen Mac, wird er
+  neu gestartet wie die anderen Mac-Jobs der Nacht; das rote Tempo-Urteil ohne Werte hält das nicht auf.
+- Auf einem Zweig: `gh workflow run nightly.yml --ref <Zweig> -f only_speed=true` (ein Mac).
 
 ## Nachtläufe pünktlich (A72, Fuchs 30.11.2026 „Ok“; Befund Z29)
 
@@ -1672,7 +1701,7 @@ Jobs davor brauchen sie nicht.
 |---|---|---|
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
-| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander, nach CI; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
+| UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d; seit A176 auch die Karte mit Film und Reisepass, rund 8,5, dafür ohne die Leistungsmessungen, 6,5) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander, nach CI; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
 | UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu ist `.github/ui-report-only.json` leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
 | Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben CI (A166, 22.12.2026) | ja |
 | Release-Kurztest | ja (P5-03: die Release-Fassung einmal gestartet), daneben | ja |

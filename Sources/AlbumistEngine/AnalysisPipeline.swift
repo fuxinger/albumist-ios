@@ -2776,7 +2776,9 @@ public actor AnalysisPipeline {
         guard always || pending != nil else { return try await homeChangeNotice() }
         // Before the trips are detected: a change stored while they are stays pending.
         let homeChange = homeGeneration
-        if await suggestionsAreInAnotherLanguage() { try await renamePlaces(to: settings.titleLanguage) }
+        // Always, not only when the suggestions are in another language: a paused run may have named
+        // the places in it and left the suggestions as they were. Reads one small value when all agree.
+        try await renamePlaces(to: settings.titleLanguage)
         let all = try await store.allAssets()
         var (trips, frequent) = try await detectPatterns(all: all)
         trips = try await inDestinationTime(trips, all: all)

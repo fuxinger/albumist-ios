@@ -1191,34 +1191,36 @@ class GroupTests(unittest.TestCase):
             return any(test == e or test.startswith(e + "/") for e in entries)
         return (not only or hits(only)) and not hits(skip)
 
-    def test_four_groups_and_large_library(self):
+    def test_four_groups_large_library_and_the_slow_tests(self):
         groups = self.groups()
         # 27.11.: four groups of a pull request's run and CI's macOS job are the account's five
         # Macs; device-flows was split up. Since the evening contrast is its own group again,
         # started after CI's macOS job on the Mac it frees (after_core, job ui-late).
         # 29.11. (S5): the walk of the accessibility group became image tests in CI's macOS job
         # (ScreenImageTests); Apple's audit is one short test in the contrast group.
-        self.assertEqual(set(groups), {"large-library", "device", "flow-other", "contrast", "flow-full"})
+        self.assertEqual(set(groups), {"large-library", "device", "flow-other", "contrast", "flow-full", "slow-tests"})
         audit = "AccessibilityUITests/test6_MainScreensAuditedOnce"
         self.assertEqual(groups["contrast"]["only"], audit)
         self.assertNotIn("increase_contrast", groups["contrast"])
         self.assertNotIn("contrast_only", groups["contrast"])
         self.assertEqual((groups["contrast"]["device"], groups["contrast"]["reduce_motion"], groups["contrast"]["after_core"]),
                          ("se", "true", "true"))
-        for name in ("device", "flow-other", "flow-full", "large-library"):
+        for name in ("device", "flow-other", "flow-full", "large-library", "slow-tests"):
             with self.subTest(group=name):
                 self.assertEqual(groups[name]["device"], "pro")
                 self.assertNotIn("reduce_motion", groups[name])
                 self.assertNotIn("contrast_only", groups[name])
-        # test1 first on its fresh simulator, then test1b and the speed report on its library.
+        # test1 first on its fresh simulator, then test1b on its library.
         self.assertEqual(groups["flow-full"]["only"].split()[:2],
                          ["AlbumistFlowUITests/test1_FullFlow", "AlbumistFlowUITests/test1b_AtlasLibrarySearch"])
-        self.assertIn("PerformanceUITests", groups["flow-full"]["only"].split())
         # 27.11. (speed first): the large library (26.8 min) and the tap-through sweep run before
         # uploads, at night and by hand only, in a group of their own that pull requests leave out.
         self.assertEqual(groups["large-library"]["device"], "pro")
         self.assertEqual(set(groups["large-library"]["only"].split()),
                          {"DeviceConditionUITests/test11_LargeLibrary", "AlbumistFlowUITests/test3_TapThroughSweep"})
+        # A176 (22.12.2026): what left the full run of a pull request runs at night (test_speed.py) and before a build for
+        # testers: no gate reads the night (second check of package 4, M4).
+        self.assertEqual(set(groups["slow-tests"]["only"].split()), self.SLOW)
 
     def test_at_most_four_groups_at_a_time(self):
         # With core-macos five Macs at the peak since A74 (30.11.: the three groups of a pull
@@ -1253,11 +1255,16 @@ class GroupTests(unittest.TestCase):
     def test_other_flows_skip_exactly_what_the_others_run(self):
         groups = self.groups()
         others = set()
-        for name in ("large-library", "device", "flow-full", "contrast"):
+        for name in ("large-library", "device", "flow-full", "contrast", "slow-tests"):
             others |= set(groups[name]["only"].split()) | set(groups[name].get("contrast_only", "").split())
         covered = {t for t in others if not any(t != o and t.startswith(o + "/") for o in others)}
         self.assertEqual(set(groups["flow-other"]["skip"].split()), covered)
         self.assertEqual(groups["flow-other"]["only"], "")
+
+    # Left out of a pull request's run (A176): the group slow-tests, and nightly.yml's speed job (test_speed.py checks that it
+    # asks for exactly these).
+    SLOW = {"PerformanceUITests", "ShowAndHandwritingUITests/test1_FirstFullAnalysisShowsItsHundredPercentOnce",
+            "ShowAndHandwritingUITests/test5_HoldingTheVersionRowOpensTheHiddenSettings"}
 
     def test_every_ui_test_runs_in_exactly_one_group(self):
         groups = self.groups()

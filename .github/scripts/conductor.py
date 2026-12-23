@@ -132,6 +132,9 @@ TWIN_RUNS = 3  # TestFlight runs of main's commit whose jobs are read, newest fi
 # E30-31 (1): a red test in a Swift log (Swift Testing "✘ Test x() recorded an issue" or "failed after"; XCTest on
 # Linux "Test Case 'x' failed ("); a test whose name only holds "failed" ("◇ Test failedStep() started.") is none.
 SWIFT_RED = re.compile(r"✘ Test .+ (?:recorded an issue|failed after)|Test Case '[^']+' failed \(")
+# A report of the Thread Sanitizer, as it prints one; not the bare "ThreadSanitizer:" of a step's own script, which GitHub
+# writes into the log too (second review of A189, M4).
+RACE_IN_LOG = re.compile(r"(?:WARNING|SUMMARY|FATAL|ERROR): ThreadSanitizer: ")
 UI_GROUP_IN_LOG = re.compile(r"UI_(?:PASS|VERDICT|RESULT) ([a-z0-9-]+)[ :]")
 DAILY = (0, 1, 2, 3, 4, 5, 6)  # Python's weekday(): Monday 0 ... Sunday 6
 
@@ -165,6 +168,10 @@ TIMETABLE = (
          twin=True),
     # 01:00 UTC: clean build and all app tests on main (nightly.yml).
     Slot("nightly.yml", "01:00", unchanged=True),
+    # 01:10 UTC: Thread Sanitizer on Linux (sanitize.yml, no Mac: it never gives way). Until 23.12.2026 only a part of
+    # nightly.yml, which a waiting pull request cancels; since A189 (E30-125) no build of the owner's runs it any more, so the
+    # night has to.
+    Slot("sanitize.yml", "01:10", yields=False, unchanged=True),
     # 01:30 UTC: CodeQL Swift (codeql.yml).
     Slot("codeql.yml", "01:30", unchanged=True),
     # 02:10 UTC: the UI night run, large library (ui.yml with night, the same run as its schedule).
@@ -455,6 +462,8 @@ def red_before_cancel(run: dict, get=None, log_of=None) -> tuple[bool, str]:
         # A UI pass: only ui_evidence decides (a pass it judged machinery is no result, Ü3); else the core tests.
         if ui_evidence.red_in_log(log, group) if group else (ui_evidence.red_in_log(log, "") or SWIFT_RED.search(log)):
             return True, f"a red test in the log of '{name}' (job {job['id']})"
+        if RACE_IN_LOG.search(log):
+            return True, f"a data race in the log of '{name}' (job {job['id']})"
     return False, "no result: the cancel came before a verdict"
 
 

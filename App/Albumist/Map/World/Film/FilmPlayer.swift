@@ -286,7 +286,7 @@ final class FilmPlayer {
         }
         if let book {
             var line = book.measurement
-            farewell?.note(in: &line, isShown: isInAlbum)
+            farewell?.report(into: &line, isShown: isInAlbum)
             measurement.book = line
         }
         measurement.photosMissing = pictures.missing.count

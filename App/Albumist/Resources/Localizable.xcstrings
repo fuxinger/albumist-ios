@@ -19107,7 +19107,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skips the album and shows the film"
+            "value" : "Skips the album and shows the movie"
           }
         }
       }
@@ -19117,7 +19117,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mountains in the trip film: free elevation data from many countries, collected by Tilezen."
+            "value" : "Mountains in the trip movie: free elevation data from many countries, collected by Tilezen."
           }
         }
       }

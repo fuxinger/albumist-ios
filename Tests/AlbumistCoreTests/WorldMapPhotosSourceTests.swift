@@ -47,7 +47,7 @@ struct WorldMapPhotosSourceTests {
 struct WorldMapFilmSourceTests {
     @Test func theFilmPlaysFrameByFrameAndWaitsForTheMap() throws {
         let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
-        let tick = try #require(AppSource.body(of: "fileprivate func tick", in: player))
+        let tick = try #require(AppSource.body(of: "func tick(_ link: CADisplayLink)", in: player))
         // The film's clock is the screen's (only the test build's Mac proof may play it slower, `proofTime`).
         #expect(tick.contains("let screen = link.targetTimestamp") && tick.contains("let now = screen"))
         // What each frame shows comes from the film's clock and the hidden map together (`FilmPlayback`, played on
@@ -152,7 +152,8 @@ struct WorldMapFilmSourceTests {
         #expect(view.contains("onAgain: {}, onBand: { titlesTop = $0 })"))
         #expect(view.contains("let size = screen, calm = reduceMotion, stops = request.stops, home = request.home"))
         #expect(view.contains("if scenePhase != .active { player?.pause() }"))
-        #expect(view.contains(".onDisappear { player?.stop() }"))
+        // The album beside it stops too (A185).
+        #expect(view.filter { !$0.isWhitespace }.contains(".onDisappear{player?.stop()album.close()}"))
         let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
         #expect(world.contains("if playing == nil { map } else { Color.black }"))
         #expect(world.contains("TripFlightView(request: playing) {"))
@@ -179,7 +180,8 @@ struct WorldMapFilmSourceTests {
         #expect(controls.contains("pause(running: player.isRunning)"))
         let prepare = try #require(AppSource.body(of: "private func prepare", in: view))
         #expect(prepare.contains("titleSince: titleSince + pausedEarlyFor"))
-        #expect(prepare.contains("made.pause(at: pausedEarly)"))
+        #expect(prepare.contains("begin(made)"))
+        #expect(try #require(AppSource.body(of: "private func begin(_ made: FilmPlayer)", in: view)).contains("made.pause(at: pausedEarly)"))
         let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
         #expect(player.contains("playback.pause(at: now)") && player.contains("playback.resume(at: CACurrentMediaTime())"))
     }

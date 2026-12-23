@@ -141,7 +141,7 @@ struct TripFlightView: View {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
         let titleSince = CACurrentMediaTime()
         openAlbum()
-        var resolved = request.resolvedProfile(reduceMotion: reduceMotion)
+        let resolved = request.resolvedProfile(reduceMotion: reduceMotion)
         let plan = resolved.journeyPlan
         if plan?.ending == .lightRun, titlesTop == nil {
             try? await Task.sleep(for: .milliseconds(300))
@@ -162,8 +162,9 @@ struct TripFlightView: View {
         let roads = await FilmRoads.between(journey && !calm ? enrichedStops : [], vias: plan?.vias ?? [], home: home)
         let book = await album.begun()
         guard !Task.isCancelled, player == nil else { return }
-        resolved = book == nil ? resolved : resolved.withAlbum()
-        let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops, resolved] in
+        let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [
+            stops = enrichedStops, resolved = book == nil ? resolved : resolved.withAlbum()
+        ] in
             let lens = FilmLens(width: size.width, height: size.height, below: below)
             let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
                                              postcardLengths: postcardLengths, accessibilityText: accessibilityText, roads: roads)

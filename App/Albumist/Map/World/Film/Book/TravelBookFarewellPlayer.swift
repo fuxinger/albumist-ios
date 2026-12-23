@@ -61,7 +61,7 @@ final class TravelBookFarewellPlayer {
         let flock = TravelBookFlock(trip: request.trip, others: request.others, place: request.place)
         let small = await request.photos(flock.small, side: Double(Self.card)), cards = flock.small.compactMap { small[$0] }
         guard !Task.isCancelled else { return }
-        guard let sheet = await printer.sheet(cards, aspects: Array(repeating: 1, count: cards.count), columns: 8, rows: 8, side: Self.card) else {
+        guard let sheet = await printer.grid(cards, aspects: Array(repeating: 1, count: cards.count), columns: 8, rows: 8, side: Self.card) else {
             problem = "photos"
             return
         }
@@ -185,7 +185,7 @@ final class TravelBookFarewellPlayer {
     }
 
     /// Its part of the diagnostics report's line.
-    func note(in line: inout TravelBookMeasurement, isShown: Bool) {
+    func report(into line: inout TravelBookMeasurement, isShown: Bool) {
         line.ending = isShown ? "shown" : problem
         if let counts = renderer?.pace.counts { (line.endPictures, line.endSlow, line.endLongest) = (counts.all, counts.slow, counts.longest) }
     }

@@ -111,7 +111,7 @@ struct TravelBookPrinter: Sendable {
     }
 
     @concurrent
-    func sheet(_ photos: [UIImage], aspects: [Double], columns: Int, rows: Int, side: Int) async -> Sheet? {
+    func grid(_ photos: [UIImage], aspects: [Double], columns: Int, rows: Int, side: Int) async -> Sheet? {
         guard !photos.isEmpty else { return nil }
         let wide = columns * side, tall = rows * side
         let places = photos.indices.prefix(columns * rows).map { index -> CGRect in

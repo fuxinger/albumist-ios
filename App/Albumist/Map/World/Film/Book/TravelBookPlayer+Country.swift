@@ -68,7 +68,7 @@ extension TravelBookPlayer {
             if let id = film.photos[stop], let image = await request.photo(id, side: 340) { images.append((stop, image)) }
         }
         let aspects = images.map { min(max(Double($0.image.size.width / max($0.image.size.height, 1)), 0.75), 1.6) }
-        guard let sheet = await printer.sheet(images.map(\.image), aspects: aspects, columns: 5, rows: 1, side: 320) else { return nil }
+        guard let sheet = await printer.grid(images.map(\.image), aspects: aspects, columns: 5, rows: 1, side: 320) else { return nil }
         return (sheet, zip(images, zip(aspects, sheet.parts)).map { TravelBookCountry.Photo(stop: $0.stop, aspect: $1.0, part: $1.1) })
     }
 

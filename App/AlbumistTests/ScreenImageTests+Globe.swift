@@ -13,11 +13,11 @@ extension ScreenImageTests {
     enum GlobeState: String, CaseIterable, Sendable {
         case trips, onlyHome, empty
 
-        /// What only this state shows, as `Screen.expected`.
+        /// What only this state shows, as `Screen.expected`; without a full stop, which would ask for an identifier (`ScreenTree.shows`).
         var expected: [String] {
             switch self {
             case .trips, .onlyHome: ["world.trip"]
-            case .empty: ["Noch ist die Erde aus Papier.", "The Earth is still made of paper."]
+            case .empty: ["Noch ist die Erde aus Papier", "The Earth is still made of paper"]
             }
         }
 
@@ -48,7 +48,19 @@ extension ScreenImageTests {
             ScreenRendering.emit("screen-\(name)-\(variant.name)", shown)
             let elements = shown.elements()
             #expect(ScreenTree.shows(elements, state.expected), "\(name) \(variant.name): none of \(state.expected) read back, the state did not draw")
+            Self.checkRoom(name, variant, elements: elements, screen: shown.window.bounds)
             Self.check(name, variant, elements: elements, in: shown, fonts: ScreenRendering.lineFonts(variant))
+        }
+    }
+    /// The earth keeps its room at every text size (first Mac pictures, 23.12.2026): the buttons over the cards stand on one line, and the
+    /// words under the paper earth stand below it.
+    private static func checkRoom(_ name: String, _ variant: ScreenVariant, elements: [ScreenChecks.Element], screen: CGRect) {
+        for tool in elements where ["world.year", "world.story", "world.whole"].contains(tool.identifier) {
+            #expect(tool.frame.height < 60, "\(name) \(variant.name): \(tool.identifier) is \(Int(tool.frame.height)) points high")
+            #expect(screen.insetBy(dx: 20, dy: 0).contains(tool.frame), "\(name) \(variant.name): \(tool.identifier) at \(tool.frame)")
+        }
+        for words in elements where ScreenTree.shows([words], GlobeState.empty.expected) {
+            #expect(words.frame.minY > screen.height * 0.35, "\(name) \(variant.name): the words stand on the earth, at \(words.frame)")
         }
     }
 }

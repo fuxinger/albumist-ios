@@ -199,6 +199,8 @@ struct EarthScreen: View {
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
+            // Larger still, the words would leave no room for the earth above them on a small iPhone, and stand on it.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .padding(.horizontal, Theme.Spacing.xl)
             .padding(.bottom, Theme.Spacing.xl)
         } else {

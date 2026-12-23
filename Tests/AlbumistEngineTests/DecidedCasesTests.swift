@@ -62,7 +62,7 @@ struct DecidedCasesTests {
 
     /// Names a place as the iPhone's search does: the nearest of these towns within 40 km, else the map's country, else nothing.
     struct Geocoder: ReverseGeocoding {
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             let near = towns.map { (town: $0, distance: GeoMath.distance($0.place, coordinate)) }.filter { $0.distance <= 40_000 }
                 .sorted { $0.distance < $1.distance }
             return LibraryKindTests.TownGeocoder.answer(near, map: DecisionLifecycleTests.map.lookup(coordinate))

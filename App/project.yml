@@ -72,6 +72,9 @@ targets:
         # (OnboardingView: analysis on the device, nothing deleted or changed, every step undoable).
         # English: InfoPlist.xcstrings.
         NSPhotoLibraryUsageDescription: "Albumist macht aus deinen Fotos Reisen und Alben, ohne sie hochzuladen."
+        # "Bild sichern" in the passport's share sheet (`PassportShareView`): Apple requires this key of its own for adding, and
+        # iOS ends an app without it, also one that has the key above (Z493; developer.apple.com/forums/thread/91595).
+        NSPhotoLibraryAddUsageDescription: "Albumist fügt deinen Fotos nur das Bild hinzu, das du beim Teilen selbst sicherst."
         UIBackgroundModes:
           - processing
         BGTaskSchedulerPermittedIdentifiers:

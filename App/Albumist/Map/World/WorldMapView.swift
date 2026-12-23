@@ -276,7 +276,7 @@ struct WorldMapView: View {
         starter.start({
             await data.leaveOutAlike(trip)
             return FilmRequest(journey: trip, photos: data.lookedPhotos(trip), map: .satellite, free: data.freeFilm(trip),
-                               book: data.book(trip))
+                               homes: data.summary?.homes(of: trip), book: data.book(trip))
         }, purchases: purchases, play: playFilm)
     }
 

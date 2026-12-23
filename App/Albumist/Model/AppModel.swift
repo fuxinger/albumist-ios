@@ -867,7 +867,7 @@ final class AppModel {
             pipeline = AnalysisPipeline(
                 store: store, reader: library,
                 analyzer: UITestSupport.analyzer(VisionAnalyzer()),
-                geocoder: UITestSupport.geocoder(SystemGeocoder(locale: Locale(identifier: settings.titleLanguage.rawValue))),
+                geocoder: UITestSupport.geocoder(SystemGeocoder()),
                 map: map, conditions: UITestSupport.conditions(DeviceConditions()), settings: settings,
                 foregroundOnlineBudget: 60,
                 // UI tests slow each photo down to see a run in progress: one lane keeps that.

@@ -556,7 +556,7 @@ final class SimGeocoder: ReverseGeocoding, @unchecked Sendable {
 
     func refuseCalls(_ range: Range<Int>) { refused.withLock { $0 = range } }
 
-    func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+    func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
         onCall?(.places)
         clock.advance(SimCost.geocode)
         let n = calls.withLock { $0 += 1; return $0 - 1 }

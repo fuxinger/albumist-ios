@@ -188,6 +188,8 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
   Zugriff. Ohne Zugriff funktioniert die App nicht. Der Berechtigungstext
   (`NSPhotoLibraryUsageDescription`, Deutsch in `App/project.yml`, Englisch in
   `App/Albumist/Resources/InfoPlist.xcstrings`) nennt beides in einem Satz: aus den Fotos (Lesen) werden Alben (Schreiben).
+- Ein Bild zu den Fotos hinzufügen (`NSPhotoLibraryAddUsageDescription`): nur, wenn der Nutzer im Teilen-Blatt des Reisepasses
+  „Bild sichern“ antippt, und nur dieses Bild. Beim Teilen eines Fotos bietet Albumist „Bild sichern“ nicht an.
 - Keine Standortberechtigung: Orte stammen aus den GPS-Daten der Fotos.
 - Hintergrundverarbeitung (nachts beim Laden) und Fortsetzen der Analyse im Hintergrund mit
   Fortschritt auf dem Sperrbildschirm (`BGContinuedProcessingTask`, vom Nutzer gestartet).
@@ -227,7 +229,9 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
   Apples Karte nach dem Weg mit dem Auto von Station zu Station, höchstens 24 Fragen je Film. Dafür schickt er Start und Ziel
   jeder Fahrt und bis zu drei Orte dazwischen, an denen du fotografiert hast: nur Koordinaten, nie ein Foto oder einen Namen.
   Nach Fahrten, die an deinem Zuhause oder in seiner Nähe beginnen oder enden, fragt er nie: Nichts, was näher als 7 km an deinem
-  heutigen Zuhause oder dem zur Zeit der Reise liegt, geht dafür an Apple (`FilmRoadAsk.nearHome`, `DrawnPhotos`). Dort und ohne Antwort läuft die Linie gerade (Film, 23.12.2026).
+  heutigen Zuhause, dem zur Zeit einer Reise oder einem früheren liegt, das du eingetragen hast, geht dafür an Apple
+  (`FilmRoadAsk.nearHome`, `MapHome.known`, `DrawnPhotos`). Kennt Albumist das heutige oder das am Anfang oder Ende der Reise nicht,
+  auch bei „Kein Zuhause“, fragt er nach keinem Weg. Dort und ohne Antwort läuft die Linie gerade (Film, 23.12.2026).
   Wie nah die Dinge in einem Foto sind, damit es im Film ein wenig schwenken kann, rechnet das iPhone selbst aus, mit einem
   Modell, das in der App liegt (`FilmSwingMaker`); dafür geht nichts hinaus, und das Ergebnis wird nicht gespeichert.
   Das Album, das den Film öffnet und schließt (A185), zeichnet das iPhone selbst. Für das Land, das sich aus der Seite hebt, lädt es

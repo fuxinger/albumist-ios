@@ -344,7 +344,7 @@ extension FilmSwitchSourceTests {
             let source = try Self.code(file)
             // With the album around it (A185).
             #expect(Self.squeezed(source).contains("FilmRequest(journey:trip,photos:\(data).lookedPhotos(trip),map:.satellite,free:\(data).freeFilm(trip),"
-                                                   + "book:\(data).book(trip))"), "\(file)")
+                                                   + "homes:\(data).summary?.homes(of:trip),book:\(data).book(trip))"), "\(file)")
             #expect(!source.contains("FilmRequest(trip: trip, film: film,"), "\(file)")
         }
     }

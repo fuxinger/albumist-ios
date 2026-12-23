@@ -590,9 +590,9 @@ struct IncrementalAnalysisTests {
     final class HookedGeocoder: ReverseGeocoding, @unchecked Sendable {
         let inner = FakeGeocoder()
         let onCall = Locked<(@Sendable () async -> Void)?>(nil)
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             if let hook = onCall.withLock({ $0 }) { await hook() }
-            return try await inner.reverseGeocode(coordinate)
+            return try await inner.reverseGeocode(coordinate, in: language)
         }
     }
 

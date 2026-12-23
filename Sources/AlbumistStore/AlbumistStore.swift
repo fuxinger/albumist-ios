@@ -555,6 +555,19 @@ public actor AlbumistStore: PlanJournal {
         try decode(PlaceComponents.self, db.query("SELECT components FROM place_cache WHERE cell = ?", [.text(cell.description)]).first?["components"])
     }
 
+    /// Whether a lookup has answered yet.
+    public func hasCachedPlaces() throws -> Bool {
+        try !db.query("SELECT 1 FROM place_cache LIMIT 1").isEmpty
+    }
+
+    /// All answers by raster cell (`GeoCell.description`), as the lookup gave them (they are never named anew).
+    public func cachedPlaces() throws -> [String: PlaceComponents] {
+        try db.query("SELECT cell, components FROM place_cache").reduce(into: [:]) { answers, row in
+            guard let cell = row["cell"]?.string else { return }
+            answers[cell] = try decode(PlaceComponents.self, row["components"])
+        }
+    }
+
     public func cachePlace(_ components: PlaceComponents, cell: GeoCell, resolvedAt: Date = Date()) throws {
         try db.execute("INSERT OR REPLACE INTO place_cache (cell, components, resolved_at) VALUES (?, ?, ?)", [
             .text(cell.description), try json(components), Self.date(resolvedAt),

@@ -22,6 +22,18 @@
   höchstens 25 km auseinanderliegen, ein gemeinsames Album. Was du an einem der Einträge entschieden hast (abgelehnt, benannt,
   ein Album angelegt), gilt für den gemeinsamen; ein „Singapur 2“, das schon in Fotos steht, bleibt, wie es ist.
 - 23.12. Weltkugel: Die Zeile unter dem Titel („8 Länder · 12 Reisen“) ist auf dem hellen Himmel gut lesbar (vorher 3,0 : 1; Z453).
+- 23.12. Reisepass teilen: Für „Bild sichern“ fehlte der Text, mit dem iOS um Erlaubnis fragt; ohne ihn kann iOS die App dabei
+  beenden (Z493). Jetzt steht er da, deutsch und englisch.
+- 23.12. Eine Stadt ist eine Stadt, auch wenn das iPhone die Sprache wechselt (Z471): Albumist fragt Apples Ortssuche für eine
+  Mediathek immer in derselben Sprache. Bisher standen nach einem Wechsel „Rom“ und „Rome“ als zwei Städte im Reisepass, und die
+  Heimatstadt konnte unter ihrem anderen Namen als Album vorgeschlagen werden. Länder, Ordner und Monate folgen weiter dem
+  iPhone; alle Städte in der neuen Sprache bringt „Analyse neu aufbauen“, auch bei Mediatheken, die schon beides haben.
+- 23.12. Erst „Ausgewählte Fotos“, dann alle: Reisen heißen danach, wie sie mit allen Fotos von Anfang an hießen (Z455). Vorher
+  konnte eine Reise zwischen zwei nahen Orten den Namen des Nachbarorts behalten.
+- 23.12. Reise-Film, nach der nachgeholten Prüfung: Fragen nach Straßen gehen nur noch zwischen Orten an Apple, an denen du
+  fotografiert hast, und nie in die Nähe eines Zuhauses, das Albumist kennt: des heutigen, eines früheren oder
+  des einer Reise, auch wenn du mittendrin umgezogen bist (vorher zählten nur das heutige und das am ersten Reisetag, Z469, Z470). Die Straße fehlt nicht mehr, wenn das beste Foto neben der Ortsmitte entstand (Z473), und die Kamera springt nicht mehr
+  an einem Ort, den sie überfliegen sollte und an dem sie doch landet (Z474).
 - 23.12. Reise-Film: Ein Fotoalbum öffnet und schließt ihn (A185, E30-124, Fuchs: „Top! Mach“ und „Passt!“ zu den Entwürfen). „Meine
   Reisen“ geht auf, Seiten anderer Reisen blättern vorbei, dann hebt sich das Land dieser Reise samt Bergen aus der letzten
   Seite, und die Kamera taucht durch Wolken auf Apples echte Karte. Videos und Live Photos auf den Seiten bewegen sich kurz und

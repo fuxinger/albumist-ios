@@ -21,8 +21,15 @@ struct FilmWaitSourceTests {
             let words = AppSource.code(try AppSource.read(Self.film + card), keepStrings: true)
             #expect(words.contains(".accessibilityValue(player?.waitsForMap ?? true ? Text(\"Karte wird geladen\")"), "\(card)")
         }
-        let prepare = try #require(AppSource.body(of: "private func prepare() async", in: try Self.code("TripFlightView.swift")))
-        #expect(prepare.contains("async let looked = FilmLookAroundProbe.enrich(") && prepare.contains("async let ways = FilmRoads.between("))
+    }
+
+    /// Where the film lands depends on Apple's answer about a place's streets in 3D, and the roads are asked for between these points
+    /// (Z473, Z474; `FilmBigTripSourceTests`): one after the other, so each has its own short limit.
+    @Test("The film waits for Apple's answers only so long")
+    func waitsOnlySoLong() throws {
+        let places = try Self.code("FilmSnapshotGround.swift"), roads = try Self.code("FilmRoads.swift")
+        #expect(places.contains("static let hardTimeout: Duration = .milliseconds(650)") && places.contains("return Array(picked.prefix(1))"))
+        #expect(roads.contains("static var hardTimeout: Duration = .seconds(4)"))
     }
 
     /// Two photos were still taken apart, and the depth model stayed in memory until the next film was over.

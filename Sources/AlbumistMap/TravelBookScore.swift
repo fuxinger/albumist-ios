@@ -37,6 +37,16 @@ public struct TravelBookScore: Hashable, Sendable {
     /// A tap brings the clouds up in this time.
     public static let skipSeconds = 0.55
 
+    /// From `time` on, how long until nothing large moves for `room` seconds: then something slow on the way (Apple's map comes to life behind
+    /// the album) is not seen. The short version never stands still long enough, nor does the country.
+    public func calm(after time: Double, room: Double = 0.8) -> Double {
+        guard version == .long else { return 0 }
+        let moving = [opens] + turns.map { $0...($0 + Self.turnSeconds) } + [rises...cut]
+        var at = max(time, 0)
+        for part in moving where part.upperBound > at && part.lowerBound < at + room { at = part.upperBound }
+        return at >= cut ? 0 : at - time
+    }
+
     public init(version: Version, leaves: Int) {
         self.version = version
         let count = version == .short ? 1 : max(leaves, 1)

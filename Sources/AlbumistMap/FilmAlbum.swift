@@ -33,3 +33,13 @@ extension TripFlight {
         return 0
     }
 }
+
+extension TripFlight {
+    /// The whole trip's line for the album's page: along the film's roads, a leg without one along the ground.
+    public var albumLine: [GeoCoordinate] {
+        route.legs.flatMap { leg in
+            guard let road = leg.road else { return leg.points }
+            return (0...48).map { road.point(Double($0) / 48) }
+        }
+    }
+}

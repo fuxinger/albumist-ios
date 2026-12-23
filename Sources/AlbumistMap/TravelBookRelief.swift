@@ -221,6 +221,65 @@ public struct TravelBookRelief: Sendable {
     }
 }
 
+extension TravelBookRelief {
+    /// The smallest water that counts, in points of the ground's picture: a lake, not a river or a hill's blue shadow.
+    static let smallestLake = 5
+
+    /// Lakes lie flat: where Apple's picture shows water above the sea, the paper stands as high as that water's lower shores. The heights
+    /// alone are too coarse to know a lake, and the valleys cut into them would run through it.
+    public func withLakes(_ ground: TravelBookGround?) -> TravelBookRelief {
+        guard let ground else { return self }
+        let wide = TravelBookGround.columns, tall = TravelBookGround.rows
+        let across = TravelBookSheet.width / Double(wide), down = TravelBookSheet.height / Double(tall)
+        func place(_ cell: Int) -> (x: Double, z: Double) {
+            ((Double(cell % wide) + 0.5) * across - TravelBookSheet.width / 2, (Double(cell / wide) + 0.5) * down - TravelBookSheet.height / 2)
+        }
+        var water = (0..<wide * tall).map { cell in
+            let at = place(cell)
+            return ground.isWater(x: at.x, z: at.z) && height(x: at.x, z: at.z) > 0.05
+        }
+        var made = heights
+        for start in water.indices where water[start] {
+            var lake = [start], next = 0
+            water[start] = false
+            while next < lake.count {
+                let cell = lake[next], column = cell % wide
+                next += 1
+                let around = [(cell - 1, column > 0), (cell + 1, column < wide - 1), (cell - wide, cell >= wide), (cell + wide, cell < wide * (tall - 1))]
+                for (beside, isThere) in around where isThere && water[beside] {
+                    water[beside] = false
+                    lake.append(beside)
+                }
+            }
+            guard lake.count >= Self.smallestLake else { continue }
+            let heights = lake.map { cell in height(x: place(cell).x, z: place(cell).z) }.sorted()
+            Self.flatten(&made, Set(lake), to: Float(heights[heights.count / 5]), across: across, down: down)
+        }
+        return TravelBookRelief(heights: made, trueShare: trueShare)
+    }
+
+    /// The shore runs softly through the middle between the water's points and the land's.
+    private static func flatten(_ heights: inout [Float], _ lake: Set<Int>, to level: Float, across: Double, down: Double) {
+        let wide = TravelBookGround.columns, tall = TravelBookGround.rows
+        let lefts = lake.map { $0 % wide }, tops = lake.map { $0 / wide }
+        guard let left = lefts.min(), let right = lefts.max(), let top = tops.min(), let bottom = tops.max() else { return }
+        func isWater(_ column: Int, _ row: Int) -> Double {
+            column >= 0 && column < wide && row >= 0 && row < tall && lake.contains(row * wide + column) ? 1 : 0
+        }
+        let perColumn = step / across, perRow = step / down
+        for row in max(Int(Double(top - 1) / perRow), 0)...min(Int(Double(bottom + 2) / perRow), rows - 1) {
+            for column in max(Int(Double(left - 1) / perColumn), 0)...min(Int(Double(right + 2) / perColumn), columns - 1) {
+                let x = Double(column) * perColumn - 0.5, y = Double(row) * perRow - 0.5
+                let i = Int(x.rounded(.down)), j = Int(y.rounded(.down)), u = x - x.rounded(.down), v = y - y.rounded(.down)
+                let share = TravelBook.mix(TravelBook.mix(isWater(i, j), isWater(i + 1, j), u), TravelBook.mix(isWater(i, j + 1), isWater(i + 1, j + 1), u), v)
+                guard share > 0.2 else { continue }
+                let calm = Float(TravelBook.smooth(0.2, 0.6, share)), at = row * columns + column
+                heights[at] += (level - heights[at]) * calm
+            }
+        }
+    }
+}
+
 /// The trip's way on the page, as a picture the light runs along: at each point how far the way is, and how much of it lies before there.
 public struct TravelBookWay: Sendable {
     public static let columns = 930

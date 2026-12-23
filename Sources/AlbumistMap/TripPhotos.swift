@@ -91,6 +91,14 @@ public struct TripPhotos: Hashable, Sendable {
         looks(ofSorted: ownFacts.sorted(by: takenFirst))
     }
 
+    /// The `most` best photos the film may show by itself (`film`) and what is known of each, without looking for their places: for the
+    /// travel album, which asks this of every trip.
+    static func filmPhotos(_ ownFacts: [AssetFacts], most: Int) -> (photos: [AssetID], looks: [AssetID: PhotoPair.Look]) {
+        let sorted = ownFacts.sorted(by: takenFirst).filter { !$0.atHome }
+        let photos = Array(showingOrder(sorted, rankOrder: filmOrder).prefix(most)), wanted = Set(photos)
+        return (photos, looks(ofSorted: sorted.filter { wanted.contains($0.asset.id) }))
+    }
+
     /// The order of a trip's photos: taken first, then by their id (`collect`).
     static func takenFirst(_ a: AssetFacts, _ b: AssetFacts) -> Bool {
         let (da, db) = (a.asset.creationDate ?? .distantFuture, b.asset.creationDate ?? .distantFuture)

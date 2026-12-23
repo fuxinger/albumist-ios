@@ -19090,6 +19090,27 @@
           }
         }
       }
+    },
+    "Meine Reisen" : {
+      "comment" : "Titel auf dem Einband des Fotoalbums, das den Reisefilm öffnet",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Trips"
+          }
+        }
+      }
+    },
+    "Überspringt das Album und zeigt den Film" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skips the album and shows the film"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

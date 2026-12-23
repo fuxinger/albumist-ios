@@ -79,7 +79,8 @@ Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen 
 MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, Art eines Absturzes als Ausnahmetyp und Signal,
 keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet, und auf der
-Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), der Stand der Frage nach dem
+Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), die Kennungen
+der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), der Stand der Frage nach dem
 Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen) und
 ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, für den Reisepass, welche Länder schon gestempelt gezeigt wurden (nur
 ihre Länderkürzel, damit „Neues Land!“ einmal kommt) und welche Hinweise du schon befolgt hast, für die Weltkugel, welche Länder ihre Farbe

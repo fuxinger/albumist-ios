@@ -173,15 +173,33 @@ public enum TravelBookShader {
         return light;
     }
 
+    // The sun is no point: the higher something stands over what it shades, the softer the edge of its shadow. How high it stands is asked
+    // at four heights around the point, and only at an edge the sun's disc is asked at sixteen points of it.
     float sunny(WITH, float3 world, float3 normal) {
         float4 at = V.sunlight * float4(world + normal * 1.6, 1.0);
         if (max(abs(at.x), abs(at.y)) > 0.995) { return 1.0; }
-        float sum = 0.0;
-        for (int i = 0; i < 9; i++) {
-            float2 aside = float2(float(i % 3) - 1.0, float(i / 3) - 1.0) * (1.5 / 1024.0);
-            sum += SHADE(at.xy + aside, at.z - 0.0009);
+        float point = length(float3(V.sunlight[0].x, V.sunlight[1].x, V.sunlight[2].x)), depth = 1.0 / 3700.0;
+        float shaded = 0.0, high = 0.0, before = 0.0;
+        for (int i = 0; i < 4; i++) {
+            float asked = i == 0 ? 3.4 : (i == 1 ? 40.0 : (i == 2 ? 120.0 : 270.0)), hidden = 0.0;
+            for (int k = 0; k < 5; k++) {
+                float2 aside = k == 4 ? float2(0.0) : float2(k < 2 ? -1.0 : 1.0, k == 0 || k == 2 ? -1.0 : 1.0) * 12.0;
+                hidden += 1.0 - SHADE(at.xy + aside * point, at.z - asked * depth);
+            }
+            if (i == 0) {
+                if (hidden < 0.01) { return 1.0; }
+                shaded = hidden;
+            }
+            high += (asked - before) * hidden;
+            before = asked;
         }
-        return sum / 9.0;
+        float wide = clamp(high / shaded * 0.075, 1.2, 20.0) * point, sum = 0.0;
+        float turned = fract(sin(dot(floor(world.xz * 2.0), float2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+        for (int k = 0; k < 16; k++) {
+            float angle = turned + float(k) * 2.39996, out_ = sqrt((float(k) + 0.5) / 16.0);
+            sum += SHADE(at.xy + float2(cos(angle), sin(angle)) * out_ * wide, at.z - (3.4 + out_ * wide / point * 0.9) * depth);
+        }
+        return sum / 16.0;
     }
 
     // Sunlight through leaves moves over everything, softly; it is gone where the pictures keep their own colours.
@@ -198,7 +216,7 @@ public enum TravelBookShader {
         float d = nh * nh * (a * a - 1.0) + 1.0, spread = a * a / (d * d * 4.0 * mix(2.0 * nl * nv, nl + nv, a) + 0.0001) * 2.0;
         float3 fresnel = shine + (1.0 - shine) * pow(1.0 - saturated(dot(to, between)), 5.0);
         float3 light = (own + fresnel * spread) * sunlight * nl * shade;
-        light += own * (0.30 * float3(1.0, 0.97, 0.93) + 0.175 * mix(float3(0.147, 0.069, 0.03), float3(0.624, 0.745, 1.0), n.y * 0.5 + 0.5));
+        light += own * (0.42 * float3(1.0, 0.97, 0.93) + 0.245 * mix(float3(0.147, 0.069, 0.03), float3(0.624, 0.745, 1.0), n.y * 0.5 + 0.5));
         light += (shine + (1.0 - face.rough) * 0.3 * pow(1.0 - nv, 5.0)) * room(reflect(-to, n), face.rough) * 0.34;
         return light * leafy(kit, world);
     }

@@ -14,6 +14,15 @@ public struct TravelBookTrip: Hashable, Sendable {
     public init(id: AlbumistID, title: String, start: Date, end: Date, photos: [AssetID], looks: [AssetID: PhotoPair.Look]) {
         (self.id, self.title, self.start, self.end, self.photos, self.looks) = (id, title, start, end, photos, looks)
     }
+
+    /// So many of a trip's best photos are enough for the album.
+    static let most = 160
+
+    /// Out of everything known of the trip's photos: the ones the film may show by itself, best first, none taken at home.
+    public init(id: AlbumistID, title: String, start: Date, end: Date, facts: [AssetFacts]) {
+        let shown = TripPhotos.filmPhotos(facts, most: Self.most)
+        self.init(id: id, title: title, start: start, end: end, photos: shown.photos, looks: shown.looks)
+    }
 }
 
 /// A photo on an album page, in the page's own points (`TravelBookPage.width` x `height`).

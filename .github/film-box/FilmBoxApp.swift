@@ -18,8 +18,8 @@ struct FilmBoxApp: App {
 enum FilmBox {
     private static var started = false
     /// What the run names as its test (mac-proof.yml, `only_testing`); `look` plays `FilmBoxLook`, `roads` `FilmBoxRoads`,
-    /// `book` `FilmBoxBook`,
-    /// anything else the film.
+    /// `book` `FilmBoxBook`, `album` the film between the album's covers, `album-short` its beginning from the second time on, anything
+    /// else the film alone.
     private static var probe: String { ProcessInfo.processInfo.environment["FILM_BOX_PROBE"] ?? "" }
 
     static func play() async {
@@ -42,7 +42,11 @@ enum FilmBox {
             // opening and the first landing on 22.12.2026, run 50935063795): this short one takes it. It has no film clock,
             // so the recording's cut leaves it out (`retime.py`).
             try await FilmProofTests().testAAWarmUp()
-            try await FilmProofTests().testGesamtfilmSatellit()
+            switch probe {
+            case "album": try await FilmProofTests().testFilmMitAlbum()
+            case "album-short": try await FilmProofTests().testFilmMitKurzemAlbum()
+            default: try await FilmProofTests().testGesamtfilmSatellit()
+            }
         } catch {
             FilmBoxChecks.failures.append("\(error)")
         }

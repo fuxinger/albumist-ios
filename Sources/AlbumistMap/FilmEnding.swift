@@ -16,7 +16,7 @@ public enum FilmEnding: Hashable, Sendable {
     case album
 
     /// The light runs along the whole line as the camera has risen over the trip.
-    var runsLight: Bool { self != .closingTitles }
+    public var runsLight: Bool { self != .closingTitles }
 }
 
 /// The light running along the whole line at the end (`FilmEnding.lightRun`): where it is, the bright stretch behind it,

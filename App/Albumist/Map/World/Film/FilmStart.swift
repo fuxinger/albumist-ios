@@ -7,7 +7,7 @@ import AlbumistMap
 /// Directorial options are encapsulated in `FilmProfile` (`A9`) while preserving forwarding accessors for `FilmProof`.
 struct FilmRequest: Identifiable {
     let id = UUID()
-    let tripID: AlbumistID?
+    var tripID: AlbumistID?
     let title: String
     let when: String
     let facts: FilmFacts
@@ -21,6 +21,8 @@ struct FilmRequest: Identifiable {
     var givenMontage: [Int: [UIImage]] = [:]
     var givenColdOpen: UIImage?
     let free: FreeFilm?
+    /// What the album tells that opens and closes the film (A185); nil: today's beginning and end.
+    var book: TravelBookSource?
 
     var edition: FilmEdition = .today
     private var journeyDraft = FilmJourneyProfile()

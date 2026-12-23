@@ -171,7 +171,7 @@ struct FilmClosingTitles: View {
     var body: some View {
         if player.endCard > 0 {
             FilmEndCard(title: player.title, when: player.when, facts: player.facts, buttons: player.endButtons, rows: player.endRows,
-                        album: player.flight.ending == .lightRun, cover: player.lineup.finalPhoto, onClose: onClose, onAgain: onAgain)
+                        album: player.flight.ending.runsLight, cover: player.lineup.finalPhoto, onClose: onClose, onAgain: onAgain)
                 .opacity(player.endCard)
         }
     }

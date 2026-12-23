@@ -89,6 +89,13 @@ enum FilmProfile: Hashable, Sendable {
         reduceMotion ? .today : self
     }
 
+    /// The same film between two albums (A185): one opens it, one closes it.
+    func withAlbum() -> FilmProfile {
+        guard case .journey(var plan) = self else { return self }
+        (plan.opening, plan.ending) = (.album, .album)
+        return .journey(plan)
+    }
+
     func makeFlight(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, calm: Bool, titles: Double?,
                     postcardLengths: [Int: Int], accessibilityText: Bool, roads: [[GeoCoordinate]] = []) -> TripFlight {
         switch self {

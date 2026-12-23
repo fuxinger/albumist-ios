@@ -27,6 +27,12 @@ struct TripFlightView: View {
     @State private var holdingInspect = false
     @State private var screenTop: CGFloat = 0
     @State private var titlesTop: CGFloat?
+    /// The album that opens the film (A185): whether there is one is decided once, as the film begins.
+    @State private var book: TravelBookPlayer?
+    @State private var bookTask: Task<TravelBookPlayer?, Never>?
+    @State private var hasNoBook = false
+    /// For the diagnostics report: why there is none.
+    @State private var whyNoBook: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
@@ -47,7 +53,9 @@ struct TripFlightView: View {
                     )
             }
             let activePlan = request.resolvedProfile(reduceMotion: reduceMotion).journeyPlan
-            if activePlan?.opening == .signature, (player?.flight.opening ?? .signature) == .signature {
+            if showsBook {
+                if let book { TravelBookOpeningLayer(request: request, book: book) }
+            } else if activePlan?.opening == .signature, (player?.flight.opening ?? .signature) == .signature {
                 FilmOpeningCard(request: request, player: player)
             } else if activePlan?.opening == .midst, (player?.flight.opening ?? .midst) == .midst {
                 FilmMidstCard(request: request, player: player)
@@ -55,7 +63,7 @@ struct TripFlightView: View {
                 FilmTitleCard(request: request, player: player, editorial: (player?.flight.edition ?? edition) == .journey)
             }
             // The combined film opens on its first photo, over the paper (film review 4.12.2026, `FilmColdOpen`).
-            if activePlan?.combined == true, activePlan?.beginning != .tightRide, activePlan?.opening == .signature,
+            if !showsBook, activePlan?.combined == true, activePlan?.beginning != .tightRide, activePlan?.opening == .signature,
                player?.flight.opensOnPhoto ?? true {
                 FilmColdOpenLayer(player: player)
             }
@@ -97,6 +105,10 @@ struct TripFlightView: View {
         .persistentSystemOverlays(.hidden)
         .task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }
         .task(id: watching) { await watch(watching) }
+        // The next time the trip's film begins with the short album.
+        .onChange(of: book?.isAtCut == true && book?.problem == nil) { _, begins in
+            if begins, let trip = request.tripID { TravelBookSeen.insert(trip) }
+        }
         .onChange(of: titlesTop) { _, top in
             player?.lineup.liveTitlesTop = top.map { Double($0 - screenTop) }
         }
@@ -108,7 +120,51 @@ struct TripFlightView: View {
         }
         // The first film played, whichever trip and wherever, ends the start page's film offer (A92).
         .onAppear { FilmOfferStore.shared.filmPlayed() }
-        .onDisappear { player?.stop() }
+        .onDisappear {
+            player?.stop()
+            closeBook()
+        }
+    }
+
+    // MARK: The album
+
+    /// The album plays, or will in a moment: no title card, no paper.
+    private var showsBook: Bool { !hasNoBook && book?.problem == nil && (bookTask != nil || canOpenBook) }
+
+    private var canOpenBook: Bool { request.book != nil && player == nil && !reduceMotion && edition == .journey && TravelBookPlayer.obstacle == nil }
+
+    /// Begins the album right after the tap; the film is worked out behind it.
+    private func openBook() -> Task<TravelBookPlayer?, Never>? {
+        if let bookTask { return bookTask }
+        guard !hasNoBook, canOpenBook, let source = request.book else {
+            if !hasNoBook, request.book != nil { whyNoBook = reduceMotion ? "Reduce Motion" : TravelBookPlayer.obstacle }
+            hasNoBook = true
+            return nil
+        }
+        let isSeen = request.tripID.map(TravelBookSeen.contains) ?? false
+        let made = Task { () -> TravelBookPlayer? in
+            guard let asked = await source.request(), !Task.isCancelled else {
+                (hasNoBook, whyNoBook) = (true, "no photo")
+                return nil
+            }
+            let made = TravelBookPlayer(asked, version: isSeen ? .short : .long)
+            #if DEBUG
+            made.log = log
+            // The album's time stands in the recording before the film's own.
+            made.onFrame = { [weak made] in if made?.isAtCut == false { onFrame?($0 - 60) } }
+            #endif
+            book = made
+            made.start()
+            if pausedEarly != nil || scenePhase != .active { made.pause() }
+            return made
+        }
+        bookTask = made
+        return made
+    }
+
+    private func closeBook() {
+        bookTask?.cancel()
+        book?.close()
     }
 
     /// The film that plays (E30-42): the request's; with Reduce Motion always today's calm version, of the request's places
@@ -126,8 +182,8 @@ struct TripFlightView: View {
 
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
-        let titleSince = CACurrentMediaTime()
-        let resolved = request.resolvedProfile(reduceMotion: reduceMotion)
+        let titleSince = CACurrentMediaTime(), opens = openBook()
+        var resolved = request.resolvedProfile(reduceMotion: reduceMotion)
         let plan = resolved.journeyPlan
         if plan?.ending == .lightRun, titlesTop == nil {
             try? await Task.sleep(for: .milliseconds(300))
@@ -146,8 +202,10 @@ struct TripFlightView: View {
             stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
         )
         let roads = await FilmRoads.between(journey && !calm ? enrichedStops : [], vias: plan?.vias ?? [], home: home)
+        let book = await opens?.value, hasBook = await book?.hasBegun() ?? false
         guard !Task.isCancelled, player == nil else { return }
-        let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops] in
+        if hasBook { resolved = resolved.withAlbum() }
+        let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops, resolved] in
             let lens = FilmLens(width: size.width, height: size.height, below: below)
             let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
                                              postcardLengths: postcardLengths, accessibilityText: accessibilityText, roads: roads)
@@ -160,6 +218,11 @@ struct TripFlightView: View {
         FilmSnapshotGround.shared.log = log
         #endif
         FilmSnapshotGround.shared.take(shots, scale: displayScale, drawn: plan?.mapLook == .drawn)
+        if hasBook, let book {
+            book.film(TravelBookPlayer.Film(stops: flight.stops.map(\.coordinate), line: flight.albumLine, camera: flight.albumCamera, below: below,
+                                            photos: flight.stops.indices.map { request.photos.indices.contains($0) ? request.photos[$0].first : nil },
+                                            title: FilmTitleText.parts(title: request.title, when: request.when).name))
+        }
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let tonesLine = plan?.lineTones == true
         let pictures = FilmPictures(ids: request.photos, pixels: pixels, given: request.given, pairs: flight.pairs,
@@ -177,6 +240,9 @@ struct TripFlightView: View {
             await pictures.preloadInitialBuffer()
             guard !Task.isCancelled, player == nil, !closing else { return }
         }
+        // Making Apple's map takes the screen for a moment: not while a page turns.
+        if hasBook { await book?.calm() }
+        guard !Task.isCancelled, player == nil, !closing else { return }
         let made = FilmPlayer(title: request.title, when: request.when, facts: flight.counted(request.facts), flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               postcardWords: journey ? request.postcardWords(flight) : [], postcardLines: postcards, pictures: pictures, size: size,
@@ -189,6 +255,14 @@ struct TripFlightView: View {
         made.map.relief = FilmReliefMarkers(flight, shots: shots)
         made.map.relief?.put(on: made.map.view)
         made.lineup.liveTitlesTop = titles
+        if let why = whyNoBook ?? book?.problem {
+            made.measurement.book = TravelBookMeasurement()
+            made.measurement.book?.problem = why
+        }
+        if hasBook, let book {
+            made.book = book
+            made.farewell = TravelBookFarewellPlayer(book: book, flight: flight, titlesTop: titles ?? size.height * 0.62)
+        }
         if let anchors = plan?.solarAnchors, !anchors.isEmpty {
             made.map.solarTimeline = FilmSolarTimeline(anchors: anchors)
         }
@@ -206,7 +280,9 @@ struct TripFlightView: View {
     /// stalled waiting for the map), then the film itself while it runs; never with the app off screen.
     private var watching: FilmWatching {
         let playing = player.map { $0.isRunning && !$0.isFinished && !$0.waitsForMap } ?? (pausedEarly == nil)
-        return FilmWatching(playing: playing && scenePhase == .active && !closing, finished: player?.isFinished ?? false)
+        // The album is not the film yet: closed during it, none of the free films is used (E30-28: „echte Wiedergabe“).
+        let begun = !showsBook || book?.isAtCut == true
+        return FilmWatching(playing: playing && begun && scenePhase == .active && !closing, finished: player?.isFinished ?? false)
     }
 
     private func watch(_ state: FilmWatching) async {
@@ -230,8 +306,10 @@ struct TripFlightView: View {
         if let since = pausedEarly {
             pausedEarlyFor += max(now - since, 0)
             pausedEarly = nil
+            book?.resume()
         } else {
             pausedEarly = now
+            book?.pause()
         }
     }
 
@@ -239,6 +317,7 @@ struct TripFlightView: View {
         closing = true
         player?.map.keepMapWarm = false
         player?.stop()
+        closeBook()
         FilmWarmMapPool.shared.purge()
         FilmSnapshotGround.shared.clear()
         onClose()
@@ -247,6 +326,7 @@ struct TripFlightView: View {
     private func again() {
         player?.map.keepMapWarm = true
         player?.stop()
+        closeBook()
         onAgain()
     }
 }
@@ -299,6 +379,7 @@ private struct FilmStage: View {
                     .ignoresSafeArea()
                 FilmLineupLayer(player: player)
             }
+            TravelBookFarewellLayer(player: player)
             FilmCoverLayer(motion: player.motion)
             FilmCaption(player: player)
             if journey {

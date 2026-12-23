@@ -138,4 +138,32 @@ struct FilmAlbumTests {
         while !playback.isFinished, now < 400 { now += 1.0 / 60; _ = playback.frame(at: now, drawn: true) }
         #expect(playback.isFinished && now - since < 2, "\(now - since) s")
     }
+
+    @Test("The album's page shows the whole trip's line, from the first stop to the last", arguments: [1, 2, 6])
+    func line(count: Int) throws {
+        let stops = Array(FilmFingerprint.tuscany.prefix(count)), line = Self.film(.album, .album, stops: stops).albumLine
+        guard count > 1 else { return #expect(line.isEmpty) }
+        let first = try #require(line.first), last = try #require(line.last)
+        #expect(GeoMath.distance(first, stops[0].coordinate) < 1 && GeoMath.distance(last, stops[count - 1].coordinate) < 1)
+        #expect(stops.allSatisfy { stop in line.contains { GeoMath.distance($0, stop.coordinate) < 1 } })
+    }
+
+    @Test("The diagnostics report tells how the album played, and why there was none, in counts and times only")
+    func report() {
+        var film = FilmMeasurement(stops: 3, calm: false, length: 60)
+        #expect(!film.lines.contains { $0.contains("album") })
+        var book = TravelBookMeasurement()
+        (book.version, book.firstPicture, book.country, book.seconds, book.skipped) = ("long", 0.42, 3.16, 25.8, false)
+        (book.pictures, book.slow, book.longest, book.hitches, book.photos, book.moving) = (1_540, 3, 21, 1, 14, 3)
+        film.book = book
+        #expect(film.lines.last == "map film album: long, first picture 0.4 s, country 3.2 s, seen 25.8 s, skipped no, pictures 1540, slow 3, longest 21 ms, "
+            + "hitches 1, photos 14, moving 3; at the end -")
+        (film.book?.ending, film.book?.endPictures, film.book?.endLongest) = ("shown", 900, 14)
+        #expect(film.lines.last?.hasSuffix("at the end shown, pictures 900, slow 0, longest 14 ms") == true)
+        film.book?.ending = "late"
+        #expect(film.lines.last?.hasSuffix("at the end none (late)") == true)
+        film.book = TravelBookMeasurement()
+        film.book?.problem = "low power"
+        #expect(film.lines.last == "map film album: none (low power); at the end -")
+    }
 }

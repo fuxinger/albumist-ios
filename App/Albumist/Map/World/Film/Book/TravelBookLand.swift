@@ -10,7 +10,7 @@ import AlbumistMap
 enum TravelBookLand {
     /// Heights and line, worked out off the main thread.
     struct Shape: Sendable {
-        let relief: TravelBookRelief
+        var relief: TravelBookRelief
         let way: TravelBookWay
         let stops: [Place]
         let latitude: Double
@@ -27,6 +27,14 @@ enum TravelBookLand {
         let relief = world.map { TravelBookRelief(sheet, from: $0, decode: heights) } ?? .flat
         let places = stops.map { sheet.point($0) }.map { Place(x: $0.x, z: $0.z) }
         return Shape(relief: relief, way: TravelBookWay(line.map(sheet.point)), stops: places, latitude: sheet.place(x: 0, z: 0).latitude)
+    }
+
+    /// The lakes only Apple's picture knows lie flat.
+    @concurrent
+    static func withLakes(_ shape: Shape, _ ground: TravelBookGround?) async -> Shape {
+        var made = shape
+        made.relief = shape.relief.withLakes(ground)
+        return made
     }
 
     /// The grey values of one piece of the map, as they are: 256 by 256.

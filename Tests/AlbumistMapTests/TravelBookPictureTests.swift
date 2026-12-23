@@ -182,7 +182,8 @@ struct TravelBookPictureTests {
             let middle = shown(0, 0), left = shown(-0.5, 0), right = shown(0.5, 0), top = shown(0, 0.5), bottom = shown(0, -0.5)
             #expect(hypot(middle.x - place.x, middle.y - place.y) < 1, "\(middle) instead of \(place)")
             // The drawn sheet carries 15 points of room for its shadow on each side.
-            #expect(abs(right.x - left.x - place.width - 30) < 3 && abs(bottom.y - top.y - place.height - 30) < 3.5, "\(right.x - left.x) by \(bottom.y - top.y)")
+            #expect(abs(right.x - left.x - place.width - 30) < 3 && abs(bottom.y - top.y - place.height - 30) < 3.5,
+                    "\(right.x - left.x) by \(bottom.y - top.y)")
         }
     }
 

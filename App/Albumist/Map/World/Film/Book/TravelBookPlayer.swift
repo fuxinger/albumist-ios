@@ -1,4 +1,6 @@
 import Observation
+import os
+import Metal
 import QuartzCore
 import UIKit
 import AlbumistCore
@@ -21,6 +23,15 @@ final class TravelBookPlayer {
         var title: String
     }
 
+    /// What the album's end needs of its beginning (`TravelBookFarewellPlayer`): the machine, the country without its name, and its pictures.
+    struct Land {
+        let machine: TravelBookMachine
+        let sheet: TravelBookSheet
+        let country: TravelBookCountry
+        let relief, way: any MTLTexture
+        let ground, prints: (any MTLTexture)?
+    }
+
     /// Nothing of it is seen any more, or it cannot be shown at all.
     private(set) var isOver = false
     /// Its first picture is there.
@@ -31,7 +42,7 @@ final class TravelBookPlayer {
     @ObservationIgnored var filmIsReady = false
 
     @ObservationIgnored let canvas = TravelBookCanvas()
-    @ObservationIgnored private let request: TravelBookRequest
+    @ObservationIgnored let request: TravelBookRequest
     @ObservationIgnored private let pages: TravelBookPages
     @ObservationIgnored private var clock: TravelBookClock
     @ObservationIgnored private var opening: TravelBookOpening
@@ -39,6 +50,9 @@ final class TravelBookPlayer {
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var landIsReady = false
+    /// Goes on after the album's opening is over: its end needs the country too.
+    @ObservationIgnored private var landTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var land: Land?
     @ObservationIgnored private var film: Film?
     @ObservationIgnored private var isLoadingLand = false
     /// For the diagnostics report: why there was no album, and how long its first picture and the country took.
@@ -46,6 +60,11 @@ final class TravelBookPlayer {
     @ObservationIgnored private(set) var firstPicture: Double?
     @ObservationIgnored private(set) var countryAfter: Double?
     @ObservationIgnored private let began = CACurrentMediaTime()
+    @ObservationIgnored private var lastTick: Double?
+    @ObservationIgnored private var hitches = 0
+    @ObservationIgnored private var seen: Double?
+    /// The renderer's counts, kept when it goes.
+    @ObservationIgnored private var pictures = (all: 0, slow: 0, longest: 0)
     #if DEBUG
     @ObservationIgnored var log: (@MainActor (String) -> Void)?
     @ObservationIgnored var onFrame: (@MainActor (Double) -> Void)?
@@ -80,7 +99,7 @@ final class TravelBookPlayer {
             guard !Task.isCancelled, !isOver else { return }
             let renderer = TravelBookRenderer(machine: machine), printer = TravelBookPrinter(press: machine.press)
             self.renderer = renderer
-            renderer.title = await printer.title(String(localized: "Meine Reisen"), years: Self.years(pages.years))
+            renderer.title = await printer.title(String(localized: "Meine Reisen"), years: years)
             let first = Task { [weak self] in
                 guard let self else { return }
                 await print(page: 0, back: false, printer)
@@ -113,8 +132,10 @@ final class TravelBookPlayer {
         }
     }
 
-    private static func years(_ years: ClosedRange<Int>) -> String {
-        years.count == 1 ? "\(years.lowerBound)" : "\(years.lowerBound) – \(years.upperBound)"
+    /// The years on the cover.
+    var years: String {
+        let years = pages.years
+        return years.count == 1 ? "\(years.lowerBound)" : "\(years.lowerBound) – \(years.upperBound)"
     }
 
     private func run() {
@@ -127,6 +148,7 @@ final class TravelBookPlayer {
 
     func pause() {
         clock.pause()
+        lastTick = nil
         link?.isPaused = true
     }
 
@@ -138,12 +160,60 @@ final class TravelBookPlayer {
     /// A tap at any moment: clouds come up, and the film begins as soon as it can.
     func skip() { clock.skip() }
 
-    /// The film closes, or the album is over: nothing of it stays in memory.
+    /// Whether an album can play now: today's beginning and end (`FilmOpening.signature`, `FilmEnding.lightRun`) stay for an iPhone that is
+    /// hot, saves its battery or has little memory left; this names what is in the way, for the diagnostics report.
+    static var obstacle: String? {
+        let process = ProcessInfo.processInfo
+        if process.isLowPowerModeEnabled { return "low power" }
+        guard process.thermalState == .nominal || process.thermalState == .fair else { return "warm" }
+        // 0: the system does not say (the simulator).
+        let left = os_proc_available_memory()
+        return left == 0 || left > leastMemory ? nil : "memory"
+    }
+
+    private static let leastMemory = 700 * 1_048_576
+
+    /// Waits until no page moves: what takes the main thread for a moment (Apple's map comes to life) is not seen then.
+    func calm() async {
+        while !isOver, !isAtCut, !Task.isCancelled {
+            let wait = clock.isRunning ? clock.score.calm(after: clock.time) : 0.2
+            guard wait > 0 else { return }
+            try? await Task.sleep(for: .seconds(min(wait, 0.5)))
+        }
+    }
+
+    /// Waits for its first picture; false when there will be no album.
+    func hasBegun() async -> Bool {
+        while !isShown, !isOver, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(30)) }
+        return isShown && problem == nil
+    }
+
+    /// For the diagnostics report, once the film is over.
+    var measurement: TravelBookMeasurement {
+        var made = TravelBookMeasurement()
+        let counts = renderer?.pace.counts ?? pictures
+        (made.version, made.problem) = (clock.score.version == .long ? "long" : "short", problem)
+        (made.firstPicture, made.country, made.seconds, made.skipped) = (firstPicture, countryAfter, seen, clock.skipped != nil)
+        (made.pictures, made.slow, made.longest, made.hitches) = (counts.all, counts.slow, counts.longest, hitches)
+        made.photos = Set((pages.right + pages.left).flatMap { $0.prints.map(\.photo) }).count
+        return made
+    }
+
+    /// The film closes.
+    func close() {
+        end()
+        landTask?.cancel()
+        landTask = nil
+        land = nil
+    }
+
+    /// The album is over: nothing of it stays in memory but its country.
     func end() {
         link?.invalidate()
         link = nil
         for task in tasks { task.cancel() }
         tasks = []
+        if let renderer { pictures = renderer.pace.counts }
         renderer = nil
         canvas.empty()
         if !isAtCut { isAtCut = true }
@@ -157,8 +227,13 @@ final class TravelBookPlayer {
         #else
         let speed = 1.0
         #endif
+        if let lastTick, now - lastTick > FilmMeasurement.hitch, clock.isRunning { hitches += 1 }
+        lastTick = now
         clock.advance(to: now * speed, ready: filmIsReady, landReady: landIsReady)
-        if clock.isAtCut, !isAtCut { isAtCut = true }
+        if clock.isAtCut, !isAtCut {
+            isAtCut = true
+            seen = clock.drift
+        }
         guard !clock.isOver else { return end() }
         if renderer.pace.isShort { canvas.coarser(renderer.pace) }
         let size = canvas.bounds.size
@@ -206,6 +281,7 @@ final class TravelBookPlayer {
     /// The film is worked out: the country can be made.
     func film(_ film: Film) {
         self.film = film
+        if let given = request.given { self.film?.photos = given.stops }
         loadLand()
     }
 
@@ -215,8 +291,8 @@ final class TravelBookPlayer {
         let height = canvas.bounds.height
         let landing = sheet.landing(film.camera, below: film.below, height: height > 0 ? height : 874)
         opening.landing = landing
-        let press = renderer.machine.press, printer = TravelBookPrinter(press: press), when = request.when
-        tasks.append(Task { [weak self] in
+        let machine = renderer.machine, press = machine.press, printer = TravelBookPrinter(press: press), when = request.when
+        landTask = Task { [weak self] in
             async let shape = TravelBookLand.shape(sheet, stops: film.stops, line: film.line)
             async let letters = printer.letters(film.title, when: when.localizedUppercase)
             let image = await TravelBookLand.picture(sheet, x: 0, z: 0, width: TravelBookSheet.width, height: TravelBookSheet.height,
@@ -224,11 +300,14 @@ final class TravelBookPlayer {
             var colours: TravelBookLand.Colours?
             if let image { colours = await TravelBookLand.colours(image, press: press) }
             let photos = await self?.prints(film, printer)
-            let (made, words) = await (shape, letters), field = await TravelBookLand.field(made, press: press)
+            let words = await letters, made = await TravelBookLand.withLakes(shape, colours?.ground), field = await TravelBookLand.field(made, press: press)
             let country = await Self.country(made, ground: colours?.ground, words: words, photos: photos?.photos ?? [])
+            let nameless = await Self.country(made, ground: colours?.ground, words: nil, photos: photos?.photos ?? [])
             guard let self, !Task.isCancelled, let field else { return }
+            land = Land(machine: machine, sheet: sheet, country: nameless, relief: field.relief, way: field.way, ground: colours?.texture,
+                        prints: photos?.sheet?.texture)
             show(country, field: field, colours: colours, words: words, photos: photos?.sheet)
-        })
+        }
         tasks.append(Task { [weak self] in
             var images: [CGImage] = []
             let sides = TravelBookSheet.sides(for: landing), side = TravelBookLand.finerSide

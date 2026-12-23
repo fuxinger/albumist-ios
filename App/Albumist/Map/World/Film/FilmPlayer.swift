@@ -108,6 +108,11 @@ final class FilmPlayer {
     /// The switch asked for the new film (E30-42): only then the report counts its pairs and the memory.
     @ObservationIgnored let newFilm: Bool
     @ObservationIgnored var coldPhotoSince: Double?
+    /// The album that opens the film, and the one that closes it (A185); nil in a film without them. The closing one shows (`isInAlbum`).
+    @ObservationIgnored var book: TravelBookPlayer?
+    @ObservationIgnored var farewell: TravelBookFarewellPlayer?
+    var isInAlbum = false
+    @ObservationIgnored var hasNoFarewell = false
     #if DEBUG
     /// What the film notes while it plays (the Mac proof: Apple's camera against the plan, where each photo starts,
     /// the waits for the map); nil in the app, and not in the app's release build at all (second check 2.12.2026, K9:
@@ -186,6 +191,7 @@ final class FilmPlayer {
         playback.pause(at: now)
         measurement.paused()
         link?.isPaused = true
+        book?.pause()
     }
 
     func resume() {
@@ -193,6 +199,7 @@ final class FilmPlayer {
         isRunning = true
         playback.resume(at: CACurrentMediaTime())
         link?.isPaused = false
+        book?.resume()
     }
 
     /// The film closes (or plays again): the frame clock stops, the photos go, the report keeps how it played.
@@ -203,6 +210,8 @@ final class FilmPlayer {
         link = nil
         pictures.stopAll()
         record()
+        book?.close()
+        farewell?.close()
         map.end()
     }
 
@@ -225,7 +234,9 @@ final class FilmPlayer {
         if let focus { playback.measureFocus(below: focus, height: Double(map.view.bounds.height)) }
         // Beginning A starts once the paper's line has its place on the map (`mayStart`); today's film at once, as main.
         let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan,
-                                   grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)
+                                   grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete,
+                                   isHeld: book.map { !$0.isAtCut } ?? false)
+        if let book, !book.filmIsReady, playback.isLoaded { book.filmIsReady = true }
         if playback.isWarm {
             if !isWarm {
                 isWarm = true
@@ -238,8 +249,10 @@ final class FilmPlayer {
             measurement.map(at: screen, seen: frame.mapShows, loading: map.isLoading, drawing: !map.isDrawn)
         }
         show(frame, screenTime: now)
+        sayGoodbye()
         #if DEBUG
-        onFrame?(playback.time)
+        // While the album covers the map, the recording's clock is the album's (`TripFlightView.openBook`).
+        if book?.isAtCut ?? true { onFrame?(playback.time) }
         noteNow = now
         if let log {
             note(frame, time: playback.time, log: log)
@@ -256,6 +269,7 @@ final class FilmPlayer {
         let keepLast = flight.lineupPhotos && !map.editorialFinale.keepsMapVisible ? flight.visits.indices.last : nil
         pictures.releaseFinished(keepingLarge: keepLast)
         measurement.finished = true
+        if isInAlbum { farewell?.goOn(from: playback.time - (flight.farewell ?? 0)) }
         record()
     }
 
@@ -269,6 +283,11 @@ final class FilmPlayer {
         if newFilm {
             measurement.pairs = flight.pairs.count
             measurement.pairsShown = pairShows.values.filter { $0 }.count
+        }
+        if let book {
+            var line = book.measurement
+            farewell?.note(in: &line, isShown: isInAlbum)
+            measurement.book = line
         }
         measurement.photosMissing = pictures.missing.count
         measurement.photosNoAnswer = pictures.unanswered.count

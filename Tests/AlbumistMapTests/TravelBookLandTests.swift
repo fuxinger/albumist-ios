@@ -106,6 +106,30 @@ struct TravelBookLandTests {
         #expect(zip(back, [0, 28.25, 56, 128, 128, 0]).allSatisfy { abs($0 - $1) < 0.003 })
     }
 
+    @Test("A lake lies flat in the hills, down to its shore; hills, a single blue point and the sea stay as they are")
+    func lakes() throws {
+        let columns = TravelBookRelief.columns, rows = TravelBookRelief.rows, wide = TravelBookGround.columns
+        // Hills everywhere but in the south, where the sea is.
+        let hills = TravelBookRelief(heights: (0..<columns * rows).map { cell in
+            cell / columns > 400 ? 0 : 20 + 9 * Float(sin(Double(cell % columns) / 6) * cos(Double(cell / columns) / 7))
+        }, trueShare: 0.1)
+        let blue: [UInt8] = [20, 50, 80, 255], green: [UInt8] = [62, 92, 44, 255]
+        func isBlue(_ column: Int, _ row: Int) -> Bool {
+            (40..<56).contains(column) && (30..<42).contains(row) || (column, row) == (90, 20) || row > 82
+        }
+        let ground = try #require(TravelBookGround(rgba: (0..<wide * TravelBookGround.rows).flatMap { isBlue($0 % wide, $0 / wide) ? blue : green }))
+        let made = hills.withLakes(ground)
+        func inside(_ from: TravelBookRelief) -> [Double] {
+            stride(from: 42, to: 54, by: 1).flatMap { column in (32..<40).map { row in from.height(x: Double(column) * 10 - 615, z: Double(row) * 10 - 445) } }
+        }
+        let lake = inside(made), before = inside(hills)
+        #expect((lake.max() ?? 0) - (lake.min() ?? 0) < 0.01 && lake[0] < before.reduce(0, +) / Double(before.count), "\(lake[0])")
+        #expect(made.height(x: 285, z: -245) == hills.height(x: 285, z: -245), "one blue point is no lake")
+        let far = (0..<columns * rows).filter { $0 % columns > 300 || $0 / columns < 130 || $0 / columns > 225 }
+        #expect(far.allSatisfy { made.heights[$0] == hills.heights[$0] } && made.trueShare == hills.trueShare)
+        #expect(hills.withLakes(nil).heights == hills.heights)
+    }
+
     @Test("The line's picture says how far each point lies from the line and how far along it", arguments: [0, 1, 2, 40])
     func way(count: Int) {
         let way = TravelBookWay((0..<count).map { (x: -200 + Double($0) * 10, z: 0) })

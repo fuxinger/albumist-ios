@@ -21,9 +21,9 @@ public struct AnalysisSnapshot: Sendable {
     /// AlbumistMap: the count of countries judges them, so suggestions and count agree). They make no album of the town
     /// there (Fuchs 22.12.2026, E30-106 rule 5, BEFUNDE Z361, Z389), and however often they come each stays a trip of its own.
     public var airportStays: [AlbumistID: AirportHours] = [:]
-    /// The photos that surely came through a messenger (`AssetFacts.isForwarded`): those of `facts`, and where these are of the trial
-    /// year only, those of the whole library. A trip over New Year comes whole, with its photos of the other year.
-    public var forwarded: Set<AssetID>
+    /// The photos of the whole library that surely came through a messenger, where `facts` are of the trial year only: a trip over New
+    /// Year comes whole, with its photos of the other year. Those of `facts` count anyway (`AssetFacts.isForwarded`).
+    public var forwardedInLibrary: Set<AssetID> = []
 
     public init(facts: [AssetFacts], trips: [Trip] = [], frequentPlaces: [FrequentPlace] = [], groups: [ObservationGroup] = [],
                 recurringPlaces: [RecurringPlace] = [], home: HomeSettings = HomeSettings()) {
@@ -33,8 +33,9 @@ public struct AnalysisSnapshot: Sendable {
         self.groups = groups
         self.recurringPlaces = recurringPlaces
         self.home = home
-        forwarded = Self.forwarded(in: facts)
     }
+
+    var forwarded: Set<AssetID> { Self.forwarded(in: facts).union(forwardedInLibrary) }
 
     public static func forwarded(in facts: [AssetFacts]) -> Set<AssetID> { Set(facts.lazy.filter(\.isForwarded).map(\.id)) }
 }
@@ -493,8 +494,8 @@ public struct ProposalEngine: Sendable {
         return (result, visits)
     }
 
-    /// What "Vielleicht passend" does not offer of a trip's photos without a location: what came through a messenger (E30-117,
-    /// `AnalysisSnapshot.forwarded`) and what the user ignores or excluded.
+    /// What "Vielleicht passend" does not offer of a trip's photos without a location: what came through a messenger (E30-117)
+    /// and what the user ignores or excluded.
     struct LeftOut {
         var forwarded: Set<AssetID> = []
         var overrides = OverrideSet()

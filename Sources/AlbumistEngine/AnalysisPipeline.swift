@@ -2555,7 +2555,7 @@ public actor AnalysisPipeline {
         )
         analysis.applied = Set(Self.assignments(try await store.managedAlbums()).keys)
         analysis.chosen = try await chosenSuggestions()
-        analysis.forwarded = AnalysisSnapshot.forwarded(in: library)
+        analysis.forwardedInLibrary = AnalysisSnapshot.forwarded(in: library)
         let engine = ProposalEngine(settings: settings, calendar: home)
         // Which trips were only hours at an airport: as the count of countries judges it, from the whole library (Z389). Without
         // the changes of planes a tap in the passport counts (`countedTransfers`): the tap changes the count only, no suggestion

@@ -131,8 +131,8 @@ struct MatchingMaybePhotosTests {
         #expect(result.reasons.contains(.albumHasOtherItems(album: "Land", count: 60)))
     }
 
-    /// A place with maybe photos (today only trips have them) leaves each photo without a place out once in its album of
-    /// the same name: 20 other photos with a place stay other photos.
+    /// A place with maybe photos (the album of routine visits, Z367) leaves each photo without a place out once in its album
+    /// of the same name: 20 other photos with a place stay other photos.
     @Test func aPlaceWithMaybePhotosLeavesEachPhotoOutOnce() throws {
         var place = AlbumProposal(id: AlbumistID("city-stadt"), kind: .placeCollection(.locality), title: "Stadt",
                                   folderPath: ["Orte"], assetIDs: ids("trip", 0..<83))
@@ -142,5 +142,24 @@ struct MatchingMaybePhotosTests {
         let result = try #require(matcher.match([place], against: CollectionInventory([album]),
                                                 unlocated: ids("maybe", 0..<34).union(ids("x", 0..<10)))[place.id])
         #expect(result.best?.metrics == OverlapMetrics(proposalCount: 83, albumCount: 103, intersection: 83))
+    }
+
+    /// Which album is a place's is judged the same with and without the photos its album offers (Z367): in an album of its
+    /// name with few of its photos among many without a place, in one of another name, in one Albumist made for it and in
+    /// one it once made for other photos.
+    @Test(arguments: ["Stadt", "Familie"], [0, 3, 10, 80, 83])
+    func whatAPlaceOffersChangesNoAlbumOfItsOwn(title: String, located: Int) {
+        let place = AlbumProposal(id: AlbumistID("trip-place-stadt"), kind: .placeCollection(.locality), title: "Stadt",
+                                  folderPath: ["Reisen"], assetIDs: ids("trip", 0..<83), madeOfTrips: true)
+        var offering = place
+        offering.optionalAssetIDs = ids("maybe", 0..<40)
+        for (others, made) in [(0, false), (10, false), (60, false), (0, true), (10, true), (60, true)] {
+            let album = CollectionSnapshot(id: "own", title: title, assetIDs: ids("trip", 0..<located).union(ids("maybe", 0..<40)).union(ids("x", 0..<others)))
+            func result(_ proposal: AlbumProposal) -> MatchResult? {
+                matcher.match([proposal], against: CollectionInventory([album]), assignments: made ? [proposal.id: "own"] : [:],
+                              unlocated: ids("maybe", 0..<40))[proposal.id]
+            }
+            #expect(result(offering) == result(place), "\(others) \(made)")
+        }
     }
 }

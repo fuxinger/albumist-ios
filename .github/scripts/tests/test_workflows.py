@@ -1048,6 +1048,14 @@ class HangLimitTests(unittest.TestCase):
                 self.assertEqual(done.returncode, status, done.stderr)
                 self.assertEqual(read(output), f"status={status}\n")
                 self.assertEqual("::warning title=Thread Sanitizer::tsan-engine.log: the tests took" in done.stdout, warns, done.stdout)
+        # The build says so too (second review of Z444, K3), and one that fails still fails the step.
+        run = steps["Build the core and its tests with Thread Sanitizer"]["run"]
+        command = re.search(r"docker exec swift swift build .*\n", run).group(0)
+        for seconds, status, warns in ((1740, 0, False), (1800, 0, True), (1800, 1, False)):
+            done = subprocess.run(["bash", "-e", "-c", run.replace(command, f"SECONDS={seconds}; (exit {status})\n")],
+                                  capture_output=True, text=True)
+            self.assertEqual(done.returncode, status, done.stderr)
+            self.assertEqual("::warning title=Thread Sanitizer::the build took" in done.stdout, warns, done.stdout)
 
     @unittest.skipIf(yaml is None, "needs PyYAML")
     def test_the_thread_sanitizer_parts_are_every_test(self):

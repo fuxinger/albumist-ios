@@ -912,7 +912,7 @@ class RedFromTheLogTests(unittest.TestCase):
                           dict(entry, extended_until="2026-12-10"),
                           dict(entry, extended_until="2026-11-28", extended_by="Fuchs 6.12.2026: „Ok, verlängern“"),
                           dict(entry, extended_by="Fuchs 6.12.2026: „Ok, verlängern“"),
-                          dict(entry, testers_ok="ok")):
+                          dict(entry, testers_ok="ok"), dict(entry, testers_ok="Fuchs hat zugestimmt, siehe Chat")):
                 with open(path, "w") as f:
                     json.dump({"entries": [vague]}, f)
                 with self.assertRaises(ValueError, msg=vague):
@@ -944,6 +944,77 @@ class RedFromTheLogTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(ui_evidence.main(["gate", "--testers"] + extra), 1, extra)
             self.assertIn("--testers is the big gate", out.getvalue())
+
+    def test_a_build_for_testers_needs_an_empty_list_of_accepted_hangs(self):
+        """Z395 (22.12.2026): what .github/hang-gate.json accepts turned a group green; a build for testers or the App
+        Store needs his release of every entry there too, and stops when the file does not say what is accepted."""
+        hang = {"stack": "SwiftUICore SwiftUI.LazyState.init", "up_to_ms": 15000, "why": "Z395, first build of the home screen"}
+        report = {"api": "-[UIView init]", "why": "Z999, a deliberate report"}
+        words = {"testers_ok": "Fuchs 2.1.2027: „Ja, der Build darf so an die Tester“"}
+
+        def file(hangs=(), reports=()):
+            return {"hangs": {"mode": "fail", "known": list(hangs)}, "main_thread_checker": {"mode": "fail", "known": list(reports)}}
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "hang-gate.json")
+            # His words need their date (second check of Z395, M3), as in owner_gate.py.
+            undated = [{**hang, "testers_ok": text} for text in ("noch nicht freigegeben, Frage offen", "Fuchs hat zugestimmt, siehe Chat")]
+            for content, named in (
+                    (file(undated), ["no date in them", "no date in them"]),
+                    # In the mode "report", or without one, no finding is red: everything is accepted (K1).
+                    ({**file(), "main_thread_checker": {"mode": "report", "known": []}}, ["main_thread_checker.mode is 'report'"]),
+                    ({**file(), "hangs": {"known": []}}, ["hangs.mode is None"]),
+                    (file(), []), (file([{**hang, **words}], [{**report, **words}]), []),
+                    (file([hang]), ["Z395, first build"]), (file(reports=[report]), ["Z999"]),
+                    (file([hang, {**hang, **words}], [report]), ["Z395, first build", "Z999"]),
+                    (file([{**hang, "testers_ok": "ok"}]), ["Z395, first build"]), (file([{**hang, "testers_ok": None}]), ["Z395, first build"]),
+                    (file([{"stack": "x"}]), ["an entry without a reason"]),
+                    # Not to be read as "nothing accepted".
+                    ({}, ["could not be read"]), ([], ["could not be read"]), ({"hangs": {"known": []}}, ["could not be read"]),
+                    ({**file(), "hangs": {"known": {}}}, ["could not be read"]), (file(["Z395"]), ["could not be read"]),
+                    ({**file(), "main_thread_checker": None}, ["could not be read"])):
+                with self.subTest(content=content):
+                    with open(path, "w", encoding="utf-8") as f:
+                        json.dump(content, f)
+                    notes = ui_evidence.hang_gate_notes(path)
+                    self.assertEqual(len(notes), len(named), notes)
+                    for note, text in zip(notes, named):
+                        self.assertIn(text, note)
+                        self.assertIn("a build for testers or the App Store", note)
+                        # Never like an error that a job without a runner explains (requeue_no_runner.py, K3).
+                        self.assertTrue(note.startswith(".github/hang-gate.json"), note)
+            with open(path, "w") as f:
+                f.write("{")
+            self.assertEqual(len(ui_evidence.hang_gate_notes(path)), 1)
+            self.assertEqual(len(ui_evidence.hang_gate_notes(os.path.join(folder, "gone.json"))), 1)
+        # The file of this repository can be read, whatever it lists.
+        self.assertFalse([n for n in ui_evidence.hang_gate_notes() if "could not be read" in n or ".mode is" in n])
+
+    def test_the_first_job_of_a_build_for_testers_stops_for_what_the_lists_accept(self):
+        """Second check of Z395 (M1, M2): the lists stand in the commit, so the gate big ends before any Mac, and so does a
+        gate unknown here; the owner's builds go on. The step stands in testflight.yml's first job, before the gate is chosen."""
+        entry = {"test": "AccessibilityUITests/test2_EnglishMainScreens", "failure": "one exact text of at least 20 characters",
+                 "finding": "A28", "evidence": "two jobs", "jobs": [1, 2], "since": "2026-12-20"}
+        hang = {"stack": "MainTabs.init", "up_to_ms": 15000, "why": "Z395, first build of the home screen"}
+        words = {"testers_ok": "Fuchs 2.1.2027: „Ja, der Build darf so an die Tester“"}
+        with tempfile.TemporaryDirectory() as folder:
+            lists, gate = os.path.join(folder, "ui-report-only.json"), os.path.join(folder, "hang-gate.json")
+            for entries, hangs, titles in (([], [], []), ([{**entry, **words}], [{**hang, **words}], []),
+                                           ([entry], [], ["UI report only before a build for testers"]),
+                                           ([], [hang], ["UI hangs accepted before a build for testers"]),
+                                           ([entry], [hang], ["UI report only before a build for testers",
+                                                              "UI hangs accepted before a build for testers"]),
+                                           ("no list", [], ["UI report only before a build for testers"])):
+                with open(lists, "w", encoding="utf-8") as f:
+                    json.dump({"entries": entries}, f)
+                with open(gate, "w", encoding="utf-8") as f:
+                    json.dump({"hangs": {"mode": "fail", "known": hangs}, "main_thread_checker": {"mode": "fail", "known": []}}, f)
+                for name in ("big", "", "Big", "small", "fast", "owner"):
+                    with self.subTest(titles=titles, gate=name), mock.patch.object(ui_evidence, "REPORT_ONLY_FILE", lists), \
+                            mock.patch.object(ui_evidence, "HANG_GATE_FILE", gate), contextlib.redirect_stdout(io.StringIO()) as out:
+                        code = ui_evidence.main(["testers-lists", "--gate", name])
+                    held = [] if name in ("small", "fast", "owner") else titles
+                    self.assertEqual(code, 1 if held else 0, out.getvalue())
+                    self.assertEqual(re.findall(r"^::error title=([^:]*)::", out.getvalue(), re.M), held)
 
     def test_only_an_approved_job_without_a_log_is_no_result(self):
         """Coordinator 27.11.: device job 140302168847 of run 45936196002, cancelled by a newer

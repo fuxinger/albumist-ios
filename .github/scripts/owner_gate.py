@@ -61,19 +61,13 @@ import re
 import subprocess
 import sys
 import time
-import unicodedata
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
 import ui_evidence  # noqa: E402
 import ui_groups  # noqa: E402
 
-WORDS_MIN = 20
-# A date in the owner's words: day and month with their dots and an optional year (2.12., 2.12.2026, 02.12.26),
-# or the ISO form (2026-12-02). "2.12" without its last dot is a number, not a date.
-GERMAN_DATE = re.compile(r"(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?(?!\d)")
-ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
 CORE_WORD = "core-macos"
 LINUX_WORD, LINUX_JOB = "core-linux", "Core tests (Linux)"  # the job of ui.yml (CI's of the same name: the word ci)
 UI_FLOW = "ui.yml"
@@ -107,40 +101,17 @@ HARD_VERDICTS = ("UI verdict (full)", "UI verdict (night)")
 MAC_JOBS = ("Tests / iOS build and tests (macOS",)
 
 
+# What makes the owner's words hold (ui_evidence.py checks the ones in the lists of accepted reds and hangs the same way).
+WORDS_MIN, is_date, has_date, words_problem = (ui_evidence.WORDS_MIN, ui_evidence.is_date, ui_evidence.has_date,
+                                               ui_evidence.words_problem)
+
+
 def command(kind: str, title: str, message: str) -> str:
     return earlier_attempts.command(kind, title, message)
 
 
 # ---------------------------------------------------------------------------------------------
 # The owner's words (input owner_word)
-
-
-def is_date(day, month, year: int | None = None) -> bool:
-    """Whether day and month (and the year, when given) make a day of the calendar; without a year a leap year
-    is taken, so 29.2. is one."""
-    try:
-        date(year or 2024, int(month), int(day))
-    except ValueError:
-        return False
-    return True
-
-
-def has_date(text: str) -> bool:
-    for day, month, year in GERMAN_DATE.findall(text):
-        if is_date(day, month, None if not year else int(year) + (2000 if len(year) == 2 else 0)):
-            return True
-    return any(is_date(day, month, int(year)) for year, month, day in ISO_DATE.findall(text))
-
-
-def words_problem(text: str) -> str:
-    """Why the owner's words do not hold, "" when they do."""
-    if any(unicodedata.category(ch) == "Cc" for ch in text):
-        return "a control character (a line break or a tab) is in them"
-    if len("".join(text.split())) < WORDS_MIN:
-        return f"fewer than {WORDS_MIN} characters without the spaces"
-    if not has_date(text):
-        return "no date in them (such as 2.12. or 2.12.2026)"
-    return ""
 
 
 def words(env=None) -> int:

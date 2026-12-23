@@ -25,7 +25,7 @@ failing closed (in doubt, no restart):
      listed. Z77 (2.12.2026, second review of Build 53, round 2, N2): TestFlight's UI gate only
      judges as long as each of its errors names only what the jobs without a runner left without a
      result (check_gate). Red for another reason (an older red of a group, an entry of
-     .github/ui-report-only.json before a build for testers) it is red again after a restart,
+     .github/ui-report-only.json or hang-gate.json before a build for testers) it is red again after a restart,
      which would only take a Mac (A71): no restart.
   3. The run comes from this repository (head repository = repository).
   4. A pull request run: every pull request the run lists is open and its head is still the run's

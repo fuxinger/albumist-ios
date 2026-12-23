@@ -168,7 +168,10 @@ public struct TravelStageShade: Hashable, Sendable {
     private static func usual(_ words: Words) -> Words {
         let width = words.width.isFinite && words.width > 0 ? words.width : 402
         let height = words.height.isFinite && words.height > 0 ? words.height : 502
-        return Words(width: width, height: height, top: height * 0.58, lineFoot: height * 0.63, lineEnd: width * 0.9, nameFoot: height * 0.76, nameEnd: width * 0.95)
+        return Words(
+            width: width, height: height, top: height * 0.58,
+            lineFoot: height * 0.63, lineEnd: width * 0.9, nameFoot: height * 0.76, nameEnd: width * 0.95
+        )
     }
 
     static func luminance(_ color: SIMD3<Double>) -> Double {

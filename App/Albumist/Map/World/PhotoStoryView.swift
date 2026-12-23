@@ -22,16 +22,17 @@ struct WorldPhotoStory: Identifiable {
             for id in photos.byPlace[index] { placeOf[id] = index }
         }
         // All of the trip's photos for the whole trip, only the places' photos for a place.
-        // In time order, without screenshots and documents (`TripPhotos.film`, A70): the story moves on by itself like the
-        // film.
-        let shown = Set(photos.film)
-        let ids = places.count == trip.geometry.places.count ? photos.all : photos.photos(ofPlaces: places)
-        for id in ids where shown.contains(id) {
+        // In time order, without what the film leaves out (`TripPhotos.story`, A70, E30-117): the story moves on by itself
+        // like the film.
+        for id in photos.story(ofPlaces: Self.isWhole(trip, places) ? nil : places) {
             let title = placeOf[id].map { WorldMapText.placeName(trip, $0) } ?? trip.title
             pages.append(Page(photo: id, title: title, subtitle: when))
         }
         self.pages = pages
     }
+
+    /// All the trip's places: then its story also shows the photos taken at none of them.
+    static func isWhole(_ trip: MapTrip, _ places: [Int]) -> Bool { places.count == trip.geometry.places.count }
 }
 
 /// Full screen, one photo at a time: bars at the top show where the story is, a tap on the right

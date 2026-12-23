@@ -2,12 +2,38 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Schlechte Fotos zeigt Albumist nicht mehr her (A180, E30-117): Verwackelte Fotos und Fehlaufnahmen kommen nie in den
+  Reise-Film und werden nie Titelbild, außer eine Reise oder ein Halt hat nur solche; dann erscheint das beste davon. Von fast
+  gleichen Fotos kurz hintereinander zeigen Film und Foto-Geschichte nur das beste; das vergleicht das iPhone selbst, erst kurz vor
+  dem Start. Was über einen Messenger kam, steht nicht mehr unter „Vielleicht passend“, sobald die nächste Analyse gelaufen ist.
+  In den Alben bleibt alles, gelöscht wird nichts.
+- 23.12. Titelbild einer Reise ist jetzt ihr schönstes Bild (E30-132, Fuchs: „1,2,4 kannst du gleich einplanen“; Befund Z257):
+  zuerst deine Favoriten, dann das Foto, das Apples Bewertung auf dem iPhone am schönsten findet. Bisher war es ausgelost. Es
+  wechselt nur, wenn ein neues Foto deutlich schöner ist. Ein Land, eine Stadt oder ein Jahr zeigt eines seiner schönsten, aber
+  nicht noch einmal das Titelbild der Reise. Auch das Bild an der Nadel eines Ortes, die Kacheln der Suche und die Bilder beim
+  Sortieren wählen so. Schon angelegte Alben zeigen weiter ihr neuestes Foto, wie Apple Fotos.
+- 23.12. „Vielleicht passend“ einer Reise bietet Fotos nicht mehr an, die der Nutzer ausgeschlossen hat oder nie einsortieren
+  lässt; bei Alben für regelmäßige Besuche war das schon so.
+- 23.12. Nennt Fotos den Dateinamen eines Fotos erst bei einem späteren Lesen, merkt Albumist ihn sich jetzt; vorher fragte es bei
+  jedem ganzen Lesen wieder danach.
 - 23.12. Eine Stadt ist eine Stadt (Z375): „New York“, „Singapur“ oder „Basel“ bekamen mehrere Alben („Singapur 2“) und
   standen doppelt im Reisetitel, wenn sie in mehreren Bezirken oder Regionen liegen oder Apple ihre Region anders nennt als
   unsere Karte (am Mac an 165 Orten und 45 Städten gemessen). Jetzt haben gleichnamige Orte im selben Land, deren Fotos
   höchstens 25 km auseinanderliegen, ein gemeinsames Album. Was du an einem der Einträge entschieden hast (abgelehnt, benannt,
   ein Album angelegt), gilt für den gemeinsamen; ein „Singapur 2“, das schon in Fotos steht, bleibt, wie es ist.
 - 23.12. Weltkugel: Die Zeile unter dem Titel („8 Länder · 12 Reisen“) ist auf dem hellen Himmel gut lesbar (vorher 3,0 : 1; Z453).
+- 23.12. Reisepass teilen: Für „Bild sichern“ fehlte der Text, mit dem iOS um Erlaubnis fragt; ohne ihn kann iOS die App dabei
+  beenden (Z493). Jetzt steht er da, deutsch und englisch.
+- 23.12. Eine Stadt ist eine Stadt, auch wenn das iPhone die Sprache wechselt (Z471): Albumist fragt Apples Ortssuche für eine
+  Mediathek immer in derselben Sprache. Bisher standen nach einem Wechsel „Rom“ und „Rome“ als zwei Städte im Reisepass, und die
+  Heimatstadt konnte unter ihrem anderen Namen als Album vorgeschlagen werden. Länder, Ordner und Monate folgen weiter dem
+  iPhone; alle Städte in der neuen Sprache bringt „Analyse neu aufbauen“, auch bei Mediatheken, die schon beides haben.
+- 23.12. Erst „Ausgewählte Fotos“, dann alle: Reisen heißen danach, wie sie mit allen Fotos von Anfang an hießen (Z455). Vorher
+  konnte eine Reise zwischen zwei nahen Orten den Namen des Nachbarorts behalten.
+- 23.12. Reise-Film, nach der nachgeholten Prüfung: Fragen nach Straßen gehen nur noch zwischen Orten an Apple, an denen du
+  fotografiert hast, und nie in die Nähe eines Zuhauses, das Albumist kennt: des heutigen, eines früheren oder
+  des einer Reise, auch wenn du mittendrin umgezogen bist (vorher zählten nur das heutige und das am ersten Reisetag, Z469, Z470). Die Straße fehlt nicht mehr, wenn das beste Foto neben der Ortsmitte entstand (Z473), und die Kamera springt nicht mehr
+  an einem Ort, den sie überfliegen sollte und an dem sie doch landet (Z474).
 - 23.12. Reise-Film: Ein Fotoalbum öffnet und schließt ihn (A185, E30-124, Fuchs: „Top! Mach“ und „Passt!“ zu den Entwürfen). „Meine
   Reisen“ geht auf, Seiten anderer Reisen blättern vorbei, dann hebt sich das Land dieser Reise samt Bergen aus der letzten
   Seite, und die Kamera taucht durch Wolken auf Apples echte Karte. Videos und Live Photos auf den Seiten bewegen sich kurz und

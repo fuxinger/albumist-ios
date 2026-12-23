@@ -106,14 +106,15 @@ public enum SelfCheckRules {
     }
 
     /// An album that stands for photos without an album of their own (`StandIn`) is among the suggestions, open, turned down
-    /// or held back, and holds these photos (F7: the ring counts them as sorted through it; Z229, M10). Not one `kept` as the
-    /// user chose it: what it stands for was worked out for the suggestion of today.
+    /// or held back, and holds these photos (F7: the ring counts them as sorted through it; Z229, M10). Not one `kept` as the user
+    /// chose it: what it stands for was worked out for the suggestion of today.
     public static func standInsLackingPhotos(_ snapshot: ProposalSnapshot, kept: Set<AlbumistID> = []) -> [StandInGap] {
         let albums = snapshot.proposals + snapshot.dismissed + snapshot.withheld
         let known = Dictionary(albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return snapshot.standIns.filter { !kept.contains($0.suggestion) }.sorted { $0.assetIDs.count < $1.assetIDs.count }.compactMap { standIn in
             guard let album = known[standIn.suggestion] else { return StandInGap(standIn: standIn, album: nil, missing: standIn.assetIDs.count) }
-            let outside = standIn.assetIDs.subtracting(album.assetIDs).subtracting(album.optionalAssetIDs)
+            // Those it only knows and does not offer (forwarded ones, E30-117) are held too, as in `ProposalCuration.resolved`.
+            let outside = standIn.assetIDs.subtracting(album.assetIDs).subtracting(album.optionalAssetIDs).subtracting(album.unofferedAssetIDs ?? [])
             return outside.isEmpty ? nil : StandInGap(standIn: standIn, album: album, missing: outside.count)
         }
     }

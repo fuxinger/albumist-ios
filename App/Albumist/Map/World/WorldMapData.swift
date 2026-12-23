@@ -27,6 +27,8 @@ final class WorldMapData {
     @ObservationIgnored private var photos: [AlbumistID: TripPhotos] = [:]
     /// The same with each photo's look, for the new film only (E30-42, `FilmJourney`): kept in memory like `photos`.
     @ObservationIgnored private var looked: [AlbumistID: TripPhotos] = [:]
+    /// The trips whose film was looked through for photos of the same (`leaveOutAlike`), each photo of it in time.
+    @ObservationIgnored private var alikeKnown: Set<AlbumistID> = []
     /// Which photos the map draws (`MapSummary.make`): the new film lands at no other photo's place (S1, 22.12.2026).
     @ObservationIgnored private var drawn: DrawnPhotos?
     @ObservationIgnored private(set) var pinsByID: [String: MapPin] = [:]
@@ -97,11 +99,28 @@ final class WorldMapData {
     /// What the album around a trip's film tells (A185): the trip and all the others, with what is known of their photos.
     func book(_ trip: MapTrip) -> TravelBookSource? {
         guard UITestSupport.playsTravelBook else { return nil }
-        func told(_ trip: MapTrip) -> TravelBookSource.Trip {
-            .init(id: trip.id, title: trip.title, start: trip.geometry.start, end: trip.geometry.end, facts: factsByTrip[trip.id] ?? [])
+        func told(_ trip: MapTrip, alike: Set<AssetID>? = nil) -> TravelBookSource.Trip {
+            .init(id: trip.id, title: trip.title, start: trip.geometry.start, end: trip.geometry.end, facts: factsByTrip[trip.id] ?? [], alike: alike)
         }
-        return TravelBookSource(trip: told(trip), others: (summary?.trips ?? []).filter { $0.id != trip.id }.map(told), when: WorldMapText.when(trip.geometry),
+        return TravelBookSource(trip: told(trip, alike: lookedPhotos(trip).alike),
+                                others: (summary?.trips ?? []).filter { $0.id != trip.id }.map { told($0) }, when: WorldMapText.when(trip.geometry),
                                 place: trip.geometry.places.max { $0.photoCount < $1.photoCount }?.coordinate)
+    }
+
+    /// Before the trip's film starts: from then on `lookedPhotos` leaves out what shows the same as a better photo of the film (E30-117),
+    /// also when it plays again. Waits at most a second (`AlikePhotosFinder.limit`); what was not known in time is looked at the next time.
+    func leaveOutAlike(_ trip: MapTrip) async {
+        guard !alikeKnown.contains(trip.id) else { return }
+        let photos = lookedPhotos(trip), found = await AlikePhotosFinder.inFilm(trip.id, geometry: trip.geometry, photos: photos)
+        looked[trip.id]?.alike = found.leftOut
+        if found.missing == 0 { alikeKnown.insert(trip.id) }
+    }
+
+    /// The photo story of these places of a trip, without what shows the same as a better photo of it.
+    func story(_ trip: MapTrip, places: [Int]) async -> WorldPhotoStory {
+        var photos = lookedPhotos(trip)
+        photos.alike = await AlikePhotosFinder.inStory(trip.id, places: WorldPhotoStory.isWhole(trip, places) ? nil : places, photos: photos).leftOut
+        return WorldPhotoStory(trip: trip, photos: photos, places: places)
     }
 
     /// A trip's film as the free films count it (KAUF-06): the trip with all its photos in time order (N2) and the

@@ -444,9 +444,8 @@ final class AppModel {
         PreviewPicker.chronological(proposal.assetIDs.subtracting(removedFromProposals[proposal.id] ?? []), dates: creationDates)
     }
 
-    /// The suggestion's own cover, which its card tries first (`proposalCoverIDs`, which puts it
-    /// after the others when Vision rates it poorly, I-07; `SuggestionCovers.own`). `nil` when it
-    /// has no photo to show.
+    /// The suggestion's own cover, drawn by lot (`SuggestionCovers.own`): only where its card has no photo to try
+    /// (`proposalCoverIDs`), as for a suggestion of screenshots. `nil` when it has nothing to show.
     func coverID(for proposal: AlbumProposal) -> AssetID? {
         SuggestionCovers.own(of: proposal, removed: removedFromProposals[proposal.id] ?? [], ranks: previewRanks)
     }
@@ -871,7 +870,7 @@ final class AppModel {
             pipeline = AnalysisPipeline(
                 store: store, reader: library,
                 analyzer: UITestSupport.analyzer(VisionAnalyzer()),
-                geocoder: UITestSupport.geocoder(SystemGeocoder(locale: Locale(identifier: settings.titleLanguage.rawValue))),
+                geocoder: UITestSupport.geocoder(SystemGeocoder()),
                 map: map, conditions: UITestSupport.conditions(DeviceConditions()), settings: settings,
                 foregroundOnlineBudget: 60,
                 // UI tests slow each photo down to see a run in progress: one lane keeps that.
@@ -3968,6 +3967,7 @@ final class AppModel {
         }
         lines.append("main areas " + areaLines.joined(separator: "; ") + "; outside main areas \(progress.outsideMainAreas)")
         lines.append(statusReasons.line)
+        lines.append(ForwardedMedia.diagnosticLine(facts: facts, proposals: proposals) { inventory[$0]?.title })
         if let report = analysis.lastReport {
             let last = analysis.lastRun.map { iso.string(from: $0) } ?? "?"
             lines.append("analysis last \(last), complete \(report.isComplete), paused \(report.pausedBecause?.rawValue ?? "no"), stages \(report.completedStages.count), content \(report.contentAnalyzed), labels only \(report.labelsAdded), text \(report.textRecognized), text waiting \(report.textWaitingForOriginal), text seconds \(Int(report.textSeconds)), places pending online \(report.placesPendingOnline), places throttled \(report.placesThrottled), analyzer failing \(report.analyzerUnavailable), utility check failed \(report.utilityCheckFailed)")

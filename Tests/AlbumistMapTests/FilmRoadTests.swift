@@ -126,21 +126,22 @@ struct FilmRoadTests {
         }
         let stops = [stop(43.0, 11.0), stop(43.4, 11.2), stop(43.402, 11.203), stop(60.2, 24.9), stop(60.6, 25.4)]
         let on = [(43.1, 11.1), (43.101, 11.1), (43.3, 11.1)].map { GeoCoordinate(latitude: $0.0, longitude: $0.1) }
-        let asks = FilmRoadAsk.all(stops, vias: [on], home: nil)
+        let asks = FilmRoadAsk.all(FilmLandings(stops), seen: [on], homes: [])
         #expect(asks.map(\.leg) == [0, 0, 0, 3])
         #expect(asks.prefix(3).map(\.to) == [on[0], on[2], stops[1].coordinate])
         #expect(asks[0].from == stops[0].coordinate)
         let many = (0..<40).map { stop(40 + Double($0) * 0.1, 10) }
         let passed = many.dropLast().map { [GeoCoordinate(latitude: $0.coordinate.latitude + 0.05, longitude: 10.01)] }
-        #expect(FilmRoadAsk.all(many, vias: Array(passed), home: nil).count == FilmRoadAsk.most)
-        #expect(FilmRoadAsk.all([], home: nil).isEmpty && FilmRoadAsk.all([stops[0]], home: nil).isEmpty)
+        #expect(FilmRoadAsk.all(FilmLandings(many), seen: passed, homes: []).count == FilmRoadAsk.most)
+        #expect(FilmRoadAsk.all(FilmLandings([]), homes: []).isEmpty && FilmRoadAsk.all(FilmLandings([stops[0]]), homes: []).isEmpty)
     }
 
-    /// Apple never learns where home is (docs/PRIVACY.md; Fuchs' order for package 4, 23.12.2026): a drive that begins or ends at home
-    /// or near it is not asked for, a drive that passes it is asked for without what it saw there. Home is only known rounded
-    /// (`MapHome`), so for homes all over the world, wherever they lie in their square.
-    @Test("No question begins or ends at home or near it")
-    func homeStaysHome() {
+    /// Apple never learns where a home is (docs/PRIVACY.md; Fuchs' order for package 4, 23.12.2026): a drive that begins or ends at home
+    /// or near it is not asked for, a drive that passes it is asked for without what it saw there. The same for the home of the trip's
+    /// time and for today's (Z469: only the first was looked at), and nothing is asked where one of them is not known. A home is only
+    /// known rounded (`MapHome`), so for homes all over the world, wherever they lie in their square.
+    @Test("No question begins or ends at a home or near it, neither the one of the trip's time nor today's")
+    func homesStayHome() {
         var random = SplitMix64(seed: 23), asked = 0, near = 0
         func number(_ from: Double, _ to: Double) -> Double { from + (to - from) * random.nextUnit() }
         for round in 0..<400 {
@@ -153,9 +154,12 @@ struct FilmRoadTests {
             // Out and back: from home, over two places, home again; and past the front door on the way.
             let door = place(0, MapHome.maximumRoundingMeters), far = [place(60_000, 90_000), place(60_000, 90_000)]
             let stops = (round.isMultiple(of: 2) ? [door] + far + [home] : far + [place(60_000, 90_000)]).map { TripFlight.Stop(coordinate: $0, height: 0) }
-            let vias = stops.dropLast().map { _ in [place(20_000, 40_000), home, door, place(20_000, 40_000)] }
-            #expect(FilmRoadAsk.all(stops, vias: vias, home: nil).contains { $0.from == home || $0.to == home || $0.from == door || $0.to == door })
-            let asks = FilmRoadAsk.all(stops, vias: vias, home: rounded)
+            let landings = FilmLandings(stops), seen = stops.dropLast().map { _ in [place(20_000, 40_000), home, door, place(20_000, 40_000)] }
+            // The other home, before the move or after it, far away: it alone keeps nothing back here.
+            let other = MapHome.rounded(place(300_000, 900_000)), homes = round % 4 < 2 ? [rounded, other] : [other, rounded]
+            #expect(FilmRoadAsk.all(landings, seen: seen, homes: [other]).contains { $0.from == home || $0.to == home || $0.from == door || $0.to == door })
+            #expect(FilmRoadAsk.all(landings, seen: seen, homes: nil).isEmpty)
+            let asks = FilmRoadAsk.all(landings, seen: seen, homes: homes)
             for ask in asks {
                 for end in [ask.from, ask.to] { #expect(GeoMath.distance(end, home) > MapHome.maximumRoundingMeters, "round \(round)") }
             }

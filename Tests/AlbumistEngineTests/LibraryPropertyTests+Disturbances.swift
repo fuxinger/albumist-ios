@@ -93,6 +93,8 @@ extension LibraryPropertyTests {
         let steps = [("some", picked, pickedAlbums), ("all", library.assets, library.albums),
                      ("the same some again", picked, pickedAlbums), ("all again", library.assets, library.albums)]
         for (step, assets, albums) in steps {
+            // As the iPhone says it: "Ausgewählte Fotos" or all (Z455: until then the test said "all" for both).
+            await analysis.reader.set(access: assets.count < library.assets.count ? .limited : .full)
             await analysis.reader.set(assets: assets)
             await analysis.reader.set(inventory: CollectionInventory(albums))
             guard try await analysis.pipeline.run().isComplete, let outcome = try await analysis.outcome() else {
@@ -111,7 +113,10 @@ extension LibraryPropertyTests {
         return nil
     }
 
-    @Test(arguments: seeds)
+    /// The library whose trip lies where two towns meet in one raster cell (Z455), in every run besides the seeds.
+    static let accessSeeds = seeds + [510_310_120].filter { !seeds.contains($0) }
+
+    @Test(arguments: accessSeeds)
     func someOfThePhotosThenAllGiveWhatAllGive(seed: Int) async throws {
         try await Self.expect(seed: seed, "Some of the photos, then all (G9)") { try await Self.accessMatters($0, seed: seed) }
     }

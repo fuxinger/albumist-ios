@@ -95,12 +95,11 @@ public enum FactsAssembler {
         let membership = inventory.albumMembershipIndex()
         let titles = inventory.collections.mapValues(\.title)
         let messenger = MessengerClassifier()
+        let messengerAlbums = Set(titles.lazy.filter { ForwardedMedia.isMessengerAlbum($0.value) }.map(\.key))
         let clocks = homeTimeZone.map { PhotoClocks(places: placeZones ?? LocalTime.placeZones(of: assets, places: places), trips: trips, home: $0) }
 
         func facts(of asset: AssetSnapshot) -> AssetFacts {
-            let place = places[asset.id]
-            let content = contents[asset.id]
-            let text = texts[asset.id]
+            let (place, content, text) = (places[asset.id], contents[asset.id], texts[asset.id])
             let albums = membership[asset.id] ?? []
             let recognized = text?.text?.text
             // A text withheld for a secret keeps its messenger words for this only (S-10, review).
@@ -131,6 +130,7 @@ public enum FactsAssembler {
             )
             facts.timeZone = clocks?.zone(of: asset.id)
             facts.aestheticsScore = content?.aestheticsScore.flatMap { $0.isFinite ? $0 : nil }
+            facts.isForwarded = asset.usableLocation == nil && ForwardedMedia.isForwarded(asset, inMessengerAlbum: !messengerAlbums.isDisjoint(with: albums))
             return facts
         }
 

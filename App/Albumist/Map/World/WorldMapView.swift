@@ -270,13 +270,14 @@ struct WorldMapView: View {
 
     /// Plays the trip's film through the free films' gate (`FilmStarter`, KAUF-06), as the free films count the trip.
     private func play(_ trip: MapTrip, through starter: FilmStarter) {
-        let film = data.film(trip)
-        guard film.kind == .film else { return }
+        guard data.film(trip).kind == .film else { return }
         // E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“): the new film on the satellite map, for everyone, through
         // the one gate.
-        let request = FilmRequest(journey: trip, photos: data.lookedPhotos(trip), map: .satellite, free: data.freeFilm(trip),
-                                  book: data.book(trip))
-        starter.start(request, purchases: purchases, play: playFilm)
+        starter.start({
+            await data.leaveOutAlike(trip)
+            return FilmRequest(journey: trip, photos: data.lookedPhotos(trip), map: .satellite, free: data.freeFilm(trip),
+                               homes: data.summary?.homes(of: trip), book: data.book(trip))
+        }, purchases: purchases, play: playFilm)
     }
 
     /// What the gate let play.

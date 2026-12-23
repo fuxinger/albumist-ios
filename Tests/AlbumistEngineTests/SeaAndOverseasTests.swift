@@ -30,7 +30,7 @@ struct SeaAndOverseasTests {
         var place: PlaceComponents?
         var fails = false
 
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             if GeoMath.distance(coordinate, Cases.munich.place) < 40_000 { return Cases.munich.components }
             if fails { throw CocoaError(.fileReadUnknown) }
             return place

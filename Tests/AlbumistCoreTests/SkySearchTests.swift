@@ -54,23 +54,23 @@ struct SkySearchTests {
 
     // MARK: The search and its tile
 
-    /// A summer in town: twenty street photos with a strip of sky (newest), six photos of the
-    /// sky itself, and one more of the sky taken in the dark, newer than the six.
+    /// A summer in town: twenty street photos with a strip of sky (newest and most beautiful: the tile of the year takes its
+    /// pictures from them), six photos of the sky itself, and one more of the sky taken in the dark, newer than the six.
     struct Summer {
         var library = SearchStartingPointsTests.Library()
         var streets: [AssetID] = []
         var skies: [AssetID] = []
         var dark: AssetID!
 
-        init(goodSkies: Int = 6) {
+        init(goodSkies: Int = 6, dark aesthetics: Double = -0.8) {
             for day in 0..<goodSkies {
                 skies.append(add("2026-03-\(String(format: "%02d", day + 1)) 18:00", [LabelScore("sky", 0.95, isPrecise: true), LabelScore("cloudy", 0.92)],
                                  aesthetics: 0.4))
             }
-            dark = add("2026-04-01 22:30", [LabelScore("sky", 0.96, isPrecise: true)], aesthetics: -0.8)
+            dark = add("2026-04-01 22:30", [LabelScore("sky", 0.96, isPrecise: true)], aesthetics: aesthetics)
             for day in 1...20 {
                 streets.append(add("2026-05-\(String(format: "%02d", day)) 12:00",
-                                   [LabelScore("street", 0.82), LabelScore("sky", 0.7, isPrecise: true), LabelScore("blue_sky", 0.55)], aesthetics: 0.3))
+                                   [LabelScore("street", 0.82), LabelScore("sky", 0.7, isPrecise: true), LabelScore("blue_sky", 0.55)], aesthetics: 0.6))
             }
         }
 
@@ -96,22 +96,24 @@ struct SkySearchTests {
     }
 
     /// The streets are the larger topic and lead; the sky follows with its own photos, the
-    /// newest well rated one first, never the dark one while there are better.
+    /// most beautiful first (all alike here: as they were taken) and the newest last, never the dark one while there are better.
     @Test func theTileOfTheSkyShowsTheSkyNeverTheDarkPhoto() throws {
         let summer = Summer()
         let topics = summer.library.starts().filter { $0.suggestion.kind == .category }.map(\.suggestion.label)
         #expect(topics == ["Straßen", "Himmel"])
         let sky = try #require(summer.tile("Himmel"))
         #expect(sky.suggestion.count == 7)
-        #expect(sky.coverIDs == Array(summer.skies.reversed().prefix(4)))
+        #expect(sky.coverIDs == [summer.skies[0], summer.skies[1], summer.skies[2], summer.skies[5]])
         #expect(!sky.coverIDs.contains(summer.dark))
     }
 
     /// Fewer well rated photos than a cover tries: the dark one comes last, so the tile still
-    /// has a photo when the others are not on the device; with nothing better it is the cover.
+    /// has a photo when the others are not on the device; with nothing better it is the cover. One not fit to be shown
+    /// (blurred, black; E30-117) is the cover only with nothing better.
     @Test func theDarkPhotoIsTheLastResort() throws {
-        let few = Summer(goodSkies: 2)
-        #expect(try #require(few.tile("Himmel")).coverIDs == [few.skies[1], few.skies[0], few.dark])
+        let few = Summer(goodSkies: 2, dark: -0.4), unfit = Summer(goodSkies: 2)
+        #expect(try #require(few.tile("Himmel")).coverIDs == [few.skies[0], few.skies[1], few.dark])
+        #expect(try #require(unfit.tile("Himmel")).coverIDs == [unfit.skies[0], unfit.skies[1]])
         let none = Summer(goodSkies: 0)
         #expect(try #require(none.tile("Himmel")).coverIDs == [none.dark])
     }
@@ -155,17 +157,18 @@ struct SkySearchTests {
     /// the app's and the core's code passes it (the tests may leave it out: none of their photos
     /// is rated poorly).
     @Test func everyCoverOfTheAppWeighsTheRating() throws {
-        let pickers = ["coverCandidates(", "PlanCovers.cover(", "PlanCovers.albums(", "PlanCovers.mosaic(",
-                       "ResultCoverStack(", "SortingShowAlbum.cast(", "AlbumCover("]
+        let pickers = ["coverCandidates(": "poorlyRated:", "PlanCovers.cover(": "poorlyRated:", "PlanCovers.albums(": "poorlyRated:",
+                       "PlanCovers.mosaic(": "poorlyRated:", "AlbumCover(": "poorlyRated:", "BeautifulCovers.candidates(": "look:",
+                       "ResultCoverStack(": "look:", "SortingShowAlbum.cast(": "look:"]
         let files = (AppSource.swiftFiles(under: "Sources") + AppSource.swiftFiles(under: "App/Albumist"))
             .filter { !$0.hasPrefix("Sources/AlbumistTestSupport/") }
         var callers = Set<String>()
         for file in files {
             let source = try AppSource.read(file)
-            for picker in pickers {
+            for (picker, rating) in pickers {
                 for call in AppSource.calls(of: picker, in: source) {
                     callers.insert(file)
-                    #expect(call.contains("poorlyRated:"), "\(file): \(picker)\(call)) takes no rating")
+                    #expect(call.contains(rating), "\(file): \(picker)\(call)) takes no rating")
                 }
             }
         }

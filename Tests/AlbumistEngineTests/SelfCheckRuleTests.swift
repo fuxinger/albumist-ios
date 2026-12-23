@@ -125,6 +125,11 @@ struct SelfCheckRuleTests {
         }
         #expect(found([]) == [3] && found([Self.album("town", ["p0"])]) == [2])
         #expect(found([Self.album("town", ["p0", "p1"], optional: ["p2"])]).isEmpty)
+        // One that came through a messenger is not offered, and still the album's (E30-117): no false alarm.
+        var forwarded = Self.album("town", ["p0"], optional: ["p1"])
+        #expect(found([forwarded]) == [1])
+        forwarded.unofferedAssetIDs = ["p2"]
+        #expect(found([forwarded]).isEmpty)
     }
 
     /// An album kept as the user chose it, before home changed, stands for the photos of then: today's `StandIn` asks for
@@ -253,6 +258,9 @@ struct SelfCheckRuleTests {
         var changed = rome
         changed.coverAssetID = rome.coverAssetID == "p1" ? "p0" : "p1"
         #expect(try found([changed, other]) == ["0"])
+        changed.unofferedAssetIDs = ["p7"]
+        #expect(try found([changed, other]) == ["1", "rome"], "not offered any more")
+        changed.unofferedAssetIDs = nil
         changed.assetIDs = ["p0"]
         #expect(try found([changed, other]) == ["1", "rome"])
         changed = rome

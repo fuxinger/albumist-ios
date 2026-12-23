@@ -291,10 +291,10 @@ struct NeverDoneTests {
         let sea: GeoCoordinate
         let calls = Locked(0)
         init(sea: GeoCoordinate) { self.sea = sea }
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             calls.withLock { $0 += 1 }
             if GeoMath.distance(coordinate, sea) < 40_000 { return nil }
-            return try await inner.reverseGeocode(coordinate)
+            return try await inner.reverseGeocode(coordinate, in: language)
         }
     }
 

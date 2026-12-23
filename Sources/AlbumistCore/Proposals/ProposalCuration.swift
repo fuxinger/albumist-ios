@@ -199,6 +199,7 @@ extension ProposalEngine {
         var takenOver: [Int: Set<AssetID>] = [:]
         /// The photos without a location it offers from then on, the same way (`AlbumProposal.offering`, Z367).
         var offeredThen: [Int: Set<AssetID>] = [:]
+        var unofferedThen: [Int: Set<AssetID>] = [:]
         var keptOf: [AssetID: [Int]] = [:]
         var dropped = Set<Int>()
         /// The photos of the trips that stay. Complete before the first place album: trips rank before them.
@@ -260,6 +261,7 @@ extension ProposalEngine {
                 if whole {
                     takenOver[duplicate.key, default: []].formUnion(p.assetIDs.subtracting(kept.assetIDs))
                     offeredThen[duplicate.key, default: []].formUnion(p.optionalAssetIDs)
+                    unofferedThen[duplicate.key, default: []].formUnion(p.unofferedAssetIDs ?? [])
                 }
                 standIns.append(StandIn(area: p.kind.area, suggestion: kept.id, dropped: p.id,
                                         assetIDs: whole ? p.assetIDs : p.assetIDs.intersection(kept.assetIDs), reason: .samePhotos))
@@ -272,7 +274,7 @@ extension ProposalEngine {
             let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             for (offset, photos) in takenOver { list[offset] = takingOver(photos, into: list[offset], facts: byID) }
         }
-        for (offset, photos) in offeredThen { list[offset] = list[offset].offering(photos) }
+        for (offset, photos) in offeredThen { list[offset] = list[offset].offering(photos, unoffered: unofferedThen[offset] ?? []) }
         return list.enumerated().filter { !dropped.contains($0.offset) }.map(\.element)
     }
 
@@ -306,7 +308,9 @@ extension ProposalEngine {
                 hops += 1
             }
             guard let album = byID[s.suggestion] else { return nil }
-            s.assetIDs = s.assetIDs.filter { album.assetIDs.contains($0) || album.optionalAssetIDs.contains($0) }
+            s.assetIDs = s.assetIDs.filter {
+                album.assetIDs.contains($0) || album.optionalAssetIDs.contains($0) || album.unofferedAssetIDs?.contains($0) == true
+            }
             return s.assetIDs.isEmpty ? nil : s
         }
     }

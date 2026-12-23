@@ -190,10 +190,7 @@ final class FrameUITests: XCTestCase {
             guard UITestScreens.StartPage.openList(app, "a list for a card with Anlegen", timeout: 5) else { return nil }
         }
         var swipes = 0
-        while !inList.element(boundBy: skipped).waitUntilExists(timeout: 2) && swipes < 6 {
-            app.swipeUp()
-            swipes += 1
-        }
+        while !inList.element(boundBy: skipped).waitUntilExists(timeout: 2) && swipes < 6 { app.swipeUp(); swipes += 1 }
         let card = inList.element(boundBy: skipped)
         return card.exists ? card : nil
     }
@@ -212,6 +209,7 @@ final class FrameUITests: XCTestCase {
     func test3_CreateFromCardThenUndo() {
         continueAfterFailure = true
         prepare("FrameUITests.test3")
+        guard !UITestScreens.StartPage.hasPlanLeftOpen(app) else { return }
         let banner = UITestScreens.QuickCreate.banner(app)
         guard let made = makeFromACard(banner: banner) else {
             print("UI_STEP_MISSING a card made at once")

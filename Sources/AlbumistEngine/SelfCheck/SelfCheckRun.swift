@@ -44,8 +44,10 @@ public struct SelfCheckRun: Hashable, Sendable, Codable {
         var suggestion = suggestion, digest = SelfCheckDigest()
         digest.add(unordered: suggestion.assetIDs.lazy.map(\.rawValue))
         digest.add(unordered: suggestion.optionalAssetIDs.lazy.map(\.rawValue))
+        digest.add(unordered: (suggestion.unofferedAssetIDs ?? []).lazy.map(\.rawValue))
         suggestion.assetIDs = []
         suggestion.optionalAssetIDs = []
+        suggestion.unofferedAssetIDs = nil
         suggestion.id = AlbumistID("")
         suggestion.coverAssetID = nil
         digest.add(SelfCheckDigest.of(suggestion))
@@ -94,5 +96,6 @@ public struct SelfCheckRun: Hashable, Sendable, Codable {
         digest.add(facts.looksLikeDocument)
         digest.add(facts.contentKnown)
         digest.add(facts.aestheticsScore)
+        digest.add(facts.isForwarded)
     }
 }

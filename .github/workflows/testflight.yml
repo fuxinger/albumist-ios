@@ -31,8 +31,8 @@ run-name: >-
 #     "small" there (flow-full, undo). CI's Mac job, the stress pass, the Release smoke test and, since A189
 #     (E30-125, the same day), Thread Sanitizer run once a night on main instead (output light of the job check;
 #     docs/TESTFLIGHT.md, "Kleines Tor, solange nur Fuchs testet"). CI's core tests do not run a second time when
-#     the full UI run before the merge passed them for exactly this app and these tests (output core_green). The gate owner below asks for the same less then. The gate big
-#     never reads that switch.
+#     they passed with hard time limits on exactly these files before (output core_green). The gate owner below asks
+#     for the same less then. The gate big never reads that switch.
 #   - fast (the owner's decision of 26.11.2026, rule text approved by the coordinator that day):
 #     a build only for the owner as internal tester, in about 30-40 min. CI with every fast
 #     test (data safety, undo and purchases included; hard time limits), the Release build smoke
@@ -245,8 +245,8 @@ jobs:
       # "true" only for the owner's own builds (gate small or owner) while the switch "merge_gate" of ui-groups.json says
       # small (A184, E30-123): no Mac job of CI, no stress pass and no Release smoke test in this run. Never with big or fast.
       light: ${{ steps.gate.outputs.light }}
-      # The full UI run that passed the core tests for exactly this app and these tests, only in a light build with the gate
-      # small (A189, E30-125); empty: they run in this run.
+      # The run that passed the core tests on exactly these files, only in a light build with the gate small (A189, E30-125);
+      # empty: they run in this run.
       core_green: ${{ steps.core.outputs.core_green }}
       # The owner's words once checked (gate owner, or fast with his words), for the tag message.
       owner_word: ${{ steps.words.outputs.words }}
@@ -353,8 +353,9 @@ jobs:
           fi
       - name: Core tests of this app before
         # A189 (E30-125, Fuchs 23.12.2026: "Aber das muss trotzdem auf jeden Fall schneller werden", "Nicht nur den
-        # schnelltest"): the full UI run before the merge passed them minutes ago, with the same hard time limits. Without
-        # such a green, or when GitHub does not answer, they run in this run as before (owner_gate.py linux).
+        # schnelltest"): CI on main or the full UI run before the merge passed them minutes ago on exactly these files, with
+        # the same hard time limits. Without such a green, after any red of them, or when GitHub does not answer, they run in
+        # this run as before (owner_gate.py linux).
         id: core
         if: ${{ steps.gate.outputs.gate == 'small' && steps.gate.outputs.light == 'true' }}
         timeout-minutes: 4
@@ -374,7 +375,7 @@ jobs:
       texts: ${{ needs.check.outputs.gate == 'small' }}
       # A184: without its Mac job only in the owner's own light build; anything but exactly "true" runs it.
       mac: ${{ needs.check.outputs.light != 'true' }}
-      # A189: not a second time in his light build when a full UI run passed them for exactly this app and these tests.
+      # A189: not a second time in his light build when they passed on exactly these files before.
       core: ${{ !(needs.check.outputs.light == 'true' && needs.check.outputs.core_green != '') }}
     # CI's changes job (changes.yml) asks for actions: read and pull-requests: read; it is skipped
     # here, but a called workflow may never ask for more than its caller grants.
@@ -454,7 +455,7 @@ jobs:
     # and all others in one (minutes: sanitize.yml). The app's unit tests under TSan run in the nightly pass (Mac time).
     # Not in the owner's own light build (A189, E30-125, Fuchs 23.12.2026, 06:28: "Ja, sofort raus, Prüfung danach", 06:29:
     # "Aber das muss trotzdem auf jeden Fall schneller werden"): 40 to 71 min before each of his builds; it runs every night
-    # on main (nightly.yml). A build for testers needs it green as before.
+    # on main in a run of its own (conductor.py). A build for testers needs it green as before.
     needs: check
     if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner' && needs.check.outputs.light != 'true' }}
     uses: ./.github/workflows/sanitize.yml
@@ -953,6 +954,15 @@ jobs:
         run: |
           [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || { echo "::error::checkout is not $GITHUB_SHA"; exit 1; }
           python3 .github/scripts/archive_check.py "$ARCHIVE" --sha "$GITHUB_SHA" --build "${{ github.run_number }}" --pinned-xcode
+      - name: Core tests of this app again right before the upload
+        # A189: they did not run in this run (job check, step "Core tests of this app before"), so a red of theirs that
+        # ended meanwhile, in a UI run, in CI on main or in a TestFlight run, stops the upload, as an answer that does not
+        # come. When they ran in this run, that result counted and nothing is asked again.
+        if: ${{ needs.check.outputs.light == 'true' && needs.check.outputs.core_green != '' }}
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/owner_gate.py linux --last
       - name: UI gate again right before the upload
         # Z128 (audit C-FND06-05): the job UI gate decides before this job waits for a Mac and archives. Build 65
         # (7.12.2026, run 47719549258) uploaded nine minutes after its gate while another run of the same key, the

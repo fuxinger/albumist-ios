@@ -1059,7 +1059,8 @@ class HangLimitTests(unittest.TestCase):
         self.assertEqual(job["name"], "Thread Sanitizer, ${{ matrix.part }} (Linux)")
         # Nothing else on the job: a continue-on-error or an if there would keep a red part from the upload's gate, a
         # second axis or an exclude would change the parts (second review of Z402, K1).
-        self.assertEqual(sorted(job), ["name", "runs-on", "steps", "strategy", "timeout-minutes"])
+        self.assertEqual(sorted(job), ["if", "name", "runs-on", "steps", "strategy", "timeout-minutes"])
+        self.assertEqual(job["if"], "${{ inputs.linux }}")  # on unless a caller says otherwise (nightly.yml, test_conductor.py)
         self.assertEqual((sorted(job["strategy"]), sorted(job["strategy"]["matrix"])), (["fail-fast", "matrix"], ["include"]))
         self.assertIs(job["strategy"]["fail-fast"], False)
         parts = job["strategy"]["matrix"]["include"]

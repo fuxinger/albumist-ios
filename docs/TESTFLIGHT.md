@@ -1263,6 +1263,7 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   | 23:30 | `code-checks.yml` | | 3 h |
   | 00:40 | `ui-stress.yml` | `night`, sonntags 50.000 Fotos / 45 min (nie übernommen), sonst 10.000 / 15 (wartet auf den Härtetest von TestFlight desselben Stands, übernimmt ihn ohne Mac; Z128) | 3 h |
   | 01:00 | `nightly.yml` | | 3 h |
+  | 01:10 | `sanitize.yml` (Thread Sanitizer, nur Linux, weicht nie; seit A189, vorher ein Teil von `nightly.yml`) | | 3 h |
   | 01:30 | `codeql.yml` | | 3 h |
   | 02:10 | `ui.yml` | `night` | 3 h |
   | 03:30 | `daily-build.yml` | | 6 h |
@@ -1289,8 +1290,8 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   Taktgeber rot (`CONDUCTOR_MISSED`, oder `CONDUCTOR_YIELDED`, wenn erst nach dem Fensterende abgebrochen wurde). Ein
   abgebrochener Tagesbuild bleibt wie bisher erledigt. Nach dem Abbruch prüft der Taktgeber die fertigen Jobs und Logs,
   weil GitHub das Log eines laufenden Jobs nicht herausgibt (404): Ein Rot, das vor dem Abbruch feststand, bleibt rot
-  (`CONDUCTOR_NIGHT_RED`; für UI-Logs entscheidet `ui_evidence.red_in_log`, für die Kerntests die Swift-Zeilen), ein
-  verlorenes oder nicht lesbares Log ebenso; alles andere ist kein Ergebnis, nie grün. Solange ein eigener Nachtlauf
+  (`CONDUCTOR_NIGHT_RED`; für UI-Logs entscheidet `ui_evidence.red_in_log`, für die Kerntests die Swift-Zeilen,
+  für Datenrennen die Meldung von Thread Sanitizer), ein verlorenes oder nicht lesbares Log ebenso; alles andere ist kein Ergebnis, nie grün. Solange ein eigener Nachtlauf
   läuft, sieht der Taktgeber alle 5 Minuten nach. Ein Rot in Schritten ohne Zeilen während des Laufs (App-Tests, Thread
   Sanitizer, Builds, CodeQL) bleibt „kein Ergebnis“, auch wenn der Kurzbefund es nach dem Abbruch zitiert (er zählt dabei
   nicht mit, Zweitprüfung M3); ohne fertigen Neustart endet der Termin als `CONDUCTOR_MISSED`.
@@ -1318,7 +1319,7 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   **Sie weichen auch einem TestFlight-Lauf (E30-121, Fuchs 23.12.2026):** Am 22.12. wartete das Hochladen von Lauf 50925747529
   neben den Nachtläufen 18,7 Minuten auf einen Mac. Ein wartender Mac-Job eines TestFlight-Laufs zählt jetzt wie der eines
   PR-Laufs: kein neuer Nachtlauf, nach 180 s weicht der neueste eigene (`mac_waiting`).
-  **Nächte ohne Änderung (E30-121):** `code-checks.yml`, `nightly.yml`, `codeql.yml` und der UI-Nachtlauf entfallen, wenn `main` zur
+  **Nächte ohne Änderung (E30-121):** `code-checks.yml`, `nightly.yml`, `sanitize.yml`, `codeql.yml` und der UI-Nachtlauf entfallen, wenn `main` zur
   Zeit des Termins noch genau der Commit war, den ihr letzter Nachtlauf grün geprüft hat (`CONDUCTOR_UNCHANGED`, weder
   gestartet noch verpasst; `main_unchanged`). Es zählt nur der neueste beendete Nachtlauf (nach einem roten läuft er wieder)
   und nur sechs Nächte lang: Was sich ohne Commit ändert (Datum, Mac-Abbild von GitHub), wird mindestens einmal in der Woche
@@ -1823,13 +1824,17 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
 - **Vor Fuchs' Build läuft kein Linux-Test zweimal** (A189, E30-125, Fuchs 23.12.2026, 06:29: „Aber das muss trotzdem auf jeden Fall
   schneller werden“, „Nicht nur den schnelltest“; Anlass: Build 105, Lauf 51244689994, war nach 71 Minuten rot, weil Thread Sanitizer auf
   einem langsamen Rechner nicht in 60 Minuten fertig wurde). Nur in seinem eigenen Build mit dem kleinen Tor:
-  - **Thread Sanitizer** läuft einmal pro Nacht auf `main` (`nightly.yml`) und hält den Build nicht mehr auf (vorher 40 bis 71 Minuten je
-    Build). Ein Rot der Nacht ist ein Befund, und Fuchs erfährt es sofort.
-  - **„Core tests (Linux)“** (15 bis 20 Minuten) übernimmt der Job „Upload setup“ aus einem vollen oder nächtlichen UI-Lauf der letzten
-    7 Tage, wenn sie dort mit harten Zeitgrenzen grün waren, für genau diese App (Fingerabdruck) und genau diese Kerntests
-    (`owner_gate.py linux`, `core_before`). War dafür irgendein UI-Lauf rot, gibt es keinen solchen Lauf oder antwortet GitHub nicht,
-    laufen sie wie vorher. Der Lasttest (20.000 und 100.000 Fotos) gehört nur zu CI: Er läuft beim Pull Request, auf `main` direkt nach
-    dem Merge mit harten Grenzen und jede Nacht.
+  - **Thread Sanitizer** läuft einmal pro Nacht auf `main` und hält den Build nicht mehr auf (vorher 40 bis 71 Minuten je Build). Weil
+    er nur noch nachts läuft, hat er dort einen eigenen Lauf (`sanitize.yml`, 01:10 UTC): Er braucht keinen Mac und weicht deshalb
+    keinem Pull Request. Ein Rot der Nacht ist ein Befund, und Fuchs erfährt es sofort.
+  - **„Core tests (Linux)“** (15 bis 20 Minuten) übernimmt der Job „Upload setup“ (`owner_gate.py linux`, `core_before`), wenn sie für
+    genau diese Dateien (derselbe Git-Baum, nicht nur dieselbe App) schon mit harten Zeitgrenzen grün waren: in CI auf `main` direkt nach
+    dem Merge, in einem früheren TestFlight-Lauf oder in einem vollen oder nächtlichen UI-Lauf dieses Repositorys aus den letzten 7
+    Tagen. Läufe aus einem Fork und reine Doku-Läufe zählen nicht. War für diese App und diese Kerntests irgendeiner dieser Läufe rot
+    (auch der Lasttest in CI, auch ein Commit, den git nicht lesen kann), gibt es kein solches Grün oder antwortet GitHub nicht, laufen sie
+    wie vorher. Direkt vor dem Hochladen wird noch einmal gefragt (`linux --last`): Ein Rot, das inzwischen dazukam, stoppt den Build.
+    Der Lasttest (20.000 und 100.000 Fotos) gehört nur zu CI: Er läuft auf `main` direkt nach dem Merge und jede Nacht mit harten Grenzen.
+    Kommt das Grün aus einem UI-Lauf, kann der Build vor ihm fertig sein; ist er bis dahin rot, stoppt ihn die zweite Frage.
   - App-Regeln (rund 1,5 Minuten) laufen weiter in jedem Build.
   Für Tester und den App Store (`big`) und für das schnelle Tor ändert sich nichts.
 

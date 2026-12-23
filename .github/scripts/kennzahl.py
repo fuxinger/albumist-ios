@@ -56,7 +56,7 @@ RUN_LIMIT = 70  # minutes from Ready to the verdict: "deutlich unter 70 Minuten"
 UNREAL_LIMIT = 0.1  # "höchstens 1 von 10 Läufen rot ohne echten Fehler"
 UI_WORKFLOWS = flaky_history.WORKFLOWS  # UI flow, TestFlight, the stress pass
 # The newest run on main of each: the night (conductor.py TIMETABLE), the daily build, TestFlight.
-MAIN_WORKFLOWS = ("code-checks.yml", "ui-stress.yml", "nightly.yml", "codeql.yml", "ui.yml", "daily-build.yml",
+MAIN_WORKFLOWS = ("code-checks.yml", "ui-stress.yml", "nightly.yml", "sanitize.yml", "codeql.yml", "ui.yml", "daily-build.yml",
                   "testflight.yml")
 MAX_CALLS = 250  # a week: about 90 runs to read (2.–9.12.2026: 68 UI flow, 12 TestFlight, 7 stress)
 DEADLINE = 480  # seconds; the step has timeout-minutes: 10

@@ -269,6 +269,10 @@ aufwärts, und Sitzungen mit mehreren Repos starten in `/home/user`), und für d
 der bekannten zur App (`ui_groups.is_app`), was einen vollen Mac-Lauf und einen neuen Tagesbuild auslösen würde. Eine neue
 Rolle bekommt ihr Profil per Doku-PR samt Zeile in dieser Tabelle.
 
+Solange Helfer arbeiten, steht der Strang still: Er kann weder antworten noch seine Schrittliste ändern. Darum schreibt er
+unmittelbar vor dem Start in die Schrittliste, was die Helfer machen, seit wann und wie lange es ungefähr dauert
+(Fuchs 23.12.2026, 23:55: „Warum sehe ich das eigentlich nicht ?“).
+
 Mac-Kurzbeweis (Fuchs 30.11.2026, BEFUNDE Z21): Eine neue Testart oder neue Test-Maschinerie
 (Bau-Strecke, Testhilfen, alles, was nur der Mac ausführt) zeigt zuerst an einem Bildschirm oder
 einem Fall auf dem Mac, dass der Ansatz trägt, bevor sie ausgebaut wird. Das ist Voraussetzung für

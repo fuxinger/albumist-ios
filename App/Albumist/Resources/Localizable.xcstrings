@@ -19891,6 +19891,16 @@
           }
         }
       }
+    },
+    "Norden nach oben drehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn north up"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

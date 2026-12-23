@@ -68,6 +68,10 @@ struct EarthScreen: View {
                         .accessibilityHidden(earth.telling != nil)
                 }
                 .padding(.bottom, insets.bottom > 0 ? 0 : Theme.Spacing.m)
+                EarthCompass(earth: earth)
+                    .padding(.trailing, Theme.Spacing.l)
+                    .padding(.top, Theme.Spacing.s)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 if let telling = earth.telling {
                     EarthStoryWords(telling: telling) { earth.skip() }
                         .transition(.opacity)

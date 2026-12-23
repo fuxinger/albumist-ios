@@ -59,13 +59,15 @@ extension EarthModel {
 
     /// A finger came down: what moves stops; the story ends.
     func touched() {
+        grip = nil
         endsStory = telling != nil
         if endsStory { return skip() }
         motion.halt()
     }
 
+    /// One finger, or two before they zoom or turn, pulls the earth along.
     func turned(byX x: Double, y: Double) {
-        guard telling == nil else { return }
+        guard telling == nil, grip == nil else { return }
         tapped = nil
         motion.turn(byX: x, y: y)
         needsPicture()
@@ -74,23 +76,37 @@ extension EarthModel {
     func letGo(x: Double, y: Double) {
         guard telling == nil else { return }
         let limit = 2_600.0
-        if !calm { motion.coast(x: min(limit, max(-limit, x)), y: min(limit, max(-limit, y))) }
+        if !motion.comeBack(calm: calm), !calm { motion.coast(x: min(limit, max(-limit, x)), y: min(limit, max(-limit, y))) }
         settle()
         needsPicture()
     }
 
-    func pinched(to radius: Double) {
+    /// Two fingers began to zoom or turn, or a second finger is back: from here on what lies between them stays there.
+    func gripped(at point: EarthView.Point) {
         guard telling == nil else { return }
         tapped = nil
-        motion.zoom(to: radius)
+        grip = EarthGrip(motion, at: point)
+    }
+
+    /// `scale` and `rotation` (clockwise, in radians) since `gripped(at:)`.
+    func held(at point: EarthView.Point, scale: Double, rotation: Double) {
+        guard telling == nil, grip != nil else { return }
+        grip?.move(scale: scale, rotation: rotation)
+        if let grip { motion.hold(grip, at: point) }
         needsPicture()
     }
 
-    func endPinch() {
-        guard telling == nil else { return }
-        motion.endZoom(calm: calm)
+    func endGrip() {
+        guard grip != nil else { return }
+        grip = nil
+        motion.comeBack(calm: calm)
         settle()
         needsPicture()
+    }
+
+    /// The compass: north is up again, the earth stays where it is.
+    func north() {
+        go(to: .init(middle: motion.aim.middle, radius: motion.aim.radius), seconds: 0.4)
     }
 
     /// After a turn by hand the trip nearest to the middle comes up in the cards; the earth stays where the finger left it.

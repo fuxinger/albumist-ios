@@ -43,6 +43,14 @@ extension WorldMapUITests {
         UITestWait.screenAtRest(app, "the earth pulled by hand")
         XCTAssertTrue(page("world.close").exists, "Pulling the earth to the right left the globe")
         shot("g4-globe-pulled", since: Date())
+        // Two fingers turn it (E30-133); the compass turns it back.
+        app.rotate(1.2, withVelocity: 1.5)
+        if UITestWait.appears(page("world.compass"), "the compass over the turned globe", timeout: 10) {
+            UITestWait.screenAtRest(app, "the turned globe")
+            shot("g4b-globe-turned", since: Date())
+            tap(page("world.compass"), "turn north up")
+            UITestWait.disappears(page("world.compass"), "north is up", timeout: 10)
+        }
         app.pinch(withScale: 3, velocity: 3)
         if UITestWait.appears(page("world.whole"), "the way back to the whole earth", timeout: 10) {
             shot("g5-globe-near", since: Date())

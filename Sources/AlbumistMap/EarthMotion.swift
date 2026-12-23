@@ -25,7 +25,7 @@ public struct EarthMotion: Hashable, Sendable {
     public var isMoving: Bool { way != .still }
     public var isFlying: Bool { if case .flight = way { true } else { false } }
     /// The camera as drawn.
-    public var view: EarthView { frame.view(of: aim.middle, radius: aim.radius) }
+    public var view: EarthView { frame.view(of: aim.middle, radius: aim.radius, heading: aim.heading) }
 
     /// The whole earth is in sight.
     public var showsAll: Bool { aim.radius < frame.whole * 1.12 }
@@ -61,14 +61,20 @@ public struct EarthMotion: Hashable, Sendable {
         way = hypot(x, y) > Self.slowest * 5 ? .coasting(x: x, y: y) : .still
     }
 
-    public mutating func zoom(to radius: Double) {
+    /// Two fingers that hold the earth moved (`EarthGrip`).
+    public mutating func hold(_ grip: EarthGrip, at point: EarthView.Point) {
         way = .still
-        aim.radius = min(frame.closest, max(frame.smallest, radius))
+        aim = grip.aim(at: point, in: frame, from: aim)
     }
 
-    /// Two fingers let go: an earth smaller than whole comes back, at once with Reduce Motion (`calm`).
-    public mutating func endZoom(calm: Bool = false) {
-        if aim.radius < frame.whole { fly(to: Aim(middle: aim.middle, radius: frame.whole), seconds: calm ? 0 : 0.25, rise: 0) }
+    /// The fingers let go: an earth smaller than whole comes back, and one turned by hardly anything stands north up again, at once
+    /// with Reduce Motion (`calm`). Whether there was anything to do.
+    @discardableResult
+    public mutating func comeBack(calm: Bool = false) -> Bool {
+        let rest = Aim(middle: aim.middle, radius: max(aim.radius, frame.whole), heading: abs(aim.heading) < Self.nearlyNorth ? 0 : aim.heading)
+        guard rest != aim else { return false }
+        fly(to: rest, seconds: calm ? 0 : 0.25, rise: 0)
+        return true
     }
 
     public mutating func halt() { way = .still }
@@ -76,6 +82,8 @@ public struct EarthMotion: Hashable, Sendable {
     // MARK: Moving
 
     static let slowest = 6.0
+    /// Turned by less than this many degrees nobody meant it.
+    static let nearlyNorth = 8.0
 
     /// Moves on by `seconds`; whether it still moves.
     @discardableResult
@@ -91,7 +99,11 @@ public struct EarthMotion: Hashable, Sendable {
             way = .flight(from: from, to: to, seconds: time, passed: now, rise: rise)
         case .following(let goal):
             aim = Self.between(aim, goal, at: 1 - exp(-seconds * 11), rise: 0)
-            if Self.eye(aim).angle(to: goal.middle) * aim.radius < 0.3, abs(aim.radius - goal.radius) < 0.5 { jump(to: goal); return false }
+            if Self.eye(aim).angle(to: goal.middle) * aim.radius < 0.3, abs(aim.radius - goal.radius) < 0.5,
+               abs(EarthView.wrapped(aim.heading - goal.heading)) < 0.1 {
+                jump(to: goal)
+                return false
+            }
         case .coasting(let x, let y):
             aim.middle = Self.eye(aim).turned(byX: x * seconds, y: y * seconds).middle
             let left = exp(-seconds / 0.45)
@@ -104,10 +116,10 @@ public struct EarthMotion: Hashable, Sendable {
     /// Between two trips at `t`: far apart the earth rises, so both are in sight on the way.
     public static func between(_ start: Aim, _ end: Aim, at t: Double, rise: Double = EarthView.rise) -> Aim {
         let view = eye(start).toward(eye(end), at: t, rise: rise)
-        return Aim(middle: view.middle, radius: view.radius)
+        return Aim(middle: view.middle, radius: view.radius, heading: view.heading)
     }
 
-    private static func eye(_ aim: Aim) -> EarthView { EarthView(middle: aim.middle, radius: aim.radius) }
+    private static func eye(_ aim: Aim) -> EarthView { EarthView(middle: aim.middle, radius: aim.radius, heading: aim.heading) }
 
     static func ease(_ t: Double) -> Double { t < 0.5 ? 4 * t * t * t : 1 - pow(2 - 2 * t, 3) / 2 }
 }

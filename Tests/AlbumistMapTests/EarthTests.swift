@@ -210,20 +210,6 @@ struct EarthMotionTests {
         #expect(!motion.isMoving)
     }
 
-    @Test func twoFingersStayWithinTheSizesAndTheEarthComesBack() {
-        var motion = EarthMotion(frame: Self.frame, aim: Self.start)
-        motion.zoom(to: 10_000)
-        #expect(motion.aim.radius == Self.frame.closest && motion.isClosest)
-        motion.zoom(to: 1)
-        #expect(motion.aim.radius == Self.frame.smallest && motion.showsAll)
-        var calm = motion
-        motion.endZoom()
-        #expect(motion.isMoving && Self.pictures(&motion) > 5 && motion.aim.radius == Self.frame.whole)
-        // With Reduce Motion at once.
-        calm.endZoom(calm: true)
-        #expect(!calm.isMoving && calm.aim.radius == Self.frame.whole)
-    }
-
     @Test func aLongPauseIsNoJump() {
         var motion = EarthMotion(frame: Self.frame, aim: Self.start)
         motion.fly(to: Self.there)

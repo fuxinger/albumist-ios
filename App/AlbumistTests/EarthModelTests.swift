@@ -76,15 +76,45 @@ struct EarthModelTests {
         try await note("two taps")
         model.letGo(x: 1_500, y: 0)
         try await note("push")
-        model.pinched(to: model.motion.frame.smallest)
-        model.endPinch()
+        model.gripped(at: .init(x: 201, y: 362))
+        model.held(at: .init(x: 201, y: 362), scale: 0.01, rotation: 1)
+        model.endGrip()
         try await note("two fingers")
-        #expect(model.motion.aim.radius >= model.motion.frame.whole)
+        #expect(model.motion.aim.radius >= model.motion.frame.whole && model.heading < -30)
+        model.north()
+        try await note("compass")
+        #expect(model.heading == 0)
         if calm {
             #expect(moved.values.allSatisfy { $0 == 0 }, "moved with Reduce Motion: \(moved)")
         } else {
-            for what in ["trip", "whole earth", "two taps", "push", "two fingers"] { #expect(moved[what, default: 0] > 3, "\(what) stood still") }
+            for what in ["trip", "whole earth", "two taps", "push", "two fingers", "compass"] { #expect(moved[what, default: 0] > 3, "\(what) stood still") }
         }
+    }
+
+    /// Two fingers turn and zoom at once (E30-133), the finger that stays pulls the earth on, and a story begins with north up.
+    @Test func twoFingersHoldTheEarthUntilOneGoes() throws {
+        let model = try Self.open(PassportFixture.earth(), calm: false), between = EarthView.Point(x: 170, y: 380)
+        let under = try #require(model.view.place(at: between))
+        model.touched()
+        model.gripped(at: between)
+        model.held(at: .init(x: 190, y: 360), scale: 1.5, rotation: -0.8)
+        #expect(model.view.point(of: under).point.distance(to: .init(x: 190, y: 360)) < 0.5)
+        // The pan of the same two fingers does not pull a second time.
+        let held = model.motion.aim
+        model.turned(byX: 30, y: 30)
+        #expect(model.motion.aim == held && held.heading > 30)
+        model.endGrip()
+        model.turned(byX: 30, y: 30)
+        #expect(model.motion.aim.middle != held.middle && model.motion.aim.heading == held.heading)
+        // A new layout (a larger text) leaves it turned.
+        model.layout(EarthFrame(width: 402, height: 874, top: 112, bottom: 580), sizes: .large)
+        #expect(model.motion.aim.heading == held.heading)
+        model.tellStory()
+        _ = model.advance(by: 1.0 / 60)
+        #expect(model.telling != nil && model.heading == 0, "a compass over the story")
+        model.skip()
+        Self.rest(model)
+        #expect(model.motion.aim.heading == 0)
     }
 
     @Test func withReduceMotionTheStoryFadesFromCountryToCountry() async throws {

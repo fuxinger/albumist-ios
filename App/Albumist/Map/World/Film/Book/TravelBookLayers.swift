@@ -71,7 +71,7 @@ extension FilmPlayer {
             return
         }
         if !isInAlbum {
-            farewell.take([map.view, map.atmosphere, map.light])
+            farewell.take()
             farewell.show(at: time)
             withAnimation(.easeInOut(duration: 0.45)) { isInAlbum = true }
         } else {

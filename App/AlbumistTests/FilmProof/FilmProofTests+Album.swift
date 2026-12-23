@@ -15,8 +15,20 @@ extension FilmProofTests {
     /// Each stop's photo, in the trip's order.
     static let albumStops = ["montepulciano", "san-quirico", "montalcino", "siena-dom", "san-gimignano", "florenz"].map { AssetID($0) }
 
+    /// What the analysis sees in the sample photos, as far as the album asks for it: the sunset its end flies into, as in the draft.
+    static let albumLabels: [String: Set<String>] = ["florenz": ["sunset_sunrise"]]
+
     /// The sample photos that move, by their videos (`FilmBoxFilms`).
     static var albumFilms: [AssetID: URL] = [:]
+
+    /// What only someone who looks at the recording saw in run 51295351566: the country rose without its colours, and the film's last picture
+    /// lay black in the album.
+    static func check(_ line: String) {
+        if line.hasPrefix("FILM_BOOK last") { XCTAssertEqual(line.contains("black=0"), true, line) }
+        guard line.hasPrefix("FILM_REPORT map film album: long") else { return }
+        XCTAssertEqual(line.contains("in paper"), false, line)
+        XCTAssertEqual(line.contains("at the end shown"), true, line)
+    }
 
     static func album() -> TravelBookRequest {
         var photos: [AssetID: UIImage] = [:]
@@ -25,7 +37,7 @@ extension FilmProofTests {
             let start = Calendar.current.date(from: DateComponents(year: year, month: month, day: 3)) ?? .now
             let looks = names.enumerated().map { index, name in
                 let size = photos[AssetID(name)]?.size ?? CGSize(width: 3, height: 2)
-                return (AssetID(name), PhotoPair.Look(taken: start.addingTimeInterval(Double(index) * 9_000), keywords: [],
+                return (AssetID(name), PhotoPair.Look(taken: start.addingTimeInterval(Double(index) * 9_000), keywords: albumLabels[name] ?? [],
                                                       aspect: Double(size.width / size.height), beauty: 0.5, moves: albumFilms[AssetID(name)] != nil))
             }
             return TravelBookTrip(id: AlbumistID(title), title: title, start: start, end: start.addingTimeInterval(800_000),

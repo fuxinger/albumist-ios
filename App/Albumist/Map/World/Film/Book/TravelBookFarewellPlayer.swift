@@ -18,6 +18,9 @@ final class TravelBookFarewellPlayer {
     private let book: TravelBookPlayer
     private let flight: TripFlight
     private let titlesTop: Double
+    private let map: FilmMap
+    /// Apple's still of the film's last map, until it lies in the album.
+    private var ground: CGImage?
     private var farewell: TravelBookFarewell?
     private var renderer: TravelBookRenderer?
     private var task: Task<Void, Never>?
@@ -39,8 +42,8 @@ final class TravelBookFarewellPlayer {
 
     private var moving: [Int: Moving] = [:]
 
-    init(book: TravelBookPlayer, flight: TripFlight, titlesTop: Double) {
-        (self.book, self.flight, self.titlesTop) = (book, flight, titlesTop)
+    init(book: TravelBookPlayer, film: FilmPlayer, titlesTop: Double) {
+        (self.book, flight, map, self.titlesTop) = (book, film.flight, film.map, titlesTop)
     }
 
     /// `favourite`: the photo the film's end has always shown of a stop.
@@ -54,6 +57,7 @@ final class TravelBookFarewellPlayer {
             problem = "country"
             return
         }
+        async let still = TravelBookStill.last(of: flight, on: map)
         let request = book.request, printer = TravelBookPrinter(press: land.machine.press), renderer = TravelBookRenderer(machine: land.machine)
         (renderer.relief, renderer.way, renderer.ground) = (land.relief, land.way, land.ground)
         renderer.pictures[.prints] = land.prints
@@ -66,20 +70,44 @@ final class TravelBookFarewellPlayer {
             return
         }
         renderer.pictures[.cards] = sheet.texture
-        var shapes: [Double] = []
-        for photo in flock.big {
-            guard let image = await request.photo(photo, side: Double(Self.large)), !Task.isCancelled else { continue }
-            let shape = Self.shape(image), size = Self.size(shape, longest: Self.large)
-            renderer.pictures[.big(shapes.count)] = await printer.photo(image, width: size.width, height: size.height)
-            if request.moves(photo) { moving[shapes.count] = Moving(photo: photo, size: Self.size(shape, longest: Self.moved)) }
-            shapes.append(shape)
-        }
+        let shapes = await large(flock.big, request, printer, renderer)
         var evening: Double?
         if let photo = flock.evening, let image = await request.photo(photo, side: Double(Self.large) * 2) {
             let shape = Self.shape(image), size = Self.size(shape, longest: Self.large * 2)
             renderer.pictures[.evening] = await printer.photo(image, width: size.width, height: size.height)
             evening = shape
         }
+        let landings = await landings(favourite, printer, renderer)
+        ground = await still
+        if ground == nil, !Task.isCancelled { ground = await TravelBookStill.last(of: flight, on: map) }
+        guard !Task.isCancelled else { return }
+        guard ground != nil else {
+            problem = "map"
+            return
+        }
+        let start = land.sheet.landing(flight.camera(at: flight.farewell ?? flight.duration), below: flight.lens.below, height: flight.lens.height)
+        var made = TravelBookFarewell(start: start, width: flight.lens.width, height: flight.lens.height, titlesTop: titlesTop, small: cards.count,
+                                      big: shapes, evening: evening, landings: landings, seed: flock.small.count * 7 + landings.count)
+        made.country = land.country
+        (farewell, self.renderer, isReady) = (made, renderer, true)
+    }
+
+    /// The large photos that come close: their pictures, and the shape of each.
+    private func large(_ photos: [AssetID], _ request: TravelBookRequest, _ printer: TravelBookPrinter, _ renderer: TravelBookRenderer) async -> [Double] {
+        var shapes: [Double] = []
+        for photo in photos {
+            guard let image = await request.photo(photo, side: Double(Self.large)), !Task.isCancelled else { continue }
+            let shape = Self.shape(image), size = Self.size(shape, longest: Self.large)
+            renderer.pictures[.big(shapes.count)] = await printer.photo(image, width: size.width, height: size.height)
+            if request.moves(photo) { moving[shapes.count] = Moving(photo: photo, size: Self.size(shape, longest: Self.moved)) }
+            shapes.append(shape)
+        }
+        return shapes
+    }
+
+    /// Where the favourite photos come back to, above the closing titles, and their pictures.
+    private func landings(_ favourite: @MainActor (Int) -> UIImage?, _ printer: TravelBookPrinter,
+                          _ renderer: TravelBookRenderer) async -> [TravelBookFarewell.Landing] {
         var landings: [TravelBookFarewell.Landing] = []
         for slot in FilmEditorialFinale.layoutPrints(selectedStops: flight.editorialFinale.selectedStops, lens: flight.lens, titlesTop: titlesTop) {
             guard let image = favourite(slot.stop), !Task.isCancelled else { continue }
@@ -87,12 +115,7 @@ final class TravelBookFarewellPlayer {
             renderer.pictures[.returned(landings.count)] = await printer.photo(image, width: size.width, height: size.height)
             landings.append(.init(x: slot.x, y: slot.y, width: slot.width, height: slot.height))
         }
-        guard !Task.isCancelled else { return }
-        let start = land.sheet.landing(flight.camera(at: flight.farewell ?? flight.duration), below: flight.lens.below, height: flight.lens.height)
-        var made = TravelBookFarewell(start: start, width: flight.lens.width, height: flight.lens.height, titlesTop: titlesTop, small: cards.count,
-                                      big: shapes, evening: evening, landings: landings, seed: flock.small.count * 7 + landings.count)
-        made.country = land.country
-        (farewell, self.renderer, isReady) = (made, renderer, true)
+        return landings
     }
 
     private static func shape(_ image: UIImage) -> Double { min(max(Double(image.size.width / max(image.size.height, 1)), 0.5), 2.4) }
@@ -101,19 +124,18 @@ final class TravelBookFarewellPlayer {
         (max(Int(Double(longest) * min(shape, 1)), 2), max(Int(Double(longest) * min(1 / shape, 1)), 2))
     }
 
-    /// The film's last picture as the screen shows it, taken while the map stands still: it lies in the album first.
-    func take(_ views: [UIView]) {
-        guard let renderer, let bounds = views.first?.bounds, bounds.width > 0, bounds.height > 0 else { return }
-        let format = UIGraphicsImageRendererFormat()
-        (format.scale, format.opaque) = (min(views[0].traitCollection.displayScale, 2), true)
-        var isTaken = true
-        let image = UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
-            for (index, view) in views.enumerated() where !view.drawHierarchy(in: bounds, afterScreenUpdates: false) && index == 0 { isTaken = false }
-        }
-        guard isTaken, let picture = image.cgImage else { return }
+    /// The film's last picture lies in the album first; the map stands still by now.
+    func take() {
+        guard let renderer, let ground, let picture = TravelBookStill.whole(ground, of: map) else { return }
         renderer.film = try? book.land?.machine.press.drawn(picture.width, picture.height) { context in
             TravelBookPress.put(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height), of: context)
         }
+        self.ground = nil
+        #if DEBUG
+        let points = FilmSoftPicture.points(picture, width: 20, height: 40) ?? []
+        let dark = stride(from: 0, to: points.count, by: 4).filter { max(points[$0], points[$0 + 1], points[$0 + 2]) < 12 }.count
+        book.log?("FILM_BOOK last picture=\(picture.width)x\(picture.height) black=\(dark * 4 * 2 > points.count ? 1 : 0)")
+        #endif
     }
 
     private func move(at time: Double, _ renderer: TravelBookRenderer) {
@@ -180,7 +202,7 @@ final class TravelBookFarewellPlayer {
         task?.cancel()
         for big in moving.values { big.clip?.stop() }
         moving = [:]
-        (task, renderer, farewell, isReady) = (nil, nil, nil, false)
+        (task, renderer, farewell, ground, isReady) = (nil, nil, nil, nil, false)
         canvas.empty()
     }
 

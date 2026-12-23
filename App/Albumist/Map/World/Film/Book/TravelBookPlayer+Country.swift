@@ -21,20 +21,24 @@ extension TravelBookPlayer {
         opening.landing = landing
         let machine = renderer.machine, press = machine.press, printer = TravelBookPrinter(press: press), when = request.when
         landTask = Task { [weak self] in
+            async let picture = TravelBookLand.picture(sheet, .init(width: TravelBookSheet.width, height: TravelBookSheet.height),
+                                                       pixels: CGSize(width: 2_480, height: 1_800))
             async let shape = TravelBookLand.shape(sheet, stops: film.stops, line: film.line)
             async let letters = printer.letters(film.title, when: when.localizedUppercase)
-            let image = await TravelBookLand.picture(sheet, .init(width: TravelBookSheet.width, height: TravelBookSheet.height),
-                                                     pixels: CGSize(width: 2_480, height: 1_800))
+            let photos = await self?.prints(film, printer), parts = await Parts(sheet: sheet, shape: shape, words: letters, photos: photos)
+            let paper = Task { [weak self] in
+                try? await Task.sleep(for: TravelBookLand.patience)
+                guard !Task.isCancelled else { return }
+                await self?.make(parts, colours: nil, machine)
+            }
             var colours: TravelBookLand.Colours?
-            if let image { colours = await TravelBookLand.colours(image, press: press) }
-            let photos = await self?.prints(film, printer)
-            let words = await letters, made = await TravelBookLand.withLakes(shape, colours?.ground), field = await TravelBookLand.field(made, press: press)
-            let country = await Self.country(made, ground: colours?.ground, words: words, photos: photos?.photos ?? [])
-            let nameless = await Self.country(made, ground: colours?.ground, words: nil, photos: photos?.photos ?? [])
-            guard let self, !Task.isCancelled, let field else { return }
-            land = Land(machine: machine, sheet: sheet, country: nameless, relief: field.relief, way: field.way, ground: colours?.texture,
-                        prints: photos?.sheet.texture)
-            show(country, field: field, colours: colours, words: words, photos: photos?.sheet)
+            if let image = await picture { colours = await TravelBookLand.colours(image, press: press) }
+            paper.cancel()
+            await paper.value
+            guard let self, !Task.isCancelled else { return }
+            if colours != nil || land == nil { await make(parts, colours: colours, machine) }
+            // The album waits for this moment before it turns to the country (`TravelBookClock`), though not for ever.
+            landIsReady = true
         }
         tasks.append(Task { [weak self] in
             var images: [CGImage] = []
@@ -49,7 +53,30 @@ extension TravelBookPlayer {
             guard let self, let finer, !Task.isCancelled, clock.time < clock.score.rises + 5.5 else { return }
             self.renderer?.near = finer.texture
             opening.sides = finer.sides
+            #if DEBUG
+            log?(String(format: "FILM_BOOK finer=%ld after=%.2f", finer.sides.count, CACurrentMediaTime() - began))
+            #endif
         })
+    }
+
+    /// What the country is made of, but for its colours.
+    private struct Parts {
+        let sheet: TravelBookSheet
+        let shape: TravelBookLand.Shape
+        let words: TravelBookPrinter.Letters?
+        let photos: (sheet: TravelBookPrinter.Sheet, photos: [TravelBookCountry.Photo])?
+    }
+
+    /// Makes the country, for the opening while its page is still to come and for the album's end; `colours`: Apple's picture, or none yet.
+    private func make(_ parts: Parts, colours: TravelBookLand.Colours?, _ machine: TravelBookMachine) async {
+        let made = await TravelBookLand.withLakes(parts.shape, colours?.ground), photos = parts.photos?.photos ?? []
+        guard let field = await TravelBookLand.field(made, press: machine.press) else { return }
+        let country = await Self.country(made, ground: colours?.ground, words: parts.words, photos: photos)
+        let nameless = await Self.country(made, ground: colours?.ground, words: nil, photos: photos)
+        guard !Task.isCancelled else { return }
+        land = Land(machine: machine, sheet: parts.sheet, country: nameless, relief: field.relief, way: field.way, ground: colours?.texture,
+                    prints: parts.photos?.sheet.texture)
+        show(country, field: field, colours: colours, words: parts.words, photos: parts.photos?.sheet)
     }
 
     @concurrent
@@ -74,8 +101,7 @@ extension TravelBookPlayer {
 
     private func show(_ country: TravelBookCountry, field: TravelBookLand.Field, colours: TravelBookLand.Colours?, words: TravelBookPrinter.Letters?,
                       photos: TravelBookPrinter.Sheet?) {
-        defer { landIsReady = true }
-        // Too late: the page is already open and flat, the album goes on without mountains.
+        // Too late: the page is already open, as it is then.
         guard clock.time <= clock.score.holds + 0.1, let renderer else { return }
         (renderer.relief, renderer.way, renderer.ground) = (field.relief, field.way, colours?.texture)
         renderer.pictures[.letters] = words?.texture

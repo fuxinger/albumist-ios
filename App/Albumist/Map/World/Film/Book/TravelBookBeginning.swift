@@ -73,7 +73,7 @@ final class TravelBookBeginning {
             film.measurement.book = TravelBookMeasurement(problem: why)
         } else if let book {
             film.book = book
-            film.farewell = TravelBookFarewellPlayer(book: book, flight: film.flight, titlesTop: titlesTop)
+            film.farewell = TravelBookFarewellPlayer(book: book, film: film, titlesTop: titlesTop)
         }
     }
 

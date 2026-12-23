@@ -262,7 +262,7 @@ public extension TravelBookShader {
         float3 colour = HOLD(picture, at).xyz;
         if (how.z > 0.5) {
             // No evening photo of the trip: a painted sky, from the last light up into the blue, with a few long clouds.
-            float2 drift = float2(at.x * 0.35 + V.eye.w * 0.002, at.y * 1.1);
+            float2 drift = float2(at.x * 0.47 * part.y + V.eye.w * 0.002, at.y * 1.1);
             float cloud = smoothstep(0.35, 0.75, SEE(leaves, drift).x * 0.6 + SEE(leaves, drift * 2.3 + 0.31).x * 0.4) * smoothstep(0.05, 0.4, at.y);
             colour = mix(float3(0.05, 0.07, 0.20), float3(0.30, 0.17, 0.33), smoothstep(0.0, 0.42, at.y));
             colour = mix(colour, float3(0.95, 0.42, 0.22), smoothstep(0.34, 0.74, at.y));

@@ -210,7 +210,8 @@ struct WorldMapFilmSourceTests {
         let band = try #require(AppSource.body(of: ["private struct FilmEndBand", "var body"], in: titles))
         #expect(band.contains(".black.opacity(opacity * cover)") && band.contains(".offset(y: Self.below)"))
         let closing = try #require(AppSource.body(of: ["struct FilmClosingTitles", "var body"], in: titles))
-        #expect(closing.contains("cover: player.lineup.finalPhoto"))
+        // The closing album covers the map too: in recording 51295351566 the band ended in a hard edge under the buttons.
+        #expect(closing.contains("cover: player.isInAlbum ? 1 : player.lineup.finalPhoto"))
         #expect(end.contains("ScrollView { words }"))
         let style = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStyle.swift"))
         #expect(style.contains("static let largestType = DynamicTypeSize.accessibility5"))

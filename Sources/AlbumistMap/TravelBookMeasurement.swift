@@ -7,6 +7,9 @@ public struct TravelBookMeasurement: Codable, Hashable, Sendable {
     /// How long after the tap its first picture came and its country stood, seconds.
     public var firstPicture: Double?
     public var country: Double?
+    /// The country stood in plain paper, as Apple's picture of it did not come in time; and how many finer ones there were for the dive.
+    public var isPaper: Bool?
+    public var finer: Int?
     /// How long the album was seen until Apple's map took over, seconds, and whether a tap ended it.
     public var seconds: Double?
     public var skipped: Bool?
@@ -28,10 +31,10 @@ public struct TravelBookMeasurement: Codable, Hashable, Sendable {
     public init(problem: String? = nil) { self.problem = problem }
 
     public var line: String {
-        let begin = problem.map { "none (\($0))" } ?? "\(version ?? "-"), first picture \(FilmMeasurement.seconds(firstPicture)) s, country "
-            + "\(FilmMeasurement.seconds(country)) s, seen \(FilmMeasurement.seconds(seconds)) s, skipped \(FilmMeasurement.yesNo(skipped)), pictures "
-            + "\(pictures), slow \(slow), longest \(longest) ms, hitches \(hitches), photos \(FilmMeasurement.count(photos)), moving "
-            + FilmMeasurement.count(moving)
+        let stood = "country \(FilmMeasurement.seconds(country)) s\(isPaper == true ? " in paper" : ""), finer \(FilmMeasurement.count(finer))"
+        let begin = problem.map { "none (\($0))" } ?? "\(version ?? "-"), first picture \(FilmMeasurement.seconds(firstPicture)) s, \(stood), seen "
+            + "\(FilmMeasurement.seconds(seconds)) s, skipped \(FilmMeasurement.yesNo(skipped)), pictures \(pictures), slow \(slow), longest "
+            + "\(longest) ms, hitches \(hitches), photos \(FilmMeasurement.count(photos)), moving \(FilmMeasurement.count(moving))"
         let end = ending.map { $0 == "shown" ? "shown, pictures \(endPictures), slow \(endSlow), longest \(endLongest) ms" : "none (\($0))" } ?? "-"
         return "map film album: \(begin); at the end \(end)"
     }

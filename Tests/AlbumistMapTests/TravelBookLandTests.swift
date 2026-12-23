@@ -188,6 +188,42 @@ struct TravelBookLandTests {
         #expect(Self.country(Self.six, name: []).letters.isEmpty)
     }
 
+    /// Ground under the words, by how far to the right and how far down the page from the middle of their line a point lies.
+    static let grounds: [(name: String, height: @Sendable (Double, Double) -> Double)] = [
+        ("flat", { _, _ in 0 }), ("rising to the reader", { _, down in min(max((down + 60) * 0.25, 0), 50) }),
+        ("a ridge under the time", { _, down in 30 * exp(-pow((down - 46) / 9, 2)) }), ("hills", { along, down in 24 + 22 * sin(along / 13) * cos(down / 10) }),
+        ("a mountain behind", { along, down in 60 * exp(-(pow(along - 40, 2) + pow(down + 60, 2)) / 1_800) }),
+    ]
+
+    /// Recording 51295351566: over Tuscany's hills the date stood before the feet of the letters above it.
+    @Test("The time stands clear under the name's feet as the camera sees them, whatever the ground", arguments: grounds.indices)
+    func timeUnderTheName(index: Int) throws {
+        let ground = Self.grounds[index], columns = TravelBookRelief.columns, turn = TravelBookCountry.wordTurn
+        let relief = TravelBookRelief(heights: (0..<columns * TravelBookRelief.rows).map { cell in
+            let x = Double(cell % columns) * 2 - 620 - 137, z = Double(cell / columns) * 2 - 450 - 215
+            return Float(ground.height(x * cos(turn) - z * sin(turn), x * sin(turn) + z * cos(turn)))
+        }, trueShare: 0.1)
+        let score = TravelBookScore(version: .long, leaves: 3)
+        let view = TravelBookOpening(score: score).frame(at: score.rises + 4.7 / score.pace, clock: TravelBookClock(score: score), aspect: 402.0 / 874).view
+        for count in [3, 7, 12] {
+            let country = TravelBookCountry(stops: [], way: [], relief: relief, ground: nil, latitude: 43, photos: [], name: [Self.word(count)],
+                                            date: Self.word(23), seed: 1)
+            let name = country.letters.prefix(count), date = country.letters.dropFirst(count)
+            #expect(date.count == 23 && date.allSatisfy { abs($0.z) < TravelBookSheet.height / 2 - 40 && abs($0.x) < TravelBookSheet.width / 2 - 40 })
+            func seen(_ letter: TravelBookCountry.Letter, high: Double) throws -> (x: Double, y: Double) {
+                try #require(view.shown(Vector3(x: letter.x, y: letter.foot + high, z: letter.z), width: 402, height: 874))
+            }
+            for small in date {
+                let top = try seen(small, high: small.size * 0.72)
+                for large in name {
+                    let foot = try seen(large, high: 0)
+                    guard abs(foot.x - top.x) < 14 else { continue }
+                    #expect(top.y > foot.y, "\(ground.name), \(count) letters: the date reaches \(foot.y - top.y) points into the name")
+                }
+            }
+        }
+    }
+
     @Test("Names in one line or two, letters cut apart only where a script allows it")
     func lines() {
         func width(_ text: String) -> Double { Double(text.count) * 0.6 }

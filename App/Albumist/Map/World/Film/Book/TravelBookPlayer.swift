@@ -191,6 +191,7 @@ final class TravelBookPlayer {
         (made.version, made.problem) = (clock.score.version == .long ? "long" : "short", problem)
         (made.firstPicture, made.country, made.seconds, made.skipped) = (firstPicture, countryAfter, seen, clock.skipped != nil)
         (made.pictures, made.slow, made.longest, made.hitches) = (counts.all, counts.slow, counts.longest, hitches)
+        if countryAfter != nil { (made.isPaper, made.finer) = (!opening.hasPicture, opening.sides.count) }
         made.moving = opening.moving.count
         made.photos = Set((pages.right + pages.left).flatMap { $0.prints.map(\.photo) }).count
         return made

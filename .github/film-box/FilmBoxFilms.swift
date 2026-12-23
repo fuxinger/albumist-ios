@@ -76,9 +76,8 @@ enum FilmBoxFilms {
                                       bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue) else { return }
         if scene.isTurned {
             // The turn beside the film sets it upright again: here it lies on its side.
-            context.translateBy(x: 0, y: CGFloat(lies.1))
-            context.rotate(by: -.pi / 2)
-            context.translateBy(x: CGFloat(lies.1) - CGFloat(seen.0), y: 0)
+            context.translateBy(x: CGFloat(lies.0), y: 0)
+            context.rotate(by: .pi / 2)
         }
         let wide = Double(seen.0), tall = Double(seen.1), fits = max(wide / Double(picture.width), tall / Double(picture.height)) * 1.25
         let size = CGSize(width: Double(picture.width) * fits, height: Double(picture.height) * fits)

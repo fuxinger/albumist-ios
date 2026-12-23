@@ -300,9 +300,12 @@ public struct TravelBookFarewell: Sendable {
 // MARK: The evening, and the photos that come back
 
 extension TravelBookFarewell {
+    /// The painted sky comes as a print as wide as a photo: a taller one stood with its lower rim in the table (recording 51295351566).
+    static let painted = 1.5
+
     private func sky(at time: Double, eye: Eye) -> [TravelBookDraw] {
         let from = Self.evenings.lowerBound, full = Self.evenings.upperBound, age = time - from, even = TravelBook.smooth(9.9, full, time)
-        let grown = FlightPace.smoothstep(even) * 0.5 + even * 0.5, aspect = min(max(evening ?? 0.75, 0.4), 3)
+        let grown = FlightPace.smoothstep(even) * 0.5 + even * 0.5, aspect = min(max(evening ?? Self.painted, 0.4), 3)
         let whole = max(874, 402 / aspect, 874 * width / height / aspect) * 1.085
         let tall = exp(TravelBook.mix(log(150), log(whole), grown)) * TravelBook.mix(0.16, 1, TravelBook.smooth(0, 1, age))
         let far = TravelBook.mix(9_000, 24_000, TravelBook.smooth(full + 0.05, full + 1.2, time)), point = far * tan(21 * .pi / 180) / 437

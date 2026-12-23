@@ -134,6 +134,8 @@ public struct TravelBookCountry: Sendable {
     static let printRim = 8.0
     /// The letters stand turned as the camera is while they are read.
     static let wordTurn = 0.5
+    /// How far from straight above the camera looks when the words stand (`TravelBookOpening`: 58 degrees).
+    static let wordTilt = 58 * Double.pi / 180
     /// The name's height, and the room for it across; a long name takes two lines before it gets smaller than this.
     static let nameHeight = 76.0
     static let nameRoom = 290.0
@@ -240,29 +242,53 @@ public struct TravelBookCountry: Sendable {
     private static func words(name: [TravelBookWord], date: TravelBookWord?, relief: TravelBookRelief) -> [Letter] {
         var made: [Letter] = [], number = 0
         let widest = max(name.map(\.width).max() ?? 1, 0.01), size = min(nameHeight * (name.count > 1 ? 0.72 : 1), nameRoom / widest)
-        func line(_ word: TravelBookWord, size: Double, down: Double, delay: (first: Double, each: Double), layers: Int) {
+        func line(_ word: TravelBookWord, size: Double, down: Double, delay: (first: Double, each: Double), layers: Int) -> [Letter] {
             let line = (-6...6).map { step -> Double in
-                let along = Double(step) * word.width * size / 13
-                let x = 137 + along * cos(wordTurn) + down * sin(wordTurn), z = 215 - along * sin(wordTurn) + down * cos(wordTurn)
-                return max(relief.height(x: x, z: z), relief.height(x: x + 5, z: z + 10))
+                let at = place(along: Double(step) * word.width * size / 13, down: down)
+                return max(relief.height(x: at.x, z: at.z), relief.height(x: at.x + 5, z: at.z + 10))
             }.reduce(0, +) / 13 + 11
-            for (index, letter) in word.letters.enumerated() {
-                let along = (letter.left + letter.width / 2 - word.width / 2) * size
-                // Down the page is towards the reader, who looks along `wordTurn`.
-                let x = 137 + along * cos(wordTurn) + down * sin(wordTurn), z = 215 - along * sin(wordTurn) + down * cos(wordTurn)
+            return word.letters.enumerated().map { index, letter in
+                let (x, z) = place(along: (letter.left + letter.width / 2 - word.width / 2) * size, down: down)
                 // A large letter stands on the highest ground round its foot, the small ones all on one line over it.
                 let foot = size > 30 ? [(0.0, 0.0), (-14, 7), (14, -7), (0, 16)].map { relief.height(x: x + $0.0, z: z + $0.1) }.max() ?? 0 : line
-                made.append(Letter(letter: letter, x: x, z: z, foot: foot, size: size, delay: delay.first + Double(index) * delay.each, layers: layers))
+                return Letter(letter: letter, x: x, z: z, foot: foot, size: size, delay: delay.first + Double(index) * delay.each, layers: layers)
             }
         }
         for (index, word) in name.enumerated() {
             let count = max(Double(word.letters.count), 1)
-            line(word, size: size, down: Double(index - (name.count - 1)) * size * 0.95, delay: (3.15 + Double(index) * 0.2, min(0.085, 0.7 / count)),
-                 layers: 6)
-            number += word.letters.count
+            made += line(word, size: size, down: Double(index - (name.count - 1)) * size * 0.95,
+                         delay: (3.15 + Double(index) * 0.2, min(0.085, 0.7 / count)), layers: 6)
+            number = word.letters.count
         }
-        if let date, number > 0 { line(date, size: min(17, nameRoom / max(date.width, 0.01)), down: 42, delay: (3.95, 0.022), layers: 3) }
-        return made
+        guard let date, number > 0 else { return made }
+        // Where the ground rises towards the reader the time would stand before the name's feet: then farther down the page.
+        let above = made.suffix(number), rows = stride(from: dateDown, through: dateLowest, by: 4).map { down in
+            line(date, size: min(17, nameRoom / max(date.width, 0.01)), down: down, delay: (3.95, 0.022), layers: 3)
+        }
+        let clear = rows.map { row in row.map { small in Self.clearance(of: small, under: above) }.min() ?? 0 }
+        let first = clear.firstIndex { $0 >= dateClear } ?? clear.indices.max { clear[$0] < clear[$1] } ?? 0
+        return made + rows[first]
+    }
+
+    /// How far down the page from the name's line the time stands, at least and at most, and how far under the name's feet it shows.
+    static let dateDown = 42.0, dateLowest = 82.0, dateClear = 7.0
+
+    /// Down the page is towards the reader, who looks along `wordTurn`.
+    private static func place(along: Double, down: Double) -> (x: Double, z: Double) {
+        (137 + along * cos(wordTurn) + down * sin(wordTurn), 215 - along * sin(wordTurn) + down * cos(wordTurn))
+    }
+
+    /// How far below the feet of the large letters over it the small letter's upper edge shows to the reader, who looks at them
+    /// `wordTilt` from straight above.
+    static func clearance(of small: Letter, under name: ArraySlice<Letter>) -> Double {
+        func seen(_ letter: Letter, high: Double) -> (across: Double, down: Double) {
+            let x = letter.x - 137, z = letter.z - 215
+            return (x * cos(wordTurn) - z * sin(wordTurn), (x * sin(wordTurn) + z * cos(wordTurn)) * cos(wordTilt) - (letter.foot + high) * sin(wordTilt))
+        }
+        // A capital is about seven tenths as high as its line.
+        let top = seen(small, high: small.size * 0.72)
+        let over = name.filter { abs(seen($0, high: 0).across - top.across) <= ($0.letter.width * $0.size + small.letter.width * small.size) / 2 }
+        return over.map { top.down - seen($0, high: 0).down }.min() ?? .infinity
     }
 
     private static func clouds(dice: inout TravelBookDice) -> [Cloud] {

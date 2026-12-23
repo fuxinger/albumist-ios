@@ -50,8 +50,10 @@ enum TravelBookLand {
 
     // MARK: Apple's pictures
 
-    /// An iPhone needs about a second for one; without an answer in this time the page keeps its paper and its heights.
-    static let timeLimit = Duration.seconds(9)
+    /// An iPhone needs about a second for one. After `patience` the country is made of paper alone, in case it is needed before the picture comes;
+    /// without an answer within `timeLimit` it stays so. In recording 51295351566 the first pictures took more than ten seconds, and with a
+    /// limit of nine the land rose white.
+    static let patience = Duration.seconds(3), timeLimit = Duration.seconds(30)
 
     /// A part of the page around a point of it, in the book's points.
     struct Part {
@@ -70,16 +72,7 @@ enum TravelBookLand {
         options.scale = 2
         options.size = CGSize(width: pixels.width / 2, height: pixels.height / 2)
         options.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .flat)
-        let snapshotter = MKMapSnapshotter(options: options), answer = FilmFirstAnswer<CGImage?>()
-        return await withCheckedContinuation { continuation in
-            answer.wait(continuation)
-            snapshotter.start(with: .global(qos: .userInitiated)) { snapshot, _ in answer.give(snapshot?.image.cgImage) }
-            Task { @MainActor in
-                try? await Task.sleep(for: timeLimit)
-                // A cancelled Swift task does not stop the snapshotter: the time limit cancels it.
-                if answer.give(nil) { snapshotter.cancel() }
-            }
-        }
+        return await TravelBookStill.taken(options, within: timeLimit)
     }
 
     struct Colours: @unchecked Sendable {

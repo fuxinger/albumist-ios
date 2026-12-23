@@ -159,9 +159,13 @@ struct FilmAlbumTests {
         var book = TravelBookMeasurement()
         (book.version, book.firstPicture, book.country, book.seconds, book.skipped) = ("long", 0.42, 3.16, 25.8, false)
         (book.pictures, book.slow, book.longest, book.hitches, book.photos, book.moving) = (1_540, 3, 21, 1, 14, 3)
+        (book.isPaper, book.finer) = (false, 5)
         film.book = book
-        #expect(film.lines.last == "map film album: long, first picture 0.4 s, country 3.2 s, seen 25.8 s, skipped no, pictures 1540, slow 3, longest 21 ms, "
-            + "hitches 1, photos 14, moving 3; at the end -")
+        #expect(film.lines.last == "map film album: long, first picture 0.4 s, country 3.2 s, finer 5, seen 25.8 s, skipped no, pictures 1540, slow 3, "
+            + "longest 21 ms, hitches 1, photos 14, moving 3; at the end -")
+        // Apple's picture of the country came too late or not at all.
+        (book.isPaper, book.finer) = (true, 0)
+        #expect(book.line.contains("country 3.2 s in paper, finer 0, seen"))
         (book.ending, book.endPictures, book.endLongest) = ("shown", 900, 14)
         #expect(book.line.hasSuffix("at the end shown, pictures 900, slow 0, longest 14 ms"))
         book.ending = "late"

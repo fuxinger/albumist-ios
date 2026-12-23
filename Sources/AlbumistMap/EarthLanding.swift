@@ -1,0 +1,61 @@
+import Foundation
+import AlbumistCore
+
+/// From the globe of „Deine Welt“ down to a street (E30-133, Fuchs 23.12.2026: „Mann muss viel weiter rein zoomen können“): nearer than
+/// the earth's own picture is sharp, Apple's map comes over it, at the same place, as large and turned the same way, and from
+/// `landed` on it is all there is. One camera leads both (`EarthMotion`), whichever way it goes, so nothing jumps where they meet.
+extension EarthFrame {
+    /// From here on Apple's map alone is seen.
+    public var landed: Double { closest * 1.6 }
+    /// A town and what lies round it, about 40 km from side to side: as near as a trip chosen on the map is shown.
+    public var town: Double { radius(across: 40_000) }
+    /// Nearer than this the places of a trip stand for themselves, farther one photo stands for the trip.
+    public var places: Double { radius(across: MapPins.tripWidthMeters) }
+    /// The nearest: a stretch of a street.
+    public var street: Double { radius(across: 250) }
+
+    /// The size of the earth at which the screen is so many metres wide on the ground.
+    public func radius(across meters: Double) -> Double { width / meters * GeoMath.earthRadiusMeters }
+    /// How many metres of ground the screen is wide then.
+    public func meters(_ radius: Double) -> Double { width / radius * GeoMath.earthRadiusMeters }
+
+    /// How much of Apple's map is seen over the earth, 0 to 1.
+    public func landing(_ radius: Double) -> Double { EarthView.smooth(log(closest), log(landed), log(max(radius, 1))) }
+
+    /// Between the globe and the map nothing rests: on the way down it goes on to the map, on the way up back to the globe; what
+    /// had hardly begun goes back.
+    func settled(_ radius: Double, down: Bool) -> Double {
+        guard radius > closest, radius < landed else { return radius }
+        return down && radius > closest * 1.06 || radius > landed * 0.96 ? landed : closest
+    }
+
+    // MARK: The same camera
+
+    /// Apple's map is seen from an eye this many points over the ground, whatever its size (`FilmLens.appleFieldOfView`, measured).
+    var eyeHeight: Double { height / 2 / tan(FilmLens.appleFieldOfView / 2 * .pi / 180) }
+
+    /// The globe is seen from far away. On its way to the map the eye comes down to where that map's is: towards the edge of the screen
+    /// the ground lies elsewhere then, and the two pictures would not cover each other.
+    func eye(_ radius: Double) -> EarthView.Eye {
+        let share = EarthView.smooth(near, closest, radius)
+        return share > 0 ? .init(over: height / 2 - middleY, closeness: share / eyeHeight) : .far
+    }
+
+    /// The camera of Apple's map that shows what the globe shows at `aim`: the map is as large as the screen, and its free part the
+    /// globe's (`top` to `bottom`), in whose middle it shows the place it looks at.
+    public func mapCamera(_ aim: Aim) -> FilmCamera {
+        let slant = atan((height / 2 - middleY) / eyeHeight)
+        return FilmCamera(center: aim.middle, distance: GeoMath.earthRadiusMeters * eyeHeight / max(aim.radius, 1) / cos(slant), pitch: 0, heading: aim.heading)
+    }
+
+    // MARK: Which way is up
+
+    /// So far away Apple's map shows the globe, always with north up (`FilmLens.headingLimit`, measured): from here on it can be turned.
+    var turns: Double { GeoMath.earthRadiusMeters * eyeHeight / FilmLens.headingLimit }
+
+    /// How much of a turn is left at `radius`: the globe is upright before the map comes over it, and the map turns only near.
+    func turning(_ radius: Double) -> Double {
+        radius < turns ? 1 - EarthView.smooth(log(near), log(closest * 0.98), log(max(radius, 1)))
+            : EarthView.smooth(log(turns * 1.02), log(turns * 1.7), log(radius))
+    }
+}

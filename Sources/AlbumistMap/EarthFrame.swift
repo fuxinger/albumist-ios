@@ -25,7 +25,7 @@ public struct EarthFrame: Hashable, Sendable {
     public var photos: Double { width * 1.36 }
     /// One trip.
     public var near: Double { width * 1.72 }
-    /// The nearest the image is sharp; closer than that Apple's map shows more.
+    /// The nearest the image is sharp; closer than that Apple's map comes over it (`EarthLanding.swift`), where it may be shown.
     public var closest: Double { width * 2.75 }
     /// The two fingers may make the earth a little smaller than whole; it comes back.
     public var smallest: Double { whole * 0.94 }
@@ -45,7 +45,7 @@ public struct EarthFrame: Hashable, Sendable {
         let sink = sink(radius)
         // The earth sinks by that much, the place stays where it was: the camera looks at a place farther up.
         let tilt = asin(min(0.9, max(0, sink / max(radius, 1)))) * 180 / .pi
-        var view = EarthView(middle: middle, radius: radius, centre: .init(x: width / 2, y: middleY + sink), heading: heading)
+        var view = EarthView(middle: middle, radius: radius, centre: .init(x: width / 2, y: middleY + sink), heading: heading, eye: eye(radius))
         // Turned, or close to the South Pole, down the screen is not south.
         if heading != 0 || middle.latitude - tilt < -89 { return view.lowered(by: tilt) }
         view.middle.latitude -= tilt
@@ -89,9 +89,10 @@ public struct EarthFrame: Hashable, Sendable {
         return Aim(middle: GeoCoordinate(latitude: min(62, max(-55, middle.latitude)), longitude: middle.longitude), radius: radius)
     }
 
-    /// One trip: its photo stands in the middle, its place a little lower.
-    public func trip(at place: GeoCoordinate) -> Aim {
-        Aim(middle: GeoCoordinate(latitude: min(80, max(-80, place.latitude + 26 / near * 180 / .pi)), longitude: place.longitude), radius: near)
+    /// One trip: its photo stands in the middle, its place a little lower. `radius`: how near, else as its card shows it.
+    public func trip(at place: GeoCoordinate, radius: Double? = nil) -> Aim {
+        let radius = radius ?? near
+        return Aim(middle: GeoCoordinate(latitude: min(80, max(-80, place.latitude + 26 / radius * 180 / .pi)), longitude: place.longitude), radius: radius)
     }
 
     /// The whole earth, over the middle of the countries.

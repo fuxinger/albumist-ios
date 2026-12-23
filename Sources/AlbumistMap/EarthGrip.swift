@@ -8,38 +8,63 @@ public struct EarthGrip: Hashable, Sendable {
     static let threshold = 12.0
 
     /// The earth as the fingers took hold of it, and the point between them.
-    let start: EarthFrame.Aim
-    let point: EarthView.Point
+    private(set) var start: EarthFrame.Aim
+    private(set) var point: EarthView.Point
     /// The place under that point; nil beside the earth.
-    let place: GeoCoordinate?
+    private(set) var place: GeoCoordinate?
     private var scale = 1.0
     /// How far the fingers turned, clockwise in degrees, and which part of it went by before the earth began to turn with them.
     private var rotation = 0.0
     private var ignored: Double?
+    /// How far apart they were already when the hold began anew (`renew`).
+    private var scaleBefore = 1.0
+    /// Where north would be without the way between globe and map, on which it is up (`EarthFrame.turning`).
+    private var heading: Double
 
     public init(_ motion: EarthMotion, at point: EarthView.Point) {
-        start = motion.aim
-        self.point = point
-        place = motion.view.place(at: point)
+        (start, self.point, place) = (motion.aim, point, motion.view.place(at: point))
+        heading = Self.heading(of: motion)
+    }
+
+    private static func heading(of motion: EarthMotion) -> Double {
+        let turning = motion.turning(motion.aim.radius)
+        return turning > 0.01 ? motion.aim.heading / turning : 0
     }
 
     /// Whether the fingers turn the earth.
     public var turns: Bool { ignored != nil }
+    /// Whether they bring it nearer than it was when they took hold.
+    public var isDown: Bool { scale > scaleBefore }
 
-    /// The fingers moved: how much farther apart than at the start, and turned clockwise since then, in radians.
-    public mutating func move(scale: Double, rotation radians: Double) {
-        if scale.isFinite, scale > 0 { self.scale = scale }
-        guard radians.isFinite else { return }
-        // A recognizer may count half a turn on as half a turn back.
-        rotation += EarthView.wrapped(radians * 180 / .pi - rotation)
-        if ignored == nil, abs(rotation) > Self.threshold { ignored = rotation > 0 ? Self.threshold : -Self.threshold }
+    /// The same fingers hold the earth from here on: it may go nearer now, or no longer, and does not jump to where it would be then.
+    public mutating func renew(_ motion: EarthMotion, at point: EarthView.Point) {
+        let held = self
+        self = EarthGrip(motion, at: point)
+        (scale, scaleBefore, rotation, ignored) = (held.scale, held.scale, held.rotation, held.ignored.map { _ in held.rotation })
     }
 
-    /// Where the earth stands with the fingers now at `finger`. `from`: where it stood just before, the search for it begins there.
-    func aim(at finger: EarthView.Point, in frame: EarthFrame, from last: EarthFrame.Aim) -> EarthFrame.Aim {
+    /// The fingers moved: how much farther apart than at the start, and turned clockwise since then, in radians.
+    public mutating func move(scale: Double, rotation radians: Double, on motion: EarthMotion) {
+        if scale.isFinite, scale > 0 { self.scale = scale }
+        if radians.isFinite {
+            // A recognizer may count half a turn on as half a turn back.
+            rotation += EarthView.wrapped(radians * 180 / .pi - rotation)
+            if ignored == nil, abs(rotation) > Self.threshold { ignored = rotation > 0 ? Self.threshold : -Self.threshold }
+        }
+        // Once upright between globe and map it stays so until the fingers turn on.
+        if motion.turning(radius(on: motion)) == 0 { (heading, ignored) = (0, ignored.map { _ in rotation }) }
+    }
+
+    private func radius(on motion: EarthMotion) -> Double {
+        min(motion.nearest, max(motion.frame.smallest, start.radius * scale / scaleBefore))
+    }
+
+    /// Where the earth stands with the fingers now at `finger`. The search for it begins where it stood just before.
+    func aim(at finger: EarthView.Point, on motion: EarthMotion) -> EarthFrame.Aim {
+        let frame = motion.frame, last = motion.aim
         var free = start
-        free.radius = min(frame.closest, max(frame.smallest, start.radius * scale))
-        if let ignored { free.heading = EarthView.wrapped(start.heading - (rotation - ignored)) }
+        free.radius = radius(on: motion)
+        free.heading = EarthView.wrapped((heading - (ignored.map { rotation - $0 } ?? 0)) * motion.turning(free.radius))
         let way = EarthView.Point(x: finger.x - point.x, y: finger.y - point.y)
         guard let place else {
             // Beside the earth there is no place to hold: it grows and turns round its middle.

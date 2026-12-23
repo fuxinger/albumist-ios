@@ -105,7 +105,7 @@ extension EarthModel {
     /// `scale` and `rotation` (clockwise, in radians) since `gripped(at:)`.
     func held(at point: EarthView.Point, scale: Double, rotation: Double) {
         guard telling == nil, grip != nil else { return }
-        grip?.move(scale: scale, rotation: rotation)
+        grip?.move(scale: scale, rotation: rotation, on: motion)
         if let grip { motion.hold(grip, at: point) }
         needsPicture()
     }

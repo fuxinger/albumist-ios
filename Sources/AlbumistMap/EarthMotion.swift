@@ -25,6 +25,8 @@ public struct EarthMotion: Hashable, Sendable {
     public private(set) var aim: Aim
     private(set) var way = Way.still
     private(set) var glide: Glide?
+    /// Apple's map can come over the earth now: it is allowed and drawn. Else the earth stays as near as its own picture is sharp.
+    public var lands = false
 
     public init(frame: EarthFrame, aim: Aim) {
         self.frame = frame
@@ -39,8 +41,16 @@ public struct EarthMotion: Hashable, Sendable {
     /// The whole earth is in sight.
     public var showsAll: Bool { aim.radius < frame.whole * 1.12 }
     public var showsPhotos: Bool { aim.radius > frame.photos }
-    /// Nothing sharper to come: Apple's map shows more.
-    public var isClosest: Bool { aim.radius > frame.closest * 0.9 }
+    /// Nothing nearer to come.
+    public var isClosest: Bool { aim.radius > nearest * 0.9 }
+    /// How near it goes now.
+    public var nearest: Double { lands ? frame.street : frame.closest }
+    /// How much of Apple's map is seen over the earth.
+    public var landing: Double { lands ? frame.landing(aim.radius) : 0 }
+    /// How much of a turn is left at `radius`: all of it as long as no map comes over the earth.
+    func turning(_ radius: Double) -> Double { lands ? frame.turning(radius) : 1 }
+    /// The map may come over the earth as it stands now, or north has to be up again first.
+    public var isUprightForMap: Bool { aim.heading == 0 || frame.turning(aim.radius) == 1 }
 
     // MARK: Starting
 
@@ -51,7 +61,7 @@ public struct EarthMotion: Hashable, Sendable {
     /// Turns to `target`; `seconds` nil: as long as the way asks for.
     public mutating func fly(to target: Aim, seconds: Double? = nil, rise: Double = EarthView.rise) {
         guard target != aim else { return way = .still }
-        let time = seconds ?? Self.eye(aim).seconds(to: Self.eye(target))
+        let time = seconds ?? (isOverMap(aim, target) ? min(2.4, max(0.62, path(aim, target).pathLength * 0.42)) : Self.eye(aim).seconds(to: Self.eye(target)))
         guard time > 0 else { return jump(to: target) }
         way = .flight(from: aim, to: target, seconds: time, passed: 0, rise: rise)
     }
@@ -73,14 +83,15 @@ public struct EarthMotion: Hashable, Sendable {
     /// Two fingers that hold the earth moved (`EarthGrip`).
     public mutating func hold(_ grip: EarthGrip, at point: EarthView.Point) {
         way = .still
-        aim = grip.aim(at: point, in: frame, from: aim)
+        aim = grip.aim(at: point, on: self)
     }
 
-    /// The fingers let go: an earth smaller than whole comes back, and one turned by hardly anything stands north up again, at once
-    /// with Reduce Motion (`calm`). Whether there was anything to do.
+    /// The fingers let go: an earth smaller than whole comes back, one between globe and map goes on (`down`: the way the fingers went) or
+    /// back, and one turned by hardly anything stands north up again, at once with Reduce Motion (`calm`). Whether there was anything to do.
     @discardableResult
-    public mutating func comeBack(calm: Bool = false) -> Bool {
-        let rest = Aim(middle: aim.middle, radius: max(aim.radius, frame.whole), heading: abs(aim.heading) < Self.nearlyNorth ? 0 : aim.heading)
+    public mutating func comeBack(calm: Bool = false, down: Bool = false) -> Bool {
+        let radius = min(nearest, frame.settled(max(aim.radius, frame.whole), down: down && lands))
+        let rest = Aim(middle: aim.middle, radius: radius, heading: abs(aim.heading) < Self.nearlyNorth ? 0 : aim.heading)
         guard rest != aim else { return false }
         fly(to: rest, seconds: calm ? 0 : 0.25, rise: 0)
         return true
@@ -128,7 +139,7 @@ public struct EarthMotion: Hashable, Sendable {
         case .flight(let from, let to, let time, let passed, let rise):
             let now = passed + seconds
             guard now < time else { jump(to: to); return false }
-            aim = Self.between(from, to, at: Self.ease(now / time), rise: rise)
+            aim = isOverMap(from, to) ? along(from, to, at: Self.ease(now / time)) : Self.between(from, to, at: Self.ease(now / time), rise: rise)
             way = .flight(from: from, to: to, seconds: time, passed: now, rise: rise)
         case .following(let goal):
             aim = Self.between(aim, goal, at: 1 - exp(-seconds * 11), rise: 0)
@@ -150,6 +161,22 @@ public struct EarthMotion: Hashable, Sendable {
     public static func between(_ start: Aim, _ end: Aim, at t: Double, rise: Double = EarthView.rise) -> Aim {
         let view = eye(start).toward(eye(end), at: t, rise: rise)
         return Aim(middle: view.middle, radius: view.radius, heading: view.heading)
+    }
+
+    // MARK: Over the map
+
+    private func isOverMap(_ from: Aim, _ to: Aim) -> Bool { max(from.radius, to.radius) > frame.closest * 1.001 }
+
+    /// From street to street the camera rises until both ends are in sight, back over the globe where they lie far apart, and comes down
+    /// again, as Apple's Maps fly (`FlightPath`).
+    private func path(_ from: Aim, _ to: Aim) -> FlightPath {
+        FlightPath(from: from.middle, width: frame.meters(from.radius), to: to.middle, width: frame.meters(to.radius), rho: 1.42)
+    }
+
+    private func along(_ from: Aim, _ to: Aim, at t: Double) -> Aim {
+        let spot = path(from, to).at(t), turn = EarthView.wrapped(from.heading + EarthView.wrapped(to.heading - from.heading) * t)
+        // From one side of the earth to the other the whole earth is enough.
+        return Aim(middle: spot.center, radius: max(min(frame.whole, from.radius, to.radius), frame.radius(across: spot.width)), heading: turn)
     }
 
     private static func eye(_ aim: Aim) -> EarthView { EarthView(middle: aim.middle, radius: aim.radius, heading: aim.heading) }

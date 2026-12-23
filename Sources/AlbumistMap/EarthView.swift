@@ -2,7 +2,8 @@ import Foundation
 import AlbumistCore
 
 /// The camera of „Deine Welt“ (E30-111, Fuchs 22.12.2026 „So bauen“): the earth seen from far away, so on the screen it is a
-/// circle of `radius` points round `centre` with `middle` in its middle, turned so that `heading` is up. The shader, the photos above it, the finger and the
+/// circle of `radius` points round `centre` with `middle` in its middle, turned so that `heading` is up. Near, where Apple's map comes
+/// over it (`EarthFrame.landing`), it is seen from an `eye` as near as that map's. The shader, the photos above it, the finger and the
 /// flights all read this one value, so they agree on every point.
 public struct EarthView: Hashable, Sendable {
     /// A point of the screen, in points, y down.
@@ -24,12 +25,29 @@ public struct EarthView: Hashable, Sendable {
     /// The compass direction at the top of the screen, in degrees from north towards east, -180 to 180 (E30-133): 0 is north,
     /// 90 is east, as `MKMapCamera.heading` counts.
     public var heading: Double
+    public var eye: Eye
 
-    public init(middle: GeoCoordinate, radius: Double, centre: Point = Point(x: 0, y: 0), heading: Double = 0) {
+    /// Where the earth is seen from.
+    public struct Eye: Hashable, Sendable {
+        /// How far over the screen's middle the earth's middle stands, in points: what stands there is seen a little from the side.
+        public var over: Double
+        /// One divided by how many points the eye is away from the ground; 0: from far away, every line of sight is parallel.
+        public var closeness: Double
+
+        public static let far = Eye(over: 0, closeness: 0)
+
+        public init(over: Double, closeness: Double) {
+            self.over = over
+            self.closeness = closeness
+        }
+    }
+
+    public init(middle: GeoCoordinate, radius: Double, centre: Point = Point(x: 0, y: 0), heading: Double = 0, eye: Eye = .far) {
         self.middle = middle
         self.radius = radius
         self.centre = centre
         self.heading = heading
+        self.eye = eye
     }
 
     /// The directions of the globe's space (`GlobeVector`) that point to the right, up and out of the screen.
@@ -62,16 +80,33 @@ public struct EarthView: Hashable, Sendable {
     /// Where a place stands on the screen, and how far in front: 1 in the middle of the earth, 0 at its edge, below 0 behind.
     public func point(of place: GeoCoordinate) -> (point: Point, front: Double) {
         let vector = GlobeVector(place), axes = axes
-        return (Point(x: centre.x + radius * vector.dot(axes.right), y: centre.y - radius * vector.dot(axes.up)), vector.dot(axes.back))
+        let x = radius * vector.dot(axes.right), y = radius * vector.dot(axes.up), back = vector.dot(axes.back)
+        guard eye.closeness > 0 else { return (Point(x: centre.x + x, y: centre.y - y), back) }
+        // The line of sight meets the ground's plane at the earth's middle in a point of the screen; the place lies this deep under it.
+        let deep = (1 - back) * radius * eye.closeness, seen = Point(x: x / (1 + deep), y: (y - deep * eye.over) / (1 + deep))
+        let toEye = sight(x: seen.x, y: seen.y)
+        let front = (vector.dot(axes.right) * toEye.x + vector.dot(axes.up) * toEye.y + back) / (toEye.x * toEye.x + toEye.y * toEye.y + 1).squareRoot()
+        return (Point(x: centre.x + seen.x, y: centre.y - seen.y), front)
     }
+
+    /// From a point of the screen (from the earth's middle, y up) towards the eye, one point nearer to it.
+    private func sight(x: Double, y: Double) -> Point { Point(x: -x * eye.closeness, y: -(y + eye.over) * eye.closeness) }
 
     /// The place under a point of the screen; nil beside the earth.
     public func place(at point: Point) -> GeoCoordinate? {
         guard radius > 0 else { return nil }
         let x = (point.x - centre.x) / radius, y = (centre.y - point.y) / radius, square = x * x + y * y
-        guard square < 1 else { return nil }
         let axes = axes
-        return (axes.right * x + axes.up * y + axes.back * (1 - square).squareRoot()).coordinate
+        guard eye.closeness > 0 else {
+            guard square < 1 else { return nil }
+            return (axes.right * x + axes.up * y + axes.back * (1 - square).squareRoot()).coordinate
+        }
+        // Where the line of sight first meets the earth, in its radii.
+        let toEye = sight(x: x * radius, y: y * radius)
+        let along = x * toEye.x + y * toEye.y + 1, reach = along * along - (toEye.x * toEye.x + toEye.y * toEye.y + 1) * square
+        guard along > 0, reach > 0 else { return nil }
+        let way = -square / (along + reach.squareRoot())
+        return (axes.right * (x + way * toEye.x) + axes.up * (y + way * toEye.y) + axes.back * (1 + way)).coordinate
     }
 
     // MARK: On the way

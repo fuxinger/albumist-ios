@@ -37,7 +37,9 @@ import Testing
             await work()
             done.withLock { $0 = true }
         }
-        let deadline = ContinuousClock.now + .seconds(10)
+        // A freeze never ends, so the wait may be long; a green test is over at once. 10 s were too few (run 51263926881,
+        // 23.12.2026): beside 2,712 other tests on a slow runner the main thread was only busy that long, not stuck.
+        let deadline = ContinuousClock.now + .seconds(120)
         while ContinuousClock.now < deadline {
             if done.withLock({ $0 }) { return true }
             try? await Task.sleep(for: .milliseconds(5))

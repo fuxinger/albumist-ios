@@ -54,6 +54,26 @@ public struct OrganizationPlanner: Sendable {
         self.chunkSize = max(1, chunkSize)
     }
 
+    /// The names of the new albums nobody named (`AlbumProposal.newAlbumTitle`): not one an album has, and where the period
+    /// comes in for that, not one of another new album of the plan either (two in one folder would block it).
+    static func newAlbumTitles(_ items: [ConfirmedProposal], inventory: CollectionInventory) -> [AlbumistID: String] {
+        let unnamed = items.filter { if case .createNew(nil, _) = $0.decision { true } else { false } }
+        guard !unnamed.isEmpty else { return [:] }
+        let albums = inventory.albumNames
+        var planned = Set(items.compactMap { item -> String? in
+            guard case .createNew(let title, _) = item.decision else { return nil }
+            return AlbumTitle.normalized(title ?? item.proposal.title)
+        })
+        var result: [AlbumistID: String] = [:]
+        for proposal in unnamed.map(\.proposal).sorted(by: { $0.id.rawValue < $1.id.rawValue }) {
+            let own = AlbumTitle.normalized(proposal.title)
+            let title = proposal.newAlbumTitle { albums.contains($0) || $0 != own && planned.contains($0) }
+            result[proposal.id] = title
+            planned.insert(AlbumTitle.normalized(title))
+        }
+        return result
+    }
+
     public func makePlan(
         id: AlbumistID = AlbumistID(),
         from items: [ConfirmedProposal],
@@ -72,11 +92,12 @@ public struct OrganizationPlanner: Sendable {
             if !assets.isEmpty { wanted.append(AlbumWish(album: album, assets: assets, sourceID: source)) }
         }
 
+        let named = Self.newAlbumTitles(items, inventory: inventory)
         // Detect duplicate titles among new albums before building.
         var newTitles: [String: [AlbumistID]] = [:]
         for item in items {
             if case .createNew(let title, let path) = item.decision {
-                let t = title ?? item.proposal.title
+                let t = title ?? named[item.proposal.id] ?? item.proposal.title
                 let p = path ?? item.proposal.folderPath
                 newTitles[(p + [AlbumTitle.normalized(t)]).joined(separator: "/"), default: []].append(item.proposal.id)
             }
@@ -84,7 +105,7 @@ public struct OrganizationPlanner: Sendable {
         for (key, sources) in newTitles where sources.count > 1 {
             let parts = key.split(separator: "/").map(String.init)
             let title = items.first { $0.proposal.id == sources[0] }.map { item -> String in
-                if case .createNew(let t, _) = item.decision { return t ?? item.proposal.title }
+                if case .createNew(let t, _) = item.decision { return t ?? named[item.proposal.id] ?? item.proposal.title }
                 return item.proposal.title
             } ?? parts.last ?? key
             conflicts.append(.duplicatePlannedTitle(title: title, folderPath: Array(parts.dropLast()), sources: sources))
@@ -116,7 +137,7 @@ public struct OrganizationPlanner: Sendable {
 
             case .createNew(let title, let path):
                 if overrides.mustNotRecreate(sourceID) { notes.append(.skippedDeletedByUser(sourceID)); continue }
-                let albumTitle = AlbumTitle.sanitize(title ?? item.proposal.title)
+                let albumTitle = AlbumTitle.sanitize(title ?? named[sourceID] ?? item.proposal.title)
                 let folderPath = path ?? item.proposal.folderPath
                 let parent = builder.folder(for: folderPath, source: sourceID)
                 if let existing = builder.existingAlbum(titled: albumTitle, in: parent) {

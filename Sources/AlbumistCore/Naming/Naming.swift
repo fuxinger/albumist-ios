@@ -92,6 +92,14 @@ public struct DateRangeFormatter: Sendable {
         return "\(monthName(a.m)) \(a.y) – \(monthName(b.m)) \(b.y)"
     }
 
+    /// The period of an album beside another one of its name, with the separator before it, each finer than the one before
+    /// (E30-92 T3-F2): the years when it goes over several, the months, the days.
+    func titleEndings(start: Date, end: Date) -> [String] {
+        let (a, b) = days(start, end)
+        return (a.y == b.y ? [] : [" \(a.y)–\(b.y)"])
+            + [false, true].map { ", " + period(start: start, end: end, precise: $0) }
+    }
+
     public func monthName(_ month: Int) -> String {
         let names: [String]
         switch language {

@@ -109,7 +109,7 @@ public struct ProposalEngine: Sendable {
         // apart by where its photos were taken (looked up only then).
         var insideTrips: [AlbumProposal] = []
         let curatedOnce = curated(result, home: home, standIns: &standIns, insideTrips: &insideTrips, users: users.union(named), facts: usable)
-        let kept = Self.distinctTitles(curatedOnce, labels: labels, placeOf: Self.lazyPlaces(of: usable))
+        let kept = withTitleDates(Self.distinctTitles(curatedOnce, labels: labels, placeOf: Self.lazyPlaces(of: usable)), facts: usable)
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
         if !withheld.isEmpty { withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) }
@@ -385,7 +385,8 @@ public struct ProposalEngine: Sendable {
                 reasons: [.photosInPlaceDuringPeriod(count: d.trip.albumAssetIDs.count, place: visited, start: d.trip.start, end: d.trip.end)]
                     + (d.trip.inferredAssetIDs.isEmpty ? [] : [.inferredWithoutLocation(count: d.trip.inferredAssetIDs.count)]),
                 dateRange: DateInterval(start: d.trip.start, end: d.trip.end),
-                placeKeys: d.key.map { [$0] } ?? []
+                placeKeys: d.key.map { [$0] } ?? [],
+                titleDates: Self.titleDates(ofTrip: d.title, start: d.trip.start, end: d.trip.end, formatter: d.formatter)
             )
         }
         guard collections else { return result.sorted(by: Self.byStart) }

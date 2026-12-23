@@ -105,6 +105,9 @@ public struct AlbumProposal: Hashable, Sendable, Codable, Identifiable {
     /// folder no longer tells them apart. Nil for other suggestions and for place albums stored
     /// before (`isMadeOfTrips(legacyTripFolder:)`).
     public var madeOfTrips: Bool?
+    /// The period for the name of a new album when an album has the title already (`newAlbumTitle`). Nil for suggestions
+    /// stored before 23.12.2026, for years, months and seasons, and without a dated photo.
+    public var titleDates: TitleDates?
 
     public init(
         id: AlbumistID,
@@ -120,7 +123,8 @@ public struct AlbumProposal: Hashable, Sendable, Codable, Identifiable {
         coverAssetID: AssetID? = nil,
         isSensitive: Bool = false,
         requiresUserName: Bool = false,
-        madeOfTrips: Bool? = nil
+        madeOfTrips: Bool? = nil,
+        titleDates: TitleDates? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -136,6 +140,7 @@ public struct AlbumProposal: Hashable, Sendable, Codable, Identifiable {
         self.isSensitive = isSensitive
         self.requiresUserName = requiresUserName
         self.madeOfTrips = madeOfTrips
+        self.titleDates = titleDates
     }
 
     /// The album of several trips to one place (`madeOfTrips`). A place album stored before

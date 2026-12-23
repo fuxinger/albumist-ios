@@ -78,6 +78,10 @@ public struct CollectionInventory: Sendable, Codable, Hashable {
     public var albums: [CollectionSnapshot] {
         collections.values.filter { $0.kind != .folder }.sorted { $0.id < $1.id }
     }
+    /// The names of all albums, in any folder, also of shared and smart ones, as `AlbumTitle.normalized` gives them.
+    public var albumNames: Set<String> {
+        Set(collections.values.lazy.filter { $0.kind != .folder }.map { AlbumTitle.normalized($0.title) })
+    }
     public var folders: [CollectionSnapshot] {
         collections.values.filter { $0.kind == .folder }.sorted { $0.id < $1.id }
     }

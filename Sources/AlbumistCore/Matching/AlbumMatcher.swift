@@ -153,7 +153,9 @@ public struct AlbumMatcher: Sendable {
     ///    its photos (A160 F16), and in any album of the user that holds it whole, also next to a fuller match (Fable M2):
     ///    saved matches that offered a second album of the trip, „anderer Inhalt“ with every photo shared, or several
     ///    albums with one of them complete, are matched again.
-    public static let version = 7
+    /// 8: "Gleicher Name gewinnt" only for an album that holds a photo of the suggestion (Fuchs 17.12.2026, E30-90 point 16):
+    ///    saved matches that would fill another album of the same name are matched again.
+    public static let version = 8
 
     /// The version since which the album named exactly like a suggestion is its album whatever it
     /// holds (P1-02). Decisions accepted under older rules that go against it are reopened once
@@ -570,13 +572,16 @@ public struct AlbumMatcher: Sendable {
 
         // Gleicher Name gewinnt (decision Fuchs 16.11., ENTWURF-BEDIENUNG point 8; review P1-02):
         // the user's album named exactly like the suggestion is its album, whatever else it holds
-        // and however little of it: it is extended, never a second album of that name made. Two
+        // and however little of it: it is extended. Since 17.12.2026 (Fuchs, E30-90 point 16; E30-92
+        // T3-F1) only when it holds at least one of its photos already, the maybe ones aside: „0 von
+        // 30“ is another album of the same name, also an empty one, and the suggestion gets a new
+        // one with its period in the name (`AlbumProposal.newAlbumTitle`). Two
         // such albums: the content picks one (the most of the suggestion's photos, then the
         // score); when they fit exactly alike, the user picks. Not an album the user said does
         // not fit, another suggestion's album, one given up to another suggestion in this run,
         // or when Albumist already made or extended an album for this suggestion (`assigned`).
         let named = assigned != nil ? [] : sameName.filter { id in
-            inventory[id]?.isEditableAlbum == true && !overrides.isRejectedMatch(id, for: proposal.id)
+            (intersections[id] ?? 0) > 0 && inventory[id]?.isEditableAlbum == true && !overrides.isRejectedMatch(id, for: proposal.id)
                 && !claimedByOthers.contains(id) && !taken.contains(id) && !ceded.contains(id)
         }
         // Another album of the user already holds the whole suggestion ("Italia" with every

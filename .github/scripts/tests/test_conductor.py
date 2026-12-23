@@ -958,14 +958,16 @@ class TestFlightTwinTests(unittest.TestCase):
         job = flight.split("\n  stress:\n", 1)[1].split("\n  tsan:\n", 1)[0]
         self.assertIn("name: Stress pass\n", job)
         # Neither the fast nor the owner gate runs a pass (since A166, 22.12.2026, beside CI, so its own rule says so).
+        # Nor the owner's own build while the small gate holds (A184, 23.12.2026: light, the pass runs at night).
         self.assertIn("if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'fast' && "
-                      "needs.check.outputs.gate != 'owner' }}", job)
+                      "needs.check.outputs.gate != 'owner'\n      && needs.check.outputs.light != 'true' }}", job)
         self.assertIn("\n    needs: check\n", job)
         self.assertIn("if: needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner'",
                       flight.split("\n  tests:\n", 1)[1].split("\n  ui:\n", 1)[0])
         self.assertIn("name: Stress plan (key, reuse)\n", stress)
         self.assertIn("name: UI stress ${{ inputs.photos || ", stress)
         self.assertEqual(conductor.TWIN_PLAN, "Stress pass / " + "Stress plan (key, reuse)")
+        self.assertIn(f"name: {conductor.TWIN_CALLER}\n", job)
         self.assertTrue(conductor.TWIN_PASS.endswith(f"[{conductor.ui_evidence.stress_group('10000', '15')} "))
         self.assertTrue(self.PASS[0].startswith(conductor.TWIN_PASS))  # Build 65's job, as GitHub named it
 

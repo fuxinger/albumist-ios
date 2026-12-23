@@ -1,0 +1,454 @@
+"""A184 (E30-123, Fuchs 23.12.2026: "Ja"): while only the owner tests, main and his own build need the Linux checks, the UI
+build and the UI groups flow-full and undo; everything else runs once a night on main and holds nothing. A build for testers
+or the App Store needs everything as before. One switch: "merge_gate" in .github/ui-groups.json.
+
+The two questions of its second check, each with a red and a green case: can a build for testers pass with the small gate, and
+does a red, a cancel or a missing Mac in the required part still stop everything?"""
+import contextlib
+import io
+import itertools
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+try:
+    import yaml
+except ImportError:
+    yaml = None
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+sys.path.insert(0, HERE)
+os.environ.setdefault("GITHUB_REPOSITORY", "owner/repo")
+import changes  # noqa: E402
+import conductor  # noqa: E402
+import owner_gate  # noqa: E402
+import testflight_notes  # noqa: E402
+import test_owner_gate as tog  # noqa: E402
+import test_ui_evidence as tue  # noqa: E402
+import test_workflows as tw  # noqa: E402
+import ui_evidence  # noqa: E402
+import ui_groups  # noqa: E402
+from test_ui_groups import FLOW, GROUPS, repo  # noqa: E402
+
+setUpModule, tearDownModule = tog.setUpModule, tog.tearDownModule
+SWITCH = ".github__ui-groups.json"
+
+
+def switched(value="small", marked=("full", "small"), **more):
+    """The test tree with "merge_gate": `value` (None: without the key) and the groups `marked` in the small gate."""
+    groups = [dict(g, small=True) if g["group"] in marked else dict(g) for g in GROUPS["groups"]]
+    groups = [dict(g, **more.get(g["group"], {})) for g in groups]
+    return repo(**{SWITCH: json.dumps({**({"merge_gate": value} if value is not None else {}), "groups": groups})})
+
+
+SMALL, FULL = switched(), switched("full")
+CORE = ui_groups.CORE_GROUP
+KEYS = {**tue.FPS, **tue.STRESS, CORE: tog.CORE_KEY}
+VERIFIER = tue.FakeVerifier({"a" * 40: (tue.APP, KEYS), "b" * 40: (tue.APP, KEYS)})
+
+
+def run(groups, core=None, run_id=9, **changed):
+    """A UI run: `groups` green except those in `changed` (group -> conclusion; "boot": no result), core-macos ending `core`."""
+    jobs = []
+    for i, group in enumerate(groups):
+        end = changed.get(group, "success")
+        jobs.append(tue.job(group, end, "failure" if end == "failure" else "success", job_id=run_id * 100 + i))
+    if core:
+        jobs.append(tue.core_job(core, tests=tog.CORE_KEY, job_id=run_id * 100 + 50,
+                                 failed=None if core != "failure" else ui_evidence.CORE_TEST_STEPS[0]))
+    return tue.run(run_id, "b" * 40, jobs, event="pull_request")
+
+
+class SwitchTests(unittest.TestCase):
+    def test_only_the_exact_word_is_the_small_gate(self):
+        self.assertTrue(ui_groups.Groups(SMALL).small)
+        for value in (None, "", "full", "Small", "small ", True, 1, ["small"], {"small": 1}):
+            with self.subTest(value=value):
+                self.assertFalse(ui_groups.Groups(switched(value)).small)
+        # A gate without a test is none: no group marked, or only one that pull requests leave out.
+        self.assertFalse(ui_groups.Groups(switched(marked=())).small)
+        self.assertFalse(ui_groups.Groups(switched(marked=("full",), full={"pull_requests": False})).small)
+        self.assertFalse(ui_groups.Groups(switched(marked=(), full={"small": "true"})).small)
+
+    def test_the_switch_changes_no_fingerprint(self):
+        # So switching back before a build for testers runs only what has no green, and the greens of the night count.
+        for tree in (SMALL, FULL, switched(None, ())):
+            self.assertEqual(ui_groups.Groups(tree).fingerprints(), tue.FPS)
+            self.assertEqual(ui_groups.app_fingerprint(tree), tue.APP)
+            self.assertEqual(ui_groups.core_fingerprint(tree), tog.CORE_KEY)
+
+    def test_which_run_has_what(self):
+        small, full = ui_groups.Groups(SMALL), ui_groups.Groups(FULL)
+        on = lambda groups: [n for n in groups.names() if groups.on_pull_requests(n)]  # noqa: E731
+        self.assertEqual((on(small), small.night_names()), (["full", "small"], tue.NAMES))
+        self.assertEqual((on(full), full.night_names()), (tue.NAMES, []))
+        # core-macos: a pull request's run or the night, never neither; a run by hand always.
+        for groups in (small, full):
+            self.assertNotEqual(groups.core_here(pr=True), groups.core_here(night=True))
+            self.assertTrue(groups.core_here())
+        self.assertFalse(small.core_here(pr=True))
+
+    def test_the_real_groups_run_somewhere_every_night(self):
+        with open(os.path.join(ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
+            real = json.load(f)
+        self.assertIn(real["merge_gate"], ("small", "full"))
+        tree = repo(**{SWITCH: json.dumps(dict(real, merge_gate="small"))})
+        groups = ui_groups.Groups.__new__(ui_groups.Groups)
+        groups.groups, groups.merge_gate = real["groups"], ui_groups.merge_gate(tree)
+        groups.group = lambda name: next(g for g in real["groups"] if g["group"] == name)
+        self.assertEqual(groups.small_names(), ["flow-full", "undo"])
+        # slow-tests: nightly.yml's speed job runs exactly its tests (test_speed.py).
+        self.assertEqual(set(groups.names()) - set(groups.night_names()), {"slow-tests"})
+
+
+class EvidenceTests(unittest.TestCase):
+    """ui.yml's plan and verdict."""
+    setUp, read, outputs = tue.CommandTests.setUp, tue.CommandTests.read, tue.CommandTests.outputs
+
+    def call(self, function, *args, runs=(), tree=SMALL, **kw):
+        for path in (self.output, self.summary):
+            if os.path.exists(path):
+                os.remove(path)
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            code = function(*args, call=tue.fake_api(list(runs)), verifier=VERIFIER, tree=tree, now=tue.NOW, **kw)
+        return code, log.getvalue()
+
+    def plan(self, choice="auto", **kw):
+        code, log = self.call(ui_evidence.plan, choice, **dict({"late": True}, **kw))
+        self.assertEqual(code, 0, log)
+        out = self.outputs()
+        planned = [e["group"] for key in ("matrix", "late_matrix") for e in json.loads(out.get(key) or '{"include": []}')["include"]]
+        return sorted(g for g in planned if g != "none"), out.get("core")  # "none": GitHub wants no empty matrix
+
+    def gate(self, runs, **kw):
+        return self.call(ui_evidence.gate, 9, runs=runs, **dict({"core": True}, **kw))
+
+    def test_the_plan(self):
+        self.assertEqual(self.plan(pr=True), (["full", "small"], "off"))
+        self.assertEqual(self.plan("all", pr=True), (["full", "small"], "off"))
+        groups, core = self.plan(night=True)
+        self.assertEqual(groups, tue.NAMES)
+        self.assertNotEqual(core, "off")
+        # The choice of a run by hand cannot make the night smaller.
+        self.assertEqual(self.plan("small", night=True)[0], tue.NAMES)
+        # By hand: everything, whatever the switch says (the release gate reads such a run, ci_gate.py).
+        self.assertEqual(self.plan()[0], tue.NAMES)
+        self.assertNotEqual(self.plan()[1], "off")
+        # The full gate as before: everything in the pull request's run, core-macos not at night.
+        groups, core = self.plan(pr=True, tree=FULL)
+        self.assertEqual(groups, tue.NAMES)
+        self.assertNotEqual(core, "off")
+        large = switched("full", device={"pull_requests": False})
+        self.assertEqual(self.plan(night=True, tree=large), (["device"], "off"))
+        self.assertEqual(self.plan(pr=True, tree=large)[0], ["full", "other", "small"])
+
+    def test_question_2_green_only_with_both_groups_green(self):
+        self.assertEqual(self.gate([run(["full", "small"])], pr=True)[0], 0)
+        for group in ("full", "small"):
+            others = [g for g in ("full", "small") if g != group]
+            for state in ("failure", "cancelled", "boot"):
+                with self.subTest(group=group, state=state):
+                    self.assertEqual(self.gate([run(["full", "small"], **{group: state})], pr=True)[0], 1)
+            with self.subTest(group=group, state="no Mac, no job"):
+                self.assertEqual(self.gate([run(others)], pr=True)[0], 1)
+
+    def test_a_red_of_the_night_is_named_and_holds_nothing_here(self):
+        night = run(["device", "other"], core="failure", run_id=8, other="failure")
+        code, log = self.gate([night, run(["full", "small"])], pr=True)
+        self.assertEqual(code, 0, log)
+        self.assertRegex(log, r"::warning title=UI other red at night::")
+        self.assertIn("other (RED)", self.read(self.summary))
+        self.assertIn("device (green)", self.read(self.summary))
+        # With the full gate the same red stops the pull request, and so it does with any other word in the switch.
+        for value in ("full", "", None):
+            with self.subTest(value=value):
+                self.assertEqual(self.gate([night, run(["full", "small"])], pr=True, tree=switched(value))[0], 1)
+
+    def test_the_night_is_green_only_with_every_result(self):
+        green = dict(core="success")
+        self.assertEqual(self.gate([run(tue.NAMES, **green)], night=True)[0], 0)
+        for group in tue.NAMES:
+            for state in ("failure", "cancelled", "boot"):
+                with self.subTest(group=group, state=state):
+                    self.assertEqual(self.gate([run(tue.NAMES, **green, **{group: state})], night=True)[0], 1)
+        for core in ("failure", "cancelled", None):
+            with self.subTest(core=core):
+                self.assertEqual(self.gate([run(tue.NAMES, core=core)], night=True)[0], 1)
+
+    def test_question_1_the_testers_gate_does_not_know_the_switch(self):
+        everything = run(tue.NAMES)
+        for tree in (SMALL, FULL):
+            self.assertEqual(self.gate([everything], tree=tree, core=False, testers=True)[0], 0)
+            for group in tue.NAMES:
+                for changed in ({group: "failure"}, {group: "cancelled"}, {group: "boot"}):
+                    with self.subTest(tree=tree is SMALL, **changed):
+                        self.assertEqual(self.gate([run(tue.NAMES, **changed)], tree=tree, core=False, testers=True)[0], 1)
+            self.assertEqual(self.gate([run(["full", "small"])], tree=tree, core=False, testers=True)[0], 1)
+            # Nor without a green stress pass.
+            self.assertEqual(self.gate([everything], tree=tree, core=False, testers=True, stress="10000-15")[0], 1)
+        # And the night's or a pull request's verdict cannot be asked for in its name.
+        for extra in (["--night"], ["--pr"], ["--groups", "full"]):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ui_evidence.main(["gate", "--testers", *extra]), 1, extra)
+
+
+@unittest.skipIf(yaml is None, tog.NO_YAML)
+class TestFlightTests(unittest.TestCase):
+    """testflight.yml evaluated from its own expressions and shell lines, with every gate and both positions of the switch."""
+
+    GATES = ("big", "small", "fast", "owner")
+    TESTS = ("tests", "ui", "ui-fast", "stress", "tsan", "release-smoke")
+
+    def outputs(self, gate, groups, code=0):
+        """The outputs of the job check; `groups`: what ui_groups.py small-gate prints, `code` its exit code."""
+        with tempfile.TemporaryDirectory() as folder:
+            output = os.path.join(folder, "out")
+            open(output, "w").close()
+            step = next(s for s in tog.FLOW["jobs"]["check"]["steps"] if s.get("name") == "Choose the gate")
+            ctx = {"inputs": {"gate": gate, "ui_groups": "", "owner_word": tog.W20}, "steps": {},
+                   "github": {"ref": "refs/heads/main", "run_number": 58}, "vars": {}}
+            env = {key: tog.render(text, ctx) for key, text in (step.get("env") or {}).items()}
+            env.update(PATH=os.environ["PATH"], GITHUB_OUTPUT=output, GITHUB_STEP_SUMMARY=os.path.join(folder, "summary"))
+            stub = f'python3() {{ [ "$*" = ".github/scripts/ui_groups.py small-gate" ] || exit 9; echo "{groups}"; return {code}; }}\n'
+            subprocess.run(tog.BASH + [stub + step["run"]], cwd=ROOT, env=env, check=True, capture_output=True)
+            ctx["steps"][step["id"]] = {"outputs": tog.outputs_of(output)}
+        named = {key: tog.render(text, ctx) for key, text in tog.FLOW["jobs"]["check"]["outputs"].items()}
+        return dict(named, ready="true")
+
+    def simulate(self, outputs, **ended):
+        """Every job's result: `ended` (job -> result) for those that run, else success; the conditions decide."""
+        needs = {"check": {"result": "success", "outputs": outputs}}
+        for job in (*self.TESTS, "ui-gate", "release"):
+            spec = tog.FLOW["jobs"][job]
+            rule = str(spec.get("if", ""))
+            starts = not rule or tog.holds(rule, {"needs": needs})
+            if "!cancelled()" not in rule and "always()" not in rule:
+                starts = starts and all(needs[n]["result"] == "success" for n in tog.needs_of(spec))
+            needs[job] = {"result": ended.get(job.replace("-", "_"), "success") if starts else "skipped"}
+        return {job: need["result"] for job, need in needs.items()}
+
+    def mac_job(self, outputs):
+        """Whether CI's Mac job runs in this TestFlight run (testflight.yml hands `mac`, ci.yml decides)."""
+        mac = tw.gh_expr(tog.EXPR.fullmatch(str(tog.FLOW["jobs"]["tests"]["with"]["mac"]).strip()).group(1).strip(),
+                         {"needs": {"check": {"outputs": outputs}}})
+        self.assertIsInstance(mac, bool)
+        ci = yaml.safe_load(tw.read(os.path.join(ROOT, ".github", "workflows", "ci.yml")))
+        inputs = {"release": True, "mac": mac}
+        return tog.holds(ci["jobs"]["ios-release"]["if"], {"inputs": inputs, "needs": {"lint": {"result": "success"}}})
+
+    def test_question_1_only_the_owners_builds_are_light(self):
+        for gate, groups in itertools.product(self.GATES, ("flow-full undo", "")):
+            with self.subTest(gate=gate, groups=groups):
+                out = self.outputs(gate, groups)
+                light = bool(groups) and gate in ("small", "owner")
+                self.assertEqual(out["light"], "true" if light else "")
+                self.assertEqual(self.mac_job(out), not light)
+                ran = {job for job, result in self.simulate(out).items() if result != "skipped"}
+                self.assertIn("release", ran)
+                if gate == "big":
+                    self.assertEqual(ran, {"check", "tests", "ui", "stress", "tsan", "release-smoke", "ui-gate", "release"})
+                    self.assertEqual((out["ui_groups"], out["gate_groups"]), ("auto", ""))
+                if gate == "small":
+                    self.assertEqual({"stress", "release-smoke"} <= ran, not light)
+                    self.assertEqual(out["gate_groups"], groups or "flow-full undo contrast")
+                    self.assertEqual(out["ui_groups"], "auto " + out["gate_groups"])
+        # The groups cannot be read: the full gate, and it is said.
+        self.assertEqual(self.outputs("small", "", code=1)["light"], "")
+
+    def test_question_1_a_tester_build_needs_every_job_whatever_the_switch_says(self):
+        for groups in ("flow-full undo", ""):
+            out = self.outputs("big", groups)
+            self.assertEqual(self.simulate(out)["release"], "success")
+            for job in (*self.TESTS, "ui-gate"):
+                if job == "ui-fast":
+                    continue
+                for result in ("failure", "cancelled", "skipped"):
+                    if (job, result) == ("ui", "failure"):
+                        continue  # judged by the UI gate, which runs then (Build53GateTests)
+                    with self.subTest(groups=groups, job=job, result=result):
+                        self.assertNotEqual(self.simulate(out, **{job.replace("-", "_"): result})["release"], "success")
+        # Its gate asks for all groups and the stress pass; a build that is not big can reach internal testers only.
+        # Also when a mistake handed it the small gate's groups.
+        lines = self.gate_lines("big", "true")
+        self.assertIn("|gate|--stress|10000-15|--testers|", lines)
+        self.assertNotIn("--groups", lines)
+
+    def test_question_2_the_owners_light_build(self):
+        out = self.outputs("small", "flow-full undo")
+        green = self.simulate(out)
+        self.assertEqual({job: green[job] for job in ("tests", "ui", "stress", "tsan", "release-smoke", "ui-gate", "release")},
+                         {"tests": "success", "ui": "success", "stress": "skipped", "tsan": "success",
+                          "release-smoke": "skipped", "ui-gate": "success", "release": "success"})
+        for job in ("tests", "ui", "tsan", "ui-gate"):
+            for result in ("failure", "cancelled", "skipped"):
+                if (job, result) == ("ui", "failure"):
+                    continue
+                with self.subTest(job=job, result=result):
+                    self.assertNotEqual(self.simulate(out, **{job.replace("-", "_"): result})["release"], "success")
+        # A stress pass or Release smoke test that is skipped counts only in a light build; red or cancelled never.
+        for job, field in (("stress", "ui-gate"), ("stress", "release"), ("release-smoke", "release")):
+            rule = tog.FLOW["jobs"][field]["if"]
+            for light, result in itertools.product(("true", "", "false"), ("success", "failure", "cancelled", "skipped")):
+                with self.subTest(job=job, asks=field, light=light, result=result):
+                    needs = {j: {"result": "success"} for j in (*self.TESTS, "ui-gate")}
+                    needs.update({"ui-fast": {"result": "skipped"}, job: {"result": result},
+                                  "check": {"result": "success", "outputs": dict(out, light=light)}})
+                    self.assertEqual(tog.holds(rule, {"needs": needs}),
+                                     result == "success" or (result == "skipped" and light == "true"))
+
+    def gate_lines(self, gate, light):
+        """What both gate steps ask (the same words in the job ui-gate and right before the upload)."""
+        asked = set()
+        for job, name in (("ui-gate", "UI groups green for this app and test code"),
+                          ("release", "UI gate again right before the upload")):
+            env = {"PATH": os.environ["PATH"], "GATE": gate, "GATE_GROUPS": "flow-full undo", "LIGHT": light,
+                   "UI_RESULT": "success", "UI_FAST_RESULT": "skipped"}
+            stub = "python3() { printf '|%s' \"$@\"; echo '|'; }\n"
+            asked.add(subprocess.run(tog.BASH + [stub + tog.step_of(job, name)["run"]], env=env, capture_output=True, text=True,
+                                     check=True).stdout.strip())
+        self.assertEqual(len(asked), 1)
+        return asked.pop()
+
+    def test_the_gate_steps_ask_for_the_stress_pass_unless_light(self):
+        self.assertIn("|--groups|flow-full undo|", self.gate_lines("small", "true"))
+        self.assertNotIn("--stress", self.gate_lines("small", "true"))
+        self.assertIn("|--stress|10000-15|", self.gate_lines("small", ""))
+
+    def test_the_tag_and_the_notes_say_it(self):
+        for gate in ("small", "owner"):
+            self.assertIn("A184", self.tag(gate, "true"))
+            self.assertNotIn("stress pass green", self.tag(gate, "true"))
+            self.assertIn("stress pass", self.tag(gate, ""))
+        # daily_build.py still knows an owner build by its words.
+        self.assertIn("owner build (internal only, on the owner's word", self.tag("owner", "true"))
+        notes = os.path.join(ROOT, "docs", "TESTFLIGHT_NOTES.md")
+        full, light = (testflight_notes.render(notes, "58", "a" * 40, "owner", "", light) for light in (False, True))
+        self.assertIn(testflight_notes.OWNER_GATE_LIGHT, light)
+        self.assertNotIn(testflight_notes.OWNER_GATE_LIGHT, full)
+        self.assertEqual(testflight_notes.render(notes, "58", "a" * 40, "big", "", True),
+                         testflight_notes.render(notes, "58", "a" * 40, "big", "", False))
+
+    def tag(self, gate, light):
+        return tog.tag_message(gate, tog.W20, light=light)
+
+    def test_the_nightly_run_has_the_release_smoke_test(self):
+        # Word for word the steps of testflight.yml's job, which a light build leaves out.
+        nightly = yaml.safe_load(tw.read(os.path.join(ROOT, ".github", "workflows", "nightly.yml")))["jobs"]["release-smoke"]
+        flight = tog.FLOW["jobs"]["release-smoke"]
+        for field in ("steps", "name", "runs-on", "timeout-minutes"):
+            self.assertEqual(nightly[field], flight[field], field)
+        self.assertEqual(nightly["if"], "${{ !inputs.only_tsan && !inputs.only_speed }}")  # so in the conductor's run
+        self.assertNotIn("continue-on-error", nightly)
+
+
+@unittest.skipIf(yaml is None, tog.NO_YAML)
+class UiWorkflowTests(unittest.TestCase):
+    """ui.yml: core-macos starts where the plan does not say off, and the verdict takes a skip only then."""
+
+    def setUp(self):
+        self.text = tw.read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
+        self.jobs = yaml.safe_load(self.text)["jobs"]
+
+    def test_the_job(self):
+        rule = self.jobs["core-macos"]["if"]
+        ready, night = tw.pr_context(), dict(tw.dispatch_context("refs/heads/main"), inputs={"night": True, "quick": True})
+        for ctx, core in itertools.product((ready, night), ("run", "", "off", "reuse")):
+            needs = {"plan": {"result": "success", "outputs": {"docs_only": "false", "core": core}}}
+            self.assertEqual(tog.holds(rule, dict(ctx, needs=needs)), core in ("run", ""), core)
+
+    def test_the_verdict_takes_a_skipped_core_macos_only_when_the_plan_says_off(self):
+        step = next(s for s in self.jobs["verdict"]["steps"] if s.get("name") == "macOS core tests with hard time limits")
+        for result, core in itertools.product(("success", "failure", "cancelled", "skipped"), ("off", "reuse", "run", "")):
+            env = {"PATH": os.environ["PATH"], "CORE_MACOS": result, "CORE_PLAN": core, "ATTEMPT": "1"}
+            code = subprocess.run(tog.BASH + [step["run"]], env=env, capture_output=True, cwd=ROOT).returncode
+            with self.subTest(result=result, plan=core):
+                self.assertEqual(code == 0, result == "success" or (result == "skipped" and core in ("off", "reuse")))
+        # The gate step after it reads the switch itself (EvidenceTests), at night over all groups.
+        gate = next(s for s in self.jobs["verdict"]["steps"] if s.get("name") == "UI groups green for this app and test code")
+        self.assertIn("${UI_NIGHT:+--night} ${UI_LATE:+--core}", gate["run"])
+
+
+class MainAndNightTests(unittest.TestCase):
+    def test_no_mac_job_on_main_while_the_small_gate_holds(self):
+        # The real switch and the full one, in a repository of their own.
+        for value, small in (("small", True), ("full", False), (None, False)):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as folder:
+                groups = {"groups": [{"group": "one", "title": "t", "device": "pro", "only": "", "skip": "", "small": True}],
+                          **({"merge_gate": value} if value else {})}
+                git = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=folder,  # noqa: E731
+                                                   check=True, capture_output=True, text=True).stdout.strip()
+                git("init", "-q")
+                for path, text in ((".github/ui-groups.json", json.dumps(groups)),
+                                   ("App/AlbumistUITests/FlowUITests.swift", FLOW)):
+                    os.makedirs(os.path.dirname(os.path.join(folder, path)), exist_ok=True)
+                    with open(os.path.join(folder, path), "w", encoding="utf-8") as f:
+                        f.write(text)
+                git("add", "-A")
+                git("commit", "-qm", "x")
+                before = os.getcwd()
+                os.chdir(folder)
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()) as log:
+                        self.assertEqual(changes.small_gate(git("rev-parse", "HEAD")), small, log.getvalue())
+                        self.assertFalse(changes.small_gate("f" * 40))  # not readable: the job runs
+                finally:
+                    os.chdir(before)
+
+    def test_a_light_build_holds_back_no_stress_pass_of_the_night(self):
+        # The conductor lets the night's pass wait for one that a TestFlight run plans; a light build has none.
+        self.assertIn("\n  stress:\n", tog.TEXT)
+        self.assertIn(f"name: {conductor.TWIN_CALLER}\n", tog.TEXT.split("\n  stress:\n", 1)[1].split("\n    uses:", 1)[0])
+
+
+class OwnerGateTests(tog.FilesTestCase):
+    """owner_gate.py (his build at once, on his word) with the small gate."""
+
+    def gate(self, runs, tree=SMALL, accepts="", must="full"):
+        self.fresh()
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            code = owner_gate.gate(None, accepts, must=must, stress="10000-15", call=tue.fake_api(runs), verifier=tog.VERIFIER,
+                                   tree=tree, now=tue.NOW)
+        return code, log.getvalue()
+
+    LIGHT_RUN = {tog.MAC_CI: "skipped", "Release build smoke test (UI)": "skipped"}
+
+    def test_the_small_gates_groups_and_the_linux_checks_are_enough(self):
+        runs = [tog.ui_run(groups=("full", "small"), core=None), tog.tf_run(changed=self.LIGHT_RUN)]
+        code, log = self.gate(runs)
+        self.assertEqual(code, 0, log)
+        self.assertEqual(self.gate(runs, tree=FULL)[0], 1)  # with the full gate not
+        # A red of the night is named and holds nothing.
+        night = tue.run(7, tog.THIS, [tue.job("device", "failure", "failure", job_id=701),
+                                      tue.core_job("failure", tests=tog.CORE_KEY, job_id=702, failed=ui_evidence.CORE_TEST_STEPS[0])])
+        code, log = self.gate(runs + [night, tog.stress_run(6, "failure")])
+        self.assertEqual(code, 0, log)
+        for word in ("device red at night", "core-macos red at night", "stress-10000-15 red at night"):
+            self.assertIn(word, log)
+        # So does CI's Mac job or the Release smoke test, red in an earlier run of the big gate.
+        big = tog.tf_run(run_id=2, changed={tog.MAC_CI: "failure", "Release build smoke test (UI)": "failure"})
+        self.assertEqual(self.gate(runs + [big])[0], 0)
+
+    def test_what_is_required_still_stops_it(self):
+        ui, flight = tog.ui_run(groups=("full", "small"), core=None), tog.tf_run(changed=self.LIGHT_RUN)
+        for name, runs in {
+                "no undo group": [tog.ui_run(groups=("full",), core=None), flight],
+                "undo red": [tue.run(1, tog.THIS, [tue.job("full", job_id=11), tue.job("small", "failure", "failure", job_id=12),
+                                                   tog.linux_job()]), flight],
+                "undo without a Mac": [tue.run(1, tog.THIS, [tue.job("full", job_id=11), tue.job("small", "boot", job_id=12),
+                                                             tog.linux_job()]), flight],
+                "no TestFlight run": [ui],
+                "Linux core tests red": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / Core tests (Linux)": "failure"}))],
+                "rules red": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{"Tests / App rules and strings": "failure"}))],
+                "Thread Sanitizer red": [ui, tog.tf_run(changed=dict(self.LIGHT_RUN, **{tog.TSAN_PARTS[0]: "failure"}))],
+                "Linux core tests of ui.yml red": [tog.ui_run(groups=("full", "small"), core=None, linux="failure"), flight]}.items():
+            with self.subTest(name):
+                self.assertEqual(self.gate(runs)[0], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,6 +6,8 @@ identical app reruns only the groups it touches).
       {"app": ..., "groups": {group: ...}} as JSON (sha256, hex).
   python3 .github/scripts/ui_groups.py map [--commit C]
       Every file of the UI test target and the groups that depend on it.
+  python3 .github/scripts/ui_groups.py small-gate [--commit C]
+      The groups of the small gate on one line (A184, E30-123), an empty line while the full gate holds.
   python3 .github/scripts/ui_groups.py affected --base B [--head H]
       The groups a change from B to H has to run again, and why: every group when the app
       changed, otherwise the groups whose test fingerprint changed.
@@ -1044,11 +1046,25 @@ def load_groups(tree) -> list[dict] | None:
     return groups
 
 
+# A184 (E30-123, Fuchs 23.12.2026): the value of "merge_gate" in ui-groups.json that asks for the small gate.
+SMALL_GATE = "small"
+
+
+def merge_gate(tree) -> str:
+    """"small" or "full": the one switch of A184 (Groups.small). Only the exact word "small" is small."""
+    try:
+        value = json.loads(tree.read(GROUPS_FILE) or "{}").get("merge_gate")
+    except (ValueError, AttributeError):
+        return "full"
+    return SMALL_GATE if value == SMALL_GATE else "full"
+
+
 # Keys of a group that only report or schedule and never change what runs: left out of the test
 # fingerprint, so a new budget does not run a group again. "after_build" only says when ui.yml starts
 # the group (after the UI build, job ui-late, in a run that needs every Mac: ui_evidence.MAC_GROUPS), not
-# what it tests; until 23.12.2026 it was "after_core" (commits from before are still compared).
-REPORT_ONLY = ("budget_min", "after_build", "after_core")
+# what it tests; until 23.12.2026 it was "after_core" (commits from before are still compared). "small" and
+# "night" say which run has the group (A184: Groups.small_names, night_names).
+REPORT_ONLY = ("budget_min", "after_build", "after_core", "small", "night")
 
 
 def definition(group: dict) -> dict:
@@ -1088,6 +1104,7 @@ class Groups:
         self.groups = load_groups(tree)
         if self.groups is None:
             raise ValueError(f"{GROUPS_FILE} is missing")
+        self.merge_gate = merge_gate(tree)
         self.files = ui_files(tree)
         # A Swift file of the target counts by its code (comments and indentation left out), so a
         # red result stays red until the test code really changes (owner's rule of 17.11.); every
@@ -1115,11 +1132,35 @@ class Groups:
     def names(self) -> list[str]:
         return [g["group"] for g in self.groups]
 
+    @property
+    def small(self) -> bool:
+        """The one switch of A184 (E30-123, Fuchs 23.12.2026, "Ja"), "merge_gate" in ui-groups.json: "small" while only the
+        owner tests; anything else, also nothing at all, is the full gate. Small: a pull request's verdict and the owner's
+        own build (testflight.yml, gate small or owner) need the Linux checks, the UI build and the groups with "small":
+        true; every other group and core-macos run once a night on main. A build for testers or the App Store (gate big)
+        never asks this. No group marked: full, a gate without a test is none."""
+        return self.merge_gate == SMALL_GATE and bool(self.small_names())
+
+    def small_names(self) -> list[str]:
+        """The groups of the small gate ("small": true)."""
+        return [g["group"] for g in self.groups if g.get("small") is True and g.get("pull_requests", True) is not False]
+
     def on_pull_requests(self, name: str) -> bool:
         """Whether a pull request's UI run and its verdict include the group ("pull_requests":
         false leaves it to TestFlight runs, the nightly run on main and runs by hand; 27.11.,
-        large-library)."""
-        return self.group(name).get("pull_requests", True) is not False
+        large-library; with the small gate only the groups marked for it)."""
+        return self.group(name).get("pull_requests", True) is not False and (not self.small or name in self.small_names())
+
+    def night_names(self) -> list[str]:
+        """The groups of ui.yml's nightly run: large-library, with the small gate every group (those of the small gate too:
+        main may hold more than a pull request's merge commit did). Without those that nightly.yml runs ("night": false)."""
+        return [g["group"] for g in self.groups if g.get("night", True) is not False
+                and (self.small or not self.on_pull_requests(g["group"]))]
+
+    def core_here(self, pr: bool = False, night: bool = False) -> bool:
+        """Whether core-macos ("Core and app tests hard (macOS)") belongs to a run of ui.yml that could have it: to a pull
+        request's full run, with the small gate to the nightly run instead; always to a run by hand."""
+        return self.small if night else not (pr and self.small)
 
     def after_build(self, name: str) -> bool:
         """Whether ui.yml starts the group after the UI build, on the Mac that job frees (job
@@ -1281,12 +1322,17 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--commit", default="HEAD")
     m = sub.add_parser("map")
     m.add_argument("--commit", default="HEAD")
+    g = sub.add_parser("small-gate")
+    g.add_argument("--commit", default="HEAD")
     a = sub.add_parser("affected")
     a.add_argument("--base", required=True)
     a.add_argument("--head", default="HEAD")
     args = parser.parse_args(argv)
     if args.command == "fingerprints":
         print(json.dumps(fingerprints(GitTree(args.commit)), indent=1))
+    elif args.command == "small-gate":
+        groups = Groups(GitTree(args.commit))
+        print(" ".join(groups.small_names()) if groups.small else "")
     elif args.command == "map":
         groups = Groups(GitTree(args.commit))
         for path, names in groups.file_map().items():

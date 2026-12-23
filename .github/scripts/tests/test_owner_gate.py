@@ -114,11 +114,11 @@ def needs_of(spec):
     return [needs] if isinstance(needs, str) else list(needs)
 
 
-def tag_message(gate, owner_word="", accepted="", ui_gate=""):
+def tag_message(gate, owner_word="", accepted="", ui_gate="", light=""):
     """The message of the tag step's own shell lines (gh is a stand-in: no tag yet, it prints what it would create)."""
     step = next(s for s in FLOW["jobs"]["tag"]["steps"] if "git/tags" in s.get("run", ""))
     stub = 'gh() { case "$*" in *git/ref/tags/*) return 1 ;; *) echo "gh $*" ;; esac; }\n'
-    env = {"GATE": gate, "UI_GATE": ui_gate, "OWNER_WORD": owner_word, "ACCEPTED": accepted, "TAG": "build-58",
+    env = {"GATE": gate, "UI_GATE": ui_gate, "OWNER_WORD": owner_word, "ACCEPTED": accepted, "LIGHT": light, "TAG": "build-58",
            "GITHUB_RUN_NUMBER": "58", "GITHUB_SHA": "a" * 40, "GITHUB_RUN_ID": "1", "GITHUB_RUN_ATTEMPT": "1",
            "GITHUB_REPOSITORY": "o/r", "GITHUB_STEP_SUMMARY": os.devnull, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
     out = subprocess.run(BASH + [stub + step["run"]], env=env, capture_output=True, text=True, check=True).stdout

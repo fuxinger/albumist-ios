@@ -461,7 +461,6 @@ public actor PlaceResolutionService {
             }
             result.isoCountryCode = country.isoCode
             result.country = country.name(policy.language)
-            result.administrativeArea = mapsName(ofRegion: result.administrativeArea, in: country)
             if offline.regionIsCertain, let region = offline.region {
                 result.administrativeArea = region.name(policy.language)
             }
@@ -475,23 +474,13 @@ public actor PlaceResolutionService {
                 ?? DisputedAreas.area(outlineContaining: coordinate, mapCountry: country?.nameEN) {
                 return (online.inDisputedArea(area, language: policy.language), true)
             }
-            if let country {
-                result.country = country.name(policy.language)
-                result.administrativeArea = mapsName(ofRegion: result.administrativeArea, in: country)
-            }
+            if let country { result.country = country.name(policy.language) }
             if let region, region.isCertain {
                 result.administrativeArea = region.region.name(policy.language)
             }
         }
         guard result.country != nil || result.isoCountryCode != nil else { return nil }
         return (result, townIsValid)
-    }
-
-    /// The map's name of the region Apple calls `region`: "Texas", not "TX" (Z375). At a border Apple decides which region it is,
-    /// the map how it is called; a name the map does not know stays.
-    private func mapsName(ofRegion region: String?, in country: OfflineWorldMap.Region) -> String? {
-        guard let region else { return nil }
-        return map?.region(named: region, in: country)?.name(policy.language) ?? region
     }
 
     /// The member closest to the members' centroid, so the looked-up point is a real

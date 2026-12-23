@@ -69,57 +69,11 @@ struct TownKeysRunTests {
     }
 
     /// Where the map is not sure of the region Apple's „BS“ stood beside the map's „Kanton Basel-Stadt“.
-    @Test func aRegionWithTwoNamesIsOneRegion() async throws {
+    @Test func aTownWhoseRegionHasTwoNamesIsOneTown() async throws {
         let map = PipelineTests.map
         try #require(!map.lookup(Self.basel).regionIsCertain && map.lookup(Self.altstadt).regionIsCertain)
         let run = try Self.run([(Self.basel, 6), (Self.altstadt, 4)], answers: [(Self.basel, Self.baselTown), (Self.altstadt, Self.baselTown)])
         #expect(try await run.pipeline.run().isComplete)
         #expect(try await Self.towns(run, "CH").count == 1)
-        let regions = Set(try await run.store.places().values.filter { $0.components.isoCountryCode == "CH" }.map(\.components.administrativeArea))
-        #expect(regions == ["Kanton Basel-Stadt"])
-    }
-
-    /// A library of an earlier version: „Basel“ under two keys. The one with more photos stays, and what the user decided on it, through
-    /// the update, „Analyse neu aufbauen“ and a restore onto a new iPhone.
-    @Test func anEarlierLibraryKeepsTheKeyOfMostPhotosAndTheDecision() async throws {
-        let answers = [(Self.basel, Self.baselTown), (Self.altstadt, Self.baselTown)], places = [(Self.basel, 6), (Self.altstadt, 4)]
-        let run = try Self.run(places, answers: answers)
-        #expect(try await run.pipeline.run().isComplete)
-        // As stored before: Apple's name without a region key where the map is not sure, no key of the town.
-        var stored = try await run.store.places()
-        let locations = Dictionary(uniqueKeysWithValues: await run.reader.assets.map { ($0.id, $0.usableLocation) })
-        let sure = try #require(PipelineTests.map.lookup(Self.altstadt).region)
-        for (id, place) in stored where place.components.isoCountryCode == "CH" {
-            let location = try #require(locations[id] ?? nil)
-            let isStation = GeoMath.distance(location, Self.basel) < 700
-            stored[id]?.components.localityKey = nil
-            stored[id]?.components.administrativeArea = isStation ? "BS" : sure.nameDE
-            stored[id]?.components.administrativeAreaKey = isStation ? nil : PlaceKey.normalize(sure.nameDE)
-        }
-        try await run.store.setPlaces(stored)
-        try await run.store.removeValue(forKey: AnalysisPipeline.Key.townKeys)
-        try await run.store.removeValue(forKey: AnalysisPipeline.Key.regionNamesVersion)
-        #expect(try await Self.towns(run, "CH") == ["ch/bs/basel", "ch/kanton-basel-stadt/basel"])
-
-        #expect(try await run.pipeline.run().isComplete)
-        #expect(try await Self.towns(run, "CH") == ["ch/bs/basel"])
-        let names = Set(try await run.store.places().values.filter { $0.components.isoCountryCode == "CH" }.map(\.components.administrativeArea))
-        #expect(names == ["Kanton Basel-Stadt"])
-        let album = try #require(try await Self.townAlbums(run, named: "Basel").first { $0.kind.area == .places && $0.assetIDs.count == 140 })
-        try await run.store.addOverride(UserOverride(scope: .source(album.id), decision: .rejectProposal))
-
-        try await run.pipeline.resetAnalysis()
-        #expect(try await run.pipeline.run().isComplete)
-        #expect(try await Self.towns(run, "CH") == ["ch/bs/basel"], "after a rebuild")
-        var snapshot = try #require(try await run.pipeline.latestProposals())
-        #expect(snapshot.dismissed.contains { $0.id == album.id } && !snapshot.proposals.contains { $0.id == album.id })
-
-        let fresh = try AlbumistStore(url: nil)
-        #expect(try await fresh.restore(try await run.store.safetyBackup(), includingLibraryState: true))
-        let restored = try Self.run(places.reversed(), answers: answers, store: fresh)
-        #expect(try await restored.pipeline.run().isComplete)
-        #expect(try await Self.towns(restored, "CH") == ["ch/bs/basel"], "after a restore")
-        snapshot = try #require(try await restored.pipeline.latestProposals())
-        #expect(!snapshot.proposals.contains { $0.id == album.id })
     }
 }

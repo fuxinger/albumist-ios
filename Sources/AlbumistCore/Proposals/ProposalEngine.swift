@@ -152,6 +152,16 @@ public struct ProposalEngine: Sendable {
 
     // MARK: Places (4.1)
 
+    /// The id of a place's own album, and of the album of the trips there.
+    static func suggestion(of place: PlaceKey) -> AlbumistID { .stable("place", place.description) }
+    static func tripSuggestion(of place: PlaceKey) -> AlbumistID { .stable("trip-place", place.description) }
+
+    /// The ids of the suggestions for the town with this key (`TownKeys`).
+    public static func suggestions(ofTown path: String) -> [AlbumistID] {
+        let town = PlaceKey(level: .locality, path: path)
+        return [suggestion(of: town), tripSuggestion(of: town)]
+    }
+
     /// The place albums (E30-23): each in its country's folder under "Reisen", with the trips
     /// there ("Reisen › Italien › Rom"); a country's own album in that folder too ("Reisen ›
     /// Italien › Italien"). `levels`: the levels that get albums (`PlaceSettings.albumLevels`).
@@ -164,7 +174,7 @@ public struct ProposalEngine: Sendable {
         func add(_ f: AssetFacts, at place: PlaceComponents, to key: PlaceKey) {
             groups[key, default: (place, [])].assets.insert(f.id)
             // A town in several regions lies in the folder of the one in its key, whichever photo came first (Z375).
-            if key.level >= .locality, place.localityKey == nil, groups[key]?.components.localityKey != nil { groups[key]?.components = place }
+            if key.level == .locality, place.localityKey == nil, groups[key]?.components.localityKey != nil { groups[key]?.components = place }
         }
         for f in facts {
             guard let place = f.gpsPlace else { continue }
@@ -218,7 +228,7 @@ public struct ProposalEngine: Sendable {
             // (decision Fuchs 18.11.2026), so the user decides, never Albumist.
             let disputed = key.level == .country && value.components.disputedArea != nil
             return AlbumProposal(
-                id: .stable("place", key.description),
+                id: Self.suggestion(of: key),
                 kind: .placeCollection(key.level),
                 title: name,
                 folderPath: path,
@@ -401,7 +411,7 @@ public struct ProposalEngine: Sendable {
             if let key = d.key { tripsPerPlace[key, default: []].append(d) }
         }
         for (key, repeated) in tripsPerPlace where repeated.count >= 2 && gathersAlbum(key) {
-            let id = AlbumistID.stable("trip-place", key.description)
+            let id = Self.tripSuggestion(of: key)
             guard made.insert(id).inserted else { continue }
             let members = repeated.flatMap(\.trip.geotaggedAssetIDs)
             result.append(collection(id: id, name: repeated[0].name, key: key, members: members, facts: byID))
@@ -443,7 +453,7 @@ public struct ProposalEngine: Sendable {
         var albums: [(id: AlbumistID, album: Shared)] = []
         for place in places.named {
             let destination = place.destination
-            let id = AlbumistID.stable("trip-place", place.key?.description ?? destination.anchor)
+            let id = place.key.map(Self.tripSuggestion) ?? .stable("trip-place", destination.anchor)
             let i = albums.firstIndex { $0.id == id } ?? albums.count
             if i == albums.count { albums.append((id, Shared(name: place.name, key: place.key))) }
             albums[i].album.members += place.members

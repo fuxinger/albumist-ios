@@ -45,7 +45,8 @@ public struct PlaceComponents: Hashable, Sendable, Codable {
     /// decisions, when the language changes (second review of P1-12). `nil`: the name is the key.
     public var administrativeAreaKey: String?
     /// The key of the town (`key(at: .locality)`) where it is not made from the names here: a town that lies in several
-    /// regions or districts has one key for all its photos (`TownKeys`). `nil`: the names are the key.
+    /// regions or districts has one key for all its photos (`TownKeys`). `nil`: the names are the key. The keys of what lies in
+    /// the town (districts, sights) are always made from the names.
     public var localityKey: String?
     /// The disputed area the place lies in (`DisputedAreas`), by its id. Such a place has the
     /// area's name as `country`, no country code and no region: Albumist takes no side there
@@ -119,7 +120,7 @@ public struct PlaceComponents: Hashable, Sendable, Codable {
                 parts.append(code.lowercased())
                 continue
             }
-            if current == .locality, locality != nil, let localityKey {
+            if level == .locality, current == .locality, let localityKey {
                 parts = [localityKey]
             } else if let value = name(at: current) {
                 parts.append(current == .administrativeArea ? administrativeAreaKey ?? PlaceKey.normalize(value) : PlaceKey.normalize(value))

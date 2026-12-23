@@ -4,10 +4,9 @@
 ### Hinzugefügt
 - 23.12. Eine Stadt ist eine Stadt (Z375): „New York“, „Singapur“ oder „Basel“ bekamen mehrere Alben („Singapur 2“) und
   standen doppelt im Reisetitel, wenn sie in mehreren Bezirken oder Regionen liegen oder Apple ihre Region anders nennt als
-  unsere Karte („TX“, „BS“, „SG“; am Mac an 165 Orten und 45 Städten gemessen). Jetzt haben gleichnamige Orte im selben
-  Land, deren Fotos höchstens 25 km auseinanderliegen, ein gemeinsames Album. Regionen heißen überall wie auf unserer
-  Karte („Texas“ statt „TX“). Die Stadt führt den Eintrag mit den meisten Fotos weiter, mit allem, was du dort entschieden
-  hast; ein „Singapur 2“, das schon in Fotos steht, bleibt, wie es ist.
+  unsere Karte (am Mac an 165 Orten und 45 Städten gemessen). Jetzt haben gleichnamige Orte im selben Land, deren Fotos
+  höchstens 25 km auseinanderliegen, ein gemeinsames Album. Was du an einem der Einträge entschieden hast (abgelehnt, benannt,
+  ein Album angelegt), gilt für den gemeinsamen; ein „Singapur 2“, das schon in Fotos steht, bleibt, wie es ist.
 - 23.12. Weltkugel: Die Zeile unter dem Titel („8 Länder · 12 Reisen“) ist auf dem hellen Himmel gut lesbar (vorher 3,0 : 1; Z453).
 - 23.12. „Rückgängig“ geht mit einem Tipp, ohne eigene Warnung von Albumist (A181, E30-118, Fuchs: „Ich finde rückgängig
   solle ohne Warnung gemacht werden“): im Beleg, nach dem Anlegen, im Verlauf und bei einem einzelnen Album, dort auch ohne

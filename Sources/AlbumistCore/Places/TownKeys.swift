@@ -2,99 +2,64 @@ import Foundation
 
 /// One key for each town of a library (BEFUNDE Z375). The key of a town holds its region and its district, so that two towns
 /// of one name stay apart; but a town that lies in several of them was several towns: Singapur has five regions on the map,
-/// Houston three counties. They got an album each ("Singapur", "Singapur 2"), and a trip named the town twice. A town of the
-/// same name in the same country whose photos lie near those of one already known is that town and takes its key. A key
-/// that a town shares stays for good, so the suggestions made from it keep their ids, and with them the user's decisions.
-public struct TownKeys: Codable, Sendable {
-    /// Keys that belong to a town with another key: "sg/south-east/singapur" to "sg/central/singapur". Kept with the user's
-    /// decisions, as the regions' keys are; names only, not where the photos lie.
-    public private(set) var aliases: [String: String]
-    /// Where the photos of each town lie, by country and name ("sg|singapur"), then by key: from the stored places, made
-    /// anew in each run.
-    private var areas: [String: [String: Area]] = [:]
-
-    private enum CodingKeys: String, CodingKey { case aliases }
-
-    public init(aliases: [String: String] = [:]) { self.aliases = aliases }
-
-    /// Farther apart, two towns of one name are two towns. As far as from a city to its airport (Heathrow 22 km, Changi 17 km).
+/// New York five counties, and near a border Apple names a region otherwise than the map ("BS", "Kanton Basel-Stadt"). They got an
+/// album each ("Singapur", "Singapur 2"), and a trip named the town twice. Places of the same name in the same country with photos
+/// near each other are one town here and carry one key (`PlaceComponents.localityKey`).
+///
+/// Found anew from all places at each run, the same for the same photos and decisions, whatever came before. The ids of suggestions
+/// are made from the key, and the user's decisions hang on them: so of the keys its places have by their names, the town gets one
+/// the user decided something on; of several, and where there is none, the one of most photos.
+public enum TownKeys {
+    /// Farther apart, two places of one name are two towns. As far as from a city to its airport (Heathrow 22 km, Changi 17 km).
     static let reachMeters = 25_000.0
 
-    /// `places` with the key of their town fixed; returns only the places that changed.
-    /// - Parameter locations: where the photos were taken. A place without a location keeps its key.
-    public mutating func fix(_ places: [AssetID: ResolvedPlace], at locations: (AssetID) -> GeoCoordinate?) -> [AssetID: ResolvedPlace] {
+    /// `places` with the key of their town; returns only the places that changed.
+    /// - Parameters:
+    ///   - locations: where the photos were taken. A place without a location keeps its key.
+    ///   - isDecided: whether the user decided something on the town with this key ("sg/central-singapore/singapur").
+    public static func fixed(_ places: [AssetID: ResolvedPlace], at locations: (AssetID) -> GeoCoordinate?,
+                             isDecided: (String) -> Bool) -> [AssetID: ResolvedPlace] {
         // Once per distinct town, not per photo: a key normalizes its names (as in `RegionKeys.fix`, Z122).
         var names: [Query: Name?] = [:]
-        var found: [String: [String: Photos]] = [:]
-        var members: [(id: AssetID, key: String)] = []
-        // Places that carry a key their names no longer make: new photos there have only the names.
-        var kept: [String: Name] = [:]
+        var parts: [String: [String: Part]] = [:]
+        var members: [(id: AssetID, name: Name)] = []
         for (id, place) in places {
             guard let location = locations(id) else { continue }
-            let query = Query(place.components), known = names[query]
-            let name = known ?? Name(place.components)
-            if known == nil { names[query] = .some(name) }
+            let query = Query(place.components)
+            let name = names[query] ?? Name(place.components)
+            names[query] = .some(name)
             guard let name else { continue }
-            members.append((id, name.key))
-            if name.key != name.names { kept[name.names] = name }
-            let key = aliases[name.key] ?? name.key, here = Area(location)
-            var photos = found[name.town]?[key] ?? Photos(area: here)
-            photos.area.include(here)
-            photos.count += 1
-            found[name.town, default: [:]][key] = photos
+            parts[name.town, default: [:]][name.key, default: Part()].add(location, name)
+            members.append((id, name))
         }
-        for (town, groups) in found { join(groups, of: town) }
-        for (names, place) in kept where aliases[names] == nil && areas[place.town]?[names] == nil {
-            let key = aliases[place.key] ?? place.key
-            if key != names { aliases[names] = key }
+        // By town and own key; only where they differ.
+        var fixed: [String: [String: String]] = [:]
+        for (town, parts) in parts {
+            for joined in joined(Array(parts.values)) {
+                let key = joined.bestKey(isDecided)
+                for own in joined.photos.keys where own != key { fixed[town, default: [:]][own] = key }
+            }
         }
         var changed: [AssetID: ResolvedPlace] = [:]
-        for member in members {
-            guard let key = aliases[member.key], var place = places[member.id] else { continue }
+        for (id, name) in members {
+            let key = fixed[name.town]?[name.key]
+            guard key != name.given, var place = places[id] else { continue }
             place.components.localityKey = key
-            changed[member.id] = place
+            changed[id] = place
         }
         return changed
     }
 
-    /// Finds for each key of a town the one it belongs to: a known one, one near it, or itself.
-    private mutating func join(_ groups: [String: Photos], of town: String) {
-        var known = areas[town] ?? [:]
-        for (key, photos) in groups { known[key]?.include(photos.area) }
-        // A key that others share already goes before any number of photos; among the others the one with the most gives a new town its key.
-        let shared = Set(aliases.values)
-        var open = groups.keys.filter { known[$0] == nil }.sorted { a, b in
-            if shared.contains(a) != shared.contains(b) { return shared.contains(a) }
-            let (ofA, ofB) = (groups[a]?.count ?? 0, groups[b]?.count ?? 0)
-            return ofA != ofB ? ofA > ofB : a < b
+    /// Those near each other made one, from part to part, in any order the same.
+    private static func joined(_ parts: [Part]) -> [Part] {
+        var result: [Part] = []
+        for part in parts {
+            var part = part
+            // Each part taken in can bring the next one near.
+            while let index = result.firstIndex(where: { $0.isNear(part) }) { part.take(result.remove(at: index)) }
+            result.append(part)
         }
-        while let first = open.first {
-            // First whichever is nearest to a town already known; where none is near, the first of them is a town of its own.
-            var (key, near, nearest) = (first, String?.none, Self.reachMeters)
-            for candidate in open {
-                guard let area = groups[candidate]?.area else { continue }
-                for (other, itsArea) in known.sorted(by: { $0.key < $1.key }) {
-                    let distance = area.distance(to: itsArea)
-                    if distance < nearest || (near == nil && distance <= nearest) { (key, near, nearest) = (candidate, other, distance) }
-                }
-            }
-            open.removeAll { $0 == key }
-            guard let area = groups[key]?.area else { continue }
-            guard let near else { known[key] = area; continue }
-            known[near]?.include(area)
-            for (alias, its) in aliases where its == key { aliases[alias] = near }
-            aliases[key] = near
-        }
-        areas[town] = known
-    }
-
-    /// Whether two towns of this run have grown towards each other: photos between them came later. Within a run each keeps
-    /// its key; `fix` over all places with a new `TownKeys` makes them one.
-    public var hasTownsToJoin: Bool {
-        areas.values.contains { known in
-            let parts = Array(known.values)
-            return parts.indices.contains { index in parts[..<index].contains { $0.distance(to: parts[index]) <= Self.reachMeters } }
-        }
+        return result
     }
 
     /// The parts of a place its town's key is made of.
@@ -110,48 +75,67 @@ public struct TownKeys: Codable, Sendable {
     private struct Name {
         /// Country and name: "sg|singapur".
         var town: String
+        /// The key its names make.
         var key: String
-        /// The key its names alone make.
-        var names: String
+        /// The key an earlier run gave it.
+        var given: String?
 
         init?(_ place: PlaceComponents) {
-            guard let key = place.key(at: .locality)?.path, let country = place.key(at: .country)?.path, let name = place.locality else { return nil }
-            self.town = "\(country)|\(PlaceKey.normalize(name))"
-            self.key = key
-            var plain = place
-            plain.localityKey = nil
-            names = plain.key(at: .locality)?.path ?? key
+            var own = place
+            own.localityKey = nil
+            guard let key = own.key(at: .locality)?.path, let country = own.key(at: .country)?.path, let name = own.locality else { return nil }
+            (self.town, self.key, given) = ("\(country)|\(PlaceKey.normalize(name))", key, place.localityKey)
         }
     }
 
-    /// The photos of a town under one key.
-    private struct Photos {
-        var area: Area
-        var count = 0
-    }
+    /// The photos of a town, or of the part of one that has a key of its own.
+    private struct Part {
+        /// How many there are of each key their names make.
+        private(set) var photos: [String: Int] = [:]
+        /// The keys an earlier run gave them: the user may have decided on one whose own photos are gone since.
+        private var given: Set<String> = []
+        private var cells: Set<Cell> = []
 
-    /// The box around photos.
-    private struct Area: Sendable {
-        var south: Double, north: Double, west: Double, east: Double
-
-        init(_ c: GeoCoordinate) { (south, north, west, east) = (c.latitude, c.latitude, c.longitude, c.longitude) }
-
-        mutating func include(_ other: Area) {
-            (south, north) = (min(south, other.south), max(north, other.north))
-            (west, east) = (min(west, other.west), max(east, other.east))
+        mutating func add(_ location: GeoCoordinate, _ name: Name) {
+            photos[name.key, default: 0] += 1
+            if let key = name.given { given.insert(key) }
+            cells.insert(Cell(location))
         }
 
-        /// Metres between two boxes, 0 where they touch. (No town lies across the date line.)
-        func distance(to other: Area) -> Double {
-            /// The two nearest points of two stretches, the same point where they overlap.
-            func nearest(_ a: (Double, Double), _ b: (Double, Double)) -> (Double, Double) {
-                if b.0 > a.1 { return (a.1, b.0) }
-                if a.0 > b.1 { return (a.0, b.1) }
-                return (max(a.0, b.0), max(a.0, b.0))
-            }
-            let latitude = nearest((south, north), (other.south, other.north)), longitude = nearest((west, east), (other.west, other.east))
-            return GeoMath.distance(GeoCoordinate(latitude: latitude.0, longitude: longitude.0),
-                                    GeoCoordinate(latitude: latitude.1, longitude: longitude.1))
+        mutating func take(_ other: Part) {
+            photos.merge(other.photos, uniquingKeysWith: +)
+            given.formUnion(other.given)
+            cells.formUnion(other.cells)
+        }
+
+        func isNear(_ other: Part) -> Bool {
+            cells.contains { cell in other.cells.contains { cell.distance(to: $0) <= TownKeys.reachMeters } }
+        }
+
+        func bestKey(_ isDecided: (String) -> Bool) -> String {
+            let keys = given.union(photos.keys)
+            let decided: Set<String> = keys.count > 1 ? keys.filter(isDecided) : []
+            return (decided.isEmpty ? Set(photos.keys) : decided).max { (photos[$0] ?? 0, $1) < (photos[$1] ?? 0, $0) } ?? ""
+        }
+    }
+
+    /// A field of about two kilometres where photos were taken.
+    private struct Cell: Hashable {
+        static let degrees = 0.02
+        var latitude: Int, longitude: Int
+
+        init(_ c: GeoCoordinate) {
+            (latitude, longitude) = (Int((c.latitude / Self.degrees).rounded(.down)), Int((c.longitude / Self.degrees).rounded(.down)))
+        }
+
+        func distance(to other: Cell) -> Double {
+            // Most pairs are far apart: no angle functions for those (one degree of latitude is 111 km).
+            guard abs(Double(latitude - other.latitude)) * Self.degrees * 111_000 <= TownKeys.reachMeters else { return .infinity }
+            return GeoMath.distance(middle, other.middle)
+        }
+
+        private var middle: GeoCoordinate {
+            GeoCoordinate(latitude: (Double(latitude) + 0.5) * Self.degrees, longitude: (Double(longitude) + 0.5) * Self.degrees)
         }
     }
 }

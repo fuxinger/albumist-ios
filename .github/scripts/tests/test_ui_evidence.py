@@ -1229,6 +1229,38 @@ class CommandTests(unittest.TestCase):
         self.plan("auto", runs)
         self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["device", "small"])
 
+    def test_a_late_group_that_never_started_keeps_the_verdict_red(self):
+        """E30-121 (23.12.2026): contrast (here "small") starts in ui-late once the UI build has ended. The verdict asks
+        for every group of .github/ui-groups.json, whatever the plan or GitHub did with its job: only a green of its own
+        counts. The names are those GitHub lists for a job it skipped or gave no Mac (runs 51209013622, 46866312711)."""
+        others = [job(g, tests=TEST_ONLY_FPS[g], job_id=600 + i) for i, g in enumerate(["device", "full", "other"])]
+        green = job("small", tests=TEST_ONLY_FPS["small"], job_id=610)
+        no_mac = dict(green, conclusion="cancelled", steps=[], runner_id=0, completed_at="2026-11-19T11:15:00Z")
+        cases = {
+            "not listed at all": [],
+            "skipped, its name never filled in": [dict(green, conclusion="skipped", steps=[], name=(
+                "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]"))],
+            "skipped, the placeholder's name": [dict(green, conclusion="skipped", steps=[],
+                                                     name="UI none [none app 000000000000 tests 000000000000]")],
+            "GitHub gave it no Mac": [no_mac],
+            "no Mac, and its replacement neither": [no_mac, dict(no_mac, id=611)],
+            "stopped before its tests": [dict(job("small", "cancelled", "skipped", tests=TEST_ONLY_FPS["small"], job_id=612))],
+            "stopped in its tests": [dict(job("small", "cancelled", "cancelled", tests=TEST_ONLY_FPS["small"], job_id=613))],
+            "red": [job("small", "failure", "failure", tests=TEST_ONLY_FPS["small"], job_id=614)],
+            "waiting for a Mac": [dict(green, conclusion=None, steps=[], completed_at=None, status="queued")],
+        }
+        for name, late in cases.items():
+            with self.subTest(case=name):
+                code, log = self.gate([run(9, "b" * 40, others + late)])
+                self.assertEqual(code, 1, log)
+                self.assertIn("::error title=UI small::", log)
+                os.remove(self.output)
+        for name, late in {"green": [green], "no Mac, then replaced and green": [no_mac, green | {"id": 615}]}.items():
+            with self.subTest(case=name):
+                code, log = self.gate([run(9, "b" * 40, others + late)])
+                self.assertEqual(code, 0, log)
+                os.remove(self.output)
+
     def gate_only(self, runs, only):
         with contextlib.redirect_stdout(io.StringIO()) as log:
             code = ui_evidence.gate(9, call=fake_api(runs), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, only=only)
@@ -1256,38 +1288,13 @@ class CommandTests(unittest.TestCase):
         # Without --groups every group counts, as before.
         self.assertEqual(self.gate([run(9, "b" * 40, here, workflow="testflight.yml")])[0], 1)
 
-    def test_groups_after_core_start_with_the_others_when_they_fit_beside_core_macos(self):
-        # A74 (30.11.): contrast ("after_core", here "small") waits for core-macos only when more
-        # groups run than beside it at once (MAC_GROUPS, max-parallel of ui.yml's job ui). Four
-        # groups, a pull request's full run since S5: every one in the main matrix, ui-late skipped.
+    def test_the_shortest_group_follows_the_build_when_the_run_needs_every_mac(self):
+        # E30-121 (23.12.2026): core-macos, the UI build and four groups would be six Macs, and GitHub gave contrast (the
+        # shortest; "after_build", here "small") one before the longest group in 4 of 6 full runs. So with four groups,
+        # a pull request's full run, it goes to ui-late, which starts on the build's Mac.
         from unittest import mock
         self.assertEqual(ui_evidence.MAC_GROUPS, 4)
-        with mock.patch.object(ui_groups.Groups, "after_core", lambda self, name: name == "small"):
-            with contextlib.redirect_stdout(io.StringIO()) as log:
-                code = ui_evidence.plan("all", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
-            self.assertEqual(code, 0, log.getvalue())
-            out = self.outputs()
-            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], NAMES)
-            self.assertEqual(json.loads(out["late_matrix"])["include"][0]["group"], "none")
-            self.assertEqual((out["count"], out["late_count"]), ("4", "0"))
-            self.assertNotIn("ui-late", log.getvalue())
-            self.assertNotIn("After CI's macOS job", self.read(self.summary))
-            # The last run of #53 (46487845723): its plan said "UI_PLAN runs: contrast", and contrast
-            # waited 39 min for core-macos with one Mac at work. Now it starts after the UI build.
-            os.remove(self.output)
-            with contextlib.redirect_stdout(io.StringIO()):
-                ui_evidence.plan("small", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
-            out = self.outputs()
-            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], ["small"])
-            self.assertEqual((out["count"], out["late_count"]), ("1", "0"))
-
-    def test_groups_after_core_go_to_the_late_matrix_when_more_groups_run(self):
-        # 27.11. evening: with more groups than fit beside core-macos (a run by hand with
-        # large-library; here MAC_GROUPS 3 against four groups) contrast starts in ui-late after
-        # core-macos, on the Mac it frees.
-        from unittest import mock
-        with mock.patch.object(ui_groups.Groups, "after_core", lambda self, name: name == "small"), \
-                mock.patch.object(ui_evidence, "MAC_GROUPS", 3):
+        with mock.patch.object(ui_groups.Groups, "after_build", lambda self, name: name == "small"):
             with contextlib.redirect_stdout(io.StringIO()) as log:
                 code = ui_evidence.plan("all", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
             self.assertEqual(code, 0, log.getvalue())
@@ -1296,24 +1303,23 @@ class CommandTests(unittest.TestCase):
             self.assertEqual([e["group"] for e in json.loads(out["late_matrix"])["include"]], ["small"])
             # count is every group that runs (the build runs for the late one too).
             self.assertEqual((out["count"], out["late_count"]), ("4", "1"))
-            self.assertIn("UI_PLAN after CI's macOS job (ui-late): small", log.getvalue())
-            self.assertIn("After CI's macOS job, on the Mac it frees: small", self.read(self.summary))
-            # Three groups fit beside it: none waits.
+            self.assertIn("UI_PLAN after the UI build (ui-late): small", log.getvalue())
+            self.assertIn("After the UI build, on the Mac it frees: small", self.read(self.summary))
+            # Three groups fit beside core-macos and the build: none waits.
             os.remove(self.output)
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(io.StringIO()) as log:
                 ui_evidence.plan("other small device", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW,
                                  late=True)
-            self.assertEqual(self.outputs()["late_count"], "0")
-        # Only late groups run (no group fits beside core-macos): the main matrix holds the
-        # placeholder, so ui.yml skips the job ui.
-        with mock.patch.object(ui_groups.Groups, "after_core", lambda self, name: name == "small"), \
-                mock.patch.object(ui_evidence, "MAC_GROUPS", 0):
+            out = self.outputs()
+            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], ["device", "other", "small"])
+            self.assertEqual(json.loads(out["late_matrix"])["include"][0]["group"], "none")
+            self.assertEqual((out["count"], out["late_count"]), ("3", "0"))
+            self.assertNotIn("ui-late", log.getvalue())
+            # A74: the last run of #53 (46487845723) planned contrast only, and contrast waited 39 min with one Mac at work.
             os.remove(self.output)
             with contextlib.redirect_stdout(io.StringIO()):
                 ui_evidence.plan("small", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
-            out = self.outputs()
-            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], ["none"])
-            self.assertEqual((out["count"], out["late_count"]), ("1", "1"))
+            self.assertEqual((self.outputs()["count"], self.outputs()["late_count"]), ("1", "0"))
             # Without core-macos (TestFlight, quick, night): an ordinary group of the matrix.
             os.remove(self.output)
             self.plan("all", [])
@@ -1321,6 +1327,17 @@ class CommandTests(unittest.TestCase):
             self.assertIn("small", [e["group"] for e in json.loads(out["matrix"])["include"]])
             self.assertEqual(json.loads(out["late_matrix"])["include"][0]["group"], "none")
             self.assertEqual(out["late_count"], "0")
+
+    def test_only_late_groups_leave_the_placeholder(self):
+        # The main matrix then holds the placeholder, so ui.yml skips the job ui (an empty matrix is an error in GitHub).
+        from unittest import mock
+        with mock.patch.object(ui_groups.Groups, "after_build", lambda self, name: name == "small"), \
+                mock.patch.object(ui_evidence, "MAC_GROUPS", 1):
+            with contextlib.redirect_stdout(io.StringIO()):
+                ui_evidence.plan("small", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
+            out = self.outputs()
+            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], ["none"])
+            self.assertEqual((out["count"], out["late_count"]), ("1", "1"))
 
     def test_a_pull_request_leaves_out_the_groups_that_run_only_before_uploads(self):
         # 27.11. (speed first): large-library has "pull_requests": false. Here "small" plays it.
@@ -1861,7 +1878,7 @@ class CoreReuseTests(CommandTests):
 
     def test_a_reused_core_holds_no_group_back(self):
         from unittest import mock
-        with mock.patch.object(ui_groups.Groups, "after_core", lambda self, name: name == "small"), \
+        with mock.patch.object(ui_groups.Groups, "after_build", lambda self, name: name == "small"), \
                 mock.patch.object(ui_evidence, "MAC_GROUPS", 0):
             out, _ = self.plan_core("auto", [run(1, "a" * 40, [core_job()])])
             self.assertEqual((out["core"], out["late_count"]), ("reuse", "0"))

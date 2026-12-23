@@ -174,9 +174,7 @@ final class AccessibilityUITests: XCTestCase {
     /// image tests (`ScreenImageTests`), with the checks of our own listed above.
     func test6_MainScreensAuditedOnce() {
         continueAfterFailure = true
-        // The check of the demo library against the table of the fixed results, once per run
-        // (A100 1a): in this group's first launch only (`UITestOnboarding.checkDemoLibrary`).
-        launch(checkingDemoLibrary: true)
+        launch()
         // The welcome only on a fresh simulator (the group's own); a repeat finds the start page.
         if app.buttons["onboarding.letsGo"].waitUntilExists(timeout: 20) {
             check("audit onboarding welcome")
@@ -184,12 +182,16 @@ final class AccessibilityUITests: XCTestCase {
             print("UI_FACT audit onboarding welcome not shown: the app was past it (a repeat), not audited here")
         }
         onboardAndSeed(checking: false)
-        UITestOnboarding.expectDemoLibraryChecked(in: "audit")
         walk("audit", .german, short: true)
         auditSearch("audit")
-        launch(english: true, textSize: Self.largestText, dark: true)
+        // The check of the demo library against the table of the fixed results, once per run (A100 1a): in this
+        // launch, where it runs beside the audits, and read at the end. In the launch that wrote the photos
+        // everything waited for it: iOS gave the first file name only 4 to 9 minutes after the writing (six full
+        // runs, 20. to 22.12.2026; the names after it came within 2 s, A176).
+        launch(english: true, textSize: Self.largestText, dark: true, checkingDemoLibrary: true)
         walk("audit en xxxl dark", .english, english: true, short: true)
         auditSearch("audit en xxxl dark", english: true)
+        UITestOnboarding.expectDemoLibraryChecked(in: "audit")
         finish("main screens audited once")
     }
 

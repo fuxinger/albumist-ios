@@ -646,6 +646,8 @@ jobs:
           ITERATIONS: ${{ inputs.iterations || '1' }}
           # Z158: the app's deliberate stall (MainThreadStallProbe); its watch then reads every thread.
           TEST_RUNNER_ALBUMIST_STALL_PROOF: ${{ inputs.stall_proof == 'true' && '1' || '' }}
+          # A176: what the app does while XCTest waits for it to come to rest (standstill.py).
+          UI_STANDSTILL: '1'
         run: |
           set +e
           XCTESTRUN=$(find products -maxdepth 1 -name '*.xctestrun' | sort | head -1)

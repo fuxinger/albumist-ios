@@ -459,6 +459,37 @@ class PlanTests(unittest.TestCase):
                 self.assertEqual((outcome.kind, api.calls), (ui_replace.UNCHECKED, 0))
                 self.assertIn(why, outcome.line)
 
+    def split(self):
+        """The plan's two matrices since E30-121 (23.12.2026): contrast alone in ui-late, the others in ui."""
+        entries = self.matrix["include"]
+        return tuple(ui_replace.serialize(dict(self.matrix, include=[e for e in entries if (e["group"] == "contrast") is late]))
+                     for late in (False, True))
+
+    def test_a_late_group_without_a_mac_is_replaced_like_the_others(self):
+        text, late = self.split()
+        outcome, _ = watch(GitHub(self.doc, START_74), text, late=late)
+        self.assertEqual(outcome.kind, ui_replace.COUNTED)
+        self.assertEqual(sorted(entry["group"] for entry in outcome.entries), ["contrast", "flow-full", "flow-other"])
+        for entry in outcome.entries:
+            self.assertIn(ui_replace.serialize(entry), late if entry["group"] == "contrast" else text)
+        # Without the late matrix contrast would stay lost, unseen (the red case of this test).
+        outcome, _ = watch(GitHub(self.doc, START_74), text)
+        self.assertEqual(sorted(entry["group"] for entry in outcome.entries), ["flow-full", "flow-other"])
+
+    def test_no_late_group(self):
+        # The plan's placeholder (or nothing, a run from before) changes nothing.
+        text = ui_replace.serialize(self.matrix)
+        before, _ = self.outcome(text)
+        for late in ("", ui_replace.serialize(ui_evidence.matrix_of([]))):
+            with self.subTest(late=late):
+                self.assertEqual(watch(GitHub(self.doc, START_74), text, late=late)[0], before)
+
+    def test_a_group_in_both_matrices(self):
+        _, late = self.split()
+        outcome, api = watch(GitHub(self.doc, START_74), ui_replace.serialize(self.matrix), late=late)
+        self.assertEqual((outcome.kind, outcome.entries, api.calls), (ui_replace.UNCHECKED, (), 0))
+        self.assertRegex(outcome.line, r"a group is in both matrices: UI [^\[]* \[contrast app ")
+
     def test_two_entries_with_one_job_name(self):
         twice = dict(self.matrix, include=self.matrix["include"] + self.matrix["include"][:1])
         outcome, _ = self.outcome(ui_replace.serialize(twice))

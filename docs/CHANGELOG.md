@@ -31,7 +31,8 @@
   (P4-R5). „Dein Reisepass ist da“ kommt einmal, ab drei Ländern, danach „Neues Land!“ nach der Reise in ein neues Land;
   bringt eine Reise mehrere neue Länder, feiert das neueste für alle. Geteilt wird eine Seite oder die Stempel als Bild:
   ohne Orte, ohne Fotos, ohne Zuhause. Bei den größten Schriftstufen stehen die Worte der Seite als Zeilen unter dem
-  Buch; bei „Bewegung reduzieren“ blenden die Seiten über.
+  Buch; bei „Bewegung reduzieren“ blenden die Seiten über. Das Kleingedruckte ist fast so kräftig wie die Tinte, und
+  hinter den Worten einer Länderseite und den Seitenzahlen laufen die Linien des Papiers aus (Apples Kontrastprüfung).
 - 22.12. Reisen, Orte und Vorschläge nach Fuchs' Regeln (E30-91, E30-106) und den Befunden des Dauertests: Fotos am
   Flughafen nahe zu Hause gehören auf Hin- und Rückweg ins Reise-Album (R4); ein Foto zu Hause trennt zwei Reisen in weit
   entfernte Orte auch kurz vor der nächsten Abreise (R11, Z294, Z374); keine Frage „Bist du hier öfter?“ beim täglichen

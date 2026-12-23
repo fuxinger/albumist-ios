@@ -40,9 +40,9 @@ struct AlikePhotosFinderTests {
         let photos = TripPhotos(all: all, byPlace: [all], preview: all, film: all, looks: looks)
 
         let began = ContinuousClock.now
-        let first = await AlikePhotosFinder.inStory("a180-proof", places: nil, photos: photos)
+        let first = await AlikePhotosFinder.inStory(AlbumistID("a180-proof"), places: nil, photos: photos)
         let took = ContinuousClock.now - began, again = ContinuousClock.now
-        let second = await AlikePhotosFinder.inStory("a180-proof", places: nil, photos: photos)
+        let second = await AlikePhotosFinder.inStory(AlbumistID("a180-proof"), places: nil, photos: photos)
         print("A180_PRINTS photos=\(all.count) missing=\(first.missing) left_out=\(first.leftOut.count) ms=\(took / .milliseconds(1)) "
               + "again_missing=\(second.missing) again_left_out=\(second.leftOut.count) again_ms=\((ContinuousClock.now - again) / .milliseconds(1))")
         for (name, own) in zip(Self.motifs, ids) {

@@ -26,7 +26,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Einstellungen › Vollversion: Stimmen die Zahlen der freien Filme und Alben? Was sagt „Kauf wiederherstellen“?
 - Startseite „Reisen“: Oben deine große Reise, darunter „Deine Reisen“, „Deine Welt“ und „Alben in Fotos“. Findest du dich zurecht?
 - Große Reise: „Film abspielen“ zeigt den Film „Durch deine Augen“. Zuerst lädt sie dich einmal zum Film deiner Reise mit den meisten Lieblingsfotos ein. Nach dem ersten Film oder beim dritten Öffnen der App steht dort deine neueste Reise. Stimmt das?
-- Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es. Bleibt alles flüssig? Folgt das Licht der Straße?
+- Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es. Bleibt alles flüssig?
 - Erste Analyse: Springt im Mosaik oder bei „Schon gefunden“ etwas unter deinem Finger, während neue Reisen dazukommen?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
 - Karte: Zieh das Blatt „Deine Welt“ ganz herunter. Holt ein Tipp auf eine Stecknadel es wieder hoch?

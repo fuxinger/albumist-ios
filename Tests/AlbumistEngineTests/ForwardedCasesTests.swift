@@ -187,6 +187,8 @@ struct ForwardedCasesTests {
         if item.expected.runs != nil { await reader.set(assets: try Self.world(item, neutral: neutral, allRead: true).assets) }
         while runs.count < item.setting.runs { runs.append(try await analysed()) }
         let again = try await analysed()
+        // The self-check on the iPhone (A157) knows the photos that are not offered: no false alarm.
+        #expect(try await SelfCheckProbe.faults(pipeline, settings: settings) == nil)
 
         let ring = LibraryStatus.computeWithReasons(
             facts: try await pipeline.currentFacts(), snapshot: again, settings: settings, overrides: OverrideSet(try await store.overrides()),

@@ -2,6 +2,7 @@ import Foundation
 import Photos
 import Testing
 import UIKit
+import UniformTypeIdentifiers
 import AlbumistCore
 import AlbumistMap
 @testable import Albumist
@@ -21,18 +22,19 @@ struct AlikePhotosFinderTests {
         let access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         try #require(access == .authorized, "Mode film of mac-proof.yml gives the app photo access before the tests")
         let start = Date(timeIntervalSince1970: 1_757_678_400)
-        var ids: [[AssetID]] = [], looks: [AssetID: PhotoPair.Look] = [:]
+        var items: [DemoLibrary.Item] = []
         for (number, name) in Self.motifs.enumerated() {
             let photo = try #require(FilmProofTests.photo(named: name)), taken = start.addingTimeInterval(Double(number) * 60)
-            var own: [AssetID] = []
             for (index, one) in Self.tries.enumerated() {
-                let at = taken.addingTimeInterval(Double(index) * 4)
-                let id = AssetID(try await Self.save(Self.moved(photo, one), at: at))
-                own.append(id)
-                looks[id] = PhotoPair.Look(taken: at, keywords: [], aspect: 1.5)
+                items.append(DemoLibrary.Item(data: Self.moved(photo, one), type: .jpeg, name: "A180_\(number)_\(index).JPG",
+                                              date: taken.addingTimeInterval(Double(index) * 4), location: nil))
             }
-            ids.append(own)
         }
+        try await DemoLibrary.save(items)
+        let saved = Self.saved(from: start, to: start.addingTimeInterval(Double(Self.motifs.count) * 60))
+        try #require(saved.map(\.date) == items.map(\.date), "Photos gives back the photos just made, in their order")
+        let ids = Self.motifs.indices.map { motif in Self.tries.indices.map { saved[motif * Self.tries.count + $0].id } }
+        let looks = Dictionary(uniqueKeysWithValues: saved.map { ($0.id, PhotoPair.Look(taken: $0.date, keywords: [], aspect: 1.5)) })
         // All within one moment of the next motif's too: only the pictures say which are the same.
         let all = ids.flatMap { $0 }
         let photos = TripPhotos(all: all, byPlace: [all], preview: all, film: all, looks: looks)
@@ -65,15 +67,12 @@ struct AlikePhotosFinderTests {
         }
     }
 
-    /// Nonisolated on purpose: PhotoKit runs the change block on its own queue (`DemoLibrary.save`).
-    private nonisolated static func save(_ data: Data, at date: Date) async throws -> String {
-        let made = LockedBox<String?>(nil)
-        try await PHPhotoLibrary.shared().performChanges {
-            let request = PHAssetCreationRequest.forAsset()
-            request.addResource(with: .photo, data: data, options: nil)
-            request.creationDate = date
-            made.value = request.placeholderForCreatedAsset?.localIdentifier
-        }
-        return try #require(made.value)
+    /// The photos made (`DemoLibrary.save`: the one way for photos into the simulator's library, `PhotoChangeSourceTests`), by their dates.
+    private static func saved(from start: Date, to end: Date) -> [(id: AssetID, date: Date)] {
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@", start as NSDate, end as NSDate)
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
+        let found = PHAsset.fetchAssets(with: options)
+        return (0..<found.count).map { (AssetID(found.object(at: $0).localIdentifier), found.object(at: $0).creationDate ?? .distantPast) }
     }
 }

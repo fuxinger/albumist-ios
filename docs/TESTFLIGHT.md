@@ -1833,7 +1833,7 @@ längere Gruppe und startet schon seinen Simulator; wer gebaut hat, nimmt danach
 Ein Mac, der nach sechs Minuten nicht da ist, wird einmal nachgefragt (`mac-more`, dann `mac-1-again` oder `mac-2-again`, nur in Versuch 1);
 danach gilt der Neustart des ganzen Laufs wie bisher.
 
-**Durchgerechnet** mit allen 2.190 Anfragen seit 13.11.2026 (`mac_waits.py`; Bau und Tests samt Warten, ohne Linux und Urteil). Nachgemessen wird
+**Durchgerechnet** mit allen 2.190 Anfragen seit 13.11.2026 (`mac_waits.py`, „Wie GitHub die Macs vergibt“; Bau, Tests und Warten). Nachgemessen wird
 am ersten echten Lauf.
 
 | | Mitte | neun von zehn | 99 von 100 | Anfragen je Lauf |

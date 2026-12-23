@@ -1682,7 +1682,7 @@ jobs:
   mac-more:
     # A Mac that has not come after six minutes is asked for once more: GitHub looks for a free Mac at once, after 5 and after
     # 10 minutes, so the second request looks right after the first one's second look found none. Replayed with all 2,190
-    # requests since 13.11.2026 (mac_waits.py): on days with few Macs nine of ten runs then take at most 43 min instead of
+    # requests since 13.11.2026 (docs/TESTFLIGHT.md, A186): on days with few Macs nine of ten runs then take at most 43 min instead of
     # 59, with 2.5 requests a run instead of 3.5. Only in attempt 1; after that ui-requeue.yml restarts the run. A Mac that
     # nobody needs any more ends at once.
     name: UI Macs (asked for once more after 6 minutes)

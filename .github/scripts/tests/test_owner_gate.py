@@ -693,11 +693,13 @@ class GateTests(FilesTestCase):
                 code, log = self.gate([ui_run(), stress_run(), run])
                 self.assertEqual(code, 1)
                 self.assertIn(missing, log)
-        # The Mac job runs beside the Linux tests: its green never stands for theirs.
-        for change in ("failure", ("cancelled", None)):
-            with self.subTest(linux=change):
-                run = tf_run(changed={"Tests / Core tests (Linux)": change, MAC_CI: "success"})
-                self.assertEqual(self.gate([ui_run(), stress_run(), run])[0], 1)
+        # The Mac job runs beside the Linux tests: its green never stands for theirs, nor for the app rules.
+        for other in ("Tests / Core tests (Linux)", "Tests / App rules and strings"):
+            for change in ("failure", ("cancelled", None), ("skipped", None), "missing"):
+                with self.subTest(job=other, change=change):
+                    run = (tf_run(but=(other,)) if change == "missing" else
+                           tf_run(changed={other: change, MAC_CI: "success"}))
+                    self.assertEqual(self.gate([ui_run(), stress_run(), run])[0], 1)
         code, log = self.gate(self.green() + [tf_run(4, changed={MAC_CI: "failure"})])
         self.assertEqual(code, 1)
         self.assertIn(f"::error title=Owner gate%3A Tests::red in a TestFlight run of this app: {MAC_CI}: failure", log)

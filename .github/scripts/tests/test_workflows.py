@@ -3114,14 +3114,54 @@ class Build53GateTests(unittest.TestCase):
                         changed = [dict(job, conclusion=conclusion) if job["name"] == name else job for job in real]
                         self.assertNotEqual(changed, real)
                         self.assertEqual(uploads(changed, gate), (conclusion, "skipped", False))
-        # GitHub counts a red job of the called workflow only when nothing there swallows it.
-        ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
-        for job in ("lint", "core-linux", "ios-release"):
-            self.assertNotRegex(job_blocks(ci)[job], r"(?m)^    continue-on-error:")
         # No other job of testflight.yml that uploads or tags runs without that green.
         blocks = job_blocks(self.text)
         self.assertEqual([job for job, block in blocks.items() if "altool" in block or "testflight_notes.py upload" in block],
                          ["release"])
+
+    def test_a_testflight_run_skips_none_of_its_tests(self):
+        """Second check of E30-121 (23.12.2026, medium 1): a skipped job is the one state the upload does not see, the
+        called workflow "Tests" is green with it. So the conditions of every job of ci.yml, evaluated as in a TestFlight
+        run: these three run, and nothing there may swallow a red."""
+        if yaml is None:
+            self.skipTest("PyYAML is not installed")
+        ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        jobs = yaml.safe_load(ci)["jobs"]
+        for event in ("workflow_dispatch", "schedule", "push"):
+            context = {"github": {"event_name": event, "workflow": "TestFlight", "run_id": 7, "ref": "refs/heads/main",
+                                  "event": {}}, "inputs": {"release": True, "texts": False}}
+            state, runs = {}, []
+            for job, fields in jobs.items():  # in the file each job follows those it needs
+                needs = fields.get("needs") or []
+                needs = [needs] if isinstance(needs, str) else needs
+                green = all(state[need] == "success" for need in needs)
+                rule = str(fields.get("if", "")).replace("${{", "").replace("}}", "").strip()
+                if rule.startswith("!cancelled()"):
+                    rule = rule.replace("!cancelled()", "true", 1)
+                    green = True  # a condition with a status function decides alone
+                started = green and (not rule or bool(gh_expr(rule, dict(context, needs={
+                    need: {"result": state[need], "outputs": {}} for need in needs}))))
+                state[job] = "success" if started else "skipped"
+                runs += [job] if started else []
+            self.assertEqual(sorted(runs), ["core-linux", "ios-release", "lint"], event)
+        for job in ("lint", "core-linux", "ios", "ios-release"):
+            self.assertNotIn("continue-on-error", jobs[job], job)
+            swallowed = [step.get("name", step.get("uses")) for step in jobs[job]["steps"] if step.get("continue-on-error")]
+            self.assertEqual([name for name in swallowed if not name.startswith("Upload ")], [], job)
+        for job in ("lint", "core-linux"):
+            self.assertEqual([jobs[job].get(field) for field in ("if", "needs")], [None, None], job)
+
+    def test_the_mac_job_is_found_by_its_full_name(self):
+        """E30-121: its twin of a TestFlight run is skipped everywhere else; read as the Mac job it would let a red one on
+        main count as tested before the merge (changes.py)."""
+        names = [name for name in re.findall(r"(?m)^    name: (iOS build and tests .*)$",
+                                             read(os.path.join(ROOT, ".github", "workflows", "ci.yml")))]
+        prefix = re.search(r"(?ms)^      job-prefix:.*?^        default: ([^\n]*)$",
+                           read(os.path.join(ROOT, ".github", "workflows", "changes.yml"))).group(1)
+        self.assertEqual([name for name in names if name.startswith(prefix)], ["iOS build and tests (macOS)"])
+        self.assertEqual(len(names), 2)
+        for script in ("changes.py", "ci_gate.py"):
+            self.assertIn(f'"{prefix}"', read(os.path.join(ROOT, ".github", "scripts", script)))
 
     def gate_command(self, **env):
         """The gate step's own shell lines, run with `env`; python3 is a stand-in that prints its arguments."""

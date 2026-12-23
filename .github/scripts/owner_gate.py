@@ -83,15 +83,12 @@ TESTFLIGHT = "testflight.yml"
 # it that must have passed for a green (a tuple of names: one of them). The others may be skipped: a TestFlight run has
 # no SwiftLint, Changes, browser app or macOS Thread Sanitizer job. test_owner_gate.py checks the names against the
 # workflows. CI's Mac job has a name of its own in a TestFlight run since E30-121 (23.12.2026; runs before it: the plain
-# one); the Thread Sanitizer has seven parts since 23.12.2026 (BEFUNDE Z402, Z444), and a run without one of them is no
-# green: it tested less, or it is from before (then the map's tests ran in "core") and the tests run once more.
+# one); the Thread Sanitizer has two parts of new names since 23.12.2026 (BEFUNDE Z402, Z444), and a run without one of
+# them is no green: in a run from before, "engine" was only a part of the engine; then the tests run once more.
 CHECKS = (
     ("ci", "Tests", ("App rules and strings", "Core tests (Linux)",
                      ("iOS build and tests (macOS, TestFlight)", "iOS build and tests (macOS)"))),
-    ("tsan", "Thread Sanitizer", ("Thread Sanitizer, core (Linux)", "Thread Sanitizer, engine (Linux)",
-                                  "Thread Sanitizer, engine libraries (Linux)", "Thread Sanitizer, engine cases (Linux)",
-                                  "Thread Sanitizer, map (Linux)", "Thread Sanitizer, map film (Linux)",
-                                  "Thread Sanitizer, map ground (Linux)")),
+    ("tsan", "Thread Sanitizer", ("Thread Sanitizer, whole engine (Linux)", "Thread Sanitizer, all but the engine (Linux)")),
     ("release-smoke", "Release build smoke test (UI)", ()),
 )
 # With the small gate (A184) CI's Linux jobs; CI's Mac job is skipped in such a run, and its red (or the Release smoke

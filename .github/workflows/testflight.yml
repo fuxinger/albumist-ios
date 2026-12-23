@@ -451,7 +451,7 @@ jobs:
   tsan:
     name: Thread Sanitizer
     # Data races in the core package before every upload but his own light builds (owner's decision 16.11.2026; Linux
-    # only, no Mac time, next to the UI flow): seven jobs side by side since BEFUNDE Z444 (parts and minutes:
+    # only, no Mac time, next to the UI flow): two jobs side by side (parts and minutes:
     # sanitize.yml). The app's unit tests under TSan run in the nightly pass (Mac time).
     # Not in the owner's own light build (A189, E30-125, Fuchs 23.12.2026, 06:28: "Ja, sofort raus, Prüfung danach", 06:29:
     # "Aber das muss trotzdem auf jeden Fall schneller werden"): 40 to 71 min before each of his builds; it runs every night

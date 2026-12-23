@@ -2673,11 +2673,11 @@ public actor AnalysisPipeline {
         typealias Places = [AlbumistID: PlaceAlbums.Place]
         let before = try await readable { try await store.value(Places.self, forKey: Key.placeAlbums) } ?? [:]
         var now = PlaceAlbums(records: records, before: before, found: found, proposals: proposals, inventory: inventory)
+        if now.places != before { try await store.setValue(now.places, forKey: Key.placeAlbums) }
         if !now.unknown.isEmpty {
             let trips = try await readable { try await store.value([TripIdentity].self, forKey: Key.tripIdentities) } ?? []
             now.leaveOut(trips: trips.lazy.map(\.id))
         }
-        if now.places != before { try await store.setValue(now.places, forKey: Key.placeAlbums) }
         return now
     }
 

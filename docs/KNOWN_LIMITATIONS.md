@@ -337,6 +337,8 @@
   der Ort wieder welche hat, die zu keiner Reise gehören. Eine Reise mit „Nicht jetzt“ zählt dabei weiter als Reise: Wer
   sie zurückstellt, bekommt auch kein Album ihrer Stadt. Das gilt auch für einen häufigen Ort ohne Namen, dessen Fotos alle
   in Reisen liegen („Häufiger Ort in Rom“, ein Ferienhaus); hat der Nutzer ihn benannt oder gewählt, bleibt er.
+- Albumist neu installiert, ohne Sicherheitskopie (A178): Hat der Nutzer das Album einer Reise umbenannt und hat sich die Reise
+  seither deutlich verändert, erkennt Albumist beides nicht mehr als dasselbe und schlägt für die Reise ein neues Album vor.
 - Das Album regelmäßiger Besuche in einer Stadt, die zugleich Bundesland ist (Hamburg, Berlin, Wien; A178): Baut der Nutzer die
   Analyse neu auf und kennt Albumist danach erst das Land, weil „Orte online genauer bestimmen“ aus ist oder noch nicht
   antwortet, schlägt es so lange ein neues Album mit Zeitraum vor („Hamburg 2025–2026“), statt das der Stadt zu ergänzen. Das

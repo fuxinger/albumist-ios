@@ -19,8 +19,9 @@ public struct PlaceAlbums: Sendable {
     private var records: [ManagedAlbumState]
     /// What the albums are called in Photos now.
     private var titles: [CollectionID: String]
-    /// The IDs Albumist made an album for and knows nothing about: no suggestion has them, and they are no known place's. An
-    /// album made by hand has a random ID, no suggestion's. The trips known from before are told apart by `leaveOut(trips:)`.
+    /// The IDs Albumist made an album for and knows nothing about: no suggestion has them, and they are no known place's. Not
+    /// among them: an album made by hand (a random ID, no suggestion's) and a country's own (`countries`), which are matched
+    /// like any, and the trips known from before (`leaveOut(trips:)`).
     public private(set) var unknown: Set<AlbumistID> = []
 
     /// - Parameters:
@@ -39,7 +40,7 @@ public struct PlaceAlbums: Sendable {
             for id in record.allSourceIDs {
                 if let place = found[id] ?? places[id] ?? told[id] {
                     places[id] = place
-                } else if record.createdByAlbumist, !known.contains(id), !id.isRandom {
+                } else if record.createdByAlbumist, !known.contains(id), !id.isRandom, !Self.countries.contains(id) {
                     unknown.insert(id)
                 }
             }
@@ -83,6 +84,12 @@ public struct PlaceAlbums: Sendable {
     private static func ids(of keys: [PlaceKey]) -> Set<AlbumistID> {
         Set(keys.flatMap { $0.level > .country ? [id(ofPlace: $0), id(ofVisitsTo: $0)] : [id(ofVisitsTo: $0)] })
     }
+
+    /// The IDs of the countries' own albums. With one trip there a country is no suggestion, so its album is told by the code.
+    private static let countries: Set<AlbumistID> = {
+        let letters = "abcdefghijklmnopqrstuvwxyz"
+        return Set(letters.flatMap { a in letters.map { b in id(ofPlace: PlaceKey(level: .country, path: "\(a)\(b)")) } })
+    }()
 
     /// Nil: no suggestion for a place.
     private static func level(of p: AlbumProposal) -> PlaceLevel? {

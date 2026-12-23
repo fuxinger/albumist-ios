@@ -317,6 +317,33 @@ extension PlaceAlbumsStayTests {
         #expect(try await s.pipeline.refreshMatchesIfOutdated().reopened.isEmpty)
     }
 
+    /// The album "Italien" Albumist made for the country while countries were on, and only one trip is there: the country is no
+    /// suggestion then, and the trip goes on with its album as before (sixth check, F1). At the first launch after the update too.
+    @Test(arguments: [(48, 0, MatchStatus.alreadyComplete), (40, 0, .extendable), (48, 8, .alreadyComplete)])
+    func theAlbumOfACountryWithOneTripIsMatchedLikeAny(ofTrip: Int, others: Int, expected: MatchStatus) async throws {
+        func oneTrip(_ lib: inout LibraryBuilder) {
+            lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 2, hour: 19,
+                      skipping: [("2025-05-11", "2025-05-20")])
+            lib.daily(from: "2025-05-12", to: "2025-05-19", at: Fixture.Places.rome, perDay: 6, hour: 10)
+        }
+        let photos = try HomePipelineTests().setup(oneTrip).lib.assets
+        let inRome = photos.filter { $0.usableLocation.map { GeoMath.distance($0, Fixture.Places.rome) < 10_000 } ?? false }.map(\.id)
+        let members = Set(inRome.prefix(ofTrip) + photos.map(\.id).filter { !inRome.contains($0) }.prefix(others))
+        let inventory = CollectionInventory([CollectionSnapshot(id: "italy", title: "Italien", assetIDs: members)])
+        let s = try HomePipelineTests().setup(oneTrip, inventory: inventory), italy = PlaceAlbums.id(ofPlace: PlaceKey(level: .country, path: "it"))
+        try await s.store.saveManagedAlbums([Self.record(italy, members, album: "italy")])
+        _ = try await s.pipeline.run()
+        var now = try #require(try await s.pipeline.latestProposals())
+        #expect(!(now.proposals + now.unshown).contains { $0.id == italy }, "the case")
+        let trip = try #require(now.proposals.first { $0.kind == .trip })
+        #expect(trip.assetIDs.count == 48 && now.matches[trip.id]?.status == expected && now.matches[trip.id]?.best?.albumID == "italy")
+        now.matcherVersion = 7
+        try await s.store.setValue(now, forKey: AnalysisPipeline.Key.proposals)
+        try await s.store.setValue([trip.id: ProposalDecision.extendExisting("italy")], forKey: AnalysisPipeline.Key.decisions)
+        let refresh = try await s.pipeline.refreshMatchesIfOutdated()
+        #expect(refresh.reopened.isEmpty && refresh.snapshot?.matches[trip.id]?.status == expected)
+    }
+
     /// At the first launch after the update: a trip accepted for the town's old album under the rules before is open again, before
     /// any new analysis, with towns off too.
     @Test func anAcceptedTripIsOpenAgainAfterTheUpdate() async throws {

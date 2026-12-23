@@ -40,7 +40,7 @@ public struct AlbumistID: Hashable, Sendable, Codable, CustomStringConvertible {
     public init(_ rawValue: String) { self.rawValue = rawValue }
     public init() { self.rawValue = UUID().uuidString.lowercased() }
     public var description: String { rawValue }
-    /// Made by `init()` for one thing only (an album made by hand, a plan), never the ID of a suggestion worked out (`stable`).
+    /// Made by `init()` for one thing only (an album made by hand, a plan), not worked out from content (`stable`).
     public var isRandom: Bool { UUID(uuidString: rawValue) != nil }
 
     /// Deterministic identity derived from content. Used so that re-running an analysis

@@ -99,6 +99,10 @@ struct PlaceAlbumsTests {
         albums.leaveOut(trips: [trip])
         #expect(albums.unknown == [town])
         #expect(PlaceAlbums(records: records, before: [town: Place(name: "Rom", level: .locality)]).unknown == [trip, theme])
+        // A country's own album is no secret, with or without photos there; the visits to one are a place's.
+        let country = PlaceKey(level: .country, path: "it")
+        #expect(PlaceAlbums(records: [record(PlaceAlbums.id(ofPlace: country))]).unknown.isEmpty)
+        #expect(PlaceAlbums(records: [record(PlaceAlbums.id(ofVisitsTo: country))]).unknown == [PlaceAlbums.id(ofVisitsTo: country)])
     }
 
     /// What an ID stood for once is kept, also when nothing tells it any more; what the photos say now goes first.

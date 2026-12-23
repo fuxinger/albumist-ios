@@ -45,7 +45,7 @@ struct FilmDepthPrintCard: View {
         let edge = FilmStyle.warmWhite.opacity(0.75 + 0.25 * card.round), line = 1.5 + 0.5 * card.round
         ZStack {
             placed(layer(pictures.ground, at: layers.ground)
-                .overlay(alignment: .top) { shade }
+                .overlay(alignment: .top) { FilmNameShade(place: name?.place, card: card, depth: depth) }
                 .clipShape(shape)
                 .overlay(shape.strokeBorder(edge, lineWidth: line))
                 .shadow(color: .black.opacity(0.42), radius: 14 - 11 * card.round, y: 7 - 6 * card.round))
@@ -78,10 +78,16 @@ struct FilmDepthPrintCard: View {
             .opacity(card.opacity)
             .position(x: card.rect.midX, y: card.rect.midY)
     }
+}
 
-    /// The darker sky behind the name, as far down as that and a little on (`FilmDepthStage.Name.shade`).
-    @ViewBuilder private var shade: some View {
-        if let place = name?.place, place.shade > 0 {
+/// The darker sky behind the name in the photo's card, as far down as that and a little on (`FilmDepthStage.Name.shade`).
+struct FilmNameShade: View {
+    let place: FilmDepthStage.Name?
+    let card: FilmStopFanCard
+    let depth: Double
+
+    var body: some View {
+        if let place, place.shade > 0 {
             let foot = place.frame.maxY - card.rect.y, soft = 34.0
             LinearGradient(stops: [.init(color: .black.opacity(place.shade), location: 0),
                                    .init(color: .black.opacity(place.shade), location: max(foot, 1) / max(foot + soft, 1)),
@@ -93,7 +99,7 @@ struct FilmDepthPrintCard: View {
 }
 
 /// The photo's card, open at its head by `pop` points: there the subject comes out of it.
-private struct FilmOpenCard: Shape {
+struct FilmOpenCard: Shape {
     var radius: Double
     var pop: Double
 

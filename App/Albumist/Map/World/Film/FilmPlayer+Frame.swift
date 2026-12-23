@@ -137,7 +137,10 @@ extension FilmPlayer {
         guard let photo, fanShows[photo.stop] == nil else { return }
         let fans = flight.fans(photo.stop, photos: pictures.fanPhotoCount(for: photo.stop))
         fanShows[photo.stop] = fans
-        if fans { measurement.fans = (measurement.fans ?? 0) + 1 }
+        guard fans else { return }
+        measurement.fans = (measurement.fans ?? 0) + 1
+        decideSwing(photo.stop)
+        if swingShows[photo.stop] == true { measurement.swings = (measurement.swings ?? 0) + 1 }
     }
 
     var coldPhotoAvailable: Bool {

@@ -48,7 +48,11 @@ struct FilmStopFanLayer: View {
                         if state.anchorOpacity > 0.01 {
                             FilmSpotAnchorPin(point: rawAnchor, opacity: state.anchorOpacity)
                         }
-                        if let depth, let cut = player.pictures.cutouts[stop], let lead = state.cards.first, state.lead.depth > 0 {
+                        if let swing = player.swing(stop), let lead = state.cards.first {
+                            FilmSwingPrintCard(pictures: swing, renderer: player.swingRenderer, state: state, card: lead, name: name,
+                                               most: count == 1 ? 1.25 : 1)
+                            prints(state.cards.dropFirst(), of: stop)
+                        } else if let depth, let cut = player.pictures.cutouts[stop], let lead = state.cards.first, state.lead.depth > 0 {
                             let focus = player.pictures.fanAsset(0, for: stop).focus
                             FilmDepthPrintCard(pictures: cut, layers: FilmDepthLayers(stage: depth, aspect: cut.aspect, focus: (focus.x, focus.y),
                                                                                       card: lead.rect, moment: state.lead),

@@ -195,6 +195,7 @@ final class FilmSwingRenderer {
     let whole = FilmSwingRenderer.layer(opaque: true)
     let subject = FilmSwingRenderer.layer(opaque: false)
     private var drawn: FilmSwingUniforms?
+    private var drawnPhoto: ObjectIdentifier?
     private var drewSubject = false
 
     private static func layer(opaque: Bool) -> CAMetalLayer {
@@ -204,6 +205,8 @@ final class FilmSwingRenderer {
         made.isOpaque = opaque
         made.framebufferOnly = true
         made.allowsNextDrawableTimeout = true
+        // With the card it lies in, the name between the two and each other, in the same frame.
+        made.presentsWithTransaction = true
         if let colors = CGColorSpace(name: CGColorSpace.sRGB) { made.colorspace = colors }
         made.actions = ["position": NSNull(), "bounds": NSNull(), "contents": NSNull(), "opacity": NSNull(), "transform": NSNull()]
         return made
@@ -219,16 +222,17 @@ final class FilmSwingRenderer {
         let pixels = CGSize(width: min(max((points.width * scale).rounded(), 16), 2_048), height: min(max((points.height * scale).rounded(), 16), 2_048))
         let smaller = log2(max(Double(textures.photo.width) / max(photo * pixels.width, 1), 1))
         let uniforms = FilmSwingUniforms(lines: lines, more: SIMD4(Float(smaller), 0, 0, 0))
-        guard uniforms != drawn || withSubject != drewSubject || whole.drawableSize != pixels else { return }
+        guard uniforms != drawn || drawnPhoto != ObjectIdentifier(textures.photo) || withSubject != drewSubject || whole.drawableSize != pixels else { return }
         for layer in [whole, subject] where layer.drawableSize != pixels { layer.drawableSize = pixels }
         guard let picture = whole.nextDrawable(), let buffer = pipeline.queue.makeCommandBuffer() else { return }
         let front = withSubject ? subject.nextDrawable() : nil
         guard !withSubject || front != nil else { return }
         pipeline.draw(textures, uniforms, whole: picture.texture, subject: front?.texture, with: buffer)
-        buffer.present(picture)
-        if let front { buffer.present(front) }
         buffer.commit()
-        (drawn, drewSubject) = (uniforms, withSubject)
+        buffer.waitUntilScheduled()
+        picture.present()
+        front?.present()
+        (drawn, drawnPhoto, drewSubject) = (uniforms, ObjectIdentifier(textures.photo), withSubject)
     }
 }
 

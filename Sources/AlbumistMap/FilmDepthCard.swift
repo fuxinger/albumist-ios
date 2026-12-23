@@ -254,12 +254,15 @@ public struct FilmDepthLayers: Hashable, Sendable {
     /// They go aside by this share of what they are larger, so that no edge of a layer comes into the card.
     static let groundAside = 0.6, subjectAside = 0.9
 
+    /// The most room over the card's upper edge the subject ever needs.
+    public static func head(_ stage: FilmDepthStage) -> Double { stage.pop > 0 ? stage.pop * 1.35 + 14 : 0 }
+
     /// `card`: where the photo's card is now. `focus`: the photo's, as every other print is cut (the app's `CoverLoader`): in the
     /// fan the two layers lie exactly on each other and are the photo again.
     public init(stage: FilmDepthStage, aspect: Double, focus: (x: Double, y: Double), card: PhotoPair.Rect, moment: Moment) {
         let depth = moment.depth, way = (2 * moment.alone - 1) * (moment.toRight ? 1 : -1)
         let whole = Self.whole(stage: stage, aspect: aspect, focus: focus, card: card, moment: moment)
-        pop = stage.pop > 0 ? (stage.pop * 1.35 + 14) * FlightPace.smoothstep((depth - 0.3) / 0.7) : 0
+        pop = Self.head(stage) * FlightPace.smoothstep((depth - 0.3) / 0.7)
         guard stage.swing == nil else {
             // One picture: what lies how far away moves by itself in it.
             (ground, subject) = (whole, whole)

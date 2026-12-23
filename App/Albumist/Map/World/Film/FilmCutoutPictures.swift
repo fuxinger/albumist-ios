@@ -19,18 +19,26 @@ struct FilmCutoutPictures: @unchecked Sendable {
     /// nil where the photo does not carry the effect (`FilmCutout.Quality.carries`): it stays as it is.
     nonisolated static func make(_ photo: UIImage, focus: CGPoint, for wanted: FilmShowcaseWanted) -> FilmCutoutPictures? {
         let clock = ContinuousClock(), start = clock.now
-        guard let small = pixels(photo, longest: CGFloat(FilmCutout.smallSide)), let points = pixels(photo, longest: .infinity),
-              !Task.isCancelled, let cutout = FilmCutout(photo: points, small: small), let shadow = cutout.shadow(shade),
+        guard let cutout = cutout(photo), let shadow = shadow(of: cutout),
               let ground = picture(cutout.ground, width: cutout.width, height: cutout.height),
-              let subject = picture(cutout.subject, width: cutout.width, height: cutout.height),
-              let dark = picture(shadow.bytes, width: shadow.width, height: shadow.height) else { return nil }
+              let subject = picture(cutout.subject, width: cutout.width, height: cutout.height) else { return nil }
         let stage = FilmDepthStage(cutout: cutout, focus: (Double(focus.x), Double(focus.y)), on: wanted.screen, words: wanted.words)
         return FilmCutoutPictures(stage: stage, aspect: Double(cutout.width) / Double(max(cutout.height, 1)), ground: ground, subject: subject,
-                                  shadow: dark, seconds: (clock.now - start) / .seconds(1))
+                                  shadow: shadow, seconds: (clock.now - start) / .seconds(1))
+    }
+
+    nonisolated static func cutout(_ photo: UIImage) -> FilmCutout? {
+        guard let small = pixels(photo, longest: CGFloat(FilmCutout.smallSide)), let points = pixels(photo, longest: .infinity),
+              !Task.isCancelled else { return nil }
+        return FilmCutout(photo: points, small: small)
+    }
+
+    nonisolated static func shadow(of cutout: FilmCutout) -> UIImage? {
+        cutout.shadow(shade).flatMap { picture($0.bytes, width: $0.width, height: $0.height) }
     }
 
     /// The photo's points, at most `longest` along its longer side.
-    private nonisolated static func pixels(_ photo: UIImage, longest: CGFloat) -> FilmPixels? {
+    nonisolated static func pixels(_ photo: UIImage, longest: CGFloat) -> FilmPixels? {
         guard let image = photo.cgImage, image.width > 0, image.height > 0 else { return nil }
         let share = min(longest / CGFloat(max(image.width, image.height)), 1)
         let width = max(Int((CGFloat(image.width) * share).rounded()), 1), height = max(Int((CGFloat(image.height) * share).rounded()), 1)
@@ -54,7 +62,7 @@ struct FilmCutoutPictures: @unchecked Sendable {
         return picture.preparingForDisplay() ?? picture
     }
 
-    private nonisolated static var colors: CGColorSpace { CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB() }
+    nonisolated static var colors: CGColorSpace { CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB() }
 }
 
 extension FilmPictures {

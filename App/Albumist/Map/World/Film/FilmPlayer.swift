@@ -100,6 +100,9 @@ final class FilmPlayer {
     /// Per landing, once as it begins: whether its photos fan out (`decideFan`), and where one that takes its time shows them.
     @ObservationIgnored var fanShows: [Int: Bool] = [:]
     @ObservationIgnored var showcases: [Int: FilmShowcaseStage] = [:]
+    /// ... and whether its first photo swings there (`decideSwing`).
+    @ObservationIgnored var swingShows: [Int: Bool] = [:]
+    @ObservationIgnored lazy var swingRenderer = FilmSwingRenderer()
     /// When the memory was last measured (`FilmMemory`).
     @ObservationIgnored var memoryMeasured = -1.0
     /// The switch asked for the new film (E30-42): only then the report counts its pairs and the memory.

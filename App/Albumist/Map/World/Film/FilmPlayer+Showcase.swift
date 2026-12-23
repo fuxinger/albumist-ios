@@ -57,14 +57,34 @@ extension FilmPlayer {
     /// Decided as the name comes: whatever is ready by then stays.
     private func stage(_ stop: Int) -> FilmShowcaseStage {
         if let known = showcases[stop] { return known }
-        let wanted = pictures.showcases[stop], cut = pictures.cutouts[stop]
-        let made = FilmShowcaseStage(depth: cut?.stage, name: cut?.stage.name ?? wanted.flatMap { FilmDepthStage.nameAbove($0.words, on: $0.screen) })
+        decideSwing(stop)
+        let wanted = pictures.showcases[stop], swings = swing(stop), cut = swings == nil ? pictures.cutouts[stop] : nil
+        let depth = swings == nil ? cut?.stage : swings?.stage
+        let made = FilmShowcaseStage(depth: depth, name: depth?.name ?? wanted.flatMap { FilmDepthStage.nameAbove($0.words, on: $0.screen) })
         showcases[stop] = made
+        // It shows no more.
+        if swings != nil { pictures.cutouts[stop] = nil }
         #if DEBUG
-        log?(String(format: "FILM_SHOWCASE stop=%ld depth=%d pop=%.0f behind=%d size=%.0f y=%.0f shade=%.2f took=%.0f ms", stop, cut == nil ? 0 : 1,
+        log?(String(format: "FILM_SHOWCASE stop=%ld depth=%d pop=%.0f behind=%d size=%.0f y=%.0f shade=%.2f took=%.0f ms", stop, made.depth == nil ? 0 : 1,
                     made.depth?.pop ?? 0, made.name?.behind == true ? 1 : 0, made.name?.size ?? 0, made.name?.frame.y ?? 0, made.name?.shade ?? 0,
                     (cut?.seconds ?? 0) * 1_000))
         #endif
         return made
+    }
+
+    /// The first photo of `stop` as it swings in the fan (`FilmSwing`); nil where it stays as it is.
+    func swing(_ stop: Int) -> FilmSwingPictures? { swingShows[stop] == true ? pictures.swings[stop] : nil }
+
+    /// Decided once, as the photo or, before it, the place's name begins to show: a photo never begins to swing in the middle of it.
+    func decideSwing(_ stop: Int) {
+        guard swingShows[stop] == nil else { return }
+        swingShows[stop] = pictures.swings[stop] != nil
+        let took = pictures.swingAnswers.values.map(\.seconds)
+        measurement.swingSeconds = took.isEmpty ? nil : took.reduce(0, +) / Double(took.count)
+        #if DEBUG
+        let answer = pictures.swingAnswers[stop]
+        log?(String(format: "FILM_SWING stop=%ld shows=%d took=%.0f ms ", stop, swingShows[stop] == true ? 1 : 0, (answer?.seconds ?? 0) * 1_000)
+            + (answer?.note ?? "not ready"))
+        #endif
     }
 }

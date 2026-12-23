@@ -46,6 +46,8 @@ struct FilmEditionTests {
         journey.memoryPeak = 412
         journey.openingPhotos = 3
         journey.fans = 2
+        journey.swings = 1
+        journey.swingSeconds = 1.4
         journey.grounds = 58
         journey.groundsReady = 51
         journey.groundSeconds = 0.34
@@ -55,7 +57,7 @@ struct FilmEditionTests {
         }
         #expect(journey.lines.count == measured.lines.count + 1)
         #expect(journey.lines.last == "map film edition journey, map drawn; two photos at 2 of 3 stops, shown 1; memory at most 412 MB; "
-            + "opening photos 3, fans 2, map bridged 1.3 s; ground pictures 58, there at the start 51, 0.3 s each, 0.4 pt beside the map")
+            + "opening photos 3, fans 2, photos swung 1, 1.4 s each; map bridged 1.3 s; ground pictures 58, there at the start 51, 0.3 s each, 0.4 pt beside the map")
         let back = try JSONDecoder().decode(FilmMeasurement.self, from: JSONEncoder().encode(journey))
         #expect(back.lines == journey.lines && back.edition == .journey && back.mapLook == .drawn)
         // The switch on, but Reduce Motion plays today's calm version on the satellite map: the report names it, never
@@ -68,6 +70,8 @@ struct FilmEditionTests {
         calm.memoryPeak = 380
         calm.openingPhotos = 1
         calm.fans = 0
+        calm.swings = 0
+        calm.swingSeconds = 0
         calm.grounds = 0
         calm.groundsReady = 0
         calm.groundSeconds = 0
@@ -76,7 +80,7 @@ struct FilmEditionTests {
         calm.bridge(at: 1, shows: false)
         #expect(calm.lines.count == measured.lines.count + 1)
         #expect(calm.lines.last == "map film edition today, map satellite; two photos at 0 of 3 stops, shown 0; memory at most 380 MB; "
-            + "opening photos 1, fans 0, map bridged 0.0 s; ground pictures 0, there at the start 0, 0.0 s each, 0.0 pt beside the map")
+            + "opening photos 1, fans 0, photos swung 0, 0.0 s each; map bridged 0.0 s; ground pictures 0, there at the start 0, 0.0 s each, 0.0 pt beside the map")
         let fields = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(calm)) as? [String: Any])
         let journeyFields = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(journey)) as? [String: Any])
         #expect(Set(fields.keys) == Set(journeyFields.keys))

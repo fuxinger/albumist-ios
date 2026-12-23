@@ -70,7 +70,7 @@ extension AppModel {
     /// A trip's words on the start page and on its page (`StartTravel.words`), with the days of its photos on their own
     /// clocks for the time before the map is made, and without it (`FactsByID.tripDays`).
     func tripWords(for proposal: AlbumProposal, card: ProposalCardText) -> TripWords {
-        travel.words(for: proposal, card: card, days: factsByID.tripDays[proposal.id])
+        travel.words(for: proposal, card: card, days: factsByID.tripDays[proposal.id], named: userTitles[proposal.id] != nil)
     }
 
     /// The sections of the start page for this visit, with what the page knows itself (`page`).

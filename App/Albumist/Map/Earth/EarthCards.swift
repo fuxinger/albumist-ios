@@ -189,7 +189,7 @@ private struct EarthCard: View {
 
     private var title: String { card?.title ?? trip.title }
     private var line: String { card?.line ?? String(trip.year) }
-    /// „6 Tage“ of „6 Tage · 1 Ort · 16 Fotos“.
+    /// „Oktober 2024“ of „Oktober 2024 · 6 Tage · 16 Fotos“.
     private var shortLine: String { line.components(separatedBy: " · ").first ?? line }
 
     var body: some View {

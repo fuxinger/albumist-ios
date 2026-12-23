@@ -63,18 +63,35 @@ struct TravelHeroVeilTests {
         #expect(TravelHero.veil(wordsTop: .nan, stronger: false) == TravelHero.veil(wordsTop: 0.5, stronger: false))
     }
 
-    /// The photo is 4:3 and grows where the badge at its top and the words at its bottom need more (M8): the iPhone SE at
-    /// xxxLarge, where the golden line ran 35 pt into "Neueste Reise".
-    @Test func thePhotoHoldsTheBadgeAndTheWords() {
+    /// The photo is 4:3 and grows where the words on it need more: the iPhone SE at xxxLarge. The badge over them is gone
+    /// (E30-137): nothing else asks for room.
+    @Test func thePhotoHoldsItsWords() {
         let small = 343.0
-        #expect(TravelHero.posterAspect(width: small, words: 180, badge: 40) == 4.0 / 3.0)
-        #expect(TravelHero.posterAspect(width: small, words: 0, badge: 0) == 4.0 / 3.0, "not measured yet")
-        for (words, badge) in [(247.0, 45.0), (300, 0), (257.25, 0.5)] {
-            let height = small / TravelHero.posterAspect(width: small, words: words, badge: badge)
-            #expect(abs(height - (words + badge)) < 0.001, "\(words) + \(badge): \(height) pt")
+        #expect(TravelHero.posterAspect(width: small, words: 180) == 4.0 / 3.0)
+        #expect(TravelHero.posterAspect(width: small, words: 0) == 4.0 / 3.0, "not measured yet")
+        for words in [258.0, 269, 300] {
+            let height = small / TravelHero.posterAspect(width: small, words: words)
+            #expect(abs(height - words) < 0.001, "\(words): \(height) pt")
         }
         for width in [0, -1, Double.nan, .infinity] {
-            #expect(TravelHero.posterAspect(width: width, words: 200, badge: 40) == 4.0 / 3.0)
+            #expect(TravelHero.posterAspect(width: width, words: 200) == 4.0 / 3.0)
+        }
+        #expect(TravelHero.posterAspect(width: small, words: .nan) == 4.0 / 3.0)
+    }
+
+    /// The arrow of a trip without a film (E30-137) stands beside the facts, at the lower end of the words: white on it reads
+    /// at least 4.5:1 on a white photo, 7:1 with Increase Contrast, by the veil alone; its glass is clear and adds nothing.
+    /// The words of such a trip, without the button, are about 115 pt high on a photo of 257 (iPhone SE) and 278 (iPhone 18 Pro).
+    @Test func theArrowReadsOnAWhitePhoto() {
+        for (words, photo) in [(115.0, 257.25), (115, 277.5), (150, 257.25)] {
+            for (stronger, least) in [(false, 4.5), (true, 7.0)] {
+                let stops = TravelHero.veil(wordsTop: 1 - (words - 16) / photo, stronger: stronger)
+                // From the top of its circle (16 pt of padding under 36 pt of glass) to its bottom.
+                for up in [52.0, 34, 16] {
+                    let read = Self.contrast(of: [1, 1, 1], under: Self.opacity(at: 1 - up / photo, stops))
+                    #expect(read >= least, "\(read):1 \(up) pt over the lower edge, words \(words), photo \(photo), stronger \(stronger)")
+                }
+            }
         }
     }
 

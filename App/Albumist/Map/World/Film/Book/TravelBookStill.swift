@@ -9,7 +9,7 @@ enum TravelBookStill {
     /// Nil without an answer within `limit`, or when nobody waits for it any more.
     static func taken(_ options: MKMapSnapshotter.Options, within limit: Duration) async -> CGImage? {
         let snapshotter = MKMapSnapshotter(options: options), answer = FilmFirstAnswer<CGImage?>()
-        let picture = await withTaskCancellationHandler {
+        let picture: CGImage? = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 answer.wait(continuation)
                 snapshotter.start(with: .global(qos: .userInitiated)) { snapshot, _ in answer.give(snapshot?.image.cgImage) }
@@ -50,7 +50,7 @@ enum TravelBookStill {
                 mark.layer.render(in: drawing.cgContext)
                 drawing.cgContext.restoreGState()
             }
-            for view in [map.atmosphere, map.light] { view.drawHierarchy(in: bounds, afterScreenUpdates: false) }
+            for view in [map.atmosphere, map.light] as [UIView] { _ = view.drawHierarchy(in: bounds, afterScreenUpdates: false) }
         }.cgImage
     }
 }

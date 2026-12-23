@@ -17,7 +17,7 @@ struct TravelBookSourceTests {
         let still = try Self.code("TravelBookStill.swift"), farewell = try Self.code("TravelBookFarewellPlayer.swift")
         #expect(still.contains("flight.lens.still(of: flight.camera(at: flight.farewell ?? flight.duration))"))
         let whole = try #require(AppSource.body(of: "static func whole(_ ground: CGImage, of map: FilmMap) -> CGImage?", in: still))
-        #expect(whole.contains("UIImage(cgImage: ground).draw(in: bounds)") && whole.contains("for view in [map.atmosphere, map.light] { view.drawHierarchy("))
+        #expect(whole.contains("UIImage(cgImage: ground).draw(in: bounds)") && whole.contains("for view in [map.atmosphere, map.light] as [UIView] {"))
         #expect(!farewell.contains("drawHierarchy") && !whole.contains("map.view.drawHierarchy"))
         let load = try #require(AppSource.body(of: "private func load(_ favourite: @MainActor (Int) -> UIImage?) async", in: farewell))
         let gives = try #require(load.range(of: "guard ground != nil else {")), ready = try #require(load.range(of: "(made, renderer, true)"))

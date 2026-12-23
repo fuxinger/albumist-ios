@@ -108,6 +108,12 @@ final class FilmFlightGroundView: UIView {
         spare.append(layer)
     }
 
+    /// The pictures as they lie over the map now, the lowest first: what lies right on their ground goes by them (`FilmRoadPlace`).
+    var sheets: [FilmGroundSheet] {
+        guard let cover else { return [] }
+        return shown.map { FilmGroundSheet(index: $0.index, shot: cover.shots[$0.index], place: $0.place, opacity: $0.opacity) }
+    }
+
     /// How much of the map the pictures cover now, 0 ... 1.
     var share: Double { isHidden ? 0 : cover?.share ?? 0 }
 

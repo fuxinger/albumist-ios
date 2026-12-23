@@ -33,6 +33,25 @@ enum SideShelfCheck {
         frame.minX < screen.minX - 1 || frame.maxX > screen.maxX + 1
     }
 
+    /// A row of cards pulled sideways: a scroll view on screen from side to side and at most half as high as the screen. A page or a list,
+    /// from which a layout that does not fit could push a text, is higher.
+    static func isRow(_ scrollView: CGRect, screen: CGRect) -> Bool {
+        !scrollView.isEmpty && scrollView.intersects(screen) && !runsOffSide(scrollView, screen: screen) && scrollView.height <= screen.height / 2
+    }
+
+    /// Lies wholly beside the screen, in one of the `rows` (`isRow`): the next card, of which its photo alone peeks in (the globe's „Rom,
+    /// Mai 2024“ began at x 375 of a screen 375 points wide, Mac run 51212782050). A swipe brings it in; nobody sees it before.
+    static func isBeside(_ frame: CGRect, rows: [CGRect], screen: CGRect) -> Bool {
+        !frame.isEmpty && (frame.minX >= screen.maxX - 0.5 || frame.maxX <= screen.minX + 0.5)
+            && rows.contains { frame.minY >= $0.minY - 1 && frame.maxY <= $0.maxY + 1 }
+    }
+
+    /// A labelled picture speaks for the words drawn in it (the share image's preview). One that fills the screen does not: buttons and
+    /// cards lie on it. The globe is such a picture; the title cut on its card passed as a word in it (Mac run 51212782050, second check).
+    static func speaksForItsWords(_ picture: CGRect, screen: CGRect) -> Bool {
+        picture.width >= 80 && picture.height >= 80 && (picture.width < screen.width - 1 || picture.height < screen.height / 2)
+    }
+
     /// The shelf an element lies in: the innermost scroll view above it, when that one lies in
     /// another scroll view (a shelf on a page) and is on screen from side to side itself, so a
     /// swipe brings each of its cards in whole. Nil otherwise.

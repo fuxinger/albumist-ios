@@ -276,7 +276,7 @@ struct PassportScreen: View {
         geography.world?.map.europe(visited: passport.countries(year: year).map(\.code), home: passport.homeCountry) != nil
     }
 
-    /// The year of the overview, the map and the list of countries: „Mein Reisejahr“.
+    /// The year of the overview, the map and the list of countries: „Mein Reisejahr“. Its look lies on its label, as in `EarthTools.year`.
     private var yearMenu: some View {
         Menu {
             Picker("Jahr", selection: Binding(get: { year }, set: { (year, europe) = ($0, nil) })) {
@@ -291,10 +291,11 @@ struct PassportScreen: View {
             }
             .fontWeight(.medium)
             .foregroundStyle(PassportStyle.petrol)
+            .padding(.horizontal, 20)
+            .frame(minHeight: Theme.buttonHeight)
+            .contentShape(.capsule)
+            .glassEffect(.regular.interactive(), in: .capsule)
         }
-        .menuStyle(.button)
-        .buttonStyle(.glass)
-        .controlSize(.large)
         .accessibilityLabel(Text("Jahr"))
         .accessibilityValue(year.map { Text(verbatim: String($0)) } ?? Text("Alle Jahre"))
         .accessibilityIdentifier("passport.year")

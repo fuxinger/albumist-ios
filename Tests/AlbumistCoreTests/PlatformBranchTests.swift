@@ -1,0 +1,53 @@
+import Foundation
+import Testing
+import AlbumistTestSupport
+
+/// The core tests of the merge gate run on Linux since A176 (Fuchs 22.12.2026; ui.yml, job core-linux). Code of the core
+/// package that only Apple's systems compile (`#if canImport(Darwin)` and the like) is not in that build, so it needs a
+/// test of the app on the Mac (`AppleOnlyCoreTests`), which every full run before a merge runs. This keeps the list of
+/// such code complete: a new branch is red here until it is listed with the test that covers it.
+///
+/// The Mac runs the core tests themselves at night (nightly.yml) and before every upload (ci.yml).
+@Suite("Code of the core package for one platform only")
+struct PlatformBranchTests {
+    /// File: how many conditions on the platform it has, and what tests the side Linux does not compile.
+    static let known: [String: Int] = [
+        // The standard library's Mutex on Apple's systems, a lock of its own on Linux: every app test uses it.
+        "Sources/AlbumistCore/Concurrency/Locked.swift": 1,
+        // Only `import CoreGraphics`, for CGRect and CGSize (Foundation has them on Linux).
+        "Sources/AlbumistCore/Planning/UndoNote.swift": 1,
+        "Sources/AlbumistTestSupport/ScreenChecks.swift": 1,
+        // The system's SQLite instead of the package's: AppleOnlyCoreTests and every app test with a store.
+        "Sources/AlbumistStore/SQLiteDatabase.swift": 1,
+        // The safety copy is compressed and unpacked: AppleOnlyCoreTests.
+        "Sources/AlbumistStore/SafetyBackup.swift": 2,
+    ]
+
+    /// The conditions of `code` that depend on the platform; one on DEBUG or the compiler does not.
+    static func branches(in code: String) -> Int {
+        code.split(separator: "\n").filter { line in
+            let words = line.drop { $0 == " " || $0 == "\t" }
+            guard words.hasPrefix("#if") || words.hasPrefix("#elseif") else { return false }
+            return ["os(", "canImport(", "targetEnvironment(", "arch("].contains { words.contains($0) }
+        }.count
+    }
+
+    @Test func everyBranchIsKnownAndTestedOnTheMac() throws {
+        var found: [String: Int] = [:]
+        for path in try AppSource.swiftFiles(under: "Sources") {
+            let count = Self.branches(in: AppSource.code(try AppSource.read(path)))
+            if count > 0 { found[path] = count }
+        }
+        #expect(found == Self.known, "a new branch needs a test in App/AlbumistTests/AppleOnlyCoreTests.swift, then a line here")
+        let covered = try AppSource.read("App/AlbumistTests/AppleOnlyCoreTests.swift")
+        for part in ["SafetyBackupWriter(url:", "SafetyBackup.read(from:", "SafetyBackup.restoreAtLaunch(from:", "AlbumistStore(url:"] {
+            #expect(covered.contains(part), "\(part)")
+        }
+    }
+
+    @Test func aBranchIsSeenAndOtherConditionsAreNot() {
+        #expect(Self.branches(in: "#if canImport(Darwin)\nimport Darwin\n#elseif os(Linux)\n#else\n#endif\n") == 2)
+        #expect(Self.branches(in: "    #if !os(Linux) && DEBUG\n    #endif\n") == 1)
+        #expect(Self.branches(in: "#if DEBUG\n#elseif compiler(>=6)\n#endif\nlet a = \"x\"\n") == 0)
+    }
+}

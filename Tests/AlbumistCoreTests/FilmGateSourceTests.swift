@@ -112,6 +112,17 @@ struct FilmGateSourceTests {
         #expect(AppSource.calls(of: "playFilm(", in: moment).isEmpty)
     }
 
+    /// „▶“ on the globe's cards (E30-111; second check, M4).
+    @Test func theGlobesFilmsAskTheGate() throws {
+        let screen = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift"))
+        #expect(try Self.assignments(to: "film", in: screen) == ["$0", "nil", "$0"])
+        #expect(screen.contains(".filmGate(films) { film = $0 }"))
+        #expect(screen.contains("films.start({ await model.travel.film(id, in: model) }, purchases: purchases, play: { film = $0 })"))
+        for (file, source) in try Self.sources() where file.hasPrefix("App/Albumist/Map/Earth/") && !file.hasSuffix("/EarthScreen.swift") {
+            #expect(!AppSource.code(source).contains("FilmRequest"), "\(file) starts a film of its own")
+        }
+    }
+
     /// The map plays a film only with what the gate let play (KAUF-06; second check 9.12.2026, M4): the sheet's "Reise
     /// abspielen" and the film's "Nochmal" each through their own gate (`FilmStarter`), never by setting the film.
     @Test func theMapsFilmsAskTheGate() throws {

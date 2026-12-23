@@ -1,0 +1,66 @@
+import Foundation
+import SwiftUI
+import Testing
+import UIKit
+import AlbumistCore
+import AlbumistMap
+import AlbumistTestSupport
+@testable import Albumist
+
+/// The globe „Weltkugel“ (draft 1, „So bauen“, Fuchs 22.12.2026, E30-111) with its title, buttons and cards, drawn and checked as every
+/// main screen is. The earth under them is Metal's and may stay empty in these pictures: `EarthPictureTests` reads it back.
+extension ScreenImageTests {
+    enum GlobeState: String, CaseIterable, Sendable {
+        case trips, onlyHome, empty
+
+        /// What only this state shows, as `Screen.expected`; without a full stop, which would ask for an identifier (`ScreenTree.shows`).
+        var expected: [String] {
+            switch self {
+            case .trips, .onlyHome: ["world.trip"]
+            case .empty: ["Noch ist die Erde aus Papier", "The Earth is still made of paper"]
+            }
+        }
+
+        private var names: Set<String>? {
+            switch self {
+            case .trips: nil
+            case .onlyHome: ["bodensee"]
+            case .empty: []
+            }
+        }
+
+        @MainActor
+        func screen() -> (view: AnyView, model: AppModel) {
+            let model = PassportFixture.model(PassportFixture.count(only: names))
+            return (AnyView(ScreenTabs(selected: 0) { EarthScreen(given: PassportFixture.earth(only: names)) }), model)
+        }
+    }
+
+    @Test(arguments: ScreenVariant.forThisRun + [.pro])
+    func globeStates(_ variant: ScreenVariant) async throws {
+        for state in GlobeState.allCases {
+            let start = Date()
+            defer { print("SCREEN_FACT globe-\(state.rawValue) \(variant.name) \(String(format: "%.1f", Date().timeIntervalSince(start))) s") }
+            let name = "globe-\(state.rawValue)", (view, model) = state.screen()
+            // One screen, nothing scrolls but the row of cards: checked as it is seen.
+            let shown = try await ScreenRendering.render(view, variant, model: model, expecting: state.expected)
+            defer { shown.close() }
+            ScreenRendering.emit("screen-\(name)-\(variant.name)", shown)
+            let elements = shown.elements()
+            #expect(ScreenTree.shows(elements, state.expected), "\(name) \(variant.name): none of \(state.expected) read back, the state did not draw")
+            Self.checkRoom(name, variant, elements: elements, screen: shown.window.bounds)
+            Self.check(name, variant, elements: elements, in: shown, fonts: ScreenRendering.lineFonts(variant))
+        }
+    }
+    /// The earth keeps its room at every text size (first Mac pictures, 23.12.2026): the buttons over the cards stand on one line, and the
+    /// words under the paper earth stand below it.
+    private static func checkRoom(_ name: String, _ variant: ScreenVariant, elements: [ScreenChecks.Element], screen: CGRect) {
+        for tool in elements where ["world.year", "world.story", "world.whole"].contains(tool.identifier) {
+            #expect(tool.frame.height < 60, "\(name) \(variant.name): \(tool.identifier) is \(Int(tool.frame.height)) points high")
+            #expect(screen.insetBy(dx: 20, dy: 0).contains(tool.frame), "\(name) \(variant.name): \(tool.identifier) at \(tool.frame)")
+        }
+        for words in elements where ScreenTree.shows([words], GlobeState.empty.expected) {
+            #expect(words.frame.minY > screen.height * 0.35, "\(name) \(variant.name): the words stand on the earth, at \(words.frame)")
+        }
+    }
+}

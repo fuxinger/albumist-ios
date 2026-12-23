@@ -1,0 +1,92 @@
+import Foundation
+import AlbumistCore
+import AlbumistMap
+
+/// What „Deine Welt“ says (E30-111, draft 1).
+@MainActor
+enum EarthWords {
+    /// Under the title: „8 Länder · 12 Reisen“; trips at home alone „3 Reisen“.
+    static func subtitle(_ content: EarthContent, year: Int?) -> String {
+        let countries = content.countries(year: year).count, trips = content.tripCount(year: year)
+        guard trips > 0 else { return String(localized: "Noch keine Reise") }
+        return Counted.join([countries > 0 ? String(localized: "\(countries) Länder") : nil, String(localized: "\(trips) Reisen")].compactMap { $0 })
+    }
+
+    /// The earth for VoiceOver: which countries have their colour. The trips are the cards below.
+    static func earth(_ content: EarthContent, year: Int?) -> String {
+        let names = content.countries(year: year).map(PassportStyle.countryName).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let coloured = names.isEmpty ? nil : String(localized: "Farbe haben: \(names.formatted(.list(type: .and))).")
+        let home = content.homeCountry.map { String(localized: "\(PassportStyle.countryName($0)) ist dein Zuhause.") }
+        return [String(localized: "Weltkugel."), content.isEmpty ? nil : coloured, content.isEmpty ? nil : home].compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// What a tap on the earth found.
+    struct Land {
+        var name: String
+        var line: String
+        /// Where the passport has a page for it.
+        var country: String?
+    }
+
+    static func land(_ land: EarthContent.Land) -> Land {
+        switch land {
+        case .known(let code, let trips, let isHome):
+            let line = Counted.join([isHome ? String(localized: "Zuhause") : nil, trips > 0 ? String(localized: "\(trips) Reisen") : nil].compactMap { $0 })
+            return Land(name: PassportStyle.countryName(code), line: line, country: isHome ? nil : code)
+        case .transfer(let code, let counted):
+            let line = counted ? String(localized: "nur umgestiegen, zählt mit") : String(localized: "nur umgestiegen")
+            return Land(name: PassportStyle.countryName(code), line: line, country: counted ? code : nil)
+        case .unknown(let code):
+            return Land(name: PassportStyle.countryName(code), line: String(localized: "hier warst du noch nicht"))
+        case .disputed(let key):
+            return Land(name: PassportStyle.countryName(key), line: String(localized: "Umstrittenes Gebiet"))
+        }
+    }
+
+    /// The large year or number of the story, and what stands under it.
+    static func story(_ telling: EarthModel.Telling) -> (large: String, small: String) {
+        switch telling {
+        case .home(let year): (String(year), String(localized: "Zuhause"))
+        case .quiet(let year): (String(year), " ")
+        case .step(let year, .country(let code, let number)):
+            (String(year), String(localized: "\(PassportStyle.countryName(code)) · \(ordinal(number)) Land"))
+        case .step(let year, .two(let first, let second)):
+            (String(year), [first, second].map(PassportStyle.countryName).formatted(.list(type: .and)))
+        case .step(let year, .several(let count)): (String(year), String(localized: "\(count) neue Länder"))
+        case .total(let countries, let since): (String(localized: "\(countries) Länder"), String(localized: "seit \(String(since))"))
+        }
+    }
+
+    /// „6.“, in English “6th”.
+    private static func ordinal(_ number: Int) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .ordinal
+        formatter.locale = Bundle.main.preferredLocalizations.first.map(Locale.init(identifier:)) ?? .current
+        return formatter.string(from: NSNumber(value: number)) ?? "\(number)."
+    }
+
+    /// The same in one sentence, for VoiceOver.
+    static func told(_ telling: EarthModel.Telling?) -> String {
+        guard let telling else { return "" }
+        let words = story(telling)
+        return "\(words.large), \(words.small)"
+    }
+}
+
+/// The globe's lines in the diagnostic report: how long its pictures took and how much memory, or why it could not be drawn. No place, no
+/// country.
+enum EarthDiagnostics {
+    private static let key = "world.earth.last"
+
+    static func store(loadMilliseconds: Int, megabytes: Int) {
+        UserDefaults.standard.set("geladen in \(loadMilliseconds) ms, \(megabytes) MB Bilder", forKey: key)
+    }
+
+    static func store(problem: String) {
+        UserDefaults.standard.set("nicht gezeichnet: \(problem.prefix(300))", forKey: key)
+    }
+
+    static func lines() -> [String] {
+        UserDefaults.standard.string(forKey: key).map { ["Weltkugel: \($0)"] } ?? []
+    }
+}

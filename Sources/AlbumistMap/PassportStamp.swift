@@ -1,5 +1,25 @@
 import Foundation
 
+/// The small print on the passport's paper (`PassportStyle.note` in the app), 0xRRGGBB: here, so that Linux measures it against the page.
+///
+/// Nearly as strong as the ink. Letters this small and thin are drawn paler than their colour, and behind them lie the paper's waves:
+/// Apple's audit failed the same three lines of a country's page with 0x675E51 (5.0 : 1 on the page as drawn, Mac run 51105347887)
+/// and with 0x574F44 (6.4 : 1, run 51209013622), never the line in ink (11.7 : 1) between them.
+public enum PassportPrint {
+    public static let light: UInt32 = 0x3A342B
+    public static let dark: UInt32 = 0xDFD5C5
+    /// Only for what is drawn, never for words: waves, dashed rings, hatching.
+    public static let lineLight: UInt32 = 0x574F44
+    public static let lineDark: UInt32 = 0xB9AE9E
+
+    /// Where the waves of a country's page have faded, in points from the top of the page: above the first line of small print. On every
+    /// other page they fade above the page's number.
+    public static let quietBelowOnCountry: Double = 300
+    public static let quietBelow: Double = 456
+    /// The way they fade on.
+    public static let fade: Double = 28
+}
+
 /// How a country's stamp looks (draft 3, E30-109): its form, its ink and how crooked it sits. It hangs on the country's code
 /// alone, so a stamp never changes when older photos bring a country before it or one leaves.
 public struct PassportStamp: Sendable, Equatable {

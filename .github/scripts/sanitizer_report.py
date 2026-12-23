@@ -12,15 +12,16 @@ xcodebuild never wrote the end of its test action; failed expectations alone are
 wall-clock tests several times slower and they run unslowed in CI anyway. A run's end counts only for its own start:
 `swift test` runs one program per test target, one after the other, and on 17.12.2026 (BEFUNDE Z302, nightly
 50073367979) the last of six (the core's 2,439 tests) hung until the deadline while the five before it had ended, and
-the job was green.
+the job was green. A green step needs the same proof (BEFUNDE Z414): at least one test program reported its end with a
+test in it, and every one that started ended; `swift test` ends with 0 also when it found no test to run, and such a
+night would have checked nothing.
 
 Every line that contains "ThreadSanitizer:" counts: a data race, a race on a Swift access
 ("Swift access race"), a lock-order inversion, a use of a destroyed mutex, a FATAL or CHECK
 failure of the runtime itself, and the closing "ThreadSanitizer: reported N warnings". Nothing
 is suppressed. A report is the block between two "==================" lines (as TSan prints it,
 with both stacks and the SUMMARY line); reports with the same SUMMARY line are shown once with
-their count. Exit status 1 if any line was found, 0 otherwise (also for a missing log, which
-the workflow's test step reports by itself).
+their count. Exit status 1 if any line was found or the tests did not run through, 0 otherwise.
 """
 from __future__ import annotations
 
@@ -133,6 +134,8 @@ RUNS = (
      re.compile(r"\bTest Suite '(?:All|Selected) tests' (?:passed|failed)\b")),
 )
 EXECUTED = re.compile(r"\bExecuted \d+ tests?\b")
+# How many tests a run that ended had: "Test run with 0 tests in 0 suites passed" and "Executed 0 tests" checked nothing.
+COUNT = re.compile(r"\b(?:Test run with|Executed) (\d+) tests?\b")
 # xcodebuild (the macOS job) names itself in the log's first lines and ends a whole test action with one of these;
 # a log of it without either line was cut off (the step's time limit, a hang before Swift Testing's run began: second
 # review of Z302, M1).
@@ -181,6 +184,14 @@ def unfinished_runs(logs: dict[str, str]) -> tuple[bool, list[str]]:
     return ended_any, missing
 
 
+def nothing_checked(logs: dict[str, str]) -> list[str]:
+    """Why a green test step proves nothing: no test program reported a test, or one that started never ended."""
+    missing = [f"a test run never reported its end: {line}" for line in unfinished_runs(logs)[1]]
+    if not any(int(count) for text in logs.values() for count in COUNT.findall(text)):
+        missing.insert(0, "no test program reported a test (nothing was checked, although the step ended green)")
+    return missing
+
+
 def arguments(argv: list[str]) -> tuple[str, str | None, list[str]]:
     """(--tests, --status or None when not given, the logs); both options in any order, before the logs."""
     tests, status = "success", None
@@ -208,6 +219,10 @@ def main(argv: list[str]) -> int:
     if marks:
         print(f"::error title=Thread Sanitizer::{marks} line(s) with '{MARK}' (reports in the job summary)",
               file=sys.stderr)
+    if tests == "success" and (missing := nothing_checked(logs)):
+        red = True
+        print("**The tests did not run through:**\n\n```\n" + "\n".join(missing) + "\n```\n")
+        print(f"::error title=Thread Sanitizer::{missing[0]}", file=sys.stderr)
     if tests != "success":
         crashes, failed = test_findings(logs)
         ended_any, missing = unfinished_runs(logs)

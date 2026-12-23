@@ -17,12 +17,12 @@ struct PassportPager: View {
                     onTurn()
                     turner.turn(to: page + 1)
                 }
-                .fixedSize()
                 .opacity(position == 0 ? 0 : 1)
             } else {
                 (position == 0 ? Text(verbatim: " ") : Text("\(position.formatted()) von \(last.formatted())"))
                     .font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(PassportStyle.deskNote)
-                    .frame(minWidth: 92, minHeight: 44)
+                    // The shape too: without it the control was as low as its text, 18 points (audit, Mac run 51105347887).
+                    .frame(minWidth: 92, minHeight: 44).contentShape(Rectangle())
                     .accessibilityElement()
                     .accessibilityLabel(Text("Seite"))
                     .accessibilityValue(Text(verbatim: spoken))
@@ -30,6 +30,7 @@ struct PassportPager: View {
                         onTurn()
                         turner.turn(by: direction == .increment ? 1 : -1)
                     }
+                    .accessibilityIdentifier("passport.pager")
             }
             arrow("chevron.right", label: Text("Nächste Seite"), isOn: position < last) { turner.turn(by: 1) }
         }
@@ -67,6 +68,7 @@ private struct PassportDots: UIViewRepresentable {
     func makeUIView(context: Context) -> UIPageControl {
         let dots = UIPageControl()
         dots.backgroundStyle = .minimal
+        dots.accessibilityIdentifier = "passport.pager"
         dots.addTarget(context.coordinator, action: #selector(Coordinator.picked(_:)), for: .valueChanged)
         return dots
     }
@@ -78,6 +80,11 @@ private struct PassportDots: UIViewRepresentable {
         dots.pageIndicatorTintColor = UIColor(PassportStyle.deskNote).withAlphaComponent(0.35)
         dots.currentPageIndicatorTintColor = UIColor(PassportStyle.deskNote)
         dots.accessibilityValue = value
+    }
+
+    /// Its own width, and room for a finger: two dots alone are 29 points wide and 26 high.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView dots: UIPageControl, context: Context) -> CGSize? {
+        CGSize(width: max(44, dots.size(forNumberOfPages: count).width), height: 44)
     }
 
     @MainActor

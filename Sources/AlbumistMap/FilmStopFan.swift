@@ -52,12 +52,19 @@ public struct FilmStopFanState: Hashable, Sendable {
     public var anchorOpacity: Double
     public var mapVeilOpacity: Double
     public var cards: [FilmStopFanCard]
+    /// Where the lead photo's time is, for its depth (`FilmDepthLayers`).
+    public var lead: FilmDepthLayers.Moment
+    /// The lead photo's card while it stands by itself: the largest it ever is.
+    public var alone: PhotoPair.Rect
 
-    public init(stop: Int, anchorOpacity: Double, mapVeilOpacity: Double, cards: [FilmStopFanCard]) {
+    public init(stop: Int, anchorOpacity: Double, mapVeilOpacity: Double, cards: [FilmStopFanCard],
+                lead: FilmDepthLayers.Moment = .init(grown: 1, alone: 1, spread: 1), alone: PhotoPair.Rect = .init(x: 0, y: 0, width: 0, height: 0)) {
         self.stop = stop
         self.anchorOpacity = anchorOpacity
         self.mapVeilOpacity = mapVeilOpacity
         self.cards = cards
+        self.lead = lead
+        self.alone = alone
     }
 }
 
@@ -118,6 +125,9 @@ public enum FilmStopFanLayout {
     /// as they are, the lead last, where it becomes the place's round photo (`marker`: the middle of that; nil where the map
     /// shows none, then into `anchor`, going softly at the very end). Until 22.12.2026 they faded where they stood (Fuchs: „Das
     /// muss noch geiler werden. Besonders das raus und rein zoomen und die Übergänge“).
+    ///
+    /// At a landing that takes its time (`Visit.show`) the lead photo stands larger and longer by itself, under the place's name
+    /// (`FilmDepthStage.room`); `stage`: its card there where it is taken apart.
     public static func evaluateStop(
         stop: Int,
         time: Double,
@@ -128,6 +138,7 @@ public enum FilmStopFanLayout {
         aspects: [Double],
         anchor: (x: Double, y: Double),
         marker: (x: Double, y: Double)? = nil,
+        stage: PhotoPair.Rect? = nil,
         screen: (width: Double, height: Double)
     ) -> FilmStopFanState? {
         let qualifies = availableCount >= 2 || (availableCount == 1 && showcase3D)
@@ -141,14 +152,13 @@ public enum FilmStopFanLayout {
         let alive = min(max(max(timeAppear * timeShrink, min(max(photoGrowth, 0), 1) * 0.15), 0), 1)
         guard alive > 0.001 else { return nil }
 
-        let fanStart = visit.open + stageOneSeconds
+        let fanStart = visit.fanStart
         let fanShare = FlightPace.smootherstep((time - fanStart) / fanSpreadSeconds)
         let anchorAlpha = alive * (count == 1 ? (1.0 - 0.25 * fanShare) : (1.0 - 0.45 * fanShare))
         let veil = alive * (showcase3D ? (0.08 + 0.14 * fanShare) : (0.14 + 0.22 * fanShare))
 
-        let stage1Size = fittedBox(aspect: aspects.first ?? 1.0, maxW: w * 0.60, maxH: h * 0.50)
-        let stage1MidX = min(max(anchor.x, stage1Size.w / 2 + 16), w - stage1Size.w / 2 - 16)
-        let stage1MidY = min(max(anchor.y - 34 - stage1Size.h / 2, 92 + stage1Size.h / 2), h * 0.48)
+        let first = stage ?? alone(aspects.first ?? 1, showcase: visit.show != nil, anchor: anchor, screen: (w, h))
+        let stage1MidX = first.midX, stage1MidY = first.midY
 
         let slots = ensembleSlots(count: count, screen: (w, h), aspects: aspects)
         let leaving = (time - visit.shrink) / max(visit.closed - visit.shrink, 0.25)
@@ -165,8 +175,8 @@ public enum FilmStopFanLayout {
                 let grown = min(max(max(timeAppear, min(max(photoGrowth, 0), 1) * 0.15), 0), 1), side = FilmStopFanCard.roundSide
                 let mx = stage1MidX + (target.midX - stage1MidX) * fanShare
                 let my = stage1MidY + (target.midY - stage1MidY) * fanShare
-                let growW = side + (stage1Size.w + (target.width - stage1Size.w) * fanShare - side) * grown
-                let growH = side + (stage1Size.h + (target.height - stage1Size.h) * fanShare - side) * grown
+                let growW = side + (first.width + (target.width - first.width) * fanShare - side) * grown
+                let growH = side + (first.height + (target.height - first.height) * fanShare - side) * grown
                 let gx = anchor.x * (1 - grown) + mx * grown
                 let gy = anchor.y * (1 - grown) + my * grown
                 let breath = 1.0 + 0.032 * FlightPace.smoothstep((time - visit.open) / max(visit.shrink - visit.open, 1))
@@ -201,7 +211,23 @@ public enum FilmStopFanLayout {
             guard idx == 0 || share < 0.999 else { continue }
             cards.append(gather(card, into: marker ?? anchor, share: share, stays: idx == 0 && marker != nil))
         }
-        return FilmStopFanState(stop: stop, anchorOpacity: anchorAlpha, mapVeilOpacity: veil, cards: cards)
+        let lead = FilmDepthLayers.Moment(grown: timeAppear, alone: (time - visit.open) / max(fanStart + fanSpreadSeconds - visit.open, 0.25),
+                                          spread: fanShare, scale: cards.first?.scale ?? 1, toRight: !stop.isMultiple(of: 2),
+                                          swing: timeAppear * (1 - gathered(0)), since: time - visit.open)
+        return FilmStopFanState(stop: stop, anchorOpacity: anchorAlpha, mapVeilOpacity: veil, cards: cards, lead: lead, alone: first)
+    }
+
+    /// Where the lead photo stands by itself: over its place, or, at a landing that takes its time, large under the place's name.
+    private static func alone(_ aspect: Double, showcase: Bool, anchor: (x: Double, y: Double),
+                              screen: (width: Double, height: Double)) -> PhotoPair.Rect {
+        if showcase {
+            let room = FilmDepthStage.room(width: screen.width, height: screen.height), size = fittedBox(aspect: aspect, maxW: room.width, maxH: room.height)
+            return PhotoPair.Rect(x: room.midX - size.w / 2, y: room.midY - size.h / 2, width: size.w, height: size.h)
+        }
+        let size = fittedBox(aspect: aspect, maxW: screen.width * 0.60, maxH: screen.height * 0.50)
+        let x = min(max(anchor.x, size.w / 2 + 16), screen.width - size.w / 2 - 16)
+        let y = min(max(anchor.y - 34 - size.h / 2, 92 + size.h / 2), screen.height * 0.48)
+        return PhotoPair.Rect(x: x - size.w / 2, y: y - size.h / 2, width: size.w, height: size.h)
     }
 
     /// `card` on its way into the place, `share` of it: smaller, rounder and straight, as it is there (`stays`: it becomes the

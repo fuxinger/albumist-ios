@@ -134,7 +134,7 @@ extension LibraryRuleTests {
             return "two suggestions named " + (twice[0].folderPath + [twice[0].title]).joined(separator: " › ")
         }
         for trip in result.tripSuggestions {
-            if let text = tripFits(trip, dates: result.dates) { return "„\(trip.title)“: " + text }
+            if let text = tripFits(trip, dates: result.dates, inACountry: result.inACountry) { return "„\(trip.title)“: " + text }
         }
         for town in result.snapshot.proposals.sorted(by: { $0.title < $1.title }) where town.kind == .placeCollection(.locality) {
             // Whose visits photos of nobody's trip are, the library does not say; nor does one without planned trips.
@@ -146,9 +146,11 @@ extension LibraryRuleTests {
     }
 
     /// Folder, dates, cover and reasons of one trip suggestion: the rule of the self-check on the iPhone
-    /// (`SelfCheckRules.misfits`). Every photo of these libraries is in a country.
-    static func tripFits(_ trip: AlbumProposal, dates: [AssetID: Date]) -> String? {
-        SelfCheckRules.misfits(trip, dates: dates, namesCountry: true, tripsFolder: "Reisen").first.map { misfit in
+    /// (`SelfCheckRules.misfits`). A trip without a photo in any country, a crossing at sea, is in „Reisen“ itself
+    /// (`ProposalEngine.tripFolder`).
+    static func tripFits(_ trip: AlbumProposal, dates: [AssetID: Date], inACountry: Set<AssetID>) -> String? {
+        let namesCountry = !trip.assetIDs.isDisjoint(with: inACountry)
+        return SelfCheckRules.misfits(trip, dates: dates, namesCountry: namesCountry, tripsFolder: "Reisen").first.map { misfit in
             switch misfit {
             case .folder: "in the folder \(trip.folderPath), not „Reisen › country“"
             case .noDatedPhoto: "no photo with a date"

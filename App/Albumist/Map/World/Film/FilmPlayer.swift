@@ -82,7 +82,7 @@ final class FilmPlayer {
     private(set) var waitsForMap = false
     private(set) var loaded = 0.0
 
-    @ObservationIgnored private(set) var playback: FilmPlayback
+    @ObservationIgnored var playback: FilmPlayback
     @ObservationIgnored var measurement: FilmMeasurement
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored var nextVisit = -1
@@ -97,8 +97,12 @@ final class FilmPlayer {
     /// Per stop with two photos, whether the second shows: decided as it would begin to glide in, by whether its photo
     /// (and stacked the first one's whole photo) had come. One that had not leaves the first alone on the screen.
     @ObservationIgnored var pairShows: [Int: Bool] = [:]
-    /// Per landing, whether its photos fan out over the map (`decideFan`): once as its photo begins, so none swaps mid-way.
+    /// Per landing, once as it begins: whether its photos fan out (`decideFan`), and where one that takes its time shows them.
     @ObservationIgnored var fanShows: [Int: Bool] = [:]
+    @ObservationIgnored var showcases: [Int: FilmShowcaseStage] = [:]
+    /// ... and whether its first photo swings there (`decideSwing`).
+    @ObservationIgnored var swingShows: [Int: Bool] = [:]
+    @ObservationIgnored lazy var swingRenderer = FilmSwingRenderer()
     /// When the memory was last measured (`FilmMemory`).
     @ObservationIgnored var memoryMeasured = -1.0
     /// The switch asked for the new film (E30-42): only then the report counts its pairs and the memory.
@@ -213,18 +217,7 @@ final class FilmPlayer {
         #if DEBUG
         if let log { noteMarker(drawn: drawn, now: now, log: log) }
         #endif
-        // Under the cover: where the map draws the stop the hidden map looks at, so it lands in the middle (`FilmAim`).
-        if drawn, let stop = playback.stopToAim, let below = map.below(ofStop: stop) {
-            #if DEBUG
-            let lifts = playback.aim.lifts
-            #endif
-            if playback.measureAim(stop: stop, below: below, height: Double(map.view.bounds.height), at: now) {
-                drawn = false
-                #if DEBUG
-                if let log, playback.aim.lifts != lifts { noteAim(lifts, log: log) }
-                #endif
-            }
-        }
+        if drawn, readsMap(at: now) { drawn = false }
         // While the map shows the film's camera: where it draws the point the camera looks at, so the next frame keeps
         // it in the middle (`FilmFollow`; the fifth recording: the line's end ran to the top of the screen, a lake
         // arrived 368 points above the middle).
@@ -318,10 +311,9 @@ extension FilmPlayer {
         decideFan(frame.photo)
         let (first, next) = paired(frame.photo, frame.second)
         if first?.stop != activePhotoStop { activePhotoStop = first?.stop }
-        let captionOpacity = first?.caption ?? 0
-        if captionOpacity != motion.captionOpacity { motion.captionOpacity = captionOpacity }
         photo = first
         second = next
+        showWords(first)
         let nextParallax = flight.photoParallax(at: playback.time, photo: first)
         if motion.parallax != nextParallax { motion.parallax = nextParallax }
         updateHighlightMontage(first)

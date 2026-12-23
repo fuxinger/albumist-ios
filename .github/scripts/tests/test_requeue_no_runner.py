@@ -28,6 +28,7 @@ Run: python3 -m unittest discover -s .github/scripts/tests -v
 """
 import contextlib
 import copy
+import datetime as dt
 import glob
 import io
 import json
@@ -44,6 +45,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
 import requeue_no_runner  # noqa: E402
+import speed  # noqa: E402
 import ui_evidence  # noqa: E402
 import ui_groups  # noqa: E402
 from test_workflows import dispatch_context, gh_expr, job_blocks, job_field, pr_context, strip_comment  # noqa: E402
@@ -65,6 +67,8 @@ E_CONCURRENCY = "e-ci-concurrency-46339676533-2"
 E_BY_HAND = "e-ui-cancelled-by-hand-46472044986-1"
 F = "f-ui-green-46375923230-1"
 CONTRAST = "UI one accessibility audit of the main screens (small iPhone) [contrast app 45e4be1c4b1f tests 9570b617dd1b]"
+PROOF = "g-mac-proof-no-mac-51125411496-4"  # 22.12.2026, E30-113
+NIGHT = "h-ui-night-no-mac-50956806863-1"
 REQUEUED = "GitHub gave these jobs no runner"
 # PR #74's jobs (fixtures/z28): the three groups GitHub gave no Mac, and core-macos.
 FF = "UI full flow, video, atlas and library [flow-full app c6f6ade6a6e7 tests d6d3c955aeb5]"
@@ -395,6 +399,51 @@ class RealRunTests(unittest.TestCase):
         self.assertEqual(len(api.calls), 1)
 
 
+class NightTests(unittest.TestCase):
+    """The night run (nightly.yml) whose Mac jobs got no Mac (second check of package 4, 22.12.2026, M1)."""
+
+    MAC = "Clean build, stress, load and app tests (macOS)"
+    TSAN = "Thread Sanitizer / Thread Sanitizer, app unit tests (macOS)"
+    NOTE = "The job was not acquired by Runner of type hosted even after multiple attempts"
+
+    def decide(self, lost, red=()):
+        """The guard's answer for a night whose jobs `lost` got no Mac and whose jobs `red` failed with one."""
+        jobs = []
+        for number, name in enumerate(("Stress and load tests (Linux)", self.MAC, self.TSAN, speed.JOB, speed.JUDGE), 1):
+            # The judge runs also after a speed job without a Mac, and is red without its values.
+            ended = "failure" if name in red or name == speed.JUDGE and speed.JOB in lost else "success"
+            steps = [{"name": "Run", "status": "completed", "conclusion": ended, "number": 1, "started_at": "2026-12-23T01:05:00Z"}]
+            jobs.append({"id": number, "name": name, "status": "completed", "conclusion": "cancelled" if name in lost else ended,
+                         "runner_id": 0 if name in lost else 7, "run_attempt": 1, "steps": [] if name in lost else steps})
+        run = {"id": 5, "path": ".github/workflows/nightly.yml", "run_attempt": 1, "status": "completed", "conclusion": "failure",
+               "event": "workflow_dispatch", "head_repository": {"full_name": REPO}, "repository": {"full_name": REPO}, "run_number": 50,
+               "workflow_id": 77, "head_branch": "main", "head_sha": "a" * 40}
+
+        def call(path, **params):
+            if path == "actions/runs/5":
+                return copy.deepcopy(run)
+            if path.endswith("/jobs"):
+                return {"total_count": len(jobs), "jobs": copy.deepcopy(jobs)}
+            if path.startswith("check-runs/"):
+                name = jobs[int(path.split("/")[1]) - 1]["name"]
+                return [{"annotation_level": "failure", "message": self.NOTE if name in lost else "Process completed with exit code 1."}]
+            return {"total_count": 1, "workflow_runs": [copy.deepcopy(run)]}
+        return requeue_no_runner.decide(5, 1, call, REPO)
+
+    def test_every_job_without_a_mac_is_restarted(self):
+        for lost in ((self.MAC,), (speed.JOB,), (self.MAC, speed.JOB), (self.MAC, self.TSAN, speed.JOB)):
+            with self.subTest(lost=lost):
+                self.assertEqual(self.decide(lost), requeue_no_runner.Decision(True, "Nightly", REQUEUED, lost))
+
+    def test_a_red_job_of_the_night_blocks_the_restart(self):
+        for red in (self.MAC, speed.JOB, self.TSAN):
+            with self.subTest(red=red):
+                lost = self.TSAN if red == self.MAC else self.MAC
+                found = self.decide((lost,), (red,))
+                self.assertFalse(found.requeue)
+                self.assertIn("after its steps had started", found.reason)
+
+
 class RuleTests(unittest.TestCase):
     """Derived from (a), one rule each; fail closed."""
 
@@ -417,11 +466,23 @@ class RuleTests(unittest.TestCase):
             api.answers[jobs] = first
         return api
 
-    def test_at_most_two_restarts(self):
+    def test_at_most_six_restarts(self):
         api = Api(A)
-        api.run["run_attempt"] = 3
-        self.assertNo(api, "attempt 3: at most 2 automatic restarts per run", 3)
+        api.run["run_attempt"] = 7
+        self.assertNo(api, "attempt 7: at most 6 automatic restarts per run", 7)
         self.assertEqual(len(api.calls), 1)
+        # Derived: contrast got no Mac six times in a row; the sixth restart is the last.
+        api = self.attempt_2()
+        api.run["run_attempt"] = 6
+        for attempt in range(3, 7):
+            api.answers[self.JOBS_A.format(attempt)] = copy.deepcopy(api.answers[self.JOBS_A.format(1)])
+        self.assertEqual(decide(api, 6), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (CONTRAST,)))
+        self.assertEqual(api.paths()[:7], ["actions/runs/46487845723"] + [self.JOBS_A.format(n) for n in (6, 1, 2, 3, 4, 5)])
+        # A red test in any of the five before blocks for good.
+        red = fixture(D)["answers"]["actions/runs/46456160253/attempts/1/jobs"]
+        api.answers[self.JOBS_A.format(4)] = red
+        self.assertIn("is failure in attempt 4 in Run UI tests: a red test or build is never re-run until green",
+                      decide(api, 6).reason)
         # Attempt 2 lost contrast again: the second restart, after a look at attempt 1.
         api = self.attempt_2()
         self.assertEqual(decide(api, 2), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (CONTRAST,)))
@@ -555,9 +616,9 @@ class RuleTests(unittest.TestCase):
 
     def test_only_the_watched_workflows(self):
         api = Api(A)
-        api.run["path"] = ".github/workflows/mac-proof.yml"
+        api.run["path"] = ".github/workflows/sanitize.yml"
         self.assertEqual(decide(api), requeue_no_runner.Decision(
-            False, ".github/workflows/mac-proof.yml", "not a workflow this guard watches (ui-requeue.yml)"))
+            False, ".github/workflows/sanitize.yml", "not a workflow this guard watches (ui-requeue.yml)"))
 
     def test_only_a_run_that_ended_failure(self):
         for conclusion in ("timed_out", "skipped", "neutral", "action_required", "startup_failure", "stale", None):
@@ -681,7 +742,7 @@ class ReplacementRequeueTests(unittest.TestCase):
 
     def test_a_replacement_without_a_mac_goes_the_old_way(self):
         # Its group is restarted with "Re-run failed jobs": in attempt 2 the group's own job in ui runs (ui-replace
-        # runs in attempt 1 only). The restart also runs the replaced groups' own jobs again (it takes every cancelled
+        # runs only in the attempt in which the groups first start). The restart also runs the replaced groups' own jobs again (it takes every cancelled
         # job): Decision.replaced names them for the counted line.
         api = self.with_replacement(lost=("contrast",))
         self.assertEqual(decide(api), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (C74,), (FF, FO)))
@@ -711,10 +772,10 @@ class ReplacementRequeueTests(unittest.TestCase):
         self.assertEqual(decide(api), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (FF, C74, FO)))
         self.assertTrue(earlier_attempts.is_machinery(ui_replace.WATCH_STEP))
 
-    def test_after_a_replacement_only_attempt_1_is_restarted(self):
+    def test_a_replacement_counts_as_one_of_the_six_restarts(self):
         # Derived: attempt 1 as in test_a_replacement_without_a_mac_goes_the_old_way, restarted; in attempt 2 the
         # replaced groups' own jobs ran green, ui-replace was skipped (attempt 2), and GitHub gave contrast's own job
-        # no Mac again. With the replacement that would be a third start: refused.
+        # no Mac again: restarted (until 22.12.2026, with at most two restarts, refused).
         api = self.with_replacement(lost=("contrast",))
         second = copy.deepcopy(api.answers[self.JOBS.format(1)])
         note = api.answers[f"check-runs/{LOST_74['contrast']}/annotations"]
@@ -738,9 +799,23 @@ class ReplacementRequeueTests(unittest.TestCase):
                     api.answers["check-runs/143436087982/annotations"])
         api.answers[self.JOBS.format(2)] = second
         api.run["run_attempt"] = 2
-        self.assertEqual(decide(api, 2), requeue_no_runner.Decision(
-            False, "UI flow", "attempt 2 after a replacement in attempt 1 (ui-replace): at most 2 automatic starts per "
-                              "run, a replacement counts as one"))
+        self.assertEqual(decide(api, 2), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (C74,)))
+        # The same four times more: with the replacement a restart of attempt 6 would be the seventh start.
+        for attempt in (3, 4, 5, 6):
+            api.answers[self.JOBS.format(attempt)] = copy.deepcopy(second)
+        api.run["run_attempt"] = 5
+        self.assertEqual(decide(api, 5).jobs, (C74,))
+        api.run["run_attempt"] = 6
+        self.assertEqual(decide(api, 6), requeue_no_runner.Decision(
+            False, "UI flow", "attempt 6 after a replacement (ui-replace): at most 6 automatic starts per run, a "
+                              "replacement counts as one"))
+        # As in 51168494683 (22.12.2026): the UI build got no Mac in attempt 1 (here #75's), so the groups first started,
+        # and were replaced, in attempt 2. It counts there too; without any replacement attempt 6 is restarted.
+        api.answers[self.JOBS.format(2)] = api.answers[self.JOBS.format(1)]
+        api.answers[self.JOBS.format(1)] = Api(PR75, folder=Z28).answers["actions/runs/46848285102/attempts/1/jobs"]
+        self.assertIn("after a replacement (ui-replace)", decide(api, 6).reason)
+        api.answers[self.JOBS.format(2)] = copy.deepcopy(second)
+        self.assertEqual(decide(api, 6).jobs, (C74,))
 
     def test_pr75_the_build_without_a_mac_is_restarted_as_before(self):
         # The UI build is never replaced (ui-watch needs it green): ui-requeue.yml restarted the run at 09:57:15.
@@ -823,6 +898,156 @@ class MainTests(unittest.TestCase):
         self.assertEqual(sent, [])
 
 
+class MacProofTests(unittest.TestCase):
+    """Mac proofs are restarted since E30-113. Proofs of one branch run side by side, each with a name of its own
+    (mac-proof.yml, run-name), so only a newer run of the same proof replaces one."""
+
+    JOBS = ("Mac proof (one test class)",)
+
+    def test_the_real_proof_without_a_mac_is_restarted(self):
+        # 22.12.2026: four attempts in a row without a Mac, each restarted by hand.
+        api = Api(PROOF)
+        self.assertEqual(decide(api), requeue_no_runner.Decision(True, "Mac proof", REQUEUED, self.JOBS))
+        self.assertEqual(api.calls[-1], ("actions/workflows/435148345/runs", {"per_page": 20, "branch": "claude/project-thread-wypc3x"}))
+
+    def newer(self, title, **changes):
+        api = Api(PROOF)
+        api.run["display_title"] = "Mac proof film AlbumistTests/FilmProof stall=false times=1 pro a"
+        api.answers["actions/workflows/435148345/runs"]["workflow_runs"].insert(
+            0, {"id": 51125999999, "run_number": 245, "status": "in_progress", "head_sha": api.run["head_sha"],
+                "created_at": "2026-12-22T19:00:00Z", "display_title": title, **changes})
+        return api
+
+    def test_only_a_newer_run_of_the_same_proof_blocks(self):
+        # Derived: the run's name as mac-proof.yml writes it since 22.12.2026, and a newer run beside it.
+        reason = "run 51125999999 of this workflow is newer and replaces this one"
+        self.assertIn(reason, decide(self.newer("Mac proof film AlbumistTests/FilmProof stall=false times=1 pro a")).reason)
+        self.assertTrue(decide(self.newer("Mac proof film AlbumistTests/FilmProof stall=false times=1 pro b")).requeue)
+        # An answer without the name: unknown, counts as the same proof.
+        api = self.newer("x")
+        del api.answers["actions/workflows/435148345/runs"]["workflow_runs"][0]["display_title"]
+        self.assertIn(reason, decide(api).reason)
+        # Every other workflow: the name (a pull request's title) means nothing.
+        api = Api(A)
+        api.run["display_title"] = "one title"
+        api.answers["actions/workflows/417922234/runs"]["workflow_runs"].insert(
+            0, {"id": 46487900000, "run_number": 500, "status": "queued", "head_sha": api.run["head_sha"],
+                "created_at": api.run["created_at"], "display_title": "another title"})
+        self.assertIn("run 46487900000 of this workflow is newer", decide(api).reason)
+
+    def test_a_red_proof_is_never_restarted(self):
+        # As attempt 5 of the same run ended at 19:28 UTC: it had a Mac and its test was red.
+        api = Api(PROOF)
+        job = api.job(self.JOBS[0])
+        job.update(conclusion="failure", runner_id=1000014000, steps=[
+            {"name": "Run the proof", "status": "completed", "conclusion": "failure", "started_at": "2026-12-22T19:20:00Z"}])
+        self.assertIn("is failure after its steps had started: a red test or build is never re-run", decide(api).reason)
+
+    def test_the_run_name_holds_what_the_concurrency_group_holds(self):
+        code = read(".github/workflows/mac-proof.yml")
+        name = re.search(r"\nrun-name: >-\n((?:  .*\n)+)", code).group(1)
+        group = re.search(r"\n  group: (.*)\n", code).group(1)
+        inputs = re.findall(r"inputs\.([a-z_]+)", group)
+        self.assertEqual(len(inputs), 6)
+        self.assertEqual(re.findall(r"inputs\.([a-z_]+)", name), inputs)
+
+
+class SweepTests(unittest.TestCase):
+    """The runs a workflow started: GitHub starts ui-requeue.yml for none of them (E30-113, 22.12.2026), so the clock of the
+    night runs looks for them (conductor.py)."""
+
+    NOW = dt.datetime(2026, 12, 22, 3, 10, tzinfo=dt.timezone.utc)
+
+    def row(self, **changes):
+        row = {"id": 50956806863, "run_attempt": 1, "path": ".github/workflows/ui.yml", "event": "workflow_dispatch",
+               "status": "completed", "conclusion": "failure", "created_at": "2026-12-22T02:45:04Z",
+               "updated_at": "2026-12-22T03:07:09Z",
+               "actor": {"login": "github-actions[bot]"}, "triggering_actor": {"login": "github-actions[bot]"}}
+        return dict(row, **changes)
+
+    def sweep(self, rows, seen=None, now=None, status=0, **more):
+        asked, done = [], []
+
+        def call(path, **params):
+            asked.append((path, params))
+            return {"total_count": len(rows), "workflow_runs": rows}
+
+        def restart(env, call):
+            done.append((env["RUN_ID"], env["RUN_ATTEMPT"], env["GITHUB_REPOSITORY"]))
+            return status
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            requeue_no_runner.sweep({} if seen is None else seen, call=call, restart=restart, now=now or self.NOW,
+                                    env={"GITHUB_REPOSITORY": REPO}, **more)
+        return asked, done, out.getvalue()
+
+    def test_the_real_night_run_without_a_mac_is_restarted(self):
+        # 22.12.2026, 03:04 UTC: "UI build" of the night's UI run got no Mac, and nothing restarted it.
+        api, sent = Api(NIGHT), []
+        api.answers["actions/runs"] = {"total_count": 1, "workflow_runs": [self.row()]}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            requeue_no_runner.sweep({}, call=api, now=self.NOW, env={"GITHUB_REPOSITORY": REPO},
+                                    restart=lambda env, asked: requeue_no_runner.main(env, asked, sent.append))
+        self.assertEqual(sent, ["actions/runs/50956806863/rerun-failed-jobs"])
+        self.assertTrue(out.getvalue().startswith(
+            "RUNNER_NOT_ACQUIRED_REQUEUE UI flow run 50956806863 attempt 1: UI build\n"), out.getvalue())
+
+    def test_it_asks_for_failed_runs_a_workflow_started_in_the_last_day(self):
+        asked, done, _ = self.sweep([self.row()])
+        self.assertEqual(asked, [("actions/runs", {"actor": "github-actions[bot]", "status": "failure",
+                                                   "created": ">=2026-12-21T03:10:00Z", "per_page": 100})])
+        self.assertEqual(done, [("50956806863", "1", REPO)])
+
+    def test_left_out(self):
+        for change in ({"path": ".github/workflows/conductor.yml"}, {"path": ".github/workflows/sanitize.yml"}, {"path": None},
+                       {"event": "push"}, {"updated_at": "2026-12-22T02:09:59Z"}, {"updated_at": None}):
+            with self.subTest(change=change):
+                self.assertEqual(self.sweep([self.row(**change)])[1], [])
+
+    def test_each_attempt_once_and_the_next_attempt_again(self):
+        seen = {}
+        self.assertEqual(len(self.sweep([self.row()], seen)[1]), 1)
+        self.assertEqual(self.sweep([self.row()], seen)[1], [])
+        self.assertEqual(self.sweep([self.row(run_attempt=2)], seen)[1], [("50956806863", "2", REPO)])
+
+    def test_no_decision_is_tried_three_times(self):
+        seen = {}
+        self.assertEqual([len(self.sweep([self.row()], seen, status=1)[1]) for _ in range(5)], [1, 1, 1, 0, 0])
+
+    def test_it_never_raises(self):
+        def call(path, **params):
+            raise ui_evidence.ApiError("GitHub API: actions/runs: HTTP Error 502")
+        for broken in (call, lambda path, **params: {}, lambda path, **params: {"workflow_runs": [None]},
+                       lambda path, **params: {"workflow_runs": [{"path": ".github/workflows/ui.yml"}]}):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                requeue_no_runner.sweep({}, call=broken, now=self.NOW, env={})
+            self.assertIn("::warning title=Jobs without a Mac::the runs a workflow started could not be read", out.getvalue())
+
+    def test_a_look_ends_after_a_minute_and_the_next_goes_on(self):
+        rows, seen = [self.row(id=n) for n in range(1, 5)], {}
+        times = iter([0, 1, 10, 50, 61])  # begun, the listing, then before each run
+        self.assertEqual([run for run, *_ in self.sweep(rows, seen, clock=lambda: next(times))[1]], ["1", "2"])
+        self.assertEqual([run for run, *_ in self.sweep(rows, seen, clock=lambda: 0)[1]], ["3", "4"])
+
+    def test_a_slow_answer_ends_the_decision_too(self):
+        # The real night run with an API that takes 59 s an answer: the look asks for two of them, restarts nothing and
+        # the next look tries again (three times at most).
+        api, sent, now, seen = Api(NIGHT), [], [0.0], {}
+        api.answers["actions/runs"] = {"total_count": 1, "workflow_runs": [self.row()]}
+
+        def slow(path, **params):
+            now[0] += 59.0
+            return api(path, **params)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            requeue_no_runner.sweep(seen, call=slow, now=self.NOW, env={"GITHUB_REPOSITORY": REPO}, clock=lambda: now[0],
+                                    restart=lambda env, asked: requeue_no_runner.main(env, asked, sent.append))
+        self.assertEqual((sent, now[0], seen), ([], 118.0, {(50956806863, 1): 1}))
+        self.assertIn("not asked, this look has taken 60 s", out.getvalue())
+
+
 class PostTests(unittest.TestCase):
     """The one write: POST .../rerun-failed-jobs, never repeated."""
 
@@ -860,7 +1085,7 @@ class PostTests(unittest.TestCase):
 class WorkflowTests(unittest.TestCase):
     """The workflow that calls the script (.github/workflows/ui-requeue.yml)."""
 
-    LEFT_OUT = ("daily-build.yml", "mac-proof.yml", "code-checks.yml", "codeql.yml", "sanitize.yml")
+    LEFT_OUT = ("daily-build.yml", "sanitize.yml")
 
     def setUp(self):
         self.text = read(".github/workflows/ui-requeue.yml")
@@ -876,7 +1101,6 @@ class WorkflowTests(unittest.TestCase):
         for path, watched in requeue_no_runner.WATCHED.items():
             with self.subTest(workflow=path):
                 self.assertEqual(re.search(r"^name: (.*)$", read(path), re.M).group(1), watched.name)
-        self.assertNotIn("Mac proof", found.group(1))
 
     def test_every_mac_workflow_is_watched_or_left_out_for_a_reason(self):
         mac = set()

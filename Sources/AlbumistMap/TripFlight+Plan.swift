@@ -228,7 +228,7 @@ extension TripFlight {
     /// The calm version (Reduce Motion): the whole trip from above all the time; legs and photos fade in and out.
     static func calmPlan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
-        let finale = finaleView(stops: stops, home: home, lens: lens, vias: route.legs.flatMap(\.vias))
+        let finale = finaleView(stops: stops, home: home, lens: lens, vias: route.legs.flatMap(\.spread))
         let camera = Self.camera(looking: finale.target, height: 0, distance: finale.distance, pitch: finale.pitch, heading: 0)
         var lines: [LineGrowth] = []
         var dot = 1.2

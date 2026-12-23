@@ -2,6 +2,32 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Weltkugel und Reisepass: VoiceOver findet im Knopf für die Jahre keinen zweiten Knopf ohne Namen mehr.
+- 23.12. Fotos eines Ortes auf der Karte: Ort und Datum stehen auf einem dunklen Verlauf statt nur mit Schatten auf dem Foto,
+  auf hellen Fotos waren sie schlecht zu lesen (Apples Kontrastprüfung).
+- 23.12. Reise-Film (Fuchs 22.12.2026): Das erste Foto an jedem Ort schwenkt ein wenig, als stünde man dort („Das Foto evtl ein
+  bisschen schwenken, so das es aussieht als wäre man dort?“). Wie nah die Dinge im Foto sind, rechnet das iPhone selbst aus, mit
+  einem Modell in der App (Depth Anything V2 Small in Apples Fassung, 19 MB, Lizenz unter „Über“); was dabei am Rand frei wird,
+  füllt es aus dem Foto. Fotos, die das nicht tragen (Menschen dicht hintereinander, Schrift, Gitter, feine Äste, wenig Tiefe),
+  bleiben ruhig, im Stromsparmodus und bei Hitze alle. Das Licht folgt der Straße, wie man sie mit dem Auto fährt, und die
+  Kilometer zählen sie; nach Fahrten von oder nach Hause fragt der Film Apple nie, dort und ohne Internet läuft die Linie gerade.
+  An Sehenswürdigkeiten und am Höhepunkt der Reise geht die Kamera tief hinunter, nicht nur über Häusern in 3D.
+- 22.12. Albumist gelöscht und neu installiert: Seine Alben, der Verlauf und „Rückgängig“ sind ohne Frage wieder da, sobald
+  Albumist alle Fotos sehen darf (A173, E30-108, Fuchs: „Es muss einfach 100% funktionieren ohne Fragen“). Dafür merkt es
+  sich im Schlüsselbund dieses iPhones die Kennungen seiner Alben und je hinzugefügtem Foto einen Prüfwert, keine Namen und
+  keine Orte. Ein gleichnamiges Album des Nutzers bleibt unberührt; ein Album, das Fotos gerade nicht zeigt, kommt später dazu.
+- 22.12. Erscheint ein Album erst in Fotos, nachdem seine Änderung schon zurückgenommen wurde, steht es im Verlauf und lässt
+  sich dort zurücknehmen; vorher blieb es namenlos liegen (N-02).
+- 22.12. Zeigt Fotos nach dem Wiederherstellen eines iPhones noch nicht alle Alben, gehen Verlauf und Albumists Alben nicht
+  mehr verloren: Albumist fragt genauer nach und holt sie sonst später zurück (PRIV-15).
+- 22.12. Weltkugel (E30-111, Fuchs: „So bauen“ zu Entwurf 1; A145, A53): Die Kachel „Weltkugel“ auf der Startseite
+  öffnet die eigene Erde. Wo du warst, hat sie ihre Farben, der Rest ist Papier; im Dunkeln brennt nur in deinen
+  Ländern Licht. Beim ersten Öffnen laufen die Farben ein, danach nur noch in neuen Ländern. Unter der Erde liegen die
+  Reisen als Karten: Ziehen dreht sie von Reise zu Reise, ein Tipp öffnet die Reise, „▶“ den Film. „2011 bis heute“
+  erzählt, wie ein Land zum anderen kam; ein Jahr lässt sich einzeln ansehen. Ein Tipp auf ein Land nennt es und führt
+  zu seiner Seite im Reisepass. Apples Karte mit allen Orten liegt hinter dem Karten-Knopf. Die Erde zeichnet das iPhone
+  selbst aus Bildern in der App, nichts wird geladen; umstrittene Gebiete bleiben ohne Farbe. Bei „Bewegung reduzieren“
+  blendet sie über. Der alte, nie gezeigte Globus aus der Messphase ist entfernt.
 - 22.12. Selbsttest auf dem iPhone (A157, E30-112): Nach jeder vollständigen Analyse und nachts am Strom prüft Albumist sein
   Ergebnis selbst: Fehlt eine Reise, liegt ein Foto in zwei Reisen, passen Zeit, Ort und Titelbild, stimmen die Zahlen
   überall überein, kommt beim zweiten Mal dasselbe heraus? Die Einstellungen zeigen das Ergebnis in der Zeile „Selbsttest“,
@@ -23,7 +49,8 @@
   (P4-R5). „Dein Reisepass ist da“ kommt einmal, ab drei Ländern, danach „Neues Land!“ nach der Reise in ein neues Land;
   bringt eine Reise mehrere neue Länder, feiert das neueste für alle. Geteilt wird eine Seite oder die Stempel als Bild:
   ohne Orte, ohne Fotos, ohne Zuhause. Bei den größten Schriftstufen stehen die Worte der Seite als Zeilen unter dem
-  Buch; bei „Bewegung reduzieren“ blenden die Seiten über.
+  Buch; bei „Bewegung reduzieren“ blenden die Seiten über. Das Kleingedruckte ist fast so kräftig wie die Tinte, und
+  hinter den Worten einer Länderseite und den Seitenzahlen laufen die Linien des Papiers aus (Apples Kontrastprüfung).
 - 22.12. Reisen, Orte und Vorschläge nach Fuchs' Regeln (E30-91, E30-106) und den Befunden des Dauertests: Fotos am
   Flughafen nahe zu Hause gehören auf Hin- und Rückweg ins Reise-Album (R4); ein Foto zu Hause trennt zwei Reisen in weit
   entfernte Orte auch kurz vor der nächsten Abreise (R11, Z294, Z374); keine Frage „Bist du hier öfter?“ beim täglichen
@@ -731,6 +758,12 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 22.12. Wechselt man die Sprache des iPhones, tragen die Vorschläge beim nächsten Öffnen sofort Monat, Ordner und Land in der
+  neuen Sprache. Vorher standen sie bis zum Ende der nächsten Analyse in der alten da, bei pausierter Analyse auch länger, und
+  ein Album hieß dann „Kyoto, October 2024“ (Z425). Wer schon eine Einstellung
+  geändert hat, behält die Sprache von damals; ändern lässt sie sich unter „Alben“.
+- 22.12. Ein Bereich wie „Reisen“, in den Einstellungen aus- und wieder eingeschaltet, bringt seine Vorschläge sofort zurück,
+  nicht erst mit der nächsten Analyse (Z426).
 - 22.12. Der Film ohne Grauschleier und mit ruhigem Zielpunkt (Fuchs: „hat die map an vielen Teilen einen grauschleier. Man
   sieht den harten Übergang zum Teil ohne Schleier. Und der Ziel Punkt wackelt“): Apples Karte ist dort aus zwei
   Luftaufnahmen zusammengesetzt, eine blass, eine klar. Über jedes fertige Bild des Bodens legt der Film jetzt eine eigene

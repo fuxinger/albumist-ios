@@ -36,23 +36,27 @@ public struct TripFlight: Sendable {
         public var leadCoordinate: GeoCoordinate?
         /// True when this stop is selected as a detailed 3D Flyover / LookAround showcase stop.
         public var hasDetailed3D: Bool
+        /// The lead photo shows a sight (`FilmLead`): the camera goes down close to it there too.
+        public var showsSight: Bool
 
         public var focusCoordinate: GeoCoordinate { leadCoordinate ?? coordinate }
-        /// Where the camera lands: right at the lead photo's place only where it flies close in 3D, else at the place itself.
-        /// The photos grow out of there: out of the lead photo's place at every stop they came from beyond the screen's edge
-        /// (second check 22.12.2026, M2).
-        public var landing: GeoCoordinate { hasDetailed3D ? focusCoordinate : coordinate }
+        /// Where the camera lands: right at the lead photo's place where it goes down close (over 3D, at a sight, and at the high
+        /// point, `TripFlight.landing(at:)`), else at the place itself. The photos grow out of there: out of the lead photo's place at
+        /// every stop they came from beyond the screen's edge (second check 22.12.2026, M2).
+        public var landing: GeoCoordinate { hasDetailed3D || showsSight ? focusCoordinate : coordinate }
 
         public init(
             coordinate: GeoCoordinate,
             height: Double = 0,
             leadCoordinate: GeoCoordinate? = nil,
-            hasDetailed3D: Bool = false
+            hasDetailed3D: Bool = false,
+            showsSight: Bool = false
         ) {
             self.coordinate = coordinate
             self.height = min(max(height, -450), 6_000)
             self.leadCoordinate = leadCoordinate
             self.hasDetailed3D = hasDetailed3D
+            self.showsSight = showsSight
         }
     }
 
@@ -177,6 +181,11 @@ public struct TripFlight: Sendable {
         /// A side place the camera passes (`TripFlight.passing`): when its postcard shows; nil at every landing. Its photo
         /// never fills the screen (all its other times are the postcard's end, where its round photo lies on the map).
         public var pass: ClosedRange<Double>?
+        /// A landing that takes its time (`FilmShowcase`): when its photo and the others come; nil at every other.
+        public var show: FilmShowcase?
+        /// From when the camera goes over to the next flight's first view with the map in sight (`openCamera`), where that is
+        /// not at `dark`: a landing that takes its time stays over its place longer.
+        public var departs: Double?
     }
 
     /// `titles`: where the closing titles' dark band begins on this screen (points from its top), as the app measures its
@@ -186,17 +195,18 @@ public struct TripFlight: Sendable {
     /// stop whose photo stands whole first (version 2, Ort 1). None in the calm version.
     /// `postcardLengths`: the characters of the words under each side place's postcard (of `passing`), by stop: long
     /// words stand longer (`passCard(letters:)`).
+    /// `roads`: the way by car to each next stop, as Apple's map has it (`FilmRoad`); a leg without one runs straight.
     /// `edition`: today's film (the standard) takes none of these options; the new film takes them all.
     public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
                 pairs: [Int: PhotoPair] = [:], opening: FilmOpening = .titleCard, ending: FilmEnding = .closingTitles,
                 titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil, lineupPhotos: Bool = false,
                 wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [], postcardLengths: [Int: Int] = [:],
                 combined: Bool = false, longerCaptions: Bool = false, beginning: FilmBeginning = .photoAndRide,
-                vias: [[GeoCoordinate]] = [], edition: FilmEdition = .today) {
+                vias: [[GeoCoordinate]] = [], roads: [[GeoCoordinate]] = [], edition: FilmEdition = .today) {
         self.init(FilmSetup(FilmAsk(stops: stops, home: home, lens: lens, calm: calm, bloom: bloom, pairs: pairs, opening: opening,
                                     ending: ending, titles: titles, legLines: legLines, highlight: highlight, lineupPhotos: lineupPhotos,
                                     wholeFirst: wholeFirst, ride: ride, passing: passing, postcardLengths: postcardLengths, combined: combined,
-                                    longerCaptions: longerCaptions, beginning: beginning, vias: vias, edition: edition)))
+                                    longerCaptions: longerCaptions, beginning: beginning, vias: vias, roads: roads, edition: edition)))
     }
 
     /// The film `setup` allows: planned (`plannedFilm`), with its last picture (`FilmFinale`).

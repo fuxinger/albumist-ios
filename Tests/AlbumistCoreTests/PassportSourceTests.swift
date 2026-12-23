@@ -31,6 +31,28 @@ struct PassportSourceTests {
         #expect(!row.contains("Fotos"))
     }
 
+    /// The words of a page that stand small on its paper: in the colour of the small print or in the ink (Apple's audit failed the paler one
+    /// twice, Mac runs 51105347887 and 51209013622). The paler colour is for lines only, and the paper is quiet where the words of a country
+    /// and a page's number stand.
+    @Test func smallPrintIsNeverPaleAndHasQuietPaper() throws {
+        for path in AppSource.swiftFiles(under: "App/Albumist") {
+            let code = AppSource.code(try AppSource.read(path)), name = path.components(separatedBy: "/").last ?? path
+            #expect(!code.contains("PassportStyle.note.opacity("), "\(name): small print made paler")
+            for line in code.components(separatedBy: "\n") where line.contains("PassportStyle.line") {
+                #expect(!line.contains(".font(") && !line.contains("Text("), "\(name): words in the colour of the lines: \(line)")
+            }
+        }
+        let style = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportStyle.swift"))
+        #expect(style.contains("static let note = adaptive(PassportPrint.light, PassportPrint.dark)"))
+        let paper = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportPaper.swift"))
+        #expect(paper.contains("fade(&lines, size: size)") && paper.contains("lines.blendMode = .destinationOut"))
+        #expect(paper.contains("if case .country = pattern { end = CGFloat(PassportPrint.quietBelowOnCountry) }"))
+        // Where the words stand; that the waves have faded there: `PassportTests.theWavesEndAboveTheSmallPrint`.
+        let pages = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportPageView.swift"))
+        #expect(pages.contains(".onPage(x: 24, y: 286, width: 299, height: 165)"))
+        #expect(pages.contains(".padding(.trailing, 18).padding(.bottom, 13)"))
+    }
+
     /// "Platz für dein nächst…": the page reads as one element, so the screen images see no cut text there (Mac run 51091231789).
     @Test func theFreePageShowsItsHeadlineWhole() throws {
         let pages = try AppSource.read("App/Albumist/Views/Passport/PassportPageView.swift")

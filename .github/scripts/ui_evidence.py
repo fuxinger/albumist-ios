@@ -86,8 +86,8 @@ fingerprint) is green AND there is no red result for that key at all. Both rules
 In `plan` a group with such a red runs again when asked (auto runs it too), so its result is
 seen, but the gate does not take that green.
 
-The macOS core and app tests (ui.yml, job core-macos; A75, 1.12.2026: the same is not tested
-twice). Its job carries its key in its name like a group, "[core app ... tests ...]" (the pseudo
+The app's own tests on the Mac (ui.yml, job core-macos; A75, 1.12.2026: the same is not tested
+twice; until A176, 22.12.2026, with the core tests, which core-linux runs in the same run). Its job carries its key in its name like a group, "[core app ... tests ...]" (the pseudo
 group ui_groups.CORE_GROUP; tests: ui_groups.core_fingerprint). `plan --late` (core-macos runs in
 this run) writes core=reuse when the choice is auto, a green of that job exists for exactly this
 key (recomputed from git, as for a group) and no red at all; otherwise core=run. A red blocks only
@@ -132,9 +132,11 @@ MAX_LISTED = 1000     # the run list answers at most this many runs for one filt
 # repository, shared by all jobs; a UI run makes two invocations. Beyond it: `plan` runs every
 # group, `gate` fails. Each invocation prints UI_API_CALLS.
 MAX_CALLS = 300
-# The groups that run beside core-macos at once: max-parallel 4 of the job ui in ui.yml, with
-# core-macos the account's five Macs. Only a run with more (by hand with large-library) starts the
-# groups with "after_core" in ui-late after core-macos (A74, 30.11.2026; plan below).
+# The groups that run beside core-macos at once: with it the account's five Macs. While the UI build has
+# a Mac too, only three fit: a run with four or more groups and core-macos starts the groups with
+# "after_build" (contrast, the shortest) in ui-late, on the Mac the build frees after 3-4 minutes. Before
+# E30-121 (23.12.2026) all four asked at once, GitHub gave contrast a Mac before flow-other, the longest,
+# in 4 of 6 full runs, and run 50967457938 ended 13 minutes later for it (flow-other waited 38).
 MAC_GROUPS = 4
 TEST_STEP = "Run UI tests"
 # The steps of a group job (ui.yml: ui, ui-late, ui-replace) that may fail without failing it: continue-on-error, and the
@@ -158,11 +160,14 @@ JOB_NAME = re.compile(r"\[([a-z0-9-]+) app ([0-9a-f]{12}) tests ([0-9a-f]{12})\]
 # checks the names against ui.yml. "Load test, hard limits" left the job with A100 1e (2.12.2026):
 # a green of an older job that ran it still counts (it has every step here), and a red there
 # stays red (no machinery step, classify_core).
+# "Build the core and its tests (macOS)" and "Core tests (macOS), hard limits" left it with A176 (22.12.2026) the same
+# way: the core tests run on Linux in every run (core-linux, hard in the full run), at night and before an upload on the
+# Mac. An older job's red in one of these steps is a red too (every failed step that is no machinery is one, whatever
+# this list names); its key is the one of then (ui_groups.core_fingerprint), so it is listed as red with older test code.
 # RELEASE_BUILD_STEP since Z185 (13.12.2026): main did not build in Release and the day's upload failed; a green of an
 # older job without it no longer counts (its app was never built for Release before the merge).
 RELEASE_BUILD_STEP = "Build for testing (Release, as in TestFlight)"
-CORE_TEST_STEPS = ("Build app and its tests", "App icon compiled", "Build the core and its tests (macOS)",
-                   "Core tests (macOS), hard limits", "Build and test app", "Screen images in German",
+CORE_TEST_STEPS = ("Build app and its tests", "App icon compiled", "Build and test app", "Screen images in German",
                    RELEASE_BUILD_STEP)
 # timeout-minutes of core-macos in ui.yml (test_workflows.py checks it): a job still running then is a hang.
 # 65 since Z185 (the Release build after the tests, 7.5-9 min); a job of the older ui.yml ran with 50 (core_time_limit).
@@ -1012,6 +1017,13 @@ class Verifier:
                 self.cores[sha] = None
         return self.cores[sha]
 
+    def linux_core(self, sha: str) -> str | None:
+        """ui_groups.linux_core_fingerprint of a commit, None when git cannot read it."""
+        try:
+            return ui_groups.linux_core_fingerprint(ui_groups.GitTree(sha, self.cwd)) if self.app(sha) else None
+        except ValueError:
+            return None
+
     def matches(self, entry: dict) -> bool:
         if entry["group"] == ui_groups.CORE_GROUP:
             app, core = self.app(entry["sha"]), self.core(entry["sha"])
@@ -1203,18 +1215,25 @@ def current(tree=None):
 
 
 def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, now: datetime | None = None,
-         smoke: bool = False, pr: bool = False, late: bool = False) -> int:
+         smoke: bool = False, pr: bool = False, late: bool = False, night: bool = False) -> int:
     """`pr`: a pull request's run; a group with "pull_requests": false (large-library) is left
     out of it, also with "all" or by name (only TestFlight, the nightly run and runs by hand
-    have it). `late`: core-macos runs in this run (ui.yml); when more groups run than fit beside
-    it (MAC_GROUPS), the groups with "after_core" go to `late_matrix` (job ui-late, after
-    core-macos, on the Mac it frees) instead of `matrix`, so the run never asks for more Macs
-    than the account has (27.11.; A74: only then). With `late` the plan also writes core-macos's
+    have it); with the small gate (A184, ui_groups.Groups.small) every group but those marked for it.
+    `night`: ui.yml's nightly run; its groups are Groups.night_names whatever `choice` says, with the small
+    gate only those without a green (auto). Where core-macos belongs to another run (Groups.core_here) the
+    plan writes core=off and that job does not start. `late`: core-macos runs in this run (ui.yml); when as many groups run as fit beside
+    it (MAC_GROUPS) or more, the groups with "after_build" go to `late_matrix` (job ui-late, after
+    the UI build, on the Mac it frees) instead of `matrix`, so the run never asks for more Macs
+    than the account has (27.11.; E30-121: after the build, no longer after core-macos). With `late` the plan also writes core-macos's
     key (core_app, core_tests: its job name) and core=reuse when that job's green for exactly
     this key can stand for it (choice auto, no red for the key; A75), else core=run."""
     tree, groups, app = current(tree)
     if smoke:
         return plan_smoke(groups, app)
+    core_off = late and not groups.core_here(pr, night)
+    late = late and not core_off
+    if night:
+        choice = " ".join((["auto"] if groups.small else []) + groups.night_names())
     core_tests = ui_groups.core_fingerprint(tree) if late else ""
     core = None
     names = groups.names()
@@ -1261,17 +1280,16 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     if not_here:
         run = [n for n in run if n not in not_here]
         decisions = [d for d in decisions or [] if d["group"] not in not_here] or None
-        print(f"UI_PLAN not in a pull request's run: {' '.join(not_here)} (before an upload, at night and by hand)")
+        print(f"UI_PLAN not in a pull request's run: {' '.join(not_here)} ({off_pull_requests(groups)})")
     # An empty matrix is an error in GitHub even for a skipped job: a placeholder, never run (the
     # group jobs need the build, which is skipped when count is 0; ui-late runs only when
     # late_count is not 0).
-    # A74 (30.11.): they wait for core-macos only when more groups run than beside it at once
-    # (MAC_GROUPS). A pull request's run has four at most since large-library left it (27.11.),
-    # so contrast starts with the others there. Before, it always waited: the last run of #53
-    # (46487845723) waited 39 min for core-macos with one Mac at work, the plan said "runs: contrast".
+    # They wait for the UI build only when the run needs every Mac (MAC_GROUPS): core-macos, the build
+    # and four groups would be six. With fewer groups contrast starts with the others (A74, 30.11.: the
+    # last run of #53, 46487845723, planned contrast only and waited 39 min for core-macos).
     reuse_core = bool(core and core["state"] == "green")
-    # A reused core-macos runs no job: no group waits for it (ui-late).
-    later = [n for n in run if late and not reuse_core and len(run) > MAC_GROUPS and groups.after_core(n)]
+    # A reused core-macos runs no job: then every group fits beside the build.
+    later = [n for n in run if late and not reuse_core and len(run) >= MAC_GROUPS and groups.after_build(n)]
     matrix = matrix_of([groups.matrix_entry(n, app, quick) for n in run if n not in later])
     late_matrix = matrix_of([groups.matrix_entry(n, app, quick) for n in later])
     # An expired entry of .github/ui-report-only.json turns no red into a report any more (owner's
@@ -1281,7 +1299,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     print(f"UI_PLAN app {app} {mode} tests " + " ".join(f"{n}={fps[n]}" for n in names))
     print(f"UI_PLAN runs: {' '.join(run) or 'nothing'} (choice: {choice or 'auto'}, {mode})")
     if later:
-        print(f"UI_PLAN after CI's macOS job (ui-late): {' '.join(later)}")
+        print(f"UI_PLAN after the UI build (ui-late): {' '.join(later)}")
     md = [f"### UI groups for app {app[:ui_groups.SHORT]} (choice: {choice or 'auto'}, {mode})", ""]
     if note:
         md += [note, ""]
@@ -1289,6 +1307,8 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
         text = core_note(core, reuse_core)
         print(f"UI_PLAN core: {text}")
         md += [f"{ui_groups.CORE_JOB} [core app {app[:ui_groups.SHORT]} tests {core_tests[:ui_groups.SHORT]}]: {text}", ""]
+    if core_off:
+        print("UI_PLAN core: off, not in this run" + (" (small gate, A184: at night on main)" if pr else ""))
     if decisions:
         md.append(table(decisions, set(run)))
         for d in decisions:
@@ -1302,12 +1322,11 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     else:
         md.append("Runs: " + (", ".join(run) or "nothing"))
     if later:
-        md += ["", f"After CI's macOS job, on the Mac it frees: {', '.join(later)} (job ui-late; at most five Macs "
+        md += ["", f"After the UI build, on the Mac it frees: {', '.join(later)} (job ui-late; at most five Macs "
                "at once)."]
     left = [n for n in names if n not in run and n not in not_here and (not only or n in only)]
     if not_here:
-        md += ["", f"Not in a pull request's run: {', '.join(not_here)} (runs before every upload, at night on "
-               "main and by hand)."]
+        md += ["", f"Not in a pull request's run: {', '.join(not_here)} ({off_pull_requests(groups)})."]
     if left and decisions:
         md += ["", f"Not run again: {', '.join(left)} (green for this app and their own test code; the gate "
                "of a TestFlight run checks that again)."]
@@ -1323,7 +1342,15 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     if late:
         append("GITHUB_OUTPUT", f"core={'reuse' if reuse_core else 'run'}\ncore_app={app[:ui_groups.SHORT]}\n"
                                 f"core_tests={core_tests[:ui_groups.SHORT]}\n")
+    elif core_off:
+        append("GITHUB_OUTPUT", "core=off\n")
     return 0
+
+
+def off_pull_requests(groups) -> str:
+    """When the groups a pull request's run leaves out are run."""
+    return ("small gate, A184: once a night on main, before a build for testers and by hand" if groups.small else
+            "before an upload, at night and by hand")
 
 
 def core_note(core: dict | None, reuse: bool) -> str:
@@ -1424,7 +1451,7 @@ def other_failed(entry: dict) -> list[str]:
 def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = False,
          now: datetime | None = None, only: str = "", stress: str = "", stress_only: bool = False,
          smoke_only: bool = False, pr: bool = False, testers: bool = False, core: bool = False,
-         ui_red: str = "") -> int:
+         ui_red: str = "", night: bool = False) -> int:
     """`stress` ("<photos>-<minutes>", e.g. 10000-15): the stress pass of that size must be green
     for this app and its stress test fingerprint too (the owner's decision of 20.11.2026, 17:20:
     TestFlight takes the pass before the merge by content); `stress_only`: no UI group checked
@@ -1434,7 +1461,11 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     empty .github/ui-report-only.json or the owner's release of every entry (1.12.2026, E30-15);
     `core`: core-macos belongs to this run (ui.yml's full verdict, A75): green when its job in this
     run is green in every attempt (it ran here), or, when the plan reused it, a green for exactly
-    this key exists and no red at all.
+    this key exists and no red at all. Not checked where core-macos does not belong to the run (Groups.core_here:
+    with the small gate, A184, a pull request's verdict leaves it to the night); decided here from the commit's own
+    ui-groups.json, not from what the plan said.
+    `night`: the verdict of ui.yml's nightly run, over Groups.night_names. With the small gate the groups this gate leaves
+    out are named with their state (a red or a missing result of the night), which never blocks here.
     `ui_red`: the UI flow of this TestFlight run ended red; its caller job's name ("UI flow", or "UI
     smoke test (fast gate)"). Only a red that .github/ui-report-only.json covers may stand then
     (Build 53, 2.12.2026; second review, S1: else a red without an entry, a simulator that did not
@@ -1444,7 +1475,8 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     of its key anywhere still blocks."""
     tree, groups, app = current(tree)
     names = groups.names()
-    chosen = only.split()
+    chosen = groups.night_names() if night else only.split()
+    core = core and groups.core_here(pr, night)
     unknown = [w for w in chosen if w not in names]
     size = STRESS_GROUP.match(f"stress-{stress}") if stress else None
     if unknown or (stress and not size) or (stress_only and not stress):
@@ -1518,6 +1550,7 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
         # Ran here: this run's job decides, as before A75 (a red elsewhere only stops a reuse).
         here = [e for e in entries if e["group"] == ui_groups.CORE_GROUP and e["run_id"] == run_id]
         decisions.append(decide(ui_groups.CORE_GROUP, app, core_tests, here or entries, verifier))
+    aside = [decide_mode(n, app, groups, entries, verifier, quick) for n in left_out] if groups.small else []
     flaky = flaky_notes(decisions, call)
     cleared = cleared_notes([d for d in decisions if not is_stress(d["group"]) and d["group"] != ui_groups.CORE_GROUP],
                             groups, verifier)
@@ -1562,14 +1595,21 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
                    f"no green {mode} result for this app and this test code")
             parts.append(f"{d['group']} {d['state']}")
             print(earlier_attempts.command("error", label, why))
+    for d in aside:
+        if d["state"] == "red":
+            print(earlier_attempts.command("warning", f"UI {d['group']} red at night", "red for this app and this test code in "
+                                           + ", ".join(e["url"] for e in d["reds"]) + "; it holds nothing here (small gate, "
+                                           "A184), but it is a finding and stops a build for testers"))
     for note in flaky:
         print(earlier_attempts.command("warning", "Flaky in a reused UI group", note))
     for note in cleared:
         print(earlier_attempts.command("warning", "UI red cleared by a shared change", note))
     md = [f"### UI groups for app {app[:ui_groups.SHORT]} ({scope}): {'NOT green' if blocked else 'green'}", "",
           table(decisions)]
+    states = {d["group"]: {"green": "green", "red": "RED", "missing": "no result"}[d["state"]] for d in aside}
+    apart = [f"{n} ({states[n]})" if n in states else n for n in left_out]
     if left_out:
-        md += [f"Not checked by this gate: {', '.join(left_out)}.", ""]
+        md += [f"Not checked by this gate: {', '.join(apart)}.", ""]
     if flaky:
         md += ["Flaky tests in reused results (passed only on a repeat; counted, to be fixed):", ""]
         md += [f"- {n}" for n in flaky] + [""]
@@ -1585,7 +1625,7 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     append("GITHUB_STEP_SUMMARY", "\n".join(md) + "\n")
     text = f"UI groups ({scope}): " + "; ".join(parts)
     if left_out:
-        text += f"; not checked: {' '.join(left_out)}"
+        text += f"; not checked: {', '.join(apart) if aside else ' '.join(left_out)}"
     append("GITHUB_OUTPUT", f"text={' '.join(text.splitlines())[:900]}\n")
     return 1 if blocked else 0
 
@@ -1707,8 +1747,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--quick", action="store_true", help="a quick run (ALBUMIST_UI_QUICK=1)")
     p.add_argument("--smoke", action="store_true", help="a draft pull request: only the smoke test (ui_groups.SMOKE_TESTS)")
     p.add_argument("--pr", action="store_true", help="a pull request's run: groups with pull_requests false are left out")
+    p.add_argument("--night", action="store_true", help="the nightly run: its groups are ui_groups.night_names, --groups is not read")
     p.add_argument("--late", action="store_true",
-                   help="core-macos runs in this run: with more groups than MAC_GROUPS, the groups with after_core go to "
+                   help="core-macos runs in this run: with MAC_GROUPS groups or more, the groups with after_build go to "
                         "late_matrix (job ui-late)")
     g = sub.add_parser("gate")
     g.add_argument("--quick", action="store_true", help="the verdict of a quick run; never for an upload")
@@ -1717,6 +1758,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--stress-only", action="store_true", help="check only the stress pass (ui-stress.yml's verdict)")
     g.add_argument("--smoke-only", action="store_true", help="check only the smoke test (the fast gate of testflight.yml)")
     g.add_argument("--pr", action="store_true", help="a pull request's verdict: groups with pull_requests false not checked")
+    g.add_argument("--night", action="store_true", help="the nightly run's verdict: checks the groups of ui_groups.night_names")
     g.add_argument("--testers", action="store_true",
                    help="a build for testers or the App Store (big gate): .github/ui-report-only.json must be empty or "
                         "every entry released by the owner (testers_ok)")
@@ -1742,12 +1784,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "stress-plan":
         return stress_plan(args.photos.strip(), args.minutes.strip(), args.reuse)
     if args.command == "plan":
-        return plan(args.groups.strip(), quick=args.quick, smoke=args.smoke, pr=args.pr, late=args.late)
+        return plan(args.groups.strip(), quick=args.quick, smoke=args.smoke, pr=args.pr, late=args.late,
+                    night=args.night)
     run_id = int(os.environ.get("GITHUB_RUN_ID", "0") or 0) or None
     if args.smoke_only and (args.stress or args.groups or args.stress_only):
         print("::error title=UI gate::--smoke-only checks the smoke test alone")
         return 1
-    if args.testers and (args.smoke_only or args.quick or args.pr or args.groups or args.stress_only):
+    if args.night and (args.pr or args.groups or args.smoke_only or args.stress_only or args.ui_red):
+        print("::error title=UI gate::--night is the nightly run's verdict: its groups are fixed")
+        return 1
+    if args.testers and (args.smoke_only or args.quick or args.pr or args.night or args.groups or args.stress_only):
         print("::error title=UI gate::--testers is the big gate of a build for testers: every group, full, no smoke test alone")
         return 1
     if args.core and (args.smoke_only or args.stress_only or args.quick):
@@ -1757,7 +1803,8 @@ def main(argv: list[str] | None = None) -> int:
         print("::error title=UI gate::--ui-red is for TestFlight's gate only: not with --pr, --quick, --core or --stress-only")
         return 1
     return gate(run_id, quick=args.quick, only=args.groups, stress=args.stress.strip(), stress_only=args.stress_only,
-                smoke_only=args.smoke_only, pr=args.pr, testers=args.testers, core=args.core, ui_red=args.ui_red.strip())
+                smoke_only=args.smoke_only, pr=args.pr, testers=args.testers, core=args.core, ui_red=args.ui_red.strip(),
+                night=args.night)
 
 
 if __name__ == "__main__":

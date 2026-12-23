@@ -26,6 +26,21 @@ extension LibraryRuleTests {
             + "with \(difference.new.map(\.count).sorted()) only after"
     }
 
+    /// What F2 and F13 d say of a real photo timeline (`WorldExportTests`) when the trips differ because the home the
+    /// detection finds is another one: no word about the trips. The home rests on days and shares (a quarter of the photo
+    /// days around a date, three weeks from the first to the last, one point for a day), and most real timelines have few
+    /// photos: where midnight falls, or which photo stands for a day, can move it. The report names the rule
+    /// (`WorldExportTests.RuleReport.homeMoved`). The made-up libraries know their home and never get here; nor does F13 a: in
+    /// a turned world every photo keeps its day, so a home that moves there is a fault (second check of package 4, M6).
+    static let homeMoved = "the home the detection finds moved"
+
+    /// Whether other photos are at home after the change; with every photo twice both copies are to be there.
+    static func homeMoves(_ detection: SelfCheckDetection, after change: SelfCheckDetection.Change) throws -> Bool {
+        var home = try detection.baseline().atHome
+        if change == .everyPhotoTwice { home.formUnion(home.map { AssetID($0.rawValue + "-copy") }) }
+        return try detection.changed(by: change).baseline().atHome != home
+    }
+
     // MARK: F2 midnight moves
 
     /// The same photos some hours later give the same trips (F2): where midnight falls must not decide whether there is a
@@ -33,14 +48,16 @@ extension LibraryRuleTests {
     /// (R-M4) never move midnight. Fable found seed 188395 so (Z231, fixed with Z255): one hour later two trips were gone.
     /// Only Fuchs' day count may change them, on a pair at its limit (`SelfCheckDetection.dayLimit`), and only on the planned
     /// trips; the stays in a second home (`unsettled`) may be trips on one clock and none on the other, on their own or with
-    /// the trip before or after them.
-    static func hoursLater(_ library: Library, seed: Int, unsettled: Set<AssetID> = []) throws -> String? {
+    /// the trip before or after them. `real`: a real timeline, one hour later only, the hour between two clocks (`homeMoved`).
+    static func hoursLater(_ library: Library, seed: Int, unsettled: Set<AssetID> = [], real: Bool = false) throws -> String? {
         var random = LibraryPropertyTests.random(seed, 0xA148_F002)
         let detection = detection(library), before = try detection.baseline()
-        for hours in [1, SelfCheckDetection.hours.randomElement(using: &random) ?? 2] {
-            let difference = try detection.difference(after: .hoursLater(hours), from: before, ignoring: unsettled,
+        for hours in real ? [1] : [1, SelfCheckDetection.hours.randomElement(using: &random) ?? 2] {
+            let change = SelfCheckDetection.Change.hoursLater(hours)
+            let difference = try detection.difference(after: change, from: before, ignoring: unsettled,
                                                       onTrips: Set(library.trips.flatMap(\.photos)).union(unsettled))
-            if !difference.isEmpty { return "\(hours) hours later: " + compare(difference) }
+            guard !difference.isEmpty else { continue }
+            return try real && homeMoves(detection, after: change) ? homeMoved : "\(hours) hours later: " + compare(difference)
         }
         return nil
     }
@@ -54,7 +71,9 @@ extension LibraryRuleTests {
 
     /// `SelfCheckDetection.dayLimit` lets only the limit of the day count pass, home in Munich: Florence and Rome (230 km) with three days
     /// without a photo between them, four an hour later; not two hours later (three on both clocks), not Rome and L'Aquila
-    /// (90 km), not Innsbruck (100 km from home) and Rome, not with a photo between them, not with one off the trip.
+    /// (90 km), not Innsbruck (100 km from home) and Rome, not with a photo between them, not with one off the trip; but with
+    /// one at the airport of home less than ten hours before Rome, a change of planes: ten and a half end the trip on any clock
+    /// (`TripDetector.cameHome`).
     @Test func onlyTheDayLimitMayMoveATrip() throws {
         func boundary(_ shots: [DayShot], hours: Int) throws -> Int {
             var builder = LibraryBuilder()
@@ -73,20 +92,49 @@ extension LibraryRuleTests {
         #expect(try boundary([DayShot(at: florence.at, place: innsbruck), rome], hours: 1) == 0)
         #expect(try boundary([florence, DayShot(at: "2025-05-03 12:00", place: Fixture.Places.florence), rome], hours: 1) == 0)
         #expect(try boundary([florence, DayShot(at: rome.at, place: rome.place, onTrip: false)], hours: 1) == 0)
+        func between(_ place: GeoCoordinate, at hour: String) -> [DayShot] {
+            [florence, DayShot(at: "2025-05-05 \(hour)", place: place, onTrip: false), rome]
+        }
+        #expect(try boundary(between(DecidedCasesTests.munichAirport, at: "14:00"), hours: 1) == 2)
+        #expect(try boundary(between(DecidedCasesTests.munichAirport, at: "12:00"), hours: 1) == 0)
+        #expect(try boundary(between(Fixture.Places.munichHome, at: "14:00"), hours: 1) == 0)
     }
 
     // MARK: F13 another world, another library
 
     /// The world mirrored or turned, every distance the same, gives the same trips (F13 a). Home then lies south of the
     /// equator, in America or across the date line, which the libraries here never have. One of four for each seed. The days
-    /// go by the sun over the photo, so, as in F2, only a pair at the limit of Fuchs' day count may change.
+    /// go by the sun over the photo, so, as in F2, only a pair at the limit of Fuchs' day count may change. The photos at an
+    /// airport, here or where they come to lie, are left out: the airports, which the detection knows, do not turn with the world.
     static func turnedWorld(_ library: Library, seed: Int, unsettled: Set<AssetID> = []) throws -> String? {
-        var random = LibraryPropertyTests.random(seed, 0xA148_F13A)
-        let worlds = SelfCheckDetection.World.allCases, world = worlds[Int.random(in: 0..<worlds.count, using: &random)]
-        let detection = detection(library)
+        let world = world(seed: seed), detection = detection(library)
         let difference = try detection.difference(after: .world(world), from: detection.baseline(),
                                                   onTrips: Set(library.trips.flatMap(\.photos)).union(unsettled))
         return difference.isEmpty ? nil : world.rawValue + ": " + compare(difference)
+    }
+
+    private static func world(seed: Int) -> SelfCheckDetection.World {
+        var random = LibraryPropertyTests.random(seed, 0xA148_F13A)
+        let worlds = SelfCheckDetection.World.allCases
+        return worlds[Int.random(in: 0..<worlds.count, using: &random)]
+    }
+
+    /// The airports do not turn with the world: a photo at the airport of home between Florence and Rome is a change of
+    /// planes, and where that place is no airport a day at home, which ends the trip. The rule looks at the other photos alone.
+    @Test func theAirportsDoNotTurnWithTheWorld() throws {
+        var builder = LibraryBuilder()
+        builder.daily(from: "2025-02-01", to: "2025-04-25", at: Fixture.Places.munichHome)
+        builder.daily(from: "2025-05-01", to: "2025-05-03", at: Fixture.Places.florence)
+        builder.photo(at: Fixture.date("2025-05-03 17:00"), DecidedCasesTests.munichAirport, jitterMeters: 0)
+        builder.photo(at: Fixture.date("2025-05-03 21:00"), Fixture.Places.rome, jitterMeters: 0)
+        builder.daily(from: "2025-05-04", to: "2025-05-07", at: Fixture.Places.rome)
+        let library = Library(assets: builder.assets, trips: [], albums: [], description: "a change of planes at home")
+        #expect(Self.trips(library.assets).count == 1)
+        for seed in 1...12 {
+            let turned = Self.detection(library).changed(by: .world(Self.world(seed: seed)))
+            #expect(Self.trips(turned.assets).count == 2, "seed \(seed)")
+            #expect(try Self.turnedWorld(library, seed: seed) == nil, "seed \(seed)")
+        }
     }
 
     /// Another library made from this one, with the trips known beforehand (F13 b to d), one for each seed: one trip less
@@ -153,10 +201,13 @@ extension LibraryRuleTests {
     }
 
     /// Every photo twice, the copy with an id of its own: each trip holds both copies of its photos. Not asked of the
-    /// stays in a second home (`unsettled`): one right at the limit of the usual area can fall on its other side.
-    static func everyPhotoTwice(_ library: Library, unsettled: Set<AssetID> = []) throws -> String? {
+    /// stays in a second home (`unsettled`): one right at the limit of the usual area can fall on its other side. `real`:
+    /// where the copies move the home, it says so (`homeMoved`; the point of a day is taken from fifteen of its photos).
+    static func everyPhotoTwice(_ library: Library, unsettled: Set<AssetID> = [], real: Bool = false) throws -> String? {
         let detection = detection(library)
         let difference = try detection.difference(after: .everyPhotoTwice, from: detection.baseline(), ignoring: unsettled)
-        return difference.isEmpty ? nil : "every photo twice: \(difference.gone.count) of \(difference.before) trips without both copies of their photos"
+        if difference.isEmpty { return nil }
+        if real, try homeMoves(detection, after: .everyPhotoTwice) { return homeMoved }
+        return "every photo twice: \(difference.gone.count) of \(difference.before) trips without both copies of their photos"
     }
 }

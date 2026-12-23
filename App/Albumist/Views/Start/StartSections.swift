@@ -36,8 +36,6 @@ struct StartSections<Ring: View>: View {
     var analysing: Bool
     /// The trips' films and favourites (loaded by the page above).
     var travel: StartTravel
-    /// Opens the map from "Deine Welt" (`OverviewView` presents it).
-    var openMap: () -> Void
     /// Plays a trip's film (`OverviewView` presents it); on the main actor, so the free films' gate (`FilmStarter`) may.
     var playFilm: @MainActor (FilmRequest) -> Void
     /// The ring card has something to say (`OverviewView`): the title "Alben in Fotos" never stands alone.
@@ -61,7 +59,7 @@ struct StartSections<Ring: View>: View {
     /// The trips' photos: 4:3 (draft 1: 268 × 200 pt).
     private static var tripAspect: CGFloat { 4.0 / 3.0 }
     init(libraryHint: Bool, analysedOnce: Bool, showsMosaic: Bool, rebuilding: Bool, analysing: Bool, travel: StartTravel,
-         openMap: @escaping () -> Void, playFilm: @escaping @MainActor (FilmRequest) -> Void,
+         playFilm: @escaping @MainActor (FilmRequest) -> Void,
          showsRing: Bool, @ViewBuilder ring: () -> Ring) {
         self.libraryHint = libraryHint
         self.analysedOnce = analysedOnce
@@ -69,7 +67,6 @@ struct StartSections<Ring: View>: View {
         self.rebuilding = rebuilding
         self.analysing = analysing
         self.travel = travel
-        self.openMap = openMap
         self.playFilm = playFilm
         self.showsRing = showsRing
         self.ring = ring()
@@ -183,7 +180,7 @@ struct StartSections<Ring: View>: View {
             ScanShow()
                 .padding(.horizontal, Theme.Spacing.l)
         case .world:
-            StartWorldTile(onOpen: openMap)
+            StartWorldTile()
                 .padding(.horizontal, Theme.Spacing.l)
                 .id(StartWorldTile.place)
         case .hero(let hero):

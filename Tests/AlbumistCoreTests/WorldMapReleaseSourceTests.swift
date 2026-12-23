@@ -23,24 +23,22 @@ struct WorldMapReleaseSourceTests {
         }
     }
 
-    /// The start page's tile names the map and opens it with one tap; the start page presents it (not the tile, which goes away for
-    /// a moment during a run), and the list of countries stays one tap away on the map: the passport opens with it (E30-109).
-    @Test func deineWeltOpensTheMapFromTheStartPage() throws {
+    /// The start page's tile opens the globe with one tap (E30-111), the globe Apple's map with one more, and the list of countries stays
+    /// one tap away on the map: the passport opens with it (E30-109). The globe is a page of the start page's stack, not a cover the
+    /// tile presents: the tile goes away for a moment during a run and would take it along.
+    @Test func deineWeltOpensTheGlobeAndTheGlobeTheMap() throws {
         let tile = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartWorldTile.swift"), keepStrings: true)
         #expect(tile.contains("Text(\"Deine Welt\")"))
-        #expect(tile.contains("WorldTile(title: Text(\"Karte\"), hint: Text(\"Öffnet die Karte\")") && tile.contains("action: onOpen)"))
+        #expect(tile.contains("WorldTile(title: Text(\"Weltkugel\"), hint: Text(\"Öffnet die Weltkugel\")"))
+        #expect(tile.contains("Navigator.push(.world(WorldEntry(zoom: zoom)), on: navigator)"))
         // With the switch off only the passport stands there, whose map is on the iPhone.
         let map = try #require(AppSource.body(of: "if model.settings.privacy.allowOnlineGeocoding", in: tile))
         #expect(map.contains("\"startPage.map\"") && !map.contains("\"startPage.passport\"") && tile.contains("\"startPage.passport\""))
         #expect(!tile.contains("fullScreenCover"))
 
-        let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
-        let page = AppSource.code(try #require(AppSource.body(of: ["struct OverviewView", "var body: some View"], in: overview)))
-        #expect(page.contains("openMap: openMap"))
-        #expect(page.contains(".fullScreenCover(isPresented: $showMap"))
-        #expect(page.contains("WorldMapView(onCountryList:"))
-        #expect(page.contains("onDismiss: mapClosed"))
-        let closed = try #require(AppSource.body(of: "private func mapClosed", in: overview))
+        let screen = try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift"), code = AppSource.code(screen, keepStrings: true)
+        #expect(code.contains(".fullScreenCover(item: $map, onDismiss: mapClosed)") && code.contains("WorldMapView(onCountryList:"))
+        let closed = try #require(AppSource.body(of: "private func mapClosed", in: screen))
         #expect(closed.contains("Navigator.push(.passport(PassportEntry(listsCountries: true)), on: navigator)"))
 
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"), keepStrings: true)
@@ -48,18 +46,84 @@ struct WorldMapReleaseSourceTests {
         #expect(sheet.contains("Alle Länder als Liste"))
     }
 
-    /// The map loads its map images from Apple: it follows the switch "Orte online genauer
-    /// bestimmen" (docs/PRIVACY.md). With it off, the passport opens with its map on the iPhone.
+    /// The map loads its map images from Apple: it follows the switch "Orte online genauer bestimmen" (docs/PRIVACY.md). With it off the
+    /// globe, the one way to it, has no tile (above), and no other screen shows the map. A globe that stood open under another page while
+    /// the switch went off has no map button, and whatever asks for the map gets the passport (second check of the globe, 22.12.2026, S2).
     @Test func theMapFollowsTheSwitchForOnlinePlaces() throws {
-        let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
-        let open = AppSource.code(try #require(AppSource.body(of: ["struct OverviewView", "private func openMap()"], in: overview)))
-        let squeezed = open.filter { !$0.isWhitespace }
-        #expect(squeezed == "{ifmodel.settings.privacy.allowOnlineGeocoding{showMap=true}else{Navigator.push(.passport(PassportEntry()),on:navigator)}}", "\(open)")
+        let opened = try AppSource.swiftFiles(under: Self.appFolder).filter {
+            AppSource.code(try AppSource.read($0), keepStrings: true).contains("WorldMapView(")
+        }
+        #expect(opened == ["App/Albumist/Map/Earth/EarthScreen.swift"])
+        let pushed = try AppSource.swiftFiles(under: Self.appFolder).filter {
+            AppSource.code(try AppSource.read($0), keepStrings: true).contains(".world(WorldEntry(")
+        }
+        #expect(pushed == ["App/Albumist/Views/Start/StartWorldTile.swift"])
+
+        let source = try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift"), code = AppSource.code(source, keepStrings: true)
+        let show = try #require(AppSource.body(of: "private func show(_ start: WorldMapView.Start)", in: source))
+        #expect(show.contains("guard model.settings.privacy.allowOnlineGeocoding else {"))
+        // The map stands in one function only, after its guard, and the cover shows nothing else.
+        #expect(code.components(separatedBy: "MapRequest(").count == 2 && show.contains("map = MapRequest(start: start)"))
+        #expect(code.components(separatedBy: "map = ").count == 2 + code.components(separatedBy: "let map = ").count - 1)
+        #expect(code.components(separatedBy: "$map").count == 2)
+        // A film shows it too: with the switch off its data goes at once, before anything that could keep the load from running.
+        let travel = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
+        let load = AppSource.code(try #require(AppSource.body(of: "func load(_ model: AppModel, for key: Key) async", in: travel)))
+        let off = try #require(load.range(of: "if !key.online { dropMap() }")), first = try #require(load.range(of: "guard key.analysedOnce"))
+        #expect(off.lowerBound < first.lowerBound)
+        let drop = AppSource.code(try #require(AppSource.body(of: "private func dropMap()", in: travel)))
+        #expect(drop.contains("running?.task.cancel()") && drop.contains("(map, places, loadedFor) = (nil, [:], nil)"))
+        #expect(drop.contains("playsAsFilm: false)") && drop.contains("if running?.key.online == true {"))
+        // The globe asks for it itself, for a key that knows the switch, and with it off no map is made.
+        #expect(code.contains(".task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }"))
+        #expect(code.components(separatedBy: "WorldMapView(").count == 2)
+        let key = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Start.swift"))
+        #expect(key.contains("online: settings.privacy.allowOnlineGeocoding,"))
+        let work = AppSource.code(try #require(AppSource.body(of: "private func work(_ model: AppModel, for key: Key) async", in: travel)))
+        let online = try #require(work.range(of: "if key.online {")), made = try #require(work.range(of: "WorldMapData()"))
+        #expect(online.upperBound < made.lowerBound && work.components(separatedBy: "WorldMapData()").count == 2)
+        // One asked for before the switch went off and let play after it closes before the map is there.
+        let film = AppSource.code(try #require(AppSource.body(of: ["struct StartFilm", "var body: some View"], in: travel)))
+        #expect(film.contains("let isAllowed = model.settings.privacy.allowOnlineGeocoding"))
+        #expect(film.contains(".task(id: isAllowed) { if !isAllowed { onClose() } }"))
+        let shown = try #require(film.range(of: "if isAllowed {")), flight = try #require(film.range(of: "TripFlightView("))
+        #expect(shown.upperBound < flight.lowerBound && film.components(separatedBy: "TripFlightView(").count == 2)
+        let bar = try #require(AppSource.body(of: "private var bar: some ToolbarContent", in: source))
+        #expect(bar.contains("if !earth.content.isEmpty, earth.telling == nil, model.settings.privacy.allowOnlineGeocoding {"))
+        #expect(AppSource.code(bar, keepStrings: true).contains("\"world.map\"") && code.components(separatedBy: "\"world.map\"").count == 2)
+
         let privacy = try AppSource.read("docs/PRIVACY.md")
         #expect(privacy.contains("Apples Karte („Deine Welt“)"))
         #expect(privacy.contains("Die Karte folgt demselben Schalter"))
         // Honest about what the map images tell (second review of A43): the part shown is mostly
         // around the user's trips.
         #expect(privacy.contains("meist um deine Reiseziele"))
+    }
+
+    /// The globe's countries and trips are those of one moment (S1): the map the start page made counts only with today's count, else a
+    /// summary of its own with the count it was made with. What a mixture says is `EarthContentTests.countAndPlacesOfOneMomentAgree`.
+    @Test func theGlobeNeverShowsANewCountOnTheMapOfBefore() throws {
+        let screen = try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift")
+        let content = try #require(AppSource.body(of: "private func content() async", in: screen))
+        #expect(content.contains("let count = map.count, count == model.travelCount {"))
+        #expect(content.contains("return await model.mapSummary().map { (EarthContent(count: $0.count, summary: $0.work.summary), $0.count.trips) }"))
+        #expect(AppSource.code(screen).components(separatedBy: "EarthContent(count:").count == 3)
+        let load = try #require(AppSource.body(of: "private func load() async", in: screen))
+        #expect(!load.contains("travelCount") && load.contains("PassportTrip.make(trips.reversed(), model: model)"))
+        // Again for every new count, and what an earlier one still loads is dropped wherever it waited.
+        #expect(AppSource.code(screen).contains(
+            ".task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init))) { await load() }"))
+        #expect(load.contains("guard let (content, trips) = await content(), !Task.isCancelled else { return }"))
+        #expect(load.contains("guard !Task.isCancelled, let geography else { return }"))
+        #expect(load.components(separatedBy: "await ").count == 3, "a new wait needs its own look at the cancellation")
+        // The count is read once, together with its trips, before anything waits.
+        let made = try #require(AppSource.body(of: "func mapSummary() async -> MadeMap?", in: try AppSource.read("App/Albumist/Model/AppModel+Map.swift")))
+        let code = AppSource.code(made)
+        #expect(code.contains("let count = travelCount, given = tripsOfCount.map { (trips: $0, count: count) }"))
+        #expect(code.components(separatedBy: "travelCount").count == 2 && code.contains("return MadeMap(work: work, count: count,"))
+        let before = code.components(separatedBy: "let count = travelCount")[0]
+        #expect(!before.contains("await"))
+        let data = try #require(AppSource.body(of: "func load(_ model: AppModel) async", in: try AppSource.read("App/Albumist/Map/World/WorldMapData.swift")))
+        #expect(data.contains("count = made?.count") && data.contains("summary = made?.work.summary") && !data.contains("travelCount"))
     }
 }

@@ -162,10 +162,10 @@ private struct MapCanvas: View {
                 lines.move(to: CGPoint(x: x, y: box.maxY))
                 lines.addLine(to: CGPoint(x: x + box.height, y: box.minY))
             }
-            clipped.stroke(lines, with: .color(PassportStyle.note), lineWidth: 1 / zoom)
+            clipped.stroke(lines, with: .color(PassportStyle.line), lineWidth: 1 / zoom)
             let radius = 4.6 / zoom
             map.stroke(Path(ellipseIn: CGRect(x: place.x - radius, y: place.y - radius, width: 2 * radius, height: 2 * radius)),
-                       with: .color(PassportStyle.note), style: StrokeStyle(lineWidth: 1.1 / zoom, dash: [2 / zoom, 1.6 / zoom]))
+                       with: .color(PassportStyle.line), style: StrokeStyle(lineWidth: 1.1 / zoom, dash: [2 / zoom, 1.6 / zoom]))
         }
     }
 

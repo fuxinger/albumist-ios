@@ -9,11 +9,8 @@ import AlbumistMap
 /// Counts and times only (`MapDiagnostics.lines`): no coordinate, no place, trip or country name,
 /// no country code. Empty until the map was opened once.
 ///
-/// The measuring page of wave 0 left with A43 (29.11.2026). Its 60-second tests are still kept
-/// here for `PrototypeMetrics`, which the globe of wave 1 uses until A53 removes it, but the
-/// report no longer shows them: nothing in the app runs those tests now.
+/// The globe before the map has lines of its own (`EarthDiagnostics`).
 enum WorldMapDiagnostics {
-    private static let resultsKey = "mapPrototype.results"
     private static let summaryKey = "mapPrototype.summaryLines"
     private static let filmKey = "map.film.last"
 
@@ -31,17 +28,6 @@ enum WorldMapDiagnostics {
     /// the build time).
     static func store(summary: MapSummary, buildMilliseconds: Int) {
         save(MapDiagnostics.lines(for: summary, buildMilliseconds: buildMilliseconds), summaryKey)
-    }
-
-    /// The two latest tests of each view, oldest first (`MapMeasurements.TestResult.keeping`).
-    static func storedResults() -> [MapMeasurements.TestResult] {
-        load([MapMeasurements.TestResult].self, resultsKey) ?? []
-    }
-
-    /// Keeps `result` as its view's latest test, and the test before it for a first-against-second
-    /// comparison (concept §9: data over the network the first and the second time).
-    static func store(_ result: MapMeasurements.TestResult) {
-        save(MapMeasurements.TestResult.keeping(storedResults(), adding: result), resultsKey)
     }
 
     private static func load<T: Decodable>(_ type: T.Type, _ key: String) -> T? {

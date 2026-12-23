@@ -6,6 +6,8 @@ identical app reruns only the groups it touches).
       {"app": ..., "groups": {group: ...}} as JSON (sha256, hex).
   python3 .github/scripts/ui_groups.py map [--commit C]
       Every file of the UI test target and the groups that depend on it.
+  python3 .github/scripts/ui_groups.py small-gate [--commit C]
+      The groups of the small gate on one line (A184, E30-123), an empty line while the full gate holds.
   python3 .github/scripts/ui_groups.py affected --base B [--head H]
       The groups a change from B to H has to run again, and why: every group when the app
       changed, otherwise the groups whose test fingerprint changed.
@@ -529,10 +531,12 @@ def app_files(tree) -> list[str]:
 
 
 # ---------------------------------------------------------------------------------------------
-# The macOS core and app tests (ui.yml, job core-macos; A75, 1.12.2026: the same thing is not
+# The app's own tests on the Mac (ui.yml, job core-macos; A75, 1.12.2026: the same thing is not
 # tested twice). Its result counts for a later run as long as the app and everything the job
 # tests with are the same: its key is the app fingerprint and core_fingerprint. The job carries
-# both in its name like a group ("[core app ... tests ...]"), so ui_evidence.py finds it.
+# both in its name like a group ("[core app ... tests ...]"), so ui_evidence.py finds it. Since A176
+# (22.12.2026) it runs no core tests (core-linux of the same run does), so their code is no part of its key;
+# its name stays, because earlier results are found by it.
 
 CORE_GROUP = "core"
 CORE_JOB = "Core and app tests hard (macOS)"
@@ -540,12 +544,12 @@ CORE_TEST_PREFIXES = ("Tests/", "App/AlbumistTests/")
 # The tests only the Mac runs: the app's own unit tests (Xcode target, StoreKit). The package tests
 # under Tests/ run on Linux too, in every UI run (job core-linux, part of every verdict) and in CI;
 # one with a platform condition (#if os(...), canImport(...), ...) may hold code only the Mac
-# compiles, so it counts as a reader like an app test (core_readers).
+# compiles, so for CI's Mac job, which runs them too, it counts as a reader like an app test (core_readers).
 MAC_ONLY_TEST_PREFIXES = ("App/AlbumistTests/",)
 PLATFORM_CONDITION = re.compile(r"^[ \t]*#(?:if|elseif)\b[^\n]*\b(?:os|canImport|targetEnvironment|arch)\s*\(", re.M)
 _PLATFORM_BOUND: dict[str, bool] = {}  # blob id: the file has a platform condition (or could not be read)
 # Folders outside the app and the tests that a test could read whole or by a path built at run time.
-CORE_READ_FOLDERS = ("docs/", "scripts/", "tools/", "design/", UI_DIR)
+CORE_READ_FOLDERS = ("docs/", "scripts/", "tools/", "design/", "Tests/", UI_DIR)
 SWIFT_STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 
 
@@ -554,7 +558,7 @@ def is_core_test(path: str) -> bool:
 
 
 def core_readers(tree) -> list[str]:
-    """The test files whose reads are part of core-macos's key: the app's unit tests and every
+    """The test files whose reads CI's Mac job needs (changes.py): the app's unit tests and every
     package test file with a platform condition. Unreadable counts as one (fails toward "read")."""
     files = tree.files()
     readers = []
@@ -571,14 +575,15 @@ def core_readers(tree) -> list[str]:
 
 
 def core_reads(tree, readers: tuple[str, ...] | None = None) -> set[str]:
-    """The files outside the app, the tests and .github/ that a test file names in a string
+    """The files outside the app, the readers themselves and .github/ that a test file names in a string
     literal (texts compared word for word, README.md and the like): the files of core_readers, or
     every Swift file under the prefixes `readers`. Fails toward "read": a literal with a whole path
     names that file (also inside a longer one, "\\(root)/docs/PRIVACY.md"); otherwise a literal
     that names one of CORE_READ_FOLDERS or starts a path in it ("docs/launch/\\(name)") counts
     every file in that folder, and a bare file name ("APP_STORE_DE.md") every file of that name."""
     files = tree.files()
-    others = sorted(p for p in files if not is_app(p) and not is_core_test(p) and not p.startswith(HARNESS_PREFIX))
+    own = CORE_TEST_PREFIXES if readers is None else readers
+    others = sorted(p for p in files if not is_app(p) and not p.startswith(own) and not p.startswith(HARNESS_PREFIX))
     by_name: dict[str, set[str]] = {}
     for p in others:
         by_name.setdefault(p.rsplit("/", 1)[-1], set()).add(p)
@@ -601,18 +606,25 @@ def core_reads(tree, readers: tuple[str, ...] | None = None) -> set[str]:
 
 
 def core_fingerprint(tree) -> str:
-    """The test fingerprint of core-macos: the code of the core and app tests (Tests/,
-    App/AlbumistTests/), the files the app's unit tests (and package tests with a platform
-    condition) read outside the app (core_reads) and the harness (harness_files: the job and the
-    scripts it runs are in ui.yml). The files only the other package tests read (the texts
-    PromiseWordingTests compares word for word, the UI test sources of the source tests) are left
-    out: those tests are the same on Linux, where they run for every commit in the same run
-    (core-linux, checked by every verdict), and TestFlight's CI runs them on macOS for the commit
-    it uploads. By blob id: a comment in a core test runs the job again, which costs a run, never a
+    """The test fingerprint of core-macos: the code of the app's unit tests (App/AlbumistTests/), the
+    files they read outside the app (core_reads; also one under Tests/) and the harness (harness_files:
+    the job and the scripts it runs are in ui.yml). The package tests (Tests/) and what only they read
+    are left out since A176 (22.12.2026): the job runs none of them. They run on Linux for every commit
+    in the same run (core-linux, checked by every verdict, never reused), at night and in TestFlight's CI
+    on macOS too. By blob id: a comment in an app test runs the job again, which costs a run, never a
     check. Never equal to a group's (its own first line)."""
     files = tree.files()
-    inputs = {p for p in files if is_core_test(p)} | core_reads(tree) | harness_files(tree)
+    inputs = ({p for p in files if p.startswith(MAC_ONLY_TEST_PREFIXES)} | core_reads(tree, MAC_ONLY_TEST_PREFIXES)
+              | harness_files(tree))
     return _digest([json.dumps({CORE_GROUP: CORE_JOB}, sort_keys=True)] + [f"{p}\0{files[p]}" for p in sorted(inputs)])
+
+
+def linux_core_fingerprint(tree) -> str:
+    """The test fingerprint of "Core tests (Linux)" for the owner gate (A176; no job carries it in its name): the package
+    tests (Tests/) alone. The texts outside the app that they read (docs/PRIVACY.md) are left out on purpose: a red
+    must not turn into one "with other core tests" because a document changed."""
+    files = tree.files()
+    return _digest(["core-linux"] + [f"{p}\0{files[p]}" for p in sorted(files) if p.startswith("Tests/")])
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1034,11 +1046,25 @@ def load_groups(tree) -> list[dict] | None:
     return groups
 
 
+# A184 (E30-123, Fuchs 23.12.2026): the value of "merge_gate" in ui-groups.json that asks for the small gate.
+SMALL_GATE = "small"
+
+
+def merge_gate(tree) -> str:
+    """"small" or "full": the one switch of A184 (Groups.small). Only the exact word "small" is small."""
+    try:
+        value = json.loads(tree.read(GROUPS_FILE) or "{}").get("merge_gate")
+    except (ValueError, AttributeError):
+        return "full"
+    return SMALL_GATE if value == SMALL_GATE else "full"
+
+
 # Keys of a group that only report or schedule and never change what runs: left out of the test
-# fingerprint, so a new budget does not run a group again. "after_core" (27.11.) only says when
-# ui.yml starts the group (after core-macos, job ui-late, in a run with more groups than fit beside
-# it: ui_evidence.MAC_GROUPS, A74), not what it tests.
-REPORT_ONLY = ("budget_min", "after_core")
+# fingerprint, so a new budget does not run a group again. "after_build" only says when ui.yml starts
+# the group (after the UI build, job ui-late, in a run that needs every Mac: ui_evidence.MAC_GROUPS), not
+# what it tests; until 23.12.2026 it was "after_core" (commits from before are still compared). "small" and
+# "night" say which run has the group (A184: Groups.small_names, night_names).
+REPORT_ONLY = ("budget_min", "after_build", "after_core", "small", "night")
 
 
 def definition(group: dict) -> dict:
@@ -1078,6 +1104,7 @@ class Groups:
         self.groups = load_groups(tree)
         if self.groups is None:
             raise ValueError(f"{GROUPS_FILE} is missing")
+        self.merge_gate = merge_gate(tree)
         self.files = ui_files(tree)
         # A Swift file of the target counts by its code (comments and indentation left out), so a
         # red result stays red until the test code really changes (owner's rule of 17.11.); every
@@ -1105,17 +1132,41 @@ class Groups:
     def names(self) -> list[str]:
         return [g["group"] for g in self.groups]
 
+    @property
+    def small(self) -> bool:
+        """The one switch of A184 (E30-123, Fuchs 23.12.2026, "Ja"), "merge_gate" in ui-groups.json: "small" while only the
+        owner tests; anything else, also nothing at all, is the full gate. Small: a pull request's verdict and the owner's
+        own build (testflight.yml, gate small or owner) need the Linux checks, the UI build and the groups with "small":
+        true; every other group and core-macos run once a night on main. A build for testers or the App Store (gate big)
+        never asks this. No group marked: full, a gate without a test is none."""
+        return self.merge_gate == SMALL_GATE and bool(self.small_names())
+
+    def small_names(self) -> list[str]:
+        """The groups of the small gate ("small": true)."""
+        return [g["group"] for g in self.groups if g.get("small") is True and g.get("pull_requests", True) is not False]
+
     def on_pull_requests(self, name: str) -> bool:
         """Whether a pull request's UI run and its verdict include the group ("pull_requests":
         false leaves it to TestFlight runs, the nightly run on main and runs by hand; 27.11.,
-        large-library)."""
-        return self.group(name).get("pull_requests", True) is not False
+        large-library; with the small gate only the groups marked for it)."""
+        return self.group(name).get("pull_requests", True) is not False and (not self.small or name in self.small_names())
 
-    def after_core(self, name: str) -> bool:
-        """Whether ui.yml starts the group after core-macos, on the Mac that job frees (job
-        ui-late), in a run where that job runs and more groups run than fit beside it
-        ("after_core": true; 27.11., contrast; A74: ui_evidence.MAC_GROUPS)."""
-        return self.group(name).get("after_core") is True
+    def night_names(self) -> list[str]:
+        """The groups of ui.yml's nightly run: large-library, with the small gate every group (those of the small gate too:
+        main may hold more than a pull request's merge commit did). Without those that nightly.yml runs ("night": false)."""
+        return [g["group"] for g in self.groups if g.get("night", True) is not False
+                and (self.small or not self.on_pull_requests(g["group"]))]
+
+    def core_here(self, pr: bool = False, night: bool = False) -> bool:
+        """Whether core-macos ("Core and app tests hard (macOS)") belongs to a run of ui.yml that could have it: to a pull
+        request's full run, with the small gate to the nightly run instead; always to a run by hand."""
+        return self.small if night else not (pr and self.small)
+
+    def after_build(self, name: str) -> bool:
+        """Whether ui.yml starts the group after the UI build, on the Mac that job frees (job
+        ui-late), in a run that would else ask for a sixth Mac ("after_build": true; contrast, the
+        shortest group; E30-121: ui_evidence.MAC_GROUPS)."""
+        return self.group(name).get("after_build") is True
 
     def group(self, name: str) -> dict:
         return next(g for g in self.groups if g["group"] == name)
@@ -1271,12 +1322,17 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--commit", default="HEAD")
     m = sub.add_parser("map")
     m.add_argument("--commit", default="HEAD")
+    g = sub.add_parser("small-gate")
+    g.add_argument("--commit", default="HEAD")
     a = sub.add_parser("affected")
     a.add_argument("--base", required=True)
     a.add_argument("--head", default="HEAD")
     args = parser.parse_args(argv)
     if args.command == "fingerprints":
         print(json.dumps(fingerprints(GitTree(args.commit)), indent=1))
+    elif args.command == "small-gate":
+        groups = Groups(GitTree(args.commit))
+        print(" ".join(groups.small_names()) if groups.small else "")
     elif args.command == "map":
         groups = Groups(GitTree(args.commit))
         for path, names in groups.file_map().items():

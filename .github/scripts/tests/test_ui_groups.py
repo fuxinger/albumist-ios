@@ -299,15 +299,19 @@ class GroupTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(after.fingerprint(name), before.fingerprint(name))
                 self.assertEqual(after.matrix_entry(name, "a" * 64)["budget_min"], 25)
-        self.assertEqual(ui_groups.REPORT_ONLY, ("budget_min", "after_core"))
-        # after_core only says when ui.yml starts a group (job ui-late), not what it runs.
-        late = {"groups": [dict(g, after_core=True) for g in GROUPS["groups"]]}
+        self.assertEqual(ui_groups.REPORT_ONLY, ("budget_min", "after_build", "after_core", "small", "night"))
+        # after_build only says when ui.yml starts a group (job ui-late), not what it runs; until 23.12.2026 the key was
+        # after_core, and a green of a commit from before still counts.
+        old = ui_groups.Groups(repo(**{".github__ui-groups.json": json.dumps(
+            {"groups": [dict(g, after_core=True) for g in GROUPS["groups"]]})}))
+        late = {"groups": [dict(g, after_build=True) for g in GROUPS["groups"]]}
         moved = ui_groups.Groups(repo(**{".github__ui-groups.json": json.dumps(late)}))
         for name in before.names():
-            with self.subTest(after_core=name):
+            with self.subTest(after_build=name):
                 self.assertEqual(moved.fingerprint(name), before.fingerprint(name))
-                self.assertTrue(moved.after_core(name))
-                self.assertFalse(before.after_core(name))
+                self.assertEqual(old.fingerprint(name), before.fingerprint(name))
+                self.assertTrue(moved.after_build(name))
+                self.assertFalse(before.after_build(name) or old.after_build(name))
 
     def test_every_real_group_has_a_time_budget(self):
         with open(os.path.join(ui_groups.ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
@@ -767,17 +771,18 @@ if __name__ == "__main__":
 
 
 class PullRequestGroupsTests(unittest.TestCase):
-    """27.11.: a group with "pull_requests": false (large-library) runs before uploads, at night
+    """27.11.: a group with "pull_requests": false (large-library; slow-tests since 22.12.) runs before uploads, at night
     and by hand only."""
 
     def test_the_flag_and_the_real_groups(self):
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
         with open(os.path.join(root, ".github", "ui-groups.json"), encoding="utf-8") as f:
             listed = json.load(f)["groups"]
-        self.assertEqual([g["group"] for g in listed if g.get("pull_requests", True) is False], ["large-library"])
-        fake = type("G", (), {"group": lambda self, name: next(g for g in listed if g["group"] == name)})()
-        self.assertFalse(ui_groups.Groups.on_pull_requests(fake, "large-library"))
-        self.assertTrue(all(ui_groups.Groups.on_pull_requests(fake, g["group"]) for g in listed if g["group"] != "large-library"))
+        self.assertEqual([g["group"] for g in listed if g.get("pull_requests", True) is False], ["large-library", "slow-tests"])
+        # With the full gate; the small one leaves out more (A184, test_small_gate.py).
+        fake = type("G", (), {"group": lambda self, name: next(g for g in listed if g["group"] == name), "small": False})()
+        left_out = [g["group"] for g in listed if not ui_groups.Groups.on_pull_requests(fake, g["group"])]
+        self.assertEqual(left_out, ["large-library", "slow-tests"])
 
     def test_ui_yml_hands_the_pull_request_mode_to_plan_and_verdict_and_runs_the_group_at_night(self):
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
@@ -785,12 +790,13 @@ class PullRequestGroupsTests(unittest.TestCase):
             workflow = f.read()
         self.assertIn("UI_PR: ${{ (!inputs.release && github.event_name == 'pull_request') && 'true' || '' }}", workflow)
         self.assertRegex(workflow, r"ui_evidence\.py plan --groups \"\$UI_GROUPS\" .*\$\{UI_PR:\+--pr\}")
-        self.assertRegex(workflow, r"ui_evidence\.py gate .*\$\{UI_PR:\+--pr\} \$\{UI_NIGHT:\+--groups large-library\}")
-        self.assertIn("(github.event_name == 'schedule' && 'large-library')", workflow)
+        self.assertRegex(workflow, r"ui_evidence\.py gate .*\$\{UI_PR:\+--pr\} \$\{UI_NIGHT:\+--night\}")
+        # The night's groups come from ui_groups.night_names in both (A184): large-library, with the small gate all.
+        self.assertRegex(workflow, r"ui_evidence\.py plan --groups \"\$UI_GROUPS\" .*\$\{UI_NIGHT:\+--night\}")
         # Since A72 step 2 (1.12.2026) conductor.yml starts the night at 02:10 UTC (input night).
         import conductor
         self.assertIn(("ui.yml", "02:10", (("night", "true"),)), [(x.workflow, x.time, x.inputs) for x in conductor.TIMETABLE])
-        # TestFlight's gate never passes --pr: it checks large-library too.
+        # TestFlight's gate never passes --pr: it checks both too.
         with open(os.path.join(root, ".github", "workflows", "testflight.yml"), encoding="utf-8") as f:
             self.assertNotIn("--pr", f.read())
 
@@ -798,8 +804,9 @@ class PullRequestGroupsTests(unittest.TestCase):
 
 class CoreFingerprintTests(unittest.TestCase):
     """A75 (1.12.2026): core-macos's result stands for a later run while the app, the code of the
-    core and app tests, the files the app's unit tests read and the harness are the same. A change
-    to anything else (a UI test, the docs, a workflow no UI job runs) leaves its key."""
+    app's unit tests, the files they read and the harness are the same. A change to anything else (a
+    UI test, the docs, a workflow no UI job runs and, since A176 (22.12.2026), a core test, which runs on
+    Linux in every run) leaves its key."""
 
     BASE = repo()
 
@@ -810,8 +817,7 @@ class CoreFingerprintTests(unittest.TestCase):
 
     def test_what_changes_the_key(self):
         base = self.key(self.BASE)
-        for key in ("Tests__AlbumistCoreTests__CoreTests.swift", "App__AlbumistTests__UnitTests.swift",
-                    ".github__scripts__ui_tests.py", ".github__workflows__ui.yml", ".github__toolchain.json",
+        for key in ("App__AlbumistTests__UnitTests.swift", ".github__scripts__ui_tests.py", ".github__workflows__ui.yml", ".github__toolchain.json",
                     "Sources__AlbumistCore__Core.swift", "App__StoreKit__Albumist.storekit"):
             with self.subTest(changed=key):
                 self.assertNotEqual(self.key(repo(**{key: "changed"})), base)
@@ -819,6 +825,7 @@ class CoreFingerprintTests(unittest.TestCase):
     def test_what_leaves_it(self):
         base = self.key(self.BASE)
         for key in ("App__AlbumistUITests__UITestStalls.swift", "docs__TESTFLIGHT.md", "README.md",
+                    "Tests__AlbumistCoreTests__CoreTests.swift",
                     ".github__workflows__testflight.yml", ".github__scripts__ci_gate.py", ".github__ui-groups.json"):
             with self.subTest(changed=key):
                 self.assertEqual(self.key(repo(**{key: "changed"})), base)
@@ -829,6 +836,18 @@ class CoreFingerprintTests(unittest.TestCase):
         self.assertEqual(ui_groups.core_reads(tree), {"docs/TESTFLIGHT.md"})
         changed = repo(**{"App__AlbumistTests__UnitTests.swift": reader, "docs__TESTFLIGHT.md": "# new"})
         self.assertNotEqual(ui_groups.core_fingerprint(changed), ui_groups.core_fingerprint(tree))
+
+    def test_a_file_under_tests_an_app_test_reads_is_in_the_key(self):
+        # A176: the package tests are no part of the key any more, unless an app test reads one of their files.
+        for reader in ('let source = try read("\\(root)/Tests/AlbumistCoreTests/CoreTests.swift")',
+                       'root.appendingPathComponent("Tests")', 'let name = "CoreTests.swift"'):
+            with self.subTest(reader=reader):
+                tree = repo(**{"App__AlbumistTests__UnitTests.swift": reader})
+                self.assertIn("Tests/AlbumistCoreTests/CoreTests.swift",
+                              ui_groups.core_reads(tree, ui_groups.MAC_ONLY_TEST_PREFIXES))
+                changed = repo(**{"App__AlbumistTests__UnitTests.swift": reader,
+                                  "Tests__AlbumistCoreTests__CoreTests.swift": "changed"})
+                self.assertNotEqual(ui_groups.core_fingerprint(changed), ui_groups.core_fingerprint(tree))
 
     def test_reads_fail_toward_read(self):
         cases = {
@@ -855,7 +874,8 @@ class CoreFingerprintTests(unittest.TestCase):
         self.assertEqual(ui_groups.core_fingerprint(changed), ui_groups.core_fingerprint(tree))
 
     def test_a_package_test_only_the_mac_may_compile_reads_like_an_app_test(self):
-        """Its code may not run on Linux (core-linux), so what it reads is in the key."""
+        """Its code may not run on Linux (core-linux), so CI's Mac job, which runs it, needs what it reads (changes.py).
+        core-macos runs no package test since A176: neither the test nor what it reads is in its key."""
         read = 'let text = try AppSource.read("docs/TESTFLIGHT.md")'
         for guard in ("#if canImport(CoreGraphics)", "#if os(macOS)", "  #if !os(Linux)", "#if DEBUG\n#elseif arch(arm64)",
                       "#if targetEnvironment(simulator)", "#if os (iOS) || os(macOS)"):
@@ -864,6 +884,7 @@ class CoreFingerprintTests(unittest.TestCase):
                 self.assertEqual(ui_groups.core_readers(tree), ["App/AlbumistTests/UnitTests.swift",
                                                                 "Tests/AlbumistCoreTests/CoreTests.swift"])
                 self.assertEqual(ui_groups.core_reads(tree), {"docs/TESTFLIGHT.md"})
+                self.assertEqual(ui_groups.core_fingerprint(tree), ui_groups.core_fingerprint(self.BASE))
         for text in ("// #if os(macOS) one day", 'let s = "#if os(macOS)"', "#if DEBUG", "#if swift(>=6.0)"):
             with self.subTest(no_condition=text):
                 tree = repo(**{"Tests__AlbumistCoreTests__CoreTests.swift": f"{text}\n{read}\n"})

@@ -227,6 +227,11 @@ struct FilmSwitchSourceTests {
         // Z233: five taps in a row open it too (the hold alone did not on Fuchs' iPhone), and the iPhone taps back once.
         #expect(hold.contains(".simultaneousGesture(TapGesture().onEnded {"))
         #expect(hold.contains(".sensoryFeedback(.success, trigger: HiddenSettingsStore.shared.revealed)"))
+        // The UI tests do both on the real row: test 4 taps in every full run, test 5 holds at night (A176).
+        let about = try Self.uiTest("test4_SettingsAboutShowsTheAppsIconAndItsTapsOpenTheHiddenSettings", in: "Handwriting")
+        #expect(about.contains("\"settings.about.version\").tap(withNumberOfTaps: 5, numberOfTouches: 1)") && about.contains("expectHiddenSettings("))
+        let held = try Self.uiTest("test5_HoldingTheVersionRowOpensTheHiddenSettings", in: "HiddenSettings")
+        #expect(held.contains("row.press(forDuration: 3.5)") && held.contains("expectHiddenSettings("))
         let support = try Self.code("App/Albumist/Platform/UITestSupport.swift", keepStrings: true)
         #expect(!support.contains("-AlbumistUITestNewFilm"))
         // No text of the app speaks of the film's switch any more.
@@ -322,5 +327,23 @@ struct FilmSwitchSourceTests {
         let proof = try Self.code("App/AlbumistTests/FilmProof/FilmProofTests.swift", keepStrings: true)
         #expect(proof.contains("until: Double? = nil, edition: FilmEdition = .journey) async throws {"))
         #expect(proof.contains("request.edition = edition") && proof.contains("try await play(request, label: \"alt\", edition: .today)"))
+    }
+}
+
+private extension FilmSwitchSourceTests {
+    /// The body of a UI test in ShowAndHandwritingUITests' file for `part`.
+    static func uiTest(_ name: String, in part: String) throws -> String {
+        try #require(AppSource.body(of: "func \(name)(", in: AppSource.read("App/AlbumistUITests/ShowAndHandwritingUITests+\(part).swift")))
+    }
+}
+
+extension FilmSwitchSourceTests {
+    /// The version row takes a hold of three seconds or five taps, on the whole row and not only on its words. The UI test
+    /// that holds it (3.5 s) runs at night and before a build for testers only; in the second check of package 4
+    /// (22.12.2026) 30 seconds and a row without its shape stayed unseen before a merge.
+    @Test func theVersionRowIsHeldForThreeSecondsAnywhere() throws {
+        let hold = try Self.code("App/Albumist/Views/HiddenSettingsHold.swift", keepStrings: true)
+        #expect(hold.contains("static let holdSeconds = 3.0\n") && hold.contains("static let taps = 5\n"))
+        #expect(Self.squeezed(hold).contains("content.contentShape(Rectangle()).onLongPressGesture("))
     }
 }

@@ -4,7 +4,7 @@ import Testing
 /// Five taps in a row open the hidden sections of Fuchs' own builds; a pause of more than a second starts the count again.
 ///
 /// Z233: on Fuchs' iPhone (build 72) holding the row „Version“ alone did not open the section (`HiddenSettingsHold`). The UI
-/// test `ShowAndHandwritingUITests.test5_TheVersionRowOpensTheHiddenSettings` taps and holds the real row, this one the pauses.
+/// tests `ShowAndHandwritingUITests` 4 and 5 tap and hold the real row, this one checks the pauses.
 @MainActor
 @Suite("Film switch: taps in a row")
 struct HiddenSettingsTapsTests {

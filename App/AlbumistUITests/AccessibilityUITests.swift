@@ -88,8 +88,12 @@ final class AccessibilityUITests: XCTestCase {
     private var framesBeforeAudit: [String: [CGRect]] = [:]
     /// Labelled pictures that contain text (share image preview).
     private var pictureFrames: [CGRect] = []
+    /// The open page of the passport's book on screen (`passport.page`): a drawing 345 points wide, made as wide as the iPhone allows.
+    private var passportPages: [CGRect] = []
     /// Cards that peek in from the side of a shelf, from the tree check, for the audit.
     private var peekingCards: [CGRect] = []
+    /// Rows of cards on screen, from the tree check, for the audit (`SideShelfCheck.isRow`).
+    private var rows: [CGRect] = []
     /// The elements inside the preview's own bar ("plan.bar": promise, "Jetzt anlegen",
     /// notes) and the suggestion's ("proposal.bar") by label and frame, noted with the chrome
     /// frames: audited like any content, a finding on them fails as before; only what passes
@@ -172,9 +176,7 @@ final class AccessibilityUITests: XCTestCase {
     /// image tests (`ScreenImageTests`), with the checks of our own listed above.
     func test6_MainScreensAuditedOnce() {
         continueAfterFailure = true
-        // The check of the demo library against the table of the fixed results, once per run
-        // (A100 1a): in this group's first launch only (`UITestOnboarding.checkDemoLibrary`).
-        launch(checkingDemoLibrary: true)
+        launch()
         // The welcome only on a fresh simulator (the group's own); a repeat finds the start page.
         if app.buttons["onboarding.letsGo"].waitUntilExists(timeout: 20) {
             check("audit onboarding welcome")
@@ -182,12 +184,16 @@ final class AccessibilityUITests: XCTestCase {
             print("UI_FACT audit onboarding welcome not shown: the app was past it (a repeat), not audited here")
         }
         onboardAndSeed(checking: false)
-        UITestOnboarding.expectDemoLibraryChecked(in: "audit")
         walk("audit", .german, short: true)
         auditSearch("audit")
-        launch(english: true, textSize: Self.largestText, dark: true)
+        // The check of the demo library against the table of the fixed results, once per run (A100 1a): in this
+        // launch, where it runs beside the audits, and read at the end. In the launch that wrote the photos
+        // everything waited for it: iOS gave the first file name only 4 to 9 minutes after the writing (six full
+        // runs, 20. to 22.12.2026; the names after it came within 2 s, A176).
+        launch(english: true, textSize: Self.largestText, dark: true, checkingDemoLibrary: true)
         walk("audit en xxxl dark", .english, english: true, short: true)
         auditSearch("audit en xxxl dark", english: true)
+        UITestOnboarding.expectDemoLibraryChecked(in: "audit")
         finish("main screens audited once")
     }
 
@@ -379,8 +385,10 @@ final class AccessibilityUITests: XCTestCase {
             backOnStartPage(w, "\(tag) starter plan")
         }
 
-        // Map and passport (E30-109): the tile "Karte" opens the map, its "Alle Länder als Liste" the passport with that list.
+        // Globe, map and passport (E30-109, E30-111): the tile "Weltkugel" opens the globe, its map button Apple's map, whose "Alle
+        // Länder als Liste" the passport with that list.
         if tap(app.buttons["startPage.map"], "\(tag) open Deine Welt", timeout: 20),
+           auditGlobe(tag, english: english),
            auditMap(tag, english: english),
            tapOverMap(app.buttons["worldmap.countryList"], "\(tag) open the list of countries", timeout: 30),
            opened(app.buttons["passport.sheet.close"], "\(tag) countries") {
@@ -389,6 +397,7 @@ final class AccessibilityUITests: XCTestCase {
             if accessibilitySize { checkCountryRows(tag) }
             auditPassport(tag, w, english: english, short: short)
             tap(app.buttons["passport.close"], "\(tag) close the passport", timeout: 5)
+            XCTAssertTrue(UITestScreens.World.leave(app), "\(tag): the globe under the passport did not close")
             backOnStartPage(w, "\(tag) passport")
         }
 
@@ -1107,10 +1116,10 @@ final class AccessibilityUITests: XCTestCase {
                 reason = "inside a labelled picture (share image preview)"
             } else if (type == .contrast || type == .textClipped) && frames.contains(where: { SideShelfCheck.inPeekingCard($0, cards: peekingCards, screen: bounds) }) {
                 reason = "in a card peeking in from the side of a shelf (measured on the part on screen)"
-            } else if type == .textClipped && !accessibilitySize {
-                reason = "text clipped at a standard size (the audit enlarges text; the largest-size run decides)"
-            } else if type == .textClipped && frame.height > Self.wrappedHeight {
-                reason = "text clipped on wrapped text (every line shown in the screenshot)"
+            } else if type == .contrast && SideShelfCheck.isBeside(frame, rows: rows, screen: bounds) {
+                reason = "wholly beside the screen (the next card of a row)"
+            } else if type == .textClipped, let clipped = clippedReason(frame) {
+                reason = clipped
             } else if frame.minX >= bounds.minX - 1 && frame.maxX <= bounds.maxX + 1
                         && (frame.minY < bounds.minY || frame.maxY > bounds.maxY) {
                 reason = "cut by the top or bottom edge of the screen (scrolled)"
@@ -1129,6 +1138,15 @@ final class AccessibilityUITests: XCTestCase {
             print("A11Y_DETAIL \(screen) | \(String(issue.detailedDescription.prefix(400)))")
             auditFailures.append("\(Self.name(of: type)) '\(label.prefix(40))'")
         }
+    }
+
+    /// Why "Text clipped" on this frame is no failure; nil: it is one.
+    private func clippedReason(_ frame: CGRect) -> String? {
+        if !accessibilitySize { return "text clipped at a standard size (the audit enlarges text; the largest-size run decides)" }
+        if passportPages.contains(where: { $0.contains(frame) }) {
+            return "print in the passport's book, scaled with the whole page (at the largest text its words are rows under it: passportStates)"
+        }
+        return frame.height > Self.wrappedHeight ? "text clipped on wrapped text (every line shown in the screenshot)" : nil
     }
 
     /// What XCTest keeps of a finding without an element (start page of the daily build,
@@ -1183,7 +1201,7 @@ final class AccessibilityUITests: XCTestCase {
     private static let germanWords: Set<String> = [
         "und", "oder", "nicht", "der", "die", "das", "Der", "Die", "Das", "dein", "deine", "deinen", "deiner", "deinem",
         "Dein", "Deine", "mit", "für", "Alle", "alle",
-        "werden", "wird", "ist", "sind", "jetzt", "noch", "Fotos", "Alben", "Aufnahmen", "Vorschläge", "Vorschlag",
+        "werden", "wird", "ist", "sind", "jetzt", "noch", "von", "Fotos", "Alben", "Aufnahmen", "Vorschläge", "Vorschlag",
         "Einstellungen", "Übersicht", "Mediathek", "Unsortiert", "Startpaket", "Reisen", "Länder", "Orte", "Städte", "anlegen", "prüfen",
         "Zurück", "Fertig", "Weiter", "Abbrechen", "Schließen", "Analyse", "sortiert", "Sortiert", "Jahre", "Tage",
     ]
@@ -1192,6 +1210,8 @@ final class AccessibilityUITests: XCTestCase {
     /// running off the side, and (reported only) small targets and overlapping text. `given`:
     /// the snapshot `check` already took once the screen was still; else a new one.
     private func inspectTree(_ screen: String, root given: (any XCUIElementSnapshot)?, chrome: [CGRect], english: Bool) {
+        // First of all: without a tree nothing of the screen before may excuse a finding on this one.
+        (framesBeforeAudit, pictureFrames, passportPages, peekingCards, rows) = ([:], [], [], [], [])
         let root: any XCUIElementSnapshot
         if let given {
             root = given
@@ -1206,9 +1226,6 @@ final class AccessibilityUITests: XCTestCase {
         let bounds = root.frame
         var texts: [(label: String, frame: CGRect)] = []
         var seen = 0
-        framesBeforeAudit = [:]
-        pictureFrames = []
-        peekingCards = []
         // Texts off the side and the shelves' cards off the side, decided once the whole tree is
         // read: the tree may list a card's texts beside the card (`SideShelfCheck`).
         var offSide: [(label: String, frame: CGRect, ancestors: [SideShelfCheck.Ancestor])] = []
@@ -1229,9 +1246,9 @@ final class AccessibilityUITests: XCTestCase {
             let inChrome = !isOwnBarElement(label: label, frame: frame) && chrome.contains { $0.intersects(frame) }
             let type = node.elementType
             if !label.isEmpty { framesBeforeAudit[label, default: []].append(frame) }
-            if type == .image && !label.isEmpty && frame.width >= 80 && frame.height >= 80 {
-                pictureFrames.append(frame)
-            }
+            if type == .image && !label.isEmpty && SideShelfCheck.speaksForItsWords(frame, screen: bounds) { pictureFrames.append(frame) }
+            if type == .scrollView && SideShelfCheck.isRow(frame, screen: bounds) { rows.append(frame) }
+            if node.identifier == "passport.page" { passportPages.append(frame) }
             if visible {
                 if label.contains("%lld") || label.contains("%@") || label.contains("%ld") {
                     fail("format placeholder", label, frame)
@@ -1256,6 +1273,8 @@ final class AccessibilityUITests: XCTestCase {
                 case .button, .link, .switch, .toggle:
                     if (label.isEmpty && (type == .button || type == .link)) || label == "-" || Self.looksLikeSymbolName(label) {
                         fail("no VoiceOver label (\(type.rawValue))", label, frame)
+                        print("A11Y_DETAIL \(screen) | id '\(node.identifier)' in \(ancestors.suffix(3).map(\.name)), "
+                              + "holds \(node.children.map { "type \($0.elementType.rawValue) '\($0.label)'" })")
                     }
                     if (type == .button || type == .link) && node.isEnabled && (frame.height < 43.5 || frame.width < 43.5) {
                         print("A11Y_WARN \(screen) | small target \(Int(frame.width))x\(Int(frame.height)) | label '\(label)'")
@@ -1308,6 +1327,11 @@ final class AccessibilityUITests: XCTestCase {
     /// The passport from its list of countries on: a country's page with its photos, those at home, and the picture to share. `short`: the page alone.
     private func auditPassport(_ tag: String, _ w: Words, english: Bool, short: Bool) {
         let country = app.buttons.matching(identifier: "passport.country").matching(NSPredicate(format: "label BEGINSWITH %@", w.country)).firstMatch
+        // The list keeps only rows near the screen in the tree, and at the largest text a screen holds two: the row was "Missing"
+        // while it lay further down (UI run 51105347887).
+        var swipes = 0
+        while accessibilitySize, !country.exists, swipes < 8 { app.swipeUp(velocity: .slow); swipes += 1 }
+        if swipes > 0 { print("UI_FACT \(tag) the row of \(w.country) after \(swipes) swipe(s): \(country.exists ? "there" : "not there")") }
         guard tap(country, "\(tag) open the country's page", timeout: 10) else {
             tap(app.buttons["passport.sheet.close"], "\(tag) close the countries", timeout: 5)
             return
@@ -1737,6 +1761,16 @@ final class AccessibilityUITests: XCTestCase {
         UITestWait.screenAtRest(app, "\(step): after the drags")
         let moved = XCUIScreen.main.screenshot().pngRepresentation != before
         print("UI_FACT \(step): the drags \(moved ? "moved the page" : "moved nothing either")")
+    }
+
+    /// The globe (E30-111) with its trips and its words, then its map button: Apple's audit and the tree checks of `check`.
+    private func auditGlobe(_ tag: String, english: Bool) -> Bool {
+        guard opened(app.descendants(matching: .any)["world.trip"].firstMatch, "\(tag) globe") else { return false }
+        // The buttons come with the shapes of the countries, the colours a moment later.
+        _ = app.buttons["world.story"].firstMatch.waitUntilExists(timeout: 20)
+        UITestWait.screenAtRest(app, "\(tag) globe at rest")
+        check("\(tag) globe", english: english)
+        return tap(UITestScreens.World.map(app), "\(tag) map button of the globe", timeout: 10)
     }
 
     /// The map "Deine Welt" on the small iPhone (senior reviews 3 and 4, Mac part, 1.12.2026): its sheet with the trips,

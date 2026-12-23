@@ -32,6 +32,13 @@ public struct EarthFrame: Hashable, Sendable {
 
     public var middleY: Double { top + (bottom - top) / 2 }
 
+    /// The room while a trip's card is unfolded (E30-133): it covers the lower half of the screen, the earth stands above it.
+    public var unfolded: EarthFrame {
+        var frame = self
+        frame.bottom = min(bottom, height / 2)
+        return frame
+    }
+
     /// The camera for `middle` in the middle of what is free and `radius`: between the whole earth and the photos the earth sinks
     /// behind the cards, so its edge stands under the title. `heading` is up.
     public func view(of middle: GeoCoordinate, radius: Double, heading: Double = 0) -> EarthView {

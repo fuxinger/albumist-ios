@@ -19901,6 +19901,36 @@
           }
         }
       }
+    },
+    "Ganze Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole Trip"
+          }
+        }
+      }
+    },
+    "Öffnet die Seite der Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the trip's page"
+          }
+        }
+      }
+    },
+    "Zeigt Fotos und Orte der Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the trip's photos and places"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

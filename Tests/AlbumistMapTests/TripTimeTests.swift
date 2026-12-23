@@ -116,7 +116,7 @@ struct TripTimeTests {
         for count in [2, 14, 15, 29] {
             let points = apart(count), geometry = PlaybackFixture.geometry(points)
             let facts = points.enumerated().flatMap { FilmJourneyTests.facts("p\($0)", 6, at: $1.0, day: $1.1, trip: geometry.id) }
-            #expect(FilmJourney.placeCount(geometry: geometry, ownFacts: facts, choices: 3) == count)
+            #expect(FilmJourney.countedPlaces(geometry: geometry, ownFacts: facts, choices: 3).count == count)
             #expect(TripFilm(geometry: geometry).stations.count <= 14)
         }
         let points = apart(5), geometry = PlaybackFixture.geometry(points)
@@ -124,9 +124,14 @@ struct TripTimeTests {
             let facts = points.enumerated().flatMap {
                 FilmJourneyTests.facts("p\($0)", 6, at: $1.0, day: $1.1, trip: geometry.id, screenshots: $0 == screenshots)
             }
-            #expect(FilmJourney.placeCount(geometry: geometry, ownFacts: facts, choices: 3) == (screenshots == 2 ? 5 : 4), "\(screenshots)")
+            #expect(FilmJourney.countedPlaces(geometry: geometry, ownFacts: facts, choices: 3).count == (screenshots == 2 ? 5 : 4), "\(screenshots)")
         }
+        // The globe's card names the places it counts, in the trip's order (E30-133); one the trip came back to stands twice, as in the film.
+        let named = FilmJourney.countedPlaces(geometry: geometry, ownFacts: points.enumerated().flatMap {
+            FilmJourneyTests.facts("p\($0)", 6, at: $1.0, day: $1.1, trip: geometry.id, screenshots: $0 == 4)
+        }, choices: 3)
+        #expect(named.map(\.mainPlaceIndex) == [0, 1, 2, 3])
         // The sample trip: the page said 14, the film 16.
-        #expect(FilmJourney.placeCount(geometry: DemoTrip.iceland().geometry, ownFacts: [], choices: 3) == 16)
+        #expect(FilmJourney.countedPlaces(geometry: DemoTrip.iceland().geometry, ownFacts: [], choices: 3).count == 16)
     }
 }

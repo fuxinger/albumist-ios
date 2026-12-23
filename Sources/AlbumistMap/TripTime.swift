@@ -50,12 +50,19 @@ public enum TripTime {
 }
 
 extension FilmJourney {
-    /// How many places the film of a trip counts (`FilmDirection.placeCount`, what its paper and its closing titles say),
-    /// from the trip's photos as the film takes them (`TripPhotos.collect` with their looks): the start page and the
-    /// trip's page say the same number. They counted the stations of today's film (`TripFilm`), at most 14, and the film
-    /// said another number a tap later (second check 22.12.2026, M1). About linear in the photos: off the main thread.
-    public static func placeCount(geometry: TripGeometry, ownFacts: [AssetFacts], choices: Int) -> Int {
+    /// The places the film of a trip counts, in the trip's order (`FilmDirection.placeCount`, what its paper and its closing
+    /// titles say), from the trip's photos as the film takes them (`TripPhotos.collect` with their looks): the start page,
+    /// the trip's page and its card on the globe say the same number and the same places. They counted the stations of
+    /// today's film (`TripFilm`), at most 14, and the film said another number a tap later (second check 22.12.2026, M1).
+    /// A place the trip came back to stands twice, as in the film. About linear in the photos: off the main thread.
+    public static func countedPlaces(geometry: TripGeometry, ownFacts: [AssetFacts], choices: Int) -> [TripFilmStation] {
         let photos = TripPhotos.collect(geometry: geometry, ownFacts: ownFacts, looks: true)
-        return FilmJourney(geometry: geometry, photos: photos, choices: choices).direction.placeCount
+        return FilmJourney(geometry: geometry, photos: photos, choices: choices).countedPlaces
+    }
+
+    /// From the film's first stop to its last (`FilmDirection.placeCount`).
+    public var countedPlaces: [TripFilmStation] {
+        guard let first = direction.stops.first, let last = direction.stops.last else { return [] }
+        return Array(places[first...last])
     }
 }

@@ -1,0 +1,76 @@
+import Foundation
+import Testing
+import AlbumistTestSupport
+
+/// The trip's card on the globe unfolds upwards (E30-133, Fuchs 23.12.2026: „Wenn man unten auf das Album klickt sollte es sich nach oben
+/// ausklappen“). What the earth does meanwhile is `EarthMotionTests` and `EarthModelTests`, how it looks `ScreenImageTests.globeCard`, the
+/// way there and back `WorldMapUITests.globe`; the App does not build on Linux, so its wiring is read here.
+@Suite("The globe's card unfolds")
+struct EarthTripSheetSourceTests {
+    static func screen() throws -> String { try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift") }
+    static func sheet() throws -> String { AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthTripSheet.swift"), keepStrings: true) }
+
+    /// A tap on the card in the middle and on its photo on the earth unfold it; the row itself keeps its swipe, and a card at the side comes
+    /// to the middle first.
+    @Test func theCardAndItsPhotoUnfoldIt() throws {
+        let screen = try Self.screen(), code = AppSource.code(screen)
+        #expect(code.contains("EarthStage(earth: earth, covers: covers, onTrip: open)"))
+        #expect(code.contains("EarthCards(earth: earth, cards: cards, width: width, travel: model.travel, onOpen: open, onPlay: play)"))
+        #expect(code.contains("private func open(_ id: AlbumistID) { earth.unfold(id) }"))
+        let cards = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthCards.swift"))
+        #expect(cards.contains("onOpen: { trip.id == earth.current ? onOpen(trip.id) : earth.select(trip.id) }"))
+    }
+
+    /// Nothing opens over a sheet that still closes: whatever leads away from the globe folds the card up first and comes after it.
+    @Test func whateverLeadsAwayWaitsForTheCard() throws {
+        let screen = try Self.screen(), code = AppSource.code(screen)
+        #expect(code.contains("set: { if !$0 { earth.fold() } }), onDismiss: folded) {"))
+        let folded = AppSource.code(try #require(AppSource.body(of: "private func folded()", in: screen)))
+        let cleared = try #require(folded.range(of: "afterCard = nil")), called = try #require(folded.range(of: "next?()"))
+        #expect(cleared.upperBound < called.lowerBound)
+        let bar = AppSource.code(try #require(AppSource.body(of: "private var bar: some ToolbarContent", in: screen)))
+        #expect(bar.contains("Button { leaveCard { dismiss() } }") && bar.contains("Button { leaveCard(openMap) }"))
+        #expect(!bar.contains("Button { dismiss() }"))
+        let card = AppSource.code(try #require(AppSource.body(of: "private func unfolded(_ trip: EarthContent.Trip) -> some View", in: screen)))
+        #expect(card.contains("onPage = { leaveCard { openPage(proposal) } }"))
+        // Apple's map only with the switch on, and only for a trip without a page.
+        #expect(card.contains("} else if model.settings.privacy.allowOnlineGeocoding {") && card.contains("onMap = { leaveCard { show(.trip(trip.id)) } }"))
+        // The film and a photo open over the card, which stands there again after them.
+        let sheet = try Self.sheet()
+        #expect(sheet.contains(".modifier(TripPageFilm(playing: $playing, onCover: onCover))") && sheet.contains(".fullScreenCover(item: $viewing)"))
+    }
+
+    /// Back from the trip's page the card is unfolded again, once.
+    @Test func theWayBackEndsAtTheUnfoldedCard() throws {
+        let screen = try Self.screen()
+        let page = AppSource.code(try #require(AppSource.body(of: "private func openPage(_ proposal: AlbumProposal)", in: screen)))
+        #expect(page.contains("opened = proposal.id") && page.contains("Navigator.push(.proposal(ProposalRef(proposal)), on: navigator)"))
+        #expect(AppSource.code(screen).contains(".onAppear(perform: appeared)"))
+        let back = AppSource.code(try #require(AppSource.body(of: "private func appeared()", in: screen)))
+        #expect(back.contains("self.opened = nil") && back.contains("earth.unfold(opened)") && back.contains("earth.needsPicture()"))
+    }
+
+    /// The numbers on the card are those of what it shows: its places are the ones „3 Orte“ counts, its photos those of the trip's page.
+    @Test func itsPlacesAndPhotosAreTheOnesItsLineCounts() throws {
+        let sheet = try Self.sheet()
+        #expect(sheet.contains("(model.travel.places[trip.id] ?? []).map { .init(name: WorldMapText.placeName(map, $0.mainPlaceIndex)"))
+        #expect(sheet.contains("return model.members(of: proposal)"))
+        let words = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TripWords.swift"))
+        #expect(words.contains("if let count = places[proposal.id]?.count, count > 0 {"))
+        // Thousands of photos: only what is in sight is loaded, and small.
+        #expect(sheet.contains("LazyVStack(") && sheet.contains("LazyVGrid(") && AppSource.calls(of: "AssetThumbnail(", in: sheet) == ["id: id, side: 134"])
+        // A trip of nothing but sensitive documents shows none of them, as its page.
+        #expect(sheet.contains("if !(card?.hidesPreview ?? false) { grid(shown(places)) }"))
+    }
+
+    /// The earth above it stays usable, except with VoiceOver, for which the card is all there is until it is folded up; then VoiceOver comes
+    /// back to the card in the row, which is there for it all the time.
+    @Test func voiceOverStaysInTheCard() throws {
+        let code = AppSource.code(try Self.screen())
+        #expect(code.contains(".presentationBackgroundInteraction(voiceOver ? .disabled : .enabled(upThrough: .medium))"))
+        #expect(code.contains(".opacity(earth.telling != nil || earth.isUnfolded && !voiceOver ? 0 : 1)"))
+        #expect(code.contains(".accessibilityHidden(earth.telling != nil)"))
+        let sheet = try Self.sheet()
+        #expect(sheet.contains(".accessibilityAddTraits(.isHeader)") && sheet.contains(".accessibilityLabel(Text(\"Schließen\"))"))
+    }
+}

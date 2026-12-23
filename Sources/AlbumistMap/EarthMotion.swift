@@ -13,16 +13,25 @@ public struct EarthMotion: Hashable, Sendable {
         case coasting(x: Double, y: Double)
     }
 
-    public var frame: EarthFrame
+    /// The room between the title and the cards on its way to another height, beside whatever else moves (`fit`).
+    struct Glide: Hashable, Sendable {
+        var from: Double
+        var to: Double
+        var seconds: Double
+        var passed = 0.0
+    }
+
+    public private(set) var frame: EarthFrame
     public private(set) var aim: Aim
     private(set) var way = Way.still
+    private(set) var glide: Glide?
 
     public init(frame: EarthFrame, aim: Aim) {
         self.frame = frame
         self.aim = aim
     }
 
-    public var isMoving: Bool { way != .still }
+    public var isMoving: Bool { way != .still || glide != nil }
     public var isFlying: Bool { if case .flight = way { true } else { false } }
     /// The camera as drawn.
     public var view: EarthView { frame.view(of: aim.middle, radius: aim.radius, heading: aim.heading) }
@@ -79,6 +88,15 @@ public struct EarthMotion: Hashable, Sendable {
 
     public mutating func halt() { way = .still }
 
+    /// The earth has `frame` for its room: a card that unfolds or folds up takes it along within `seconds`, else it stands there at once.
+    public mutating func fit(_ frame: EarthFrame, seconds: Double = 0) {
+        let from = self.frame.bottom
+        (self.frame, glide) = (frame, nil)
+        guard seconds > 0, from != frame.bottom else { return }
+        self.frame.bottom = from
+        glide = Glide(from: from, to: frame.bottom, seconds: seconds)
+    }
+
     // MARK: Moving
 
     static let slowest = 6.0
@@ -89,6 +107,21 @@ public struct EarthMotion: Hashable, Sendable {
     @discardableResult
     public mutating func advance(by seconds: Double) -> Bool {
         let seconds = min(max(seconds, 0), 0.1)
+        let glides = moveRoom(by: seconds), moves = moveAim(by: seconds)
+        return glides || moves
+    }
+
+    /// Both ways of `fit` end smoothly: fast at first, as the system moves a sheet.
+    private mutating func moveRoom(by seconds: Double) -> Bool {
+        guard var glide else { return false }
+        glide.passed += seconds
+        let t = min(1, glide.passed / glide.seconds)
+        frame.bottom = glide.from + (glide.to - glide.from) * (1 - pow(1 - t, 3))
+        self.glide = t < 1 ? glide : nil
+        return t < 1
+    }
+
+    private mutating func moveAim(by seconds: Double) -> Bool {
         switch way {
         case .still:
             return false

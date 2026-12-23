@@ -43,7 +43,7 @@ struct TripWords: Equatable {
 
 extension StartTravel {
     /// The words of a trip, all by the clocks where its photos were taken (`TripTime`): with the map its days as the map
-    /// and its film have them and its places as its film counts them (`FilmJourney.placeCount`); before the map is made, or
+    /// and its film have them and its places as its film counts them (`FilmJourney.countedPlaces`); before the map is made, or
     /// without it, the days of its photos (`FactsByID.tripDays`) and no places. `card`: its card's words, for its name and
     /// its photos as every other place counts them (a photo taken out of the suggestion is not counted). `days`: the first
     /// and the last day of its photos (`AppModel.factsByID`). `named`: the user gave the name, which stays whole.
@@ -56,7 +56,7 @@ extension StartTravel {
             nil
         }
         let apart = span.map { TripTime.apart(from: $0.first, to: $0.last, title: card.title, ownName: !named && card.title == proposal.title) }
-        let count = places[proposal.id] ?? 0, photos = card.photoCount
+        let count = places[proposal.id]?.count ?? 0, photos = card.photoCount
         // No line breaks inside "3 Tage".
         func whole(_ words: String?) -> String { (words ?? "").replacingOccurrences(of: " ", with: "\u{00A0}") }
         return TripWords(name: apart?.name ?? card.title, when: apart?.when ?? "",
@@ -67,10 +67,12 @@ extension StartTravel {
     }
 }
 
-/// Plays a trip's film from its page, as the start page does (`StartFilm`, through the free films' gate `FilmStarter`): set
+/// Plays a trip's film from its page or its unfolded card on the globe, as the start page does (`StartFilm`, through the free films' gate `FilmStarter`): set
 /// `playing` to the trip; nothing plays where the trip has no film.
 struct TripPageFilm: ViewModifier {
     @Binding var playing: AlbumistID?
+    /// The film covers the page, or is gone again.
+    var onCover: (Bool) -> Void = { _ in }
     @Environment(AppModel.self) private var model
     @Environment(Purchases.self) private var purchases
     @State private var films = FilmStarter()
@@ -83,6 +85,7 @@ struct TripPageFilm: ViewModifier {
                 playing = nil
                 films.start({ await model.travel.film(id, in: model) }, purchases: purchases, play: { film = $0 })
             }
+            .onChange(of: film != nil) { _, shows in onCover(shows) }
             .filmGate(films) { film = $0 }
             .fullScreenCover(item: $film) { request in
                 StartFilm(request: request, again: { model.travel.film($0, home: model.homes) }, onClose: { film = nil })

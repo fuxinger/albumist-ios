@@ -52,6 +52,29 @@ extension ScreenImageTests {
             Self.check(name, variant, elements: elements, in: shown, fonts: ScreenRendering.lineFonts(variant))
         }
     }
+
+    /// The card under the earth, unfolded (E30-133): a trip that plays its film, and one put aside, without a page and without a film.
+    @Test(arguments: ScreenVariant.forThisRun)
+    func globeCard(_ variant: ScreenVariant) async throws {
+        for (name, trip) in [("film", "rom"), ("aside", "bodensee")] {
+            let count = PassportFixture.count(only: [trip]), model = PassportFixture.model(count)
+            StartState.playAll(model)
+            let shown = try #require(PassportFixture.earth(only: [trip]).trips.first), card = PassportTrip.make(count.trips, model: model).first
+            let hasPage = card?.proposal != nil
+            #expect(hasPage == (name == "film"), "the fixture's \(trip) has another state")
+            let sheet = EarthTripSheet(trip: shown, card: card, onPage: hasPage ? {} : nil, onMap: hasPage ? nil : {}, onClose: {}, onCover: { _ in })
+                .background(Theme.background)
+            let expected = [hasPage ? "world.sheet.page" : "world.sheet.map"]
+            let page = try await ScreenRendering.render(AnyView(sheet), variant, model: model, expecting: expected)
+            defer { page.close() }
+            ScreenRendering.emit("screen-globe-card-\(name)-\(variant.name)", page)
+            let elements = page.elements()
+            #expect(ScreenTree.shows(elements, expected), "\(name) \(variant.name): none of \(expected) read back, the card did not draw")
+            #expect(elements.contains { $0.identifier == "world.sheet.play" } == hasPage, "\(name) \(variant.name): the film's button")
+            Self.check("globe-card-\(name)", variant, elements: elements, in: page, fonts: ScreenRendering.lineFonts(variant))
+        }
+    }
+
     /// The earth keeps its room at every text size (first Mac pictures, 23.12.2026): the buttons over the cards stand on one line, and the
     /// words under the paper earth stand below it.
     private static func checkRoom(_ name: String, _ variant: ScreenVariant, elements: [ScreenChecks.Element], screen: CGRect) {

@@ -138,7 +138,7 @@ struct StartPageSourceTests {
         #expect(words.contains("(geometry.firstDay, geometry.lastDay)") && words.contains("places[proposal.id]"), "\(words)")
         #expect(!words.contains("Calendar.current") && !words.contains("dateRange") && !words.contains("FilmFacts("), "\(words)")
         let travel = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTravel.swift"))
-        #expect(AppSource.calls(of: "FilmJourney.placeCount(", in: travel)
+        #expect(AppSource.calls(of: "FilmJourney.countedPlaces(", in: travel)
                     == ["geometry: trip.geometry, ownFacts: ownFacts[trip.id] ?? [], choices: FilmPictures.choices"])
         let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Start.swift"))
         #expect(model.contains("travel.words(for: proposal, card: card, days: factsByID.tripDays[proposal.id], named: userTitles[proposal.id] != nil)"))

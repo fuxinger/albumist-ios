@@ -58,14 +58,54 @@ extension WorldMapUITests {
             UITestWait.disappears(page("world.whole"), "the whole earth", timeout: 10)
         }
 
-        // A card opens its trip, and back.
-        if tap(cards.firstMatch, "the trip's card") {
-            UITestWait.disappears(page("world.close"), "the trip's page over the globe", timeout: 15)
-            UITestWait.screenAtRest(app, "the trip's page")
-            shot("g6-globe-trip", since: Date())
-            app.navigationBars.buttons.firstMatch.tap()
-        }
+        unfoldedCard(cards.firstMatch)
         XCTAssertTrue(UITestScreens.World.leave(app, timeout: 15), "The globe did not close")
         UITestWait.appears(page("startPage.map"), "start page after the globe", timeout: 15)
+    }
+
+    /// A tap on the card unfolds it upwards (E30-133): its places and photos, a photo and back, the way on to the trip's page, which leads
+    /// back to the unfolded card, and a pull down folds it up.
+    private func unfoldedCard(_ card: XCUIElement) {
+        guard tap(card, "the trip's card") else { return }
+        // A card at the side comes to the middle first.
+        if !page("world.sheet.title").waitUntilExists(timeout: 4) { tap(card, "the trip's card, now in the middle") }
+        guard UITestWait.appears(page("world.sheet.title"), "the unfolded card", timeout: 15) else { return }
+        UITestWait.screenAtRest(app, "the unfolded card")
+        shot("g6-globe-card", since: Date())
+        let title = page("world.sheet.title"), window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(title.frame.minY, window.height * 0.4, "The card covers the earth: \(title.frame) of \(window)")
+        XCTAssertTrue(page("world.close").isHittable, "The globe's own close button is not in reach over the card")
+        // The earth above the card still turns under a finger, and the card stays.
+        let earth = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.25))
+        earth.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.27)))
+        UITestWait.screenAtRest(app, "the earth pulled over the card")
+        XCTAssertTrue(title.exists, "Pulling the earth folded the card up")
+
+        // Pulled up it fills the screen, then its photos scroll; one opens and goes back to the card.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+            .press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+        UITestWait.screenAtRest(app, "the card over the whole screen")
+        shot("g7-globe-card-full", since: Date())
+        let photo = app.descendants(matching: .any).matching(identifier: "world.sheet.photos").firstMatch.buttons.firstMatch
+        if photo.exists, photo.isHittable {
+            photo.tap()
+            UITestWait.appears(page("viewer.close"), "a photo over the card", timeout: 10)
+            tap(page("viewer.close"), "back from the photo")
+            UITestWait.appears(page("world.sheet.title"), "the card after its photo", timeout: 15)
+        }
+
+        if page("world.sheet.page").waitUntilExists(timeout: 5), tap(page("world.sheet.page"), "the whole trip") {
+            UITestWait.disappears(page("world.close"), "the trip's page over the globe", timeout: 15)
+            UITestWait.screenAtRest(app, "the trip's page")
+            shot("g8-globe-trip", since: Date())
+            app.navigationBars.buttons.firstMatch.tap()
+            UITestWait.appears(page("world.sheet.title"), "the card after the trip's page", timeout: 15)
+            UITestWait.screenAtRest(app, "the card again")
+        }
+        let top = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        UITestWait.disappears(page("world.sheet.title"), "the card folded up", timeout: 10)
+        UITestWait.appears(page("world.trip"), "the row of cards", timeout: 10)
+        UITestWait.screenAtRest(app, "the globe after its card")
     }
 }

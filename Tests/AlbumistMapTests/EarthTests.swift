@@ -111,6 +111,9 @@ struct EarthFrameTests {
         for place in [EarthViewTests.rome, EarthViewTests.auckland] + north {
             let aim = frame.trip(at: place), seen = frame.view(of: aim.middle, radius: aim.radius).point(of: place)
             #expect(abs(seen.point.x - frame.width / 2) < 1 && seen.point.y > frame.middleY && seen.point.y < frame.bottom && seen.front > 0.9)
+            // Over its unfolded card the whole photo stands between the title and the card, on the smallest iPhone too.
+            let open = frame.unfolded, photo = EarthPins.Sizes.large.current, foot = open.view(of: aim.middle, radius: aim.radius).point(of: place).point
+            #expect(foot.y < open.bottom - 20 && foot.y - photo - 13 > open.top + 20 && open.bottom <= frame.height / 2, "\(place) at \(foot)")
         }
     }
 
@@ -208,6 +211,34 @@ struct EarthMotionTests {
         motion.coast(x: 900, y: 0)
         motion.turn(byX: 1, y: 0)
         #expect(!motion.isMoving)
+    }
+
+    /// A trip's card unfolds and folds up (E30-133): the earth glides along, whatever else it does, and then rests.
+    @Test func theEarthGlidesWithTheCard() {
+        var motion = EarthMotion(frame: Self.frame, aim: Self.start)
+        motion.fit(Self.frame.unfolded, seconds: 0.45)
+        #expect(motion.isMoving && motion.frame == Self.frame, "it stands where it stood in the first picture")
+        motion.fly(to: Self.there)
+        var last = motion.frame.bottom, steps: [Double] = []
+        while motion.frame.bottom > Self.frame.unfolded.bottom, steps.count < 200 {
+            motion.advance(by: 1.0 / 60)
+            steps.append(last - motion.frame.bottom)
+            last = motion.frame.bottom
+        }
+        #expect((20...30).contains(steps.count) && steps.allSatisfy { $0 > 0 } && steps == steps.sorted(by: >), "\(steps)")
+        let pictures = Self.pictures(&motion)
+        #expect(pictures < 110 && motion.aim == Self.there && motion.frame == Self.frame.unfolded && !motion.isMoving)
+        // Folded up half way, and unfolded again before it is there: from where it stands, never a jump.
+        motion.fit(Self.frame, seconds: 0.45)
+        for _ in 0..<10 { motion.advance(by: 1.0 / 60) }
+        let half = motion.frame.bottom
+        motion.fit(Self.frame.unfolded, seconds: 0.45)
+        #expect(motion.frame.bottom == half && half > Self.frame.unfolded.bottom && half < Self.frame.bottom)
+        // A finger that stops the earth does not stop the card; without time (a new text size, Reduce Motion) it is there at once.
+        motion.halt()
+        #expect(motion.isMoving)
+        motion.fit(Self.frame)
+        #expect(motion.frame == Self.frame && !motion.isMoving)
     }
 
     @Test func aLongPauseIsNoJump() {

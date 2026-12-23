@@ -80,7 +80,7 @@ struct FilmPlaceCountTests {
         #expect(trip.film.line.isEmpty == (between == 0) && trip.film.stops.count == 3)
         #expect(direction.placeCount == 3)
         #expect(trip.counted.last == direction.placeCount && trip.counted == trip.counted.sorted(), "counted \(trip.counted)")
-        #expect(FilmJourney.placeCount(geometry: trip.film.geometry, ownFacts: trip.ownFacts, choices: 3) == direction.placeCount)
+        #expect(FilmJourney.countedPlaces(geometry: trip.film.geometry, ownFacts: trip.ownFacts, choices: 3).count == direction.placeCount)
         #expect(trip.dots.isEmpty && trip.flight.paperRoute?.viasReached(1) == [])
     }
 

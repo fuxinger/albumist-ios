@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Weltkugel und Reisepass: VoiceOver findet im Knopf für die Jahre keinen zweiten Knopf ohne Namen mehr.
+- 23.12. Fotos eines Ortes auf der Karte: Ort und Datum stehen auf einem dunklen Verlauf statt nur mit Schatten auf dem Foto,
+  auf hellen Fotos waren sie schlecht zu lesen (Apples Kontrastprüfung).
 - 23.12. Reise-Film (Fuchs 22.12.2026): Das erste Foto an jedem Ort schwenkt ein wenig, als stünde man dort („Das Foto evtl ein
   bisschen schwenken, so das es aussieht als wäre man dort?“). Wie nah die Dinge im Foto sind, rechnet das iPhone selbst aus, mit
   einem Modell in der App (Depth Anything V2 Small in Apples Fassung, 19 MB, Lizenz unter „Über“); was dabei am Rand frei wird,

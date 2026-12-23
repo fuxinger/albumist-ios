@@ -20,35 +20,41 @@ struct EarthTools: View {
 
     private func row(small: Bool, storyInWords: Bool) -> some View {
         HStack(spacing: Theme.Spacing.s) {
-            year
+            year(small: small)
             Spacer(minLength: 0)
-            if earth.showsPhotos {
-                if storyInWords, let place = position {
-                    place.lineLimit(1).padding(.horizontal, Theme.Spacing.m).frame(minHeight: 32).glassEffect(.regular, in: .capsule)
-                }
-            } else if earth.canTell, let since = earth.content.sinceYear {
-                Button { earth.tellStory() } label: {
-                    if storyInWords {
-                        Label("\(String(since)) bis heute", systemImage: "play.fill").labelStyle(.titleAndIcon)
-                    } else {
-                        Image(systemName: "play.fill")
-                    }
-                }
-                .accessibilityLabel(Text("\(String(since)) bis heute ansehen"))
-                .accessibilityShowsLargeContentViewer { Label("\(String(since)) bis heute", systemImage: "play.fill") }
-                .accessibilityIdentifier("world.story")
-            }
-            if !earth.showsAll {
-                Button { earth.showWhole() } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }
-                    .accessibilityLabel(Text("Ganze Erde zeigen"))
-                    .accessibilityShowsLargeContentViewer { Label("Ganze Erde zeigen", systemImage: "arrow.down.right.and.arrow.up.left") }
-                    .accessibilityIdentifier("world.whole")
-            }
+            buttons(storyInWords: storyInWords).buttonStyle(EarthToolStyle(small: small))
         }
-        .buttonStyle(EarthToolStyle(small: small))
     }
 
-    private var year: some View {
+    @ViewBuilder
+    private func buttons(storyInWords: Bool) -> some View {
+        if earth.showsPhotos {
+            if storyInWords, let place = position {
+                place.lineLimit(1).padding(.horizontal, Theme.Spacing.m).frame(minHeight: 32).glassEffect(.regular, in: .capsule)
+            }
+        } else if earth.canTell, let since = earth.content.sinceYear {
+            Button { earth.tellStory() } label: {
+                if storyInWords {
+                    Label("\(String(since)) bis heute", systemImage: "play.fill").labelStyle(.titleAndIcon)
+                } else {
+                    Image(systemName: "play.fill")
+                }
+            }
+            .accessibilityLabel(Text("\(String(since)) bis heute ansehen"))
+            .accessibilityShowsLargeContentViewer { Label("\(String(since)) bis heute", systemImage: "play.fill") }
+            .accessibilityIdentifier("world.story")
+        }
+        if !earth.showsAll {
+            Button { earth.showWhole() } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }
+                .accessibilityLabel(Text("Ganze Erde zeigen"))
+                .accessibilityShowsLargeContentViewer { Label("Ganze Erde zeigen", systemImage: "arrow.down.right.and.arrow.up.left") }
+                .accessibilityIdentifier("world.whole")
+        }
+    }
+
+    /// Its look lies on its label: with `menuStyle(.button)` and a button style the menu held a second button without a name (accessibility
+    /// audit, Mac run 51212782050).
+    private func year(small: Bool) -> some View {
         Menu {
             Picker("Jahr", selection: Binding(get: { earth.year }, set: { earth.choose(year: $0) })) {
                 Text("Alle Jahre").tag(Int?.none)
@@ -60,8 +66,8 @@ struct EarthTools: View {
                 earth.year.map { Text(verbatim: String($0)) } ?? Text("Alle Jahre")
                 Image(systemName: "chevron.down").imageScale(.small)
             }
+            .modifier(EarthToolLook(small: small))
         }
-        .menuStyle(.button)
         .accessibilityLabel(Text("Jahr"))
         .accessibilityValue(earth.year.map { Text(verbatim: String($0)) } ?? Text("Alle Jahre"))
         .accessibilityIdentifier("world.year")
@@ -78,11 +84,11 @@ struct EarthTools: View {
 
 /// Words or a symbol on a capsule of glass, as low and narrow as a finger allows: the system's large glass buttons would not leave room
 /// for the year, „2011 bis heute“ and the whole earth on one line of an iPhone (draft 1).
-private struct EarthToolStyle: ButtonStyle {
+private struct EarthToolLook: ViewModifier {
     var small: Bool
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+    func body(content: Content) -> some View {
+        content
             .font((small ? Font.footnote : .subheadline).weight(.semibold))
             .foregroundStyle(Theme.accent)
             .lineLimit(1)
@@ -90,7 +96,14 @@ private struct EarthToolStyle: ButtonStyle {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(.capsule)
             .glassEffect(.regular.interactive(), in: .capsule)
-            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+private struct EarthToolStyle: ButtonStyle {
+    var small: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(EarthToolLook(small: small)).opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 

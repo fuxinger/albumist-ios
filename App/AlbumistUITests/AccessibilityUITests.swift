@@ -1114,6 +1114,8 @@ final class AccessibilityUITests: XCTestCase {
                 reason = "inside a labelled picture (share image preview)"
             } else if (type == .contrast || type == .textClipped) && frames.contains(where: { SideShelfCheck.inPeekingCard($0, cards: peekingCards, screen: bounds) }) {
                 reason = "in a card peeking in from the side of a shelf (measured on the part on screen)"
+            } else if type == .contrast && SideShelfCheck.isBeside(frame, screen: bounds) {
+                reason = "wholly beside the screen (the next card of a row)"
             } else if type == .textClipped, let clipped = clippedReason(frame) {
                 reason = clipped
             } else if frame.minX >= bounds.minX - 1 && frame.maxX <= bounds.maxX + 1
@@ -1272,6 +1274,8 @@ final class AccessibilityUITests: XCTestCase {
                 case .button, .link, .switch, .toggle:
                     if (label.isEmpty && (type == .button || type == .link)) || label == "-" || Self.looksLikeSymbolName(label) {
                         fail("no VoiceOver label (\(type.rawValue))", label, frame)
+                        print("A11Y_DETAIL \(screen) | id '\(node.identifier)' in \(ancestors.suffix(3).map(\.name)), "
+                              + "holds \(node.children.map { "type \($0.elementType.rawValue) '\($0.label)'" })")
                     }
                     if (type == .button || type == .link) && node.isEnabled && (frame.height < 43.5 || frame.width < 43.5) {
                         print("A11Y_WARN \(screen) | small target \(Int(frame.width))x\(Int(frame.height)) | label '\(label)'")

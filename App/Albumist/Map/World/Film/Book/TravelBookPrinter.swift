@@ -32,7 +32,10 @@ struct TravelBookPrinter: Sendable {
 
     /// How a line is written: `space` between its letters as a share of their size; smaller where it would be wider than `room`.
     private struct Line {
-        var size: CGFloat, space: CGFloat = 0, colour: UIColor, room: CGFloat
+        let size: CGFloat
+        var space: CGFloat = 0
+        let colour: UIColor
+        let room: CGFloat
     }
 
     /// One line around `middle` with its letters standing on `base`.
@@ -191,7 +194,9 @@ struct TravelBookPrinter: Sendable {
     }
 
     private struct Row: Sendable {
-        var text: String, size: Double, space = 0.0
+        let text: String
+        let size: Double
+        var space = 0.0
     }
 
     /// Where every piece of the lines lies in a picture `wide` by `tall`; nil when they do not all fit.

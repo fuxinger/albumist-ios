@@ -55,7 +55,10 @@ enum TravelBookLand {
 
     /// A part of the page around a point of it, in the book's points.
     struct Part {
-        var x = 0.0, z = 0.0, width: Double, height: Double
+        var x = 0.0
+        var z = 0.0
+        let width: Double
+        let height: Double
     }
 
     /// The part from straight above.

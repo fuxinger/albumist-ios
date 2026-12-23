@@ -240,17 +240,6 @@ struct AlbumInterplayFixTests {
         #expect(result.best?.albumID == "best")
     }
 
-    /// The area overview counts a possible match as a new album, not as "in deinen Alben".
-    @Test func possibleMatchIsANewAlbumInTheAreaOverview() throws {
-        let dogs = set("dog", 0..<400)
-        let best = CollectionSnapshot(id: "best", title: "Beste Hundefotos", assetIDs: set("dog", 0..<10))
-        let p = AlbumProposal(id: AlbumistID("c-dogs"), kind: .imageCategory("dog"), title: "Hunde", assetIDs: dogs)
-        let results = matcher.match([p], against: CollectionInventory([best]))
-        let overview = try #require(AreaOverview.make(proposals: [p], matches: results).first)
-        #expect(overview.existingMatches == 0)
-        #expect(overview.newAlbumsNeeded == 1)
-    }
-
     /// A2 beyond places: no collection grows an album named after one year. The year 2019
     /// (dogs and 300 other photos) does not grow "Hunde 2019" either: the album is about dogs
     /// (second review 16.11.). An album named "2019" is the year's album.
@@ -416,9 +405,6 @@ struct AlbumInterplaySecondReviewTests {
         #expect(both.status == .multipleMatches)
         #expect(both.best?.albumID == "b")
         #expect(!matcher.sortingAlbums(both, kind: trip.kind, title: trip.title).contains("b"))
-        // The area overview and "davon in deinen Alben" follow the same rule.
-        let overview = try #require(AreaOverview.make(proposals: [trip], matches: [trip.id: both]).first)
-        #expect(overview.existingMatches == 0)
     }
 
     /// 5: years in short forms are years; a season over the new year names both.

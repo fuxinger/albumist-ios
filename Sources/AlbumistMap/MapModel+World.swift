@@ -276,20 +276,3 @@ public struct MapYear: Hashable, Sendable, Codable {
         self.metersTraveled = metersTraveled
     }
 }
-
-/// "Neues Land! Großbritannien ist dein 14. Land." (moment 7).
-public struct NewCountryEvent: Hashable, Sendable, Codable {
-    public var code: String
-    /// Its place in the order of first visits, from 1.
-    public var ordinal: Int
-    public var firstVisit: Date
-    /// The trip of the first visit, if it was on a trip.
-    public var tripID: AlbumistID?
-
-    public init(code: String, ordinal: Int, firstVisit: Date, tripID: AlbumistID?) {
-        self.code = code
-        self.ordinal = ordinal
-        self.firstVisit = firstVisit
-        self.tripID = tripID
-    }
-}

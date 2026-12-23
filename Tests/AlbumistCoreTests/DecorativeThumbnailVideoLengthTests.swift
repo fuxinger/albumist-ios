@@ -5,9 +5,8 @@ import AlbumistTestSupport
 /// A thumbnail says a video's length in the grids (DS-16, `AssetThumbnail`); where a photo only
 /// decorates, the length would be noise on it: the mosaic of the first analysis (`ScanShow`), the
 /// photos "Gerade angesehen" on the analysis card and the large photo a long press lifts when its
-/// cell's thumbnail is not in memory (`PhotoPreview`). Covers and a card's mosaic leave it out
-/// already (`CoverThumbnail`, `ThumbnailGrid`). The views run only on a Mac; the guards read their
-/// code, and every caller of `AssetThumbnail` is either a grid of photos or turns the length off.
+/// cell's thumbnail is not in memory (`PhotoPreview`). Covers leave it out already
+/// (`CoverThumbnail`). The views run only on a Mac; the guards read their code, and every caller of `AssetThumbnail` is either a grid of photos or turns the length off.
 @Suite("Thumbnails: no video length where a photo only decorates")
 struct DecorativeThumbnailVideoLengthTests {
     private static func squeezed(_ text: String) -> String {

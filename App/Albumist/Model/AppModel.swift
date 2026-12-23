@@ -450,8 +450,8 @@ final class AppModel {
         SuggestionCovers.own(of: proposal, removed: removedFromProposals[proposal.id] ?? [], ranks: previewRanks)
     }
 
-    /// Every photo of the suggestion is a sensitive document: its preview is the tile "Vorschau
-    /// ausgeblendet" (`ThumbnailGrid`), which VoiceOver says as the grid's value.
+    /// Every photo of the suggestion is a sensitive document: its preview says "Vorschau
+    /// ausgeblendet".
     func previewHidden(for proposal: AlbumProposal) -> Bool {
         let removed = removedFromProposals[proposal.id] ?? []
         let ranks = previewRanks
@@ -2659,10 +2659,6 @@ final class AppModel {
         let others = Set(planned.dropFirst(max(0, limit)).map(\.id))
         show(previewPicks.giveBack(selection, only: others, shown: decisions))
         return await buildPlan(for: selection)
-    }
-
-    func accept(_ proposals: [AlbumProposal]) {
-        for p in proposals { setDecision(recommendedDecision(for: p), for: p) }
     }
 
     /// The picks of one preview opened straight from a button ("Deine ersten Alben", "N Alben

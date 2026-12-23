@@ -361,14 +361,6 @@ public enum PreviewPicker {
     /// How many items of one stretch `evenly` looks at, at most.
     static let stretchLimit = 256
 
-    /// The number on the last tile of a preview ("+5"): the photos it does not show plus the
-    /// one under the number. `total` counts every photo of the suggestion, also those a preview
-    /// leaves out, so the number stays right when it shows fewer tiles. `nil`: nothing more.
-    public static func moreCount(total: Int, shown: Int) -> Int? {
-        guard shown > 0, total > shown else { return nil }
-        return total - shown + 1
-    }
-
     /// The photos of the best rank among `ids`: analysed ordinary photos when there are any,
     /// otherwise photos not analysed yet, then unfit ones, documents and screenshots; never sensitive ones.
     static func bestSuited(_ ids: some Collection<AssetID>, ranks: [AssetID: PreviewRank]) -> [AssetID] {

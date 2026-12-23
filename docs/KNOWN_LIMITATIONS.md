@@ -923,7 +923,7 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - Die Apple-Intelligence-Funktionen sind im Cloud-Simulator nicht verfügbar und deshalb
   ungetestet; sie sind abgesichert (bei Fehler oder Nichtverfügbarkeit greift die normale Suche).
 - StoreKit-Kauf ist erst mit App-Store-Connect-Eintrag testbar.
-- Der frühere Arbeitsname „Sortly“ steht nur noch in gespeicherten Namen, die bleiben müssen (Datenbank-Datei älterer Builds, Schlüssel der Album-Einträge; `tools/rename_albumist.py`).
+- Der frühere Arbeitsname „Sortly“ steht nur noch in gespeicherten Namen, die bleiben müssen (Datenbank-Datei älterer Builds, Schlüssel der Album-Einträge).
 - Der Selbsttest auf dem iPhone (A157) prüft, ob Albumists Ergebnis zu sich selbst passt. Eine Reise, die gar nicht erkannt
   wurde, oder ein falscher Ort fällt ihm nicht auf. Mit einer Zweitwohnung oder mit
   wenigen Fotos von zu Hause (23.12.2026) kann sich mit der Tageszeit ändern, welcher Ort als Zuhause gilt, und damit, welche

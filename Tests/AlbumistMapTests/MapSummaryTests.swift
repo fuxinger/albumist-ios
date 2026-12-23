@@ -274,8 +274,8 @@ struct MapSummaryTests {
     }
 
     /// A country lists only the trips the map shows (review finding 11), and the photos of a trip that is not stored count
-    /// for nothing: only a counted trip's photos make a country (A159 point 4, P4-R2), so neither a country nor "Neues
-    /// Land" nor a pin comes from that trip.
+    /// for nothing: only a counted trip's photos make a country (A159 point 4, P4-R2), so neither a country nor a
+    /// pin comes from that trip.
     @Test func countriesLeadOnlyToTripsOnTheMap() throws {
         var ghost = Self.world
         ghost.facts += MapFixture.members(MapFixture.burst("paris", count: 4, at: MapFixture.at(48.8566, 2.3522), day: "2025-05-01", country: "FR",
@@ -283,7 +283,6 @@ struct MapSummaryTests {
         let summary = MapSummary.build(ghost.input(titles: [World.iceland: "Island, Ringstraße"]))
         #expect(!summary.countries.contains { $0.code == "FR" })
         #expect(summary.countries.allSatisfy { $0.tripIDs.allSatisfy { summary.trip($0) != nil } })
-        #expect(!MapYears.newCountries(since: [], countries: summary.countries).contains { $0.code == "FR" })
         #expect(!summary.pins.contains { $0.id == "country:FR" })
         #expect(summary == Self.summary)
     }

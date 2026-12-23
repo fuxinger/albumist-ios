@@ -166,12 +166,8 @@ struct PreviewSensitiveDocumentTests {
         let all = Set(facts.map(\.id))
         let preview = PreviewPicker.pick(all, dates: dates(facts), cover: nil, count: 8, ranks: ranks)
         #expect(preview == ["p1", "p3", "p5"])
-        // The count of the suggestion is every photo: the last tile says "+5" (four hidden and
-        // the one under the number).
+        // The count of the suggestion is every photo.
         #expect(PreviewPicker.chronological(all, dates: dates(facts)).count == 7)
-        #expect(PreviewPicker.moreCount(total: 7, shown: preview.count) == 5)
-        #expect(PreviewPicker.moreCount(total: 3, shown: 3) == nil)
-        #expect(PreviewPicker.moreCount(total: 4, shown: 0) == nil)
         // Only sensitive documents: no tile at all.
         #expect(PreviewPicker.pick(["x2", "c4"], dates: dates(facts), cover: nil, count: 8, ranks: ranks).isEmpty)
         // A cover that is a sensitive document is not shown either.

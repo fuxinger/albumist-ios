@@ -189,8 +189,8 @@ private struct EarthCard: View {
 
     private var title: String { card?.title ?? trip.title }
     private var line: String { card?.line ?? String(trip.year) }
-    /// „August 2025“ of „August 2025 · 3 Tage“.
-    private var month: String { line.components(separatedBy: " · ").first ?? line }
+    /// „6 Tage“ of „6 Tage · 1 Ort · 16 Fotos“.
+    private var shortLine: String { line.components(separatedBy: " · ").first ?? line }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous), plays = travel.plays(trip.id)
@@ -198,7 +198,7 @@ private struct EarthCard: View {
             CoverPhoto(ids: card?.covers ?? [trip.cover].compactMap { $0 }, aspectRatio: size.width / size.height, cornerRadius: 0,
                        hidesPreview: card?.hidesPreview ?? false, placeholderSymbol: OrganizationArea.trips.symbol)
                 .overlay { TravelHeroVeil(wordsHeight: wordsHeight, padding: Theme.Spacing.m) }
-                .overlay(alignment: .bottomLeading) { words.padding(.trailing, plays && !typeSize.isAccessibilitySize ? 52 : 0) }
+                .overlay(alignment: .bottomLeading) { words.padding(.trailing, plays ? 52 : 0) }
         }
         .buttonStyle(.plain)
         .frame(width: size.width, height: size.height)
@@ -226,15 +226,15 @@ private struct EarthCard: View {
         let id = trip.id
         return VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: title)
-                .font(size.height < 150 ? .title2.bold() : .title.bold())
-                .lineLimit(typeSize.isAccessibilitySize ? 1 : 2)
+                .font(size.width < 330 ? .title2.bold() : .title.bold())
+                .lineLimit(2)
                 .minimumScaleFactor(0.6)
             Group {
                 if typeSize.isAccessibilitySize {
-                    // Large there is room for the month alone, never for a line that breaks off (first Mac pictures).
+                    // Large there is room for its first part alone, never for a line that breaks off (first Mac pictures).
                     ViewThatFits(in: .horizontal) {
                         Text(verbatim: line).lineLimit(1)
-                        Text(verbatim: month).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(verbatim: shortLine).lineLimit(1).minimumScaleFactor(0.6)
                     }
                 } else {
                     Text(verbatim: line).lineLimit(2).minimumScaleFactor(0.7)
@@ -242,6 +242,8 @@ private struct EarthCard: View {
             }
             .font(.subheadline.weight(.medium))
         }
+        // The card keeps its height: larger still, „Kyoto, Oktober 2024“ broke off (full run 51212782050). VoiceOver reads all of it.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .foregroundStyle(.white)
         .multilineTextAlignment(.leading)
         .padding(.horizontal, 18)

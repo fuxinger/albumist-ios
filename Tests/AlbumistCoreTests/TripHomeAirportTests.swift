@@ -118,6 +118,51 @@ struct TripHomeAirportTests {
         #expect(world.trips().map(\.albumAssetIDs) == [rome + back, out + oslo])
     }
 
+    /// Planes changed at the airport near home in the middle of a trip, from Rome on to Oslo (random library backToBack
+    /// 13046, Z391): one trip, and the photos there are in its album, in their place in time.
+    @Test func aChangeOfPlanesAtHomeIsInTheAlbum() throws {
+        var world = World()
+        let rome = world.add(Self.threeDays, at: Self.rome)
+        let change = world.add(["2025-05-12 19:30", "2025-05-12 20:10"], at: Self.airport)
+        let oslo = world.add(["2025-05-12 23:30", "2025-05-13 10:00", "2025-05-13 15:00", "2025-05-14 11:00", "2025-05-14 16:00"], at: Self.oslo)
+        let trips = world.trips(), trip = try #require(trips.first)
+        #expect(trips.count == 1 && trip.albumAssetIDs == rome + change + oslo && trip.geotaggedAssetIDs == rome + oslo)
+        #expect(trip.homeAirport == Trip.HomeAirport(out: [], back: [], changes: [.init(after: rome[5], photos: change)]))
+        #expect(trip.start == Fixture.date(Self.threeDays[0]) && trip.end == Fixture.date("2025-05-14 16:00"))
+        // Stored and read again, also by a build without `changes`.
+        #expect(try JSONDecoder().decode(Trip.self, from: JSONEncoder().encode(trip)) == trip)
+        let earlier = Data(#"{"out":[],"back":[]}"#.utf8)
+        #expect(try JSONDecoder().decode(Trip.HomeAirport.self, from: earlier) == Trip.HomeAirport(out: [], back: []))
+    }
+
+    /// A photo at the airport near home during a trip that the user cannot have taken, or whose trip goes on where it was,
+    /// was sent (P1-14, R5): in no album.
+    @Test(arguments: [
+        ("sent twenty minutes after a photo in Rome", rome, "2025-05-12 16:20", "2025-05-12 23:30", oslo),
+        ("sent twenty minutes before a photo in Oslo", rome, "2025-05-12 23:10", "2025-05-12 23:30", oslo),
+        ("the trip goes on in Rome", rome, "2025-05-12 19:30", "2025-05-12 23:30", rome),
+    ])
+    func aPhotoSentFromTheAirportDuringATripIsInNoAlbum(name: String, first: GeoCoordinate, sent: String, on: String, second: GeoCoordinate) {
+        var world = World()
+        let before = world.add(Self.threeDays, at: first)
+        world.add([sent], at: Self.airport)
+        let after = world.add([on, "2025-05-13 10:00", "2025-05-13 15:00", "2025-05-14 11:00", "2025-05-14 16:00"], at: second)
+        #expect(world.trips().map(\.albumAssetIDs) == [before + after], "\(name)")
+    }
+
+    /// Two trips to Rome with a day at home between them, joined by the user: the photos at the airport, on the way back
+    /// from the first and out to the second, stay in the album.
+    @Test func twoTripsTheUserJoinedKeepTheirPhotosAtTheAirport() {
+        var world = World()
+        let first = world.add(Self.threeDays, at: Self.rome), back = world.add(["2025-05-12 21:30"], at: Self.airport)
+        world.add(["2025-05-13 12:00", "2025-05-14 12:00"], at: Self.home)
+        let out = world.add(["2025-05-15 17:10"], at: Self.airport)
+        let second = world.add(["2025-05-16 10:00", "2025-05-16 15:00", "2025-05-17 11:00", "2025-05-17 20:00", "2025-05-18 09:00"], at: Self.rome)
+        #expect(world.trips().map(\.albumAssetIDs) == [first + back, out + second])
+        let joined = TripCorrections(forcedJoins: [DateInterval(start: Fixture.date("2025-05-12"), end: Fixture.date("2025-05-17"))])
+        #expect(world.trips(joined).map(\.albumAssetIDs) == [first + back + out + second])
+    }
+
     /// The user's own changes win: the trip starts where they split it, and a photo they took out stays out.
     @Test func theUsersChangesWin() {
         var world = World()

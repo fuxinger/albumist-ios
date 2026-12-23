@@ -29,7 +29,7 @@ import AlbumistTestSupport
 /// `AccessibilityUITests.test6_MainScreensAuditedOnce`.
 ///
 /// The screens: welcome and access, start, suggestions, a suggestion, a country's
-/// photos (the passport: `ScreenImageTests+Passport`), the library and the photo viewer, albums, history, settings, search empty and typed
+/// photos (the passport: `ScreenImageTests+Passport`), the library and the photo viewer, albums, one album, history, settings, search empty and typed
 /// (chips, hits, "nicht erkannt"), the preview of a plan, its sorting show, its result and its
 /// receipt (the plan carried out on a library in memory), and the sheets "Anpassen" (I-03) and
 /// "Sortiert" (I-02) that Fuchs' iPhone found too long or unclear (second check of A101, K13:
@@ -47,7 +47,7 @@ import AlbumistTestSupport
 struct ScreenImageTests {
     enum Screen: String, CaseIterable {
         case onboarding, onboardingAccess, start, restoreNotYet, suggestions, suggestion, country, library, photoViewer,
-             albums, history, settings, search, searchResults, plan, sortingShow, result, receipt, adjust, sorted
+             albums, album, history, settings, search, searchResults, plan, sortingShow, result, receipt, adjust, sorted
 
         /// What only this screen's own content shows (an identifier "x.y", identifiers starting
         /// "x.", or words of a label): a screen that did not draw fails, even though the tab bar
@@ -64,6 +64,7 @@ struct ScreenImageTests {
             case .library: return ["library.photo"]
             case .photoViewer: return ["viewer.close"]
             case .albums: return ["album.", "albums.", "Albumist"]
+            case .album: return ["album.undoLine"] // what "Rückgängig" does, said before the tap (E30-118)
             case .history: return ["history.row"]
             case .settings: return ["settings.rootFolder.label"]
             case .search: return ["search.suggestion", "search.example"]
@@ -265,7 +266,7 @@ extension ScreenImageTests {
         switch screen {
         case .onboarding, .onboardingAccess, .start, .restoreNotYet, .suggestions, .suggestion, .country:
             return try browsingView(screen, model: model)
-        case .library, .photoViewer, .albums, .history, .settings, .search, .searchResults:
+        case .library, .photoViewer, .albums, .album, .history, .settings, .search, .searchResults:
             return libraryView(screen, model: model, plans: plans)
         case .plan, .result, .receipt, .sortingShow:
             return planView(screen, model: model, plans: plans)
@@ -310,6 +311,12 @@ extension ScreenImageTests {
             // With the albums the plan made, as after the first run.
             model.inventory = plans.inventory
             return AnyView(ScreenTabs(selected: 2) { AlbumsView() })
+        case .album:
+            // One of the albums the plan made, with Albumist's record of it: its "Rückgängig".
+            model.inventory = plans.inventory
+            model.managedAlbums = ManagedAlbumTracker().record(plans.done, into: [], inventory: plans.inventory)
+            let album = model.managedAlbums[0].albumID
+            return AnyView(ScreenTabs(selected: 2) { AlbumScreen(id: album) })
         case .history:
             // With the change the plan made, as after the first run.
             model.history = [plans.done]

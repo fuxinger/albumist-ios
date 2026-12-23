@@ -1874,7 +1874,8 @@ class DocsOnlyPullRequestTests(unittest.TestCase):
     so they can be required checks of main; a pull request of documentation only gets them
     green within minutes and starts no Mac job (ui_evidence.py docs-only, changes.py)."""
 
-    MAC_JOBS = ("core-macos", "build", "ui", "ui-late", "ui-replace")
+    # The last four (A186) start only with the plan's output keep: test_mac_keep.py, test_a_run_goes_one_way_or_the_other.
+    MAC_JOBS = ("core-macos", "build", "ui", "ui-late", "ui-replace", "mac-1", "mac-2", "mac-1-again", "mac-2-again")
 
     def setUp(self):
         self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
@@ -2042,10 +2043,10 @@ class LateGroupConditionTests(unittest.TestCase):
         }
         for kind, (ctx, first, late, build, started, ui, ui_late, runs) in cases.items():
             with self.subTest(kind=kind):
-                # ui-replace (Z28) is skipped in all of these: no group went without a Mac.
+                # ui-replace (Z28) is skipped in all of these: no group went without a Mac. kept (A186) too: no run kept one.
                 needs = {"plan": {"result": "success", "outputs": {"late_count": late}}, "build": {"result": build},
                          "build-started": {"result": started}, "ui": {"result": ui}, "ui-late": {"result": ui_late},
-                         "ui-replace": {"result": "skipped"}}
+                         "ui-replace": {"result": "skipped"}, "kept": {"result": "skipped"}}
                 context = dict(ctx, needs=needs, first_group=first)
                 self.assertEqual(tuple(bool(gh_expr(self.condition(job), context)) for job in ("ui", "ui-late", "summary")),
                                  runs)
@@ -2180,8 +2181,8 @@ class ReplacementWiringTests(unittest.TestCase):
         self.assertIn("      attempt: ${{ steps.started.outputs.attempt }}\n", started)
         self.assertIn('        id: started\n        run: echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"', started)
         verdict = job_field(self.ui, "verdict", "needs").split(", ")
-        self.assertEqual(sorted(verdict), sorted(["plan", "build", "ui", "ui-late", "ui-watch", "ui-replace", "core-macos",
-                                                  "core-linux"]))
+        self.assertEqual(sorted(verdict), sorted(["plan", "build", "ui", "ui-late", "ui-watch", "ui-replace", "kept",
+                                                  "core-macos", "core-linux"]))
         self.assertIn("ui-replace", job_field(self.ui, "summary", "needs").split(", "))
         summary = self.condition("summary")
         skipped = {"result": "skipped"}
@@ -2191,7 +2192,7 @@ class ReplacementWiringTests(unittest.TestCase):
             "nothing ran": (("skipped", "skipped", "skipped"), False),
         }.items():
             with self.subTest(kind=kind):
-                needs = {job: {"result": result} for job, result in zip(("ui", "ui-late", "ui-replace"), results)}
+                needs = {job: {"result": result} for job, result in zip(("ui", "ui-late", "ui-replace", "kept"), (*results, "skipped"))}
                 self.assertEqual(bool(gh_expr(summary, dict(pr_context(), needs=needs))), runs)
         testflight = dispatch_context("refs/heads/main", "TestFlight", True, "workflow_call")
         needs = {"ui": {"result": "success"}, "ui-late": skipped, "ui-replace": skipped}
@@ -2349,7 +2350,7 @@ class LinuxGateWiringTests(unittest.TestCase):
         again = job_blocks(self.ui)["plan"].split(f"- name: {self.AGAIN}\n", 1)[1].split("\n      - ", 1)[0]
         self.assertNotIn("continue-on-error", again)  # a red there fails the plan job
         self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha }}", again)
-        for job in ("build", "core-macos"):
+        for job in ("build", "core-macos", "mac-1", "mac-2", "mac-1-again", "mac-2-again"):
             with self.subTest(job=job):
                 self.assertIn("plan", job_field(self.ui, job, "needs"))
                 self.assertIn("needs.plan.result == 'success'", job_field(self.ui, job, "if"))

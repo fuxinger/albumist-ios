@@ -2561,9 +2561,13 @@ class UiRedGateTests(unittest.TestCase):
         with open(os.path.join(ui_groups.ROOT, ".github", "workflows", "ui.yml"), encoding="utf-8") as f:
             jobs = yaml.safe_load(f)["jobs"]
         groups = {n: job["steps"] for n, job in jobs.items() if any(s.get("name") == ui_evidence.TEST_STEP for s in job.get("steps", []))}
-        self.assertEqual(set(groups), {"ui", "ui-late", "ui-replace"})
+        self.assertEqual(set(groups), {"ui", "ui-late", "ui-replace", "kept"})
         for name, steps in groups.items():
-            self.assertEqual({s["name"] for s in steps if s.get("continue-on-error")}, ui_evidence.MAY_FAIL_STEPS, name)
+            may = {s["name"] for s in steps if s.get("continue-on-error")}
+            # kept (A186) only hands on what a Mac left: it has no video and no result bundles.
+            self.assertLessEqual(may, ui_evidence.MAY_FAIL_STEPS, name)
+            if name != "kept":
+                self.assertEqual(may, ui_evidence.MAY_FAIL_STEPS, name)
 
 
 class ReplacementEvidenceTests(unittest.TestCase):

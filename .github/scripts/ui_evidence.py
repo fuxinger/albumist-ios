@@ -1227,6 +1227,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     than the account has (27.11.; E30-121: after the build, no longer after core-macos). With `late` the plan also writes core-macos's
     key (core_app, core_tests: its job name) and core=reuse when that job's green for exactly
     this key can stand for it (choice auto, no red for the key; A75), else core=run.
+    keep=true: the run builds and tests on the same Macs (Groups.keeps, A186).
     build_only=true: a pull request with the small gate in which no group runs, but which changes the UI tests against
     `base` (default: the merge commit's first parent), builds them all the same (needs_build)."""
     tree, groups, app = current(tree)
@@ -1304,6 +1305,9 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     print(f"UI_PLAN runs: {' '.join(run) or 'nothing'} (choice: {choice or 'auto'}, {mode})")
     if later:
         print(f"UI_PLAN after the UI build (ui-late): {' '.join(later)}")
+    if pr and groups.keeps(run):
+        print("UI_PLAN keeps its Macs: whoever comes first builds and goes on testing (A186, mac_keep.py)")
+        append("GITHUB_OUTPUT", "keep=true\n")
     if build_only:
         print("UI_PLAN builds only: no group runs, but the UI tests changed, and the groups of the night use them")
         append("GITHUB_OUTPUT", "build_only=true\n")

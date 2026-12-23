@@ -110,7 +110,10 @@ struct FilmPlaceCountTests {
         let via = GeoCoordinate(latitude: -16.5, longitude: 179.8)
         let leg = FilmRoute([from, to], vias: [[via]]).legs[0]
         #expect(leg.placeShares == leg.viaShares && abs(leg.nearest(to: via) - leg.viaShares[0]) < 1e-6)
-        #expect(abs(leg.nearest(to: leg.point(along: 0.8)) - 0.8) < 1e-3 && leg.nearest(to: from, from: 0.4) == 0.4 && leg.nearest(to: to) == 1)
+        #expect(abs(leg.nearest(to: leg.point(along: 0.8)) - 0.8) < 1e-3 && leg.nearest(to: from, from: 0.4) == 0.4)
+        // Over the date line the end is 1 up to rounding, not to the last bit: 188° and -172° are taken apart by `remainder`
+        // (up to 3e-15 off in 42 of 180 such legs on Linux, and in this one on a Mac; `placesReached` allows 1e-9).
+        #expect(abs(leg.nearest(to: to) - 1) < 1e-9)
         // Two places at the same spot count twice, and one before the last stays where the light already is.
         let twice = FilmRoute([from, to], vias: [[via]], places: [[via, via, from]]).legs[0].placeShares
         #expect(twice.count == 3 && twice == twice.sorted())

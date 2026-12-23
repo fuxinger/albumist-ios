@@ -104,12 +104,12 @@ final class TravelBookPlayer {
 
     /// Whether `task` ended in time; it goes on either way.
     private static func finished(_ task: Task<Void, Never>, within limit: Duration) async -> Bool {
-        await withTaskGroup(of: Bool.self) { group in
-            group.addTask { await task.value; return true }
-            group.addTask { try? await Task.sleep(for: limit); return false }
-            let first = await group.next() ?? false
-            group.cancelAll()
-            return first
+        // No task group: it would wait for both.
+        let answer = FilmFirstAnswer<Bool>()
+        return await withCheckedContinuation { continuation in
+            answer.wait(continuation)
+            Task { await task.value; answer.give(true) }
+            Task { try? await Task.sleep(for: limit); answer.give(false) }
         }
     }
 

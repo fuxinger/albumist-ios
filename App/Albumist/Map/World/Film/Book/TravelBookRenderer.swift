@@ -17,7 +17,7 @@ final class TravelBookRenderer {
     let pace = TravelBookPace()
 
     let machine: TravelBookMachine
-    private var targets: Targets?
+    private var kept: Targets?
     private var buffers: [(any MTLBuffer)?]
     private var slot = 0
     private let gate = DispatchSemaphore(value: picturesInFlight)
@@ -75,7 +75,7 @@ final class TravelBookRenderer {
     // MARK: One picture
 
     private func encode(_ frame: TravelBookFrame, into target: any MTLTexture, _ commands: any MTLCommandBuffer) -> Bool {
-        guard let targets = targets(target.width, target.height), let written = write(frame) else { return false }
+        guard let targets = room(target.width, target.height), let written = write(frame) else { return false }
         // Behind closed clouds, and once the album has gone, there is nothing of it to draw.
         let shows = frame.veil.clouds.w > 0
         if shows {
@@ -111,9 +111,9 @@ final class TravelBookRenderer {
     }
 
     private func write(_ frame: TravelBookFrame) -> Written? {
-        func room(_ bytes: Int) -> Int { (bytes + 255) & ~255 }
+        func even(_ bytes: Int) -> Int { (bytes + 255) & ~255 }
         let item = MemoryLayout<TravelBookItem>.stride, corner = MemoryLayout<TravelBookCorner>.stride
-        let needed = frame.draws.reduce(0) { $0 + room($1.items.count * item) } + frame.leaves.reduce(0) { $0 + room($1.count * corner) }
+        let needed = frame.draws.reduce(0) { $0 + even($1.items.count * item) } + frame.leaves.reduce(0) { $0 + even($1.count * corner) }
         slot = (slot + 1) % Self.picturesInFlight
         if (buffers[slot]?.length ?? 0) < needed { buffers[slot] = machine.device.makeBuffer(length: max(needed, 1 << 18), options: .storageModeShared) }
         guard let buffer = buffers[slot] else { return nil }
@@ -122,7 +122,7 @@ final class TravelBookRenderer {
             let from = at
             values.withUnsafeBytes { bytes in
                 if let start = bytes.baseAddress { buffer.contents().advanced(by: from).copyMemory(from: start, byteCount: bytes.count) }
-                at += room(bytes.count)
+                at += even(bytes.count)
             }
             return from
         }
@@ -210,8 +210,8 @@ final class TravelBookRenderer {
 
     // MARK: What is drawn into
 
-    private func targets(_ width: Int, _ height: Int) -> Targets? {
-        if let targets, targets.width == width, targets.height == height { return targets }
+    private func room(_ width: Int, _ height: Int) -> Targets? {
+        if let kept, kept.width == width, kept.height == height { return kept }
         func texture(_ format: MTLPixelFormat, _ share: Int = 1, isRead: Bool) -> (any MTLTexture)? {
             let asked = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: max(width / share, 1), height: max(height / share, 1),
                                                                  mipmapped: false)
@@ -226,12 +226,12 @@ final class TravelBookRenderer {
             }
             return machine.device.makeTexture(descriptor: asked)
         }
-        targets = nil
+        kept = nil
         guard let colour = texture(TravelBookMachine.light, isRead: false), let depth = texture(TravelBookMachine.deep, isRead: false),
               let sharp = texture(TravelBookMachine.light, isRead: true), let soft = texture(TravelBookMachine.light, 2, isRead: true),
               let clouds = texture(TravelBookMachine.light, 2, isRead: true) else { return nil }
-        targets = Targets(width: width, height: height, colour: colour, depth: depth, sharp: sharp, soft: soft, clouds: clouds)
-        return targets
+        kept = Targets(width: width, height: height, colour: colour, depth: depth, sharp: sharp, soft: soft, clouds: clouds)
+        return kept
     }
 }
 

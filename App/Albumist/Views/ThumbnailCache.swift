@@ -42,6 +42,7 @@ final class ThumbnailCache {
     private var lengthAsks: [String: [@MainActor (KeptVideoLength.Answer) -> Void]] = [:]
     /// Large pictures the tests give photos that are not in Photos (`keepLargeImage`); empty in the app.
     var testLargeImages: [String: UIImage] = [:]
+    var testCovers: [String: UIImage] = [:]
 
     static let thumbnailCostLimit = 80 * 1024 * 1024
     static let coverCostLimit = 24 * 1024 * 1024

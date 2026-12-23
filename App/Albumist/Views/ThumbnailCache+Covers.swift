@@ -16,7 +16,8 @@ extension ThumbnailCache {
 
     /// The kept cover of `id` at `pixels`, if there is one.
     func cachedCover(for id: AssetID, pixels: CGSize) -> CachedCover? {
-        covers.object(forKey: Self.coverKey(id, pixels))
+        if let test = testCovers[id.rawValue] { return CachedCover(image: test, screenshot: false) }
+        return covers.object(forKey: Self.coverKey(id, pixels))
     }
 
     private static func coverKey(_ id: AssetID, _ pixels: CGSize) -> NSString {

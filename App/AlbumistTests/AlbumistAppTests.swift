@@ -88,7 +88,9 @@ struct AtlasRenderingTests {
     /// CI logs drop very long lines, so the image is printed in numbered chunks.
     /// `data` is nil when the simulator's JPEG encoder fails ("session write failed", seen on
     /// CI once): the preview is skipped instead of crashing the whole test run.
+    static var quiet = false
     static func emit(_ name: String, _ data: Data?) {
+        if quiet { return }
         guard let data else {
             print("PREVIEW_SKIPPED \(name): JPEG encoding failed")
             return

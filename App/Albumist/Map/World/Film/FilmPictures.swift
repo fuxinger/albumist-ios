@@ -30,7 +30,16 @@ final class FilmPictures {
     var fanExtras: [Int: [FilmDecodedPrint]] = [:]
     var finalePrints: [Int: UIImage] = [:]
     var leadAssetID: [Int: AssetID] = [:]
+    /// The photos of the landings that take their time (`showcases`, `TripFlight.Visit.show`), taken apart (`startCutout`).
+    var cutouts: [Int: FilmCutoutPictures] = [:]
+    /// The photos that swing on their card in the fan (`startSwing`).
+    var swings: [Int: FilmSwingPictures] = [:]
 
+    @ObservationIgnored var showcases: [Int: FilmShowcaseWanted] = [:]
+    @ObservationIgnored var cutoutLoads: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored var swingLoads: [Int: Task<Void, Never>] = [:]
+    /// How long each photo asked for that took and what came of it, for the report and the Mac proof's log.
+    @ObservationIgnored var swingAnswers: [Int: (seconds: Double, note: String)] = [:]
     @ObservationIgnored private(set) var hues: [Int: Double] = [:]
     @ObservationIgnored let pairs: [Int: PhotoPair]
     @ObservationIgnored let wholeFirst: Int?
@@ -170,21 +179,11 @@ final class FilmPictures {
         }
     }
 
-    func releaseColdOpen() {
-        coldLoad?.cancel()
-        coldLoad = nil
-        trioLoad?.cancel()
-        trioLoad = nil
-        coldLarge = nil
-        coldFocus = nil
-        coldTrio.removeAll()
-        coldTrioFocus.removeAll()
-        hasOpened = false
-    }
-
     func keep(_ stops: [Int]) {
         let count = max(ids.count, given?.count ?? 0)
         let wanted = Set(stops.filter { $0 >= 0 && $0 < count })
+        keepCutouts(wanted)
+        keepSwings(wanted)
         for stop in large.keys where !wanted.contains(stop) { large[stop] = nil; soft[stop] = nil; focus[stop] = nil }
         for stop in second.keys where !wanted.contains(stop) { second[stop] = nil }
         for stop in whole.keys where !wanted.contains(stop) { whole[stop] = nil; cutWindow[stop] = nil }
@@ -207,6 +206,8 @@ final class FilmPictures {
 
     func releaseFinished(keepingLarge keptStop: Int? = nil) {
         cancelTasks()
+        keepCutouts([])
+        endSwings()
         releaseColdOpen()
         for stop in large.keys where stop != keptStop { large[stop] = nil }
         soft.removeAll(); focus.removeAll(); second.removeAll()
@@ -356,11 +357,12 @@ final class FilmPictures {
         if isSharp { sharp += 1 }
         let pixels = pixels
         let isPaired = pairs[stop] != nil
-        let longest: CGFloat? = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) ? wholePixels : nil
+        let needsWhole = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) || showcases[stop] != nil
+        let swings = maySwing(stop)
         let cut = await FilmImagePipeline.shared.cut(
             image,
             screen: pixels,
-            whole: longest,
+            whole: needsWhole || swings ? wholePixels : nil,
             tone: readsTones,
             assetID: assetID,
             isPaired: isPaired,
@@ -375,7 +377,8 @@ final class FilmPictures {
         focus[stop] = UnitPoint(x: cut.focus.x, y: cut.focus.y)
         presentation[stop] = cut.presentation
         if let hue = cut.hue { hues[stop] = hue }
-        if let all = cut.whole {
+        let staysWhole = needsWhole || cut.presentation == .editorialPrint
+        if let all = cut.whole, staysWhole {
             whole[stop] = all
             cutWindow[stop] = cut.window
         }
@@ -388,5 +391,8 @@ final class FilmPictures {
             round[stop] = cut.round
             arrived(stop)
         }
+        startCutout(stop)
+        // On its card lies the whole photo, or the part of it that fills the screen (`fanAsset`).
+        if swings, let all = cut.whole { startSwing(stop, whole: all, window: cut.window, isWhole: staysWhole) }
     }
 }

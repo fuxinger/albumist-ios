@@ -233,7 +233,7 @@ private struct PassportMapPage: View {
             if let first = transfers.first {
                 Button { act(transfers.count == 1 ? .transfer(first) : .transfers) } label: {
                     HStack(spacing: 4) {
-                        Circle().strokeBorder(PassportStyle.note, style: StrokeStyle(lineWidth: 1.1, dash: [2, 1.6])).frame(width: 10, height: 10)
+                        Circle().strokeBorder(PassportStyle.line, style: StrokeStyle(lineWidth: 1.1, dash: [2, 1.6])).frame(width: 10, height: 10)
                         transfers.count == 1 ? Text("\(PassportStyle.shortCountryName(first)): Umstieg") : Text("\(transfers.count) Umstiege")
                         PassportChevron()
                     }
@@ -386,7 +386,7 @@ private struct PassportNextPage: View {
                     Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.8, dash: [6, 7])).frame(width: 136, height: 136)
                     Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.2, dash: [3.5, 6])).frame(width: 103, height: 103)
                 }
-                .foregroundStyle(PassportStyle.note.opacity(0.7))
+                .foregroundStyle(PassportStyle.line.opacity(0.7))
                 .accessibilityHidden(true)
                 Text("Platz für dein nächstes Land").font(PassportStyle.serif(26)).padding(.top, 28).padding(.bottom, 10)
                 Text("Kommst du aus einem neuen Land zurück, stempelt Albumist es hier ein, sobald die Fotos auf deinem iPhone sind.")

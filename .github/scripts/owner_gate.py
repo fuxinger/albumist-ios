@@ -11,7 +11,7 @@ the rules of the second review of that evening (E30-36): no red of this app pass
       control character (a line break would start a workflow command of its own). They go to $GITHUB_OUTPUT
       (words=...) for the tag message. owner_accepts with any other gate than owner is an error: it would
       accept nothing there.
-  python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15
+  python3 .github/scripts/owner_gate.py gate --groups flow-full --stress 10000-15 [--light]
       Step "UI groups green for this app and test code" of the job ui-gate, gate owner; OWNER_ACCEPTS from the
       environment. Exits 0 only when, for exactly this app (its fingerprint, ui_groups.py) and from earlier runs
       (ui_evidence.py reads every run of ui.yml, testflight.yml and ui-stress.yml of the last 90 days):
@@ -35,6 +35,10 @@ the rules of the second review of that evening (E30-36): no red of this app pass
       (ci, tsan and release-smoke also when their earlier green is missing). A word that accepts nothing is an
       error (a typo). Each accepted word is named in the annotations, the summary and on $GITHUB_OUTPUT
       (accepted=..., and first in text=..., for the tag message and "Was testen").
+      While the small gate of ui-groups.json holds (A184, E30-123, Fuchs 23.12.2026: everything but what protects his
+      library runs once a night and holds no build of his), the build stands on the groups of that gate instead of --groups,
+      and of CI only on its Linux jobs. The stress pass, the other UI groups, core-macos and the Release smoke test are
+      named with their state and hold nothing.
 
 Environment: that of ui_evidence.py (GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_API_URL, GITHUB_OUTPUT,
 GITHUB_STEP_SUMMARY), and GATE, OWNER_WORD, OWNER_ACCEPTS. Not part of the UI harness (ui_groups.py): no UI
@@ -65,13 +69,21 @@ UI_FLOW = "ui.yml"
 TESTFLIGHT = "testflight.yml"
 # The jobs of testflight.yml whose earlier result counts for an owner build (second review S2): the word that
 # accepts them, the job's name (GitHub names the jobs of a called workflow "<name> / <its job>"), and the jobs of
-# it that must have passed for a green. The others may be skipped: a TestFlight run has no SwiftLint, Changes,
-# browser app or macOS Thread Sanitizer job. test_owner_gate.py checks the names against the workflows.
+# it that must have passed for a green (a tuple of names: one of them). The others may be skipped: a TestFlight run has
+# no SwiftLint, Changes, browser app or macOS Thread Sanitizer job. test_owner_gate.py checks the names against the
+# workflows. CI's Mac job has a name of its own in a TestFlight run since E30-121 (23.12.2026; runs before it: the plain
+# one); the Thread Sanitizer has four parts since 22.12.2026 (BEFUNDE Z402), and a run without one of them tested less.
 CHECKS = (
-    ("ci", "Tests", ("App rules and strings", "Core tests (Linux)", "iOS build and tests (macOS)")),
-    ("tsan", "Thread Sanitizer", ("Thread Sanitizer, core (Linux)",)),
+    ("ci", "Tests", ("App rules and strings", "Core tests (Linux)",
+                     ("iOS build and tests (macOS, TestFlight)", "iOS build and tests (macOS)"))),
+    ("tsan", "Thread Sanitizer", ("Thread Sanitizer, core (Linux)", "Thread Sanitizer, engine (Linux)",
+                                  "Thread Sanitizer, engine libraries (Linux)", "Thread Sanitizer, engine cases (Linux)")),
     ("release-smoke", "Release build smoke test (UI)", ()),
 )
+# With the small gate (A184) CI's Linux jobs and the Thread Sanitizer; CI's Mac job is skipped in such a run, and its red
+# (or the Release smoke test's) in an earlier run of the big gate holds nothing.
+LIGHT_CHECKS = (("ci", "Tests", ("App rules and strings", "Core tests (Linux)")), CHECKS[1])
+MAC_JOBS = ("Tests / iOS build and tests (macOS",)
 
 
 def command(kind: str, title: str, message: str) -> str:
@@ -200,9 +212,9 @@ def own_jobs(jobs: list[dict], name: str) -> list[dict]:
     return [j for j in jobs if j.get("name") == name or (j.get("name") or "").startswith(name + " / ")]
 
 
-def passed(jobs: list[dict], name: str, required: tuple[str, ...]) -> bool:
+def passed(jobs: list[dict], name: str, required: tuple) -> bool:
     """Whether the jobs of `name` in one run passed: the last attempt of each ended green or skipped, and each
-    of `required` (or the job itself, when none) green."""
+    of `required` (one of its names, when it is a tuple; or the job itself, when none) green."""
     latest: dict[str, tuple] = {}
     for job in jobs:
         mark = (job.get("run_attempt") or 0, job.get("completed_at") or "", job.get("id") or 0)
@@ -211,20 +223,20 @@ def passed(jobs: list[dict], name: str, required: tuple[str, ...]) -> bool:
     last = {n: job for n, (_, job) in latest.items()}
     ended = all(j.get("status") in (None, "completed") and j.get("conclusion") in ("success", "skipped")
                 for j in last.values())
-    needed = [f"{name} / {r}" for r in required] or [name]
-    return ended and all((last.get(n) or {}).get("conclusion") == "success" for n in needed)
+    needed = [[f"{name} / {r}" for r in ((names,) if isinstance(names, str) else names)] for names in required] or [[name]]
+    return ended and all(any((last.get(n) or {}).get("conclusion") == "success" for n in names) for names in needed)
 
 
-def check_states(history: list[tuple[dict, list[dict]]], app: str, verifier) -> list[dict]:
-    """One entry per row of CHECKS: {"word", "job", "state": green|red|missing, "green": newest run where it
+def check_states(history: list[tuple[dict, list[dict]]], app: str, verifier, light: bool = False) -> list[dict]:
+    """One entry per row of CHECKS (`light`: of LIGHT_CHECKS, without CI's Mac job): {"word", "job", "state": green|red|missing, "green": newest run where it
     passed or None, "reds": [{"run", "job", "steps", "known"}]}."""
     states = []
-    for word, name, required in CHECKS:
+    for word, name, required in LIGHT_CHECKS if light else CHECKS:
         greens, reds, seen = [], [], set()
         for run, jobs in history:
             if not (run.get("path") or "").endswith("/" + TESTFLIGHT):
                 continue
-            mine = own_jobs(jobs, name)
+            mine = [j for j in own_jobs(jobs, name) if not (light and j["name"].startswith(MAC_JOBS))]
             if not mine:
                 continue
             sha = ui_evidence.tested_sha(run) or ""
@@ -300,12 +312,15 @@ def check_rows(states: list[dict]) -> str:
 
 
 def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress: str = "10000-15", call=None,
-         verifier=None, tree=None, now: datetime | None = None) -> int:
+         verifier=None, tree=None, now: datetime | None = None, light: bool = False) -> int:
     """The owner build's gate (see the top of this file). `must`: the groups that must be green (--groups),
-    `stress`: <photos>-<minutes> of the stress pass that must be green, `accepts`: the input owner_accepts."""
+    `stress`: <photos>-<minutes> of the stress pass that must be green, `accepts`: the input owner_accepts.
+    `light`: the run is a light one (testflight.yml, output light of the job check, which the build's tag and notes name
+    too); only then, and only while this commit holds the small gate (A184), is less asked."""
     tree, groups, app = ui_evidence.current(tree)
     names = groups.names()
-    required = must.split()
+    light = light and groups.small
+    required = groups.small_names() if light else must.split()
     size = ui_evidence.STRESS_GROUP.match(f"stress-{stress}") if stress else None
     unknown = [g for g in required if g not in names]
     if not required or unknown or not size:
@@ -343,7 +358,7 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
     pass_of = ui_evidence.decide(stress_name, app, ui_evidence.stress_fingerprint(groups, *size.groups()), entries, verifier)
     core = ui_evidence.decide(ui_groups.CORE_GROUP, app, core_tests, entries, verifier)
     linux = linux_core_state(history, app, ui_groups.linux_core_fingerprint(tree), verifier)
-    checks = check_states(history, app, verifier)
+    checks = check_states(history, app, verifier, light)
     rows = decisions + smoke + [pass_of, core]
 
     blocked, used, parts, taken, short = False, set(), [], [], []
@@ -363,7 +378,27 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
         short.append(f"{word} ({state})")
         print(command("warning", f"Accepted on the owner's word: {word}", f"{what}; owner_accepts, not green"))
 
+    aside = [d for d in decisions + [pass_of, core] if light and d["group"] not in required]
+    called = lambda d: CORE_WORD if d is core else d["group"]  # noqa: E731
+    for d in aside:
+        if d["state"] == "red":
+            print(command("warning", f"{called(d)} red at night", "red for this app and this test code in "
+                          + ", ".join(e["url"] for e in d["reds"]) + "; it holds no build of the owner's (small gate, A184), "
+                          "but it is a finding and stops a build for testers"))
+    if aside:
+        parts.append("not checked: " + ", ".join(f"{called(d)} ({'no result' if d['state'] == 'missing' else d['state']})" for d in aside))
+        missing = [m for m in missing if m == LINUX_WORD]
+    if light:
+        # CI's Mac job and the Release smoke test, red in an earlier run of the big gate: named like the rest of the night.
+        for s in check_states(history, app, verifier):
+            mac = [r for r in s["reds"] if s["job"] not in [c["job"] for c in checks] or r["job"]["name"].startswith(MAC_JOBS)]
+            if mac:
+                print(command("warning", f"{s['job']} red", "red for this app in " + "; ".join(red_text(r) for r in mac)
+                              + "; it holds no build of the owner's (small gate, A184), but it is a finding and stops a build "
+                              "for testers"))
     for d in decisions + smoke + [pass_of]:
+        if d in aside:
+            continue
         group = d["group"]
         if d["state"] == "green":
             e = d["evidence"]
@@ -387,7 +422,9 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
         elif d["state"] == "red":
             block(f"UI {group}", f"red for this app and this test code in {reds}. A red test is never passed silently: "
                   f"fix it, or the owner names {group} in owner_accepts")
-    if core["state"] == "red":
+    if light:
+        pass
+    elif core["state"] == "red":
         reds = ", ".join(e["url"] for e in core["reds"])
         if CORE_WORD in accepted:
             take(CORE_WORD, "red", f"red for this app and its core test code in {reds}")
@@ -448,7 +485,7 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
     for note in expired:
         print(command("warning", "UI report only expired", note))
 
-    scope = f"owner build, no new test in this run; must be green: {' '.join(required)}, stress pass {stress}"
+    scope = f"owner build, no new test in this run; must be green: {' '.join(required)}" + ("" if light else f", stress pass {stress}")
     md = [f"### UI groups for app {app[:ui_groups.SHORT]} ({scope}): {'NOT green' if blocked else 'green'}", "",
           ui_evidence.table(rows), check_rows(checks + [linux])]
     if taken:
@@ -464,7 +501,11 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
         md += [f"- {n}" for n in cleared] + [""]
     if expired:
         md += ["Reported only (.github/ui-report-only.json):", ""] + [f"- {n}" for n in expired] + [""]
-    if blocked:
+    if blocked and light:
+        md.append(f"**Not green** (no upload): an owner build needs {', '.join(required)} green for exactly this app and "
+                  "their test code, CI's Linux jobs and Thread Sanitizer green in a TestFlight run of this app and nothing "
+                  "of them red, except what the owner names in owner_accepts.")
+    elif blocked:
         md.append(f"**Not green** (no upload): an owner build needs {', '.join(required)} and the stress pass green for "
                   "exactly this app and their test code, CI, Thread Sanitizer and the Release smoke test green in a "
                   "TestFlight run of this app, and nothing of this app red, except what the owner names in owner_accepts.")
@@ -485,11 +526,13 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("gate", help="the owner build's gate (OWNER_ACCEPTS from the environment)")
     g.add_argument("--groups", required=True, help="the groups that must be green for this app (no word accepts them)")
     g.add_argument("--stress", required=True, help="<photos>-<minutes>: the stress pass that must be green")
+    g.add_argument("--light", action="store_true", help="a light run (A184; testflight.yml, output light)")
     args = parser.parse_args(argv)
     if args.command == "words":
         return words()
     run_id = int(os.environ.get("GITHUB_RUN_ID", "0") or 0) or None
-    return gate(run_id, os.environ.get("OWNER_ACCEPTS", ""), must=args.groups, stress=args.stress.strip())
+    return gate(run_id, os.environ.get("OWNER_ACCEPTS", ""), must=args.groups, stress=args.stress.strip(),
+                light=args.light)
 
 
 if __name__ == "__main__":

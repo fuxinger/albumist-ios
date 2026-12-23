@@ -38,8 +38,8 @@ struct QuickCreateBar: View {
                 .accessibilityIdentifier("quickCreate.undo")
             }
             if case .undoing(deletesAlbum: true) = banner.phase {
-                DeleteQuestionNote.text
-                    .font(.footnote).foregroundStyle(.noteText)
+                DeleteQuestionNote.text(albums: 1)
+                    .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

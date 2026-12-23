@@ -59,6 +59,20 @@ extension ContrastAndAccessibilitySourceTests {
         #expect(words.contains(".multilineTextAlignment(.leading)"), "\(words)")
     }
 
+    // MARK: Menus
+
+    /// A menu that looks like a button has its look on its label. With `menuStyle(.button)` and a button style the system put a second button
+    /// without a name into it (the globe's years, accessibility audit, Mac run 51212782050); the passport's years were made the same way.
+    @Test func menusHaveTheirLookOnTheirLabel() throws {
+        for file in Self.appFiles {
+            #expect(!(try Self.code(file)).contains(".menuStyle(.button)"), "\(file)")
+        }
+        for (file, years) in [("App/Albumist/Map/Earth/EarthCards.swift", "func year("), ("App/Albumist/Views/Passport/PassportView.swift", "var yearMenu")] {
+            let menu = try Self.body([years], in: Self.code(file, keepStrings: true))
+            #expect(menu.contains(".accessibilityLabel(Text(\"Jahr\"))") && !menu.contains(".buttonStyle("), "\(file)")
+        }
+    }
+
     // MARK: D-37 The share picture's preview
 
     /// VoiceOver hears which page would be shared and what stands on it, not only "Vorschau des Teilen-Bilds" (the passport's sheet,

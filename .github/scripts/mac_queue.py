@@ -74,7 +74,7 @@ import urllib.parse
 import urllib.request
 
 MACS = 5  # the account's Macs (macOS jobs at once)
-GROUPS_AT_ONCE = 4  # the groups' max-parallel in a full run (ui.yml; ui_evidence.MAC_GROUPS)
+GROUPS_AT_ONCE = 4  # the groups of a full run at once (ui.yml: ui, and ui-late after the build; ui_evidence.MAC_GROUPS)
 RELEASE_GROUPS_AT_ONCE = 3  # in TestFlight's UI flow (ui.yml: inputs.release && 3)
 POLL = 60  # seconds between looks (the task: about once a minute)
 LIMIT = 90 * 60  # seconds of waiting at most; the step has 95 min, the plan job 105
@@ -111,11 +111,12 @@ REPLACE_WATCH = "UI groups without a Mac (replace once, Z28)"
 # Minutes (median, p90) of green Mac jobs, 30.11.-2.12.2026 (n: 47 builds, 19 core, 17 contrast,
 # 15 flow-other, 14 device, 13 flow-full, 8 CI, 6 smoke, 5 Mac proofs, 3 Release smoke tests;
 # large-library and the stress pass from few runs). Only for the estimate.
-LENGTHS = (("[flow-other ", 49.1, 59.6), ("[device ", 44.9, 49.3), ("[flow-full ", 35.4, 38.0),
+LENGTHS = (("[undo ", 19.0, 23.0),  # expected (A184), until measured
+           ("[flow-other ", 49.1, 59.6), ("[device ", 44.9, 49.3), ("[flow-full ", 35.4, 38.0),
            # core: measured with the load test; A100 1e took it out (median 5.4 min), so less until measured anew.
            ("[contrast ", 25.0, 29.3), ("[core ", 33.6, 37.1), ("[smoke ", 21.7, 23.4), ("[large-library ", 68.0, 75.0),
            ("[slow-tests ", 34.0, 40.0),  # one night's job (51186967641)
-           ("[stress-", 49.9, 52.1), ("UI build", 3.4, 3.8), ("iOS build and tests (macOS)", 39.4, 47.1),
+           ("[stress-", 49.9, 52.1), ("UI build", 3.4, 3.8), ("iOS build and tests (macOS", 39.4, 47.1),
            ("Mac proof (one test class)", 15.8, 17.7), ("Release build smoke test (UI)", 28.6, 32.5))
 OTHER_LENGTH = (30.0, 45.0)
 START_UP = 4  # minutes a run ahead needs to start its jobs once it has Macs (plan, UI build)
@@ -315,7 +316,17 @@ def waiting(jobs, now, release=False):
             continue
         # Since BAU-LISTE B3 (2.12.2026) the groups are listed once their build has a Mac, beside the running build;
         # then queued_macs has counted those still waiting. Before that (and in a run from before B3) they follow it.
-        if groups_listed(jobs, family(job["name"])):
+        listed = groups_listed(jobs, family(job["name"]))
+        if listed:
+            # E30-121 (23.12.2026): in a run of four groups the shortest follows on the build's Mac (ui.yml, ui-late).
+            # Only the plan knows whether one does, so beside three listed groups the next run waits for the build;
+            # never in TestFlight's UI flow.
+            if release or listed != GROUPS_AT_ONCE - 1:
+                continue
+            if job.get("status") != "completed":
+                return f"{job['name']} running, a group may follow on its Mac"
+            if job.get("conclusion") == "success" and ended_ago(job, now) < SETTLE:
+                return f"{job['name']} done, a group may follow on its Mac"
             continue
         if job.get("status") != "completed":
             return f"{job['name']} running, its groups follow"
@@ -335,8 +346,8 @@ def waiting(jobs, now, release=False):
 
 
 def groups_listed(jobs, fam):
-    """Whether a group of the family `fam` (this workflow, or a called one in TestFlight) is listed."""
-    return any(is_group(other) and family(other["name"]) == fam for other in jobs)
+    """How many groups of the family `fam` (this workflow, or a called one in TestFlight) are listed."""
+    return len({other["name"] for other in jobs if is_group(other) and family(other["name"]) == fam})
 
 
 def lost_group(job):

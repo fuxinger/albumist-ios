@@ -239,14 +239,16 @@ nachts um 02:10 UTC auf main und von Hand), Apples Audit einmal auf dem kleinen 
 (`contrast`; bis S5, 29.11., dazu `accessibility`: der Rundgang ist jetzt Bildtest im Mac-Job von CI,
 `docs/TEST_PLAN.md` „S5“), übrige Abläufe mit Kauf und
 Suche (`flow-other`), Gerätezustände (`device`), voller Ablauf mit Video (`flow-full`); bis zu
-vier zugleich (im TestFlight-Lauf drei). Ein Pull Request startet seit A74 (30.11.) alle seine vier
-Gruppen gleichzeitig, `contrast` eingeschlossen; mit dem Mac-Job „Core and app tests hard (macOS)“ sind
-das die fünf Macs des Kontos. `contrast` („after_core“) wartet im Job `ui-late`, bis dieser Mac-Job
-fertig ist (seit S5 34–42 Min., seit A100 1e ohne Lasttest erwartet rund 29–37), nur noch, wenn mehr Gruppen laufen, als neben ihm Platz haben
-(`ui_evidence.MAC_GROUPS` = 4, von Hand mit `large-library`): der UI-Lauf selbst fragt nie mehr als
-fünf Macs an (seit 27.11. abends). Vorher wartete `contrast` in jedem Lauf mit diesem Mac-Job, auch
-allein: der letzte Lauf von #53 (46487845723) plante nur `contrast` und wartete 39 Min. auf den
-Mac-Job, während ein einziger Mac arbeitete. Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
+vier zugleich (im TestFlight-Lauf drei). Ein Pull Request braucht mit dem Bau („UI build“) und dem Mac-Job „Core and app
+tests hard (macOS)“ für seine vier Gruppen sechs Macs, das Konto hat fünf. Darum startet `contrast`, die kürzeste
+(„after_build“ in `.github/ui-groups.json`), seit E30-121 (23.12.2026) im Job `ui-late` erst, wenn der Bau nach 3 bis 4
+Minuten fertig ist, auf dessen Mac; so fragt der UI-Lauf nie mehr als fünf Macs an. Vorher standen alle vier zugleich
+an, und in 4 von 6 vollen Läufen bekam `contrast` vor der längsten Gruppe einen Mac. Laufen weniger als vier Gruppen
+(`ui_evidence.MAC_GROUPS`) oder wird der Mac-Job übernommen, startet `contrast` mit den anderen. Bekommt sie keinen Mac,
+ersetzt `ui-watch` sie wie jede Gruppe, und ohne ein eigenes Grün bleibt „UI verdict (full)“ rot
+(`test_a_late_group_that_never_started_keeps_the_verdict_red`). Vom 27.11. bis dahin wartete sie („after_core“) auf den
+Mac-Job, seit A74 (30.11.) nur noch in Läufen von Hand mit `large-library`: Der letzte Lauf von #53 (46487845723) hatte
+nur `contrast` geplant und 39 Min. darauf gewartet, während ein einziger Mac arbeitete. Seit 27.11. spät startet ein Push auf einen bereiten PR keinen Mac-Job
 von CI mehr („iOS build and tests (macOS)“, rund 29 Min.): alles, was er testet, testet der
 volle Lauf selbst (App bauen und ihre Unit-Tests mit StoreKit in „Core and app tests hard
 (macOS)“, UI-Tests bauen in „UI build“, die Kerntests seit A176 in „Core tests (Linux)“;
@@ -267,7 +269,10 @@ nur einmal“ (Show test1) und das Halten der Versionszeile (Show test5) laufen 
 prüft sie, denn den Nachtlauf liest kein Tor; ein Mac mehr, rund 34 Minuten, nur wenn sie für diese App noch nicht grün sind); die Karte (`WorldMapUITests`) kam von `flow-other` nach `flow-full`. Test-Minuten je
 Gruppe, Median der vollen Läufe 19.–22.12. und danach erwartet: flow-other 45 → 27, device 35 → 26, flow-full 26 → 27, contrast 16; dazu
 je Job 6–14 Minuten Bau übernehmen und Simulator starten. Ziel: kein Mac-Job eines vollen Laufs über 40 Minuten (vorher bis 54).
-Ein Pull Request läuft also mit vier Gruppen, und sein „UI verdict (full)“ prüft `large-library` und `slow-tests` nicht; das
+**Seit A184 (23.12.2026)** gibt es die Gruppe `undo` (aus `device` und `flow-other`: Flow test1c, Device test05, test07 und test08, Frame
+test3), und die Karte ist wieder in `flow-other`. Solange der Schalter `merge_gate` auf `small` steht, hat ein Pull Request nur `flow-full`
+und `undo`, alles andere läuft nachts (Abschnitt „Kleines Tor, solange nur Fuchs testet“); mit `full` gilt das Folgende.
+Ein Pull Request läuft also mit vier Gruppen (seit A184 fünf, höchstens drei davon zugleich), und sein „UI verdict (full)“ prüft `large-library` und `slow-tests` nicht; das
 große Tor jedes TestFlight-Laufs prüft beide (das kleine und das schnelle Tor prüfen wie bisher nur
 ihre Gruppen). Ein Release (`ci_gate.py`) zählt Läufe von Pull Requests und den Nachtlauf
 („UI verdict (night)“) nicht mehr und braucht einen vollen Lauf von Hand auf dem Commit. Die Zählung großer Listen (0 bis 50.000 Fotos) prüfen die
@@ -1104,6 +1109,33 @@ Abfrage der Jobs und einer Anmerkung, damit auch die Rechte gezeigt sind). Das z
 „UI verdict (quick)“ bleibt rot, weil die anderen Gruppen nicht liefen; seine Tabelle zeigt contrast grün „here“ aus dem
 Ersatz. Ohne die Eingabe `replace_proof` ändert sich an keinem Lauf etwas.
 
+## Wie GitHub die Macs vergibt (A186, A187, Fuchs 23.12.2026, 04:46: „Ein richtig guter Test in git.“)
+
+Gemessen an allen 2.190 Anfragen vom 13.11. bis 23.12.2026, bei denen nicht unsere eigene Fünfer-Grenze bremste:
+
+- GitHub sieht genau dreimal nach einem Mac: sofort, nach 5 und nach 10 Minuten. Nach 15 Minuten bricht es den Job ab.
+- Wer wartet, hat keinen Platz in einer Schlange: Oft bekommt eine spätere Anfrage vor der älteren einen Mac. Eine Abfrage „ist ein Mac frei?“ gibt es nicht.
+- Knappheit kommt in Phasen von mehreren Stunden, vor allem werktags zwischen 13 und 22 Uhr deutscher Zeit. Von 4 bis 10 Uhr und am Wochenende gibt es
+  fast immer Macs. An Knappheitstagen ging jede zweite Anfrage sofort durch.
+- Nie im Minutentakt neu anfragen: GitHubs Bedingungen für Actions verbieten eine Last ohne Verhältnis zum Nutzen, bis zur Sperre des Kontos.
+
+`.github/scripts/mac_waits.py` spielt damit durch, wie ein kurzer Lauf (A184) am besten zu seinen Macs kommt. Es lernt die Phasen aus der Aufzeichnung
+(`tests/fixtures/mac_waits.json`, nur Zeiten) und fragt GitHub dafür nichts. An 213 echten Startzeiten aus Knappheitstagen:
+
+| Plan | 9 von 10 Läufen fertig nach | Anfragen je Lauf |
+|---|---|---|
+| wie heute: Bau, dann je Testteil ein eigener Mac | 59 min | 3,5 |
+| Mac behalten: Der Mac, der baut, testet weiter | 50 min | 3,3 |
+| dazu nur ein weiterer Mac, jeder nimmt den längsten offenen Teil, zweite Anfrage nach 6 Minuten (Plan für A186) | 43 min | 2,5 |
+| alles auf einem Mac | 66 min | 1,2 |
+
+Das Modell ist etwas zu günstig: An Knappheitstagen sagt es 53 % „sofort ein Mac“ voraus, in echt waren es 48 %. Die Pläne rechnen alle mit denselben Phasen,
+ihr Abstand ist darum verlässlicher als die einzelne Zahl. Kein Ablauf nutzt das Skript, es ist nie ein Tor.
+
+- Vor jeder Änderung, wie ein Lauf seine Macs anfragt: `mac_waits.py best`. Der Test `test_it_is_the_best_plan_we_may_use` wird rot, sobald ein anderer Plan besser ist.
+- Für den Morgenbericht: `mac_waits.py day 1`. Der Film steht dort in einer eigenen Zeile.
+- Neue Zeiten dazu: `mac_waits.py record <von> <bis> <Datei> <alte Aufzeichnung>`; es lernt die Phasen gleich neu.
+
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
 Gemessen vom 27.11. bis 1.12.2026 (rund 4 Tage, an den echten Läufen; Skript und Zahlen im Pull Request): Der
@@ -1166,20 +1198,25 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   Lauf mit anderem Inhalt; der Wackler wird gezählt und repariert (Befund Z34). So entschieden vom Koordinator am
   1.12.2026; zurück auf den alten Stand geht es mit einem kleinen PR (`MAIN_SKIP_WORKFLOW` in `changes.py`).
 - **Texte-Export** (E30-33 (3), Fuchs 2.12.2026): Der Mac-Job von CI exportiert die Texte für Übersetzungen
-  (`xcodebuild -exportLocalizations`, Englisch) nur noch im TestFlight-Lauf, also im Tagesbuild, und in einem CI-Lauf
+  (`xcodebuild -exportLocalizations`, Englisch) nur noch im Tagesbuild (kleines Tor; seit E30-121, 23.12.2026, nicht mehr
+  mit den anderen Toren, wo er 2,7 bis 4,2 Minuten des Builds kostete) und in einem CI-Lauf
   von Hand, nicht mehr auf `main`, in Entwürfen oder Pull Requests. Kein Test und kein Skript liest ihn; vorher kostete
   er in jedem dieser Läufe rund 5,6 Mac-Minuten (vom 30.11. bis 2.12. 18 Exporte, 100 Mac-Minuten). **Texte-Stränge
-  holen den Export aus dem Tagesbuild:** Lauf „TestFlight daily build …“, Job „Tests / iOS build and tests (macOS)“,
+  holen den Export aus dem Tagesbuild:** Lauf „TestFlight daily build …“, Job „Tests / iOS build and tests (macOS, TestFlight)“,
   Schritt „Export strings for translation“. Er schreibt die Datei als Zeilen `XLIFF <base64>` ins Job-Log
   (`gh api repos/<owner>/<repo>/actions/jobs/<job>/logs`, dann `sed -n 's/^[^ ]* XLIFF //p' | tr -d '\n' | base64 -d`)
   und als Artefakt `localizations` (7 Tage; im Cloud-Container sperrt der Proxy Artefakte, das Log geht). Brauchen sie
-  ihn früher: CI von Hand auf dem Zweig starten (Actions > CI > Run workflow), das kostet einen Mac-Job.
+  ihn früher: CI von Hand auf dem Zweig starten (Actions > CI > Run workflow), das kostet einen Mac-Job. Solange das kleine
+  Tor gilt (A184), hat der Tagesbuild keinen Mac-Job von CI und damit keinen Export: Dann bleibt nur CI von Hand.
 - **Nachtlauf von Hand** (A72): `ui.yml` und `ui-stress.yml` haben die Eingabe `night`. `gh workflow run ui.yml -f night=true` läuft
   wie der nächtliche Zeitplan: nur `large-library`, Urteil „UI verdict (night)“, ohne „Core and app tests hard
-  (macOS)“, nie schnell. So kann ein Taktgeber den Nachtlauf pünktlich starten, statt auf GitHubs Zeitplan zu warten,
+  (macOS)“, nie schnell; mit dem kleinen Tor (A184) alle Gruppen und „Core and app tests hard (macOS)“. So kann ein Taktgeber den Nachtlauf pünktlich starten, statt auf GitHubs Zeitplan zu warten,
   der Stunden zu spät kam (Z29).
-- **Noch nicht** (A72, Abschnitt „Nachtläufe pünktlich“): die Nachtläufe (große Mediathek, nightly, CodeQL Swift,
-  Periphery) nur, wenn sich `main` seit dem letzten grünen geändert hat. Pünktlich starten sie seit 1.12.2026.
+- **Der Mac-Teil von CI startet im TestFlight-Lauf neben den Linux-Tests** (E30-121, 23.12.2026; Job `ios-release`,
+  dieselben Schritte wie `ios`). Vorher wartete er dort 13,1 bis 18,1 Minuten auf Tests, die auf `main` schon grün waren
+  (Läufe 50925747529, 51078660110, 50563516933). Ist einer rot oder abgebrochen, lädt der Lauf wie bisher nichts hoch: Das
+  UI-Tor und der Upload verlangen den ganzen aufgerufenen Ablauf „Tests“ grün (`test_workflows.py`,
+  `test_a_red_or_stopped_linux_test_beside_a_green_mac_job_stops_the_upload`).
 
 ## Nachtlauf: Tempo und langsame Bedienungstests (A176, 22.12.2026)
 
@@ -1278,7 +1315,15 @@ spät, jeden Tag. Damit belegen die Nachtläufe tagsüber Macs neben den Läufen
   **Fenster beim Ausfall der Laufliste (B-R4-05, 2.12.2026):** Schließt sich das Fenster eines Termins, während die
   Laufliste nicht lesbar ist, schiebt der Taktgeber `since` nicht über das Fensterende hinaus; sobald die Liste wieder
   antwortet, meldet er den Termin genau einmal, erledigt oder als `CONDUCTOR_MISSED`.
-  **Noch offen:** Nachtläufe nur, wenn sich `main` seit dem letzten grünen geändert hat (A75). Fertig ist A72, wenn der Tagesbuild an drei Tagen hintereinander binnen 30
+  **Sie weichen auch einem TestFlight-Lauf (E30-121, Fuchs 23.12.2026):** Am 22.12. wartete das Hochladen von Lauf 50925747529
+  neben den Nachtläufen 18,7 Minuten auf einen Mac. Ein wartender Mac-Job eines TestFlight-Laufs zählt jetzt wie der eines
+  PR-Laufs: kein neuer Nachtlauf, nach 180 s weicht der neueste eigene (`mac_waiting`).
+  **Nächte ohne Änderung (E30-121):** `code-checks.yml`, `nightly.yml`, `codeql.yml` und der UI-Nachtlauf entfallen, wenn `main` zur
+  Zeit des Termins noch genau der Commit war, den ihr letzter Nachtlauf grün geprüft hat (`CONDUCTOR_UNCHANGED`, weder
+  gestartet noch verpasst; `main_unchanged`). Es zählt nur der neueste beendete Nachtlauf (nach einem roten läuft er wieder)
+  und nur sechs Nächte lang: Was sich ohne Commit ändert (Datum, Mac-Abbild von GitHub), wird mindestens einmal in der Woche
+  geprüft. Antwortet GitHub nicht, läuft die Nacht wie bisher. Seit 2.12. hatten 7 von 21 Nächten keinen neuen Commit.
+  **Noch offen:** Fertig ist A72, wenn der Tagesbuild an drei Tagen hintereinander binnen 30
   Minuten nach 03:30 UTC startet (Startzeiten: `CONDUCTOR_DISPATCH … late=…s` im Lauf des Taktgebers).
 
 ## Volle Läufe der Reihe nach (A100 Schritt 2, Fuchs 2.12.2026; ohne Deckel seit E30-32)
@@ -1353,7 +1398,7 @@ Mac, während der frühere 46748528487 auch noch wartete.
     schon bekannt roter Lauf wartet seine Reihe ab und meldet sich dann (M2b). Spätere volle Läufe warten hinter ihm,
     und nach dem Warten nimmt er trotzdem seine Macs („The groups still run“), obwohl sein Urteil schon feststeht.
     Nur rote Linux-Prüfungen seines Commits halten ihn auf (Linux danach noch einmal; R2-K4).
-  - Eine späte Gruppe (`ui-late`, eigenes `max-parallel` 1, nur von Hand mit `large-library`) wird gegen das
+  - Eine späte Gruppe (`ui-late`, eigenes `max-parallel` 1; seit E30-121 `contrast` in jedem Lauf mit vier Gruppen) wird gegen das
     `max-parallel` der Gruppen gerechnet; wartet sie, kann ein späterer Lauf vorbeiziehen (K1).
   - Gleiche Sekunde: Hat der Rauchtest eines Zweigs die höhere Nummer als der volle Lauf desselben Commits, gilt der
     volle als überholt; echt war es bisher umgekehrt (K4). Wird ein PR zurück auf Entwurf gestellt, während sein voller
@@ -1697,6 +1742,9 @@ Jobs davor brauchen sie nicht.
 
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 
+Seit 23.12.2026 gilt für alles, was nur Fuchs bekommt, das noch kleinere Tor im Abschnitt „Kleines Tor, solange nur Fuchs testet“ (A184).
+Die Spalte „Kleines Tor“ dieser Tabelle gilt wieder, wenn der Schalter dort auf `full` steht; dann gehört auch `undo` dazu.
+
 | | Kleines Tor: täglicher Build, nur für dich | Großes Tor: Tester und App Store |
 |---|---|---|
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
@@ -1738,6 +1786,41 @@ und den App Store. Der Tagesbuild (kleines Tor, nur für Fuchs) startet von selb
 Prüfungen (Tabelle oben), den Härtetest mit 10.000 Fotos und die 5-Minuten-Prüfliste für Fuchs; die übrigen Punkte der
 Liste verlangt er nicht. Für Tester ändert sich nichts.
 
+### Kleines Tor, solange nur Fuchs testet (A184, E30-123, Fuchs 23.12.2026, 02:48: „Ja“)
+
+Fuchs sagte Ja zu diesem Vorschlag: „Vor deinem Build muss nur noch grün sein: alle Linux-Tests, dass die App baut, und der große
+Durchgang auf dem Mac, der auch Alben anlegt und rückgängig macht. … Alles andere läuft einmal pro Nacht … Vor dem ersten Build für
+Tester gilt wieder das volle Programm.“ Es gibt dafür **einen Schalter**: `"merge_gate"` ganz oben in `.github/ui-groups.json`. Nur das
+genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas anderes oder ist die Datei nicht lesbar, gilt das volle.
+
+| Mit dem Schalter auf `small` | Pflicht | Einmal pro Nacht auf `main`, hält nichts auf |
+|---|---|---|
+| Pull Request, „UI verdict (full)“ (der Name bleibt, damit der Schutz von `main` gleich bleibt) | „Core tests (Linux)“, „UI build“, die Gruppen `flow-full` und `undo`; dazu wie immer App-Regeln, SwiftLint und CI auf Linux | `flow-other`, `device`, `contrast`, `large-library` und „Core and app tests hard (macOS)“ (`ui.yml`, 02:10 UTC) |
+| `main` nach dem Merge | Linux | der Mac-Job von CI entfällt (`changes.py`) |
+| Fuchs' Build (`small`, auch der Tagesbuild) | CI auf Linux, Thread Sanitizer (Linux), `flow-full` und `undo` grün für genau diese App und ihren Testcode, aus diesem Lauf oder übernommen | der Mac-Job von CI, der Härtetest mit 10.000 Fotos (`ui-stress.yml`), der Release-Kurztest, Tempo und langsame Bedienungstests (`nightly.yml`) |
+| Fuchs' Sofort-Build (`owner`) | dieselben, aus früheren Läufen | dieselben; sie werden nur genannt |
+| **Build für Tester und den App Store (`big`)** | **alles wie bisher; dieses Tor liest den Schalter nicht** | nichts |
+
+- **Die zwei Gruppen**: `flow-full` ist der Hauptablauf (Analyse, alle Alben anlegen, Länder-Alben, abgebrochener Plan), `undo` alles, was
+  Alben zurücknimmt oder einen unterbrochenen Plan fortsetzt (Rückgängig aus dem Verlauf, „Löschen“ abgelehnt oder nicht beantwortet,
+  weiter oder zurück nach einem Abbruch, ein Album entfernen). Zwei statt einer: Der Hauptablauf macht aus jeder Reise ein Album, danach
+  hat die Demo-Mediathek keine zwei unsortierten Fotos mehr, die `undo` für seine Pläne braucht. Sie laufen nebeneinander, die längere
+  bestimmt die Zeit (erwartet rund 28 und 19 Minuten je Job, gemessen wird im ersten Lauf). Welche Tests hinein müssen, hält
+  `test_ui_tests.py` mit Namen fest.
+- **Die Nacht wird nie von selbst grün**: „UI verdict (night)“ ist rot, wenn eine Gruppe oder „Core and app tests hard (macOS)“ rot,
+  abgebrochen oder ohne Mac ist. Kommt der ganze Lauf nicht oder bricht er ab, sagt es der Taktgeber (`CONDUCTOR_MISSED`,
+  `CONDUCTOR_YIELD`). Ein Rot der Nacht ist ein Befund für die Liste und bleibt es bei gleichem Stand auch in der nächsten Nacht, seit dem
+  Nachtrag aus der Zweitprüfung auch bei „Core and app tests hard (macOS)“ (vorher zählte dort nur der letzte Lauf). Die Urteile der Pull
+  Requests und das Tor des Builds nennen jedes Rot der Nacht mit Link („red at night“), sperren aber nicht.
+- **Ein geänderter Test muss sich bauen lassen**: Ändert ein Pull Request nur Bedienungstests einer Nacht-Gruppe, läuft keine Gruppe, aber
+  „UI build“ (3 bis 4 Minuten auf einem Mac), und das Urteil verlangt ihn grün (`ui_evidence.py needs_build`). Bekannte Lücke: Ein
+  Tippfehler in den App-Tests (`App/AlbumistTests`) fällt erst nachts auf; er hält weder die App noch Fuchs' Build auf.
+- **Zurück auf das volle Tor** (vor dem ersten Build für Tester): `"merge_gate": "full"` in einem eigenen PR. Sein voller Lauf holt alle
+  Gruppen nach, die für diesen Stand kein Grün haben. Der Schalter ändert keinen Fingerabdruck: Was nachts grün war, gilt weiter, was rot
+  war, sperrt dann wieder. Das große Tor verlangt auch ohne diesen PR alles, und ein stehendes Rot von „Core and app tests hard (macOS)“ für
+  diese App und ihre Tests sperrt es ebenso.
+- **Geprüft** von `test_small_gate.py`: jedes Tor mit beiden Stellungen des Schalters, je Rot, Abbruch und „kein Mac“ im Pflichtteil.
+
 ### Drittes Tor: Schnell-Build nur für Fuchs (Entscheidung Fuchs 26.11.2026, Regeltext vom Koordinator freigegeben)
 
 Ein Build nur für Fuchs als internen Tester, in rund 30–40 statt 70 Minuten:
@@ -1777,6 +1860,9 @@ TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte in *
 20 Zeichen ohne Leerzeichen, mit Datum; sonst bricht „Upload setup“ im Schritt „The owner's words checked“ ab,
 `owner_gate.py words`). Der Tag nennt die Worte.
 
+- **Mit dem kleinen Tor** (A184, Schalter `merge_gate`): Es zählen nur `flow-full`, `undo`, die Linux-Prüfungen von CI und Thread
+  Sanitizer. Härtetest, die anderen Gruppen und `core-macos` werden genannt und sperren nicht; der Mac-Job von CI und der Release-Kurztest
+  sperren auch nicht und stehen noch nicht in der Zusammenfassung.
 - **Läuft**: kein neuer Test in diesem Lauf. Das UI-Tor (`owner_gate.py gate --groups flow-full --stress 10000-15`)
   liest nur frühere Ergebnisse genau dieser App (ihr Fingerabdruck) und lässt „Archive and upload to TestFlight“ nur
   zu, wenn

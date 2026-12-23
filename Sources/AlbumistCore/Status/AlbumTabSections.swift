@@ -161,12 +161,12 @@ public struct AlbumTabSections: Sendable, Equatable {
     }
 
     /// What the undo of one album does, worked out from the album as the list holds it without
-    /// building the removal (the line of "Rückgängig machen" in a menu, the button of its
-    /// confirmation), by the rule of `ManagedAlbumTracker.removalPlan(for:current:)` (tested
+    /// building the removal (the line of "Rückgängig machen" in a menu and the one on the album's
+    /// page), by the rule of `ManagedAlbumTracker.removalPlan(for:current:)` (tested
     /// against it): an album Albumist created goes while nothing but Albumist's photos is in
     /// it; from any other album only Albumist's photos come out; an album that cannot be
-    /// changed, or is not in the list, stays as it is. The preview then shows the removal made
-    /// from what Photos holds at that moment.
+    /// changed, or is not in the list, stays as it is. The removal itself is made at the tap from
+    /// what Photos holds then.
     public static func undoEffect(_ state: ManagedAlbumState, album: CollectionSnapshot?) -> UndoEffect {
         guard let album, album.id == state.albumID, album.isEditableAlbum else {
             return UndoEffect(deletesAlbum: false, photosTakenOut: 0)

@@ -25,7 +25,7 @@ on:
       job-prefix:
         description: A run counts only if a job whose name starts with this succeeded
         type: string
-        default: iOS build and tests
+        default: iOS build and tests (macOS)
     outputs:
       code:
         description: "'true' unless only documentation changed since the last tested commit, or (a push to main) the merged pull request's full UI run passed for exactly this tree (A75)"

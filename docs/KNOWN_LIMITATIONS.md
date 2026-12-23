@@ -462,6 +462,11 @@
   neigt sich die Karte schnell (bis 54° pro Sekunde); an einer Bildecke kann 0,07 s lang ein Rest von Apples Karte
   zu sehen sein (1 von 48 Reisen).
 - Reisen an nur einem Ort haben noch keinen Film (E30-102, kommt später).
+- Die Linie folgt der Straße nur, wo Apples Karte den Weg binnen vier Sekunden nennt: höchstens 24 Fragen je Film, keine
+  für Flüge, für Wege über 600 km und für Fahrten, die näher als etwa 14 km am gerundeten Zuhause beginnen oder enden. Sonst
+  läuft sie gerade, und die Kilometer dieser Fahrt sind Luftlinie. Es ist der schnellste Weg von heute, nicht der gefahrene.
+- Das Schwenken der Fotos kostet Rechenzeit vor jedem Ort. Kommt es nicht rechtzeitig, bleibt das Foto ruhig. Wie lange es auf
+  einem iPhone dauert und wie viele Fotos schwenkten, nennt der Diagnosebericht nach jedem Film.
 - Mit „Bewegung reduzieren“ zeigt der Film die ruhige Fassung über alle seine Orte.
 
 ## Häufige Orte

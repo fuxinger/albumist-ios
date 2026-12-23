@@ -70,9 +70,11 @@ struct PhotoStoryView: View {
                         Text(verbatim: page.subtitle).font(.body)
                     }
                     .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.6), radius: 8)
                     .padding(.horizontal, Theme.Spacing.xl)
                     .padding(.bottom, Theme.Spacing.xl)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background { PhotoStoryVeil() }
+                    .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 }
             } else {
@@ -187,5 +189,25 @@ struct PhotoStoryView: View {
         case .close: dismiss()
         case .stay: break
         }
+    }
+}
+
+/// The dark veil behind a story's place and date, so white words keep 4.5 : 1 on any photo (Apple's audit, Mac run 51212782050; the
+/// shadow alone read 3 : 1 on pale grass). At full strength from their first line to the edge of the screen, gone a little above them:
+/// the rest of the photo stays as bright as it is.
+private struct PhotoStoryVeil: View {
+    static let rise: CGFloat = 110
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let words = contrast == .increased ? 0.8 : 0.64, edge = contrast == .increased ? 0.9 : 0.74
+        VStack(spacing: 0) {
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(words * 0.3), location: 0.4),
+                                   .init(color: .black.opacity(words), location: 1)], startPoint: .top, endPoint: .bottom)
+                .frame(height: Self.rise)
+            LinearGradient(colors: [.black.opacity(words), .black.opacity(edge)], startPoint: .top, endPoint: .bottom)
+        }
+        .padding(.top, -Self.rise)
+        .ignoresSafeArea(edges: .bottom)
     }
 }

@@ -44,8 +44,8 @@ Seite automatisch (zu sehen unter **Actions › Website**, dauert etwa
 
 Diese Adressen trägst du in **App Store Connect** ein: Datenschutz-URL
 unter *App-Datenschutz*, Support-URL und Marketing-URL bei der jeweiligen
-Sprache der App-Version. Nach der Umbenennung des Repositorys (21.11.2026) stellt der
-nächste TestFlight-Lauf die alten Adressen dort selbst um (`.github/scripts/asc_urls.py`).
+Sprache der App-Version. Adressen der alten Seite (vor der Umbenennung des Repositorys am
+21.11.2026) stehen dort keine mehr (zuletzt geprüft beim Upload von Build 104, 22.12.2026).
 
 Jede spätere Änderung in `website/` wird automatisch neu veröffentlicht.
 

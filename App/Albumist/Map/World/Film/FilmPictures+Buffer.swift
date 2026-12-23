@@ -135,6 +135,18 @@ extension FilmPictures {
         }
     }
 
+    func releaseColdOpen() {
+        coldLoad?.cancel()
+        coldLoad = nil
+        trioLoad?.cancel()
+        trioLoad = nil
+        coldLarge = nil
+        coldFocus = nil
+        coldTrio.removeAll()
+        coldTrioFocus.removeAll()
+        hasOpened = false
+    }
+
     func startFinaleLoadIfNeeded() {
         guard !finaleIDs.isEmpty, finalePrints.isEmpty, finaleLoad == nil else { return }
         let pairsToLoad = finaleIDs

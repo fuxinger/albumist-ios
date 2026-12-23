@@ -25,19 +25,17 @@ run-name: >-
 #      new test class always runs somewhere and no test runs twice (test_ui_tests.py GroupTests
 #      checks every UI test against the groups).
 #      Since 27.11. four groups in a pull request's run (large-library aside): with core-macos
-#      five macOS jobs, the account's five Macs, so every group starts at once (max-parallel 4).
+#      five macOS jobs, the account's five Macs.
 #      Since 27.11. late, CI's macOS job does not run on a ready pull request (its tests are in
 #      core-macos and the UI build), so a ready push asks for these five and no sixth. Before, six groups and CI's job asked for seven and two waited 10-30
-#      min (tempo plan 20.11.: six groups; full UI runs 45939666948 and 45920259957). The small
-#      iPhone group contrast ("after_core") starts in the job ui-late once the macOS job
-#      core-macos (core and app tests and a Release build, about 45 min) has ended, on the Mac that job frees,
-#      only in a run with more groups than fit beside core-macos (by hand with large-library;
-#      ui_evidence.MAC_GROUPS): the run never asks for more than five Macs at once (27.11.
-#      evening; for some hours that day it was a second phase of accessibility on an erased
-#      simulator, which cost that group 5 min). A group can still wait when other runs of the
-#      account hold Macs or GitHub has none (46375923230: contrast 26 min in ui-late, one Mac of
-#      its run at work; BEFUNDE Z28). In a pull request's run it starts with the other groups
-#      (A74, 30.11.: before, the last run of #53 waited 39 min for core-macos, one Mac at work).
+#      min (tempo plan 20.11.: six groups; full UI runs 45939666948 and 45920259957). While the UI
+#      build has its Mac too, four groups and core-macos would be six: so the small iPhone group
+#      contrast ("after_build", the shortest) starts in the job ui-late once the UI build has
+#      ended, on the Mac it frees (E30-121, 23.12.2026; ui_evidence.MAC_GROUPS). Before, all four asked
+#      at once and GitHub gave contrast a Mac before flow-other, the longest, in 4 of 6 full runs
+#      (50967457938: flow-other waited 38 min, the run took 90 instead of about 77). With fewer groups or
+#      core-macos reused, contrast starts with the others. A group can still wait when other runs of
+#      the account hold Macs or GitHub has none (BEFUNDE Z28).
 #      The stress pass is not part of this run: .github/workflows/ui-stress.yml (10,000 photos
 #      before each TestFlight build, 50,000 weekly at night and before the App Store launch).
 #
@@ -82,6 +80,12 @@ run-name: >-
 #   test, testmanagerd crashed, also in the repeat) has no result (neither green nor red): its job
 #   fails in "No test result (...)", not in "Run UI tests".
 #
+# The small gate (A184, E30-123, Fuchs 23.12.2026: "Alles andere läuft einmal pro Nacht"): while "merge_gate" in
+# .github/ui-groups.json says "small", a pull request's full run and its verdict have only the groups with "small": true
+# (flow-full and undo: what makes, breaks off and takes back albums in his library), the UI build and the Linux tests. All
+# other groups and core-macos run once a night on main (input night), with a verdict of its own that is red for each group
+# that is red, cancelled or had no Mac. Without the switch, or with any other word in it, everything below holds as it is.
+#
 # A group GitHub gives no Mac (Z28, E30-30, 2.12.2026): GitHub cancels such a job after 15 min or more ("The job was
 # not acquired by Runner ..."). In the full run of a pull request (the attempt in which its groups first start, never
 # TestFlight, the daily build, CI or the nightly run) the job ui-watch (.github/scripts/ui_replace.py, Linux) sees it
@@ -113,7 +117,7 @@ on:
     # got no UI run and so no "UI verdict (full)", and a required check of main would wait for it
     # for ever. Such a pull request now runs only the plan (step "Documentation only?") and the
     # Linux jobs: no Mac job starts, and the verdict is green within minutes.
-  # Every night on main: large-library (DeviceConditionUITests test11 and the tap-through sweep
+  # Every night on main (with the small gate all groups, A184, top of this file): large-library (DeviceConditionUITests test11 and the tap-through sweep
   # test3), which a pull request's run leaves out (27.11., "pull_requests": false in
   # ui-groups.json). 02:10 UTC, after the nightly stress pass (ui-stress.yml, 00:40). Since A72 step 2
   # (1.12.2026) conductor.yml starts it on time with the input night (conductor.py TIMETABLE); the
@@ -133,7 +137,7 @@ on:
         # A72 (Fuchs 30.11.2026, "Ok"): GitHub starts the schedule above 4-13 hours late (BEFUNDE
         # Z29), so the nightly run can also be started on time by a workflow; then it is the same
         # run as the scheduled one (groups and quick are ignored).
-        description: The nightly run (large-library only, verdict "night"), as if started by the schedule
+        description: The nightly run (large-library; with the small gate all groups and core-macos; verdict "night")
         type: boolean
         default: false
       replace_proof:
@@ -186,14 +190,17 @@ env:
   # are neither planned nor checked by its verdict (ui_evidence.py --pr, 27.11.). Every
   # TestFlight gate checks them; they run there, at night (schedule) and by hand.
   UI_PR: ${{ (!inputs.release && github.event_name == 'pull_request') && 'true' || '' }}
-  # The nightly run: only large-library, and its verdict checks only that group. Started by the
+  # The nightly run: large-library, with the small gate (A184) every group and core-macos
+  # (ui_groups.Groups.night_names), and its verdict checks exactly these. Started by the
   # schedule or on time by hand or by a workflow (input night, A72).
   UI_NIGHT: ${{ (github.event_name == 'schedule' || inputs.night) && 'true' || '' }}
-  # core-macos runs in this run (the same condition as its "if"): the groups with "after_core"
-  # (contrast) go to the job ui-late, which starts when core-macos has ended (27.11.), if more
-  # groups run than fit beside core-macos (A74, 30.11.: ui_evidence.MAC_GROUPS; never on a pull request).
+  # core-macos runs in this run (the same condition as its "if"): the groups with "after_build"
+  # (contrast) go to the job ui-late, which starts when the UI build has ended (E30-121, 23.12.2026), if
+  # the run would else ask for a sixth Mac (ui_evidence.MAC_GROUPS).
   # The verdict checks core-macos where this holds (ui_evidence.py gate --core, A75).
-  UI_LATE: ${{ (!inputs.release && !inputs.quick && github.event_name != 'schedule' && !inputs.night && !(github.event_name == 'pull_request' && github.event.pull_request.draft)) && 'true' || '' }}
+  # Whether a run that could have core-macos does is the plan's to say (core=off, A184: with the small gate not a pull
+  # request's run but the nightly one; ui_groups.Groups.core_here).
+  UI_LATE: ${{ (!inputs.release && (!inputs.quick || inputs.night) && !(github.event_name == 'pull_request' && github.event.pull_request.draft)) && 'true' || '' }}
 
 # Since 26.11.2026 (coordinator's finding, rebuild): no shared "mac-queue" any more. GitHub keeps
 # one waiting run per concurrency group and cancels it silently when another one joins; with all
@@ -281,6 +288,8 @@ jobs:
       count: ${{ steps.plan.outputs.count }}
       late_matrix: ${{ steps.plan.outputs.late_matrix }}
       late_count: ${{ steps.plan.outputs.late_count }}
+      # No group runs, but the UI tests changed and are built all the same (small gate, A184: ui_evidence.py needs_build).
+      build_only: ${{ steps.plan.outputs.build_only }}
       known_red: ${{ steps.plan.outputs.known_red }}
       known_red_text: ${{ steps.plan.outputs.known_red_text }}
       # No Mac job and only the Linux core tests in the verdict: documentation only, or a draft whose smoke test is no
@@ -333,8 +342,8 @@ jobs:
         timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
-          UI_GROUPS: ${{ (inputs.night && 'large-library') || inputs.groups || (github.event_name == 'schedule' && 'large-library') || 'auto' }}
-        run: python3 .github/scripts/ui_evidence.py plan --groups "$UI_GROUPS" ${UI_QUICK:+--quick} ${UI_SMOKE:+--smoke} ${UI_PR:+--pr} ${UI_LATE:+--late}
+          UI_GROUPS: ${{ inputs.groups || 'auto' }}
+        run: python3 .github/scripts/ui_evidence.py plan --groups "$UI_GROUPS" ${UI_QUICK:+--quick} ${UI_SMOKE:+--smoke} ${UI_PR:+--pr} ${UI_NIGHT:+--night} ${UI_LATE:+--late}
       - name: Linux checks of this commit
         # A71 (Fuchs 30.11.2026: no long red runs): a pull request whose Linux checks have already
         # failed on its head commit gets no Mac: this job fails, and every Mac job needs it. The
@@ -373,7 +382,7 @@ jobs:
           ${{ !inputs.smoke && !inputs.night && github.event_name != 'schedule'
           && !(github.event_name == 'pull_request' && github.event.pull_request.draft)
           && steps.docs.outputs.docs_only != 'true'
-          && (steps.plan.outputs.count != '0' || (env.UI_LATE == 'true' && steps.plan.outputs.core != 'reuse')) }}
+          && (steps.plan.outputs.count != '0' || (env.UI_LATE == 'true' && steps.plan.outputs.core != 'reuse' && steps.plan.outputs.core != 'off')) }}
         continue-on-error: true
         # mac_queue.LIMIT (90 min of waiting) and its last look.
         timeout-minutes: 95
@@ -521,11 +530,12 @@ jobs:
     # verdict checks that green again (ui_evidence.py gate --core).
     name: Core and app tests hard (macOS) [core app ${{ needs.plan.outputs.core_app }} tests ${{ needs.plan.outputs.core_tests }}]
     needs: plan
-    # Not at night (27.11.): the nightly run tests large-library only.
+    # Not where the plan says off: with the full gate not at night (27.11.: the nightly run tests large-library only), with
+    # the small gate not in a pull request's run but at night (A184, E30-123, 23.12.2026).
     if: >-
-      ${{ needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && !inputs.release && !inputs.quick
-      && github.event_name != 'schedule' && !inputs.night && !(github.event_name == 'pull_request' && github.event.pull_request.draft)
-      && needs.plan.outputs.core != 'reuse' }}
+      ${{ needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && !inputs.release && (!inputs.quick || inputs.night)
+      && !(github.event_name == 'pull_request' && github.event.pull_request.draft)
+      && needs.plan.outputs.core != 'reuse' && needs.plan.outputs.core != 'off' }}
     runs-on: xcode-27
     env:
       ALBUMIST_TIMING: hard
@@ -793,7 +803,8 @@ jobs:
     # without them. A red Linux run costs the Macs of that run only.
     needs: [plan]
     if: >-
-      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' && needs.plan.outputs.docs_only != 'true' }}
+      ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.count != '0' || needs.plan.outputs.build_only == 'true')
+      && needs.plan.outputs.docs_only != 'true' }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -917,18 +928,17 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      # Four groups + core-macos = five at the peak, the account's limit: a pull request's full
-      # run starts all its groups at once, contrast too since A74 (30.11.; 27.11., four groups;
-      # before six groups and CI's job asked for seven and two waited 10-30 min). A run by hand
-      # with large-library holds back the last group until one ends, and contrast follows
-      # core-macos in ui-late there (27.11. evening; ui_evidence.MAC_GROUPS is this 4).
+      # At most five Macs at once, the account's limit. A pull request's full run: core-macos, the UI
+      # build and three groups; then contrast (ui-late) on the build's Mac. So three here when a group
+      # goes to ui-late, also in a run by hand with more groups; else four (core-macos reused or not in
+      # this run: ui_evidence.MAC_GROUPS).
       # Called by TestFlight (release): three, as the stress pass and the Release
       # smoke test run beside the groups there (CI's Mac job has ended), so five Macs at most.
       # The group order (.github/ui-groups.json) starts large-library and the longest first.
       # Estimate (full UI run 45973048317 rebalanced): about 31-38 job minutes per group.
-      # Always four outside TestFlight: from A100 to E30-32 (2.12.2026) the Mac queue could cap a run
-      # at three Macs while something else important waited for one; Fuchs dropped the cap.
-      max-parallel: ${{ inputs.release && 3 || 4 }}
+      # From A100 to E30-32 (2.12.2026) the Mac queue could cap a run at three Macs while something
+      # else important waited for one; Fuchs dropped the cap.
+      max-parallel: ${{ (inputs.release || (needs.plan.outputs.late_count != '' && needs.plan.outputs.late_count != '0')) && 3 || 4 }}
       # The groups of .github/ui-groups.json that run (UI plan): group, title, device, only,
       # skip, contrast_only, video, reduce_motion, increase_contrast, budget_min, app, tests.
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -1142,20 +1152,17 @@ jobs:
           overwrite: true
 
   ui-late:
-    # The groups with "after_core" in .github/ui-groups.json (contrast) when core-macos runs in
-    # this run (UI_LATE; 27.11.) and more groups run than fit beside it (A74, 30.11.:
-    # ui_evidence.MAC_GROUPS; a run by hand with large-library, never a pull request's run: its
-    # four groups start at once in the job ui). They start once core-macos has ended, on the Mac
-    # it frees, so the run never asks for more than five Macs at once (run 46048374332 waited
-    # 22 min for a sixth). A Mac can still come late when other runs of the account hold Macs or
-    # GitHub has none (46375923230: contrast waited 26 min here with one Mac of its run at work;
-    # BEFUNDE Z28). Before A74 contrast waited in every run with
-    # core-macos, also alone: the last run of #53 (46487845723) planned contrast only and waited
-    # 39 min for core-macos with one Mac at work. Also after a red or failed core-macos
-    # (!cancelled()): the verdict fails on that by itself. Same name, env and steps as ui (YAML
-    # aliases), so ui_evidence.py finds its result like any group's.
+    # The groups with "after_build" in .github/ui-groups.json (contrast, the shortest) when core-macos
+    # runs in this run (UI_LATE) and the run needs every Mac (ui_evidence.MAC_GROUPS: four groups or
+    # more). They start once the UI build has ended, on the Mac it frees after 3-4 minutes, so the run
+    # never asks for more than five Macs at once, and the shortest group never takes a Mac from the
+    # longest (E30-121, 23.12.2026; the times are in ui.yml's header, 3.). From 27.11. to then they
+    # waited for core-macos, since A74 (30.11.) only in a run by hand with large-library: the last run
+    # of #53 (46487845723) had waited 39 min for it with one Mac at work. Same name, env and steps
+    # as ui (YAML aliases), so ui_evidence.py finds its result like any group's, and ui-watch replaces
+    # it too when GitHub gave it no Mac.
     name: UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]
-    needs: [plan, build, core-macos]
+    needs: [plan, build]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.plan.outputs.late_count != '0' && needs.plan.outputs.late_count != '' }}
     runs-on: xcode-27
     # As ui: the step "Wait for the UI build" reads the jobs of this run (here once, the build is done).
@@ -1171,7 +1178,7 @@ jobs:
     steps: *ui-steps
 
   ui-watch:
-    # Z28 (Fuchs 2.12.2026, E30-30; .github/scripts/ui_replace.py has the rules): watches the groups of the job ui
+    # Z28 (Fuchs 2.12.2026, E30-30; .github/scripts/ui_replace.py has the rules): watches the groups of ui and ui-late
     # in the full run of a ready pull request of this repository, in the attempt in which the groups first start
     # (`attempt` of build-started: 1, or a later one when the UI build itself got no Mac before; on 22.12.2026 run
     # 51168494683 lost its UI build in attempt 1 and two groups in attempt 2), and hands every group GitHub gave
@@ -1217,6 +1224,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # The plan's matrix as the plan wrote it; ui_replace.py hands on only entries found in it byte for byte.
           PLAN_MATRIX: ${{ needs.plan.outputs.matrix }}
+          PLAN_LATE_MATRIX: ${{ needs.plan.outputs.late_matrix }}
           UI_REPLACE_PROOF: ${{ github.event_name == 'workflow_dispatch' && inputs.replace_proof || '' }}
         run: python3 .github/scripts/ui_replace.py
 
@@ -1259,11 +1267,12 @@ jobs:
     # unchanged (step "Merge content same as this commit"); the TestFlight run after the merge
     # then reuses those greens by content and runs only groups without one. Not in a TestFlight run: there the
     # "UI gate" of testflight.yml does this.
-    # "night" for the nightly run (it checks large-library only): never the release gate's
+    # "night" for the nightly run (large-library, with the small gate every group and core-macos, A184): never the release gate's
     # "UI verdict (full)" (ci_gate.py skips it like quick and smoke; second review 27.11.).
     name: UI verdict (${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'smoke' || ((!inputs.release && github.event_name != 'pull_request' && inputs.quick && !inputs.night) && 'quick' || ((github.event_name == 'schedule' || inputs.night) && 'night' || 'full')) }})
     # ui-watch and ui-replace (Z28): the verdict waits for a replacement of a group GitHub gave no Mac.
-    needs: [plan, ui, ui-late, ui-watch, ui-replace, core-macos, core-linux]
+    # build: only a build without a group (build_only) is asked for here, any other one through its groups.
+    needs: [plan, build, ui, ui-late, ui-watch, ui-replace, core-macos, core-linux]
     # Also when the plan did not succeed (S7 second review, 30.11.): GitHub counts a job skipped
     # by its condition as passed, so a required "UI verdict (full)" would let a pull request with
     # a crashed plan, or a Dependabot one (no plan, see "plan"), merge untested. Here it is red.
@@ -1308,7 +1317,7 @@ jobs:
         # Skipped only when the plan reused its green for exactly its key (A75, 1.12.2026); the
         # step "UI groups green for this app and test code" checks that green again (--core).
         if: >-
-          ${{ !inputs.quick && github.event_name != 'schedule' && !inputs.night && needs.plan.outputs.docs_only != 'true'
+          ${{ (!inputs.quick || inputs.night) && needs.plan.outputs.docs_only != 'true'
           && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
         env:
           CORE_MACOS: ${{ needs.core-macos.result }}
@@ -1323,6 +1332,12 @@ jobs:
             echo "core-macos reused: its green for exactly this key is checked again in the next step but one (--core)"
             exit 0
           fi
+          if [ "$CORE_MACOS" = skipped ] && [ "$CORE_PLAN" = off ]; then
+            # A184: the step "UI groups green" reads the switch of this commit itself and asks for core-macos (--core)
+            # unless it really belongs to another run, so a plan that says off by mistake is red there.
+            echo "core-macos is not part of this run (small gate: once a night on main)"
+            exit 0
+          fi
           [ "$CORE_MACOS" = success ] || { echo "::error title=Merge gate::Core and app tests hard (macOS) is $CORE_MACOS, not green"; exit 1; }
           [ "$ATTEMPT" = 1 ] && exit 0
           answers=()
@@ -1334,6 +1349,15 @@ jobs:
             answers+=("$RUNNER_TEMP/jobs-$n.json")
           done
           python3 .github/scripts/earlier_attempts.py --attempt "$ATTEMPT" --job "$CORE_JOB" "${answers[@]}"
+      - name: UI tests build (no group of this run uses them)
+        id: build_only
+        # Second check of A184 (23.12.2026), M2: a test of a night group that does not compile must not reach main.
+        if: ${{ needs.plan.outputs.build_only == 'true' }}
+        env:
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "UI build: $BUILD"
+          [ "$BUILD" = success ] || { echo "::error title=UI build::the changed UI tests must build, but the UI build is $BUILD"; exit 1; }
       - name: Documentation only (no Mac job)
         id: docs_only
         # Rebuild stage S7 (30.11.2026): the plan found a pull request with documentation only and
@@ -1414,7 +1438,7 @@ jobs:
           UI_KEPT_LOGS: kept-logs
         # --core where core-macos belongs to the run (UI_LATE: the same condition): its green from
         # this run, or reused for exactly its key with no red (A75).
-        run: python3 .github/scripts/ui_evidence.py gate ${UI_QUICK:+--quick} ${UI_PR:+--pr} ${UI_NIGHT:+--groups large-library} ${UI_LATE:+--core}
+        run: python3 .github/scripts/ui_evidence.py gate ${UI_QUICK:+--quick} ${UI_PR:+--pr} ${UI_NIGHT:+--night} ${UI_LATE:+--core}
       - name: Merge content same as this commit
         id: merge_content
         # Only in a run by hand on a branch. The full run of a ready pull request (stage 1,

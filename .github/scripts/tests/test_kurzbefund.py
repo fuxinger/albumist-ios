@@ -362,8 +362,9 @@ class WiringTests(unittest.TestCase):
                    "ui": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
                    "ui-late": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
                    "ui-replace": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}"},
-        "ci.yml": {"core-linux": "ci-core-linux", "ios": "ci-ios"},
-        "nightly.yml": {"core-linux": "nightly-linux", "macos": "nightly-macos", "speed": "nightly-speed"},
+        "ci.yml": {"core-linux": "ci-core-linux", "ios": "ci-ios", "ios-release": "ci-ios"},
+        "nightly.yml": {"core-linux": "nightly-linux", "macos": "nightly-macos", "speed": "nightly-speed",
+                        "release-smoke": "release-smoke"},
         # The Linux job runs in parts (BEFUNDE Z302, Z402): tsan-linux (core) and tsan-linux-engine…, from its matrix.
         "sanitize.yml": {"linux": "${{ matrix.kurzbefund }}", "mac": "tsan-mac"},
         "ui-stress.yml": {"stress": "stress"},
@@ -398,7 +399,9 @@ class WiringTests(unittest.TestCase):
                     self.assertEqual(given["steps"], "${{ toJSON(steps) }}")
                     self.assertEqual(given.get("quiet") == "true", (workflow, job_id) in self.EVIDENCE)
                     # The verdict finds the job by this title (kurzbefund.belongs).
-                    self.assertTrue(kurzbefund.belongs(given["title"], jobs[job_id]["name"]), (given["title"], jobs[job_id]["name"]))
+                    title = re.sub(r"\$\{\{ inputs\.release && '([^']+)' \|\| '([^']+)' \}\}",
+                                   lambda found: found[1 if job_id == "ios-release" else 2], given["title"])
+                    self.assertTrue(kurzbefund.belongs(title, jobs[job_id]["name"]), (title, jobs[job_id]["name"]))
                     names = [s.get("name", "") for s in jobs[job_id]["steps"]]
                     # Before the result bundles, which may take up to 15 min of a red job's time.
                     if "Upload results" in names:
@@ -417,7 +420,9 @@ class WiringTests(unittest.TestCase):
         # A TestFlight run holds the jobs of ci.yml, ui.yml, ui-stress.yml and sanitize.yml too; the verdict's own is
         # "kurzbefund" (it downloads kurzbefund-*, so never its own).
         names = [artifact for wired in self.WIRED.values() for artifact in wired.values()]
-        self.assertEqual(len(set(names)), len(names) - 2)  # ui-late and ui-replace share the group's expression
+        # ui-late and ui-replace share the group's expression; ci.yml runs either ios or, for a build, ios-release; the
+        # Release smoke test has the same steps in testflight.yml and, at night, in nightly.yml (A184).
+        self.assertEqual(len(set(names)), len(names) - 4)
         # The Thread Sanitizer's parts on Linux: each its own name, none of them another job's.
         parts = [entry["kurzbefund"] for entry in self.jobs("sanitize.yml")["linux"]["strategy"]["matrix"]["include"]]
         self.assertEqual(sorted(parts), ["tsan-linux", "tsan-linux-engine", "tsan-linux-engine-cases", "tsan-linux-engine-libraries"])

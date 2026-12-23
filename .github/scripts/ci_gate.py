@@ -23,8 +23,9 @@ Used before a release tag (release.yml, without waiting). Green means:
      counts: the newest full run decides, and a commit with quick runs only needs a full "UI
      flow" run by hand (only the groups whose quick and full test code differ run then).
      Since 27.11. a pull request's run and the nightly run never decide either: they leave out
-     a group (large-library, which pull requests do not run; the night runs only it). A
-     release needs a full run by hand on the commit (it reuses every green and runs the rest).
+     groups (large-library and slow-tests, with the small gate of A184 all but two; the night
+     runs large-library, with that gate all but slow-tests, and says "night"). A release
+     needs a full run by hand on the commit (it reuses every green and runs the rest).
 
 TestFlight does not use this gate since 17.11.: testflight.yml runs CI, the UI flow and the
 stress pass itself, in the same run, before it uploads. Those called workflows are part of the
@@ -51,12 +52,12 @@ SHA = os.environ["SHA"]
 WAIT = float(os.environ.get("WAIT_MINUTES", "180")) * 60
 NO_RUN = float(os.environ.get("NO_RUN_MINUTES", "15")) * 60
 POLL = 60
-CI, CI_JOB = "ci.yml", "iOS build and tests"
+CI, CI_JOB = "ci.yml", "iOS build and tests (macOS)"
 UI = "ui.yml"
 UI_VERDICT, UI_QUICK_VERDICT = "UI verdict (full)", "UI verdict (quick)"
 # A draft pull request's smoke run (rebuild stage 1, 26.11.2026): never counts, like a quick run.
 UI_SMOKE_VERDICT = "UI verdict (smoke)"
-# The nightly run checks only large-library (27.11.): never a release's evidence.
+# The nightly run checks large-library (27.11.), with the small gate of A184 more: never a release's evidence.
 UI_NIGHT_VERDICT = "UI verdict (night)"
 # Runs whose "UI verdict (full)" leaves a group out: a pull request's run (no large-library,
 # 27.11.) and the nightly run. A release needs a full run by hand (or TestFlight's) on the commit.

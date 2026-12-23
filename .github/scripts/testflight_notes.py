@@ -45,12 +45,15 @@ FAST_GATE = "Schnell-Build, nur intern: nur für dich, nie an externe Tester ode
 # Last line of an owner build (testflight.yml, gate owner: the owner's word of 2.12.2026, E30-36).
 OWNER_GATE = ("Direkt-Build auf dein Wort, nur intern: kein neuer Test in diesem Lauf; Bedienungsdurchgang und "
               "10.000-Fotos-Test dieses App-Stands waren in einem früheren Lauf grün")
+# The same while the small gate of ui-groups.json holds (A184, E30-123): the 10,000 photos run at night.
+OWNER_GATE_LIGHT = ("Direkt-Build auf dein Wort, nur intern: kein neuer Test in diesem Lauf; Hauptablauf und Rückgängig dieses "
+                    "App-Stands waren in einem früheren Lauf grün, alles andere läuft nachts")
 # Then, when he accepted something that was not green (input owner_accepts), its words.
 OWNER_ACCEPTED = "Auf dein Wort angenommen, obwohl nicht grün: "
 GATE_LINES = {"small": SMALL_GATE, "fast": FAST_GATE, "owner": OWNER_GATE}
 
 
-def render(notes_path, build, sha, gate="big", accepted=""):
+def render(notes_path, build, sha, gate="big", accepted="", light=False):
     with open(notes_path, encoding="utf-8") as f:
         source = f.read()
     match = re.search(r"<!--\s*testflight:start\s*-->(.*?)<!--\s*testflight:end\s*-->", source, re.S)
@@ -64,7 +67,8 @@ def render(notes_path, build, sha, gate="big", accepted=""):
         line = re.sub(r"(?<!\w)[*_](\S[^*_]*?)[*_](?!\w)", r"\1", line)  # italics
         lines.append(line.rstrip())
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
-    footer = f"\n\nBuild {build} · {sha[:7]}" + (f"\n{GATE_LINES[gate]}" if gate in GATE_LINES else "")
+    line = OWNER_GATE_LIGHT if gate == "owner" and light else GATE_LINES.get(gate)
+    footer = f"\n\nBuild {build} · {sha[:7]}" + (f"\n{line}" if line else "")
     words = accepted.replace(",", " ").split() if gate == "owner" else []
     if words:
         footer += f"\n{OWNER_ACCEPTED}{', '.join(words)}"
@@ -115,7 +119,7 @@ def call(method, path, body=None, **params):
 
 
 def upload(args):
-    text = render(args.notes, args.build, args.sha, args.gate, args.accepted)
+    text = render(args.notes, args.build, args.sha, args.gate, args.accepted, args.light)
     print("WHAT_TO_TEST\n" + text + "\n")
     deadline = time.monotonic() + args.wait_minutes * 60
     last_error = ""
@@ -169,11 +173,12 @@ def main():
     parser.add_argument("--wait-minutes", type=float, default=40)
     parser.add_argument("--gate", choices=["big", "small", "fast", "owner"], default="big",
                         help="the gate the build passed (testflight.yml); small, fast and owner name it in the last line")
+    parser.add_argument("--light", action="store_true", help="the small gate of ui-groups.json holds (A184)")
     parser.add_argument("--accepted", default="",
                         help="owner build: what the owner accepted although it was not green (a line of its own)")
     args = parser.parse_args()
     if args.command == "text":
-        print(render(args.notes, args.build, args.sha, args.gate, args.accepted))
+        print(render(args.notes, args.build, args.sha, args.gate, args.accepted, args.light))
         return 0
     return upload(args)
 

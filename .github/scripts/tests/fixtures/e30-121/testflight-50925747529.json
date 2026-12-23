@@ -1,0 +1,404 @@
+{
+"_why": "Jobs of TestFlight run 50925747529 (21.12.2026) as GitHub listed them after it, cut: its upload waited 18.7 min for a Mac beside the night runs.",
+"jobs": [
+{
+"id": 157205369019,
+"name": "Upload setup",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-21T23:30:48Z",
+"started_at": "2026-12-21T23:30:50Z",
+"completed_at": "2026-12-21T23:31:02Z",
+"runner_name": "a Linux"
+},
+{
+"id": 157205508609,
+"name": "Release build smoke test (UI)",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"xcode-27"
+],
+"created_at": "2026-12-21T23:31:02Z",
+"started_at": "2026-12-21T23:36:04Z",
+"completed_at": "2026-12-21T23:57:40Z",
+"runner_name": "a Mac"
+},
+{
+"id": 157205508635,
+"name": "Thread Sanitizer / Thread Sanitizer, core (Linux)",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-21T23:31:02Z",
+"started_at": "2026-12-21T23:31:04Z",
+"completed_at": "2026-12-22T00:36:14Z",
+"runner_name": "a Linux"
+},
+{
+"id": 157205509141,
+"name": "Tests / Core tests (Linux)",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-21T23:31:02Z",
+"started_at": "2026-12-21T23:31:04Z",
+"completed_at": "2026-12-21T23:43:53Z",
+"runner_name": "a Linux"
+},
+{
+"id": 157205509144,
+"name": "Tests / App rules and strings",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-21T23:31:02Z",
+"started_at": "2026-12-21T23:31:04Z",
+"completed_at": "2026-12-21T23:32:04Z",
+"runner_name": "a Linux"
+},
+{
+"id": 157205511498,
+"name": "Thread Sanitizer / Thread Sanitizer, app unit tests (macOS)",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"xcode-27"
+],
+"created_at": "2026-12-21T23:31:02Z",
+"started_at": "2026-12-21T23:31:02Z",
+"completed_at": "2026-12-21T23:31:02Z",
+"runner_name": ""
+},
+{
+"id": 157205511703,
+"name": "UI smoke test (fast gate)",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [],
+"created_at": "2026-12-21T23:31:02Z",
+"started_at": "2026-12-21T23:31:02Z",
+"completed_at": "2026-12-21T23:31:02Z",
+"runner_name": ""
+},
+{
+"id": 157205511836,
+"name": "Tests / Changes",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [],
+"created_at": "2026-12-21T23:31:02Z",
+"started_at": "2026-12-21T23:31:02Z",
+"completed_at": "2026-12-21T23:31:02Z",
+"runner_name": ""
+},
+{
+"id": 157205512978,
+"name": "Tests / SwiftLint",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-21T23:31:02Z",
+"started_at": "2026-12-21T23:31:02Z",
+"completed_at": "2026-12-21T23:31:02Z",
+"runner_name": ""
+},
+{
+"id": 157205513410,
+"name": "Tests / Simulator app for browser testing",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"xcode-27"
+],
+"created_at": "2026-12-21T23:31:02Z",
+"started_at": "2026-12-21T23:31:02Z",
+"completed_at": "2026-12-21T23:31:02Z",
+"runner_name": ""
+},
+{
+"id": 157212863865,
+"name": "Tests / iOS build and tests (macOS)",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"xcode-27"
+],
+"created_at": "2026-12-21T23:43:53Z",
+"started_at": "2026-12-21T23:43:57Z",
+"completed_at": "2026-12-22T00:28:52Z",
+"runner_name": "a Mac"
+},
+{
+"id": 157237856217,
+"name": "Stress pass / Stress plan (key, reuse)",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T00:28:53Z",
+"started_at": "2026-12-22T00:29:09Z",
+"completed_at": "2026-12-22T00:32:01Z",
+"runner_name": "a Linux"
+},
+{
+"id": 157237856246,
+"name": "UI flow / UI plan (which groups run)",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T00:28:53Z",
+"started_at": "2026-12-22T00:30:14Z",
+"completed_at": "2026-12-22T00:31:57Z",
+"runner_name": "a Linux"
+},
+{
+"id": 157237858361,
+"name": "UI flow / Dependabot: UI by hand",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T00:28:53Z",
+"started_at": "2026-12-22T00:28:53Z",
+"completed_at": "2026-12-22T00:28:53Z",
+"runner_name": ""
+},
+{
+"id": 157239599270,
+"name": "UI flow / UI build",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"xcode-27"
+],
+"created_at": "2026-12-22T00:31:57Z",
+"started_at": "2026-12-22T00:31:57Z",
+"completed_at": "2026-12-22T00:31:57Z",
+"runner_name": ""
+},
+{
+"id": 157239600112,
+"name": "UI flow / UI build has a Mac",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T00:31:58Z",
+"started_at": "2026-12-22T00:31:58Z",
+"completed_at": "2026-12-22T00:31:57Z",
+"runner_name": ""
+},
+{
+"id": 157239600136,
+"name": "UI flow / Core tests (Linux)",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T00:31:58Z",
+"started_at": "2026-12-22T00:31:58Z",
+"completed_at": "2026-12-22T00:31:57Z",
+"runner_name": ""
+},
+{
+"id": 157239600147,
+"name": "UI flow / UI known red (verdict will be red)",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T00:31:58Z",
+"started_at": "2026-12-22T00:31:58Z",
+"completed_at": "2026-12-22T00:31:57Z",
+"runner_name": ""
+},
+{
+"id": 157239600721,
+"name": "UI flow / UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"xcode-27"
+],
+"created_at": "2026-12-22T00:31:58Z",
+"started_at": "2026-12-22T00:31:58Z",
+"completed_at": "2026-12-22T00:31:57Z",
+"runner_name": ""
+},
+{
+"id": 157239600845,
+"name": "UI flow / Core and app tests hard (macOS) [core app ${{ needs.plan.outputs.core_app }} tests ${{ needs.plan.outputs.core_tests }}]",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"xcode-27"
+],
+"created_at": "2026-12-22T00:31:58Z",
+"started_at": "2026-12-22T00:31:58Z",
+"completed_at": "2026-12-22T00:31:57Z",
+"runner_name": ""
+},
+{
+"id": 157239601029,
+"name": "UI flow / UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"xcode-27"
+],
+"created_at": "2026-12-22T00:31:58Z",
+"started_at": "2026-12-22T00:31:58Z",
+"completed_at": "2026-12-22T00:31:57Z",
+"runner_name": ""
+},
+{
+"id": 157239601811,
+"name": "UI flow / UI groups without a Mac (replace once, Z28)",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T00:31:58Z",
+"started_at": "2026-12-22T00:31:58Z",
+"completed_at": "2026-12-22T00:31:57Z",
+"runner_name": ""
+},
+{
+"id": 157239602176,
+"name": "UI flow / UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"xcode-27"
+],
+"created_at": "2026-12-22T00:31:58Z",
+"started_at": "2026-12-22T00:31:58Z",
+"completed_at": "2026-12-22T00:31:57Z",
+"runner_name": ""
+},
+{
+"id": 157239603138,
+"name": "UI flow / UI summary (retries and flaky tests)",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T00:31:58Z",
+"started_at": "2026-12-22T00:31:58Z",
+"completed_at": "2026-12-22T00:31:58Z",
+"runner_name": ""
+},
+{
+"id": 157239603651,
+"name": "UI flow / UI verdict (${{ (((((github.event_name == 'pull_request') && github.event.pull_request.draft)) && 'smoke') || (((((!inputs.release && (github.event_name != 'pull_request') && inputs.quick && !inputs.night)) && 'quick') || ((((((github.event_name == 'schedule') || inputs.night)) && 'night') || 'full'))))) }})",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T00:31:58Z",
+"started_at": "2026-12-22T00:31:58Z",
+"completed_at": "2026-12-22T00:31:58Z",
+"runner_name": ""
+},
+{
+"id": 157239633101,
+"name": "Stress pass / UI stress 10000 photos [stress-10000-15 app 2025fbdc9dbe tests 5f46de7fb182]",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"xcode-27"
+],
+"created_at": "2026-12-22T00:32:01Z",
+"started_at": "2026-12-22T00:32:03Z",
+"completed_at": "2026-12-22T01:20:00Z",
+"runner_name": "a Mac"
+},
+{
+"id": 157265433900,
+"name": "Repeats and flaky tests (UI flow and stress pass)",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T01:20:00Z",
+"started_at": "2026-12-22T01:20:03Z",
+"completed_at": "2026-12-22T01:20:44Z",
+"runner_name": "a Linux"
+},
+{
+"id": 157265434008,
+"name": "UI gate (every group of the gate green for this app and its test code)",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T01:20:00Z",
+"started_at": "2026-12-22T01:20:02Z",
+"completed_at": "2026-12-22T01:21:58Z",
+"runner_name": "a Linux"
+},
+{
+"id": 157265435486,
+"name": "Stress pass / UI stress verdict",
+"status": "completed",
+"conclusion": "skipped",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T01:20:01Z",
+"started_at": "2026-12-22T01:20:01Z",
+"completed_at": "2026-12-22T01:20:00Z",
+"runner_name": ""
+},
+{
+"id": 157266475764,
+"name": "Archive and upload to TestFlight",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"xcode-27"
+],
+"created_at": "2026-12-22T01:21:58Z",
+"started_at": "2026-12-22T01:40:42Z",
+"completed_at": "2026-12-22T02:04:38Z",
+"runner_name": "a Mac"
+},
+{
+"id": 157288373479,
+"name": "Tag the TestFlight build",
+"status": "completed",
+"conclusion": "success",
+"labels": [
+"ubuntu-24.04"
+],
+"created_at": "2026-12-22T02:04:38Z",
+"started_at": "2026-12-22T02:04:40Z",
+"completed_at": "2026-12-22T02:04:44Z",
+"runner_name": "a Linux"
+}
+]
+}

@@ -79,6 +79,8 @@ struct LabelsLaterTests {
         let pipeline: AnalysisPipeline
         let photos: [AssetID]
         let screenshots: [AssetID]
+        /// The pipeline's own clock: every wait it makes adds to it, none takes real time.
+        let time: ManualTime
     }
 
     static func setup(photos count: Int = 30, screenshots shots: Int = 3, labels: Bool, store: AlbumistStore? = nil,
@@ -94,11 +96,12 @@ struct LabelsLaterTests {
         }
         let store = try store ?? AlbumistStore(url: nil)
         let analyzer = Analyzer(delay: delay)
+        let time = ManualTime()
         let pipeline = AnalysisPipeline(
             store: store, reader: InMemoryLibraryReader(assets: lib.assets), analyzer: analyzer, geocoder: FakeGeocoder(), map: map,
-            conditions: conditions, settings: settings(labels: labels), calendar: Fixture.calendar, time: ManualTime().source, batchSize: 7
+            conditions: conditions, settings: settings(labels: labels), calendar: Fixture.calendar, time: time.source, batchSize: 7
         )
-        return Setup(store: store, analyzer: analyzer, pipeline: pipeline, photos: photos, screenshots: screenshots)
+        return Setup(store: store, analyzer: analyzer, pipeline: pipeline, photos: photos, screenshots: screenshots, time: time)
     }
 
     /// The content step's reports of one run, in order.
@@ -241,7 +244,10 @@ struct LabelsLaterTests {
     }
 
     /// Pause in the middle of giving labels: stops within a photo per lane, the count goes on
-    /// from where it was (never back), and the rest follows in the next run.
+    /// from where it was (never back), and the rest follows in the next run without a wait.
+    /// How long that run takes on the wall clock is measured in the load test, where nothing runs
+    /// beside it (`LoadTests.labelsLaterGoOnQuickly`): here a slow runner's 1,120 tests side by
+    /// side made 11.1 s of 0.2 s of work (run 51433037777; before that two nights, Z148).
     @Test func pausedWhileAddingLabelsGoesOnWhereItStopped() async throws {
         let s = try Self.setup(photos: 40, screenshots: 0, labels: false, delay: .milliseconds(5))
         _ = try await s.pipeline.run()
@@ -254,7 +260,6 @@ struct LabelsLaterTests {
             first.onProgress(p)
             if p.stage == .content, p.completed >= stopAt { control.pause() }
         }
-        let clock = ContinuousClock()
         let paused = try await s.pipeline.run(control: control, onProgress: progress)
         #expect(paused.pausedBecause == .userPaused)
         first.expectMonotonic()
@@ -263,10 +268,10 @@ struct LabelsLaterTests {
         #expect(try await s.store.labelsVersions().values.filter { $0 == AnalysisPipeline.labelsVersion }.count == reached.completed)
 
         let second = Recorder()
-        let start = clock.now
+        let waited = s.time.now.withLock { $0 }
         let rest = try await s.pipeline.run(onProgress: second.onProgress)
         #expect(rest.isComplete)
-        #expect(TimingLimit.holds(clock.now - start, under: .seconds(10), "labels later"))
+        #expect(s.time.now.withLock { $0 } == waited)
         second.expectMonotonic()
         let resumed = try #require(second.content.withLock { $0.first })
         #expect(resumed.completed == reached.completed)

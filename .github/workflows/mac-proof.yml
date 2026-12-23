@@ -474,7 +474,7 @@ jobs:
           done
           xcrun simctl terminate "$UDID" com.apple.Preferences || true
       - name: Record the whole film once
-        timeout-minutes: 14
+        timeout-minutes: 12
         run: |
           xcrun simctl io "$UDID" recordVideo --codec=h264 --force station.mov > rec-log.txt 2>&1 &
           REC=$!

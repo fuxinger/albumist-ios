@@ -468,6 +468,16 @@
         }
       }
     },
+    "Lizenz" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "License"
+          }
+        }
+      }
+    },
     "%@ · %@ Land" : {
       "comment" : "Globe story: a country and its place in the order, „Japan · 6. Land“, “Japan · 6th country”",
       "localizations" : {
@@ -1511,6 +1521,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ days later"
+          }
+        }
+      }
+    },
+    "Tiefe in Fotos: Depth Anything V2 Small, von Apple für das iPhone aufbereitet (Apache-Lizenz 2.0)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depth in photos: Depth Anything V2 Small, prepared for iPhone by Apple (Apache License 2.0)."
           }
         }
       }

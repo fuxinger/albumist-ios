@@ -15,18 +15,26 @@ public struct FilmGroundHold: Hashable, Sendable {
     public let lens: FilmLens
     /// How much the pictures show over the map now (`FilmGroundCover.share`), 0 ... 1.
     public let share: Double
+    /// Those pictures, the lowest first: what lies along a road goes by the ground they show (`FilmRoadPlace`).
+    public let sheets: [FilmGroundSheet]
 
-    public init(camera: FilmCamera, lens: FilmLens, share: Double) {
+    public init(camera: FilmCamera, lens: FilmLens, share: Double, sheets: [FilmGroundSheet] = []) {
         self.camera = camera
         self.lens = lens.apple
         self.share = min(max(share, 0), 1)
+        self.sheets = sheets
     }
 
     /// Where `place` shows on the screen; nil behind the camera. `apple`: where Apple's map has it, nil where it does not say.
     /// As the pictures go into the map the place goes from the one to the other with them, softly at both ends.
     public func point(_ place: GeoCoordinate, apple: (x: Double, y: Double)?) -> (x: Double, y: Double)? {
+        into(apple, from: lens.project(place, height: camera.aim, camera: camera))
+    }
+
+    /// From its place on the pictures into the one on Apple's map as the pictures go.
+    func into(_ apple: (x: Double, y: Double)?, from held: (x: Double, y: Double)?) -> (x: Double, y: Double)? {
         guard share > 0 else { return apple }
-        guard let held = lens.project(place, height: camera.aim, camera: camera) else { return share < 1 ? apple : nil }
+        guard let held else { return share < 1 ? apple : nil }
         guard share < 1, let apple else { return held }
         let much = FlightPace.smoothstep(share)
         return (apple.x + (held.x - apple.x) * much, apple.y + (held.y - apple.y) * much)

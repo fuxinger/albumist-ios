@@ -132,9 +132,11 @@ MAX_LISTED = 1000     # the run list answers at most this many runs for one filt
 # repository, shared by all jobs; a UI run makes two invocations. Beyond it: `plan` runs every
 # group, `gate` fails. Each invocation prints UI_API_CALLS.
 MAX_CALLS = 300
-# The groups that run beside core-macos at once: max-parallel 4 of the job ui in ui.yml, with
-# core-macos the account's five Macs. Only a run with more (by hand with large-library) starts the
-# groups with "after_core" in ui-late after core-macos (A74, 30.11.2026; plan below).
+# The groups that run beside core-macos at once: with it the account's five Macs. While the UI build has
+# a Mac too, only three fit: a run with four or more groups and core-macos starts the groups with
+# "after_build" (contrast, the shortest) in ui-late, on the Mac the build frees after 3-4 minutes. Before
+# E30-121 (23.12.2026) all four asked at once, GitHub gave contrast a Mac before flow-other, the longest,
+# in 4 of 6 full runs, and run 50967457938 ended 13 minutes later for it (flow-other waited 38).
 MAC_GROUPS = 4
 TEST_STEP = "Run UI tests"
 # The steps of a group job (ui.yml: ui, ui-late, ui-replace) that may fail without failing it: continue-on-error, and the
@@ -1216,10 +1218,10 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
          smoke: bool = False, pr: bool = False, late: bool = False) -> int:
     """`pr`: a pull request's run; a group with "pull_requests": false (large-library) is left
     out of it, also with "all" or by name (only TestFlight, the nightly run and runs by hand
-    have it). `late`: core-macos runs in this run (ui.yml); when more groups run than fit beside
-    it (MAC_GROUPS), the groups with "after_core" go to `late_matrix` (job ui-late, after
-    core-macos, on the Mac it frees) instead of `matrix`, so the run never asks for more Macs
-    than the account has (27.11.; A74: only then). With `late` the plan also writes core-macos's
+    have it). `late`: core-macos runs in this run (ui.yml); when as many groups run as fit beside
+    it (MAC_GROUPS) or more, the groups with "after_build" go to `late_matrix` (job ui-late, after
+    the UI build, on the Mac it frees) instead of `matrix`, so the run never asks for more Macs
+    than the account has (27.11.; E30-121: after the build, no longer after core-macos). With `late` the plan also writes core-macos's
     key (core_app, core_tests: its job name) and core=reuse when that job's green for exactly
     this key can stand for it (choice auto, no red for the key; A75), else core=run."""
     tree, groups, app = current(tree)
@@ -1275,13 +1277,12 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     # An empty matrix is an error in GitHub even for a skipped job: a placeholder, never run (the
     # group jobs need the build, which is skipped when count is 0; ui-late runs only when
     # late_count is not 0).
-    # A74 (30.11.): they wait for core-macos only when more groups run than beside it at once
-    # (MAC_GROUPS). A pull request's run has four at most since large-library left it (27.11.),
-    # so contrast starts with the others there. Before, it always waited: the last run of #53
-    # (46487845723) waited 39 min for core-macos with one Mac at work, the plan said "runs: contrast".
+    # They wait for the UI build only when the run needs every Mac (MAC_GROUPS): core-macos, the build
+    # and four groups would be six. With fewer groups contrast starts with the others (A74, 30.11.: the
+    # last run of #53, 46487845723, planned contrast only and waited 39 min for core-macos).
     reuse_core = bool(core and core["state"] == "green")
-    # A reused core-macos runs no job: no group waits for it (ui-late).
-    later = [n for n in run if late and not reuse_core and len(run) > MAC_GROUPS and groups.after_core(n)]
+    # A reused core-macos runs no job: then every group fits beside the build.
+    later = [n for n in run if late and not reuse_core and len(run) >= MAC_GROUPS and groups.after_build(n)]
     matrix = matrix_of([groups.matrix_entry(n, app, quick) for n in run if n not in later])
     late_matrix = matrix_of([groups.matrix_entry(n, app, quick) for n in later])
     # An expired entry of .github/ui-report-only.json turns no red into a report any more (owner's
@@ -1291,7 +1292,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     print(f"UI_PLAN app {app} {mode} tests " + " ".join(f"{n}={fps[n]}" for n in names))
     print(f"UI_PLAN runs: {' '.join(run) or 'nothing'} (choice: {choice or 'auto'}, {mode})")
     if later:
-        print(f"UI_PLAN after CI's macOS job (ui-late): {' '.join(later)}")
+        print(f"UI_PLAN after the UI build (ui-late): {' '.join(later)}")
     md = [f"### UI groups for app {app[:ui_groups.SHORT]} (choice: {choice or 'auto'}, {mode})", ""]
     if note:
         md += [note, ""]
@@ -1312,7 +1313,7 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
     else:
         md.append("Runs: " + (", ".join(run) or "nothing"))
     if later:
-        md += ["", f"After CI's macOS job, on the Mac it frees: {', '.join(later)} (job ui-late; at most five Macs "
+        md += ["", f"After the UI build, on the Mac it frees: {', '.join(later)} (job ui-late; at most five Macs "
                "at once)."]
     left = [n for n in names if n not in run and n not in not_here and (not only or n in only)]
     if not_here:
@@ -1718,7 +1719,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--smoke", action="store_true", help="a draft pull request: only the smoke test (ui_groups.SMOKE_TESTS)")
     p.add_argument("--pr", action="store_true", help="a pull request's run: groups with pull_requests false are left out")
     p.add_argument("--late", action="store_true",
-                   help="core-macos runs in this run: with more groups than MAC_GROUPS, the groups with after_core go to "
+                   help="core-macos runs in this run: with MAC_GROUPS groups or more, the groups with after_build go to "
                         "late_matrix (job ui-late)")
     g = sub.add_parser("gate")
     g.add_argument("--quick", action="store_true", help="the verdict of a quick run; never for an upload")

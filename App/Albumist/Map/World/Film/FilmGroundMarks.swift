@@ -114,7 +114,7 @@ extension FilmMap {
             marks.put(stop: index, at: at.flatMap { seen.contains($0) ? $0 : nil }) { dress($0, as: index) }
         }
         if let house, let home = flight.home {
-            let at = houseOpacity > 0 ? held(home, apple: applePoint(house)) : nil
+            let at = houseOpacity > 0 ? held(stop: nil, at: home, apple: applePoint(house)) : nil
             marks.put(houseAt: at.flatMap { seen.contains($0) ? $0 : nil }, opacity: houseOpacity)
         }
     }

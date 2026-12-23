@@ -31,8 +31,9 @@ clock starts blind only a slot that came due since its last check (a missing nig
 a doubled one; each night workflow waits in its own concurrency group) and looks again after
 RETRY_MINUTES. A start (POST) is never sent twice for one call: the next look decides.
 
-Night runs give way to pull requests (E30-22 with E30-31 (1), Fuchs 2.12.2026). When a Mac job of a pull request's run
-has waited PR_WAIT_SECONDS for a Mac, the clock holds back night starts and cancels its own newest running night run
+Night runs give way to pull requests (E30-22 with E30-31 (1), Fuchs 2.12.2026) and to a TestFlight run (E30-121, Fuchs
+23.12.2026: on 21.12. the upload of run 50925747529 waited 18.7 minutes for a Mac beside night runs). When a Mac job of
+such a run has waited PR_WAIT_SECONDS for a Mac, the clock holds back night starts and cancels its own newest running night run
 (one per look; only a run it started itself, read again before the cancel: `own`; never the daily build, never a
 TestFlight run). A cancelled run is not done: the slot starts again in a gap of its window, at most MAX_RESTARTS times,
 and a window that closes without a finished run is CONDUCTOR_MISSED. After the cancel the clock reads the run's finished
@@ -50,6 +51,13 @@ than a doubled one); once a pass ended green, the night pass starts and reuses i
 not give way to pull requests (second review M1, 9.12.2026): no hold, and no cancel while it holds no Mac and waits for
 none (a pass that runs after all is cancelled as any night run). Past that wait without a green pass it gives way as
 any night run. An unreadable TestFlight list holds nothing. The Sunday pass of 50,000 photos is another key, never waits.
+
+Nights without a change (E30-121, Fuchs 23.12.2026: 7 of 21 nights since 2.12. had no new commit on main). A slot with
+`unchanged` is left out when main was, at the slot's time, still the very commit its last night run ended green on
+(main_unchanged): CONDUCTOR_UNCHANGED, neither started nor missed. Only a green counts, only the newest night run that
+ended, and only for UNCHANGED_DAYS, so what changes without a commit (the date, GitHub's Mac image) is still tested once a
+week. Anything unreadable starts the run as before. The stress pass is not among them: ui-stress.yml reuses its green by
+itself.
 
 Jobs without a Mac (E30-113, Fuchs 22.12.2026). GitHub starts ui-requeue.yml for no run that this clock or another
 workflow started, so a night run that got no Mac stayed without a result. While the clock sleeps it looks for such runs
@@ -103,6 +111,10 @@ SKEW_MINUTES = 10
 # E30-22 (2.12.2026): a pull request's Mac job that waited this long for a Mac makes night runs give way (any wait
 # already holds night starts back). An estimate, not measured: GitHub may take 120 s to list Mac jobs (mac_queue.SETTLE).
 PR_WAIT_SECONDS = 180
+# E30-121: a slot is left out for an unchanged main only while its last green night run is younger than this (six nights: with
+# the seventh it runs again, whatever main did).
+UNCHANGED_DAYS = 6.5
+MAIN_STEPS = 40  # merges to main after the slot that main_unchanged walks back; more start the run
 # E30-22: a slot whose runs were all cancelled starts again at most this often (no endless cancel and restart).
 MAX_RESTARTS = 2
 # Z128: the night stress pass waits for a TestFlight run of the same commit at most until this long before its window
@@ -132,6 +144,7 @@ class Slot:
     late: int = 180  # minutes after the slot in which it may still start
     yields: bool = True  # E30-22: gives way to pull requests (not the daily build, whose TestFlight run goes on)
     twin: bool = False  # Z128: the same pass as a TestFlight run's stress pass; waits for one on the same commit
+    unchanged: bool = False  # E30-121: left out while main is the commit its last night run ended green on
 
     def at(self, day: dt.date) -> dt.datetime:
         hour, minute = map(int, self.time.split(":"))
@@ -142,7 +155,7 @@ class Slot:
 # numbers (Linux). asc-feedback.yml (Linux, 06:00) keeps its own schedule: late it costs no Mac.
 TIMETABLE = (
     # 23:30 UTC = 00:30 in Berlin in winter: SwiftLint and Periphery on main (code-checks.yml).
-    Slot("code-checks.yml", "23:30"),
+    Slot("code-checks.yml", "23:30", unchanged=True),
     # 00:40 UTC: the stress pass; Sunday the full 50,000 photos, the other nights 10,000 (reused
     # when main has a green one), as the two cron lines of ui-stress.yml did. The 10,000 pass is the
     # one every TestFlight run of the big and small gate runs too (twin, Z128).
@@ -150,11 +163,11 @@ TIMETABLE = (
     Slot("ui-stress.yml", "00:40", (0, 1, 2, 3, 4, 5), (("night", "true"), ("photos", "10000"), ("minutes", "15")),
          twin=True),
     # 01:00 UTC: clean build and all app tests on main (nightly.yml).
-    Slot("nightly.yml", "01:00"),
+    Slot("nightly.yml", "01:00", unchanged=True),
     # 01:30 UTC: CodeQL Swift (codeql.yml).
-    Slot("codeql.yml", "01:30"),
+    Slot("codeql.yml", "01:30", unchanged=True),
     # 02:10 UTC: the UI night run, large library (ui.yml with night, the same run as its schedule).
-    Slot("ui.yml", "02:10", inputs=(("night", "true"),)),
+    Slot("ui.yml", "02:10", inputs=(("night", "true"),), unchanged=True),
     # 03:30 UTC = 04:30 in Berlin in winter: the daily TestFlight build (daily-build.yml decides
     # whether there is something new). Its window is longer: until 09:30 UTC the build is still
     # there in the morning.
@@ -302,19 +315,48 @@ def slot_of(run: dict) -> tuple:
     return found[-1] if found else (None, None)
 
 
-def pr_waiting(now: dt.datetime, get=None) -> tuple[int, str]:
-    """E30-22: (seconds, which) of the Mac job of a pull request's run that has waited longest for a Mac
-    (mac_queue.queued_macs: not one its own run holds back); (-1, '') when none waits."""
+def main_unchanged(slot: Slot, moment: dt.datetime, get=None) -> str:
+    """E30-121: why the slot at `moment` need not run ('' when it must): its newest night run that ended (a cancelled one is
+    no result) is green, younger than UNCHANGED_DAYS, and main was still its commit at `moment`. A commit that came to main
+    after `moment` is the next night's (its pull request had a full run). Raises when GitHub does not answer."""
+    get = get or api
+    listed = get(f"actions/workflows/{slot.workflow}/runs", branch="main", status="completed", per_page=30,
+                 created=f">={iso(moment - dt.timedelta(days=UNCHANGED_DAYS))}").get("workflow_runs", [])
+    ended = [run for run in listed if counts(run) and run.get("conclusion") != "cancelled"]
+    last = max(ended, key=lambda run: run.get("created_at") or "", default=None)
+    if last is None or last.get("conclusion") != "success" or not last.get("head_sha"):
+        return ""
+    green, head = last["head_sha"], (get("branches/main").get("commit") or {}).get("sha") or ""
+    steps = 0
+    while head and head != green:
+        # Back along main (a merge's first parent is what main was before it), one small answer a commit. A commit's date is
+        # when GitHub merged it: every one since `green` must be later than the slot.
+        commit, steps = get(f"git/commits/{head}"), steps + 1
+        if steps > MAIN_STEPS or parse_time(commit["committer"]["date"]) <= moment:
+            return ""
+        head = (commit.get("parents") or [{}])[0].get("sha") or ""
+    if not head:
+        return ""
+    return f"main was still {green[:7]}, which run {last['id']} ({last.get('created_at')}) tested green"
+
+
+def mac_waiting(now: dt.datetime, get=None) -> tuple[int, str]:
+    """E30-22, E30-121: (seconds, which) of the Mac job of a pull request's or a TestFlight run that has waited longest for
+    a Mac (mac_queue.queued_macs: not one its own run holds back); (-1, '') when none waits."""
     get = get or api
     longest = (-1, "")
     for status in ("queued", "in_progress"):
-        for run in get("actions/runs", event="pull_request", status=status, per_page=100).get("workflow_runs", []):
-            if mac_queue.workflow(run) not in mac_queue.MAC_WORKFLOWS:
-                continue
-            for job in mac_queue.queued_macs(get(f"actions/runs/{int(run['id'])}/jobs", per_page=100).get("jobs", [])):
+        runs = [(run, False) for run in get("actions/runs", event="pull_request", status=status, per_page=100)
+                .get("workflow_runs", []) if mac_queue.workflow(run) in mac_queue.MAC_WORKFLOWS]
+        runs += [(run, True) for run in get("actions/workflows/testflight.yml/runs", status=status, per_page=20)
+                 .get("workflow_runs", [])]
+        for run, release in runs:
+            jobs = get(f"actions/runs/{int(run['id'])}/jobs", per_page=100).get("jobs", [])
+            for job in mac_queue.queued_macs(jobs, release):
                 waited = max(0, int((now - parse_time(job.get("created_at") or iso(now))).total_seconds()))
                 if waited > longest[0]:
-                    longest = (waited, f"run {run['id']}: {job.get('name')} waits {waited} s for a Mac")
+                    longest = (waited, f"{'TestFlight ' if release else ''}run {run['id']}: {job.get('name')} waits "
+                                       f"{waited} s for a Mac")
     return longest
 
 
@@ -464,8 +506,9 @@ def night_after_cancel(run: dict, now: dt.datetime, judge, warn_only: bool) -> i
 
 
 def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dispatch, reader=runs_reader,
-              hop_minutes: int = HOP_MINUTES, waiting=pr_waiting, cancel=cancel_run,
-              judge=red_before_cancel, flights=testflight_beside, macs=mac_jobs) -> tuple[dt.datetime, int]:
+              hop_minutes: int = HOP_MINUTES, waiting=mac_waiting, cancel=cancel_run,
+              judge=red_before_cancel, flights=testflight_beside, macs=mac_jobs,
+              still=main_unchanged) -> tuple[dt.datetime, int]:
     """One hop. Returns (checked up to, number of problems). Never raises: a failed check is a
     problem, and the clock looks again after RETRY_MINUTES (second review R1 (2))."""
     clock = clock or (lambda: dt.datetime.now(UTC))
@@ -484,6 +527,20 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
             return ""
         return f"{green}; this pass reuses it and holds no Mac (Z128)" if green and not busy else ""
 
+    def unchanged(slot: Slot, moment: dt.datetime) -> str:
+        """main_unchanged, once a hop for a slot it left out (later commits do not bring that slot back)."""
+        if (slot.workflow, moment) not in quiet:
+            try:
+                why = still(slot, moment)
+            except Exception as error:  # noqa: BLE001 - unreadable: the slot counts as always
+                say(f"::warning::CONDUCTOR_UNCHANGED_UNREADABLE {slot.workflow} slot={iso(moment)}: {type(error).__name__}: {error}")
+                return ""
+            if not why:
+                return ""
+            quiet[slot.workflow, moment] = why
+            say(f"CONDUCTOR_UNCHANGED {slot.workflow} slot={iso(moment)}: {why}; left out (E30-121)")
+        return quiet[slot.workflow, moment]
+
     begun = clock()
     # A run without since (the first run after the merge, a push or the hourly schedule after the
     # chain broke) only warns about what the last day missed: those were reported already, or were
@@ -492,6 +549,7 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
     since = since or begun - dt.timedelta(days=1)
     end = begun + dt.timedelta(minutes=hop_minutes)
     started, judged, told, problems = set(), set(), set(), 0  # told: done and hold lines once a hop (looks are frequent)
+    quiet: dict = {}  # E30-121: slots left out because main did not change, and why
     yielded = set()  # E30-22: runs this hop cancelled (a cancel takes a while; never sent twice)
     first, cancels_since = warn_only, iso(since)  # E30-31 (1): cancelled runs judged by this hop
     say(f"CONDUCTOR_START started={iso(begun)} since={iso(since)} until={iso(end)}")
@@ -500,7 +558,8 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
         soon = False
         try:
             runs_of = reader(now - dt.timedelta(days=2))
-            actions = decide(now, since, runs_of)
+            actions = [(action, slot, moment, detail) for action, slot, moment, detail in decide(now, since, runs_of)
+                       if not (slot.unchanged and action in ("start", "missed") and unchanged(slot, moment))]
             mine = []  # E30-22: the clock's own night runs, from the lists decide read
             for name in sorted({s.workflow for s in TIMETABLE if s.yields}):
                 try:
@@ -509,7 +568,7 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
                     soon = True
             running = [run for run in mine if run.get("status") != "completed"]
             active = [run for run in running if run["id"] not in yielded]
-            waited, pr = -1, ""  # a pull request's Mac job waits: no night start; PR_WAIT_SECONDS: a night run gives way
+            waited, pr = -1, ""  # another run's Mac job waits: no night start; PR_WAIT_SECONDS: a night run gives way
             if active or any(a == "start" and s.yields for a, s, _, _ in actions):
                 try:
                     waited, pr = waiting(now)
@@ -542,12 +601,12 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
                     soon = True
                     if ("hold", key) not in told:
                         told.add(("hold", key))
-                        say(f"CONDUCTOR_HOLD {slot.workflow} slot={iso(moment)}: a pull request needs the Macs ({pr})")
+                        say(f"CONDUCTOR_HOLD {slot.workflow} slot={iso(moment)}: another run needs the Macs ({pr})")
                     continue
                 if action == "start" and twin.green and pr and ("reuse", key) not in told:
                     told.add(("reuse", key))
                     say(f"CONDUCTOR_NO_HOLD {slot.workflow} slot={iso(moment)}: {twin.green}; this pass reuses it without "
-                        f"a Mac, so it does not wait for the pull request ({pr}) (Z128)")
+                        f"a Mac, so it does not wait for that run ({pr}) (Z128)")
                 if action == "start":
                     late = int((now - moment).total_seconds())
                     if late > STAGGER_MINUTES * 60:
@@ -646,8 +705,10 @@ def main(argv=None) -> int:
     if args.command == "plan":
         now = parse_time(args.now) if args.now else dt.datetime.now(UTC)
         for action, slot, moment, detail in decide(now, now - dt.timedelta(days=1), runs_reader(now - dt.timedelta(days=2))):
-            print(f"{action:7} {slot.workflow:16} {iso(moment)} {detail}")
-        print(f"next    {iso(next_slot(now))}")
+            why = main_unchanged(slot, moment) if slot.unchanged and action in ("start", "missed") else ""
+            action, detail = ("left out", why) if why else (action, detail)
+            print(f"{action:8} {slot.workflow:16} {iso(moment)} {detail}")
+        print(f"next     {iso(next_slot(now))}")
         return 0
     since = None
     if args.since:

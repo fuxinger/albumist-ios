@@ -65,11 +65,15 @@ UI_FLOW = "ui.yml"
 TESTFLIGHT = "testflight.yml"
 # The jobs of testflight.yml whose earlier result counts for an owner build (second review S2): the word that
 # accepts them, the job's name (GitHub names the jobs of a called workflow "<name> / <its job>"), and the jobs of
-# it that must have passed for a green. The others may be skipped: a TestFlight run has no SwiftLint, Changes,
-# browser app or macOS Thread Sanitizer job. test_owner_gate.py checks the names against the workflows.
+# it that must have passed for a green (a tuple of names: one of them). The others may be skipped: a TestFlight run has
+# no SwiftLint, Changes, browser app or macOS Thread Sanitizer job. test_owner_gate.py checks the names against the
+# workflows. CI's Mac job has a name of its own in a TestFlight run since E30-121 (23.12.2026; runs before it: the plain
+# one); the Thread Sanitizer has four parts since 22.12.2026 (BEFUNDE Z402), and a run without one of them tested less.
 CHECKS = (
-    ("ci", "Tests", ("App rules and strings", "Core tests (Linux)", "iOS build and tests (macOS)")),
-    ("tsan", "Thread Sanitizer", ("Thread Sanitizer, core (Linux)",)),
+    ("ci", "Tests", ("App rules and strings", "Core tests (Linux)",
+                     ("iOS build and tests (macOS, TestFlight)", "iOS build and tests (macOS)"))),
+    ("tsan", "Thread Sanitizer", ("Thread Sanitizer, core (Linux)", "Thread Sanitizer, engine (Linux)",
+                                  "Thread Sanitizer, engine libraries (Linux)", "Thread Sanitizer, engine cases (Linux)")),
     ("release-smoke", "Release build smoke test (UI)", ()),
 )
 
@@ -200,9 +204,9 @@ def own_jobs(jobs: list[dict], name: str) -> list[dict]:
     return [j for j in jobs if j.get("name") == name or (j.get("name") or "").startswith(name + " / ")]
 
 
-def passed(jobs: list[dict], name: str, required: tuple[str, ...]) -> bool:
+def passed(jobs: list[dict], name: str, required: tuple) -> bool:
     """Whether the jobs of `name` in one run passed: the last attempt of each ended green or skipped, and each
-    of `required` (or the job itself, when none) green."""
+    of `required` (one of its names, when it is a tuple; or the job itself, when none) green."""
     latest: dict[str, tuple] = {}
     for job in jobs:
         mark = (job.get("run_attempt") or 0, job.get("completed_at") or "", job.get("id") or 0)
@@ -211,8 +215,8 @@ def passed(jobs: list[dict], name: str, required: tuple[str, ...]) -> bool:
     last = {n: job for n, (_, job) in latest.items()}
     ended = all(j.get("status") in (None, "completed") and j.get("conclusion") in ("success", "skipped")
                 for j in last.values())
-    needed = [f"{name} / {r}" for r in required] or [name]
-    return ended and all((last.get(n) or {}).get("conclusion") == "success" for n in needed)
+    needed = [[f"{name} / {r}" for r in ((names,) if isinstance(names, str) else names)] for names in required] or [[name]]
+    return ended and all(any((last.get(n) or {}).get("conclusion") == "success" for n in names) for names in needed)
 
 
 def check_states(history: list[tuple[dict, list[dict]]], app: str, verifier) -> list[dict]:

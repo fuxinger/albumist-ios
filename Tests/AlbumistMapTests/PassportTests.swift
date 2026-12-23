@@ -184,14 +184,23 @@ struct PassportStampTests {
         #expect(Self.contrast(ink.dark, Self.darkPage) >= 4.5)
     }
 
-    /// The small print is thinner: as drawn it keeps about nine tenths of its contrast (5.2 : 1 became 4.6 : 1, Mac run 51105347887), so it
-    /// needs more. With "Increase Contrast" the page is plain, and it keeps 7 : 1.
+    /// The small print is thinner than its colour says, and the paper's waves run behind it. Apple's audit failed the same three lines of a
+    /// country's page at 5.0 : 1 and at 6.4 : 1 (Mac runs 51105347887 and 51209013622), and never the line in ink. Nine to one is above both
+    /// and still a shade below the ink, in every setting.
     @Test func theSmallPrintIsReadableAsItIsDrawn() {
-        #expect(Self.contrast(PassportPrint.light, Self.lightPage) >= 5.5)
-        #expect(Self.contrast(PassportPrint.dark, Self.darkPage) >= 5.5)
-        #expect(Self.contrast(PassportPrint.strongLight, 0xF6F2E9) >= 7)
-        #expect(Self.contrast(PassportPrint.strongDark, 0x2A2722) >= 7)
-        #expect(Self.contrast(0x675E51, Self.lightPage) < 5.5, "the colour the audit failed")
+        #expect(Self.contrast(PassportPrint.light, Self.lightPage) >= 9)
+        #expect(Self.contrast(PassportPrint.dark, Self.darkPage) >= 9)
+        for failed: UInt32 in [0x675E51, 0x574F44] { #expect(Self.contrast(failed, Self.lightPage) < 9, "a colour the audit failed") }
+        #expect(Self.contrast(0xB9AE9E, Self.darkPage) < 9, "and the one it failed on the dark page")
+        #expect(Self.contrast(PassportPrint.light, Self.lightPage) < Self.contrast(0x2B2722, Self.lightPage), "the ink stays the strongest")
+        #expect(Self.contrast(PassportPrint.dark, Self.darkPage) < Self.contrast(0xF0E9DD, Self.darkPage))
+    }
+
+    /// On a page 483 points high: the words under a country's name (34 points, from 286 on) and a page's number (11 points, 13 above the edge).
+    @Test func theWavesEndAboveTheSmallPrint() {
+        #expect(PassportPrint.quietBelowOnCountry <= 286 + 34)
+        #expect(PassportPrint.quietBelow <= 483 - 13 - 13)
+        #expect(PassportPrint.fade > 20, "they fade, they do not break off")
     }
 
     /// The pages as drawn, with their waves and grain: the darkest of the light ones (the stamps) and the lightest dark one, measured in

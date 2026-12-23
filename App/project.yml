@@ -26,6 +26,13 @@ targets:
     platform: iOS
     sources:
       - path: Albumist
+      # How near each thing in a photo is, for the trip film's photo swing (FilmSwingMaker): Apple's own Core ML version of Depth
+      # Anything V2 Small, Apache 2.0, 19 MB. Xcode compiles it into the app; the app loads it by its name, so no code is made for it.
+      - path: Models/DepthAnythingV2SmallF16P6.mlpackage
+        type: file
+        buildPhase: sources
+      - path: Models/LICENSE-DepthAnythingV2.txt
+        buildPhase: resources
     dependencies:
       - package: AlbumistKit
         product: AlbumistCore
@@ -83,6 +90,7 @@ targets:
         # .icon folder as one resource; the asset catalog has no second "AppIcon".
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COREML_CODEGEN_LANGUAGE: None
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: 0.1.0
         ALBUMIST_COMMIT: local

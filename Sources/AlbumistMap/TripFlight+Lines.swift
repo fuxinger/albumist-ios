@@ -75,7 +75,7 @@ extension TripFlight {
 
 extension TripFlight {
     /// The way from stop `stop` to the next in metres, as the words in its flight tell it (`FilmTexts.leg`, the new film's
-    /// lines): along the places its line runs through on a big trip, straight without any (`FilmRoute.Leg.way`), so the
+    /// lines): along its road or the places its line runs through, straight without any (`FilmRoute.Leg.way`), so the
     /// lines of a film add up to the way its light runs and its closing titles count. Second check of #120 (12.12.2026):
     /// straight from stop to stop, a line through places said „38 km“ for 204 km of way, and the test trip's lines came
     /// to 135 of its 412 km.
@@ -85,5 +85,13 @@ extension TripFlight {
         let leg = stop + (home == nil ? 0 : 1)
         guard route.legs.indices.contains(leg) else { return GeoMath.distance(stops[stop].coordinate, stops[stop + 1].coordinate) }
         return route.legs[leg].way
+    }
+
+    /// The trip's numbers for its closing titles: along roads its kilometres are those the words in its flights tell.
+    public func counted(_ facts: FilmFacts) -> FilmFacts {
+        guard facts.kilometers != nil, route.legs.contains(where: { $0.road != nil }) else { return facts }
+        var facts = facts
+        facts.kilometers = Int((stops.indices.dropLast().reduce(0) { $0 + legMeters(from: $1) } / 1_000).rounded())
+        return facts
     }
 }

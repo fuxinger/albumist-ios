@@ -85,6 +85,41 @@ class FilmBoxTests(unittest.TestCase):
                 with self.subTest(workflow=name):
                     self.assertNotRegex(read(".github/workflows/" + name), r"(?i)film[-_]?box")
 
+    def test_app_and_box_ship_the_film_s_own_depth_model_with_its_license(self):
+        import hashlib
+        import yaml
+        maker = read(film_box.FILM + "/FilmSwingMaker.swift")
+        name = re.search(r'static let modelName = "(\w+)"', maker).group(1)
+        self.assertEqual(film_box.MODEL, f"App/Models/{name}.mlpackage")
+        app = yaml.safe_load(read("App/project.yml"))["targets"]["Albumist"]
+        entries = {source["path"]: source for source in app["sources"]}
+        # Compiled as one package, not copied file by file, and no code made for it (it would not pass strict concurrency).
+        for sources, path, settings in (
+            (entries, f"Models/{name}.mlpackage", app["settings"]["base"]),
+            ({s["path"]: s for s in self.project["targets"]["FilmBox"]["sources"]}, os.path.relpath(os.path.join(ROOT, film_box.MODEL), self.folder),
+             self.project["targets"]["FilmBox"]["settings"]["base"]),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual((sources[path]["type"], sources[path]["buildPhase"]), ("file", "sources"))
+                self.assertEqual(settings["COREML_CODEGEN_LANGUAGE"], "None")
+        self.assertEqual(entries["Models/LICENSE-DepthAnythingV2.txt"]["buildPhase"], "resources")
+        self.assertIn("Version 2.0, January 2004", read("App/Models/LICENSE-DepthAnythingV2.txt"))
+        # Apple's files as they are on huggingface.co/apple/coreml-depth-anything-v2-small, revision
+        # cfef6f6f2a70783dedc0bfae40cecbc2052285d3 (compared on 22 photos of our own on Linux, 22.12.2026).
+        expected = {
+            "Manifest.json": "70e469c0359c89851bde4cdc1d89bf13fa06d4fccd8907b9b5f744e548ecaadf",
+            "Data/com.apple.CoreML/model.mlmodel": "ee53b8f7e1682a66857b5a3d54cf04a97d89a98cf7b5979b5d726aaf9c24ad70",
+            "Data/com.apple.CoreML/weights/weight.bin": "3e9bcccc9e35ae6f9759551f481a3b77226510bd74536e059ee9780dda618381",
+        }
+        folder = os.path.join(ROOT, film_box.MODEL)
+        found = {}
+        for at, _, files in os.walk(folder):
+            for file in files:
+                path = os.path.join(at, file)
+                with open(path, "rb") as f:
+                    found[os.path.relpath(path, folder)] = hashlib.sha256(f.read()).hexdigest()
+        self.assertEqual(found, expected)
+
     def test_the_recording_leaves_the_mac_only_encrypted_and_without_apples_values(self):
         import yaml
         job = yaml.safe_load(read(".github/workflows/mac-proof.yml"))["jobs"]["film-box"]

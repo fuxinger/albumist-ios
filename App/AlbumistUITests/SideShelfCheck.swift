@@ -33,6 +33,12 @@ enum SideShelfCheck {
         frame.minX < screen.minX - 1 || frame.maxX > screen.maxX + 1
     }
 
+    /// Lies wholly beside the screen: the next card of a row, of which its photo alone peeks in (the globe's „Rom, Mai 2024“ began at x 375
+    /// of a screen 375 points wide, Mac run 51212782050). Nobody sees such a text, and the audit measures nothing of it.
+    static func isBeside(_ frame: CGRect, screen: CGRect) -> Bool {
+        !frame.isEmpty && (frame.minX >= screen.maxX - 0.5 || frame.maxX <= screen.minX + 0.5)
+    }
+
     /// The shelf an element lies in: the innermost scroll view above it, when that one lies in
     /// another scroll view (a shelf on a page) and is on screen from side to side itself, so a
     /// swipe brings each of its cards in whole. Nil otherwise.

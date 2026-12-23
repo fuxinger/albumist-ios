@@ -121,6 +121,12 @@ public struct FilmPlayback: Sendable {
         return holds
     }
 
+    /// The app still reads the map in the view it visits (how high the ground lies along the roads, `FilmRelief`): it stays there, as
+    /// long as an aim may hold it (`FilmPreloader.longestHold`).
+    public mutating func keepView() {
+        if isVisiting { heldView = lastCamera }
+    }
+
     /// Stands still (`now`: the screen's time, for a pause before the first frame; `FilmTimeline.pause(at:)`).
     public mutating func pause(at now: Double? = nil) { timeline.pause(at: now) }
 

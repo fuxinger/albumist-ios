@@ -139,6 +139,17 @@ struct SideShelfCheckTests {
         #expect(!SideShelfCheck.isShelfCard(CGRect(x: 16, y: 208, width: 700, height: 220), ancestors: [window, page, shelf], screen: screen))
     }
 
+    /// The next card of the globe's row begins to peek in at x 357, its words at 375, where the screen ends (Mac run 51212782050): beside
+    /// the screen. A text with any part of it on screen is not.
+    @Test func aTextWhollyBesideTheScreenIsNotSeen() {
+        #expect(SideShelfCheck.isBeside(CGRect(x: 375, y: 597, width: 154, height: 26), screen: screen))
+        #expect(SideShelfCheck.isBeside(CGRect(x: -160, y: 597, width: 154, height: 26), screen: screen))
+        #expect(!SideShelfCheck.isBeside(CGRect(x: 374, y: 597, width: 154, height: 26), screen: screen))
+        #expect(!SideShelfCheck.isBeside(CGRect(x: -150, y: 597, width: 154, height: 26), screen: screen))
+        #expect(!SideShelfCheck.isBeside(CGRect(x: 46, y: 597, width: 213, height: 26), screen: screen))
+        #expect(!SideShelfCheck.isBeside(CGRect(x: 46, y: 700, width: 213, height: 26), screen: screen))
+    }
+
     /// The audit names an element by its frame only: it matches a card noted in the tree when
     /// it runs off the side and lies in that card.
     @Test func theAuditsFindingMatchesTheCardItLiesIn() {

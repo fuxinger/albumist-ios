@@ -54,7 +54,7 @@ import urllib.request
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 REPO = os.environ["GITHUB_REPOSITORY"]
 WORKFLOW = os.environ.get("WORKFLOW", "ci.yml")
-JOB_PREFIX = os.environ.get("JOB_PREFIX", "iOS build and tests")
+JOB_PREFIX = os.environ.get("JOB_PREFIX", "iOS build and tests (macOS)")  # not ci.yml's ios-release
 RUN_ID = int(os.environ.get("GITHUB_RUN_ID", "0") or 0)
 MAX_RUNS_WITH_JOB_LOOKUP = 15
 SWIFT_FILES = ("Package.swift", "Package.resolved", "App/project.yml")

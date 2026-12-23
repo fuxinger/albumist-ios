@@ -1045,10 +1045,10 @@ def load_groups(tree) -> list[dict] | None:
 
 
 # Keys of a group that only report or schedule and never change what runs: left out of the test
-# fingerprint, so a new budget does not run a group again. "after_core" (27.11.) only says when
-# ui.yml starts the group (after core-macos, job ui-late, in a run with more groups than fit beside
-# it: ui_evidence.MAC_GROUPS, A74), not what it tests.
-REPORT_ONLY = ("budget_min", "after_core")
+# fingerprint, so a new budget does not run a group again. "after_build" only says when ui.yml starts
+# the group (after the UI build, job ui-late, in a run that needs every Mac: ui_evidence.MAC_GROUPS), not
+# what it tests; until 23.12.2026 it was "after_core" (commits from before are still compared).
+REPORT_ONLY = ("budget_min", "after_build", "after_core")
 
 
 def definition(group: dict) -> dict:
@@ -1121,11 +1121,11 @@ class Groups:
         large-library)."""
         return self.group(name).get("pull_requests", True) is not False
 
-    def after_core(self, name: str) -> bool:
-        """Whether ui.yml starts the group after core-macos, on the Mac that job frees (job
-        ui-late), in a run where that job runs and more groups run than fit beside it
-        ("after_core": true; 27.11., contrast; A74: ui_evidence.MAC_GROUPS)."""
-        return self.group(name).get("after_core") is True
+    def after_build(self, name: str) -> bool:
+        """Whether ui.yml starts the group after the UI build, on the Mac that job frees (job
+        ui-late), in a run that would else ask for a sixth Mac ("after_build": true; contrast, the
+        shortest group; E30-121: ui_evidence.MAC_GROUPS)."""
+        return self.group(name).get("after_build") is True
 
     def group(self, name: str) -> dict:
         return next(g for g in self.groups if g["group"] == name)

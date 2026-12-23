@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -1195,7 +1196,7 @@ class GroupTests(unittest.TestCase):
         groups = self.groups()
         # 27.11.: four groups of a pull request's run and CI's macOS job are the account's five
         # Macs; device-flows was split up. Since the evening contrast is its own group again,
-        # started after CI's macOS job on the Mac it frees (after_core, job ui-late).
+        # since E30-121 (23.12.2026) started after the UI build on the Mac it frees (after_build, job ui-late).
         # 29.11. (S5): the walk of the accessibility group became image tests in CI's macOS job
         # (ScreenImageTests); Apple's audit is one short test in the contrast group.
         self.assertEqual(set(groups), {"large-library", "device", "flow-other", "contrast", "flow-full", "slow-tests"})
@@ -1203,7 +1204,7 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(groups["contrast"]["only"], audit)
         self.assertNotIn("increase_contrast", groups["contrast"])
         self.assertNotIn("contrast_only", groups["contrast"])
-        self.assertEqual((groups["contrast"]["device"], groups["contrast"]["reduce_motion"], groups["contrast"]["after_core"]),
+        self.assertEqual((groups["contrast"]["device"], groups["contrast"]["reduce_motion"], groups["contrast"]["after_build"]),
                          ("se", "true", "true"))
         for name in ("device", "flow-other", "flow-full", "large-library", "slow-tests"):
             with self.subTest(group=name):
@@ -1223,25 +1224,22 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(set(groups["slow-tests"]["only"].split()), self.SLOW)
 
     def test_at_most_four_groups_at_a_time(self):
-        # With core-macos five Macs at the peak since A74 (30.11.: the three groups of a pull
-        # request and contrast at once; four since S5, 29.11., when contrast waited for
-        # core-macos). Three when TestFlight calls it (test_workflows.py ReleaseSmokeTests: five
-        # Macs at most). From A100 to E30-32 (2.12.2026) the Mac queue could lower it under its cap.
-        self.assertRegex(self.workflow(), r"\n      max-parallel: \$\{\{ inputs\.release && 3 \|\| 4 \}\}\n")
+        # The account's five Macs: core-macos, the UI build and three groups, then contrast on the build's Mac (E30-121,
+        # 23.12.2026). Three at a time too when TestFlight calls it (test_workflows.py ReleaseSmokeTests), else four.
+        # From A100 to E30-32 (2.12.2026) the Mac queue could lower it under its cap.
+        self.assertIn("\n      max-parallel: ${{ (inputs.release || (needs.plan.outputs.late_count != '' && "
+                      "needs.plan.outputs.late_count != '0')) && 3 || 4 }}\n", self.workflow())
         with open(os.path.join(self.ROOT, ".github", "ui-groups.json"), encoding="utf-8") as f:
             listed = json.load(f)["groups"]
         on_pull_requests = [g["group"] for g in listed if g.get("pull_requests", True) is not False]
-        at_once = [g for g in on_pull_requests if not next(x for x in listed if x["group"] == g).get("after_core")]
+        at_once = [g for g in on_pull_requests if not next(x for x in listed if x["group"] == g).get("after_build")]
         self.assertEqual(len(at_once), 3)
         self.assertEqual([g for g in on_pull_requests if g not in at_once], ["contrast"])
-        # A74: the plan sends contrast to ui-late (after core-macos, one at a time, on the Mac it
-        # frees) only when more groups run than beside core-macos at once, which is this
-        # max-parallel. A pull request's run never has more, so contrast starts with the others.
+        # The plan sends contrast to ui-late (after the UI build, one at a time, on the Mac it frees) when all four
+        # groups of a pull request's run start.
         import ui_evidence
-        self.assertEqual(ui_evidence.MAC_GROUPS, 4)
-        self.assertLessEqual(len(on_pull_requests), ui_evidence.MAC_GROUPS)
-        self.assertGreater(len(listed), ui_evidence.MAC_GROUPS)
-        self.assertRegex(self.workflow(), r"\n  ui-late:\n(.*\n)*?    needs: \[plan, build, core-macos\]\n")
+        self.assertEqual(ui_evidence.MAC_GROUPS, len(on_pull_requests))
+        self.assertRegex(self.workflow(), r"\n  ui-late:\n(.*\n)*?    needs: \[plan, build\]\n")
         self.assertRegex(self.workflow(), r"\n      max-parallel: 1\n      matrix: \$\{\{ fromJSON\(needs\.plan\.outputs\.late_matrix\) \}\}\n")
         # The longest in a full run start first (TestFlight runs three at a time); a pull
         # request's run leaves large-library out.
@@ -2083,8 +2081,8 @@ class HostLoadTests(unittest.TestCase):
 
         lines = ui_tests.quiet_host(run=run, uid=501)
         self.assertIn(["launchctl", "bootout", "gui/501/com.apple.siriknowledged"], calls)
-        self.assertTrue(lines[0].startswith("HOST_QUIET Spotlight indexing: still on (sudo -n mdutil -a -i off: exit 3"))
-        self.assertEqual(lines[1], "HOST_QUIET Siri knowledge (siriknowledged): off "
+        self.assertTrue(lines[1].startswith("HOST_QUIET Spotlight indexing: still on (sudo -n mdutil -a -i off: exit 3"))
+        self.assertEqual(lines[0], "HOST_QUIET Siri knowledge (siriknowledged): off "
                                    "(sudo -n launchctl bootout system/com.apple.siriknowledged)")
 
     def test_quiet_host_that_hangs_does_not_hold_the_boot(self):
@@ -2094,7 +2092,41 @@ class HostLoadTests(unittest.TestCase):
         started = time.monotonic()
         ui_tests.quiet_host_bounded(limit=0.2, quiet=lambda: time.sleep(5) or [], out=lines.append)
         self.assertLess(time.monotonic() - started, 2)
-        self.assertEqual(lines, ["HOST_QUIET gave up after 0 s; the boot goes on"])
+        self.assertEqual(lines, ["HOST_QUIET still at work after 0 s; the boot goes on beside it"])
+
+    def test_what_quiet_host_did_beside_the_boot_is_told_once_after_it(self):
+        # A176: mdutil that takes a minute no longer holds the simulator's start.
+        lines, release = [], threading.Event()
+        late = ui_tests.quiet_host_bounded(limit=0.05, quiet=lambda: release.wait(5) and ["HOST_QUIET a: off (x)"], out=lines.append)
+        self.assertEqual(len(lines), 1)
+        release.set()
+        late(5)
+        late(5)
+        self.assertEqual(lines[1:], ["HOST_QUIET done after 0 s, beside the boot", "HOST_QUIET a: off (x)"])
+
+    def test_quiet_host_that_never_ends_is_said_after_the_boot(self):
+        lines = []
+        late = ui_tests.quiet_host_bounded(limit=0.05, quiet=lambda: time.sleep(5) or [], out=lines.append)
+        late()
+        self.assertEqual(lines[1:], ["HOST_QUIET not done after 0 s"])
+
+    def test_an_error_beside_the_boot_does_not_stop_it(self):
+        lines, release = [], threading.Event()
+
+        def broken():
+            release.wait(5)
+            raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad")
+
+        late = ui_tests.quiet_host_bounded(limit=0.05, quiet=broken, out=lines.append)
+        release.set()
+        late(5)
+        self.assertTrue(lines[-1].startswith("HOST_QUIET failed (UnicodeDecodeError"), lines)
+
+    def test_a_host_that_was_quiet_in_time_is_told_before_the_boot(self):
+        lines = []
+        late = ui_tests.quiet_host_bounded(quiet=lambda: ["HOST_QUIET a: off (x)"], out=lines.append)
+        late()
+        self.assertEqual(lines, ["HOST_QUIET a: off (x)"])
 
     def test_quiet_host_that_raises_does_not_stop_the_boot(self):
         lines = []
@@ -2167,6 +2199,28 @@ class HostLoadTests(unittest.TestCase):
                 mock.patch.object(ui_tests, "prepare"), tempfile.TemporaryDirectory() as out:
             self.assertEqual(ui_tests.main(["boot", "--udid", "U", "--out", out]), 0)
         self.assertEqual(order, ["quiet", "boot"])
+
+    def test_the_boot_starts_beside_a_host_that_is_slow_to_be_quiet(self):
+        order, release = [], threading.Event()
+
+        def slow():
+            release.wait(5)
+            order.append("quiet")
+            return ["HOST_QUIET a: off (x)"]
+
+        def booting(udid):
+            order.append("boot")
+            release.set()
+            time.sleep(0.1)
+            return True
+
+        with mock.patch.object(ui_tests, "quiet_host", side_effect=slow), \
+                mock.patch.object(ui_tests, "QUIET_HEAD_START_S", 0.05), \
+                mock.patch.object(ui_tests, "boot", side_effect=booting), mock.patch.object(ui_tests, "prepare"), \
+                contextlib.redirect_stdout(io.StringIO()) as out, tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(ui_tests.main(["boot", "--udid", "U", "--out", folder]), 0)
+        self.assertEqual(order, ["boot", "quiet"])
+        self.assertIn("beside the boot\nHOST_QUIET a: off (x)", out.getvalue())
 
     def test_quiet_host_command_prints_and_exits_zero(self):
         with mock.patch.object(ui_tests, "quiet_host", return_value=["HOST_QUIET a: off (x)"]), \
@@ -2812,6 +2866,34 @@ class LateLaunchTests(unittest.TestCase):
     def test_another_finding_in_the_result_bundle_keeps_it_red(self):
         verdict, _ = ui_tests.decide(65, LATE_LAUNCH, bundle=["result bundle: XCTAssertTrue failed - no plan"])
         self.assertEqual(verdict, "fail")
+
+
+class NeverAtRestTests(unittest.TestCase):
+    """XCTest waits up to 60 s for an app that does not come to rest: seen in the log and counted per test (23.12.2026)."""
+
+    LOG = """\
+Test Case '-[AlbumistUITests.AlbumistFlowUITests test1d_TripWorkshop]' started.
+    t =     1.20s     Wait for app.albumist.ios to idle
+Test Case '-[AlbumistUITests.AlbumistFlowUITests test1d_TripWorkshop]' passed (266.000 seconds).
+Test Case '-[AlbumistUITests.AlbumistFlowUITests test1e_AdjustShowsWhereThePhotosGo]' started.
+    t =   147.39s     App animations complete notification not received, will attempt to continue.
+    t =   269.48s     App animations complete notification not received, will attempt to continue.
+    t =   391.80s     App event loop idle notification not received, will attempt to continue.
+Test Case '-[AlbumistUITests.AlbumistFlowUITests test1e_AdjustShowsWhereThePhotosGo]' passed (401.000 seconds).
+"""
+
+    def test_each_wait_is_in_the_report_and_counted_per_test(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            ui_tests.report(self.LOG, 0, "first")
+        printed = out.getvalue()
+        self.assertEqual(printed.count("notification not received, will attempt to continue"), 3)
+        self.assertNotIn("Wait for app.albumist.ios", printed)
+        self.assertIn("UI_NEVER_AT_REST AlbumistFlowUITests.test1e_AdjustShowsWhereThePhotosGo "
+                      "animations complete 2, event loop idle 1\n", printed)
+        self.assertNotIn("UI_NEVER_AT_REST AlbumistFlowUITests.test1d", printed)
+
+    def test_an_app_at_rest_leaves_no_line(self):
+        self.assertEqual(ui_tests.never_at_rest(self.LOG.split("Test Case '-[AlbumistUITests.AlbumistFlowUITests test1e")[0]), [])
 
 
 class CrashSummaryTests(unittest.TestCase):

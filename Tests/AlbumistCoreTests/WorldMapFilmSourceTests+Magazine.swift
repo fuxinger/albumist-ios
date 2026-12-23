@@ -38,7 +38,7 @@ extension WorldMapFilmSourceTests {
         #expect(profile.contains("titles:titles,legLines:plan.legLines,highlight:plan.highlight,lineupPhotos:plan.lineupPhotos,"
                                  + "wholeFirst:plan.wholeFirst,ride:plan.ride,passing:plan.passing,postcardLengths:postcardLengths,"
                                  + "combined:plan.combined,longerCaptions:plan.combined&&accessibilityText,beginning:plan.beginning,"
-                                 + "vias:plan.vias,edition:.journey)"))
+                                 + "vias:plan.vias,roads:roads,edition:.journey)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         // The new film's line only (E30-42).
         #expect(view.contains("FilmCaption(player:player)ifjourney{FilmLegLineView(player:player)"))
@@ -133,7 +133,9 @@ extension WorldMapFilmSourceTests {
     /// filling the screen it is every other photo again; only where the film asks for it.
     @Test func theFirstPhotoStandsWholeFirst() throws {
         let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
-        #expect(pictures.contains("let longest: CGFloat? = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) ? wholePixels : nil"))
+        #expect(pictures.contains("let needsWhole = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) || showcases[stop] != nil"))
+        // Also for a photo that swings on its card (Fuchs 22.12.2026).
+        #expect(pictures.contains("whole: needsWhole || swings ? wholePixels : nil,"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         let layers = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPhotoLayers.swift"))
         let layer = try #require(AppSource.body(of: ["struct FilmPhotoLayer", "var body"], in: layers)).filter { !$0.isWhitespace }

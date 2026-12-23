@@ -5,7 +5,7 @@
     "device: pro (the image's iPhone Pro) or se (the small iPhone), see .github/toolchain.json.",
     "flow-other is 'everything the other groups do not run', so a new test class always runs somewhere and no test runs twice",
     "(test_ui_tests.py GroupTests checks every UI test against the groups). Keep its skip list in step with the others.",
-    "The order is the start order: large-library first (TestFlight, three at a time, starts it at once; a pull request's run leaves it out), then the longest in a full run: other flows, device, flow-full, and contrast (the shortest, the one audit pass) last. Since 29.11. (rebuild stage S5) a pull request's full run has three groups beside CI's one macOS job, four Macs: all start at once (max-parallel 4 in ui.yml); the group contrast (after_core) followed CI's macOS job on its Mac (job ui-late) until A74 (30.11.): since then it starts with them (four groups and core-macos, the account's five Macs), and only a run with more groups than fit beside core-macos (by hand with large-library; ui_evidence.MAC_GROUPS) starts it in ui-late. In a TestFlight run (max-parallel 3) large-library, other flows and device run first and flow-full and contrast follow.",
+    "The order is the start order: large-library first (TestFlight, three at a time, starts it at once; a pull request's run leaves it out), then the longest in a full run: other flows, device, flow-full, and contrast (the shortest, the one audit pass) last. Since 23.12.2026 (E30-121) a full run with all four groups and CI's macOS job starts contrast (after_build) once the UI build has ended, on the Mac it frees (job ui-late): before, it got a Mac ahead of the longest group in 4 of 6 full runs. Since 29.11. (rebuild stage S5) a pull request's full run has three groups beside CI's one macOS job, four Macs: all start at once (max-parallel 4 in ui.yml); the group contrast (after_core) followed CI's macOS job on its Mac (job ui-late) until A74 (30.11.): since then it starts with them (four groups and core-macos, the account's five Macs), and only a run with more groups than fit beside core-macos (by hand with large-library; ui_evidence.MAC_GROUPS) starts it in ui-late. In a TestFlight run (max-parallel 3) large-library, other flows and device run first and flow-full and contrast follow.",
     "A change here changes the test fingerprint of the group that changed (ui_groups.py), so that group runs again. Since 27.11. large-library comes first (the longest; a TestFlight run, three at a time, starts it at once); a pull request's run leaves it out and starts device-flows, device and other flows first.",
     "budget_min: minutes for the group's test passes (ui_tests.py budget_check); over it the run shows a warning, never red. Report-only, so not in the fingerprint.",
     "Measured in TestFlight run 44461253154 (19.11.): device 62, flow-full 12, flow-other 52, accessibility 20, contrast 15 min (the step Run UI tests).",
@@ -78,7 +78,7 @@
       "only": "AccessibilityUITests/test6_MainScreensAuditedOnce",
       "skip": "",
       "reduce_motion": true,
-      "after_core": true
+      "after_build": true
     }
   ]
 }

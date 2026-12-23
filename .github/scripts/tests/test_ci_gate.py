@@ -35,7 +35,9 @@ class CiPartTests(unittest.TestCase):
                 return {"workflow_runs": [run]}
             if path == "actions/workflows/ui.yml/runs":
                 raise AssertionError("a red CI run must not wait for the UI run")
-            return {"jobs": [{"name": "iOS build and tests (macOS)", "status": "completed", "conclusion": ios}]}
+            return {"jobs": [{"name": "iOS build and tests (macOS)", "status": "completed", "conclusion": ios},
+                             # Its twin of a TestFlight run, skipped in every other one (E30-121).
+                             {"name": "iOS build and tests (macOS, TestFlight)", "status": "completed", "conclusion": "skipped"}]}
         return api
 
     def test_red_ci_stops(self):

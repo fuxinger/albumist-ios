@@ -39,10 +39,9 @@ struct FilmAnywhereTests {
     @Test("Pictures lie under every flight, the middle of the screen sharp, and none comes or goes at once", arguments: 0..<8)
     func showsItsGround(seed: Int) {
         let flight = FilmRandomTrip(seed: seed).film(), lens = flight.lens, shots = flight.groundShots(), way = FilmGroundWay(flight, fans: [])
-        let screens = stride(from: 0.0, to: flight.duration, by: 0.2).map { time in
-            FilmGroundCover.needed(shots, at: time).reduce(0) { $0 + shots[$1].lens.width * shots[$1].lens.height } / (lens.width * lens.height)
-        }.max() ?? 0
-        #expect(shots.count >= 4 && shots.count <= 150 && screens <= 13, "\(shots.count) pictures, \(screens) screens of them unpacked at once")
+        // 268 MB at most on the iPhone 18 Pro, 64 on the SE (two pixels a point, less memory).
+        let isPro = lens.width > 390, memory = FilmGroundPicturesTests.unpacked(shots, seconds: flight.duration, scale: isPro ? 3 : 2)
+        #expect(shots.count >= 4 && shots.count <= 150 && memory <= (isPro ? 300 : 75), "\(shots.count) pictures, \(memory) MB of them unpacked at once")
         var cover = FilmGroundCover(shots: shots, lens: lens), bare: [Double] = [], soft = (much: 0.0, at: 0.0), since = 0.0, cut = 0.0
         for time in stride(from: 0.0, to: flight.duration, by: 1.0 / 30) {
             let camera = flight.camera(at: time), before = cover.share

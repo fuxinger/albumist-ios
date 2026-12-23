@@ -50,7 +50,7 @@ extension AppModel {
     /// What the trips' facts are loaded for (`StartTravel.load`).
     var startTravelKey: StartTravel.Key {
         StartTravel.Key(suggestions: snapshot?.generatedAt, online: settings.privacy.allowOnlineGeocoding, analysedOnce: analysedOnce,
-                        home: homes)
+                        home: homes, takenOut: removedFromProposals)
     }
 
     /// The home now, set or found (`StartTravel.film`).
@@ -68,9 +68,11 @@ extension AppModel {
     }
 
     /// A trip's words on the start page and on its page (`StartTravel.words`), with the days of its photos on their own
-    /// clocks for the time before the map is made, and without it (`FactsByID.tripDays`).
+    /// clocks for the time before the map is made, and without it (`FactsByID.tripDays`): of those the user did not take out.
     func tripWords(for proposal: AlbumProposal, card: ProposalCardText) -> TripWords {
-        travel.words(for: proposal, card: card, days: factsByID.tripDays[proposal.id])
+        let removed = removedFromProposals[proposal.id] ?? []
+        return travel.words(for: proposal, card: card,
+                            days: removed.isEmpty ? factsByID.tripDays[proposal.id] : factsByID.days(of: proposal.assetIDs.subtracting(removed)))
     }
 
     /// The sections of the start page for this visit, with what the page knows itself (`page`).

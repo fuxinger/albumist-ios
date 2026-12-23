@@ -141,7 +141,7 @@ struct StartPageSourceTests {
         #expect(AppSource.calls(of: "FilmJourney.placeCount(", in: travel)
                     == ["geometry: trip.geometry, ownFacts: ownFacts[trip.id] ?? [], choices: FilmPictures.choices"])
         let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Start.swift"))
-        #expect(model.contains("travel.words(for: proposal, card: card, days: factsByID.tripDays[proposal.id])"))
+        #expect(model.contains("days: removed.isEmpty ? factsByID.tripDays[proposal.id] : factsByID.days(of: proposal.assetIDs.subtracting(removed)))"))
         // One place works the words out.
         var makers: [String] = []
         for path in AppSource.swiftFiles(under: "App/Albumist") where !AppSource.calls(of: "TripWords(", in: try AppSource.read(path)).isEmpty {

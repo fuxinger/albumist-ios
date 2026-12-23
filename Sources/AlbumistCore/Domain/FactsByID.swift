@@ -33,14 +33,30 @@ public struct FactsByID: Sendable {
         for (index, f) in facts.enumerated() where positions[f.id] == nil {
             positions[f.id] = index
             if f.asset.isFavorite { favorites.insert(f.id) }
-            guard let trip = f.tripID, let wall = f.wallClock(or: zone) else { continue }
-            let day = LocalTime.day(wall)
-            tripDays[trip] = tripDays[trip].map { min($0.lowerBound, day)...max($0.upperBound, day) } ?? day...day
+            guard let trip = f.tripID, let day = Self.day(of: f, zone: zone) else { continue }
+            tripDays[trip] = Self.joined(tripDays[trip], day)
         }
         self.facts = facts
         self.positions = positions
         self.tripDays = tripDays
         self.favorites = favorites
+    }
+
+    /// The first and the last day of these photos, as `tripDays` has them for all of a trip's: for a trip the user took photos out
+    /// of (Z350).
+    public func days(of photos: some Sequence<AssetID>, zone: TimeZone = .current) -> ClosedRange<Int>? {
+        var days: ClosedRange<Int>?
+        for id in photos {
+            if let day = self[id].flatMap({ Self.day(of: $0, zone: zone) }) { days = Self.joined(days, day) }
+        }
+        return days
+    }
+
+    /// The day of a photo on its own clock; none without a date.
+    private static func day(of fact: AssetFacts, zone: TimeZone) -> Int? { fact.wallClock(or: zone).map { LocalTime.day($0) } }
+
+    private static func joined(_ days: ClosedRange<Int>?, _ day: Int) -> ClosedRange<Int> {
+        days.map { min($0.lowerBound, day)...max($0.upperBound, day) } ?? day...day
     }
 
     public subscript(id: AssetID) -> AssetFacts? {

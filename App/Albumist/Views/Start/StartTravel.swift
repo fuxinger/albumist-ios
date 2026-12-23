@@ -17,6 +17,9 @@ final class StartTravel {
         var online: Bool
         var analysedOnce: Bool
         var home: Homes
+        /// The photos taken out of each trip (`AppModel.removedFromProposals`): the map and the films have them no more, and again
+        /// after „Rückgängig“ (Z350).
+        var takenOut: [AlbumistID: Set<AssetID>] = [:]
     }
 
     /// The home a map is drawn for: near it the map draws no photo, and no film lands (`film`). While none is set in "Dein
@@ -89,7 +92,7 @@ final class StartTravel {
             let wanted = Set(trips)
             var favourites: [AlbumistID: Int] = [:]
             for fact in allFacts where fact.asset.isFavorite {
-                if let trip = fact.tripID, wanted.contains(trip) { favourites[trip, default: 0] += 1 }
+                if let trip = MapSummary.trip(of: fact, takenOut: key.takenOut), wanted.contains(trip) { favourites[trip, default: 0] += 1 }
             }
             var films: [AlbumistID: Bool] = [:], places: [AlbumistID: Int] = [:]
             for trip in mapTrips where wanted.contains(trip.id) && films[trip.id] == nil {
@@ -129,10 +132,10 @@ final class StartTravel {
         return FilmRequest(journey: trip, photos: map.lookedPhotos(trip), map: .satellite, free: map.freeFilm(trip), book: map.book(trip))
     }
 
-    /// The film for a tap on "Film abspielen": right after the home changed the map is made anew first, so the tap plays the
-    /// film a moment later instead of doing nothing.
+    /// The film for a tap on "Film abspielen": right after the home changed or photos were taken out of a trip the map is made anew
+    /// first, so the tap plays the film a moment later instead of doing nothing, and never one with a photo just taken out.
     func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest? {
-        if loadedFor?.home != model.homes { await load(model, for: model.startTravelKey) }
+        if loadedFor?.home != model.homes || loadedFor?.takenOut != model.removedFromProposals { await load(model, for: model.startTravelKey) }
         return film(id, home: model.homes)
     }
 

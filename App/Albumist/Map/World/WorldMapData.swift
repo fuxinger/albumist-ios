@@ -21,7 +21,7 @@ final class WorldMapData {
     /// The count the summary was made with.
     @ObservationIgnored private(set) var count: TravelCount?
     private(set) var loaded = false
-    /// The facts of each trip's photos.
+    /// The facts of each trip's photos, without those the user took out of it (`MapSummary.factsByTrip`).
     @ObservationIgnored private(set) var factsByTrip: [AlbumistID: [AssetFacts]] = [:]
     @ObservationIgnored private var films: [AlbumistID: TripFilm] = [:]
     @ObservationIgnored private var photos: [AlbumistID: TripPhotos] = [:]
@@ -37,10 +37,11 @@ final class WorldMapData {
 
     func load(_ model: AppModel) async {
         guard !loaded else { return }
-        let facts = model.facts
+        let facts = model.facts, takenOut = model.removedFromProposals
         async let grouped = Task.detached(priority: .userInitiated) {
-            // Each photo once, in the state the map draws (`MapSummary.make`): a film knows no other place of it.
-            (Dictionary(grouping: MapSummary.uniqueFacts(facts).filter { $0.tripID != nil }) { $0.tripID! },
+            // Each photo once, in the state the map draws (`MapSummary.make`): a film knows no other place of it. The free films
+            // count a trip by all its photos, so taking some out makes no other trip of it.
+            (MapSummary.factsByTrip(MapSummary.uniqueFacts(facts), takenOut: takenOut),
              FilmTrips.analysed(facts, name: PhotoFileName.read))
         }.value
         let made = await model.mapSummary()

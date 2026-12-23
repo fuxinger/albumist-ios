@@ -20,11 +20,11 @@ extension StartTravel {
     /// and its film have them and its places as its film counts them (`FilmJourney.placeCount`); before the map is made, or
     /// without it, the days of its photos (`FactsByID.tripDays`) and no places. `card`: its card's words, for its name and
     /// its photos as every other place counts them (a photo taken out of the suggestion is not counted). `days`: the first
-    /// and the last day of its photos (`AppModel.factsByID`).
-    func words(for proposal: AlbumProposal, card: ProposalCardText, days: ClosedRange<Int>?) -> TripWords {
+    /// and the last day of its photos (`AppModel.factsByID`), asked for only without the map.
+    func words(for proposal: AlbumProposal, card: ProposalCardText, days: @autoclosure () -> ClosedRange<Int>?) -> TripWords {
         let span: (first: LocalDay, last: LocalDay)? = if let geometry = map?.trip(proposal.id)?.geometry {
             (geometry.firstDay, geometry.lastDay)
-        } else if let days {
+        } else if let days = days() {
             (LocalDay(wallDay: days.lowerBound), LocalDay(wallDay: days.upperBound))
         } else {
             nil

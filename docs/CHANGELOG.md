@@ -795,6 +795,12 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 23.12. Fotos, die du aus einer Reise herausnimmst, fehlen jetzt auch auf der Karte und im Film dieser Reise, im Album um den Film und
+  bei ihren Favoriten (Z350, Teil von A201, E30-136). Bisher zählte nur die Seite der Reise richtig. Tage, Orte und Fotozahl sind
+  überall gleich; „Rückgängig“ stellt alles wieder her. Länder und Städte bleiben im Reisepass, denn du warst dort; erst wenn
+  einer Reise kein Foto mehr bleibt, zählt sie nicht mehr. Welche Filme schon frei gespielt sind, ändert sich nicht.
+- 23.12. Seite einer Reise, deren Album schon angelegt ist: „„…“ passt nicht“ und „Stattdessen … ergänzen“ standen dort für immer
+  grau und ließen sich nicht antippen (Fuchs' iPhone, Z235). Jetzt stehen sie nur da, wo sie etwas tun.
 - 23.12. Fotos ohne Ort aus den Tagen regelmäßiger Ausflüge (Kamera ohne GPS, Bild aus einem Chat) zeigt jetzt auch das
   Album des Ortes unter „Vielleicht passend“, wie es bei einer Reise schon war (Z367). Von selbst kommen sie
   nicht ins Album.

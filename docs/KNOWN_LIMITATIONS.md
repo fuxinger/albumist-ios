@@ -803,4 +803,5 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   Nutzer weiß, wo er wohnt. Eine zweite Analyse vergleicht er nur, wenn Fotos, Alben, Einstellungen und Entscheidungen seit der
   vorigen gleich geblieben sind und die vorige keine Vorschläge vor ihrem Ende gezeigt hat (22.12.2026). Liegt das Zuhause so nah
   an einem Flughafen, dass ohne die Fotos dort kein Zuhause mehr zu erkennen ist, kann er nachts nicht immer sagen, ob eine
-  gedrehte Welt dieselben Reisen gäbe; dann steht in der Diagnose „cannot be told with this library“ statt einer Zahl.
+  gedrehte Welt dieselben Reisen gäbe; dann steht in der Diagnose „cannot be told with this library“ statt einer Zahl. Dasselbe
+  gilt, wenn jemand „Kein Zuhause“ gewählt hat und die Uhrzeit entscheidet, an welchem Ort er monatelang gelebt hat (23.12.2026).

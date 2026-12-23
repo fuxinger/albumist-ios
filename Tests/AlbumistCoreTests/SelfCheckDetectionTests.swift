@@ -180,6 +180,44 @@ struct SelfCheckDetectionTests {
         #expect(moved.before == 2 && moved.after == 1 && moved.isEmpty, "\(moved)")
     }
 
+    /// Changing planes at home between the two places ends no trip (E30-91 R11), so the days still count across the photo at that
+    /// airport. A photo in the town ends it whatever the day: across that one midnight excuses nothing (campaign of 22.12.2026,
+    /// `backToBack` 608510: Istanbul, a photo at the airport of Santiago, Lima).
+    @Test func thePlanesChangedAtHomeDoNotHideThePairOnTheLimit() throws {
+        let bangkok = GeoCoordinate(latitude: 13.7563, longitude: 100.5018), newYork = GeoCoordinate(latitude: 40.7128, longitude: -74.0060)
+        let freising = GeoCoordinate(latitude: 48.4029, longitude: 11.7489)
+        func library(_ between: GeoCoordinate) -> SelfCheckDetection {
+            var builder = LibraryBuilder()
+            builder.daily(from: "2025-01-01", to: "2025-12-30", at: freising, skipping: [("2025-05-01", "2025-05-14")])
+            // By the sun: Bangkok until ten in the morning of the 5th, New York from ten in the evening of the 9th.
+            builder.daily(from: "2025-05-02", to: "2025-05-04", at: bangkok, perDay: 5)
+            builder.photo(at: Fixture.date("2025-05-05 03:00"), bangkok)
+            builder.photo(at: Fixture.date("2025-05-09 18:30"), between)
+            for hour in 0..<30 { builder.photo(at: Fixture.date("2025-05-10 03:00").addingTimeInterval(Double(hour) * 3_600), newYork) }
+            return SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
+        }
+        let airport = library(GeoCoordinate(latitude: 48.3538, longitude: 11.7861)), before = try airport.baseline()
+        #expect(before.trips.count == 1, "\(before.trips.map(\.count)), at home \(before.atHome.count), \(String(describing: before.detectedHome?.center))")
+        let moved = try SelfCheckDetection.hours.map { try airport.difference(after: .hoursLater($0), from: before, homeMayChange: true) }
+        #expect(moved.contains { $0.after == 2 }, "no hour moves the pair across the limit: \(moved)")
+        #expect(moved.allSatisfy { $0.isEmpty }, "\(moved)")
+
+        // Nor does a photo the user excluded from the trips (random 503473): the detection passes over it.
+        var excluded = library(freising)
+        excluded.corrections.excludedAssets = Set(excluded.assets.filter { $0.creationDate == Fixture.date("2025-05-09 18:30") }.map(\.id))
+        #expect(excluded.corrections.excludedAssets.count == 1)
+        let without = try excluded.baseline()
+        for hours in SelfCheckDetection.hours {
+            #expect(try excluded.difference(after: .hoursLater(hours), from: without, homeMayChange: true).isEmpty, "\(hours) hours")
+        }
+
+        let town = library(freising), apart = try town.baseline()
+        #expect(apart.trips.count == 2)
+        for hours in SelfCheckDetection.hours {
+            #expect(town.dayLimit(movedBy: .hoursLater(hours), detectedHome: apart.detectedHome, onTrips: apart.trips).isEmpty)
+        }
+    }
+
     /// Every night one hour, a further one, a world, an order and every photo twice; twelve nights have seen all of them.
     @Test func theNightsTakeTurns() {
         let nights = (0..<12).map { SelfCheckDetection.changes(ofNight: 20_000 + $0) }

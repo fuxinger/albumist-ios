@@ -122,4 +122,31 @@ struct SelfCheckCampaignTests {
         #expect(found.counts.filter { !$0.key.isSuspicion && $0.value > 0 }.isEmpty, "\(found)")
         #expect(found.skipped == (test.kind == .backToBack ? [.tripsChangeInAnotherWorld: .notWithThisLibrary] : [:]), "\(found)")
     }
+
+    /// Found by the campaign of 22.12.2026: a photo at the airport of home, taken changing planes between two far places, hid the
+    /// pair on the limit of days (`SelfCheckDetection.dayLimit`): Istanbul, Santiago's airport, Lima; Singapore, Nairobi's, Maastricht.
+    @Test(arguments: [608_510, 606_506])
+    func planesChangedAtHomeAreNoFault(_ seed: Int) throws {
+        let scene = LibraryKindTests.scene(.backToBack, seed: seed)
+        let detection = SelfCheckDetection(assets: scene.library.assets, calendar: Fixture.calendar,
+                                           home: LibraryKindTests.answer(scene.library, in: scene) ?? .init())
+        let found = AnalysisPipeline.findings(of: detection, stored: try detection.baseline().trips, night: seed) { false }
+        #expect(found.counts.filter { !$0.key.isSuspicion && $0.value > 0 }.isEmpty && found.skipped.isEmpty, "\(found)")
+    }
+
+    /// The same campaign, after „Kein Zuhause“ in a library with two homes: at eleven hours later another of the two was the place
+    /// lived at, and 36 trips were others. Midnight says nothing here then; the order of the photos still does.
+    @Test(arguments: [608_013, 506_018])
+    func someoneWithoutAHomeIsNoFault(_ seed: Int) throws {
+        var home = HomeSettings()
+        home.mode = .none
+        let detection = SelfCheckDetection(assets: LibraryKindTests.scene(.twoHomes, seed: seed).library.assets, calendar: Fixture.calendar, home: home)
+        let before = try detection.baseline(), hours = SelfCheckDetection.changes(ofNight: seed)[1]
+        #expect(throws: SelfCheckDetection.NothingToCompare.self) { try detection.difference(after: hours, from: before, homeMayChange: true) }
+        #expect(try !detection.difference(after: hours, from: before).isEmpty, "the library no longer shows it")
+        let found = AnalysisPipeline.findings(of: detection, stored: before.trips, night: seed) { false }
+        #expect(found.counts.filter { !$0.key.isSuspicion && $0.value > 0 }.isEmpty, "\(found)")
+        #expect(found.counts[.tripsChangeWithTheOrder] == 0 && found.skipped.values.allSatisfy { $0 == .notWithThisLibrary }, "\(found)")
+        #expect(found.skipped[.tripsChangeWithMidnight] == .notWithThisLibrary, "\(found)")
+    }
 }

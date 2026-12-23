@@ -139,20 +139,18 @@ extension AnalysisPipeline {
         var counts: [SelfCheckKind: Int] = [:]
         let changes = SelfCheckDetection.changes(ofNight: night)
         for (index, change) in changes.enumerated() {
-            let difference: SelfCheckDetection.Difference
             do {
-                difference = try detection.difference(after: change, from: baseline, homeMayChange: true, stoppingWhen: stop)
+                let difference = try detection.difference(after: change, from: baseline, homeMayChange: true, stoppingWhen: stop)
+                // Of several changes of one kind the one that moves most, not their sum: they find the same trips.
+                counts[change.kind] = max(counts[change.kind] ?? 0, difference.count)
+                counts[.tripsDependOnTheHome] = max(counts[.tripsDependOnTheHome] ?? 0, difference.byHome)
             } catch is SelfCheckDetection.NothingToCompare {
-                // The only change of its kind each night (the world).
-                found.skip([change.kind], .notWithThisLibrary)
-                continue
+                // Another change of its kind may still be compared.
             } catch {
                 return found
             }
-            // Of several changes of one kind the one that moves most, not their sum: they find the same trips.
-            counts[change.kind] = max(counts[change.kind] ?? 0, difference.count)
-            counts[.tripsDependOnTheHome] = max(counts[.tripsDependOnTheHome] ?? 0, difference.byHome)
-            if !changes[(index + 1)...].contains(where: { $0.kind == change.kind }) { found.note(change.kind, count: counts[change.kind] ?? 0) }
+            guard !changes[(index + 1)...].contains(where: { $0.kind == change.kind }) else { continue }
+            if let count = counts[change.kind] { found.note(change.kind, count: count) } else { found.skip([change.kind], .notWithThisLibrary) }
         }
         found.note(.tripsDependOnTheHome, count: counts[.tripsDependOnTheHome] ?? 0)
         return found

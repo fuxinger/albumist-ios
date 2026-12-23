@@ -171,6 +171,10 @@ struct SelfCheckSummaryTests {
         record.add(Self.day(compared: false), pass: Self.pass("1"))
         record.add(night, pass: Self.pass("1", hours: 12), atNight: true)
         #expect(SelfCheckSummary(record).marks[.sameAgain] == mark)
+        // A night none of whose changes says anything earns no tick.
+        night.skip(SelfCheckKind.night, .notWithThisLibrary)
+        record.add(night, pass: Self.pass("1", hours: 24), atNight: true)
+        #expect(SelfCheckSummary(record).marks[.sameAgain] == .open(atNight: true))
     }
 
     /// Trips were off in the last night and are on again: what that night says of them is over, and the line waits for the next.
@@ -190,9 +194,8 @@ struct SelfCheckSummaryTests {
 
     /// Below the hints one line stands for the five: a tick only where each has its own, „bisher“ while one waits.
     @Test func belowTheHintsATickStandsForAllFive() {
-        let hint = [SelfCheckKind.photosAtHomeDuringTrip: [Self.trips[0]]]
         var first = Self.day(compared: false)
-        for (kind, ids) in hint { first.note(kind, at: ids) }
+        first.note(.photosAtHomeDuringTrip, at: [Self.trips[0]])
         var record = SelfCheckRecord()
         record.add(first, pass: Self.pass("1"))
         var summary = SelfCheckSummary(record, offered: Self.trips)

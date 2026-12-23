@@ -200,7 +200,8 @@ public struct SelfCheckDetection: Sendable {
     /// or with every photo twice in a library without a fault moved by this, always with a second home). With it, trips
     /// that moved with a turned world are `NothingToCompare` where the home is at an airport: without the photos there the user
     /// lives nowhere, or where a holiday was (home in the middle of Salzburg, 3 km from its airport: Singapore), and what
-    /// excuses a trip far from home no longer does.
+    /// excuses a trip far from home no longer does. So are those of someone who said „Kein Zuhause“: a place they lived at for
+    /// months counts as home all the same (`HabitualArea.lived`), an hour decides which one, and no photo is told to be there.
     public func difference(after change: Change, from baseline: Baseline, ignoring: Set<AssetID> = [], onTrips: Set<AssetID>? = nil,
                            homeMayChange: Bool = false, stoppingWhen stop: () -> Bool = { false }) throws -> Difference {
         var side = self, before = baseline, homeIsLost = false
@@ -223,7 +224,9 @@ public struct SelfCheckDetection: Sendable {
             // With every photo twice only the trips that are gone count (`compared`), and the ones there now connect them.
             found.leaveOut(movedBy: home.symmetricDifference(analysis.atHome), beside: twice ? after : [])
         }
-        if homeIsLost && !found.isEmpty { throw NothingToCompare() }
+        // Another order of the same photos moves no home.
+        let livesNowhere = homeMayChange && home.currentMode == .none && change.kind != .tripsChangeWithTheOrder
+        if (homeIsLost || livesNowhere) && !found.isEmpty { throw NothingToCompare() }
         return found
     }
 
@@ -269,16 +272,24 @@ public struct SelfCheckDetection: Sendable {
             }
             return center.map { GeoMath.distance(place, $0) > configuration.farAwayMeters } ?? true
         }
-        let located = assets.filter { $0.creationDate != nil && $0.location != nil }
-            .sorted { ($0.creationDate ?? .distantPast, $0.id) < ($1.creationDate ?? .distantPast, $1.id) }
-        var limit = Set<AssetID>()
-        for (a, b) in zip(located, located.dropFirst()) {
-            guard onTrips.contains(a.id), onTrips.contains(b.id), let aDate = a.creationDate, let bDate = b.creationDate,
-                  let aPlace = a.location, let bPlace = b.location, isFar(aPlace, at: aDate), isFar(bPlace, at: bDate),
-                  GeoMath.distance(aPlace, bPlace) >= configuration.farApartMeters else { continue }
-            let days = TripDetector.photoFreeDays(from: aDate, at: aPlace, to: bDate, at: bPlace)
-            let moved = TripDetector.photoFreeDays(from: aDate + shift, at: move(aPlace), to: bDate + shift, at: move(bPlace))
-            if (days <= configuration.maxPhotoFreeDays) != (moved <= configuration.maxPhotoFreeDays) { limit.formUnion([a.id, b.id]) }
+        // The photos the detection goes through, in its order (`TripDetector.located`): none the user took out, no screenshots.
+        let located = assets.filter { !$0.isScreenshotLike && !corrections.excludedAssets.contains($0.id) }.compactMap { asset in
+            asset.creationDate.flatMap { date in asset.usableLocation.map { (id: asset.id, date: date, place: $0) } }
+        }.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+        let detector = TripDetector(configuration: configuration, calendar: calendar)
+        var limit = Set<AssetID>(), last: Int?
+        for (index, b) in located.enumerated() where onTrips.contains(b.id) {
+            defer { last = index }
+            guard let last, case let a = located[last], isFar(a.place, at: a.date), isFar(b.place, at: b.date),
+                  GeoMath.distance(a.place, b.place) >= configuration.farApartMeters else { continue }
+            let days = TripDetector.photoFreeDays(from: a.date, at: a.place, to: b.date, at: b.place)
+            let moved = TripDetector.photoFreeDays(from: a.date + shift, at: move(a.place), to: b.date + shift, at: move(b.place))
+            guard (days <= configuration.maxPhotoFreeDays) != (moved <= configuration.maxPhotoFreeDays) else { continue }
+            // Photos at the airport of home between two flights end no trip, so the days still count across them; any other
+            // photo there ends it whatever the day, and excuses nothing.
+            let between = located[(last + 1)..<index].map { (date: $0.date, coordinate: $0.place) }
+            if detector.cameHome(after: a.date, from: a.place, photos: between, before: b.date, at: b.place, resuming: false, anyPhotoEndsIt: true) { continue }
+            limit.formUnion([a.id, b.id])
         }
         return limit
     }

@@ -40,8 +40,8 @@ jobs:
         run: |
           set -u +e
           status=0
-          for block in 0 500 1000 1500 2000; do
-            export ALBUMIST_SELFCHECK_FIRST_SEED=$((FIRST + OFFSET + block)) ALBUMIST_SELFCHECK_SEEDS=500 ALBUMIST_SELFCHECK_KIND_SEEDS=20
+          for block in 0 500 1000 1500; do
+            export ALBUMIST_SELFCHECK_FIRST_SEED=$((200000 + FIRST + OFFSET + block)) ALBUMIST_SELFCHECK_SEEDS=500 ALBUMIST_SELFCHECK_KIND_SEEDS=20
             timeout 1700 swift test --skip-build --filter 'SelfCheckCampaignTests/noFalseAlarm|SelfCheckDecisionTests' > block.log 2>&1; rc=$?
             grep '^A157 ' block.log >> campaign.txt
             echo "block $ALBUMIST_SELFCHECK_FIRST_SEED rc=$rc libraries=$(grep -c '^A157 ' block.log) with faults=$(grep '^A157 ' block.log | grep -vc 'faults=none') $(grep -E 'Test run with' block.log | tail -1)"

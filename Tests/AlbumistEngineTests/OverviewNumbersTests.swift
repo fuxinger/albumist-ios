@@ -684,11 +684,11 @@ struct OverviewNumbersTests {
         // "Noch nicht gezählt" and the held count waiting have no spinner: the analysis does not
         // work then.
         for still in [".notCountedYet", ".recountWaiting"] {
-            let body = Self.caseBody(still, in: status)
-            #expect(!body.isEmpty && !body.contains("ProgressView"), "\(still): \(body)")
+            let body = Self.rowBody(still, in: status, of: section)
+            #expect(body.contains("RingCardRow(") && !body.contains("ProgressView"), "\(still): \(body)")
         }
         for turning in [".counting", ".recounting"] {
-            #expect(Self.caseBody(turning, in: status).contains("ProgressView"), "\(turning)")
+            #expect(Self.rowBody(turning, in: status, of: section).contains("ProgressView"), "\(turning)")
         }
         // The groups in the core's order, and only the last one said with a clause (a comma
         // inside the group): "…, 3 ignorierte Fotos und 6 Fotos, für die sich kein eigenes
@@ -712,6 +712,13 @@ struct OverviewNumbersTests {
         let rest = code[start.upperBound...]
         let end = rest.range(of: "case .")?.lowerBound ?? rest.endIndex
         return String(rest[..<end])
+    }
+
+    /// The row of a case (`caseBody`), also where the case only names the function that makes it (`recounting(recount)`).
+    static func rowBody(_ pattern: String, in code: String, of section: String) -> String {
+        let body = caseBody(pattern, in: code)
+        let made = ["recounting", "heldCount"].filter { body.contains(": \($0)(") }
+        return body + made.map { AppSource.code(AppSource.body(of: "private func \($0)(", in: section) ?? "") }.joined()
     }
 
     /// The texts of `String(localized: "…")` in `source`, as written (interpolations included).

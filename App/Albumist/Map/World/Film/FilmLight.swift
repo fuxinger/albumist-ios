@@ -124,10 +124,6 @@ final class FilmLightView: UIView {
         fallbackShape?.path = nil
     }
 
-    func show(dots shown: FilmLightDots) {
-        cachedDots = shown
-    }
-
     func show(
         solid legs: [[CGPoint]],
         fading fadingLegs: [[CGPoint]],

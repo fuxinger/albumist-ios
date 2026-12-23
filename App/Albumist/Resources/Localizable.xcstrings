@@ -2680,16 +2680,6 @@
         }
       }
     },
-    "Alle Fotos einer Stadt, in der du öfter warst, in einem Album. Auf Wunsch auch ganze Länder." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All photos of a city you’ve visited more than once in one album. Whole countries too, if you like."
-          }
-        }
-      }
-    },
     "Alben, Zuordnungen und leere Ordner von Albumist werden entfernt." : {
       "localizations" : {
         "en" : {
@@ -4534,16 +4524,6 @@
         }
       }
     },
-    "Alben nach Jahr und Monat." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Albums by year and month."
-          }
-        }
-      }
-    },
     "Alben werden angelegt" : {
       "localizations" : {
         "en" : {
@@ -5904,16 +5884,6 @@
         }
       }
     },
-    "Erkennt Reisen und Ausflüge und trennt sie vom Alltag zu Hause." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recognizes trips and outings and separates them from everyday life at home."
-          }
-        }
-      }
-    },
     "Erneut versuchen legt nur an, was fehlt; nichts wird doppelt angelegt, und du siehst vorher, was passiert. Du kannst es auch so lassen: Das Erledigte bleibt, und die fehlenden Fotos schlägt Albumist bei der nächsten Analyse wieder vor." : {
       "localizations" : {
         "en" : {
@@ -6154,32 +6124,12 @@
         }
       }
     },
-    "Gruppen werden gebildet" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forming groups"
-          }
-        }
-      }
-    },
     "Hat Albumist hier zwei Reisen zusammengefasst oder eine Reise zerschnitten? Das korrigierst du hier. Albumist merkt es sich auch für jede spätere Analyse." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Did Albumist put two trips together here, or cut one trip apart? Fix it here. Albumist remembers it for every later analysis."
-          }
-        }
-      }
-    },
-    "Haustiere und – nur wenn du es einschaltest – Gesichter." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pets and, only if you turn it on, faces."
           }
         }
       }
@@ -7124,16 +7074,6 @@
         }
       }
     },
-    "Orte, an denen du oft fotografierst. Du gibst ihnen selbst einen Namen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Places where you often take photos. You name them yourself."
-          }
-        }
-      }
-    },
     "Pause" : {
       "localizations" : {
         "en" : {
@@ -7190,16 +7130,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Creating plan"
-          }
-        }
-      }
-    },
-    "Rechnungen, Verträge und Kassenbons. Sensible Dokumente nur auf Wunsch." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invoices, contracts and receipts. Sensitive documents only if you want."
           }
         }
       }
@@ -7360,16 +7290,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Download screenshots from iCloud"
-          }
-        }
-      }
-    },
-    "Screenshots nach Inhalt: Bestellungen, Tickets, Rezepte …" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Screenshots by content: orders, tickets, recipes…"
           }
         }
       }
@@ -7650,16 +7570,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Topics"
-          }
-        }
-      }
-    },
-    "Themen wie Hunde, Strand, Essen oder Autos." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Topics like dogs, beach, food or cars."
           }
         }
       }
@@ -8033,16 +7943,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Understood as: %@"
-          }
-        }
-      }
-    },
-    "Videos, Live Photos, Panoramen, Zeitlupe und mehr." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videos, Live Photos, panoramas, slo-mo and more."
           }
         }
       }
@@ -12023,16 +11923,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keep Only What’s Done"
-          }
-        }
-      }
-    },
-    "Fotos aus WhatsApp, Signal und Co., nur mit klaren Hinweisen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photos from WhatsApp, Signal and others, only with clear signs."
           }
         }
       }

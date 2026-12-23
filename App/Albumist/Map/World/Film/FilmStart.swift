@@ -58,18 +58,6 @@ struct FilmRequest: Identifiable {
         get { journeyDraft.pairs }
         set { journeyDraft.pairs = newValue }
     }
-    var seconds: [Int: AssetID] {
-        get { journeyDraft.seconds }
-        set { journeyDraft.seconds = newValue }
-    }
-    var coldOpenPhoto: AssetID? {
-        get { journeyDraft.coldOpenPhoto }
-        set { journeyDraft.coldOpenPhoto = newValue }
-    }
-    var solarAnchors: [FilmSolar.Anchor] {
-        get { journeyDraft.solarAnchors }
-        set { journeyDraft.solarAnchors = newValue }
-    }
     var opening: FilmOpening {
         get { journeyDraft.opening }
         set { journeyDraft.opening = newValue }

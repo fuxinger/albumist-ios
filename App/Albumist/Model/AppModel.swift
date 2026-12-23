@@ -95,7 +95,6 @@ final class AppModel {
         /// own and keeps the last run's (`TripWorkshop.shortCheck`).
         var refining = false
 
-        var fraction: Double { total == 0 ? 0 : min(1, Double(completed) / Double(total)) }
         /// The step the card shows (six steps; the pipeline's groups belong to the last one).
         var step: AnalysisStep? { stage.map(AnalysisStep.init) }
         /// Progress over all steps: one bar that fills once instead of restarting per step.

@@ -120,8 +120,8 @@ public struct FilmDepthStage: Hashable, Sendable {
         let spare = swing.map { FilmSwing.spare($0.zoom) } ?? 0, edge = swing == nil ? 0 : FilmSwing.edge
         let across = min(max(1 / aspect, 0.05), 1 - 2 * spare), left = Self.left(cutout, share: across, focus: focus.x, spare: spare)
         let high = room.width / across / aspect
-        let (top, pop) = Self.top(cutout, over: left...(left + across), aside: swing?.aside ?? 0, high: high,
-                                  reach: Self.largestPop * out * screen.height / 874, lowest: screen.height * Self.smallestHeight, edge: edge)
+        let rise = Rise(high: high, reach: Self.largestPop * out * screen.height / 874, lowest: screen.height * Self.smallestHeight, edge: edge)
+        let (top, pop) = Self.top(cutout, over: left...(left + across), aside: swing?.aside ?? 0, rise)
         self.pop = pop
         let share = min(room.height / high, 1 - top - edge)
         window = PhotoPair.Rect(x: left, y: top, width: across, height: share)
@@ -139,16 +139,23 @@ public struct FilmDepthStage: Hashable, Sendable {
         return (0...40).map { spare + Double($0) / 40 * (1 - share - 2 * spare) }.min { cost($0) < cost($1) } ?? spare
     }
 
-    /// How much of the photo goes off its upper end (a share of its `high` points), and how far the subject then comes out: as
-    /// far as `reach`, as long as nothing at the card's sides would (it would end in the air there), nor what comes in there as the
-    /// photo swings.
-    private static func top(_ cutout: FilmCutout, over part: ClosedRange<Double>, aside: Double, high: Double, reach: Double, lowest: Double,
-                            edge: Double) -> (top: Double, pop: Double) {
+    /// The whole photo's height on the card, how far the subject may come out, how high the card stays at least (all in points), and
+    /// the share of the photo that has to go off its upper end while it swings.
+    private struct Rise {
+        var high: Double
+        var reach: Double
+        var lowest: Double
+        var edge: Double
+    }
+
+    /// How much of the photo goes off its upper end (a share of its height), and how far the subject then comes out: as far as it
+    /// may, as long as nothing at the card's sides would (it would end in the air there), nor what comes in there as the photo swings.
+    private static func top(_ cutout: FilmCutout, over part: ClosedRange<Double>, aside: Double, _ rise: Rise) -> (top: Double, pop: Double) {
         let wide = part.upperBound - part.lowerBound, more = Int((aside / wide * 96).rounded(.up))
         let line = (-more..<96 + more).map { cutout.skyline(part.lowerBound + wide * (Double($0) + 0.5) / 96) }
         let peak = line.min() ?? 1, sides = min(line.prefix(7 + 2 * more).min() ?? 1, line.suffix(7 + 2 * more).min() ?? 1)
-        let top = min(peak + reach / high, sides, 1 - edge - lowest / high), out = (top - peak) * high
-        return peak >= cutOff && out >= smallestPop && top >= edge ? (top, out) : (edge, 0)
+        let top = min(peak + rise.reach / rise.high, sides, 1 - rise.edge - rise.lowest / rise.high), out = (top - peak) * rise.high
+        return peak >= cutOff && out >= smallestPop && top >= rise.edge ? (top, out) : (rise.edge, 0)
     }
 
     /// How much darker a sky of this lightness has to be behind the name.

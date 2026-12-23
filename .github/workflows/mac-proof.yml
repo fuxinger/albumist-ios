@@ -439,11 +439,12 @@ jobs:
           cd "$BOX" && xcodegen generate --quiet
       - name: Build the film box
         run: |
+          # -O, as on the iPhone: taking a photo apart for its swing (FilmSwingLayers) takes some fifty times as long without it.
           # Each line with its second: where the time goes.
           set +e
           xcodebuild build -project "$BOX/FilmBox.xcodeproj" -scheme FilmBox -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$BOX/DD" -showBuildTimingSummary ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO \
-            SWIFT_COMPILATION_MODE=wholemodule 2>&1 | perl -ne 'BEGIN { $| = 1; $s = time } printf "%4d %s", time - $s, $_' > build-log.txt
+            SWIFT_COMPILATION_MODE=wholemodule SWIFT_OPTIMIZATION_LEVEL=-O 2>&1 | perl -ne 'BEGIN { $| = 1; $s = time } printf "%4d %s", time - $s, $_' > build-log.txt
           status=${PIPESTATUS[0]}
           set -e
           grep -E "^ *[0-9]+ (SwiftDriver|SwiftEmitModule|SwiftCompile|Ld) " build-log.txt | cut -c1-90 | sort -u -k1,2 | head -40 || true

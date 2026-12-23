@@ -126,14 +126,43 @@ struct FilmRoadTests {
         }
         let stops = [stop(43.0, 11.0), stop(43.4, 11.2), stop(43.402, 11.203), stop(60.2, 24.9), stop(60.6, 25.4)]
         let on = [(43.1, 11.1), (43.101, 11.1), (43.3, 11.1)].map { GeoCoordinate(latitude: $0.0, longitude: $0.1) }
-        let asks = FilmRoadAsk.all(stops, vias: [on])
+        let asks = FilmRoadAsk.all(stops, vias: [on], home: nil)
         #expect(asks.map(\.leg) == [0, 0, 0, 3])
         #expect(asks.prefix(3).map(\.to) == [on[0], on[2], stops[1].coordinate])
         #expect(asks[0].from == stops[0].coordinate)
         let many = (0..<40).map { stop(40 + Double($0) * 0.1, 10) }
         let passed = many.dropLast().map { [GeoCoordinate(latitude: $0.coordinate.latitude + 0.05, longitude: 10.01)] }
-        #expect(FilmRoadAsk.all(many, vias: Array(passed)).count == FilmRoadAsk.most)
-        #expect(FilmRoadAsk.all([]).isEmpty && FilmRoadAsk.all([stops[0]]).isEmpty)
+        #expect(FilmRoadAsk.all(many, vias: Array(passed), home: nil).count == FilmRoadAsk.most)
+        #expect(FilmRoadAsk.all([], home: nil).isEmpty && FilmRoadAsk.all([stops[0]], home: nil).isEmpty)
+    }
+
+    /// Apple never learns where home is (docs/PRIVACY.md; Fuchs' order for package 4, 23.12.2026): a drive that begins or ends at home
+    /// or near it is not asked for, a drive that passes it is asked for without what it saw there. Home is only known rounded
+    /// (`MapHome`), so for homes all over the world, wherever they lie in their square.
+    @Test("No question begins or ends at home or near it")
+    func homeStaysHome() {
+        var random = SplitMix64(seed: 23), asked = 0, near = 0
+        func number(_ from: Double, _ to: Double) -> Double { from + (to - from) * random.nextUnit() }
+        for round in 0..<400 {
+            let home = GeoCoordinate(latitude: number(-60, 68), longitude: number(-179, 179))
+            let rounded = MapHome.rounded(home), plane = AzimuthalEquidistantProjection(center: home)
+            func place(_ from: Double, _ to: Double) -> GeoCoordinate {
+                let away = number(from, to), angle = number(0, 2 * .pi)
+                return plane.unproject(x: away * cos(angle), y: away * sin(angle))
+            }
+            // Out and back: from home, over two places, home again; and past the front door on the way.
+            let door = place(0, MapHome.maximumRoundingMeters), far = [place(60_000, 90_000), place(60_000, 90_000)]
+            let stops = (round.isMultiple(of: 2) ? [door] + far + [home] : far + [place(60_000, 90_000)]).map { TripFlight.Stop(coordinate: $0, height: 0) }
+            let vias = stops.dropLast().map { _ in [place(20_000, 40_000), home, door, place(20_000, 40_000)] }
+            #expect(FilmRoadAsk.all(stops, vias: vias, home: nil).contains { $0.from == home || $0.to == home || $0.from == door || $0.to == door })
+            let asks = FilmRoadAsk.all(stops, vias: vias, home: rounded)
+            for ask in asks {
+                for end in [ask.from, ask.to] { #expect(GeoMath.distance(end, home) > MapHome.maximumRoundingMeters, "round \(round)") }
+            }
+            asked += asks.count
+            near += stops.count { GeoMath.distance($0.coordinate, home) <= MapHome.maximumRoundingMeters }
+        }
+        #expect(asked > 400 && near == 400, "\(asked) questions, \(near) stops at home")
     }
 
     @Test("Several ways become one, without the way to a photo beside the road and back; one missing, the leg runs straight")

@@ -245,6 +245,7 @@ struct SettingsView: View {
                 DiagnosticShareRow()
                 Text("Kartendaten: Natural Earth (gemeinfrei). Ortsnamen online: Apple.")
                     .font(.footnote).foregroundStyle(.noteText)
+                DepthModelLicenseRow()
             } header: {
                 Text("Über")
             } footer: {

@@ -70,8 +70,8 @@ struct FilmSwingPrintCard: View {
         let width = max(card.rect.width, 1), height = max(card.rect.height, 1) + head
         let lines = pictures.swing.lines(pose, photo: PhotoPair.Rect(x: photo.x, y: photo.y + head, width: photo.width, height: photo.height),
                                          size: (width, height))
-        renderer.draw(pictures.textures, lines, photo: photo.width / width,
-                      points: CGSize(width: state.alone.width * most, height: (state.alone.height + head) * most), scale: scale, withSubject: withSubject)
+        let largest = CGSize(width: state.alone.width * most * scale, height: (state.alone.height + head) * most * scale)
+        renderer.draw(pictures.textures, lines, photo: photo.width / width, largest: largest, withSubject: withSubject)
     }
 
     /// One of the two layers, which reach over the card's upper edge by the subject's room.

@@ -31,7 +31,7 @@ extension FilmPictures {
     /// Whether the photo of `stop` may swing at all: only in the fan, and not while the iPhone saves power or is hot.
     func maySwing(_ stop: Int) -> Bool {
         let iPhone = ProcessInfo.processInfo
-        return enablesDepth && !passing.contains(stop) && wholeFirst != stop && !iPhone.isLowPowerModeEnabled
+        return FilmSwingMaker.isOn && enablesDepth && !passing.contains(stop) && wholeFirst != stop && !iPhone.isLowPowerModeEnabled
             && iPhone.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
     }
 

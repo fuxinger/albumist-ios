@@ -5,21 +5,25 @@ import AlbumistMap
 
 /// The ways by car between the trip's places, as Apple's map has them, for the light and the camera of the film (`FilmRoad`; Fuchs
 /// 22.12.2026: „Also die schnellste Auto Strecke von einen Punkt zum anderen?“). Apple learns the two places of each way, nothing
-/// else (`FilmRoadAsk`).
+/// else, and none near home (`FilmRoadAsk`, docs/PRIVACY.md). Without the internet or an answer the line runs straight.
 @MainActor
 enum FilmRoads {
-    /// Only the Mac proof's recording asks for them so far; before a build does, docs/PRIVACY.md has to tell it.
+    #if DEBUG
+    /// The app's tests ask Apple for nothing; the Mac proof's recording turns it on.
     static var isOn = false
+    #else
+    static let isOn = true
+    #endif
     /// All ways are asked for at once. One that has not come by then runs straight. (A simulator just started took 15.6 s for its very
     /// first answer and 0.14 to 0.8 s for every other, run 51159582144; the Mac proof waits longer.)
     static var hardTimeout: Duration = .seconds(4)
     /// The last trip's, for „Nochmal“.
     private static var known: [FilmRoadAsk: [GeoCoordinate]] = [:]
 
-    /// The road from each stop to the next, empty where there is none; `vias`: the places each leg passes.
-    static func between(_ stops: [TripFlight.Stop], vias: [[GeoCoordinate]]) async -> [[GeoCoordinate]] {
+    /// The road from each stop to the next, empty where there is none; `vias`: the places each leg passes, `home`: the trip's, rounded.
+    static func between(_ stops: [TripFlight.Stop], vias: [[GeoCoordinate]], home: GeoCoordinate?) async -> [[GeoCoordinate]] {
         guard isOn else { return [] }
-        let asks = FilmRoadAsk.all(stops, vias: vias)
+        let asks = FilmRoadAsk.all(stops, vias: vias, home: home)
         known = known.filter { asks.contains($0.key) }
         await withTaskGroup(of: (ask: FilmRoadAsk, way: [GeoCoordinate]).self) { group in
             for ask in asks where known[ask] == nil {

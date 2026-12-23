@@ -215,11 +215,11 @@ final class FilmSwingRenderer {
     /// Its layers came to a window or left it: what was drawn before may not show.
     func forget() { drawn = nil }
 
-    /// `points`: the largest the drawn part ever is on the screen, `scale` its pixels per point; `photo`: how wide the whole photo is in
-    /// shares of the drawn part's width.
-    func draw(_ textures: FilmSwingTextures, _ lines: FilmSwing.Lines, photo: Double, points: CGSize, scale: CGFloat, withSubject: Bool) {
+    /// `largest`: the drawn part's size on the screen where it is largest, in pixels; `photo`: how wide the whole photo is in shares of
+    /// the drawn part's width.
+    func draw(_ textures: FilmSwingTextures, _ lines: FilmSwing.Lines, photo: Double, largest: CGSize, withSubject: Bool) {
         guard let pipeline = FilmSwingPipeline.shared else { return }
-        let pixels = CGSize(width: min(max((points.width * scale).rounded(), 16), 2_048), height: min(max((points.height * scale).rounded(), 16), 2_048))
+        let pixels = CGSize(width: min(max(largest.width.rounded(), 16), 2_048), height: min(max(largest.height.rounded(), 16), 2_048))
         let smaller = log2(max(Double(textures.photo.width) / max(photo * pixels.width, 1), 1))
         let uniforms = FilmSwingUniforms(lines: lines, more: SIMD4(Float(smaller), 0, 0, 0))
         guard uniforms != drawn || drawnPhoto != ObjectIdentifier(textures.photo) || withSubject != drewSubject || whole.drawableSize != pixels else { return }

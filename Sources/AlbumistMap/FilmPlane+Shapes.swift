@@ -206,20 +206,11 @@ extension FilmPlane {
     }
 }
 
-/// For each point the nearest of some marked ones, exactly (Felzenszwalb and Huttenlocher's lower envelope).
-struct FilmNearest {
-    /// The marked point's index; -1 where there is none at all.
-    private(set) var index: [Int32]
-    /// How far away it is, in points.
-    private(set) var distance: [Float]
-
-    init(_ marked: [Bool], width: Int, height: Int) {
-        index = [Int32](repeating: -1, count: marked.count)
-        distance = [Float](repeating: 1e6, count: marked.count)
-        guard marked.contains(true) else { return }
-        // In each column the nearest one's row ...
+extension FilmNearest {
+    /// For each point the row of the nearest marked one in its column, -1 where there is none.
+    fileprivate static func columns(_ marked: [Bool], width: Int, height: Int) -> [Int32] {
         let none = Int32(-1)
-        var near = index
+        var near = [Int32](repeating: none, count: marked.count)
         near.withUnsafeMutableBufferPointer { near in
             marked.withUnsafeBufferPointer { marked in
                 for y in 0..<height {
@@ -233,7 +224,23 @@ struct FilmNearest {
                 }
             }
         }
-        // ... and along each row the lowest of the columns' parabolas.
+        return near
+    }
+}
+
+/// For each point the nearest of some marked ones, exactly (Felzenszwalb and Huttenlocher's lower envelope).
+struct FilmNearest {
+    /// The marked point's index; -1 where there is none at all.
+    private(set) var index: [Int32]
+    /// How far away it is, in points.
+    private(set) var distance: [Float]
+
+    init(_ marked: [Bool], width: Int, height: Int) {
+        index = [Int32](repeating: -1, count: marked.count)
+        distance = [Float](repeating: 1e6, count: marked.count)
+        guard marked.contains(true) else { return }
+        // In each column the nearest one's row, and along each row the lowest of the columns' parabolas.
+        let near = Self.columns(marked, width: width, height: height)
         var place = [Int](repeating: 0, count: width), from = [Float](repeating: 0, count: width + 1), up = [Float](repeating: 0, count: width)
         index.withUnsafeMutableBufferPointer { index in
             distance.withUnsafeMutableBufferPointer { distance in

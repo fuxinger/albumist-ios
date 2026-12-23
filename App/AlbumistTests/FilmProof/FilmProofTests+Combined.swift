@@ -113,9 +113,12 @@ extension FilmProofTests {
         // Along the roads (Fuchs 22.12.2026: „Kann sich die Leicht Linien nicht durch allen Straßen schlängeln?“).
         let patience = FilmRoads.hardTimeout
         FilmRoads.isOn = true
+        // The photos swing with their depth (Fuchs 22.12.2026: „Das Foto evtl ein bisschen schwenken, so das es aussieht als wäre man dort?“).
+        FilmSwingMaker.isOn = true
         FilmRoads.hardTimeout = .seconds(30)
         defer {
             FilmRoads.isOn = false
+            FilmSwingMaker.isOn = false
             FilmRoads.hardTimeout = patience
             FilmSnapshotGround.larger = 1
             FilmPlayer.longestLoad = FilmTimeline.longestLoad

@@ -16,19 +16,26 @@ public struct FilmRoadAsk: Hashable, Sendable {
     static let nearestThrough = 5_000.0
     /// Farther than this from stop to stop nobody drove at one go: the line runs straight, as where the film jumps.
     static let farthest = 600_000.0
+    /// Nothing this near the trip's home, which is only known rounded, goes to Apple (metres): so nothing nearer to the real one than
+    /// `MapHome.maximumRoundingMeters`, as the map draws no photo there (`DrawnPhotos`).
+    static let nearHome = 2 * MapHome.maximumRoundingMeters
     /// Two points of two roads this near are the same one: where a way leads to a photo and back it only passes by (metres).
     static let same = 25.0
 
-    /// What to ask for a trip over `stops`; `vias`: the places each leg passes (`FilmRoute.Leg.vias`).
-    public static func all(_ stops: [TripFlight.Stop], vias: [[GeoCoordinate]] = []) -> [FilmRoadAsk] {
+    /// What to ask for a trip over `stops`; `vias`: the places each leg passes (`FilmRoute.Leg.vias`); `home`: the trip's, rounded
+    /// (`MapTrip.home`). A leg that begins or ends near home is not asked for and runs straight, one that passes it is asked for
+    /// without what it saw there.
+    public static func all(_ stops: [TripFlight.Stop], vias: [[GeoCoordinate]] = [], home: GeoCoordinate?) -> [FilmRoadAsk] {
         let places = stops.map(\.focusCoordinate), jumps = TripFlight.jumpingLegs(stops)
+        func isHome(_ place: GeoCoordinate) -> Bool { home.map { GeoMath.distance(place, $0) <= nearHome } ?? false }
         let legs = places.indices.dropLast().filter { index in
             let straight = GeoMath.distance(places[index], places[index + 1])
-            return !jumps.contains(index) && (FilmRoad.shortest...farthest).contains(straight)
+            return !jumps.contains(index) && (FilmRoad.shortest...farthest).contains(straight) && !isHome(places[index]) && !isHome(places[index + 1])
         }
         func asks(through: Bool) -> [FilmRoadAsk] {
             legs.flatMap { index -> [FilmRoadAsk] in
-                let passed = through && vias.indices.contains(index) ? Self.through(vias[index], from: places[index], to: places[index + 1]) : []
+                let seen = through && vias.indices.contains(index) ? vias[index].filter { !isHome($0) } : []
+                let passed = Self.through(seen, from: places[index], to: places[index + 1])
                 let corners = [places[index]] + passed + [places[index + 1]]
                 return zip(corners, corners.dropFirst()).map { FilmRoadAsk(leg: index, from: $0, to: $1) }
             }

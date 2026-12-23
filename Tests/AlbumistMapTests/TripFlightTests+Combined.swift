@@ -171,11 +171,12 @@ struct TripFlightCombinedTests {
         for visit in flight.visits where visit.pass == nil { #expect(visit.shrink - visit.full > 4, "photo at \(visit.arrival) s") }
     }
 
-    @Test("About 82 to 88 s to the buttons: side places, tighter beats and a shorter high point, the bridges a little faster")
+    @Test("About 82 to 89 s to the buttons: side places, tighter beats and a shorter high point, the bridges a little faster")
     func length() {
         let flight = Self.film()
         let total = flight.endButtonsTime - flight.start
-        #expect(total >= 82 && total <= 88, "\(total) s")
+        // A second and a half more since the high point's map goes on down close (22.12.2026).
+        #expect(total >= 82 && total <= 89, "\(total) s")
         #expect(flight.passing == [2, 4] && flight.highlight == 3 && flight.wholeFirst == nil)
         // The same legs as the magazine with the same side places; v6 flies the combined film's bridges up to
         // `TripFlight.bridgePaceBoost` faster, never slower.
@@ -212,8 +213,8 @@ struct TripFlightCombinedTests {
         let flight = Self.film()
         let siena = flight.visits[3]
         #expect(siena.show == .high && flight.visits.indices.allSatisfy { $0 == 3 || flight.visits[$0].show == nil })
-        #expect(abs(siena.open - siena.arrival - (1.2 + 0.15 * TripFlight.highlightSlower)) < 1e-9)
-        #expect(abs(siena.full - siena.arrival - (1.2 + 1.9 * TripFlight.highlightSlower)) < 1e-9)
+        #expect(abs(siena.open - siena.arrival - (FilmShowcase.high.map + 0.15 * TripFlight.highlightSlower)) < 1e-9)
+        #expect(abs(siena.full - siena.arrival - (FilmShowcase.high.map + 1.9 * TripFlight.highlightSlower)) < 1e-9)
         // 3.6 s by itself, 3.8 s with the others (22.12.2026; before: 5.6 s from `full` on, about as long).
         #expect(abs(siena.fanStart - siena.open - 3.6) < 1e-9 && abs(siena.shrink - siena.fanStart - 3.8) < 1e-9)
         // Two photos at the high point (Fable's magazine): today the pair took its time; now it keeps the longer one.

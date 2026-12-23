@@ -9,14 +9,14 @@ struct FilmSwingTests {
     /// A house before the sky over a meadow that comes nearer toward the photo's foot; drawn small, the debug build is slow.
     struct Scene {
         var width = 150, height = 210
-        /// Left, right and upper edge of the house, in shares; its depth.
-        var house: (Double, Double, Double) = (0.3, 0.62, 0.3), near = 0.6
+        /// The house from left to right and its roof, in shares; its depth.
+        var house = 0.3...0.62, roof = 0.3, near = 0.6
 
         static let sky = SIMD3<Double>(0.35, 0.55, 0.9), wall = SIMD3<Double>(0.8, 0.3, 0.2), meadow = SIMD3<Double>(0.25, 0.5, 0.2)
 
         func isHouse(_ x: Int, _ y: Int) -> Bool {
             let u = (Double(x) + 0.5) / Double(width), v = (Double(y) + 0.5) / Double(height)
-            return u > house.0 && u < house.1 && v > house.2 && v < 0.8
+            return house.contains(u) && v > roof && v < 0.8
         }
 
         func color(_ x: Int, _ y: Int) -> SIMD3<Double> {
@@ -101,7 +101,7 @@ struct FilmSwingTests {
         let layers = try #require(FilmSwingLayers(photo: scene.photo, depth: wall))
         #expect(layers.quality.hidden == 0 && layers.quality.edges == 0 && layers.own == scene.photo.bytes)
         #expect(FilmSwing(layers, depth: wall) == nil)
-        let open = Scene(house: (0, 0, 1)), meadow = try #require(FilmSwingLayers(photo: open.photo, depth: open.depth))
+        let open = Scene(roof: 1), meadow = try #require(FilmSwingLayers(photo: open.photo, depth: open.depth))
         #expect(FilmSwing(meadow, depth: open.depth) != nil && FilmSwing(meadow, depth: open.depth, people: 3) == nil)
     }
 

@@ -12,6 +12,13 @@ import AlbumistMap
 actor FilmSwingMaker {
     static let shared = FilmSwingMaker()
     static let modelName = "DepthAnythingV2SmallF16P6"
+    #if DEBUG
+    /// Off in the app's tests: built without optimization, one photo would keep a processor busy for minutes. The Mac proof's
+    /// recording, built with it, turns it on.
+    @MainActor static var isOn = false
+    #else
+    @MainActor static let isOn = true
+    #endif
 
     private var model: MLModel?
     /// The model is not there or does not load: it is not tried again for every photo.
@@ -30,9 +37,8 @@ actor FilmSwingMaker {
 
     private func work(_ photo: UIImage, window: PhotoPair.Rect, focus: (x: Double, y: Double),
                       for wanted: FilmShowcaseWanted?) -> (pictures: FilmSwingPictures?, note: String) {
-        guard !Task.isCancelled, let pipeline = FilmSwingPipeline.shared, let image = photo.cgImage,
-              let small = FilmCutoutPictures.pixels(photo, longest: CGFloat(FilmSwingLayers.longSide)) else { return (nil, "cannot be drawn") }
-        guard let raw = depth(of: image, width: small.width, height: small.height) else { return (nil, "no depth") }
+        guard !Task.isCancelled, let pipeline = FilmSwingPipeline.shared, let image = photo.cgImage else { return (nil, "cannot be drawn") }
+        guard let (small, raw) = depth(of: photo) else { return (nil, "no depth") }
         let near = FilmDepthWindows.stretched(raw), cutout = wanted == nil ? nil : FilmCutoutPictures.cutout(photo)
         let subject = cutout?.share(width: small.width, height: small.height)
         guard !Task.isCancelled, let layers = FilmSwingLayers(photo: small, depth: near, subject: subject), !Task.isCancelled else {
@@ -54,17 +60,18 @@ actor FilmSwingMaker {
         return (made, note)
     }
 
-    /// How near each point of the photo is, laid out in `width` x `height` points; nil without the model or an answer from it.
-    private func depth(of image: CGImage, width: Int, height: Int) -> [Float]? {
-        guard let model = loaded() else { return nil }
-        let parts = FilmDepthWindows(width: width, height: height)
+    /// The photo as large as it is taken apart, and how near each of its points is; nil without the model or an answer from it.
+    func depth(of photo: UIImage) -> (small: FilmPixels, near: [Float])? {
+        guard let image = photo.cgImage, let small = FilmCutoutPictures.pixels(photo, longest: CGFloat(FilmSwingLayers.longSide)),
+              let model = loaded() else { return nil }
+        let width = small.width, height = small.height, parts = FilmDepthWindows(width: width, height: height)
         var seen: [[Float]] = []
         for window in parts.windows {
             let values = autoreleasepool { Self.look(at: window, of: image, width: width, height: height, with: model) }
             guard let values, !Task.isCancelled else { return nil }
             seen.append(values)
         }
-        return parts.joined(seen)
+        return parts.joined(seen).map { (small, $0) }
     }
 
     private func loaded() -> MLModel? {

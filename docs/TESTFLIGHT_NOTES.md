@@ -27,7 +27,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Startseite „Reisen“: Oben deine große Reise, darunter „Deine Reisen“, „Deine Welt“ und „Alben in Fotos“. Findest du dich zurecht?
 - Große Reise: „Film abspielen“ zeigt den Film „Durch deine Augen“. Zuerst lädt sie dich einmal zum Film deiner Reise mit den meisten Lieblingsfotos ein. Nach dem ersten Film oder beim dritten Öffnen der App steht dort deine neueste Reise. Stimmt das?
 - Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es. Bleibt alles flüssig?
-- Neu: Jede Reise zeigt ihr schönstes Bild, der Film nichts Verwackeltes. Passt alles?
+- Neu: Jede Reise zeigt ihr schönstes Bild. Passt es?
 - Erste Analyse: Springt im Mosaik oder bei „Schon gefunden“ etwas herum, während neue Reisen dazukommen?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
 - Karte: Zieh das Blatt „Deine Welt“ ganz herunter. Holt ein Tipp auf eine Stecknadel es wieder hoch?
@@ -43,7 +43,6 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Urlaube am selben Ort, viermal kurz hintereinander: Ist jeder eine Reise mit „Bist du hier öfter?“? Bleiben sie nach „Nein, das sind Reisen“ Reisen? Reisen ab 5 Fotos haben ein Album.
 - Neu: „Rückgängig“ geht mit einem Tipp, nur iOS fragt noch, bevor ein Album verschwindet. Weißt du vorher, was passiert? Liegen eigene Fotos von dir darin, bleibt es: Sagt der Beleg, warum?
 - Neu: Liegen alle Fotos einer Stadt schon in deinen Reisen, bekommt sie kein Album mehr. Dein Album gleichen Namens wird nur ergänzt, wenn schon ein Foto davon darin ist. Fehlt dir eins?
-- Alles andere sollte wie zuvor funktionieren.
 
 Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.
 <!-- testflight:end -->

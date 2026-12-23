@@ -215,6 +215,7 @@ final class AlbumistFlowUITests: XCTestCase {
             XCTFail("Missing: \(step)")
             return false
         }
+        UITestWait.enabled(element, step)
         // Scroll the element into view. Content above the screen or under the navigation bar
         // still counts as "hittable" for XCUITest, but a tap there lands on the bar, so it is
         // scrolled back down; content below the screen is scrolled up.

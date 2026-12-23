@@ -127,15 +127,11 @@ final class DeviceConditionUITests: XCTestCase {
             swipes += 1
         }
         // A greyed out button takes no tap (Z445, run 51258037025: "Rest rückgängig machen" was tapped while its wheel
-        // still turned on a loaded Mac, so iOS never asked). Said when it had to wait; greyed out for good is a finding.
-        if !element.isEnabled {
-            let enabled = UITestWait.holds(timeout: 60) { element.isEnabled }
-            print("UI_FACT \(step) was greyed out, can be tapped now: \(enabled)")
-            guard enabled else {
-                shot("x-disabled-" + step.replacingOccurrences(of: " ", with: "-"))
-                XCTFail("Greyed out for 60 s: \(step)")
-                return false
-            }
+        // still turned on a loaded Mac, so iOS never asked). Greyed out for good is a finding.
+        guard UITestWait.enabled(element, step) else {
+            shot("x-disabled-" + step.replacingOccurrences(of: " ", with: "-"))
+            XCTFail("Greyed out for 60 s: \(step)")
+            return false
         }
         UITestOnboarding.clock("tap \(step)")
         element.tap()

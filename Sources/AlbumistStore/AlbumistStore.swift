@@ -265,7 +265,8 @@ public actor AlbumistStore: PlanJournal {
     public func fileDetails(for ids: Set<AssetID>) throws -> [AssetID: Date] {
         var out: [AssetID: Date] = [:]
         for id in ids {
-            guard let r = try db.query("SELECT modification_date FROM assets WHERE id = ? AND \(Self.hasFileDetails)", [.text(id.rawValue)]).first else { continue }
+            let sql = "SELECT modification_date FROM assets WHERE id = ? AND \(Self.hasFileDetails)"
+            guard let r = try db.query(sql, [.text(id.rawValue)]).first else { continue }
             out[id] = r["modification_date"]?.double.map { Date(timeIntervalSince1970: $0) } ?? .distantPast
         }
         return out

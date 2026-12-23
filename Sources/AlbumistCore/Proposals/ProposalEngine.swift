@@ -80,7 +80,8 @@ public struct ProposalEngine: Sendable {
         }
         if stop() { return none }
         if areas.contains(.trips) {
-            result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home, forwarded: analysis.forwarded, overrides: overrides,
+            result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home,
+                                    leftOut: LeftOut(forwarded: analysis.forwarded, overrides: overrides),
                                     airportStays: analysis.airportStays, routineVisits: &standIns)
         }
         if stop() { return none }
@@ -158,6 +159,12 @@ public struct ProposalEngine: Sendable {
 
     // MARK: Places (4.1)
 
+    /// The ids of the suggestions for the town with this key (`TownKeys`).
+    public static func suggestions(ofTown path: String) -> [AlbumistID] {
+        let town = PlaceKey(level: .locality, path: path)
+        return [PlaceAlbums.id(ofPlace: town), PlaceAlbums.id(ofVisitsTo: town)]
+    }
+
     /// The place albums (E30-23): each in its country's folder under "Reisen", with the trips
     /// there ("Reisen › Italien › Rom"); a country's own album in that folder too ("Reisen ›
     /// Italien › Italien"). `levels`: the levels that get albums (`PlaceSettings.albumLevels`).
@@ -167,19 +174,20 @@ public struct ProposalEngine: Sendable {
         let levels = (wanted ?? settings.places.albumLevels).sorted()
         guard !levels.isEmpty else { return [] }
         var groups: [PlaceKey: (components: PlaceComponents, assets: Set<AssetID>)] = [:]
+        func add(_ f: AssetFacts, at place: PlaceComponents, to key: PlaceKey) {
+            groups[key, default: (place, [])].assets.insert(f.id)
+            // A town in several regions lies in the folder of the one in its key, whichever photo came first (Z375).
+            if key.level == .locality, place.localityKey == nil, groups[key]?.components.localityKey != nil { groups[key]?.components = place }
+        }
         for f in facts {
             guard let place = f.gpsPlace else { continue }
             var deepest: PlaceKey?
             for level in levels {
                 guard let key = place.key(at: level) else { continue }
                 deepest = key
-                if settings.allowMultipleAssignments {
-                    groups[key, default: (place, [])].assets.insert(f.id)
-                }
+                if settings.allowMultipleAssignments { add(f, at: place, to: key) }
             }
-            if !settings.allowMultipleAssignments, let deepest {
-                groups[deepest, default: (place, [])].assets.insert(f.id)
-            }
+            if !settings.allowMultipleAssignments, let deepest { add(f, at: place, to: deepest) }
         }
         // One suggestion per country or region name: photos whose country came without its
         // code (or with another spelling of it) formed a second "Deutschland" next to the
@@ -298,20 +306,20 @@ public struct ProposalEngine: Sendable {
     func tripProposals(_ trips: [Trip], facts: [AssetFacts], profile: LibraryProfile = LibraryProfile()) -> [AlbumProposal] {
         var routineVisits: [StandIn] = []
         return tripProposals(trips, facts: facts, profile: profile, home: HomeContext(profile: profile),
-                             forwarded: AnalysisSnapshot.forwarded(in: facts), routineVisits: &routineVisits)
+                             leftOut: LeftOut(forwarded: AnalysisSnapshot.forwarded(in: facts)), routineVisits: &routineVisits)
     }
 
     /// - Parameters:
     ///   - home: whether a region or country is home at the trip's date (no trip is named after it).
-    ///   - forwarded: the photos that came through a messenger (`AnalysisSnapshot.forwarded`).
-    ///   - overrides: the photos the user excluded or ignored, which do not count for a trip's own album.
+    ///   - leftOut: what "Vielleicht passend" does not offer; of it the photos the user excluded or ignored do not count for a trip's
+    ///     own album either.
     ///   - airportStays: the trips with photos that make no album of a place (`AnalysisSnapshot.airportStays`). One they are
     ///     most of is no visit anywhere; any other is one as if it did not have them: a weekend with the parents stays that
     ///     with an hour at the airport one changed planes at.
     ///   - routineVisits: gets, per routine visit, the album of the place visited that stands
     ///     for it (a routine visit is not a trip of its own).
-    func tripProposals(_ trips: [Trip], facts: [AssetFacts], profile: LibraryProfile, home: HomeContext, forwarded: Set<AssetID>,
-                       overrides: OverrideSet = OverrideSet(), airportStays: [AlbumistID: AirportHours] = [:],
+    func tripProposals(_ trips: [Trip], facts: [AssetFacts], profile: LibraryProfile, home: HomeContext,
+                       leftOut: LeftOut = LeftOut(), airportStays: [AlbumistID: AirportHours] = [:],
                        routineVisits: inout [StandIn]) -> [AlbumProposal] {
         let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let collections = settings.trips.placeCollectionForRepeatedTrips
@@ -321,7 +329,7 @@ public struct ProposalEngine: Sendable {
         let regular = collections ? regularDestinations(visits, facts: awayFromAirports) : RegularDestinations()
         // One album per place the user goes to again and again (Scenario B): every routine
         // visit there, and the longer trips there too.
-        let routine = routineAlbums(regular, profile: profile, home: home, facts: byID, forwarded: forwarded, overrides: overrides)
+        let routine = routineAlbums(regular, profile: profile, home: home, facts: byID, leftOut: leftOut)
         let held = Set(routine.visits.compactMap(\.dropped))
 
         struct Draft {
@@ -342,7 +350,7 @@ public struct ProposalEngine: Sendable {
         for trip in trips {
             // Only shots with a place count, without the excluded and ignored ones (E30-58, R2). Not only those in
             // `facts`: in the trial year a trip over New Year comes whole, but its facts only for the year.
-            let usableShots = profile.shots(in: trip.geotaggedAssetIDs.filter { !overrides.isExcluded($0) && !overrides.isIgnored($0) })
+            let usableShots = profile.shots(in: trip.geotaggedAssetIDs.filter { !leftOut.byTheUser($0) })
             guard usableShots >= settings.trips.minShots else { continue }
             if trip.kind == .dayTrip && !settings.trips.includeDayTrips { continue }
             // A routine visit (the parents' town, the lake every summer Sunday) is not a trip of
@@ -379,7 +387,7 @@ public struct ProposalEngine: Sendable {
 
         var result: [AlbumProposal] = drafts.map { d in
             let visited = Self.visitedTowns(d.places, labels: labels) ?? d.name
-            let maybe = Self.offered(d.trip.inferredAssetIDs, forwarded: forwarded, overrides: overrides)
+            let maybe = leftOut.split(d.trip.inferredAssetIDs)
             return AlbumProposal(
                 id: d.trip.id,
                 kind: .trip,
@@ -430,7 +438,7 @@ public struct ProposalEngine: Sendable {
     /// "Österreich", not one album and 48 photos without any (second check of A102, R2-1; a second
     /// album of the same name in the same folder could not be made anyway).
     private func routineAlbums(_ regular: RegularDestinations, profile: LibraryProfile, home: HomeContext, facts byID: [AssetID: AssetFacts],
-                               forwarded: Set<AssetID>, overrides: OverrideSet) -> (albums: [AlbumProposal], visits: [StandIn]) {
+                               leftOut: LeftOut) -> (albums: [AlbumProposal], visits: [StandIn]) {
         struct Shared { var name: String; var key: PlaceKey?; var members: [AssetID] = []; var there: [AssetID] = []; var trips: [AlbumistID] = [] }
         var places = RoutinePlaces(regular)
         for destination in regular.destinations {
@@ -448,7 +456,7 @@ public struct ProposalEngine: Sendable {
                 places.nameless.formUnion(destination.trips)
             }
         }
-        places.giveVisitsWhole(facts: byID, skipping: { overrides.isExcluded($0) || overrides.isIgnored($0) },
+        places.giveVisitsWhole(facts: byID, skipping: leftOut.byTheUser,
                                enough: { profile.shots(in: $0) >= settings.trips.minPhotos })
         var albums: [(id: AlbumistID, album: Shared)] = []
         for place in places.named {
@@ -479,19 +487,25 @@ public struct ProposalEngine: Sendable {
                     visits.append(StandIn(area: .trips, suggestion: id, dropped: tripID, assetIDs: visit, reason: .routineVisit))
                 }
             }
-            let own = Self.offered(maybe, forwarded: forwarded, overrides: overrides)
+            let own = leftOut.split(maybe)
             result.append(proposal.offering(own.offered, unoffered: own.unoffered))
         }
         return (result, visits)
     }
 
-    /// Of a trip's photos without a location those "Vielleicht passend" offers, and those it does not: what came through a messenger
-    /// (E30-117) and what the user ignores or excluded.
-    private static func offered(_ photos: some Sequence<AssetID>, forwarded: Set<AssetID>,
-                                overrides: OverrideSet) -> (offered: Set<AssetID>, unoffered: Set<AssetID>) {
-        let all = Set(photos)
-        let unoffered = all.filter { forwarded.contains($0) || overrides.isExcluded($0) || overrides.isIgnored($0) }
-        return (all.subtracting(unoffered), unoffered)
+    /// What "Vielleicht passend" does not offer of a trip's photos without a location: what came through a messenger (E30-117,
+    /// `AnalysisSnapshot.forwarded`) and what the user ignores or excluded.
+    struct LeftOut {
+        var forwarded: Set<AssetID> = []
+        var overrides = OverrideSet()
+
+        func byTheUser(_ photo: AssetID) -> Bool { overrides.isExcluded(photo) || overrides.isIgnored(photo) }
+
+        func split(_ photos: some Sequence<AssetID>) -> (offered: Set<AssetID>, unoffered: Set<AssetID>) {
+            let all = Set(photos)
+            let unoffered = all.filter { forwarded.contains($0) || byTheUser($0) }
+            return (all.subtracting(unoffered), unoffered)
+        }
     }
 
     private static func byStart(_ a: AlbumProposal, _ b: AlbumProposal) -> Bool {

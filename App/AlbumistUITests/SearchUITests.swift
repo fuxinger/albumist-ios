@@ -51,6 +51,7 @@ final class AlbumistSearchUITests: XCTestCase {
             XCTFail("Missing: \(step)")
             return false
         }
+        UITestWait.enabled(element, step)
         element.tap()
         print("UI_STEP_OK \(step)")
         return true

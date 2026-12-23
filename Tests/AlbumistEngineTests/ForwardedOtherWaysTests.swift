@@ -64,7 +64,8 @@ struct ForwardedOtherWaysTests {
         #expect(trip.optionalAssetIDs == ["own", "own too"])
         try await store.setValue([trip.id: ProposalDecision.createNew(title: nil, folderPath: nil)], forKey: AnalysisPipeline.Key.decisions)
         if ignoring { try await store.addOverride(UserOverride(scope: .asset("own too"), decision: .ignoreAsset)) }
-        try await pipeline.setHomeSettings(HomeSettings(mode: .confirmed, confirmed: HomePlace(center: ForwardedCasesTests.cologne, components: world.answers[0].1)))
+        let home = HomePlace(center: ForwardedCasesTests.cologne, components: world.answers[0].1)
+        try await pipeline.setHomeSettings(HomeSettings(mode: .confirmed, confirmed: home))
         let notice = try await pipeline.resuggest()
         #expect(try await pipeline.heldSuggestions().isEmpty && notice?.held ?? 0 == 0)
 
@@ -81,10 +82,12 @@ struct ForwardedOtherWaysTests {
     /// folder is. `earlier`: as a build before E30-117 stored it, everything offered.
     @Test func onlyWhatHomeChangesKeepsAChosenSuggestion() throws {
         func trip(_ offered: Set<AssetID>, not unoffered: Set<AssetID>?, sure: Set<AssetID> = ["a", "b"], title: String = "Kreta") -> AlbumProposal {
-            AlbumProposal(id: "trip", kind: .trip, title: title, assetIDs: sure, optionalAssetIDs: offered, reliability: .probable,
-                          reasons: [.inferredWithoutLocation(count: offered.count)], coverAssetID: "a", unofferedAssetIDs: unoffered)
+            var trip = AlbumProposal(id: AlbumistID("trip"), kind: .trip, title: title, assetIDs: sure, optionalAssetIDs: offered,
+                                     reasons: [.inferredWithoutLocation(count: offered.count)], coverAssetID: "a")
+            trip.unofferedAssetIDs = unoffered
+            return trip
         }
-        let decisions: [AlbumistID: ProposalDecision] = ["trip": .createNew(title: nil, folderPath: nil)]
+        let decisions: [AlbumistID: ProposalDecision] = [AlbumistID("trip"): .createNew(title: nil, folderPath: nil)]
         let earlier = trip(["m", "n", "o"], not: nil), now = trip(["m"], not: ["n", "o"])
         for (before, new) in [(earlier, now), (now, trip(["m", "n"], not: ["o"]))] {
             #expect(HeldSuggestions.adding([before], to: [], decisions: decisions, new: Suggestions(open: [new], dismissed: [])).isEmpty)

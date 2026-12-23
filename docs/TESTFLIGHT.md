@@ -1535,6 +1535,20 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
   Lesen des Bildschirms (`test`), der Start (`start`), eine App im Hintergrund (`inactive`), ein ganzer Prozess ohne
   Rechenzeit auf einem überlasteten Mac (`starved`) und iOS allein (`system`) bleiben gemeldet, auch über 10 s (im
   vollen Lauf von #115 ein Stillstand `system` von 15,6 s).
+- **Apples Shader-Übersetzer zählt nicht als eigener Code (Z168, seit 23.12.2026):** Die Art kommt aus einer einzigen Lesung
+  0,2 s nach Beginn. Im vollen Lauf 51352477410 (#223, Gruppe undo) sah sie eine Karte beim Aufbau, und die vier späteren
+  Lesungen (2, 5, 10 und 15 s) sahen alle Apples Zeichnen auf den Shader-Übersetzer des Simulators warten, auf einem Mac mit
+  Last 411: 18,2 s, die nicht unsere waren, und eine rote Gruppe. Ein Stillstand `app` ab `fail_ms` gilt darum als `system`,
+  wenn die eigenen Lesungen der App (`UI_FACT main stack …`) es beweisen: jede fällige Lesung ist da (2 s, 5 s, dann alle 5 s;
+  mindestens drei, höchstens 6 s auseinander vom Anfang bis zum Ende), jede steht im Übersetzer (`MTLCompiler…`) und zeigt
+  außer dem Programmstart keine Zeile von Albumist. Dazu muss die Lesung aller Threads (`UI_STALL_THREADS`, bei 10 s) ganz da
+  sein, und keiner davon darf eigener Code sein, der wartet oder selbst in Metal steckt: Weltkugel und Film übersetzen ihre
+  Shader neben dem Hauptthread, und dann wartet er auf uns. Fehlt etwas, ist es abgeschnitten oder zeigt es etwas anderes,
+  bleibt die Gruppe rot; ebenso über `shader_up_to_ms` (30 s, in `.github/hang-gate.json`; ohne ganze Zahl dort gilt die Regel
+  nicht), bei einem zweiten Hänger gleicher Dauer ohne eigenen Beweis (gleich welcher Art) und wenn die Prüfung selbst
+  scheitert. Ein Stillstand von 9.950 bis 9.999 ms bleibt immer rot, weil es dort erst zwei Lesungen gibt. Nie still:
+  `UI_HANG_SHADER` mit den Lesungen, eine Warnung am Lauf und die Zahl in `UI_HANG_GATE` („1 in Metal's shader compiler“).
+  Tests: `test_hang_shader.py` gegen diesen Lauf, den Fall vom 10.12. (15,6 s, Job 148986315018), Z158 und Z395.
 - **Was im Log steht:** wie bisher `UI_HANG_COUNT` je Art und `UI_HANG_APP` je Stelle, jetzt mit „new, 1x 10000 ms or
   more“ (zählt) oder „new, under 10000 ms“ (nur gemeldet); dazu je Gruppe eine Zeile `UI_HANG_GATE <Gruppe> mode fail,
   counts from 10000 ms: <neu> new, <bekannt> known (longest app hang … ms)`. Rot heißt: `::error` „hang(s) of 10000 ms or

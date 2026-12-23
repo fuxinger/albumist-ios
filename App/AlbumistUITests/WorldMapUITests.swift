@@ -64,6 +64,7 @@ final class WorldMapUITests: XCTestCase {
             XCTFail("Missing: \(step)")
             return false
         }
+        UITestWait.enabled(element, step)
         // Into view first (as in AlbumistFlowUITests): content under the navigation bar counts
         // as hittable, but a tap there lands on the bar; content below the screen is scrolled up.
         let bar = app.navigationBars.firstMatch

@@ -99,9 +99,7 @@ public enum FactsAssembler {
         let clocks = homeTimeZone.map { PhotoClocks(places: placeZones ?? LocalTime.placeZones(of: assets, places: places), trips: trips, home: $0) }
 
         func facts(of asset: AssetSnapshot) -> AssetFacts {
-            let place = places[asset.id]
-            let content = contents[asset.id]
-            let text = texts[asset.id]
+            let (place, content, text) = (places[asset.id], contents[asset.id], texts[asset.id])
             let albums = membership[asset.id] ?? []
             let recognized = text?.text?.text
             // A text withheld for a secret keeps its messenger words for this only (S-10, review).

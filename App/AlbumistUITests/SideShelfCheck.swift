@@ -25,7 +25,17 @@ enum SideShelfCheck {
     struct Ancestor: Equatable {
         var frame: CGRect
         var isScrollView: Bool
+        var isNamedButton = false
         var name = ""
+    }
+
+    /// The button without a name that UIKit puts into every menu of SwiftUI (`HostingUIButton`), as large as the menu's own, which has the
+    /// name. It is no accessibility element, VoiceOver stops at the menu only: measured for nine kinds of menus on the Mac on
+    /// 23.12.2026 (run 51274691371, BEFUNDE Z453), the globe's year button among them.
+    static func isMenusOwnButton(_ frame: CGRect, ancestors: [Ancestor]) -> Bool {
+        guard let menu = ancestors.last, menu.isNamedButton else { return false }
+        return abs(menu.frame.minX - frame.minX) < 1 && abs(menu.frame.minY - frame.minY) < 1
+            && abs(menu.frame.width - frame.width) < 1 && abs(menu.frame.height - frame.height) < 1
     }
 
     /// Runs off the left or the right side of the screen (by more than a point).

@@ -55,8 +55,8 @@ public struct SelfCheckRun: Hashable, Sendable, Codable {
     }
 
     /// Everything an analysis knows of a photo before it looks for trips and places; not what it makes of it itself (`tripID`,
-    /// `atHome`, `frequentPlaceID`, the zone of its clock). `SelfCheckRunTests` holds the fields against the types, so a new
-    /// one is added here or named there.
+    /// `atHome`, `frequentPlaceID`, the zone of its clock, the key of its town, `TownKeys`). `SelfCheckRunTests` holds the
+    /// fields against the types, so a new one is added here or named there.
     private static func add(_ digest: inout SelfCheckDigest, _ facts: AssetFacts) {
         let asset = facts.asset
         digest.add(asset.id.rawValue)

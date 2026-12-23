@@ -24,7 +24,10 @@ final class FilmLightView: UIView {
     private(set) var holes: [CGRect] = []
     var cardHoles: [CGRect] = []
     private var cachedDots = FilmLightDots()
+    /// Whether the line winds along roads (`FilmRoad`), so its glow is drawn for itself (`draw(_:as:comet:)`).
+    var winds = false
     private var vertices: [FilmLightVertex] = []
+    private var winding: [FilmLightVertex] = []
     private var vertexRing: [(any MTLBuffer)?] = [nil, nil, nil]
     private var ringCapacities: [Int] = [0, 0, 0]
     private var ringIndex = 0
@@ -150,6 +153,7 @@ final class FilmLightView: UIView {
         }
 
         vertices.removeAll(keepingCapacity: true)
+        winding.removeAll(keepingCapacity: true)
         let edr = currentEDRGain
         let halo: Float = (isSatellite && darkCore == nil) ? 0.10 : 0.0
         let baseCore = darkCore ?? FilmStyle.warmWhiteLine
@@ -165,18 +169,15 @@ final class FilmLightView: UIView {
         let solidCore = FilmLightMeshBuilder.linearRGBA(baseCore, opacity: 1.0, edrGain: coreGain)
         let solidGlow = FilmLightMeshBuilder.linearRGBA(glowTone, opacity: 1.0, edrGain: 1.0)
         for (idx, leg) in legs.enumerated() where leg.count >= 2 {
-            FilmLightMeshBuilder.appendPolyline(leg, coreColor: solidCore, glowColor: solidGlow,
-                                                coreHalfWidth: coreHalf, glowRadius: glowRadius,
-                                                haloStrength: halo, cometTailActive: idx == targetCometIdx,
-                                                into: &vertices)
+            draw(leg, as: FilmLightStroke(core: solidCore, glow: solidGlow, coreHalfWidth: coreHalf, glowRadius: glowRadius, halo: halo),
+                 comet: idx == targetCometIdx)
         }
         if fadingOpacity > 0.001 {
             let fadeCore = FilmLightMeshBuilder.linearRGBA(baseCore, opacity: fadingOpacity, edrGain: coreGain)
             let fadeGlow = FilmLightMeshBuilder.linearRGBA(glowTone, opacity: fadingOpacity, edrGain: 1.0)
             for leg in fadingLegs where leg.count >= 2 {
-                FilmLightMeshBuilder.appendPolyline(leg, coreColor: fadeCore, glowColor: fadeGlow,
-                                                    coreHalfWidth: coreHalf, glowRadius: glowRadius,
-                                                    haloStrength: halo * Float(fadingOpacity), into: &vertices)
+                draw(leg, as: FilmLightStroke(core: fadeCore, glow: fadeGlow, coreHalfWidth: coreHalf, glowRadius: glowRadius,
+                                              halo: halo * Float(fadingOpacity)))
             }
         }
 
@@ -210,17 +211,14 @@ final class FilmLightView: UIView {
             let brightCore = FilmLightMeshBuilder.linearRGBA(wakeCore, opacity: run.light, edrGain: brightGain)
             let brightGlow = FilmLightMeshBuilder.linearRGBA(runTone, opacity: min(run.light * 1.25, 1), edrGain: 1.1)
             for piece in run.bright where piece.count >= 2 {
-                FilmLightMeshBuilder.appendPolyline(piece, coreColor: brightCore, glowColor: brightGlow,
-                                                    coreHalfWidth: runCoreHalf, glowRadius: 12.0,
-                                                    haloStrength: halo * Float(run.light), into: &vertices)
+                draw(piece, as: FilmLightStroke(core: brightCore, glow: brightGlow, coreHalfWidth: runCoreHalf, glowRadius: 12.0,
+                                                halo: halo * Float(run.light)))
             }
             let faintShare = run.light * FilmLight.runFaint
             let faintCore = FilmLightMeshBuilder.linearRGBA(wakeCore, opacity: faintShare, edrGain: faintGain)
             let faintGlow = FilmLightMeshBuilder.linearRGBA(runTone, opacity: faintShare, edrGain: 1.0)
             for piece in run.faint where piece.count >= 2 {
-                FilmLightMeshBuilder.appendPolyline(piece, coreColor: faintCore, glowColor: faintGlow,
-                                                    coreHalfWidth: runCoreHalf, glowRadius: 11.0,
-                                                    haloStrength: 0, into: &vertices)
+                draw(piece, as: FilmLightStroke(core: faintCore, glow: faintGlow, coreHalfWidth: runCoreHalf, glowRadius: 11.0, halo: 0))
             }
         }
 
@@ -258,10 +256,20 @@ final class FilmLightView: UIView {
             }
         }
 
-        renderMetal(vertices: vertices, photos: photos)
+        vertices.insert(contentsOf: winding, at: 0)
+        renderMetal(vertices: vertices, winding: winding.count, photos: photos)
     }
 
-    private func renderMetal(vertices: [FilmLightVertex], photos: [CGRect]) {
+    /// One piece of the light. Along a road its glow lies under everything else, even in every bend (`appendWinding`).
+    private func draw(_ piece: [CGPoint], as stroke: FilmLightStroke, comet: Bool = false) {
+        if winds { FilmLightMeshBuilder.appendWinding(piece, as: stroke, comet: comet, into: &winding) }
+        FilmLightMeshBuilder.appendPolyline(piece, coreColor: stroke.core, glowColor: winds ? .zero : stroke.glow, coreHalfWidth: stroke.coreHalfWidth,
+                                            glowRadius: winds ? stroke.coreHalfWidth + 2 : stroke.glowRadius, haloStrength: winds ? 0 : stroke.halo,
+                                            cometTailActive: comet, rounds: winds, into: &vertices)
+    }
+
+    /// The first `winding` of `vertices` are the glow along roads (`appendWinding`).
+    private func renderMetal(vertices: [FilmLightVertex], winding: Int = 0, photos: [CGRect]) {
         guard let pipeline, let metalLayer, bounds.width >= 1, bounds.height >= 1 else { return }
         if metalLayer.frame != bounds { syncDrawableSize() }
         guard let drawable = metalLayer.nextDrawable(),
@@ -280,7 +288,6 @@ final class FilmLightView: UIView {
                 var uniforms = FilmLightMeshBuilder.uniforms(size: bounds.size, holes: holes + cardHoles, photos: photos,
                                                              clearMargin: Self.clearMargin, edrHeadroom: headroom,
                                                              cometTail: activeCometTail, cometBoost: activeCometBoost)
-                encoder.setRenderPipelineState(pipeline.pipelineState)
                 let byteLength = vertices.count * MemoryLayout<FilmLightVertex>.stride
                 if byteLength <= 4_096 {
                     vertices.withUnsafeBytes { raw in
@@ -309,7 +316,12 @@ final class FilmLightView: UIView {
                         encoder.setFragmentBytes(base, length: MemoryLayout<FilmLightUniforms>.stride, index: 1)
                     }
                 }
-                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: vertices.count)
+                if winding > 0 {
+                    encoder.setRenderPipelineState(pipeline.windingState)
+                    encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: winding)
+                }
+                encoder.setRenderPipelineState(pipeline.pipelineState)
+                if vertices.count > winding { encoder.drawPrimitives(type: .triangle, vertexStart: winding, vertexCount: vertices.count - winding) }
             }
             encoder.endEncoding()
         }

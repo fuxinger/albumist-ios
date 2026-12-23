@@ -18,8 +18,9 @@ struct FilmExactPlaceTests {
         let photos: TripPhotos
         let journey: FilmJourney
         let stops: [TripFlight.Stop]
-        /// Its line between the stops (`FilmJourneyProfile.vias`).
-        let line: [GeoCoordinate]
+        /// Its line between the stops (`FilmJourneyProfile.vias`), by leg.
+        let vias: [[GeoCoordinate]]
+        var line: [GeoCoordinate] { vias.flatMap { $0 } }
 
         init(geometry: TripGeometry, ownFacts: [AssetFacts], drawn: DrawnPhotos) {
             self.geometry = geometry
@@ -29,7 +30,7 @@ struct FilmExactPlaceTests {
             self.photos = photos
             journey = FilmJourney(geometry: geometry, photos: photos, choices: 3)
             stops = TripFlight.stops(of: journey.stations, geometry: geometry, leadCoordinates: journey.leadCoordinates)
-            line = journey.routeWaypoints(geometry: geometry, photos: photos).flatMap { $0 }
+            vias = journey.routeWaypoints(geometry: geometry, photos: photos)
         }
 
         init(_ id: AlbumistID, of input: MapInput) throws {
@@ -123,7 +124,7 @@ struct FilmExactPlaceTests {
         let made = MapSummary.make(input)
         #expect(made.summary == MapSummary.build(input))
         let factsByTrip = Dictionary(grouping: input.facts.filter { $0.tripID != nil }) { $0.tripID! }
-        var landings = 0, exact = 0, leftOut = 0
+        var landings = 0, exact = 0, leftOut = 0, roads = 0
         for trip in made.summary.trips {
             let own = factsByTrip[trip.id] ?? []
             let film = Film(geometry: trip.geometry, ownFacts: own, drawn: made.drawn)
@@ -131,11 +132,18 @@ struct FilmExactPlaceTests {
             #expect(film.photos.locations.count == trip.geometry.dayCounts.reduce(0) { $0 + $1.photoCount }, "\(trip.id)")
             #expect(film.asides.allSatisfy { $0 <= FilmJourney.leadReach }, "\(trip.id): \(film.asides)")
             #expect(film.points.allSatisfy { GeoMath.distance($0, home) > MapHome.maximumRoundingMeters }, "\(trip.id)")
+            // Nor does Apple's map hear of a place near a home when the film asks for the roads (`FilmRoads`).
+            let asks = FilmRoadAsk.all(film.stops, vias: film.vias, home: trip.home?.coordinate)
+            for end in asks.flatMap({ [$0.from, $0.to] }) {
+                #expect(GeoMath.distance(end, home) > MapHome.maximumRoundingMeters, "\(trip.id)")
+                if let own = trip.home?.coordinate { #expect(GeoMath.distance(end, own) > 2 * MapHome.maximumRoundingMeters, "\(trip.id)") }
+            }
+            roads += asks.count
             landings += film.stops.count
             exact += film.asides.count { $0 > 0 }
         }
         print("FILM_LANDINGS trips \(made.summary.trips.count), landings \(landings), at a photo beside the place's point \(exact), "
-              + "photos with a place left out \(leftOut)")
-        #expect(landings >= 100 && exact >= landings / 2 && leftOut >= 100)
+              + "photos with a place left out \(leftOut), roads asked for \(roads)")
+        #expect(landings >= 100 && exact >= landings / 2 && leftOut >= 100 && roads >= 50)
     }
 }

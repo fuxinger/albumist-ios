@@ -33,13 +33,6 @@ extension TripFlight {
     static let highlightPitchGain = 12.0
     static let regularJourneyOrbitDegrees = 8.5
     static let regularJourneyPitchGain = 9.5
-    static let detailed3DLandingDistance = 320.0
-    /// The same landing after or before a small place the film only passes (`FilmPlanner.passPitchPlan`).
-    static let passed3DLandingPitch = 48.0
-    static let detailed3DTiltFromDistance = 2_580.0
-    static let detailed3DLandingPitch = 59.0
-    static let detailed3DOrbitDegrees = 24.0
-    static let detailed3DPitchGain = 4.0
 }
 
 struct PitchPlan: Sendable {
@@ -83,12 +76,15 @@ struct FilmFlight: Sendable {
     var startBearing: Double?
     var endBearing: Double?
     var arc: FilmRideArc?
+    /// The road under the flight, if its leg has one: the camera goes softly along it.
+    var ride: FilmRoadRide?
     var smoothShortHorizon = false
 
     var end: Double { start + duration }
 
     func spot(at t: Double) -> FlightPath.Spot {
         var spot = path.at(pace.share(at: timeShare(t)))
+        if let ride { spot.center = ride.center(along: spot.along, width: spot.width) }
         if let arc { spot.center = arc.center(at: t, along: spot.along, straight: spot.center) }
         return spot
     }
@@ -146,11 +142,17 @@ struct Drift: Sendable {
     var orbitDegrees = 0.0
     var orbitSeconds = 2.0
     var pitchGain = 0.0
+    /// Where the landing takes its time the camera goes on down instead (`FilmDive`).
+    var dive: FilmDive?
 
     static let seconds = 1.2
 
     func camera(at t: Double) -> FilmCamera {
         let elapsed = max(t - start, 0)
+        if let now = dive?.state(elapsed, from: distance, tilt: pitch, rate: rate) {
+            return TripFlight.camera(looking: target, height: height, distance: now.distance, pitch: now.pitch,
+                                     heading: heading + (turn?.angle(at: t) ?? 0) + now.turned)
+        }
         let closer = rate * Self.seconds * (1 - exp(-elapsed / Self.seconds))
         let currentDistance = distance * exp(-closer)
         let progress = orbitSeconds > 0 ? FlightPace.smoothstep(elapsed / orbitSeconds) : 0

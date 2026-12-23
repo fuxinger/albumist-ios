@@ -62,7 +62,9 @@ struct FilmLandsAtPhotoTests {
         #expect(flight.passing == trip.passing)
         for stop in trip.close {
             let visit = flight.visits[stop], place = try #require(flight.stops[stop].leadCoordinate)
-            #expect(GeoMath.distance(place, flight.stops[stop].coordinate) > 1_400)
+            // Its light too: the dot stands and the line ends there, not in the middle of the town.
+            #expect(GeoMath.distance(place, flight.stops[stop].coordinate) < 1)
+            if stop > 0 { #expect(GeoMath.distance(place, flight.route.legs[stop - 1].to) < 1) }
             for time in [visit.arrival - 1e-6, visit.arrival + 1e-6, visit.shrink + 1e-6] {
                 let off = GeoMath.distance(flight.camera(at: time).center, place)
                 #expect(off < 5, "stop \(stop): \(Int(off)) m from the photo at \(time - visit.arrival) s")

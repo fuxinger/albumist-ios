@@ -90,7 +90,7 @@ enum FilmProfile: Hashable, Sendable {
     }
 
     func makeFlight(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, calm: Bool, titles: Double?,
-                    postcardLengths: [Int: Int], accessibilityText: Bool) -> TripFlight {
+                    postcardLengths: [Int: Int], accessibilityText: Bool, roads: [[GeoCoordinate]] = []) -> TripFlight {
         switch self {
         case .today:
             return TripFlight(stops: stops, home: home, lens: lens, calm: calm, edition: .today)
@@ -116,6 +116,7 @@ enum FilmProfile: Hashable, Sendable {
                 longerCaptions: plan.combined && accessibilityText,
                 beginning: plan.beginning,
                 vias: plan.vias,
+                roads: roads,
                 edition: .journey
             )
         }

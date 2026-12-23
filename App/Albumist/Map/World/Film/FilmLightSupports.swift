@@ -165,6 +165,16 @@ final class FilmLightSupports {
         return anchorIndices[leg].allSatisfy { readAt[leg][$0] == now && lifts[leg][$0] != nil }
     }
 
+    /// Where the map has the markers of leg `leg` it answered for in this frame, in the order of the way.
+    func places(_ leg: Int, now: Double, on map: MKMapView) -> [FilmRoadMarker] {
+        freshLifts(leg, now: now).enumerated().compactMap { index, lift in
+            guard let lift else { return nil }
+            let ground = map.convert(annotations[leg][index].coordinate, toPointTo: map)
+            guard ground.x.isFinite, ground.y.isFinite else { return nil }
+            return FilmRoadMarker(along: shares[leg][index], x: Double(ground.x) + lift.x, y: Double(ground.y) + lift.y)
+        }
+    }
+
     func freshLifts(_ leg: Int, now: Double) -> [FilmLight.Lift?] {
         guard lifts.indices.contains(leg) else { return [] }
         return lifts[leg].indices.map { readAt[leg][$0] == now ? lifts[leg][$0] : nil }

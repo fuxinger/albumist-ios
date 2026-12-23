@@ -2,6 +2,13 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Reise-Film (Fuchs 22.12.2026): Das erste Foto an jedem Ort schwenkt ein wenig, als stünde man dort („Das Foto evtl ein
+  bisschen schwenken, so das es aussieht als wäre man dort?“). Wie nah die Dinge im Foto sind, rechnet das iPhone selbst aus, mit
+  einem Modell in der App (Depth Anything V2 Small in Apples Fassung, 19 MB, Lizenz unter „Über“); was dabei am Rand frei wird,
+  füllt es aus dem Foto. Fotos, die das nicht tragen (Menschen dicht hintereinander, Schrift, Gitter, feine Äste, wenig Tiefe),
+  bleiben ruhig, im Stromsparmodus und bei Hitze alle. Das Licht folgt der Straße, wie man sie mit dem Auto fährt, und die
+  Kilometer zählen sie; nach Fahrten von oder nach Hause fragt der Film Apple nie, dort und ohne Internet läuft die Linie gerade.
+  An Sehenswürdigkeiten und am Höhepunkt der Reise geht die Kamera tief hinunter, nicht nur über Häusern in 3D.
 - 22.12. Albumist gelöscht und neu installiert: Seine Alben, der Verlauf und „Rückgängig“ sind ohne Frage wieder da, sobald
   Albumist alle Fotos sehen darf (A173, E30-108, Fuchs: „Es muss einfach 100% funktionieren ohne Fragen“). Dafür merkt es
   sich im Schlüsselbund dieses iPhones die Kennungen seiner Alben und je hinzugefügtem Foto einen Prüfwert, keine Namen und

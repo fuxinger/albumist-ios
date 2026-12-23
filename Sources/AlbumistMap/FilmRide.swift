@@ -102,7 +102,7 @@ extension TripFlight {
     func ridePlace(at t: Double, origin: FilmRideLight.Spot, descent: ClosedRange<Double>) -> FilmRideLight.Spot {
         guard let first = stops.first else { return origin }
         guard t > descent.lowerBound else { return origin }
-        guard t < descent.upperBound else { return FilmRideLight.Spot(coordinate: first.landing, height: first.height) }
+        guard t < descent.upperBound else { return FilmRideLight.Spot(coordinate: landing(at: 0), height: first.height) }
         let caught = Self.ramp(t, from: descent.lowerBound, seconds: Self.rideCatch)
         // The combined film: along its curve around the route (`rideArc`), as far ahead as the camera will be `rideLead`
         // later (its lead growing in as it sets off), the camera riding on it.

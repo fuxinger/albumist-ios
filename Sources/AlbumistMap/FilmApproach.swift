@@ -42,7 +42,9 @@ extension TripFlight {
         }
         let visit = visits[stop]
         let start = max(visit.arrival - approachLead, visits[stop - 1].closed)
-        return visit.open - start >= approachShortest ? start...visit.open : nil
+        // Where the name then stands large over the map (`Visit.largeName`), the small one goes as that comes.
+        let end = visit.show == nil ? visit.open : visit.arrival + FilmShowcase.approachGoes
+        return end - start >= approachShortest ? start...end : nil
     }
 
     /// How long before stop `next`'s landing the flight's line goes (`legLine`): before the name comes, where it does.

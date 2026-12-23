@@ -162,12 +162,11 @@ struct TripFlightView: View {
         let roads = await FilmRoads.between(journey && !calm ? enrichedStops : [], vias: plan?.vias ?? [], home: home)
         let book = await album.begun()
         guard !Task.isCancelled, player == nil else { return }
-        let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [
-            stops = enrichedStops, resolved = book == nil ? resolved : resolved.withAlbum()
-        ] in
+        let filmed = book == nil ? resolved : resolved.withAlbum()
+        let (flight, supports, shots) = await Task.detached(priority: .userInitiated) { [stops = enrichedStops] in
             let lens = FilmLens(width: size.width, height: size.height, below: below)
-            let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
-                                             postcardLengths: postcardLengths, accessibilityText: accessibilityText, roads: roads)
+            let flight = filmed.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,
+                                           postcardLengths: postcardLengths, accessibilityText: accessibilityText, roads: roads)
             let fans = Set(fanCounts.indices.filter { flight.fans($0, photos: fanCounts[$0]) })
             return (flight, journey ? flight.lightSupports() : [], flight.groundShots(fans: fans))
         }.value

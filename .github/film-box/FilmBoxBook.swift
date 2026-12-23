@@ -25,7 +25,14 @@ enum FilmBoxBook {
         let camera = FilmCamera(center: stops[0], distance: 6_500, pitch: 29.6, heading: 2)
         let film = TravelBookPlayer.Film(stops: stops, line: stops, camera: camera, below: 14, photos: [], title: "Toskana")
 
-        // Its own pictures come within a few seconds; the opening's clock is not needed for single ones.
+        try await single(film, of: request, on: stage, scale: scene.screen.scale, strip: strip)
+        try await whole(film, of: request, on: stage, strip: strip)
+        window.isHidden = true
+    }
+
+    /// Single pictures: its own pictures come within a few seconds, the opening's clock is not needed.
+    private static func single(_ film: TravelBookPlayer.Film, of request: TravelBookRequest, on stage: UIView, scale: Double,
+                               strip: FilmClockStrip) async throws {
         let player = TravelBookPlayer(request, version: .long)
         player.log = { FilmProofTests.mark($0) }
         player.canvas.frame = stage.bounds
@@ -38,7 +45,7 @@ enum FilmBoxBook {
         FilmProofTests.mark("FILM_BOOK loaded=\(player.isLoadedForTesting)")
         let still = UIImageView(frame: stage.bounds)
         stage.addSubview(still)
-        let wide = Int(stage.bounds.width * scene.screen.scale), tall = Int(stage.bounds.height * scene.screen.scale)
+        let wide = Int(stage.bounds.width * scale), tall = Int(stage.bounds.height * scale)
         var number = 0
         func show(_ name: String, _ time: Double, _ draw: () -> CGImage?) async throws {
             let began = CACurrentMediaTime(), image = draw()
@@ -53,8 +60,10 @@ enum FilmBoxBook {
         still.removeFromSuperview()
         player.close()
         player.canvas.removeFromSuperview()
+    }
 
-        // The whole opening, slower than on an iPhone, so the recording keeps up.
+    /// The whole opening, slower than on an iPhone, so the recording keeps up.
+    private static func whole(_ film: TravelBookPlayer.Film, of request: TravelBookRequest, on stage: UIView, strip: FilmClockStrip) async throws {
         FilmPlayer.proofSpeed = 0.5
         defer { FilmPlayer.proofSpeed = 1 }
         let played = TravelBookPlayer(request, version: .long)
@@ -72,6 +81,5 @@ enum FilmBoxBook {
         }
         FilmProofTests.mark("FILM_BOOK played over=\(played.isOver) pictures=\(pace.all) slow=\(pace.slow) longest=\(pace.longest) " +
             "mem=\(FilmMemory.megabytes() ?? 0)")
-        window.isHidden = true
     }
 }

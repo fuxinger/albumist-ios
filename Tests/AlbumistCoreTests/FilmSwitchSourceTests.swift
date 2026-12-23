@@ -244,18 +244,6 @@ struct FilmSwitchSourceTests {
         }
     }
 
-    /// Both ways a trip's film starts play the new film on the satellite map (E30-94; Fuchs 18.12.2026: Satellit), and
-    /// both go through the one gate (`FilmGateSourceTests`).
-    @Test func everyFilmIsTheNewFilmOnTheSatelliteMap() throws {
-        for (file, data) in [("App/Albumist/Map/World/WorldMapView.swift", "data"), ("App/Albumist/Views/Start/StartTravel.swift", "map")] {
-            let source = try Self.code(file)
-            // With the album around it (A185).
-            #expect(Self.squeezed(source).contains("FilmRequest(journey:trip,photos:\(data).lookedPhotos(trip),map:.satellite,free:\(data).freeFilm(trip),"
-                                                   + "book:\(data).book(trip))"), "\(file)")
-            #expect(!source.contains("FilmRequest(trip: trip, film: film,"), "\(file)")
-        }
-    }
-
     /// The new film places no photo again at the tap (second check of #120, round 2, M1): it takes the photos as the trip's
     /// sheet placed them and adds their looks in one pass (`TripPhotos.looks(of:)`, the same as `collect` with looks,
     /// `FilmJourneyWorkTests`), kept per trip.
@@ -347,5 +335,17 @@ extension FilmSwitchSourceTests {
         let hold = try Self.code("App/Albumist/Views/HiddenSettingsHold.swift", keepStrings: true)
         #expect(hold.contains("static let holdSeconds = 3.0\n") && hold.contains("static let taps = 5\n"))
         #expect(Self.squeezed(hold).contains("content.contentShape(Rectangle()).onLongPressGesture("))
+    }
+
+    /// Both ways a trip's film starts play the new film on the satellite map (E30-94; Fuchs 18.12.2026: Satellit), and
+    /// both go through the one gate (`FilmGateSourceTests`).
+    @Test func everyFilmIsTheNewFilmOnTheSatelliteMap() throws {
+        for (file, data) in [("App/Albumist/Map/World/WorldMapView.swift", "data"), ("App/Albumist/Views/Start/StartTravel.swift", "map")] {
+            let source = try Self.code(file)
+            // With the album around it (A185).
+            #expect(Self.squeezed(source).contains("FilmRequest(journey:trip,photos:\(data).lookedPhotos(trip),map:.satellite,free:\(data).freeFilm(trip),"
+                                                   + "book:\(data).book(trip))"), "\(file)")
+            #expect(!source.contains("FilmRequest(trip: trip, film: film,"), "\(file)")
+        }
     }
 }

@@ -50,7 +50,7 @@ enum FilmBoxFilms {
             var buffer: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
             guard let buffer else { throw FilmBoxMissing(line: #line) }
-            draw(picture, Double(number) / 149, seen, lies, isTurned, buffer)
+            draw(Scene(picture: picture, seen: seen, lies: lies, isTurned: isTurned), at: Double(number) / 149, into: buffer)
             adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(number), timescale: 30))
         }
         input.markAsFinished()
@@ -58,14 +58,23 @@ enum FilmBoxFilms {
         guard writer.status == .completed else { throw writer.error ?? FilmBoxMissing(line: #line) }
     }
 
-    private static func draw(_ picture: CGImage, _ share: Double, _ seen: (Int, Int), _ lies: (Int, Int), _ isTurned: Bool, _ buffer: CVPixelBuffer) {
+    /// The photo a video shows, its size as seen and as it lies in the file.
+    private struct Scene {
+        let picture: CGImage
+        let seen: (Int, Int)
+        let lies: (Int, Int)
+        let isTurned: Bool
+    }
+
+    private static func draw(_ scene: Scene, at share: Double, into buffer: CVPixelBuffer) {
+        let picture = scene.picture, seen = scene.seen, lies = scene.lies
         CVPixelBufferLockBaseAddress(buffer, [])
         defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
         guard let space = CGColorSpace(name: CGColorSpace.itur_709),
               let context = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: lies.0, height: lies.1, bitsPerComponent: 8,
                                       bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: space,
                                       bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue) else { return }
-        if isTurned {
+        if scene.isTurned {
             // The turn beside the film sets it upright again: here it lies on its side.
             context.translateBy(x: 0, y: CGFloat(lies.1))
             context.rotate(by: -.pi / 2)

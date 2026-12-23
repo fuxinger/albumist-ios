@@ -151,6 +151,20 @@ struct UsabilityRestSourceTests {
         #expect(!settings.contains("Aus iCloud lädt Albumist nur Screenshots"))
     }
 
+    /// Z425: a start in another language of the iPhone names the suggestions again, once the app is on
+    /// screen and never without the user's choices, on the guarded path of a change of the settings.
+    @Test func aStartInAnotherLanguageNamesTheSuggestionsAgain() throws {
+        let model = try Self.code("App/Albumist/Model/AppModel.swift")
+        let ready = try #require(model.range(of: "case .main: phase = .ready"))
+        #expect(String(model[ready.upperBound...].prefix(200)).contains("await nameSuggestionsInTheirLanguage()"))
+        let names = try #require(AppSource.body(of: "func nameSuggestionsInTheirLanguage", in: model))
+        #expect(names.contains("restoreFailed == nil"), "\(names)")
+        #expect(names.contains("suggestionsAreInAnotherLanguage() == true"), "\(names)")
+        let remade = try #require(names.range(of: "await remakeSuggestionsForSettings()"))
+        #expect(names[remade.upperBound...].contains("await refreshDerived()"), "\(names)")
+        #expect(!names.contains("resuggest("), "only through the guarded path")
+    }
+
     /// U-15: saving the settings makes the suggestions again at once for every change the
     /// engine names (home and cities), unless the change starts a run that makes them anyway.
     @Test func theCitySwitchRemakesTheSuggestionsAtOnce() throws {

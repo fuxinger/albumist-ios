@@ -505,9 +505,9 @@ jobs:
         # in the English run above a German picture showed it in English. Built by the step
         # above; theRunDrawsInItsOwnLanguage fails a pass that does not come up in German.
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
-        # 5 variants x 19 screens, each drawn twice, at most about 8 s a drawing: about 3-8 min. Z261: 15 -> 18
-        # (longest of the 59 green jobs since 1.12.2026: 11.5 min, + 50 % = 17.3).
-        timeout-minutes: 18
+        # Z261: 15 -> 18 (longest of the 59 green jobs since 1.12.2026: 11.5 min, + 50 % = 17.3). 18 -> 25 (23.12.2026):
+        # with the passport's pictures about 16 min on a slow Mac (run 51188863441), and the globe adds about 2.
+        timeout-minutes: 25
         run: |
           set +e
           cd App

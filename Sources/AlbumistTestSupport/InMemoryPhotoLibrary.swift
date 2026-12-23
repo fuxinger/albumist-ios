@@ -33,6 +33,15 @@ public actor InMemoryPhotoLibrary: PhotoLibraryWriting {
     /// Simulates a manual change by the user in the Photos app.
     public func userEdit(_ change: (inout CollectionInventory) -> Void) { change(&inventory) }
 
+    /// The user deletes photos in Photos: they leave the library and every album.
+    public func userDeletesAssets(_ gone: Set<AssetID>) {
+        assets.subtract(gone)
+        for var album in inventory.albums where !album.assetIDs.isDisjoint(with: gone) {
+            album.assetIDs.subtract(gone)
+            inventory.upsert(album)
+        }
+    }
+
     private var pendingCrash = false
 
     private func countWrite() throws {

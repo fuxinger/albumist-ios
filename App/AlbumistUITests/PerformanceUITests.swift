@@ -1,17 +1,14 @@
 import XCTest
 
-/// Speed measurements with XCTest's metrics (owner's decision 16.11.2026: start, scrolling and
-/// analysis; generous limits or report only). Report only: no test here has a baseline, so a
-/// slow value never makes a run red; `ui_tests.py` (`perf_report`) collects the values
-/// ("measured [...] average: ..." from XCTest, `UI_PERF` lines from this file) into the job
-/// summary, so every full UI run leaves a row to compare with the last.
+/// Speed measurements for the night (owner's decision 16.11.2026: start, scrolling and analysis). Since A176
+/// (22.12.2026) they run in `nightly.yml` alone, no longer in every full UI run: a slow value never made a run red
+/// there. Each test takes the time itself and prints `UI_PERF <name> <seconds> s`; `.github/scripts/speed.py`
+/// compares the values with the median of the nights before and is red when one is missing or far above it. XCTest's
+/// `measure`, used until then, never wrote a value on these simulators.
 ///
-/// Runs in the group "flow-full" after test1 and test1b (classes run in alphabetical order),
-/// on the demo library they made; run alone it onboards and seeds first (`UITestOnboarding`).
-/// The analysis measurement (test3, about five minutes on a CI simulator) is left out of quick
-/// runs (ALBUMIST_UI_QUICK, as DeviceConditionUITests.test11).
+/// Each test onboards and seeds the demo library when it is the first (`UITestOnboarding`).
 ///
-/// The values come from a CI simulator on a shared Mac: they show trends between runs, not
+/// The values come from a CI simulator on a shared Mac: they show trends between nights, not
 /// what a phone does (the iPhone measurements stay with the owner).
 @MainActor
 final class PerformanceUITests: XCTestCase {
@@ -51,24 +48,28 @@ final class PerformanceUITests: XCTestCase {
 
     // MARK: 1 Start
 
-    /// Cold start until the app answers taps (`XCTApplicationLaunchMetric`, waitUntilResponsive),
-    /// five launches of the onboarded app with the demo library. Every launch goes through
-    /// `UITestAppEnd.launch` (it ends the app of the launch before; the metric measures the
-    /// launch itself from the system's start signposts, not the end before it).
+    /// Cold start until the tab bar of the onboarded app can be tapped, five launches with the demo library. The
+    /// clock starts after `UITestAppEnd.launch` has ended the app of the launch before.
     func test1_LaunchTime() {
         prepare("perf start")
-        let options = XCTMeasureOptions()
-        options.iterationCount = 5
-        measure(metrics: [XCTApplicationLaunchMetric(waitUntilResponsive: true)], options: options) {
-            launch()
+        for number in 1...5 {
+            var began = Date()
+            app = XCUIApplication()
+            app.launchArguments = Self.arguments + UITestMotion.markers(for: name)
+            UITestAppEnd.launch(app) { began = Date() }
+            let trips = app.tabBars.buttons[UITestScreens.Tabs.german.suggestions]
+            let ready = UITestWait.holds(timeout: 60, interval: 0.1) { trips.isHittable }
+            let seconds = Date().timeIntervalSince(began)
+            XCTAssertTrue(ready, "Launch \(number): the tab bar did not come within 60 s")
+            if ready { print("UI_PERF launch \(String(format: "%.1f", seconds)) s") }
         }
         print("UI_STEP_OK perf start measured")
     }
 
     // MARK: 2 Scrolling
 
-    /// Scrolling the library's photo grid fast (`XCTOSSignpostMetric` deceleration: hitches and
-    /// frame time while the grid glides out), five times, each from the top.
+    /// Scrolls the library's photo grid fast, five times from the top. It has no value of its own: the hang watch of
+    /// the run (`UI_MAIN_HANG`, .github/hang-gate.json) turns red when the app stops answering while it glides.
     func test2_LibraryScroll() {
         prepare("perf scroll")
         let library = tabButton(UITestScreens.Tabs.german.unsorted)
@@ -85,29 +86,21 @@ final class PerformanceUITests: XCTestCase {
             return
         }
         print("UI_STEP_OK perf scroll grid (\(grid.elementType == .collectionView ? "collection view" : "scroll view"))")
-        let options = XCTMeasureOptions()
-        options.iterationCount = 5
-        options.invocationOptions = [.manuallyStop]
-        measure(metrics: [XCTOSSignpostMetric.scrollDecelerationMetric], options: options) {
+        for _ in 1...5 {
             grid.swipeUp(velocity: .fast)
-            stopMeasuring()
             grid.swipeDown(velocity: .fast)
             grid.swipeDown(velocity: .fast)
         }
-        print("UI_STEP_OK perf scroll measured")
+        XCTAssertTrue(grid.exists, "The photo grid is gone after scrolling")
+        print("UI_STEP_OK perf scroll done")
     }
 
     // MARK: 3 Analysis
 
     /// The whole analysis of the demo library from the start: a launch sets the database aside
     /// (`-AlbumistUITestRebuildDatabase`, as the stress test does) and analyses every photo.
-    /// Measured once with the app's own clock in mind: XCTest's `measure` would run the five
-    /// minutes at least twice (its first round is a warm-up), so the time is taken here and
-    /// printed as `UI_PERF analysis <s> s` for the summary.
-    func test3_AnalysisTime() throws {
-        if ProcessInfo.processInfo.environment["ALBUMIST_UI_QUICK"] == "1" {
-            throw XCTSkip("Quick UI run (ALBUMIST_UI_QUICK): the analysis is measured only in a full UI run")
-        }
+    /// Measured once: `UI_PERF analysis <s> s`.
+    func test3_AnalysisTime() {
         prepare("perf analysis")
         // The clock starts right before the launch, after `UITestAppEnd.launch` has ended the app
         // of `prepare` (that end can take up to a minute on a busy Mac and is no analysis).

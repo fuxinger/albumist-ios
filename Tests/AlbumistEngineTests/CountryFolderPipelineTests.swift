@@ -45,8 +45,8 @@ struct CountryFolderPipelineTests {
             #expect(trips.map(\.assetIDs) == [rome.second, rome.first] && trips.allSatisfy { $0.folderPath == ["Reisen", "Italien"] })
             #expect(trips.map { snapshot.matches[$0.id]?.status } == [.newAlbumRequired, .alreadyComplete])
             #expect(trips.last.flatMap { snapshot.matches[$0.id]?.best?.albumID } == "album-rom")
-            // Kept back, and still the old album's suggestion.
-            #expect(snapshot.withheld.map(\.title).sorted() == ["Italien", "Rom"])
+            // Kept back, and still the old album's suggestion. So is the frequent place there, which nobody named.
+            #expect(snapshot.withheld.map(\.title).sorted() == ["Häufiger Ort in Rom", "Italien", "Rom"])
             let place = try #require(snapshot.withheld.first { $0.title == "Rom" })
             #expect(place.assetIDs == rome.first.union(rome.second))
             #expect(place.madeOfTrips == !towns, "with towns the town's own album, without them the album of the visits")

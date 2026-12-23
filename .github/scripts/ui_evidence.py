@@ -827,23 +827,23 @@ def complete(found: dict, total: int, what: str) -> list:
     return list(found.values())
 
 
-def list_runs(call, workflow: str, start: datetime, end: datetime) -> list[dict]:
+def list_runs(call, workflow: str, start: datetime, end: datetime, **only) -> list[dict]:
     """Every run of `workflow` created in [start, end]; a range that holds more than the API
-    lists for one filter is split in two (C: never a lock-out by volume)."""
+    lists for one filter is split in two (C: never a lock-out by volume). `only`: more filters (branch, event)."""
     created = f"{_stamp(start)}..{_stamp(end)}"
-    answer = call(f"actions/workflows/{workflow}/runs", per_page=100, page=1, created=created)
+    answer = call(f"actions/workflows/{workflow}/runs", per_page=100, page=1, created=created, **only)
     total = listed_count(answer, f"runs of {workflow} created {created}")
     if total > MAX_LISTED:
         if end - start < timedelta(seconds=2):
             raise CoverageError(f"{total} runs of {workflow} created within one second")
         middle = start + (end - start) / 2
         middle = middle.replace(microsecond=0)
-        return list_runs(call, workflow, start, middle) + list_runs(call, workflow, middle + timedelta(seconds=1), end)
+        return list_runs(call, workflow, start, middle, **only) + list_runs(call, workflow, middle + timedelta(seconds=1), end, **only)
     found = {r["id"]: r for r in answer.get("workflow_runs", [])}
     page = 1
     while len(found) < total and answer.get("workflow_runs"):
         page += 1
-        answer = call(f"actions/workflows/{workflow}/runs", per_page=100, page=page, created=created)
+        answer = call(f"actions/workflows/{workflow}/runs", per_page=100, page=page, created=created, **only)
         found.update({r["id"]: r for r in answer.get("workflow_runs", [])})
     return complete(found, total, f"runs of {workflow} created {created}")
 
@@ -987,6 +987,17 @@ class Verifier:
         fetched = [sha for sha in missing if sha not in self.gone]
         self.present.update(set(fetched) - set(self._missing(fetched) if fetched else []))
         return len(missing)
+
+    def with_these_sources(self, shas, head: str = "HEAD") -> set[str]:
+        """Those of `shas` whose folder Sources is the same as in `head`, and those git cannot tell: only they can have its app
+        (every file under Sources is the app's, ui_groups.is_app). One `git cat-file --batch-check` for all."""
+        shas = [sha for sha in shas if sha and re.fullmatch(r"[0-9a-f]{40}", sha)]
+        out = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype)"], cwd=self.cwd, capture_output=True,
+                             text=True, env=ui_groups.no_lazy_fetch(), input="".join(f"{sha}:Sources\n" for sha in [head, *shas]))
+        lines = out.stdout.splitlines()
+        if out.returncode != 0 or len(lines) != len(shas) + 1 or not lines[0].endswith(" tree"):
+            return set(shas)
+        return {sha for sha, line in zip(shas, lines[1:]) if line == lines[0] or not line.endswith(" tree")}
 
     def app(self, sha: str) -> str | None:
         """The app fingerprint of a commit, None when git cannot read it."""

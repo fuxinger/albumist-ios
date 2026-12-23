@@ -67,6 +67,8 @@ MACHINERY_STEPS = {
     "Plan the UI groups", "UI groups green for this app and test code",
     # testflight.yml: the same gate once more right before the upload (Z128); a red it found stays red for it.
     "UI gate again right before the upload",
+    # testflight.yml, the same for the core tests that did not run in this run (A189): it decides from recorded results alone.
+    "Core tests of this app again right before the upload",
     # ui-stress.yml, the same for the stress pass (decision 20.11.2026, 17:20).
     "Key of this pass and whether it runs", "Stress pass green for this app and test code",
     # ui.yml: the build products without tests (a build or artifact problem, not a test), and

@@ -73,7 +73,9 @@ class TimingReportTests(unittest.TestCase):
         with open(os.path.join(root, ".github", "workflows", "ci.yml")) as f:
             ci = f.read()
         linux = ci.split("\n  core-linux:\n", 1)[1].split("\n  ios:\n", 1)[0]
-        self.assertNotIn("\n    if:", linux.split("\n    steps:", 1)[0])  # also in TestFlight's run (release)
+        # Also in TestFlight's run (release), unless the owner's own build found it green before (A189, test_small_gate.py).
+        self.assertEqual([line for line in linux.split("\n    steps:", 1)[0].splitlines() if line.startswith("    if:")],
+                         ["    if: ${{ !inputs.release || inputs.core }}"])
         self.assertIn("swift test --skip-build --filter LoadTests", linux)
         # Switched on, in a step without a condition of its own: without ALBUMIST_LOAD_TEST=1 LoadTests and
         # JournalLoadTests skip themselves and the step stays green (second review of 1e, K5).

@@ -6,8 +6,9 @@ name: Thread Sanitizer
 #
 #   linux: the core package (AlbumistCore, AlbumistEngine, AlbumistStore: the analysis pipeline,
 #          its actors, the database) with `swift test --sanitize=thread` on Linux, in seven jobs side by side: the
-#          engine's tests in three, the map's in three, all others in one. No Mac time. Called by testflight.yml before
-#          every upload and by nightly.yml.
+#          engine's tests in three, the map's in three, all others in one. No Mac time. Every night on main in a run of
+#          its own (conductor.py), so that no pull request waiting for a Mac cancels it (A189), and called by
+#          testflight.yml before every upload but those of the owner's own builds with the small gate (E30-125).
 #   mac:   the app's unit tests (scheme Albumist, hosted in the app) with xcodebuild
 #          -enableThreadSanitizer YES on the pinned Xcode and simulator. Mac time, so only in
 #          the nightly run (input mac: true) or by hand.
@@ -27,8 +28,16 @@ on:
         description: Also the app's unit tests on a Mac (about 30 min of Mac time)
         type: boolean
         default: false
+      linux:
+        description: The core package on Linux (no Mac time)
+        type: boolean
+        default: true
   workflow_call:
     inputs:
+      linux:
+        description: The core package on Linux
+        type: boolean
+        default: true
       mac:
         description: Also the app's unit tests on a Mac
         type: boolean
@@ -46,6 +55,7 @@ env:
 jobs:
   linux:
     name: Thread Sanitizer, ${{ matrix.part }} (Linux)
+    if: ${{ inputs.linux }}
     runs-on: ubuntu-24.04
     # Measured on a 4-core container (21.11.): build about 6 min, tests about 20-24 min. A slow
     # runner takes about twice as long: TestFlight run 46262181663 (29.11.), the same 2830 tests

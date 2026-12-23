@@ -249,7 +249,10 @@ struct PlaceAlbumsStayTests {
             #expect(now.matches[holiday.id]?.status == .newAlbumRequired)
         }
     }
+}
 
+// The whole pipeline: built anew, albums made by hand, the first launch after the update.
+extension PlaceAlbumsStayTests {
     /// Built anew while the photos name only regions and countries: looking places up is off, or does not answer yet. The album
     /// stays the town's, whether what it was made for was kept with the records before (third check) or not (fourth check: the
     /// first thing after the update, or an old safety copy).

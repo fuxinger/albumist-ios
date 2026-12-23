@@ -94,6 +94,10 @@
   gespeicherte Region bis zur Verfeinerung oder „Analyse neu aufbauen“. Strittige Linien haben keinen Saum: Bis etwa
   70 m neben der Linie entscheidet die Mitte des Feldes, auf welcher Seite ein Foto liegt (die Linien der Karte sind
   selbst auf etwa 330 m vereinfacht).
+- Ordner nach einem Sprachwechsel (Prüfung zu Z425, 23.12.2026): Angelegte Alben und Ordner behalten ihren Namen in Fotos. Eine
+  neue Reise nach dem Wechsel kommt in einen neuen Ordner in der neuen Sprache („Trips › Italy“ neben „Reisen › Italien“), kein
+  Album ist doppelt. Bei 192 von 4.138 Regionen der Karte, deren Name nur in einer der beiden Sprachen einen Bindestrich hat
+  (Nordholland), wird nach dem Wechsel aus dem Vorschlag der Region ein häufiger Ort mit denselben Fotos.
 - Sprache der Albumnamen gewechselt (Prüfbefund P1-12): Länder und Regionen aller
   gespeicherten Orte werden beim nächsten Lauf aus der Offline-Karte neu benannt (der Wechsel
   startet einen Lauf). Städte und Ortsteile kommen von Apples Ortssuche und bleiben in der

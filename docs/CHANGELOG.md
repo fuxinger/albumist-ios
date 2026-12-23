@@ -741,7 +741,8 @@
 ### Korrigiert
 - 22.12. Wechselt man die Sprache des iPhones, tragen die Vorschläge beim nächsten Öffnen sofort Monat, Ordner und Land in der
   neuen Sprache. Vorher standen sie bis zum Ende der nächsten Analyse in der alten da, bei pausierter Analyse auch länger, und
-  ein Album hieß dann „Kyoto, October 2024“ (Z425). Wer unter „Alben“ eine Sprache gewählt hat, behält sie.
+  ein Album hieß dann „Kyoto, October 2024“ (Z425). Wer schon eine Einstellung
+  geändert hat, behält die Sprache von damals; ändern lässt sie sich unter „Alben“.
 - 22.12. Ein Bereich wie „Reisen“, in den Einstellungen aus- und wieder eingeschaltet, bringt seine Vorschläge sofort zurück,
   nicht erst mit der nächsten Analyse (Z426).
 - 22.12. Der Film ohne Grauschleier und mit ruhigem Zielpunkt (Fuchs: „hat die map an vielen Teilen einen grauschleier. Man

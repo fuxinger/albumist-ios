@@ -128,6 +128,24 @@ struct AlbumNameLanguageTests {
         #expect(await !english.pipeline.suggestionsAreInAnotherLanguage())
     }
 
+    /// A paused run left the places in English under German suggestions, then the language went back
+    /// (second check of Z425, M1): a setting switched meanwhile makes the suggestions again without a
+    /// run, and they must not mix both languages ("Reisen/Italy").
+    @Test func placesAPausedRunLeftInTheOtherLanguageAreNamedAgain() async throws {
+        let german = try Self.run(Self.library().before)
+        #expect(try await german.pipeline.run().isComplete)
+        let english = try Self.run(Self.library().after, store: german.store, language: .english)
+        let control = AnalysisRunControl()
+        #expect(try await !english.pipeline.run(control: control) { if $0.stage == .content { control.pause() } }.isComplete)
+        #expect(try await german.store.places().values.contains { $0.components.country == "Italy" }, "the run named the places before it stopped")
+
+        let back = try Self.run(Self.library().after, store: german.store, language: .german)
+        #expect(await !back.pipeline.suggestionsAreInAnotherLanguage())
+        _ = try await back.pipeline.resuggest(always: true)
+        let titles = try await Self.titles(back)
+        #expect(titles.contains { $0.hasPrefix("Reisen/Italien/") } && !titles.contains { $0.contains("Italy") }, "\(titles)")
+    }
+
     /// The map's own names: a country by its code, a region by its name in either language.
     @Test func theMapNamesAStoredPlaceInTheOtherLanguage() {
         let map = PipelineTests.map

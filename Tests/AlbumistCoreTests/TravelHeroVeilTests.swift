@@ -89,4 +89,18 @@ struct TravelHeroVeilTests {
         #expect(veil.contains("TravelHero.veil(wordsTop: top, stronger: contrast == .increased)"))
         #expect(veil.contains("Double(1 - (wordsHeight - padding) / proxy.size.height) : 0.5"))
     }
+
+    /// A place's photos (`PhotoStoryView`): white words stood on the photo with a shadow alone, 3:1 on pale grass (Apple's audit, Mac run
+    /// 51212782050; before it the tab bar under the map hid them from it). Now a veil: 4.5:1 and more on a white photo from their first line on.
+    @Test func theWordsOfAPhotoStoryStandOnAVeil() throws {
+        let source = AppSource.code(try AppSource.read("App/Albumist/Map/World/PhotoStoryView.swift"))
+        #expect(source.contains(".background { PhotoStoryVeil() }"))
+        let veil = try #require(AppSource.body(of: "private struct PhotoStoryVeil: View", in: source))
+        let numbers = try #require(veil.firstRange(of: "let words =")).lowerBound
+        let shares = veil[numbers...].prefix(while: { !$0.isNewline }).matches(of: /[0-9]\.[0-9]+/).compactMap { Double($0.output) }
+        try #require(shares.count == 4, "\(shares)")
+        let (strongWords, words, strongEdge, edge) = (shares[0], shares[1], shares[2], shares[3])
+        #expect(Self.contrast(of: [1, 1, 1], under: words) >= 6 && edge >= words)
+        #expect(Self.contrast(of: [1, 1, 1], under: strongWords) >= 7 && strongEdge >= strongWords)
+    }
 }

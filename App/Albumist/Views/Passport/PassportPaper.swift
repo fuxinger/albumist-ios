@@ -2,7 +2,7 @@ import SwiftUI
 import AlbumistMap
 
 /// A page's paper: a soft shade towards the spine, the fine waves and, on the overview, the rosette of a real passport, and a
-/// little grain. Drawn here, no pictures. With "Increase Contrast" only the plain page.
+/// little grain. Drawn here, no pictures. The lines fade out where small print stands. With "Increase Contrast" only the plain page.
 struct PassportPaper: View {
     enum Pattern: Equatable {
         /// The overview: a rosette behind the numbers and petrol waves.
@@ -28,7 +28,10 @@ struct PassportPaper: View {
             let near = CGPoint(x: mirrored ? size.width : 0, y: 0), far = CGPoint(x: mirrored ? size.width * 0.86 : size.width * 0.14, y: 0)
             context.fill(page, with: .linearGradient(Gradient(colors: [PassportStyle.edge, PassportStyle.paper]), startPoint: near, endPoint: far))
             if contrast != .increased {
-                pattern(in: &context, dark: dark)
+                context.drawLayer { lines in
+                    pattern(in: &lines, dark: dark)
+                    fade(&lines, size: size)
+                }
                 context.opacity = dark ? 0.05 : 0.07
                 if dark { context.addFilter(.colorInvert()) }
                 context.fill(page, with: .tiledImage(PassportTexture.grain))
@@ -50,6 +53,16 @@ struct PassportPaper: View {
         scheme == .dark ? .black.opacity(strength) : Color(red: 0.27, green: 0.18, blue: 0.08).opacity(strength)
     }
 
+    /// Quiet paper behind the small print. Whether its colour or the lines behind it failed Apple's audit twice is not known (`PassportPrint`).
+    private func fade(_ lines: inout GraphicsContext, size: CGSize) {
+        var end = CGFloat(PassportPrint.quietBelow)
+        if case .country = pattern { end = CGFloat(PassportPrint.quietBelowOnCountry) }
+        let start = end - CGFloat(PassportPrint.fade)
+        lines.blendMode = .destinationOut
+        lines.fill(Path(CGRect(x: 0, y: start, width: size.width, height: size.height - start)),
+                   with: .linearGradient(Gradient(colors: [.clear, .black]), startPoint: CGPoint(x: 0, y: start), endPoint: CGPoint(x: 0, y: end)))
+    }
+
     private func pattern(in context: inout GraphicsContext, dark: Bool) {
         let thin = StrokeStyle(lineWidth: 0.55)
         switch pattern {
@@ -59,7 +72,7 @@ struct PassportPaper: View {
             context.stroke(PassportLines.waves(phase: 2), with: .color(PassportStyle.petrol.opacity(dark ? 0.11 : 0.09)), style: thin)
             context.stroke(PassportLines.rosette, with: .color(PassportStyle.petrol.opacity(dark ? 0.16 : 0.12)), style: StrokeStyle(lineWidth: 0.6))
         case .waves:
-            context.stroke(PassportLines.waves(phase: 5), with: .color(PassportStyle.note.opacity(dark ? 0.12 : 0.15)), style: thin)
+            context.stroke(PassportLines.waves(phase: 5), with: .color(PassportStyle.line.opacity(dark ? 0.12 : 0.15)), style: thin)
         case .country(let ink, let number):
             context.stroke(PassportLines.waves(phase: Double(number)), with: .color(PassportStyle.color(ink).opacity(dark ? 0.16 : 0.13)), style: thin)
         }

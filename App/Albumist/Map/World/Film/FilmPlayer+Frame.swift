@@ -67,6 +67,39 @@ extension FilmPlayer {
         measurement.openingPhotos = max(pictures.coldTrio.count, 1)
     }
 
+    /// The film's first frame: the hidden map has visited its views, and the markers it was read by (`FilmReliefMarkers`) go. (Not once
+    /// the screen runs smoothly, `noteBecameWarm`: the visits only begin then, and recording 51164790419 read none.)
+    private func noteSetsOff() {
+        measurement.grounds = FilmSnapshotGround.shared.shots.count
+        measurement.groundsReady = FilmSnapshotGround.shared.pictures.count
+        measurement.groundSeconds = FilmSnapshotGround.shared.seconds
+        guard let relief = map.relief else { return }
+        relief.remove(from: map.view)
+        #if DEBUG
+        log?(String(format: "FILM_RELIEF points=%ld known=%.2f views=%ld unsteady=%ld seconds=%.2f read=%@", relief.relief.points.count,
+                    relief.relief.known, relief.note.views, relief.note.unsteady, relief.note.seconds, relief.readings.joined(separator: " ")))
+        #endif
+    }
+
+    /// Under the cover, while the map shows a view the hidden map visits: whether it has to stay there to be read. Where it draws the
+    /// stop it looks at, so that lands in the middle (`FilmAim`), then how high the ground lies along the roads (`FilmRelief`).
+    func readsMap(at now: Double) -> Bool {
+        if let stop = playback.stopToAim, let below = map.below(ofStop: stop) {
+            #if DEBUG
+            let lifts = playback.aim.lifts
+            #endif
+            if playback.measureAim(stop: stop, below: below, height: Double(map.view.bounds.height), at: now) {
+                #if DEBUG
+                if let log, playback.aim.lifts != lifts { noteAim(lifts, log: log) }
+                #endif
+                return true
+            }
+        }
+        guard playback.isVisiting, map.readsRelief(at: now) else { return false }
+        playback.keepView()
+        return true
+    }
+
     /// In a flight the pictures of the ground lie over Apple's map (`FilmGroundCover`); at the stops the map shows itself. Before
     /// the map shows its frame: the markers and the line lie on the pictures (`FilmMap.hold`).
     func syncMapDrawBridge(_ frame: FilmFrame) {
@@ -77,17 +110,16 @@ extension FilmPlayer {
         map.hold = nil
         if isWarm, frame.mapShows, !playback.isVisiting, map.lieFlightGround() {
             covers = ground.show(at: playback.time, camera: frame.camera, lens: map.lens, drawn: map.isDrawn)
-            if ground.share > 0 { map.hold = FilmGroundHold(camera: frame.camera, lens: map.lens, share: ground.share) }
+            if ground.share > 0 {
+                let sheets = map.relief == nil ? [] : ground.sheets
+                map.hold = FilmGroundHold(camera: frame.camera, lens: map.lens, share: ground.share, sheets: sheets)
+            }
             if covers, measurement.lensOff == nil { measurement.lensOff = map.lensOff() }
         } else {
             ground.hide()
         }
         measurement.bridge(at: playback.time, shows: covers)
-        if playback.time > 0, measurement.grounds == nil {
-            measurement.grounds = FilmSnapshotGround.shared.shots.count
-            measurement.groundsReady = FilmSnapshotGround.shared.pictures.count
-            measurement.groundSeconds = FilmSnapshotGround.shared.seconds
-        }
+        if playback.time > 0, measurement.grounds == nil { noteSetsOff() }
         #if DEBUG
         if let note = ground.change { log?(String(format: "FILM_BRIDGE t=%.2f shows=%@ drawn=%d", playback.time, note, map.isDrawn ? 1 : 0)) }
         #endif
@@ -105,7 +137,10 @@ extension FilmPlayer {
         guard let photo, fanShows[photo.stop] == nil else { return }
         let fans = flight.fans(photo.stop, photos: pictures.fanPhotoCount(for: photo.stop))
         fanShows[photo.stop] = fans
-        if fans { measurement.fans = (measurement.fans ?? 0) + 1 }
+        guard fans else { return }
+        measurement.fans = (measurement.fans ?? 0) + 1
+        decideSwing(photo.stop)
+        if swingShows[photo.stop] == true { measurement.swings = (measurement.swings ?? 0) + 1 }
     }
 
     var coldPhotoAvailable: Bool {

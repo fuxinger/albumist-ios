@@ -89,6 +89,63 @@ struct AlbumNameLanguageTests {
         #expect(!AnalysisPipeline.settingsChangeNeedsRun(from: german, to: german))
     }
 
+    // MARK: The iPhone's language changed (Z425)
+
+    /// The UI run 51168494683: the app was opened in English, then in German, and offered (and made)
+    /// "Kyoto, October 2024". The start notices it, and the suggestions made again without a run
+    /// are German: months, folders and countries.
+    @Test func aStartInAnotherLanguageNamesTheSuggestionsAgainWithoutARun() async throws {
+        let english = try Self.run(Self.library().before, language: .english)
+        #expect(try await english.pipeline.run().isComplete)
+        #expect(await !english.pipeline.suggestionsAreInAnotherLanguage())
+        let before = try #require(try await english.pipeline.latestProposals())
+        #expect(before.proposals.contains { $0.folderPath == ["Trips", "Italy"] && $0.title.contains("May 2025") }, "\(before.proposals.map(\.title))")
+
+        // The next start, with the iPhone in German: a new pipeline over the same database.
+        let german = try Self.run(Self.library().before, store: english.store, language: .german)
+        #expect(await german.pipeline.suggestionsAreInAnotherLanguage())
+        _ = try await german.pipeline.resuggest(always: true)
+        let after = try #require(try await german.pipeline.latestProposals())
+        #expect(after.proposals.contains { $0.folderPath == ["Reisen", "Italien"] && $0.title.contains("Mai 2025") }, "\(after.proposals.map(\.title))")
+        #expect(!after.proposals.contains { ($0.folderPath + [$0.title]).contains { $0.contains("Italy") || $0.contains("May") } })
+        #expect(Set(after.proposals.map(\.id)) == Set(before.proposals.map(\.id)), "the same suggestions, only named again")
+        #expect(await !german.pipeline.suggestionsAreInAnotherLanguage())
+        #expect(await german.reader.photosRead == 0, "no photo is read for it")
+        // The run after it agrees.
+        #expect(try await german.pipeline.run().isComplete)
+        #expect(try await german.pipeline.latestProposals()?.proposals.map(\.title) == after.proposals.map(\.title))
+    }
+
+    /// Nothing is made again without suggestions, or when nobody knows their language (stored by
+    /// a build before Z425): the next run names them.
+    @Test func suggestionsOfAnUnknownLanguageWaitForTheRun() async throws {
+        let run = try Self.run(Self.library().before)
+        #expect(await !run.pipeline.suggestionsAreInAnotherLanguage())
+        #expect(try await run.pipeline.run().isComplete)
+        #expect(try await run.store.value(TitleLanguage.self, forKey: AnalysisPipeline.Key.suggestionsLanguage) == .german)
+        try await run.store.removeValue(forKey: AnalysisPipeline.Key.suggestionsLanguage)
+        let english = try Self.run(Self.library().before, store: run.store, language: .english)
+        #expect(await !english.pipeline.suggestionsAreInAnotherLanguage())
+    }
+
+    /// A paused run left the places in English under German suggestions, then the language went back
+    /// (second check of Z425, M1): a setting switched meanwhile makes the suggestions again without a
+    /// run, and they must not mix both languages ("Reisen/Italy").
+    @Test func placesAPausedRunLeftInTheOtherLanguageAreNamedAgain() async throws {
+        let german = try Self.run(Self.library().before)
+        #expect(try await german.pipeline.run().isComplete)
+        let english = try Self.run(Self.library().after, store: german.store, language: .english)
+        let control = AnalysisRunControl()
+        #expect(try await !english.pipeline.run(control: control) { if $0.stage == .content { control.pause() } }.isComplete)
+        #expect(try await german.store.places().values.contains { $0.components.country == "Italy" }, "the run named the places before it stopped")
+
+        let back = try Self.run(Self.library().after, store: german.store, language: .german)
+        #expect(await !back.pipeline.suggestionsAreInAnotherLanguage())
+        _ = try await back.pipeline.resuggest(always: true)
+        let titles = try await Self.titles(back)
+        #expect(titles.contains { $0.hasPrefix("Reisen/Italien/") } && !titles.contains { $0.contains("Italy") }, "\(titles)")
+    }
+
     /// The map's own names: a country by its code, a region by its name in either language.
     @Test func theMapNamesAStoredPlaceInTheOtherLanguage() {
         let map = PipelineTests.map

@@ -2,7 +2,7 @@ name: Release
 
 # Manual: tags the commit this runs on as vX.Y.Z (MARKETING_VERSION in App/project.yml) and
 # creates a GitHub release whose notes are that version's section of docs/CHANGELOG.md.
-# Only from a release branch, only when the CI run and a full UI flow run of exactly that commit
+# Only from main, only when the CI run and a full UI flow run of exactly that commit
 # are green, with its job "UI verdict (full)" (ci_gate.py, without waiting; the tests inside a
 # TestFlight run do not count, nor do the quick UI runs of pull requests, so start "UI flow" by
 # hand on the commit), and never over an existing tag: bump MARKETING_VERSION first.
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   release:
     name: Tag and GitHub release
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/sortly-app'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

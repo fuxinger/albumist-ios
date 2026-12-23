@@ -18,7 +18,7 @@ extension WorldMapFilmSourceTests {
         #expect(fields.contains("varvias:[[GeoCoordinate]]{get{journeyDraft.vias}"))
         let profile = AppSource.code(try AppSource.read(Self.film + "FilmProfile.swift")).filter { !$0.isWhitespace }
         #expect(profile.contains("varvias:[[GeoCoordinate]]=[]") && profile.contains("vias:journey.vias(geometry:geometry),"))
-        #expect(profile.contains("beginning:plan.beginning,vias:plan.vias,edition:.journey)"))
+        #expect(profile.contains("beginning:plan.beginning,vias:plan.vias,roads:roads,edition:.journey)"))
     }
 
     /// On the map: a dot at each place a leg's line has reached (`FilmRoute.Leg.viasReached`), where the map draws the line
@@ -31,9 +31,14 @@ extension WorldMapFilmSourceTests {
         #expect(dots.contains("for index in frame.lineTips.indices where index < flight.route.legs.count && index < supports.shares.count {"))
         #expect(dots.contains("let reached = leg.viasReached(frame.lineTips[index])"))
         #expect(dots.contains("guard !reached.isEmpty, opacity > 0.001 else { continue }"))
-        #expect(dots.contains("let lifts = FilmLight.lifted(supports.freshLifts(index, now: now), shares: shares)"))
-        #expect(dots.contains("let lift = FilmLight.lift(at: share, lifts: lifts, shares: shares)"))
-        #expect(dots.contains("guard let point = spot(leg.point(along: share), lift: lift, share: share, camera: camera),"))
+        #expect(dots.contains("guard let point = linePoint(index, along: leg.viaShares[place], camera: camera, now: now),"))
+        // On the road where the line follows one (Fuchs 22.12.2026), else straight between the markers.
+        let road = AppSource.code(try AppSource.read(Self.film + "FilmMap+Road.swift"))
+        let onLine = try #require(AppSource.body(of: "func linePoint(", in: road))
+        #expect(onLine.contains("if let road = road(index, camera: camera, now: now) { return onScreen(road.point(along), share: along) }"))
+        #expect(onLine.contains("lifts = FilmLight.lifted(supports.freshLifts(index, now: now), shares: shares)"))
+        #expect(onLine.contains("return spot(flight.route.legs[index].point(along: along), "
+                                + "lift: FilmLight.lift(at: along, lifts: lifts, shares: shares), share: along,"))
         #expect(dots.contains("FilmLight.dotShows(point, width: width, height: height) else { continue }"))
         #expect(dots.contains("dots.add(CGPoint(x: point.x + offset.x, y: point.y + offset.y), opacity: opacity)"))
         let light = AppSource.code(try AppSource.read(Self.film + "FilmLight.swift"))
@@ -87,7 +92,8 @@ extension WorldMapFilmSourceTests {
         #expect(prepare.contains("letpostcards=journey?request.postcardLines(count:stops.count):[]"))
         #expect(prepare.contains("letpostcardLengths=Dictionary(uniqueKeysWithValues:passing.filter{postcards.indices.contains($0)}"
                                  + ".map{($0,postcards[$0].joined().count)})"))
-        #expect(prepare.contains("letpassing=plan?.passing??[]") && prepare.contains("postcardLengths:postcardLengths,accessibilityText:accessibilityText)"))
+        #expect(prepare.contains("letpassing=plan?.passing??[]"))
+        #expect(prepare.contains("postcardLengths:postcardLengths,accessibilityText:accessibilityText,roads:roads)"))
         #expect(prepare.contains("postcardWords:journey?request.postcardWords(flight):[],postcardLines:postcards,"))
     }
 

@@ -45,6 +45,9 @@ struct RandomLibraryTests {
         var trips: [PlannedTrip]
         var albums: [CollectionSnapshot]
         var description: String
+        /// The photos with a place for which the library itself has no country (at sea). None in a random library: its geocoder
+        /// names every place.
+        var withoutCountry: Set<AssetID> = []
     }
 
     static func day(_ base: String, plus days: Int) -> Date {

@@ -49,7 +49,8 @@ enum FilmLookAroundProbe {
         highlight: Int?,
         enabled: Bool
     ) async -> [TripFlight.Stop] {
-        guard enabled, !stops.isEmpty else { return stops }
+        // Known already (the Mac proof's trip): nothing to ask.
+        guard enabled, !stops.isEmpty, !stops.contains(where: \.hasDetailed3D) else { return stops }
         let candidates = candidateIndices(stops: stops, passing: passing, highlight: highlight)
         guard !candidates.isEmpty else { return stops }
 
@@ -123,6 +124,13 @@ final class FilmSnapshotGround {
     }
 
     static let timeLimit: Duration = .seconds(10)
+    /// Taken this many times as wide and high as the screen and then made as small as it (`FilmSoftPicture.smaller`): Apple's map
+    /// brings finer pictures of the ground for it. 1 until its time is measured; the Mac proof of 22.12.2026 takes 1.5 (Fuchs:
+    /// „Nachschärfen kann man den anderen Teil nicht oder?“).
+    static var larger = 1.0
+    /// Only those that show at least so long (seconds): on the way down or up each lies there for a third of a second, too short to be
+    /// looked at (23 of the Tuscany film's 59 are left; all of them took 47 instead of 31 s to load, run 51122725380).
+    static let lingers = 1.0
     /// This many at once.
     static let atOnce = 2
 
@@ -261,11 +269,11 @@ final class FilmSnapshotGround {
     }
 
     private func capture(_ index: Int) {
-        let shot = shots[index], camera = shot.camera
+        let shot = shots[index], camera = shot.camera, larger = shot.until - shot.from >= Self.lingers ? Self.larger : 1
         let options = MKMapSnapshotter.Options()
         options.camera = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(latitude: camera.center.latitude, longitude: camera.center.longitude),
                                      fromDistance: camera.distance, pitch: CGFloat(camera.pitch), heading: camera.heading)
-        options.size = CGSize(width: shot.lens.width, height: shot.lens.height)
+        options.size = CGSize(width: shot.lens.width * larger, height: shot.lens.height * larger)
         options.scale = scale
         if drawn {
             let look = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
@@ -283,7 +291,7 @@ final class FilmSnapshotGround {
             let picture: Picture? = await withCheckedContinuation { continuation in
                 answer.wait(continuation)
                 snapshotter.start(with: .global(qos: .userInitiated)) { snapshot, _ in
-                    answer.give(snapshot.flatMap { Self.picture($0, of: shot, drawn: drawn) })
+                    answer.give(snapshot.flatMap { Self.picture($0, of: shot, larger: larger, drawn: drawn) })
                 }
                 Task { @MainActor in
                     try? await Task.sleep(for: Self.timeLimit)
@@ -299,8 +307,8 @@ final class FilmSnapshotGround {
                 spent += now - began
             }
             #if DEBUG
-            log?(String(format: "FILM_GROUND shot=%ld taken=%d ms=%.0f since=%.1f kb=%ld zoom=%.4f beside=%.1f,%.1f film=%.1f mem=%ld", index,
-                        picture == nil ? 0 : 1, (now - began) * 1_000, now - started, (picture?.data.count ?? 0) / 1_024, picture?.zoom ?? 0,
+            log?(String(format: "FILM_GROUND shot=%ld taken=%d ms=%.0f larger=%.1f since=%.1f kb=%ld zoom=%.4f beside=%.1f,%.1f film=%.1f mem=%ld", index,
+                        picture == nil ? 0 : 1, (now - began) * 1_000, larger, now - started, (picture?.data.count ?? 0) / 1_024, picture?.zoom ?? 0,
                         picture?.beside.dx ?? 0, picture?.beside.dy ?? 0, time, FilmMemory.megabytes() ?? 0))
             #endif
             unpack()
@@ -310,18 +318,22 @@ final class FilmSnapshotGround {
 
     /// The picture as Apple took it: its zoom and middle, read from two points of its ground beside the middle, its colours, and
     /// what takes away its veil (a drawn map has none).
-    nonisolated private static func picture(_ snapshot: MKMapSnapshotter.Snapshot, of shot: FilmGroundShot, drawn: Bool) -> Picture? {
-        guard let data = snapshot.image.jpegData(compressionQuality: 0.9) else { return nil }
+    nonisolated private static func picture(_ snapshot: MKMapSnapshotter.Snapshot, of shot: FilmGroundShot, larger: Double, drawn: Bool) -> Picture? {
+        let whole = snapshot.image.cgImage
+        let image = larger == 1 ? nil : whole.flatMap {
+            FilmSoftPicture.smaller($0, width: Int((Double($0.width) / larger).rounded()), height: Int((Double($0.height) / larger).rounded()))
+        }
+        guard let data = (image.map { UIImage(cgImage: $0) } ?? snapshot.image).jpegData(compressionQuality: 0.9) else { return nil }
         let lens = shot.lens, width = Int(lens.width), height = Int(lens.height)
         var own = Picture(data: data, zoom: 1, beside: .zero)
-        if let points = snapshot.image.cgImage.flatMap({ FilmSoftPicture.points($0, width: width, height: height) }) {
+        if let points = (image ?? whole).flatMap({ FilmSoftPicture.points($0, width: width, height: height) }) {
             own.small = FilmGroundTone.Small(bytes: points, wide: width, tall: height)
             own.veil = drawn ? nil : FilmGroundVeil.layer(over: points, width: width, height: height, metres: FilmGroundVeil.metres(shot))
         }
         func point(_ x: Double) -> CGPoint? {
             lens.ground(x: x, y: lens.height / 2, camera: shot.camera).map {
                 snapshot.point(for: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
-            }
+            }.map { CGPoint(x: $0.x / larger, y: $0.y / larger) }
         }
         guard let left = point(lens.width / 4), let right = point(lens.width * 3 / 4) else { return own }
         let zoom = Double(hypot(right.x - left.x, right.y - left.y)) / (lens.width / 2)

@@ -25,24 +25,21 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Nach drei Reisen zeigt „Film abspielen“ ein Schloss, ein Tipp öffnet das Kauf-Blatt. Kaufen kostet in TestFlight nichts, geht aber erst, wenn Apple den Kauf freigibt; bis dahin sagt der Knopf „Gerade nicht verfügbar“.
 - Einstellungen › Vollversion: Stimmen die Zahlen der freien Filme und Alben? Was sagt „Kauf wiederherstellen“?
 - Startseite „Reisen“: Oben deine große Reise, darunter „Deine Reisen“, „Deine Welt“ und „Alben in Fotos“. Findest du dich sofort zurecht?
-- Seite einer Reise: Stimmen Zeit, Tage, Orte und Fotos in der Zeile unter dem Namen?
 - Große Reise: „Film abspielen“ zeigt den Film „Durch deine Augen“. Zuerst lädt sie dich einmal zum Film deiner Reise mit den meisten Lieblingsfotos ein. Nach dem ersten Film oder beim dritten Öffnen der App steht dort deine neueste Reise. Stimmt das bei dir?
+- Neu im Film: Das erste Foto an vielen Orten schwenkt leicht. Sieht das echt aus? Folgt das Licht der Straße?
 - Erste Analyse: Das Mosaik und „Schon gefunden“ zeigen die Reisen, die schon gefunden sind. Springt etwas unter deinem Finger, während neue dazukommen?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
 - Karte: Das Blatt „Deine Welt“ lässt sich bis auf den oberen Rand herunterziehen, die Welt ist dann fast ganz frei. Ein Tipp auf eine Stecknadel holt es wieder hoch.
+- Neu, deine Weltkugel: Unter „Deine Welt“ öffnet sie die Kachel „Weltkugel“. Drehe sie, wische unten von Reise zu Reise, tippe ein Land an und starte „… bis heute“. Bleibt alles flüssig? Die Karte mit allen Orten öffnet jetzt der Karten-Knopf auf dieser Seite.
+- Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind deine Alben, der Verlauf und „Rückgängig“ ohne Frage wieder da?
 - Neu, dein Reisepass: Unter „Deine Welt“ öffnet ihn die Kachel „Reisepass“. Blättere, tippe Stempel an, halte ein Bild. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
-- Karte: Verdecken oben „Deine Welt“ oder eine Gruppe wie „5 Länder“ noch ein Schild?
 - Karte: Unten links über dem Blatt stehen Apples Logo und „Rechtl. Informationen“. Öffnet ein Tipp darauf Apples Hinweise? Nennt das Blatt so viele Länder wie dein Reisepass?
 - Einstellungen › „Städte als eigene Alben“: Verstehst du den Text darunter auf Anhieb?
-- Suche: Unter einem geöffneten Foto steht, womit es gefunden wurde.
 - Größte Schrift, dunkles Aussehen und VoiceOver auf der Startseite: Ist alles lesbar und jeder Knopf erreichbar?
-- Analyse pausieren und wieder „Fortsetzen“: Bewegt sich die Anzeige gleich wieder?
-- In einem Vorschlag mit einem Wisch seitwärts mehrere Fotos abhaken: Bleibt die Seite dabei stehen?
 - Ein Foto öffnen und langsam nach unten ziehen, gleich nach dem Öffnen der App: Schließt es jedes Mal?
 - Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Seltenere bleiben eigene Reisen. Stimmt das bei dir?
 - Flugreise: Sind auch die Fotos vom Flughafen zu Hause im Album, hin und zurück?
 - Urlaube am selben Ort, viermal kurz hintereinander: Ist jeder eine Reise mit „Bist du hier öfter?“? Bleiben sie nach „Nein, das sind Reisen“ Reisen? Reisen ab 5 Fotos haben ein Album.
-- Ein Foto teilen, auch gleich nach dem Anlegen vieler Alben: Kommt das Teilen-Blatt wie gewohnt?
 - Rückgängig machen, nachdem du eigene Fotos in ein Album von Albumist gelegt hast: Das Album bleibt. Sagt der Beleg „Rückgängig gemacht, 1 Album bleibt“ und nennt er das Album und warum?
 - Alles andere sollte wie zuvor funktionieren.
 

@@ -59,6 +59,13 @@ actor FilmImagePipeline {
         return FilmPictureCut.whole(image, longest: longest)
     }
 
+    func cutout(_ image: UIImage, focus: CGPoint, for wanted: FilmShowcaseWanted) async -> FilmCutoutPictures? {
+        guard !Task.isCancelled else { return nil }
+        await acquire()
+        defer { release() }
+        return Task.isCancelled ? nil : FilmCutoutPictures.make(image, focus: focus, for: wanted)
+    }
+
     func cityDaySoft(_ image: UIImage) async -> UIImage? {
         guard !Task.isCancelled else { return nil }
         await acquire()

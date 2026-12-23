@@ -79,12 +79,20 @@ def append_summary(text: str) -> None:
             f.write(text + "\n")
 
 
-def report(tracker: Tracker, limit_s: float, out=None) -> list[str]:
+def report(tracker: Tracker, limit_s: float, out=None, log=None) -> list[str]:
+    """The TEST_HANG lines, also into `log`: the reports after the step read only that file (kurzbefund.py said "a test
+    hung to the deadline: no", BEFUNDE Z414)."""
     out = out or sys.stdout
     running = tracker.running()
     names = [name for name, _ in running]
-    for name, seconds in running:
-        print(f"TEST_HANG {name} running for {int(seconds)} s", file=out)
+    lines = [f"TEST_HANG {name} running for {int(seconds)} s" for name, seconds in running]
+    lines = lines or [f"TEST_HANG (no test reported as started) after {int(limit_s)} s"]
+    for line in lines:
+        print(line, file=out)
+        if log:
+            log.write(line + "\n")
+    if log:
+        log.flush()
     listed = ", ".join(names[:10]) or "none reported as started (the hang is outside a test, e.g. the build)"
     print(f"::error title=Tests hung::swift test ran longer than {int(limit_s // 60)} min; still running: {listed}",
           file=out)
@@ -152,7 +160,7 @@ def run(command: list[str], limit_s: float, log_path: str | None, quiet: bool, g
     try:
         status = process.wait(timeout=limit_s)
     except subprocess.TimeoutExpired:
-        report(tracker, limit_s)
+        report(tracker, limit_s, log=log)
         signal_session(process.pid, signal.SIGQUIT)
         deadline = time.monotonic() + grace_s
         while time.monotonic() < deadline and (process.poll() is None or session_pids(process.pid)):

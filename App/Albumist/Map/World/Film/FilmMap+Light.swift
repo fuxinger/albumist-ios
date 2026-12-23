@@ -50,6 +50,7 @@ extension FilmMap {
         atmosphere.update(solar: solarFrame, isLightMap: isLight, constellationDim: dim,
                           safeBottom: view.safeAreaInsets.bottom)
 
+        roads = [:]
         var legs = FilmLightLegs(offset: light.convert(CGPoint.zero, from: view))
         for index in frame.lineTips.indices where index < flight.route.legs.count && index < supports.shares.count {
             addLeg(index, of: frame, camera: camera, now: now, to: &legs)
@@ -144,18 +145,9 @@ extension FilmMap {
         let tip = frame.lineTips[index], opacity = frame.lineOpacities[index]
         if flight.combined, opacity < 0.999 { return }
         guard tip > 0, opacity > 0.001 else { return }
-        let leg = flight.route.legs[index]
-        let shares = supports.shares[index]
-        let fresh = supports.freshLifts(index, now: now)
-        let lifts = FilmLight.lifted(fresh, shares: shares)
-        var spots: [FilmLightTrace.Point?] = []
-        for (marker, share) in shares.enumerated() where share < tip {
-            spots.append(spot(leg.point(along: share), lift: lifts[marker], share: share, camera: camera))
-        }
-        let tipLift = FilmLight.lift(at: tip, lifts: lifts, shares: shares)
-        spots.append(spot(leg.point(along: tip), lift: tipLift, share: tip, camera: camera))
+        let spots = line(index, from: 0, to: tip, camera: camera, now: now)
         #if DEBUG
-        legs.read += fresh.compactMap { $0 }.count
+        legs.read += supports.freshLifts(index, now: now).compactMap { $0 }.count
         #endif
         let offset = legs.offset
         func cg(_ point: FilmLightTrace.Point) -> CGPoint { CGPoint(x: point.x + offset.x, y: point.y + offset.y) }
@@ -184,12 +176,8 @@ extension FilmMap {
             let leg = flight.route.legs[index], opacity = frame.lineOpacities[index]
             let reached = leg.viasReached(frame.lineTips[index])
             guard !reached.isEmpty, opacity > 0.001 else { continue }
-            let shares = supports.shares[index]
-            let lifts = FilmLight.lifted(supports.freshLifts(index, now: now), shares: shares)
             for place in reached {
-                let share = leg.viaShares[place]
-                let lift = FilmLight.lift(at: share, lifts: lifts, shares: shares)
-                guard let point = spot(leg.point(along: share), lift: lift, share: share, camera: camera),
+                guard let point = linePoint(index, along: leg.viaShares[place], camera: camera, now: now),
                       FilmLight.dotShows(point, width: width, height: height) else { continue }
                 dots.add(CGPoint(x: point.x + offset.x, y: point.y + offset.y), opacity: opacity)
             }
@@ -252,15 +240,7 @@ extension FilmMap {
         for index in a.leg...b.leg where flight.route.legs.indices.contains(index) && index < supports.shares.count {
             let start = index == a.leg ? a.along : 0, end = index == b.leg ? b.along : 1
             guard end >= start else { continue }
-            let leg = flight.route.legs[index], shares = supports.shares[index]
-            let lifts = FilmLight.lifted(supports.freshLifts(index, now: now), shares: shares)
-            var spots = [spot(leg.point(along: start), lift: FilmLight.lift(at: start, lifts: lifts, shares: shares), share: start, camera: camera)]
-            for (marker, share) in shares.enumerated() where share > start && share < end {
-                spots.append(spot(leg.point(along: share), lift: lifts[marker], share: share, camera: camera))
-            }
-            if end > start {
-                spots.append(spot(leg.point(along: end), lift: FilmLight.lift(at: end, lifts: lifts, shares: shares), share: end, camera: camera))
-            }
+            let spots = line(index, from: start, to: end, camera: camera, now: now)
             pieces += FilmLightTrace.runs(spots, width: width, height: height).map(\.points)
         }
         return pieces
@@ -268,10 +248,7 @@ extension FilmMap {
 
     private func runPoint(_ at: FilmRun.Spot, camera: FilmCamera, now: Double) -> FilmLightTrace.Point? {
         guard flight.route.legs.indices.contains(at.leg), at.leg < supports.shares.count else { return nil }
-        let shares = supports.shares[at.leg]
-        let lifts = FilmLight.lifted(supports.freshLifts(at.leg, now: now), shares: shares)
-        return spot(flight.route.legs[at.leg].point(along: at.along), lift: FilmLight.lift(at: at.along, lifts: lifts, shares: shares),
-                    share: at.along, camera: camera)
+        return linePoint(at.leg, along: at.along, camera: camera, now: now)
     }
 
     private func photoFrames() -> [CGRect] {
@@ -324,6 +301,8 @@ extension FilmMap {
     }
 
     static let rideSettle = 0.45
+    /// The line ends this share of the screen's height above it: there the ground runs out towards the horizon.
+    static let aboveScreen = 0.42
 
     private func ridePoint(_ spot: FilmRideLight.Spot, camera: FilmCamera) -> CGPoint? {
         lens.project(spot.coordinate, height: spot.height, camera: camera).map { CGPoint(x: $0.x, y: $0.y) }
@@ -332,7 +311,7 @@ extension FilmMap {
     func spot(_ coordinate: GeoCoordinate, lift: FilmLight.Lift, share: Double, camera: FilmCamera) -> FilmLightTrace.Point? {
         guard flight.lens.isAheadOfNearPlane(coordinate, height: camera.aim, camera: camera),
               flight.lens.project(coordinate, camera: camera) != nil,
-              let point = held(coordinate, apple: lifted(coordinate, by: lift)), point.y > -view.bounds.height * 0.42 else { return nil }
+              let point = held(coordinate, apple: lifted(coordinate, by: lift)), point.y > -view.bounds.height * Self.aboveScreen else { return nil }
         return FilmLightTrace.Point(share: share, x: Double(point.x), y: Double(point.y))
     }
 

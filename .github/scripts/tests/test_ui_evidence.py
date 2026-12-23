@@ -112,6 +112,9 @@ class FakeVerifier:
     def changed_since(self, sha):
         return self.changed.get(sha)
 
+    def linux_core(self, sha):
+        return self.commits.get(sha, (None, {}))[1].get("core-linux")
+
     def test_keys(self, sha, core=False):
         _, *fps = self.commits.get(sha, (None, {}))
         return {v[:12] for f in fps for v in f.values() if core or v != f.get(ui_groups.CORE_GROUP)}
@@ -372,6 +375,30 @@ class PrefetchTests(unittest.TestCase):
             calls.append(list(command))
             return real(command, *args, **kwargs)
         return calls, run
+
+    def test_the_key_of_the_linux_core_tests_changes_with_them_alone(self):
+        # Second review of A176, round 2 (C): were a document part of it, a red would turn into one "with other core tests".
+        work = os.path.join(self.root, "work")
+
+        def key(path, text):
+            os.makedirs(os.path.dirname(os.path.join(work, path)), exist_ok=True)
+            with open(os.path.join(work, path), "w", encoding="utf-8") as f:
+                f.write(text)
+            self.git(work, "add", path)
+            self.git(work, "commit", "--quiet", "-m", path)
+            sha = self.git(work, "rev-parse", "HEAD")
+            self.git(work, "push", "--quiet", "origin", "HEAD:refs/heads/main")
+            self.git(self.clone, "fetch", "--quiet", "origin", "main")
+            verifier = ui_evidence.Verifier(cwd=self.clone)
+            self.assertEqual(verifier.linux_core(sha), ui_groups.linux_core_fingerprint(ui_groups.GitTree(sha, self.clone)))
+            return verifier.linux_core(sha)
+        first = key("Tests/AlbumistCoreTests/A.swift", "// one")
+        self.assertRegex(first, "^[0-9a-f]{12,}$")
+        for path in ("docs/PRIVACY.md", "Sources/AlbumistCore/A.swift", "App/AlbumistTests/A.swift"):
+            self.assertEqual(key(path, "text"), first, path)
+        self.assertNotEqual(key("Tests/AlbumistCoreTests/A.swift", "// two"), first)
+        self.assertEqual(key("Tests/AlbumistCoreTests/A.swift", "// one"), first)
+        self.assertIsNone(ui_evidence.Verifier(cwd=self.clone).linux_core("d" * 40))
 
     def test_missing_commits_come_in_one_fetch_and_are_not_asked_for_again(self):
         verifier = ui_evidence.Verifier(cwd=self.clone)
@@ -1202,6 +1229,38 @@ class CommandTests(unittest.TestCase):
         self.plan("auto", runs)
         self.assertEqual([e["group"] for e in json.loads(self.outputs()["matrix"])["include"]], ["device", "small"])
 
+    def test_a_late_group_that_never_started_keeps_the_verdict_red(self):
+        """E30-121 (23.12.2026): contrast (here "small") starts in ui-late once the UI build has ended. The verdict asks
+        for every group of .github/ui-groups.json, whatever the plan or GitHub did with its job: only a green of its own
+        counts. The names are those GitHub lists for a job it skipped or gave no Mac (runs 51209013622, 46866312711)."""
+        others = [job(g, tests=TEST_ONLY_FPS[g], job_id=600 + i) for i, g in enumerate(["device", "full", "other"])]
+        green = job("small", tests=TEST_ONLY_FPS["small"], job_id=610)
+        no_mac = dict(green, conclusion="cancelled", steps=[], runner_id=0, completed_at="2026-11-19T11:15:00Z")
+        cases = {
+            "not listed at all": [],
+            "skipped, its name never filled in": [dict(green, conclusion="skipped", steps=[], name=(
+                "UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]"))],
+            "skipped, the placeholder's name": [dict(green, conclusion="skipped", steps=[],
+                                                     name="UI none [none app 000000000000 tests 000000000000]")],
+            "GitHub gave it no Mac": [no_mac],
+            "no Mac, and its replacement neither": [no_mac, dict(no_mac, id=611)],
+            "stopped before its tests": [dict(job("small", "cancelled", "skipped", tests=TEST_ONLY_FPS["small"], job_id=612))],
+            "stopped in its tests": [dict(job("small", "cancelled", "cancelled", tests=TEST_ONLY_FPS["small"], job_id=613))],
+            "red": [job("small", "failure", "failure", tests=TEST_ONLY_FPS["small"], job_id=614)],
+            "waiting for a Mac": [dict(green, conclusion=None, steps=[], completed_at=None, status="queued")],
+        }
+        for name, late in cases.items():
+            with self.subTest(case=name):
+                code, log = self.gate([run(9, "b" * 40, others + late)])
+                self.assertEqual(code, 1, log)
+                self.assertIn("::error title=UI small::", log)
+                os.remove(self.output)
+        for name, late in {"green": [green], "no Mac, then replaced and green": [no_mac, green | {"id": 615}]}.items():
+            with self.subTest(case=name):
+                code, log = self.gate([run(9, "b" * 40, others + late)])
+                self.assertEqual(code, 0, log)
+                os.remove(self.output)
+
     def gate_only(self, runs, only):
         with contextlib.redirect_stdout(io.StringIO()) as log:
             code = ui_evidence.gate(9, call=fake_api(runs), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, only=only)
@@ -1229,38 +1288,13 @@ class CommandTests(unittest.TestCase):
         # Without --groups every group counts, as before.
         self.assertEqual(self.gate([run(9, "b" * 40, here, workflow="testflight.yml")])[0], 1)
 
-    def test_groups_after_core_start_with_the_others_when_they_fit_beside_core_macos(self):
-        # A74 (30.11.): contrast ("after_core", here "small") waits for core-macos only when more
-        # groups run than beside it at once (MAC_GROUPS, max-parallel of ui.yml's job ui). Four
-        # groups, a pull request's full run since S5: every one in the main matrix, ui-late skipped.
+    def test_the_shortest_group_follows_the_build_when_the_run_needs_every_mac(self):
+        # E30-121 (23.12.2026): core-macos, the UI build and four groups would be six Macs, and GitHub gave contrast (the
+        # shortest; "after_build", here "small") one before the longest group in 4 of 6 full runs. So with four groups,
+        # a pull request's full run, it goes to ui-late, which starts on the build's Mac.
         from unittest import mock
         self.assertEqual(ui_evidence.MAC_GROUPS, 4)
-        with mock.patch.object(ui_groups.Groups, "after_core", lambda self, name: name == "small"):
-            with contextlib.redirect_stdout(io.StringIO()) as log:
-                code = ui_evidence.plan("all", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
-            self.assertEqual(code, 0, log.getvalue())
-            out = self.outputs()
-            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], NAMES)
-            self.assertEqual(json.loads(out["late_matrix"])["include"][0]["group"], "none")
-            self.assertEqual((out["count"], out["late_count"]), ("4", "0"))
-            self.assertNotIn("ui-late", log.getvalue())
-            self.assertNotIn("After CI's macOS job", self.read(self.summary))
-            # The last run of #53 (46487845723): its plan said "UI_PLAN runs: contrast", and contrast
-            # waited 39 min for core-macos with one Mac at work. Now it starts after the UI build.
-            os.remove(self.output)
-            with contextlib.redirect_stdout(io.StringIO()):
-                ui_evidence.plan("small", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
-            out = self.outputs()
-            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], ["small"])
-            self.assertEqual((out["count"], out["late_count"]), ("1", "0"))
-
-    def test_groups_after_core_go_to_the_late_matrix_when_more_groups_run(self):
-        # 27.11. evening: with more groups than fit beside core-macos (a run by hand with
-        # large-library; here MAC_GROUPS 3 against four groups) contrast starts in ui-late after
-        # core-macos, on the Mac it frees.
-        from unittest import mock
-        with mock.patch.object(ui_groups.Groups, "after_core", lambda self, name: name == "small"), \
-                mock.patch.object(ui_evidence, "MAC_GROUPS", 3):
+        with mock.patch.object(ui_groups.Groups, "after_build", lambda self, name: name == "small"):
             with contextlib.redirect_stdout(io.StringIO()) as log:
                 code = ui_evidence.plan("all", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
             self.assertEqual(code, 0, log.getvalue())
@@ -1269,24 +1303,23 @@ class CommandTests(unittest.TestCase):
             self.assertEqual([e["group"] for e in json.loads(out["late_matrix"])["include"]], ["small"])
             # count is every group that runs (the build runs for the late one too).
             self.assertEqual((out["count"], out["late_count"]), ("4", "1"))
-            self.assertIn("UI_PLAN after CI's macOS job (ui-late): small", log.getvalue())
-            self.assertIn("After CI's macOS job, on the Mac it frees: small", self.read(self.summary))
-            # Three groups fit beside it: none waits.
+            self.assertIn("UI_PLAN after the UI build (ui-late): small", log.getvalue())
+            self.assertIn("After the UI build, on the Mac it frees: small", self.read(self.summary))
+            # Three groups fit beside core-macos and the build: none waits.
             os.remove(self.output)
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(io.StringIO()) as log:
                 ui_evidence.plan("other small device", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW,
                                  late=True)
-            self.assertEqual(self.outputs()["late_count"], "0")
-        # Only late groups run (no group fits beside core-macos): the main matrix holds the
-        # placeholder, so ui.yml skips the job ui.
-        with mock.patch.object(ui_groups.Groups, "after_core", lambda self, name: name == "small"), \
-                mock.patch.object(ui_evidence, "MAC_GROUPS", 0):
+            out = self.outputs()
+            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], ["device", "other", "small"])
+            self.assertEqual(json.loads(out["late_matrix"])["include"][0]["group"], "none")
+            self.assertEqual((out["count"], out["late_count"]), ("3", "0"))
+            self.assertNotIn("ui-late", log.getvalue())
+            # A74: the last run of #53 (46487845723) planned contrast only, and contrast waited 39 min with one Mac at work.
             os.remove(self.output)
             with contextlib.redirect_stdout(io.StringIO()):
                 ui_evidence.plan("small", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
-            out = self.outputs()
-            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], ["none"])
-            self.assertEqual((out["count"], out["late_count"]), ("1", "1"))
+            self.assertEqual((self.outputs()["count"], self.outputs()["late_count"]), ("1", "0"))
             # Without core-macos (TestFlight, quick, night): an ordinary group of the matrix.
             os.remove(self.output)
             self.plan("all", [])
@@ -1294,6 +1327,17 @@ class CommandTests(unittest.TestCase):
             self.assertIn("small", [e["group"] for e in json.loads(out["matrix"])["include"]])
             self.assertEqual(json.loads(out["late_matrix"])["include"][0]["group"], "none")
             self.assertEqual(out["late_count"], "0")
+
+    def test_only_late_groups_leave_the_placeholder(self):
+        # The main matrix then holds the placeholder, so ui.yml skips the job ui (an empty matrix is an error in GitHub).
+        from unittest import mock
+        with mock.patch.object(ui_groups.Groups, "after_build", lambda self, name: name == "small"), \
+                mock.patch.object(ui_evidence, "MAC_GROUPS", 1):
+            with contextlib.redirect_stdout(io.StringIO()):
+                ui_evidence.plan("small", call=fake_api([]), verifier=VERIFIER, tree=TEST_ONLY, now=NOW, late=True)
+            out = self.outputs()
+            self.assertEqual([e["group"] for e in json.loads(out["matrix"])["include"]], ["none"])
+            self.assertEqual((out["count"], out["late_count"]), ("1", "1"))
 
     def test_a_pull_request_leaves_out_the_groups_that_run_only_before_uploads(self):
         # 27.11. (speed first): large-library has "pull_requests": false. Here "small" plays it.
@@ -1621,24 +1665,28 @@ class DocsOnlyCommandTests(unittest.TestCase):
 
 # A75 (1.12.2026): the key of core-macos. TEST_ONLY changes a UI test only: the same core key as HEAD.
 CORE = ui_groups.core_fingerprint(TEST_ONLY)
-CORE_OTHER = ui_groups.core_fingerprint(repo(**{"Tests__AlbumistCoreTests__CoreTests.swift": "@Test func y() {}"}))
+CORE_OTHER = ui_groups.core_fingerprint(repo(**{"App__AlbumistTests__UnitTests.swift": "@Test func y() {}"}))
 CORE_VERIFIER = FakeVerifier({"a" * 40: (APP, {**FPS, "core": CORE}), "b" * 40: (APP, {**TEST_ONLY_FPS, "core": CORE}),
                               "o" * 40: (APP, {**FPS, "core": CORE_OTHER}), "c" * 40: ("f" * 64, {})})
 
 
 # The step core-macos ran until A100 1e (2.12.2026); jobs of older runs still have it.
 OLD_LOAD_STEP = "Load test, hard limits"
+# The two steps core-macos ran until A176 (22.12.2026); jobs of older runs still have them.
+OLD_CORE_BUILD, OLD_CORE_STEP = "Build the core and its tests (macOS)", "Core tests (macOS), hard limits"
 
 
 def core_job(conclusion="success", tests=None, app=APP, job_id=None, end="2026-11-19T12:00:00Z", failed=None,
-             skipped=None, attempt=1, old_load_test=False):
+             skipped=None, attempt=1, old_load_test=False, old_core_tests=False):
     """A job of core-macos; `failed`: the step that failed (the job then failed), `skipped`: a test
-    step skipped by its condition, `old_load_test`: a job from before A100 1e, with the load test step."""
+    step skipped by its condition, `old_core_tests`: a job from before A176, with the core tests on the Mac,
+    `old_load_test`: one from before A100 1e, with the load test step too."""
     steps = [{"name": "Set up job", "conclusion": "success", "started_at": "2026-11-19T11:00:00Z"},
              {"name": "Fresh simulator (erased and booted)", "conclusion": "success", "started_at": "2026-11-19T11:20:00Z"}]
     names = list(ui_evidence.CORE_TEST_STEPS)
-    if old_load_test:
-        names.insert(names.index("Core tests (macOS), hard limits") + 1, OLD_LOAD_STEP)
+    if old_core_tests or old_load_test:
+        after = names.index("App icon compiled") + 1
+        names[after:after] = [OLD_CORE_BUILD, OLD_CORE_STEP] + ([OLD_LOAD_STEP] if old_load_test else [])
     steps += [{"name": n, "conclusion": "success", "started_at": "2026-11-19T11:00:00Z"} for n in names]
     for step in steps:
         if step["name"] == failed:
@@ -1681,7 +1729,15 @@ class CoreReuseTests(CommandTests):
         self.assertEqual(ui_evidence.classify_core(core_job("failure", failed=OLD_LOAD_STEP)), "none")  # no such step
         # A test step its condition skipped tested nothing (no simulator, say): no green.
         self.assertEqual(ui_evidence.classify_core(core_job(skipped="Build and test app")), "none")
-        self.assertEqual(ui_evidence.classify_core(core_job("failure", failed="Core tests (macOS), hard limits")), "red")
+        # A176 (22.12.2026): the core tests left the job the same way. An older green still counts, an older red in one of
+        # its two steps stays red; a job of today has no such step.
+        for step in (OLD_CORE_BUILD, OLD_CORE_STEP):
+            with self.subTest(left_with_a176=step):
+                self.assertNotIn(step, ui_evidence.CORE_TEST_STEPS)
+                self.assertFalse(earlier_attempts.is_machinery(step))
+                self.assertEqual(ui_evidence.classify_core(core_job("failure", failed=step, old_core_tests=True)), "red")
+                self.assertEqual(ui_evidence.classify_core(core_job("failure", failed=step)), "none")
+        self.assertEqual(ui_evidence.classify_core(core_job(old_core_tests=True)), "green")
         self.assertEqual(ui_evidence.classify_core(core_job("failure", failed="Build app and its tests")), "red")
         timed_out = core_job("failure")
         timed_out["steps"][3]["conclusion"] = "cancelled"  # the job's time limit stopped a test step
@@ -1708,7 +1764,7 @@ class CoreReuseTests(CommandTests):
         # A step failed before a cancel: the job is red (its tests failed).
         self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed=OLD_LOAD_STEP, old_load_test=True,
                                                             end="2026-11-19T11:10:00Z")), "red")
-        self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed="Core tests (macOS), hard limits",
+        self.assertEqual(ui_evidence.classify_core(core_job("cancelled", failed=OLD_CORE_STEP, old_core_tests=True,
                                                             end="2026-11-19T11:10:00Z")), "red")
 
     def test_the_core_green_needs_the_release_build(self):
@@ -1750,7 +1806,7 @@ class CoreReuseTests(CommandTests):
 
     def test_results_name_the_core_job_and_read_no_log(self):
         call = fake_api([])
-        red = core_job("failure", failed="Core tests (macOS), hard limits")
+        red = core_job("failure", failed=OLD_CORE_STEP, old_core_tests=True)
         entries = ui_evidence.results([run(1, "a" * 40, [red])], logs=ui_evidence.log_reader(call))
         self.assertEqual([(e["group"], e["app"], e["tests"], e["result"]) for e in entries],
                          [("core", APP[:12], CORE[:12], "red")])
@@ -1784,11 +1840,13 @@ class CoreReuseTests(CommandTests):
         self.assertIn(f"{ui_groups.CORE_JOB} [core app {APP[:12]} tests {CORE[:12]}]: reuse", self.read(self.summary))
 
     def test_plan_runs_it_otherwise(self):
-        red = core_job("failure", failed="Core tests (macOS), hard limits", end="2026-11-19T10:00:00Z")
+        red = core_job("failure", failed="Build and test app", end="2026-11-19T10:00:00Z")
+        old_red = core_job("failure", failed=OLD_CORE_STEP, old_core_tests=True, end="2026-11-19T10:00:00Z")
         old = core_job("failure", failed=OLD_LOAD_STEP, old_load_test=True, end="2026-11-19T10:00:00Z")
         cases = {
             "no result yet": [run(1, "a" * 40, self.GROUPS_GREEN)],
             "red for this key, also before a green": [run(1, "a" * 40, [red]), run(2, "b" * 40, [core_job()])],
+            "red in the core tests of a job from before A176": [run(1, "a" * 40, [old_red]), run(2, "b" * 40, [core_job()])],
             "red in the load test of a job from before A100 1e": [run(1, "a" * 40, [old]), run(2, "b" * 40, [core_job()])],
             "green with another core key": [run(1, "o" * 40, [core_job(tests=CORE_OTHER)])],
             "green whose name does not match its commit": [run(1, "o" * 40, [core_job()])],
@@ -1820,7 +1878,7 @@ class CoreReuseTests(CommandTests):
 
     def test_a_reused_core_holds_no_group_back(self):
         from unittest import mock
-        with mock.patch.object(ui_groups.Groups, "after_core", lambda self, name: name == "small"), \
+        with mock.patch.object(ui_groups.Groups, "after_build", lambda self, name: name == "small"), \
                 mock.patch.object(ui_evidence, "MAC_GROUPS", 0):
             out, _ = self.plan_core("auto", [run(1, "a" * 40, [core_job()])])
             self.assertEqual((out["core"], out["late_count"]), ("reuse", "0"))
@@ -1837,7 +1895,7 @@ class CoreReuseTests(CommandTests):
             (0, "green here, red elsewhere"): [groups, run(3, "a" * 40, [core_job("failure", failed="Build and test app")]),
                                                run(9, "b" * 40, [core_job()])],
             (1, "red here, green elsewhere"): [groups, older_green,
-                                               run(9, "b" * 40, [core_job("failure", failed="Core tests (macOS), hard limits")])],
+                                               run(9, "b" * 40, [core_job("failure", failed="Build and test app")])],
             # "Re-run failed jobs" after a red test never turns it green (earlier_attempts.py and here).
             (1, "red, then green in attempt 2"): [groups, run(9, "b" * 40, [
                 core_job("failure", failed="Build and test app", job_id=91, end="2026-11-19T10:00:00Z"),

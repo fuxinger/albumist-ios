@@ -114,11 +114,11 @@ def needs_of(spec):
     return [needs] if isinstance(needs, str) else list(needs)
 
 
-def tag_message(gate, owner_word="", accepted="", ui_gate=""):
+def tag_message(gate, owner_word="", accepted="", ui_gate="", light=""):
     """The message of the tag step's own shell lines (gh is a stand-in: no tag yet, it prints what it would create)."""
     step = next(s for s in FLOW["jobs"]["tag"]["steps"] if "git/tags" in s.get("run", ""))
     stub = 'gh() { case "$*" in *git/ref/tags/*) return 1 ;; *) echo "gh $*" ;; esac; }\n'
-    env = {"GATE": gate, "UI_GATE": ui_gate, "OWNER_WORD": owner_word, "ACCEPTED": accepted, "TAG": "build-58",
+    env = {"GATE": gate, "UI_GATE": ui_gate, "OWNER_WORD": owner_word, "ACCEPTED": accepted, "LIGHT": light, "TAG": "build-58",
            "GITHUB_RUN_NUMBER": "58", "GITHUB_SHA": "a" * 40, "GITHUB_RUN_ID": "1", "GITHUB_RUN_ATTEMPT": "1",
            "GITHUB_REPOSITORY": "o/r", "GITHUB_STEP_SUMMARY": os.devnull, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
     out = subprocess.run(BASH + [stub + step["run"]], env=env, capture_output=True, text=True, check=True).stdout
@@ -131,15 +131,18 @@ def tag_message(gate, owner_word="", accepted="", ui_gate=""):
 
 CORE_KEY = ui_groups.core_fingerprint(tue.HEAD)
 SMOKE_KEY = ui_groups.Groups(tue.HEAD).smoke_fingerprint()
-ALL_KEYS = {**tue.FPS, **tue.STRESS, ui_groups.CORE_GROUP: CORE_KEY, ui_groups.SMOKE_GROUP: SMOKE_KEY}
+LINUX_KEY = ui_groups.linux_core_fingerprint(tue.HEAD)
+ALL_KEYS = {**tue.FPS, **tue.STRESS, ui_groups.CORE_GROUP: CORE_KEY, ui_groups.SMOKE_GROUP: SMOKE_KEY, "core-linux": LINUX_KEY}
 THIS, SAME_APP, OTHER_APP, UNREADABLE = "a" * 40, "b" * 40, "c" * 40, "9" * 40
 VERIFIER = tue.FakeVerifier({THIS: (tue.APP, ALL_KEYS), SAME_APP: (tue.APP, ALL_KEYS), OTHER_APP: ("f" * 64, {})})
 # The jobs of CI, Thread Sanitizer and the Release smoke test in a TestFlight run, named as GitHub names them (a called
 # workflow's jobs are "<its job in testflight.yml> / <its own job>"; fixtures/owner, run 46916890340), and the jobs of
 # them that a TestFlight run skips.
-CHECK_JOBS = ("Tests / App rules and strings", "Tests / Core tests (Linux)", "Tests / iOS build and tests (macOS)",
-              "Thread Sanitizer / Thread Sanitizer, core (Linux)", "Release build smoke test (UI)")
-NOT_IN_TESTFLIGHT = ("Tests / SwiftLint", "Tests / Changes", "Thread Sanitizer / Thread Sanitizer, app unit tests (macOS)")
+TSAN_PARTS = tuple(f"Thread Sanitizer / Thread Sanitizer, {part} (Linux)" for part in ("core", "engine", "engine libraries", "engine cases"))
+MAC_CI, OLD_MAC_CI = "Tests / iOS build and tests (macOS, TestFlight)", "Tests / iOS build and tests (macOS)"
+CHECK_JOBS = ("Tests / App rules and strings", "Tests / Core tests (Linux)", MAC_CI, *TSAN_PARTS, "Release build smoke test (UI)")
+NOT_IN_TESTFLIGHT = ("Tests / SwiftLint", "Tests / Changes", OLD_MAC_CI,
+                     "Thread Sanitizer / Thread Sanitizer, app unit tests (macOS)")
 JOB_IDS = itertools.count(5000)
 
 
@@ -170,25 +173,45 @@ def tf_job(name, conclusion="success", failed="Run the tests", attempt=1):
             "html_url": f"https://example/job/{short}"}
 
 
-def tf_run(run_id=3, sha=THIS, changed=None, extra=()):
+def tf_run(run_id=3, sha=THIS, changed=None, extra=(), but=()):
     """A TestFlight run in which CI, Thread Sanitizer and the Release smoke test passed, except the jobs in `changed`
-    ({name: conclusion, or (conclusion, the step that did not pass)})."""
+    ({name: conclusion, or (conclusion, the step that did not pass)}) and without the jobs `but`."""
     jobs = []
-    for name in CHECK_JOBS:
-        spec = (changed or {}).get(name, "success")
+    for name in CHECK_JOBS + NOT_IN_TESTFLIGHT:
+        spec = (changed or {}).get(name, "success" if name in CHECK_JOBS else "skipped")
         conclusion, failed = spec if isinstance(spec, tuple) else (spec, "Run the tests")
         jobs.append(tf_job(name, conclusion, failed))
-    jobs += [tf_job(name, "skipped") for name in NOT_IN_TESTFLIGHT] + list(extra)
+    jobs = [job for job in jobs if job["name"] not in but] + list(extra)
     return tue.run(run_id, sha, jobs, workflow="testflight.yml")
 
 
-def ui_run(run_id=1, groups=tuple(tue.NAMES), core="success", sha=THIS):
-    """A UI run with every group in `groups` green and core-macos ending `core` (None: no core-macos job)."""
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "earlier", "core-linux-newer-push.json"),
+          encoding="utf-8") as _file:
+    NEWER_PUSH = json.load(_file)
+
+
+def linux_job(conclusion="success", failed="Build and test", job_id=990, attempt=1):
+    """"Core tests (Linux)" of ui.yml; when it did not pass, its step `failed` did not and the later ones were skipped,
+    except "Time limits reported", which always runs."""
+    steps, after = [], False
+    for step in ("Set up job", "Install SQLite headers", "Build the core and its tests", "Build and test", "Time limits reported"):
+        red = conclusion != "success" and step == failed or after and failed == "Install SQLite headers" and step == "Time limits reported"
+        steps.append({"name": step, "started_at": "2026-11-19T11:00:00Z",
+                      "conclusion": "failure" if red else "skipped" if after and step != "Time limits reported" else "success"})
+        after = after or red
+    return {"id": job_id, "name": "Core tests (Linux)", "conclusion": conclusion, "status": "completed", "run_attempt": attempt,
+            "started_at": "2026-11-19T11:00:00Z", "completed_at": "2026-11-19T11:30:00Z", "steps": steps, "runner_id": 5,
+            "html_url": "https://example/job/core-linux"}
+
+
+def ui_run(run_id=1, groups=tuple(tue.NAMES), core="success", sha=THIS, linux="success"):
+    """A UI run with every group in `groups` green and core-macos ending `core`, "Core tests (Linux)" `linux` (None: no
+    such job)."""
     jobs = [tue.job(group, job_id=run_id * 100 + i) for i, group in enumerate(groups)]
     if core:
         failed = None if core == "success" else ui_evidence.CORE_TEST_STEPS[0]
         jobs.append(tue.core_job(core, tests=CORE_KEY, job_id=run_id * 100 + 50, failed=failed))
-    return tue.run(run_id, sha, jobs)
+    return tue.run(run_id, sha, jobs + ([linux_job(linux, job_id=run_id * 100 + 60)] if linux else []))
 
 
 def stress_run(run_id=2, conclusion="success"):
@@ -435,7 +458,7 @@ class GateTests(FilesTestCase):
             "text": "UI groups (owner build, no new test in this run; must be green: full, stress pass 10000-15): "
                     "device reused from run 1 (aaaaaaa); full reused from run 1 (aaaaaaa); other reused from run 1 "
                     "(aaaaaaa); small reused from run 1 (aaaaaaa); stress-10000-15 reused from run 2 (aaaaaaa); "
-                    "core-macos green in run 1; ci green in run 3 (aaaaaaa); tsan green in run 3 (aaaaaaa); "
+                    "core-macos green in run 1; core-linux green in run 1; ci green in run 3 (aaaaaaa); tsan green in run 3 (aaaaaaa); "
                     "release-smoke green in run 3 (aaaaaaa)",
             "accepted": ""})
         summary = self.read(self.summary)
@@ -504,7 +527,7 @@ class GateTests(FilesTestCase):
                                ("stress-10000-15", "stress-10000-15: the stress pass cannot be accepted"),
                                ("smoke", "smoke: a red smoke test cannot be accepted: it runs the full flow"),
                                ("devise", "'devise' is no word owner_accepts knows (a typo?); it knows: device other "
-                                          "small core-macos ci tsan release-smoke")):
+                                          "small core-macos core-linux ci tsan release-smoke")):
             with self.subTest(words=words):
                 code, log = self.gate(self.green() + [red_full], words)
                 self.assertEqual(code, 1)
@@ -533,6 +556,73 @@ class GateTests(FilesTestCase):
         self.assertEqual(code, 0, log)
         self.assertTrue(self.outputs()["text"].endswith("; no result: core-macos"))
         self.assertEqual(self.gate([ui_run(core=None), stress_run(), tf_run()], "core-macos")[0], 1)
+
+    def test_an_old_red_of_core_macos_blocks_until_its_key_now_is_green(self):
+        # A176 (22.12.2026): the core tests left core-macos and its key, so a red from before stands under another key
+        # (run 51105347887: core tests a83350ce55fe, the same app). It is not "no result".
+        old = tue.run(7, THIS, [tue.core_job("failure", tests="a83350ce55fe" + "0" * 52, job_id=907, old_core_tests=True,
+                                             failed="Core tests (macOS), hard limits")])
+        runs = [ui_run(core=None), old, stress_run(), tf_run()]
+        code, log = self.gate(runs)
+        self.assertEqual(code, 1)
+        self.assertIn(f"::error title={ui_groups.CORE_JOB}::red for this app with older test code in https://example/job/core, "
+                      "and not green since for its test code now", log)
+        code, log = self.gate(runs, "core-macos")
+        self.assertEqual((code, self.outputs()["accepted"]), (0, "core-macos"), log)
+        self.assertIn("core-macos (red with older test code)", self.outputs()["text"])
+        code, log = self.gate([ui_run()] + runs[1:])  # green for its test code now: fixed
+        self.assertEqual(code, 0, log)
+
+    def test_a_red_of_the_core_tests_on_linux_blocks_unless_accepted(self):
+        # Second review of A176, S1: the core tests' only place before the merge. Its job has no key in its name.
+        for sha, doubt in ((THIS, ""), (SAME_APP, ""), (UNREADABLE, ", commit not readable here (may be this app)")):
+            with self.subTest(sha=sha):
+                runs = self.green() + [tue.run(7, sha, [linux_job("failure", job_id=907)])]
+                code, log = self.gate(runs)
+                self.assertEqual(code, 1, log)
+                self.assertIn("::error title=Owner gate%3A Core tests (Linux)::red in a UI run of this app: Core tests (Linux): failure "
+                              f"in Build and test (run 7, {sha[:7]}{doubt}; https://example/job/core-linux). A red test is never "
+                              "passed silently: fix it, or the owner names core-linux in owner_accepts\n", log)
+                self.assertIn("| core-linux (Core tests (Linux) of the UI runs) | RED | [run 1]", self.read(self.summary))
+                code, log = self.gate(runs, "core-linux")
+                self.assertEqual((code, self.outputs()["accepted"]), (0, "core-linux"), log)
+        # Stopped by its time limit, and red in attempt 1 under a green attempt 2: red as well.
+        for jobs in ([dict(linux_job("failure"), conclusion="cancelled")], [linux_job("failure"), dict(linux_job(attempt=2, job_id=991), completed_at="2026-11-19T13:00:00Z")]):
+            self.assertEqual(self.gate(self.green() + [tue.run(7, THIS, jobs)])[0], 1)
+
+    def test_a_red_on_linux_that_says_nothing_about_this_app_does_not_block(self):
+        cases = {
+            "another app": tue.run(7, OTHER_APP, [linux_job("failure")]),
+            "a missing download": tue.run(7, THIS, [linux_job("failure", failed="Install SQLite headers")]),
+            "no runner": tue.run(7, THIS, [dict(linux_job("cancelled"), steps=[], runner_id=0)]),
+            "skipped": tue.run(7, THIS, [dict(linux_job("skipped"), steps=[])]),
+            # Round 2 (B): a newer push stopped it in its build, GitHub's own answer (job 157977809907).
+            "a newer push": tue.run(7, THIS, [NEWER_PUSH]),
+        }
+        for what, run in cases.items():
+            with self.subTest(what=what):
+                code, log = self.gate(self.green() + [run])
+                self.assertEqual(code, 0, log)
+        # Never tested in a UI run: named, as a missing group is (CI's own core tests are required anyway: the word ci).
+        code, log = self.gate([ui_run(linux=None), stress_run(), tf_run()])
+        self.assertEqual(code, 0, log)
+        self.assertTrue(self.outputs()["text"].endswith("; no result: core-linux"), self.outputs()["text"])
+
+    def test_a_red_with_other_core_tests_blocks_only_without_a_green_since(self):
+        verifier = tue.FakeVerifier(dict(VERIFIER.commits, **{"d" * 40: (tue.APP, dict(ALL_KEYS, **{"core-linux": "0" * 64}))}))
+        with mock.patch.dict(globals(), {"VERIFIER": verifier}):
+            code, log = self.gate(self.green() + [tue.run(7, "d" * 40, [linux_job("failure")])])
+        self.assertEqual(code, 0, log)
+        self.assertIn("with other core tests: Core tests (Linux): failure in Build and test (run 7, ddddddd", self.read(self.summary))
+        # No green for the core tests now: it blocks, as an older red of core-macos does (round 2, D).
+        runs = [ui_run(linux=None), stress_run(), tf_run(), tue.run(7, "d" * 40, [linux_job("failure")])]
+        with mock.patch.dict(globals(), {"VERIFIER": verifier}):
+            code, log = self.gate(runs)
+            self.assertEqual(code, 1, log)
+            self.assertIn("::error title=Owner gate%3A Core tests (Linux)::red in a UI run of this app with other core tests: ", log)
+            code, log = self.gate(runs, "core-linux")
+        self.assertEqual(code, 0, log)
+        self.assertIn("core-linux (red with other core tests)", self.outputs()["text"])
 
     def test_a_red_of_ci_tsan_or_the_release_smoke_test_blocks_unless_accepted(self):
         # S2: a TestFlight run of this app with a red outside the machinery.
@@ -575,22 +665,44 @@ class GateTests(FilesTestCase):
                 self.assertIn("::error title=Owner gate%3A Tests::no green in a TestFlight run whose commit has this app. "
                               "Needed for an owner build, unless the owner names ci in owner_accepts", log)
 
-    def test_the_thread_sanitizers_engine_part_counts_like_its_core(self):
-        # BEFUNDE Z302 (17.12.2026): sanitize.yml runs the engine's tests in a job of their own. It needs no row of
-        # CHECKS: every job of "Thread Sanitizer" in a run must end green or skipped (passed), and a red one is a red
-        # (check_states); a run from before, without it, stays a green.
-        engine = "Thread Sanitizer / Thread Sanitizer, engine (Linux)"
-        code, log = self.gate([ui_run(), stress_run(), tf_run(extra=(tf_job(engine),))])
+    def test_every_part_of_the_thread_sanitizer_must_be_green(self):
+        # BEFUNDE Z302 and Z402: sanitize.yml runs its tests in four jobs beside each other. Each is named since E30-121
+        # (23.12.2026, the audit's BUG-3): before, a run without one of them counted as green when the others were.
+        missing = "::error title=Owner gate%3A Thread Sanitizer::no green in a TestFlight run whose commit has this app"
+        for part in TSAN_PARTS:
+            with self.subTest(part=part):
+                code, log = self.gate(self.green() + [tf_run(4, changed={part: "failure"})])
+                self.assertEqual(code, 1)
+                self.assertIn("::error title=Owner gate%3A Thread Sanitizer::red in a TestFlight run of this app: "
+                              f"{part}: failure in Run the tests (run 4", log)
+                # Stopped before its tests (a runner lost), left out or not there: no red, but no green either.
+                for run in (tf_run(changed={part: ("cancelled", None)}), tf_run(changed={part: "skipped"}), tf_run(but=(part,))):
+                    code, log = self.gate([ui_run(), stress_run(), run])
+                    self.assertEqual(code, 1)
+                    self.assertIn(missing, log)
+
+    def test_the_mac_job_of_ci_under_its_name_in_a_testflight_run_and_the_one_before(self):
+        # Since E30-121 (23.12.2026) the Mac job of a TestFlight run has a name of its own; the plain one is left out there.
+        self.assertEqual(self.gate(self.green())[0], 0)
+        old = tf_run(changed={OLD_MAC_CI: "success"}, but=(MAC_CI,))
+        code, log = self.gate([ui_run(), stress_run(), old])
         self.assertEqual(code, 0, log)
-        code, log = self.gate(self.green() + [tf_run(4, extra=(tf_job(engine, "failure"),))])
+        missing = "::error title=Owner gate%3A Tests::no green in a TestFlight run whose commit has this app"
+        for name, run in (("neither", tf_run(but=(MAC_CI,))), ("stopped", tf_run(changed={MAC_CI: ("cancelled", None)}))):
+            with self.subTest(name=name):
+                code, log = self.gate([ui_run(), stress_run(), run])
+                self.assertEqual(code, 1)
+                self.assertIn(missing, log)
+        # The Mac job runs beside the Linux tests: its green never stands for theirs, nor for the app rules.
+        for other in ("Tests / Core tests (Linux)", "Tests / App rules and strings"):
+            for change in ("failure", ("cancelled", None), ("skipped", None), "missing"):
+                with self.subTest(job=other, change=change):
+                    run = (tf_run(but=(other,)) if change == "missing" else
+                           tf_run(changed={other: change, MAC_CI: "success"}))
+                    self.assertEqual(self.gate([ui_run(), stress_run(), run])[0], 1)
+        code, log = self.gate(self.green() + [tf_run(4, changed={MAC_CI: "failure"})])
         self.assertEqual(code, 1)
-        self.assertIn("::error title=Owner gate%3A Thread Sanitizer::red in a TestFlight run of this app: "
-                      f"{engine}: failure in Run the tests (run 4", log)
-        # Stopped before its tests (a runner lost): no red, but no green either; nothing else stands for it.
-        code, log = self.gate([ui_run(), stress_run(), tf_run(extra=(tf_job(engine, "cancelled", None),))])
-        self.assertEqual(code, 1)
-        self.assertIn("::error title=Owner gate%3A Thread Sanitizer::no green in a TestFlight run whose commit has this app",
-                      log)
+        self.assertIn(f"::error title=Owner gate%3A Tests::red in a TestFlight run of this app: {MAC_CI}: failure", log)
 
     def test_only_this_app_counts_and_in_doubt_a_green_does_not(self):
         core = "Tests / Core tests (Linux)"
@@ -652,6 +764,9 @@ class RealRunsTests(FilesTestCase):
     def setUp(self):
         super().setUp()
         self.daily, self.daily_jobs = real_run("testflight-46916890340.json")
+        # On 2.12. one job of the Thread Sanitizer held every test; its parts since then (Z302, Z402) as it ended.
+        core = next(job for job in self.daily_jobs if job["name"] == TSAN_PARTS[0])
+        self.daily_jobs += [dict(core, id=core["id"] + n, name=name) for n, name in enumerate(TSAN_PARTS[1:], 1)]
         self.owner, self.owner_jobs = real_run("testflight-46938410115.json")
         os.environ["GITHUB_REPOSITORY"] = self.daily["head_repository"]["full_name"]  # restored after the test
         with open(os.path.join(FIXTURES, "contrast-143646550677.txt"), encoding="utf-8") as f:
@@ -712,6 +827,8 @@ class RealRunsTests(FilesTestCase):
             answers = json.load(f)["answers"]
         run = dict(answers["actions/runs/46436899782"], head_repository={"full_name": "owner/repo"})
         jobs = answers["actions/runs/46436899782/attempts/1/jobs"]["jobs"]
+        core = next(job for job in jobs if job["name"] == TSAN_PARTS[0])  # one job held every test then
+        jobs += [dict(core, id=core["id"] + n, name=name) for n, name in enumerate(TSAN_PARTS[1:], 1)]
         os.environ["GITHUB_REPOSITORY"] = "owner/repo"
         verifier = tue.FakeVerifier({THIS: (tue.APP, ALL_KEYS), run["head_sha"]: (tue.APP, ALL_KEYS)})
         runs = [ui_run(), stress_run(), (run, jobs)]
@@ -940,14 +1057,20 @@ class WiringTests(unittest.TestCase):
             with self.subTest(word=word):
                 if required:
                     called = yaml.safe_load(tw.read(os.path.join(ROOT, names[name]["uses"])))
-                    self.assertLessEqual(set(required), {n for job in called["jobs"].values() for n in expanded_names(job)})
+                    # Of a tuple the first name is the job's in a TestFlight run now, the others are from before.
+                    now = {n if isinstance(n, str) else n[0] for n in required}
+                    self.assertLessEqual(now, {n for job in called["jobs"].values() for n in expanded_names(job)})
+                    if word == "tsan":  # every part of the Linux job, so a new one is named here too
+                        self.assertEqual(now, set(expanded_names(called["jobs"]["linux"])))
                 else:
                     self.assertNotIn("uses", names[name])
         # GitHub's own lists: run 55 has each of them green under these names, run 57 (owner build) skipped them.
         daily = {job["name"]: job["conclusion"] for job in real_run("testflight-46916890340.json")[1]}
         owner = {job["name"]: job["conclusion"] for job in real_run("testflight-46938410115.json")[1]}
-        for word, name, required in owner_gate.CHECKS:
-            for job in [f"{name} / {r}" for r in required] or [name]:
+        # (Then the Mac job had only its old name and the Thread Sanitizer one part.)
+        for name, then in (("Tests", ("App rules and strings", "Core tests (Linux)", "iOS build and tests (macOS)")),
+                           ("Thread Sanitizer", ("Thread Sanitizer, core (Linux)",)), ("Release build smoke test (UI)", ())):
+            for job in [f"{name} / {r}" for r in then] or [name]:
                 self.assertEqual(daily[job], "success", job)
             self.assertEqual(owner[name], "skipped")
 

@@ -20,6 +20,9 @@ final class FilmMap: NSObject {
     let marks = FilmGroundMarks(frame: .zero)
     var hold: FilmGroundHold?
     let supports: FilmLightSupports
+    /// How high the ground lies along the trip's roads (`readsRelief`), and how each road lies in this frame (`line(_:from:to:)`).
+    var relief: FilmReliefMarkers?
+    var roads: [Int: FilmRoadPlace] = [:]
     let editorialFinale: FilmEditorialFinale
     private let stemRanks: [Int: Int]
     private let ground: FilmGroundLine?
@@ -92,6 +95,7 @@ final class FilmMap: NSObject {
                 light.darkCore = UIAccessibility.isDarkerSystemColorsEnabled ? FilmStyle.darkCoreIncreased : FilmStyle.darkCore
             }
         }
+        light.winds = flight.route.legs.contains { $0.road != nil }
         view.delegate = self
         view.isUserInteractionEnabled = false
         view.showsCompass = false
@@ -125,6 +129,7 @@ final class FilmMap: NSObject {
             let readAll = frame.opening != nil || (flight.runTime.map { time >= $0.lowerBound } ?? false)
             supports.read(legs: readAll ? Array(supports.annotations.indices) : Array(0...next), in: view, now: now)
         }
+        roads = [:]
         if frame.opening != nil { placePaper(now: now) }
         show(camera)
         let center = frame.camera.center
@@ -231,6 +236,12 @@ final class FilmMap: NSObject {
         points.reserveCapacity(route.spots.count)
         for at in route.spots {
             guard flight.route.legs.indices.contains(at.leg), supports.shares.indices.contains(at.leg) else { return nil }
+            if flight.route.legs[at.leg].road != nil {
+                guard supports.anchorsSettled(at.leg, now: now), let point = linePoint(at.leg, along: at.along, camera: camera, now: now)
+                else { return nil }
+                points.append(inWindow(point))
+                continue
+            }
             if lifts[at.leg] == nil {
                 guard supports.anchorsSettled(at.leg, now: now) else { return nil }
                 let fresh = supports.freshLifts(at.leg, now: now)
@@ -241,10 +252,14 @@ final class FilmMap: NSObject {
             guard let point = spot(flight.route.legs[at.leg].point(along: at.along), lift: lift, share: at.along, camera: camera) else {
                 return nil
             }
-            let window = view.convert(CGPoint(x: point.x, y: point.y), to: nil)
-            points.append(FilmPaperRoute.Point(x: Double(window.x), y: Double(window.y)))
+            points.append(inWindow(point))
         }
         return route.placed(points)
+    }
+
+    private func inWindow(_ point: FilmLightTrace.Point) -> FilmPaperRoute.Point {
+        let window = view.convert(CGPoint(x: point.x, y: point.y), to: nil)
+        return FilmPaperRoute.Point(x: Double(window.x), y: Double(window.y))
     }
 
     func photoArrived(_ index: Int) {

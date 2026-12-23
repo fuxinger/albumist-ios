@@ -27,7 +27,7 @@ struct SmallestCasesTests {
 
     struct Names: ReverseGeocoding {
         func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
-            if let town = [brig, milan, hongKong, singapore, johor].filter({ GeoMath.distance($0.place, coordinate) < 40_000 })
+            if let town = [brig, milan, hongKong, singapore, johor, salzburg].filter({ GeoMath.distance($0.place, coordinate) < 40_000 })
                 .min(by: { GeoMath.distance($0.place, coordinate) < GeoMath.distance($1.place, coordinate) }) { return town.components }
             return try await Cases.Geocoder().reverseGeocode(coordinate)
         }

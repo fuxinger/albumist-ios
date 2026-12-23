@@ -243,8 +243,9 @@ struct SettingsView: View {
                     .modifier(HiddenSettingsHold()) // five taps or a hold show the hidden section below
                     .accessibilityIdentifier("settings.about.version")
                 DiagnosticShareRow()
-                Text("Kartendaten: Natural Earth (gemeinfrei). Ortsnamen online: Apple.")
+                Text("Karten: Natural Earth. Erde: NASA. Beides gemeinfrei. Ortsnamen online: Apple.")
                     .font(.footnote).foregroundStyle(.noteText)
+                DepthModelLicenseRow()
             } header: {
                 Text("Über")
             } footer: {
@@ -689,7 +690,12 @@ struct PrivacyView: View {
                 Text("Die Diagnose nur, wenn du sie selbst teilst: Zustände und Zahlen, keine Fotos, Namen oder Orte.")
             }
             Section("Löschen") {
-                Text("„Analyse neu aufbauen“ löscht alle Analysedaten, deine Entscheidungen bleiben. Wenn du die App löschst, ist alles weg, auch die Kopie; nur die Zahl der genutzten Gratis-Alben bleibt im Schlüsselbund. Deine Alben in Fotos bleiben.")
+                Text("""
+                    „Analyse neu aufbauen“ löscht alle Analysedaten, deine Entscheidungen bleiben. Wenn du die App löschst, sind ihre \
+                    Daten weg, auch die Kopie. Im Schlüsselbund dieses iPhones bleibt nur, was du gratis genutzt hast und welche Alben \
+                    Albumist gemacht oder gefüllt hat, als Kennungen ohne Namen und Orte. So findet Albumist sie nach einer \
+                    Neuinstallation wieder. Deine Alben in Fotos bleiben.
+                    """)
             }
             Section {
                 Link("Vollständige Datenschutzerklärung", destination: AppInfo.privacyPolicyURL)

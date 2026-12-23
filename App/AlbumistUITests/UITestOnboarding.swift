@@ -53,9 +53,10 @@ enum UITestOnboarding {
     /// fixed results (`AnalysedLibraryCheck`, `UITestSupport.checksDemoLibrary`). Once per run (A100
     /// 1a, 2.12.2026): only AccessibilityUITests test6 passes it (group contrast, the group with the
     /// most time to spare; it runs in every full run and in both TestFlight gates) and asserts that
-    /// the check ended (`expectDemoLibraryChecked`). In every other group the check held up the
-    /// first preparation by minutes (442 s in contrast, 217 s in flow-full, 3 s in flow-other: UI run
-    /// 46775196128), and what it compares is the same on every simulator of a run.
+    /// the check ended (`expectDemoLibraryChecked`): in its second launch, where it runs beside the
+    /// audits (A176). In the launch that wrote the photos it held up everything by minutes (442 s in
+    /// contrast, 217 s in flow-full, 3 s in flow-other: UI run 46775196128), and what it compares is
+    /// the same on every simulator of a run.
     static let checkDemoLibrary = "-AlbumistUITestCheckDemoLibrary"
 
     /// The check of `checkDemoLibrary` passed in the app's current launch (its watch file, the

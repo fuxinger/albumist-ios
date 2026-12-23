@@ -39,6 +39,9 @@ CLAUDE.md and two files under docs/; the macOS job then ran 47 min on main for n
 tree comes from the API (it may no longer be fetchable), this commit's from git; anything else, a file a test
 reads, or any failure runs the job.
 
+A184 (E30-123, Fuchs 23.12.2026): while the small gate of ui-groups.json holds, a push to main never runs the macOS job
+(code=false).
+
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_SHA,
 GITHUB_RUN_ID, GITHUB_OUTPUT, WORKFLOW (file name, e.g. ci.yml), JOB_PREFIX.
 """
@@ -54,7 +57,7 @@ import urllib.request
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 REPO = os.environ["GITHUB_REPOSITORY"]
 WORKFLOW = os.environ.get("WORKFLOW", "ci.yml")
-JOB_PREFIX = os.environ.get("JOB_PREFIX", "iOS build and tests")
+JOB_PREFIX = os.environ.get("JOB_PREFIX", "iOS build and tests (macOS)")  # not ci.yml's ios-release
 RUN_ID = int(os.environ.get("GITHUB_RUN_ID", "0") or 0)
 MAX_RUNS_WITH_JOB_LOOKUP = 15
 SWIFT_FILES = ("Package.swift", "Package.resolved", "App/project.yml")
@@ -260,6 +263,16 @@ def pull_request_tested(head):
     return None
 
 
+def small_gate(head):
+    """A184: whether `head` holds the small gate (ui_groups.Groups.small); in doubt not, then the macOS job runs."""
+    try:
+        import ui_groups  # pylint: disable=import-outside-toplevel
+        return ui_groups.Groups(ui_groups.GitTree(head, cwd=os.getcwd())).small
+    except Exception as error:  # noqa: BLE001 - the job runs
+        print(f"CHANGES the merge gate of {head[:7]} is not known ({error}): the usual check decides")
+        return False
+
+
 def find_base(head, branch):
     """Newest commit that is an ancestor of (or equal to) head and was tested."""
     seen = set()
@@ -300,7 +313,9 @@ def main():
     result = {"code": "true", "swift": "true", "base": ""}
     docs = pull_request_docs_only(head) if event_name == "pull_request" else None
     tested = None
-    if event_name == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main" and WORKFLOW == MAIN_SKIP_WORKFLOW:
+    to_main = event_name == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main" and WORKFLOW == MAIN_SKIP_WORKFLOW
+    small = to_main and small_gate(head)
+    if to_main and not small:
         try:
             tested = pull_request_tested(head)
         except (urllib.error.URLError, TimeoutError, KeyError, ValueError, TypeError) as error:
@@ -313,6 +328,10 @@ def main():
         reason = (f"pull request #{number} passed its full UI run {run['id']} ({run.get('html_url', '')}) on a merge "
                   f"commit with this tree (or one that differs only in documentation no test on the Mac reads, P2); "
                   f"the macOS job would test the same content again")
+    elif small:
+        result = {"code": "false", "swift": "false", "base": head}
+        reason = ("the small gate of ui-groups.json holds (A184, E30-123): what this macOS job tests runs once a night on main "
+                  "and before every build for testers")
     elif docs:
         parent = git("rev-parse", f"{head}^1").stdout.strip()
         result = {"code": "false", "swift": "false", "base": parent}
@@ -342,7 +361,9 @@ def main():
                 for f in files[:40]:
                     print(f"  {'docs ' if is_docs(f) else 'code '} {f}")
     print(f"CHANGES code={result['code']} swift={result['swift']}: {reason}")
-    if tested:
+    if small:
+        print(f"::notice title=At night::{reason}; no macOS job after the merge.")
+    elif tested:
         print(f"::notice title=Tested before the merge::{reason}; macOS jobs are skipped (A75).")
     elif result["code"] == "false":
         print(f"::notice title=Docs only::Only documentation changed since {result['base'][:7]}; "

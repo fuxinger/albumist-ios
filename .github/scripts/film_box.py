@@ -4,8 +4,8 @@ Reise Film eine Ultra schnelle Strecke bauen?"), so a recording does not build t
 
 Usage: python3 .github/scripts/film_box.py <folder>     then: cd <folder> && xcodegen generate
 
-In the box: the app's film folder (App/Albumist/Map/World/Film) as it is, two files beside it, the packages AlbumistCore and
-AlbumistMap, the probes of App/AlbumistTests/FilmProof with their photos, and the PIECES the film uses of larger files of
+In the box: the app's film folder (App/Albumist/Map/World/Film) as it is, two files beside it, its depth model, the packages
+AlbumistCore and AlbumistMap, the probes of App/AlbumistTests/FilmProof with their photos, and the PIECES the film uses of larger files of
 the app, cut out of them here, so the box never shows another version than the app has. What a recording never uses has a
 stand-in (.github/film-box). A piece that is not found stops the box with its name.
 
@@ -22,7 +22,8 @@ APP = "App/Albumist/"
 FILM = APP + "Map/World/Film"
 # Read as they are.
 WHOLE = [APP + "Map/World/FilmTexts.swift", APP + "Map/World/WorldMapDiagnostics.swift", APP + "Resources/Localizable.xcstrings",
-         ".github/film-box/FilmBoxApp.swift", ".github/film-box/FilmBoxStandIns.swift"]
+         ".github/film-box/FilmBoxApp.swift", ".github/film-box/FilmBoxLook.swift", ".github/film-box/FilmBoxRoads.swift",
+         ".github/film-box/FilmBoxStandIns.swift"]
 # In the film's folder, but tied to the purchase and the app's screens: only its PIECES.
 LEFT_OUT = ["FilmStart.swift"]
 # (file, the type the piece stands in or None, the first line of each piece)
@@ -37,6 +38,8 @@ PIECES = [
     (APP + "Map/World/WorldMapData.swift", "enum WorldMapText",
      ["    static func when(_ geometry: TripGeometry) -> String {", "    static func placeName(_ trip: MapTrip, _ index: Int) -> String {"]),
 ]
+# The photo swing's depth model, as App/project.yml has it.
+MODEL = "App/Models/DepthAnythingV2SmallF16P6.mlpackage"
 PROBES = "App/AlbumistTests/FilmProof"
 # Other films, which bring the package's test helpers; the box plays one.
 NOT_PROBES = ["FilmProofTests+BigTrip.swift", "FilmProofTests+Finale.swift"]
@@ -99,14 +102,15 @@ def project(folder):
     settings = {"SWIFT_VERSION": "6.0", "SWIFT_STRICT_CONCURRENCY": "complete", "SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY": True}
     target = {
         "type": "application", "platform": "iOS",
-        "sources": [{"path": rel(FILM), "excludes": LEFT_OUT}, {"path": "Sources"}] + [{"path": rel(p)} for p in WHOLE],
+        "sources": [{"path": rel(FILM), "excludes": LEFT_OUT}, {"path": "Sources"}] + [{"path": rel(p)} for p in WHOLE]
+        + [{"path": rel(MODEL), "type": "file", "buildPhase": "sources"}],
         "dependencies": [{"package": "AlbumistKit", "product": p} for p in ("AlbumistCore", "AlbumistMap")],
         "settings": {"base": {
             "PRODUCT_BUNDLE_IDENTIFIER": "app.albumist.filmbox", "TARGETED_DEVICE_FAMILY": "1", "GENERATE_INFOPLIST_FILE": True,
             "INFOPLIST_KEY_UILaunchScreen_Generation": True, "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": True,
             "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait",
             "ASSETCATALOG_COMPILER_APPICON_NAME": "", "SWIFT_EMIT_LOC_STRINGS": False, "ENABLE_PREVIEWS": False,
-            "ENABLE_DEBUG_DYLIB": False, "DEBUG_INFORMATION_FORMAT": "dwarf"}},
+            "ENABLE_DEBUG_DYLIB": False, "DEBUG_INFORMATION_FORMAT": "dwarf", "COREML_CODEGEN_LANGUAGE": "None"}},
     }
     return {
         "name": "FilmBox",

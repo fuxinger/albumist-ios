@@ -6,21 +6,24 @@ GitHub cancels a job for which it found no Mac for a while and notes on it "The 
 hosted even after multiple attempts" (15 minutes as a rule, 70.6 once: 46724749468). Until now ui-requeue.yml started
 such a job again only after its whole run had ended, about 30 minutes later: PR #74, run 46866312711, flow-full,
 contrast and flow-other without a Mac 11:02:47-11:17:48 UTC, restarted at 11:48:20. This is ui.yml's job "UI groups
-without a Mac (replace once, Z28)" (ui-watch). In the full run of a pull request it watches the group jobs of the job
-ui in its own attempt; when GitHub cancels one of them without a Mac, it hands exactly that group's entry of the plan's
-matrix to the job ui-replace, which runs the group at once in the same run, with the same name, env and steps (YAML
-anchors, as ui-late). The rules, all failing closed (in doubt no replacement, and ui-requeue.yml restarts as before):
+without a Mac (replace once, Z28)" (ui-watch). In the full run of a pull request it watches the group jobs of the jobs
+ui and ui-late (contrast, since E30-121, 23.12.2026) in its own attempt; when GitHub cancels one of them without a Mac,
+it hands exactly that group's entry of the plan's matrix to the job ui-replace, which runs the group at once in the same
+run, with the same name, env and steps (YAML anchors, as ui-late). The rules, all failing closed (in doubt no replacement, and ui-requeue.yml restarts as before):
 
-  1. Where: only the full run of a ready pull request of this repository, in attempt 1 (ui.yml, the job's if:); never a
-     TestFlight run (release), the daily build, CI, the nightly run, a draft, a fork, Dependabot or a run by hand. The
-     repository variable UI_REPLACE_LOST=off switches it off (Settings > Secrets and variables > Actions > Variables).
-  2. What: only the jobs of the job ui, recognised by their exact name, which the plan's matrix gives
+  1. Where: only the full run of a ready pull request of this repository, in the attempt in which its groups first
+     start (ui.yml, the job's if: attempt 1, or a later one when the UI build got no Mac before; until 22.12.2026
+     attempt 1 only, and run 51168494683 of PR #207, whose UI build got its Mac in attempt 2, lost flow-full and
+     contrast there at 21:46 and 21:47 UTC; device ended red, so nothing restarted them either); never a TestFlight
+     run (release), the daily build, CI, the nightly run, a draft, a fork, Dependabot or a run by hand. The repository
+     variable UI_REPLACE_LOST=off switches it off (Settings > Secrets and variables > Actions > Variables).
+  2. What: only the jobs of ui and ui-late, recognised by their exact name, which the plan's matrix gives
      ("UI <title> [<group> app <app> tests <tests>]", ui.yml). The UI build, core-macos and everything else stay with
      ui-requeue.yml.
   3. Lost: the job ended (cancelled, failure or timed out) without a runner and without a started step, and the
      annotations of its check run hold NOT_ACQUIRED and no cancel of the whole run (as requeue_no_runner.py reads it;
      read up to NOTE_READS times, a minute apart, in case GitHub writes its note a moment after the job ended).
-  4. One wave: once a loss is seen, every group of ui that does not wait for a Mac any more (it runs, it ended or it
+  4. One wave: once a loss is seen, every group of the run that does not wait for a Mac any more (it runs, it ended or it
      was lost) or SETTLE seconds: then every group lost by then is replaced, once. A group lost later goes the old way
      (ui-requeue.yml after the run). The replacement is never watched: ui-replace starts only after this job ended.
   5. Its entry: the plan's own entry, byte for byte. The plan writes its matrix as json.dumps(..., separators=(",",
@@ -46,8 +49,8 @@ group to ui-replace as if GitHub had given it no Mac, after one read of the run'
 annotations (checks: read), so the permissions are shown too.
 
 Environment: GH_TOKEN (actions: read, checks: read), GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT,
-GITHUB_API_URL, PLAN_MATRIX (needs.plan.outputs.matrix), UI_REPLACE_PROOF (optional), GITHUB_OUTPUT,
-GITHUB_STEP_SUMMARY.
+GITHUB_API_URL, PLAN_MATRIX and PLAN_LATE_MATRIX (needs.plan.outputs.matrix and late_matrix), UI_REPLACE_PROOF
+(optional), GITHUB_OUTPUT, GITHUB_STEP_SUMMARY.
 """
 from __future__ import annotations
 
@@ -70,7 +73,8 @@ NOT_ACQUIRED = "was not acquired by Runner"  # as requeue_no_runner.NOT_ACQUIRED
 WHOLE_RUN_CANCELLED = ("The run was canceled by", "Canceling since a higher priority waiting request")
 RED = ("failure", "cancelled", "timed_out")
 POLL = 60  # seconds between two reads of the job list
-SETTLE = 60  # seconds after the first loss for groups GitHub cancels in the same moment
+# Seconds after the first loss for groups GitHub cancels a moment later: 75 s apart in run 51168494683, attempt 2 (22.12.2026).
+SETTLE = 120
 LIMIT = 72 * 60  # seconds of watching: more than GitHub's longest wait seen before "not acquired" (70.6 min)
 MAX_CALLS = 100  # reads in all: about one a minute for LIMIT, and the annotations of the lost groups
 RESERVE = mac_queue.RESERVE  # calls of the hour left for the plans and verdicts of other runs
@@ -170,14 +174,15 @@ def replaced(jobs: list[dict], lost: tuple[str, ...] | list[str]) -> tuple[str, 
 
 def wave(jobs: list[dict]) -> bool:
     """For requeue_no_runner.py: whether this attempt's jobs hold a replacement (a group's name twice, one of the two
-    jobs lost): it counts against the limit of two automatic starts per run."""
+    jobs lost): it counts against the limit of automatic starts per run
+    (requeue_no_runner.LAST_ATTEMPT)."""
     names = [j.get("name") or "" for j in jobs]
     return any(lost_leg(j) and mac_queue.GROUP.search(j.get("name") or "") and names.count(j.get("name")) > 1
                for j in jobs)
 
 
 def watch(text: str, run_id: int, attempt: int, api, clock=time.monotonic, sleep=time.sleep, proof: str = "",
-          limit: int = LIMIT) -> Outcome:
+          limit: int = LIMIT, late: str = "") -> Outcome:
     """The rules of the module docstring, reading through `api` (mac_queue.Api: counted, raises mac_queue.Budget)."""
     where = f"run {run_id} attempt {attempt}"
 
@@ -186,7 +191,10 @@ def watch(text: str, run_id: int, attempt: int, api, clock=time.monotonic, sleep
                            "(ui-requeue.yml after the run)", UNCHECKED)
 
     try:
-        legs = plan_legs(text)
+        legs, later = plan_legs(text), plan_legs(late) if late else {}
+        if set(legs) & set(later):
+            raise ValueError(f"a group is in both matrices: {', '.join(sorted(set(legs) & set(later)))}")
+        legs.update(later)
     except (ValueError, TypeError, AttributeError) as error:  # json.JSONDecodeError is a ValueError
         return unchecked(f"the plan's matrix is not readable ({error})")
     if not legs:
@@ -273,7 +281,7 @@ def main(env=os.environ, get=mac_queue.http_get, clock=time.monotonic, sleep=tim
     try:
         api = mac_queue.Api(get, max_calls=MAX_CALLS, reserve=RESERVE)
         outcome = watch(env.get("PLAN_MATRIX", ""), int(run_id), int(attempt), api, clock, sleep,
-                        env.get("UI_REPLACE_PROOF", "").strip())
+                        env.get("UI_REPLACE_PROOF", "").strip(), late=env.get("PLAN_LATE_MATRIX", ""))
         calls = f" ({api.calls} API calls, {'unknown' if api.left is None else api.left} of the hour left)"
     except Exception as error:  # noqa: BLE001 - never red, never a replacement in doubt
         outcome = Outcome((), f"{UNCHECKED} run {run_id} attempt {attempt}: failed ({type(error).__name__}: {error}); "

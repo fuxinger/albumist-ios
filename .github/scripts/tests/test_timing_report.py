@@ -50,12 +50,15 @@ class TimingReportTests(unittest.TestCase):
             self.assertIn("timing_report.py", text, name)
         with open(os.path.join(root, ".github", "workflows", "ui.yml")) as f:
             ui = f.read()
-        # The merge gate holds the limits hard: macOS core tests in a full run.
+        # The merge gate holds the limits hard: since A176 (22.12.2026) the core tests on Linux in a full run (until then
+        # the same tests on the Mac, core-macos). test_workflows.py HardTimeLimitTests evaluates the setting per run.
         self.assertIn("core-macos:", ui)
         self.assertIn("needs: [plan, ui, ui-late, ui-watch, ui-replace, core-macos, core-linux]", ui)
-        core = ui.split("core-macos:", 1)[1].split("\n  build:", 1)[0]
-        self.assertIn("Core tests (macOS), hard limits", core)
-        self.assertIn("ALBUMIST_TIMING: hard", core)
+        linux = ui.split("\n  core-linux:", 1)[1].split("\n  core-macos:", 1)[0]
+        self.assertIn("&& 'report' || 'hard' }}", linux)
+        self.assertIn("python3 .github/scripts/timing_report.py core-linux.log", linux)
+        core = ui.split("\n  core-macos:", 1)[1].split("\n  build:", 1)[0]
+        self.assertNotIn("swift test", core)
         # A100 1e (Fuchs 2.12.2026, "Nur den Lasttest weglassen"): no load test in the full run; it runs
         # on macOS every night (hard: nightly.yml sets no ALBUMIST_TIMING) and on Linux in every CI run,
         # TestFlight's included (hard there: release).

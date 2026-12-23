@@ -24,6 +24,15 @@ on:
         description: Called by testflight.yml (own concurrency group, the iOS job always runs)
         type: boolean
         default: false
+      texts:
+        description: Export the strings for translation too (the daily build, gate small; only with release)
+        type: boolean
+        default: false
+      mac:
+        # A184 (E30-123, 23.12.2026): false only in the owner's own build while the small gate holds (testflight.yml, light).
+        description: Run the Mac job (only with release)
+        type: boolean
+        default: true
 
 # Read-only token: no job writes to the repository.
 permissions:
@@ -261,15 +270,16 @@ jobs:
   ios:
     name: iOS build and tests (macOS)
     # Fast first, then expensive (Fuchs 15.11.): the Mac job starts only when the Linux core
-    # tests, the app rules and, since A71 (30.11.2026, no long red runs), SwiftLint passed; a
-    # TestFlight run has no SwiftLint job. It still runs unless the changes job positively found a
-    # docs-only change (also when that job failed).
-    # The quick verdict of every push to main, of every push to a draft pull request, of a run
-    # by hand and of a TestFlight run. Per branch only the newest CI run goes on (concurrency).
+    # tests, the app rules and, since A71 (30.11.2026, no long red runs), SwiftLint passed. In a
+    # TestFlight run its twin ios-release runs instead, beside the Linux core tests (below). It still runs unless the
+    # changes job positively found a docs-only change (also when that job failed).
+    # The quick verdict of every push to main, of every push to a draft pull request and of a run
+    # by hand. Per branch only the newest CI run goes on (concurrency).
     # Not on a pull request that is ready for review (27.11. evening, A31, coordinator's
     # condition): there the full UI run (ui.yml) tests everything this job tests, in its jobs
-    # "UI build" (app and UI tests built) and "Core and app tests hard (macOS)" (app build, core
-    # tests, fresh simulator, app tests with StoreKit), and its verdict is the merge check. With
+    # "UI build" (app and UI tests built), "Core and app tests hard (macOS)" (app build, fresh
+    # simulator, app tests with StoreKit) and "Core tests (Linux)" (the core tests with hard time
+    # limits, on Linux only since A176, 22.12.2026), and its verdict is the merge check. With
     # this job as well a ready push asked for six Macs, one more than the account has, and the
     # UI run's late group waited 22 min for it (run 46048374332). test_workflows.py
     # ReadyPullRequestTests checks that every test step here has its counterpart there. The
@@ -284,7 +294,7 @@ jobs:
     # (changes.py, ci_gate.py: only success).
     if: >-
       ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.lint.result == 'success'
-      && (needs.swiftlint.result == 'success' || inputs.release)
+      && needs.swiftlint.result == 'success' && !inputs.release
       && needs.core-linux.result == 'success' && needs.mac-needed.outputs.needed != 'false'
       && github.event.pull_request.user.login != 'dependabot[bot]'
       && !(github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
@@ -296,7 +306,7 @@ jobs:
     # has a limit of its own (at least its longest + 50 %), so a hang stops in its step. Entries "Zeitgrenze
     # gelockert" in docs/IMPROVEMENTS.md; test_workflows.py IosJobTimeLimitTests.
     timeout-minutes: 75
-    steps:
+    steps: &ios-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select pinned Xcode
         # Xcode and simulator runtime pinned in .github/toolchain.json; the job stops when the
@@ -504,9 +514,9 @@ jobs:
         # in the English run above a German picture showed it in English. Built by the step
         # above; theRunDrawsInItsOwnLanguage fails a pass that does not come up in German.
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.core.outcome == 'success' && steps.fresh.outcome == 'success' }}
-        # 5 variants x 19 screens, each drawn twice, at most about 8 s a drawing: about 3-8 min. Z261: 15 -> 18
-        # (longest of the 59 green jobs since 1.12.2026: 11.5 min, + 50 % = 17.3).
-        timeout-minutes: 18
+        # Z261: 15 -> 18 (longest of the 59 green jobs since 1.12.2026: 11.5 min, + 50 % = 17.3). 18 -> 25 (23.12.2026):
+        # with the passport's pictures about 16 min on a slow Mac (run 51188863441), and the globe adds about 2.
+        timeout-minutes: 25
         run: |
           set +e
           cd App
@@ -553,11 +563,11 @@ jobs:
             done
           fi
       - name: Export strings for translation
-        # Only in a TestFlight run (the daily build: the Texte strands take the export from there) or a run by
-        # hand (E30-33 (3), Fuchs 2.12.2026). No test and no script reads it; in every other run of this job it
-        # cost about 5.6 Mac minutes (18 exports from 30.11. to 2.12., 100 Mac minutes). docs/TESTFLIGHT.md,
-        # "Texte-Export".
-        if: success() && steps.sim.outputs.udid != '' && (inputs.release || github.event_name == 'workflow_dispatch')
+        # Only in the daily build (small gate: the Texte strands take the export from there) or a run of CI by hand
+        # (E30-33 (3), Fuchs 2.12.2026); since E30-121 (23.12.2026) no longer with the fast or the big gate (2.7-4.2
+        # min). No test and no script reads it; in every other run of this job it cost about 5.6 Mac minutes (18 exports
+        # from 30.11. to 2.12., 100 Mac minutes). docs/TESTFLIGHT.md, "Texte-Export".
+        if: success() && steps.sim.outputs.udid != '' && (inputs.texts || (github.event_name == 'workflow_dispatch' && !inputs.release))
         # Z261: a limit of its own (longest of the 31 exports in green jobs since 1.12.2026: 8.5 min, + 50 % = 12.7).
         timeout-minutes: 15
         run: |
@@ -566,7 +576,7 @@ jobs:
           xcodebuild -exportLocalizations -project Albumist.xcodeproj -localizationPath ../build/loc -exportLanguage en CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | tail -3
           find ../build/loc -name "*.xliff" -exec sh -c 'base64 -i "$1" | tr -d "\n" | fold -w 4000 | sed "s/^/XLIFF /"' _ {} \;
       - name: Upload strings
-        if: success() && steps.sim.outputs.udid != '' && (inputs.release || github.event_name == 'workflow_dispatch')
+        if: success() && steps.sim.outputs.udid != '' && (inputs.texts || (github.event_name == 'workflow_dispatch' && !inputs.release))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: localizations
@@ -588,7 +598,7 @@ jobs:
         timeout-minutes: 3
         uses: ./.github/actions/kurzbefund
         with:
-          title: iOS build and tests (macOS)
+          title: ${{ inputs.release && 'iOS build and tests (macOS, TestFlight)' || 'iOS build and tests (macOS)' }}
           name: ci-ios
           logs: build-log.txt build-ui-log.txt build/core-macos.log screen-images-de.txt
           status: ${{ job.status }}
@@ -608,6 +618,20 @@ jobs:
           retention-days: 7
           # "Re-run failed jobs" uploads it again under the same name.
           overwrite: true
+
+  ios-release:
+    # The Mac job of a TestFlight run (release): the same steps as ios (YAML alias, as ui-late in ui.yml), beside the Linux
+    # core tests instead of after them (E30-121, Fuchs 23.12.2026). main's Linux tests were green before, and waiting for
+    # them again cost every build 13.1 to 18.1 minutes (runs 50925747529, 51078660110, 50563516933). A red Linux test stops
+    # the upload as before (the caller's job "Tests" is red), it only costs this Mac's minutes. Only the app rules (a
+    # minute) come first. A name of its own: GitHub shows a job left out under its plain name, and "iOS build and tests
+    # (macOS)" is a required check of main that a second, skipped job of that name could answer for.
+    name: iOS build and tests (macOS, TestFlight)
+    needs: lint
+    if: ${{ !cancelled() && inputs.release && inputs.mac && needs.lint.result == 'success' }}
+    runs-on: xcode-27
+    timeout-minutes: 75  # as ios
+    steps: *ios-steps
 
   simulator:
     # Manual only (workflow_dispatch input "appetize"): builds the simulator app and uploads it

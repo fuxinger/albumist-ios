@@ -1,0 +1,417 @@
+{
+"_why": "GitHub's answers of 23.12.2026, cut to the fields conductor.main_unchanged reads: the finished ui.yml runs on main since 15.12. and main's commits (git/commits), the newest first.",
+"runs": [
+{
+"id": 50956806863,
+"event": "workflow_dispatch",
+"head_branch": "main",
+"head_sha": "25389692af6783dfd3f05a397396bd03a14ebcff",
+"status": "completed",
+"conclusion": "failure",
+"created_at": "2026-12-22T02:45:04Z",
+"path": ".github/workflows/ui.yml",
+"actor": {
+"login": "github-actions[bot]"
+}
+},
+{
+"id": 50712336532,
+"event": "workflow_dispatch",
+"head_branch": "main",
+"head_sha": "64edf883fa8dfefe1f29b909dee421df225c8c17",
+"status": "completed",
+"conclusion": "success",
+"created_at": "2026-12-21T02:10:03Z",
+"path": ".github/workflows/ui.yml",
+"actor": {
+"login": "github-actions[bot]"
+}
+},
+{
+"id": 50568818934,
+"event": "workflow_dispatch",
+"head_branch": "main",
+"head_sha": "64edf883fa8dfefe1f29b909dee421df225c8c17",
+"status": "completed",
+"conclusion": "success",
+"created_at": "2026-12-20T02:10:03Z",
+"path": ".github/workflows/ui.yml",
+"actor": {
+"login": "github-actions[bot]"
+}
+},
+{
+"id": 50429863548,
+"event": "workflow_dispatch",
+"head_branch": "main",
+"head_sha": "962d4df2c83222b22dc7930390b8c9fe8ff32204",
+"status": "completed",
+"conclusion": "success",
+"created_at": "2026-12-19T02:10:03Z",
+"path": ".github/workflows/ui.yml",
+"actor": {
+"login": "github-actions[bot]"
+}
+},
+{
+"id": 50207149265,
+"event": "workflow_dispatch",
+"head_branch": "main",
+"head_sha": "962d4df2c83222b22dc7930390b8c9fe8ff32204",
+"status": "completed",
+"conclusion": "success",
+"created_at": "2026-12-18T02:10:04Z",
+"path": ".github/workflows/ui.yml",
+"actor": {
+"login": "github-actions[bot]"
+}
+},
+{
+"id": 49961190397,
+"event": "workflow_dispatch",
+"head_branch": "main",
+"head_sha": "af9d74c1e928fc36654b0d3a766aadcaed537427",
+"status": "completed",
+"conclusion": "success",
+"created_at": "2026-12-17T02:40:04Z",
+"path": ".github/workflows/ui.yml",
+"actor": {
+"login": "github-actions[bot]"
+}
+},
+{
+"id": 49956928985,
+"event": "workflow_dispatch",
+"head_branch": "main",
+"head_sha": "af9d74c1e928fc36654b0d3a766aadcaed537427",
+"status": "completed",
+"conclusion": "cancelled",
+"created_at": "2026-12-17T02:10:03Z",
+"path": ".github/workflows/ui.yml",
+"actor": {
+"login": "github-actions[bot]"
+}
+},
+{
+"id": 49723431857,
+"event": "workflow_dispatch",
+"head_branch": "main",
+"head_sha": "6ce03e51d6237f0f6fa847302bc8eefc88707f96",
+"status": "completed",
+"conclusion": "cancelled",
+"created_at": "2026-12-16T05:05:06Z",
+"path": ".github/workflows/ui.yml",
+"actor": {
+"login": "github-actions[bot]"
+}
+},
+{
+"id": 49716693007,
+"event": "workflow_dispatch",
+"head_branch": "main",
+"head_sha": "ad53a7e3729a5f325b317c4742cdc2ea28004763",
+"status": "completed",
+"conclusion": "cancelled",
+"created_at": "2026-12-16T04:15:06Z",
+"path": ".github/workflows/ui.yml",
+"actor": {
+"login": "github-actions[bot]"
+}
+},
+{
+"id": 49702791241,
+"event": "workflow_dispatch",
+"head_branch": "main",
+"head_sha": "c60ca765a682ca4a779dbaf3d35f3a82f38cb371",
+"status": "completed",
+"conclusion": "cancelled",
+"created_at": "2026-12-16T02:35:04Z",
+"path": ".github/workflows/ui.yml",
+"actor": {
+"login": "github-actions[bot]"
+}
+},
+{
+"id": 49444449025,
+"event": "workflow_dispatch",
+"head_branch": "main",
+"head_sha": "07cfa17df6fdce7524d2f4817301207b960b1f10",
+"status": "completed",
+"conclusion": "success",
+"created_at": "2026-12-15T02:10:03Z",
+"path": ".github/workflows/ui.yml",
+"actor": {
+"login": "github-actions[bot]"
+}
+}
+],
+"commits": [
+{
+"sha": "2e6b4b9c410c2e5621611beff2174b7c610bbcbf",
+"parents": [
+{
+"sha": "33a277a00daa5be9a307617abae43d315e4070e2"
+}
+],
+"committer": {
+"date": "2026-12-22T23:52:10Z"
+}
+},
+{
+"sha": "33a277a00daa5be9a307617abae43d315e4070e2",
+"parents": [
+{
+"sha": "9a645592fb4cdd0bf0a4d969f036213fa35bf94a"
+},
+{
+"sha": "e994999d75cf28da1f2828d1e3cba071e904f6d7"
+}
+],
+"committer": {
+"date": "2026-12-22T21:30:39Z"
+}
+},
+{
+"sha": "9a645592fb4cdd0bf0a4d969f036213fa35bf94a",
+"parents": [
+{
+"sha": "e7c377851155e6cba88c1f99def871cbfa073c1b"
+}
+],
+"committer": {
+"date": "2026-12-22T20:53:30Z"
+}
+},
+{
+"sha": "e7c377851155e6cba88c1f99def871cbfa073c1b",
+"parents": [
+{
+"sha": "3882334d4055fffe4b809df6823e27477f4e258e"
+}
+],
+"committer": {
+"date": "2026-12-22T20:15:53Z"
+}
+},
+{
+"sha": "3882334d4055fffe4b809df6823e27477f4e258e",
+"parents": [
+{
+"sha": "3746b7b0cb0386dca6b5cf3183a1972951af9be8"
+}
+],
+"committer": {
+"date": "2026-12-22T14:37:51Z"
+}
+},
+{
+"sha": "3746b7b0cb0386dca6b5cf3183a1972951af9be8",
+"parents": [
+{
+"sha": "ef093f61eade0055e7a35a440823edfb88fba66c"
+}
+],
+"committer": {
+"date": "2026-12-22T14:11:01Z"
+}
+},
+{
+"sha": "ef093f61eade0055e7a35a440823edfb88fba66c",
+"parents": [
+{
+"sha": "282301bcba1fefe2d155cd68d3a685b37d1c5bfd"
+}
+],
+"committer": {
+"date": "2026-12-22T07:29:34Z"
+}
+},
+{
+"sha": "282301bcba1fefe2d155cd68d3a685b37d1c5bfd",
+"parents": [
+{
+"sha": "25389692af6783dfd3f05a397396bd03a14ebcff"
+}
+],
+"committer": {
+"date": "2026-12-22T03:11:39Z"
+}
+},
+{
+"sha": "25389692af6783dfd3f05a397396bd03a14ebcff",
+"parents": [
+{
+"sha": "4bb228f23dc83957234c5ac0bbdfb03aedfa0e54"
+}
+],
+"committer": {
+"date": "2026-12-22T02:35:39Z"
+}
+},
+{
+"sha": "4bb228f23dc83957234c5ac0bbdfb03aedfa0e54",
+"parents": [
+{
+"sha": "7e4b0197739b6caf4719df0f269ded138d2eecbd"
+}
+],
+"committer": {
+"date": "2026-12-22T01:04:55Z"
+}
+},
+{
+"sha": "7e4b0197739b6caf4719df0f269ded138d2eecbd",
+"parents": [
+{
+"sha": "9e302ad17b07746bd27024c35ceb1941dbb3da6c"
+}
+],
+"committer": {
+"date": "2026-12-22T00:24:27Z"
+}
+},
+{
+"sha": "9e302ad17b07746bd27024c35ceb1941dbb3da6c",
+"parents": [
+{
+"sha": "b37838f67f7fa9baa4723803ae261a292c5ad349"
+}
+],
+"committer": {
+"date": "2026-12-21T23:30:28Z"
+}
+},
+{
+"sha": "b37838f67f7fa9baa4723803ae261a292c5ad349",
+"parents": [
+{
+"sha": "bf09710e369d9c7933727b10e7b9ec4feafc450b"
+}
+],
+"committer": {
+"date": "2026-12-21T23:18:17Z"
+}
+},
+{
+"sha": "bf09710e369d9c7933727b10e7b9ec4feafc450b",
+"parents": [
+{
+"sha": "f1ea2df98d96bbaf03b7c284176a401951f42acd"
+}
+],
+"committer": {
+"date": "2026-12-21T23:07:47Z"
+}
+},
+{
+"sha": "f1ea2df98d96bbaf03b7c284176a401951f42acd",
+"parents": [
+{
+"sha": "1b6c3d884f322b31f8010b2887548aab61a6b7f3"
+}
+],
+"committer": {
+"date": "2026-12-21T22:50:27Z"
+}
+},
+{
+"sha": "1b6c3d884f322b31f8010b2887548aab61a6b7f3",
+"parents": [
+{
+"sha": "53a85e561995bf5072c03c983fec8120768186c2"
+}
+],
+"committer": {
+"date": "2026-12-21T22:34:19Z"
+}
+},
+{
+"sha": "53a85e561995bf5072c03c983fec8120768186c2",
+"parents": [
+{
+"sha": "8208b88628f3a28323d2ec24e86fcee24b2680c1"
+}
+],
+"committer": {
+"date": "2026-12-21T22:10:42Z"
+}
+},
+{
+"sha": "8208b88628f3a28323d2ec24e86fcee24b2680c1",
+"parents": [
+{
+"sha": "e049e6efdf2b7799ef3c84d25e23d478b891ecb5"
+}
+],
+"committer": {
+"date": "2026-12-21T21:51:01Z"
+}
+},
+{
+"sha": "e049e6efdf2b7799ef3c84d25e23d478b891ecb5",
+"parents": [
+{
+"sha": "64edf883fa8dfefe1f29b909dee421df225c8c17"
+}
+],
+"committer": {
+"date": "2026-12-21T21:19:02Z"
+}
+},
+{
+"sha": "64edf883fa8dfefe1f29b909dee421df225c8c17",
+"parents": [
+{
+"sha": "aedc93bfb1dd81f05f96ebbf86556e5781602181"
+}
+],
+"committer": {
+"date": "2026-12-19T22:13:47Z"
+}
+},
+{
+"sha": "aedc93bfb1dd81f05f96ebbf86556e5781602181",
+"parents": [
+{
+"sha": "962d4df2c83222b22dc7930390b8c9fe8ff32204"
+}
+],
+"committer": {
+"date": "2026-12-19T17:37:10Z"
+}
+},
+{
+"sha": "962d4df2c83222b22dc7930390b8c9fe8ff32204",
+"parents": [
+{
+"sha": "cbf61d4cbd2c2f817e970727c5f4e127000d9dca"
+}
+],
+"committer": {
+"date": "2026-12-18T01:58:08Z"
+}
+},
+{
+"sha": "cbf61d4cbd2c2f817e970727c5f4e127000d9dca",
+"parents": [
+{
+"sha": "5e05b9a39dd0ba060f6cee5e287235d76ffc66a3"
+}
+],
+"committer": {
+"date": "2026-12-18T00:21:21Z"
+}
+},
+{
+"sha": "5e05b9a39dd0ba060f6cee5e287235d76ffc66a3",
+"parents": [
+{
+"sha": "254cc5c45803875e9c2a0c90076567a2e83e4687"
+}
+],
+"committer": {
+"date": "2026-12-17T23:14:48Z"
+}
+}
+]
+}

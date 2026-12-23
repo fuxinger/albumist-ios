@@ -31,14 +31,17 @@ failing closed (in doubt, no restart):
   4. A pull request run: every pull request the run lists is open and its head is still the run's
      commit (an outdated state is never restarted; ui-supersede.yml cancels such runs). Also, for
      every run (fail-closed addition): no newer run of the same workflow on the same branch (for
-     TestFlight and Nightly, whose concurrency group holds all branches, on any branch). The newer
+     TestFlight and Nightly, whose concurrency group holds all branches, on any branch; for Mac proofs,
+     whose group holds one kind of proof, only a run of the same name, mac-proof.yml run-name). The newer
      run replaces this one, and a restart joins the concurrency group again: there it would push a
      waiting newer run out (GitHub keeps one waiting run per group) or, in CI (cancel-in-progress),
      cancel a running one.
   5. The run was not cancelled as a whole: its conclusion is failure (a run cancelled by hand, by
      concurrency or by ui-supersede.yml ends "cancelled"), and no red job notes WHOLE_RUN_CANCELLED.
-  6. At most two automatic restarts per run: only attempts 1 and 2 (run_attempt < 3). A replacement in the same
-     run (Z28, below) counts as one of them: after one, only attempt 1 is restarted.
+  6. At most six automatic restarts per run, at once and without a pause: only attempts 1 to 6 (LAST_ATTEMPT; E30-113,
+     Fuchs 22.12.2026 "Ja"; two until then). On 22.12.2026 39 jobs got no Mac, and the stress pass of PR #207
+     (51105415535) got one only in its fourth attempt, which had to be started by hand. A run that pauses does not stand
+     in GitHub's queue. A replacement in the same run (Z28, below) counts as one of them.
   7. The restart is POST actions/runs/{id}/rerun-failed-jobs: the red jobs and the jobs after them,
      so by 1 and 2 the jobs without a runner and the verdict and summary jobs.
   Z28 (2.12.2026, E30-30; ui_replace.py): in the full run of a pull request, ui.yml's job ui-watch hands a group that
@@ -46,8 +49,9 @@ failing closed (in doubt, no restart):
   a runner whose group has such a second job of the same attempt with a started step is done: it is not restarted, and
   when every job without a runner is done, the run is not restarted at all ("NO_REQUEUE ... replaced in this run"). A
   red replacement blocks like any red job that ran a step (rule 2). A replacement that got no Mac itself is a job
-  without a runner like the other: the run is restarted as before, and in attempt 2 only the group's own job runs again
-  (ui-replace runs in attempt 1 only). When a job without a runner that was not replaced (the UI build, core-macos, a
+  without a runner like the other: the run is restarted as before, and then only the group's own job runs again
+  (ui-replace runs only in the attempt in which the groups first start: 1, or a later one when the UI build got no Mac
+  before). When a job without a runner that was not replaced (the UI build, core-macos, a
   group lost after the replacement) restarts the run, "Re-run failed jobs" also runs the replaced groups' own jobs
   again (it takes every cancelled job); the line names them. The watch job only collects (WATCHED); its step is
   machinery for earlier_attempts.py.
@@ -57,6 +61,12 @@ failing closed (in doubt, no restart):
      "NO_REQUEUE <workflow> run <id> attempt <n>: <why>". When GitHub refuses the restart:
      "REQUEUE_FAILED ...", an error, exit 1; when the API does not answer: no restart, an error,
      exit 1 (re-run the guard's job).
+
+Runs a workflow started (E30-113, 22.12.2026). GitHub starts ui-requeue.yml (workflow_run) for no run that the workflows'
+own token started: of 57 night runs, daily builds and night passes from 10. to 22.12.2026 not one reached this guard, all
+423 others did. On 22.12. the UI night run 50956806863 lost its UI build at 03:04 UTC and stayed without a result. So
+the clock of the night runs (conductor.py, every few minutes while it sleeps) looks for such runs itself: `sweep` takes
+the failed ones that a workflow started and hands each of their attempts to the rules above once.
 
 What the real runs of 30.11. show (fixtures in tests/fixtures/requeue): a job without a runner has no
 steps, runner_id 0 and runner_name "", and the annotation above; its run ends "failure" even when that
@@ -72,15 +82,18 @@ GITHUB_API_URL, RUN_ID and RUN_ATTEMPT (the workflow_run event's), GITHUB_STEP_S
 """
 from __future__ import annotations
 
+import datetime as dt
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from typing import NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
+import speed  # noqa: E402
 import ui_evidence  # noqa: E402
 import ui_replace  # noqa: E402
 
@@ -90,7 +103,12 @@ NOT_ACQUIRED = "was not acquired by Runner"
 WHOLE_RUN_CANCELLED = ("The run was canceled by", "Canceling since a higher priority waiting request")
 RED = ("failure", "cancelled", "timed_out")
 GREEN = ("success", "skipped", "neutral")
-LAST_ATTEMPT = 2  # restarts only after attempts 1 and 2: at most two per run
+LAST_ATTEMPT = 6  # restarts only after attempts 1 to 6: at most six per run (E30-113)
+BOT = "github-actions[bot]"  # who starts the runs that ui-requeue.yml never sees (sweep)
+SWEEP_HOURS = 24  # sweep: how old such a run may be (a run keeps its creation time through its restarts) ...
+SWEEP_FRESH_MINUTES = 60  # ... and how long ago its attempt may have ended: nothing old is brought back
+SWEEP_TRIES = 3  # sweep: how often an attempt without an answer is looked at
+SWEEP_SECONDS = 60  # sweep: after that a look asks GitHub nothing more (the next one goes on)
 COUNTED = "RUNNER_NOT_ACQUIRED_REQUEUE"
 NOT_RESTARTED = "NO_REQUEUE"
 FAILED = "REQUEUE_FAILED"
@@ -100,6 +118,7 @@ class Watched(NamedTuple):
     name: str  # the workflow's name:, as ui-requeue.yml's trigger lists it
     verdicts: tuple[str, ...]  # jobs that only judge or collect recorded results (rule 2)
     one_group: bool = False  # one concurrency group for all branches (rule 4: newer runs on any branch)
+    by_title: bool = False  # the run's name says its concurrency group (rule 4: only newer runs of that name)
 
 
 # By path, as the API names a run's workflow. Left out on purpose (ui-requeue.yml says why): "UI known
@@ -131,8 +150,14 @@ WATCHED = {
     ".github/workflows/testflight.yml": Watched("TestFlight", ("Repeats and flaky tests (UI flow and stress pass)",
                                                                TESTFLIGHT_UI_GATE, f"UI flow / {BUILD_STARTED}",
                                                                f"UI smoke test (fast gate) / {BUILD_STARTED}"), True),
-    ".github/workflows/nightly.yml": Watched("Nightly", (), True),
+    # speed.JUDGE: it only reads the values of the speed job; without a Mac there it is red ("no value is no green") after
+    # its steps ran, and would keep the whole night from its restart (second check of package 4, 22.12.2026, M1).
+    ".github/workflows/nightly.yml": Watched("Nightly", (speed.JUDGE,), True),
     ".github/workflows/ui-stress.yml": Watched("UI stress", ("UI stress verdict",)),
+    # Since E30-113 (22.12.2026) every workflow with a Mac job of its own. None of these is a gate.
+    ".github/workflows/mac-proof.yml": Watched("Mac proof", (), by_title=True),
+    ".github/workflows/codeql.yml": Watched("CodeQL", ()),
+    ".github/workflows/code-checks.yml": Watched("Code checks", ()),
 }
 
 
@@ -340,16 +365,16 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
     lost, why = lost_jobs(watched, jobs, notes)
     if why or (why := check_gate(watched, jobs, lost, notes)):
         return no(why)
-    # Z28: a group replaced in this run is done; a replacement counts as one of the two automatic starts. ui-replace
-    # runs in attempt 1 only (ui.yml), so attempt 1's jobs show whether there was one.
+    # Z28: a group replaced in this run is done; a replacement counts as one of the automatic starts. ui-replace
+    # runs in one attempt only, the first of the groups (ui.yml), so there is at most one.
     done = ui_replace.replaced(jobs, lost)
     lost = tuple(name for name in dict.fromkeys(lost) if name not in done)
     if not lost:
         return no(f"every job without a runner was replaced in this run ({'; '.join(done)}): "
                   f"{ui_replace.COUNTED} (ui.yml, ui-replace)")
-    first = jobs if attempt == 1 else job_list(earlier[0][1]) or []
-    if attempt + int(ui_replace.wave(first)) > LAST_ATTEMPT:
-        return no(f"attempt {attempt} after a replacement in attempt 1 (ui-replace): at most {LAST_ATTEMPT} automatic "
+    if attempt + int(any(ui_replace.wave(listed) for listed in [jobs, *(job_list(answer) or [] for _, answer in earlier)])) \
+            > LAST_ATTEMPT:
+        return no(f"attempt {attempt} after a replacement (ui-replace): at most {LAST_ATTEMPT} automatic "
                   "starts per run, a replacement counts as one")
     if run.get("event") == "pull_request":
         numbers = [p.get("number") if isinstance(p, dict) else None for p in run.get("pull_requests") or []]
@@ -362,6 +387,9 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
     listed = call(f"actions/workflows/{run['workflow_id']}/runs", per_page=20, **where).get("workflow_runs")
     if not isinstance(listed, list):
         return no("the newest runs of this workflow are not readable")
+    if watched.by_title:  # a run without a name in the answer counts as one of the same group
+        listed = [r for r in listed if not isinstance(r, dict) or r.get("display_title", run.get("display_title"))
+                  == run.get("display_title")]
     why = check_newer(run, listed)
     if why:
         return no(why)
@@ -420,6 +448,35 @@ def main(env=os.environ, call=ui_evidence.api, send=post) -> int:
         with open(summary, "a", encoding="utf-8") as f:
             f.write(f"### Jobs without a Mac\n\n{line}\n")
     return status
+
+
+def sweep(seen: dict, call=ui_evidence.api, restart=main, now=None, clock=time.monotonic, env=os.environ) -> None:
+    """One look for failed runs that a workflow started (ui-requeue.yml never sees them; the module's text): each attempt
+    goes to main() once a clock's run (`seen`: attempt -> tries), one without an answer at most SWEEP_TRIES times. Never
+    raises, and asks nothing more after SWEEP_SECONDS: the clock that calls it starts the night runs."""
+    begun, now = clock(), now or dt.datetime.now(dt.timezone.utc)
+
+    def in_time(path, **params):
+        if clock() - begun > SWEEP_SECONDS:
+            raise ui_evidence.ApiError(f"GitHub API: {path}: not asked, this look has taken {SWEEP_SECONDS} s")
+        return call(path, **params)
+    try:
+        since, fresh = ((now - age).strftime("%Y-%m-%dT%H:%M:%SZ")
+                        for age in (dt.timedelta(hours=SWEEP_HOURS), dt.timedelta(minutes=SWEEP_FRESH_MINUTES)))
+        listed = in_time("actions/runs", actor=BOT, status="failure", created=f">={since}", per_page=100)["workflow_runs"]
+        for run in listed:
+            attempt = (run["id"], run["run_attempt"])
+            if run.get("path") not in WATCHED or run.get("event") != "workflow_dispatch" or \
+                    (run.get("updated_at") or "") < fresh or seen.get(attempt, 0) >= SWEEP_TRIES:
+                continue
+            if clock() - begun > SWEEP_SECONDS:
+                return
+            seen[attempt] = seen.get(attempt, 0) + 1
+            if restart(dict(env, RUN_ID=str(attempt[0]), RUN_ATTEMPT=str(attempt[1])), in_time) == 0:
+                seen[attempt] = SWEEP_TRIES
+    except Exception as error:  # noqa: BLE001 - the clock goes on, the next look tries again
+        print(f"::warning title=Jobs without a Mac::the runs a workflow started could not be read "
+              f"({type(error).__name__}: {error})", flush=True)
 
 
 if __name__ == "__main__":

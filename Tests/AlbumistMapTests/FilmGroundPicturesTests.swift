@@ -256,11 +256,16 @@ struct FilmGroundPicturesTests {
 
     @Test("Only a few pictures lie unpacked at a time", arguments: trips.indices)
     func unpacked(trip: Int) {
-        let flight = Self.film(trip: trip, lens: AppleMap.pro), shots = flight.groundShots(), screen = flight.lens.width * flight.lens.height
-        let most = stride(from: 0.0, to: flight.duration, by: 0.1).map { time in
-            FilmGroundCover.needed(shots, at: time).reduce(0) { $0 + shots[$1].lens.width * shots[$1].lens.height } / screen
-        }.max() ?? 0
-        // 12 of them are 150 MB on the iPhone 18 Pro (the recorded film took 524 MB in all, 760 with five seconds of them ahead).
-        #expect(most > 0 && most <= 12, "\(most) screens of pictures unpacked at once")
+        let flight = Self.film(trip: trip, lens: AppleMap.pro), most = Self.unpacked(flight.groundShots(), seconds: flight.duration, scale: 3)
+        // At most 275 MB on the iPhone 18 Pro on 22.12.2026; the recorded film took 499 in all.
+        #expect(most > 0 && most <= 300, "\(most) MB of pictures unpacked at once")
+    }
+
+    /// The most memory the pictures take at a time (MB), unpacked in the pixels of a screen of `scale`: each lies there twice, with its
+    /// veil and without (`FilmGroundLook.looks`; until 22.12.2026 the tests counted it once).
+    static func unpacked(_ shots: [FilmGroundShot], seconds: Double, scale: Double) -> Double {
+        stride(from: 0.0, to: seconds, by: 0.1).map { time in
+            FilmGroundCover.needed(shots, at: time).reduce(0) { $0 + shots[$1].lens.width * shots[$1].lens.height }
+        }.reduce(0, max) * scale * scale * 4 * 2 / 1_048_576
     }
 }

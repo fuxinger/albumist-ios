@@ -981,7 +981,7 @@ der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut 
   nie rot.
 - **TestFlight-Tor nur wegen Jobs ohne Mac rot (Z77, 2.12.2026):** Das Tor zählt beim Neustart nur dann als „urteilt
   nur“, wenn jeder seiner Fehler nur nennt, was die Jobs ohne Mac ohne Ergebnis ließen (`check_gate`). Ist es aus einem
-  anderen Grund rot (ein älteres Rot einer Gruppe, ein Eintrag in `ui-report-only.json` vor einem Build für Tester),
+  anderen Grund rot (ein älteres Rot einer Gruppe, ein Eintrag in `ui-report-only.json` oder `hang-gate.json` vor einem Build für Tester),
   startet `ui-requeue.yml` nicht neu, denn das Tor wäre danach wieder rot. GitHub zeigt höchstens 10 Fehler je Schritt;
   steht der andere Grund weiter hinten, kann ein unnötiger Neustart passieren (nur Mac-Zeit, nie ein falscher Upload).
 - **Kein Wiederholen bis grün**: Ein roter Job, der Schritte begonnen hat, verhindert den Neustart. Ab Versuch 2 auch
@@ -1557,6 +1557,11 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
   longer“), und ohne ganze Zahl dort gilt der Eintrag gar nicht (mit Warnung). `stack` nennt die Stelle ab dem innersten
   Rahmen ihrer Zeile, damit andere Arbeit an derselben Ansicht rot bleibt. Ein Eintrag kommt nur mit Beleg aus
   `UI_STALL_THREADS` hinein, dass die Stelle nur rechnet, und jeder angenommene Hänger ab `fail_ms` ist eine Warnung am Lauf.
+- **Leer vor einem Build für Tester oder den App Store (Z395, seit 23.12.2026).** Das große Tor ist rot, solange in `known`
+  (Hänger oder Main Thread Checker) ein Eintrag ohne Fuchs' Freigabe steht (`testers_ok`, seine Worte mit Datum), wie bei
+  „nur melden“ (E30-15), auch wenn alle Gruppen grün sind; ebenso, wenn `mode` nicht `fail` ist oder die Datei nicht lesbar.
+  Es hält schon im ersten Job an, vor jedem Mac (`ui_evidence.py testers-lists`, beide Listen), und sein UI-Tor prüft es noch
+  einmal (`gate --testers`). Die Builds nur für Fuchs prüfen das nicht.
 - **Bekannte Stellen (Stand 22.12.2026, eine):** Z395, erster Aufbau der Startseite (`MainTabs.init` aus `RootView.body`), bis
   15 s. Im vollen Lauf 51024167950 von #206 (Gerätegruppe, Job 157589944545) stand der Hauptfaden dort 11,8 s, in 1 von
   35 Starts. Dieser Start war schon vor dem ersten Code der App langsam: 30,8 s bis dahin (die anderen 34: 4,6 bis 8,8 s),
@@ -1751,7 +1756,7 @@ Die Spalte „Kleines Tor“ dieser Tabelle gilt wieder, wenn der Schalter dort 
 | Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
 | UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d; seit A176 auch die Karte mit Film und Reisepass, rund 8,5, dafür ohne die Leistungsmessungen, 6,5) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander, nach CI; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
-| UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu ist `.github/ui-report-only.json` leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
+| UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu sind `.github/ui-report-only.json` und die angenommenen Hänger (`known` in `.github/hang-gate.json`, Z395) leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
 | Härtetest 10.000 Fotos | ja (vor jedem Upload: Regel 17.11., Entscheidung 4), neben CI (A166, 22.12.2026) | ja |
 | Release-Kurztest | ja (P5-03: die Release-Fassung einmal gestartet), daneben | ja |
 | Bis zum UI-Tor, ohne Warten auf Macs | 50–67 Minuten (A166: CI und Härtetest nebeneinander; vorher 85–133), wenn beide UI-Gruppen übernommen sind | 2–2,5 Stunden (ohne UI-Gruppen wie das kleine Tor) |

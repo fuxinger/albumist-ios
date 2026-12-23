@@ -125,7 +125,20 @@ class SwitchTests(unittest.TestCase):
 
 class EvidenceTests(unittest.TestCase):
     """ui.yml's plan and verdict."""
-    setUp, read, outputs = tue.CommandTests.setUp, tue.CommandTests.read, tue.CommandTests.outputs
+    read, outputs = tue.CommandTests.read, tue.CommandTests.outputs
+
+    def setUp(self):
+        tue.CommandTests.setUp(self)
+        # No accepted hang (Z395), whatever .github/hang-gate.json lists today.
+        self.hang_gate = os.path.join(os.path.dirname(self.output), "hang-gate.json")
+        self.accepts()
+        patch = mock.patch.object(ui_evidence, "HANG_GATE_FILE", self.hang_gate)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def accepts(self, *hangs):
+        with open(self.hang_gate, "w", encoding="utf-8") as f:
+            json.dump({"hangs": {"mode": "fail", "known": list(hangs)}, "main_thread_checker": {"mode": "fail", "known": []}}, f)
 
     def call(self, function, *args, runs=(), tree=SMALL, **kw):
         for path in (self.output, self.summary):
@@ -258,6 +271,27 @@ class EvidenceTests(unittest.TestCase):
             def files(self):
                 raise ValueError("no commit")
         self.assertEqual(built(base=Unreadable()), ("0", "true"))
+
+    def test_an_accepted_hang_stops_only_a_build_for_testers(self):
+        """Z395: every group is green, one because .github/hang-gate.json accepts a hang. Red for testers and the App Store,
+        named in the log and the summary; the owner's build and a pull request are not held up."""
+        everything = run(tue.NAMES)
+        self.accepts({"stack": "MainTabs.init", "up_to_ms": 15000, "why": "Z395, first build of the home screen"})
+        code, log = self.gate([everything], core=False, testers=True)
+        self.assertEqual(code, 1, log)
+        self.assertRegex(log, r"::error title=UI hangs accepted before a build for testers::\.github/hang-gate\.json .*Z395, first build")
+        self.assertIn("Accepted hangs (.github/hang-gate.json)", self.read(self.summary))
+        self.assertIn("**Not green**", self.read(self.summary))
+        self.assertEqual(self.gate([everything], core=False)[0], 0)
+        self.assertEqual(self.gate([everything], pr=True)[0], 0)
+        self.accepts({"stack": "MainTabs.init", "up_to_ms": 15000, "why": "Z395", "testers_ok": "Fuchs 2.1.2027: „Ja, so an die Tester“"})
+        self.assertEqual(self.gate([everything], core=False, testers=True)[0], 0)
+        # An entry of .github/ui-report-only.json alone stops it too (K6).
+        listed = [{"test": "DeviceUITests/test01_Hot", "finding": "Z1", "since": "2026-11-20"}]
+        with mock.patch.object(ui_evidence, "report_only_entries", return_value=listed):
+            code, log = self.gate([everything], core=False, testers=True)
+        self.assertEqual(code, 1, log)
+        self.assertIn("::error title=UI report only before a build for testers::", log)
 
     def test_question_1_the_testers_gate_does_not_know_the_switch(self):
         everything = run(tue.NAMES)

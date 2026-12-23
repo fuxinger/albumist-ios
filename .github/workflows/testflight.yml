@@ -277,6 +277,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/upload_approval.py not-uploaded
+      - name: No accepted red in a build for testers
+        # E30-15 (1.12.2026) and Z395 (23.12.2026): a red test or a hang accepted for now (.github/ui-report-only.json,
+        # the lists known of .github/hang-gate.json) needs the owner's release (testers_ok) before a build for testers or the
+        # App Store. The lists stand in the commit, so the gate big stops here, before any Mac; the UI gate checks them again.
+        env:
+          GATE: ${{ inputs.gate || 'big' }}
+        run: python3 .github/scripts/ui_evidence.py testers-lists --gate "$GATE"
       - name: No hidden switch in a build for testers
         # E30-42 (4.12.2026): a hidden switch only for the owner (.github/hidden-switches.json; today the new trip film
         # behind the settings' row "Version") goes into his own builds only, the gates small, fast and owner (internal

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import AlbumistEngine
 @testable import AlbumistCore
+import AlbumistWorldMap
 
 /// A148: the result of an analysis in a form in which two runs can be compared.
 extension LibraryPropertyTests {
@@ -48,6 +49,7 @@ extension LibraryPropertyTests {
                         proposal.coverAssetID = AlbumProposal.cover(for: content.id, from: proposal.assetIDs)
                     }
                     proposal.id = content.id
+                    proposal.placeKeys = proposal.placeKeys.map(Self.withoutLanguage)
                     return (content, proposal)
                 }, uniquingKeysWith: { first, _ in first })
             }
@@ -69,6 +71,19 @@ extension LibraryPropertyTests {
             }, uniquingKeysWith: { $0.union($1) })
             homePlaces = snapshot.homePlaces.count
         }
+
+        /// `key` with the map's region by a name no language changes (Z329, seed 3040001): a region keeps the key of its first stored
+        /// photos for good (`OfflineWorldMap.RegionKeys`), "bavaria" from the test's lookup or "bayern" from the app's map, so two
+        /// stages can store the other one than a single run. Title, folder and photos are the same, and nobody sees the key.
+        static func withoutLanguage(_ key: PlaceKey) -> PlaceKey {
+            var parts = key.path.components(separatedBy: "/")
+            guard key.level >= .administrativeArea, parts.count > 1,
+                  let region = regions?.regionIdentity(of: .init(isoCountryCode: parts[0], administrativeArea: parts[1])) else { return key }
+            parts[1] = region
+            return PlaceKey(level: key.level, path: parts.joined(separator: "/"))
+        }
+
+        private static let regions = (try? WorldMapResource.load())?.renamer(to: .german)
 
         /// The same outcome with the albums of its matches named anew (`names`: an album's id and the name it gets); the
         /// albums the same name holds, in their order by name.

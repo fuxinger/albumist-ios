@@ -431,6 +431,18 @@ class WorkflowTests(unittest.TestCase):
         # A refusal is no machinery: a re-run of the run never uploads after it (earlier_attempts.py).
         self.assertFalse(earlier_attempts.is_machinery(STEP))
 
+    def test_the_step_for_accepted_reds_stands_beside_it(self):
+        """Second check of Z395 (M1, M2): what the lists accept without the owner's release stops the gate big in the first
+        job, before any Mac, for the same gate and as hard as a hidden switch (test_ui_evidence.py: what the command says)."""
+        name = "No accepted red in a build for testers"
+        steps = FLOW["jobs"]["check"]["steps"]
+        names = [step.get("name") for step in steps]
+        self.assertEqual(names.index(name) + 1, names.index(STEP))
+        step = steps[names.index(name)]
+        self.assertEqual(step, {"name": name, "env": self.step()["env"],
+                                "run": 'python3 .github/scripts/ui_evidence.py testers-lists --gate "$GATE"'})
+        self.assertFalse(earlier_attempts.is_machinery(name))
+
     def test_a_red_step_here_starts_no_mac(self):
         """The run as GitHub decides it after this step failed in the job check: every job skipped (a job runs only
         when its if: holds and, without a status function in it, every job it needs succeeded)."""

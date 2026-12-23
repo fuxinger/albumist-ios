@@ -17,7 +17,7 @@ struct FilmBoxApp: App {
 @MainActor
 enum FilmBox {
     private static var started = false
-    /// What the run names as its test (mac-proof.yml, `only_testing`); `look` plays `FilmBoxLook`, `roads` `FilmBoxRoads`,
+    /// What the run names as its test (mac-proof.yml, `only_testing`); `look` plays `FilmBoxLook`, `places` `FilmBoxPlaces`, `roads` `FilmBoxRoads`,
     /// `book` `FilmBoxBook`, `album` the film between the album's covers, `album-short` its beginning from the second time on, anything
     /// else the film alone.
     private static var probe: String { ProcessInfo.processInfo.environment["FILM_BOX_PROBE"] ?? "" }
@@ -33,6 +33,10 @@ enum FilmBox {
             if ["book", "album", "album-short"].contains(probe) { FilmProofTests.albumFilms = await FilmBoxFilms.make() }
             if probe == "book" {
                 try await FilmBoxBook.run()
+                return end()
+            }
+            if probe == "places" {
+                try await FilmBoxPlaces.run()
                 return end()
             }
             if probe == "roads" {

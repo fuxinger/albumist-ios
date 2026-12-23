@@ -10,18 +10,24 @@ struct TravelBookSourceTests {
         AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/Book/" + name))
     }
 
-    /// In recording 51295351566 the film's last picture lay black in the closing album: a copy of the map's view does not hold what the
-    /// graphics chip draws. Apple's still does, and without one today's ending plays.
-    @Test("The film's last picture is Apple's own still of the map, never a copy of the map's view")
+    /// In recordings 51295351566 and 51310716013 the film's last picture lay black in the closing album: a copy of a view (`drawHierarchy`) does
+    /// not hold what the graphics chip draws, first the map, then the light, which even blacked out the still below it. Apple's still does, with
+    /// everything on it drawn layer by layer (`TravelBookStillTests` on the Mac), and without one today's ending plays.
+    @Test("The film's last picture is Apple's own still of the map, and nothing in the film copies a view from the screen")
     func lastPicture() throws {
         let still = try Self.code("TravelBookStill.swift"), farewell = try Self.code("TravelBookFarewellPlayer.swift")
         #expect(still.contains("flight.lens.still(of: flight.camera(at: flight.farewell ?? flight.duration))"))
         let whole = try #require(AppSource.body(of: "static func whole(_ ground: CGImage, of map: FilmMap) -> CGImage?", in: still))
-        #expect(whole.contains("UIImage(cgImage: ground).draw(in: bounds)") && whole.contains("for view in [map.atmosphere, map.light] as [UIView] {"))
-        #expect(!farewell.contains("drawHierarchy") && !whole.contains("map.view.drawHierarchy"))
+        #expect(whole.contains("sky: map.atmosphere.layer") && whole.contains("map.light.cachedDots.solid"))
+        for file in try AppSource.swiftFiles(under: "App/Albumist/Map/World/Film") {
+            #expect(!AppSource.code(try AppSource.read(file)).contains("drawHierarchy"), "\(file)")
+        }
         let load = try #require(AppSource.body(of: "private func load(_ favourite: @MainActor (Int) -> UIImage?) async", in: farewell))
+        let black = try #require(load.range(of: "if let found = ground, TravelBookStill.isBlack(found) == true { ground = nil }"))
         let gives = try #require(load.range(of: "guard ground != nil else {")), ready = try #require(load.range(of: "(made, renderer, true)"))
-        #expect(gives.upperBound < ready.lowerBound)
+        #expect(black.upperBound < gives.lowerBound && gives.upperBound < ready.lowerBound)
+        // The proof tells a picture nobody could read from a good one.
+        #expect(farewell.contains("TravelBookStill.isBlack(picture) == false ? 0 : 1"))
     }
 
     /// In the same recording the land rose white: Apple's picture took longer than the nine seconds it was given.

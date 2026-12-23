@@ -36,22 +36,46 @@ enum TravelBookStill {
         return await taken(FilmSnapshotGround.options(camera, size: size, scale: scale, drawn: !map.light.isSatellite), within: timeLimit)
     }
 
-    /// The film's last picture as the screen shows it: Apple's still, the places' marks on it and the light over it.
+    /// The film's last picture as the screen shows it: Apple's still with the places' marks on it and the sky's light over them. The line the
+    /// album draws itself (`TravelBookShader`).
     static func whole(_ ground: CGImage, of map: FilmMap) -> CGImage? {
-        let bounds = map.view.bounds, format = UIGraphicsImageRendererFormat()
-        guard bounds.width > 0, bounds.height > 0 else { return nil }
-        (format.scale, format.opaque) = (CGFloat(ground.width) / bounds.width, true)
-        return UIGraphicsImageRenderer(bounds: bounds, format: format).image { drawing in
-            UIImage(cgImage: ground).draw(in: bounds)
-            for mark in map.standing {
-                let place = mark.convert(mark.bounds, to: map.view)
-                drawing.cgContext.saveGState()
-                drawing.cgContext.translateBy(x: place.minX, y: place.minY)
-                mark.layer.render(in: drawing.cgContext)
-                drawing.cgContext.restoreGState()
+        let marks = map.standing.map { (layer: $0.layer, place: $0.convert($0.bounds, to: map.view)) }
+        let tint = map.light.darkCore ?? FilmStyle.warmLine
+        let dots = map.light.cachedDots.solid.map { (place: map.view.convert($0, from: map.light), tint: tint) }
+        return whole(ground, size: map.view.bounds.size, marks: marks, sky: map.atmosphere.layer, dots: dots)
+    }
+
+    /// Everything is drawn here, layer by layer. A copy of the screen (`drawHierarchy`) of a view the graphics chip draws, like the light, is a
+    /// black sheet over all that lies below it: so the map lay black in the album in recording 51310716013.
+    static func whole(_ ground: CGImage, size: CGSize, marks: [(layer: CALayer, place: CGRect)], sky: CALayer,
+                      dots: [(place: CGPoint, tint: UIColor)]) -> CGImage? {
+        guard size.width > 0, size.height > 0 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        (format.scale, format.opaque, format.preferredRange) = (CGFloat(ground.width) / size.width, true, .standard)
+        return UIGraphicsImageRenderer(size: size, format: format).image { drawing in
+            let context = drawing.cgContext
+            UIImage(cgImage: ground).draw(in: CGRect(origin: .zero, size: size))
+            for mark in marks {
+                context.saveGState()
+                context.translateBy(x: mark.place.minX, y: mark.place.minY)
+                mark.layer.render(in: context)
+                context.restoreGState()
             }
-            for view in [map.atmosphere, map.light] as [UIView] { _ = view.drawHierarchy(in: bounds, afterScreenUpdates: false) }
+            sky.render(in: context)
+            for dot in dots {
+                for (radius, colour) in [(FilmLightView.dotRadius + 1.5, FilmStyle.warmWhiteLine), (FilmLightView.dotRadius, dot.tint)] {
+                    context.setFillColor(colour.cgColor)
+                    context.fillEllipse(in: CGRect(x: dot.place.x - radius, y: dot.place.y - radius, width: radius * 2, height: radius * 2))
+                }
+            }
         }.cgImage
+    }
+
+    /// Whether most of the picture is black; nil where it cannot be read.
+    static func isBlack(_ picture: CGImage) -> Bool? {
+        guard let points = FilmSoftPicture.points(picture, width: 20, height: 40) else { return nil }
+        let dark = stride(from: 0, to: points.count, by: 4).count { max(points[$0], points[$0 + 1], points[$0 + 2]) < 12 }
+        return dark * 8 > points.count
     }
 }
 

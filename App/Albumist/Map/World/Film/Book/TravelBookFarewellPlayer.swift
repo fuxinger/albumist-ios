@@ -81,6 +81,8 @@ final class TravelBookFarewellPlayer {
         ground = await still
         if ground == nil, !Task.isCancelled { ground = await TravelBookStill.last(of: flight, on: map) }
         guard !Task.isCancelled else { return }
+        // A black one would lie in the album like a hole.
+        if let found = ground, TravelBookStill.isBlack(found) == true { ground = nil }
         guard ground != nil else {
             problem = "map"
             return
@@ -132,9 +134,8 @@ final class TravelBookFarewellPlayer {
         }
         self.ground = nil
         #if DEBUG
-        let points = FilmSoftPicture.points(picture, width: 20, height: 40) ?? []
-        let dark = stride(from: 0, to: points.count, by: 4).filter { max(points[$0], points[$0 + 1], points[$0 + 2]) < 12 }.count
-        book.log?("FILM_BOOK last picture=\(picture.width)x\(picture.height) black=\(dark * 4 * 2 > points.count ? 1 : 0)")
+        // One nobody can read counts as black: run 51310716013 said that all was well.
+        book.log?("FILM_BOOK last picture=\(picture.width)x\(picture.height) black=\(TravelBookStill.isBlack(picture) == false ? 0 : 1)")
         #endif
     }
 

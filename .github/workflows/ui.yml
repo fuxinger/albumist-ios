@@ -1278,18 +1278,12 @@ jobs:
       actions: read
     # The build (30), two groups as long as a group's own job may take (150 each, with a full repeat), the uploads.
     timeout-minutes: 345
-    outputs:
-      # A job that got no Mac has no outputs: only then mac-1-again asks once more.
-      began: ${{ steps.began.outputs.began }}
     env: &mac-env
       GH_TOKEN: ${{ github.token }}
       PLAN_MATRIX: ${{ needs.plan.outputs.matrix }}
       # As in the job ui; a pull request's run is never a quick one.
       TEST_RUNNER_ALBUMIST_UI_QUICK: ''
     steps: &mac-steps
-      - name: Note that this Mac has begun
-        id: began
-        run: echo "began=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -1445,7 +1439,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: &mac-result-1
+        with:
           # ui-result-: finished (green, red or its time limit), never tested again in this run. ui-noresult-: every pass
           # failed on the simulator or XCTest alone. ui-stopped-: cancelled in the middle.
           name: ${{ hashFiles('build/ui-status') == '' && steps.run_1.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_1.outputs.group }}-attempt-${{ github.run_attempt }}
@@ -1464,7 +1458,15 @@ jobs:
         if: ${{ always() && steps.result_1.outcome == 'failure' }}
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: *mac-result-1
+        with:
+          name: ${{ hashFiles('build/ui-status') == '' && steps.run_1.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_1.outputs.group }}-attempt-${{ github.run_attempt }}
+          path: |
+            build/ui-tests-out.txt
+            build/ui-status
+            build/no-test-result
+            build/flaky-*.json
+          retention-days: 14
+          overwrite: true
       - name: Job summary (1)
         if: ${{ always() && steps.take_1.outcome == 'success' }}
         env:
@@ -1567,7 +1569,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: &mac-result-2
+        with:
           # ui-result-: finished (green, red or its time limit), never tested again in this run. ui-noresult-: every pass
           # failed on the simulator or XCTest alone. ui-stopped-: cancelled in the middle.
           name: ${{ hashFiles('build/ui-status') == '' && steps.run_2.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_2.outputs.group }}-attempt-${{ github.run_attempt }}
@@ -1586,7 +1588,15 @@ jobs:
         if: ${{ always() && steps.result_2.outcome == 'failure' }}
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: *mac-result-2
+        with:
+          name: ${{ hashFiles('build/ui-status') == '' && steps.run_2.outcome == 'cancelled' && 'ui-stopped' || (hashFiles('build/no-test-result') != '' && 'ui-noresult' || 'ui-result') }}-${{ steps.ask_2.outputs.group }}-attempt-${{ github.run_attempt }}
+          path: |
+            build/ui-tests-out.txt
+            build/ui-status
+            build/no-test-result
+            build/flaky-*.json
+          retention-days: 14
+          overwrite: true
       - name: Job summary (2)
         if: ${{ always() && steps.take_2.outcome == 'success' }}
         env:
@@ -1651,21 +1661,41 @@ jobs:
       contents: read
       actions: read
     timeout-minutes: 345
-    outputs:
-      began: ${{ steps.began.outputs.began }}
     env: *mac-env
     steps: *mac-steps
 
+  mac-more:
+    # No Mac after two and a half minutes: ask for two more, once. GitHub looks for a free Mac at once, after 5 and after 10
+    # minutes, so these look in between. Played through with every request since 1.12.2026 (sortly-review/bau-strecke/
+    # mac-warten): on days with few Macs nine of ten runs then take at most 51 min, before 73, with 2.9 requests a run, before
+    # 3.9. Only in attempt 1; after that ui-requeue.yml restarts the run. A Mac that comes too late finds nothing to do.
+    name: UI Macs (two more after 2.5 minutes without one)
+    needs: [plan]
+    if: ${{ !cancelled() && github.run_attempt == 1 && needs.plan.result == 'success' && needs.plan.outputs.keep == 'true' && needs.plan.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      # The attempt it stands for: "Re-run failed jobs" carries outputs over.
+      more: ${{ steps.more.outputs.more }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Whether a Mac has come
+        id: more
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/mac_keep.py more
+
   mac-1-again:
-    # GitHub gave the first Mac up after 15 min ("not acquired"): once more in the same run, only in attempt 1 (as
-    # ui-replace, Z28; after that ui-requeue.yml restarts the run). Never after a Mac that began; one that was lost in the
-    # middle may leave no outputs, and then this one does what nobody has taken yet (mac_keep.py ask).
     name: UI Mac 1 (asked for once more)
-    needs: [plan, mac-1]
-    if: >-
-      ${{ !cancelled() && github.run_attempt == 1 && vars.UI_REPLACE_LOST != 'off' && needs.plan.result == 'success'
-      && needs.plan.outputs.keep == 'true' && needs.plan.outputs.docs_only != 'true'
-      && needs.mac-1.result != 'success' && needs.mac-1.result != 'skipped' && needs.mac-1.outputs.began != 'true' }}
+    needs: [plan, mac-more]
+    if: ${{ !cancelled() && github.run_attempt == 1 && needs.mac-more.outputs.more == '1' && vars.UI_REPLACE_LOST != 'off' }}
     runs-on: xcode-27
     permissions:
       contents: read
@@ -1675,13 +1705,9 @@ jobs:
     steps: *mac-steps
 
   mac-2-again:
-    # As mac-1-again.
     name: UI Mac 2 (asked for once more)
-    needs: [plan, mac-2]
-    if: >-
-      ${{ !cancelled() && github.run_attempt == 1 && vars.UI_REPLACE_LOST != 'off' && needs.plan.result == 'success'
-      && needs.plan.outputs.keep == 'true' && needs.plan.outputs.docs_only != 'true'
-      && needs.mac-2.result != 'success' && needs.mac-2.result != 'skipped' && needs.mac-2.outputs.began != 'true' }}
+    needs: [plan, mac-more]
+    if: ${{ !cancelled() && github.run_attempt == 1 && needs.mac-more.outputs.more == '1' && vars.UI_REPLACE_LOST != 'off' && needs.plan.outputs.count == '2' }}
     runs-on: xcode-27
     permissions:
       contents: read

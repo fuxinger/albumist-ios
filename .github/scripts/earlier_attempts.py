@@ -87,9 +87,9 @@ MACHINERY_STEPS = {
     # ui.yml, job ui-watch (Z28, 2.12.2026; ui_replace.py): reads the run's jobs and hands a group GitHub gave no Mac
     # to ui-replace; it tests nothing and never ends red by itself (continue-on-error), so a re-run hides no test.
     "Replace groups without a Mac (once, counted)",
-    # ui.yml, jobs mac-1, mac-2 and mac-results (A186; mac_keep.py): they ask what is still to do, take it and boot a
+    # ui.yml, jobs mac-1, mac-2, mac-more and mac-results (A186; mac_keep.py): they ask what is still to do, take it and boot a
     # simulator. What a Mac built and tested stands in "Build for testing" and "Run UI tests (1)" or "(2)".
-    "Note that this Mac has begun", "What is still to do", "Take the build", "Simulator beside the other Mac's build",
+    "Whether a Mac has come", "What is still to do", "Take the build", "Simulator beside the other Mac's build",
     "The first group this Mac tests", "Take the first group", "Simulator for the first group",
     "The second group this Mac tests", "Take the second group", "Simulator for the second group",
     "Wait before the second try of the result (1)", "Wait before the second try of the result (2)",

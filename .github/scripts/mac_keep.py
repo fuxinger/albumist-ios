@@ -6,8 +6,8 @@ once, after 5 and after 10 minutes, and drops the job after 15. In run 512294084
 the third attempt, gave it back at 03:17, and both groups then waited in vain. So in a pull request's run with the small gate
 (ui-groups.json "keep_mac": true; ui_evidence.py plan, output keep) two Macs are asked for at once (ui.yml, jobs mac-1 and
 mac-2, one when a single group runs), and each does whatever is still to do: whoever comes first builds, then both test one
-group after the other. One Mac is enough for everything. A Mac GitHub never gave is asked for once more (mac-1-again,
-mac-2-again, attempt 1 only), as ui-replace does for the groups of every other run.
+group after the other. One Mac is enough for everything. Without any Mac after MORE_AFTER seconds two more are asked for,
+once (`more`; mac-1-again, mac-2-again, attempt 1 only); after that ui-requeue.yml restarts the run, as every other.
 
 Never the same work twice: a Mac takes a piece of work by uploading the artifact ui-take-<work>-attempt-<n>. GitHub keeps an
 artifact's name once per run and refuses the second upload, so exactly one Mac has it, also when both ask in the same second.
@@ -22,6 +22,7 @@ or a red covered by .github/ui-report-only.json there like in any other group's 
 
   mac_keep.py ask build|1|2      on the Mac: outputs go (whether there is work to take: the build, or a first or second
                                  group), left (whether a group is open at all), and that group (group, entry)
+  mac_keep.py more               on Linux: waits MORE_AFTER seconds; output more=<attempt> when no Mac has come
   mac_keep.py products           on the Mac: waits for the build of the other Mac
   mac_keep.py sim [--early]      on the Mac: a fresh simulator for the group in $ENTRY; --early only starts it
   mac_keep.py results DIR        on Linux: outputs matrix and count, the plan's entries whose tests ran
@@ -56,6 +57,7 @@ BEGINS = "MAC_KEEP begins "  # with the group behind it: the first line of its t
 # The build has 30 min (ui.yml); the taker's upload and its XcodeGen come on top.
 PRODUCTS_LIMIT, PRODUCTS_POLL = 40 * 60, 20
 TAKEN_GRACE = 2 * 60  # how long nobody may have the build before the wait fails
+MORE_AFTER = 150  # GitHub looks at once, after 5 and after 10 min; a request in between looks when the first does not
 SIM = "sim.json"  # the simulator this Mac has: {"udid", "key", "used"}
 
 
@@ -139,6 +141,15 @@ def ask(what: str, names: set[str]) -> dict:
     # The products of an earlier attempt are this commit's: one run, one commit.
     go = what != "build" or not names & {PRODUCTS, f"{TAKE}build-attempt-{attempt()}"}
     return {"go": "true" if go else "false", "left": "true", "group": entry["group"], "entry": json.dumps(entry, separators=(",", ":"))}
+
+
+def more(read_jobs, sleep=time.sleep) -> dict:
+    """The output of `more`. In doubt none: two more Macs nobody needs only cost the others theirs."""
+    sleep(MORE_AFTER)
+    macs = [j for j in read_jobs() if base(j) in MACS.values()]
+    came = [base(j) for j in macs if j.get("status") in ("in_progress", "completed")]
+    print(f"MAC_KEEP after {MORE_AFTER} s: {', '.join(came) or 'no Mac'} of {len(macs)} asked for", flush=True)
+    return {"more": attempt() if macs and not came else ""}
 
 
 def products(read_names, read_jobs, limit=PRODUCTS_LIMIT, sleep=time.sleep, clock=time.monotonic) -> tuple[int, str]:
@@ -332,6 +343,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("ask").add_argument("what", choices=["build", "1", "2"])
+    sub.add_parser("more")
     sub.add_parser("products")
     sub.add_parser("sim").add_argument("--early", action="store_true")
     sub.add_parser("results").add_argument("folder")
@@ -344,6 +356,9 @@ def main(argv: list[str] | None = None) -> int:
         with open("take.txt", "w", encoding="utf-8") as f:  # who has it, for `results`
             f.write(f"{os.environ['GITHUB_JOB']} {args.what}\n")
         output(**out)
+        return 0
+    if args.command == "more":
+        output(**more(lambda: again(wait_build.attempt_jobs)))
         return 0
     if args.command == "products":
         status, line = products(artifacts, wait_build.attempt_jobs)

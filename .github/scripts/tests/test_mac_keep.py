@@ -251,6 +251,23 @@ class ProductsTests(Case):
             self.assertEqual((status, waited), (1, mac_keep.PRODUCTS_LIMIT))
 
 
+class MoreTests(Case):
+    def more(self, *states, attempt="1"):
+        jobs = [{"name": f"UI Mac {n}", "status": state} for n, state in enumerate(states, 1)]
+        waits = []
+        with mock.patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": attempt}):
+            answer, _ = self.quiet(mac_keep.more, lambda: jobs + [{"name": "Core tests (Linux)", "status": "in_progress"}], sleep=waits.append)
+        self.assertEqual(waits, [150])
+        return answer["more"]
+
+    def test_only_without_any_mac(self):
+        self.assertEqual(self.more("queued", "queued"), 1)
+        self.assertEqual(self.more("queued"), 1)
+        self.assertEqual(self.more("queued", "queued", attempt="2"), 2)
+        for states in (("in_progress", "queued"), ("queued", "in_progress"), ("completed", "queued"), ()):
+            self.assertEqual(self.more(*states), "", states)
+
+
 class SimulatorTests(Case):
     def sim(self, entry, early=False, pick="U1", erase=0, boots="ok"):
         """One call of sim(): (status, what it ran)."""
@@ -559,32 +576,34 @@ class WorkflowTests(unittest.TestCase):
         skipped = dict(self.plan(), **{job: {"result": "skipped", "outputs": {}} for job in (*OLD_WAY, "ui-late", "ui-watch")})
         for job in ("ui", "ui-late", "ui-watch", "ui-replace"):
             self.assertFalse(self.starts(job, skipped), job)
-        for job in MACS + ("mac-results",):
+        for job in ("mac-1", "mac-2", "mac-results"):
             for needs in (self.plan(docs="true"), self.plan(result="failure")):
-                self.assertFalse(self.starts(job, dict(needs, **{m: {"result": "cancelled", "outputs": {}} for m in MACS})), job)
+                self.assertFalse(self.starts(job, needs), job)
         self.assertFalse(self.starts("mac-1", self.plan(), cancelled=True))
         # One group: one Mac.
         self.assertTrue(self.starts("mac-1", self.plan(count="1")))
         self.assertFalse(self.starts("mac-2", self.plan(count="1")))
 
     def test_the_second_request(self):
-        for first in ("mac-1", "mac-2"):
-            again = f"{first}-again"
-            ask = lambda result, began=None, **kw: self.starts(  # noqa: E731
-                again, dict(self.plan(), **{first: {"result": result, "outputs": {"began": began}}}), **kw)  # noqa: B023
-            self.assertTrue(ask("cancelled"))
-            self.assertTrue(ask("failure"))
-            # Never after a Mac that worked, whatever became of it: a red stays red. One wave; not after a cancelled run.
-            for result in ("cancelled", "failure", "success"):
-                self.assertFalse(ask(result, "true"))
-            self.assertFalse(ask("success"))
-            self.assertFalse(ask("skipped"))
-            self.assertFalse(ask("cancelled", attempt=2))
-            self.assertFalse(ask("cancelled", cancelled=True))
-            self.assertFalse(ask("cancelled", switch="off"))
-            self.assertEqual(self.jobs[again]["needs"], ["plan", first])
-            self.assertEqual(self.jobs[first]["outputs"], {"began": "${{ steps.began.outputs.began }}"})
-            self.assertEqual(self.jobs[first]["steps"][0]["id"], "began")
+        for job in ("mac-1-again", "mac-2-again"):
+            ask = lambda more, count="2", **kw: self.starts(  # noqa: E731
+                job, dict(self.plan(count=count), **{"mac-more": {"result": "success", "outputs": {"more": more}}}), **kw)  # noqa: B023
+            self.assertTrue(ask("1"))
+            self.assertEqual(ask("1", count="1"), job == "mac-1-again")
+            for more in ("", None, "2"):
+                self.assertFalse(ask(more), more)
+            # Once in a run; not after a cancelled run; the switch of Z28 stops it too.
+            self.assertFalse(ask("1", attempt=2))
+            self.assertFalse(ask("1", cancelled=True))
+            self.assertFalse(ask("1", switch="off"))
+            self.assertEqual(self.jobs[job]["needs"], ["plan", "mac-more"])
+        self.assertTrue(self.starts("mac-more", self.plan()))
+        for kw in ({"attempt": 2}, {"cancelled": True}):
+            self.assertFalse(self.starts("mac-more", self.plan(), **kw))
+        for needs in (self.plan(keep=None), self.plan(docs="true"), self.plan(result="failure")):
+            self.assertFalse(self.starts("mac-more", needs))
+        self.assertEqual(self.jobs["mac-more"]["outputs"], {"more": "${{ steps.more.outputs.more }}"})
+        self.assertGreater(self.jobs["mac-more"]["timeout-minutes"] * 60, mac_keep.MORE_AFTER + 5 * 60)
 
     def test_the_results(self):
         needs = {"mac-results": {"result": "success", "outputs": {"count": "1"}}}
@@ -599,7 +618,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertFalse(set(MACS) & set(self.jobs[job]["needs"]), "a Mac nobody needed holds no verdict")
         self.assertTrue(self.starts("summary", {"kept": {"result": "success"}, **{
             job: {"result": "skipped"} for job in ("ui", "ui-late", "ui-replace")}}))
-        for job in ("mac-results", "kept"):
+        for job in ("mac-results", "kept", "mac-more"):
             self.assertEqual(self.jobs[job]["runs-on"], "ubuntu-24.04")
 
     def test_the_macs_are_alike(self):
@@ -609,9 +628,9 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual((here["steps"], here["env"]), (self.jobs["mac-1"]["steps"], self.jobs["mac-1"]["env"]))
             self.assertEqual(here["permissions"], {"contents": "read", "actions": "read"})
             self.assertEqual(here["timeout-minutes"], 30 + 2 * ui_evidence.GROUP_TIMEOUT_MINUTES + 15)
-        for job in ("mac-results", "kept"):
+        for job in ("mac-results", "kept", "mac-more"):
             self.assertEqual(self.jobs[job]["permissions"], {"contents": "read", "actions": "read"})
-        self.assertEqual(mac_keep.MACS.keys(), {job for job in self.jobs if job.startswith("mac-")} - {"mac-results"})
+        self.assertEqual(mac_keep.MACS.keys(), {job for job in self.jobs if job.startswith("mac-")} - {"mac-results", "mac-more"})
 
     def test_a_group_runs_as_in_its_own_job(self):
         own = [line for line in self.steps["ui"]["Run UI tests"]["run"].splitlines() if not line.startswith("#")]

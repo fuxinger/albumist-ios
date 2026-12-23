@@ -274,7 +274,8 @@ struct WorldMapView: View {
         guard film.kind == .film else { return }
         // E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“): the new film on the satellite map, for everyone, through
         // the one gate.
-        let request = FilmRequest(journey: trip, photos: data.lookedPhotos(trip), map: .satellite, free: data.freeFilm(trip))
+        let request = FilmRequest(journey: trip, photos: data.lookedPhotos(trip), map: .satellite, free: data.freeFilm(trip),
+                                  book: data.book(trip))
         starter.start(request, purchases: purchases, play: playFilm)
     }
 

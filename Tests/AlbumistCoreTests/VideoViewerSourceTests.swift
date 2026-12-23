@@ -71,8 +71,15 @@ struct VideoViewerSourceTests {
         #expect(load.contains("ThumbnailCache.shared.assetLookup(for: id)"))
         for path in AppSource.swiftFiles(under: "App/Albumist") {
             let code = try Self.code(path)
-            for other in ["requestAVAsset(", "requestExportSession("] {
-                #expect(AppSource.calls(of: other, in: code).isEmpty, "\(path): \(other)")
+            #expect(AppSource.calls(of: "requestExportSession(", in: code).isEmpty, "\(path): requestExportSession(")
+            let films = AppSource.calls(of: "requestAVAsset(", in: code)
+            if path.hasSuffix("/PhotoMotion.swift") {
+                // The moving photos of the trip film's album (A185): asked once, with the options that keep it on the iPhone.
+                #expect(films.count == 1 && films.allSatisfy { $0.contains("options: options") }, "\(path): \(films)")
+                #expect(code.contains("let options = PHVideoRequestOptions()") && code.contains("options.isNetworkAccessAllowed = false"), "\(path)")
+                #expect(code.contains("answer.limit("), "a film Photos never answers for would wait for good")
+            } else {
+                #expect(films.isEmpty, "\(path): requestAVAsset(")
             }
             if !path.hasSuffix("/VideoLoader.swift") {
                 #expect(AppSource.calls(of: "requestPlayerItem(", in: code).isEmpty, "\(path): a second way to a video")

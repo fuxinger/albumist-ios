@@ -92,6 +92,8 @@ public struct TripFlight: Sendable {
     /// photo springing up there), and how big the standing photos are (points); nil, none and `roundSide` in every other
     /// film.
     public let runTime: ClosedRange<Double>?
+    /// When the map becomes the album's page and the album says goodbye (`FilmEnding.album`, `TravelBookFarewell`); nil in every other film.
+    public let farewell: Double?
     public let pops: [Double]
     public let standingSide: Double
     /// How far each stop's stem leans from upright at the end (radians, to the right; `standing`): 0 where its photo
@@ -195,6 +197,8 @@ public struct TripFlight: Sendable {
     /// stop whose photo stands whole first (version 2, Ort 1). None in the calm version.
     /// `postcardLengths`: the characters of the words under each side place's postcard (of `passing`), by stop: long
     /// words stand longer (`passCard(letters:)`).
+    /// `vias`: the points each leg runs through; `places`: the trip's places among or beside them, which get a dot and count as „Orte“
+    /// (nil: all of `vias`, `FilmRoute.Leg.placeShares`).
     /// `roads`: the way by car to each next stop, as Apple's map has it (`FilmRoad`); a leg without one runs straight.
     /// `edition`: today's film (the standard) takes none of these options; the new film takes them all.
     public init(stops: [Stop], home: GeoCoordinate?, lens: FilmLens = .phone, calm: Bool = false, bloom: PhotoBloom = .build58,
@@ -202,11 +206,12 @@ public struct TripFlight: Sendable {
                 titles: Double? = nil, legLines: Bool = false, highlight: Int? = nil, lineupPhotos: Bool = false,
                 wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [], postcardLengths: [Int: Int] = [:],
                 combined: Bool = false, longerCaptions: Bool = false, beginning: FilmBeginning = .photoAndRide,
-                vias: [[GeoCoordinate]] = [], roads: [[GeoCoordinate]] = [], edition: FilmEdition = .today) {
+                vias: [[GeoCoordinate]] = [], places: [[GeoCoordinate]]? = nil, roads: [[GeoCoordinate]] = [], edition: FilmEdition = .today) {
         self.init(FilmSetup(FilmAsk(stops: stops, home: home, lens: lens, calm: calm, bloom: bloom, pairs: pairs, opening: opening,
                                     ending: ending, titles: titles, legLines: legLines, highlight: highlight, lineupPhotos: lineupPhotos,
                                     wholeFirst: wholeFirst, ride: ride, passing: passing, postcardLengths: postcardLengths, combined: combined,
-                                    longerCaptions: longerCaptions, beginning: beginning, vias: vias, roads: roads, edition: edition)))
+                                    longerCaptions: longerCaptions, beginning: beginning, vias: vias, places: places, roads: roads,
+                                    edition: edition)))
     }
 
     /// The film `setup` allows: planned (`plannedFilm`), with its last picture (`FilmFinale`).
@@ -249,6 +254,7 @@ public struct TripFlight: Sendable {
         openingDescent = plan.descent
         rideArc = plan.arc
         runTime = plan.run
+        farewell = plan.farewell
         pops = plan.pops
         runShares = finale.runShares
         standingSide = finale.side
@@ -266,12 +272,13 @@ public struct TripFlight: Sendable {
         func planned(_ band: Band?) -> Plan {
             ask.calm ? Self.calmPlan(stops: stops, home: setup.home, lens: lens, route: setup.route)
                 : Self.plan(stops: stops, home: setup.home, lens: lens, route: setup.route, bloom: ask.bloom, pairs: setup.pairs,
-                            overview: setup.paper == nil ? nil : setup.overview, midst: setup.midst, ending: setup.ending, band: band,
+                            overview: setup.paper == nil && setup.opening != .album ? nil : setup.overview, midst: setup.midst,
+                            album: setup.opening == .album, ending: setup.ending, band: band,
                             highlight: setup.highlight, wholeFirst: setup.wholeFirst, ride: setup.rides, passing: ask.passing,
                             postcardLengths: ask.postcardLengths, combined: setup.combines, arc: setup.arc,
                             longerCaptions: ask.longerCaptions, paperTimes: setup.times, edition: ask.edition)
         }
-        let band = setup.ending == .lightRun ? Self.standingBand(stops: stops.count, lens: lens, titles: ask.titles) : nil
+        let band = setup.ending.runsLight ? Self.standingBand(stops: stops.count, lens: lens, titles: ask.titles) : nil
         var plan = planned(band)
         if let titles = ask.titles, var lowered = band {
             for _ in 0..<3 {

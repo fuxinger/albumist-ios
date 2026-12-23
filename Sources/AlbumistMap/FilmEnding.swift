@@ -10,6 +10,13 @@ public enum FilmEnding: Hashable, Sendable {
     /// the whole line, and where it reaches a stop the stop's small photo springs up on a fine stem with a shadow; then
     /// the closing titles' lines come, and „Album ansehen“, „Nochmal“, „Fertig“.
     case lightRun
+    /// The album (A185, Fuchs 23.12.2026: „evtl ein zuklappendes Album das sich in Bilder und Videos auflöst und davon fliegt“, then
+    /// „Passt!“): the light runs as in `lightRun`, then the map becomes the album's page, the album closes and comes apart into photos that
+    /// fly into the evening, and the favourite photos land over the closing titles (`TravelBookFarewell`, `TripFlight.farewell`).
+    case album
+
+    /// The light runs along the whole line as the camera has risen over the trip.
+    public var runsLight: Bool { self != .closingTitles }
 }
 
 /// The light running along the whole line at the end (`FilmEnding.lightRun`): where it is, the bright stretch behind it,
@@ -156,7 +163,7 @@ extension TripFlight {
 
     /// The light at `t`: nil before it starts and once it has gone out, and in every other film.
     func run(at t: Double) -> FilmRun? {
-        guard ending == .lightRun, let run = runTime, t >= run.lowerBound, t <= run.upperBound + Self.runLightOut,
+        guard ending.runsLight, let run = runTime, t >= run.lowerBound, t <= run.upperBound + Self.runLightOut,
               runShares.count >= 2 else { return nil }
         let share = FlightPace.smoothstep((t - run.lowerBound) / (run.upperBound - run.lowerBound))
         let light = Self.ramp(t, from: run.lowerBound, seconds: Self.runLightIn)
@@ -178,7 +185,7 @@ extension TripFlight {
 
     /// How far stop `index`'s photo stands up at `t`: 0 lying in its place, 1 on its stem, a little over 1 as it springs.
     func lift(_ index: Int, at t: Double) -> Double {
-        guard ending == .lightRun, pops.indices.contains(index), t >= pops[index] else { return 0 }
+        guard ending.runsLight, pops.indices.contains(index), t >= pops[index] else { return 0 }
         return Self.spring(t - pops[index])
     }
 
@@ -286,7 +293,8 @@ extension TripFlight {
     /// The closing titles' three lines (the time, the name, the numbers) at `t`: one after the other at the light run's
     /// end, all at once with the card in every other film.
     func endRows(at t: Double) -> [Double] {
-        guard ending == .lightRun else { return [1, 1, 1] }
+        guard ending.runsLight else { return [1, 1, 1] }
+        if let farewell { return TravelBookFarewell.titles.map { Self.ramp(t, from: farewell + $0, seconds: Self.endRowFade) } }
         return [1, Self.ramp(t, from: endCardTime + Self.endRowGap, seconds: Self.endRowFade),
                 Self.ramp(t, from: endCardTime + 2 * Self.endRowGap, seconds: Self.endRowFade)]
     }

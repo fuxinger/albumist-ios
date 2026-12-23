@@ -268,12 +268,12 @@ final class FilmSnapshotGround {
         }
     }
 
-    private func capture(_ index: Int) {
-        let shot = shots[index], camera = shot.camera, larger = shot.until - shot.from >= Self.lingers ? Self.larger : 1
+    /// A still of Apple's map as the film's own map looks (`FilmMap`).
+    static func options(_ camera: FilmCamera, size: CGSize, scale: Double, drawn: Bool) -> MKMapSnapshotter.Options {
         let options = MKMapSnapshotter.Options()
         options.camera = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(latitude: camera.center.latitude, longitude: camera.center.longitude),
                                      fromDistance: camera.distance, pitch: CGFloat(camera.pitch), heading: camera.heading)
-        options.size = CGSize(width: shot.lens.width * larger, height: shot.lens.height * larger)
+        options.size = size
         options.scale = scale
         if drawn {
             let look = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
@@ -283,6 +283,12 @@ final class FilmSnapshotGround {
         } else {
             options.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
         }
+        return options
+    }
+
+    private func capture(_ index: Int) {
+        let shot = shots[index], camera = shot.camera, larger = shot.until - shot.from >= Self.lingers ? Self.larger : 1
+        let options = Self.options(camera, size: CGSize(width: shot.lens.width * larger, height: shot.lens.height * larger), scale: scale, drawn: drawn)
         let snapshotter = MKMapSnapshotter(options: options)
         running[index] = snapshotter
         let round = self.round, drawn = self.drawn, began = CACurrentMediaTime()

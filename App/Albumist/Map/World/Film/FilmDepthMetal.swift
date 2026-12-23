@@ -89,12 +89,7 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
                 texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: base, bytesPerRow: rowBytes)
             }
         }
-        if texture.mipmapLevelCount > 1, let cmd = commandQueue.makeCommandBuffer(), let blit = cmd.makeBlitCommandEncoder() {
-            blit.generateMipmaps(for: texture)
-            blit.endEncoding()
-            cmd.commit()
-        }
-        return texture
+        return commandQueue.withSmallerSizes(texture)
     }
 
     nonisolated func makeDepthTexture(from map: FilmDepthMap) -> (any MTLTexture)? {

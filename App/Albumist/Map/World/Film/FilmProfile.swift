@@ -25,7 +25,10 @@ struct FilmJourneyProfile: Hashable, Sendable {
     var combined = false
     var busiestStop: Int?
     var beginning: FilmBeginning = .photoAndRide
+    /// The points the line runs through between two stops, and the trip's places it passes there: only these count and get a dot (nil:
+    /// `vias` are these).
     var vias: [[GeoCoordinate]] = []
+    var places: [[GeoCoordinate]]?
     var mostPhotos: Int?
     var directed = false
 
@@ -59,6 +62,7 @@ struct FilmJourneyProfile: Hashable, Sendable {
             busiestStop: direction.busiestStop,
             beginning: FilmDirection.beginning,
             vias: journey.vias(geometry: geometry),
+            places: journey.vias(geometry: geometry),
             mostPhotos: direction.mostPhotos,
             directed: true
         )
@@ -89,6 +93,13 @@ enum FilmProfile: Hashable, Sendable {
         reduceMotion ? .today : self
     }
 
+    /// The same film between two albums (A185): one opens it, one closes it.
+    func withAlbum() -> FilmProfile {
+        guard case .journey(var plan) = self else { return self }
+        (plan.opening, plan.ending) = (.album, .album)
+        return .journey(plan)
+    }
+
     func makeFlight(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, calm: Bool, titles: Double?,
                     postcardLengths: [Int: Int], accessibilityText: Bool, roads: [[GeoCoordinate]] = []) -> TripFlight {
         switch self {
@@ -116,6 +127,7 @@ enum FilmProfile: Hashable, Sendable {
                 longerCaptions: plan.combined && accessibilityText,
                 beginning: plan.beginning,
                 vias: plan.vias,
+                places: plan.places,
                 roads: roads,
                 edition: .journey
             )

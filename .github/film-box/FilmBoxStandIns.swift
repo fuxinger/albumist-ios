@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import UIKit
 import AlbumistCore
@@ -11,6 +12,19 @@ final class ThumbnailCache {
     static let shared = ThumbnailCache()
 
     func cover(for id: AssetID, pixels: CGSize) async -> CoverFetch { .missing }
+}
+
+/// The album's sample films are given (`TravelBookRequest.Given.films`).
+enum PhotoMotion {
+    struct Found: @unchecked Sendable {
+        let film: AVAsset
+        let isLivePhoto: Bool
+    }
+
+    @MainActor
+    static func load(_ id: AssetID) async -> Found? { nil }
+
+    static func done(_ found: Found) {}
 }
 
 @MainActor

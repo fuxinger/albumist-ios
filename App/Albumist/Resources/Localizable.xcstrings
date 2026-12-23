@@ -19090,6 +19090,47 @@
           }
         }
       }
+    },
+    "Meine Reisen" : {
+      "comment" : "Titel auf dem Einband des Fotoalbums, das den Reisefilm öffnet",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Trips"
+          }
+        }
+      }
+    },
+    "Überspringt das Album und zeigt den Film" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skips the album and shows the movie"
+          }
+        }
+      }
+    },
+    "Berge im Reisefilm: freie Höhendaten vieler Länder, gesammelt von Tilezen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mountains in the trip movie: free elevation data from many countries, collected by Tilezen."
+          }
+        }
+      }
+    },
+    "Höhendaten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elevation Data"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

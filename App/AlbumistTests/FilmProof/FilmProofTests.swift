@@ -280,6 +280,7 @@ final class FilmProofTests: XCTestCase {
         let strip = clock ? FilmClockStrip() : nil
         let film = TripFlightView(request: request, onClose: { closed = true }, onAgain: {}, log: { line in
             Self.mark(line)
+            Self.check(line)
             if line.hasPrefix("FILM_REPORT"), finished == nil { finished = Date() }
         }, onFrame: { time in
             strip?.show(time)

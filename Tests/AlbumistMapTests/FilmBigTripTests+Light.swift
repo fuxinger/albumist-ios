@@ -64,26 +64,25 @@ extension FilmBigTripTests {
         // From the camera's arrival at the first town on: before it, the whole route shows with every dot as the paper
         // goes, and fades as the camera sinks (`TripFlight.openingLine(at:)`).
         let descent = try #require(flight.openingDescent)
-        #expect(flight.route.legs.indices.allSatisfy { flight.route.legs[$0].viasReached(flight.frame(at: descent.lowerBound).lineTips[$0])
+        #expect(flight.route.legs.indices.allSatisfy { flight.route.legs[$0].placesReached(flight.frame(at: descent.lowerBound).lineTips[$0])
             .count == choice.vias[$0].count })
         var t = descent.upperBound
         while t <= flight.duration {
             let frame = flight.frame(at: t)
             for (index, leg) in flight.route.legs.enumerated() {
-                let reached = leg.viasReached(frame.lineTips[index])
+                let reached = leg.placesReached(frame.lineTips[index])
                 // The first places of the leg, one after the other, never one gone again.
-                #expect(reached == Array(0..<reached.count) && reached.count >= before[index], "leg \(index) at \(t) s")
+                #expect(reached == Array(leg.placeShares.prefix(reached.count)) && reached.count >= before[index], "leg \(index) at \(t) s")
                 before[index] = reached.count
                 // A dot for each place behind the line's end, none ahead of it.
-                let ahead = leg.vias.indices.filter { !reached.contains($0) }
-                #expect(ahead.allSatisfy { leg.viaShares[$0] > frame.lineTips[index] })
+                #expect(leg.placeShares == leg.viaShares && leg.placeShares.dropFirst(reached.count).allSatisfy { $0 > frame.lineTips[index] })
             }
             t += 0.1
         }
         let end = flight.frame(at: flight.duration)
-        let all = flight.route.legs.enumerated().map { $1.viasReached(end.lineTips[$0]).count }
+        let all = flight.route.legs.enumerated().map { $1.placesReached(end.lineTips[$0]).count }
         #expect(all == choice.vias.map(\.count) && all.reduce(0, +) == 20)
-        #expect(flight.route.legs.allSatisfy { $0.viasReached(0).isEmpty })
+        #expect(flight.route.legs.allSatisfy { $0.placesReached(0).isEmpty })
     }
 
     @Test("The paper counts every place as its light reaches it: up to 30, never back, a dot at each place between the stops")

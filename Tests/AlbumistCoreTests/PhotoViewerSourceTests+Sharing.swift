@@ -89,7 +89,7 @@ extension PhotoViewerSourceTests {
         #expect(found == ["App/Albumist/Views/PhotoViewer/PhotoShare.swift: PHAssetResource.assetResources(for: 1x",
                           "App/Albumist/Views/ThumbnailRequest.swift: PHAsset.fetchAssets( 1x"], "\(found)")
         let share = AppSource.code(try Self.file("PhotoShare.swift"))
-        let read = try #require(AppSource.body(of: "private static func listedResources(of", in: share))
+        let read = try #require(AppSource.body(of: "static func listedResources(of", in: share))
         let queued = try #require(read.range(of: "resourceReads.async {"))
         let call = try #require(read.range(of: "PHAssetResource.assetResources(for:"))
         #expect(queued.upperBound < call.lowerBound, "the list of a photo's files is read outside its queue")

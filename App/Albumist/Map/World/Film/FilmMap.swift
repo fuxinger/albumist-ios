@@ -26,6 +26,7 @@ final class FilmMap: NSObject {
     let editorialFinale: FilmEditorialFinale
     private let stemRanks: [Int: Int]
     private let ground: FilmGroundLine?
+    private var patches: FilmGroundPatches?
     private(set) var stops: [FilmStopAnnotation] = []
     let focus = FilmFocusAnnotation()
     private(set) var house: FilmHouseAnnotation?
@@ -114,6 +115,7 @@ final class FilmMap: NSObject {
             self.house = house
             view.addAnnotation(house)
         }
+        if !drawn { patches = FilmGroundPatches(flight.groundPatches(), on: view) }
         let start = flight.camera(at: flight.start)
         focus.coordinate = CLLocationCoordinate2D(latitude: start.center.latitude, longitude: start.center.longitude)
         view.addAnnotation(focus)
@@ -158,6 +160,7 @@ final class FilmMap: NSObject {
             }
         }
         updateAttributionIfNeeded()
+        patches?.follow(time, distance: camera.distance)
         showLight(frame, camera: camera, time: time, now: now)
     }
 
@@ -323,6 +326,7 @@ final class FilmMap: NSObject {
     func end() {
         guard !ended else { return }
         ended = true
+        patches?.end()
         flightGround.removeFromSuperview()
         marks.removeFromSuperview()
         FilmWarmMapPool.shared.release(view, owner: self, forReplay: keepMapWarm)
@@ -331,7 +335,8 @@ final class FilmMap: NSObject {
 
 extension FilmMap: @preconcurrency MKMapViewDelegate {
     func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
-        ground?.renderer(for: overlay) ?? MKOverlayRenderer(overlay: overlay)
+        if overlay is FilmGroundPatchOverlay { return FilmGroundPatchRenderer(overlay: overlay) }
+        return ground?.renderer(for: overlay) ?? MKOverlayRenderer(overlay: overlay)
     }
 
     func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {

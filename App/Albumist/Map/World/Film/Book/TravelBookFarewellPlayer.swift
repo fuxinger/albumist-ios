@@ -187,7 +187,7 @@ final class TravelBookFarewellPlayer {
     /// Its part of the diagnostics report's line.
     func note(in line: inout TravelBookMeasurement, isShown: Bool) {
         line.ending = isShown ? "shown" : problem
-        if let counts = renderer?.pace.counts { (line.endPictures, line.endSlow, line.endLongest) = counts }
+        if let counts = renderer?.pace.counts { (line.endPictures, line.endSlow, line.endLongest) = (counts.all, counts.slow, counts.longest) }
     }
 }
 

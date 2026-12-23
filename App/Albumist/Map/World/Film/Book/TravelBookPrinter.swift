@@ -30,12 +30,17 @@ struct TravelBookPrinter: Sendable {
         UIGraphicsPopContext()
     }
 
-    /// One line around `middle` with its letters standing on `base`, smaller where it would be wider than `room`.
-    nonisolated private static func line(_ text: String, size: CGFloat, space: CGFloat = 0, colour: UIColor, middle: CGFloat, base: CGFloat, room: CGFloat) {
+    /// How a line is written: `space` between its letters as a share of their size; smaller where it would be wider than `room`.
+    private struct Line {
+        var size: CGFloat, space: CGFloat = 0, colour: UIColor, room: CGFloat
+    }
+
+    /// One line around `middle` with its letters standing on `base`.
+    nonisolated private static func write(_ text: String, _ line: Line, middle: CGFloat, base: CGFloat) {
         func made(_ size: CGFloat) -> NSAttributedString {
-            NSAttributedString(string: text, attributes: [.font: serif(size), .foregroundColor: colour, .kern: space * size])
+            NSAttributedString(string: text, attributes: [.font: serif(size), .foregroundColor: line.colour, .kern: line.space * size])
         }
-        let wide = made(size).size().width, fits = wide > room ? size * room / wide : size, text = made(fits)
+        let wide = made(line.size).size().width, fits = wide > line.room ? line.size * line.room / wide : line.size, text = made(fits)
         text.draw(at: CGPoint(x: middle - text.size().width / 2, y: base - serif(fits).ascender))
     }
 
@@ -50,9 +55,10 @@ struct TravelBookPrinter: Sendable {
                 UIColor(red: 0.914, green: 0.875, blue: 0.788, alpha: 1).setFill()
                 UIRectFill(CGRect(x: 0, y: 0, width: wide, height: tall))
                 if page.plan.hasTitle {
-                    Self.line(page.title, size: 118, colour: UIColor(red: 0.227, green: 0.169, blue: 0.114, alpha: 1), middle: wide / 2, base: 232, room: 1_060)
-                    Self.line(page.when, size: 44, space: 0.07, colour: UIColor(red: 0.478, green: 0.384, blue: 0.278, alpha: 1), middle: wide / 2, base: 312,
-                              room: 1_060)
+                    Self.write(page.title, Line(size: 118, colour: UIColor(red: 0.227, green: 0.169, blue: 0.114, alpha: 1), room: 1_060), middle: wide / 2,
+                               base: 232)
+                    Self.write(page.when, Line(size: 44, space: 0.07, colour: UIColor(red: 0.478, green: 0.384, blue: 0.278, alpha: 1), room: 1_060),
+                               middle: wide / 2, base: 312)
                 }
                 for print in page.plan.prints { Self.draw(print, page.photos[print.photo], context) }
             }
@@ -140,8 +146,8 @@ struct TravelBookPrinter: Sendable {
             Self.uikit(context) {
                 UIColor.black.setFill()
                 UIRectFill(CGRect(x: 0, y: 0, width: 1_290, height: 432))
-                Self.line(name, size: 190, colour: .white, middle: 645, base: 206, room: 1_200)
-                Self.line(years, size: 54, space: 0.18, colour: .white, middle: 645, base: 388, room: 1_000)
+                Self.write(name, Line(size: 190, colour: .white, room: 1_200), middle: 645, base: 206)
+                Self.write(years, Line(size: 54, space: 0.18, colour: .white, room: 1_000), middle: 645, base: 388)
             }
         }
     }
@@ -163,7 +169,7 @@ struct TravelBookPrinter: Sendable {
         var size = lines.count > 1 ? 170.0 : 200.0
         var laid: (pieces: [Piece], words: [TravelBookWord])?
         while laid == nil, size > 30 {
-            laid = Self.laid(lines.map { ($0, size, 0) } + [(when, min(80, size * 0.5), 0.08)], wide: wide, tall: tall)
+            laid = Self.laid(lines.map { Row(text: $0, size: size) } + [Row(text: when, size: min(80, size * 0.5), space: 0.08)], wide: wide, tall: tall)
             size *= 0.85
         }
         guard let laid, laid.words.count == lines.count + 1 else { return nil }
@@ -184,9 +190,12 @@ struct TravelBookPrinter: Sendable {
         var text: String, x: Double, y: Double, size: Double
     }
 
+    private struct Row: Sendable {
+        var text: String, size: Double, space = 0.0
+    }
+
     /// Where every piece of the lines lies in a picture `wide` by `tall`; nil when they do not all fit.
-    nonisolated private static func laid(_ lines: [(text: String, size: Double, space: Double)], wide: Int,
-                                         tall: Int) -> (pieces: [Piece], words: [TravelBookWord])? {
+    nonisolated private static func laid(_ lines: [Row], wide: Int, tall: Int) -> (pieces: [Piece], words: [TravelBookWord])? {
         var x = 0.0, y = 0.0, row = 0.0, pieces: [Piece] = [], words: [TravelBookWord] = []
         for line in lines {
             let font = serif(line.size), rim = (line.size * 0.12).rounded(.up) + 2, high = (font.ascender - font.descender).rounded(.up) + 2 * rim

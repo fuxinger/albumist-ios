@@ -71,9 +71,13 @@ struct FilmAlbumTests {
 
     // MARK: The clocks
 
+    private struct Run {
+        var playback: FilmPlayback, loaded: Double?, began: Double?
+    }
+
     /// Plays the film's first seconds against a map that needs `drawSeconds` for each view, the album's clouds thickest at `cut`.
     private static func play(_ flight: TripFlight, drawSeconds: Double, cut: Double,
-                             until limit: Double) -> (playback: FilmPlayback, loaded: Double?, began: Double?) {
+                             until limit: Double) -> Run {
         var playback = FilmPlayback(flight), map = FilmPlaybackTests.SlowMap(seconds: drawSeconds), loaded: Double?, began: Double?
         map.show(flight.camera(at: flight.start), at: 0)
         for step in 0..<Int(limit * 60) {
@@ -85,7 +89,7 @@ struct FilmAlbumTests {
             if frame.mapShows { #expect(!playback.isVisiting && frame.camera == flight.camera(at: playback.time)) }
             map.show(frame.camera, at: now)
         }
-        return (playback, loaded, began)
+        return Run(playback: playback, loaded: loaded, began: began)
     }
 
     @Test("The film loads under the album, stands until the clouds are thickest, and then goes at once")

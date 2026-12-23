@@ -157,15 +157,7 @@ public struct FilmTimeline: Sendable {
             return time
         }
         if let since = waitingSince {
-            let waited = max(now - since, 0)
-            let over = isUnderTitle ? titleLeft <= 0 : waited >= Self.longestWait
-            guard mapDrawn || over || (isLoaded && isUnderTitle) else { return time }
-            // What the film stands on for the album is no wait for the map.
-            if !isLoaded || !isUnderTitle { waits.append(Wait(seconds: waited, mapDrawn: mapDrawn)) }
-            if isUnderTitle { isLoaded = true }
-            guard !(isHeld && isUnderTitle) else { return time }
-            waitingSince = nil
-            nextReveal += 1
+            wait(max(now - since, 0), mapDrawn: mapDrawn, isHeld: isHeld)
             return time
         }
         let step = min(gap ?? 0, Self.longestStep)
@@ -186,6 +178,18 @@ public struct FilmTimeline: Sendable {
         }
         time = next
         return time
+    }
+
+    /// The film stands at a reveal, `waited` seconds by now: it goes on with the next frame once the map is there or has had its time.
+    private mutating func wait(_ waited: Double, mapDrawn: Bool, isHeld: Bool) {
+        let over = isUnderTitle ? titleLeft <= 0 : waited >= Self.longestWait
+        guard mapDrawn || over || (isLoaded && isUnderTitle) else { return }
+        // What the film stands on for the album is no wait for the map.
+        if !isLoaded || !isUnderTitle { waits.append(Wait(seconds: waited, mapDrawn: mapDrawn)) }
+        if isUnderTitle { isLoaded = true }
+        guard !(isHeld && isUnderTitle) else { return }
+        waitingSince = nil
+        nextReveal += 1
     }
 
     /// A tap while the album closes: on to the end, as fast as it still can be seen.

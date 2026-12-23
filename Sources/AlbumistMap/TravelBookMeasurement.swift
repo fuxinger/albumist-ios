@@ -25,7 +25,7 @@ public struct TravelBookMeasurement: Codable, Hashable, Sendable {
     public var endSlow = 0
     public var endLongest = 0
 
-    public init() {}
+    public init(problem: String? = nil) { self.problem = problem }
 
     public var line: String {
         let begin = problem.map { "none (\($0))" } ?? "\(version ?? "-"), first picture \(FilmMeasurement.seconds(firstPicture)) s, country "

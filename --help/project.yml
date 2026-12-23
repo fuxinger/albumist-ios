@@ -1,0 +1,126 @@
+{
+  "name": "FilmBox",
+  "options": {
+    "bundleIdPrefix": "app.albumist",
+    "deploymentTarget": {
+      "iOS": "26.0"
+    },
+    "developmentLanguage": "de"
+  },
+  "packages": {
+    "AlbumistKit": {
+      "path": ".."
+    }
+  },
+  "settings": {
+    "base": {
+      "SWIFT_VERSION": "6.0",
+      "SWIFT_STRICT_CONCURRENCY": "complete",
+      "SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY": true
+    }
+  },
+  "targets": {
+    "FilmBox": {
+      "type": "application",
+      "platform": "iOS",
+      "sources": [
+        {
+          "path": "../App/Albumist/Map/World/Film",
+          "excludes": [
+            "FilmStart.swift"
+          ]
+        },
+        {
+          "path": "Sources"
+        },
+        {
+          "path": "../App/Albumist/Map/World/FilmTexts.swift"
+        },
+        {
+          "path": "../App/Albumist/Map/World/WorldMapDiagnostics.swift"
+        },
+        {
+          "path": "../App/Albumist/Resources/Localizable.xcstrings"
+        },
+        {
+          "path": "../.github/film-box/FilmBoxApp.swift"
+        },
+        {
+          "path": "../.github/film-box/FilmBoxBook.swift"
+        },
+        {
+          "path": "../.github/film-box/FilmBoxFilms.swift"
+        },
+        {
+          "path": "../.github/film-box/FilmBoxLook.swift"
+        },
+        {
+          "path": "../.github/film-box/FilmBoxRoads.swift"
+        },
+        {
+          "path": "../.github/film-box/FilmBoxStandIns.swift"
+        },
+        {
+          "path": "../App/Albumist/Map/Resources/TravelBookGrain.jpg",
+          "buildPhase": "resources"
+        },
+        {
+          "path": "../App/Albumist/Map/Resources/TravelBookHeights.bin",
+          "buildPhase": "resources"
+        },
+        {
+          "path": "../App/Albumist/Map/Resources/TravelBookLeaves.jpg",
+          "buildPhase": "resources"
+        },
+        {
+          "path": "../App/Albumist/Map/Resources/TravelBookPaper.jpg",
+          "buildPhase": "resources"
+        },
+        {
+          "path": "../App/Albumist/Map/Resources/TravelBookWood.jpg",
+          "buildPhase": "resources"
+        },
+        {
+          "path": "../App/Models/DepthAnythingV2SmallF16P6.mlpackage",
+          "type": "file",
+          "buildPhase": "sources"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "AlbumistKit",
+          "product": "AlbumistCore"
+        },
+        {
+          "package": "AlbumistKit",
+          "product": "AlbumistMap"
+        }
+      ],
+      "settings": {
+        "base": {
+          "PRODUCT_BUNDLE_IDENTIFIER": "app.albumist.filmbox",
+          "TARGETED_DEVICE_FAMILY": "1",
+          "GENERATE_INFOPLIST_FILE": true,
+          "INFOPLIST_KEY_UILaunchScreen_Generation": true,
+          "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": true,
+          "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait",
+          "ASSETCATALOG_COMPILER_APPICON_NAME": "",
+          "SWIFT_EMIT_LOC_STRINGS": false,
+          "ENABLE_PREVIEWS": false,
+          "ENABLE_DEBUG_DYLIB": false,
+          "DEBUG_INFORMATION_FORMAT": "dwarf",
+          "COREML_CODEGEN_LANGUAGE": "None"
+        }
+      }
+    }
+  },
+  "schemes": {
+    "FilmBox": {
+      "build": {
+        "targets": {
+          "FilmBox": "all"
+        }
+      }
+    }
+  }
+}

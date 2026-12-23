@@ -265,5 +265,9 @@ final class TravelBookPace: Sendable {
     func startAgain() { state.withLock { $0.last = [] } }
 
     /// Pictures, those that took too long, and the longest in milliseconds (the diagnostics report).
-    var counts: (all: Int, slow: Int, longest: Int) { state.withLock { ($0.all, $0.slow, Int($0.longest * 1_000)) } }
+    struct Counts {
+        var all = 0, slow = 0, longest = 0
+    }
+
+    var counts: Counts { state.withLock { Counts(all: $0.all, slow: $0.slow, longest: Int($0.longest * 1_000)) } }
 }

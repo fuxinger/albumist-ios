@@ -174,9 +174,8 @@ public struct TravelBookOpening: Sendable {
     static let linen = SIMD3<Float>(0.006, 0.044, 0.054)
     static let edges = SIMD3<Float>(0.83, 0.77, 0.66)
 
-    static func box(x: Double, y: Double, z: Double = 0, wide: Double, high: Double, deep: Double, _ material: TravelBookItem.Material,
-                    colour: SIMD3<Float>, rough: Float = 0.85) -> TravelBookItem {
-        TravelBookItem(.thing(at: Vector3(x: x, y: y, z: z), scale: Vector3(x: wide, y: high, z: deep)), material, colour: colour, rough: rough)
+    static func box(x: Double, y: Double, size: Vector3, _ material: TravelBookItem.Material, colour: SIMD3<Float>, rough: Float = 0.85) -> TravelBookItem {
+        TravelBookItem(.thing(at: Vector3(x: x, y: y, z: 0), scale: size), material, colour: colour, rough: rough)
     }
 
     static let furniture: [TravelBookDraw] = {
@@ -185,9 +184,10 @@ public struct TravelBookOpening: Sendable {
             TravelBookDraw(.shape(.ground), [TravelBookItem(.thing(at: Vector3(x: 0, y: table - 0.5, z: 0), scale: Vector3(x: 16_000, y: 1, z: 16_000)),
                                                             .table, rough: 0.72)], casts: false),
             TravelBookDraw(.shape(.box), [
-                box(x: wide / 2, y: (table + 5 - 1.5) / 2, wide: wide, high: -table - 6.5, deep: TravelBook.pageHeight, .edges, colour: edges, rough: 0.9),
-                box(x: wide / 2 + 6, y: table + 2.5, wide: wide + TravelBook.coverOver, high: 5, deep: tall, .linen, colour: linen),
-                box(x: 0, y: table + 5, wide: 14, high: 12, deep: tall, .linen, colour: linen),
+                box(x: wide / 2, y: (table + 5 - 1.5) / 2, size: Vector3(x: wide, y: -table - 6.5, z: TravelBook.pageHeight), .edges, colour: edges,
+                    rough: 0.9),
+                box(x: wide / 2 + 6, y: table + 2.5, size: Vector3(x: wide + TravelBook.coverOver, y: 5, z: tall), .linen, colour: linen),
+                box(x: 0, y: table + 5, size: Vector3(x: 14, y: 12, z: tall), .linen, colour: linen),
             ]),
         ]
     }()
@@ -201,8 +201,8 @@ public struct TravelBookOpening: Sendable {
         let turned = (0..<score.leaves).map { min(max((score.turned($0, at: time) - 0.98) / 0.02, 0), 1) }.reduce(0, +) / Double(score.leaves)
         if turned > 0.01 {
             let high = (-1.2 - table - 8) * turned
-            things.append(Self.box(x: -TravelBook.pageWidth / 2, y: table + 8 + high / 2, wide: TravelBook.pageWidth, high: high, deep: TravelBook.pageHeight,
-                                   .edges, colour: Self.edges, rough: 0.9))
+            things.append(Self.box(x: -TravelBook.pageWidth / 2, y: table + 8 + high / 2,
+                                   size: Vector3(x: TravelBook.pageWidth, y: high, z: TravelBook.pageHeight), .edges, colour: Self.edges, rough: 0.9))
         }
         return [TravelBookDraw(.shape(.box), things)]
     }

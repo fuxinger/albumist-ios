@@ -154,10 +154,11 @@ public struct TravelBookFarewell: Sendable {
         draws.append(TravelBookDraw(.shape(.box), TravelBookOpening.furniture[1].items.dropLast() + [
             // The spine stands up as the album closes.
             TravelBookOpening.box(x: 0, y: table + TravelBook.mix(5, 17, TravelBook.smooth(0.35, 1, closing)),
-                                  wide: 14 * TravelBook.mix(1, 0.72, closing), high: 12 * TravelBook.mix(1, 2.75, TravelBook.smooth(0.35, 1, closing)),
-                                  deep: tall, .linen, colour: TravelBookOpening.linen),
-            Self.folded(TravelBookOpening.box(x: -TravelBook.pageWidth / 2, y: table + 8 + high / 2, wide: TravelBook.pageWidth, high: high,
-                                              deep: TravelBook.pageHeight, .edges, colour: TravelBookOpening.edges, rough: 0.9), fold),
+                                  size: Vector3(x: 14 * TravelBook.mix(1, 0.72, closing), y: 12 * TravelBook.mix(1, 2.75, TravelBook.smooth(0.35, 1, closing)),
+                                                z: tall), .linen, colour: TravelBookOpening.linen),
+            Self.folded(TravelBookOpening.box(x: -TravelBook.pageWidth / 2, y: table + 8 + high / 2,
+                                              size: Vector3(x: TravelBook.pageWidth, y: high, z: TravelBook.pageHeight), .edges,
+                                              colour: TravelBookOpening.edges, rough: 0.9), fold),
             Self.folded(TravelBookOpening.cover(angle: .pi, y: table + 5.1), fold),
         ], casts: time < Self.breaks))
         return draws
@@ -237,7 +238,7 @@ public struct TravelBookFarewell: Sendable {
                 let aside = piece.x - 316, away = hypot(aside, piece.z), angle = atan2(piece.z, aside) + 0.62 * pow(age, 1.25) * (0.7 + 0.6 * r[2])
                 let far = away * (1 + 0.12 * age) + 70 * age * r[1], joins = TravelBook.smooth(0.9, 2.7, age)
                 place = Vector3(x: 316 + far * cos(angle), y: piece.y + 210 * pow(age, 1.55) * (0.75 + 0.5 * r[3]), z: far * sin(angle))
-                if joins > 0 { place = place + (Self.inSwarm(time, starts: piece.starts, r) - place) * joins }
+                if joins > 0 { place += (Self.inSwarm(time, starts: piece.starts, r) - place) * joins }
                 let loose = TravelBook.smooth(0.2, 1.2, age)
                 let sways = TravelBookTurn(x: sin(time * 2.3 + r[0] * 6.3) * 0.42 * loose, y: sin(time * 1.3 + r[2] * 6.3) * 0.30 * loose,
                                            z: sin(time * 1.9 + r[4] * 6.3) * 0.55 * loose)
@@ -247,7 +248,7 @@ public struct TravelBookFarewell: Sendable {
                 bend = sin(time * (7 + 4 * r[1]) + r[3] * 6.3) * 0.30 * TravelBook.smooth(0.4, 1.6, age) * TravelBook.smooth(0, 0.5, age)
             }
             let axes = turn.axes
-            return TravelBookItem(.placed(axes.0 * (Self.pieceWide * size), axes.1 * thick, axes.2 * (Self.pieceTall * size), at: place), .card,
+            return TravelBookItem(.placed(axes.x * (Self.pieceWide * size), axes.y * thick, axes.z * (Self.pieceTall * size), at: place), .card,
                                   colour: TravelBookOpening.linen, rough: 0.7, first: Float(piece.layer), second: Float(bend),
                                   part: SIMD4(Float(piece.photo), Float(small), Float(piece.x - 316), Float(piece.z)))
         }
@@ -281,22 +282,24 @@ public struct TravelBookFarewell: Sendable {
             let shown = eye.at + eye.ahead * far + eye.right * ((stay.0 + sin(age * 0.9 + r[0] * 6) * 0.05) * 2 * half * width / height)
                 + eye.up * ((stay.1 + 0.05 * (age - 1.5)) * half)
             var place = Vector3(x: hero.x, y: 18 + 260 * age * age, z: hero.z)
-            place = place + (shown - place) * up
-            place = place + (Self.inSwarm(time, starts: hero.starts, r) - place) * leaves
+            place += (shown - place) * up
+            place += (Self.inSwarm(time, starts: hero.starts, r) - place) * leaves
             let sways = TravelBookTurn(x: -0.10 + sin(time * 1.1 + r[1] * 6) * 0.12, y: sin(time * 0.9 + r[2] * 6) * 0.26,
                                        z: sin(time * 0.8 + r[3] * 6) * 0.10 + (1 - up) * 0.9)
             let axes = TravelBookTurn(x: -.pi / 2, y: 0, z: 0).towards(eye.faceTurn(at: place) * sways, share: TravelBook.smooth(0, 0.9, age)).axes
             let size = TravelBook.mix(0.3, 1, TravelBook.smooth(0, 1.1, age)), aspect = min(max(big[index], 0.6), 2.2)
             // As large as one another, whatever their shape, with a rim as wide as on the pages.
             let wide = 221 * (aspect / 1.4).squareRoot() * size, tall = wide / aspect, rim = 11 * size
-            let item = TravelBookItem(.placed(axes.0 * (wide + rim), axes.1 * (tall + rim), axes.2, at: place), .big, rough: 0.6,
+            let item = TravelBookItem(.placed(axes.x * (wide + rim), axes.y * (tall + rim), axes.z, at: place), .big, rough: 0.6,
                                       part: SIMD4(Float(rim / 2 / (wide + rim)), Float(rim / 2 / (tall + rim)), 0, 0))
             return TravelBookDraw(.shape(.picture), [item], picture: .big(index), casts: time < 11)
         }
     }
+}
 
-    // MARK: The evening, and the photos that come back
+// MARK: The evening, and the photos that come back
 
+extension TravelBookFarewell {
     private func sky(at time: Double, eye: Eye) -> [TravelBookDraw] {
         let from = Self.evenings.lowerBound, full = Self.evenings.upperBound, age = time - from, even = TravelBook.smooth(9.9, full, time)
         let grown = FlightPace.smoothstep(even) * 0.5 + even * 0.5, aspect = min(max(evening ?? 0.75, 0.4), 3)
@@ -305,13 +308,13 @@ public struct TravelBookFarewell: Sendable {
         let far = TravelBook.mix(9_000, 24_000, TravelBook.smooth(full + 0.05, full + 1.2, time)), point = far * tan(21 * .pi / 180) / 437
         let aside = TravelBook.mix(6, 0, grown), up = TravelBook.mix(150 - 230 * (1 - TravelBook.smooth(0, 1.25, age)), 0, grown)
         let middle = eye.at + eye.ahead * far + eye.right * (aside * point) + eye.up * (up * point)
-        let axes = (eye.right, eye.up, eye.ahead * -1)
-        let photo = TravelBookItem(.placed(axes.0 * (tall * aspect * point), axes.1 * (tall * point), axes.2, at: middle), .evening,
+        let axes = TravelBookTurn.Axes(x: eye.right, y: eye.up, z: eye.ahead * -1)
+        let photo = TravelBookItem(.placed(axes.x * (tall * aspect * point), axes.y * (tall * point), axes.z, at: middle), .evening,
                                    first: evening == nil ? 1 : 0, second: Float(1 - TravelBook.smooth(0.7, 1, grown)),
                                    part: SIMD4(Float(0.07 * TravelBook.smooth(full - 1, 19, time)), Float(aspect), Float(TravelBook.smooth(0, 0.5, age)), 0))
         guard grown < 0.96 else { return [TravelBookDraw(.shape(.picture), [photo], picture: .evening, casts: false)] }
         let glows = max(260, tall * aspect) * point * 4
-        let glow = TravelBookItem(.placed(axes.0 * glows, axes.1 * glows, axes.2, at: middle + eye.ahead * 60), .glow, colour: [0.66, 0.27, 0.20],
+        let glow = TravelBookItem(.placed(axes.x * glows, axes.y * glows, axes.z, at: middle + eye.ahead * 60), .glow, colour: [0.66, 0.27, 0.20],
                                   shines: Float(1.15 * TravelBook.smooth(0.2, 1.8, age) * (1 - TravelBook.smooth(0.6, 0.95, grown))))
         return [TravelBookDraw(.shape(.picture), [glow], casts: false), TravelBookDraw(.shape(.picture), [photo], picture: .evening, casts: false)]
     }
@@ -331,7 +334,7 @@ public struct TravelBookFarewell: Sendable {
             let sways = TravelBookTurn(x: sin(time * 5 + r.z * 6) * 0.8 * loose, y: sin(time * 4 + r.x * 6) * 1.1 * loose,
                                        z: (r.y - 0.5) * 1.6 * loose + sin(u * 9) * 0.05 * loose)
             let axes = (TravelBookTurn(eye.right, eye.up, eye.ahead * -1) * sways).axes, wide = landing.width + 30, tall = landing.height + 30
-            let item = TravelBookItem(.placed(axes.0 * (wide * size * scale), axes.1 * (tall * size * scale), axes.2, at: place), .back,
+            let item = TravelBookItem(.placed(axes.x * (wide * size * scale), axes.y * (tall * size * scale), axes.z, at: place), .back,
                                       first: Float(TravelBook.smooth(0, 0.12, u)),
                                       part: SIMD4(Float(wide), Float(tall), Float(landing.width), Float(landing.height)))
             return TravelBookDraw(.shape(.picture), [item], picture: .returned(index), casts: false)
@@ -359,62 +362,5 @@ public struct TravelBookFarewell: Sendable {
             let to = (at - place).normalized, aside = up.cross(to).normalized
             return TravelBookTurn(aside, to.cross(aside), to)
         }
-    }
-}
-
-/// How a thing in the air is turned (a unit quaternion).
-struct TravelBookTurn: Hashable, Sendable {
-    var x: Double, y: Double, z: Double, w: Double
-
-    static let none = TravelBookTurn(0, 0, 0, 1)
-
-    private init(_ x: Double, _ y: Double, _ z: Double, _ w: Double) { (self.x, self.y, self.z, self.w) = (x, y, z, w) }
-
-    /// Turned about its own x, then its y, then its z axis.
-    init(x: Double, y: Double, z: Double) {
-        let c = (cos(x / 2), cos(y / 2), cos(z / 2)), s = (sin(x / 2), sin(y / 2), sin(z / 2))
-        self.init(s.0 * c.1 * c.2 + c.0 * s.1 * s.2, c.0 * s.1 * c.2 - s.0 * c.1 * s.2, c.0 * c.1 * s.2 + s.0 * s.1 * c.2, c.0 * c.1 * c.2 - s.0 * s.1 * s.2)
-    }
-
-    /// The turn that puts a thing's axes along these three.
-    init(_ a: Vector3, _ b: Vector3, _ c: Vector3) {
-        let trace = a.x + b.y + c.z
-        if trace > 0 {
-            let s = 0.5 / (trace + 1).squareRoot()
-            self.init((b.z - c.y) * s, (c.x - a.z) * s, (a.y - b.x) * s, 0.25 / s)
-        } else if a.x > b.y, a.x > c.z {
-            let s = 2 * (1 + a.x - b.y - c.z).squareRoot()
-            self.init(0.25 * s, (b.x + a.y) / s, (c.x + a.z) / s, (b.z - c.y) / s)
-        } else if b.y > c.z {
-            let s = 2 * (1 + b.y - a.x - c.z).squareRoot()
-            self.init((b.x + a.y) / s, 0.25 * s, (c.y + b.z) / s, (c.x - a.z) / s)
-        } else {
-            let s = 2 * (1 + c.z - a.x - b.y).squareRoot()
-            self.init((c.x + a.z) / s, (c.y + b.z) / s, 0.25 * s, (a.y - b.x) / s)
-        }
-    }
-
-    static func * (a: TravelBookTurn, b: TravelBookTurn) -> TravelBookTurn {
-        TravelBookTurn(a.x * b.w + a.w * b.x + a.y * b.z - a.z * b.y, a.y * b.w + a.w * b.y + a.z * b.x - a.x * b.z,
-                       a.z * b.w + a.w * b.z + a.x * b.y - a.y * b.x, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z)
-    }
-
-    /// Part of the way to `other`, the short way round.
-    func towards(_ other: TravelBookTurn, share: Double) -> TravelBookTurn {
-        guard share < 1 else { return other }
-        var same = x * other.x + y * other.y + z * other.z + w * other.w
-        let sign: Double = same < 0 ? -1 : 1
-        same = min(abs(same), 1)
-        let angle = acos(same), wide = sin(angle)
-        let a = wide < 0.001 ? 1 - share : sin((1 - share) * angle) / wide, b = (wide < 0.001 ? share : sin(share * angle) / wide) * sign
-        let made = TravelBookTurn(x * a + other.x * b, y * a + other.y * b, z * a + other.z * b, w * a + other.w * b)
-        let length = max((made.x * made.x + made.y * made.y + made.z * made.z + made.w * made.w).squareRoot(), 0.000_001)
-        return TravelBookTurn(made.x / length, made.y / length, made.z / length, made.w / length)
-    }
-
-    var axes: (Vector3, Vector3, Vector3) {
-        (Vector3(x: 1 - 2 * (y * y + z * z), y: 2 * (x * y + z * w), z: 2 * (x * z - y * w)),
-         Vector3(x: 2 * (x * y - z * w), y: 1 - 2 * (x * x + z * z), z: 2 * (y * z + x * w)),
-         Vector3(x: 2 * (x * z + y * w), y: 2 * (y * z - x * w), z: 1 - 2 * (x * x + y * y)))
     }
 }

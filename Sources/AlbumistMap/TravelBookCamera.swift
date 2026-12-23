@@ -63,11 +63,16 @@ public struct TravelBookView: Hashable, Sendable {
     /// How far the camera really stands.
     public var reach: Double { distance * tan(Self.draftLens / 2 * .pi / 180) / tan(lens / 2 * .pi / 180) }
 
-    var axes: (eye: Vector3, right: Vector3, up: Vector3, back: Vector3) {
+    /// Where the camera stands and its three directions; it looks against `back`.
+    struct Axes {
+        var eye: Vector3, right: Vector3, up: Vector3, back: Vector3
+    }
+
+    var axes: Axes {
         let lean = tilt * .pi / 180, side = turn * .pi / 180
         let back = Vector3(x: sin(side) * sin(lean), y: cos(lean), z: cos(side) * sin(lean))
         let up = Vector3(x: -sin(side) * cos(lean), y: sin(lean), z: -cos(side) * cos(lean))
-        return (Vector3(x: x, y: y, z: z) + back * reach, up.cross(back), up, back)
+        return Axes(eye: Vector3(x: x, y: y, z: z) + back * reach, right: up.cross(back), up: up, back: back)
     }
 
     var near: Double { reach * 0.08 }
@@ -110,11 +115,14 @@ public struct TravelBookPath: Hashable, Sendable {
     }
 
     public let keys: [Key]
+    private let times: [Double]
+    /// Each of a view's six numbers at every key.
     private let numbers: [[Double]]
 
     init(_ keys: [Key]) {
         self.keys = keys
-        numbers = keys.map(\.numbers)
+        times = keys.map(\.time)
+        numbers = (0..<6).map { number in keys.map { $0.numbers[number] } }
     }
 
     public func view(at time: Double) -> TravelBookView {
@@ -124,19 +132,19 @@ public struct TravelBookPath: Hashable, Sendable {
         while index < last - 1, time > keys[index + 1].time { index += 1 }
         let span = keys[index + 1].time - keys[index].time
         let share = min(max((time - keys[index].time) / span, 0), 1)
-        let made = (0..<6).map { Self.between(index, share, span, $0, keys: keys, numbers: numbers) }
+        let made = (0..<6).map { between(index, share, numbers[$0]) }
         return TravelBookView(distance: exp(made[0]), tilt: made[1], turn: made[2], x: made[3], z: made[4], y: made[5])
     }
 
-    private static func between(_ index: Int, _ share: Double, _ span: Double, _ number: Int, keys: [Key], numbers: [[Double]]) -> Double {
-        let from = numbers[index][number], to = numbers[index + 1][number], change = to - from
+    private func between(_ index: Int, _ share: Double, _ numbers: [Double]) -> Double {
+        let from = numbers[index], to = numbers[index + 1], change = to - from, span = times[index + 1] - times[index]
         func slope(_ before: Int, _ after: Int, beside: Double) -> Double {
             guard numbers.indices.contains(before), numbers.indices.contains(after), beside * change > 0 else { return 0 }
-            let steep = (numbers[after][number] - numbers[before][number]) / (keys[after].time - keys[before].time) * span
+            let steep = (numbers[after] - numbers[before]) / (times[after] - times[before]) * span
             return min(max(steep, -3 * abs(change)), 3 * abs(change))
         }
-        let start = index > 0 ? slope(index - 1, index + 1, beside: from - numbers[index - 1][number]) : 0
-        let end = index + 2 < numbers.count ? slope(index, index + 2, beside: numbers[index + 2][number] - to) : 0
+        let start = index > 0 ? slope(index - 1, index + 1, beside: from - numbers[index - 1]) : 0
+        let end = index + 2 < numbers.count ? slope(index, index + 2, beside: numbers[index + 2] - to) : 0
         let two = share * share, three = two * share
         return (2 * three - 3 * two + 1) * from + (three - 2 * two + share) * start + (3 * two - 2 * three) * to + (three - two) * end
     }

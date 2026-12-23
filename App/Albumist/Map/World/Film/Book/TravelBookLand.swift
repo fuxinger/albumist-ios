@@ -53,10 +53,15 @@ enum TravelBookLand {
     /// An iPhone needs about a second for one; without an answer in this time the page keeps its paper and its heights.
     static let timeLimit = Duration.seconds(9)
 
-    /// `width` by `height` of the book's points around a point of the page, straight from above.
+    /// A part of the page around a point of it, in the book's points.
+    struct Part {
+        var x = 0.0, z = 0.0, width: Double, height: Double
+    }
+
+    /// The part from straight above.
     @MainActor
-    static func picture(_ sheet: TravelBookSheet, x: Double, z: Double, width: Double, height: Double, pixels: CGSize) async -> CGImage? {
-        let piece = sheet.piece(x: x, z: z, width: width, height: height), world = MKMapRect.world.size.width
+    static func picture(_ sheet: TravelBookSheet, _ part: Part, pixels: CGSize) async -> CGImage? {
+        let piece = sheet.piece(x: part.x, z: part.z, width: part.width, height: part.height), world = MKMapRect.world.size.width
         let options = MKMapSnapshotter.Options()
         options.mapRect = MKMapRect(x: piece.x * world, y: piece.y * world, width: piece.width * world, height: piece.height * world)
         options.scale = 2

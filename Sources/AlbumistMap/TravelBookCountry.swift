@@ -29,10 +29,14 @@ public struct TravelBookGround: Sendable {
         colours = rgba
     }
 
-    private func colour(_ x: Double, _ z: Double) -> (red: Double, green: Double, blue: Double) {
+    private struct Colour {
+        var red: Double, green: Double, blue: Double
+    }
+
+    private func colour(_ x: Double, _ z: Double) -> Colour {
         let column = min(max(Int((x / TravelBookSheet.width + 0.5) * Double(Self.columns)), 0), Self.columns - 1)
         let row = min(max(Int((z / TravelBookSheet.height + 0.5) * Double(Self.rows)), 0), Self.rows - 1), at = 4 * (row * Self.columns + column)
-        return (Double(colours[at]), Double(colours[at + 1]), Double(colours[at + 2]))
+        return Colour(red: Double(colours[at]), green: Double(colours[at + 1]), blue: Double(colours[at + 2]))
     }
 
     func isWater(x: Double, z: Double) -> Bool {
@@ -143,7 +147,7 @@ public struct TravelBookCountry: Sendable {
         var dice = TravelBookDice(seed)
         let towns = Self.apart(stops, by: 30, most: Self.mostTowns).filter { ground?.isWater(x: $0.x, z: $0.z) != true }
         houses = Self.houses(at: towns, latitude: latitude, dice: &dice)
-        trees = Self.trees(along: way, towns: stops, relief: relief, ground: ground, latitude: latitude, dice: &dice)
+        trees = ground.map { Self.trees(along: way, towns: stops, ground: $0, latitude: latitude, dice: &dice) } ?? []
         prints = Self.prints(photos, stops: stops)
         letters = Self.words(name: name, date: date, relief: relief)
         clouds = Self.clouds(dice: &dice)
@@ -173,9 +177,9 @@ public struct TravelBookCountry: Sendable {
         return made
     }
 
-    private static func trees(along way: [SIMD2<Double>], towns: [(x: Double, z: Double)], relief: TravelBookRelief, ground: TravelBookGround?,
-                              latitude: Double, dice: inout TravelBookDice) -> [Tree] {
-        guard let ground, !way.isEmpty else { return [] }
+    private static func trees(along way: [SIMD2<Double>], towns: [(x: Double, z: Double)], ground: TravelBookGround, latitude: Double,
+                              dice: inout TravelBookDice) -> [Tree] {
+        guard !way.isEmpty else { return [] }
         var made: [Tree] = []
         for _ in 0..<2_400 where made.count < mostTrees {
             let at = way[min(Int(dice.roll() * Double(way.count)), way.count - 1)]
@@ -201,12 +205,17 @@ public struct TravelBookCountry: Sendable {
 
     static func isNorth(_ latitude: Double) -> Bool { abs(latitude) > 57 }
 
+    /// The room a photo takes on the screen.
+    private struct Box {
+        var left: Double, right: Double, top: Double, bottom: Double
+    }
+
     /// Each photo beside its place, where it covers no other and stands well inside the screen while the country is looked at.
     private static func prints(_ photos: [Photo], stops: [(x: Double, z: Double)]) -> [Print] {
         let looked = TravelBookOpening.looking, screen = (width: 402.0, height: 874.0)
         let beside: [(Double, Double)] = [(42, -34), (58, -18), (-30, 58), (74, -4), (-70, -24), (4, -62), (-66, 34), (56, 48), (-100, 6), (104, 30), (0, 84),
                                           (120, -50), (-120, -50), (30, -110), (-40, -110)]
-        var made: [Print] = [], taken: [(left: Double, right: Double, top: Double, bottom: Double)] = []
+        var made: [Print] = [], taken: [Box] = []
         for photo in photos where made.count < mostPrints && stops.indices.contains(photo.stop) {
             let aspect = min(max(photo.aspect, 0.66), 1.7), wide = aspect >= 1 ? printWidth : printWidth * 0.8 * max(aspect, 0.72), high = wide / aspect
             for (x, z) in beside {
@@ -214,7 +223,7 @@ public struct TravelBookCountry: Sendable {
                 guard let foot = looked.shown(Vector3(x: at.x, y: 20, z: at.z), width: screen.width, height: screen.height),
                       let head = looked.shown(Vector3(x: at.x, y: 20 + high + printRim, z: at.z), width: screen.width, height: screen.height) else { continue }
                 let half = (foot.y - head.y) / (high + printRim) * (wide + printRim) / 2
-                let box = (left: foot.x - half, right: foot.x + half, top: head.y, bottom: foot.y)
+                let box = Box(left: foot.x - half, right: foot.x + half, top: head.y, bottom: foot.y)
                 let isFree = taken.allSatisfy {
                     box.right < $0.left + 5 || box.left > $0.right - 5 || box.bottom < $0.top + 5 || box.top > $0.bottom - 5
                 }
@@ -231,7 +240,7 @@ public struct TravelBookCountry: Sendable {
     private static func words(name: [TravelBookWord], date: TravelBookWord?, relief: TravelBookRelief) -> [Letter] {
         var made: [Letter] = [], number = 0
         let widest = max(name.map(\.width).max() ?? 1, 0.01), size = min(nameHeight * (name.count > 1 ? 0.72 : 1), nameRoom / widest)
-        func line(_ word: TravelBookWord, size: Double, down: Double, from: Double, each: Double, layers: Int) {
+        func line(_ word: TravelBookWord, size: Double, down: Double, delay: (first: Double, each: Double), layers: Int) {
             let line = (-6...6).map { step -> Double in
                 let along = Double(step) * word.width * size / 13
                 let x = 137 + along * cos(wordTurn) + down * sin(wordTurn), z = 215 - along * sin(wordTurn) + down * cos(wordTurn)
@@ -243,16 +252,16 @@ public struct TravelBookCountry: Sendable {
                 let x = 137 + along * cos(wordTurn) + down * sin(wordTurn), z = 215 - along * sin(wordTurn) + down * cos(wordTurn)
                 // A large letter stands on the highest ground round its foot, the small ones all on one line over it.
                 let foot = size > 30 ? [(0.0, 0.0), (-14, 7), (14, -7), (0, 16)].map { relief.height(x: x + $0.0, z: z + $0.1) }.max() ?? 0 : line
-                made.append(Letter(letter: letter, x: x, z: z, foot: foot, size: size, delay: from + Double(index) * each, layers: layers))
+                made.append(Letter(letter: letter, x: x, z: z, foot: foot, size: size, delay: delay.first + Double(index) * delay.each, layers: layers))
             }
         }
         for (index, word) in name.enumerated() {
             let count = max(Double(word.letters.count), 1)
-            line(word, size: size, down: Double(index - (name.count - 1)) * size * 0.95, from: 3.15 + Double(index) * 0.2,
-                 each: min(0.085, 0.7 / count), layers: 6)
+            line(word, size: size, down: Double(index - (name.count - 1)) * size * 0.95, delay: (3.15 + Double(index) * 0.2, min(0.085, 0.7 / count)),
+                 layers: 6)
             number += word.letters.count
         }
-        if let date, number > 0 { line(date, size: min(17, nameRoom / max(date.width, 0.01)), down: 42, from: 3.95, each: 0.022, layers: 3) }
+        if let date, number > 0 { line(date, size: min(17, nameRoom / max(date.width, 0.01)), down: 42, delay: (3.95, 0.022), layers: 3) }
         return made
     }
 

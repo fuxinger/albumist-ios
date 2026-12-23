@@ -32,13 +32,17 @@ struct TravelBookClockTests {
 
     @Test("Something slow waits for a moment in which no page moves, never longer than one page turn and never in the short version")
     func calmMoments() {
-        let score = Self.long
+        let score = Self.long, last = score.turns.last ?? 0
+        let moving = [score.opens] + score.turns.map { $0...($0 + TravelBookScore.turnSeconds) }
         for time in stride(from: 0.0, to: score.end + 3, by: 0.05) {
             let begins = time + score.calm(after: time)
-            guard begins < score.rises - 0.8, begins > time || time > 0 else { continue }
-            #expect(score.calm(after: time) < 3.1, "\(time)")
-            let moving = [score.opens] + score.turns.map { $0...($0 + TravelBookScore.turnSeconds) }
-            #expect(moving.allSatisfy { $0.upperBound <= begins + 1e-9 || $0.lowerBound >= begins + 0.8 - 1e-9 }, "\(time): \(begins)")
+            #expect(begins - time < 3.1, "\(time)")
+            if time + 0.8 <= last {
+                #expect(moving.allSatisfy { $0.upperBound <= begins + 1e-9 || $0.lowerBound >= begins + 0.8 - 1e-9 }, "\(time): \(begins)")
+            } else {
+                // From here on something always moves up to the clouds: better at once than a longer wait in them.
+                #expect(begins == time)
+            }
         }
         #expect(score.calm(after: score.rises + 1) == 0 && score.calm(after: 99) == 0 && Self.short.calm(after: 1) == 0)
     }

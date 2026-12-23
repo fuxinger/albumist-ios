@@ -34,7 +34,7 @@ public struct TravelBookFlock: Hashable, Sendable {
         small = (mine + beside).filter { seen.insert($0).inserted }.prefix(most).map { $0 }
     }
 
-    /// Three of this trip and two of the others, what moves first; without others all of this trip.
+    /// Three of this trip and two of the others, what moves first; where one side has too few, more of the other.
     private static func big(of trip: TravelBookTrip, _ others: [TravelBookTrip]) -> [AssetID] {
         func best(_ trip: TravelBookTrip) -> [AssetID] {
             let chosen = Array(trip.photos.prefix(looked)), moving = chosen.filter { trip.looks[$0]?.moves == true }
@@ -46,8 +46,8 @@ public struct TravelBookFlock: Hashable, Sendable {
             let (first, second) = (moves(a), moves(b))
             return first != second ? first : a.start != b.start ? a.start > b.start : a.id.rawValue < b.id.rawValue
         }
-        let theirs = lively.prefix(2).compactMap { best($0).first }
-        let own = Array(mine.prefix(most - theirs.count))
+        let firsts = lively.map(best).filter { !$0.isEmpty }, all = firsts.map { $0[0] } + firsts.flatMap { $0.dropFirst() }
+        let own = Array(mine.prefix(most - min(all.count, 2))), theirs = Array(all.prefix(most - own.count))
         // They leave the album in turns: this trip's, another's.
         var taken: [AssetID] = [], left = (own[...], theirs[...])
         while !left.0.isEmpty || !left.1.isEmpty {

@@ -162,17 +162,24 @@ struct TravelBookPictureTests {
         return (made, places)
     }
 
+    private struct Photos {
+        var big: [Double]
+        var evening: Double?
+        var small = 0, favourites = 0
+    }
+
     @Test("Each picture of the farewell is whole, on the large and the small iPhone, with any number of photos",
           arguments: [AppleMap.pro, FilmGroundPicturesTests.small])
     func saysGoodbye(lens: FilmLens) {
-        let cases: [([Double], Double?, Int, Int)] = [
-            ([1.5, 0.75, 1.78, 1.33, 0.56], 1.5, 64, 5), ([], nil, 1, 1), ([4.2], 0.46, 3, 2), ([1.0, 1], nil, 0, 0),
+        let cases = [
+            Photos(big: [1.5, 0.75, 1.78, 1.33, 0.56], evening: 1.5, small: 64, favourites: 5), Photos(big: [], small: 1, favourites: 1),
+            Photos(big: [4.2], evening: 0.46, small: 3, favourites: 2), Photos(big: [1.0, 1]),
         ]
-        for (big, evening, small, favourites) in cases {
-            let farewell = Self.farewell(lens, big: big, evening: evening, small: small, favourites: favourites).farewell
+        for photos in cases {
+            let farewell = Self.farewell(lens, big: photos.big, evening: photos.evening, small: photos.small, favourites: photos.favourites).farewell
             for time in stride(from: 0.0, through: TravelBookFarewell.seconds + 4, by: 0.1) {
                 let frame = farewell.frame(at: time)
-                #expect(Self.isSound(frame), "at \(time) s with \(small) photos")
+                #expect(Self.isSound(frame), "at \(time) s with \(photos.small) photos")
                 #expect(frame.draws.allSatisfy { $0.items.count <= 1_200 })
             }
         }

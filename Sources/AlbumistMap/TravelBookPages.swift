@@ -81,35 +81,38 @@ public struct TravelBookPages: Hashable, Sendable {
 
     // MARK: Which trips
 
+    private struct Shown {
+        var trip: TravelBookTrip, photos: [AssetID], worth: Double
+    }
+
     /// The trips worth a page, the most beautiful ones first; out of the first `mostAsked` others for each trip that is watched.
-    private static func picked(_ others: [TravelBookTrip], for trip: TravelBookTrip) -> [(trip: TravelBookTrip, photos: [AssetID])] {
-        let worth = others.compactMap { other -> (trip: TravelBookTrip, photos: [AssetID], worth: Double)? in
+    private static func picked(_ others: [TravelBookTrip], for trip: TravelBookTrip) -> [Shown] {
+        let worth = others.compactMap { other -> Shown? in
             let photos = chosen(other, most: most + mostSecond)
             guard !photos.isEmpty else { return nil }
             let shown = photos.prefix(most).map { other.looks[$0] }
             let beauty = shown.map { ($0?.beauty ?? 0) + ($0?.favorite == true ? 0.4 : 0) + ($0?.moves == true ? 0.25 : 0) }.reduce(0, +)
-            return (other, photos, beauty + Double(min(photos.count, most)) * 0.5)
+            return Shown(trip: other, photos: photos, worth: beauty + Double(min(photos.count, most)) * 0.5)
         }.sorted { $0.worth != $1.worth ? $0.worth > $1.worth : $0.trip.id.rawValue < $1.trip.id.rawValue }
-        var asked = Array(worth.prefix(mostAsked)), taken: [(trip: TravelBookTrip, photos: [AssetID])] = []
+        var asked = Array(worth.prefix(mostAsked)), taken: [Shown] = []
         var dice = TravelBookDice(trip.id.rawValue.utf8.reduce(7) { ($0 &* 31 &+ Int($1)) & 0xFFFFFFF })
         // Two pages for one of three trips; without a trip that has the photos for it, four trips.
         let count = min(asked.count, 3)
         for _ in 0..<count {
-            let one = asked.remove(at: min(Int(dice.roll() * Double(asked.count)), asked.count - 1))
-            taken.append((one.trip, one.photos))
+            taken.append(asked.remove(at: min(Int(dice.roll() * Double(asked.count)), asked.count - 1)))
         }
-        if count == 3, !taken.contains(where: { $0.photos.count >= 4 }), let one = asked.first { taken.append((one.trip, one.photos)) }
+        if count == 3, !taken.contains(where: { $0.photos.count >= 4 }), let one = asked.first { taken.append(one) }
         return taken.sorted { $0.trip.start != $1.trip.start ? $0.trip.start < $1.trip.start : $0.trip.id.rawValue < $1.trip.id.rawValue }
     }
 
     /// An even number of pages, so that the trip's own page lies on the right: four, else two, else none.
-    private static func pages(of trips: [(trip: TravelBookTrip, photos: [AssetID])]) -> [TravelBookPage] {
+    private static func pages(of trips: [Shown]) -> [TravelBookPage] {
         let twice = trips.indices.filter { trips[$0].photos.count >= 2 }.sorted { trips[$0].photos.count > trips[$1].photos.count }
         let room = trips.count + twice.count >= 4 ? 4 : trips.count + twice.count >= 2 ? 2 : 0
         let shown = Array(trips.prefix(room)), doubled = Set(twice.filter { $0 < shown.count }.prefix(room - shown.count))
         guard shown.count + doubled.count == room else { return [] }
         return shown.indices.flatMap { index -> [TravelBookPage] in
-            let (trip, photos) = shown[index]
+            let trip = shown[index].trip, photos = shown[index].photos
             guard doubled.contains(index) else { return [page(trip, Array(photos.prefix(most)), hasTitle: true)] }
             let first = min(most, max(photos.count - mostSecond, 1))
             return [page(trip, Array(photos.prefix(first)), hasTitle: true), page(trip, Array(photos.dropFirst(first).prefix(mostSecond)), hasTitle: false)]
@@ -137,25 +140,33 @@ public struct TravelBookPages: Hashable, Sendable {
 
     // MARK: Where on the page
 
-    private typealias Place = (x: Double, y: Double, width: Double, height: Double, turn: Double)
+    private struct Place {
+        var x: Double, y: Double, width: Double, height: Double, turn: Double
 
-    private static func templates(_ count: Int, hasTitle: Bool) -> [[Place]] {
+        init(_ numbers: [Double]) { (x, y, width, height, turn) = (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4]) }
+    }
+
+    /// The ways to lay so many photos on a page.
+    private static func templates(_ count: Int, hasTitle: Bool) -> [[Place]] { ways(count, hasTitle: hasTitle).map { $0.map(Place.init) } }
+
+    /// Each photo's middle, size and turn.
+    private static func ways(_ count: Int, hasTitle: Bool) -> [[[Double]]] {
         switch (count, hasTitle) {
         case (1, true):
-            [[(620, 900, 1_000, 750, 0.018)], [(620, 1_030, 880, 1_170, 0.014)], [(620, 920, 1_040, 500, -0.012)], [(620, 960, 960, 960, -0.016)]]
+            [[[620, 900, 1_000, 750, 0.018]], [[620, 1_030, 880, 1_170, 0.014]], [[620, 920, 1_040, 500, -0.012]], [[620, 960, 960, 960, -0.016]]]
         case (1, false):
-            [[(620, 900, 1_010, 760, -0.018)], [(620, 900, 960, 1_290, 0.012)], [(620, 900, 1_050, 500, 0.012)], [(620, 900, 1_000, 1_000, 0.016)]]
+            [[[620, 900, 1_010, 760, -0.018]], [[620, 900, 960, 1_290, 0.012]], [[620, 900, 1_050, 500, 0.012]], [[620, 900, 1_000, 1_000, 0.016]]]
         case (2, true):
-            [[(620, 730, 950, 630, -0.02), (640, 1_410, 900, 580, 0.022)], [(620, 710, 940, 600, -0.018), (620, 1_380, 500, 610, 0.026)],
-             [(338, 940, 490, 680, -0.02), (900, 1_060, 490, 680, 0.024)], [(620, 660, 980, 480, -0.014), (620, 1_320, 860, 640, 0.02)]]
+            [[[620, 730, 950, 630, -0.02], [640, 1_410, 900, 580, 0.022]], [[620, 710, 940, 600, -0.018], [620, 1_380, 500, 610, 0.026]],
+             [[338, 940, 490, 680, -0.02], [900, 1_060, 490, 680, 0.024]], [[620, 660, 980, 480, -0.014], [620, 1_320, 860, 640, 0.02]]]
         case (2, false):
-            [[(620, 520, 980, 700, 0.02), (620, 1_270, 940, 640, -0.022)], [(620, 490, 970, 660, 0.018), (620, 1_265, 560, 720, -0.026)],
-             [(338, 830, 490, 700, -0.02), (900, 980, 490, 700, 0.024)], [(620, 1_290, 970, 650, -0.02), (620, 500, 540, 700, 0.024)]]
+            [[[620, 520, 980, 700, 0.02], [620, 1_270, 940, 640, -0.022]], [[620, 490, 970, 660, 0.018], [620, 1_265, 560, 720, -0.026]],
+             [[338, 830, 490, 700, -0.02], [900, 980, 490, 700, 0.024]], [[620, 1_290, 970, 650, -0.02], [620, 500, 540, 700, 0.024]]]
         default:
-            [[(620, 760, 960, 640, -0.02), (390, 1_390, 420, 540, 0.03), (860, 1_400, 480, 500, -0.03)],
-             [(620, 750, 960, 630, -0.018), (352, 1_370, 500, 390, 0.028), (902, 1_390, 480, 400, -0.026)],
-             [(372, 1_020, 540, 800, -0.02), (912, 790, 460, 390, 0.026), (902, 1_290, 480, 430, -0.024)],
-             [(620, 1_350, 960, 560, 0.018), (350, 730, 440, 560, -0.028), (890, 720, 440, 540, 0.022)]]
+            [[[620, 760, 960, 640, -0.02], [390, 1_390, 420, 540, 0.03], [860, 1_400, 480, 500, -0.03]],
+             [[620, 750, 960, 630, -0.018], [352, 1_370, 500, 390, 0.028], [902, 1_390, 480, 400, -0.026]],
+             [[372, 1_020, 540, 800, -0.02], [912, 790, 460, 390, 0.026], [902, 1_290, 480, 430, -0.024]],
+             [[620, 1_350, 960, 560, 0.018], [350, 730, 440, 560, -0.028], [890, 720, 440, 540, 0.022]]]
         }
     }
 
@@ -163,7 +174,7 @@ public struct TravelBookPages: Hashable, Sendable {
     private static func page(_ trip: TravelBookTrip, _ photos: [AssetID], hasTitle: Bool) -> TravelBookPage {
         guard !photos.isEmpty else { return TravelBookPage(trip: trip.id, hasTitle: hasTitle, prints: []) }
         let shapes = photos.map { min(max(trip.looks[$0]?.aspect ?? 4.0 / 3, 0.3), 4) }
-        var best: (cost: Double, places: [Place], order: [Int])?
+        var best: (places: [Place], order: [Int])?, least = Double.infinity
         for places in templates(photos.count, hasTitle: hasTitle) {
             let largest = places.map { $0.width * $0.height }.max() ?? 1
             for order in orders(photos.count) {
@@ -172,7 +183,7 @@ public struct TravelBookPages: Hashable, Sendable {
                     cost += abs(log(place.width / place.height / shapes[photo]))
                     if photo == 0 { cost += (1 - place.width * place.height / largest) * 0.35 }
                 }
-                if cost < (best?.cost ?? .infinity) - 0.000_1 { best = (cost, places, order) }
+                if cost < least - 0.000_1 { (best, least) = ((places, order), cost) }
             }
         }
         guard let best else { return TravelBookPage(trip: trip.id, hasTitle: hasTitle, prints: []) }
@@ -194,11 +205,15 @@ public struct TravelBookPages: Hashable, Sendable {
         }
     }
 
-    /// The part of a photo that shows in a place of the shape `aspect`: left, top, width and height as shares of the photo. Of a tall photo
-    /// a little more above, where faces are.
-    public static func window(photo: Double, place: Double) -> (left: Double, top: Double, width: Double, height: Double) {
-        guard photo > 0, place > 0 else { return (0, 0, 1, 1) }
+    /// A part of a photo as shares of it.
+    public struct Window: Hashable, Sendable {
+        public var left: Double, top: Double, width: Double, height: Double
+    }
+
+    /// The part of a photo that shows in a place of the shape `place`. Of a tall photo a little more above, where faces are.
+    public static func window(photo: Double, place: Double) -> Window {
+        guard photo > 0, place > 0 else { return Window(left: 0, top: 0, width: 1, height: 1) }
         let width = min(place / photo, 1), height = min(photo / place, 1)
-        return ((1 - width) / 2, (1 - height) * 0.42, width, height)
+        return Window(left: (1 - width) / 2, top: (1 - height) * 0.42, width: width, height: height)
     }
 }

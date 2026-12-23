@@ -65,7 +65,7 @@ enum FilmBoxBook {
         played.filmIsReady = true
         played.film(film)
         played.start()
-        var pace = (all: 0, slow: 0, longest: 0)
+        var pace = TravelBookPace.Counts()
         for _ in 0..<1_200 where !played.isOver {
             if let now = played.renderer?.pace.counts { pace = now }
             try await Task.sleep(for: .milliseconds(100))

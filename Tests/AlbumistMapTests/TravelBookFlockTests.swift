@@ -39,9 +39,15 @@ struct TravelBookFlockTests {
         #expect(flock.big.prefix(3) == [AssetID("own-4"), AssetID("other-3"), AssetID("own-9")] && flock.big.contains(AssetID("own-21")))
     }
 
+    private struct Shot {
+        var hour: Double, keywords: Set<String>, aspect: Double
+
+        init(_ hour: Double, _ keywords: Set<String>, _ aspect: Double) { (self.hour, self.keywords, self.aspect) = (hour, keywords, aspect) }
+    }
+
     @Test("The evening photo is this trip's: a sunset the analysis saw, else a sky while the sun stood low, wide before upright; else none")
     func evening() {
-        func trip(_ looks: [(hour: Double, keywords: Set<String>, aspect: Double)]) -> TravelBookTrip {
+        func trip(_ looks: [Shot]) -> TravelBookTrip {
             var made = Self.trip("own", 2025, looks.count)
             for (photo, look) in zip(made.photos, looks) {
                 // 3 June 2025 in Florence: the sun sets at 18:50 UTC.
@@ -50,14 +56,14 @@ struct TravelBookFlockTests {
             }
             return made
         }
-        func chosen(_ looks: [(hour: Double, keywords: Set<String>, aspect: Double)], place: GeoCoordinate? = Self.florence) -> AssetID? {
+        func chosen(_ looks: [Shot], place: GeoCoordinate? = Self.florence) -> AssetID? {
             TravelBookFlock(trip: trip(looks), others: [], place: place).evening
         }
-        #expect(chosen([(11, ["sky"], 1.5), (12, ["sunset_sunrise"], 0.75), (19, ["sunset_sunrise"], 1.5)]) == AssetID("own-2"))
-        #expect(chosen([(11, ["sky"], 1.5), (12, ["sunset_sunrise"], 0.75)]) == AssetID("own-1"), "an upright one is better than none")
-        #expect(chosen([(11, ["sky"], 1.5), (18.7, ["people"], 1.5), (18.7, ["sky", "people"], 1.33)]) == AssetID("own-2"))
-        #expect(chosen([(11, ["sky"], 1.5), (18.7, ["people"], 1.5)]) == nil && chosen([(18.7, ["sky"], 1.5)], place: nil) == nil)
-        #expect(chosen([(19, ["sunset_sunrise"], 5)]) == nil, "a panorama does not fill the sky")
+        #expect(chosen([Shot(11, ["sky"], 1.5), Shot(12, ["sunset_sunrise"], 0.75), Shot(19, ["sunset_sunrise"], 1.5)]) == AssetID("own-2"))
+        #expect(chosen([Shot(11, ["sky"], 1.5), Shot(12, ["sunset_sunrise"], 0.75)]) == AssetID("own-1"), "an upright one is better than none")
+        #expect(chosen([Shot(11, ["sky"], 1.5), Shot(18.7, ["people"], 1.5), Shot(18.7, ["sky", "people"], 1.33)]) == AssetID("own-2"))
+        #expect(chosen([Shot(11, ["sky"], 1.5), Shot(18.7, ["people"], 1.5)]) == nil && chosen([Shot(18.7, ["sky"], 1.5)], place: nil) == nil)
+        #expect(chosen([Shot(19, ["sunset_sunrise"], 5)]) == nil, "a panorama does not fill the sky")
         let other = Self.trip("other", 2020, 3)
         #expect(TravelBookFlock(trip: Self.trip("own", 2025, 3), others: [other], place: Self.florence).evening == nil)
     }

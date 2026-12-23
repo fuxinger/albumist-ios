@@ -66,8 +66,13 @@ public struct TravelBookSheet: Hashable, Sendable {
     /// Metres for one of the book's points at `z`.
     public func metresPerPoint(z: Double) -> Double { Self.metres(atY: middleY + z / scale) / scale }
 
-    /// A piece of the page as a piece of the world map: its corner in the north west and its size (0 ... 1 for the whole world).
-    public func piece(x: Double, z: Double, width: Double, height: Double) -> (x: Double, y: Double, width: Double, height: Double) {
-        (middleX + (x - width / 2) / scale, middleY + (z - height / 2) / scale, width / scale, height / scale)
+    /// A piece of the world map: its corner in the north west and its size (0 ... 1 for the whole world).
+    public struct Piece: Hashable, Sendable {
+        public var x: Double, y: Double, width: Double, height: Double
+    }
+
+    /// A piece of the page around a point of it.
+    public func piece(x: Double, z: Double, width: Double, height: Double) -> Piece {
+        Piece(x: middleX + (x - width / 2) / scale, y: middleY + (z - height / 2) / scale, width: width / scale, height: height / scale)
     }
 }

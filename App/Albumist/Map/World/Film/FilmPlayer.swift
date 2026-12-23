@@ -215,7 +215,7 @@ final class FilmPlayer {
         map.end()
     }
 
-    fileprivate func tick(_ link: CADisplayLink) {
+    func tick(_ link: CADisplayLink) {
         let screen = link.targetTimestamp
         #if DEBUG
         let now = proofTime(screen)
@@ -389,23 +389,5 @@ extension FilmPlayer {
         announced = photo.stop
         guard UIAccessibility.isVoiceOverRunning else { return }
         UIAccessibility.post(notification: .announcement, argument: captions[photo.stop].spoken)
-    }
-}
-
-/// Weak display-link proxy (`DisplayLinkTarget`).
-@MainActor private final class FilmTick: NSObject {
-    weak var player: FilmPlayer?
-
-    init(player: FilmPlayer) {
-        self.player = player
-        super.init()
-    }
-
-    @objc func tick(_ link: CADisplayLink) {
-        guard let player else {
-            link.invalidate()
-            return
-        }
-        player.tick(link)
     }
 }

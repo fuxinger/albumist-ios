@@ -36,9 +36,9 @@ public struct TravelBookMesh: Sendable {
     public init(_ shape: Shape) {
         switch shape {
         case .box: box()
-        case .roof: round(4, [(0.72, 0, 0.55), (0, 1, 0.55)], flat: true)
+        case .roof: round(4, [Ring(0.72, 0, up: 0.55), Ring(0, 1, up: 0.55)], flat: true)
         case .ball: ball()
-        case .cone: round(9, [(1, 0, 0.4), (0.62, 0.8, 0.4), (0.8, 0.7, 0.4), (0, 2, 0.4)], flat: false)
+        case .cone: round(9, [Ring(1, 0, up: 0.4), Ring(0.62, 0.8, up: 0.4), Ring(0.8, 0.7, up: 0.4), Ring(0, 2, up: 0.4)], flat: false)
         case .picture: grid(1) { SIMD3($0 - 0.5, 0.5 - $1, 0) } normal: { [0, 0, 1] }
         case .card: grid(6) { SIMD3($0 - 0.5, 0, $1 - 0.5) } normal: { [0, 1, 0] }
         case .ground: grid(1) { SIMD3($0 - 0.5, 0, $1 - 0.5) } normal: { [0, 1, 0] }
@@ -46,11 +46,12 @@ public struct TravelBookMesh: Sendable {
     }
 
     private mutating func box() {
-        let sides: [(SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)] = [
-            ([0, 0, 1], [1, 0, 0], [0, 1, 0]), ([0, 0, -1], [-1, 0, 0], [0, 1, 0]), ([1, 0, 0], [0, 0, -1], [0, 1, 0]),
-            ([-1, 0, 0], [0, 0, 1], [0, 1, 0]), ([0, 1, 0], [1, 0, 0], [0, 0, -1]), ([0, -1, 0], [1, 0, 0], [0, 0, 1]),
+        let sides: [[SIMD3<Float>]] = [
+            [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, 1, 0]],
+            [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
         ]
-        for (out, right, up) in sides {
+        for side in sides {
+            let out = side[0], right = side[1], up = side[2]
             let first = UInt16(corners.count)
             for (u, v) in [(Float(0), Float(1)), (1, 1), (1, 0), (0, 0)] {
                 corners.append(TravelBookCorner(out * 0.5 + right * (u - 0.5) + up * (0.5 - v), out, u: u, v: v))
@@ -59,9 +60,17 @@ public struct TravelBookMesh: Sendable {
         }
     }
 
-    /// Rings of `pieces` corners one over the other (radius, height, how far their normal looks up).
-    private mutating func round(_ pieces: Int, _ rings: [(radius: Float, height: Float, up: Float)], flat: Bool) {
-        func point(_ piece: Double, _ ring: (radius: Float, height: Float, up: Float)) -> SIMD3<Float> {
+    private struct Ring {
+        var radius: Float, height: Float
+        /// How far its corners' normal looks up.
+        var up: Float
+
+        init(_ radius: Float, _ height: Float, up: Float) { (self.radius, self.height, self.up) = (radius, height, up) }
+    }
+
+    /// Rings of `pieces` corners one over the other.
+    private mutating func round(_ pieces: Int, _ rings: [Ring], flat: Bool) {
+        func point(_ piece: Double, _ ring: Ring) -> SIMD3<Float> {
             let angle = (piece + (flat ? 0.5 : 0)) / Double(pieces) * 2 * .pi
             return SIMD3(ring.radius * Float(sin(angle)), ring.height, ring.radius * Float(cos(angle)))
         }

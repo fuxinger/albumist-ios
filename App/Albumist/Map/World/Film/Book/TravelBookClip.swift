@@ -23,16 +23,18 @@ final class TravelBookClip {
     private var wanted = 0.0
     private var task: Task<Void, Never>?
 
-    static let rate = 30.0
+    nonisolated static let rate = 30.0
     /// So many pictures wait to be shown at most.
     private static let most = 14
     /// Asked for at once: every new asking reads the film again from its last whole picture on.
-    private static let batch = 10
+    nonisolated private static let batch = 10
 
     init(seconds: Double, size: Size, press: TravelBookPress, load: @escaping @MainActor () async -> PhotoMotion.Found?) {
         task = Task { [weak self] in
             guard let found = await load() else { return }
-            if !Task.isCancelled { await Self.read(found, seconds: seconds, size: size, press: press) { await self?.take($0) ?? false } }
+            if !Task.isCancelled {
+                await Self.read(found, seconds: seconds, size: size, press: press) { [weak self] picture in await self?.take(picture) ?? false }
+            }
             PhotoMotion.done(found)
         }
     }

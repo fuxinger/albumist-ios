@@ -82,9 +82,11 @@ enum TripGeometryBuilder {
 
     /// A picture that may show its place on a pin or in a stack (`TripPlace.coverCandidates`) if
     /// it is an ordinary analysed photo (`PreviewRank.photo`, asked only of the best few: see
-    /// `tripPlace`). Favourites first, then the largest, then by id.
+    /// `tripPlace`). Favourites first, then the most beautiful (`CoverLook.step`, E30-132: as a trip's own cover), then the largest,
+    /// then by id.
     struct Cover {
         var favorite: Bool
+        var step: Int
         var area: Double
         var id: AssetID
         /// Into the facts given.
@@ -94,6 +96,7 @@ enum TripGeometryBuilder {
         init?(_ fact: AssetFacts, at index: Int) {
             guard fact.asset.kind == .image else { return nil }
             favorite = fact.asset.isFavorite
+            step = CoverLook(fact).step
             // In Double, so no product of two dimensions overflows; a broken negative one is 0.
             area = Double(max(0, fact.asset.pixelWidth)) * Double(max(0, fact.asset.pixelHeight))
             id = fact.id
@@ -102,6 +105,7 @@ enum TripGeometryBuilder {
 
         func ranks(before other: Cover) -> Bool {
             if favorite != other.favorite { return favorite }
+            if step != other.step { return step > other.step }
             if area != other.area { return area > other.area }
             return id < other.id
         }

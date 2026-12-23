@@ -2,6 +2,20 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Schlechte Fotos zeigt Albumist nicht mehr her (A180, E30-117): Verwackelte Fotos und Fehlaufnahmen kommen nie in den
+  Reise-Film und werden nie Titelbild, außer eine Reise oder ein Halt hat nur solche; dann erscheint das beste davon. Von fast
+  gleichen Fotos kurz hintereinander zeigen Film und Foto-Geschichte nur das beste; das vergleicht das iPhone selbst, erst kurz vor
+  dem Start. Was über einen Messenger kam, steht nicht mehr unter „Vielleicht passend“, sobald die nächste Analyse gelaufen ist.
+  In den Alben bleibt alles, gelöscht wird nichts.
+- 23.12. Titelbild einer Reise ist jetzt ihr schönstes Bild (E30-132, Fuchs: „1,2,4 kannst du gleich einplanen“; Befund Z257):
+  zuerst deine Favoriten, dann das Foto, das Apples Bewertung auf dem iPhone am schönsten findet. Bisher war es ausgelost. Es
+  wechselt nur, wenn ein neues Foto deutlich schöner ist. Ein Land, eine Stadt oder ein Jahr zeigt eines seiner schönsten, aber
+  nicht noch einmal das Titelbild der Reise. Auch das Bild an der Nadel eines Ortes, die Kacheln der Suche und die Bilder beim
+  Sortieren wählen so. Schon angelegte Alben zeigen weiter ihr neuestes Foto, wie Apple Fotos.
+- 23.12. „Vielleicht passend“ einer Reise bietet Fotos nicht mehr an, die der Nutzer ausgeschlossen hat oder nie einsortieren
+  lässt; bei Alben für regelmäßige Besuche war das schon so.
+- 23.12. Nennt Fotos den Dateinamen eines Fotos erst bei einem späteren Lesen, merkt Albumist ihn sich jetzt; vorher fragte es bei
+  jedem ganzen Lesen wieder danach.
 - 23.12. Reise-Film: Ein Fotoalbum öffnet und schließt ihn (A185, E30-124, Fuchs: „Top! Mach“ und „Passt!“ zu den Entwürfen). „Meine
   Reisen“ geht auf, Seiten anderer Reisen blättern vorbei, dann hebt sich das Land dieser Reise samt Bergen aus der letzten
   Seite, und die Kamera taucht durch Wolken auf Apples echte Karte. Videos und Live Photos auf den Seiten bewegen sich kurz und

@@ -6,6 +6,8 @@ Ausschließlich Apples Vision-Framework auf dem Gerät (Lizenz: Teil des iOS SDK
   auch unter iOS 27 existiert, prüft der Test `taxonomyUsesKnownIdentifiers` auf dem Simulator der Bau-Strecke)
 - `RecognizeTextRequest` – Texterkennung (Deutsch, Englisch, Genauigkeitsstufe „accurate“)
 - `DetectBarcodesRequest` – QR- und Barcodes auf Tickets und Belegen
+- `CalculateImageAestheticsScoresRequest` – wie gut ein Foto als Foto ist (−1 bis 1) und ob es ein Gebrauchsbild ist
+- `GenerateImageFeaturePrintRequest` – ein Foto als Zahlenreihe, nur um fast gleiche Fotos eines Films zu erkennen (unten)
 Optional, nur wenn das Gerät Apple Intelligence hat und es eingeschaltet ist:
 - `FoundationModels` (`SystemLanguageModel`, auf dem Gerät) für zwei Zusatzfunktionen:
   Suche in ganzen Sätzen (Satz → Suchbegriffe, danach die normale Suche) und
@@ -48,6 +50,25 @@ Fotos, auf denen der Himmel das Motiv ist, nicht jedes Foto mit einem Streifen H
 (I-07, 2.12.2026). Der Wert 0,9 ist geschätzt und noch nicht an echten Fotos gemessen.
 Titelbilder zeigen ein Foto, das Vision schlecht bewertet (Ästhetik-Wert unter 0: dunkel,
 unscharf), nur, wenn kein besseres da ist; ein Favorit des Nutzers gilt nie als schlecht.
+
+**Nicht herzeigbar** (`PreviewRank.unfit`, E30-117) ist ein Foto mit einem Ästhetik-Wert unter −0,5, das kein Favorit ist:
+verwackelt, schwarz, aus Versehen ausgelöst. Es ist nie Titelbild und kommt nie in den Film; gibt es an einem Halt oder in
+einem Album nichts anderes, erscheint das beste davon (`TripPhotos.showsUnfitAlone`). Die Grenze ist an echten Fotos gemessen
+(A180, 23.12.2026).
+
+**Titelbild** (`BeautifulCovers`, E30-132) einer Reise ist ein Favorit, sonst das Foto mit dem höchsten Ästhetik-Wert,
+verglichen in Zehnteln (`CoverLook.step`); bei gleichem Zehntel das zuerst aufgenommene, damit es ruhig bleibt, während
+Fotos dazukommen. Ein Foto ohne Wert zählt als mittel (0). An letzter Stelle der vier Versuche steht das neueste gute Foto,
+weil es am ehesten in voller Größe auf dem iPhone liegt. Vorschläge, die keine Reise sind, losen unter ihren zwölf besten,
+ohne die Titelbilder der Reisen darin. Gemessen an 300 echten freien Reisen mit 3.958 Fotos (23.12.2026): Der mittlere Wert
+des Titelbilds steigt von 0,45 (ausgelost) auf 0,68, Titelbilder unter 0 sinken von 6,3 % auf 0,3 %; beim Wachsen auf 1.000
+Fotos wechselt es im Mittel 3,0-mal (ausgelost 6,5-mal, immer das neueste 999-mal). Nebeneinander ohne Kennzeichnung
+angesehen war es bei 27 von 40 Reisen besser, bei 5 schlechter.
+
+**Fast gleich** (`AlikePhotos`, E30-117) sind zwei Fotos, die höchstens 180 s auseinander liegen und deren Feature-Prints
+höchstens 0,40 voneinander entfernt sind. Gemessen an 300 echten Reisen findet das etwa die Hälfte der Paare, die ein Mensch
+gleich nennt, und liegt bei 3 von 82 falsch; eine höhere Grenze bringt mehr falsche als richtige dazu. Verglichen wird erst
+kurz vor dem Film, höchstens 120 Fotos und höchstens eine Sekunde lang; die Zahlenreihen bleiben nur im Arbeitsspeicher.
 
 ## Trainings- bzw. Beispielstrategie
 Kein Training. Die Logik wird mit synthetischen Bibliotheken getestet (`AlbumistTestSupport`).

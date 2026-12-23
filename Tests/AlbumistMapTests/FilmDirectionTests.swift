@@ -257,7 +257,7 @@ struct FilmDirectionTests {
         let stops = direction.stops.map { TripFlight.Stop(coordinate: places[$0].coordinate, height: heights?[$0] ?? 300) }
         var pairs: [Int: PhotoPair] = [:]
         for (stop, second) in direction.seconds {
-            let looks = places[direction.stops[stop]].looks
+            let looks = places[direction.stops[stop]].shown
             if let first = looks[0], let other = looks[second] { pairs[stop] = PhotoPair(first: first.aspect, second: other.aspect) }
         }
         return TripFlight(stops: stops, home: nil, bloom: FilmDirection.bloom, pairs: pairs, opening: FilmDirection.opening,

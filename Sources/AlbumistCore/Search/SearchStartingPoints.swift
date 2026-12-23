@@ -29,9 +29,9 @@ public struct SearchStartingPoint: Hashable, Sendable, Identifiable {
 /// - Kinds: Live Photos and HDR say how the camera took a photo and are most photos of a
 ///   current iPhone, so they narrow nothing. Papers ("Rechnungen") are no starting point with a
 ///   picture: their pictures are personal papers (the page keeps them as a word).
-/// - The picture, as a big cover takes it (`PreviewPicker.coverCandidates`): ordinary photos,
-///   the user's favourites first, then the newest, the one the analysis is surest about before
-///   them (a topic), those Vision rates poorly (dark, blurred) after the others (I-07); photos
+/// - The picture, as a big cover takes it (`BeautifulCovers`, E30-132): ordinary photos, the
+///   user's favourites first, then the most beautiful, the one the analysis is surest about before
+///   them (a topic) unless Vision rates it poorly (dark, blurred, I-07); photos
 ///   not analysed yet after the analysed ones. Never a sensitive one, a
 ///   screenshot or a paper (a chat or an order is as personal at tile size as the papers the
 ///   page keeps as words, review G5): a kind of nothing else ("Screenshots") keeps its tile on
@@ -64,16 +64,14 @@ public enum SearchStartingPoints {
         guard index.count > 0, limit > 0 else { return [] }
         var chosen: [SearchStartingPoint] = []
         var shown = Set<AssetID>()
-        let favorites = Set(facts.lazy.filter(\.asset.isFavorite).map(\.id))
-        // A black or blurred photo is no tile's picture while a better one is there (I-07).
-        let poor = Set(facts.lazy.filter { PreviewPicker.isPoorlyRated($0) }.map(\.id))
+        let looks = Dictionary(facts.lazy.map { ($0.id, CoverLook($0)) }, uniquingKeysWith: { first, _ in first })
         let videoIDs = Set(facts.lazy.filter { $0.asset.kind == .video }.map(\.id))
         // Each candidate costs a search: a few more than there is room for, never all of them.
         for candidate in candidates(index: index, facts: facts).prefix(limit * 3) where chosen.count < limit {
             let words = english ? candidate.english : candidate.german
             let found = index.search(words, now: now)
             guard !found.ids.isEmpty, !found.isRelaxed, !found.tokens.contains(where: { $0.kind == .ignored }) else { continue }
-            let pictures = pictures(of: found, besides: shown, ranks: ranks, dates: dates, favorites: favorites, poor: poor)
+            let pictures = pictures(of: found, besides: shown, ranks: ranks, dates: dates, looks: looks)
             if pictures.isEmpty {
                 // No photo of its own: left out, unless it is a kind of nothing but screenshots
                 // and papers, which shows its symbol (see above).
@@ -117,20 +115,19 @@ public enum SearchStartingPoints {
     }
 
     /// The photos a starting point's picture tries, best first, none that one before it tries
-    /// (`shown`): its ordinary photos (`PreviewPicker.coverCandidates`), nothing when it has
+    /// (`shown`): its most beautiful ones (`BeautifulCovers`), nothing when it has
     /// none or those before it try them all.
     static func pictures(of found: SearchResult, besides shown: Set<AssetID>, ranks: [AssetID: PreviewRank],
-                         dates: [AssetID: Date], favorites: Set<AssetID>, poor: Set<AssetID> = []) -> [AssetID] {
+                         dates: [AssetID: Date], looks: [AssetID: CoverLook] = [:]) -> [AssetID] {
         let free = shown.isEmpty ? found.ids : found.ids.filter { !shown.contains($0) }
         // The best hit the analysis is surest about (a topic, `SearchResult.top`), when it is an
         // analysed ordinary photo.
         let surest = found.top.first { ranks[$0] == nil && !shown.contains($0) }
-        return PreviewPicker.coverCandidates(free, cover: surest, dates: dates, ranks: ranks, favorites: favorites, count: 4,
-                                             poorlyRated: { poor.contains($0) })
+        return BeautifulCovers.candidates(free, lead: surest, dates: dates, ranks: ranks, look: { looks[$0] ?? CoverLook() })
     }
 
-    /// An ordinary photo, or one not analysed yet: what a picture may be (`PreviewRank`).
+    /// An ordinary photo, one not analysed yet or an unfit one: what a picture may be (`PreviewRank`).
     static func isPhoto(_ id: AssetID, ranks: [AssetID: PreviewRank]) -> Bool {
-        (ranks[id] ?? .photo) <= .unknown
+        (ranks[id] ?? .photo) <= .unfit
     }
 }

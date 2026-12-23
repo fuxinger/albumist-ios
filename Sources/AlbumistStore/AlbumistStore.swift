@@ -129,6 +129,7 @@ public actor AlbumistStore: PlanJournal {
                         libraryRowWrites += 1
                         try db.execute("UPDATE assets SET out_of_view = 0 WHERE id = ?", [.text(a.id.rawValue)])
                     }
+                    try storeLateDetails(of: a, storedType: row?["uti"]?.string)
                     continue
                 }
                 changed.insert(a.id)
@@ -167,6 +168,15 @@ public actor AlbumistStore: PlanJournal {
         }
         if !changed.isEmpty || backInView > 0 { placesRevision += 1 }
         return changed
+    }
+
+    /// The file details of a photo stored without them (Photos had none at the first read): else it would stay without its name for
+    /// good and be asked for it again at every whole read (A180-34). The photo itself is as it was.
+    private func storeLateDetails(of a: AssetSnapshot, storedType: String?) throws {
+        guard storedType == nil, a.uniformTypeIdentifier != nil else { return }
+        libraryRowWrites += 1
+        try db.execute("UPDATE assets SET original_filename = COALESCE(?, original_filename), uti = ? WHERE id = ?",
+                       [Self.text(a.originalFilename), Self.text(a.uniformTypeIdentifier), .text(a.id.rawValue)])
     }
 
     static func fingerprint(_ a: AssetSnapshot) -> String {

@@ -76,11 +76,14 @@ struct RoutinePlaces {
 extension AlbumProposal {
     /// This album with `photos` offered beside its own (`optionalAssetIDs`): the ones without a location from the days of
     /// the visits it stands for, as a trip offers its own (BEFUNDE Z367). Never in the album by themselves; it says how many.
-    func offering(_ photos: Set<AssetID>) -> AlbumProposal {
+    /// `unoffered`: those of these days it does not offer, only known (`unofferedAssetIDs`).
+    func offering(_ photos: Set<AssetID>, unoffered: Set<AssetID> = []) -> AlbumProposal {
         let offered = optionalAssetIDs.union(photos).subtracting(assetIDs)
-        guard offered != optionalAssetIDs else { return self }
+        let known = (unofferedAssetIDs ?? []).union(unoffered).subtracting(assetIDs)
+        guard offered != optionalAssetIDs || known != unofferedAssetIDs ?? [] else { return self }
         var result = self
-        result.offer(offered)
+        if offered != optionalAssetIDs { result.offer(offered) }
+        result.unofferedAssetIDs = known.isEmpty ? nil : known
         return result
     }
 
@@ -88,6 +91,7 @@ extension AlbumProposal {
     public mutating func offerOnly(_ photos: Set<AssetID>) {
         let offered = optionalAssetIDs.intersection(photos)
         if offered != optionalAssetIDs { offer(offered) }
+        if let known = unofferedAssetIDs?.intersection(photos) { unofferedAssetIDs = known.isEmpty ? nil : known }
     }
 
     private mutating func offer(_ photos: Set<AssetID>) {
@@ -112,6 +116,7 @@ extension ProposalEngine {
         var result = album
         result.assetIDs.formUnion(new)
         result.optionalAssetIDs.subtract(new)
+        if let known = album.unofferedAssetIDs?.subtracting(new) { result.unofferedAssetIDs = known.isEmpty ? nil : known }
         result.reasons = album.reasons.map { reason in
             switch reason {
             case .photosInPlace(_, let place): .photosInPlace(count: result.assetIDs.count, place: place)

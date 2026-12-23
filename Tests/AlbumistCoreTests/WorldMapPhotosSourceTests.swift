@@ -32,9 +32,9 @@ struct WorldMapPhotosSourceTests {
 
         // The photo story moves on by itself like the film: no screenshots or documents either (A70, E30-42).
         let story = AppSource.code(try AppSource.read("App/Albumist/Map/World/PhotoStoryView.swift"))
-        #expect(story.contains("let shown = Set(photos.film)"))
-        #expect(!story.contains("photos.preview"))
-        #expect(story.contains("for id in ids where shown.contains(id)"))
+        // Nor unfit ones or two of the same (E30-117): which ones says `TripPhotos.story(ofPlaces:)` (`FilmUnfitTests`, `AlikePhotosTests`).
+        #expect(story.contains("for id in photos.story(ofPlaces: Self.isWhole(trip, places) ? nil : places) {"))
+        #expect(!story.contains("photos.preview") && !story.contains("photos.all") && !story.contains("photos.photos("))
     }
 }
 

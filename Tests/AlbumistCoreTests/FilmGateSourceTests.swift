@@ -129,7 +129,7 @@ struct FilmGateSourceTests {
         let map = try AppSource.read("App/Albumist/Map/World/WorldMapView.swift")
         let code = AppSource.code(map)
         let play = AppSource.code(try #require(AppSource.body(of: "private func play(_ trip: MapTrip, through starter: FilmStarter)", in: map)))
-        #expect(play.contains("starter.start(request, purchases: purchases, play: playFilm)"))
+        #expect(play.contains("starter.start({") && play.contains("}, purchases: purchases, play: playFilm)"))
         #expect(AppSource.calls(of: "play(", in: map).sorted() == ["$0, through: films", "trip, through: filmsAgain"])
         #expect(code.contains(".filmGate(films, play: playFilm)"))
         #expect(code.contains(".filmGate(filmsAgain, play: playFilm)"))

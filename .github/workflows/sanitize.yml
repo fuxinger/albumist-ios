@@ -20,7 +20,8 @@ name: Thread Sanitizer
 # test ran (BEFUNDE Z414). A test that fails only
 # because TSan made it slow (the wall-clock limits, e.g. DecisionLifecycleTests
 # placeHeavyLibraryMatchesQuickly: 13.9 s instead of under 5 s) is listed as a warning, not red:
-# the same tests run unslowed in CI, where their limits hold.
+# the same tests run unslowed in CI, where their limits hold. The summary says what each one said:
+# one that is not about time comes from the optimised build, which CI does not test (BEFUNDE Z457).
 on:
   workflow_dispatch:
     inputs:
@@ -57,7 +58,7 @@ jobs:
     name: Thread Sanitizer, ${{ matrix.part }} (Linux)
     if: ${{ inputs.linux }}
     runs-on: ubuntu-24.04
-    # On a GitHub runner (23.12.2026, run 51280468644): the optimised build 12 to 20 min, the tests of the engine about
+    # On a GitHub runner (23.12.2026, run 51280468644): the optimised build 12 to 22 min, the tests of the engine about
     # 12 and all others about 5. A slow runner takes about twice as long (1.86 and 1.93 times, A39 and Z402).
     timeout-minutes: 115
     strategy:
@@ -108,7 +109,11 @@ jobs:
         # other. TSan's own checks are the same: the planted data races found without -O are found with it, and sooner
         # (sortly-review/z444/OPTIMIERT.md). What -O leaves out is `assert`; ci.yml runs the same tests with it.
         timeout-minutes: 45
-        run: docker exec swift swift build --build-tests --sanitize=thread -Xswiftc -O -Xswiftc -enable-testing
+        # From 30 min on the step says so, like the tests below, before a slow runner meets the limit.
+        run: |
+          docker exec swift swift build --build-tests --sanitize=thread -Xswiftc -O -Xswiftc -enable-testing
+          minutes=$((SECONDS / 60))
+          [ "$minutes" -lt 30 ] || echo "::warning title=Thread Sanitizer::the build took $minutes min, its limit is 45 (sanitize.yml)"
       - name: Tests with Thread Sanitizer
         id: tests
         continue-on-error: true

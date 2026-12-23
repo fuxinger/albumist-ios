@@ -77,7 +77,7 @@ struct TripDetectorStopTests {
         var questions = 0
         let goOn = { questions += 1; return false }
         _ = try detector.analyse(in: assets, corrections: corrections, places: places, stoppingWhen: goOn)
-        #expect(questions > 3 && questions < assets.count / 100, "\(questions) questions for \(assets.count) photos")
+        try #require(questions > 3 && questions < assets.count / 100, "\(questions) questions for \(assets.count) photos")
         for n in 1...questions {
             var asked = 0
             let stop = { asked += 1; return asked >= n }
@@ -87,12 +87,16 @@ struct TripDetectorStopTests {
             #expect(asked == n)
         }
         var homeQuestions = 0
-        _ = try detector.detectedHome(in: assets, stoppingWhen: { homeQuestions += 1; return false })
+        let goOnHome = { homeQuestions += 1; return false }
+        _ = try detector.detectedHome(in: assets, stoppingWhen: goOnHome)
+        try #require(homeQuestions > 0)
         for n in 1...homeQuestions {
             var asked = 0
+            let stop = { asked += 1; return asked >= n }
             #expect(throws: CancellationError.self) {
-                _ = try detector.detectedHome(in: assets, stoppingWhen: { asked += 1; return asked >= n })
+                _ = try detector.detectedHome(in: assets, stoppingWhen: stop)
             }
+            #expect(asked == n)
         }
     }
 }

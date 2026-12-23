@@ -363,7 +363,7 @@ class WiringTests(unittest.TestCase):
                    "ui-late": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
                    "ui-replace": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}"},
         "ci.yml": {"core-linux": "ci-core-linux", "ios": "ci-ios"},
-        "nightly.yml": {"core-linux": "nightly-linux", "macos": "nightly-macos"},
+        "nightly.yml": {"core-linux": "nightly-linux", "macos": "nightly-macos", "speed": "nightly-speed"},
         # The Linux job runs in parts (BEFUNDE Z302, Z402): tsan-linux (core) and tsan-linux-engine…, from its matrix.
         "sanitize.yml": {"linux": "${{ matrix.kurzbefund }}", "mac": "tsan-mac"},
         "ui-stress.yml": {"stress": "stress"},

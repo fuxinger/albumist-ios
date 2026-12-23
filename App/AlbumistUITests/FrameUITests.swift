@@ -1,7 +1,7 @@
 import XCTest
 import UIKit
 
-/// The frame of design wave 1: the tabs by their new names in both languages (decision 6B),
+/// The frame of design wave 1: the tabs by their new names (decision 6B),
 /// the three filters of "Unsortiert", and "Anlegen" on a card with its banner and "Rückgängig"
 /// (decision 7B, A159 points 7 and 20). Each test brings the app to an onboarded demo library by itself
 /// (`UITestOnboarding`); in CI the class runs in the group device (.github/ui-groups.json),
@@ -13,12 +13,12 @@ final class FrameUITests: XCTestCase {
 
     // MARK: Helpers
 
-    private func launch(english: Bool = false, _ extra: [String] = []) {
+    private func launch(_ extra: [String] = []) {
         // UITestAppEnd.launch ends the app of the last launch first.
         app = XCUIApplication()
-        let language = english ? ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] : ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         // The stall file also gives the Mac the app's process id to end it by (`UITestAppEnd`).
-        app.launchArguments = language + ["-AlbumistUITestUnlocked"] + UITestStalls.arguments(besides: extra) + extra
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"]
+            + UITestStalls.arguments(besides: extra) + extra
         UITestAppEnd.launch(app)
     }
 
@@ -78,66 +78,64 @@ final class FrameUITests: XCTestCase {
         }
     }
 
-    // MARK: 1 Tabs
+    // MARK: 1 Tabs and the filters of "Unsortiert"
 
     /// The tabs are called as the design says (decision 6B, the first one since draft 1 of A95): "Reisen", "Unsortiert"
-    /// and "Alben" before the search, in English "Trips", "Unsorted" and "Albums". None of the names from before
-    /// ("Übersicht", "Mediathek", "Overview", "Library", "Vorschläge", "Suggestions") is left in either language.
-    func test1_TabNamesInGermanAndEnglish() {
+    /// and "Alben" before the search. None of the names from before ("Übersicht", "Mediathek", "Overview", "Library",
+    /// "Vorschläge", "Suggestions") is left. Then the filters of "Unsortiert" and its photos (`checkTheFilters`), in the same launch
+    /// since A176 (22.12.2026; before, each check started the app of its own, and the names in English a third time).
+    /// The names in English: `UnsortedTabTests.theTabsAreNamedAsDecided` reads them from the catalog, and the
+    /// accessibility test walks the tabs of the app in English by them (`AccessibilityUITests.test6`).
+    func test1_TabNamesAndTheFiltersOfUnsorted() {
         continueAfterFailure = true
         prepare("FrameUITests.test1")
-        for (english, tabs) in [(false, UITestScreens.Tabs.german), (true, UITestScreens.Tabs.english)] {
-            let language = english ? "English" : "German"
-            if english { launch(english: true) }
-            let bar = app.tabBars.firstMatch
-            guard UITestWait.appears(bar, "tab bar (\(language))", timeout: 30) else { continue }
-            let wanted = [tabs.suggestions, tabs.unsorted, tabs.albums]
-            for name in wanted {
-                let shown = bar.buttons[name].waitUntilExists(timeout: 5)
-                print(shown ? "UI_STEP_OK tab \(name)" : "UI_STEP_MISSING tab \(name)")
-                XCTAssertTrue(shown, "The tab bar (\(language)) has no tab \"\(name)\"")
-            }
-            let names = bar.buttons.allElementsBoundByIndex.map(\.label)
-            print("UI_FACT tabs (\(language)): \(names)")
-            for old in UITestScreens.Tabs.before {
-                XCTAssertFalse(names.contains(old), "The tab bar (\(language)) still has the tab \"\(old)\" from before design wave 1")
-            }
-            // In the design's order, the search after them.
-            let places = wanted.compactMap { names.firstIndex(of: $0) }
-            XCTAssertEqual(places, places.sorted(), "The tabs (\(language)) are not in the order \(wanted): \(names)")
-            // The search (DS-12a), as the owner chose it on 25.11.2026 ("Runder Knopf, Suche
-            // bleibt"): a round button of its own at the bar's end, after "Alben" and apart from
-            // the row of tabs (`MainTabs.searchRole`). The search role alone drew a fourth tab in
-            // the row on iOS 27.2, 95 x 54 pt, 9 pt into "Alben" (UI run 45567033486).
-            let search = UITestScreens.Search.button(app)
-            let searchShown = search.waitUntilExists(timeout: 5)
-            XCTAssertTrue(searchShown, "The tab bar (\(language)) has no search button")
-            let albums = bar.buttons[tabs.albums]
-            if searchShown, albums.exists {
-                let frame = search.frame
-                let gap = frame.minX - albums.frame.maxX
-                let size = "\(Int(frame.width)) x \(Int(frame.height)) pt at \(Int(frame.minX)),\(Int(frame.minY))"
-                let round = abs(frame.width - frame.height) < 8
-                print("UI_FACT search button (\(language)): \(size); round \(round); \(Int(gap)) pt after \"\(tabs.albums)\"; "
-                      + "in the tab bar \(bar.buttons[search.label].exists)")
-                XCTAssertGreaterThan(frame.midX, albums.frame.midX, "The search button (\(language)) is not after \"\(tabs.albums)\"")
-                XCTAssertTrue(round, "The search button (\(language)) is not round: \(size)")
-                // Apart: it does not reach into "Alben" (in the row it did, by 9 pt).
-                XCTAssertGreaterThanOrEqual(gap, 0, "The search button (\(language)) is not apart from the tabs: \(Int(gap)) pt after \"\(tabs.albums)\"")
-            }
-            shot("tabs-\(english ? "en" : "de")")
+        let tabs = UITestScreens.Tabs.german
+        let bar = app.tabBars.firstMatch
+        guard UITestWait.appears(bar, "tab bar", timeout: 30) else { return }
+        let wanted = [tabs.suggestions, tabs.unsorted, tabs.albums]
+        for name in wanted {
+            let shown = bar.buttons[name].waitUntilExists(timeout: 5)
+            print(shown ? "UI_STEP_OK tab \(name)" : "UI_STEP_MISSING tab \(name)")
+            XCTAssertTrue(shown, "The tab bar has no tab \"\(name)\"")
         }
+        let names = bar.buttons.allElementsBoundByIndex.map(\.label)
+        print("UI_FACT tabs: \(names)")
+        for old in UITestScreens.Tabs.before {
+            XCTAssertFalse(names.contains(old), "The tab bar still has the tab \"\(old)\" from before design wave 1")
+        }
+        // In the design's order, the search after them.
+        let places = wanted.compactMap { names.firstIndex(of: $0) }
+        XCTAssertEqual(places, places.sorted(), "The tabs are not in the order \(wanted): \(names)")
+        checkTheSearchButton(after: bar.buttons[tabs.albums], named: tabs.albums, in: bar)
+        shot("tabs-de")
+        checkTheFilters()
     }
 
-    // MARK: 2 Unsortiert
+    /// `test1`: the search (DS-12a), as the owner chose it on 25.11.2026 ("Runder Knopf, Suche bleibt"): a round button
+    /// of its own at the bar's end, after "Alben" and apart from the row of tabs (`MainTabs.searchRole`). The search
+    /// role alone drew a fourth tab in the row on iOS 27.2, 95 x 54 pt, 9 pt into "Alben" (UI run 45567033486).
+    private func checkTheSearchButton(after albums: XCUIElement, named name: String, in bar: XCUIElement) {
+        let search = UITestScreens.Search.button(app)
+        let searchShown = search.waitUntilExists(timeout: 5)
+        XCTAssertTrue(searchShown, "The tab bar has no search button")
+        guard searchShown, albums.exists else { return }
+        let frame = search.frame
+        let gap = frame.minX - albums.frame.maxX
+        let size = "\(Int(frame.width)) x \(Int(frame.height)) pt at \(Int(frame.minX)),\(Int(frame.minY))"
+        let round = abs(frame.width - frame.height) < 8
+        print("UI_FACT search button: \(size); round \(round); \(Int(gap)) pt after \"\(name)\"; "
+              + "in the tab bar \(bar.buttons[search.label].exists)")
+        XCTAssertGreaterThan(frame.midX, albums.frame.midX, "The search button is not after \"\(name)\"")
+        XCTAssertTrue(round, "The search button is not round: \(size)")
+        // Apart: it does not reach into "Alben" (in the row it did, by 9 pt).
+        XCTAssertGreaterThanOrEqual(gap, 0, "The search button is not apart from the tabs: \(Int(gap)) pt after \"\(name)\"")
+    }
 
-    /// "Unsortiert" (decision 6B) has three filters: "Unsortiert", chosen as the tab opens, then
+    /// `test1`: "Unsortiert" (decision 6B) has three filters: "Unsortiert", chosen as the tab opens, then
     /// "Unsicher" and "Ignoriert". "Vorschläge", "Sortiert" and "Alle" are no filters of it
     /// (suggestions have their own tab). A tap chooses a filter and the chip says so: the
     /// selected trait VoiceOver reads, on that chip alone.
-    func test2_UnsortedTabHasThreeFilters() {
-        continueAfterFailure = true
-        prepare("FrameUITests.test2")
+    private func checkTheFilters() {
         let title = UITestScreens.Tabs.german.unsorted
         guard tap(tabButton(title), "tab \(title)") else { return }
         UITestWait.appears(app.navigationBars[title], "\(title) shown", timeout: 10)
@@ -164,6 +162,21 @@ final class FrameUITests: XCTestCase {
                 print("UI_FACT filters selected: \(zip(areas, chips).map { "\($0.0)=\($0.1.isSelected)" })")
             }
         }
+        scrollThePhotosFast()
+    }
+
+    /// `test1`: the photos of "Unsortiert" glide under a fast finger, up and back. An app that stops answering or ends
+    /// meanwhile is red (`UI_MAIN_HANG`, .github/hang-gate.json). `PerformanceUITests.test2`, which scrolls longer, left the
+    /// full run with A176: it runs at night and before a build for testers.
+    private func scrollThePhotosFast() {
+        let photos = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch
+        guard UITestWait.appears(photos, "the photos to scroll", timeout: 10) else { return }
+        for _ in 1...2 {
+            photos.swipeUp(velocity: .fast)
+            photos.swipeDown(velocity: .fast)
+        }
+        XCTAssertTrue(photos.exists, "The photos of \"Unsortiert\" are gone after scrolling")
+        print("UI_STEP_OK scrolled fast")
     }
 
     // MARK: 3 Anlegen on a card

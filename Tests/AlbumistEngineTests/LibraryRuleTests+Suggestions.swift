@@ -147,7 +147,7 @@ extension LibraryRuleTests {
         let names = Dictionary(grouping: result.snapshot.proposals) { ($0.folderPath + [$0.title]).joined(separator: " › ") }
         if let twice = names.filter({ $0.value.count > 1 }).keys.min() { return "two suggestions named \(twice)" }
         for trip in result.tripSuggestions {
-            if let text = tripFits(trip, dates: result.dates) { return "„\(trip.title)“: " + text }
+            if let text = tripFits(trip, dates: result.dates, inACountry: result.inACountry) { return "„\(trip.title)“: " + text }
         }
         for town in result.snapshot.proposals.sorted(by: { $0.title < $1.title }) where town.kind == .placeCollection(.locality) {
             // Whose visits photos of nobody's trip are, the library does not say; nor does one without planned trips.
@@ -158,9 +158,11 @@ extension LibraryRuleTests {
         return nil
     }
 
-    /// Folder, dates, cover and reasons of one trip suggestion.
-    static func tripFits(_ trip: AlbumProposal, dates: [AssetID: Date]) -> String? {
-        if trip.folderPath.count != 2 || trip.folderPath.first != "Reisen" || trip.folderPath.last?.isEmpty != false {
+    /// Folder, dates, cover and reasons of one trip suggestion. A trip without a photo in any country, a crossing at sea, is
+    /// in „Reisen“ itself (`ProposalEngine.tripFolder`).
+    static func tripFits(_ trip: AlbumProposal, dates: [AssetID: Date], inACountry: Set<AssetID>) -> String? {
+        let nowhere = trip.folderPath == ["Reisen"] && trip.assetIDs.isDisjoint(with: inACountry)
+        if !nowhere, trip.folderPath.count != 2 || trip.folderPath.first != "Reisen" || trip.folderPath.last?.isEmpty != false {
             return "in the folder \(trip.folderPath), not „Reisen › country“"
         }
         let taken = trip.assetIDs.compactMap { dates[$0] }

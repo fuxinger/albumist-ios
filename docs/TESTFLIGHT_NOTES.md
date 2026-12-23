@@ -21,12 +21,12 @@ Buildnummer und der Commit werden automatisch angehängt.
 <!-- testflight:start -->
 Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als Film und die ersten 10 Alben sind kostenlos, danach schaltet ein einmaliger Kauf alles frei, ohne Abo. Dazu die Startseite „Reisen“. Bitte achte besonders auf:
 
-- Filme: Unter der großen Reise steht, wie viele Reisen du noch kostenlos als Film abspielen kannst. Ein Film zählt erst nach etwa 10 Sekunden; schließt du ihn vorher, zählt er nicht. Eine Reise, die du einmal abgespielt hast, spielt immer wieder, Beispielreisen zählen nie. Stimmt die Zahl danach?
+- Filme: Unter der großen Reise steht, wie viele Reisen du noch kostenlos als Film abspielen kannst. Ein Film zählt erst nach etwa 10 Sekunden, das Album davor nicht; schließt du ihn vorher, zählt er nicht. Eine Reise, die du einmal abgespielt hast, spielt immer wieder, Beispielreisen zählen nie. Stimmt die Zahl danach?
 - Nach drei Reisen zeigt „Film abspielen“ ein Schloss, ein Tipp öffnet das Kauf-Blatt. Kaufen kostet in TestFlight nichts, geht aber erst, wenn Apple den Kauf freigibt; bis dahin sagt der Knopf „Gerade nicht verfügbar“.
 - Einstellungen › Vollversion: Stimmen die Zahlen der freien Filme und Alben? Was sagt „Kauf wiederherstellen“?
 - Startseite „Reisen“: Oben deine große Reise, darunter „Deine Reisen“, „Deine Welt“ und „Alben in Fotos“. Findest du dich sofort zurecht?
 - Große Reise: „Film abspielen“ zeigt den Film „Durch deine Augen“. Zuerst lädt sie dich einmal zum Film deiner Reise mit den meisten Lieblingsfotos ein. Nach dem ersten Film oder beim dritten Öffnen der App steht dort deine neueste Reise. Stimmt das bei dir?
-- Neu im Film: Das erste Foto an vielen Orten schwenkt leicht. Sieht das echt aus? Folgt das Licht der Straße?
+- Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es. Bleibt alles flüssig? Das erste Foto an vielen Orten schwenkt leicht: Sieht das echt aus?
 - Erste Analyse: Das Mosaik und „Schon gefunden“ zeigen die Reisen, die schon gefunden sind. Springt etwas unter deinem Finger, während neue dazukommen?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
 - Karte: Das Blatt „Deine Welt“ lässt sich bis auf den oberen Rand herunterziehen, die Welt ist dann fast ganz frei. Ein Tipp auf eine Stecknadel holt es wieder hoch.
@@ -34,7 +34,6 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind deine Alben, der Verlauf und „Rückgängig“ ohne Frage wieder da?
 - Neu, dein Reisepass: Unter „Deine Welt“ öffnet ihn die Kachel „Reisepass“. Blättere, tippe Stempel an, halte ein Bild. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
 - Karte: Unten links über dem Blatt stehen Apples Logo und „Rechtl. Informationen“. Öffnet ein Tipp darauf Apples Hinweise? Nennt das Blatt so viele Länder wie dein Reisepass?
-- Einstellungen › „Städte als eigene Alben“: Verstehst du den Text darunter auf Anhieb?
 - Größte Schrift, dunkles Aussehen und VoiceOver auf der Startseite: Ist alles lesbar und jeder Knopf erreichbar?
 - Ein Foto öffnen und langsam nach unten ziehen, gleich nach dem Öffnen der App: Schließt es jedes Mal?
 - Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Seltenere bleiben eigene Reisen. Stimmt das bei dir?

@@ -114,7 +114,7 @@ extension WorldMapFilmSourceTests {
         let stage = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStage.swift")).filter { !$0.isWhitespace }
         #expect(stage.contains("FilmBackdropLayer(player:player)ifjourney{FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
         #expect(stage.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmPostcardLayer(player:player).ignoresSafeArea()"
-                              + "FilmLineupLayer(player:player)}FilmCoverLayer(motion:player.motion)"))
+                              + "FilmLineupLayer(player:player)}TravelBookFarewellLayer(player:player)FilmCoverLayer(motion:player.motion)"))
         let profile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmProfile.swift")).filter { !$0.isWhitespace }
         #expect(profile.contains("highlight:plan.highlight,lineupPhotos:plan.lineupPhotos,wholeFirst:plan.wholeFirst,ride:plan.ride,"))
         // Probe „Streiflicht“: the postcard never takes a tap and VoiceOver hears it as an announcement, not as an element.

@@ -39,13 +39,13 @@ struct TravelBookPress: @unchecked Sendable {
 
     /// A drawing `width` by `height` points large, from its upper left corner down, with smaller sizes of itself.
     func drawn(_ width: Int, _ height: Int, isColour: Bool = true, _ draw: (CGContext) -> Void) throws -> any MTLTexture {
-        try finished([try sheet(width, height, draw)], width, height, isColour: isColour, isStack: false)
+        try finished([try canvas(width, height, draw)], width, height, isColour: isColour, isStack: false)
     }
 
     /// Several pictures of one size, one behind the other; none: an empty one.
     func stacked(_ pictures: [CGImage], side: Int) throws -> any MTLTexture {
-        let sheets = pictures.isEmpty ? [try sheet(side, side) { _ in }] : try pictures.map { picture in
-            try sheet(side, side) { Self.put(picture, in: CGRect(x: 0, y: 0, width: side, height: side), of: $0) }
+        let sheets = pictures.isEmpty ? [try canvas(side, side) { _ in }] : try pictures.map { picture in
+            try canvas(side, side) { Self.put(picture, in: CGRect(x: 0, y: 0, width: side, height: side), of: $0) }
         }
         return try finished(sheets, side, side, isColour: true, isStack: true)
     }
@@ -59,7 +59,7 @@ struct TravelBookPress: @unchecked Sendable {
         context.restoreGState()
     }
 
-    private func sheet(_ width: Int, _ height: Int, _ draw: (CGContext) -> Void) throws -> CGContext {
+    private func canvas(_ width: Int, _ height: Int, _ draw: (CGContext) -> Void) throws -> CGContext {
         let info = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space, bitmapInfo: info)

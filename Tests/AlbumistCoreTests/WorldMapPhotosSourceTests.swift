@@ -61,7 +61,8 @@ struct WorldMapFilmSourceTests {
         #expect(tick.contains(worked))
         // Under its title it also waits for the pictures of its flights' ground (Fuchs 22.12.2026: „Von mir aus kann es auch
         // 10-15 Sekunden am Anfang vorladen“; at most `FilmTimeline.longestLoad`).
-        #expect(tick.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)"))
+        #expect(tick.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete,")
+                && tick.contains("isHeld: book.map { !$0.isAtCut } ?? false)"))
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
         let mayStart = try #require(AppSource.body(of: "var mayStart: Bool", in: frames))
         // Sprint A: the first photo may be the cold open's own; a photo the iPhone could not give does not hold the film.

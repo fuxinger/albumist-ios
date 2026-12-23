@@ -96,8 +96,9 @@ struct HDRPhotosProofTests {
                         for await image in group { if let image { found.append(image) } }
                         return found
                     }
-                    print("HDR_MANY round=\(round) size=\(size.name) way=\(way.rawValue) photos=\(images.count) hdr=\(images.count(where: \.isHighDynamicRange)) "
-                          + "ms=\(Self.ms(since: started)) mb=\(images.map(Self.bytes).reduce(0, +) / 1_048_576)")
+                    print("HDR_MANY round=\(round) size=\(size.name) way=\(way.rawValue) photos=\(images.count) "
+                          + "hdr=\(images.count(where: \.isHighDynamicRange)) ms=\(Self.ms(since: started)) "
+                          + "mb=\(images.map(Self.bytes).reduce(0, +) / 1_048_576)")
                 }
             }
         }

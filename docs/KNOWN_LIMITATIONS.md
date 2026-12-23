@@ -330,9 +330,16 @@
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab
   Werk), stehen drei seltene Tagesausflüge an einen Ort in keinem Album. Teilt man eine Reise in der Reise-Werkstatt in
   drei kurze Teile, gelten sie als Routine-Besuche und kommen in das Album des Ortes (Befund Z271).
-- Album eines Ortes aus mehreren Reisen (Befund Z269, E30-58 „andere Schwellen unverändert“): Es nimmt nur Reisen ab 10
-  Aufnahmen auf. Eine kleinere Reise zum selben Ort (5 bis 9 Aufnahmen) hat ihr eigenes Album, steht aber nicht im Album
-  des Ortes (Test `thePlaceAlbumOfRepeatedTripsKeepsItsLimit`).
+- Album eines Ortes mit Reisen und anderen Fotos (Befund Z269, E30-58 „andere Schwellen unverändert“): Es nimmt nur Reisen
+  ab 10 Aufnahmen auf. Eine kleinere Reise zum selben Ort (5 bis 9 Aufnahmen) hat ihr eigenes Album, steht aber nicht im
+  Album des Ortes (Test `thePlaceAlbumOfRepeatedTripsKeepsItsLimit`). Liegen alle Fotos des Ortes in Reisen, gibt es sein
+  Album seit dem 23.12.2026 nicht mehr (E30-116); ein schon angelegtes bleibt in Fotos und bekommt keine neuen Fotos, bis
+  der Ort wieder welche hat, die zu keiner Reise gehören. Eine Reise mit „Nicht jetzt“ zählt dabei weiter als Reise: Wer
+  sie zurückstellt, bekommt auch kein Album ihrer Stadt.
+- Zeitraum im Namen eines neuen Albums neben einem gleichnamigen (E30-90 Punkt 16, Befund Z306): Er sagt, von wann bis wann
+  die Fotos beim Anlegen waren. Wächst das Album später („Rom 2024–2025“ um Fotos von 2026), bleibt der Name, denn Albumist
+  benennt kein Album von selbst um. Bis zur ersten Analyse nach dem Update kennen gespeicherte Vorschläge ihren Zeitraum noch
+  nicht; so lange bekommt das neue Album eine Zahl („Rom (2)“).
 - Routine-Besuche an einem Ort ohne Namen (Befund Z251, E30-69): Sie bleiben einzelne Reisen „Unbekannter
   Aufnahmeort, …“, wie ein einzelner Besuch dort; ein Album des Ortes gibt es ohne Namen nicht. Darum gilt auch, was
   für einen einzelnen Besuch gilt: Besuche mit weniger als 5 Aufnahmen mit Ort (E30-58), und Tagesausflüge, solange

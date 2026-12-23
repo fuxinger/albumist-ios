@@ -2,6 +2,13 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Alben nur passend ergänzen (A178, E30-90 Punkt 16, Befund Z415): Ein eigenes Album mit dem Namen eines Vorschlags wird
+  nur noch ergänzt, wenn es schon mindestens ein Foto davon enthält. Sonst bleibt es unberührt, und der Vorschlag bekommt ein
+  neues Album mit seinem Zeitraum im Namen („Lissabon, 10.–12. Mai 2024“, „Rom 2024–2025“). Bisher füllte Albumist jedes
+  gleichnamige Album, auch ein leeres oder eines mit ganz anderen Fotos.
+- 23.12. Kein doppeltes Orts-Album (A178, E30-116, Fuchs: „würde ich nicht auch noch ein ganzes Album von dem Ort anlegen“):
+  Liegen alle Fotos einer Stadt oder Region schon in Reisen, schlägt Albumist für sie kein eigenes Album mehr vor. Schon
+  angelegte Alben bleiben, wie sie sind.
 - 22.12. Albumist gelöscht und neu installiert: Seine Alben, der Verlauf und „Rückgängig“ sind ohne Frage wieder da, sobald
   Albumist alle Fotos sehen darf (A173, E30-108, Fuchs: „Es muss einfach 100% funktionieren ohne Fragen“). Dafür merkt es
   sich im Schlüsselbund dieses iPhones die Kennungen seiner Alben und je hinzugefügtem Foto einen Prüfwert, keine Namen und

@@ -106,7 +106,8 @@ struct SameNameAlbumTests {
 
     /// C11a: the album Albumist made for another suggestion of the name.
     @Test func theAlbumOfAnotherSuggestionKeepsItsName() {
-        let other = AlbumProposal(id: AlbumistID("other"), kind: .frequentPlace, title: "Portugal", assetIDs: Self.ids("h", 1...20).union(Self.ids("p", 1...10)))
+        let other = AlbumProposal(id: AlbumistID("other"), kind: .frequentPlace, title: "Portugal",
+                                  assetIDs: Self.ids("h", 1...20).union(Self.ids("p", 1...10)))
         let made = Self.album("made", "Portugal", other.assetIDs)
         let outcome = Self.outcome(Self.portugal, [made], assignments: [other.id: "made"], beside: [other])
         #expect(outcome.new == "Portugal 2019–2024" && outcome.added == [nil: Self.ids("p", 1...30)])
@@ -114,10 +115,9 @@ struct SameNameAlbumTests {
 
     /// C24 and one more: the name with the years is taken too, then the one with the months, then every one.
     @Test func aTakenNameWithItsPeriodGetsAFinerOne() {
-        let names = ["Portugal", "Portugal 2019–2024", "Portugal, Mai 2019 – September 2024", "Portugal, 5. Mai 2019 – 15. September 2024", "Portugal 2019–2024 (2)"]
-        let expected = ["Portugal 2019–2024", "Portugal, Mai 2019 – September 2024", "Portugal, 5. Mai 2019 – 15. September 2024",
-                        "Portugal 2019–2024 (2)", "Portugal 2019–2024 (3)"]
-        for (count, name) in expected.enumerated() {
+        let names = ["Portugal", "Portugal 2019–2024", "Portugal, Mai 2019 – September 2024", "Portugal, 5. Mai 2019 – 15. September 2024",
+                     "Portugal 2019–2024 (2)", "Portugal 2019–2024 (3)"]
+        for (count, name) in names.dropFirst().enumerated() {
             let albums = names.prefix(count + 1).enumerated().map { Self.album("u\($0)", $1, Self.ids("z", 1...20)) }
             #expect(Self.outcome(Self.portugal, albums).new == name)
         }

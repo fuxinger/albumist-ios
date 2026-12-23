@@ -1933,7 +1933,8 @@ struct AdjustProposalView: View {
         started = true
         // With the suggestion's name field, the name is what was typed there.
         let given = name?.wrappedValue ?? model.userTitles[proposal.id]
-        title = given ?? (proposal.requiresUserName ? "" : proposal.title)
+        // Without one, the name a new album would get: with its period where an album has the title (E30-90 point 16).
+        title = given ?? (proposal.requiresUserName ? "" : ProposalOutcome.newAlbumTitle(proposal, match: match, inventory: model.inventory))
         opened = AlbumChoice.Opened(for: proposal, decision: model.decision(for: proposal), match: match, given: given, name: title)
         choice = opened.choice
     }

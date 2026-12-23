@@ -97,9 +97,10 @@ struct OpenPlansTests {
         // Not taken for a finished plan whose results wait to be stored.
         #expect(try await store.plansAwaitingFinalization().isEmpty)
 
-        // The review builds the same plan again: it waits for the one that failed.
+        // The review builds the same plan again (its album would be "Paris (2)", as Paris is there by now): it waits for the
+        // one that failed.
         let again = try await parisAndRome(library)
-        #expect(again.steps.contains { if case .createAlbum(_, "Paris", _) = $0.operation { true } else { false } })
+        #expect(again.steps.contains { if case .createAlbum(_, "Paris (2)", _) = $0.operation { true } else { false } })
         #expect(PlanGate.refusal(for: again, interrupted: open) == .interruptedPlanOpen)
         // Continuing it is the way out, and it does not make Paris twice.
         #expect(PlanGate.refusal(for: open, interrupted: open) == nil)

@@ -65,7 +65,7 @@ public struct ProposalEngine: Sendable {
         let home = HomeContext(settings: analysis.home, profile: profile, facts: usable, radius: settings.trips.advanced.homeRadiusMeters)
         var result: [AlbumProposal] = []
         var standIns: [StandIn] = []
-        var withheld: [AlbumProposal] = []
+        var withheld: [AlbumProposal] = [], insideTrips: [AlbumProposal] = []
         let areas = settings.enabledAreas
         let atAirports = analysis.airportStays.values.reduce(into: Set<AssetID>()) { $0.formUnion($1.photos) }
         if areas.contains(.places) {
@@ -107,13 +107,11 @@ public struct ProposalEngine: Sendable {
         // its country, which would otherwise come back as the same photos under another name.
         // One name in one area, one album (I-11): what curation left under one name is told
         // apart by where its photos were taken (looked up only then).
-        var insideTrips: [AlbumProposal] = []
         let curatedOnce = curated(result, home: home, standIns: &standIns, insideTrips: &insideTrips, users: users.union(named), facts: usable)
         let kept = withTitleDates(Self.distinctTitles(curatedOnce, labels: labels, placeOf: Self.lazyPlaces(of: usable)), facts: usable)
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
-        if !withheld.isEmpty { withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) }
-        withheld += insideTrips
+        withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) + insideTrips
         let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
         return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
                            standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)

@@ -49,7 +49,10 @@ struct TitleDatesTests {
     /// Years and months say their period themselves (E30-92 T3-F2 names trips, places and themes); a period the user named does not.
     @Test func aYearOrMonthIsNumbered() {
         let period = CustomPeriod(title: "Elternzeit", start: Fixture.date("2025-03-01"), end: Fixture.date("2025-06-30"))
-        let suggestions = Self.suggestions({ $0.enabledAreas = [.chronology]; $0.chronology.customPeriods = [period] }) { _ in }
+        let suggestions = Self.suggestions { settings in
+            settings.enabledAreas = [.chronology]
+            settings.chronology.customPeriods = [period]
+        } _: { _ in }
         let calendar = suggestions.filter { if case .chronology = $0.kind { true } else { false } }
         #expect(!calendar.isEmpty && calendar.allSatisfy { $0.titleDates == nil && Self.names($0) == "\($0.title) (2)" })
         #expect(Self.names(suggestions.first { $0.kind == .customPeriod }) == "Elternzeit, März–Juni 2025")
@@ -59,7 +62,8 @@ struct TitleDatesTests {
     @Test func thePeriodIsThatOfThePlace() {
         let tokyo = PlaceComponents(isoCountryCode: "JP", country: "Japan", locality: "Tokio", timeZoneIdentifier: "Asia/Tokyo")
         func photo(_ id: String, _ iso: String) -> AssetFacts {
-            AssetFacts(asset: AssetSnapshot(id: AssetID(id), creationDate: ISO8601DateFormatter().date(from: iso)), place: tokyo, placeSource: .gpsReverseGeocoded)
+            AssetFacts(asset: AssetSnapshot(id: AssetID(id), creationDate: ISO8601DateFormatter().date(from: iso)), place: tokyo,
+                       placeSource: .gpsReverseGeocoded)
         }
         let facts = [photo("a", "2025-12-31T16:00:00Z"), photo("b", "2026-05-31T16:00:00Z"), AssetFacts(asset: AssetSnapshot(id: "undated"))]
         let town = AlbumProposal(id: AlbumistID("t"), kind: .placeCollection(.locality), title: "Tokio", assetIDs: ["a", "b", "undated"])
@@ -91,9 +95,9 @@ struct TitleDatesTests {
     /// Stored before the period existed: read as before, and numbered until the next analysis.
     @Test func suggestionsStoredBeforeAreRead() throws {
         let old = AlbumProposal(id: AlbumistID("o"), kind: .trip, title: "Rom, Mai 2024", assetIDs: ["a"])
-        let json = String(decoding: try JSONEncoder().encode(old), as: UTF8.self)
-        #expect(!json.contains("titleDates"))
-        let read = try JSONDecoder().decode(AlbumProposal.self, from: Data(json.utf8))
+        let json = try JSONEncoder().encode(old)
+        #expect(String(bytes: json, encoding: .utf8)?.contains("titleDates") == false)
+        let read = try JSONDecoder().decode(AlbumProposal.self, from: json)
         #expect(read == old && Self.names(read) == "Rom, Mai 2024 (2)")
         var new = old
         new.titleDates = TitleDates(replaces: "Mai 2024", endings: ["10.–12. Mai 2024"])

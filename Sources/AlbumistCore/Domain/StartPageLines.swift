@@ -60,6 +60,10 @@ public enum AnalysisDoneLine: Equatable, Sendable {
     /// The analysis ended part way (cut off, or photos it could not read yet): "58 von 246 Fotos
     /// analysiert", never "Analyse fertig" (second review of the start page).
     case partly(analyzed: Int, photos: Int)
+    /// "Fertig, 1 Foto ließ sich nicht lesen": all that is open are photos given up (read three times, then once a week,
+    /// `ContentAnalysis.isGivenUp`). Done, with its check mark: one photo kept the hourglass and "Den Rest holt Albumist
+    /// später nach" for five weeks (Z490, Fuchs 23.12.2026). Town names still open do not hold it back; the sheet says them.
+    case unreadable(photos: Int)
     /// "Analyse fertig" / "Den Rest holt Albumist später nach": every photo analysed, and a
     /// photo that could not be read yet, places without a city name, documents only in iCloud
     /// or photos still without the labels of a new area follow later. Each with its count in
@@ -70,9 +74,14 @@ public enum AnalysisDoneLine: Equatable, Sendable {
     /// the analysis has not gone through (it goes on by itself, and the count card says the
     /// count comes with it: no "Alle 246 Fotos analysiert" with a check mark under "Noch nicht
     /// gezählt").
-    public static func make(photos: Int, analyzed: Int, later: Int, wentThrough: Bool) -> AnalysisDoneLine? {
+    ///
+    /// `givenUp`: of the photos not analysed, those given up as unreadable.
+    public static func make(photos: Int, analyzed: Int, givenUp: Int, later: Int, wentThrough: Bool) -> AnalysisDoneLine? {
         if photos == 0 { return nil }
-        if analyzed < photos { return .partly(analyzed: analyzed, photos: photos) }
+        if analyzed < photos {
+            if wentThrough, givenUp > 0, analyzed + givenUp >= photos { return .unreadable(photos: givenUp) }
+            return .partly(analyzed: analyzed, photos: photos)
+        }
         guard wentThrough else { return nil }
         return later == 0 ? .all(photos: photos) : .restLater
     }
@@ -82,7 +91,7 @@ public enum AnalysisDoneLine: Equatable, Sendable {
     public var restFollows: Bool {
         switch self {
         case .partly, .restLater: true
-        case .all: false
+        case .all, .unreadable: false
         }
     }
 
@@ -91,7 +100,7 @@ public enum AnalysisDoneLine: Equatable, Sendable {
     /// 246" (D-19).
     public var isDone: Bool {
         switch self {
-        case .all, .restLater: true
+        case .all, .unreadable, .restLater: true
         case .partly: false
         }
     }

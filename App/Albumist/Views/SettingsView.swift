@@ -2,7 +2,8 @@ import SwiftUI
 import AlbumistCore
 import AlbumistEngine
 
-/// Settings (prompt §17): the library, areas, naming, privacy, about. "Verlauf und Rückgängig"
+/// Settings (prompt §17): how far sorting and the analysis are (`LibraryStatusSection`, E30-134), the library, areas, naming,
+/// privacy, about. "Verlauf und Rückgängig"
 /// and Albumist's albums are in the tab "Alben" (design 5C).
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
@@ -14,10 +15,33 @@ struct SettingsView: View {
     @State private var redeeming = false
     @State private var rejectedCount = 0
     @State private var confirmTripReset = false
+    /// The sheet of the first section's rows ("Sortiert", "Analyse").
+    @State private var statusSheet: LibraryStatusSheet?
+    /// "Was zählt, ändern" in the sheet "Sortiert" was tapped: once the sheet is gone, "Zählt als sortiert" comes on screen.
+    @State private var goesToCounting = false
+    /// Counts the requests to bring "Zählt als sortiert" on screen.
+    @State private var countingRequests = 0
 
     var body: some View {
+        ScrollViewReader { proxy in
+            form
+                .onChange(of: countingRequests) { showCounting(proxy) }
+                .sheet(item: $statusSheet, onDismiss: {
+                    guard goesToCounting else { return }
+                    goesToCounting = false
+                    countingRequests += 1
+                }, content: { sheet in
+                    LibraryStatusSheetContent(sheet: sheet) { goesToCounting = true }
+                        .sheetSize(.short)
+                })
+        }
+    }
+
+    private var form: some View {
         @Bindable var model = model
-        Form {
+        return Form {
+            LibraryStatusSection(sheet: $statusSheet) { countingRequests += 1 }
+
             Section {
                 Picker("Albumist arbeitet mit", selection: scopeYear) {
                     Text("Ganze Mediathek").tag(Int?.none)
@@ -70,6 +94,7 @@ struct SettingsView: View {
             Section {
                 ForEach(OrganizationArea.available.filter { model.settings.enabledAreas.contains($0) }) { area in
                     Toggle(isOn: areaBinding(area, \.primaryAreas)) { Text(area.title) }
+                        .id(CountingRow(area: area))
                 }
             } header: {
                 Text("Zählt als sortiert")
@@ -288,6 +313,23 @@ struct SettingsView: View {
 
 // The settings' bindings, outside the view's body.
 extension SettingsView {
+    /// A switch of "Zählt als sortiert": the list of areas above it has the same areas.
+    private struct CountingRow: Hashable {
+        var area: OrganizationArea
+    }
+
+    /// Brings the switches of "Zählt als sortiert" on screen, or, with no area on at all, those of "Bereiche".
+    private func showCounting(_ proxy: ScrollViewProxy) {
+        let first = OrganizationArea.available.first { model.settings.enabledAreas.contains($0) }
+        withAnimation(reduceMotion ? nil : .smooth) {
+            if let first {
+                proxy.scrollTo(CountingRow(area: first), anchor: .center)
+            } else {
+                proxy.scrollTo(OrganizationArea.available.first?.id, anchor: .center)
+            }
+        }
+    }
+
     /// The trial year (kept for every run) or the whole library.
     private var scopeYear: Binding<Int?> {
         Binding(

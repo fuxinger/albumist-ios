@@ -34,7 +34,7 @@ struct CountAndAnalysisLineTests {
                                 analysisRunning: s.running, analysisPaused: s.paused, analysedOnce: s.once, analysisCard: s.card,
                                 openSuggestions: proposals)
                             let card = SortedCountCard.make(input)
-                            let line = AnalysisDoneLine.make(photos: photos, analyzed: analyzed, later: later,
+                            let line = AnalysisDoneLine.make(photos: photos, analyzed: analyzed, givenUp: 0, later: later,
                                                              wentThrough: input.wentThrough)
                             let state = "photos \(photos), analysed \(analyzed), later \(later), proposals \(proposals), "
                                 + "running \(s.running), paused \(s.paused), once \(s.once), card \(String(describing: s.card)): "
@@ -76,11 +76,11 @@ struct CountAndAnalysisLineTests {
     /// it); a run that ended before it counted a photo has none either (the count card says the count comes); every
     /// photo looked at, the analysis not through, no "Alle 300 Fotos analysiert" under "Noch nicht gezählt".
     @Test func thePanelsScreensHaveOneStatementEach() {
-        #expect(AnalysisDoneLine.make(photos: 0, analyzed: 0, later: 0, wentThrough: true) == nil)
-        #expect(AnalysisDoneLine.make(photos: 0, analyzed: 0, later: 0, wentThrough: false) == nil)
-        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 300, later: 0, wentThrough: false) == nil)
-        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 300, later: 12, wentThrough: false) == nil)
-        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 58, later: 0, wentThrough: false) == .partly(analyzed: 58, photos: 300))
+        #expect(AnalysisDoneLine.make(photos: 0, analyzed: 0, givenUp: 0, later: 0, wentThrough: true) == nil)
+        #expect(AnalysisDoneLine.make(photos: 0, analyzed: 0, givenUp: 0, later: 0, wentThrough: false) == nil)
+        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 300, givenUp: 0, later: 0, wentThrough: false) == nil)
+        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 300, givenUp: 0, later: 12, wentThrough: false) == nil)
+        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 58, givenUp: 0, later: 0, wentThrough: false) == .partly(analyzed: 58, photos: 300))
         // "Ended on an error" before the first analysis went through, no suggestion yet: the count card waits.
         let ended = SortedCountCard.Input(progress: .init(), settings: OverviewNumbersTests.germanSettings(), hasSuggestions: false,
                                           analysisRunning: false, analysisPaused: false, analysedOnce: false)
@@ -99,7 +99,7 @@ struct CountAndAnalysisLineTests {
         let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
         let code = AppSource.code(overview)
         let line = AppSource.code(try #require(AppSource.body(of: "private var doneLine", in: overview)))
-        #expect(line.contains("AnalysisDoneLine.make(photos: counts.photos, analyzed: counts.analyzed, later: later,"), "\(line)")
+        #expect(line.contains("AnalysisDoneLine.make(photos: counts.photos, analyzed: counts.analyzed, givenUp: 0, later: later,"), "\(line)")
         #expect(line.contains("wentThrough: countInput.wentThrough)"), "the line reads its own facts: \(line)")
         let card = AppSource.code(try #require(AppSource.body(of: "private var analysisCard", in: overview)))
         #expect(card.contains("} else if let line = doneLine {"), "\(card)")

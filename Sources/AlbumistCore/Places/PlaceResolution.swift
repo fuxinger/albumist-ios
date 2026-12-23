@@ -123,6 +123,9 @@ public actor PlaceResolutionService {
         /// Assets that still need an online lookup (offline, disabled, rate limit, budget). Not
         /// those in `withoutCountry`.
         public var pendingOnline: Set<AssetID> = []
+        /// Of `pendingOnline`, the photos with an answer that names no town for them (Z491): the lookup was made, another
+        /// one brings the same from the cache. The others were not asked yet. For the diagnostic report.
+        public var answeredWithoutTown: Set<AssetID> = []
         public var onlineRequests = 0
         public var cacheHits = 0
         public var stoppedBecauseOffline = false
@@ -377,6 +380,7 @@ public actor PlaceResolutionService {
                     // ("Nordsee" and its time zone, Z313): kept in the cache, it left the photo open for ever.
                     if online != PlaceComponents(), !(online.namesNoLand && map?.isOpenWater(GeoCell(member.coordinate, sizeMeters: 100).center) == true) {
                         outcome.pendingOnline.insert(member.assetID)
+                        outcome.answeredWithoutTown.insert(member.assetID)
                     } else if hasNoCountry(member) {
                         outcome.withoutCountry.insert(member.assetID)
                     }
@@ -385,10 +389,14 @@ public actor PlaceResolutionService {
                 if member.hasTown, !merged.townIsValid {
                     // Only a country came back: the stored town stays.
                     outcome.pendingOnline.insert(member.assetID)
+                    outcome.answeredWithoutTown.insert(member.assetID)
                     continue
                 }
                 batch[member.assetID] = ResolvedPlace(components: merged.components, source: .gpsReverseGeocoded, resolvedAt: now(), precisionMeters: merged.townIsValid ? cellMeters : nil)
-                if !merged.townIsValid { outcome.pendingOnline.insert(member.assetID) }
+                if !merged.townIsValid {
+                    outcome.pendingOnline.insert(member.assetID)
+                    outcome.answeredWithoutTown.insert(member.assetID)
+                }
             }
             if !batch.isEmpty {
                 try await sink(batch)

@@ -7,21 +7,18 @@ import AlbumistEngine
 /// The start page "Reisen" (draft 1 of A95 with the film offer A92, Fuchs 4.12.2026; before it "Vorschläge", design
 /// wave 1, drafts E1, E6, E7; overview draft B of 19.11.): what needs the user first (an interrupted plan, a restore,
 /// limited access, the analysis while it runs with "Bescheid sagen, wenn fertig" …), then the trips and "Alben in Fotos"
-/// (`StartSections`, decided in `StartPage`; Entwurf A „Plakat“, E30-100), with the ring card (how much is sorted, the
-/// analysis once it is done) at the end, because it tells of the albums and asks for nothing.
+/// (`StartSections`, decided in `StartPage`; Entwurf A „Plakat“, E30-100).
 ///
-/// The ring card shows what matters at a glance; the numbers behind the ring are in the sheet
-/// "Sortiert", what the analysis did in the sheet "Analyse": nothing of P3-03 or P3-08 is gone,
-/// it is one tap further.
+/// How much is sorted and the analysis once it is done are the first section of the settings (`LibraryStatusSection`): on
+/// this page they only took room (E30-134, Fuchs 23.12.2026). The analysis is here while it works or needs the user
+/// (`AnalysisPlace`), and goes by itself afterwards.
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false
-    /// The sheet "Sortiert" behind the ring.
-    @State private var showSorted = false
-    /// The sheet "Analyse" behind the analysis' line.
+    /// The sheet "Analyse" behind "Analyse fertig".
     @State private var showAnalysis = false
     /// The film of a trip, played from the big trip or a trip's "▶" (A92). Presented here, not from the card: the card goes
     /// away for a moment while a run counts the trips again, and would take the film with it.
@@ -44,6 +41,7 @@ struct OverviewView: View {
         let _ = MainThreadWatch.shared.count("overview body")
         // Nothing to sort or suggest: say why and how to go on instead of "0 von 0" (K6).
         let empty = EmptyLibraryCard.state(for: model)
+        let place = model.analysisPlace
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 StackIfAny(spacing: Theme.Spacing.m, margin: Theme.Spacing.l) {
@@ -66,27 +64,30 @@ struct OverviewView: View {
                     if let empty {
                         EmptyLibraryCard(state: empty)
                         // Only with something to say: the card says it all for an empty library (D-19).
-                        if analysisShows || trialNoteShows(empty: empty) {
-                            RingCardFrame { analysisRows(empty: empty) }
+                        if place != .settingsOnly || trialNoteShows(empty: empty) {
+                            RingCardFrame { analysisRows(empty: empty, withAnalysis: place != .settingsOnly) }
                         }
-                    } else if analysisOnTop {
+                    } else if place == .startTop {
                         // The analysis while it runs, waits or was stopped: on top, with "Bescheid sagen".
                         RingCardFrame {
                             analysisCard
                             finishRow
                         }
+                    } else if firstFinishAgain {
+                        // The first 100 % cut short by a run that replaced "Analyse fertig" (V12): that card once more.
+                        RingCardFrame {
+                            FirstAnalysisMomentHeader(again: true) // Design W3 H13: the first 100 %
+                            AnalysisFinishedView { showAnalysis = true }
+                        }
                     }
                 }
-                // The cards read plain values from here: the analysis' many changes redraw the
-                // ring card, not every suggestion.
+                // The cards read plain values from here: the analysis' many changes redraw its
+                // card, not every suggestion.
                 StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
                               rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
-                              travel: model.travel, playFilm: { film = $0 }, showsRing: ringShows, ring: {
-                    // At the end of "Alben in Fotos": how much is sorted, then the analysis once it is done.
-                    RingCardFrame {
-                        if statusShows { statusCard }
-                        analysisRows(empty: nil, withAnalysis: !analysisOnTop, belowCount: statusShows)
-                    }
+                              travel: model.travel, playFilm: { film = $0 }, showsNote: noteShows(place), note: {
+                    // At the end of "Alben in Fotos": the analysis while it goes on quietly, and the trial year.
+                    RingCardFrame { analysisRows(empty: nil, withAnalysis: place == .startEnd) }
                 })
                 .accessibilityElement(children: .contain)
                 #if targetEnvironment(simulator)
@@ -110,6 +111,7 @@ struct OverviewView: View {
         // middle of all the cards (review C of design wave 2, M1).
         .suggestionMenuFlows(menuFlows)
         .background(Theme.background)
+        .background(alignment: .topLeading) { AnalysisAtRestMarker() }
         .navigationTitle("Reisen")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -124,11 +126,6 @@ struct OverviewView: View {
         .sheet(isPresented: $showSettings) {
             NavigationRoot { SettingsView() }
                 .sheetSize(.page)
-        }
-        .sheet(isPresented: $showSorted) {
-            SortedSheet(ring: shownRing, subject: subjectText, explanation: whatSortedMeans,
-                        areas: primaryAreasText, notCounted: shownRing.flatMap { notCountedText($0.notCounted, besidesRing: true) })
-                .sheetSize(.short)
         }
         .sheet(isPresented: $showAnalysis) {
             AnalysisSummarySheet()
@@ -146,268 +143,26 @@ struct OverviewView: View {
         .task { await notifications.refresh() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await notifications.refresh() } }
+            if phase == .background { model.startPageLeft() }
         }
+        // "Analyse fertig" was seen: the next visit has the page's room back (E30-134).
+        .onDisappear { model.startPageLeft() }
         .refreshable { await model.refreshDerived() }
         // "Dein Reisepass ist da", "Neues Land!" (E30-109).
-        .modifier(PassportMomentGate(isFree: !showSettings && !showSorted && !showAnalysis && film == nil, playFilm: { film = $0 }))
+        .modifier(PassportMomentGate(isFree: !showSettings && !showAnalysis && film == nil, playFilm: { film = $0 }))
     }
 
-    /// What the first card says about the sorted count, decided in `SortedCountCard` (tested on
-    /// Linux, review P3-03): with the same facts about the analysis as the card for an
-    /// empty library (`EmptyLibraryCard.state(for:)`), so the two never both stay away and
-    /// "0 von 0 sortiert" never shows; and with the analysis card below, so "Wird gezählt"
-    /// turns only while that card shows the analysis working.
-    private var sortedCount: SortedCountCard { SortedCountCard.make(countInput) }
-
-    /// The facts of the sorted count, also read by the analysis line below it (`doneLine`): whether the analysis went
-    /// through is one fact for both (D-19).
-    private var countInput: SortedCountCard.Input {
-        let analysis = model.analysis
-        return SortedCountCard.Input(
-            progress: model.progress, leftOut: model.leftOut, recount: model.recount, settings: model.settings,
-            hasSuggestions: !model.proposals.isEmpty, analysisRunning: model.analysisRunsOrSettles,
-            analysisPaused: analysis.lastReport?.pausedBecause != nil || analysis.needsResume,
-            analysedOnce: AnalysisMarker.completedOnce || analysis.lastReport?.isComplete == true,
-            analysisCard: model.analysisCard, openSuggestions: model.startOpenCount,
-            recounted: model.recountNote != nil)
-    }
-
-    /// The analysis needs the user first while it runs, waits, pauses or was ended by the device or iOS, and while it
-    /// says it is done right after such a run: on top of the page, with "Bescheid sagen, wenn fertig" (draft 1 of A95,
-    /// "Was dich zuerst braucht"). A quick check for new photos, the overnight refinement and the line of the analysis
-    /// done stay in the ring card at the end of the page.
-    private var analysisOnTop: Bool {
-        switch model.analysisCard {
-        case .running?, .waiting?, .pausing?: !model.analysis.refining
-        case .paused?, .finished?: true
-        case .quickCheck?: false
-        case nil: model.analysis.lastReport?.pausedBecause != nil
-        }
-    }
-
-    /// The sorted count has something to say: not while nothing is sorted yet, when the page itself shows what to do next
-    /// (U-01), and no "Noch nichts sortiert" at the end of the page while the analysis on top says what it does (A159,
-    /// point 1).
-    private var statusShows: Bool {
-        switch sortedCount {
-        case .nothingSortedYet: false
-        case .counting, .notCountedYet: !analysisOnTop
-        default: true
-        }
-    }
-
-    /// The ring card has a row to show.
-    private var ringShows: Bool {
-        statusShows || (!analysisOnTop && analysisShows) || trialNoteShows(empty: nil)
-    }
-
-    /// The ring's numbers while there are any (the sheet "Sortiert" shows them).
-    private var shownRing: SortedCountCard.Ring? {
-        if case .ring(let ring) = sortedCount { ring } else { nil }
-    }
-
-    /// The ring's row (draft B): the ring, "495 von 3.114" and what it counts; the other states
-    /// in the same place, each with its words. Every number agrees with "Alle 246 Fotos
-    /// analysiert" in the sheet "Analyse": the ring's total and what it leaves out add up to
-    /// those photos (P3-03).
-    private var statusCard: some View {
-        Group {
-            switch sortedCount {
-            case .counting:
-                // No suggestion yet, so no photo can count as sorted: no "0 von 0" or "0 von 246"
-                // (first start, after the decisions came back from the backup). The empty ring
-                // turns while the analysis works.
-                RingCardRow(title: Text("Noch nichts sortiert"), titleFont: Self.ringTitleFont) {
-                    SortedRing(fraction: nil) {
-                        ProgressView()
-                            .accessibilityHidden(true) // "Noch nichts sortiert" beside it says it
-                    }
-                } detail: {
-                    Text("Albumist sieht sich deine Fotos an")
-                }
-            case .notCountedYet:
-                // The same before the first suggestions, while the analysis does not run (paused,
-                // waiting for the device or for Photos, ended early): nothing turns, the analysis
-                // below says why (second review of P3-03).
-                RingCardRow(title: Text("Noch nicht gezählt"), titleFont: Self.ringTitleFont) {
-                    Image(systemName: "hourglass")
-                        .font(.title2)
-                        .foregroundStyle(.noteText)
-                        .accessibilityHidden(true) // "Noch nicht gezählt" beside it says it
-                } detail: {
-                    Text("Die Zahl kommt, sobald die Analyse weiterläuft.")
-                }
-            case .recounting(let recount):
-                // Rebuilding: no false 0 %, the last count marked as being recounted.
-                RingCardRow(title: Text("Wird neu gezählt"), titleFont: Self.ringTitleFont) {
-                    SortedRing(fraction: nil) {
-                        ProgressView()
-                            .accessibilityHidden(true) // "Wird neu gezählt" beside it says it
-                    }
-                } detail: {
-                    if recount.isForLabels {
-                        // Photos analysed before "Themen" or "Dokumente" became a main area get
-                        // their labels: the count would fall photo by photo meanwhile
-                        // (`RecountState`).
-                        Text("Zuletzt \(recount.fully.formatted()) von \(recount.total.formatted()) sortiert. Die neue Zahl kommt, sobald die Fotos für die neuen Bereiche angesehen sind.")
-                    } else {
-                        Text("Zuletzt \(recount.fully.formatted()) von \(recount.total.formatted()) sortiert. Die neue Zahl kommt mit den ersten Vorschlägen.")
-                    }
-                }
-            case .recountWaiting(let recount):
-                // The same held count while the analysis does not work (paused, waiting for the
-                // device or for Photos, ended early): it stands still, nothing turns, the analysis
-                // below says why (third look at P3-03).
-                RingCardRow(title: Text("Zuletzt \(recount.fully.formatted()) von \(recount.total.formatted()) sortiert"),
-                            titleFont: Self.ringTitleFont) {
-                    Image(systemName: "hourglass")
-                        .font(.title2)
-                        .foregroundStyle(.noteText)
-                        .accessibilityHidden(true) // the held count beside it says it
-                } detail: {
-                    Text("Wird weitergezählt, sobald die Analyse weiterläuft.")
-                }
-            case .noMainAreaChosen:
-                // No main area counts (none chosen, or the chosen ones turned off): the ring
-                // stayed at "0 von 300 sortiert" for good.
-                VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                    Label("Kein Bereich zählt als sortiert", systemImage: "circle.dashed")
-                        .font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Wähle in den Einstellungen unter „Zählt als sortiert“, welche Bereiche zählen.")
-                        .font(.subheadline)
-                        .foregroundStyle(.noteText)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button { showSettings = true } label: { TapTarget("Einstellungen öffnen") }
-                }
-                .padding(.horizontal, Theme.Spacing.l)
-                .padding(.vertical, Theme.Spacing.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            case .nothingToSort(let notCounted):
-                // Counted, and every photo is left out (all of them ignored, for example):
-                // said in words, not as "0 von 0 sortiert" (question to Fuchs, 18.11.).
-                RingCardRow(title: Text("Nichts zu sortieren"), titleFont: Self.ringTitleFont) {
-                    Image(systemName: "checkmark.circle")
-                        .font(.title2)
-                        .foregroundStyle(Theme.accent)
-                        .accessibilityHidden(true)
-                } detail: {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                        Text(primaryAreasText)
-                        if let text = notCountedText(notCounted, besidesRing: false) {
-                            Text(text)
-                        }
-                    }
-                    .monospacedDigit()
-                }
-            case .nothingSortedYet:
-                // Nothing the ring counts is sorted yet (U-01, decision Fuchs 29.11.2026, changes the earlier ring decision):
-                // no "0 %" beside "Alle 247 Fotos analysiert". The ring comes with the first sorted photo (`statusShows`).
-                EmptyView()
-            case .ring(let ring):
-                SortedRingRow(ring: ring, subject: subjectText, explanation: whatSortedMeans,
-                              recounted: model.recountNote != nil) {
-                    showSorted = true
-                }
-            }
-        }
-    }
-
-    /// The ring row's first line: the draft's 19 pt semibold.
-    private static var ringTitleFont: Font { .title3.weight(.semibold) }
-
-    /// What the ring counts (`SortedCountCard.subject`): "Reisefotos sortiert" while only
-    /// "Reisen" and "Länder und Orte" count, else "Fotos sortiert"; with the trial year
-    /// "Reisefotos aus 2026 sortiert".
-    private var subjectText: Text {
-        switch SortedCountCard.subject(settings: model.settings, scope: model.analysisScope) {
-        case .travelPhotos(let year):
-            if let year { return Text("Reisefotos aus \(String(year)) sortiert") }
-            return Text("Reisefotos sortiert")
-        case .photos(let year):
-            if let year { return Text("Fotos aus \(String(year)) sortiert") }
-            return Text("Fotos sortiert")
-        }
-    }
-
-    /// "Was heißt sortiert?" at the ring (decision 8A): two lines, the rest behind "Mehr erfahren".
-    private var whatSortedMeans: WhatSorted {
-        WhatSorted.meaning(travel: SortedCountCard.namesTravelAlbums(settings: model.settings))
-    }
-
-    private var primaryAreasText: String {
-        // Quoted, so "Länder und Orte" and "Reisen" do not read as one list of three.
-        let open = Locale.current.quotationBeginDelimiter ?? "\"", close = Locale.current.quotationEndDelimiter ?? "\""
-        // Only the main areas that are on count (`SortedCountCard.countedAreas`): the start can
-        // turn "Länder und Orte" and "Reisen" off while they stay main areas (P3-03).
-        let counted = SortedCountCard.countedAreas(model.settings)
-        let names = OrganizationArea.available.filter { counted.contains($0) }
-            .map { open + String(localized: $0.titleResource) + close }
-        // Only photos the main areas apply to count, so the total is smaller than the library
-        // (device test 15.11.: "141 von 5.737 sortiert" next to "14.351 von 14.352 Fotos analysiert").
-        // The areas by name, no word of their own: the setting is "Zählt als sortiert" (P3-09).
-        return String(localized: "Gezählt werden nur Fotos, die zu \(names.formatted(.list(type: .and))) passen.")
-    }
-
-    /// Every photo the ring leaves out, each in one group (`SortedCountCard.NotCounted`): with
-    /// the ring's total they are the photos of "Alle 246 Fotos analysiert" in the sheet
-    /// "Analyse". Before, home and "kein eigenes Album" were said, and the photos without a place
-    /// nowhere, so "82 von 176 sortiert" and "57 Fotos von zu Hause" did not add up to 246
-    /// (P3-03). Since home no longer counts for "Länder und Orte", the total shrank without a
-    /// word (review of the sorted count, 16.11.). In the core's order (`NotCounted.groups`): the
-    /// one group said with a relative clause comes last, where the period closes it.
-    private func notCountedText(_ notCounted: SortedCountCard.NotCounted, besidesRing: Bool) -> String? {
-        var parts: [String] = []
-        for group in notCounted.groups {
-            switch group {
-            case .home(let n):
-                parts.append(String(localized: "\(n) \(n.formatted()) Fotos von zu Hause"))
-            case .noMainArea(let n, let isNoPlace):
-                // No place, a screenshot; with "Reisen" as the only main area also photos from home.
-                if isNoPlace {
-                    parts.append(String(localized: "\(n) \(n.formatted()) Fotos ohne Ort"))
-                } else {
-                    parts.append(String(localized: "\(n) \(n.formatted()) Fotos außerhalb dieser Bereiche"))
-                }
-            case .ignored(let n):
-                // Ignored photos are neither sorted nor open, so they leave the ring (Fuchs 18.11.):
-                // said here, so a total that shrinks after "Ignorieren" has its reason on screen.
-                // With "Nur 2026" the ring counts the ignored photos of that year only ("Ignoriert"
-                // in the library holds all of them).
-                if case .year(let year) = model.analysisScope {
-                    parts.append(String(localized: "\(n) \(n.formatted()) ignorierte Fotos aus \(String(year))"))
-                } else {
-                    parts.append(String(localized: "\(n) \(n.formatted()) ignorierte Fotos"))
-                }
-            case .excluded(let n):
-                // Excluded from the analysis (no switch in the app today): only when there are some.
-                parts.append(String(localized: "\(n) \(n.formatted()) ausgeschlossene Fotos"))
-            case .noAlbum(let n):
-                parts.append(String(localized: "\(n) \(n.formatted()) Fotos, für die sich kein eigenes Album lohnt"))
-            }
-        }
-        guard !parts.isEmpty else { return nil }
-        let list = parts.formatted(.list(type: .and))
-        return besidesRing ? String(localized: "Außerdem nicht mitgezählt: \(list).")
-            : String(localized: "Nicht mitgezählt: \(list).")
-    }
-
-    /// The ring card's lower part: the analysis, then "Bescheid sagen, wenn fertig" while it may
-    /// be asked (3B), then the trial year, unless the card of an empty trial year above already
-    /// says it and offers the whole library (`EmptyLibraryState.offersAllYears`). Without
-    /// `withAnalysis` only the trial year: the analysis is on top of the page then (`analysisOnTop`).
-    /// `belowCount`: under the sorted count, so the first row drawn gets a line above it; a line
-    /// only between two rows, none for an analysis with nothing to say (D-19).
+    /// The rows of a card for the analysis (`withAnalysis`), "Bescheid sagen, wenn fertig" while it may be asked (3B), and
+    /// the trial year, unless the card of an empty trial year above already says it and offers the whole library
+    /// (`EmptyLibraryState.offersAllYears`). A line only between two rows (D-19).
     @ViewBuilder
-    private func analysisRows(empty: EmptyLibraryState?, withAnalysis: Bool = true, belowCount: Bool = false) -> some View {
-        let analysis = withAnalysis && analysisShows
-        if analysis {
-            if belowCount { RingCardSeparator() }
+    private func analysisRows(empty: EmptyLibraryState?, withAnalysis: Bool) -> some View {
+        if withAnalysis {
             analysisCard
             finishRow
         }
         if case .year(let year) = model.analysisScope, trialNoteShows(empty: empty) {
-            if analysis || belowCount { RingCardSeparator() }
+            if withAnalysis { RingCardSeparator() }
             trialNote(year)
         }
     }
@@ -419,10 +174,17 @@ struct OverviewView: View {
         return empty?.offersAllYears != true
     }
 
-    /// The analysis has something to say (`analysisCard`): it runs, waits, pauses or just finished, it was ended
-    /// by the device, iOS or the photo access, or it has a line of its own (`doneLine`).
-    private var analysisShows: Bool {
-        model.analysisCard != nil || model.analysis.lastReport?.pausedBecause != nil || doneLine != nil
+    /// The card at the end of "Alben in Fotos" has a row to show.
+    private func noteShows(_ place: AnalysisPlace) -> Bool {
+        place == .startEnd || trialNoteShows(empty: nil)
+    }
+
+    /// The first 100 % was cut short by a run that replaced "Analyse fertig", and that run is over: it plays once more
+    /// (`FirstAnalysisMoment.cutShort`, verification review V12), then its card goes.
+    private var firstFinishAgain: Bool {
+        guard model.analysisCard == nil else { return false }
+        let moment = FirstAnalysisMomentStore.shared.moment
+        return moment.playing || (moment.cutShort && moment.isDue(at: .now))
     }
 
     /// "Bescheid sagen, wenn fertig" under the analysis while it may be asked (3B). Known only once iOS answered
@@ -440,12 +202,11 @@ struct OverviewView: View {
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.35), value: finishNotice)
     }
 
-    /// The analysis on the ring card: running, waiting, pausing, paused by the user and the
+    /// The analysis on its card: running, waiting, pausing, paused by the user and the
     /// quick check as the analysis card shows them (P3-08: five parts and "Details"); just
-    /// finished as one line with its check mark, the first time on screen with the moment of
-    /// 100 % above it (DS-08); ended by the device or iOS with the reason and
-    /// "Fortsetzen"; otherwise one line with a check mark (draft B). The lines open the sheet
-    /// "Analyse".
+    /// finished as one line with its check mark, which opens the sheet "Analyse", the first time on
+    /// screen with the moment of 100 % above it (DS-08); ended by the device or iOS with the reason
+    /// and "Fortsetzen".
     @ViewBuilder
     private var analysisCard: some View {
         Group {
@@ -474,62 +235,10 @@ struct OverviewView: View {
                         .padding(.horizontal, Theme.Spacing.l)
                         .padding(.bottom, Theme.Spacing.m)
                 }
-            } else if let line = doneLine {
-                VStack(alignment: .leading, spacing: 0) {
-                    // The first 100 % cut short by a run that replaced "Analyse fertig" (V12).
-                    FirstAnalysisMomentHeader(again: true) // Design W3 H13: the first 100 %
-                    doneRow(line)
-                }
             }
         }
         // A crossfade between states (running, paused, finished …), not with every count.
         .animation(reduceMotion ? nil : .smooth, value: model.analysisCard?.phase)
-    }
-
-    /// Nothing runs: what the analysis has to say (`AnalysisDoneLine`), nil when it has nothing: no photo, or the
-    /// analysis not through with every photo looked at (the count card above says the count comes, D-19).
-    private var doneLine: AnalysisDoneLine? {
-        let counts = model.analysisCounts
-        let report = model.analysis.lastReport
-        // Each of these has its count in the sheet.
-        let later = counts.unreadable + counts.labelsMissing + (report?.placesPendingOnline ?? 0)
-            + (report?.textWaitingForOriginal ?? 0)
-        return AnalysisDoneLine.make(photos: counts.photos, analyzed: counts.analyzed, later: later,
-                                     wentThrough: countInput.wentThrough)
-    }
-
-    /// Nothing runs: the analysis in one line (draft B), its numbers in the sheet "Analyse". The check mark only when
-    /// it is done; a line that stopped part way has the count card's hourglass (D-19).
-    private func doneRow(_ line: AnalysisDoneLine) -> some View {
-        Button { showAnalysis = true } label: {
-            RingCardRow(title: doneTitle(line), chevron: true) {
-                Image(systemName: line.isDone ? "checkmark.circle.fill" : "hourglass")
-                    .font(.title2)
-                    .foregroundStyle(line.isDone ? Theme.accent : Color.noteText)
-                    .accessibilityHidden(true)
-            } detail: {
-                if line.restFollows {
-                    Text("Den Rest holt Albumist später nach")
-                } else if let date = model.analysis.lastRun {
-                    LastCheckLine(date: date)
-                } else {
-                    Text("Neue Fotos erkennt Albumist von selbst.")
-                }
-            }
-        }
-        .buttonStyle(RingCardRowButtonStyle())
-        // UI runs read how the image requests ended (all demo photos were unreadable there).
-        .accessibilityValue(UITestSupport.isRunning ? "image loads: \(ImageLoadStats.summary)" : "")
-        .accessibilityIdentifier("analysis.summary")
-    }
-
-    private func doneTitle(_ line: AnalysisDoneLine) -> Text {
-        switch line {
-        case .all(let photos): Text("Alle \(photos.formatted()) Fotos analysiert")
-        // Cut off part way: how far it got, never "Analyse fertig" (second review).
-        case .partly(let analyzed, let photos): Text("\(analyzed.formatted()) von \(photos.formatted()) Fotos analysiert")
-        case .restLater: Text("Analyse fertig")
-        }
     }
 
     /// "Bescheid sagen, wenn fertig" (3B): while the analysis goes on by itself and takes a
@@ -588,7 +297,7 @@ extension OrganizationArea {
 }
 
 /// A short text action with Apple's minimum tap area of 44 pt (the label alone is ~18 pt tall).
-private struct TapTarget: View {
+struct TapTarget: View {
     var title: LocalizedStringKey
     init(_ title: LocalizedStringKey) { self.title = title }
 
@@ -878,373 +587,6 @@ struct LimitedAccessCard: View {
                 // A Pause stays: "Fortsetzen" is the only way on (review of the Pause fix, b).
                 guard !model.analysis.pausedByUser, !model.analysis.pausing else { return }
                 model.startAnalysis(cause: .tap)
-            }
-        }
-    }
-}
-
-// MARK: - The ring card's sheets
-
-/// What "sortiert" means, in two lines and in full (decision 8A).
-struct WhatSorted {
-    var short: Text
-    var full: Text
-
-    /// In all the travel albums the photo belongs in while "Reisen" and "Länder und Orte" count
-    /// (`SortedCountCard.namesTravelAlbums`), else in all the albums it belongs in that count. Words
-    /// checked by a German teacher for Fuchs (Z265, `z265-sortiert/DEUTSCHLEHRER.md`,
-    /// `SortedMeaningSourceTests`). Also the screen images' (`ScreenImageTests`, "sorted").
-    static func meaning(travel: Bool) -> WhatSorted {
-        WhatSorted(
-            short: travel ? Text("Sortiert heißt: in allen Reisealben, in die das Foto gehört.")
-                : Text("Sortiert heißt: in allen Alben, in die das Foto gehört und die zählen."),
-            full: Text("Ein Foto ist sortiert, wenn es in allen Alben liegt, in die es gehört. Ein Foto deiner Romreise 2024 gehört zum Beispiel in die Alben „Rom 2024“ und „Rom“. Liegt es erst in einem davon, ist es teilweise sortiert. Welche Alben zählen, wählst du in den Einstellungen unter „Zählt als sortiert“. Fotos, die in keines dieser Alben gehören, zählen gar nicht mit."))
-    }
-}
-
-/// The ring's row (draft B): the ring with its percent and a small "i" that says what
-/// "sortiert" means (`LearnMore`), then "495 von 3.114" with what it counts and a chevron to the
-/// sheet "Sortiert". Two buttons side by side, never one inside the other; at the accessibility
-/// text sizes the ring sits above the words.
-private struct SortedRingRow: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .title3) private var column: CGFloat = 54
-    @ScaledMetric(relativeTo: .caption) private var infoSide: CGFloat = 17
-    @State private var showsWhat = false
-    var ring: SortedCountCard.Ring
-    var subject: Text
-    var explanation: WhatSorted
-    /// The count was made anew lower than before (`RecountState.LowerNote`): the sheet says why.
-    var recounted: Bool
-    var onOpen: () -> Void
-
-    var body: some View {
-        let side = min(column, 108)
-        let shown = OrganizationStatusResolver.Progress.shownShare(ring.fraction)
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 0))
-        layout {
-            Button { showsWhat = true } label: {
-                SortedRing(fraction: ring.fraction)
-                    .frame(width: side, height: side)
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "info.circle.fill")
-                            .font(.system(size: min(infoSide, 28), weight: .semibold))
-                            .foregroundStyle(Theme.accent)
-                            .background(Circle().fill(Theme.card))
-                            .offset(x: 3, y: 3)
-                    }
-                    .padding(.leading, Theme.Spacing.l)
-                    .padding(.trailing, 14)
-                    .padding(.vertical, Theme.Spacing.m)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Was heißt sortiert?"))
-            .accessibilityValue(Text(shown, format: .percent.precision(.fractionLength(0))))
-            .accessibilityIdentifier("overview.sortedInfo")
-            .popover(isPresented: $showsWhat) {
-                // At the largest text sizes on a small iPhone the two lines and "Mehr erfahren"
-                // can be taller than the room beside the ring: they scroll then (review A of
-                // design wave 1).
-                ViewThatFits(in: .vertical) {
-                    whatSorted
-                    ScrollView { whatSorted }
-                }
-                .frame(idealWidth: 320)
-                .presentationCompactAdaptation(.popover)
-            }
-            Button(action: onOpen) {
-                HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(ring.fully.formatted()) von \(ring.total.formatted())")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(Color.primary)
-                            .monospacedDigit()
-                        subject
-                            .font(.subheadline)
-                            .foregroundStyle(.noteText)
-                        if recounted {
-                            Text("Neu gezählt · Mehr dazu")
-                                .font(.subheadline)
-                                .foregroundStyle(Theme.accent)
-                        }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .accessibilityHidden(true)
-                }
-                .padding(.leading, typeSize.isAccessibilitySize ? Theme.Spacing.l : 0)
-                .padding(.trailing, 14)
-                .padding(.vertical, Theme.Spacing.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(RingCardRowButtonStyle())
-            .accessibilityIdentifier("overview.sorted")
-        }
-    }
-
-    /// What "sortiert" means: two lines and "Mehr erfahren" (decision 8A).
-    private var whatSorted: some View {
-        LearnMore(short: explanation.short, full: explanation.full, title: Text("Was heißt sortiert?"))
-            .padding(Theme.Spacing.l)
-    }
-}
-
-/// "Sortiert" (the ring's row opens it): the ring and its numbers, one line on what "sortiert"
-/// means with the rest behind "Mehr erfahren" (the photos sorted in part, the areas that count,
-/// every photo the ring leaves out, P3-03; I-02, Fuchs' iPhone 2.12.: "unverständlich und zu
-/// viel"), the note on a count made anew, and the way to change what counts.
-struct SortedSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @ScaledMetric(relativeTo: .title) private var ringSide: CGFloat = 84
-    @State private var showSettings = false
-    /// Nil while the number is being counted again (the sheet stays open meanwhile).
-    var ring: SortedCountCard.Ring?
-    var subject: Text
-    var explanation: WhatSorted
-    var areas: String
-    var notCounted: String?
-
-    var body: some View {
-        NavigationRoot {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                    numbers
-                    if let note = model.recountNote {
-                        // The hold for the labels ended lower than it held
-                        // (`RecountState.LowerNote`): said once, so the lower number is not
-                        // read as one going back.
-                        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                            Text("Neu gezählt: Zuvor waren es \(note.held.formatted()) sortiert. Die neue Zahl zählt alles, was sich seitdem geändert hat, etwa Fotos mit Themen oder Dokumenten, die jetzt auch ein passendes Album brauchen.")
-                                .font(.subheadline)
-                                .foregroundStyle(.noteText)
-                                .monospacedDigit()
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("overview.recountNote")
-                            Button {
-                                model.dismissRecountNote()
-                            } label: {
-                                // 44 pt to tap on the label, where the button takes the tap;
-                                // leading as the note, so nothing moves (review S3 of H14).
-                                Text("OK")
-                                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-                                    .contentShape(Rectangle())
-                            }
-                            .font(.subheadline)
-                            .accessibilityLabel("Hinweis zur neuen Zahl ausblenden")
-                            .accessibilityIdentifier("overview.recountNote.ok")
-                        }
-                    }
-                    // One line on what "sortiert" means, the numbers behind "Mehr erfahren" (I-02,
-                    // Fuchs' iPhone 2.12.: "unverständlich und zu viel"; decision 8A).
-                    LearnMore(short: explanation.short, full: explanation.full, title: Text("Was heißt sortiert?"),
-                              details: details)
-                    if let interrupted = model.interruptedPlan {
-                        // The unfinished run counts only once the user has decided on the page
-                        // (unknown is not done), so "0 sortiert" next to "39 of 61 steps" is
-                        // explained. Named with the card's own words ("Anlegen wurde
-                        // unterbrochen", P3-09): in a sheet nothing is "oben" (second review).
-                        Group {
-                            if interrupted.reverts != nil {
-                                Text("Das unterbrochene Rückgängigmachen zählt, sobald du auf der Karte „Rückgängig wurde unterbrochen“ entschieden hast.")
-                            } else if !interrupted.removalSources.isEmpty {
-                                Text("Das unterbrochene Entfernen zählt, sobald du auf der Karte „Entfernen wurde unterbrochen“ entschieden hast.")
-                            } else {
-                                Text("Das unterbrochene Anlegen zählt, sobald du auf der Karte „Anlegen wurde unterbrochen“ entschieden hast.")
-                            }
-                        }
-                        .font(.subheadline)
-                        .foregroundStyle(.noteText)
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Button("Was zählt, ändern") { showSettings = true }
-                        .buttonStyle(CardActionButtonStyle())
-                        .accessibilityIdentifier("sorted.settings")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.Spacing.l)
-                .padding(.bottom, Theme.Spacing.xl)
-            }
-            .navigationTitle("Sortiert")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
-                        .accessibilityIdentifier("sorted.done")
-                }
-            }
-            .sheet(isPresented: $showSettings) {
-                NavigationRoot { SettingsView() }
-                    .sheetSize(.page)
-            }
-        }
-    }
-
-    /// The numbers behind "Mehr erfahren": the photos sorted in part, the areas that count and
-    /// every photo the ring leaves out (P3-03).
-    private var details: [Text] {
-        var lines: [Text] = []
-        if let partially = ring?.partially, partially > 0 {
-            // Photos already in a matching album for one main area but not yet for the other
-            // count as partly sorted; without this line the ring looked too low (device test
-            // 15.11.: 157 sorted, 1,199 partly).
-            lines.append(Text("""
-                \(partially) \(partially.formatted()) Fotos sind teilweise sortiert: \
-                Sie liegen schon in einem passenden Album, aber noch nicht in allen.
-                """))
-        }
-        lines.append(Text(areas))
-        if let notCounted { lines.append(Text(notCounted)) }
-        return lines
-    }
-
-    @ViewBuilder
-    private var numbers: some View {
-        if let ring {
-            AdaptiveStack(verticalAlignment: .center, spacing: Theme.Spacing.l) {
-                ProgressRing(fraction: ring.fraction)
-                    .frame(width: min(ringSide, 150), height: min(ringSide, 150))
-                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                    Text("\(ring.fully.formatted()) von \(ring.total.formatted())")
-                        .font(.title2.weight(.bold))
-                        .monospacedDigit()
-                    subject
-                        .font(.subheadline)
-                        .foregroundStyle(.noteText)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-        } else {
-            Text("Wird neu gezählt")
-                .font(.headline)
-        }
-    }
-}
-
-/// "Analyse" (the analysis' line opens it): how many photos are analysed and when Albumist last
-/// looked, what a check found, what it does later, and "Neu prüfen". All of it stood on the
-/// analysis card before design wave 1.
-private struct AnalysisSummarySheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        NavigationRoot {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                    summary
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.Spacing.l)
-                .padding(.bottom, Theme.Spacing.xl)
-            }
-            .navigationTitle("Analyse")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
-                        .accessibilityIdentifier("analysis.summary.done")
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var summary: some View {
-        let counts = model.analysisCounts
-        let stack = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.s))
-            : AnyLayout(HStackLayout())
-        stack {
-            VStack(alignment: .leading, spacing: 2) {
-                // Says what is done, so "aktuell" is not read as "stopped" (first device test 15.11.).
-                Group {
-                    if counts.photos == 0 {
-                        Text("Analyse aktuell")
-                    } else if counts.analyzed >= counts.photos {
-                        Text("Alle \(counts.photos.formatted()) Fotos analysiert")
-                    } else {
-                        Text("\(counts.analyzed.formatted()) von \(counts.photos.formatted()) Fotos analysiert")
-                    }
-                }
-                .font(.headline)
-                // UI runs read how the image requests ended (all demo photos were unreadable there).
-                .accessibilityValue(UITestSupport.isRunning ? "image loads: \(ImageLoadStats.summary)" : "")
-                if let date = model.analysis.lastRun {
-                    LastCheckLine(date: date)
-                        .font(.subheadline).foregroundStyle(.noteText)
-                } else {
-                    Text("Neue Fotos erkennt Albumist von selbst.").font(.subheadline).foregroundStyle(.noteText)
-                }
-            }
-            if !typeSize.isAccessibilitySize { Spacer() }
-            // The card shows the check at once: the sheet goes. A tap of the person, like the same
-            // button in `EmptyLibraryCard`: a long check may ask iOS for background time (S-03 review).
-            Button {
-                model.startAnalysis(cause: .tap)
-                dismiss()
-            } label: { TapTarget("Neu prüfen") }
-        }
-        if let report = model.analysis.lastReport, model.analysis.lastRun != nil, model.analysis.kind == .check {
-            // What "Neu prüfen" found, so a check that ends after a few seconds is clearly done.
-            // Photos that only got their labels ("Themen" or "Dokumente" turned on) are no new
-            // photos (review of the labels fix, M2); both in one line (second review, nit).
-            Group {
-                if report.newPhotosAnalyzed > 0 && report.labelsAdded > 0 {
-                    Text("Beim Prüfen \(report.newPhotosAnalyzed) \(report.newPhotosAnalyzed.formatted()) neue Fotos analysiert und \(report.labelsAdded) \(report.labelsAdded.formatted()) weitere für die neuen Bereiche angesehen.")
-                } else if report.newPhotosAnalyzed > 0 {
-                    Text("Beim Prüfen \(report.newPhotosAnalyzed) \(report.newPhotosAnalyzed.formatted()) neue Fotos analysiert.")
-                } else if report.labelsAdded > 0 {
-                    Text("Beim Prüfen \(report.labelsAdded) \(report.labelsAdded.formatted()) Fotos für die neuen Bereiche angesehen.")
-                } else if report.newOrChanged == 0 && report.removed == 0 {
-                    Text("Beim Prüfen keine neuen Fotos gefunden.")
-                }
-            }
-            .font(.footnote).foregroundStyle(.noteText)
-        }
-        if counts.labelsMissing > 0 {
-            // Analysed before "Themen" or "Dokumente" was turned on and still without their image
-            // labels (no run yet, or a read that failed waits for its retry): said apart, the
-            // count above stays (second review of the labels fix, finding 6).
-            Label("Für die neuen Bereiche fehlen noch \(counts.labelsMissing) \(counts.labelsMissing.formatted()) Fotos.", systemImage: "hourglass")
-                .font(.footnote).foregroundStyle(.noteText)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        if counts.unreadable > 0 {
-            Label("\(counts.unreadable) \(counts.unreadable.formatted()) Fotos konnten noch nicht gelesen werden. Albumist versucht es später noch einmal.", systemImage: "exclamationmark.icloud")
-                .font(.footnote).foregroundStyle(.noteText)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        if let pending = model.analysis.lastReport?.placesPendingOnline, pending > 0 {
-            Label("\(pending) \(pending.formatted()) Orte werden später genauer bestimmt.", systemImage: "moon.zzz")
-                .font(.footnote).foregroundStyle(.noteText)
-        }
-        if let waiting = model.analysis.lastReport?.textWaitingForOriginal, waiting > 0 {
-            Label("\(waiting) \(waiting.formatted()) Dokumente liegen nur in iCloud und werden später gelesen.", systemImage: "icloud")
-                .font(.footnote).foregroundStyle(.noteText)
-        }
-    }
-}
-
-/// „Gerade eben geprüft“ in the first minute, not „Zuletzt geprüft jetzt“ (P3-18). Drawn again a
-/// minute after the check and every minute from there, so neither stays after its minute has
-/// passed (a timeline by the clock's minute kept „Gerade eben“ up to two minutes).
-private struct LastCheckLine: View {
-    var date: Date
-
-    var body: some View {
-        TimelineView(.periodic(from: date, by: LastCheck.justNowSpan)) { context in
-            switch LastCheck(date, now: context.date) {
-            case .justNow: Text("Gerade eben geprüft")
-            case .earlier(let checked): Text("Zuletzt geprüft \(checked.formatted(.relative(presentation: .named)))")
             }
         }
     }

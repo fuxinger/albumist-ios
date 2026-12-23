@@ -70,9 +70,12 @@ struct WorldMapFilmSourceTests {
         #expect(available.contains("if pictures.coldLarge != nil { return true }") && available.contains("return pictures.large[0] != nil"))
         // Under the cover the app measures where the map draws the stop the hidden map looks at (`FilmAim`, Mac proof
         // 2.12.2026: Apple aims at its own height of the ground); a changed aim is a new picture, not drawn yet.
-        #expect(tick.contains("if drawn, let stop = playback.stopToAim, let below = map.below(ofStop: stop) {"))
-        #expect(tick.contains("if playback.measureAim(stop: stop, below: below, height: Double(map.view.bounds.height), at: now) {"))
-        #expect(tick.contains("drawn = false"))
+        #expect(tick.contains("if drawn, readsMap(at: now) { drawn = false }"))
+        let reads = try #require(AppSource.body(of: "func readsMap(", in: frames))
+        #expect(reads.contains("if let stop = playback.stopToAim, let below = map.below(ofStop: stop) {"))
+        #expect(reads.contains("if playback.measureAim(stop: stop, below: below, height: Double(map.view.bounds.height), at: now) {"))
+        // Then the height of the ground along the roads, so the light lies on them (Z424, 22.12.2026).
+        #expect(reads.contains("guard playback.isVisiting, map.readsRelief(at: now) else { return false }"))
         // While the map shows the film's camera, where it draws the point that camera looks at, read before the frame
         // is worked out: the next camera Apple gets keeps that point in the middle (`FilmFollow`, played on Linux
         // against a map that aims above or below its ground; the fifth recording: a stop arrived far above the middle).
@@ -118,8 +121,13 @@ struct WorldMapFilmSourceTests {
                               + "            addLeg(index, of: frame, camera: camera, now: now, to: &legs)\n        }"))
         let light = try #require(AppSource.body(of: "private func addLeg(", in: map))
         #expect(light.contains("let tip = frame.lineTips[index], opacity = frame.lineOpacities[index]"))
-        #expect(light.contains("for (marker, share) in shares.enumerated() where share < tip {"))
-        #expect(light.contains("spots.append(spot(leg.point(along: tip), lift: tipLift, share: tip, camera: camera))"))
+        #expect(light.contains("let spots = line(index, from: 0, to: tip, camera: camera, now: now)"))
+        // Along Apple's road where there is one (Fuchs 22.12.2026), else straight through the markers before it.
+        let road = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap+Road.swift"))
+        let line = try #require(AppSource.body(of: "func line(", in: road))
+        #expect(line.contains("return leg.roadShares(from: start, to: end, camera: hold?.camera ?? camera, lens: lens)"
+                              + ".map { onScreen(road.point($0), share: $0) }"))
+        #expect(line.contains("return [at(start)] + shares.filter { $0 > start && $0 < end }.map(at) + (end > start ? [at(end)] : [])"))
     }
 
     /// The eighth recording (2.12.2026): the wash around a meadow photo was black in its lower third. Drawn by Core Image

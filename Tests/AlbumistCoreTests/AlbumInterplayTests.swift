@@ -660,16 +660,17 @@ struct SameNameWinsTests {
     /// P1-02, as decided (ENTWURF-BEDIENUNG point 8, Fuchs 16.11.): "Dein Album 'Italien' gehört
     /// dem Vorschlag 'Italien'", with no share of its content asked for: two albums "Italien"
     /// confuse more than one extended album. The user's only album of that name is extended
-    /// whatever else it holds, also with no photo of the country in it yet; never a second one.
-    @Test func theOnlyAlbumOfTheNameIsExtendedWhateverItHolds() throws {
+    /// whatever else it holds, as soon as one photo of the country is in it. With none („0 von
+    /// 300“), also an empty one, it is another album: it stays as it is, and the country gets a new
+    /// one with another name (Fuchs 17.12.2026, E30-90 point 16, E30-92 T3-F1).
+    @Test func theOnlyAlbumOfTheNameIsExtendedWhateverElseItHolds() throws {
         let italy = set("it", 0..<300)
         let country = AlbumProposal(id: AlbumistID("country-it"), kind: .placeCollection(.country), title: "Italien", folderPath: ["Länder"],
                                     assetIDs: italy, reliability: .certain)
         for album in [
             CollectionSnapshot(id: "it", title: "Italien", assetIDs: set("it", 0..<40).union(set("food", 0..<200))),
             CollectionSnapshot(id: "it", title: "Italien", assetIDs: set("it", 0..<2).union(set("food", 0..<20))),
-            CollectionSnapshot(id: "it", title: "Italien", assetIDs: set("food", 0..<20)),
-            CollectionSnapshot(id: "it", title: "Italien", assetIDs: []),
+            CollectionSnapshot(id: "it", title: "Italien", assetIDs: set("it", 0..<1).union(set("food", 0..<20))),
         ] {
             let c = try #require(matcher.match([country], against: CollectionInventory([album]))[country.id])
             #expect(ProposalDecision.recommended(for: country, match: c) == .extendExisting("it"), "\(album.assetIDs.count): \(c.status)")
@@ -677,8 +678,14 @@ struct SameNameWinsTests {
             // Its other photos stay where they are, and with them in it, the user looks first.
             #expect(!ProposalDecision.isSafeToAcceptUnseen(country, match: c) || album.assetIDs.isSubset(of: italy))
         }
+        for album in [CollectionSnapshot(id: "it", title: "Italien", assetIDs: set("food", 0..<20)),
+                      CollectionSnapshot(id: "it", title: "Italien", assetIDs: [])] {
+            let c = try #require(matcher.match([country], against: CollectionInventory([album]))[country.id])
+            #expect(ProposalDecision.recommended(for: country, match: c) == .createNew(title: nil, folderPath: nil), "\(c.status)")
+            #expect(ProposalDecision.isSafeToAcceptUnseen(country, match: c) && c.sameNameAlbums == ["it"])
+        }
         // The user said it does not fit: then it is not its album.
-        let album = CollectionSnapshot(id: "it", title: "Italien", assetIDs: set("food", 0..<20))
+        let album = CollectionSnapshot(id: "it", title: "Italien", assetIDs: set("it", 0..<2).union(set("food", 0..<20)))
         let rejected = OverrideSet([UserOverride(scope: .albumForSource("it", country.id), decision: .notMatchingAlbum)])
         let r = try #require(matcher.match([country], against: CollectionInventory([album]), overrides: rejected)[country.id])
         #expect(ProposalDecision.recommended(for: country, match: r) == .createNew(title: nil, folderPath: nil))
@@ -878,6 +885,7 @@ struct SameNameWinsTests {
 
     /// P1-02: with two albums of that name the content picks between them; a third "Italien" is
     /// never made. When they fit exactly as well, the user picks (nothing is decided for them).
+    /// Neither with a photo of the country: a new album with another name.
     @Test func withTwoAlbumsOfTheNameTheContentPicksOne() throws {
         let italy = set("it", 0..<300)
         let country = AlbumProposal(id: AlbumistID("country-it"), kind: .placeCollection(.country), title: "Italien", folderPath: ["Länder"], assetIDs: italy)
@@ -889,13 +897,17 @@ struct SameNameWinsTests {
         let food = CollectionSnapshot(id: "it2", title: "Italien", assetIDs: set("it", 100..<102).union(set("food", 0..<300)))
         let mixed = try #require(matcher.match([country], against: CollectionInventory([first, food]))[country.id])
         #expect(ProposalDecision.recommended(for: country, match: mixed) == .extendExisting("it1"), "\(mixed.status)")
-        // Neither holds any of it: the user picks.
-        let a = CollectionSnapshot(id: "a", title: "Italien", assetIDs: set("food", 0..<10))
-        let b = CollectionSnapshot(id: "b", title: "Italien", assetIDs: set("wine", 0..<10))
-        let none = try #require(matcher.match([country], against: CollectionInventory([a, b]))[country.id])
-        #expect(ProposalDecision.recommended(for: country, match: none) == .undecided, "\(none.status)")
-        let offered = Set(none.alternatives.map(\.albumID) + [none.best?.albumID].compactMap { $0 })
+        // Both hold as much of it, among other photos: the user picks.
+        let a = CollectionSnapshot(id: "a", title: "Italien", assetIDs: set("food", 0..<10).union(set("it", 0..<1)))
+        let b = CollectionSnapshot(id: "b", title: "Italien", assetIDs: set("wine", 0..<10).union(set("it", 1..<2)))
+        let tie = try #require(matcher.match([country], against: CollectionInventory([a, b]))[country.id])
+        #expect(ProposalDecision.recommended(for: country, match: tie) == .undecided, "\(tie.status)")
+        let offered = Set(tie.alternatives.map(\.albumID) + [tie.best?.albumID].compactMap { $0 })
         #expect(offered.isSuperset(of: ["a", "b"]))
+        // Neither holds any of it: both are other albums, the country gets its own (Fuchs 17.12.2026, E30-90 point 16).
+        let others = [("a", "food"), ("b", "wine")].map { CollectionSnapshot(id: CollectionID($0.0), title: "Italien", assetIDs: set($0.1, 0..<10)) }
+        let none = try #require(matcher.match([country], against: CollectionInventory(others))[country.id])
+        #expect(ProposalDecision.recommended(for: country, match: none) == .createNew(title: nil, folderPath: nil), "\(none.status)")
     }
 
     /// A year in the name stays a part: the trip keeps "Italien 2019", the country does not

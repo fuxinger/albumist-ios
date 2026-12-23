@@ -8,6 +8,14 @@
   höchstens 25 km auseinanderliegen, ein gemeinsames Album. Was du an einem der Einträge entschieden hast (abgelehnt, benannt,
   ein Album angelegt), gilt für den gemeinsamen; ein „Singapur 2“, das schon in Fotos steht, bleibt, wie es ist.
 - 23.12. Weltkugel: Die Zeile unter dem Titel („8 Länder · 12 Reisen“) ist auf dem hellen Himmel gut lesbar (vorher 3,0 : 1; Z453).
+- 23.12. Alben nur passend ergänzen (A178, E30-90 Punkt 16, Befund Z415): Ein eigenes Album mit dem Namen eines Vorschlags wird
+  nur noch ergänzt, wenn es schon mindestens ein Foto davon enthält. Sonst bleibt es unberührt, und der Vorschlag bekommt ein
+  neues Album mit seinem Zeitraum im Namen („Lissabon, 10.–12. Mai 2024“, „Rom 2024–2025“). Bisher füllte Albumist jedes
+  gleichnamige Album, auch ein leeres oder eines mit ganz anderen Fotos.
+- 23.12. Kein doppeltes Orts-Album (A178, E30-116, Fuchs: „würde ich nicht auch noch ein ganzes Album von dem Ort anlegen“):
+  Liegen alle Fotos einer Stadt oder Region schon in Reisen, schlägt Albumist für sie kein eigenes Album mehr vor, auch nicht
+  als „Häufiger Ort in …“, solange du dem Ort keinen Namen gegeben hast. Schon angelegte Alben bleiben, wie sie sind: Keine
+  Reise und kein anderer Ort ergänzt sie.
 - 23.12. „Rückgängig“ geht mit einem Tipp, ohne eigene Warnung von Albumist (A181, E30-118, Fuchs: „Ich finde rückgängig
   solle ohne Warnung gemacht werden“): im Beleg, nach dem Anlegen, im Verlauf und bei einem einzelnen Album, dort auch ohne
   Vorschau. Was passiert, steht vorher am Knopf, auf der Seite des Albums als neue Zeile. Wo ein Album verschwindet, fragt nur

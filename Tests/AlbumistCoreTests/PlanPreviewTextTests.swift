@@ -13,14 +13,14 @@ struct PlanPreviewTextTests {
 
     // MARK: P2-02 Same name in the same place
 
-    /// What the note has to say: the planner keeps the title as it is, and the new album lands
-    /// next to the old one under the same name.
+    /// What the note has to say: the planner keeps the title the user gave as it is, and the new album
+    /// lands next to the old one under the same name (without one it says its period, `SameNameAlbumTests`).
     @Test func aNewAlbumNamedLikeAnExistingOneKeepsItsNameAndMakesASecondOne() async throws {
         let library = InMemoryPhotoLibrary(assets: ["a", "b", "c"], collections: [
             CollectionSnapshot(id: "old", title: "Paris", assetIDs: ["c"]),
         ])
         let item = ConfirmedProposal(proposal: AlbumProposal(id: AlbumistID("p"), kind: .trip, title: "Paris", assetIDs: ["a", "b"]),
-                                     decision: .createNew(title: nil, folderPath: nil))
+                                     decision: .createNew(title: "Paris", folderPath: nil))
         var plan = OrganizationPlanner(rootFolderTitle: "").makePlan(from: [item], inventory: try await library.currentInventory())
         #expect(plan.conflicts == [.titleExistsInFolder(title: "Paris", existing: "old")])
         let titles = plan.steps.compactMap { step -> String? in

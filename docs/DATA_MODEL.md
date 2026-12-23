@@ -64,6 +64,9 @@ Idempotenzschlüssel (Plan-ID + Index + Inhalts-Hash).
   oder ein Ort die Kennung mit nur einem Teil der Fotos, behält die Kennung auch die
   beiseitegelegten (Reise: in der Identität; Ort: als Eintrag mit derselben Kennung in
   `analysis.frequentPlacesOutOfView`).
+  Ebenso bleibt, für welchen Ort Albumist ein Album angelegt hat (`user.placeAlbums`, A178: Kennung,
+  Name und Stufe des Orts, nur zu aufgezeichneten Alben): Danach führt nur derselbe Ort das Album
+  weiter, auch wenn die Fotos den Ort nach „Analyse neu aufbauen“ nicht mehr nennen.
 - v7: `plan_wanted`: was die Vorschläge eines Plans je Album wollen (Prüfung P2-09), eine Zeile je
   Plan, geschrieben nur wenn es sich ändert. Im Plankopf wurde es mit jedem Schritt neu geschrieben
   (100.000 Fotos in 200 Alben: 165 s statt unter 20 s). Ältere Pläne behalten es im Kopf, bis sie

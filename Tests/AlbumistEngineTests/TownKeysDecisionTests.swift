@@ -18,7 +18,7 @@ struct TownKeysDecisionTests {
     /// Rejects the album of the town with this key.
     @discardableResult
     static func reject(_ path: String, _ run: Run) async throws -> AlbumistID {
-        let id = ProposalEngine.suggestion(of: PlaceKey(level: .locality, path: path))
+        let id = PlaceAlbums.id(ofPlace: PlaceKey(level: .locality, path: path))
         try await run.store.addOverride(UserOverride(scope: .source(id), decision: .rejectProposal))
         return id
     }
@@ -30,6 +30,8 @@ struct TownKeysDecisionTests {
         let snapshot = try #require(try await run.pipeline.latestProposals())
         let shown = snapshot.proposals.filter { $0.kind == .placeCollection(.locality) && $0.title.hasPrefix(name) }
         #expect(shown.isEmpty, comment, sourceLocation: sourceLocation)
+        let id = PlaceAlbums.id(ofPlace: PlaceKey(level: .locality, path: path))
+        #expect(snapshot.dismissed.contains { $0.id == id }, comment, sourceLocation: sourceLocation)
     }
 
     static func library(_ assets: [AssetSnapshot], store: AlbumistStore? = nil) throws -> Run {
@@ -56,7 +58,9 @@ struct TownKeysDecisionTests {
     static func years() -> [AssetSnapshot] {
         var lib = LibraryBuilder()
         let weeks = [("2025-03-10", "2025-03-16"), ("2025-09-10", "2025-09-16"), ("2026-02-10", "2026-02-16"), ("2026-04-10", "2026-04-16")]
-        _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: weeks)
+        let days = [(day: "2025-06-04", place: Runs.marina), (day: "2026-05-20", place: boonLay), (day: "2026-06-20", place: northWest)]
+        _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: weeks + days.map { ($0.day, $0.day) })
+        Runs.passing(days, &lib)
         for (week, place, perDay) in [(weeks[0], Runs.marina, 16), (weeks[1], Runs.marina, 16), (weeks[2], boonLay, 6), (weeks[3], northWest, 4)] {
             _ = lib.daily(from: week.0, to: week.1, at: place, perDay: perDay, hour: 10)
         }
@@ -158,10 +162,12 @@ struct TownKeysDecisionTests {
     @Test func ofTwoDecisionsTheLargerPartsCounts() async throws {
         var lib = LibraryBuilder()
         let weeks = [("2025-03-10", "2025-03-16"), ("2025-09-10", "2025-09-16"), ("2026-02-10", "2026-02-16"), ("2026-04-10", "2026-04-16")]
-        _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: weeks)
         let around = [(0.0, 0.0), (0.012, 0.012), (-0.012, 0.012), (0.012, -0.012)].map {
             GeoCoordinate(latitude: Runs.marina.latitude + $0.0, longitude: Runs.marina.longitude + $0.1)
         }
+        let days = [(day: "2025-06-04", place: Runs.changi), (day: "2026-05-20", place: around[0])]
+        _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: weeks + days.map { ($0.day, $0.day) })
+        Runs.passing(days, &lib)
         for (week, place, perDay) in [(weeks[0], Runs.changi, 12), (weeks[1], around[0], 5), (weeks[1], around[1], 5), (weeks[2], around[2], 5),
                                       (weeks[3], around[3], 5)] {
             _ = lib.daily(from: week.0, to: week.1, at: place, perDay: perDay, hour: 10)
@@ -174,7 +180,7 @@ struct TownKeysDecisionTests {
         #expect(try await run.pipeline.run().isComplete)
         try await Self.asBefore(run)
         try await Self.reject(larger, run)
-        try await run.store.setValue([ProposalEngine.suggestion(of: PlaceKey(level: .locality, path: smaller)): "Flughafen"],
+        try await run.store.setValue([PlaceAlbums.id(ofPlace: PlaceKey(level: .locality, path: smaller)): "Flughafen"],
                                      forKey: AnalysisPipeline.Key.titles)
         #expect(try await run.pipeline.run().isComplete)
         try await Self.expectRejected(larger, run, "SG", "Singapur", "updated")
@@ -210,7 +216,9 @@ struct TownKeysDecisionTests {
     @Test(arguments: [false, true], [false, true]) func decidedWhileARunLooksAtTheImages(rejects: Bool, early: Bool) async throws {
         var lib = LibraryBuilder()
         let weeks = [("2025-03-10", "2025-03-16"), ("2025-09-10", "2025-09-16"), ("2026-02-10", "2026-02-16"), ("2026-04-10", "2026-04-16")]
-        _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: weeks)
+        let days = [(day: "2026-05-20", place: Runs.marina)]
+        _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: weeks + days.map { ($0.day, $0.day) })
+        Runs.passing(days, &lib)
         for (week, place, perDay) in [(weeks[0], Runs.marina, 6), (weeks[1], Runs.marina, 6), (weeks[2], Runs.changi, 8)] {
             _ = lib.daily(from: week.0, to: week.1, at: place, perDay: perDay, hour: 10)
         }
@@ -223,7 +231,7 @@ struct TownKeysDecisionTests {
         }
         _ = lib.daily(from: weeks[3].0, to: weeks[3].1, at: Runs.changi, perDay: 9, hour: 10)
         await run.reader.set(assets: lib.assets)
-        let id = ProposalEngine.suggestion(of: PlaceKey(level: .locality, path: central))
+        let id = PlaceAlbums.id(ofPlace: PlaceKey(level: .locality, path: central))
         analyzer.state.withLock { $0 = (true, {
             do {
                 if rejects { try await Self.reject(central, run) } else {

@@ -26,9 +26,10 @@ public enum QuickCreate {
     /// puts photos only into what it makes, and changes nothing that exists (no album of the
     /// user's gets photos, is renamed, moved, emptied or deleted). And the planner found nothing
     /// to point out: an album of the same name in the same folder is said in the preview, never
-    /// made beside it unseen.
-    public static func mayRunWithoutPreview(_ plan: ChangePlan) -> Bool {
-        guard plan.conflicts.isEmpty, plan.reverts == nil, plan.retries == nil else { return false }
+    /// made beside it unseen. `said`: the album's name on the card. A plan that names it otherwise (an album of that name came
+    /// into Photos meanwhile, so the new one says its period) is looked at first.
+    public static func mayRunWithoutPreview(_ plan: ChangePlan, said: String?) -> Bool {
+        guard plan.conflicts.isEmpty, plan.reverts == nil, plan.retries == nil, albumTitle(of: plan) == said else { return false }
         var albums = 0
         var photos = 0
         for step in plan.steps {

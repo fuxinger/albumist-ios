@@ -13,12 +13,20 @@ struct TownKeysRunTests {
     /// Basel's railway station, near the border of the canton (the map is not sure of it), and the old town, where it is.
     static let basel = GeoCoordinate(latitude: 47.5474, longitude: 7.5896), altstadt = GeoCoordinate(latitude: 47.5596, longitude: 7.5886)
 
-    /// Home in Munich, two holidays in each of `places` (so many photos a day), a week each, from March 2025 on.
+    /// A day with three photos in each of these places, no trip: a town whose photos all lie in trips has no album (E30-116), and a test
+    /// that finds none would prove nothing.
+    static func passing(_ places: [(day: String, place: GeoCoordinate)], _ lib: inout LibraryBuilder) {
+        for (day, place) in places { _ = lib.daily(from: day, to: day, at: place, perDay: 3, hour: 10) }
+    }
+
+    /// Home in Munich, two holidays in each of `places` (so many photos a day), a week each, from March 2025 on, and a day in each.
     static func run(_ places: [(GeoCoordinate, Int)], answers: [(GeoCoordinate, PlaceComponents)],
                     store: AlbumistStore? = nil) throws -> AlbumNameLanguageTests.Run {
         var lib = LibraryBuilder()
         let weeks = [("2025-03-10", "2025-03-16"), ("2025-06-10", "2025-06-16"), ("2025-09-10", "2025-09-16"), ("2025-12-10", "2025-12-16")]
-        _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: weeks)
+        let days = zip(["2026-04-20", "2026-05-20", "2026-06-20"], places).map { (day: $0, place: $1.0) }
+        _ = lib.daily(from: "2025-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: weeks + days.map { ($0.day, $0.day) })
+        passing(days, &lib)
         for (index, week) in weeks.enumerated() {
             let (place, perDay) = places[index % places.count]
             _ = lib.daily(from: week.0, to: week.1, at: place, perDay: perDay, hour: 10)
@@ -51,7 +59,7 @@ struct TownKeysRunTests {
         #expect(try await Self.towns(run, "SG").count == 1)
         let albums = try await Self.townAlbums(run, named: "Singapur").filter { $0.kind.area == .places }
         let largest = try #require(albums.map(\.assetIDs.count).max())
-        #expect(largest == 2 * 7 * 6 + 2 * 7 * 4, "\(albums.map { "\($0.title): \($0.assetIDs.count)" })")
+        #expect(largest == 2 * 7 * 6 + 2 * 7 * 4 + 2 * 3, "\(albums.map { "\($0.title): \($0.assetIDs.count)" })")
         #expect(!albums.contains { $0.title.hasSuffix("2") }, "\(albums.map(\.title))")
     }
 

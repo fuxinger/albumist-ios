@@ -144,7 +144,8 @@ struct WorldMapFilmSourceTests {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         // Sprint A: the film's plan comes from its profile (`FilmProfile.makeFlight`), for this screen.
         #expect(view.contains("let lens = FilmLens(width: size.width, height: size.height, below: below)"))
-        #expect(view.contains("let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,"))
+        #expect(view.contains("let filmed = book == nil ? resolved : resolved.withAlbum()"))
+        #expect(view.contains("let flight = filmed.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,"))
         let profile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmProfile.swift"))
         #expect(profile.contains("bloom: plan.bloom,") && profile.contains("pairs: plan.pairs,") && profile.contains("titles: titles,"))
         // Fable's idea 9: the whole trip above the closing titles, measured on a hidden copy of them before the film is

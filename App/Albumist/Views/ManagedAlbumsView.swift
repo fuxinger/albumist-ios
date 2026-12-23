@@ -131,7 +131,7 @@ struct AlbumUndo: ViewModifier {
         Task {
             defer { running = false; deletes = false }
             switch await model.undoAlbum(state, willDelete: { deletes = true }) {
-            case .done: for source in state.allSourceIDs { await model.forgetProposal(source) }
+            case .done(let sources): for source in sources { await model.forgetProposal(source) }
             case .nothingToDo: nothingToDo = true
             case .notDone: break // the model said why
             }

@@ -4057,8 +4057,9 @@ final class AppModel {
 
     /// How "Rückgängig machen" on one album ended (`undoAlbum`).
     enum AlbumUndoEnd {
-        /// Nothing of Albumist's is left in the album.
-        case done
+        /// Nothing of Albumist's is left in the album. The suggestions behind it, from the record
+        /// the removal went by: a change whose result had waited may have added one.
+        case done(sources: Set<AlbumistID>)
         /// Nothing of Albumist's was in it any more, so nothing ran.
         case nothingToDo
         /// It does not count as taken back; `message` says why.
@@ -4089,7 +4090,7 @@ final class AppModel {
         let ended = execution
         // The result belongs to this album, not to a preview opened later.
         if ended.planID == removal.id, !ended.isRunning { execution = ExecutionState() }
-        return albumUndoEnd(ended, of: removal, title: fresh.lastKnownTitle)
+        return albumUndoEnd(ended, of: removal, album: fresh)
     }
 
     /// What the app says once "Rückgängig machen" for `executed` completed (`finished`): what stays

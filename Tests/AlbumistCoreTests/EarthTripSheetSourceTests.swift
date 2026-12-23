@@ -40,6 +40,17 @@ struct EarthTripSheetSourceTests {
         #expect(sheet.contains(".modifier(TripPageFilm(playing: $playing, onCover: onCover))") && sheet.contains(".fullScreenCover(item: $viewing)"))
     }
 
+    /// The corners of the cards run parallel to the screen's (A205): read at rest beside the row, never by each card as it is pulled along.
+    @Test func theCardsCornersFollowTheScreens() throws {
+        let cards = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthCards.swift")), screen = AppSource.code(try Self.screen())
+        #expect(cards.contains("let radii = proxy.concentricCornerRadii"))
+        #expect(cards.contains("return max(Theme.Radius.largeCard, min(radii.bottomLeading, radii.bottomTrailing))"))
+        #expect(cards.contains(".background { cornerReader }") && cards.contains("RoundedRectangle(cornerRadius: corner, style: .continuous)"))
+        #expect(!cards.contains("ConcentricRectangle") && !cards.contains(".concentric("))
+        #expect(screen.contains(".padding(.bottom, Self.gap(insets.bottom) - insets.bottom)"))
+        #expect(screen.contains("size.height - EarthScreen.gap(bottom) - foot"))
+    }
+
     /// Back from the trip's page the card is unfolded again, once.
     @Test func theWayBackEndsAtTheUnfoldedCard() throws {
         let screen = try Self.screen()

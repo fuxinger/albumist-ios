@@ -119,7 +119,10 @@ struct EarthCards: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position = ScrollPosition(idType: AlbumistID.self)
     @State private var row = Row()
+    /// The cards' corners, parallel to the screen's (A205).
+    @State private var corner = Theme.Radius.largeCard
 
+    /// The cards' distance from the screen's sides, and from its lower edge where the screen has round corners (`EarthFrame.foot`).
     static let margin: CGFloat = 28
     static let spacing: CGFloat = 10
 
@@ -142,7 +145,8 @@ struct EarthCards: View {
             LazyHStack(spacing: Self.spacing) {
                 ForEach(earth.trips) { trip in
                     EarthCard(trip: trip, card: known[trip.id], isCurrent: trip.id == earth.current, size: CGSize(width: cardWidth, height: height),
-                              travel: travel, onOpen: { trip.id == earth.current ? onOpen(trip.id) : earth.select(trip.id) }, onPlay: { onPlay(trip.id) })
+                              corner: corner, travel: travel,
+                              onOpen: { trip.id == earth.current ? onOpen(trip.id) : earth.select(trip.id) }, onPlay: { onPlay(trip.id) })
                 }
             }
             .scrollTargetLayout()
@@ -153,6 +157,7 @@ struct EarthCards: View {
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .frame(height: height)
+        .background { cornerReader }
         .onScrollPhaseChange { _, phase in
             if phase == .interacting || phase == .tracking { row.isSent = false }
             row.phase = phase
@@ -173,6 +178,27 @@ struct EarthCards: View {
     }
 }
 
+extension EarthCards {
+    /// The corners of the card in the middle run parallel to the screen's (A205, Fuchs 23.12.2026: „Kann man die abgerundeten Ecken genau
+    /// an die iPhone Ecken anpassen?“). Read where the card rests, not on the cards: `ConcentricRectangle` on them would change its shape
+    /// with every point the row is pulled. Before iOS 27 nothing tells the radius, and an iPhone SE has none: the corners stay as they are.
+    private var cornerReader: some View {
+        Color.clear
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                GeometryCycleWatch.noteTransform("EarthCards.corner", Self.corner(of: proxy))
+            } action: { radius in
+                GeometryCycleWatch.note("EarthCards.corner", radius)
+                corner = radius
+            }
+            .padding(.horizontal, Self.margin)
+    }
+
+    nonisolated private static func corner(of proxy: GeometryProxy) -> CGFloat {
+        guard #available(iOS 27.0, *), let radii = proxy.concentricCornerRadii else { return Theme.Radius.largeCard }
+        return max(Theme.Radius.largeCard, min(radii.bottomLeading, radii.bottomTrailing))
+    }
+}
+
 /// One trip: its photo with its name, when it was, and „▶“ for its film. For VoiceOver one element: unfolding the card is its action,
 /// the film a second one.
 private struct EarthCard: View {
@@ -180,6 +206,7 @@ private struct EarthCard: View {
     var card: PassportTrip?
     var isCurrent: Bool
     var size: CGSize
+    var corner: CGFloat
     var travel: StartTravel
     var onOpen: () -> Void
     var onPlay: () -> Void
@@ -190,7 +217,7 @@ private struct EarthCard: View {
     private var line: String { card?.line ?? String(trip.year) }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous), plays = travel.plays(trip.id)
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous), plays = travel.plays(trip.id)
         Button(action: onOpen) {
             EarthTripCover(trip: trip, card: card, aspectRatio: size.width / size.height, isSmall: size.width < 330, trailing: plays ? 52 : 0)
         }
@@ -230,7 +257,7 @@ struct EarthTripCover: View {
     @State private var wordsHeight: CGFloat = 0
 
     private var line: String { card?.line ?? String(trip.year) }
-    /// „6 Tage“ of „6 Tage · 1 Ort · 16 Fotos“.
+    /// „Oktober 2024“ of „Oktober 2024 · 6 Tage · 16 Fotos“.
     private var shortLine: String { line.components(separatedBy: " · ").first ?? line }
 
     var body: some View {

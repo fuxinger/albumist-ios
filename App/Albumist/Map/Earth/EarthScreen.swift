@@ -73,7 +73,7 @@ struct EarthScreen: View {
                         .allowsHitTesting(earth.telling == nil)
                         .accessibilityHidden(earth.telling != nil)
                 }
-                .padding(.bottom, insets.bottom > 0 ? 0 : Theme.Spacing.m)
+                .padding(.bottom, Self.gap(insets.bottom) - insets.bottom)
                 EarthCompass(earth: earth)
                     .padding(.trailing, Theme.Spacing.l)
                     .padding(.top, Theme.Spacing.s)
@@ -128,6 +128,9 @@ struct EarthScreen: View {
         var map: ObjectIdentifier?
     }
 
+    /// The cards end as far above the lower edge as from the sides (A205, `EarthFrame.foot`).
+    private static func gap(_ safe: CGFloat) -> CGFloat { EarthFrame.foot(safe: safe, margin: EarthCards.margin, least: Theme.Spacing.m) }
+
     /// What the earth's place on the screen depends on.
     private struct Room: Equatable {
         var size: CGSize
@@ -138,8 +141,7 @@ struct EarthScreen: View {
         @MainActor
         func lay(_ earth: EarthModel) {
             guard size.width > 0, foot > 0 else { return }
-            let gap = bottom > 0 ? bottom : Theme.Spacing.m
-            earth.layout(EarthFrame(width: size.width, height: size.height, top: top, bottom: size.height - gap - foot),
+            earth.layout(EarthFrame(width: size.width, height: size.height, top: top, bottom: size.height - EarthScreen.gap(bottom) - foot),
                          sizes: size.width < 390 ? .small : .large)
         }
     }

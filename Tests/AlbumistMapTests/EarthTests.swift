@@ -74,6 +74,13 @@ struct EarthFrameTests {
                           EarthFrame(width: 375, height: 667, top: 70, bottom: 475)]
     static let europe = [(48.9, 2.35), (48.2, 16.4), (43.3, 11.3), (46.6, 11.8), (55.7, 12.6)].map { GeoCoordinate(latitude: $0.0, longitude: $0.1) }
 
+    /// As far from the lower edge as from the sides on a screen with round corners, clear of the home indicator (13 pt); a little on an
+    /// iPhone SE; above a tab bar that has not gone yet.
+    @Test func theCardsEndAsFarBelowAsBeside() {
+        #expect(EarthFrame.foot(safe: 34, margin: 28, least: 12) == 28 && EarthFrame.foot(safe: 0, margin: 28, least: 12) == 12)
+        #expect(EarthFrame.foot(safe: 83, margin: 28, least: 12) == 83)
+    }
+
     @Test(arguments: screens)
     func theSizesFollowEachOther(_ frame: EarthFrame) {
         let sizes = [frame.smallest, frame.whole, frame.start, frame.photos, frame.near, frame.closest]

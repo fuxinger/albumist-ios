@@ -32,6 +32,14 @@ public struct EarthFrame: Hashable, Sendable {
 
     public var middleY: Double { top + (bottom - top) / 2 }
 
+    /// How far the cards end above the screen's lower edge: as far as from its sides (`margin`) where the screen has round corners, so that
+    /// theirs run parallel to them (A205); `safe` is the room of the home indicator there, which stays below them. On a screen with square
+    /// corners a little (`least`), and over a tab bar that has not gone yet above it.
+    public static func foot(safe: Double, margin: Double, least: Double) -> Double {
+        guard safe > 0 else { return least }
+        return safe > 2 * margin ? safe : margin
+    }
+
     /// The room while a trip's card is unfolded (E30-133): it covers the lower half of the screen, the earth stands above it.
     public var unfolded: EarthFrame {
         var frame = self

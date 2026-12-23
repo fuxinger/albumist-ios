@@ -38,13 +38,42 @@ struct FilmAsk {
                 longerCaptions: false, beginning: .photoAndRide, vias: [], edition: .today)
     }
 
-    /// The new film's landings that take their time (`FilmPlanner.showcase`) are right where the place's best photo was taken: the
-    /// line ends there too, and the place's point stands there (Fuchs 22.12.2026: „Kann man immer exakt dort landen, wo ein Foto
-    /// entstanden ist?“; until then both stood in the middle of the town, up to 6 km beside the picture's middle).
-    mutating func land(high: Int?) {
+    /// The new film's stops where its line really ends, and the side places it really passes (`FilmLandings`).
+    mutating func land() {
         guard edition == .journey, !calm else { return }
-        for index in stops.indices where !passing.contains(index) {
-            if stops[index].hasDetailed3D || stops[index].showsSight || (combined && index == high) { stops[index].coordinate = stops[index].focusCoordinate }
+        let landings = FilmLandings(stops, passing: passing, highlight: highlight, pairs: pairs, wholeFirst: wholeFirst, combined: combined)
+        stops = landings.stops
+        passing = landings.passing
+    }
+}
+
+/// Where the new film's line ends at each stop and which of the wished side places the film passes, worked out from its wishes alone.
+/// The ways are asked for between exactly these points, before the film is planned (`FilmRoadAsk.all`): asked from photo to photo, the
+/// road began or ended beside the line's end and was silently dropped (Z473: one kilometre was too much on a way of ten).
+public struct FilmLandings: Hashable, Sendable {
+    /// The landings that take their time (`FilmPlanner.showcase`) are right where the place's best photo was taken: the line ends
+    /// there too, and the place's point stands there (Fuchs 22.12.2026: „Kann man immer exakt dort landen, wo ein Foto entstanden
+    /// ist?“; until then both stood in the middle of the town, up to 6 km beside the picture's middle).
+    public private(set) var stops: [TripFlight.Stop]
+    /// A side place the film cannot pass it lands at, as at every other stop, so its line ends where the camera stands: with a sight there
+    /// the camera went along the road to the middle of the town and stood at the photo in the next frame (Z474, up to 2.8 km).
+    public private(set) var passing: Set<Int>
+
+    /// `passing`: the wished side places; the rest as `TripFlight.init` takes it.
+    public init(_ stops: [TripFlight.Stop], passing: Set<Int> = [], highlight: Int? = nil, pairs: [Int: PhotoPair] = [:],
+                wholeFirst: Int? = nil, combined: Bool = false) {
+        self.stops = stops
+        self.passing = passing
+        let width = TripFlight.landingDistance(in: .journey) * FilmLens.extentPerDistance
+        let landing = Set(pairs.keys).union([highlight, wholeFirst].compactMap { $0 })
+        while true {
+            for (index, stop) in stops.enumerated() where !self.passing.contains(index) {
+                if stop.hasDetailed3D || stop.showsSight || (combined && index == highlight) { self.stops[index].coordinate = stop.focusCoordinate }
+            }
+            // A place that moved to its photo can lie too near to the next one for the film to pass that.
+            let passed = FilmPlanner.passes(self.passing, stops: self.stops, landingWidth: width, landing: landing)
+            guard passed.count < self.passing.count else { return }
+            self.passing = Set(passed.keys)
         }
     }
 }
@@ -78,7 +107,7 @@ struct FilmSetup {
     init(_ asked: FilmAsk) {
         var ask = asked.edition == .today ? asked.asToday : asked
         let lens = ask.lens, calm = ask.calm, high = calm ? nil : ask.highlight.flatMap { ask.stops.indices.contains($0) ? $0 : nil }
-        ask.land(high: high)
+        ask.land()
         self.ask = ask
         let stops = ask.stops
         highlight = high

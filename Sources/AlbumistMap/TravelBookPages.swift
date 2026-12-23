@@ -18,9 +18,10 @@ public struct TravelBookTrip: Hashable, Sendable {
     /// So many of a trip's best photos are enough for the album.
     static let most = 160
 
-    /// Out of everything known of the trip's photos: the ones the film may show by itself, best first, none taken at home.
-    public init(id: AlbumistID, title: String, start: Date, end: Date, facts: [AssetFacts]) {
-        let shown = TripPhotos.filmPhotos(facts, most: Self.most)
+    /// Out of everything known of the trip's photos: the ones the film may show by itself, best first, none taken at home. `alike`: what
+    /// this trip's film leaves out because it shows a better one of the same (E30-117); nil for the other trips.
+    public init(id: AlbumistID, title: String, start: Date, end: Date, facts: [AssetFacts], alike: Set<AssetID>? = nil) {
+        let shown = TripPhotos.filmPhotos(facts, most: Self.most, alike: alike)
         self.init(id: id, title: title, start: start, end: end, photos: shown.photos, looks: shown.looks)
     }
 }

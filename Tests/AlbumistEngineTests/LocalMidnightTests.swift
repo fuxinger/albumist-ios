@@ -37,9 +37,9 @@ struct LocalMidnightTests {
 
     /// Names a photo after the town it was taken in, everything else after `DecidedCasesTests.Geocoder`.
     struct Geocoder: ReverseGeocoding {
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             if let town = towns.first(where: { GeoMath.distance($0.place, coordinate) < 40_000 }) { return town.components }
-            return try await Cases.Geocoder().reverseGeocode(coordinate)
+            return try await Cases.Geocoder().reverseGeocode(coordinate, in: language)
         }
     }
 

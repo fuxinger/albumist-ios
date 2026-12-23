@@ -28,17 +28,33 @@ struct SuggestionCoversTests {
         AlbumProposal(id: AlbumistID("trip"), kind: .trip, title: "Island", assetIDs: Set(facts.map(\.id)), coverAssetID: cover)
     }
 
-    /// Its own cover leads; a dark one gives way, first to a favourite wherever it is asked, then to the newest.
-    @Test func aDarkCoverGivesWayToAFavourite() {
-        let dark = Self.facts(6) { index, fact in
+    /// A trip shows its most beautiful photo, a favourite before it, not the one drawn by lot (E30-132, Z257).
+    @Test func aTripShowsItsMostBeautifulPhoto() {
+        let facts = Self.facts(6) { index, fact in
             if index == 2 { fact.aestheticsScore = -0.5 }
-            if index == 1 { fact.asset.isFavorite = true }
+            if index == 4 { fact.aestheticsScore = 0.9 }
         }
-        let trip = Self.trip(dark, cover: "p2")
-        #expect(Self.covers(dark).candidates(of: trip) == ["p1", "p5", "p4", "p3"])
-        #expect(Self.covers(dark).candidates(of: trip, removed: ["p1"]) == ["p5", "p4", "p3", "p0"])
-        let bright = Self.facts(6) { index, fact in if index == 1 { fact.asset.isFavorite = true } }
-        #expect(Self.covers(bright).candidates(of: Self.trip(bright, cover: "p2")).first == "p2")
+        let trip = Self.trip(facts, cover: "p1")
+        #expect(Self.covers(facts).candidates(of: trip) == ["p4", "p0", "p1", "p5"])
+        #expect(Self.covers(facts).candidates(of: trip, removed: ["p4"]) == ["p0", "p1", "p3", "p5"])
+        var loved = facts
+        loved[2].asset.isFavorite = true
+        #expect(Self.covers(loved).candidates(of: trip).first == "p2")
+        // Before the image analysis every trip has one drawn by lot.
+        let before = Self.facts(6) { _, fact in (fact.contentKnown, fact.aestheticsScore) = (false, nil) }
+        #expect(Self.covers(before).candidates(of: trip) == ["p1", "p5", "p4", "p3"])
+    }
+
+    /// The country of one trip holds the same photos: another of its best, as on 15.11.2026 on Fuchs' iPhone, where many
+    /// suggestions showed the same picture.
+    @Test func aCountryDoesNotShowThePictureOfItsTrip() {
+        let facts = Self.facts(30) { index, fact in fact.aestheticsScore = Double(index % 10) / 10 }
+        let covers = Self.covers(facts), trip = Self.trip(facts, cover: nil)
+        for name in ["it", "tuscany", "siena", "2026"] {
+            let place = AlbumProposal(id: AlbumistID(name), kind: .placeCollection(.country), title: name, assetIDs: trip.assetIDs)
+            #expect(covers.candidates(of: place).first != covers.candidates(of: trip).first)
+            #expect(covers.candidates(of: place) == covers.candidates(of: place))
+        }
     }
 
     /// The map asks for all suggestions at once and gets for each what its card shows first, with the photos the user took

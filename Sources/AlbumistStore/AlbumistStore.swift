@@ -113,7 +113,7 @@ public actor AlbumistStore: PlanJournal {
             for incoming in assets {
                 var a = incoming
                 let row = try db.query("""
-                    SELECT fingerprint, subtypes, uti, latitude, longitude, modification_date, pixel_width, pixel_height, out_of_view
+                    SELECT fingerprint, subtypes, uti, original_filename, latitude, longitude, modification_date, pixel_width, pixel_height, out_of_view
                     FROM assets WHERE id = ?
                     """, [.text(a.id.rawValue)]).first
                 if let row, a.uniformTypeIdentifier == nil, let storedType = row["uti"]?.string {
@@ -129,6 +129,7 @@ public actor AlbumistStore: PlanJournal {
                         libraryRowWrites += 1
                         try db.execute("UPDATE assets SET out_of_view = 0 WHERE id = ?", [.text(a.id.rawValue)])
                     }
+                    try storeLateDetails(of: a, storedType: row?["uti"]?.string, storedName: row?["original_filename"]?.string)
                     continue
                 }
                 changed.insert(a.id)
@@ -167,6 +168,16 @@ public actor AlbumistStore: PlanJournal {
         }
         if !changed.isEmpty || backInView > 0 { placesRevision += 1 }
         return changed
+    }
+
+    /// The file details of a photo stored without its type or its name (Photos did not have them at the first read): else it would stay
+    /// without its name for good and be asked for it again at every whole read (A180-34). The photo itself is as it was.
+    private func storeLateDetails(of a: AssetSnapshot, storedType: String?, storedName: String?) throws {
+        let isNamed = { (name: String?) in name?.isEmpty == false }
+        guard storedType == nil && a.uniformTypeIdentifier != nil || !isNamed(storedName) && isNamed(a.originalFilename) else { return }
+        libraryRowWrites += 1
+        try db.execute("UPDATE assets SET original_filename = COALESCE(?, original_filename), uti = COALESCE(?, uti) WHERE id = ?",
+                       [Self.text(a.originalFilename), Self.text(a.uniformTypeIdentifier), .text(a.id.rawValue)])
     }
 
     static func fingerprint(_ a: AssetSnapshot) -> String {
@@ -247,11 +258,15 @@ public actor AlbumistStore: PlanJournal {
         })
     }
 
+    /// A photo with a type but an empty name is asked for again too: without its name nobody can tell whether it was forwarded.
+    private static let hasFileDetails = "uti IS NOT NULL AND original_filename IS NOT ''"
+
     /// `assetsWithFileDetails` for these assets only (a read of the photos that changed).
     public func fileDetails(for ids: Set<AssetID>) throws -> [AssetID: Date] {
         var out: [AssetID: Date] = [:]
         for id in ids {
-            guard let r = try db.query("SELECT modification_date FROM assets WHERE id = ? AND uti IS NOT NULL", [.text(id.rawValue)]).first else { continue }
+            let sql = "SELECT modification_date FROM assets WHERE id = ? AND \(Self.hasFileDetails)"
+            guard let r = try db.query(sql, [.text(id.rawValue)]).first else { continue }
             out[id] = r["modification_date"]?.double.map { Date(timeIntervalSince1970: $0) } ?? .distantPast
         }
         return out
@@ -263,7 +278,7 @@ public actor AlbumistStore: PlanJournal {
     /// Those set aside too: a photo that comes back keeps the details stored.
     public func assetsWithFileDetails() throws -> [AssetID: Date] {
         var out: [AssetID: Date] = [:]
-        for r in try db.query("SELECT id, modification_date FROM assets WHERE uti IS NOT NULL") {
+        for r in try db.query("SELECT id, modification_date FROM assets WHERE \(Self.hasFileDetails)") {
             guard let id = r["id"]?.string else { continue }
             out[AssetID(id)] = r["modification_date"]?.double.map { Date(timeIntervalSince1970: $0) } ?? .distantPast
         }
@@ -538,6 +553,19 @@ public actor AlbumistStore: PlanJournal {
     /// is not requested again for every photo).
     public func cachedPlace(cell: GeoCell) throws -> PlaceComponents? {
         try decode(PlaceComponents.self, db.query("SELECT components FROM place_cache WHERE cell = ?", [.text(cell.description)]).first?["components"])
+    }
+
+    /// Whether a lookup has answered yet.
+    public func hasCachedPlaces() throws -> Bool {
+        try !db.query("SELECT 1 FROM place_cache LIMIT 1").isEmpty
+    }
+
+    /// All answers by raster cell (`GeoCell.description`), as the lookup gave them (they are never named anew).
+    public func cachedPlaces() throws -> [String: PlaceComponents] {
+        try db.query("SELECT cell, components FROM place_cache").reduce(into: [:]) { answers, row in
+            guard let cell = row["cell"]?.string else { return }
+            answers[cell] = try decode(PlaceComponents.self, row["components"])
+        }
     }
 
     public func cachePlace(_ components: PlaceComponents, cell: GeoCell, resolvedAt: Date = Date()) throws {

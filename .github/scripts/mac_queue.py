@@ -112,9 +112,9 @@ REPLACE_WATCH = "UI groups without a Mac (replace once, Z28)"
 # 15 flow-other, 14 device, 13 flow-full, 8 CI, 6 smoke, 5 Mac proofs, 3 Release smoke tests;
 # large-library and the stress pass from few runs). Only for the estimate.
 KEPT = re.compile(r"^UI Mac \d\b")  # A186 (mac_keep.py): these Macs build and test one group after the other
-LENGTHS = (("[undo ", 19.0, 23.0),  # expected (A184), until measured
-           ("UI Mac ", 42.0, 62.0),  # expected (A186): two Macs share the build and two groups, or one does it all
-           ("[flow-other ", 49.1, 59.6), ("[device ", 44.9, 49.3), ("[flow-full ", 35.4, 38.0),
+LENGTHS = (("[undo ", 15.6, 19.0),  # one run (51229408459, 23.12.2026)
+           ("UI Mac ", 38.0, 54.0),  # expected (A186): the build and flow-full share two Macs, or one does it all
+           ("[flow-other ", 49.1, 59.6), ("[device ", 44.9, 49.3), ("[flow-full ", 31.7, 38.0),
            # core: measured with the load test; A100 1e took it out (median 5.4 min), so less until measured anew.
            ("[contrast ", 25.0, 29.3), ("[core ", 33.6, 37.1), ("[smoke ", 21.7, 23.4), ("[large-library ", 68.0, 75.0),
            ("[slow-tests ", 34.0, 40.0),  # one night's job (51186967641)

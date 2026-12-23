@@ -873,7 +873,7 @@ class OtherScriptsTests(unittest.TestCase):
         self.assertEqual(mac_queue.queued_macs(jobs(self.WORKS, queued)), [])
         self.assertEqual(mac_queue.queued_macs(jobs(queued, self.WORKS)), [])
         self.assertEqual(len(mac_queue.queued_macs(jobs(self.WORKS, queued) + [dict(queued, name="UI build")])), 1)
-        self.assertEqual(mac_queue.length({"name": "UI Mac 2 (asked for once more)"}), (42.0, 62.0))
+        self.assertEqual(mac_queue.length({"name": "UI Mac 2 (asked for once more)"}), (38.0, 54.0))
 
     def test_a_mac_nobody_needed_restarts_nothing(self):
         # A real run whose contrast job got no Mac, under the name of a kept Mac.

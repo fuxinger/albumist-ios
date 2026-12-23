@@ -14,6 +14,22 @@ import conductor  # noqa: E402
 UTC = dt.timezone.utc
 
 
+class AskedGitHub(BaseException):
+    """Not an Exception: the clock survives every Exception, so a test that forgot a fake would stay green or hang."""
+
+
+def ask_github(request, *args, **kwargs):
+    raise AskedGitHub(getattr(request, "full_url", request))
+
+
+def setUpModule():
+    """No test here asks GitHub, also where GH_TOKEN and GITHUB_REPOSITORY are set."""
+    env = {"GH_TOKEN": "none", "GITHUB_REPOSITORY": "nobody/nothing"}
+    for patch in (mock.patch.object(conductor.urllib.request, "urlopen", ask_github), mock.patch.dict(os.environ, env)):
+        patch.start()
+        unittest.addModuleCleanup(patch.stop)
+
+
 def t(text):
     return conductor.parse_time(text)
 
@@ -184,7 +200,7 @@ class ClockTests(unittest.TestCase):
                     try:
                         checked, _ = conductor.run_clock(t(since), clock=clock, sleep=clock.sleep, start=github.start,
                                                          reader=github.reader, hop_minutes=conductor.HOP_MINUTES,
-                                                         flights=no_testflight, still=main_moved)
+                                                         waiting=lambda now: (-1, ""), flights=no_testflight, still=main_moved)
                     finally:
                         conductor.say = old
                     reds += sum("CONDUCTOR_MISSED daily-build.yml" in line for line in said)

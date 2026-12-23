@@ -80,7 +80,11 @@ struct UITestHelperSourceTests {
         let tree = try #require(AppSource.body(of: "private func inspectTree(", in: walk))
         #expect(tree.contains("SideShelfCheck.peekingCard(of:"), "the tree check does not know the shelves")
         #expect(tree.contains("fail(\"text runs off the side of the screen\""), "text running off the side no longer fails")
-        #expect(tree.contains("peekingCards = []"), "the cards of the last screen stay noted")
+        // Emptied before the first way out: without a tree nothing of the screen before may excuse a finding (second check of 23.12.2026).
+        let emptied = try #require(tree.firstRange(of: "(framesBeforeAudit, pictureFrames, passportPages, peekingCards, rows) = ([:], [], [], [], [])"))
+        let leaves = try #require(tree.firstRange(of: "return"))
+        #expect(emptied.lowerBound < leaves.lowerBound, "cards of the screen before would count")
+        #expect(tree.contains("type == .image && !label.isEmpty && SideShelfCheck.speaksForItsWords(frame, screen: bounds)"))
         #expect(tree.contains("SideShelfCheck.isShelfCard("), "the tree check finds no card beside its text")
         #expect(tree.contains("A11Y_DETAIL"), "a text that fails does not say what lies above it")
         let record = try #require(AppSource.body(of: "private func record(", in: walk))

@@ -92,6 +92,8 @@ final class AccessibilityUITests: XCTestCase {
     private var passportPages: [CGRect] = []
     /// Cards that peek in from the side of a shelf, from the tree check, for the audit.
     private var peekingCards: [CGRect] = []
+    /// Rows of cards on screen, from the tree check, for the audit (`SideShelfCheck.isRow`).
+    private var rows: [CGRect] = []
     /// The elements inside the preview's own bar ("plan.bar": promise, "Jetzt anlegen",
     /// notes) and the suggestion's ("proposal.bar") by label and frame, noted with the chrome
     /// frames: audited like any content, a finding on them fails as before; only what passes
@@ -1114,7 +1116,7 @@ final class AccessibilityUITests: XCTestCase {
                 reason = "inside a labelled picture (share image preview)"
             } else if (type == .contrast || type == .textClipped) && frames.contains(where: { SideShelfCheck.inPeekingCard($0, cards: peekingCards, screen: bounds) }) {
                 reason = "in a card peeking in from the side of a shelf (measured on the part on screen)"
-            } else if type == .contrast && SideShelfCheck.isBeside(frame, screen: bounds) {
+            } else if type == .contrast && SideShelfCheck.isBeside(frame, rows: rows, screen: bounds) {
                 reason = "wholly beside the screen (the next card of a row)"
             } else if type == .textClipped, let clipped = clippedReason(frame) {
                 reason = clipped
@@ -1208,6 +1210,8 @@ final class AccessibilityUITests: XCTestCase {
     /// running off the side, and (reported only) small targets and overlapping text. `given`:
     /// the snapshot `check` already took once the screen was still; else a new one.
     private func inspectTree(_ screen: String, root given: (any XCUIElementSnapshot)?, chrome: [CGRect], english: Bool) {
+        // First of all: without a tree nothing of the screen before may excuse a finding on this one.
+        (framesBeforeAudit, pictureFrames, passportPages, peekingCards, rows) = ([:], [], [], [], [])
         let root: any XCUIElementSnapshot
         if let given {
             root = given
@@ -1222,10 +1226,6 @@ final class AccessibilityUITests: XCTestCase {
         let bounds = root.frame
         var texts: [(label: String, frame: CGRect)] = []
         var seen = 0
-        framesBeforeAudit = [:]
-        pictureFrames = []
-        passportPages = []
-        peekingCards = []
         // Texts off the side and the shelves' cards off the side, decided once the whole tree is
         // read: the tree may list a card's texts beside the card (`SideShelfCheck`).
         var offSide: [(label: String, frame: CGRect, ancestors: [SideShelfCheck.Ancestor])] = []
@@ -1246,9 +1246,8 @@ final class AccessibilityUITests: XCTestCase {
             let inChrome = !isOwnBarElement(label: label, frame: frame) && chrome.contains { $0.intersects(frame) }
             let type = node.elementType
             if !label.isEmpty { framesBeforeAudit[label, default: []].append(frame) }
-            if type == .image && !label.isEmpty && frame.width >= 80 && frame.height >= 80 {
-                pictureFrames.append(frame)
-            }
+            if type == .image && !label.isEmpty && SideShelfCheck.speaksForItsWords(frame, screen: bounds) { pictureFrames.append(frame) }
+            if type == .scrollView && SideShelfCheck.isRow(frame, screen: bounds) { rows.append(frame) }
             if node.identifier == "passport.page" { passportPages.append(frame) }
             if visible {
                 if label.contains("%lld") || label.contains("%@") || label.contains("%ld") {

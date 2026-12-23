@@ -459,15 +459,17 @@ public struct ProposalEngine: Sendable {
             var proposal = collection(id: id, name: album.name, key: album.key, members: members, facts: byID)
             // The folder of the place itself, not of a day out across the border.
             proposal.folderPath = tripFolder(album.there.compactMap { byID[$0]?.gpsPlace })
-            result.append(proposal)
             var standing = Set<AlbumistID>()
+            var maybe = Set<AssetID>()
             for tripID in album.trips where places.held.contains(tripID) && standing.insert(tripID).inserted {
                 guard let trip = tripsByID[tripID] else { continue }
                 let visit = seen.intersection(trip.geotaggedAssetIDs)
                 if !visit.isEmpty {
+                    maybe.formUnion(trip.inferredAssetIDs)
                     visits.append(StandIn(area: .trips, suggestion: id, dropped: tripID, assetIDs: visit, reason: .routineVisit))
                 }
             }
+            result.append(proposal.offering(maybe.filter { !overrides.isExcluded($0) && !overrides.isIgnored($0) }))
         }
         return (result, visits)
     }

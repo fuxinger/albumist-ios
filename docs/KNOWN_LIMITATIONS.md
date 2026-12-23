@@ -207,8 +207,12 @@
   Zuhause entstanden, der Weg zum nächsten Reisefoto ein Flug sein kann (ab 173 km) und höchstens ein Tag und die
   Flugzeit dazwischen liegen. Wer jemanden abholt, danach zu Hause kein Foto macht und am nächsten Tag weit wegfährt, hat
   das Foto vom Abholen im Album; wer am Flughafen wohnt, hat dort keins. Ein anderes Foto zu Hause zwischen Flughafen
-  und Reise beendet die Reihe, auch ein zugeschicktes, und beim Umsteigen am Heimatflughafen mitten in einer Reise kommen die
-  Fotos dort nicht ins Album. Auf Karte und Film stehen diese Fotos nicht (Fotos zu Hause werden nie gezeichnet), in der
+  und Reise beendet die Reihe, auch ein zugeschicktes. Seit Z391 sind auch die Fotos vom Umsteigen am Heimatflughafen
+  mitten in einer Reise im Album, wenn die Reise danach an einem anderen Ort weitergeht (ab 150 km); geht sie dort
+  weiter, wo sie war, gelten sie als zugeschickt. Gemessen wird vom letzten Foto der Reise davor zum
+  ersten danach, auch wenn es aus dem Flugzeugfenster ist. Wer also auf beiden Seiten ein Foto aus dem Fenster
+  oder von einem Ort in der Nähe hat, hat die Fotos vom Flughafen nicht im Album: Das ist von einem Fahrtag mit einem zugeschickten Foto nicht zu
+  unterscheiden, und ein fremdes Foto im Album wäre schlimmer. Auf Karte und Film stehen diese Fotos nicht (Fotos zu Hause werden nie gezeichnet), in der
   Fotozahl der Reise schon, und eins kann ihr Titelbild sein.
 - Tägliches Pendeln (E30-91 R7): Keine Frage „Bist du hier öfter?“, wenn die meisten Besuche an einem Ort an einem Tag
   beginnen und enden, in Wochen mit mindestens drei solchen Tagen. Wer nur an zwei Tagen je Woche pendelt, wird gefragt,
@@ -235,7 +239,9 @@
   nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
   (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die
   Reise schon ganz, legt Albumist dort keine angenommenen Fotos ohne Ort nach, die dem Album fehlen; das geht von Hand in
-  Fotos.
+  Fotos. Beim Album eines regelmäßig besuchten Ortes zählen sie im eigenen Album nie mit (Z367): Trägt es einen anderen
+  Namen und enthält neben allen Fotos des Ortes viele ohne Ort, nennt Albumist es nur „möglicherweise passend“ und legt,
+  wenn man es nicht auswählt, ein eigenes Album an.
 - Reisen als Alben (A102): Fotos hängt neue Alben hinten an einen Ordner; die neueste Reise steht im
   Ordner ihres Landes also unten, nicht oben (Befunde-Liste S-41, Kandidat für 1.0.1).
 - Urlaube am selben Ort bei wenigen Fotos zu Hause (Befunde Z193, Z207, Z218, Z219, Z223, Z231, Z255; Entscheidung Fuchs
@@ -285,7 +291,30 @@
   Tagesausflug nach der Rückkehr oder ein Ort neben dem Urlaubsort ändert daran nichts (Tests
   `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`, `holidaysAreTripsWhateverLiesNextToThem`,
   `threeShortVisitsWithAHomePhotographedInBlocksAreAwayFromHome`,
-  `theNewestHolidaysAreTripsAlsoWhereHomeIsRarelyHabitual`). Liegt dieser Ort keine 30 km vom Aufenthaltsort, ist man
+  `theNewestHolidaysAreTripsAlsoWhereHomeIsRarelyHabitual`). Seit Z327 gilt ein
+  Urlaubsort, an dem man an keinem seiner eigenen Fototage zu Hause war, auch an anderen Tagen nicht als Zuhause, wenn es
+  dann einen anderen gewohnten Ort gibt: Eine Reise, die vom Ort zweier Urlaube weiterging, war geteilt (Test
+  `aTownOfTwoHolidaysIsNoHomeOnTheDaysAfterOne`). Ist der Urlaubsort dann der einzige gewohnte Ort, bleibt es, wie es war:
+  Jeder Ort, den man stattdessen einsetzte, teilte andere Reisen, nach einem Umzug die am alten Wohnort vorbei (Test
+  `aJourneyPastTheOldHomeStaysOneTrip`). Vier
+  Grenzen bleiben, wie vor Z327: Zwei Reisen über Wien nach Mailand, zu Hause nur alle 45 Tage ein Foto, werden auf manchen
+  Uhren geteilt (Z347, Test `aTripToTwoTownsTwiceIsOneTripEach`). Endet die Mediathek mit einem Tagesausflug in den Ort eines früheren Urlaubs, fehlt der
+  Urlaub in der Nachbarstadt bis zum ersten Foto zu Hause (Test `aHolidayNextToTheTownOfAnEarlierOneIsATripOnceHome`). Zu
+  Hause nur alle 45 Tage ein Foto und viele Fototage an einem Urlaubsort, dann gilt dieser an Tagen ohne gewohnten Ort
+  als Zuhause, und die Urlaube dort fehlen (Test `aHomePhotographedEverySixWeeksIsHomeAmongHolidaysFullOfPhotos`); das
+  Zuhause nach der verbrachten Zeit zu bestimmen, hat das behoben und dafür in anderen Mediatheken den Urlaubsort zum
+  Zuhause gemacht (Tests `aHomeOfFivePhotoDaysStaysHomeBesideTwoHolidaysInOneTown`,
+  `aHomePhotographedInOneBlockAYearStaysHomeBesideHolidaysInOneTown`). Und nach einem Umzug in eine Stadt, die man nur alle
+  paar Wochen fotografiert, kann ein Besuch in der alten Stadt fehlen, solange die Mediathek dort die meisten Fototage hat
+  (Test `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`). Das Zuhause unter „Dein Zuhause“ hilft in den beiden
+  letzten Fällen für die Zeit, für die es gilt.
+  Die Regel gilt nur für einen Urlaubsort, in dessen Nähe (150 km) man nur zu Besuch war, also davor und danach am selben
+  anderen Ort. Wer dorthin zieht, bei dem bleibt alles wie vor Z327 (Tests `lifeNextToATownOfFormerHolidaysIsNoTrip`,
+  `everyPhotoAtTheNewHomeIsEverydayLife`, `theFirstWeeksAfterAMoveStayAsTheyWere`); eine Reise, die dort schon vorher geteilt
+  war, ist es also weiter. Fährt man in den ersten Wochen nach dem Umzug in die alte Stadt zurück und gilt der neue Ort in der
+  Mediathek noch nirgends als Zuhause, sehen diese Wochen wie ein Besuch aus und sind eine Reise, wie nach jedem anderen
+  Umzug auch. Dasselbe kann mit einem Tag gleich nach so einer Fahrt geschehen.
+  Liegt der Ort, von dem man kommt und zu dem man zurückkehrt, keine 30 km vom Aufenthaltsort, ist man
   dort zu Hause: Tage bei der Familie oder an der Arbeit 20 km vom Zuhause sind nie eine Reise (Test
   `aSecondPlaceNearHomeIsNoTrip`). Noch nicht erfüllt (Befund Z277): Ist man zwei Tage an einem Zwischenhalt oder an
   einem Ort neben dem Urlaubsort, gilt dieser selbst als gewohnt und steht für das Zuhause; die Urlaube bleiben dann
@@ -363,8 +392,6 @@
   die Besuche ganz hält (E30-50), und im Album des Orts, an dem es entstand. So ist es auch bei einer Reise und dem
   Album ihrer Stadt. Mit „Länder als eigene Alben“ (nicht ab Werk) kann das Album der Stadt nach dem Dazunehmen dieselben
   Fotos halten wie das seines Landes; beide bleiben stehen.
-- Fotos ohne Ort während eines Routine-Besuchs: Eine Reise nennt sie („… Fotos ohne Ort passen zeitlich dazu und
-  sind nur vorgeschlagen.“), das Album eines Ortes aus mehreren Besuchen nicht (gefunden bei Z330, bisher schon so).
 - „Seit wann wohnst du dort?“ schlägt den ersten Einzug vor, auch nach einer Zeit woanders und zurück (E30-77), aber
   nur nach höchstens einem Jahr woanders, an derselben Grenze, an der die Analyse eine Zeit weg von einem Umzug
   unterscheidet. Nach mehr als einem Jahr ist die Rückkehr der Vorschlag, sonst würden die Jahre woanders nach „Stimmt“

@@ -314,15 +314,25 @@ class RealRunTests(unittest.TestCase):
         with mock.patch.object(ui_evidence, "report_only_entries", return_value=[entry]):
             unreleased = ui_evidence.report_only_notes(testers=True)[1]
         self.assertEqual(len(unreleased), 1)
+        # The same for an accepted hang (Z395), whose reason is free text and may start like an error of a lost job.
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "hang-gate.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"hangs": {"mode": "fail", "known": [{"stack": "x", "why": requeue_no_runner.GATE_NONE + "yet"}]},
+                           "main_thread_checker": {"mode": "fail", "known": []}}, f)
+            hangs = ui_evidence.hang_gate_notes(path)
+        self.assertEqual(len(hangs), 1)
         api = Api(C)
         api.job(self.LOST_C)["conclusion"] = "success"
         smoke = api.job("Release build smoke test (UI)")
         smoke.update(steps=[], runner_id=0)
         api.answers[f"check-runs/{smoke['id']}/annotations"] = api.answers["check-runs/141948654836/annotations"]
-        self.gate_red(api, ("UI report only before a build for testers", unreleased[0]))
-        decision = decide(api)
-        self.assertFalse(decision.requeue)
-        self.assertTrue(decision.reason.startswith(why + "UI report only before a build for testers: "), decision.reason)
+        for title, note in (("UI report only before a build for testers", unreleased[0]),
+                            ("UI hangs accepted before a build for testers", hangs[0])):
+            self.gate_red(api, (title, note))
+            decision = decide(api)
+            self.assertFalse(decision.requeue)
+            self.assertTrue(decision.reason.startswith(why + title + ": "), decision.reason)
         # No error of its own (it stopped before it judged), or an error that names no job without a runner: unclear.
         for errors in ((), (("UI flow red", f"UI flow: none of its jobs listed for run 46436899782{self.S1}"),),
                        (("UI contrast", "its job in this run ended cancelled without a green result"),)):

@@ -29,11 +29,11 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu im Film: Das erste Foto an vielen Orten schwenkt leicht. Sieht das echt aus? Folgt das Licht der Straße?
 - Erste Analyse: Das Mosaik und „Schon gefunden“ zeigen die Reisen, die schon gefunden sind. Springt etwas unter deinem Finger, während neue dazukommen?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
-- Karte: Das Blatt „Deine Welt“ lässt sich bis auf den oberen Rand herunterziehen, die Welt ist dann fast ganz frei. Ein Tipp auf eine Stecknadel holt es wieder hoch.
+- Karte: Zieh das Blatt „Deine Welt“ ganz herunter. Holt ein Tipp auf eine Stecknadel es wieder hoch?
 - Neu, deine Weltkugel: Unter „Deine Welt“ öffnet sie die Kachel „Weltkugel“. Drehe sie, wische unten von Reise zu Reise, tippe ein Land an und starte „… bis heute“. Bleibt alles flüssig? Die Karte mit allen Orten öffnet jetzt der Karten-Knopf auf dieser Seite.
 - Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind deine Alben, der Verlauf und „Rückgängig“ ohne Frage wieder da?
 - Neu, dein Reisepass: Unter „Deine Welt“ öffnet ihn die Kachel „Reisepass“. Blättere, tippe Stempel an, halte ein Bild. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
-- Karte: Unten links über dem Blatt stehen Apples Logo und „Rechtl. Informationen“. Öffnet ein Tipp darauf Apples Hinweise? Nennt das Blatt so viele Länder wie dein Reisepass?
+- Karte: Öffnet ein Tipp auf „Rechtl. Informationen“ unten links Apples Hinweise? Nennt das Blatt so viele Länder wie dein Reisepass?
 - Einstellungen › „Städte als eigene Alben“: Verstehst du den Text darunter auf Anhieb?
 - Größte Schrift, dunkles Aussehen und VoiceOver auf der Startseite: Ist alles lesbar und jeder Knopf erreichbar?
 - Ein Foto öffnen und langsam nach unten ziehen, gleich nach dem Öffnen der App: Schließt es jedes Mal?
@@ -41,6 +41,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Flugreise: Sind auch die Fotos vom Flughafen zu Hause im Album, hin und zurück?
 - Urlaube am selben Ort, viermal kurz hintereinander: Ist jeder eine Reise mit „Bist du hier öfter?“? Bleiben sie nach „Nein, das sind Reisen“ Reisen? Reisen ab 5 Fotos haben ein Album.
 - Neu: „Rückgängig“ geht mit einem Tipp, nur iOS fragt noch, bevor ein Album verschwindet. Weißt du vorher, was passiert? Liegen eigene Fotos von dir darin, bleibt es: Sagt der Beleg, warum?
+- Neu: Liegen alle Fotos einer Stadt schon in deinen Reisen, bekommt sie kein Album mehr. Dein eigenes Album gleichen Namens wird nur ergänzt, wenn schon ein Foto davon darin liegt. Fehlt dir eins?
 - Alles andere sollte wie zuvor funktionieren.
 
 Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.

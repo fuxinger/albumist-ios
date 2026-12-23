@@ -113,6 +113,7 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -439,7 +440,13 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
 # TestFlight, `gate --testers`) needs an empty list, or the owner's release of every entry for it
 # (`testers_ok`: his words and their date).
 REPORT_ONLY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui-report-only.json")
+HANG_GATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hang-gate.json")
 REPORT_ONLY_MIN = 20
+WORDS_MIN = 20
+# A date in the owner's words: day and month with their dots and an optional year (2.12., 2.12.2026, 02.12.26),
+# or the ISO form (2026-12-02). "2.12" without its last dot is a number, not a date.
+GERMAN_DATE = re.compile(r"(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?(?!\d)")
+ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
 REPORT_ONLY_FIELDS = ("test", "failure", "finding", "evidence", "jobs", "since")
 REPORT_ONLY_DAYS = 7
 REPORT_ONLY_DATE = re.compile(r"^(\d{4})-(\d\d)-(\d\d)\b")
@@ -513,14 +520,42 @@ def report_only_entries(path: str | None = None) -> list[dict]:
                 or since is None
                 or (extended and (until is None or until <= since
                                   or len(str(entry.get("extended_by", "")).strip()) < REPORT_ONLY_MIN))
-                or ("testers_ok" in entry and len(str(entry["testers_ok"]).strip()) < REPORT_ONLY_MIN)):
+                or ("testers_ok" in entry and words_problem(str(entry["testers_ok"])))):
             raise ValueError(f"{path}: entry {entry!r} needs {', '.join(REPORT_ONLY_FIELDS)}, a test "
                              f"Class/test, a failure text of at least {REPORT_ONLY_MIN} characters, two "
                              "different job ids in jobs and a since that starts with its date (YYYY-MM-DD) "
                              "(a11y_fail: a list of exact texts; extended_until: a later date with the owner's "
-                             f"words in extended_by; testers_ok: the owner's words; words at least {REPORT_ONLY_MIN} "
-                             "characters)")
+                             f"words in extended_by; testers_ok: the owner's words with their date; words at "
+                             f"least {REPORT_ONLY_MIN} characters)")
     return entries
+
+
+def is_date(day, month, year: int | None = None) -> bool:
+    """Whether day and month (and the year, when given) make a day of the calendar; without a year a leap year
+    is taken, so 29.2. is one."""
+    try:
+        date(year or 2024, int(month), int(day))
+    except ValueError:
+        return False
+    return True
+
+
+def has_date(text: str) -> bool:
+    for day, month, year in GERMAN_DATE.findall(text):
+        if is_date(day, month, None if not year else int(year) + (2000 if len(year) == 2 else 0)):
+            return True
+    return any(is_date(day, month, int(year)) for year, month, day in ISO_DATE.findall(text))
+
+
+def words_problem(text: str) -> str:
+    """Why the owner's words do not hold, "" when they do."""
+    if any(unicodedata.category(ch) == "Cc" for ch in text):
+        return "a control character (a line break or a tab) is in them"
+    if len("".join(text.split())) < WORDS_MIN:
+        return f"fewer than {WORDS_MIN} characters without the spaces"
+    if not has_date(text):
+        return "no date in them (such as 2.12. or 2.12.2026)"
+    return ""
 
 
 def report_only_until(entry: dict) -> date:
@@ -559,6 +594,54 @@ def report_only_notes(now: datetime | None = None, testers: bool = False) -> tup
               "of every entry (owner's decision of 1.12.2026, E30-15)" for e in entries if testers
               and not str(e.get("testers_ok", "")).strip()]
     return warnings, errors
+
+
+def hang_gate_notes(path: str | None = None) -> list[str]:
+    """What the lists `known` of .github/hang-gate.json hold back from a build for testers or the App Store (finding Z395,
+    22.12.2026): every hang and every report of the Main Thread Checker accepted there without the owner's release
+    (`testers_ok`, his words and their date: words_problem), as for .github/ui-report-only.json (E30-15): the green groups
+    the build takes over may owe their green to such an entry. A mode other than "fail" accepts everything, and of a file that
+    cannot be read or a list that is none nobody knows what was accepted: both hold it back too. Each text starts with the
+    file's name, so that none reads like one of this gate's other errors (requeue_no_runner.py)."""
+    path = path or HANG_GATE_FILE
+    try:
+        with open(path, encoding="utf-8") as file:
+            gate = json.load(file)
+        lists = {name: gate[name]["known"] for name in ("hangs", "main_thread_checker")}
+        if not all(isinstance(known, list) and all(isinstance(e, dict) for e in known) for known in lists.values()):
+            raise ValueError("known is not a list of entries")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return [f".github/hang-gate.json could not be read ({type(error).__name__}: {error}): a build for testers or the App "
+                "Store needs to know which hangs were accepted"]
+    notes = [f".github/hang-gate.json: {name}.mode is {gate[name].get('mode')!r}, so no finding turned a group red; a build for "
+             "testers or the App Store needs \"fail\"" for name in lists if gate[name].get("mode") != "fail"]
+    return notes + [f".github/hang-gate.json ({name}.known) accepts {str(e.get('why', '')).strip() or 'an entry without a reason'}, "
+                    f"without the owner's release for testers (testers_ok: {words_problem(str(e.get('testers_ok') or ''))}): a build "
+                    "for testers or the App Store needs an empty list or his release of every entry (Z395, as E30-15)"
+                    for name, known in lists.items() for e in known if words_problem(str(e.get("testers_ok") or ""))]
+
+
+def testers_lists(gate: str) -> int:
+    """The step "No accepted red in a build for testers" of testflight.yml's first job: what the big gate's UI gate stops for
+    at the very end stands in the commit already, so the run ends before any Mac (second check of Z395, M1 and M2: the Macs'
+    results would be worth nothing once the entry is gone, and a run red only for it held back the owner's next daily build,
+    daily_build.py). Any gate unknown here is the big one. The UI gate checks the lists again."""
+    if gate in ("small", "fast", "owner"):
+        print(f"The gate {gate} is a build for the owner alone: the lists of accepted reds and hangs hold nothing back.")
+        return 0
+    try:
+        unreleased = report_only_notes(testers=True)[1]
+    except (OSError, ValueError, AttributeError, TypeError) as error:
+        unreleased = [f".github/ui-report-only.json could not be read ({type(error).__name__}: {error})"]
+    hangs = hang_gate_notes()
+    for title, notes in (("UI report only before a build for testers", unreleased),
+                         ("UI hangs accepted before a build for testers", hangs)):
+        for note in notes:
+            print(earlier_attempts.command("error", title, note))
+    if unreleased or hangs:
+        return 1
+    print("No red and no hang is accepted without the owner's release for testers.")
+    return 0
 
 
 def reported_only(log: str, entries: list[dict]) -> list[dict]:
@@ -818,23 +901,23 @@ def complete(found: dict, total: int, what: str) -> list:
     return list(found.values())
 
 
-def list_runs(call, workflow: str, start: datetime, end: datetime) -> list[dict]:
+def list_runs(call, workflow: str, start: datetime, end: datetime, **only) -> list[dict]:
     """Every run of `workflow` created in [start, end]; a range that holds more than the API
-    lists for one filter is split in two (C: never a lock-out by volume)."""
+    lists for one filter is split in two (C: never a lock-out by volume). `only`: more filters (branch, event)."""
     created = f"{_stamp(start)}..{_stamp(end)}"
-    answer = call(f"actions/workflows/{workflow}/runs", per_page=100, page=1, created=created)
+    answer = call(f"actions/workflows/{workflow}/runs", per_page=100, page=1, created=created, **only)
     total = listed_count(answer, f"runs of {workflow} created {created}")
     if total > MAX_LISTED:
         if end - start < timedelta(seconds=2):
             raise CoverageError(f"{total} runs of {workflow} created within one second")
         middle = start + (end - start) / 2
         middle = middle.replace(microsecond=0)
-        return list_runs(call, workflow, start, middle) + list_runs(call, workflow, middle + timedelta(seconds=1), end)
+        return list_runs(call, workflow, start, middle, **only) + list_runs(call, workflow, middle + timedelta(seconds=1), end, **only)
     found = {r["id"]: r for r in answer.get("workflow_runs", [])}
     page = 1
     while len(found) < total and answer.get("workflow_runs"):
         page += 1
-        answer = call(f"actions/workflows/{workflow}/runs", per_page=100, page=page, created=created)
+        answer = call(f"actions/workflows/{workflow}/runs", per_page=100, page=page, created=created, **only)
         found.update({r["id"]: r for r in answer.get("workflow_runs", [])})
     return complete(found, total, f"runs of {workflow} created {created}")
 
@@ -978,6 +1061,17 @@ class Verifier:
         fetched = [sha for sha in missing if sha not in self.gone]
         self.present.update(set(fetched) - set(self._missing(fetched) if fetched else []))
         return len(missing)
+
+    def with_these_sources(self, shas, head: str = "HEAD") -> set[str]:
+        """Those of `shas` whose folder Sources is the same as in `head`, and those git cannot tell: only they can have its app
+        (every file under Sources is the app's, ui_groups.is_app). One `git cat-file --batch-check` for all."""
+        shas = [sha for sha in shas if sha and re.fullmatch(r"[0-9a-f]{40}", sha)]
+        out = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype)"], cwd=self.cwd, capture_output=True,
+                             text=True, env=ui_groups.no_lazy_fetch(), input="".join(f"{sha}:Sources\n" for sha in [head, *shas]))
+        lines = out.stdout.splitlines()
+        if out.returncode != 0 or len(lines) != len(shas) + 1 or not lines[0].endswith(" tree"):
+            return set(shas)
+        return {sha for sha, line in zip(shas, lines[1:]) if line == lines[0] or not line.endswith(" tree")}
 
     def app(self, sha: str) -> str | None:
         """The app fingerprint of a commit, None when git cannot read it."""
@@ -1590,7 +1684,8 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     cleared = cleared_notes([d for d in decisions if not is_stress(d["group"]) and d["group"] != ui_groups.CORE_GROUP],
                             groups, verifier)
     expired, unreleased = report_only_notes(now, testers)
-    parts, blocked = [], bool(unreleased) or bool(flow_reds)
+    hangs = hang_gate_notes() if testers else []
+    parts, blocked = [], bool(unreleased) or bool(hangs) or bool(flow_reds)
     for note in flow_reds:
         parts.append(note)
         print(earlier_attempts.command("error", "UI flow red", note + ". With a red UI flow only a red that "
@@ -1599,6 +1694,8 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
         print(earlier_attempts.command("warning", "UI report only expired", note))
     for note in unreleased:
         print(earlier_attempts.command("error", "UI report only before a build for testers", note))
+    for note in hangs:
+        print(earlier_attempts.command("error", "UI hangs accepted before a build for testers", note))
     for d in decisions:
         label = ui_groups.CORE_JOB if d["group"] == ui_groups.CORE_GROUP else f"UI {d['group']}"
         if d["state"] == "green":
@@ -1654,6 +1751,9 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     if expired or unreleased:
         md += ["Reported only (.github/ui-report-only.json):", ""]
         md += [f"- {n}" for n in unreleased + expired] + [""]
+    if hangs:
+        md += ["Accepted hangs (.github/hang-gate.json):", ""]
+        md += [f"- {n}" for n in hangs] + [""]
     if blocked:
         md.append(f"**Not green** (no upload, no release): every group needs a green {mode} result for exactly this "
                   "app and its own test code, and none may be red for that pair.")
@@ -1795,8 +1895,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--pr", action="store_true", help="a pull request's verdict: groups with pull_requests false not checked")
     g.add_argument("--night", action="store_true", help="the nightly run's verdict: checks the groups of ui_groups.night_names")
     g.add_argument("--testers", action="store_true",
-                   help="a build for testers or the App Store (big gate): .github/ui-report-only.json must be empty or "
-                        "every entry released by the owner (testers_ok)")
+                   help="a build for testers or the App Store (big gate): .github/ui-report-only.json and the lists known of "
+                        ".github/hang-gate.json must be empty or every entry released by the owner (testers_ok)")
     g.add_argument("--core", action="store_true",
                    help="core-macos belongs to this run (ui.yml's full verdict): green here, or reused for exactly its key")
     g.add_argument("--ui-red", default="",
@@ -1808,12 +1908,16 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--reuse", action="store_true", help="skip the pass when a green one for this content exists")
     m = sub.add_parser("merge-content")
     m.add_argument("--base", default="origin/main")
+    t = sub.add_parser("testers-lists")
+    t.add_argument("--gate", required=True, help="TestFlight's gate: only the big one (and any unknown) is a build for testers")
     d = sub.add_parser("docs-only")
     d.add_argument("--base", default="HEAD^1", help="the base: for a pull request's merge commit its first parent")
     d.add_argument("--head", default="HEAD")
     args = parser.parse_args(argv)
     if args.command == "merge-content":
         return merge_content(args.base)
+    if args.command == "testers-lists":
+        return testers_lists(args.gate.strip())
     if args.command == "docs-only":
         return docs_only(args.base, args.head)
     if args.command == "stress-plan":

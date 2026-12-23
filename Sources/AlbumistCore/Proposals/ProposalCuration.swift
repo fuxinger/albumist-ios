@@ -197,6 +197,8 @@ extension ProposalEngine {
         /// Per suggestion kept, the photos it takes over. Given at the end: which suggestions are the same is
         /// weighed by the photos each found itself.
         var takenOver: [Int: Set<AssetID>] = [:]
+        /// The photos without a location it offers from then on, the same way (`AlbumProposal.offering`, Z367).
+        var offeredThen: [Int: Set<AssetID>] = [:]
         var keptOf: [AssetID: [Int]] = [:]
         var dropped = Set<Int>()
         /// The photos of the trips that stay. Complete before the first place album: trips rank before them.
@@ -255,7 +257,10 @@ extension ProposalEngine {
                 dropped.insert(offset)
                 let kept = list[duplicate.key]
                 let whole = holdsVisits.contains(p.id)
-                if whole { takenOver[duplicate.key, default: []].formUnion(p.assetIDs.subtracting(kept.assetIDs)) }
+                if whole {
+                    takenOver[duplicate.key, default: []].formUnion(p.assetIDs.subtracting(kept.assetIDs))
+                    offeredThen[duplicate.key, default: []].formUnion(p.optionalAssetIDs)
+                }
                 standIns.append(StandIn(area: p.kind.area, suggestion: kept.id, dropped: p.id,
                                         assetIDs: whole ? p.assetIDs : p.assetIDs.intersection(kept.assetIDs), reason: .samePhotos))
             } else {
@@ -267,6 +272,7 @@ extension ProposalEngine {
             let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             for (offset, photos) in takenOver { list[offset] = takingOver(photos, into: list[offset], facts: byID) }
         }
+        for (offset, photos) in offeredThen { list[offset] = list[offset].offering(photos) }
         return list.enumerated().filter { !dropped.contains($0.offset) }.map(\.element)
     }
 

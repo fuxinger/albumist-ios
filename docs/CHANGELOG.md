@@ -15,6 +15,11 @@
   Vorschau. Was passiert, steht vorher am Knopf, auf der Seite des Albums als neue Zeile. Wo ein Album verschwindet, fragt nur
   noch iOS; davor steht größer und kürzer: „Deine Fotos bleiben. iOS fragt nur, ob das Album weg darf.“ Bleibt etwas in Fotos,
   sagt Albumist es und warum. Nur „Alles rückgängig machen“ nach einer Unterbrechung fragt weiter einmal.
+- 23.12. Eine Reise wird nicht mehr geteilt, weil man an ihrem ersten Ziel schon einmal Urlaub gemacht hat, wenn man zu
+  Hause selten fotografiert (Z327): Ein Urlaubsort gilt auch an anderen Tagen nicht mehr als Zuhause, solange es dann einen
+  anderen gewohnten Ort gibt. Wer in die Nähe eines früheren Urlaubsorts zieht, bei dem ändert sich nichts.
+- 23.12. Wer mitten in einer Reise am Flughafen zu Hause umsteigt, hat auch die Fotos von dort im Reise-Album (Z391,
+  E30-91 R4); vorher waren sie in keinem. Teilt man die Reise dort, behält jeder Teil die Fotos auf seiner Seite.
 - 23.12. Weltkugel und Reisepass: VoiceOver findet im Knopf für die Jahre keinen zweiten Knopf ohne Namen mehr.
 - 23.12. Fotos eines Ortes auf der Karte: Ort und Datum stehen auf einem dunklen Verlauf statt nur mit Schatten auf dem Foto,
   auf hellen Fotos waren sie schlecht zu lesen (Apples Kontrastprüfung).
@@ -763,10 +768,17 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 23.12. Fotos ohne Ort aus den Tagen regelmäßiger Ausflüge (Kamera ohne GPS, Bild aus einem Chat) zeigt jetzt auch das
+  Album des Ortes unter „Vielleicht passend“, wie es bei einer Reise schon war (Z367). Von selbst kommen sie
+  nicht ins Album.
+- 23.12. Die Sprache der Albumnamen folgt dem iPhone, solange man unter „Alben“ keine andere gewählt hat. Vorher blieb sie
+  stehen, sobald man irgendeine Einstellung geändert hatte (Z430). Wer schon vorher eine andere Sprache als die des iPhones
+  eingestellt hat, behält sie.
+- 23.12. Auf iOS 26 wartet die Oberfläche nicht mehr auf die Antwort des Systems, ob Apple Intelligence da ist: Die Frage
+  läuft im Hintergrund, die Suche und der Titelvorschlag kommen dazu, sobald sie beantwortet ist (Z399).
 - 22.12. Wechselt man die Sprache des iPhones, tragen die Vorschläge beim nächsten Öffnen sofort Monat, Ordner und Land in der
   neuen Sprache. Vorher standen sie bis zum Ende der nächsten Analyse in der alten da, bei pausierter Analyse auch länger, und
-  ein Album hieß dann „Kyoto, October 2024“ (Z425). Wer schon eine Einstellung
-  geändert hat, behält die Sprache von damals; ändern lässt sie sich unter „Alben“.
+  ein Album hieß dann „Kyoto, October 2024“ (Z425).
 - 22.12. Ein Bereich wie „Reisen“, in den Einstellungen aus- und wieder eingeschaltet, bringt seine Vorschläge sofort zurück,
   nicht erst mit der nächsten Analyse (Z426).
 - 22.12. Der Film ohne Grauschleier und mit ruhigem Zielpunkt (Fuchs: „hat die map an vielen Teilen einen grauschleier. Man

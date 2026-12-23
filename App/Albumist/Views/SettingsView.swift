@@ -78,7 +78,7 @@ struct SettingsView: View {
             }
 
             Section("Alben") {
-                Picker("Sprache der Albumnamen", selection: $model.settings.titleLanguage) {
+                Picker("Sprache der Albumnamen", selection: $model.settings.pickedTitleLanguage) {
                     Text("Deutsch").tag(TitleLanguage.german)
                     Text("Englisch").tag(TitleLanguage.english)
                 }

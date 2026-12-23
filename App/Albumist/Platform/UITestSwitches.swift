@@ -60,6 +60,10 @@ extension UITestSupport {
     /// of SwiftUI and stay as they are.
     static let disablesAnimations = flag("-AlbumistUITestNoAnimations")
 
+    /// `-AlbumistUITestTravelBook`: a trip's film opens and closes with the album (A185). Without it the UI tests see today's title card,
+    /// which they wait for; the album's own test asks for it.
+    static let playsTravelBook = !isRunning || flag("-AlbumistUITestTravelBook")
+
     /// Compiled in every configuration, so the release answer of `AnalysedLibraryGate` is built
     /// in every build (as `MapPrototypeGate.isDebugBuild`).
     static var isDebugBuild: Bool {
@@ -282,6 +286,7 @@ extension UITestSupport {
         #if DEBUG
         if fastStart { AppModel.shared.onboardingDone = true }
         FilmOfferStore.forgetForUITests()
+        TravelBookSeen.forget()
         HomeQuestionStore.forgetForUITests()
         PassportMomentStore.forgetForUITests()
         // A database set aside without the analysed library: whatever was fixed is gone with it.

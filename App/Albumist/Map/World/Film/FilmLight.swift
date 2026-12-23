@@ -23,7 +23,7 @@ final class FilmLightView: UIView {
     private let fallbackShape: CAShapeLayer?
     private(set) var holes: [CGRect] = []
     var cardHoles: [CGRect] = []
-    private var cachedDots = FilmLightDots()
+    private(set) var cachedDots = FilmLightDots()
     /// Whether the line winds along roads (`FilmRoad`), so its glow is drawn for itself (`draw(_:as:comet:)`).
     var winds = false
     private var vertices: [FilmLightVertex] = []

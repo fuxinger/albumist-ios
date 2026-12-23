@@ -93,6 +93,16 @@ final class WorldMapData {
         return made
     }
 
+    /// What the album around a trip's film tells (A185): the trip and all the others, with what is known of their photos.
+    func book(_ trip: MapTrip) -> TravelBookSource? {
+        guard UITestSupport.playsTravelBook else { return nil }
+        func told(_ trip: MapTrip) -> TravelBookSource.Trip {
+            .init(id: trip.id, title: trip.title, start: trip.geometry.start, end: trip.geometry.end, facts: factsByTrip[trip.id] ?? [])
+        }
+        return TravelBookSource(trip: told(trip), others: (summary?.trips ?? []).filter { $0.id != trip.id }.map(told), when: WorldMapText.when(trip.geometry),
+                                place: trip.geometry.places.max { $0.photoCount < $1.photoCount }?.coordinate)
+    }
+
     /// A trip's film as the free films count it (KAUF-06): the trip with all its photos in time order (N2) and the
     /// analysis' trips. Every film request is made with it (`FilmRequest.free`).
     func freeFilm(_ trip: MapTrip) -> FreeFilm {

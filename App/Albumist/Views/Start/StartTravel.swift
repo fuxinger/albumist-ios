@@ -127,7 +127,7 @@ final class StartTravel {
         // E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“): the new film on the satellite map, for everyone, through
         // the one gate.
         return FilmRequest(journey: trip, photos: map.lookedPhotos(trip), map: .satellite, free: map.freeFilm(trip),
-                           homes: map.summary?.homes(of: trip))
+                           homes: map.summary?.homes(of: trip), book: map.book(trip))
     }
 
     /// The film for a tap on "Film abspielen": right after the home changed the map is made anew first, so the tap plays the

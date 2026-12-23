@@ -502,6 +502,13 @@
 - Das Schwenken der Fotos kostet Rechenzeit vor jedem Ort. Kommt es nicht rechtzeitig, bleibt das Foto ruhig. Wie lange es auf
   einem iPhone dauert und wie viele Fotos schwenkten, nennt der Diagnosebericht nach jedem Film.
 - Mit „Bewegung reduzieren“ zeigt der Film die ruhige Fassung über alle seine Orte.
+- Das Album um den Film (A185, 23.12.2026) fehlt bei „Bewegung reduzieren“, im Stromsparmodus, bei Hitze und wenn der Speicher knapp
+  ist: Dann beginnt und endet der Film mit seiner Titelkarte wie bisher; der Diagnosebericht nennt den Grund. Ohne andere Reisen mit
+  Fotos hat das Album nur die Seite dieser Reise.
+- Auf den Seiten bewegen sich nur Videos und Live Photos, die schon auf dem iPhone liegen, ohne Ton. Wo keines rechtzeitig bereit
+  ist, kommt das beste Foto der Seite langsam näher. Ohne Internet hebt sich das Land aus Papier, ohne Apples Satellitenbild.
+- Hat die Reise kein Foto vom Abend, fliegen die Bilder am Schluss in einen gezeichneten Abendhimmel. Ob ein Foto am Abend entstand,
+  sagt der Sonnenstand am ersten Ort der Reise; auf sehr weiten Reisen kann das danebenliegen.
 
 ## Häufige Orte
 
@@ -751,7 +758,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - Ein neues iPhone hat drei eigene Gratis-Filme (gewollt, E30-28 (3)): Jeder Platz trägt die Marke des iPhones, auf
   dem der Film lief, und die Marke kommt mit keinem Backup mit. Schon gespielte Reisen bleiben dort frei, wenn ihre
   Plätze mit dem Backup mitkommen (am iPhone noch ungeprüft).
-- Ein Gratis-Film zählt nach etwa 10 Sekunden Abspielen ab dem Tipp; die Titelkarte zählt mit. Bei langsamem Netz
+- Ein Gratis-Film zählt nach etwa 10 Sekunden Abspielen ab dem Tipp; die Titelkarte zählt mit. Mit dem Album (A185) zählen die
+  10 Sekunden erst, wenn der Film selbst beginnt: Wer das Album schließt, hat noch keinen Film verbraucht. Bei langsamem Netz
   kann er so zählen, bevor der Flug beginnt (Z141). Pause und Hintergrund zählen nicht; wer immer vor 10 Sekunden
   schließt, bekommt nie einen ganzen Film (gewollt, E30-28 (1)).
 - Alben, die ein Tester-Build vor dem 9.12.2026 je Plan gezählt hat, haben keine Album-Kennung und kosten beim

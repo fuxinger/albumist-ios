@@ -246,6 +246,7 @@ struct SettingsView: View {
                 Text("Karten: Natural Earth. Erde: NASA. Beides gemeinfrei. Ortsnamen online: Apple.")
                     .font(.footnote).foregroundStyle(.noteText)
                 DepthModelLicenseRow()
+                LandHeightsCreditsRow()
             } header: {
                 Text("Über")
             } footer: {

@@ -12,6 +12,20 @@
   fotografiert hast, und nie in die Nähe deines heutigen Zuhauses oder dem zur Zeit der Reise, auch wenn du mittendrin umgezogen bist (vorher zählte nur das
   am ersten Reisetag, Z469, Z470). Die Straße fehlt nicht mehr, wenn das beste Foto neben der Ortsmitte entstand (Z473), und die Kamera springt nicht mehr
   an einem Ort, den sie überfliegen sollte und an dem sie doch landet (Z474).
+- 23.12. Reise-Film: Ein Fotoalbum öffnet und schließt ihn (A185, E30-124, Fuchs: „Top! Mach“ und „Passt!“ zu den Entwürfen). „Meine
+  Reisen“ geht auf, Seiten anderer Reisen blättern vorbei, dann hebt sich das Land dieser Reise samt Bergen aus der letzten
+  Seite, und die Kamera taucht durch Wolken auf Apples echte Karte. Videos und Live Photos auf den Seiten bewegen sich kurz und
+  ohne Ton. Ein Tipp überspringt das Album; hat man die Reise schon gesehen, kommt eine kurze Fassung. Am Ende liegt die Karte
+  als Doppelseite im Album, es klappt zu, löst sich in Fotos und Videos auf, die in ein Abendfoto der Reise fliegen, und fünf der
+  schönsten kommen über Namen und Zahlen zurück; ein Tipp springt dorthin. Das iPhone zeichnet alles selbst (Metal). Die 10 Sekunden
+  eines Gratis-Films zählen erst nach dem Album.
+- 23.12. Reise-Film: Beim Anflug auf Siena war am unteren Rand kurz (0,3 s) ein graues Dreieck zu sehen, weil Apples Karte dort auf
+  feinere Bilder wechselt. Rund um diesen Wechsel liegt jetzt Apples eigenes Bild vom Boden darunter (Fuchs: „Die Kleinigkeiten
+  noch raus“).
+- 23.12. Reise-Film, Funde der nachgeholten Prüfung: „Orte“ am Anfang zählt nur noch die Orte der Reise, nicht mehr die Fotos unterwegs
+  (eine Reise mit 3 Orten zeigte bis zu 33). Lädt ein Film ohne Album länger, dreht sich ein Ladezeichen. Verlässt man die App, während
+  das nächste Foto vorbereitet wird, ist es danach nicht mehr dunkel. Schließt man den Film gleich wieder, hört auch die Arbeit an seinen
+  Fotos auf.
 - 23.12. Alben nur passend ergänzen (A178, E30-90 Punkt 16, Befund Z415): Ein eigenes Album mit dem Namen eines Vorschlags wird
   nur noch ergänzt, wenn es schon mindestens ein Foto davon enthält. Sonst bleibt es unberührt, und der Vorschlag bekommt ein
   neues Album mit seinem Zeitraum im Namen („Lissabon, 10.–12. Mai 2024“, „Rom 2024–2025“). Bisher füllte Albumist jedes

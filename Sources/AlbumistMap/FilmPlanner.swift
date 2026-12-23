@@ -19,6 +19,7 @@ struct FilmPlanner {
     let pairs: [Int: PhotoPair]
     let overview: FilmCamera?
     let midst: Bool
+    let album: Bool
     let highlight: Int?
     let wholeFirst: Int?
     let ride: Bool
@@ -36,7 +37,7 @@ struct FilmPlanner {
     var lastTurn: Double?
 
     init(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
-         pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
+         pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, album: Bool = false, ending: FilmEnding = .closingTitles,
          band: Film.Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [],
          postcardLengths: [Int: Int] = [:], combined: Bool = false, arc: FilmRideArc? = nil, longerCaptions: Bool = false,
          paperTimes: Film.PaperTimes? = nil, edition: FilmEdition = .today) {
@@ -50,6 +51,7 @@ struct FilmPlanner {
         self.pairs = pairs
         self.overview = overview
         self.midst = midst && overview == nil
+        self.album = album && overview != nil
         self.highlight = highlight
         self.wholeFirst = wholeFirst
         self.ride = ride && overview != nil
@@ -59,8 +61,8 @@ struct FilmPlanner {
         self.longerCaptions = longerCaptions
         self.ending = ending
         bounds = Film.flightSeconds(stops: stops.count)
-        var resolvedBand = band ?? (ending == .lightRun ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand)
-        if self.combined, edition == .journey, ending == .lightRun {
+        var resolvedBand = band ?? (ending.runsLight ? Film.standingBand(stops: stops.count, lens: lens) : Film.finaleBand)
+        if self.combined, edition == .journey, ending.runsLight {
             let reserve = FilmEditorialFinale.galleryReserveShare(stopCount: stops.count, lens: lens)
             resolvedBand.bottom = max(resolvedBand.bottom - reserve, resolvedBand.top + Film.smallestBand)
         }
@@ -71,7 +73,7 @@ struct FilmPlanner {
         let landing = Set(pairs.keys).union([highlight, wholeFirst].compactMap { $0 })
         passes = Self.passes(passing, stops: stops, landingWidth: landingWidth, landing: landing)
         self.postcardLengths = postcardLengths
-        let start = overview != nil ? -self.paperTimes.seconds : self.midst ? -Film.midstPaperSeconds : -Film.coverSeconds
+        let start = self.album ? -Film.albumSeconds : overview != nil ? -self.paperTimes.seconds : self.midst ? -Film.midstPaperSeconds : -Film.coverSeconds
         plan = TripFlight.Plan(start: start, duration: 0, reveals: [0], preloads: [], visits: [], shots: [], lines: [], endCard: 0,
                                endButtons: 0)
         plan.passLeft = passes.mapValues(\.left)
@@ -107,6 +109,8 @@ struct FilmPlanner {
         let first = overview.map { descent(from: $0) } ?? (midst ? midstFlight() : nil) ?? home.map { homeFlight(from: $0) } ?? approach()
         plan.shots = [TimedShot(start: plan.start, shot: .still(first.camera(at: first.start))),
                       TimedShot(start: first.start, shot: .flight(first))]
+        // The album's film begins in the middle of its first flight.
+        if album { plan.shots.removeFirst() }
         let views = edition == .today ? Film.preloadViews(first) : Film.preloadViews(first, from: max(first.start, 0))
         plan.preloads = [FilmPreload(start: plan.start, reveal: 0, views: views)]
         if overview != nil { plan.descent = first.start...first.end }
@@ -128,17 +132,22 @@ struct FilmPlanner {
         plan.shots.append(TimedShot(start: end, shot: .glide(Glide(start: end, target: finale.target, distance: finale.distance,
                                                                    pitch: finale.pitch, heading: 0, rate: glideRate,
                                                                    turn: turn))))
-        if ending == .lightRun {
+        if ending.runsLight {
             let run = end...(end + Film.runSeconds)
             plan.run = run
             plan.pops = Film.pops(shares: Film.runShares(route: route, firstLeg: home == nil ? 0 : 1, stops: stops.count), run: run)
             plan.endCard = run.upperBound
             plan.endButtons = run.upperBound + Film.endRowsSeconds
+            if ending == .album {
+                let farewell = run.upperBound + Film.farewellRest
+                plan.farewell = farewell
+                (plan.endCard, plan.endButtons) = (farewell + TravelBookFarewell.titles[0], farewell + TravelBookFarewell.buttons)
+            }
         } else {
             plan.endCard = end - Film.endCardLead
             plan.endButtons = plan.endCard + Film.endButtonsDelay
         }
-        plan.duration = end + Film.endGlideSeconds
+        plan.duration = plan.farewell.map { $0 + TravelBookFarewell.seconds } ?? end + Film.endGlideSeconds
         if combined, edition == .journey { Film.loadAhead(&plan.preloads, dives: dives, survey: route.legs.compactMap { $0.surveyView(lens: lens) }) }
         plan.reveals = (plan.reveals + plan.visits.filter { $0.pass == nil }.map(\.fall)).sorted()
         return plan
@@ -203,6 +212,7 @@ struct FilmPlanner {
         }
         if lowFirst { keepLimits(&flight, pace: landing) }
         if combined { keepZoom(&flight, pace: landing) }
+        if album { flight.start = -Film.albumEntry(flight) }
         plan.arc = flight.arc
         turning(&flight, at: 0)
         return flight
@@ -340,7 +350,7 @@ struct FilmPlanner {
         var pitch = PitchPlan(low: Film.landingPitch, high: finale.pitch, lowDistance: min(Film.pitchLowDistance, tilted),
                               highDistance: min(Film.pitchHighDistance, finale.distance))
         pitch = landingPitch(pitch, at: [lastIndex])
-        let time = ending == .lightRun ? min(max(path.pathLength / Film.risePace, Film.riseSeconds), Film.longestRise) : seconds(path)
+        let time = ending.runsLight ? min(max(path.pathLength / Film.risePace, Film.riseSeconds), Film.longestRise) : seconds(path)
         func pace(_ path: FlightPath, _ seconds: Double) -> FlightPace {
             let glides = Film.pace(path, seconds: seconds, endRate: Film.endGlideRate), pan = path.lastPan * glides.endSpeed / seconds
             // Up over half the world it hardly widens at its end: to glide on at that rate, the ground ran as fast as ever when the

@@ -27,8 +27,8 @@ public struct FilmPaperRoute: Hashable, Sendable {
     /// it where the map draws its own line there, off the coordinate alone by what the markers along the leg tell
     /// (`FilmLight.lift(at:lifts:shares:)`).
     public let spots: [FilmRun.Spot]
-    /// The big trip (film review 4.12.2026, probe 5): the index in `points` of each place a leg runs through without a
-    /// stop of the film (`FilmRoute.Leg.vias`): a small dot each, and the places' count counts them too (`places(_:)`).
+    /// The big trip (film review 4.12.2026, probe 5): the index in `points` of each place a leg passes without a stop of
+    /// the film (`FilmRoute.Leg.placeShares`): a small dot each, and the places' count counts them too (`places(_:)`).
     public let vias: [Int]
 
     public init(points: [Point], stops: [Int], coordinates: [GeoCoordinate] = [], spots: [FilmRun.Spot] = [], vias: [Int] = []) {

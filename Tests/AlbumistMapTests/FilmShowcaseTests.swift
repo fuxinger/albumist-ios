@@ -9,13 +9,13 @@ import Testing
 @Suite("Trip film: a landing that takes its time goes down to the photo's place, says where it is, then shows its photo")
 struct FilmShowcaseTests {
     /// Tuscany with its high point at Siena, some places in 3D, some with a photo of a sight.
-    static func film(close: Set<Int>, highlight: Int? = 3, sights: Set<Int> = []) -> TripFlight {
+    static func film(close: Set<Int>, highlight: Int? = 3, sights: Set<Int> = [], lens: FilmLens = .phone) -> TripFlight {
         let stops = FilmGroundPicturesTests.trips[0].enumerated().map { index, stop in
             TripFlight.Stop(coordinate: stop.coordinate, height: stop.height,
                             leadCoordinate: GeoCoordinate(latitude: stop.coordinate.latitude + 0.004, longitude: stop.coordinate.longitude - 0.003),
                             hasDetailed3D: close.contains(index), showsSight: sights.contains(index))
         }
-        return TripFlight(stops: stops, home: nil, bloom: .tightBeats, opening: .signature, ending: .lightRun, legLines: true, highlight: highlight,
+        return TripFlight(stops: stops, home: nil, lens: lens, bloom: .tightBeats, opening: .signature, ending: .lightRun, legLines: true, highlight: highlight,
                           lineupPhotos: true, ride: true, passing: [2, 4], combined: true, edition: .journey)
     }
 

@@ -56,9 +56,11 @@ public struct FilmPlayback: Sendable {
     /// flights' pictures of the ground are taken; the film waits for them all under its title, so none is taken while it plays
     /// (it stuttered in its first second and a half while the last six came, recording 50961707574), but no longer than
     /// `FilmTimeline.longestLoad`: where an iPhone needs more, the later flights' come while it plays.
-    public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true, openAt: Int? = nil, grounds: Bool = true) -> FilmFrame {
+    /// `isHeld`: the album still hides the map (`FilmTimeline`).
+    public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true, openAt: Int? = nil, grounds: Bool = true,
+                               isHeld: Bool = false) -> FilmFrame {
         let isLoaded = drawn && !preloader.isBusy && (grounds || !timeline.isUnderTitle)
-        let time = timeline.advance(to: now, mapDrawn: openAt != nil || isLoaded, ready: ready)
+        let time = timeline.advance(to: now, mapDrawn: openAt != nil || isLoaded, ready: ready, isHeld: isHeld)
         var frame = flight.frame(at: time)
         if let openAt {
             openStop = openAt
@@ -131,6 +133,14 @@ public struct FilmPlayback: Sendable {
     public mutating func pause(at now: Double? = nil) { timeline.pause(at: now) }
 
     public mutating func resume(at now: Double? = nil) { timeline.resume(at: now) }
+
+    /// Whether the map is there, so the album's clouds may open (`FilmOpening.album`).
+    public var isLoaded: Bool { timeline.isLoaded }
+
+    /// Runs on to the film's end while the album closes; before that a tap does nothing here.
+    public mutating func hurry() {
+        if let farewell = flight.farewell, time >= farewell { timeline.hurry() }
+    }
 
     /// Whether the film stands under the title card waiting for the hidden map, and for how long at `now`.
     public func waitsUnderTitle(at now: Double) -> Double {

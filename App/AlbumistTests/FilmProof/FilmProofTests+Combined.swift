@@ -27,6 +27,18 @@ extension FilmProofTests {
         try await playCombined(label: "gesamtfilm-satellit")
     }
 
+    /// The same between the album's covers (A185, Fuchs 23.12.2026: „Top! Mach“, „Passt!“), `short`: as a trip's film begins from the
+    /// second time on.
+    func testFilmMitAlbum() async throws {
+        try FilmProofGate.require()
+        try await playCombined(label: "film-mit-album", album: .long)
+    }
+
+    func testFilmMitKurzemAlbum() async throws {
+        try FilmProofGate.require()
+        try await playCombined(label: "film-mit-kurzem-album", until: 6, album: .short)
+    }
+
     /// Film review 4.12.2026, decision 3 (Fuchs: „möglichst kurze Vergleichsproben“, in one run on the iPhone 18 Pro): the
     /// beginnings up to the first place's photo standing 2 s on the whole screen. The old ride as in video 12 ...
     func testAnfangBisher() async throws {
@@ -76,7 +88,7 @@ extension FilmProofTests {
     }
 
     private func playCombined(label: String, typeSize: DynamicTypeSize? = nil, beginning: FilmBeginning = .photoAndRide,
-                              until: Double? = nil) async throws {
+                              until: Double? = nil, album: TravelBookScore.Version? = nil) async throws {
         // Florence begins with the photo taken at its sight, where the camera lands (`Self.landings`), not with the sunset.
         let photos = (Self.photoNames.dropLast() + ["florenz-ponte-vecchio"]).map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
@@ -103,6 +115,13 @@ extension FilmProofTests {
         // Test data: the trip's longest day (87 photos, `magazineFacts`) was at Siena.
         request.busiestStop = 3
         request.beginning = beginning
+        if let album {
+            request.book = TravelBookSource(given: Self.album())
+            TravelBookSeen.forget()
+            // The short version is a trip's that has been seen.
+            request.tripID = Self.albumTrip
+            if album == .short { TravelBookSeen.insert(Self.albumTrip) }
+        }
         FilmPlayer.proofSpeed = Self.slowly
         let wait = FilmPictures.openingWait
         FilmPictures.openingWait = .seconds(12)

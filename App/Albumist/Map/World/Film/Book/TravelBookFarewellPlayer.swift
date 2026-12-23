@@ -1,0 +1,233 @@
+import Metal
+import QuartzCore
+import UIKit
+import AlbumistCore
+import AlbumistMap
+
+/// Plays the album that closes a trip film (A185, `TravelBookFarewell`): the film's last picture lies in it, it closes and comes apart into the
+/// trips' photos. It has no clock of its own while the film runs: the film's shows it (`FilmPlayer`), so pausing and hurrying are the
+/// film's; only the evening goes on moving once the film is over.
+@MainActor
+final class TravelBookFarewellPlayer {
+    let canvas = TravelBookCanvas()
+    /// Everything is there; the film may go over into it.
+    private(set) var isReady = false
+    /// For the diagnostics report: why there was no such end.
+    private(set) var problem: String?
+
+    private let book: TravelBookPlayer
+    private let flight: TripFlight
+    private let titlesTop: Double
+    private let map: FilmMap
+    /// Apple's still of the film's last map, until it lies in the album.
+    private var ground: CGImage?
+    private var farewell: TravelBookFarewell?
+    private var renderer: TravelBookRenderer?
+    private var task: Task<Void, Never>?
+    private var link: CADisplayLink?
+    private var after: (since: Double, time: Double)?
+
+    /// The film begins with it so many seconds before it is seen.
+    static let before = 22.0
+    /// Sizes of the small photos' picture and of a large one, in pixels.
+    private static let card = 192, large = 1_100, moved = 720
+
+    /// A large photo with a motion of its own: it moves while it comes near.
+    private struct Moving {
+        let photo: AssetID
+        let size: (width: Int, height: Int)
+        var clip: TravelBookClip?
+        var hasBegun = false
+    }
+
+    private var moving: [Int: Moving] = [:]
+
+    init(book: TravelBookPlayer, film: FilmPlayer, titlesTop: Double) {
+        (self.book, flight, map, self.titlesTop) = (book, film.flight, film.map, titlesTop)
+    }
+
+    /// `favourite`: the photo the film's end has always shown of a stop.
+    func prepare(favourite: @escaping @MainActor (Int) -> UIImage?) {
+        guard task == nil, !isReady, problem == nil else { return }
+        task = Task { [weak self] in await self?.load(favourite) }
+    }
+
+    private func load(_ favourite: @MainActor (Int) -> UIImage?) async {
+        guard let land = book.land else {
+            problem = "country"
+            return
+        }
+        async let still = TravelBookStill.last(of: flight, on: map)
+        let request = book.request, printer = TravelBookPrinter(press: land.machine.press), renderer = TravelBookRenderer(machine: land.machine)
+        (renderer.relief, renderer.way, renderer.ground) = (land.relief, land.way, land.ground)
+        renderer.pictures[.prints] = land.prints
+        renderer.title = await printer.title(String(localized: "Meine Reisen"), years: book.years)
+        let flock = TravelBookFlock(trip: request.trip, others: request.others, place: request.place)
+        let small = await request.photos(flock.small, side: Double(Self.card)), cards = flock.small.compactMap { small[$0] }
+        guard !Task.isCancelled else { return }
+        guard let sheet = await printer.grid(cards, aspects: Array(repeating: 1, count: cards.count), columns: 8, rows: 8, side: Self.card) else {
+            problem = "photos"
+            return
+        }
+        renderer.pictures[.cards] = sheet.texture
+        let shapes = await large(flock.big, request, printer, renderer)
+        var evening: Double?
+        if let photo = flock.evening, let image = await request.photo(photo, side: Double(Self.large) * 2) {
+            let shape = Self.shape(image), size = Self.size(shape, longest: Self.large * 2)
+            renderer.pictures[.evening] = await printer.photo(image, width: size.width, height: size.height)
+            evening = shape
+        }
+        let landings = await landings(favourite, printer, renderer)
+        ground = await still
+        if ground == nil, !Task.isCancelled { ground = await TravelBookStill.last(of: flight, on: map) }
+        guard !Task.isCancelled else { return }
+        // A black one would lie in the album like a hole.
+        if let found = ground, TravelBookStill.isBlack(found) == true { ground = nil }
+        guard ground != nil else {
+            problem = "map"
+            return
+        }
+        let start = land.sheet.landing(flight.camera(at: flight.farewell ?? flight.duration), below: flight.lens.below, height: flight.lens.height)
+        var made = TravelBookFarewell(start: start, width: flight.lens.width, height: flight.lens.height, titlesTop: titlesTop, small: cards.count,
+                                      big: shapes, evening: evening, landings: landings, seed: flock.small.count * 7 + landings.count)
+        made.country = land.country
+        (farewell, self.renderer, isReady) = (made, renderer, true)
+    }
+
+    /// The large photos that come close: their pictures, and the shape of each.
+    private func large(_ photos: [AssetID], _ request: TravelBookRequest, _ printer: TravelBookPrinter, _ renderer: TravelBookRenderer) async -> [Double] {
+        var shapes: [Double] = []
+        for photo in photos {
+            guard let image = await request.photo(photo, side: Double(Self.large)), !Task.isCancelled else { continue }
+            let shape = Self.shape(image), size = Self.size(shape, longest: Self.large)
+            renderer.pictures[.big(shapes.count)] = await printer.photo(image, width: size.width, height: size.height)
+            if request.moves(photo) { moving[shapes.count] = Moving(photo: photo, size: Self.size(shape, longest: Self.moved)) }
+            shapes.append(shape)
+        }
+        return shapes
+    }
+
+    /// Where the favourite photos come back to, above the closing titles, and their pictures.
+    private func landings(_ favourite: @MainActor (Int) -> UIImage?, _ printer: TravelBookPrinter,
+                          _ renderer: TravelBookRenderer) async -> [TravelBookFarewell.Landing] {
+        var landings: [TravelBookFarewell.Landing] = []
+        for slot in FilmEditorialFinale.layoutPrints(selectedStops: flight.editorialFinale.selectedStops, lens: flight.lens, titlesTop: titlesTop) {
+            guard let image = favourite(slot.stop), !Task.isCancelled else { continue }
+            let size = Self.size(slot.width / slot.height, longest: 400)
+            renderer.pictures[.returned(landings.count)] = await printer.photo(image, width: size.width, height: size.height)
+            landings.append(.init(x: slot.x, y: slot.y, width: slot.width, height: slot.height))
+        }
+        return landings
+    }
+
+    private static func shape(_ image: UIImage) -> Double { min(max(Double(image.size.width / max(image.size.height, 1)), 0.5), 2.4) }
+
+    private static func size(_ shape: Double, longest: Int) -> (width: Int, height: Int) {
+        (max(Int(Double(longest) * min(shape, 1)), 2), max(Int(Double(longest) * min(1 / shape, 1)), 2))
+    }
+
+    /// The film's last picture lies in the album first; the map stands still by now.
+    func take() {
+        guard let renderer, let ground, let picture = TravelBookStill.whole(ground, of: map) else { return }
+        renderer.film = try? book.land?.machine.press.drawn(picture.width, picture.height) { context in
+            TravelBookPress.put(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height), of: context)
+        }
+        self.ground = nil
+        #if DEBUG
+        // One nobody can read counts as black: run 51310716013 said that all was well.
+        book.log?("FILM_BOOK last picture=\(picture.width)x\(picture.height) black=\(TravelBookStill.isBlack(picture) == false ? 0 : 1)")
+        #endif
+    }
+
+    private func move(at time: Double, _ renderer: TravelBookRenderer) {
+        for (index, big) in moving {
+            let age = time - TravelBookFarewell.bigStarts[index]
+            if age > TravelBookFarewell.bigStay || (age >= 0 && !big.hasBegun && big.clip?.isReady != true) {
+                // Its last picture stays as it flies off; one whose motion did not come in time stays the photo.
+                big.clip?.stop()
+                moving[index] = nil
+            } else if let clip = big.clip {
+                guard age >= 0 else { continue }
+                moving[index]?.hasBegun = true
+                if let texture = clip.picture(at: age) { renderer.pictures[.big(index)] = texture }
+            } else if age > -2.6 {
+                moving[index]?.clip = TravelBookClip(seconds: TravelBookFarewell.bigStay, size: .init(width: big.size.width, height: big.size.height),
+                                                     press: renderer.machine.press) { [request = book.request] in await request.motion(big.photo) }
+            }
+        }
+    }
+
+    func show(at time: Double) {
+        guard let farewell, let renderer else { return }
+        move(at: time, renderer)
+        if renderer.pace.isShort { canvas.coarser(renderer.pace) }
+        renderer.show(farewell.frame(at: time), on: canvas.metal)
+    }
+
+    // MARK: Once the film is over
+
+    /// The sky and the last photos go on moving a little, for as long as someone looks (`stay`), at half the pictures.
+    func goOn(from time: Double) {
+        guard link == nil, farewell != nil else { return }
+        after = (CACurrentMediaTime(), time)
+        let link = CADisplayLink(target: TravelBookFarewellTick(player: self), selector: #selector(TravelBookFarewellTick.tick(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    private static let stay = 15.0
+
+    fileprivate func tick(_ now: Double) {
+        guard let after else { return }
+        let gone = max(now - after.since, 0)
+        // It comes to rest instead of stopping short.
+        let share = min(gone / Self.stay, 1), run = Self.stay * (share - share * share * share / 3)
+        show(at: after.time + run)
+        if share >= 1 { rest() }
+    }
+
+    private func rest() {
+        link?.invalidate()
+        link = nil
+    }
+
+    /// The film's end is there and the album is not: it does not come any more.
+    func giveUp() {
+        if problem == nil { problem = "late" }
+        close()
+    }
+
+    func close() {
+        rest()
+        task?.cancel()
+        for big in moving.values { big.clip?.stop() }
+        moving = [:]
+        (task, renderer, farewell, ground, isReady) = (nil, nil, nil, nil, false)
+        canvas.empty()
+    }
+
+    /// Its part of the diagnostics report's line.
+    func report(into line: inout TravelBookMeasurement, isShown: Bool) {
+        line.ending = isShown ? "shown" : problem
+        if let counts = renderer?.pace.counts { (line.endPictures, line.endSlow, line.endLongest) = (counts.all, counts.slow, counts.longest) }
+    }
+}
+
+/// The frame clock must not keep the player.
+@MainActor private final class TravelBookFarewellTick: NSObject {
+    weak var player: TravelBookFarewellPlayer?
+
+    init(player: TravelBookFarewellPlayer) {
+        self.player = player
+        super.init()
+    }
+
+    @objc func tick(_ link: CADisplayLink) {
+        guard let player else {
+            link.invalidate()
+            return
+        }
+        player.tick(link.targetTimestamp)
+    }
+}

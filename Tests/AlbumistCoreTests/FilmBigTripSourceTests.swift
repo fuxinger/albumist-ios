@@ -18,7 +18,10 @@ extension WorldMapFilmSourceTests {
         #expect(fields.contains("varvias:[[GeoCoordinate]]{get{journeyDraft.vias}"))
         let profile = AppSource.code(try AppSource.read(Self.film + "FilmProfile.swift")).filter { !$0.isWhitespace }
         #expect(profile.contains("varvias:[[GeoCoordinate]]=[]") && profile.contains("vias:journey.vias(geometry:geometry),"))
-        #expect(profile.contains("beginning:plan.beginning,vias:plan.vias,roads:roads,edition:.journey)"))
+        // The photos on the way lead the line, they are no places (23.12.2026: „33 Orte“ on a trip to 3).
+        #expect(profile.contains("places:journey.vias(geometry:geometry),") && profile.contains("made.vias=journey.routeWaypoints(")
+                && !profile.contains("made.places="))
+        #expect(profile.contains("beginning:plan.beginning,vias:plan.vias,places:plan.places,roads:roads,edition:.journey)"))
     }
 
     /// Apple's map is asked for the roads between the points the film lands at, worked out from the same wishes as the film itself
@@ -42,7 +45,7 @@ extension WorldMapFilmSourceTests {
         #expect(try code("FilmRequest+Journey.swift").contains("self.homes=homes"))
     }
 
-    /// On the map: a dot at each place a leg's line has reached (`FilmRoute.Leg.viasReached`), where the map draws the line
+    /// On the map: a dot at each place a leg's line has reached (`FilmRoute.Leg.placesReached`), where the map draws the line
     /// through it (each place is one of its leg's markers, `FilmLight.supports(through:samples:)`), as strongly as the leg.
     @Test func theLightLineShowsADotAtEveryPlaceItReached() throws {
         let map = AppSource.code(try AppSource.read(Self.film + "FilmMap+Light.swift"))
@@ -50,9 +53,9 @@ extension WorldMapFilmSourceTests {
         #expect(show.contains("let dots = placeDots(frame, camera: camera, now: now, offset: offset)") && show.contains("dots: dots,"))
         let dots = try #require(AppSource.body(of: "private func placeDots(", in: map))
         #expect(dots.contains("for index in frame.lineTips.indices where index < flight.route.legs.count && index < supports.shares.count {"))
-        #expect(dots.contains("let reached = leg.viasReached(frame.lineTips[index])"))
+        #expect(dots.contains("let reached = leg.placesReached(frame.lineTips[index])"))
         #expect(dots.contains("guard !reached.isEmpty, opacity > 0.001 else { continue }"))
-        #expect(dots.contains("guard let point = linePoint(index, along: leg.viaShares[place], camera: camera, now: now),"))
+        #expect(dots.contains("guard let point = linePoint(index, along: along, camera: camera, now: now),"))
         // On the road where the line follows one (Fuchs 22.12.2026), else straight between the markers.
         let road = AppSource.code(try AppSource.read(Self.film + "FilmMap+Road.swift"))
         let onLine = try #require(AppSource.body(of: "func linePoint(", in: road))

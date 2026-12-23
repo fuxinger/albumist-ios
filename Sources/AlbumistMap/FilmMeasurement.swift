@@ -116,6 +116,8 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     public var groundSeconds: Double?
     /// How far Apple's map was off the lens the pictures lie by as they first covered it (`FilmLens.apple`), points.
     public var lensOff: Double?
+    /// The album around the film (A185); nil in a report from before 23.12.2026 and for today's film.
+    public var book: TravelBookMeasurement?
 
     /// Frames of one part of the film (`FilmPart`).
     public struct Part: Codable, Hashable, Sendable {
@@ -290,6 +292,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
                          + "\(Self.count(grounds)), there at the start \(Self.count(groundsReady)), \(Self.seconds(groundSeconds)) s each, "
                          + "\(Self.seconds(lensOff)) pt beside the map")
         }
+        if let book { lines.append(book.line) }
         return lines
     }
 

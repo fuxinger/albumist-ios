@@ -25,8 +25,8 @@ import AlbumistTestSupport
 /// - Without a dialog (`directCalls`) it checks the `if` the note stands in, next to the call.
 @Suite("Announcing the iOS question before albums are deleted")
 struct DeleteQuestionNoteTests {
-    static let german = "iOS fragt gleich noch einmal, ob Albumist die Alben löschen darf. Deine Fotos bleiben."
-    static let english = "iOS will ask once more whether Albumist may delete the albums. Your photos stay."
+    static let german = "Deine Fotos bleiben. iOS fragt nur, ob das Album weg darf."
+    static let english = "Your photos stay. iOS only asks whether the album may go."
     /// What the views use to say it.
     static let note = "DeleteQuestionNote"
     /// The ways into the plan executor that can delete albums or folders: an undo, the undo of

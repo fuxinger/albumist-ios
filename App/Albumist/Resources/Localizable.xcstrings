@@ -16780,12 +16780,12 @@
         }
       }
     },
-    "iOS fragt gleich noch einmal, ob Albumist die Alben löschen darf. Deine Fotos bleiben." : {
+    "Deine Fotos bleiben. iOS fragt nur, ob das Album weg darf." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS will ask once more whether Albumist may delete the albums. Your photos stay."
+            "value" : "Your photos stay. iOS only asks whether the album may go."
           }
         }
       }

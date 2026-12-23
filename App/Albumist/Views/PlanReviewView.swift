@@ -811,12 +811,12 @@ struct ResultCard: View {
     /// The moment is there: the main cover lay down on the stack, or the symbol shows. The
     /// screen's success tap waits for it (`ExecutionHaptics`).
     var onMoment: () -> Void = {}
-    @State private var confirmUndo = false
-    /// The undo deletes albums or folders: the confirmation says that iOS asks next (P3-07).
+    /// The undo deletes albums or folders: the line under its button says that iOS asks (P3-07).
+    /// Worked out when the button shows, before any tap: Albumist does not ask itself (E30-118).
     @State private var undoDeletes = false
-    /// Albumist reads the albums to see whether the undo deletes any: a spinner beside the
-    /// button, and no second tap meanwhile (third review of P3-07, SHOULD-2).
-    @State private var askingUndo = false
+    /// From the tap until the undo ended: a spinner beside the button, and no second tap
+    /// meanwhile (third review of P3-07, SHOULD-2).
+    @State private var startingUndo = false
     @State private var photosDidNotOpen = false
     /// The height the screen shows of the scroll view the result stands in: between the
     /// navigation bar and the tab bar (`containerRelativeFrame`). Nil until measured.
@@ -871,13 +871,6 @@ struct ResultCard: View {
             // Seen: on screen for a moment, again for each plan the card shows (an undo).
             do { try await Task.sleep(for: ReviewPrompt.seenAfter) } catch { return }
             ReviewPrompt.shared.resultSeen(plan)
-        }
-        .confirmationDialog("Änderungen rückgängig machen?", isPresented: $confirmUndo, titleVisibility: .visible) {
-            Button("Rückgängig machen", role: .destructive) {
-                Task { await model.undo(plan) }
-            }
-        } message: {
-            DeleteQuestionNote.message(Text(ResultText.undoQuestion(PlanReceipt.Kind(plan))), deletes: undoDeletes)
         }
     }
 
@@ -954,6 +947,13 @@ struct ResultCard: View {
             if let undoNote {
                 undoButton
                 note(undoNote)
+                // iOS asks before an album goes: said here, before the tap, and larger (A181).
+                if undoDeletes {
+                    DeleteQuestionNote.text
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -961,20 +961,19 @@ struct ResultCard: View {
     /// A real button that says what it does (draft E3).
     private var undoButton: some View {
         Button {
-            guard !askingUndo else { return }
-            askingUndo = true
+            // At the tap, without a question of Albumist's own (Fuchs 22.12.2026, E30-118).
+            guard !startingUndo else { return }
+            startingUndo = true
             Task {
-                // Full access first: not "not possible" after the dialog was confirmed.
-                guard await model.changesHaveFullAccess() else { askingUndo = false; return }
-                undoDeletes = await model.undoDeletesCollections(plan)
-                askingUndo = false
-                confirmUndo = true
+                await model.undo(plan)
+                startingUndo = false
             }
         } label: {
-            Label("Rückgängig machen", systemImage: "arrow.uturn.backward").checkingBeside(askingUndo)
+            Label("Rückgängig machen", systemImage: "arrow.uturn.backward").checkingBeside(startingUndo)
         }
         .buttonStyle(SecondaryButtonStyle())
-        .disabled(askingUndo)
+        .disabled(startingUndo)
+        .task(id: plan.id) { undoDeletes = await model.undoDeletesCollections(plan) }
     }
 
     /// A small note in the note grey, centred.
@@ -1162,14 +1161,6 @@ enum ResultText {
                 ? String(localized: "Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
                 : String(localized: "Entfernt nur die neuen Alben, Ordner und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
         }
-    }
-
-    /// The question before the undo; `DeleteQuestionNote` adds that the photos stay, or that iOS asks.
-    /// The same words as on the receipt and in the history (`UndoQuestion.note`): empty folders of
-    /// Albumist go too, also those of an earlier change (E30-23; design panel A144, D-47).
-    static func undoQuestion(_ kind: PlanReceipt.Kind) -> String {
-        kind == .removed ? String(localized: "Albumist bringt zurück, was es entfernt hat.")
-            : String(localized: "Alben, Zuordnungen und leere Ordner von Albumist werden entfernt.")
     }
 
     /// Steps that did not happen, with what that means for the kind of plan.

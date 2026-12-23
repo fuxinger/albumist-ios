@@ -395,9 +395,9 @@ struct HistoryView: View {
     /// The cover of each change listed (`PlanCovers.mosaic`), worked out off the main thread;
     /// empty until then (the rows show the calm ground meanwhile).
     @State private var covers: [AlbumistID: PlanCovers.Mosaic] = [:]
-    /// A row's "Rückgängig machen" (U-12): the list keeps the one check and question, so a second
-    /// row can neither replace it nor be asked under the first row's question (second check, M1).
-    @State private var undoQuestion = HistoryUndoQuestion()
+    /// A row's "Rückgängig machen" (U-12): the list keeps the one undo that runs, so a second row
+    /// starts none beside it.
+    @State private var rowUndo = HistoryRowUndoState()
 
     var body: some View {
         List {
@@ -409,7 +409,7 @@ struct HistoryView: View {
                     Text("Noch keine Änderungen").foregroundStyle(.secondary)
                 }
                 ForEach(model.history) { plan in
-                    HistoryRow(plan: plan, cover: covers[plan.id], undoQuestion: $undoQuestion)
+                    HistoryRow(plan: plan, cover: covers[plan.id], rowUndo: $rowUndo)
                 }
                 if model.historyHasMore {
                     Button("Ältere anzeigen") { Task { await model.loadMoreHistory() } }
@@ -424,8 +424,6 @@ struct HistoryView: View {
         }
         .navigationTitle("Verlauf und Rückgängig")
         .navigationBarTitleDisplayMode(.inline)
-        // Left for a receipt or the albums while a row checks: that check asks nothing any more.
-        .onDisappear { undoQuestion.checking = nil }
         // The covers of the changes listed, again when the facts change (the photos' dates and
         // ranks with them): a photo the analysis finds to be a sensitive document leaves its
         // cover at once.
@@ -437,21 +435,12 @@ struct HistoryView: View {
     }
 }
 
-/// The history's one question before an undo (U-12): the row being checked (full access,
-/// whether iOS asks as well), then what is asked. One row at a time.
-struct HistoryUndoQuestion {
-    var checking: AlbumistID?
-    var ask: HistoryUndoAsk?
-
-    var isBusy: Bool { checking != nil || ask != nil }
-}
-
-/// What a history row's undo asks (U-12), worked out on the tap: the plan, whether iOS asks as
-/// well, and whether only the rest is taken back.
-struct HistoryUndoAsk {
-    let plan: ChangePlan
-    let deletes: Bool
-    let rest: Bool
+/// The undo a history row started (U-12): one row at a time.
+struct HistoryRowUndoState {
+    /// The change being taken back, from the tap until it ended.
+    var running: AlbumistID?
+    /// It deletes albums or folders: the row says that iOS asks (P3-07).
+    var deletes = false
 }
 
 /// One executed plan; opens its change receipt (with "Rückgängig machen" there). Its cover shows
@@ -462,8 +451,8 @@ struct HistoryRow: View {
     var plan: ChangePlan
     /// The change's cover (`PlanCovers.mosaic`); nil while the history works it out.
     var cover: PlanCovers.Mosaic?
-    /// The list's question before an undo (`HistoryView`), shown on the row it is about.
-    @Binding var undoQuestion: HistoryUndoQuestion
+    /// The list's one undo from a row (`HistoryView`), shown on the row it is about.
+    @Binding var rowUndo: HistoryRowUndoState
 
     var body: some View {
         PushLink(.receipt(PlanToken(plan))) {
@@ -484,92 +473,73 @@ struct HistoryRow: View {
             .padding(.vertical, Theme.Spacing.xs)
         }
         .accessibilityIdentifier("history.row")
-        .modifier(HistoryRowUndo(plan: plan, question: $undoQuestion))
+        .modifier(HistoryRowUndo(plan: plan, undo: $rowUndo))
     }
 }
 
 /// "Rückgängig machen" on a history row itself (usability review U-12: four steps to it, its
 /// button at the end of the receipt): a swipe from the trailing edge and the row's long press,
-/// as Apple's lists offer their frequent action. Asked first with the receipt's question
-/// (`PlanReceiptView`), whether iOS asks too, after full access is checked; nothing changes
-/// without the confirmation. Only where the receipt offers it (`PlanReceipt.offersUndo`). The
-/// question hangs from its own row, so its arrow points at the change it is about.
+/// as Apple's lists offer their frequent action. Taken back at the tap, without a question of
+/// Albumist's own (Fuchs 22.12.2026, E30-118): the swipe needs its own tap (no full swipe), and
+/// the menu's line says what it does. When an album goes, the row says so before iOS asks. Only
+/// where the receipt offers it (`PlanReceipt.offersUndo`).
 struct HistoryRowUndo: ViewModifier {
     @Environment(AppModel.self) private var model
     var plan: ChangePlan
-    /// The list's one question (`HistoryView`): this row's while it checks or asks.
-    @Binding var question: HistoryUndoQuestion
+    /// The list's one undo from a row (`HistoryView`).
+    @Binding var undo: HistoryRowUndoState
 
     private var offered: Bool {
         PlanReceipt.offersUndo(plan, undone: model.undonePlans.contains(plan.id)) && !model.execution.isRunning
     }
 
-    /// This row's question is shown; closing it without an answer clears it.
-    private var asked: Binding<Bool> {
-        Binding(get: { question.ask?.plan.id == plan.id },
-                set: { if !$0, question.ask?.plan.id == plan.id { question.ask = nil } })
-    }
-
     func body(content: Content) -> some View {
-        // The swipe's button and the menu go at the tap: the row itself shows the moment of checking.
-        content
-            .checkingBeside(question.checking == plan.id)
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                if offered {
-                    // No destructive role: with it iOS takes the row away at the tap, and the question
-                    // with it (smoke run 46547347846; second check of U-12, M2). Red all the same.
-                    Button { ask() } label: {
-                        Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
-                    }
-                    .tint(.red)
-                    .accessibilityIdentifier("history.row.undo")
+        // The swipe's button and the menu go at the tap: the row itself shows that it runs.
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            content
+                .checkingBeside(undo.running == plan.id)
+            if undo.running == plan.id && undo.deletes {
+                DeleteQuestionNote.text
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if offered {
+                // No destructive role: with it iOS takes the row away at the tap (smoke run
+                // 46547347846; second check of U-12, M2), and the change stays in the history.
+                Button { start() } label: {
+                    Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
+                }
+                .tint(.red)
+                .accessibilityIdentifier("history.row.undo")
+            }
+        }
+        .contextMenu {
+            if offered {
+                Button(role: .destructive) { start() } label: {
+                    Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
+                    // A second Text in the label is the item's second line, as on an album.
+                    Text("Entfernt nur die neuen Alben und Zuordnungen dieser Änderungen. Deine Fotos bleiben.")
                 }
             }
-            .contextMenu {
-                if offered {
-                    Button(role: .destructive) { ask() } label: {
-                        Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
-                    }
-                }
-            }
-            .confirmationDialog(UndoQuestion.title(rest: question.ask?.rest ?? false), isPresented: asked,
-                                titleVisibility: .visible, presenting: question.ask) { ask in
-                Button(role: .destructive) {
-                    Task {
-                        await model.undo(ask.plan)
-                        await model.refreshDerived()
-                    }
-                } label: {
-                    UndoQuestion.button(rest: ask.rest)
-                }
-            } message: { ask in
-                DeleteQuestionNote.message(UndoQuestion.note(rest: ask.rest), deletes: ask.deletes)
-            }
-    }
-
-    /// One row at a time: a tap while another row checks or asks does nothing.
-    private func ask() {
-        guard !question.isBusy else { return }
-        question.checking = plan.id
-        Task {
-            let toAsk = await check()
-            // The list was left meanwhile and dropped the check: no question.
-            guard question.checking == plan.id else { return }
-            question.checking = nil
-            question.ask = toAsk
         }
     }
 
-    /// As the receipt's `askUndo`: full access first, then whether iOS will ask as well. Nil when
-    /// nothing is asked: no full access, or no longer offered when the check ends (taken back
-    /// meanwhile, a run started).
-    private func check() async -> HistoryUndoAsk? {
-        guard await model.changesHaveFullAccess() else { return nil }
-        let deletes = await model.undoDeletesCollections(plan)
-        // Taken back in part before: the question is about the rest, as on the receipt.
-        let rest = await model.undoneInPart(plan)
-        guard offered else { return nil }
-        return HistoryUndoAsk(plan: plan, deletes: deletes, rest: rest)
+    /// One row at a time: a tap while another row's undo runs does nothing. Full access first,
+    /// then whether iOS will ask, then the undo, if it is still offered (taken back meanwhile, a
+    /// run started).
+    private func start() {
+        guard undo.running == nil else { return }
+        undo = HistoryRowUndoState(running: plan.id)
+        Task {
+            defer { undo = HistoryRowUndoState() }
+            guard await model.changesHaveFullAccess() else { return }
+            undo.deletes = await model.undoDeletesCollections(plan)
+            guard offered else { return }
+            await model.undo(plan)
+            await model.refreshDerived()
+        }
     }
 }
 

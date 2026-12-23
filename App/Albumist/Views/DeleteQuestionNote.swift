@@ -1,15 +1,16 @@
 import SwiftUI
 
-/// Before Albumist deletes albums or folders in Photos, iOS asks once more ("delete 15 albums
-/// and 9 folders"). Albumist's own confirmation before it says so, so the word "delete" in the
-/// iOS question does not scare (review 18.11., P3-07). Only when the change really deletes one
-/// (`AppModel.undoDeletesCollections`, `ChangePlan.deletesCollections`): an undo that only
-/// takes photos out of albums says nothing about deleting. `DeleteQuestionNoteTests` finds
-/// every confirmation by what its button calls.
+/// Before Albumist deletes albums or folders in Photos, iOS asks ("delete 15 albums and 9
+/// folders"), and no app can switch that off. The screen with the button says so first, so the
+/// word "delete" in the iOS question does not scare (review 18.11., P3-07). Only when the change
+/// really deletes one (`AppModel.undoDeletesCollections`, `ChangePlan.deletesCollections`): an
+/// undo that only takes photos out of albums says nothing about deleting. Albumist itself asks
+/// only before "Alles rückgängig machen" (E30-118); `DeleteQuestionNoteTests` finds every
+/// confirmation, and every undo without one, by what its button calls.
 enum DeleteQuestionNote {
     /// The sentence itself, the one place it is written.
     static var text: Text {
-        Text("iOS fragt gleich noch einmal, ob Albumist die Alben löschen darf. Deine Fotos bleiben.")
+        Text("Deine Fotos bleiben. iOS fragt nur, ob das Album weg darf.")
     }
 
     /// A confirmation's message: `lead`, then the iOS question when `deletes`, otherwise that

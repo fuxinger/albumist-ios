@@ -125,14 +125,15 @@ extension ProposalCurationRuleTests {
         let visits = AlbumProposal(id: AlbumistID("visits"), kind: .placeCollection(.locality), title: "Salzburg",
                                    folderPath: ["Reisen"], assetIDs: Set(shared + (0..<20).map { AssetID("v\($0)") }),
                                    placeKeys: [PlaceKey(level: .locality, path: "at/salzburg/salzburg")])
-        var standIns: [StandIn] = []
-        let kept = germanEngine().curated([visits, region], home: HomeContext(), standIns: &standIns)
+        var standIns: [StandIn] = [], insideTrips: [AlbumProposal] = []
+        let kept = germanEngine().curated([visits, region], home: HomeContext(), standIns: &standIns, insideTrips: &insideTrips)
         #expect(kept.map(\.id) == [region.id])
         #expect(standIns.contains { $0.dropped == visits.id && $0.suggestion == region.id && $0.reason == .samePhotos })
         var renamed = visits
         renamed.title = "Salzburg-Stadt"
         var none: [StandIn] = []
-        #expect(Set(germanEngine().curated([renamed, region], home: HomeContext(), standIns: &none).map(\.id)) == [region.id, visits.id])
+        let both = germanEngine().curated([renamed, region], home: HomeContext(), standIns: &none, insideTrips: &insideTrips)
+        #expect(Set(both.map(\.id)) == [region.id, visits.id])
         #expect(none.isEmpty)
     }
 

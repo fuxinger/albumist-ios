@@ -107,11 +107,13 @@ public struct ProposalEngine: Sendable {
         // its country, which would otherwise come back as the same photos under another name.
         // One name in one area, one album (I-11): what curation left under one name is told
         // apart by where its photos were taken (looked up only then).
-        let kept = Self.distinctTitles(curated(result, home: home, standIns: &standIns, users: users.union(named), facts: usable), labels: labels,
-                                       placeOf: Self.lazyPlaces(of: usable))
+        var insideTrips: [AlbumProposal] = []
+        let curatedOnce = curated(result, home: home, standIns: &standIns, insideTrips: &insideTrips, users: users.union(named), facts: usable)
+        let kept = Self.distinctTitles(curatedOnce, labels: labels, placeOf: Self.lazyPlaces(of: usable))
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
         if !withheld.isEmpty { withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) }
+        withheld += insideTrips
         let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
         return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
                            standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)
@@ -123,6 +125,7 @@ public struct ProposalEngine: Sendable {
     /// - the towns between the photos any place needs and the more a town needs now, so that an
     ///   album Albumist made for one when fewer were enough keeps counting (second check of
     ///   A102, B2).
+    /// The towns and regions whose photos all lie in trips join them after curation (E30-116).
     func placeSuggestions(_ facts: [AssetFacts], profile: LibraryProfile) -> (shown: [AlbumProposal], withheld: [AlbumProposal]) {
         var shown: [AlbumProposal] = []
         var withheld: [AlbumProposal] = []
@@ -142,9 +145,9 @@ public struct ProposalEngine: Sendable {
     func keptBack(_ withheld: [AlbumProposal], trips: [AlbumProposal], home: HomeContext) -> [AlbumProposal] {
         func curatedAlone(_ some: [AlbumProposal]) -> [AlbumProposal] {
             guard !some.isEmpty else { return [] }
-            var unused: [StandIn] = []
+            var unused: [StandIn] = [], insideTrips: [AlbumProposal] = []
             let ids = Set(some.map(\.id))
-            return curated(trips + some, home: home, standIns: &unused).filter { ids.contains($0.id) }
+            return curated(trips + some, home: home, standIns: &unused, insideTrips: &insideTrips).filter { ids.contains($0.id) } + insideTrips
         }
         let isTown = { (p: AlbumProposal) in p.kind == .placeCollection(.locality) }
         return curatedAlone(withheld.filter(isTown)) + curatedAlone(withheld.filter { !isTown($0) })

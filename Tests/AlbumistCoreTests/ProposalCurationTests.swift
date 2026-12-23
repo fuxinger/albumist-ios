@@ -364,15 +364,14 @@ struct ProposalCurationRuleTests {
     }
 
     /// Two visits are no routine yet: no album of the visits beside the trips. The town, seen on
-    /// both, has its own album (towns by default since E30-23, Fuchs 2.12.2026: a town visited
-    /// more than once); with countries instead of towns, as before, Austria holds both.
-    @Test func twoDayTripsAreTwoTripsAndTheirTown() {
+    /// both, has none either: the trips hold all its photos (E30-116, Fuchs 22.12.2026; until then
+    /// an album "Innsbruck", E30-23). With countries instead of towns, Austria holds both.
+    @Test func twoDayTripsAreTwoTripsWithoutTheirTown() {
         var lib = everydayLibrary()
         _ = trip(&lib, Self.innsbruckSpot, from: "2025-05-04", to: "2025-05-04", perDay: 15)
         _ = trip(&lib, Self.innsbruckSpot, from: "2026-08-02", to: "2026-08-02", perDay: 15)
         let proposals = germanEngine().proposals(for: analysis(lib, places: places))
-        #expect(Set(proposals.map(\.title)) == ["Innsbruck, 4. Mai 2025", "Innsbruck, 2. August 2026", "Innsbruck"])
-        #expect(proposals.first { $0.title == "Innsbruck" }?.kind == .placeCollection(.locality))
+        #expect(Set(proposals.map(\.title)) == ["Innsbruck, 4. Mai 2025", "Innsbruck, 2. August 2026"])
         let countries = germanEngine { $0.places.includesCountries = true; $0.places.includesCities = false }
             .proposals(for: analysis(lib, places: places))
         #expect(Set(countries.map(\.title)) == ["Innsbruck, 4. Mai 2025", "Innsbruck, 2. August 2026", "Österreich"])

@@ -314,7 +314,9 @@ class MainTestedByPullRequestTests(unittest.TestCase):
     def ci_run(self, sha, ios="skipped", event="push", branch="main"):
         return {"id": 7, "head_sha": sha, "event": event, "head_branch": branch}, \
             {"jobs": [{"name": "Changes / What changed", "conclusion": "success"},
-                      {"name": "iOS build and tests (macOS)", "conclusion": ios}]}
+                      {"name": "iOS build and tests (macOS)", "conclusion": ios},
+                      # Its twin of a TestFlight run, skipped in every other one (E30-121): never read as the Mac job.
+                      {"name": "iOS build and tests (macOS, TestFlight)", "conclusion": "skipped"}]}
 
     def check_tested_job(self, run, jobs, workflow="ci.yml", **kw):
         pull_api = self.api(**kw)

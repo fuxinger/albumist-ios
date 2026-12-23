@@ -6,21 +6,24 @@ import AlbumistMap
 struct EarthStage: View {
     var earth: EarthModel
     var covers: [AlbumistID: AssetID]
+    /// Apple's map may come over the earth (`EarthMap`).
+    var allowsMap = false
     var onTrip: (AlbumistID) -> Void
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             EarthSky()
             EarthGround(earth: earth)
-            EarthSurface(model: earth, onTrip: onTrip)
+            EarthSurface(model: earth, allowsMap: allowsMap, covers: covers, onTrip: onTrip)
                 .opacity(earth.isFaded ? 0 : 1)
                 // One element for the whole earth: which countries have their colour. The trips are the cards.
                 .accessibilityElement()
                 .accessibilityLabel(Text(verbatim: EarthWords.earth(earth.content, year: earth.year)))
                 .accessibilityAddTraits(.isImage)
                 .accessibilityIdentifier("world.earth")
+            // Over the map they are its own (`EarthMapPin`), at the same places.
             EarthPinsLayer(earth: earth, covers: covers)
-                .opacity(earth.isFaded ? 0 : 1)
+                .opacity(earth.isFaded ? 0 : 1 - earth.landing)
             EarthVeil(earth: earth)
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -108,7 +111,7 @@ private struct EarthPinsLayer: View {
                 EarthHouse().position(x: home.x, y: home.y)
             }
             ForEach(earth.pins.pins) { pin in
-                EarthPinView(pin: pin, cover: covers[pin.id])
+                EarthPinView(pin: pin, cover: covers[pin.trip].map { pin.cover ?? $0 })
                     .opacity(pin.opacity)
                     .position(x: pin.x, y: pin.y)
                     .zIndex(pin.isCurrent ? 1 : 0)
@@ -120,7 +123,7 @@ private struct EarthPinsLayer: View {
 }
 
 /// Home: near enough for the country, never the home itself (`RoundedHome`).
-private struct EarthHouse: View {
+struct EarthHouse: View {
     @ScaledMetric(relativeTo: .caption2) private var side: CGFloat = 24
 
     var body: some View {
@@ -135,7 +138,7 @@ private struct EarthHouse: View {
 }
 
 /// A trip's round photo on a short pole, whose foot stands on the place: the middle of this view.
-private struct EarthPinView: View {
+struct EarthPinView: View {
     var pin: EarthPins.Pin
     var cover: AssetID?
 

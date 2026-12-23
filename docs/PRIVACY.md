@@ -213,7 +213,9 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
   Orten gibst, und Suchbegriffe gehen nie dorthin: Die Suche nach einem selbst benannten Ort liest
   den Namen nur aus dem Suchindex im Speicher des iPhones.
 - **Weltkugel („Deine Welt“):** Sie zeichnet das iPhone selbst aus Bildern, die in der App liegen; dafür geht nichts ins Internet.
-- **Apples Karte („Deine Welt“):** Sie öffnet sich über den Karten-Knopf der Weltkugel. Die Karte lädt ihre Kartenbilder von Apple, nur für die
+- **Apples Karte („Deine Welt“):** Sie öffnet sich über den Karten-Knopf der Weltkugel, und beim Vergrößern kommt sie von selbst über die
+  Weltkugel, bis auf die Straße (E30-133). Damit sie dann schon da ist, lädt sie die Gegend, die die Kugel gerade zeigt, sobald dort eine
+  Reise aus der Nähe zu sehen ist; für die ganze Erde lädt sie nichts (`EarthMap`). Die Karte lädt ihre Kartenbilder von Apple, nur für die
   Ausschnitte, die sie zeigt; dabei sieht Apple diesen Ausschnitt und die IP-Adresse des
   Geräts. Weil die Karte deine Reisen zeigt, liegt dieser Ausschnitt meist um deine Reiseziele:
   Apple erfährt daraus ungefähr die Gegend. Der Reise-Film zeigt auf dieser Karte

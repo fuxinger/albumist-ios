@@ -9,8 +9,8 @@ struct EarthLandingTests {
     typealias Point = EarthView.Point
     static let screens = EarthFrameTests.screens
     static let frame = screens[0]
-    static let places = [EarthViewTests.rome, EarthViewTests.auckland, GeoCoordinate(latitude: 71, longitude: 25.8), GeoCoordinate(latitude: 0, longitude: 179.9),
-                         GeoCoordinate(latitude: -54.8, longitude: -68.3)]
+    static let places = [EarthViewTests.rome, EarthViewTests.auckland, GeoCoordinate(latitude: 71, longitude: 25.8),
+                         GeoCoordinate(latitude: 0, longitude: 179.9), GeoCoordinate(latitude: -54.8, longitude: -68.3)]
 
     static func motion(_ place: GeoCoordinate, radius: Double, heading: Double = 0, in frame: EarthFrame = frame, lands: Bool = true) -> EarthMotion {
         var motion = EarthMotion(frame: frame, aim: .init(middle: place, radius: radius, heading: heading))

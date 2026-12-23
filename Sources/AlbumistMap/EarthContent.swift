@@ -14,6 +14,18 @@ public struct EarthContent: Hashable, Sendable {
         /// The country outlined while the trip is in the middle; nil in a disputed area.
         public var mainCountry: String?
         public var cover: AssetID?
+        /// All its places, most photos first, seen from near (`EarthPins`); empty for a trip to one place.
+        public var places: [Place] = []
+    }
+
+    /// A place of a trip on Apple's map.
+    public struct Place: Hashable, Sendable {
+        /// Into `TripGeometry.places`.
+        public var index: Int
+        public var coordinate: GeoCoordinate
+        public var cover: AssetID?
+        /// Where the trip's own photo stands.
+        public var isMain: Bool
     }
 
     struct Counted: Hashable, Sendable {
@@ -59,7 +71,8 @@ public struct EarthContent: Hashable, Sendable {
             // Without a photo on the map it has no place on the globe (`TripGeometry.destination`).
             drawn[trip.id].flatMap { $0.geometry.destination.isPlausible ? $0 : nil }.map { map in
                 Trip(id: trip.id, title: map.title, place: map.geometry.destination, year: trip.firstPhoto.year, countries: Set(trip.countries.keys),
-                     mainCountry: trip.mainCountry.flatMap { $0.count == 2 ? $0 : nil }, cover: map.geometry.places.first?.coverCandidates.first)
+                     mainCountry: trip.mainCountry.flatMap { $0.count == 2 ? $0 : nil }, cover: map.geometry.places.first?.coverCandidates.first,
+                     places: Self.places(map.geometry))
             }
         }
         counted = count.trips.map { Counted(year: $0.firstPhoto.year, countries: Set($0.countries.keys)) }
@@ -77,6 +90,15 @@ public struct EarthContent: Hashable, Sendable {
             guard let place = places.first else { return nil }
             return .init(code: country.code, number: page.number, year: country.firstVisit.year, place: place)
         })
+    }
+
+    /// A trip to one place has its photo there already.
+    static func places(_ trip: TripGeometry) -> [Place] {
+        let known = trip.places.enumerated().filter { $0.element.coordinate.isPlausible }
+        guard known.count > 1, let main = trip.destinationIndex, known.contains(where: { $0.offset == main }) else { return [] }
+        return known.sorted { ($1.element.photoCount, $0.offset) < ($0.element.photoCount, $1.offset) }.map {
+            Place(index: $0.offset, coordinate: $0.element.coordinate, cover: $0.element.coverCandidates.first, isMain: $0.offset == main)
+        }
     }
 
     /// The place of a trip in a country with the most photos; the trip's own when none of its places says the country.

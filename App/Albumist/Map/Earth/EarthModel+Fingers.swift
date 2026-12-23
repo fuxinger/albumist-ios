@@ -13,7 +13,8 @@ extension EarthModel {
         let x = min(Double(trips.count - 1), max(0, position)), first = Int(x), second = min(trips.count - 1, first + 1)
         choose(trips[Int(x.rounded())].id)
         tapped = nil
-        guard !calm else { return }
+        // Over the map the card waits until the row rests: from street to street it flies, and no finger could lead that way.
+        guard !calm, motion.landing == 0 else { return }
         let frame = motion.frame
         motion.follow(EarthMotion.between(frame.trip(at: trips[first].place), frame.trip(at: trips[second].place), at: x - Double(first)))
         needsPicture()
@@ -22,8 +23,13 @@ extension EarthModel {
     /// The row came to rest at a card without a finger on the earth: with Reduce Motion, or moved by VoiceOver.
     func cardsRested() {
         guard telling == nil, let trip = trip(current) else { return }
-        let aim = motion.frame.trip(at: trip.place)
-        if calm || !motion.isMoving { go(to: aim) }
+        if calm || !motion.isMoving { go(to: motion.frame.trip(at: trip.place, radius: nearness)) }
+    }
+
+    /// How near a trip is shown: on the earth as its card stands for it, on the map as near as it is now, but never only a street.
+    private var nearness: Double {
+        let frame = motion.frame
+        return motion.landing == 0 ? frame.near : max(frame.landed, min(motion.aim.radius, frame.town))
     }
 
     private func choose(_ id: AlbumistID) {
@@ -32,15 +38,15 @@ extension EarthModel {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
-    /// Shows a trip on the earth and its card, at least `radius` large.
-    func select(_ id: AlbumistID, radius: Double? = nil) {
+    /// Shows a trip on the earth and its card, at least `radius` large; `place`: one of its places on the map.
+    func select(_ id: AlbumistID, radius: Double? = nil, at place: GeoCoordinate? = nil) {
         guard let trip = trips.first(where: { $0.id == id }) else { return }
+        if id != current { chosenPlace = nil }
         current = id
         tapped = nil
         rowTarget = RowTarget(trip: id, isAnimated: true)
-        var aim = motion.frame.trip(at: trip.place)
-        if let radius { aim.radius = min(motion.frame.closest, max(aim.radius, radius)) }
-        go(to: aim)
+        let frame = motion.frame, wanted = min(motion.nearest, max(frame.near, radius ?? nearness))
+        go(to: frame.trip(at: place ?? trip.place, radius: frame.settled(wanted, down: true)))
     }
 
     /// A tap on the card in the middle or on its photo (E30-133): the card unfolds upwards, the earth stands above it.
@@ -48,10 +54,13 @@ extension EarthModel {
         guard telling == nil, !isUnfolded, trips.contains(where: { $0.id == id }) else { return }
         isUnfolded = true
         makeRoom()
-        select(id, radius: motion.aim.radius)
+        // On the map the trip already in sight stays where it is.
+        if id == current, motion.landing == 1, pins.pins.contains(where: { $0.trips.contains(id) }) { return }
+        select(id, radius: motion.landing == 1 ? nil : motion.aim.radius)
     }
 
     func fold() {
+        chosenPlace = nil
         guard isUnfolded else { return }
         isUnfolded = false
         makeRoom()
@@ -90,7 +99,7 @@ extension EarthModel {
     func letGo(x: Double, y: Double) {
         guard telling == nil else { return }
         let limit = 2_600.0
-        if !motion.comeBack(calm: calm), !calm { motion.coast(x: min(limit, max(-limit, x)), y: min(limit, max(-limit, y))) }
+        if !motion.comeBack(calm: calm, down: wentDown), !calm { motion.coast(x: min(limit, max(-limit, x)), y: min(limit, max(-limit, y))) }
         settle()
         needsPicture()
     }
@@ -99,21 +108,23 @@ extension EarthModel {
     func gripped(at point: EarthView.Point) {
         guard telling == nil else { return }
         tapped = nil
+        gripPoint = point
         grip = EarthGrip(motion, at: point)
     }
 
     /// `scale` and `rotation` (clockwise, in radians) since `gripped(at:)`.
     func held(at point: EarthView.Point, scale: Double, rotation: Double) {
         guard telling == nil, grip != nil else { return }
+        gripPoint = point
         grip?.move(scale: scale, rotation: rotation, on: motion)
         if let grip { motion.hold(grip, at: point) }
         needsPicture()
     }
 
     func endGrip() {
-        guard grip != nil else { return }
-        grip = nil
-        motion.comeBack(calm: calm)
+        guard let last = grip else { return }
+        (grip, wentDown) = (nil, last.isDown)
+        motion.comeBack(calm: calm, down: wentDown)
         settle()
         needsPicture()
     }
@@ -128,7 +139,11 @@ extension EarthModel {
     private func settle() {
         guard !isUnfolded, motion.aim.radius > motion.frame.whole * 1.2 else { return }
         let middle = GlobeVector(motion.aim.middle)
-        let nearest = trips.map { (id: $0.id, away: middle.angle(to: GlobeVector($0.place))) }.min { $0.away < $1.away }
+        let isNear = motion.aim.radius > motion.frame.places
+        let nearest = trips.map { trip in
+            let places = isNear && !trip.places.isEmpty ? trip.places.map(\.coordinate) : [trip.place]
+            return (id: trip.id, away: places.map { middle.angle(to: GlobeVector($0)) }.min() ?? .infinity)
+        }.min { $0.away < $1.away }
         guard let nearest, nearest.away < 1.1, nearest.id != current else { return }
         current = nearest.id
         rowTarget = RowTarget(trip: nearest.id, isAnimated: true)
@@ -144,6 +159,8 @@ extension EarthModel {
             fold()
             return nil
         }
+        // Apple's map says itself what lies there.
+        guard motion.landing == 0 else { return nil }
         let slack = 14 / motion.view.radius * 180 / .pi
         let land = motion.view.place(at: .init(x: x, y: y)).flatMap { content.tapped($0, in: shapes, slack: slack) }
         tapped = land == tapped ? nil : land
@@ -151,23 +168,33 @@ extension EarthModel {
         return nil
     }
 
-    /// Several trips under one photo: nearer first; as near as it goes, each tap brings the next one.
+    /// Several trips under one photo: nearer first; as near as it goes, each tap brings the next one. With the map they come as near as they
+    /// need to stand apart, and what never does (two trips to the same hotel) changes with each tap at once.
     private func tap(_ pin: EarthPins.Pin) -> AlbumistID? {
-        let closest = motion.frame.closest
+        let isOver = motion.lands
+        if let apart = pin.apart, !isOver || apart * 1.2 < motion.nearest {
+            guard !isOver, motion.isClosest else {
+                select(pin.trip, radius: isOver ? apart * 1.2 : motion.nearest, at: pin.coordinate)
+                return nil
+            }
+        }
         guard pin.trips.count > 1 else {
-            if pin.id == current { return pin.id }
-            select(pin.id, radius: motion.aim.radius)
+            if pin.trip == current {
+                chosenPlace = pin.place
+                return pin.trip
+            }
+            select(pin.trip, radius: motion.aim.radius, at: pin.coordinate)
             return nil
         }
-        let next = pin.trips.firstIndex { $0 == current }.map { pin.trips[($0 + 1) % pin.trips.count] } ?? pin.id
-        select(motion.isClosest ? next : pin.id, radius: closest)
+        let next = pin.trips.firstIndex { $0 == current }.map { pin.trips[($0 + 1) % pin.trips.count] } ?? pin.trip
+        select(next, radius: isOver ? motion.aim.radius : motion.nearest, at: isOver ? pin.coordinate : nil)
         return nil
     }
 
     func doubleTap(atX x: Double, y: Double) {
         guard telling == nil, let place = motion.view.place(at: .init(x: x, y: y)) else { return }
-        go(to: .init(middle: GeoCoordinate(latitude: min(70, max(-70, place.latitude)), longitude: place.longitude),
-                     radius: min(motion.frame.closest, motion.aim.radius * 2)), seconds: 0.45)
+        let radius = motion.frame.settled(min(motion.nearest, motion.aim.radius * 2), down: motion.lands), most = motion.landing > 0 ? 80.0 : 70
+        go(to: .init(middle: GeoCoordinate(latitude: min(most, max(-most, place.latitude)), longitude: place.longitude), radius: radius), seconds: 0.45)
     }
 
     func showWhole() {

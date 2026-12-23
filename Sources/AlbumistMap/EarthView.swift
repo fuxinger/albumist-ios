@@ -144,7 +144,8 @@ public struct EarthView: Hashable, Sendable {
         let degrees = 180 / Double.pi / max(radius, 1), turn = heading * .pi / 180
         let (x, y) = heading == 0 ? (x, y) : (x * cos(turn) - y * sin(turn), y * cos(turn) + x * sin(turn))
         var turned = self
-        let wide = max(0.35, cos(middle.latitude * .pi / 180))
+        // Close to a pole a far earth would spin; near it the ground goes with the finger there too.
+        let wide = max(min(0.35, 250 / max(radius, 1)), cos(middle.latitude * .pi / 180))
         turned.middle.latitude = min(80, max(-80, middle.latitude + y * degrees))
         turned.middle.longitude = Self.wrapped(middle.longitude - x * degrees / wide)
         return turned

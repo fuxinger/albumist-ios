@@ -77,9 +77,15 @@ enum EarthWords {
 /// country.
 enum EarthDiagnostics {
     private static let key = "world.earth.last"
+    private static let mapKey = "world.earth.map"
 
     static func store(loadMilliseconds: Int, megabytes: Int) {
         UserDefaults.standard.set("geladen in \(loadMilliseconds) ms, \(megabytes) MB Bilder", forKey: key)
+    }
+
+    /// Apple's map over the globe: how long it took until it could be seen.
+    static func store(mapMilliseconds: Int) {
+        UserDefaults.standard.set("Apples Karte nach \(mapMilliseconds) ms", forKey: mapKey)
     }
 
     static func store(problem: String) {
@@ -87,6 +93,7 @@ enum EarthDiagnostics {
     }
 
     static func lines() -> [String] {
-        UserDefaults.standard.string(forKey: key).map { ["Weltkugel: \($0)"] } ?? []
+        let known = [key, mapKey].compactMap { UserDefaults.standard.string(forKey: $0) }
+        return known.isEmpty ? [] : ["Weltkugel: \(known.joined(separator: ", "))"]
     }
 }

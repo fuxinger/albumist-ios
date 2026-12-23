@@ -57,6 +57,7 @@ final class EarthRenderer: NSObject {
         queue = device?.makeCommandQueue()
         super.init()
         model.needsPicture = { [weak self] in self?.needsPicture() }
+        model.isDrawn = { [weak self] in self.map { $0.textures != nil && $0.appear == 1 } ?? true }
     }
 
     func attach(to view: MTKView) {
@@ -120,9 +121,10 @@ final class EarthRenderer: NSObject {
         }
     }
 
-    /// About 170 MB lie under the film, Apple's map or another page: they come again when the earth is in sight (`needsPicture`).
+    /// About 170 MB lie under the film, Apple's map or another page: they come again when the earth is in sight, or near it on the way
+    /// up from the ground (`needsPicture`).
     private func memoryIsShort() {
-        guard model.isCovered || view?.window == nil, textures != nil else { return }
+        guard model.isCovered || model.isOnGround || view?.window == nil, textures != nil else { return }
         (textures, appear) = (nil, 0)
     }
 
@@ -150,12 +152,17 @@ final class EarthRenderer: NSObject {
 
     func needsPicture() {
         guard let view else { return }
-        if textures == nil, pipeline != nil, loading == nil, !model.isCovered, model.problem == nil { load() }
+        loadAgain()
         view.preferredFramesPerSecond = ProcessInfo.processInfo.isLowPowerModeEnabled ? 60 : view.window?.windowScene?.screen.maximumFramesPerSecond ?? 60
         guard view.isPaused else { return }
         last = nil
         view.enableSetNeedsDisplay = false
         view.isPaused = false
+    }
+
+    /// The pictures went while nobody saw the earth (`memoryIsShort`).
+    private func loadAgain() {
+        if textures == nil, pipeline != nil, loading == nil, !model.isCovered, !model.isOnGround, model.problem == nil { load() }
     }
 
     private func rest() {
@@ -167,13 +174,15 @@ final class EarthRenderer: NSObject {
     private func draw(_ view: MTKView) {
         let now = CACurrentMediaTime(), step = last.map { min(0.1, max(0, now - $0)) } ?? 0
         last = now
+        loadAgain()
         let isReady = pipeline != nil && textures != nil
         var moves = model.advance(by: step)
         if isReady, appear < 1 {
             appear = min(1, appear + step / Self.appearSeconds)
             moves = true
         }
-        let isShown = !isReady || encode(in: view)
+        // Under the map alone nothing of the earth is seen.
+        let isShown = !isReady || model.landing == 1 || encode(in: view)
         misses = isShown ? 0 : misses + 1
         // Never rest on a picture that did not reach the screen (no drawable free), and never try for ever.
         if !moves, isShown || misses > 5 { rest() }

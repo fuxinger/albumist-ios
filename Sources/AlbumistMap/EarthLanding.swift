@@ -24,7 +24,7 @@ extension EarthFrame {
 
     /// Between the globe and the map nothing rests: on the way down it goes on to the map, on the way up back to the globe; what
     /// had hardly begun goes back.
-    func settled(_ radius: Double, down: Bool) -> Double {
+    public func settled(_ radius: Double, down: Bool) -> Double {
         guard radius > closest, radius < landed else { return radius }
         return down && radius > closest * 1.06 || radius > landed * 0.96 ? landed : closest
     }

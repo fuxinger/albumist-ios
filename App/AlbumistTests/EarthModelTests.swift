@@ -101,15 +101,15 @@ struct EarthModelTests {
         #expect(model.isUnfolded && model.current == first.id)
         let moves = try await Self.moves(model)
         #expect(calm ? moves == 0 : moves > 10)
-        #expect(model.motion.frame == whole.unfolded && model.pins.pins.first?.id == first.id)
+        #expect(model.motion.frame == whole.unfolded && model.pins.pins.first?.trip == first.id)
         let photo = try #require(model.pins.pins.first)
         #expect(photo.y - photo.lift - photo.side / 2 > whole.top && photo.y < whole.height / 2)
         // Pulled along, the earth leaves the card its trip; a photo on it shows the other one's.
         model.turned(byX: 0, y: 1)
         model.letGo(x: 0, y: 0)
         #expect(model.current == first.id && model.isUnfolded)
-        let other = try #require(model.pins.pins.first { $0.id == second.id || $0.trips.contains(second.id) })
-        if other.id == second.id {
+        let other = try #require(model.pins.pins.first { $0.trips.contains(second.id) })
+        if other.trip == second.id {
             #expect(model.tap(atX: other.x, y: other.y - other.lift) == nil && model.current == second.id && model.isUnfolded)
             _ = try await Self.moves(model)
         }

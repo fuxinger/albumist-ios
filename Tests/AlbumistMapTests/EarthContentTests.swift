@@ -30,6 +30,21 @@ struct EarthContentTests {
         }
     }
 
+    /// The places are those of the map, by their place in it; a trip to one place needs none, its own photo stands there.
+    @Test func aTripKnowsItsPlacesOnTheMap() throws {
+        for trip in Self.content.trips {
+            let geometry = try #require(MapSummaryTests.summary.trips.first { $0.id == trip.id }).geometry
+            #expect(trip.places.isEmpty == (geometry.places.count < 2) && trip.places.filter(\.isMain).count == (trip.places.isEmpty ? 0 : 1))
+            for place in trip.places {
+                #expect(place.coordinate == geometry.places[place.index].coordinate && place.cover == geometry.places[place.index].coverCandidates.first)
+                #expect(!place.isMain || place.coordinate == trip.place)
+            }
+            let counts = trip.places.map { geometry.places[$0.index].photoCount }
+            #expect(counts == counts.sorted(by: >))
+        }
+        #expect(Self.content.trips.contains { $0.places.count > 1 })
+    }
+
     @Test func homeHasItsColourWithTheTripsAndInAYearOnlyWithATripThere() {
         let content = Self.content
         #expect(content.countries(year: nil) == ["IS", "PT"] && content.coloured(year: nil) == ["DE", "IS", "PT"])
@@ -179,14 +194,53 @@ struct EarthPinsTests {
     @Test func onePhotoStandsForTripsAtOnePlaceAndNoneCoversAnother() throws {
         let pins = Self.pins()
         let rome = try #require(pins.pins.first)
-        #expect(rome.id == AlbumistID("Rom") && rome.isCurrent && rome.side == 56 && rome.trips.count == 2 && rome.opacity == 1)
+        #expect(rome.trip == AlbumistID("Rom") && rome.isCurrent && rome.side == 56 && rome.trips.count == 2 && rome.opacity == 1)
         // The one in the middle is larger, whichever it is.
         #expect(Self.pins(current: "Rom 2").pins.first?.trips == [AlbumistID("Rom 2"), AlbumistID("Rom")])
-        #expect(!pins.pins.contains { $0.id == AlbumistID("Kyoto") })
+        #expect(!pins.pins.contains { $0.trip == AlbumistID("Kyoto") })
         for a in pins.pins {
             for b in pins.pins where a.id != b.id { #expect(hypot(a.x - b.x, a.y - a.lift - b.y + b.lift) >= (a.side + b.side) / 2) }
         }
         #expect(pins.home != nil)
+    }
+
+    /// A trip through Italy as the map has it: from far one photo, near one for each place, and a tap knows which place it means.
+    static let italy: EarthContent.Trip = {
+        var italy = trip("Italien", 41.9, 12.5)
+        let places = [(1, 41.9, 12.5, "rom"), (0, 43.77, 11.25, "florenz"), (2, 43.32, 11.33, "siena"), (3, 41.902, 12.503, "rom 2")]
+        italy.places = places.map {
+            .init(index: $0.0, coordinate: .init(latitude: $0.1, longitude: $0.2), cover: AssetID($0.3), isMain: $0.0 == 1)
+        }
+        return italy
+    }()
+
+    static func near(_ place: GeoCoordinate, radius: Double, trips: [EarthContent.Trip] = [italy], current: String = "Italien") -> EarthPins {
+        EarthPins(trips: trips, current: AlbumistID(current), home: place, view: frame.view(of: place, radius: radius), frame: frame, sizes: .large)
+    }
+
+    @Test func nearEachPlaceOfATripHasItsPhoto() throws {
+        let far = Self.near(Self.italy.place, radius: Self.frame.places * 0.99)
+        #expect(far.pins.map(\.id) == [.init(trip: Self.italy.id)] && far.pins[0].place == nil && far.pins[0].cover == nil && far.pins[0].apart == nil)
+        // The trip's own photo stays where it was when the others come.
+        let rome = Self.near(Self.italy.place, radius: Self.frame.places * 1.01)
+        #expect(rome.pins.first?.id == far.pins[0].id && rome.pins.first?.place == 1 && rome.pins.first?.isCurrent == true && rome.pins.first?.cover == nil)
+        #expect(rome.pins.first?.trips == [Self.italy.id])
+        let tuscany = Self.near(.init(latitude: 43.55, longitude: 11.3), radius: Self.frame.places * 2)
+        #expect(tuscany.pins.map(\.place) == [0, 2] && tuscany.pins.map(\.cover) == [AssetID("florenz"), AssetID("siena")])
+        #expect(tuscany.pins.allSatisfy { !$0.isCurrent && $0.side == EarthPins.Sizes.large.other && $0.trips == [Self.italy.id] })
+        // Two places close together stand apart at the size the photo says, and not much before.
+        let together = try #require(rome.pins.first?.apart)
+        #expect(Self.near(Self.italy.place, radius: together * 1.2).pins.count == 2 && Self.near(Self.italy.place, radius: together * 0.8).pins.count == 1)
+        // Home is only roughly known: it never stands in a street.
+        #expect(Self.near(.init(latitude: 51, longitude: 10), radius: Self.frame.near).home != nil && tuscany.home == nil)
+    }
+
+    /// Two trips to the same place never stand apart: nothing to go nearer for.
+    @Test func tripsToTheSamePlaceStayOnePhoto() throws {
+        let again = Self.trip("Rom", 41.9, 12.5)
+        let both = Self.near(again.place, radius: Self.frame.street, trips: [again, Self.italy], current: "Rom")
+        let one = try #require(both.pins.first), apart = try #require(one.apart)
+        #expect(both.pins.count == 1 && one.trips == [again.id, Self.italy.id] && apart > Self.frame.street * 100)
     }
 
     /// The place opposite lies in the middle of the picture too, behind the earth: no photo and no house shine through.

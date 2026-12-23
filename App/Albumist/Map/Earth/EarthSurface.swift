@@ -4,9 +4,12 @@ import UIKit
 import AlbumistCore
 import AlbumistMap
 
-/// The earth in SwiftUI: the view Metal draws in, and the fingers on it.
+/// The earth in SwiftUI: the view Metal draws in, Apple's map over it once the ground is near, and the fingers on both.
 struct EarthSurface: UIViewRepresentable {
     let model: EarthModel
+    /// „Orte online genauer bestimmen“ is on: Apple's map may load its pictures (docs/PRIVACY.md).
+    var allowsMap: Bool
+    var covers: [AlbumistID: AssetID]
     /// A tap on the photo in the middle.
     var onTrip: (AlbumistID) -> Void
     @Environment(\.colorScheme) private var scheme
@@ -25,16 +28,28 @@ struct EarthSurface: UIViewRepresentable {
 
     private func update(_ fingers: EarthFingers) {
         fingers.onTrip = onTrip
+        fingers.map.covers = covers
+        fingers.map.isAllowed = allowsMap
         fingers.renderer.isDark = scheme == .dark
         fingers.renderer.highContrast = contrast == .increased
     }
 
-    static func dismantleUIView(_ view: EarthMetalView, coordinator: EarthFingers) { coordinator.renderer.stop() }
+    static func dismantleUIView(_ view: EarthMetalView, coordinator: EarthFingers) {
+        coordinator.map.stop()
+        coordinator.renderer.stop()
+    }
 }
 
 /// Tells when a finger comes down: what moves stops at once, as in Apple's Maps.
 final class EarthMetalView: MTKView {
     var onTouch: () -> Void = {}
+    /// Apple's legal link on the map, which lies over the earth and leaves all other fingers to it.
+    var link: (CGPoint, UIEvent?) -> UIView? = { _, _ in nil }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard super.hitTest(point, with: event) != nil else { return nil }
+        return link(point, event) ?? self
+    }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         onTouch()
@@ -47,6 +62,7 @@ final class EarthMetalView: MTKView {
 final class EarthFingers: NSObject {
     private let model: EarthModel
     let renderer: EarthRenderer
+    let map: EarthMap
     var onTrip: (AlbumistID) -> Void = { _ in }
     private weak var view: EarthMetalView?
     private let pinch = UIPinchGestureRecognizer(), rotation = UIRotationGestureRecognizer()
@@ -54,6 +70,7 @@ final class EarthFingers: NSObject {
     init(model: EarthModel) {
         self.model = model
         renderer = EarthRenderer(model: model)
+        map = EarthMap(model: model)
     }
 
     func attach(to view: EarthMetalView) {
@@ -73,6 +90,8 @@ final class EarthFingers: NSObject {
             view.addGestureRecognizer(recognizer)
         }
         renderer.attach(to: view)
+        map.attach(to: view)
+        view.link = { [weak map] point, event in map?.legalLink(at: point, with: event) }
     }
 
     @objc private func turn(_ pan: UIPanGestureRecognizer) {

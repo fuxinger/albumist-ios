@@ -5,8 +5,8 @@ import AlbumistWorldMap
 
 /// „Weltkugel“ behind the tile „Karte“ of the start page (draft 1, „So bauen“, Fuchs 22.12.2026, E30-111): where the user has been, the
 /// earth has its colours; everywhere else it is paper, and in the dark appearance only visited countries have their lights on. The
-/// earth is drawn on the iPhone from pictures in the app (`EarthRenderer`), nothing is loaded; Apple's map with every place is one tap
-/// away for everything nearer.
+/// earth is drawn on the iPhone from pictures in the app (`EarthRenderer`), nothing is loaded; nearer than those are sharp it goes over
+/// into Apple's map, down to a street (`EarthMap`, E30-133). Apple's map with the lists of all places is one tap away.
 struct EarthScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(Purchases.self) private var purchases
@@ -52,7 +52,7 @@ struct EarthScreen: View {
             let insets = proxy.safeAreaInsets
             let size = CGSize(width: proxy.size.width, height: proxy.size.height + insets.top + insets.bottom)
             ZStack {
-                EarthStage(earth: earth, covers: covers, onTrip: open)
+                EarthStage(earth: earth, covers: covers, allowsMap: model.settings.privacy.allowOnlineGeocoding, onTrip: open)
                     .ignoresSafeArea()
                 VStack(spacing: Theme.Spacing.m) {
                     Spacer(minLength: 0)
@@ -292,7 +292,7 @@ extension EarthScreen {
             onMap = { leaveCard { show(.trip(trip.id)) } }
         }
         return EarthTripSheet(trip: trip, card: cards.first { $0.id == trip.id }, onPage: onPage, onMap: onMap,
-                              onClose: { earth.fold() }, onCover: { earth.isCovered = $0 })
+                              chosen: earth.chosenPlace, onClose: { earth.fold() }, onCover: { earth.isCovered = $0 })
     }
 
     private func openPage(_ proposal: AlbumProposal) {

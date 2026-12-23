@@ -32,6 +32,8 @@ final class EarthModel {
     var telling: Telling?
     /// The card of the trip in the middle is unfolded (`EarthTripSheet`): the earth stands above it.
     var isUnfolded = false
+    /// The place whose photo on the map unfolded the card, into `TripGeometry.places`.
+    var chosenPlace: Int?
     /// The earth cannot be drawn (no Metal, a picture gone): the cards and the map still work.
     private(set) var problem: String?
     /// The earth is drawn and its colours have come or are on their way.
@@ -49,6 +51,8 @@ final class EarthModel {
     private(set) var heading = 0.0
     /// Land runs under the title, which ends at `titleBottom`.
     private(set) var isVeiled = false
+    /// How much of Apple's map is seen over the earth, from 0 to 1 (E30-133).
+    private(set) var landing = 0.0
     private(set) var titleBottom = 112.0
     /// The earth's shadow on the paper: only under the whole earth.
     private(set) var shadow: Shadow?
@@ -76,8 +80,17 @@ final class EarthModel {
     @ObservationIgnored private var isOpen = false
     @ObservationIgnored var isReady = false
     @ObservationIgnored private var fades = 0
-    /// Two fingers hold the earth.
+    /// Two fingers hold the earth, and where.
     @ObservationIgnored var grip: EarthGrip?
+    @ObservationIgnored var gripPoint = EarthView.Point(x: 0, y: 0)
+    /// The last hold went down to the ground.
+    @ObservationIgnored var wentDown = false
+    /// Apple's map is drawn and may come over the earth (`EarthMap`).
+    @ObservationIgnored private(set) var hasMap = false
+    /// Tells the map after each picture where the earth stands, and whether it rests there.
+    @ObservationIgnored var moved: (_ rests: Bool) -> Void = { _ in }
+    /// Whether the earth has its pictures: they may go while only the map is seen (`EarthRenderer`).
+    @ObservationIgnored var isDrawn: () -> Bool = { true }
     /// The finger on the earth ended the story.
     @ObservationIgnored var endsStory = false
     /// The film or Apple's map covers the earth: its pictures may go when the iPhone runs short of memory.
@@ -149,7 +162,7 @@ final class EarthModel {
             motion.jump(to: frame.opening(over: trips.map(\.place)))
         } else if atRest {
             // The same picture in the new room (a larger text, another year's cards).
-            let radius = wasAll ? frame.whole : min(frame.closest, max(frame.whole, motion.aim.radius))
+            let radius = wasAll ? frame.whole : min(motion.nearest, max(frame.whole, motion.aim.radius))
             motion.jump(to: .init(middle: motion.aim.middle, radius: radius, heading: motion.aim.heading))
         }
         needsPicture()
@@ -184,19 +197,54 @@ final class EarthModel {
     /// Moves everything on by `seconds`; whether there is more to come.
     func advance(by seconds: Double) -> Bool {
         for event in show?.advance(by: seconds) ?? [] { tell(event) }
+        meetMap()
         let moves = motion.advance(by: seconds)
         let wasRunning = colours.isRunning, runs = colours.advance(by: seconds)
         if wasRunning, !runs, telling == nil { seen.add(content.story.visits.map(\.code)) }
         place()
+        moved(!moves && grip == nil)
         return moves || runs || show != nil
     }
+
+    // MARK: Apple's map
+
+    /// The map can be seen now, or no longer: not allowed any more it goes at once, offline once the earth is back.
+    func mapChanged(isThere: Bool, atOnce: Bool = false) {
+        guard isThere != hasMap || atOnce else { return }
+        hasMap = isThere
+        if atOnce, !isThere, motion.lands {
+            motion.lands = false
+            motion.comeBack(calm: true)
+            grip = nil
+        }
+        needsPicture()
+    }
+
+    /// The map comes over an upright earth only, for its own globe is always north up; a hold goes on from where it is.
+    private func meetMap() {
+        if hasMap, !motion.lands, telling == nil {
+            if motion.isUprightForMap {
+                motion.lands = true
+                grip?.renew(motion, at: gripPoint)
+            } else if grip == nil, !motion.isMoving {
+                north()
+            }
+        } else if !hasMap, motion.lands, motion.landing == 0 {
+            motion.lands = false
+        }
+    }
+
+    /// Only the map is seen, and the earth far below: its pictures may go when memory runs short, and come again on the way back.
+    var isOnGround: Bool { motion.landing == 1 && motion.aim.radius > motion.frame.landed * 3 }
 
     /// What stands over the earth in this picture.
     private func place() {
         let view = motion.view, frame = motion.frame
         change(\.showsAll, to: motion.showsAll)
         change(\.showsPhotos, to: motion.showsPhotos)
-        change(\.isClosest, to: motion.isClosest && telling == nil)
+        change(\.landing, to: isDrawn() || motion.landing == 0 ? motion.landing : 1)
+        // Where the map comes over the earth nobody has to open it.
+        change(\.isClosest, to: motion.isClosest && !motion.lands && telling == nil)
         change(\.heading, to: telling == nil ? motion.aim.heading : 0)
         change(\.isVeiled, to: view.radius > frame.width * 1.24)
         // Without the earth (`problem`) nothing stands in an empty sky; the cards and the lists are there all the same.

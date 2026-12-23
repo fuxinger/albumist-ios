@@ -1,0 +1,264 @@
+import MapKit
+import SwiftUI
+import UIKit
+import AlbumistCore
+import AlbumistMap
+
+/// Apple's map over the globe of „Deine Welt“, for everything nearer than the earth's own picture is sharp (E30-133, Fuchs 23.12.2026:
+/// „Mann muss viel weiter rein zoomen können“). It lies in the earth's view, unseen until it is drawn, and always shows what the
+/// earth's camera shows (`EarthFrame.mapCamera`); fingers go through it to the earth, so one hold leads from the whole earth to a street.
+///
+/// It loads its pictures from Apple: made only while `isAllowed` says so („Orte online genauer bestimmen“, docs/PRIVACY.md), and only
+/// once a trip is shown from near or fingers go nearer than that, never for the whole earth.
+@MainActor
+final class EarthMap: NSObject {
+    /// Lies in the earth's view, over what Metal draws.
+    let container = UIView()
+    private let model: EarthModel
+    private var view: MKMapView?
+    /// The switch. Off, the map goes at once.
+    var isAllowed = false { didSet { if isAllowed != oldValue { isAllowed ? model.needsPicture() : close(atOnce: true) } } }
+    /// The trips' own photos.
+    var covers: [AlbumistID: AssetID] = [:]
+    private var pins: [EarthPins.Subject: EarthMapPin] = [:]
+    private var house: EarthMapPin?
+    /// What the map was last told to show.
+    private var shown: FilmCamera?
+    private var shownFrame: EarthFrame?
+    private var followedAt = 0.0
+    private var openedAt = 0.0
+    /// Waits until the earth has rested for a moment before the map is made: that takes a few pictures' time.
+    private var waiting: Task<Void, Never>?
+    private var warning: (any NSObjectProtocol)?
+
+    init(model: EarthModel) {
+        self.model = model
+        super.init()
+        container.alpha = 0
+        container.accessibilityElementsHidden = true
+        model.moved = { [weak self] rests in self?.follow(rests: rests) }
+    }
+
+    func attach(to earth: UIView) {
+        container.frame = earth.bounds
+        container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        earth.addSubview(container)
+        warning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil,
+                                                         queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { if let self, self.model.landing == 0 { self.close(atOnce: false) } }
+        }
+    }
+
+    func stop() {
+        close(atOnce: true)
+        if let warning { NotificationCenter.default.removeObserver(warning) }
+        warning = nil
+        model.moved = { _ in }
+    }
+
+    // MARK: Made and gone
+
+    private func open() {
+        waiting?.cancel()
+        waiting = nil
+        guard isAllowed, view == nil, container.bounds.width > 0 else { return }
+        let map = MKMapView(frame: container.bounds)
+        let look = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
+        look.pointOfInterestFilter = .excludingAll
+        map.preferredConfiguration = look
+        map.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        // The earth's fingers lead (`EarthFingers`); only Apple's legal link is the map's own (`legalLink`).
+        (map.isScrollEnabled, map.isZoomEnabled, map.isRotateEnabled, map.isPitchEnabled) = (false, false, false, false)
+        (map.showsCompass, map.showsScale, map.showsUserLocation) = (false, false, false)
+        map.insetsLayoutMarginsFromSafeArea = false
+        map.delegate = self
+        container.addSubview(map)
+        view = map
+        openedAt = CACurrentMediaTime()
+        show()
+    }
+
+    private func close(atOnce: Bool) {
+        waiting?.cancel()
+        waiting = nil
+        view?.delegate = nil
+        view?.removeFromSuperview()
+        view = nil
+        (pins, house, shown, shownFrame) = ([:], nil, nil, nil)
+        model.mapChanged(isThere: false, atOnce: atOnce)
+        container.alpha = 0
+    }
+
+    // MARK: In step with the earth
+
+    /// After each picture of the earth.
+    private func follow(rests: Bool) {
+        guard isAllowed else { return }
+        let aim = model.motion.aim, frame = model.motion.frame
+        guard view != nil else {
+            if aim.radius > frame.near * 1.12, model.telling == nil { open() } else if rests { openSoon() }
+            return
+        }
+        // Far away the map waits where it was; coming nearer it loads what it will show, a few times a second.
+        let now = CACurrentMediaTime(), isSeen = model.landing > 0
+        guard isSeen || aim.radius >= frame.near * 0.99 && (rests || now - followedAt > 0.2) else {
+            if container.alpha != 0 { container.alpha = 0 }
+            return
+        }
+        followedAt = now
+        show()
+        if container.alpha != model.landing { container.alpha = model.landing }
+    }
+
+    private func openSoon() {
+        guard waiting == nil, wantsMap else { return }
+        waiting = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard let self, !Task.isCancelled else { return }
+            waiting = nil
+            if wantsMap, !model.motion.isMoving { open() }
+        }
+    }
+
+    /// A trip is shown from near: the next thing may be to go nearer still.
+    private var wantsMap: Bool { model.telling == nil && !model.isCovered && model.motion.aim.radius >= model.motion.frame.near * 0.99 }
+
+    private func show() {
+        guard let view else { return }
+        let frame = model.motion.frame, camera = frame.mapCamera(model.motion.aim)
+        if frame != shownFrame {
+            shownFrame = frame
+            // The map puts the place it looks at in the middle of this room, and Apple's name and link at its lower edge.
+            view.layoutMargins = UIEdgeInsets(top: frame.top, left: Theme.Spacing.l, bottom: frame.height - frame.bottom, right: Theme.Spacing.l)
+        }
+        if camera != shown {
+            shown = camera
+            view.setCamera(MKMapCamera(lookingAtCenter: camera.center.clCoordinate, fromDistance: camera.distance, pitch: 0, heading: camera.heading),
+                           animated: false)
+        }
+        if model.landing > 0 { showPins(on: view) }
+    }
+
+    private func showPins(on view: MKMapView) {
+        let wanted = Dictionary(model.pins.pins.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let gone = pins.filter { wanted[$0.key] == nil }
+        view.removeAnnotations(Array(gone.values))
+        gone.keys.forEach { pins[$0] = nil }
+        for (id, pin) in wanted {
+            let look = EarthMapPin.Look(pin: pin, cover: covers[pin.trip].map { pin.cover ?? $0 })
+            if let known = pins[id] {
+                if known.look != look {
+                    known.look = look
+                    (view.view(for: known) as? EarthMapPinView)?.show(known)
+                }
+            } else {
+                let new = EarthMapPin(look, at: pin.coordinate)
+                pins[id] = new
+                view.addAnnotation(new)
+            }
+        }
+        let home = model.pins.home == nil ? nil : model.content.home
+        if house?.place != home {
+            if let house { view.removeAnnotation(house) }
+            house = home.map { EarthMapPin(nil, at: $0) }
+            if let house { view.addAnnotation(house) }
+        }
+    }
+
+    // MARK: Apple's link
+
+    /// What a finger at `point` of the earth's view means besides the earth: Apple's legal link, where the map is seen.
+    func legalLink(at point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let view, model.landing == 1 else { return nil }
+        var found = view.hitTest(point, with: event)
+        while let candidate = found, candidate !== view {
+            if candidate is UIControl || candidate is UILabel { return candidate }
+            found = candidate.superview
+        }
+        return nil
+    }
+
+    #if DEBUG
+    /// AlbumistTests only: where the map puts a place, and what of it is drawn.
+    var mapForTesting: MKMapView? { view }
+    #endif
+}
+
+extension EarthMap: @preconcurrency MKMapViewDelegate {
+    func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
+        guard fullyRendered, NetworkStatus.shared.isOnline, mapView === view, !model.hasMap else { return }
+        EarthDiagnostics.store(mapMilliseconds: Int((CACurrentMediaTime() - openedAt) * 1_000))
+        model.mapChanged(isThere: true)
+    }
+
+    /// Offline the earth stays, and the map, once it is out of sight.
+    func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: any Error) {
+        guard mapView === view, !NetworkStatus.shared.isOnline else { return }
+        model.mapChanged(isThere: false)
+    }
+
+    func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
+        guard let pin = annotation as? EarthMapPin else { return nil }
+        let view = mapView.dequeueReusableAnnotationView(withIdentifier: EarthMapPinView.reuse) as? EarthMapPinView
+            ?? EarthMapPinView(annotation: pin, reuseIdentifier: EarthMapPinView.reuse)
+        view.annotation = pin
+        view.show(pin)
+        return view
+    }
+}
+
+/// A photo or the house on the map: MapKit moves it with the ground, so it never slides over it.
+final class EarthMapPin: NSObject, MKAnnotation {
+    struct Look: Equatable {
+        var pin: EarthPins.Pin
+        var cover: AssetID?
+
+        /// Where it stands on the screen is the map's to say.
+        init(pin: EarthPins.Pin, cover: AssetID?) {
+            self.pin = pin
+            self.cover = cover
+            (self.pin.x, self.pin.y, self.pin.opacity, self.pin.apart) = (0, 0, 1, nil)
+        }
+    }
+
+    /// nil: the house.
+    var look: Look?
+    let place: GeoCoordinate
+    let coordinate: CLLocationCoordinate2D
+
+    init(_ look: Look?, at place: GeoCoordinate) {
+        self.look = look
+        self.place = place
+        coordinate = place.clCoordinate
+    }
+}
+
+/// The same views as over the earth, the foot of the pole or the house in the middle.
+private final class EarthMapPinView: MKAnnotationView {
+    static let reuse = "earth.pin"
+    private var content: (UIView & UIContentView)?
+
+    func show(_ pin: EarthMapPin) {
+        let look = pin.look, side = look.map { ($0.pin.lift + $0.pin.side / 2 + 8) * 2 } ?? 60
+        bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        isEnabled = false
+        displayPriority = .required
+        zPriority = look?.pin.isCurrent == true ? .max : look == nil ? .min : .defaultUnselected
+        let shown = UIHostingConfiguration {
+            Group {
+                if let look { EarthPinView(pin: look.pin, cover: look.cover) } else { EarthHouse() }
+            }
+            .frame(width: side, height: side)
+        }
+        .margins(.all, 0)
+        if let content {
+            content.configuration = shown
+        } else {
+            let new = shown.makeContentView()
+            new.backgroundColor = .clear
+            addSubview(new)
+            content = new
+        }
+        content?.frame = bounds
+    }
+}

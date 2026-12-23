@@ -12,6 +12,8 @@ struct EarthTripSheet: View {
     var onPage: (@MainActor () -> Void)?
     /// Apple's map at a trip without a page; nil too with „Orte online genauer bestimmen“ off.
     var onMap: (@MainActor () -> Void)?
+    /// The place whose photo on the map was tapped, into `TripGeometry.places`.
+    var chosen: Int?
     var onClose: @MainActor () -> Void
     /// The film or a photo covers the globe, or is gone again.
     var onCover: (Bool) -> Void
@@ -56,6 +58,9 @@ struct EarthTripSheet: View {
         }
         .onChange(of: viewing != nil) { _, shows in onCover(shows) }
         .onAppear { photos = allPhotos }
+        .onChange(of: chosen, initial: true) { _, chosen in
+            if let chosen { place = places.firstIndex { $0.indices.contains(chosen) } }
+        }
     }
 
     // MARK: Its head

@@ -3,6 +3,7 @@ import SwiftUI
 import Testing
 import UIKit
 import AlbumistCore
+import AlbumistEngine
 import AlbumistTestSupport
 @testable import Albumist
 

@@ -7,7 +7,8 @@ linux-upload.yml runs it, by hand and on main only. Each command does what the o
   source                     for the job without secrets: the commit of the build the probe repeats, whether the archive comes from
                              mac-proof.yml on main, and that no run of testflight.yml is under way (GitHub only)
   check                      only reads: may the key make a certificate, how many there are, the newest build and its rights, and
-                             every probe there is, compared with its build from Xcode
+                             every probe there is, compared with its build from Xcode; what became of the last five uploads,
+                             with Apple's reasons (a build Apple refuses never shows up among the builds)
   certificate                the distribution certificate for our own private key and a profile with it; what exists is taken
   sign TREE IPA              TREE is unsigned_archive.py's (Payload/, Symbols/): number, commit and "internal testers only" into
                              the Info.plist, profile in, signed with rcodesign, read again by ios_signature.py, compared with
@@ -178,6 +179,18 @@ def probes(app: str) -> list[dict]:
     return [b for b in builds(app, limit="200") if NUMBER.fullmatch(b["version"])]
 
 
+def uploads(app: str) -> list[dict]:
+    """What was sent, newest first: here a build stands at once, among `builds` only minutes later, and never if Apple refused it."""
+    return call("GET", f"apps/{app}/buildUploads", **{"sort": "-uploadedDate", "limit": "200",
+                                                      "fields[buildUploads]": "cfBundleVersion,state"})["data"]
+
+
+def say_details(state: dict) -> None:
+    for kind in ("errors", "warnings", "infos"):
+        for detail in state.get(kind) or []:
+            summary(f"- Apple, {kind}: {detail.get('code')}: {detail.get('description')}")
+
+
 def facts(build: dict) -> dict:
     """What must be the same in a build from Xcode and in ours. Rights without the names of the program in them."""
     main = [b for b in build["bundles"] if b.get("bundleId") == BUNDLE]
@@ -337,6 +350,10 @@ def check() -> None:
         summary("- distribution key: there, " + ("its certificate too" if ours(public, listed) else "no certificate for it yet"))
     except Stop as problem:
         summary(f"- distribution key: {problem}")
+    for sent in uploads(app)[:5]:
+        state = sent["attributes"]["state"]
+        summary(f"- upload of build {sent['attributes']['cfBundleVersion']}: {state['state']}")
+        say_details(state)
     known = {b["version"]: b for b in builds(app, limit="200")}
     for probe in probes(app):
         summary(f"- probe {probe['version']}: {probe['processingState']}, audience {probe.get('buildAudienceType')}")
@@ -491,9 +508,7 @@ def upload(ipa: str, number: str) -> None:
     last = newest(app)
     if int(NUMBER.fullmatch(number)[1]) != int(last["version"]):
         raise Stop(f"the newest build is {last['version']}; a probe is numbered {last['version']}.n and made from it")
-    # Apple lists a build minutes after its upload; its uploads say it at once.
-    for sent in call("GET", f"apps/{app}/buildUploads", **{"sort": "-uploadedDate", "limit": "200",
-                                                           "fields[buildUploads]": "cfBundleVersion,state"})["data"]:
+    for sent in uploads(app):
         version, state = sent["attributes"]["cfBundleVersion"], sent["attributes"]["state"]["state"]
         if state in ("PROCESSING", "COMPLETE") and re.fullmatch(r"\d+", version) and int(version) > int(last["version"]):
             raise Stop(f"build {version} is on its way: the probe would be older than the newest build")
@@ -541,9 +556,7 @@ def upload(ipa: str, number: str) -> None:
         return now if now["state"] in ("COMPLETE", "FAILED") else None
 
     result = wait("upload", UPLOAD_MINUTES, state)
-    for kind in ("errors", "warnings", "infos"):
-        for detail in result.get(kind) or []:
-            summary(f"- Apple, {kind}: {detail.get('code')}: {detail.get('description')}")
+    say_details(result)
     if result["state"] == "FAILED":
         raise Stop("Apple refused the build")
 

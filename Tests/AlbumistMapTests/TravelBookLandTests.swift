@@ -195,6 +195,7 @@ struct TravelBookLandTests {
         ("flat", { _, _ in 0 }), ("rising to the reader", { _, down in min(max((down + 60) * 0.25, 0), 50) }),
         ("a ridge under the time", { _, down in 30 * exp(-pow((down - 46) / 9, 2)) }), ("hills", { along, down in 24 + 22 * sin(along / 13) * cos(down / 10) }),
         ("a mountain behind", { along, down in 60 * exp(-(pow(along - 40, 2) + pow(down + 60, 2)) / 1_800) }),
+        ("a slope at the end of the line", { along, _ in 45 / (1 + exp((70 - along) / 14)) }),
     ]
 
     /// Recording 51295351566: over Tuscany's hills the date stood before the feet of the letters above it.
@@ -216,6 +217,11 @@ struct TravelBookLandTests {
                 try #require(view.shown(Vector3(x: letter.x, y: letter.foot + high, z: letter.z), width: 402, height: 874))
             }
             for small in date {
+                // Recording 51585861495: the end of a short trip's time had sunk into a slope. Ground before a letter hides its foot from the reader.
+                let hidden = stride(from: 0.0, through: 40, by: 2).map { near in
+                    relief.height(x: small.x + near * sin(turn), z: small.z + near * cos(turn)) - near / tan(TravelBookCountry.wordTilt)
+                }.max() ?? 0
+                #expect(hidden <= small.foot + 2, "\(ground.name), \(count) letters: a letter of the date has sunk by \(hidden - small.foot)")
                 let top = try seen(small, high: small.size * 0.72)
                 for large in name {
                     let foot = try seen(large, high: 0)

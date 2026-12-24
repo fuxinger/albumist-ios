@@ -299,32 +299,52 @@ public struct TravelBookCountry: Sendable {
     private static func words(name: [TravelBookWord], date: TravelBookWord?, relief: TravelBookRelief) -> [Letter] {
         var made: [Letter] = [], number = 0
         let widest = max(name.map(\.width).max() ?? 1, 0.01), size = min(nameHeight * (name.count > 1 ? 0.72 : 1), nameRoom / widest)
-        func line(_ word: TravelBookWord, size: Double, down: Double, delay: (first: Double, each: Double), layers: Int) -> [Letter] {
-            let line = (-6...6).map { step -> Double in
-                let at = place(along: Double(step) * word.width * size / 13, down: down)
-                return max(relief.height(x: at.x, z: at.z), relief.height(x: at.x + 5, z: at.z + 10))
-            }.reduce(0, +) / 13 + 11
-            return word.letters.enumerated().map { index, letter in
-                let (x, z) = place(along: (letter.left + letter.width / 2 - word.width / 2) * size, down: down)
-                // A large letter stands on the highest ground round its foot, the small ones all on one line over it.
-                let foot = size > 30 ? [(0.0, 0.0), (-14, 7), (14, -7), (0, 16)].map { relief.height(x: x + $0.0, z: z + $0.1) }.max() ?? 0 : line
-                return Letter(letter: letter, x: x, z: z, foot: foot, size: size, delay: delay.first + Double(index) * delay.each, layers: layers)
-            }
-        }
         for (index, word) in name.enumerated() {
-            let count = max(Double(word.letters.count), 1)
-            made += line(word, size: size, down: Double(index - (name.count - 1)) * size * 0.95,
-                         delay: (3.15 + Double(index) * 0.2, min(0.085, 0.7 / count)), layers: 6)
+            let each = min(0.085, 0.7 / max(Double(word.letters.count), 1)), down = Double(index - (name.count - 1)) * size * 0.95
+            let line = line(word, size: size, down: down, relief: relief)
+            made += zip(word.letters, line.feet).enumerated().map { number, item in
+                let (letter, at) = item
+                // A large letter stands on the highest ground round its foot, small ones all on one line over it.
+                let own = [(0.0, 0.0), (-14, 7), (14, -7), (0, 16)].map { relief.height(x: at.x + $0.0, z: at.z + $0.1) }.max() ?? 0
+                return Letter(letter: letter, x: at.x, z: at.z, foot: size > 30 ? own : at.y, size: size,
+                              delay: 3.15 + Double(index) * 0.2 + Double(number) * each, layers: 6)
+            }
             number = word.letters.count
         }
         guard let date, number > 0 else { return made }
-        // Where the ground rises towards the reader the time would stand before the name's feet: then farther down the page.
-        let above = made.suffix(number), rows = stride(from: dateDown, through: dateLowest, by: 4).map { down in
-            line(date, size: min(17, nameRoom / max(date.width, 0.01)), down: down, delay: (3.95, 0.022), layers: 3)
+        // Where the ground rises towards the reader the time would stand before the name's feet, or high over the ground: then farther down.
+        let small = min(17, nameRoom / max(date.width, 0.01)), above = made.suffix(number)
+        let rows = stride(from: dateDown, through: dateLowest, by: 4).map { down -> (letters: [Letter], amiss: Double) in
+            let line = line(date, size: small, down: down, relief: relief)
+            let letters = zip(date.letters, line.feet).enumerated().map { index, item in
+                Letter(letter: item.0, x: item.1.x, z: item.1.z, foot: item.1.y, size: small, delay: 3.95 + Double(index) * 0.022, layers: 3)
+            }
+            let clear = letters.map { Self.clearance(of: $0, under: above) }.min() ?? 0
+            return (letters, 2 * max(dateClear - clear, 0) + max(line.lifted - 4, 0))
         }
-        let clear = rows.map { row in row.map { small in Self.clearance(of: small, under: above) }.min() ?? 0 }
-        let first = clear.firstIndex { $0 >= dateClear } ?? clear.indices.max { clear[$0] < clear[$1] } ?? 0
-        return made + rows[first]
+        return made + (rows.min { $0.amiss < $1.amiss }?.letters ?? [])
+    }
+
+    /// Where the feet of a word's small letters stand, `down` the page from the name's line: on one straight line over the ground, which leans
+    /// with it a little. `lifted`: how much higher than usual it had to go so that no slope hides a letter.
+    private static func line(_ word: TravelBookWord, size: Double, down: Double, relief: TravelBookRelief) -> (feet: [Vector3], lifted: Double) {
+        let alongs = word.letters.map { ($0.left + $0.width / 2 - word.width / 2) * size }, spots = alongs.map { place(along: $0, down: down) }
+        let grounds = spots.map { cover(of: relief, before: $0) }, count = Double(max(spots.count, 1)), middle = alongs.reduce(0, +) / count
+        let spread = alongs.reduce(0) { $0 + ($1 - middle) * ($1 - middle) }
+        let slope = zip(alongs, grounds).reduce(0) { $0 + ($1.0 - middle) * $1.1 } / max(spread, 1), lean = min(max(slope, -mostLean), mostLean)
+        let rest = zip(alongs, grounds).map { $1 - lean * $0 }, usual = rest.reduce(0, +) / count + 11, height = max(usual, rest.max() ?? 0)
+        return (zip(alongs, spots).map { Vector3(x: $1.x, y: height + lean * $0, z: $1.z) }, height - usual)
+    }
+
+    /// How much such a line rises or falls for its length at most: seven degrees.
+    static let mostLean = 0.12
+
+    /// How high a small letter there must stand so that no ground before it hides its foot from the reader, who looks at it `wordTilt` from
+    /// straight above (recording 51585861495: the end of a short trip's time had sunk into a slope).
+    static func cover(of relief: TravelBookRelief, before spot: (x: Double, z: Double)) -> Double {
+        stride(from: 0.0, through: 40, by: 4).map { near in
+            relief.height(x: spot.x + near * sin(wordTurn), z: spot.z + near * cos(wordTurn)) - near / tan(wordTilt)
+        }.max() ?? 0
     }
 
     /// How far down the page from the name's line the time stands, at least and at most, and how far under the name's feet it shows.

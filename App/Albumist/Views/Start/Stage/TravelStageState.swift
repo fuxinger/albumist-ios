@@ -73,8 +73,9 @@ final class TravelStageState {
 
     var title: TravelStagePhoto? { photos.first }
 
-    /// How wide the screen is; before the page was laid out for the first time as wide as a photo's cut needs at least.
-    var width: Double { screen.width > 0 ? Double(screen.width) : 402 }
+    /// How wide the screen is, also before the page was laid out for the first time.
+    var width: Double { Double(screen.width > 0 ? screen.width : Self.firstWidth) }
+    private static let firstWidth = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen.bounds.width }.first ?? 402
 
     /// The whole photo's height on the screen, the stage's, and the same at the largest text sizes.
     var photoHeight: Double { width / TravelBookCover.shape }

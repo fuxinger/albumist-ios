@@ -40,16 +40,20 @@ struct TravelStageView: View {
         Group {
             if largest {
                 VStack(alignment: .leading, spacing: 0) {
-                    opening { TravelStagePhotoView(stage: stage, flight: flight, height: height, hidesPreview: hidesPreview, words: nil) }
-                        // Empty at these sizes, where the film fades in: only by its place the way knows that the page is there.
-                        .overlay(alignment: .topLeading) { TravelStageSlotView(flight: flight).frame(width: stage.width, height: stage.screen.height) }
-                        .overlay(alignment: .top) { TravelStageVeil(stage: stage, flight: flight) }
+                    TravelStageRoom(height: height) {
+                        opening { TravelStagePhotoView(stage: stage, flight: flight, height: height, hidesPreview: hidesPreview, words: nil) }
+                            // Empty at these sizes, where the film fades in: only by its place the way knows that the page is there.
+                            .overlay(alignment: .topLeading) { TravelStageSlotView(flight: flight).frame(width: stage.width, height: stage.screen.height) }
+                            .overlay(alignment: .top) { TravelStageVeil(stage: stage, flight: flight) }
+                    }
                     TravelStageLargeWords(hero: hero, title: title, words: words, plays: plays, locked: badge.isLocked, flight: flight,
                                           onOpen: onOpen, onPlay: tapped)
                 }
             } else {
-                TravelStagePoster(hero: hero, title: title, words: words, plays: plays, locked: badge.isLocked, hidesPreview: hidesPreview,
-                                  stage: stage, flight: flight, height: height, onPlay: tapped) { photo in opening { photo } }
+                TravelStageRoom(height: height) {
+                    TravelStagePoster(hero: hero, title: title, words: words, plays: plays, locked: badge.isLocked, hidesPreview: hidesPreview,
+                                      stage: stage, flight: flight, height: height, onPlay: tapped) { photo in opening { photo } }
+                }
             }
         }
         .background { TravelStageSignsReader(stage: stage, height: height) }
@@ -111,6 +115,20 @@ struct TravelStageView: View {
         guard !flight.isBusy else { return }
         stage.settle(within: 0.24)
         onPlay()
+    }
+}
+
+/// The stage's place on the page. What stands on it is as wide as the screen was measured, but it never asks the page for that width: the page
+/// is measured with what stands on it, and the two held one another at 402 points on a 375 wide iPhone, at the largest text for ever (Mac run
+/// 51473533917, 24.12.2026).
+private struct TravelStageRoom<Content: View>: View {
+    var height: Double
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Color.clear
+            .frame(height: height)
+            .overlay(alignment: .topLeading) { content }
     }
 }
 

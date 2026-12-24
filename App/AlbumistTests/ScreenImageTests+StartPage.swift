@@ -171,6 +171,8 @@ extension ScreenImageTests {
         print("SCREEN_FACT \(name) \(shown.variant.name): the big trip's photo at \(photo.frame)")
         #expect(abs(photo.frame.minY) <= 1, "\(name) \(shown.variant.name): \(Int(photo.frame.minY.rounded())) pt over the big trip")
         #expect(photo.frame.minX <= 1 && photo.frame.maxX >= shown.bounds.width - 1, "\(name) \(shown.variant.name): the photo at \(photo.frame)")
+        // Not wider either: at 402 points on a 375 wide iPhone its words stood half off the screen (Mac run 51473533917).
+        #expect(photo.frame.width <= shown.bounds.width + 1, "\(name) \(shown.variant.name): the photo at \(photo.frame)")
     }
 
     /// Without a trip the page starts with "Deine ersten Alben" and its button; "Deine Welt" stands under them (second check

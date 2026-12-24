@@ -146,7 +146,8 @@ class MacProofFilmModeTests(unittest.TestCase):
                 self.assertIn("inputs.mode == 'film'", self.steps[name]["if"])
         self.assertEqual(self.steps["Build and run the proof"]["if"], "${{ inputs.mode != 'film' }}")
         self.assertEqual(self.data["jobs"]["proof"]["if"],
-                         "${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' }}")
+                         "${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' "
+                         "&& inputs.mode != 'archive' }}")
         self.assertEqual(self.data["jobs"]["ui-proof"]["if"], "${{ !cancelled() && inputs.mode == 'ui' }}")
         self.assertEqual(self.data["jobs"]["proof"]["timeout-minutes"], 
                          "${{ inputs.mode == 'film' && 120 || inputs.german == 'false' && 25 || 40 }}")

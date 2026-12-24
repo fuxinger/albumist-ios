@@ -58,8 +58,10 @@ let output = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBuf
 output.alwaysCopiesSampleData = false
 reader.add(output)
 reader.startReading()
+var count = 0
 while let sample = output.copyNextSampleBuffer() {
     guard let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
+    count += 1
     CVPixelBufferLockBaseAddress(buffer, .readOnly)
     if let base = CVPixelBufferGetBaseAddress(buffer) {
         let picture = Picture(base: base.assumingMemoryBound(to: UInt8.self), width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer),
@@ -69,7 +71,8 @@ while let sample = output.copyNextSampleBuffer() {
     }
     CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
 }
+// A Mac without a video decoder of its own stopped in between (run 51472150502, 24.12.2026). `stage_frames.py` decides whether every way is
+// there up to its end; what is missing is red there.
 if reader.status != .completed {
-    FileHandle.standardError.write(Data("the recording could not be read to its end\n".utf8))
-    exit(1)
+    FileHandle.standardError.write(Data("the recording could not be read to its end: \(count) pictures, \(String(describing: reader.error))\n".utf8))
 }

@@ -55,7 +55,8 @@ enum FilmBoxStageWay {
             let book = TravelBookPlayer(asked, version: .long, stage: size)
             page.slot.take(book.canvas)
             await book.prepare()
-            clock.stand(at: start + 0.5)
+            // The recording has a picture only where something changes: the strip runs on the page at rest, too.
+            clock.run(from: start + 0.1, upTo: start + 0.9)
             try await Task.sleep(for: .seconds(0.7))
             var request = FilmRequest(title: FilmProofTests.title, when: FilmProofTests.when, facts: FilmProofTests.facts, stops: FilmProofTests.stops,
                                       home: nil, captions: FilmProofTests.captions, given: FilmProofTests.photoNames.map { FilmProofTests.photo(named: $0) },

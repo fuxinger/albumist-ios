@@ -5,9 +5,10 @@ Usage: python3 .github/scripts/stage_frames.py frames.txt
 
 `frames.txt` comes from .github/film-box/Einzelbilder.swift: one line for each picture of the film box's recording (probe `stage`), with the
 number in the film clock's strip. `FilmBoxStageWay.swift` writes them: each way has ten of them from its own `start` on:
-    start + 0.5             the page at rest, before the tap
+    start + 0.1 ... start + 1 the page at rest, before the tap
     start + 1 ... start + 5   since the tap
     start + 5 ... start + 10  since ✕ or „Fertig“
+    0                       the way is over: a recording that ends before is not whole
 
 The accepted draft's check: how far each picture is from the last one. Once it is all but there it may never go away again; a layer that shows
 its last picture once more after it faded was the draft's fault nobody saw. Also: nothing is black, no single picture flashes, the way begins
@@ -48,6 +49,8 @@ def way(name, start, pictures):
     own = [at for at, (number, picture) in enumerate(pictures) if number is not None and picture and start <= number < start + 10]
     if not own:
         return [f"{name}: no picture of it"]
+    if not any(number == 0 for number, picture in pictures[own[-1] + 1:] if picture):
+        return [f"{name}: the recording ends before the way does"]
     span = pictures[own[0]:own[-1] + 1]
     lost = sum(1 for number, picture in span if number is None or not picture)
     if lost > UNREADABLE * len(span):

@@ -27,7 +27,11 @@ def whole(start, back=None):
     lines = [line(start + 0.5, picture(120)) for _ in range(6)]
     lines += [line(start + 1 + i / 30, picture(max(120 - 4 * i, 60))) for i in range(40)]
     back = back or [min(60 + 3 * i, 120) for i in range(40)]
-    return lines + [line(start + 5 + i / 30, picture(grey)) for i, grey in enumerate(back)]
+    return lines + [line(start + 5 + i / 30, picture(grey)) for i, grey in enumerate(back)] + [OVER]
+
+
+# The strip stands at 0 once a way is over.
+OVER = line(0, picture(120))
 
 
 ONE = {"early": -95}
@@ -56,9 +60,14 @@ class StageFramesTests(unittest.TestCase):
 
     def test_a_part_that_is_missing_fails(self):
         lines = whole(-95)
-        self.assertIn("too few", stage_frames.check(lines[:50], ONE)[0])
+        self.assertIn("too few", stage_frames.check(lines[:50] + [OVER], ONE)[0])
         self.assertIn("too few", stage_frames.check(lines[6:], ONE)[0])
         self.assertTrue(stage_frames.check(whole(-95), {"early": -95, "late": -85}))
+
+    def test_a_recording_that_ends_too_early_fails(self):
+        # The Mac stopped reading in the middle of the way back (run 51472150502): what it had read looked whole.
+        self.assertIn("ends before", stage_frames.check(whole(-95)[:-1], ONE)[0])
+        self.assertEqual(stage_frames.check(whole(-95), ONE), [])
 
     def test_black_flashes_and_another_end_fail(self):
         black = [60] * 3 + [0] * 2 + [min(60 + 4 * i, 120) for i in range(35)]

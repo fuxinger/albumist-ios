@@ -265,8 +265,9 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
         return merged
     }
 
-    /// Labels that indicate a document even if the analyzer did not flag one.
-    static let documentLabels: Set<String> = ["document", "receipt", "printed_page", "paper", "envelope", "letter", "text", "menu", "ticket", "invoice"]
+    /// Labels that indicate a document even if the analyzer did not flag one. Only names Vision knows (`KnownLabelTests`): `paper`,
+    /// `letter`, `text`, `menu` and `invoice`, here until E30-149, are none of them and never came (Z429).
+    static let documentLabels: Set<String> = ["document", "receipt", "printed_page", "envelope", "ticket"]
 
     /// Speed-up 5: full text recognition only for screenshots and document-like images.
     public func needsTextRecognition(for asset: AssetSnapshot) -> Bool {
@@ -275,13 +276,28 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
     }
 
     /// The image is a document, receipt, card, ticket or other utility picture rather than a
-    /// memorable photo. Its text is read, and it is a poor preview or cover (`PreviewRank`).
+    /// memorable photo. Its text is read. Whether it is a poor preview or cover says `isPaper`.
     public var isDocumentLike: Bool {
         if looksLikeDocument { return true }
         // A photographed letter, receipt or whiteboard the labels missed: Vision's utility
         // flag finds documents the label list alone does not.
         if isUtility == true { return true }
         return labels.contains { Self.documentLabels.contains($0.identifier) && $0.confidence >= 0.5 }
+    }
+
+    /// Bank cards, passports and cheques: at any confidence kept, the picture is a paper.
+    static let cardLabels: Set<String> = ["credit_card", "passport", "checkbook"]
+
+    /// Covers, previews and the film pass it over as a receipt, a document or a sign (`AssetFacts.looksLikeDocument`, E30-149).
+    /// `isDocumentLike` said so of 60 in 1,000 good travel photos, most of them for Vision's utility flag alone. The learned rule
+    /// weighs that flag with the labels and the aesthetics score: 24 in 1,000. It only takes a photo from the papers once its text is
+    /// read (`textRead`), never one with a label of a document or a card. Without one of Vision's two answers, or without any label
+    /// (not asked for while "Themen" and "Dokumente" are off), the rule has too little to go by, and `isDocumentLike` counts.
+    public func isPaper(textRead: Bool) -> Bool {
+        if looksLikeDocument || !textRead && isDocumentLike { return true }
+        guard let isUtility, let aestheticsScore, aestheticsScore.isFinite, !labels.isEmpty else { return isDocumentLike }
+        return labels.contains { Self.cardLabels.contains($0.identifier) || Self.documentLabels.contains($0.identifier) && $0.confidence >= 0.5 }
+            || AlbumRule.learned.isPaper(labels.map { ($0.identifier, $0.confidence) }, isUtility: isUtility, aestheticsScore: aestheticsScore)
     }
 }
 
@@ -347,6 +363,9 @@ public protocol ContentAnalyzing: Sendable {
     /// Reads text from the best available image. Throws `AnalysisError.originalNotAvailable`
     /// when the original would have to be downloaded and `allowNetwork` is false.
     func recognizeText(_ asset: AssetSnapshot, allowNetwork: Bool) async throws -> TextAnalysis
+    /// Whether nothing at all stands on the photo, no text and no code, as far as its small preview on the iPhone shows. Reads
+    /// that preview only, never the original and never from iCloud; throws `AnalysisError.unreadable` when there is none.
+    func previewShowsNoText(_ asset: AssetSnapshot) async throws -> Bool
     /// The next few photos the content stage will look at, so their previews can be loaded
     /// ahead while the current ones are analysed. A hint; nothing depends on it.
     func willAnalyze(_ upcoming: [AssetSnapshot]) async
@@ -356,6 +375,8 @@ public protocol ContentAnalyzing: Sendable {
 }
 
 extension ContentAnalyzing {
+    /// An analyzer that cannot look at previews: the photo stays hidden.
+    public func previewShowsNoText(_ asset: AssetSnapshot) async throws -> Bool { throw AnalysisError.unreadable }
     public func willAnalyze(_ upcoming: [AssetSnapshot]) async {}
     public func contentEnded() {}
 }

@@ -144,12 +144,15 @@ struct MediaTaxonomyTests {
     }
 
     @Test func classifierObservationsMapToHierarchy() {
-        let r = ImageTaxonomy.categories(from: [("dog", 0.92), ("car", 0.6), ("mountain", 0.2), ("unknown_label", 0.99)])
+        let r = ImageTaxonomy.categories(from: [("dog", 0.92), ("computer", 0.6), ("mountain", 0.2), ("unknown_label", 0.99)])
         #expect(r["animal.dog"] == .likely)
         #expect(r["animal"] == .likely)
-        #expect(r["vehicle.car"] == .plausible)
+        #expect(r["misc.technology"] == .plausible)
         #expect(r["nature.mountain"] == nil)
         #expect(r.count == 4)
+        // The learned rule says yes or no (E30-149): a motif it does not take is never more than `.plausible`, whatever its own label says.
+        #expect(ImageTaxonomy.categories(from: [("car", 0.6)]) == ["vehicle.car": .likely, "vehicle": .likely])
+        #expect(ImageTaxonomy.categories(from: [("pizza", 0.95)]) == ["food.dish": .plausible, "food": .plausible])
     }
 }
 

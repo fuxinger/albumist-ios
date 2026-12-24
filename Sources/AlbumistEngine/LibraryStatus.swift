@@ -36,7 +36,7 @@ public enum LibraryStatus {
         /// In an own album that fits a suggestion the user dismissed.
         public var dismissedAlbum = 0
         /// In an album that fits a place kept back (E30-23): a country while "Länder als eigene
-        /// Alben" is off, a town with too few photos for an album of its own now.
+        /// Alben" is off, a town with too few photos for an album of its own now, a motif beyond the eight shown.
         public var withheldAlbum = 0
         /// Albumist put the photo into an album for this area.
         public var byAlbumist = 0
@@ -52,7 +52,7 @@ public enum LibraryStatus {
         /// 1354, no album 12".
         public var line: String {
             "sorted per area by own album \(ownAlbum), stand-in album \(standInAlbum), dismissed suggestion \(dismissedAlbum), "
-                + "kept-back place album \(withheldAlbum), Albumist \(byAlbumist); not counted home \(home), no album \(noAlbum)"
+                + "kept-back album \(withheldAlbum), Albumist \(byAlbumist); not counted home \(home), no album \(noAlbum)"
         }
     }
 
@@ -320,14 +320,20 @@ public enum LibraryStatus {
         return result
     }
 
+    private static let areaOfMotifs = ImageTaxonomy.all.reduce(into: [AlbumistID: OrganizationArea]()) {
+        $0[ProposalEngine.themeID($1.id)] = .imageCategories
+    }
+
     /// The photos Albumist put into albums and that are still there, per area of the suggestion
     /// each album was made or extended for (prompt §6.1 "Organisiert"). The area comes from the
-    /// suggestion in the snapshot (shown, dismissed, or left out with a stand-in); an album whose
-    /// suggestion is unknown counts through the album matching alone.
+    /// suggestion in the snapshot (shown, dismissed, or left out with a stand-in), of a motif from its
+    /// name alone: a motif with too few photos has no suggestion any more, as some have since the
+    /// learned album rule (E30-149), and its album keeps its photos sorted all the same. An album
+    /// whose suggestion is unknown counts through the album matching alone.
     public static func organizedByAlbumist(_ managed: [ManagedAlbumState], inventory: CollectionInventory,
                                          snapshot: ProposalSnapshot?) -> [OrganizationArea: Set<AssetID>] {
         guard let snapshot else { return [:] }
-        var areaOf: [AlbumistID: OrganizationArea] = [:]
+        var areaOf = areaOfMotifs
         for s in snapshot.standIns { if let dropped = s.dropped { areaOf[dropped] = s.area } }
         for p in snapshot.withheld + snapshot.dismissed + snapshot.proposals { areaOf[p.id] = p.kind.area }
         var result: [OrganizationArea: Set<AssetID>] = [:]

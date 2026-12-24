@@ -227,6 +227,8 @@ struct UITestAnalyzer: ContentAnalyzing {
         return try await base.recognizeText(asset, allowNetwork: allowNetwork)
     }
 
+    func previewShowsNoText(_ asset: AssetSnapshot) async throws -> Bool { try await base.previewShowsNoText(asset) }
+
     func willAnalyze(_ upcoming: [AssetSnapshot]) async {
         await base.willAnalyze(upcoming)
     }

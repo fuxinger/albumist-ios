@@ -181,7 +181,7 @@ struct AlikePhotosTests {
 
     /// Z537: whatever Vision holds up, the search itself or being told to stop. Not how long it took (a busy machine wakes a test late),
     /// but that the tap went on although nothing ever came back.
-    @Test("The tap goes on at the limit although the search never comes back and stopping it takes long", .timeLimit(.minutes(5)))
+    @Test("The tap goes on at the limit although the search never comes back and stopping it takes long", .timeLimit(.minutes(10)))
     func stuck() async {
         let (never, release) = AsyncStream.makeStream(of: Void.self)
         let stopping = DispatchSemaphore(value: 0), stoppedLong = Mutex(false)
@@ -189,8 +189,9 @@ struct AlikePhotosTests {
             await withTaskCancellationHandler {
                 await Task.detached { for await _ in never {} }.value
             } onCancel: {
-                // Held until the tap has gone on (below); if the tap waited for this, nobody would let go.
-                if stopping.wait(timeout: .now() + 120) == .timedOut { stoppedLong.withLock { $0 = true } }
+                // Held until the tap has gone on (below); if the tap waited for this, nobody would let go. Five minutes, because the test
+                // itself waits for a thread of the pool beside the whole suite, half a minute and more.
+                if stopping.wait(timeout: .now() + 300) == .timedOut { stoppedLong.withLock { $0 = true } }
             }
             return AlikePhotos.Found()
         }

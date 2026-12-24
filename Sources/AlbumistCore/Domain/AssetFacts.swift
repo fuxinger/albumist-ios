@@ -28,8 +28,8 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     public var keywords: Set<String>
     /// Taken where the user lives (`TripAnalysis.atHome`): no place album is made for it.
     public var atHome: Bool
-    /// The image analysis took it for a document, receipt, card or other utility picture
-    /// (`ContentAnalysis.isDocumentLike`): a poor preview or cover (`PreviewRank`).
+    /// The image analysis took it for a receipt, a document, a card or a sign
+    /// (`ContentAnalysis.isPaper`): a poor preview or cover (`PreviewRank`).
     public var looksLikeDocument: Bool
     /// The image analysis has looked at it (`FactsAssembler`: a content result that is not a
     /// failed read, and not a look whose utility check failed, Z200; a result stored before that
@@ -55,6 +55,9 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     /// It surely came through a messenger (`ForwardedMedia`, E30-117). Set where the facts are assembled, only for one without a
     /// location: "Vielleicht passend" does not offer it.
     public var isForwarded = false
+    /// Its text was read, and nothing at all stood on it (`TextResult.nothingOnIt`, E30-149): `recognizedText` is empty because of
+    /// that, not because an ID or a password was read and nothing of it may be stored.
+    public var nothingToRead = false
 
     public init(
         asset: AssetSnapshot,

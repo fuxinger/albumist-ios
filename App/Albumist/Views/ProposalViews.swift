@@ -795,6 +795,7 @@ struct ProposalDetailView: View {
                 }
             }
         }
+        .readsSuggestion(model)
         .onAppear {
             // A name given before is where the field starts. A name typed here stays while
             // another screen was on top (a photo, the preview): it was wiped on the way back.

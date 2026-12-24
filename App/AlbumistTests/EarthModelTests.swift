@@ -10,21 +10,21 @@ import AlbumistWorldMap
 @MainActor
 @Suite("The globe's earth moves and rests", .serialized)
 struct EarthModelTests {
-    private static let frame = EarthFrame(width: 402, height: 874, top: 112, bottom: 612)
+    static let frame = EarthFrame(width: 402, height: 874, top: 112, bottom: 612)
 
     /// A memory of its own, empty at first.
-    private static func seen(samples: @escaping @MainActor () -> Bool = { false }) throws -> EarthSeen {
+    static func seen(samples: @escaping @MainActor () -> Bool = { false }) throws -> EarthSeen {
         let name = "EarthModelTests", defaults = try #require(UserDefaults(suiteName: name))
         defaults.removePersistentDomain(forName: name)
         return EarthSeen(defaults: defaults, hasSamples: samples)
     }
 
-    private static func geography(_ content: EarthContent) throws -> EarthGeography {
+    static func geography(_ content: EarthContent) throws -> EarthGeography {
         EarthGeography.make(map: try WorldMapResource.load(), story: content.story)
     }
 
     /// The globe over `content`, its pictures loaded and all its colours there.
-    private static func open(_ content: EarthContent, calm: Bool) throws -> EarthModel {
+    static func open(_ content: EarthContent, calm: Bool) throws -> EarthModel {
         let model = EarthModel(seen: try seen(), reducesMotion: { calm })
         model.layout(frame, sizes: .large)
         model.show(content, geography: nil)
@@ -36,12 +36,12 @@ struct EarthModelTests {
 
     /// Moves the earth on until nothing moves, a minute at most; whether it came to rest.
     @discardableResult
-    private static func rest(_ model: EarthModel) -> Bool {
+    static func rest(_ model: EarthModel) -> Bool {
         (0..<3_600).contains { _ in !model.advance(by: 1.0 / 60) }
     }
 
     /// The pictures in which the earth moved, until it rests and no fade runs.
-    private static func moves(_ model: EarthModel) async throws -> Int {
+    static func moves(_ model: EarthModel) async throws -> Int {
         var moves = 0
         for _ in 0..<400 {
             let aim = model.motion.aim, wasFaded = model.isFaded
@@ -101,24 +101,35 @@ struct EarthModelTests {
         #expect(model.isUnfolded && model.current == first.id)
         let moves = try await Self.moves(model)
         #expect(calm ? moves == 0 : moves > 10)
-        #expect(model.motion.frame == whole.unfolded && model.pins.pins.first?.id == first.id)
+        #expect(model.motion.frame == whole.unfolded() && model.pins.pins.first?.trip == first.id)
         let photo = try #require(model.pins.pins.first)
         #expect(photo.y - photo.lift - photo.side / 2 > whole.top && photo.y < whole.height / 2)
         // Pulled along, the earth leaves the card its trip; a photo on it shows the other one's.
         model.turned(byX: 0, y: 1)
         model.letGo(x: 0, y: 0)
         #expect(model.current == first.id && model.isUnfolded)
-        let other = try #require(model.pins.pins.first { $0.id == second.id || $0.trips.contains(second.id) })
-        if other.id == second.id {
+        let other = try #require(model.pins.pins.first { $0.trips.contains(second.id) })
+        if other.trip == second.id {
             #expect(model.tap(atX: other.x, y: other.y - other.lift) == nil && model.current == second.id && model.isUnfolded)
             _ = try await Self.moves(model)
         }
         // A larger text while it is unfolded: its room stays above the card.
         model.layout(EarthFrame(width: 402, height: 874, top: 112, bottom: 580), sizes: .large)
-        #expect(model.motion.frame.bottom == 437)
+        #expect(model.motion.frame.bottom == 415)
+        // The card says where it really stands, once; pulled along by a finger it does not take the earth with it.
+        model.cardStands(at: 90)
+        model.cardStands(at: 421)
+        model.cardStands(at: 380)
+        _ = try await Self.moves(model)
+        #expect(model.motion.frame.bottom == 421)
         #expect(model.tap(atX: 30, y: 420) == nil && !model.isUnfolded && model.tapped == nil)
         _ = try await Self.moves(model)
         #expect(model.motion.frame.bottom == 580)
+        model.unfold(first.id)
+        _ = try await Self.moves(model)
+        #expect(model.motion.frame.bottom == 421, "the next one opens as the last one stood")
+        model.fold()
+        _ = try await Self.moves(model)
     }
 
     /// An analysis takes the trip away whose card is unfolded: the card goes with it.

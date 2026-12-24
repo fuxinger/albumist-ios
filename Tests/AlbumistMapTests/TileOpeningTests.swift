@@ -52,6 +52,19 @@ import AlbumistCore
         }
     }
 
+    /// Closed from so near that the earth is rolled out for Apple's map (E30-133), it is a ball again long before it is small, without a jolt.
+    @Test func aRolledOutEarthIsRoundOnItsWay() {
+        for (opening, isGlobe) in Self.screens where isGlobe {
+            let from = Self.earth(opening).from
+            var to = Self.earth(opening).to
+            to.flat = 1
+            let ways = (0...400).map { opening.globe(Double($0) / 400, from: from, to: to).view }
+            #expect(ways.first?.flat == 0 && ways.last == to)
+            #expect(ways.allSatisfy { $0.flat == 0 || $0.radius > (from.radius * to.radius).squareRoot() })
+            #expect(zip(ways, ways.dropFirst()).allSatisfy { $0.flat <= $1.flat && $1.flat - $0.flat < 0.03 })
+        }
+    }
+
     /// The thing in the grown picture lies where the app draws it, all the way: nothing slides over the table.
     @Test func theThingStaysOnItsPicture() {
         for (opening, isGlobe) in Self.screens where isGlobe {

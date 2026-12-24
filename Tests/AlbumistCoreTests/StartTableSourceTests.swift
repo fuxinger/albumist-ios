@@ -91,6 +91,18 @@ struct StartTableSourceTests {
         #expect(soon.contains("isSeen") && soon.contains("!reduceMotion"), "\(soon)")
     }
 
+    /// Metal's loader takes the bytes of a smaller picture in another order than ImageIO makes them: the countries were violet for half a second on
+    /// the way out of the tile (Mac run 51514843320). So they are drawn into the texture's order first; on the Mac `theSmallerDayHasItsColours`.
+    @Test func theSmallerDayKeepsItsColours() throws {
+        for path in AppSource.swiftFiles(under: "App/Albumist") {
+            #expect(!AppSource.code(try AppSource.read(path)).contains("newTexture(cgImage"), "\(path)")
+        }
+        let images = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthImages.swift"))
+        let smaller = try #require(AppSource.body(of: "private static func smaller(", in: images))
+        #expect(smaller.contains("pixelFormat: .rgba8Unorm") && smaller.contains("CGImageAlphaInfo.noneSkipLast"), "\(smaller)")
+        #expect(images.contains("detail + mask + (width == nil ? [] : [day])"), "the smaller day has no smaller sizes of itself")
+    }
+
     /// The tile's picture of the globe gives way to the drawn earth, so the way out of the tile begins only once that can be drawn: begun
     /// before, one saw the continents twice (Mac run 51505465372).
     @Test func theGlobeGrowsOnlyOnceItIsDrawn() throws {
@@ -119,6 +131,7 @@ struct StartTableSourceTests {
             #expect(code.contains(".navigationTransition(.zoom(sourceID: Self.zoomSource, in: zoom))"), "\(page): iOS' own way when there is none")
         }
         #expect(earth.contains("Task.sleep(for: .seconds(3))") && earth.contains("earth.stopWaiting()") && !earth.contains("earth.arrive()"))
+        #expect(try #require(AppSource.body(of: "private func close()", in: earth)).contains("earth.landing == 0"), "Apple's map does not shrink into a tile")
         // Whoever closes the page within these seconds is not thrown back into it.
         let way = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthModel+Way.swift"))
         #expect(try #require(AppSource.body(of: "func stopWaiting()", in: way)).contains("if way?.goesBack == false { arrive() }"))
@@ -153,6 +166,6 @@ struct StartTableSourceTests {
         let read = try #require(shader.components(separatedBy: "struct EarthUniforms {").last?.components(separatedBy: "};").first)
         let fields = written.matches(of: #/\b([a-z]\w*)(?=\s*[:,=])/#).map { String($0.1) }
         let wanted = read.matches(of: #/float\d?\s+(\w+);/#).map { String($0.1) }
-        #expect(fields == wanted && wanted.count == 13, "\(fields) \(wanted)")
+        #expect(fields == wanted && wanted.count == 14, "\(fields) \(wanted)")
     }
 }

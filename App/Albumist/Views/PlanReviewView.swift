@@ -157,6 +157,7 @@ struct PlanReviewView: View {
         .navigationBarTitleDisplayMode(.inline)
         .modifier(ExecutionHaptics(execution: model.execution, holdSuccess: show != nil || momentPending))
         .modifier(ExecutionAnnouncements(shown: shownResult))
+        .readsSuggestion(model)
         .task(id: momentDue) { await holdMomentAtMost() }
         .task {
             await model.refreshAccess()

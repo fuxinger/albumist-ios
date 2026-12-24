@@ -2,111 +2,6 @@ import SwiftUI
 import AlbumistCore
 import AlbumistMap
 
-/// The year, „2011 bis heute“ or which card this is, and the way back to the whole earth: one line over the cards at every text size
-/// (first Mac pictures: wrapped words made them high enough to cover the earth). They grow up to the first accessibility size, as the
-/// app's pinned bars do; held, the buttons show their words large.
-struct EarthTools: View {
-    var earth: EarthModel
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row(small: false, storyInWords: true)
-            row(small: true, storyInWords: true)
-            row(small: false, storyInWords: false)
-        }
-        .padding(.horizontal, EarthCards.margin)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-    }
-
-    private func row(small: Bool, storyInWords: Bool) -> some View {
-        HStack(spacing: Theme.Spacing.s) {
-            year(small: small)
-            Spacer(minLength: 0)
-            buttons(storyInWords: storyInWords).buttonStyle(EarthToolStyle(small: small))
-        }
-    }
-
-    @ViewBuilder
-    private func buttons(storyInWords: Bool) -> some View {
-        if earth.showsPhotos {
-            if storyInWords, let place = position {
-                place.lineLimit(1).padding(.horizontal, Theme.Spacing.m).frame(minHeight: 32).glassEffect(.regular, in: .capsule)
-            }
-        } else if earth.canTell, let since = earth.content.sinceYear {
-            Button { earth.tellStory() } label: {
-                if storyInWords {
-                    Label("\(String(since)) bis heute", systemImage: "play.fill").labelStyle(.titleAndIcon)
-                } else {
-                    Image(systemName: "play.fill")
-                }
-            }
-            .accessibilityLabel(Text("\(String(since)) bis heute ansehen"))
-            .accessibilityShowsLargeContentViewer { Label("\(String(since)) bis heute", systemImage: "play.fill") }
-            .accessibilityIdentifier("world.story")
-        }
-        if !earth.showsAll {
-            Button { earth.showWhole() } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }
-                .accessibilityLabel(Text("Ganze Erde zeigen"))
-                .accessibilityShowsLargeContentViewer { Label("Ganze Erde zeigen", systemImage: "arrow.down.right.and.arrow.up.left") }
-                .accessibilityIdentifier("world.whole")
-        }
-    }
-
-    /// Its look lies on its label: with `menuStyle(.button)` and a button style the menu held a second button without a name (accessibility
-    /// audit, Mac run 51212782050).
-    private func year(small: Bool) -> some View {
-        Menu {
-            Picker("Jahr", selection: Binding(get: { earth.year }, set: { earth.choose(year: $0) })) {
-                Text("Alle Jahre").tag(Int?.none)
-                ForEach(earth.content.years, id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            HStack(spacing: Theme.Spacing.s) {
-                earth.year.map { Text(verbatim: String($0)) } ?? Text("Alle Jahre")
-                Image(systemName: "chevron.down").imageScale(.small)
-            }
-            .modifier(EarthToolLook(small: small))
-        }
-        .accessibilityLabel(Text("Jahr"))
-        .accessibilityValue(earth.year.map { Text(verbatim: String($0)) } ?? Text("Alle Jahre"))
-        .accessibilityIdentifier("world.year")
-    }
-
-    /// „3 von 12“: where the row of cards stands.
-    private var position: Text? {
-        let trips = earth.trips
-        guard trips.count > 1, let index = trips.firstIndex(where: { $0.id == earth.current }) else { return nil }
-        return Text("\((index + 1).formatted()) von \(trips.count.formatted())")
-            .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(EarthStyle.note)
-    }
-}
-
-/// Words or a symbol on a capsule of glass, as low and narrow as a finger allows: the system's large glass buttons would not leave room
-/// for the year, „2011 bis heute“ and the whole earth on one line of an iPhone (draft 1).
-private struct EarthToolLook: ViewModifier {
-    var small: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .font((small ? Font.footnote : .subheadline).weight(.semibold))
-            .foregroundStyle(Theme.accent)
-            .lineLimit(1)
-            .padding(.horizontal, Theme.Spacing.m)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(.capsule)
-            .glassEffect(.regular.interactive(), in: .capsule)
-    }
-}
-
-private struct EarthToolStyle: ButtonStyle {
-    var small: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.modifier(EarthToolLook(small: small)).opacity(configuration.isPressed ? 0.7 : 1)
-    }
-}
-
 /// The trips as a row of cards, newest first: pulling the cards turns the earth from trip to trip.
 struct EarthCards: View {
     var earth: EarthModel
@@ -119,7 +14,10 @@ struct EarthCards: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position = ScrollPosition(idType: AlbumistID.self)
     @State private var row = Row()
+    /// The cards' corners, parallel to the screen's (A205).
+    @State private var corner = Theme.Radius.largeCard
 
+    /// The cards' distance from the screen's sides, and from its lower edge where the screen has round corners (`EarthFrame.foot`).
     static let margin: CGFloat = 28
     static let spacing: CGFloat = 10
 
@@ -142,7 +40,8 @@ struct EarthCards: View {
             LazyHStack(spacing: Self.spacing) {
                 ForEach(earth.trips) { trip in
                     EarthCard(trip: trip, card: known[trip.id], isCurrent: trip.id == earth.current, size: CGSize(width: cardWidth, height: height),
-                              travel: travel, onOpen: { trip.id == earth.current ? onOpen(trip.id) : earth.select(trip.id) }, onPlay: { onPlay(trip.id) })
+                              corner: corner, travel: travel,
+                              onOpen: { trip.id == earth.current ? onOpen(trip.id) : earth.select(trip.id) }, onPlay: { onPlay(trip.id) })
                 }
             }
             .scrollTargetLayout()
@@ -153,6 +52,7 @@ struct EarthCards: View {
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .frame(height: height)
+        .background { cornerReader }
         .onScrollPhaseChange { _, phase in
             if phase == .interacting || phase == .tracking { row.isSent = false }
             row.phase = phase
@@ -173,6 +73,27 @@ struct EarthCards: View {
     }
 }
 
+extension EarthCards {
+    /// The corners of the card in the middle run parallel to the screen's (A205, Fuchs 23.12.2026: „Kann man die abgerundeten Ecken genau
+    /// an die iPhone Ecken anpassen?“). Read where the card rests, not on the cards: `ConcentricRectangle` on them would change its shape
+    /// with every point the row is pulled. Before iOS 27 nothing tells the radius, and an iPhone SE has none: the corners stay as they are.
+    private var cornerReader: some View {
+        Color.clear
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                GeometryCycleWatch.noteTransform("EarthCards.corner", Self.corner(of: proxy))
+            } action: { radius in
+                GeometryCycleWatch.note("EarthCards.corner", radius)
+                corner = radius
+            }
+            .padding(.horizontal, Self.margin)
+    }
+
+    nonisolated private static func corner(of proxy: GeometryProxy) -> CGFloat {
+        guard #available(iOS 27.0, *), let radii = proxy.concentricCornerRadii else { return Theme.Radius.largeCard }
+        return max(Theme.Radius.largeCard, min(radii.bottomLeading, radii.bottomTrailing))
+    }
+}
+
 /// One trip: its photo with its name, when it was, and „▶“ for its film. For VoiceOver one element: unfolding the card is its action,
 /// the film a second one.
 private struct EarthCard: View {
@@ -180,6 +101,7 @@ private struct EarthCard: View {
     var card: PassportTrip?
     var isCurrent: Bool
     var size: CGSize
+    var corner: CGFloat
     var travel: StartTravel
     var onOpen: () -> Void
     var onPlay: () -> Void
@@ -190,7 +112,7 @@ private struct EarthCard: View {
     private var line: String { card?.line ?? String(trip.year) }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous), plays = travel.plays(trip.id)
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous), plays = travel.plays(trip.id)
         Button(action: onOpen) {
             EarthTripCover(trip: trip, card: card, aspectRatio: size.width / size.height, isSmall: size.width < 330, trailing: plays ? 52 : 0)
         }
@@ -229,9 +151,9 @@ struct EarthTripCover: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var wordsHeight: CGFloat = 0
 
-    private var line: String { card?.line ?? String(trip.year) }
-    /// „6 Tage“ of „6 Tage · 1 Ort · 16 Fotos“.
-    private var shortLine: String { line.components(separatedBy: " · ").first ?? line }
+    private var line: String { EarthWords.line(card, of: trip) }
+    /// „Oktober 2024“ of „Oktober 2024 · 6 Tage · 16 Fotos“.
+    private var shortLine: String { line.components(separatedBy: "\u{00A0}· ").first ?? line }
 
     var body: some View {
         let photo = CoverPhoto(ids: card?.covers ?? [trip.cover].compactMap { $0 }, aspectRatio: aspectRatio, cornerRadius: 0,
@@ -316,6 +238,37 @@ struct EarthLandWords: View {
         }
         .multilineTextAlignment(.leading)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+}
+
+/// Why the earth does not come nearer (critique 24.12.2026, M9): Apple's map is still on its way, or cannot come.
+struct EarthLimitWords: View {
+    /// „Orte online genauer bestimmen“ is on.
+    var allowsMap: Bool
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.s) {
+            if !allowsMap {
+                Text("Näher geht es mit „Orte online genauer bestimmen“ in den Einstellungen.")
+            } else if NetworkStatus.shared.isOnline {
+                ProgressView().accessibilityHidden(true)
+                Text("Karte lädt …")
+            } else {
+                Text("Näher geht es mit Internet.")
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(Color.primary)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 20)
+        .padding(.vertical, Theme.Spacing.s)
+        .frame(minHeight: 44)
+        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, EarthCards.margin)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("world.limit")
     }
 }
 

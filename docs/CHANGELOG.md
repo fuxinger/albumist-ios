@@ -27,6 +27,12 @@
   erscheint wie bisher sofort und beginnt dann sanft zu leuchten, ohne Sprung. Schrift auf einem Foto bleibt gleich gut lesbar:
   Der Schleier darunter wird mit dem Licht dunkler. Im Stromsparmodus und wenn das iPhone heiß wird, zeigt die App alle Fotos wie
   bisher, mit „Kontrast erhöhen“ die unter Schrift. Kein Schalter. Fotos bleiben unverändert; der Film folgt später.
+- 23.12. Städtenamen kommen schneller (A207, Befund Z508): Die Analyse fragt zuerst nach der Stadt deines Zuhauses, dann nach
+  Orten, die noch gar keine Stadt haben. Was danach fehlt, holt Albumist leise nach, solange die App offen ist, statt nach
+  einer Stunde oder über Nacht: 400 Orte in rund 10 Minuten. „Dein Zuhause“ fragt beim Öffnen sofort und zeigt so lange „Name der
+  Stadt kommt gleich“; auch ein selbst gewähltes Zuhause bekommt seinen Stadtnamen nachträglich. Der Diagnosebericht sagt, wie
+  viele Orte auf welchem Weg gefragt wurden und seit wann keiner mehr offen ist. Wird aus „Hessen“ dabei „Fulda“, bleiben „Nicht
+  jetzt“, die Auswahl, dein eigener Name und herausgenommene Fotos bei denselben Fotos.
 - 23.12. Die große Reisekarte ist ruhiger (A202, E30-137, Fuchs: „Aktuell kämpfen zwei massive reinweiße Pillen … auf demselben
   Foto um Aufmerksamkeit“): Eine Reise ohne Film hat keinen Knopf „Reise ansehen“ mehr, das ganze Foto öffnet sie, und ein kleiner
   Pfeil aus Glas zeigt es. „Film abspielen“ bleibt. „Neueste Reise“ steht ohne weiße Fläche in der kleinen Zeile über dem Ort,
@@ -35,6 +41,16 @@
   „Deine Reisen“ und im Reisepass in der Zeile darunter („Oktober 2024 · 5 Tage · 16 Fotos“). Jede Karte hat eine Zeile für den
   Namen und eine darunter, alle auf einer Linie. „1 Ort“ entfällt. Das Album in Fotos behält seinen vollen Namen, selbst
   vergebene Namen bleiben, wie sie sind, und VoiceOver liest beides.
+- 23.12. Die Karte unter der Weltkugel hat Ecken, die parallel zu den Ecken des iPhones laufen (A205, Fuchs: „Kann man die
+  abgerundeten Ecken genau an die iPhone Ecken anpassen?“): Sie steht jetzt unten so weit vom Rand wie an den Seiten, und ihre
+  Rundung folgt der des Bildschirms. Beim Ziehen von Karte zu Karte ändert sie sich nicht. Vor iOS 27 und auf dem iPhone SE, dessen
+  Bildschirm eckig ist, bleibt die Rundung wie bisher.
+- 23.12. Weltkugel (A196, E30-133, Fuchs: „Mann muss viel weiter rein zoomen können“): Beim Vergrößern geht die Kugel ohne Sprung in
+  Apples Karte über, bis auf die Straße, und beim Verkleinern wieder zurück. Beide zeigen dabei dieselbe Stelle, gleich groß und
+  gleich gedreht. Aus der Nähe hat jeder Ort einer Reise sein eigenes Foto, dort, wo es entstand; ein Tipp darauf klappt die Karte mit
+  den Fotos dieses Ortes auf, und er bleibt darüber groß im Bild. Ein Tipp mit zwei Fingern geht einen Schritt zurück. Ohne Internet
+  oder mit ausgeschaltetem „Orte online genauer bestimmen“ bleibt die Kugel, so nah wie bisher, und sagt warum. Der Kompass hat eine
+  schlanke Nadel mit „N“.
 - 23.12. Aufgeräumt (A179, Fuchs: „Passt“ zur Liste): Teile, die nichts mehr benutzte, sind weg, darunter die alte Vorstufe von
   „Reise abspielen“, die alte Länderzählung neben der neuen, Reste im Film und 53 Texte. An der App ändert sich nichts. Die
   Regeln der alten Länderzählung prüfen die Tests jetzt an der Zählung, die die App benutzt.

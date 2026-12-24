@@ -50,7 +50,7 @@ Privacy: Photos are never uploaded, and all analysis happens on the device. If �
 
 Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can continue after the user leaves the app; iOS shows its progress on the Lock Screen and can stop it at any time. The local “Analysis complete” notification comes only if notifications are allowed. Nothing runs on a server.
 
-Map (“Your World”): The map and trip replay use the photos’ own locations. Map images come from Apple, only for the areas the map and trip replay show; no photos, album names, or trips are sent. With Settings › “Refine places online” off, “Your World” shows only the Passport, whose world map is part of the app. With the sample photos, “Your World” lists the trip of February 2025 (three stops in the Dolomites); tap “Play”.
+Map (“Your World”): The map and trip replay use the photos’ own locations. Map images come from Apple, only for the areas the globe, map, and trip replay show; no photos, album names, or trips are sent. With Settings › “Refine places online” off, “Your World” shows only the Passport, whose world map is part of the app. With the sample photos, “Your World” lists the trip of February 2025 (three stops in the Dolomites); tap “Play”.
 
 Siri and Shortcuts: “Sort new photos with Albumist” starts an analysis of new photos; Spotlight lists countries and pending suggestions.
 
@@ -106,7 +106,7 @@ Mitteilung „Analyse fertig“ kommt nur, wenn Mitteilungen erlaubt sind. Auf k
 
 **Karte („Deine Welt“):** Karte und „Reise abspielen“ nutzen die Aufnahmeorte der Fotos.
 Kartenbilder kommen von Apple, nur für die Gegenden, die Karte und Film zeigen (den nächsten Ort lädt
-der Film schon, während ein Foto den Bildschirm füllt); Fotos, Albumnamen und Reisen
+der Film schon, während ein Foto den Bildschirm füllt, und die Weltkugel die Gegend, die sie aus der Nähe zeigt); Fotos, Albumnamen und Reisen
 gehen nicht dorthin. Ist Einstellungen › „Orte online genauer bestimmen“ aus, steht unter „Deine Welt“
 nur der Reisepass, dessen Weltkarte in der App liegt. Mit den Beispielfotos zeigt „Deine Welt“
 die Reise vom Februar 2025 (drei Stationen in den Dolomiten); auf „Abspielen“ tippen.

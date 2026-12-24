@@ -67,7 +67,7 @@ extension ContrastAndAccessibilitySourceTests {
         for file in Self.appFiles {
             #expect(!(try Self.code(file)).contains(".menuStyle(.button)"), "\(file)")
         }
-        for (file, years) in [("App/Albumist/Map/Earth/EarthCards.swift", "func year("), ("App/Albumist/Views/Passport/PassportView.swift", "var yearMenu")] {
+        for (file, years) in [("App/Albumist/Map/Earth/EarthTools.swift", "func year("), ("App/Albumist/Views/Passport/PassportView.swift", "var yearMenu")] {
             let menu = try Self.body([years], in: Self.code(file, keepStrings: true))
             #expect(menu.contains(".accessibilityLabel(Text(\"Jahr\"))") && !menu.contains(".buttonStyle("), "\(file)")
         }

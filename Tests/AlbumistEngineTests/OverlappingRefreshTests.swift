@@ -77,9 +77,11 @@ struct OverlappingRefreshTests {
         func awaited(in text: String) -> [String] {
             text.matches(of: awaitedCall).compactMap { $0.output[1].substring.map(String.init) }.sorted()
         }
-        let beforeGuard = awaited(in: parts[0])
-        #expect(beforeGuard == ["Purchases.shared.settleUndone", "pipeline.derivedRefresh", "reconcileManagedAlbums", "self?.reopenAfterRecheck"],
-                "refreshDerived awaits \(beforeGuard) before its guard: only the album check, the package and the two it applies once")
+        // `renamedPlaces` only asks which names are new in the package (Z508): the app follows them once it shows it.
+        let beforeGuard = awaited(in: parts[0]), allowed = ["Purchases.shared.settleUndone", "pipeline.derivedRefresh", "pipeline.renamedPlaces",
+                                                            "reconcileManagedAlbums", "self?.reopenAfterRecheck"]
+        #expect(beforeGuard == allowed,
+                "refreshDerived awaits \(beforeGuard) before its guard: only the album check, the package and what goes with it")
         let assigning = parts[1].components(separatedBy: "} catch {")[0]
         #expect(awaited(in: assigning).isEmpty, "refreshDerived awaits \(awaited(in: assigning)) between its guard and its assignments")
         // An older call that fails does not show its error over a newer call's result.

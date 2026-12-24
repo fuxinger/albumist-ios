@@ -2805,14 +2805,15 @@ public actor AnalysisPipeline {
         suggestions.withheld.removeAll { shownIDs.contains($0.id) }
         // The full set after an early one: a suggestion of the early set the user already
         // decided on stays, even when the full analysis would not make it any more (review
-        // minor: a decision must not lose its suggestion). Without the photos deleted since (Z523).
+        // minor: a decision must not lose its suggestion). Without the photos deleted since (Z523); those only set aside under
+        // "Ausgewählte Fotos" stay, or a later run with all photos again would make an album of the shared ones.
         var keptMatches: [AlbumistID: MatchResult] = [:]
         var keptEarly = Set<AlbumistID>()
         if !early, let previous, previous.isEarly {
             let present = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id)).union(suggestions.withheld.map(\.id))
             for p in previous.proposals where !present.contains(p.id) && !goingOn.isRenamed(p.id) && (decisions[p.id] ?? .undecided) != .undecided
-                && !p.assetIDs.isDisjoint(with: inView) {
-                suggestions.open.append(HeldSuggestions.only(inView, of: p))
+                && !p.assetIDs.isDisjoint(with: everyPhoto) {
+                suggestions.open.append(HeldSuggestions.only(everyPhoto, of: p))
                 keptEarly.insert(p.id)
                 keptMatches[p.id] = previous.matches[p.id]
             }

@@ -111,6 +111,9 @@ private enum ArrivalProbe {
               + "\(covers(over: window)) over the tabs, \(pages(in: window)) pages, message \(model.message?.title ?? "none")")
         #expect(plays && model.message == nil, "\(cover): the film did not come")
         #expect(CoverStack.shared.open.step(makingAlbums: false) == .closes, "\(cover): nothing says that a film is open")
+        // Its first seconds, for the recording; and it stays.
+        try? await Task.sleep(for: .seconds(6))
+        #expect(covers(over: window) == 1 && pages(in: window) > 1, "\(cover): the film did not stay")
     }
 
     private static func lay(_ cover: ArrivalCover, _ model: AppModel, _ window: UIWindow) async throws {
@@ -120,7 +123,11 @@ private enum ArrivalProbe {
         case .settings, .settingsForATripThatIsGone:
             try await tap("overview.settings", in: window) { covers(over: window) == 1 }
         case .film:
-            try await tap("startPage.hero.play", in: window) { covers(over: window) == 1 }
+            // The large trip of the start page changes from one opening to the next, and not each one plays as a film (Mac run 51629176064):
+            // then one on the shelf under it does.
+            let buttons = ["startPage.hero.play", "startPage.trip.play"]
+            _ = await until(8) { buttons.contains { object($0, in: window) != nil } }
+            try await tap(buttons.first { object($0, in: window) != nil } ?? buttons[0], in: window) { covers(over: window) == 1 }
         case .map:
             try await tap("startPage.map", in: window) { pages(in: window) > 1 }
             try? await Task.sleep(for: .seconds(2))

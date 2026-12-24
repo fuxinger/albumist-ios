@@ -42,7 +42,8 @@ struct AlbumistApp: App {
             RootView()
                 .environment(model)
                 .environment(purchases)
-                .preferredColorScheme(UITestSupport.forcesDarkMode ? .dark : nil)
+                // White clock over the dark room of „Deine Zeitreise“ (A195), until the start page comes out of it.
+                .preferredColorScheme(UITestSupport.forcesDarkMode || model.timeJourney?.isDark == true ? .dark : nil)
                 .uiTestAnimations()
                 .task {
                     // An opening of the app: the film offer ends at the third one (`FilmOffer`).

@@ -39,7 +39,7 @@ struct JourneyReferenceTests {
 
     @Test(arguments: Case.allCases)
     func whatIsStoredStays(_ which: Case) async throws {
-        let stored = try await Self.stored(which)
+        let stored = try await Self.reference(which)
         if let folder = ProcessInfo.processInfo.environment["ALBUMIST_JOURNEY_OUT"] {
             // The rows themselves, to see what a changed number is made of.
             let text = stored.sorted { $0.key < $1.key }.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n")
@@ -73,7 +73,18 @@ struct JourneyReferenceTests {
         }
     }
 
-    static func stored(_ which: Case) async throws -> [String: String] {
+    /// What is stored without a journey, made once for all tests.
+    static func reference(_ which: Case) async throws -> [String: String] {
+        try await references.withLock { made in
+            if let known = made[which] { return known }
+            let task = Task { try await stored(which) }
+            made[which] = task
+            return task
+        }.value
+    }
+    private static let references = Locked<[Case: Task<[String: String], any Error>]>([:])
+
+    static func stored(_ which: Case, journey: JourneyRequest? = nil) async throws -> [String: String] {
         var settings = World.settings
         if which == .labelsLater { settings.enabledAreas.subtract([.imageCategories, .documents]) }
         let world = try World(which.assets, settings: settings)
@@ -83,17 +94,17 @@ struct JourneyReferenceTests {
             let looks = world.analyzer.looks
             let control = AnalysisRunControl()
             world.analyzer.onLook = { _ in if looks.withLock({ $0.count }) == 300 { control.pause() } }
-            let first = try await world.pipeline.run(control: control)
+            let first = try await world.pipeline.run(control: control, journey: journey)
             #expect(first.pausedBecause == .userPaused)
-            _ = try await world.pipeline.run()
+            _ = try await world.pipeline.run(journey: journey)
         case .labelsLater:
-            _ = try await world.pipeline.run()
+            _ = try await world.pipeline.run(journey: journey)
             await world.pipeline.update(settings: World.settings)
-            _ = try await world.pipeline.run()
+            _ = try await world.pipeline.run(journey: journey)
         case .oneYear:
-            _ = try await world.pipeline.run(scope: .year(2022))
+            _ = try await world.pipeline.run(scope: .year(2022), journey: journey)
         case .later:
-            _ = try await world.pipeline.run()
+            _ = try await world.pipeline.run(journey: journey)
             var more = LibraryBuilder()
             more.daily(from: "2026-02-21", to: "2026-02-25", at: JourneyLibrary.holidays[1].place, perDay: 9)
             let added = more.assets.map { asset in
@@ -102,9 +113,9 @@ struct JourneyReferenceTests {
                 return asset
             }
             await world.reader.set(assets: which.assets + added)
-            _ = try await world.pipeline.run()
+            _ = try await world.pipeline.run(journey: journey)
         default:
-            _ = try await world.pipeline.run()
+            _ = try await world.pipeline.run(journey: journey)
         }
         return try await world.store.everything()
     }

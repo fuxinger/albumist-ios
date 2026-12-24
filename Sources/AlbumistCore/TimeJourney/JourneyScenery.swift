@@ -42,7 +42,8 @@ public enum JourneyScenery {
         guard PreviewRank(facts) == .photo, let score = analysis.aestheticsScore, score >= PreviewPicker.poorScore else { return false }
         var isSure = false
         for label in analysis.labels {
-            if people.contains(label.identifier) || privateSubjects.contains(label.identifier), label.confidence >= trace || label.isPrecise == true { return false }
+            let isTrace = label.confidence >= trace || label.isPrecise == true
+            if isTrace, people.contains(label.identifier) || privateSubjects.contains(label.identifier) { return false }
             if otherSubjects.contains(label.identifier), label.confidence >= other { return false }
             if scenery.contains(label.identifier), label.confidence >= sure { isSure = true }
         }

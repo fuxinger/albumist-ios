@@ -211,18 +211,18 @@ struct JourneyFlightTests {
     /// While the library is read they circle around the number and leave its middle free.
     @Test func theyCircleAroundTheNumber() {
         let lights = JourneyLights(photos: 24_816)
-        let dots = lights.dots(seconds: 9, show: -1, head: nil, opening: 0, still: false, in: Self.room)
+        let dots = lights.dots(at: .init(seconds: 9), in: Self.room)
         #expect(dots.count == lights.number)
         #expect(dots.allSatisfy { hypot($0.x - 201, ($0.y - 344) / 1.06) >= 145.9 })
         // They come in one after the other.
-        #expect(lights.dots(seconds: 0, show: -1, head: nil, opening: 0, still: false, in: Self.room).isEmpty)
-        #expect((100..<600).contains(lights.dots(seconds: 1.2, show: -1, head: nil, opening: 0, still: false, in: Self.room).count))
+        #expect(lights.dots(at: .init(seconds: 0), in: Self.room).isEmpty)
+        #expect((100..<600).contains(lights.dots(at: .init(seconds: 1.2), in: Self.room).count))
     }
 
     /// Then they are the line: all near it, golden up to the year shown, cool after it.
     @Test func theyBecomeTheLine() {
         let lights = Self.lights()
-        let dots = lights.dots(seconds: 20, show: 6, head: 4, opening: 1, still: false, in: Self.room)
+        let dots = lights.dots(at: .init(seconds: 20, show: 6, head: 4, opening: 1, still: false), in: Self.room)
         #expect(dots.allSatisfy { abs($0.y - Self.room.y(at: $0.x)) < 30 })
         let head = Self.room.x(of: 4, count: 10)
         #expect(dots.filter { $0.x < head - 5 }.allSatisfy(\.isGolden) && !dots.filter { $0.x > head + 5 }.contains(where: \.isGolden))
@@ -232,11 +232,12 @@ struct JourneyFlightTests {
     /// Nothing leaps: between two pictures no light moves far, also when the years become known.
     @Test func nothingLeaps() {
         var lights = JourneyLights(photos: 24_816)
-        var last = lights.dots(seconds: 8, show: -1, head: nil, opening: 0, still: false, in: Self.room)
+        var last = lights.dots(at: .init(seconds: 8), in: Self.room)
         lights.setYears(photos: Self.photos, stops: Self.flight.years, now: 2026)
         for picture in 0...180 {
             let show = Double(picture) / 60
-            let dots = lights.dots(seconds: 8 + show, show: show, head: show > 1.8 ? 0 : nil, opening: JourneyFlight.opening(at: show), still: false, in: Self.room)
+            let now = JourneyLights.Moment(seconds: 8 + show, show: show, head: show > 1.8 ? 0 : nil, opening: JourneyFlight.opening(at: show))
+            let dots = lights.dots(at: now, in: Self.room)
             #expect(zip(last, dots).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 40 })
             last = dots
         }
@@ -245,10 +246,10 @@ struct JourneyFlightTests {
     /// „Bewegung reduzieren“: a light stands where it stands and blends over once.
     @Test func stillLightsDoNotMove() {
         let lights = Self.lights()
-        let ring = lights.dots(seconds: 9, show: -1, head: nil, opening: 0, still: true, in: Self.room)
-        let later = lights.dots(seconds: 15, show: -1, head: nil, opening: 0, still: true, in: Self.room)
+        let ring = lights.dots(at: .init(seconds: 9, still: true), in: Self.room)
+        let later = lights.dots(at: .init(seconds: 15, still: true), in: Self.room)
         #expect(ring == later)
-        let half = lights.dots(seconds: 15, show: 0.4, head: nil, opening: 0, still: true, in: Self.room)
+        let half = lights.dots(at: .init(seconds: 15, show: 0.4, head: nil, opening: 0, still: true), in: Self.room)
         #expect(half.allSatisfy { $0.opacity < 0.05 })
     }
 

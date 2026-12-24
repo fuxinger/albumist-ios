@@ -7,7 +7,9 @@ import AlbumistWorldMap
 /// A195: which years „Deine Zeitreise“ stops at and which photos it looks at first.
 @Suite("Journey: years and candidates")
 struct JourneyPlanTests {
-    static let map = try! WorldMapResource.load()
+    static let map: OfflineWorldMap = {
+        do { return try WorldMapResource.load() } catch { fatalError("no world map: \(error)") }
+    }()
     static let home = Fixture.Places.munichHome
     static let paris = GeoCoordinate(latitude: 48.8566, longitude: 2.3522)
     static let copenhagen = GeoCoordinate(latitude: 55.6761, longitude: 12.5683)
@@ -30,8 +32,9 @@ struct JourneyPlanTests {
                 return asset
             }
             let dates = library.assets[before...].compactMap(\.creationDate)
-            trips.append(Trip(id: AlbumistID("trip-\(trips.count)"), start: dates.min()!, end: dates.max()!, geotaggedAssetIDs: ids, inferredAssetIDs: [],
-                              centroid: place, maxDistanceFromHomeMeters: distance ?? GeoMath.distance(place, JourneyPlanTests.home), distinctStops: 1, kind: kind))
+            trips.append(Trip(id: AlbumistID("trip-\(trips.count)"), start: dates.min()!, end: dates.max()!, geotaggedAssetIDs: ids,
+                              inferredAssetIDs: [], centroid: place,
+                              maxDistanceFromHomeMeters: distance ?? GeoMath.distance(place, JourneyPlanTests.home), distinctStops: 1, kind: kind))
         }
 
         func plan(home: GeoCoordinate? = JourneyPlanTests.home, asked: [GeoCoordinate] = [], now: String = "2026-12-24") -> JourneyPlan {
@@ -109,6 +112,20 @@ struct JourneyPlanTests {
     }
 
     /// „Höchstens zehn Halte“: the first and the last year stay, between them those with the most photos.
+    /// Eight countries in one year, none with a seventh of its photos: the year is not left out, and any of them may be shown.
+    @Test func aYearInManyCountries() throws {
+        var world = World()
+        let places = [Self.paris, Fixture.Places.rome, Self.copenhagen, GeoCoordinate(latitude: 38.7223, longitude: -9.1393),
+                      GeoCoordinate(latitude: 51.5072, longitude: -0.1276), GeoCoordinate(latitude: 50.0755, longitude: 14.4378),
+                      GeoCoordinate(latitude: 64.1466, longitude: -21.9426), GeoCoordinate(latitude: 37.9838, longitude: 23.7275)]
+        for (i, place) in places.enumerated() { world.stay(place, "2019-0\(i + 1)-04", "2019-0\(i + 1)-06", perDay: 4) }
+        let year = try #require(world.plan().years.first)
+        #expect(year.places.count == 8)
+        #expect(year.places.first?.german == "Frankreich")
+        #expect(year.candidates.count == 48)
+        #expect(TimeJourney.Stop(year: 2019, places: year.places, photos: []).title(.german) == "Frankreich, Italien und mehr")
+    }
+
     @Test func atMostTenYears() {
         var world = World()
         for year in 2008...2025 { world.stay(Self.paris, "\(year)-05-01", "\(year)-05-04", perDay: year % 2 == 0 ? 8 : 4) }

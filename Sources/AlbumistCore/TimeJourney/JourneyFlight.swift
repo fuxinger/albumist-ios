@@ -76,9 +76,17 @@ public struct JourneyFlight: Hashable, Sendable {
 
     // MARK: Photos
 
-    /// The four photos passing by: side, height, depth and size.
-    static let sides: [(side: Double, height: Double, depth: Double, size: Double)] = [
-        (-1, -95, -0.34, 1), (1, 58, -0.24, 0.92), (-1, 120, 0.20, 0.95), (1, -118, 0.28, 1.05),
+    /// Where a photo passes by.
+    struct Side {
+        var side: Double
+        var height: Double
+        var depth: Double
+        var size: Double
+    }
+
+    static let sides = [
+        Side(side: -1, height: -95, depth: -0.34, size: 1), Side(side: 1, height: 58, depth: -0.24, size: 0.92),
+        Side(side: -1, height: 120, depth: 0.20, size: 0.95), Side(side: 1, height: -118, depth: 0.28, size: 1.05),
     ]
 
     /// Where a photo stands: its middle from the middle of the front photo, its size against its frame, its tilt in degrees.

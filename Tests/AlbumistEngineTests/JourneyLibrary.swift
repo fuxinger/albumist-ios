@@ -7,20 +7,27 @@ import AlbumistTestSupport
 /// The libraries, the image recognition and the comparison of A195 („Deine Zeitreise“, E30-143): the first analysis looks
 /// at a few photos of each travel year before all others, and what it finds and stores must stay exactly the same.
 enum JourneyLibrary {
+    struct Holiday {
+        var place: GeoCoordinate
+        var from: String
+        var to: String
+        var perDay: Int
+    }
+
     /// Home in Munich from 2015 on and one or more holidays in most years (made up, nobody's trips).
-    static let holidays: [(place: GeoCoordinate, from: String, to: String, perDay: Int)] = [
-        (Fixture.Places.rome, "2015-05-02", "2015-05-09", 9),
-        (GeoCoordinate(latitude: 48.8566, longitude: 2.3522), "2016-04-11", "2016-04-15", 14),
-        (Fixture.Places.sydney, "2017-02-03", "2017-02-20", 12),
-        (GeoCoordinate(latitude: 37.9838, longitude: 23.7275), "2017-09-01", "2017-09-08", 6),
+    static let holidays: [Holiday] = [
+        Holiday(place: Fixture.Places.rome, from: "2015-05-02", to: "2015-05-09", perDay: 9),
+        Holiday(place: GeoCoordinate(latitude: 48.8566, longitude: 2.3522), from: "2016-04-11", to: "2016-04-15", perDay: 14),
+        Holiday(place: Fixture.Places.sydney, from: "2017-02-03", to: "2017-02-20", perDay: 12),
+        Holiday(place: GeoCoordinate(latitude: 37.9838, longitude: 23.7275), from: "2017-09-01", to: "2017-09-08", perDay: 6),
         // 2018: at home all year.
-        (GeoCoordinate(latitude: 53.5511, longitude: 9.9937), "2019-06-07", "2019-06-10", 11),
-        (GeoCoordinate(latitude: 40.7128, longitude: -74.0060), "2020-10-03", "2020-10-12", 13),
-        (GeoCoordinate(latitude: 38.7223, longitude: -9.1393), "2021-07-10", "2021-07-19", 8),
-        (GeoCoordinate(latitude: 35.6762, longitude: 139.6503), "2022-04-01", "2022-04-14", 15),
-        (GeoCoordinate(latitude: 64.1466, longitude: -21.9426), "2023-08-04", "2023-08-12", 10),
-        (Fixture.Places.gardaLake, "2024-05-17", "2024-05-21", 7),
-        (GeoCoordinate(latitude: 51.5072, longitude: -0.1276), "2025-12-28", "2026-01-03", 9),
+        Holiday(place: GeoCoordinate(latitude: 53.5511, longitude: 9.9937), from: "2019-06-07", to: "2019-06-10", perDay: 11),
+        Holiday(place: GeoCoordinate(latitude: 40.7128, longitude: -74.0060), from: "2020-10-03", to: "2020-10-12", perDay: 13),
+        Holiday(place: GeoCoordinate(latitude: 38.7223, longitude: -9.1393), from: "2021-07-10", to: "2021-07-19", perDay: 8),
+        Holiday(place: GeoCoordinate(latitude: 35.6762, longitude: 139.6503), from: "2022-04-01", to: "2022-04-14", perDay: 15),
+        Holiday(place: GeoCoordinate(latitude: 64.1466, longitude: -21.9426), from: "2023-08-04", to: "2023-08-12", perDay: 10),
+        Holiday(place: Fixture.Places.gardaLake, from: "2024-05-17", to: "2024-05-21", perDay: 7),
+        Holiday(place: GeoCoordinate(latitude: 51.5072, longitude: -0.1276), from: "2025-12-28", to: "2026-01-03", perDay: 9),
     ]
 
     /// `years`: only holidays that begin in them.
@@ -53,6 +60,8 @@ enum JourneyLibrary {
 final class JourneyAnalyzer: ContentAnalyzing, @unchecked Sendable {
     /// The photos looked at, in order; `labelsOnly` looks too.
     let looks = Locked<[AssetID]>([])
+    /// The same with what was asked of each.
+    let requests = Locked<[(AssetID, ContentAnalysisRequest)]>([])
     /// A photo's number at which reading fails: only in iCloud, or an error of the recognition itself.
     var inCloud: @Sendable (Int) -> Bool = { $0 % 97 == 13 }
     var broken: @Sendable (Int) -> Bool = { $0 % 401 == 55 }
@@ -77,6 +86,7 @@ final class JourneyAnalyzer: ContentAnalyzing, @unchecked Sendable {
 
     func analyzeContent(_ asset: AssetSnapshot, request: ContentAnalysisRequest) async throws -> ContentAnalysis {
         looks.withLock { $0.append(asset.id) }
+        requests.withLock { $0.append((asset.id, request)) }
         onLook?(asset.id)
         let n = Self.number(asset.id)
         if inCloud(n) { throw AnalysisError.originalNotAvailable }

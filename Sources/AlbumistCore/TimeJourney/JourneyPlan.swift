@@ -29,7 +29,8 @@ public struct JourneyPlan: Sendable {
     static let openQuestionRadius: Double = 30_000
     /// Photos looked at per year at most (`JourneySearch`): about five seconds on an iPhone.
     public static let candidatesPerYear = 48
-    /// A country is named with this part of the year's photos: a change of planes is not a country one was in.
+    /// A country is named with this part of the year's photos, or with half as many as the largest has (a year in many countries): a
+    /// change of planes is not a country one was in.
     static let namedShare = 0.15
     /// Photos closer together in time than this are one moment.
     static let moment: TimeInterval = 20 * 60
@@ -70,28 +71,31 @@ public struct JourneyPlan: Sendable {
             let between = kept.dropFirst().dropLast().sorted { (photos[$0]!.count, $0) > (photos[$1]!.count, $1) }
             kept = ([first, last] + between.prefix(TimeJourney.maximumStops - 2)).sorted()
         }
-        years = kept.compactMap { year in
-            let all = photos[year] ?? []
-            // Twice as many as are looked at, for those whose place is not sure or not named.
-            let sample = Self.order(all).prefix(2 * Self.candidatesPerYear).compactMap { asset -> (AssetSnapshot, OfflineWorldMap.Region)? in
-                guard let at = asset.usableLocation, let place = Self.place(lookup(at), homeCountry: homeCountry) else { return nil }
-                return (asset, place)
-            }
-            var counts: [OfflineWorldMap.Region: (count: Int, first: Date)] = [:]
-            for (asset, place) in sample {
-                let date = asset.creationDate ?? .distantFuture
-                let known = counts[place] ?? (0, date)
-                counts[place] = (known.count + 1, min(known.first, date))
-            }
-            let named = counts.filter { Double($0.value.count) >= Self.namedShare * Double(sample.count) }
-            guard !named.isEmpty else { return nil }
-            // With more than two the largest come first, as only two are said; else in the order of the year.
-            let order = named.sorted {
-                named.count > 2 ? ($0.value.count, $1.value.first) > ($1.value.count, $0.value.first) : $0.value.first < $1.value.first
-            }
-            return Year(year: year, places: order.map { TimeJourney.Place(german: $0.key.nameDE, english: $0.key.nameEN) },
-                        candidates: Array(sample.lazy.filter { named[$0.1] != nil }.map(\.0).prefix(Self.candidatesPerYear)), photoCount: all.count)
+        years = kept.compactMap { Self.year($0, photos: photos[$0] ?? [], homeCountry: homeCountry, lookup: lookup) }
+    }
+
+    /// The year with the names of its places and the photos to look at; nil when no place of it is sure.
+    private static func year(_ year: Int, photos: [AssetSnapshot], homeCountry: OfflineWorldMap.Region?, lookup: Lookup) -> Year? {
+        // Twice as many as are looked at, for those whose place is not sure or not named.
+        let sample = order(photos).prefix(2 * candidatesPerYear).compactMap { asset -> (AssetSnapshot, OfflineWorldMap.Region)? in
+            guard let at = asset.usableLocation, let place = place(lookup(at), homeCountry: homeCountry) else { return nil }
+            return (asset, place)
         }
+        var counts: [OfflineWorldMap.Region: (count: Int, first: Date)] = [:]
+        for (asset, place) in sample {
+            let date = asset.creationDate ?? .distantFuture
+            let known = counts[place] ?? (0, date)
+            counts[place] = (known.count + 1, min(known.first, date))
+        }
+        let least = min(namedShare * Double(sample.count), Double(counts.values.map(\.count).max() ?? 0) / 2)
+        let named = counts.filter { Double($0.value.count) >= least }
+        guard !named.isEmpty else { return nil }
+        // With more than two the largest come first, as only two are said; else in the order of the year.
+        let order = named.sorted {
+            named.count > 2 ? ($0.value.count, $1.value.first) > ($1.value.count, $0.value.first) : $0.value.first < $1.value.first
+        }
+        return Year(year: year, places: order.map { TimeJourney.Place(german: $0.key.nameDE, english: $0.key.nameEN) },
+                    candidates: Array(sample.lazy.filter { named[$0.1] != nil }.map(\.0).prefix(candidatesPerYear)), photoCount: photos.count)
     }
 
     /// Enough years to look at any photo for.

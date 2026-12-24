@@ -321,6 +321,7 @@ extension StartSections {
                 ForEach(shown) { proposal in
                     if shelf.finding {
                         foundTrip(proposal)
+                            .modifier(JourneyLandingPlace(isFirst: proposal.id == shown.first?.id, aspect: Self.tripAspect))
                     } else {
                         trip(proposal, made: page.made.contains(proposal.id) || shelf.done.contains(proposal.id), country: countries[proposal.id])
                     }

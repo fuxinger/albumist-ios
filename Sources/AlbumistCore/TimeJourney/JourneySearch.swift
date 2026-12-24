@@ -12,6 +12,12 @@ public struct JourneySearch: Sendable {
     /// The first year waits for so many photos before the flight begins, so that it does not stand there alone.
     static let firstStopPhotos = 3
 
+    private struct Found: Sendable {
+        var photo: TimeJourney.Photo
+        var rank: Double
+        var order: Int
+    }
+
     private struct Entry: Sendable {
         var year: Int
         var places: [TimeJourney.Place]
@@ -19,7 +25,10 @@ public struct JourneySearch: Sendable {
         /// Candidates handed out so far, and those not answered yet.
         var asked = 0
         var open = 0
-        var found: [(photo: TimeJourney.Photo, rank: Double, order: Int)] = []
+        /// Answers that came before one of an earlier candidate, by their place in `candidates`; `taken`: those before it are counted.
+        var early: [Int: Double?] = [:]
+        var taken = 0
+        var found: [Found] = []
 
         var isFull: Bool { found.count >= TimeJourney.photosPerStop }
         var isDone: Bool { isFull || asked >= candidates.count }
@@ -27,13 +36,15 @@ public struct JourneySearch: Sendable {
     }
 
     private var years: [Entry]
-    private var yearOf: [AssetID: Int] = [:]
+    private var placeOf: [AssetID: (year: Int, candidate: Int)] = [:]
     /// Set once the journey can begin: no year joins after that, as the flight would have passed it.
     private var stops: Set<Int>?
 
     public init(_ plan: JourneyPlan) {
         years = plan.isWorthwhile ? plan.years.map { Entry(year: $0.year, places: $0.places, candidates: $0.candidates) } : []
-        for (index, entry) in years.enumerated() { for photo in entry.candidates { yearOf[photo.id] = index } }
+        for (index, entry) in years.enumerated() {
+            for (candidate, photo) in entry.candidates.enumerated() { placeOf[photo.id] = (index, candidate) }
+        }
     }
 
     /// The photos it may ask for (an earlier run may have looked at some already).
@@ -64,12 +75,20 @@ public struct JourneySearch: Sendable {
     }
 
     /// What came of `photo`: `rank` when it may be shown (`JourneyScenery.rank`), nil when not.
+    ///
+    /// Several are looked at side by side and answer in any order. They count in the order of the candidates, so a year has the same
+    /// photos each time the journey is made, however quick each answer was.
     public mutating func note(_ photo: AssetSnapshot, rank: Double?) {
-        guard let index = yearOf[photo.id], years[index].open > 0 else { return }
+        guard let (index, candidate) = placeOf[photo.id], candidate >= years[index].taken, candidate < years[index].asked,
+              years[index].early[candidate] == nil else { return }
         years[index].open -= 1
-        if let rank, !years[index].isFull {
-            let shown = TimeJourney.Photo(id: photo.id, aspect: Double(photo.pixelWidth) / Double(max(1, photo.pixelHeight)))
-            years[index].found.append((shown, rank, years[index].found.count))
+        years[index].early[candidate] = .some(rank)
+        while let answer = years[index].early.removeValue(forKey: years[index].taken) {
+            let taken = years[index].candidates[years[index].taken]
+            years[index].taken += 1
+            guard let rank = answer, !years[index].isFull else { continue }
+            let shown = TimeJourney.Photo(id: taken.id, aspect: Double(taken.pixelWidth) / Double(max(1, taken.pixelHeight)))
+            years[index].found.append(Found(photo: shown, rank: rank, order: years[index].found.count))
         }
         if stops == nil, canBegin { stops = Set(years.filter { !$0.found.isEmpty }.map(\.year)) }
     }

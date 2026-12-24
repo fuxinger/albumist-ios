@@ -100,6 +100,26 @@ struct JourneySearchTests {
         #expect(years?.count == 5)
     }
 
+    /// Looked at side by side, the photos answer in any order; the year has the same ones each time (the full Linux run of 24.12.2026
+    /// found one photo exchanged where the iPhone was busy).
+    @Test(arguments: 1...20)
+    func theOrderOfTheAnswersDoesNotMatter(_ seed: UInt64) throws {
+        func shows(_ year: Int, _ n: Int) -> Bool { (n * 5 + year) % 6 == 2 }
+        var inOrder = JourneySearch(Self.plan([2016: 48, 2018: 48, 2019: 48, 2022: 48]))
+        _ = Self.run(&inOrder, lanes: 1, shows: shows)
+        var search = JourneySearch(Self.plan([2016: 48, 2018: 48, 2019: 48, 2022: 48])), generator = SeededRandom(seed: seed)
+        var open: [AssetSnapshot] = []
+        while true {
+            while open.count < 6, let photo = search.next() { open.append(photo) }
+            guard !open.isEmpty else { break }
+            let photo = open.remove(at: Int.random(in: 0..<open.count, using: &generator))
+            let parts = photo.id.rawValue.split(separator: "-").map { Int($0)! }
+            search.note(photo, rank: shows(parts[0], parts[1]) ? Double((parts[1] * 7) % 11) : nil)
+        }
+        #expect(search.isOver)
+        #expect(try #require(search.journey).stops.map { Set($0.photos) } == #require(inOrder.journey).stops.map { Set($0.photos) })
+    }
+
     /// An answer that comes twice, or for a photo it never asked for, changes nothing.
     @Test func strayAnswersDoNothing() throws {
         var search = JourneySearch(Self.plan([2016: 5, 2017: 5, 2018: 5]))

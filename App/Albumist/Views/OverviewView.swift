@@ -103,7 +103,7 @@ struct OverviewView: View {
         .onDisappear { model.startPageLeft() }
         .refreshable { await model.refreshDerived() }
         // "Dein Reisepass ist da", "Neues Land!" (E30-109).
-        .modifier(PassportMomentGate(isFree: !showSettings && !showAnalysis && film == nil && !flight.isBusy, playFilm: { film = $0 }))
+        .modifier(PassportMomentGate(isFree: !showSettings && !showAnalysis && film == nil && !flight.isBusy && model.timeJourney == nil, playFilm: { film = $0 }))
     }
 
     /// The card at the end of "Alben in Fotos" has a row to show.

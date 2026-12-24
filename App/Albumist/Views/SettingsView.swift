@@ -57,6 +57,8 @@ struct SettingsView: View {
                 Text("Mit einem Jahr geht es schneller: Albumist analysiert dann nur diese Fotos und macht nur dafür Vorschläge.")
             }
 
+            JourneySettingsSection()
+
             // Where the user lives, former homes and other places that are not trips (also the
             // places answered with "Ja, hier bin ich öfter").
             Section {

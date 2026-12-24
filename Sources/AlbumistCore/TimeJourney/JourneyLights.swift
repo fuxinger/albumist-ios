@@ -115,13 +115,26 @@ public struct JourneyLights: Sendable {
         public var isGolden: Bool
     }
 
+    /// What the lights follow at one moment.
+    public struct Moment: Sendable {
+        /// Since the page appeared: they come in one after the other and then circle and glimmer.
+        public var seconds: Double
+        /// The show's clock (`JourneyClock.time`); below 0 while the library is read.
+        public var show: Double
+        /// The year the flight is at, counted from the first year of the line; nil before the flight.
+        public var head: Double?
+        public var opening: Double
+        /// „Bewegung reduzieren“: they stand, and blend over from the ring to the line.
+        public var still: Bool
+
+        public init(seconds: Double, show: Double = -1, head: Double? = nil, opening: Double = 0, still: Bool = false) {
+            (self.seconds, self.show, self.head, self.opening, self.still) = (seconds, show, head, opening, still)
+        }
+    }
+
     /// The dots at one moment.
-    /// - Parameters:
-    ///   - seconds: since the page appeared: they come in one after the other and then circle and glimmer.
-    ///   - show: the show's clock (`JourneyClock.time`); below 0 while the library is read.
-    ///   - head: the year the flight is at, counted from the first year of the line; nil before the flight.
-    ///   - still: „Bewegung reduzieren“: they stand, and blend over from the ring to the line.
-    public func dots(seconds: Double, show: Double, head: Double?, opening: Double, still: Bool, in room: Room) -> [Dot] {
+    public func dots(at now: Moment, in room: Room) -> [Dot] {
+        let seconds = now.seconds, show = now.show, head = now.head, opening = now.opening, still = now.still
         let count = max(1, years.map(\.count) ?? 1), width = (room.width - 2 * room.inset) / Double(count)
         let headX = head.map { room.x(of: $0, count: count) } ?? 0, moving = still ? 0 : seconds
         var out: [Dot] = []

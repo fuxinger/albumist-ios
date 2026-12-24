@@ -195,6 +195,8 @@ struct FirstAnalysisMomentHeader: View {
         // The card came while Albumist was not on screen: it plays once Albumist is back, unless
         // it left for the background meanwhile (`FirstAnalysisMoment.leftScreen`).
         .onChange(of: model.isOnScreen) { _, onScreen in if onScreen { start() } }
+        // The same while „Deine Zeitreise“ lies over the page (A195).
+        .onChange(of: model.timeJourney == nil) { _, isGone in if isGone { start() } }
         // Its card went while this header played (another tab, a new run's card): cut short, the
         // next card plays it again. Only the header that plays it tells: the done line's goes as
         // "Analyse fertig" comes.
@@ -239,7 +241,7 @@ struct FirstAnalysisMomentHeader: View {
     /// on while its card was away (verification review X10).
     private func start() {
         typealias Timing = FirstAnalysisMoment.Timing
-        guard run == nil, model.isOnScreen else { return }
+        guard run == nil, model.isOnScreen, model.timeJourney == nil else { return }
         if again, !store.moment.cutShort { return }
         joined = false
         let claimed = withAnimation(calm ? .easeInOut(duration: Timing.fade) : .smooth(duration: Timing.fade)) {

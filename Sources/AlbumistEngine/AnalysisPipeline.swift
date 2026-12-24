@@ -288,6 +288,9 @@ public actor AnalysisPipeline {
         /// The settings this run read for its work, each where it read it: a change after that
         /// point is decided at the run's end (`AnalysisRunEnd`).
         public var settingsUsed = SettingsUsed()
+        /// What the search for the photos of „Deine Zeitreise“ did (A195); nil in a run without one. The photos it read count in
+        /// `contentAnalyzed`.
+        public var journey: JourneyReport?
 
         public var isComplete: Bool { pausedBecause == nil && completedStages.count == Stage.allCases.count }
 
@@ -409,9 +412,9 @@ public actor AnalysisPipeline {
 
     let store: AlbumistStore
     let reader: any PhotoLibraryReading
-    private let analyzer: any ContentAnalyzing
+    let analyzer: any ContentAnalyzing
     private let geocoder: (any ReverseGeocoding)?
-    private let map: OfflineWorldMap?
+    let map: OfflineWorldMap?
     let conditions: any AnalysisConditions
     let calendar: Calendar
     let time: TimeSource
@@ -494,12 +497,16 @@ public actor AnalysisPipeline {
     /// The image step's newest report in the run in progress: the early suggestions are said
     /// with it (`earlySuggestions`), so the count never goes back.
     private var contentShown: Progress?
+    /// Photos the journey's search has read and stored in the run in progress (A195, `lookAhead`), and who is told of each
+    /// further one: only while the image step waits for the search, so the count moves (`run`).
+    var readAhead = 0
+    var onReadAhead: ((Int) -> Void)?
     /// A warm device: break after every photo. Waiting: how often the device is asked again.
     static let gentleBreak: Duration = .milliseconds(250)
     static let waitCheck: Duration = .seconds(2)
     /// Photos looked at side by side at full speed (image loading, which waits for the disk,
     /// overlaps with Vision); half of them when the device is warm, none while it waits.
-    private let contentLanes: Int
+    let contentLanes: Int
     /// Text recognition reads larger images and is heavier: fewer side by side.
     private let textLanes: Int
 
@@ -767,7 +774,7 @@ public actor AnalysisPipeline {
     /// The calendar the analysis counts days in where no photo's own clock is asked (home days,
     /// trips at home, the places the user is often at): the iPhone's calendar in the home time
     /// zone, so the iPhone's time zone during an analysis changes nothing (review P1-15).
-    private func homeCalendar() async throws -> Calendar {
+    func homeCalendar() async throws -> Calendar {
         var home = calendar
         home.timeZone = try await homeTimeZone()
         return home
@@ -1062,6 +1069,7 @@ public actor AnalysisPipeline {
         mode: Mode = .incremental,
         scope requested: OrganizationScope? = nil,
         control: AnalysisRunControl = AnalysisRunControl(),
+        journey: JourneyRequest? = nil,
         onProgress: @escaping @Sendable (Progress) -> Void = { _ in },
         onWaiting: @escaping @Sendable (PauseReason?) -> Void = { _ in }
     ) async throws -> Report {
@@ -1191,6 +1199,18 @@ public actor AnalysisPipeline {
         // 3. Places
         // A Pause during the trips step: the places step does not begin (review P4-07).
         if control.isPaused { report.pausedBecause = .userPaused; return report }
+        // The first analysis shows a journey through the years (A195): the photos it may show are looked at now, beside the places
+        // step, because the town names take longer than the user would watch an empty screen. Only over the whole library, and
+        // only what the image step would do with these photos anyway (`lookAhead`).
+        let aheadRequest = scope == .all ? journey : nil
+        if let journey, aheadRequest == nil { journey.onNews(.none) }
+        readAhead = 0
+        defer { onReadAhead = nil }
+        if aheadRequest != nil { try await reopenGivenUpPhotos(all, within: nil, labels: labels) }
+        let readBefore = aheadRequest == nil ? 0
+            : max(0, all.count - (try await store.countNeedingAnalysis(version: Self.contentVersion, labelsVersion: labels)))
+        let found = trips
+        async let ahead = lookAhead(aheadRequest, all: all, trips: found, labels: labels, before: readBefore)
         // What `resolvePlaces` reads first thing (same moment, no wait in between).
         report.settingsUsed.places = PlaceResolutionPolicy(settings: settings)
         let placeOutcome = try await resolvePlaces(scoped, trips: trips, frequent: frequent, refining: mode == .refinement, onProgress: onProgress)
@@ -1220,21 +1240,16 @@ public actor AnalysisPipeline {
         if year != nil { year = try await photosOfTheYear(scope, all: all, trips: trips) }
 
         // 4. Content
-        let peopleRequest = ContentAnalysisRequest(
-            classify: labels != nil,
-            detectFaces: settings.people.faceGroupingEnabled && settings.enabledAreas.contains(.peopleAndPets),
-            detectAnimals: settings.people.petGroupingEnabled && settings.enabledAreas.contains(.peopleAndPets),
-            featurePrint: true
-        )
+        let peopleRequest = Self.contentRequest(settings, labels: labels)
         // Photos given up as unreadable a week ago or longer get one more read (review P1-08).
         try await reopenGivenUpPhotos(all, within: year, labels: labels)
         // With labels wanted, also the photos analysed while they were not: only their labels
         // are asked for (`labelsOnly` below). Each counts as one photo, like a full look.
-        let contentTotal = try await store.countNeedingAnalysis(version: Self.contentVersion, labelsVersion: labels,
+        var contentTotal = try await store.countNeedingAnalysis(version: Self.contentVersion, labelsVersion: labels,
                                                                 within: year?.range, excluding: year?.otherYears ?? [])
         // Shown over the whole library: after a pause the count goes on from what is done
         // (first device test 15.11.: "1.450 von 14.332", then "2.700 von 12.708").
-        let contentBefore = max(0, (year?.count ?? all.count) - contentTotal)
+        var contentBefore = max(0, (year?.count ?? all.count) - contentTotal)
         // Every report of this step goes through here: the early suggestions are said with the
         // newest one (`earlySuggestions`). Nothing of an earlier run's step.
         contentShown = nil
@@ -1245,7 +1260,8 @@ public actor AnalysisPipeline {
         // Said also when nothing is left to look at: every stage says when it begins, or the
         // card kept showing the stage before ("Orte werden bestimmt · 1.600 von 1.600") while
         // the run went on (device test 15.11.: "jetzt hängt es hier").
-        sayContent(Progress(stage: .content, completed: contentBefore, total: contentBefore + contentTotal))
+        sayContent(Progress(stage: .content, completed: aheadRequest == nil ? contentBefore : readBefore + readAhead,
+                            total: contentBefore + contentTotal))
         // First results early: trips, countries and places need no image analysis. On a first
         // run (no suggestions yet) they are offered while the image analysis begins instead of
         // after it, which takes hours on a large library. The full set replaces them later;
@@ -1287,6 +1303,19 @@ public actor AnalysisPipeline {
             } catch {
                 report.earlyProposalsFailure = String(describing: error)
             }
+        }
+        // The journey's photos first (A195): the step goes on when none of them is in work any more, so no photo is looked at twice.
+        // The early suggestions are made meanwhile: the start page needs them when the journey ends. Its count is the step's.
+        if aheadRequest != nil {
+            onReadAhead = { read in sayContent(Progress(stage: .content, completed: readBefore + read, total: all.count)) }
+            onReadAhead?(readAhead)
+            report.journey = await ahead
+            onReadAhead = nil
+            report.contentAnalyzed += report.journey?.looked ?? 0
+            report.utilityCheckFailed += report.journey?.utilityCheckFailed ?? 0
+            contentTotal = try await store.countNeedingAnalysis(version: Self.contentVersion, labelsVersion: labels)
+            contentBefore = max(0, all.count - contentTotal)
+            sayContent(Progress(stage: .content, completed: contentBefore, total: contentBefore + contentTotal))
         }
         do {
             // Photos still to analyse that have a result of this version already: their labels
@@ -1557,6 +1586,16 @@ public actor AnalysisPipeline {
         report.completedStages.append(.proposals)
         onProgress(Progress(stage: .proposals, completed: snapshot.proposals.count, total: snapshot.proposals.count))
         return report
+    }
+
+    /// What the image step asks of each photo; the same for the photos looked at first (`lookAhead`).
+    static func contentRequest(_ settings: OrganizationSettings, labels: Int?) -> ContentAnalysisRequest {
+        ContentAnalysisRequest(
+            classify: labels != nil,
+            detectFaces: settings.people.faceGroupingEnabled && settings.enabledAreas.contains(.peopleAndPets),
+            detectAnimals: settings.people.petGroupingEnabled && settings.enabledAreas.contains(.peopleAndPets),
+            featurePrint: true
+        )
     }
 
     // MARK: Stages
@@ -2616,7 +2655,7 @@ public actor AnalysisPipeline {
     /// Work that grows with the library (the facts of every photo, the suggestions, the
     /// matching), done off this actor: over 50,000 photos it takes seconds, and the image step
     /// of the run goes on meanwhile (`run`). The work itself is plain computation on copies.
-    private func offActor<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+    func offActor<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
         let probe = offActorProbe
         return await Task.detached(priority: Task.currentPriority) {
             await probe?()

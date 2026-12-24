@@ -16,6 +16,10 @@ extension ScreenImageTests {
     @Test(.enabled(if: FilmProofGate.isOn), arguments: ArrivalCover.allCases)
     func anArrivalClosesWhatIsOpen(_ cover: ArrivalCover) async throws { try await ArrivalProbe.arrive(over: cover) }
 
+    /// "Spiel meinen Film aus …" (A217): the page of the trip comes, and its film over it.
+    @Test(.enabled(if: FilmProofGate.isOn), arguments: [ArrivalCover.nothing, .settings, .film])
+    func aFilmAskedForPlaysOnItsTripsPage(_ cover: ArrivalCover) async throws { try await ArrivalProbe.arrive(over: cover, film: true) }
+
     @Test(.enabled(if: FilmProofGate.isOn))
     func iOSKeepsTheReminders() async throws { try await ArrivalProbe.keepReminders() }
 }
@@ -43,7 +47,7 @@ enum ArrivalCover: String, CaseIterable, Sendable {
 private enum ArrivalProbe {
     // MARK: The way into the app
 
-    static func arrive(over cover: ArrivalCover) async throws {
+    static func arrive(over cover: ArrivalCover, film: Bool = false) async throws {
         guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("arrival-\(UUID().uuidString)", isDirectory: true)
@@ -67,8 +71,10 @@ private enum ArrivalProbe {
         #expect(lying == cover.count, "\(cover): \(lying) over the tabs")
 
         // Lisbon: another trip than the one whose page the photo was opened from.
-        let trip = try #require(model.proposals.first { $0.title == ScreenFixture.trips[1].title })
-        let first = try #require(model.factsByID.tripDays[trip.id]).lowerBound, isGone = cover == .settingsForATripThatIsGone
+        let trip = try #require(model.proposals.first { film ? model.travel.plays($0.id) : $0.title == ScreenFixture.trips[1].title })
+        let first = try #require(model.factsByID.tripDays[trip.id]).lowerBound
+        if film { return try await playAtArrival(TripReminderTarget(trip: trip.id, firstDay: first), over: cover, model, window) }
+        let isGone = cover == .settingsForATripThatIsGone
         let began = CACurrentMediaTime()
         // A day before all the trips: the fixture's span several years, and a day within one finds it.
         model.arrival = .trip(isGone ? TripReminderTarget(trip: AlbumistID("gone"), firstDay: 1)
@@ -91,6 +97,20 @@ private enum ArrivalProbe {
         #expect(isThere, "\(cover): the trip's page did not come")
         #expect(CoverStack.shared.open.step(makingAlbums: false) == .goes, "\(cover): one still says it is open")
         try? await Task.sleep(for: .seconds(1))
+    }
+
+    /// The film asked for with Siri: what lay over the tabs is gone, the trip's page is there, and its film alone lies over it.
+    private static func playAtArrival(_ target: TripReminderTarget, over cover: ArrivalCover, _ model: AppModel, _ window: UIWindow) async throws {
+        let began = CACurrentMediaTime(), before = window.rootViewController?.presentedViewController
+        model.arrival = .film(target)
+        let plays = await until(20) {
+            guard let film = window.rootViewController?.presentedViewController, film !== before, !film.isBeingDismissed else { return false }
+            return covers(over: window) == 1 && pages(in: window) > 1 && model.arrival == nil && model.filmAtArrival == nil
+        }
+        print("SCREEN_FACT film asked for over \(cover): plays \(plays) after \(Int((CACurrentMediaTime() - began) * 1_000)) ms, "
+              + "\(covers(over: window)) over the tabs, \(pages(in: window)) pages, message \(model.message?.title ?? "none")")
+        #expect(plays && model.message == nil, "\(cover): the film did not come")
+        #expect(CoverStack.shared.open.step(makingAlbums: false) == .closes, "\(cover): nothing says that a film is open")
     }
 
     private static func lay(_ cover: ArrivalCover, _ model: AppModel, _ window: UIWindow) async throws {

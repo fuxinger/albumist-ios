@@ -124,7 +124,7 @@ Die ganze Analyse läuft auf deinem iPhone. Kein Foto wird hochgeladen, und es g
 Kartenbilder kommen von Apple, nur für die Gegenden, die Karte und Reise-Film zeigen. Auch das kannst du ausschalten.
 
 LÄUFT IM HINTERGRUND WEITER
-Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten.
+Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten oder den Film einer Reise abspielen.
 
 EINMAL ZAHLEN, KEIN ABO
 Die ersten 10 Alben sind kostenlos. Danach schaltest du Albumist mit einem einmaligen Kauf frei und legst so viele Alben an, wie du möchtest.
@@ -216,7 +216,7 @@ Prüfvermerke (vor dem Einreichen abhaken):
       Apple Intelligence.
 - [ ] Datumsbeispiel = Vorlage ab Werk (`NamingTemplate.tripDefault`, `NamingTests.swift`,
       `defaultTripTemplate`).
-- [ ] Siri: Kurzbefehl „Neue Fotos sortieren mit Albumist“ (`Shortcuts.swift`).
+- [ ] Siri: „Neue Fotos sortieren mit Albumist“ (`Shortcuts.swift`) und „Spiel meinen letzten Film in Albumist“ (`TripIntents.swift`).
 - [ ] Stecknadeln für Länder, Reisen und Orte und den Knopf „Reise abspielen“
       (englisch “Play Trip”) am fertigen Build prüfen.
 - [ ] Mit der Demo-Mediathek am fertigen Build: Reisen liegen in Fotos im Ordner ihres Landes,

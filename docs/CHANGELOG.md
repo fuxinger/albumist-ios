@@ -2,6 +2,11 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Reisen und Filme mit Siri (A217, E30-151, Fuchs: „Ja“): „Spiel meinen Film aus Italien in Albumist“, „Spiel meinen letzten
+  Film …“, „Zeig meine Reise nach …“ und „Zeig meine letzte Reise …“, auf Deutsch und Englisch, auch als Kurzbefehl. Passen mehrere
+  Reisen, fragt Siri, welche du meinst; gibt es keine oder keinen Film, sagt sie es in einem Satz. Sie fragt auch, bevor ein Film
+  einer deiner kostenlosen wird. Die Suche des iPhones findet jetzt deine Reisen, mit ihrem Namen, ihrer Zeit und der Zahl ihrer
+  Fotos; ein Tipp öffnet sie. Das bleibt auf dem iPhone, Fotos bekommt Siri keine, und es braucht ein entsperrtes iPhone.
 - 24.12. Albumist erinnert dich an deine Reisen (A158, E30-126, Fuchs: „Ja, so bauen“): Am Tag, an dem eine Reise vor einem Jahr oder
   mehreren begann, kommt morgens eine stille Mitteilung „Heute vor einem Jahr“, höchstens eine pro Woche. Auf dem Sperrbildschirm steht
   nie, wo du warst. Ein Tipp öffnet die Reise, über ihrem Namen steht „Heute vor einem Jahr ging es los“, auch in den Tagen danach.

@@ -692,6 +692,8 @@ final class AppModel {
     /// Where a notification, Siri, Shortcuts or a Spotlight result wants to go: what lies over the tabs closes first (`ArrivalGate`), then
     /// it is the `route`.
     var arrival: Arrival?
+    /// The film asked for with it, until the trip's page plays it (`FilmAtArrival`).
+    var filmAtArrival: AskedFilm?
     /// Where the app goes now; the overview opens it.
     var route: Route?
 
@@ -3316,6 +3318,7 @@ final class AppModel {
             try? await store?.setValue(userTitles, forKey: Key.titles)
             saveSafetyBackup()
         }
+        SpotlightIndex.scheduleUpdate(self)
     }
 
     /// What the user decided about these suggestions, and named them, is said of the ones they are now (`followRenamedPlaces`), and
@@ -4043,6 +4046,7 @@ final class AppModel {
         // Where the question after the first analysis stands (A154), no places, no names.
         lines.append(HomeQuestionStore.shared.diagnosticLine)
         lines.append(reminderReport)
+        lines.append(TripVoiceStore.shared.use.report)
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
         // Where the sorted count comes from, per main area (device test 15.11.: 811 sorted before
         // "Analyse neu aufbauen", 141 after it).

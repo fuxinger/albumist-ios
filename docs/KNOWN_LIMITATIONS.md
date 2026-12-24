@@ -13,6 +13,10 @@
   als ein Jahr nicht öffnet, bekommt danach keine mehr. Eine Reise, deren Fotos inzwischen gelöscht wurden, kann noch einmal eine
   Mitteilung auslösen, wenn Albumist seitdem nicht offen war; der Tipp sagt dann, dass die Reise nicht mehr da ist. „Nicht an diese
   Reise erinnern“ hängt an den Tagen der Reise: Zwei Vorschläge, die sich Tage teilen, gelten dabei als eine Reise.
+- Siri (A217): Der Satz muss „Albumist“ enthalten, so will es iOS für die Sätze von Apps („Spiel meinen Film aus Italien in Albumist“).
+  Ohne den Namen geht es nur mit einem eigenen Kurzbefehl, dem du einen Namen gibst. Ob Siri jeden Satz versteht, zeigt nur ein
+  iPhone, kein Test. Kennt Albumist nach zehn Sekunden noch nicht jeden Film (sehr große Mediathek, App ganz neu gestartet), öffnet
+  sich die Reise, und ihre Seite spielt den Film, sobald er bereit ist, oder sagt, dass es keinen gibt.
 - Apps können die Fotos-App öffnen, aber nicht ein bestimmtes Album darin.
 - Bei „Ausgewählte Fotos“ sieht Albumist nur diese Auswahl: Vorschläge, Reisen, Zuhause,
   Zählung und Suche entstehen nur aus diesen Fotos. Die übrigen Fotos werden beiseitegelegt,

@@ -1,16 +1,17 @@
-import ImageIO
+import CoreImage
 import Photos
 import UIKit
 import AlbumistCore
 
 /// The light a photo keeps beside its ordinary picture (a gain map, as the iPhone's camera writes it), read from the photo's
 /// own file: the second way, for a photo Photos hands out without it (`BrightCopies`). The file is only read, from what is on
-/// the iPhone, and one at a time: each is opened whole.
+/// the iPhone, and one at a time: each is opened whole. By Core Image, because Photos, UIKit and ImageIO all bring out no more
+/// light than the screen they run on can show, and in the simulator that is none (Mac run 51473951516).
 enum PhotoFileLight {
     enum Found: Sendable {
         /// The photo's picture with its light, at the pixels it is drawn at.
         case picture(UIImage)
-        /// The file was read and keeps no light: an ordinary photo.
+        /// The file keeps no light, or is too large to be opened for it (`PhotoLight.mayOpenFile`).
         case ordinary
         /// Photos did not hand the file out (in iCloud, no answer in time) or it cannot be read: nothing is known.
         case unread
@@ -19,35 +20,26 @@ enum PhotoFileLight {
     private static let turns = TakeTurns(most: 1)
 
     static func look(at asset: ThumbnailRequest.Asset, _ wish: BrightCopies.Wish) async -> Found {
-        await turns.run {
+        guard PhotoLight.mayOpenFile(of: PixelSize(width: Double(asset.value.pixelWidth), height: Double(asset.value.pixelHeight))) else { return .ordinary }
+        return await turns.run {
             guard let data = await file(of: asset), !Task.isCancelled else { return .unread }
             return look(in: data, at: wish.target, fills: !wish.fits)
         } ?? .unread
     }
 
-    /// Decoded no larger than it is drawn: a photo of 48 megapixels never stands in memory for a card.
+    /// Drawn no larger than it shows, in ten bits a colour: as many bytes as the ordinary picture.
     static func look(in data: Data, at target: PixelSize, fills: Bool) -> Found {
-        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return .unread }
-        let index = CGImageSourceGetPrimaryImageIndex(source)
-        guard let size = size(source, index) else { return .unread }
-        let maps = [kCGImageAuxiliaryDataTypeISOGainMap, kCGImageAuxiliaryDataTypeHDRGainMap]
-        guard maps.contains(where: { CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, index, $0) != nil }) else { return .ordinary }
-        let options: [CFString: Any] = [
-            kCGImageSourceDecodeRequest: kCGImageSourceDecodeToHDR,
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: PhotoLight.longSide(of: size, at: target, fills: fills)
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary).map { .picture(UIImage(cgImage: $0)) } ?? .unread
-    }
-
-    /// As the photo is seen, not as the camera was held.
-    private static func size(_ source: CGImageSource, _ index: Int) -> PixelSize? {
-        guard let facts = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
-              let width = facts[kCGImagePropertyPixelWidth] as? Double, let height = facts[kCGImagePropertyPixelHeight] as? Double else { return nil }
-        let isTurned = (facts[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
-        return isTurned ? PixelSize(width: height, height: width) : PixelSize(width: width, height: height)
+        guard let photo = CIImage(data: data, options: [.expandToHDR: true, .applyOrientationProperty: true]) else { return .unread }
+        // How many times white its brightest may be; an ordinary photo says 1.
+        guard photo.contentHeadroom > 1 else { return .ordinary }
+        let whole = PixelSize(width: photo.extent.width, height: photo.extent.height), size = PhotoLight.drawnSize(of: whole, at: target, fills: fills)
+        guard size.width >= 1, let colors = CGColorSpace(name: CGColorSpace.itur_2100_PQ) else { return .unread }
+        // Past its own edge the photo goes on, so making it smaller mixes no black into its border.
+        let small = photo.clampedToExtent()
+            .transformed(by: CGAffineTransform(scaleX: size.width / whole.width, y: size.height / whole.height), highQualityDownsample: true)
+        let context = CIContext(options: [.workingFormat: CIFormat.RGBAh, .cacheIntermediates: false])
+        let area = CGRect(x: 0, y: 0, width: size.width, height: size.height)
+        return context.createCGImage(small, from: area, format: .RGB10, colorSpace: colors).map { .picture(UIImage(cgImage: $0)) } ?? .unread
     }
 
     private static func file(of asset: ThumbnailRequest.Asset) async -> Data? {

@@ -67,8 +67,10 @@ struct BrightPhotoSourceTests {
         #expect(Self.squeezed(try Self.code(Self.copy)).contains("readsFile:PhotoLight.readsFile(at:place)"))
         let file = try Self.code("\(Self.folder)/PhotoFileLight.swift")
         #expect(file.contains("options.isNetworkAccessAllowed = false") && file.contains("TakeTurns(most: 1)"))
-        #expect(Self.squeezed(file).contains("kCGImageSourceThumbnailMaxPixelSize:PhotoLight.longSide(of:size,at:target,fills:fills)"))
-        for never in ["PHAssetChangeRequest", "performChanges", "CGImageDestination", "write(to"] {
+        let read = Self.squeezed(file)
+        #expect(read.contains("guardPhotoLight.mayOpenFile(of:") && read.contains("size=PhotoLight.drawnSize(of:whole,at:target,fills:fills)"))
+        #expect(read.contains("guardphoto.contentHeadroom>1else{return.ordinary}") && read.contains("format:.RGB10,colorSpace:colors)"))
+        for never in ["PHAssetChangeRequest", "performChanges", "CGImageDestination", "Representation(of", "write(to"] {
             #expect(!file.contains(never), "the photo's file is only read")
         }
         for (path, code) in try Self.appCode() where code.contains("PhotoFileLight.") { #expect(path == Self.copies, "\(path)") }

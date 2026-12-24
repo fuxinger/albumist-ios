@@ -151,9 +151,9 @@
   die kurze Bewegung eines Live Photos und der Reisefilm zeigen die gewöhnliche Helligkeit; das Leuchten eines Live Photos
   beginnt nach der Bewegung. Liegt vom Foto nur eine kleine Fassung auf dem iPhone (iCloud, offline), bleibt es gewöhnlich, bis
   das große da ist. Liefert Apples Fotos-Schnittstelle ein Foto ohne sein Leuchten, liest Albumist es aus der Fotodatei, aber nur
-  für das Vollbild, langes Drücken und das große Titelbild; Karten und Kacheln bleiben dann gewöhnlich. Ob in Fotos „HDR
-  vollständig anzeigen“ ausgeschaltet ist, kann eine andere App nicht lesen; Albumist richtet sich nach Stromsparmodus, Hitze
-  und „Kontrast erhöhen“.
+  für das Vollbild, langes Drücken und das große Titelbild und nur bis 25 Millionen Bildpunkte; Karten und Kacheln bleiben dann
+  gewöhnlich. Ob in Fotos „HDR vollständig anzeigen“ ausgeschaltet ist, kann eine andere App nicht lesen; Albumist richtet sich
+  nach Stromsparmodus, Hitze und „Kontrast erhöhen“.
 
 ## Ortszeit (Tage, Monate, Jahre)
 

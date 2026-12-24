@@ -96,21 +96,35 @@ struct PhotoLightTests {
         #expect(known.way(to: "c", readsFile: true) == .photos)
     }
 
-    /// A photo read from its file is decoded as large as it is drawn, whatever its shape, and never larger than it is.
-    @Test func theFileIsDecodedAsLargeAsItIsDrawn() {
-        func side(_ photo: PixelSize, _ target: PixelSize, _ fills: Bool) -> Int { PhotoLight.longSide(of: photo, at: target, fills: fills) }
-        let wide = PixelSize(width: 4032, height: 3024), tall = PixelSize(width: 3024, height: 4032)
-        #expect(side(wide, PixelSize(width: 402, height: 402), true) == 536)
-        #expect(side(tall, PixelSize(width: 402, height: 402), true) == 536)
-        #expect(side(wide, PixelSize(width: 2412, height: 4800), false) == 2412)
-        #expect(side(tall, PixelSize(width: 2412, height: 4800), false) == 3216)
-        #expect(side(PixelSize(width: 16_000, height: 3_000), PixelSize(width: 402, height: 402), true) == 2144)
-        #expect(side(PixelSize(width: 640, height: 480), PixelSize(width: 2412, height: 4800), false) == 640)
-        #expect(side(wide, PixelSize(width: 0, height: 0), true) == 1 && side(PixelSize(width: .nan, height: 1), wide, true) == 1)
-        for (photo, target) in [(wide, PixelSize(width: 1110, height: 832)), (tall, PixelSize(width: 1110, height: 832))] {
-            let long = Double(side(photo, target, true)), scale = long / 4032
-            #expect(PhotoLight.mayCover(PixelSize(width: photo.width * scale, height: photo.height * scale), ordinary: target, at: target, fills: true)
-                    || photo.width < photo.height, "\(photo)")
+    /// A photo read from its file is drawn as large as it shows, in whole pixels, whatever its shape, and never larger than it is.
+    @Test func thePhotoFromTheFileIsAsLargeAsItShows() {
+        func drawn(_ width: Double, _ height: Double, _ across: Double, _ down: Double, _ fills: Bool) -> PixelSize {
+            PhotoLight.drawnSize(of: PixelSize(width: width, height: height), at: PixelSize(width: across, height: down), fills: fills)
+        }
+        #expect(drawn(4032, 3024, 402, 402, true) == PixelSize(width: 536, height: 402))
+        #expect(drawn(3024, 4032, 402, 402, true) == PixelSize(width: 402, height: 536))
+        #expect(drawn(4032, 3024, 2412, 4800, false) == PixelSize(width: 2412, height: 1809))
+        #expect(drawn(3024, 4032, 2412, 4800, false) == PixelSize(width: 2412, height: 3216))
+        #expect(drawn(640, 480, 2412, 4800, false) == PixelSize(width: 640, height: 480), "never larger than it is")
+        #expect(drawn(9_000, 2, 402, 402, false) == PixelSize(width: 402, height: 1), "never nothing")
+        for nothing in [drawn(4032, 3024, 0, 0, true), drawn(.nan, 1, 402, 402, true)] { #expect(nothing == PixelSize(width: 0, height: 0)) }
+        // Beside the ordinary picture it is the same photo in the same shape, so it may lie over it.
+        for (width, height) in [(4032.0, 3024.0), (3024.0, 4032.0), (4284.0, 5712.0), (1179.0, 2556.0), (16_000.0, 1_500.0)] {
+            for (across, down, fills) in [(1110.0, 832.0, true), (2412.0, 4800.0, false), (300.0, 300.0, true)] {
+                let picture = drawn(width, height, across, down, fills)
+                #expect(PhotoLight.mayCover(picture, ordinary: PixelSize(width: width, height: height), at: PixelSize(width: across, height: down), fills: fills)
+                        || picture.width < across && picture.height < down, "\(width) x \(height) at \(across) x \(down)")
+            }
+        }
+    }
+
+    /// A very large photo is never opened for its light: 12 and 24 million pixels are, 48 million and a long panorama are not.
+    @Test func aVeryLargeFileIsNotOpened() {
+        for (width, height) in [(4032.0, 3024.0), (4284.0, 5712.0), (1.0, 1.0)] {
+            #expect(PhotoLight.mayOpenFile(of: PixelSize(width: width, height: height)), "\(width) x \(height)")
+        }
+        for (width, height) in [(8064.0, 6048.0), (16_000.0, 3_900.0), (0.0, 0.0), (.nan, 1.0)] {
+            #expect(!PhotoLight.mayOpenFile(of: PixelSize(width: width, height: height)), "\(width) x \(height)")
         }
     }
 

@@ -114,14 +114,19 @@ extension PhotoLight {
 }
 
 extension PhotoLight {
-    /// The longer side, in pixels, a photo read from its file is decoded at: just enough to fill the pixels it is drawn at, or
-    /// to fit into them, and never larger than the photo is.
-    public static func longSide(of photo: PixelSize, at target: PixelSize, fills: Bool) -> Int {
-        guard !photo.isEmpty, !target.isEmpty else { return 1 }
+    /// The size, in whole pixels, a photo read from its file is drawn at: just enough to fill the pixels it shows at, or to fit
+    /// into them, and never larger than the photo is.
+    public static func drawnSize(of photo: PixelSize, at target: PixelSize, fills: Bool) -> PixelSize {
+        guard !photo.isEmpty, !target.isEmpty else { return PixelSize(width: 0, height: 0) }
         let across = target.width / photo.width, down = target.height / photo.height
         let scale = min(1, fills ? max(across, down) : min(across, down))
-        return max(1, Int((max(photo.width, photo.height) * scale).rounded(.up)))
+        return PixelSize(width: max(1, (photo.width * scale).rounded()), height: max(1, (photo.height * scale).rounded()))
     }
+
+    /// Whether a photo's file may be opened for its light. While it is made smaller it may stand in memory whole, up to 25
+    /// million pixels 100 to 200 MB for a moment (the iPhone's camera takes 12 or 24 as a rule). A photo of 48 million and a
+    /// long panorama stay as Photos hands them out, until the memory is measured on an iPhone.
+    public static func mayOpenFile(of photo: PixelSize) -> Bool { !photo.isEmpty && photo.width * photo.height <= 25_000_000 }
 }
 
 // MARK: Words and signs on a bright photo

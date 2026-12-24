@@ -24,7 +24,8 @@ enum EarthStill {
         var look = Self.look
     }
 
-    struct Drawn: Sendable {
+    /// A finished picture: nobody writes into it any more.
+    struct Drawn: @unchecked Sendable {
         var image: CGImage
         var milliseconds: Int
         /// What the pictures of the earth took while it was drawn.

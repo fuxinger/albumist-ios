@@ -57,7 +57,7 @@ struct TravelStageCropTests {
 
     /// Whatever the photo and the faces: the shown part lies in the photo and has the stage's shape.
     @Test func thePartAlwaysLiesInThePhoto() {
-        var random = SystemRandomNumberGenerator()
+        var random = SeededRandom(seed: 204)
         for _ in 0..<2_000 {
             let aspect = Double.random(in: 0.2...5, using: &random)
             let faces = (0..<Int.random(in: 0...4, using: &random)).map { _ in

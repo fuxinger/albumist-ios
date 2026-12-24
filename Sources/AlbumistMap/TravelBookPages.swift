@@ -10,9 +10,12 @@ public struct TravelBookTrip: Hashable, Sendable {
     public var end: Date
     public var photos: [AssetID]
     public var looks: [AssetID: PhotoPair.Look]
+    /// Where they were taken: what the place sounds like (`FilmSoundTrip`).
+    public var places: [AssetID: GeoCoordinate]
 
-    public init(id: AlbumistID, title: String, start: Date, end: Date, photos: [AssetID], looks: [AssetID: PhotoPair.Look]) {
-        (self.id, self.title, self.start, self.end, self.photos, self.looks) = (id, title, start, end, photos, looks)
+    public init(id: AlbumistID, title: String, start: Date, end: Date, photos: [AssetID], looks: [AssetID: PhotoPair.Look],
+                places: [AssetID: GeoCoordinate] = [:]) {
+        (self.id, self.title, self.start, self.end, self.photos, self.looks, self.places) = (id, title, start, end, photos, looks, places)
     }
 
     /// So many of a trip's best photos are enough for the album.
@@ -22,7 +25,10 @@ public struct TravelBookTrip: Hashable, Sendable {
     /// this trip's film leaves out because it shows a better one of the same (E30-117); nil for the other trips.
     public init(id: AlbumistID, title: String, start: Date, end: Date, facts: [AssetFacts], alike: Set<AssetID>? = nil) {
         let shown = TripPhotos.filmPhotos(facts, most: Self.most, alike: alike)
-        self.init(id: id, title: title, start: start, end: end, photos: shown.photos, looks: shown.looks)
+        let wanted = Set(shown.photos)
+        let places = facts.lazy.filter { wanted.contains($0.asset.id) }.compactMap { fact in fact.asset.location.map { (fact.asset.id, $0) } }
+        self.init(id: id, title: title, start: start, end: end, photos: shown.photos, looks: shown.looks,
+                  places: Dictionary(Array(places), uniquingKeysWith: { first, _ in first }))
     }
 }
 

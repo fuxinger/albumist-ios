@@ -177,7 +177,7 @@ struct WorldMapFilmSourceTests {
     /// Linux: the pause does not count toward the title card).
     @Test func theFilmCanBePausedFromTheTapOn() throws {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
-        #expect(view.contains("FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)"))
+        #expect(view.contains("FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close, sound: sound)"))
         let controlsFile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmControlsView.swift"))
         let controls = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: controlsFile))
         #expect(controls.contains("pause(running: !pausedEarly, action: onEarlyPause)"))
@@ -250,7 +250,7 @@ struct WorldMapFilmSourceTests {
         // 47196972110 at the largest text: about 125 points, over beginning A's top line): in the new film; today's film
         // keeps main's buttons (E30-42).
         #expect(view.filter { !$0.isWhitespace }.contains("letcontrols=FilmControls(player:player,pausedEarly:pausedEarly!=nil,"
-                                                           + "onEarlyPause:pauseEarly,onClose:close)if(player?.flight.edition??edition)==.journey{"
+                                                           + "onEarlyPause:pauseEarly,onClose:close,sound:sound)if(player?.flight.edition??edition)==.journey{"
                                                            + "controls.opacity(holdingInspect?0.18:1.0)"))
         #expect(view.filter { !$0.isWhitespace }.contains(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)}else{controls}"))
     }

@@ -125,6 +125,8 @@ struct SettingsView: View {
                 Toggle("Foto in mehreren Alben erlauben", isOn: $model.settings.allowMultipleAssignments)
             }
 
+            FilmSoundSection()
+
             TripReminderSection()
 
             Section {
@@ -245,6 +247,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(.noteText)
                 DepthModelLicenseRow()
                 LandHeightsCreditsRow()
+                FilmSoundCreditsRow()
             } header: {
                 Text("Über")
             } footer: {

@@ -43,8 +43,9 @@ private struct TravelStageScroll: ViewModifier {
             .onGeometryChange(for: Room.self) { proxy in
                 let bars = proxy.safeAreaInsets
                 return GeometryCycleWatch.noteTransform("TravelStageScroll.room", Room(
-                    screen: CGSize(width: proxy.size.width + bars.leading + bars.trailing, height: proxy.size.height + bars.top + bars.bottom),
-                    bar: bars.top, foot: bars.bottom))
+                    screen: CGSize(width: TravelStage.measured(proxy.size.width + bars.leading + bars.trailing),
+                                   height: TravelStage.measured(proxy.size.height + bars.top + bars.bottom)),
+                    bar: TravelStage.measured(bars.top), foot: TravelStage.measured(bars.bottom)))
             } action: { room in
                 GeometryCycleWatch.note("TravelStageScroll.room", room)
                 if stage.screen != room.screen { stage.screen = room.screen }

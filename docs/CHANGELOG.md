@@ -7,6 +7,12 @@
   nie, wo du warst. Ein Tipp öffnet die Reise, über ihrem Namen steht „Heute vor einem Jahr ging es los“, auch in den Tagen danach.
   Albumist fragt einmal auf „Reisen“, ob du das möchtest; bis dahin kommt nichts. Der Schalter steht in den Einstellungen unter
   „Mitteilungen“, und „Nicht an diese Reise erinnern“ in den Menüs jeder Reise und auf der Mitteilung.
+- 24.12. Der Reise-Film hat Ton (A208, E30-146, Fuchs: „Ja für resevideo“): leise Musik von Josh Woodward und Geräusche, die zum Bild
+  passen: Blättern und Abheben im Album, der Flug, Fotos, die hingelegt werden, die Tauben am Schluss. An jedem Ort klingt zuerst
+  das eigene Video oder Live Photo von dort, wenn es auf dem iPhone liegt und niemand darin spricht, sonst etwas Typisches (Meer,
+  Zikaden, Dorfglocke, Platz) und im Zweifel nur leiser Wind. Ist das iPhone stumm, bleibt es auch der Film; eigene Musik läuft
+  weiter, dann schweigt die Musik des Films. Ein Knopf im Film und ein Schalter in den Einstellungen schalten den Ton aus. Bild und
+  Ablauf des Films sind unverändert. Das Anhören geschieht nur auf dem iPhone, nichts wird dafür geladen oder gespeichert.
 - 24.12. Neue Startseite (A204, E30-142, Fuchs: „So bauen“): Das Foto der großen Reise füllt den oberen Teil bis unter die Uhr, alles
   andere liegt auf einem Blatt darunter. Das Foto bewegt sich einmal am Tag, beim ersten Öffnen. „Film abspielen“ macht aus ihm
   das Titelfoto des Albums, und am Ende des Films wächst es wieder zur Startseite heraus. Ein HDR-Foto leuchtet auch dort, solange es
@@ -50,6 +56,7 @@
   den Fotos dieses Ortes auf, und er bleibt darüber groß im Bild. Ein Tipp mit zwei Fingern geht einen Schritt zurück. Ohne Internet
   oder mit ausgeschaltetem „Orte online genauer bestimmen“ bleibt die Kugel, so nah wie bisher, und sagt warum. Der Kompass hat eine
   schlanke Nadel mit „N“.
+- 24.12. Ein Wächter meldet nachts neuen unbenutzten Code (A179, `docs/TESTFLIGHT.md`, „Unbenutzter Code“).
 - 23.12. Aufgeräumt (A179, Fuchs: „Passt“ zur Liste): Teile, die nichts mehr benutzte, sind weg, darunter die alte Vorstufe von
   „Reise abspielen“, die alte Länderzählung neben der neuen, Reste im Film und 53 Texte. An der App ändert sich nichts. Die
   Regeln der alten Länderzählung prüfen die Tests jetzt an der Zählung, die die App benutzt.

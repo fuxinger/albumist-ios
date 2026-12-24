@@ -86,10 +86,10 @@ MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, wie oft iOS 
 Speicherbedarf, die Dauer der App-Starts, Art eines Absturzes als Ausnahmetyp und Signal, keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet, und auf der
 Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), die Kennungen
-der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), der Stand der Frage nach dem
-Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen), für die Erinnerungen an Reisen, an
-welchen Tagen iOS zuletzt eine bekam, ob schon ein Film lief und welche Reise du auf der Mitteilung abgewählt hast (Kennung und
-erster Tag, bis es in den Einstellungen steht), und
+der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), ob Filme Ton haben, der Stand der Frage
+nach dem Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen), für die Erinnerungen an
+Reisen, an welchen Tagen iOS zuletzt eine bekam, ob schon ein Film lief und welche Reise du auf der Mitteilung abgewählt hast
+(Kennung und erster Tag, bis es in den Einstellungen steht), und
 ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, für den Reisepass, welche Länder schon gestempelt gezeigt wurden (nur
 ihre Länderkürzel, damit „Neues Land!“ einmal kommt) und welche Hinweise du schon befolgt hast, für die Weltkugel, welche Länder ihre Farbe
 schon bekommen haben (auch nur ihre Länderkürzel), und wie lange ihre Bilder zum Laden brauchten, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
@@ -256,6 +256,11 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
   die im Album liegen, kommen aus der Mediathek auf dem iPhone. Damit sich ein Live Photo auf der Seite bewegt, legt die App seinen
   kurzen Film als Kopie in ihren vorübergehenden Ordner (`tmp`) und entfernt sie sofort danach (spätestens beim nächsten Start);
   das Original bleibt unverändert, und aus iCloud lädt sie dafür nichts (`PhotoMotion`, 23.12.2026).
+  Für den Ton des Films (E30-146) hört das iPhone, während der Film läuft, in einige deiner Videos und Live Photos von den Orten der
+  Reise hinein und nimmt daraus kurze Stücke mit dem Klang des Ortes (`FilmSoundListener`, `FilmOwnSound`). Das macht Apples
+  Klangerkennung auf dem iPhone: Nichts geht hinaus, nichts wird geschrieben oder gespeichert, nichts aus iCloud geladen, und ein
+  Stück, in dem sie eine Stimme erkennt, spielt der Film nicht. Das Mikrofon benutzt Albumist nie. Alle anderen Geräusche und die
+  Musik liegen in der App.
   Beginnt die Reise zu Hause,
   zeigt er zuerst die Gegend um dein Zuhause, auf etwa 10 km gerundet (`MapHome.gridMeters`, wie das Haus
   auf der Karte). Fotos, Album- und Ortsnamen und die

@@ -19274,6 +19274,46 @@
         }
       }
     },
+    "Ton im Reisefilm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound in the Trip Movie"
+          }
+        }
+      }
+    },
+    "Geräusche vom Ort und leise Musik. Ist dein iPhone stumm, bleibt es auch der Film." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sounds of the place and quiet music. If your iPhone is silenced, so is the movie."
+          }
+        }
+      }
+    },
+    "Musik im Reisefilm: Josh Woodward. Geräusche von Freesound." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music in the trip movie: Josh Woodward. Sounds from Freesound."
+          }
+        }
+      }
+    },
+    "Musik und Geräusche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music and Sounds"
+          }
+        }
+      }
+    },
     "Höhendaten" : {
       "localizations" : {
         "en" : {

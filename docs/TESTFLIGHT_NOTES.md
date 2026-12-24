@@ -32,7 +32,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu, erste Analyse: ein Flug durch deine Jahre, auch unter Einstellungen › „Zeitreise ansehen“. Flüssig?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen?
 - Karte: Zieh das Blatt „Deine Welt“ ganz herunter. Holt ein Tipp auf eine Nadel es zurück?
-- Neu, deine Weltkugel: Wächst sie weich aus ihrer Kachel und wieder hinein? Drehe sie mit zwei Fingern, vergrößere sie bis auf die Straße, tippe unten eine Reise an. Alles flüssig?
+- Neu, deine Weltkugel: Wächst sie weich aus ihrer Kachel und zurück? Drehe sie mit zwei Fingern, vergrößere bis auf die Straße, tippe unten eine Reise an. Alles flüssig?
 - Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind deine Alben, der Verlauf und „Rückgängig“ ohne Frage wieder da?
 - Neu, dein Reisepass: Er liegt mit deinen Fotos auf dem Tisch und klappt beim Tippen auf. Blättere, tippe Stempel an. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
 - Karte: Nennt das Blatt so viele Länder wie dein Reisepass?

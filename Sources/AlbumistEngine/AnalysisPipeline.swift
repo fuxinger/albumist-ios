@@ -2366,8 +2366,9 @@ public actor AnalysisPipeline {
         let screenshots = ScreenshotClassifier()
         let analyzer = self.analyzer
         let control = activeControl ?? AnalysisRunControl()
-        // Analyzer errors in a row, not counted against the photos yet (see the content stage).
+        // Analyzer errors in a row, not counted against the photos yet (see the content stage); the last one read (`stillReadsText`).
         var suspects: [AssetID] = []
+        var readLast: AssetSnapshot?
         var processed = 0
         var lastShown = now()
         // The count moves with every photo that takes time (device test 15.11.: shown only
@@ -2472,6 +2473,7 @@ public actor AnalysisPipeline {
                         result.lastAttempt = now()
                     }
                     outcome.recognized += 1
+                    readLast = asset
                     // The analyzer works: the photos it failed on just before were the problem.
                     for id in suspects { try await recordTextFailure(id, previous: done[id]) }
                     suspects = []
@@ -2504,9 +2506,20 @@ public actor AnalysisPipeline {
                         // Vision failed, maybe not because of this photo: nothing is counted yet.
                         suspects.append(asset.id)
                         counted()
-                        if suspects.count >= Self.analyzerFailureLimit, outcome.paused == nil {
-                            outcome.analyzerUnavailable = true
-                            outcome.paused = .timeBudget
+                        if suspects.count >= Self.analyzerFailureLimit, outcome.paused == nil, !cancelled, photosQuiet == nil {
+                            do {
+                                if try await countIfVisionReads(suspects, last: readLast, of: all, done: done, control: control) {
+                                    suspects = []
+                                } else {
+                                    // Going through every picture would use up the tries of all of them: they wait untouched.
+                                    outcome.analyzerUnavailable = true
+                                    outcome.paused = .timeBudget
+                                }
+                            } catch is CancellationError {
+                                if control.isPaused, !Task.isCancelled { outcome.paused = .userPaused } else { cancelled = true }
+                            } catch let quiet as PhotosNotResponding {
+                                photosQuiet = quiet
+                            }
                         }
                         continue
                     }
@@ -2523,6 +2536,16 @@ public actor AnalysisPipeline {
                 try await store.saveResult(result, kind: "text", asset: asset.id, version: Self.textVersion)
                 counted()
             }
+            // The last pictures failed and none came after them: the same question, so they are not read in every run from now on.
+            if !suspects.isEmpty, outcome.paused == nil, !cancelled, photosQuiet == nil {
+                do {
+                    _ = try await countIfVisionReads(suspects, last: readLast, of: all, done: done, control: control)
+                } catch is CancellationError {
+                    if control.isPaused, !Task.isCancelled { outcome.paused = .userPaused } else { cancelled = true }
+                } catch is PhotosNotResponding {
+                    // Nobody can say it now: they stay as they are for the next run.
+                }
+            }
             if cancelled { throw CancellationError() }
             if let photosQuiet { throw photosQuiet }
         }
@@ -2537,6 +2560,51 @@ public actor AnalysisPipeline {
         result.retries = (previous?.retries ?? 0) + 1
         result.lastAttempt = now()
         try await store.saveResult(result, kind: "text", asset: id, version: Self.textVersion)
+    }
+
+    /// Counts a failed read against each of `suspects` when Vision still reads others (`stillReadsText`); false when it reads none.
+    private func countIfVisionReads(_ suspects: [AssetID], last: AssetSnapshot?, of all: [AssetSnapshot], done: [AssetID: TextResult],
+                                    control: AnalysisRunControl) async throws -> Bool {
+        guard try await stillReadsText(last, of: all, done: done, control: control) else { return false }
+        for id in suspects { try await recordTextFailure(id, previous: done[id]) }
+        return true
+    }
+
+    /// Vision failed on pictures in a row: does it read no text any more, or are these the problem (Z538)? It reads once more a picture
+    /// it has read before, `last` or one of an earlier run, the newest first; where there is none, a photo the image step could look at.
+    /// What it reads there is not kept, and never with the network. Three that fail say Vision does not work; one may be a bad picture
+    /// too. Before, five unreadable screenshots in a row ended every run as if Vision did not work, before the suggestions.
+    private func stillReadsText(_ last: AssetSnapshot?, of all: [AssetSnapshot], done: [AssetID: TextResult],
+                                control: AnalysisRunControl) async throws -> Bool {
+        let tries = 20
+        var asked = last.map { [$0] } ?? []
+        asked += all.reversed().lazy.filter { $0.id != last?.id && done[$0.id].map { $0.text != nil && $0.retries == nil } ?? false }
+            .prefix(tries - asked.count)
+        var rest = all[...]
+        while asked.count < tries, !rest.isEmpty {
+            let some = rest.suffix(500).reversed()
+            rest = rest.dropLast(500)
+            let looked = try await store.analyzedResults(ContentAnalysis.self, kind: "content", version: Self.contentVersion, of: some.map(\.id))
+            asked += some.filter { photo in
+                photo.kind == .image && looked[photo.id].map { $0.failedAttempts == nil && !$0.needsTextRecognition(for: photo) } ?? false
+            }.prefix(tries - asked.count)
+        }
+        var failed = 0
+        for picture in asked {
+            do {
+                _ = try await control.cancellingOnPause { [analyzer] in try await analyzer.recognizeText(picture, allowNetwork: false) }
+                return true
+            } catch is AnalysisError {
+                // This one is not on the iPhone any more, which says nothing of Vision.
+                continue
+            } catch let stop where stop is CancellationError || stop is PhotosNotResponding {
+                throw stop
+            } catch {
+                failed += 1
+                if failed == 3 { return false }
+            }
+        }
+        return false
     }
 
     /// iCloud rule: originals only with consent, on Wi-Fi unless cellular is allowed. Read from

@@ -737,7 +737,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Simulator oder XCTest bricht in einem UI-Durchgang ab (genaue Muster `ui_tests.py` `INFRA`, `STRONG_REAL` geht vor), auch ein Absturz von testmanagerd in einem laufenden Test (Entscheidung 18.11.) | einmal, nur die nicht bestandenen Tests, auf gelöschtem Simulator, `FLAKY_RETRY`; stürzt testmanagerd im selben Test wieder ab: rot | Zusammenfassung, Anmerkung | ja („passed on repeat“) |
 | App-Start zu spät: jeder Fehler des Durchgangs ist ein Start-Fehler („Failed to launch“ oder „Timed out while launching“), kein Absturzbericht, der App-Prozess startete 30 s oder später nach der Anfrage (Regel 26.11.). „does not have a process ID“ ist kein Start-Fehler und bleibt rot, außer die nächste Zeile (Z4) greift (Befund Z78, 2.12.2026) | einmal auf frischem Simulator; ist die Wiederholung nicht grün: rot, echter Befund | Zusammenfassung, Anmerkung | ja |
 | XCTest verlor die App, obwohl sie oben war (Z4, 27.11., `lost_while_up`) | einmal; nicht grün: rot | Zusammenfassung, Anmerkung | ja |
-| Testlauf hängt vor dem ersten Test (`test runner hung before the tests`) | einmal; hängt er wieder: rot | Zusammenfassung, Anmerkung | ja |
+| Testlauf hängt vor dem ersten Test (`test runner hung before the tests`): XCTest beendete ihn nach 600 s oder mehr („Test crashed with signal abrt while preparing to run tests“); seit Xcode 27.2 auch, wenn xcodebuild insgesamt 120 s oder mehr lief, mit dem Wortlaut „The test runner crashed while preparing to run tests: AlbumistUITests-Runner at -[XCTWaiter(StallHandling) handleStalledWait:]“ (Z539, Bau-Strang nach E30-63, 24.12.2026, mit Zweitprüfung). Sein eigener Absturzbericht (SIGABRT, `handleStalledWait` im abgestürzten Faden) zählt dann nicht; jeder andere Bericht, ein begonnener Test oder ein anderer Fehler bleibt rot | einmal; hängt er wieder: rot | Zusammenfassung, Anmerkung | ja |
 | Kontrastprüfung hängt zweimal, die drei anderen Prüfarten werden fertig (Koordinator 27.11.) | genau einmal nur die Kontrastprüfung, nachdem die App im Hintergrund war und zurückkam (derselbe Bildschirm), `UI_FLAKY_RETRY` (`AccessibilityUITests.contrastHangRetry`); hängt sie wieder: echter Befund. Wird sie fertig und findet etwas: nie wiederholt | Log, Zusammenfassung | ja, in der Tageskennzahl ausgewiesen |
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
 | Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal); seit 22.12.2026 (Bau-Strang nach E30-63, mit Zweitprüfung): die Zeile der Analyse (seit 23.12.2026 oben in den Einstellungen, E30-134) verschwand genau beim Tipp, weil die Nachprüfung der App begann (Z305: nur wenn sie binnen 3 s nach dem Tipp weg ist, noch ein Tipp, sobald sie wieder da ist), Tipp neben ein Popover ohne Wirkung nach 5 s (Z314: noch einer, nur solange Popover und freie Fläche unverändert dastehen); seit 23.12.2026 (Fragen-Strang nach E30-63, Z492): die Frage „Alles rückgängig machen?“ in Gerätetest 07 kam später als 8 s nach dem Tipp (nur länger gewartet, höchstens 30 s, kein zweiter Tipp) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
@@ -1188,6 +1188,17 @@ Läufen, die warten können: in 62 Fällen war ein kurzer Mac-Lauf unter den fü
 - **Noch nicht dabei:** die zweite Anfrage der vollen Läufe nach 6 Minuten (`ui.yml`; jede Änderung dort startet alle UI-Gruppen neu) und Modelltests aus
   dem Research-Repo.
 
+### Mehrere Pull Requests, ein Ergebnis für den Build (24.12.2026)
+
+So kamen #233 und #242 für Build 117 in einem Zug nach main, und der Build brauchte nur noch den Mac zum Hochladen (28 Minuten vom Start bis TestFlight):
+
+1. Der letzte PR der Reihe nimmt main und den fertigen Kopf jedes PRs davor in seinen Zweig, löst die Konflikte und prüft auf Linux.
+2. Alle gehen auf „Ready“. Der volle Lauf des letzten prüft den gemeinsamen Stand. Am Kopf eines enthaltenen PRs ändert sich danach nichts mehr; sonst
+   holt der letzte ihn neu herein und läuft noch einmal.
+3. Zusammengeführt wird der Reihe nach, jeder mit eigenem grünem „UI verdict (full)“, der letzte ohne neuen Commit. `git rev-parse origin/main^{tree}`
+   ist dann gleich dem Baum des geprüften Kopfes.
+4. `ui_evidence.py plan` nennt beide Gruppen „reuse“: Der kleine TestFlight-Lauf übernimmt das Ergebnis.
+
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
 Gemessen vom 27.11. bis 1.12.2026 (rund 4 Tage, an den echten Läufen; Skript und Zahlen im Pull Request): Der
@@ -1568,6 +1579,24 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
   Apples eigenem StoreKitTest; die zählt der Wächter nicht (Befunde-Liste, Z116).
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
+
+## Unbenutzter Code: Wächter A179 (23.12.2026)
+
+Beim Aufräumen (A179, Fuchs 23.12.2026: „Passt“) lagen Teile im Code, die nichts mehr benutzte, manche seit Wochen, obwohl
+Periphery sie jede Nacht nannte: Der Bericht machte nie rot. Seitdem scheitert der Ablauf „Code checks“ bei neuem.
+
+- **Wo:** `code-checks.yml`, nachts um 23:30 UTC auf `main` (nur nach einer Änderung), von Hand und in einem Pull Request, der
+  den Wächter selbst ändert. Kein Merge wartet darauf; er steht wie jeder Nachtlauf in der Kennzahl und im Morgenbericht.
+- **Bekannt** ist, was in `.github/periphery-baseline.json` steht: je Datei die Deklaration und wie oft. Ohne Zeilennummer,
+  Verschieben ändert also nichts. Darin stehen Teile, deren Nutzung Periphery nicht sieht (Kurzbefehle, Vorschauen, nur vom
+  Kern-Test auf Linux benutzt), und kleine Reste.
+- **Was rot macht:** nur ein Fund „unused“ im Code der App oder des Kerns über die Liste hinaus (`PERIPHERY_NEW` im Log,
+  Hinweis an der Zeile). Gezählt, aber nie rot: nur geschriebene Werte, unnötiges `public`, Parameter, Importe, der Code
+  der Tests und Werte, die als Bindung (`$name`) benutzt sind. Im ersten Lauf (24.12.2026, 51527898825) waren alle fünf
+  neuen Funde von dieser Art, keiner war toter Code.
+- **Nur für Tests gebaut:** Heißt der Teil „…ForTesting“ oder sagt sein Kommentar „for the tests“, wird er nie rot.
+- **Dann:** den Code entfernen, oder ihn eintragen, wenn er doch benutzt wird. Die passende Liste des Laufs liegt als
+  `baseline.json` im Artefakt „periphery“; verschwundene Einträge nennt das Log als `PERIPHERY_GONE`.
 
 ## Hänger-Tor: rot ab 10 Sekunden (A110, S-27, 10.12.2026)
 

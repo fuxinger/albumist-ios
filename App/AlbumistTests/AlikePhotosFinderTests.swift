@@ -40,21 +40,33 @@ struct AlikePhotosFinderTests {
         let photos = TripPhotos(all: all, byPlace: [all], preview: all, film: all, looks: looks)
 
         let began = ContinuousClock.now
+        // Beside it, only for the log: when Swift's shared pool wakes a task that sleeps as long (24.12.2026: after 2.5 s, and the tap with it).
+        let pool = Task.detached { () -> Duration in
+            try? await Task.sleep(until: began + AlikePhotosFinder.limit, clock: .continuous)
+            return ContinuousClock.now - began
+        }
         let first = await AlikePhotosFinder.inStory(AlbumistID("a180-proof"), places: nil, photos: photos)
-        let took = ContinuousClock.now - began, again = ContinuousClock.now
-        let second = await AlikePhotosFinder.inStory(AlbumistID("a180-proof"), places: nil, photos: photos)
-        print("A180_PRINTS photos=\(all.count) missing=\(first.missing) left_out=\(first.leftOut.count) ms=\(took / .milliseconds(1)) "
-              + "again_missing=\(second.missing) again_left_out=\(second.leftOut.count) again_ms=\((ContinuousClock.now - again) / .milliseconds(1))")
+        let took = ContinuousClock.now - began, woke = await pool.value
+        print("A180_WAIT photos=\(all.count) missing=\(first.missing) ms=\(took / .milliseconds(1)) pool_ms=\(woke / .milliseconds(1))")
+        // The simulator makes a print in half a second and more, an iPhone's Neural Engine in far less. So the story is asked for again until
+        // every print is there: what is asked here is what the pictures say, not how fast the Mac is.
+        var last = first, asked = 1
+        while last.missing > 0, ContinuousClock.now - began < .seconds(120) {
+            try await Task.sleep(for: .seconds(2))
+            last = await AlikePhotosFinder.inStory(AlbumistID("a180-proof"), places: nil, photos: photos)
+            asked += 1
+        }
+        print("A180_PRINTS asked=\(asked) missing=\(last.missing) left_out=\(last.leftOut.count) ms=\((ContinuousClock.now - began) / .milliseconds(1))")
         for (name, own) in zip(Self.motifs, ids) {
-            print("A180_MOTIF \(name) left_out=\(own.map { second.leftOut.contains($0) ? "1" : "0" }.joined())")
+            print("A180_MOTIF \(name) left_out=\(own.map { last.leftOut.contains($0) ? "1" : "0" }.joined())")
         }
 
         // The tap never waits longer, however slow the machine is; half a second for the way there and back.
         #expect(took < AlikePhotosFinder.limit + .milliseconds(500))
         // The best of each motif stays, and no motif is taken for another.
-        for own in ids { #expect(!first.leftOut.contains(own[0]) && !second.leftOut.contains(own[0])) }
-        try #require(second.missing == 0, "The prints were not there in time: a slow simulator says nothing about the pictures")
-        #expect(second.leftOut == Set(ids.flatMap { $0.dropFirst() }))
+        for own in ids { #expect(!first.leftOut.contains(own[0]) && !last.leftOut.contains(own[0])) }
+        try #require(last.missing == 0, "Not every print was there after two minutes: that says nothing about the pictures")
+        #expect(last.leftOut == Set(ids.flatMap { $0.dropFirst() }))
     }
 
     /// The photo as the next try shows it.

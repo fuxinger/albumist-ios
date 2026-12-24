@@ -343,16 +343,24 @@ struct FullRunDisplayTests {
         // Two suggestions the full set will not make (ids no engine gives).
         var decided = model; decided.id = AlbumistID("gone-decided")
         var open = model; open.id = AlbumistID("gone-open")
-        early.proposals += [decided, open]
+        // Of two decided ones photos are deleted meanwhile (Z523): its cover, and all of them.
+        var shrunk = model; shrunk.id = AlbumistID("gone-shrunk")
+        shrunk.assetIDs.formUnion(["deleted-1", "deleted-2"]); shrunk.coverAssetID = "deleted-1"
+        var empty = model; empty.id = AlbumistID("gone-empty"); empty.assetIDs = ["deleted-1"]; empty.optionalAssetIDs = []
+        early.proposals += [decided, open, shrunk, empty]
         try await sim.store.setValue(early, forKey: "analysis.proposals")
-        let decisions: [AlbumistID: ProposalDecision] = [decided.id: .createNew(title: nil, folderPath: nil), open.id: .undecided]
+        let taken = ProposalDecision.createNew(title: nil, folderPath: nil)
+        let decisions: [AlbumistID: ProposalDecision] = [decided.id: taken, open.id: .undecided, shrunk.id: taken, empty.id: taken]
         try await sim.store.setValue(decisions, forKey: "user.decisions")
         let rest = await sim.run("final")
         sim.expectComplete(rest)
         let final = try #require(try await sim.pipeline.latestProposals())
         let ids = Set(final.proposals.map(\.id))
         #expect(ids.contains(decided.id))
-        #expect(!ids.contains(open.id))
+        #expect(!ids.contains(open.id) && !ids.contains(empty.id))
+        let kept = try #require(final.proposals.first { $0.id == shrunk.id })
+        #expect(kept.assetIDs == model.assetIDs && kept.coverAssetID.map(model.assetIDs.contains) == true)
+        #expect(SelfCheckRules.suggestionsWithUnknownPhotos(final, library: Set(try await sim.store.allAssets().map(\.id))).isEmpty)
         #expect(!final.isEarly)
         sim.finish()
     }

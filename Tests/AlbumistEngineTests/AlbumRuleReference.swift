@@ -17,6 +17,9 @@ struct AlbumRuleReference: Decodable {
         /// Category → "uncertain", "plausible" or "likely".
         var today: [String: String]
         var new: [String: String]
+        /// Whether the app took it for a paper until E30-149, and whether it does now, its text read (`ContentAnalysis.isPaper`).
+        var paperToday: Bool
+        var paperNew: Bool
         /// What a made-up photo is about; nil for a real one.
         var `case`: String?
 

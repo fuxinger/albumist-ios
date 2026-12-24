@@ -237,8 +237,8 @@ struct SelfCheckPipelineTests {
         let photo = AssetFacts(asset: SelfCheckTests.library()[0], place: PlaceComponents())
         let fields = { (value: Any) in Mirror(reflecting: value).children.compactMap(\.label).sorted() }
         #expect(fields(photo) == ["aestheticsScore", "albumIDs", "asset", "atHome", "categories", "contentKnown", "countryOutOfReach", "document",
-                                  "frequentPlaceID", "groupIDs", "isForwarded", "keywords", "looksLikeDocument", "messenger", "place", "placeSource",
-                                  "recognizedText", "textCategories", "textLooksSensitive", "timeZone", "tripID"])
+                                  "frequentPlaceID", "groupIDs", "isForwarded", "keywords", "looksLikeDocument", "messenger", "nothingToRead", "place",
+                                  "placeSource", "recognizedText", "textCategories", "textLooksSensitive", "timeZone", "tripID"])
         #expect(fields(photo.asset) == ["burstIdentifier", "creationDate", "duration", "id", "isFavorite", "kind", "location", "locationAccuracy",
                                         "modificationDate", "originalFilename", "pixelHeight", "pixelWidth", "subtypes", "uniformTypeIdentifier"])
         #expect(fields(PlaceComponents()) == ["administrativeArea", "administrativeAreaKey", "areaOfInterest", "country", "disputedArea",
@@ -265,6 +265,7 @@ struct SelfCheckPipelineTests {
             ("reach", { $0.countryOutOfReach.toggle() }), ("category", { $0.categories["food"] = .likely }), ("text category", { $0.textCategories = ["x"] }),
             ("group", { $0.groupIDs = [AlbumistID("g")] }), ("album", { $0.albumIDs = [CollectionID("a")] }), ("text", { $0.recognizedText = "x" }),
             ("keyword", { $0.keywords = ["x"] }), ("document", { $0.looksLikeDocument.toggle() }), ("looked at", { $0.contentKnown.toggle() }),
+            ("nothing on it", { $0.nothingToRead.toggle() }),
             ("score", { $0.aestheticsScore = 0.5 }), ("forwarded", { $0.isForwarded = true }),
         ]
         let digests = changes.map { library($0.1) }

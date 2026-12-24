@@ -20,6 +20,10 @@ Kein eigenes Modell, kein Training, kein Netzwerkzugriff für die Analyse.
   „iPhone-Speicher optimieren“ immer auf dem Gerät hat.
 - Texterkennung nur für Screenshots und dokumentähnliche Bilder; dafür wird das Original
   verwendet, aus iCloud nur mit Zustimmung und im WLAN. Videos werden nie geladen.
+- Beim Lesen merkt sich Albumist, ob gar nichts auf dem Bild stand, weder Text noch Code (`TextResult.nothingOnIt`, E30-149). Bei
+  Ergebnissen von vorher fehlt das. Darum sieht der Text-Schritt jedes betroffene Foto **einmal** nach, nur auf der kleinen Vorschau,
+  nie im Original und nie aus iCloud (`AnalysisPipeline.lookAgain`). Betroffen sind Fotos mit leerem Text ohne Dokument-Einordnung, die
+  die gelernte Regel nicht mehr für ein Papier hält, geschätzt 50 von 1.000 Fotos.
 - Ergebnisse werden versioniert gespeichert (`contentVersion`, `textVersion`).
 - Bildlabels werden nur berechnet, solange „Themen“ oder „Dokumente“ an ist. Die Datenbank
   merkt sich je Foto, ob es Labels hat (`labels_version`, `labelsVersion`). Wird einer der
@@ -52,6 +56,18 @@ gewählt hat, behält seinen Platz, solange es genug Fotos hat; bei mehr als ach
 Ein Motiv über der Mindestzahl, das nicht gezeigt wird, zählt nur für den Ring: Ein eigenes Album davon behält seine Fotos als sortiert
 (`Suggestions.withheld`). Der Diagnosebericht zählt je Motiv die Fotos nach der neuen Regel, nach
 der alten und nach beiden (`AlbumRuleReport`).
+
+**Titelbilder und Film** (`ContentAnalysis.isPaper`, E30-149): Belege, Dokumente und Schilder sind kein Titelbild und nicht im Film.
+Bis dahin reichte dafür Visions Kennzeichen für Gebrauchsbilder; so fehlten 60 von 1.000 guten Reisefotos, mit der gelernten Regel 24.
+Ein Papier ist ein Foto, wenn eins davon gilt:
+- Die Regel (Block `papers` der Tabelle) sagt es. Sie wiegt alle Merkmale, das Kennzeichen und Visions Bewertung der Schönheit.
+- `document`, `receipt`, `printed_page`, `envelope` oder `ticket` ab 0,5, oder `credit_card`, `passport` oder `checkbook` überhaupt.
+- Es galt bisher als Dokument (`isDocumentLike`), und sein Text ist noch nicht gelesen.
+- Der Regel fehlt etwas (das Kennzeichen, die Bewertung oder jedes Merkmal): Dann gilt `isDocumentLike` wie bisher.
+
+Welche Fotos gelesen werden, entscheidet weiter `isDocumentLike`; Dokumente-Alben und „Gerade angesehen“ ändern sich nicht. Ein leerer
+Text verbirgt ein Foto nur noch, wenn darauf etwas stand (Ausweis, Passwort) oder niemand weiß, ob etwas darauf stand (`PreviewRank`).
+Der Diagnosebericht zählt die Papiere jetzt und vorher, die wieder erscheinen, und die, bei denen noch nicht nachgesehen wurde.
 
 Screenshots werden über erkannten Text in Bestellungen, Tickets, Rezepte, Chats usw.
 eingeteilt; Dokumente in Rechnungen, Verträge, Kassenbons u. a. Sensible Dokumente

@@ -165,7 +165,10 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
   einer Bankkarte oder eines Kontoauszugs steht („Visa Debit“, „girocard“, „Kontostand“); und
   jedes Foto, das die Bildanalyse für ein Dokument hielt, dessen Text es aber nicht als
   harmloses Dokument erklärt (Text noch nicht gelesen, unlesbar, keine Dokumentart erkannt).
-  Ebenso sensibel: jedes Bild, dessen gespeicherter Text leer ist, auch wenn seine
+  Ob ein Foto ein Dokument ist, sagt seit dem 24.12.2026 eine gelernte Regel (E30-149, `ContentAnalysis.isPaper`); solange sein
+  Text nicht gelesen ist, zählt dazu die alte. Merkmale einer Bankkarte oder eines Reisepasses verbergen ein Foto immer.
+  Ebenso sensibel: jedes Bild, dessen gespeicherter Text leer ist, außer es stand nachweislich gar nichts darauf (E30-149; bei
+  früher gelesenen Fotos sieht Albumist dafür einmal auf der kleinen Vorschau auf dem iPhone nach), auch wenn seine
   Dokument-Einordnung ein gewöhnliches Dokument sagt: Ein Dokument mit einem Geheimnis behält nur
   seine Einordnung (siehe oben), eine Rechnung mit „Kontonummer“ und „BLZ“ bleibt eine Rechnung
   und erscheint trotzdem wie ein Ausweis nie als Vorschau (Entscheidung Fuchs 9.12.2026, E30-41);

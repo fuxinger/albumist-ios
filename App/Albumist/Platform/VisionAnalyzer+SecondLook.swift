@@ -1,0 +1,32 @@
+import AlbumistCore
+import Foundation
+import Vision
+
+extension VisionAnalyzer {
+    /// Below this many pixels on its longer side a preview says nothing about small print: the photo stays hidden.
+    private static let smallestReadablePreview = 300
+
+    func previewShowsNoText(_ asset: AssetSnapshot) async throws -> Bool {
+        guard let image = try await ImageLoader.image(for: asset.id, quality: .storedPreview, allowNetwork: false) else {
+            throw AnalysisError.unreadable
+        }
+        guard max(image.cgImage.width, image.cgImage.height) >= Self.smallestReadablePreview else {
+            ImageLoadStats.note("stored preview too small")
+            throw AnalysisError.unreadable
+        }
+        guard try await Self.textRequest().perform(on: image.cgImage, orientation: image.orientation).isEmpty else { return false }
+        let codes = try? await DetectBarcodesRequest().perform(on: image.cgImage, orientation: image.orientation)
+        // Stopped meanwhile: no answer, the photo is looked at again. A check that failed is one: something may stand there.
+        try Task.checkCancellation()
+        return codes?.isEmpty == true
+    }
+
+    /// How the app reads text, on an original and on a preview.
+    static func textRequest() -> RecognizeTextRequest {
+        var request = RecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        request.recognitionLanguages = [Locale.Language(identifier: "de-DE"), Locale.Language(identifier: "en-US")]
+        return request
+    }
+}

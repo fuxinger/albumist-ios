@@ -18,9 +18,14 @@ public struct AlbumRuleReport: Hashable, Sendable {
     var enough = 0, suggested = 0
     /// How long the rule took over all these photos.
     var milliseconds = 0
+    /// Photos covers and the film leave out as papers, now and until E30-149, and those of before that show again (`ContentAnalysis.isPaper`).
+    var papers = 0, papersBefore = 0, showAgain = 0
+    /// Of those of before: still hidden, because nobody has looked yet whether nothing stood on them (`AnalysisPipeline.needsSecondLook`).
+    var waiting = 0
 
-    /// `facts`: the photos the suggestions were made of. `suggested`: the open suggestions for motif albums.
-    public init(facts: [AssetFacts], contents: [AssetID: ContentAnalysis], suggested: Int, engine: ProposalEngine) {
+    /// `facts`: the photos the suggestions were made of. `suggested`: the open suggestions for motif albums. `waiting`: the photos that
+    /// wait for their second look.
+    public init(facts: [AssetFacts], contents: [AssetID: ContentAnalysis], suggested: Int, waiting: Set<AssetID> = [], engine: ProposalEngine) {
         self.suggested = suggested
         let read = facts.filter { !$0.asset.isScreenshotLike }
             .compactMap { fact in contents[fact.id].map { $0.labels.map { (identifier: $0.identifier, confidence: $0.confidence) } } }
@@ -40,6 +45,13 @@ public struct AlbumRuleReport: Hashable, Sendable {
             }
             return count
         }
+        for fact in facts where !fact.asset.isScreenshotLike {
+            let wasPaper = contents[fact.id]?.isDocumentLike == true
+            papers += fact.looksLikeDocument ? 1 : 0
+            papersBefore += wasPaper ? 1 : 0
+            showAgain += wasPaper && PreviewRank(fact) == .photo ? 1 : 0
+            self.waiting += waiting.contains(fact.id) ? 1 : 0
+        }
         enough = engine.themes(in: facts, profile: LibraryProfile(facts: facts, trips: [])).count
     }
 
@@ -49,6 +61,7 @@ public struct AlbumRuleReport: Hashable, Sendable {
             "album rule \(AlbumRuleTable.source.prefix(8)), photos \(photos), motifs over the minimum \(enough), suggested \(suggested), "
                 + "took \(milliseconds) ms",
             "album rule photos now/before/both: \(motifs)",
+            "album rule papers now/before \(papers)/\(papersBefore), show again \(showAgain), wait for a second look \(waiting)",
         ]
     }
 }

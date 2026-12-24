@@ -115,8 +115,12 @@ struct AlbumRule: Sendable {
         return points
     }
 
-    /// The points of a paper: more than `papers.threshold` says it is one. So far only for the tests: the covers and the film go
-    /// by it with the second part of E30-149.
+    /// Whether the photo is of a paper by this rule: a receipt, a document or a sign (`ContentAnalysis.isPaper`).
+    func isPaper(_ observations: [(identifier: String, confidence: Double)], isUtility: Bool, aestheticsScore: Double) -> Bool {
+        pointsAsPaper(of: observations, isUtility: isUtility, aestheticsScore: aestheticsScore) > papers.threshold
+    }
+
+    /// The points of a paper: more than `papers.threshold` says it is one.
     func pointsAsPaper(of observations: [(identifier: String, confidence: Double)], isUtility: Bool, aestheticsScore: Double) -> Double {
         counted(observations).reduce(papers.base + (isUtility ? papers.weightOfUtility : 0) + papers.weightOfAesthetics * aestheticsScore) {
             $0 + labels[$1.label].weightForPapers * $1.value

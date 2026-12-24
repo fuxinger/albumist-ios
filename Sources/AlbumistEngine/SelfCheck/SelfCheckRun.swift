@@ -94,6 +94,7 @@ public struct SelfCheckRun: Hashable, Sendable, Codable {
         digest.add(facts.recognizedText)
         digest.add(unordered: facts.keywords)
         digest.add(facts.looksLikeDocument)
+        digest.add(facts.nothingToRead)
         digest.add(facts.contentKnown)
         digest.add(facts.aestheticsScore)
         digest.add(facts.isForwarded)

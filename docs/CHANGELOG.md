@@ -2,6 +2,10 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Mehr gute Fotos als Titelbild und im Film (A183 Teil B, E30-149): Albumist hielt 60 von 1.000 guten Reisefotos für Belege,
+  Dokumente oder Schilder und zeigte sie nie, jetzt sind es 24. Ausweise, Bankkarten und Fotos mit Passwörtern bleiben verborgen. Bei
+  Fotos, auf denen früher kein Text gefunden wurde, sieht Albumist beim nächsten Lauf einmal nach, nur auf der kleinen Vorschau auf dem
+  iPhone; bis dahin bleiben sie verborgen.
 - 24.12. Bessere Erkennung für 16 Motiv-Alben (A183, E30-149, Fuchs: „Ja, für alle 16 Alben“): Albumist sieht sich nicht mehr nur ein
   Merkmal eines Fotos an, sondern alle zusammen, und findet auf Reisefotos gut dreimal so viele passende Fotos für Meer, Berge, Wald,
   Architektur und zwölf andere. Kein Foto wird dafür neu gelesen, die Vorschläge kommen beim nächsten Lauf. Alben, die es schon gibt,

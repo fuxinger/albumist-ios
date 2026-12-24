@@ -15,6 +15,8 @@ struct LoadedImage: @unchecked Sendable {
 enum ImageQuality {
     /// The small preview Photos always keeps on the device (no download, speed-up 4).
     case localPreview
+    /// That small preview as Photos keeps it, or nothing: never made from the original (E30-149).
+    case storedPreview
     /// The full original; may need iCloud.
     case original
 }
@@ -145,6 +147,9 @@ enum ImageLoader {
         switch quality {
         case .localPreview:
             return try await preview(of: asset)
+        case .storedPreview:
+            return try await load(asset, manager: PHImageManager.default(), target: PreviewCache.size, options: PreviewCache.options(),
+                                  waitsForFinal: false, stat: "stored preview")
         case .original:
             return try await load(asset, manager: PHImageManager.default(), target: CGSize(width: 2_400, height: 2_400),
                                   options: fromOriginal(allowNetwork: allowNetwork), waitsForFinal: true, stat: "original")
@@ -386,12 +391,7 @@ struct VisionAnalyzer: ContentAnalyzing {
             source = .localPreview
         }
         guard let image = loaded else { throw AnalysisError.unreadable }
-
-        var textRequest = RecognizeTextRequest()
-        textRequest.recognitionLevel = .accurate
-        textRequest.usesLanguageCorrection = true
-        textRequest.recognitionLanguages = [Locale.Language(identifier: "de-DE"), Locale.Language(identifier: "en-US")]
-        let lines = try await textRequest.perform(on: image.cgImage, orientation: image.orientation)
+        let lines = try await Self.textRequest().perform(on: image.cgImage, orientation: image.orientation)
             .compactMap { $0.topCandidates(1).first?.string }
         let barcodes = (try? await DetectBarcodesRequest().perform(on: image.cgImage, orientation: image.orientation))?
             .compactMap(\.payloadString) ?? []

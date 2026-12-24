@@ -33,10 +33,11 @@ struct JourneyReferenceTests {
 
     /// Made with the analysis of 2bdcd7b9 (main 9ad5191 with the start page of #245), 24.12.2026; on the same day once more with the
     /// learned album rule (E30-149). Row by row only the motif suggestions differ from before (of the bare labels `JourneyAnalyzer`
-    /// makes up, "Berge" and "Gerichte" in the place of "Meer"); every photo, result, text and place is stored as it was.
+    /// makes up, "Berge" and "Gerichte" in the place of "Meer"); every photo, result, text and place is stored as it was. And a third
+    /// time for `TextResult.nothingOnIt`: with that one line of `recognizeText` left out, all eight numbers were those of before.
     static let expected: [Case: String] = [
-        .whole: "cb2a6b84dbd6cff", .paused: "cb2a6b84dbd6cff", .labelsLater: "b8af757e54376041", .oneYear: "1adc8b1a725a0f68",
-        .later: "5fa0892757435f2c", .young: "6458bd798ae48465", .atHome: "c0019fb3fa4de4ab", .empty: "39d92e7275d60112",
+        .whole: "a74df0f0e929051f", .paused: "a74df0f0e929051f", .labelsLater: "76114c2869328961", .oneYear: "80e077fe802df4d2",
+        .later: "a128838609d5c68f", .young: "128996372dc809a8", .atHome: "ee0a1f5bddae7534", .empty: "39d92e7275d60112",
     ]
 
     @Test(arguments: Case.allCases)

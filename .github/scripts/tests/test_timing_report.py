@@ -54,9 +54,9 @@ class TimingReportTests(unittest.TestCase):
         # the same tests on the Mac, core-macos). test_workflows.py HardTimeLimitTests evaluates the setting per run.
         self.assertIn("core-macos:", ui)
         self.assertIn("needs: [plan, build, ui, ui-late, ui-watch, ui-replace, kept, core-macos, core-linux]", ui)
-        linux = ui.split("\n  core-linux:", 1)[1].split("\n  core-macos:", 1)[0]
+        linux = ui.split("\n  core-linux-part:", 1)[1].split("\n  core-linux:", 1)[0]
         self.assertIn("&& 'report' || 'hard' }}", linux)
-        self.assertIn("python3 .github/scripts/timing_report.py core-linux.log", linux)
+        self.assertIn("python3 .github/scripts/timing_report.py \"core-$PART.log\"", linux)
         core = ui.split("\n  core-macos:", 1)[1].split("\n  build:", 1)[0]
         self.assertNotIn("swift test", core)
         # A100 1e (Fuchs 2.12.2026, "Nur den Lasttest weglassen"): no load test in the full run; it runs
@@ -72,15 +72,25 @@ class TimingReportTests(unittest.TestCase):
                       '            swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests"', mac)
         with open(os.path.join(root, ".github", "workflows", "ci.yml")) as f:
             ci = f.read()
-        linux = ci.split("\n  core-linux:\n", 1)[1].split("\n  ios:\n", 1)[0]
+        linux = ci.split("\n  core-linux-part:\n", 1)[1].split("\n  core-linux:\n", 1)[0]
         # Also in TestFlight's run (release), unless the owner's own build found it green before (A189, test_small_gate.py).
         self.assertEqual([line for line in linux.split("\n    steps:", 1)[0].splitlines() if line.startswith("    if:")],
                          ["    if: ${{ !inputs.release || inputs.core }}"])
-        self.assertIn("swift test --skip-build --filter LoadTests", linux)
+        # One of the parts of the core tests (Z413), and only here: the UI run has it not.
+        self.assertRegex(linux, r"\n        part: \[[a-z, ]*\bload\b[a-z, ]*\]\n")
+        self.assertNotRegex(ui, r"\n        part: \[[a-z, ]*\bload\b")
         # Switched on, in a step without a condition of its own: without ALBUMIST_LOAD_TEST=1 LoadTests and
         # JournalLoadTests skip themselves and the step stays green (second review of 1e, K5).
-        load = next(s for s in linux.split("\n      - ")[1:] if "--filter LoadTests" in s)
-        self.assertIn("ALBUMIST_LOAD_TEST=1 ", load)
+        import core_parts
+        runs = core_parts.PARTS["load"]
+        self.assertEqual(sorted(product for product, _ in runs), ["AlbumistEngineTests", "AlbumistMapTests"])
+        for product, arguments in runs:
+            self.assertEqual(arguments, ("--filter", "LoadTests"), product)
+        switched = []
+        with redirect_stdout(io.StringIO()):
+            core_parts.test("load", run=lambda command, env: (switched.append(env.get("ALBUMIST_LOAD_TEST")), (0, 9))[1])
+        self.assertEqual(switched, ["1", "1"])
+        load = next(s for s in linux.split("\n      - ")[1:] if "core_parts.py test" in s)
         self.assertNotIn("\n        if:", load)
         self.assertNotIn("continue-on-error", load)  # a red load step must stay red (second review of 1e, round 2, K-R2-1)
         for name in ("nightly.yml", "testflight.yml", "ui-stress.yml"):

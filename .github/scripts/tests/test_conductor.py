@@ -633,6 +633,19 @@ class YieldTests(unittest.TestCase):
         logs[143127822602] = fixture_log("142997642477") + shown
         self.assertTrue(self.judge(46783598100, NIGHT["jobs"]["46783598100"], logs)[0])
 
+    def test_a_part_of_the_core_tests_without_a_runner_is_no_red_of_a_cancelled_night(self):
+        # Z413 (23.12.2026): the sum of the parts is red before the cancel, but no test was; a red part still is one.
+        def jobs(steps):
+            part = {"id": 1, "name": "Core tests, map (Linux)", "conclusion": "failure" if steps else "cancelled", "steps": steps,
+                    "completed_at": "2026-12-23T02:19:00Z"}
+            whole = {"id": 2, "name": "Core tests (Linux)", "conclusion": "failure", "completed_at": "2026-12-23T02:20:00Z",
+                     "steps": [{"name": "Every part of the core tests green", "conclusion": "failure", "number": 2}]}
+            stopped = {"id": 3, "name": "UI build", "conclusion": "cancelled", "completed_at": "2026-12-23T02:30:00Z", "steps": []}
+            return [part, whole, stopped]
+        self.assertEqual(self.judge(5, jobs([]), {}), (False, "no result: the cancel came before a verdict"))
+        red = self.judge(5, jobs([{"name": "Build and test", "conclusion": "failure", "number": 5}]), {})
+        self.assertEqual(red, (True, "job 'Core tests, map (Linux)' failed before the cancel"))
+
     def test_a_failure_before_the_cancel_is_red_one_after_it_is_not(self):
         jobs, logs = NIGHT["jobs"]["46792965880"], {143161634032: "2026-12-02T02:51:55Z UI_PASS large-library first: x\n"}
         self.assertFalse(self.judge(46792965880, jobs, logs)[0])

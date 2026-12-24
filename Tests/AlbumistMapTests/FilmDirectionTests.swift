@@ -85,7 +85,7 @@ struct FilmDirectionTests {
     @Test("Six places (the probe's Tuscany): Montalcino and San Gimignano passed, Siena the high point only with a clear lead")
     func tuscany() throws {
         // By photos alone Siena weighs 1.19 times as much as San Quirico: no high point forced (decision 9), unlike the
-        // probe, whose high point was set by the count alone (`TripFlight.highPoint(photos:)`).
+        // probe, whose high point was set by the count alone.
         let tuscany = TripFlightCruiseTests.tuscany
         let plain = Self.places(Self.tuscanyPhotos, at: tuscany.map(\.coordinate))
         let byCount = FilmDirection(places: plain)

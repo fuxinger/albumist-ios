@@ -74,7 +74,7 @@ enum HandBuilt {
                    isState: WorldStates.isState(code), continent: Continent.forCountryCode(code), region: WorldRegion.of(countryCode: code))
     }
 
-    /// `countries` as `MapCountries.compute` gives them on a device with `calendar`: the year of
+    /// `countries` as the count gives them for photos without a clock on a device with `calendar`: the year of
     /// each first visit in that calendar.
     static func seen(_ countries: [MapCountry], in calendar: Calendar) -> [MapCountry] {
         countries.map { country in

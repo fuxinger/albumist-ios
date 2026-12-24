@@ -293,7 +293,9 @@ struct TripFlightView: View {
         onClose()
     }
 
+    /// The whole film once more, as at the first time, with the whole album (E30-147).
     private func again() {
+        if let trip = request.tripID { TravelBookSeen.forget(trip) }
         player?.map.keepMapWarm = true
         player?.stop()
         album.close()

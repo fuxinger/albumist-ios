@@ -145,17 +145,6 @@ public struct TripPhotos: Hashable, Sendable {
         filmRanks.firstIndex(of: rank)
     }
 
-    /// The film's stations for the rule of two photos (`PhotoPair.Station`): each one's photo count, stay, and the looks of
-    /// `best` (its best photos as the film asks for them, best first).
-    public func pairStations(places: [[Int]], best: [[AssetID]]) -> [PhotoPair.Station] {
-        zip(places, best).map { indices, ids in
-            let own = photos(ofPlaces: indices)
-            let dates = own.compactMap { looks[$0]?.taken }
-            let stay = dates.max().map { last in dates.min().map { last.timeIntervalSince($0) } ?? 0 } ?? 0
-            return PhotoPair.Station(photos: own.count, stay: stay, looks: ids.map { looks[$0] })
-        }
-    }
-
     /// `facts` in time order, best to show first; sensitive documents left out: by `PreviewRank`
     /// (a picture Vision calls a utility one is a document there), favourites first,
     /// then the most beautiful (`AssetFacts.aestheticsScore`, unknown counts as 0, the middle).
@@ -175,16 +164,6 @@ public struct TripPhotos: Hashable, Sendable {
             return a.index < b.index
         }
         return ranked.map(\.id)
-    }
-
-    /// The best `limit` photos of these places for the film (`film`: never a screenshot or a document): none that shows the
-    /// same as a better one (`alike`); where there is nothing else, the best unfit one.
-    public func best(ofPlaces indices: [Int], limit: Int) -> [AssetID] {
-        let wanted = Set(indices.filter { byPlace.indices.contains($0) }.flatMap { byPlace[$0] })
-        let own = film.lazy.filter { wanted.contains($0) }
-        let best = Array(own.filter { !alike.contains($0) }.prefix(limit))
-        guard best.isEmpty, limit > 0 else { return best }
-        return (own.first ?? (Self.showsUnfitAlone ? unfit.first { wanted.contains($0) } : nil)).map { [$0] } ?? []
     }
 
     /// The photos the story of these places shows one after another (`PhotoStoryView`), in the order they were taken; `nil`: of

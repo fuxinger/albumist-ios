@@ -320,13 +320,6 @@ enum ContinuedAnalysis {
 
     // MARK: Notification
 
-    /// Asked once, when the user starts the first analysis.
-    static func requestNotificationPermission() {
-        Task {
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-        }
-    }
-
     /// iOS ended the background time while the analysis was busy and Albumist was not on
     /// screen: says that nothing is lost and how it goes on.
     nonisolated private static func postPausedNotification(body: String) {

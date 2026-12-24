@@ -57,9 +57,8 @@ import AlbumistCore
 ///   once a second, so the fixes of a plane's photos seconds apart may be up to a second's flight
 ///   behind them): one photo at a layover between two flown legs counts as in flight, and so do
 ///   photos there within five seconds. One such photo costs no place and no record (both need
-///   three photos within 3 km on one day) and no country unless that country's only photos are
-///   such layover photos; but its town is missing from the cities when it has no other photo.
-///   Three within five seconds can cost a place.
+///   three photos within 3 km on one day), and the count loses neither country nor town: it was
+///   only a change of planes (`TravelCount`, T1-F11). Three within five seconds can cost a place.
 /// - A **short leg to a stay** is no flight leg, for the reason of rule 4 below: a plane needs at
 ///   least a quarter of an hour from standing on the ground to an average above
 ///   `maximumGroundSpeed` (and back). It keeps out a location jumping 3 km to one side and 3 km to
@@ -312,7 +311,7 @@ public enum AirborneFilter {
 /// which maybe were. All others are **on the ground**, and only those count: for a country, a
 /// town, a trip's places, route and countries, and so for every record (concept §5:
 /// "Flugzeugfotos zählen nicht"). This is the one definition the map counts by
-/// (`MapCountries.compute`, `MapCountries.cityCount`, `TripGeometry.build`, `MapSummary.build`).
+/// (`TravelCount.make`, `TripGeometry.build`, `MapSummary.build`).
 ///
 /// A judged photo (`AirborneFilter.airborne`: a usable location, a date, no screenshot) is on the
 /// ground unless

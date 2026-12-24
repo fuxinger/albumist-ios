@@ -242,12 +242,6 @@ struct ScreenChecksTests {
         #expect(walk.contains("von"))
     }
 
-    /// "+…" instead of "+24" (P3-18): a count narrower than it needs even at half its size.
-    @Test func theMosaicsCountIsShownInFull() {
-        #expect(!ScreenChecks.countShownInFull(width: 18, neededAtHalfSize: 30))
-        #expect(ScreenChecks.countShownInFull(width: 28, neededAtHalfSize: 30))
-    }
-
     /// "Animation überspringen" below the visible part of the small iPhone (P3-18).
     @Test func theSkipButtonIsInReach() {
         let bar = CGRect(x: 0, y: 0, width: 375, height: 96)

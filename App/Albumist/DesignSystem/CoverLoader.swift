@@ -90,7 +90,7 @@ enum CoverLoader {
 
     /// Where the crop of a cover is centred, as a share of the image ("Bildausschnitt"; faces and
     /// the subject must not be cut):
-    /// - a screenshot keeps its top, where its title is (as `ThumbnailGrid` shows them);
+    /// - a screenshot keeps its top, where its title is;
     /// - a photo in portrait format cut at top and bottom keeps its upper part: the crop is
     ///   centred a third down, as far as the image reaches, where faces and heads are in most
     ///   portraits (a portrait in a wide card loses its legs and the ground, not the heads);

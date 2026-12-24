@@ -30,7 +30,7 @@ struct FilmAttributionTests {
     @Test func theLineAlwaysKeepsOffTheBottom() {
         let map = Self.map()
         map.view.frame = CGRect(origin: .zero, size: Self.size)
-        let frames = map.attributionFrames()
+        let frames = map.attributionFrames(map.attributionSubframes())
         print("FILM_ATTRIBUTION unlaid=\(frames)")
         #expect(!frames.isEmpty, "nothing kept clear: the light line may run over Apple's logo and legal link")
     }
@@ -40,13 +40,13 @@ struct FilmAttributionTests {
     /// first find would keep those).
     @Test func theLogoAndLegalLinkAreFoundInTheWindow() async throws {
         let map = Self.map()
-        let before = map.attributionFrames()
+        let before = map.attributionFrames(map.attributionSubframes())
         let window = UIWindow(frame: CGRect(origin: .zero, size: Self.size))
         window.addSubview(map.view)
         window.isHidden = false
         map.view.layoutIfNeeded()
         try await Task.sleep(for: .seconds(1))
-        let after = map.attributionFrames()
+        let after = map.attributionFrames(map.attributionSubframes())
         print("FILM_ATTRIBUTION before=\(before) after=\(after) same=\(before == after)")
         #expect(!after.isEmpty, "in the window nothing found")
         #expect(after.allSatisfy { $0.minY > Self.size.height * 0.75 }, "not at the bottom: \(after)")

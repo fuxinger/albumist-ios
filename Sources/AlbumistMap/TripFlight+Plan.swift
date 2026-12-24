@@ -118,8 +118,6 @@ extension TripFlight {
     static let captionFade = 0.5
     /// The caption goes 0.3 s before the photo shrinks (blind check 6, K3).
     static let captionLead = 0.3
-    /// The view the map shows before the photo shrinks back, drawn by then.
-    static let departureLead = 1.0
 
     // MARK: End
 

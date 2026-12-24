@@ -189,9 +189,10 @@ struct AlbumRuleLifecycleTests {
     /// The suggestions of the build before, as an iPhone has them stored at the update.
     private func storedBefore(_ w: World, decisions: [AlbumistID: ProposalDecision] = [:]) async throws -> ProposalSnapshot {
         let now = try await analysed(w), engine = ProposalEngine(settings: AlbumRuleLibrary.german, calendar: Fixture.calendar)
+        let facts = library.facts(before: true)
         var before = now
         before.proposals = now.proposals.filter { if case .imageCategory = $0.kind { false } else { true } }
-            + engine.imageCategoryProposals(library.facts(before: true))
+            + engine.themeProposals(facts, profile: LibraryProfile(facts: facts, trips: []), users: [], overrides: OverrideSet(), more: &before.withheld)
         before.matches = before.matches.filter { id, _ in before.proposals.contains { $0.id == id } }
         #expect(before.motifs == Set(library.file.today.suggested))
         try await w.store.setValue(before, forKey: AnalysisPipeline.Key.proposals)

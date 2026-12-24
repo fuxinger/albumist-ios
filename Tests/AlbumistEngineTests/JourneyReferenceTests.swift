@@ -96,7 +96,7 @@ struct JourneyReferenceTests {
             // Stopped in the image step, a few hundred photos in.
             let looks = world.analyzer.looks
             let control = AnalysisRunControl()
-            world.analyzer.onLook = { _ in if looks.withLock({ $0.count }) == 300 { control.pause() } }
+            world.analyzer.onLook = { _ in if looks.withLock({ $0.count }) >= 300 { control.pause() } }
             let first = try await world.pipeline.run(control: control, journey: journey)
             #expect(first.pausedBecause == .userPaused)
             _ = try await world.pipeline.run(journey: journey)

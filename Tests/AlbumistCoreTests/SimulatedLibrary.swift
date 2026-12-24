@@ -156,7 +156,8 @@ struct SimulatedLibrary {
     }
 
     /// A photo of a motif the learned album rule decides (E30-149): of seven in thirteen Vision says what it says of real ones
-    /// (`labelsOfMotifs`; the rule finds 54 of 100), of the others only the motif's own label, unsure. As many random numbers as `label`.
+    /// (`labelsOfMotifs`), of the others only the motif's own label, unsure: for some motifs (cats, dogs, cars, bicycles, sunsets) that is
+    /// enough for the rule. As many random numbers as `label`.
     private mutating func motif(_ id: String, _ identifiers: [String], _ probability: Double, into list: inout [LabelScore]) {
         var drawn: [LabelScore] = []
         label(identifiers, probability, into: &drawn)

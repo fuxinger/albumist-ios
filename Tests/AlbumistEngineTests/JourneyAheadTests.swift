@@ -129,7 +129,7 @@ struct JourneyAheadTests {
     func pausedWhileSearching(_ look: Int) async throws {
         let world = try World(JourneyLibrary.assets()), news = News()
         let control = AnalysisRunControl(), looks = world.analyzer.looks
-        world.analyzer.onLook = { _ in if looks.withLock({ $0.count }) == look { control.pause() } }
+        world.analyzer.onLook = { _ in if looks.withLock({ $0.count }) >= look { control.pause() } }
         let first = try await world.pipeline.run(control: control, journey: news.request())
         #expect(first.pausedBecause == .userPaused)
         #expect(news.last?.isOver == true && news.last?.wasStopped == true)

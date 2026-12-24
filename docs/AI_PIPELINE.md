@@ -48,7 +48,9 @@ Entschieden wird an einer Stelle (`ImageTaxonomy.categories(from:)`), darum stim
   schlägt es nicht mehr vor. Was schon in einem Album liegt, bleibt dort.
 
 Vorgeschlagen werden höchstens acht Motive, die größten zuerst. Ein Motiv, dessen Album Albumist schon angelegt hat oder das der Nutzer
-gewählt hat, behält seinen Platz, solange es genug Fotos hat. Der Diagnosebericht zählt je Motiv die Fotos nach der neuen Regel, nach
+gewählt hat, behält seinen Platz, solange es genug Fotos hat; bei mehr als acht solchen Motiven stehen alle da, und kein neues kommt dazu.
+Ein Motiv über der Mindestzahl, das nicht gezeigt wird, zählt nur für den Ring: Ein eigenes Album davon behält seine Fotos als sortiert
+(`Suggestions.withheld`). Der Diagnosebericht zählt je Motiv die Fotos nach der neuen Regel, nach
 der alten und nach beiden (`AlbumRuleReport`).
 
 Screenshots werden über erkannten Text in Bestellungen, Tickets, Rezepte, Chats usw.

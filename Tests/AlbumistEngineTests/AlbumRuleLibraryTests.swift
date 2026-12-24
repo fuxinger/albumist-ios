@@ -17,7 +17,9 @@ struct AlbumRuleLibraryTests {
     }
 
     private func suggested(_ facts: [AssetFacts], kept: Set<String> = []) -> Set<String> {
-        let suggestions = engine.imageCategoryProposals(facts, profile: LibraryProfile(facts: facts, trips: []), users: Set(kept.map(AlbumRuleLibrary.id)))
+        var more: [AlbumProposal] = []
+        let suggestions = engine.themeProposals(facts, profile: LibraryProfile(facts: facts, trips: []), users: Set(kept.map(AlbumRuleLibrary.id)),
+                                                overrides: OverrideSet(), more: &more)
         return Set(suggestions.compactMap { if case .imageCategory(let id) = $0.kind { id } else { nil } })
     }
 

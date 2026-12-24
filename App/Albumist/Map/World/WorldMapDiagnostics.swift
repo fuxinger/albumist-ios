@@ -14,11 +14,12 @@ enum WorldMapDiagnostics {
     private static let summaryKey = "mapPrototype.summaryLines"
     private static let filmKey = "map.film.last"
     private static let alikeKey = "map.film.alike"
+    private static let stageKey = "map.film.stage"
 
     /// The lines for `AppModel.diagnosticReport`: the summary, then how the last trip film played (`FilmMeasurement`).
     static func lines() -> [String] {
         (load([String].self, summaryKey) ?? []) + (load(FilmMeasurement.self, filmKey)?.lines ?? [])
-            + (load([String].self, alikeKey) ?? [])
+            + (load([String].self, alikeKey) ?? []) + (load(TravelStageMeasurement.self, stageKey).map { [$0.line] } ?? [])
     }
 
     /// How the trip film played this time (frames, waits for the map, photos), for the next report.
@@ -29,6 +30,11 @@ enum WorldMapDiagnostics {
     /// What was looked for before the last film or story (`AlikePhotosFinder`): counts and the time the tap waited.
     static func store(alike found: AlikePhotos.Found, milliseconds: Int) {
         save([found.line(milliseconds: milliseconds)], alikeKey)
+    }
+
+    /// The last way from the start page's photo into a film and back, or why there was none (A204).
+    static func store(stage: TravelStageMeasurement) {
+        save(stage, stageKey)
     }
 
     /// The summary of the user's own trips as the report has it (`MapDiagnostics`: counts and

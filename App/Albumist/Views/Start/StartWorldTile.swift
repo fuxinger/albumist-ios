@@ -2,19 +2,30 @@ import SwiftUI
 import AlbumistCore
 import AlbumistMap
 
-/// "Deine Welt" under the trips: the globe (E30-111) and the passport side by side (draft 3 of E30-109), one count for both. The globe
-/// leads to Apple's map and goes with "Orte online genauer bestimmen" (docs/PRIVACY.md); with it off the passport, whose map is on
-/// the iPhone, stands there alone. Before the first trip a calm line says what will come here; trips in the home country alone are
-/// trips too, with their places and no country (P4-R4; second check 22.12.2026, M11).
+/// "Deine Welt" under the trips: the globe (E30-111) and the passport (E30-109) on one table (A197, „Auf dem Tisch“, E30-145), with the
+/// user's own photos on its prints and one count for both. The globe leads to Apple's map and goes with "Orte online genauer bestimmen"
+/// (docs/PRIVACY.md); with it off the passport, whose map is on the iPhone, has the whole table. Before the first trip a calm line says what
+/// will come here; trips in the home country alone are trips too, with their places and no country (P4-R4; second check 22.12.2026, M11).
 struct StartWorldTile: View {
     @Environment(AppModel.self) private var model
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var zoom
     @State private var moment = PassportMomentStore.shared
+    @State private var places = Places()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
 
     /// Where the start page scrolls to while a new country is stamped (`PassportMomentGate`).
     static let place = "startPage.world"
+
+    /// Where the tiles' pictures are on the screen. A plain reference: scrolling draws nothing again.
+    private final class Places {
+        var globe = CGRect.zero
+        var pass = CGRect.zero
+        /// A tile was tapped and its page is about to come.
+        var isOpening = false
+    }
 
     var body: some View {
         let passport = Passport(count: model.travelCount)
@@ -41,16 +52,28 @@ struct StartWorldTile: View {
     }
 
     private func tiles(_ passport: Passport) -> some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Spacing.m))
+        let isLargest = typeSize.isAccessibilitySize, layout = isLargest ? AnyLayout(VStackLayout(spacing: Theme.Spacing.m))
             : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Spacing.m))
         let all = passport.overview(), countries = moment.countBefore ?? passport.countries.count
+        let hasGlobe = model.settings.privacy.allowOnlineGeocoding, isPassWide = isLargest || !hasGlobe
+        let trips = Trips(model: model), photos = trips.photos(isLargest && hasGlobe ? 5 : 3), stamped = passport.countries.last
+        // At the largest text the tiles stand under one another, each with photos of its own.
+        let passPhotos = isLargest && hasGlobe ? Array(photos.dropFirst(2)) : photos
         return layout {
             if model.settings.privacy.allowOnlineGeocoding {
                 WorldTile(title: Text("Weltkugel"), hint: Text("Öffnet die Weltkugel"),
                           numbers: [String(localized: "\(all.tripCount) Reisen"),
                                     all.townCount > 0 ? String(localized: "\(all.townCount) \(all.townCount.formatted()) Orte") : nil],
-                          action: { Navigator.push(.world(WorldEntry(zoom: zoom)), on: navigator) }, picture: {
-                    WorldTileGlobe(countries: passport.countries, home: passport.homeCountry)
+                          latest: trips.newest.map { String(localized: "neueste Reise \($0)") },
+                          action: {
+                              // On its way to a new trip: it is there at once, and opens from there.
+                              if TileGlobeStore.shared.turning != nil { TileGlobeStore.shared.arrive() }
+                              open({ .world(WorldEntry(zoom: zoom, still: $0)) }, still: { globeStill(isWide: isLargest) })
+                          }, picture: {
+                    StartTable(drawing: .globe, isWide: isLargest, photos: photos) { scale in
+                        StartGlobe(count: model.travelCount, isWide: isLargest, scale: scale, cover: { trips.photos(of: $0).first })
+                    }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { places.globe = $0 }
                 })
                 .matchedTransitionSource(id: EarthScreen.zoomSource, in: zoom)
                 .accessibilityIdentifier("startPage.map")
@@ -58,56 +81,129 @@ struct StartWorldTile: View {
             WorldTile(title: Text("Reisepass"), hint: Text("Öffnet den Reisepass"),
                       numbers: countries == 0 ? [String(localized: "Noch kein Stempel")]
                           : [String(localized: "\(countries) Länder"), all.sinceYear.map { String(localized: "seit \(String($0))") }],
-                      action: { Navigator.push(.passport(PassportEntry(zoom: zoom)), on: navigator) }, picture: {
-                PassportObject(newest: passport.countries.last, since: all.sinceYear)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { moment.tile = $0 }
-                    // On its way: the moment's own book lands here.
-                    .opacity(moment.countBefore == nil ? 1 : 0)
-                    .padding(.top, 9)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .background(EllipticalGradient(colors: [PassportStyle.deskCentre, PassportStyle.deskEdge], center: UnitPoint(x: 0.3, y: 0.1),
-                                                   endRadiusFraction: 1.1))
+                      latest: moment.countBefore == nil
+                          ? stamped.map { String(localized: "neuester Stempel \(PassportStyle.countryName($0.code))") } : nil,
+                      action: {
+                          open({ .passport(PassportEntry(zoom: zoom, still: $0)) }, still: {
+                              moment.countBefore == nil ? TileStill(ofPassport: places.pass, isWide: isPassWide, photos: passPhotos) : nil
+                          })
+                      }, picture: {
+                // On its way the passport is away: the moment's own book lands here, and the passport lies there at once.
+                StartTable(drawing: moment.countBefore != nil ? .passGone : stamped == nil ? .passEmpty : .pass, isWide: isPassWide,
+                           photos: passPhotos) { scale in
+                    if let stamped, moment.countBefore == nil {
+                        TableStamp(country: stamped, isWide: isPassWide, scale: scale)
+                    }
+                }
+                .animation(nil, value: moment.countBefore)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                    places.pass = $0
+                    moment.tile = PassportLanding(on: $0, wide: isPassWide)
+                }
             })
             .matchedTransitionSource(id: PassportView.zoomSource, in: zoom)
             .accessibilityIdentifier("startPage.passport")
         }
     }
+
+    private func globeStill(isWide: Bool) -> TileStill? {
+        guard let shown = TileGlobeStore.shared.shown, shown.order.isDark == (scheme == .dark) else { return nil }
+        return TileStill(of: places.globe, isWide: isWide, globe: shown.globe)
+    }
+
+    /// Opens a page out of its tile (`TileOpening`); with Reduce Motion, or when the tile stands half under a bar, as iOS opens one.
+    private func open(_ screen: @escaping (TileStill?) -> AppScreen, still: @escaping () -> TileStill?) {
+        guard !reduceMotion, let navigator else { return Navigator.push(screen(nil), on: navigator) }
+        guard !places.isOpening else { return }
+        places.isOpening = true
+        Task {
+            // Until the tile no longer looks pressed: what opens is a picture of it.
+            try? await Task.sleep(for: .milliseconds(35))
+            places.isOpening = false
+            if let still = still() { navigator.still { $0.push(screen(still)) } } else { navigator.push(screen(nil)) }
+        }
+    }
+
+    /// The trips as the start page shows them, newest first: the photos of their cards, never one the user took out, a document or one of a
+    /// suggestion the user put aside (Z350).
+    @MainActor
+    private struct Trips {
+        private let model: AppModel
+        private let shown: [AlbumProposal]
+
+        init(model: AppModel) {
+            self.model = model
+            let open = model.proposals.filter { $0.kind.area == .trips && model.decisions[$0.id] != .reject }
+            let byID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            shown = model.travelCount.trips.reversed().compactMap { byID[$0.id] }
+        }
+
+        /// A trip's photos, first the one its card shows.
+        func photos(of trip: AlbumistID) -> [AssetID] { shown.first { $0.id == trip }.map { photos(of: $0) } ?? [] }
+
+        private func photos(of trip: AlbumProposal) -> [AssetID] {
+            let all = model.proposalCoverIDs(for: trip)
+            guard let first = all.first else { return [] }
+            let sharp = CoverLoader.choices.shown(for: first)
+            return [sharp] + all.lazy.filter { $0 != sharp }.prefix(TileTable.mostPrints)
+        }
+
+        /// For the prints on the table (`TileTable.photos`).
+        func photos(_ count: Int) -> [AssetID] {
+            var trips: [[AssetID]] = []
+            for trip in shown where trips.count < count {
+                let photos = photos(of: trip)
+                if !photos.isEmpty { trips.append(photos) }
+            }
+            return TileTable.photos(of: trips, count: count)
+        }
+
+        /// "Island, Juni 2026", for VoiceOver.
+        var newest: String? {
+            shown.first.map { trip in
+                let words = model.tripWords(for: trip, card: model.proposalCard(for: trip))
+                return Counted.join([words.name, words.when].filter { !$0.isEmpty }, separator: ", ")
+            }
+        }
+    }
 }
 
-/// A picture, a name and one line of numbers.
+/// A picture, a name and one line of numbers, in the form of the trips' cards above (`StartTripCard`).
 private struct WorldTile<Picture: View>: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
     var title: Text
     var hint: Text
     var numbers: [String?]
+    /// What the picture shows, for VoiceOver: the newest trip or stamp.
+    var latest: String?
     var action: () -> Void
     @ViewBuilder var picture: Picture
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.largeCard, style: .continuous)
-        let line = Counted.join(numbers.compactMap { $0 })
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.compactCard, style: .continuous), isStrong = contrast == .increased
+        let parts = numbers.compactMap { $0 }, line = Counted.join(parts), said = [line, latest].compactMap { $0 }.joined(separator: ", ")
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 picture
-                    .frame(height: 112)
-                    .frame(maxWidth: .infinity)
-                    .clipped()
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: Theme.Spacing.xs) {
                         title.font(.headline).foregroundStyle(Color.primary)
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(isStrong ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                             .accessibilityHidden(true)
                     }
-                    Text(verbatim: line)
-                        .font(.footnote).monospacedDigit()
-                        .foregroundStyle(.noteText)
-                        .contentTransition(.numericText())
-                        .fixedSize(horizontal: false, vertical: true)
+                    // „8 countries · since 2011“ has no room on an iPhone SE: the first number alone then, never two lines beside one.
+                    ViewThatFits(in: .horizontal) {
+                        numberLine(line).lineLimit(1)
+                        if !typeSize.isAccessibilitySize, let first = parts.first { numberLine(first).lineLimit(1) }
+                        numberLine(line).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                .padding(Theme.Spacing.m)
+                .padding(.top, 10)
+                .padding(.horizontal, Theme.Spacing.m)
+                .padding(.bottom, 14)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             // Both tiles as tall as the taller one, when one line of numbers needs two.
@@ -116,114 +212,23 @@ private struct WorldTile<Picture: View>: View {
             .clipShape(shape)
             .contentShape(shape)
             .overlay {
-                if contrast == .increased {
-                    shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
+                if isStrong {
+                    shape.strokeBorder(Color.primary, lineWidth: 1.5)
                         .allowsHitTesting(false)
                 }
             }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(title), \(line)"))
+        .accessibilityLabel(Text("\(title), \(said)"))
         .accessibilityHint(hint)
         .accessibilityAddTraits(.isButton)
     }
-}
 
-/// The map's tile: the globe with the visited countries, the ways there from home and photos of the last three.
-private struct WorldTileGlobe: View {
-    var countries: [Passport.Country]
-    var home: String?
-    @State private var geography = PassportGeography.shared
-    @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var scheme
-
-    private static let radius = 79.0
-    /// Where the globe's middle stands on the tile.
-    private static let middle = UnitPoint(x: 0.54, y: 0.67)
-    private static let photo = 26.0
-    private static let ocean = [PassportStyle.adaptive(0xE4EFF8, 0x18324A), PassportStyle.adaptive(0xB9D4EA, 0x0C1D2D)]
-    private static let sky = [PassportStyle.adaptive(0xF4F8FC, 0x1B2633), PassportStyle.adaptive(0xDBE8F4, 0x0F1720)]
-    private static let land = PassportStyle.adaptive(0xF8F5EF, 0x2F3B47)
-    private static let visited = PassportStyle.adaptive(0xF0B98A, 0xB9784A)
-    private static let border = PassportStyle.adaptive(0xFFFFFF, 0x10161C)
-    private static let lines = PassportStyle.adaptive(0x5A7896, 0xA0BEDC)
-    private static let way = PassportStyle.adaptive(0xFF9F4A, 0xFF9545)
-    private static let rim = PassportStyle.adaptive(0xFFFFFF, 0xF4EFE8)
-    private static let homeRing = PassportStyle.adaptive(0x1D1D1F, 0xF4EFE8)
-    private static let homeFill = PassportStyle.adaptive(0xFFFFFF, 0x1D1D1F)
-
-    private static let air = Gradient(stops: [.init(color: ocean[1].opacity(0), location: 0.88), .init(color: ocean[1].opacity(0.6), location: 0.92),
-                                              .init(color: ocean[1].opacity(0), location: 1)])
-    private static let shade = Gradient(stops: [.init(color: .black.opacity(0), location: 0.55), .init(color: .black.opacity(0.18), location: 1)])
-
-    private var codes: [String] { countries.map(\.code) }
-    private var key: String { PassportGeography.globeKey(codes, home: home, radius: Self.radius) }
-
-    var body: some View {
-        GeometryReader { space in
-            let middle = CGPoint(x: space.size.width * Self.middle.x, y: space.size.height * Self.middle.y)
-            ZStack(alignment: .topLeading) {
-                Canvas { context, _ in draw(context, at: middle) }
-                if let globe = geography.globes[key] {
-                    if let home = globe.home {
-                        Circle().fill(Self.homeFill).stroke(Self.homeRing, lineWidth: 2)
-                            .frame(width: 10, height: 10)
-                            .position(x: middle.x + home.x, y: middle.y + home.y)
-                    }
-                    ForEach(photos(on: globe, size: space.size, middle: middle)) { country in
-                        if let id = country.cover, let place = globe.places[country.code] {
-                            AssetThumbnail(id: id, side: Self.photo).environment(\.thumbnailShowsVideoLength, false)
-                                .frame(width: Self.photo, height: Self.photo)
-                                .clipShape(Circle())
-                                .overlay { Circle().stroke(Self.rim, lineWidth: 2) }
-                                .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
-                                .position(x: middle.x + place.x, y: middle.y + place.y)
-                        }
-                    }
-                }
-            }
-        }
-        .background(EllipticalGradient(colors: Self.sky, center: .top, endRadiusFraction: 1))
-        .environment(\.layoutDirection, .leftToRight)
-        .task(id: key) {
-            await geography.load(from: model.worldMap, countries: codes)
-            await geography.makeGlobe(over: codes, home: home, radius: Self.radius)
-        }
-        .accessibilityHidden(true)
-    }
-
-    /// The newest three with a photo whose places stand clear of each other, whole on the tile.
-    private func photos(on globe: PassportGeography.Globe, size: CGSize, middle: CGPoint) -> [Passport.Country] {
-        let points = countries.reversed().filter { $0.cover != nil }.compactMap { country in
-            globe.places[country.code].map { (id: country.code, point: NaturalEarthProjection.Point(x: Double($0.x), y: Double($0.y))) }
-        }
-        let inside = CGRect(origin: CGPoint(x: -middle.x, y: -middle.y), size: size).insetBy(dx: Self.photo / 2 + 4, dy: Self.photo / 2 + 4)
-        let chosen = PassportGlobe.apart(points, from: globe.home.map { .init(x: Double($0.x), y: Double($0.y)) }, by: Self.photo + 4, atMost: 3) {
-            inside.contains(CGPoint(x: $0.x, y: $0.y))
-        }
-        return chosen.compactMap { code in countries.first { $0.code == code } }
-    }
-
-    private func draw(_ context: GraphicsContext, at middle: CGPoint) {
-        var context = context
-        context.translateBy(x: middle.x, y: middle.y)
-        let radius = Self.radius, disc = Path(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2))
-        let air = radius * 1.09
-        context.fill(Path(ellipseIn: CGRect(x: -air, y: -air, width: air * 2, height: air * 2)),
-                     with: .radialGradient(Self.air, center: .zero, startRadius: 0, endRadius: air))
-        context.fill(disc, with: .radialGradient(Gradient(colors: Self.ocean), center: CGPoint(x: -radius * 0.35, y: -radius * 0.45), startRadius: 0,
-                                                 endRadius: radius * 1.45))
-        guard let globe = geography.globes[key] else { return }
-        context.clip(to: disc)
-        context.stroke(globe.graticule, with: .color(Self.lines.opacity(0.16)), lineWidth: 0.5)
-        for (land, color) in [(globe.land, Self.land), (globe.visited, Self.visited)] {
-            context.fill(land, with: .color(color))
-            context.stroke(land, with: .color(Self.border), lineWidth: 0.35)
-        }
-        context.fill(disc, with: .radialGradient(Self.shade, center: CGPoint(x: -radius * 0.25, y: -radius * 0.3), startRadius: 0, endRadius: radius * 1.25))
-        let round = { (width: Double) in StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round) }
-        context.stroke(globe.ways, with: .color(Self.way.opacity(0.28)), style: round(3.4))
-        context.stroke(globe.ways, with: .color(Self.way.opacity(scheme == .dark ? 0.9 : 0.85)), style: round(1.4))
+    private func numberLine(_ words: String) -> some View {
+        Text(verbatim: words)
+            .font(.footnote).monospacedDigit()
+            .foregroundStyle(contrast == .increased ? Color.primary : Theme.noteText)
+            .contentTransition(.numericText())
     }
 }

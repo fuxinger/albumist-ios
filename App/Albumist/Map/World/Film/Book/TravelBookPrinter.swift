@@ -140,7 +140,16 @@ struct TravelBookPrinter: Sendable {
         }
     }
 
-    // MARK: Words
+    // MARK: The cover
+
+    /// The photo on the cover, point for point as it was cut (`TravelBookRequest.cover`), in its own strong colours (Display P3).
+    @concurrent
+    func cover(_ photo: CGImage) async -> (any MTLTexture)? {
+        try? press.drawn(photo.width, photo.height, colours: CGColorSpace.displayP3) { context in
+            context.interpolationQuality = .none
+            TravelBookPress.put(photo, in: CGRect(x: 0, y: 0, width: photo.width, height: photo.height), of: context)
+        }
+    }
 
     /// The gold on the cover, white on black: the album's name and the years of its trips (430 by 144 of the book's points).
     @concurrent
@@ -223,4 +232,8 @@ struct TravelBookPrinter: Sendable {
         }
         return (pieces, words)
     }
+}
+
+extension TravelBookCover.Photo {
+    init(of picture: any MTLTexture) { self.init(columns: picture.width, rows: picture.height) }
 }

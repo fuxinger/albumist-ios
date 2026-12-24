@@ -22,7 +22,7 @@ struct TravelBookPictureTests {
         #expect(try size("Item", in: TravelBookShader.metal) == MemoryLayout<TravelBookItem>.stride)
         #expect(try size("Corner", in: TravelBookShader.metal) == MemoryLayout<TravelBookCorner>.stride)
         #expect(try size("Values", in: TravelBookShader.metalVeil) == MemoryLayout<TravelBookVeil>.stride)
-        #expect(MemoryLayout<TravelBookValues>.stride == 368 && MemoryLayout<TravelBookItem>.stride == 112)
+        #expect(MemoryLayout<TravelBookValues>.stride == 384 && MemoryLayout<TravelBookItem>.stride == 112)
         #expect(MemoryLayout<TravelBookCorner>.stride == 32 && MemoryLayout<TravelBookVeil>.stride == 64)
     }
 
@@ -55,11 +55,13 @@ struct TravelBookPictureTests {
 
     // MARK: The opening
 
-    static func opening(_ version: TravelBookScore.Version, landing: TravelBookOpening.Landing) -> TravelBookOpening {
+    static func opening(_ version: TravelBookScore.Version, landing: TravelBookOpening.Landing, stage: TravelBookCover.Stage? = nil) -> TravelBookOpening {
         let own = TravelBookPagesTests.trip("own", 2025, 6, moves: [0])
         let others = (0..<4).map { TravelBookPagesTests.trip("t\($0)", 2020 + $0, 5, moves: [1]) }
         let pages = TravelBookPagesTests.pages(own, others, version)
-        var opening = TravelBookOpening(score: TravelBookScore(version: version, leaves: pages.leaves), landing: landing)
+        let score = TravelBookScore(version: version, leaves: pages.leaves, fromStage: stage != nil)
+        var opening = TravelBookOpening(score: score, stage: stage, landing: landing)
+        opening.photo = stage.map { .init(columns: Int($0.width * 3)) }
         opening.pages = pages
         opening.country = TravelBookLandTests.country(TravelBookLandTests.six)
         opening.sides = TravelBookSheet.sides(for: landing)
@@ -71,7 +73,7 @@ struct TravelBookPictureTests {
         func sound(_ m: TravelBookMatrix) -> Bool { sound(m.x) && sound(m.y) && sound(m.z) && sound(m.w) }
         let values = frame.values, veil = frame.veil
         let numbers: [SIMD4<Float>] = [values.eye, values.sun, values.wind, values.land, values.way, values.place, values.tear, values.dust, values.rim,
-                                       veil.clouds, veil.tone, veil.focus, veil.night]
+                                       values.cover, veil.clouds, veil.tone, veil.focus, veil.night]
         guard sound(values.sight), sound(values.sunlight), sound(values.film), numbers.allSatisfy({ sound($0) }) else { return false }
         for draw in frame.draws {
             for item in draw.items where !(sound(item.place) && sound(item.colour) && sound(item.look) && sound(item.part)) { return false }
@@ -86,12 +88,18 @@ struct TravelBookPictureTests {
     @Test("Each picture of the opening is whole, and the camera never jumps nor dips under the table", arguments: landings,
           [TravelBookScore.Version.long, .short])
     func opens(landing: TravelBookOpening.Landing, version: TravelBookScore.Version) {
-        let opening = Self.opening(version, landing: landing)
+        // The dive to a place on a page as wide as the world is the fastest: a tenth of the way in each picture, under clouds.
+        let fastest = Self.play(Self.opening(version, landing: landing))
+        #expect(fastest.much < (landing.distance < 1 ? 40 : 14), "\(fastest)")
+    }
+
+    /// Every picture of an opening, 30 a second: how much the camera moved at the most from one to the next.
+    static func play(_ opening: TravelBookOpening) -> (much: Double, at: Double) {
         var clock = TravelBookClock(score: opening.score), before: TravelBookView?, fastest = (much: 0.0, at: 0.0)
         for step in 0...Int(opening.score.end * 30) + 2 {
             clock.advance(to: Double(step) / 30, ready: true)
             let frame = opening.frame(at: clock.time, clock: clock, aspect: 402.0 / 874), eye = frame.view.axes.eye
-            #expect(Self.isSound(frame), "at \(clock.time) s")
+            #expect(isSound(frame), "at \(clock.time) s")
             #expect(eye.y > 0, "under the table at \(clock.time) s")
             if let before {
                 let much = max(abs(log(frame.view.reach / before.reach)) * 30, abs(frame.view.tilt - before.tilt) / 3)
@@ -99,9 +107,8 @@ struct TravelBookPictureTests {
             }
             before = frame.view
         }
-        // The dive to a place on a page as wide as the world is the fastest: a tenth of the way in each picture, under clouds.
-        #expect(fastest.much < (landing.distance < 1 ? 40 : 14), "\(fastest)")
         #expect(clock.isOver)
+        return fastest
     }
 
     @Test("Photos live only while their page lies open, at most two at once")

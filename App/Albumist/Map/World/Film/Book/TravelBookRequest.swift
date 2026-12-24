@@ -10,6 +10,11 @@ struct TravelBookRequest: Sendable {
     var others: [TravelBookTrip]
     /// The trip's time as the film writes it („September 2025 · 9 Tage“).
     var when: String
+    /// The photo on the album's cover, cut to its shape (`TravelBookCover.shape`) and as many points wide as the screen; nil: gold words alone.
+    /// From the start page it is the very picture that stands on the stage (A204).
+    var cover: CGImage?
+    /// Which photo that is where no picture of it stands on the screen: the one the trip's card shows.
+    var coverPhoto: AssetID?
     /// Where the trip was: the evening photo is one taken while the sun stood low there.
     var place: GeoCoordinate?
     /// The Mac proof's photos; nil in the app.
@@ -32,6 +37,26 @@ struct TravelBookRequest: Sendable {
         if let given { return given.films[id].map { PhotoMotion.Found(film: AVURLAsset(url: $0), isLivePhoto: false) } }
         return await PhotoMotion.load(id)
     }
+
+    /// The photo for the cover, cut to its shape. Only a sharp one, and none that takes long: then the cover has its gold words alone, as ever.
+    @MainActor
+    func titlePicture() async -> CGImage? {
+        guard let coverPhoto else { return nil }
+        let answer = FilmFirstAnswer<CGImage?>()
+        return await withCheckedContinuation { continuation in
+            answer.wait(continuation)
+            Task {
+                let size = CGSize(width: Self.coverSide, height: Self.coverSide / TravelBookCover.shape)
+                let found = await self.photo(coverPhoto, side: Self.coverSide).flatMap { ThumbnailRequest.isSharp($0, for: size) ? $0 : nil }
+                var cut: CGImage?
+                if let found { cut = await TravelBookCut.made(found, columns: Int(Self.coverSide)) }
+                answer.give(cut)
+            }
+            Task { try? await Task.sleep(for: .milliseconds(800)); answer.give(nil) }
+        }
+    }
+
+    private static let coverSide = 900.0
 
     /// A photo of the library, at least `side` wide where the iPhone has it that large; nil when it is only in iCloud.
     @MainActor
@@ -66,8 +91,12 @@ struct TravelBookSource: Sendable {
 
     private let make: @Sendable () async -> TravelBookRequest?
 
-    init(trip: Trip, others: [Trip], when: String, place: GeoCoordinate?) {
-        make = { await Self.told(trip, others, when, place) }
+    init(trip: Trip, others: [Trip], when: String, place: GeoCoordinate?, cover: AssetID? = nil) {
+        make = {
+            var made = await Self.told(trip, others, when, place)
+            made?.coverPhoto = cover
+            return made
+        }
     }
 
     #if DEBUG

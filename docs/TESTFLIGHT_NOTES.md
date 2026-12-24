@@ -24,17 +24,17 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Filme: Unter der großen Reise steht, wie viele Reisen du noch kostenlos als Film abspielen kannst. Ein Film zählt erst nach etwa 10 Sekunden, das Album davor nicht; schließt du ihn vorher, zählt er nicht. Eine Reise, die du einmal abgespielt hast, spielt immer wieder, Beispielreisen zählen nie. Stimmt die Zahl danach?
 - Nach drei Reisen zeigt „Film abspielen“ ein Schloss, ein Tipp öffnet das Kauf-Blatt. Kaufen kostet in TestFlight nichts, geht aber erst, wenn Apple den Kauf freigibt; bis dahin sagt der Knopf „Gerade nicht verfügbar“.
 - Einstellungen › Vollversion: Stimmen die Zahlen der freien Filme und Alben? Was sagt „Kauf wiederherstellen“?
-- Startseite „Reisen“: Findest du dich zurecht?
-- Große Reise: „Film abspielen“ zeigt den Film „Durch deine Augen“. Zuerst lädt sie dich einmal zum Film deiner Reise mit den meisten Lieblingsfotos ein. Nach dem ersten Film oder beim dritten Öffnen der App steht dort deine neueste Reise. Stimmt das?
-- Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es, „Nochmal“ zeigt es ganz. Alles flüssig?
+- Neu, Startseite „Reisen“: Das Foto deiner großen Reise füllt oben den Bildschirm. Bewegt es sich beim ersten Öffnen am Tag ruhig?
+- Neu, „Film abspielen“ dort: Geht das Foto weich ins Album über und am Ende zurück? Zuerst steht einmal die Reise mit den meisten Lieblingsfotos oben, nach dem ersten Film oder beim dritten Öffnen der App die neueste. Stimmt das?
+- Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es. Dazu Geräusche und Musik. Passt alles?
 - Neu: Zeigt jede Reise ihr schönstes Bild?
 - Neu: Fotos leuchten, wie du sie aufgenommen hast. Stört beim Blättern etwas?
 - Erste Analyse: Springt im Mosaik oder bei „Schon gefunden“ etwas herum, während neue Reisen dazukommen?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
 - Karte: Zieh das Blatt „Deine Welt“ ganz herunter. Holt ein Tipp auf eine Stecknadel es wieder hoch?
-- Neu, deine Weltkugel: Unter „Deine Welt“ öffnet sie die Kachel „Weltkugel“. Drehe sie mit zwei Fingern, vergrößere sie bis auf die Straße, wische unten von Reise zu Reise und tippe eine an: Sie klappt nach oben auf. Bleibt alles flüssig?
+- Neu, deine Weltkugel: Wächst sie weich aus ihrer Kachel und wieder hinein? Drehe sie mit zwei Fingern, vergrößere sie bis auf die Straße, tippe unten eine Reise an. Bleibt alles flüssig?
 - Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind deine Alben, der Verlauf und „Rückgängig“ ohne Frage wieder da?
-- Neu, dein Reisepass: Unter „Deine Welt“ öffnet ihn die Kachel „Reisepass“. Blättere, tippe Stempel an, halte ein Bild. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
+- Neu, dein Reisepass: Er liegt mit deinen Fotos auf dem Tisch und klappt beim Tippen auf. Blättere, tippe Stempel an. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
 - Karte: Öffnet ein Tipp auf „Rechtl. Informationen“ unten links Apples Hinweise? Nennt das Blatt so viele Länder wie dein Reisepass?
 - Einstellungen: Ganz oben steht neu, wie viel sortiert ist. Hat der „Selbsttest“ recht?
 - Größte Schrift, dunkles Aussehen, VoiceOver auf der Startseite: Alles lesbar?

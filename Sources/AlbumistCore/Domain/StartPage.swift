@@ -6,7 +6,7 @@ import Foundation
 /// the main tabs) is `StartScreen`.
 ///
 /// - The photo mosaic of the first analysis (`ScanShowRule` in the engine).
-/// - After the first analysis the big trip (`TravelHero`: the film offer, then the newest trip): the page's one main card
+/// - After the first analysis the big trip (`TravelHero`: the film offer, then the trip of this day, then the newest trip): the page's one main card
 ///   with its one action.
 /// - The shelf "Deine Reisen": every other trip that is open or has its album, newest first, so no trip stands twice under
 ///   each other; while the first analysis runs "Schon gefunden", the trips found so far (decision 9A).
@@ -153,6 +153,9 @@ public struct StartPage: Equatable, Sendable {
         /// The film offer may show: it is not over (`FilmOffer.mayShow`) and allowed on this iPhone (`FilmGate.mayOffer`).
         /// It begins the first time the user sees the page show it (`FilmOffer.saw`).
         public var offering: Bool
+        /// The trips that began on this day, with the full years since (`TripAnniversary`): known before the trips' facts are, from
+        /// the days of their photos, so the big trip does not change once those are worked out.
+        public var anniversaries: [AlbumistID: Int]
         public var visit: StartVisit
 
         public init(proposals: [AlbumProposal], open: Set<AlbumistID>, complete: Set<AlbumistID> = [], areas: [OrganizationArea],
@@ -160,7 +163,7 @@ public struct StartPage: Equatable, Sendable {
                     starterSetLimit: Int = StartPage.starterSetMaximum, nothingMadeYet: Bool = true,
                     libraryHint: Bool = false, rebuilding: Bool = false, analysing: Bool = false,
                     interruptedPlan: Bool = false, tripFacts: [AlbumistID: TripFacts]? = nil,
-                    offering: Bool = false, visit: StartVisit = StartVisit()) {
+                    offering: Bool = false, anniversaries: [AlbumistID: Int] = [:], visit: StartVisit = StartVisit()) {
             self.proposals = proposals
             self.open = open
             self.complete = complete
@@ -176,6 +179,7 @@ public struct StartPage: Equatable, Sendable {
             self.interruptedPlan = interruptedPlan
             self.tripFacts = tripFacts
             self.offering = offering
+            self.anniversaries = anniversaries
             self.visit = visit
         }
     }

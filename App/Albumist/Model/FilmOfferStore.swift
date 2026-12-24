@@ -40,6 +40,7 @@ final class FilmOfferStore {
         guard UITestSupport.isRunning else { return }
         UserDefaults.standard.removeObject(forKey: key)
         UserDefaults.standard.removeObject(forKey: offlineNoteHiddenKey)
+        UserDefaults.standard.removeObject(forKey: TravelStageDay.key)
     }
 
     /// The start page may show the offer: it is not over (`FilmOffer.mayShow`).

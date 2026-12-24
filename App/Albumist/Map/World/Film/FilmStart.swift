@@ -25,6 +25,10 @@ struct FilmRequest: Identifiable {
     let free: FreeFilm?
     /// What the album tells that opens and closes the film (A185); nil: today's beginning and end.
     var book: TravelBookSource?
+    /// It begins with the large photo on the start page and ends there (A204); nil: from everywhere else.
+    var stage: TravelBookStage?
+    /// What its sound needs to know of the trip (E30-146); nil: it is silent.
+    var sound: FilmSoundSource?
 
     var edition: FilmEdition = .today
     private var journeyDraft = FilmJourneyProfile()
@@ -234,12 +238,14 @@ final class FilmStarter {
         start({ request }, purchases: purchases, play: play)
     }
 
-    /// `ask`: the film once it is there (`StartTravel.film(_:in:)`), nil for none; another tap meanwhile does nothing.
-    func start(_ ask: @escaping @MainActor () async -> FilmRequest?, purchases: Purchases,
+    /// `ask`: the film once it is there (`StartTravel.film(_:in:)`), nil for none; another tap meanwhile does nothing. `answered`: the gate
+    /// is through, whether one plays now or not (there is none, the purchase sheet is there, or the App Store has not answered).
+    func start(_ ask: @escaping @MainActor () async -> FilmRequest?, purchases: Purchases, answered: (@MainActor () -> Void)? = nil,
                play: @escaping @MainActor (FilmRequest) -> Void) {
         guard !starting else { return }
         starting = true
         Task {
+            defer { answered?() }
             defer { starting = false }
             guard let request = await ask() else { return }
             switch await FilmStart.decide(request, purchases: purchases) {

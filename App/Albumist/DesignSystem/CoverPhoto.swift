@@ -219,7 +219,7 @@ struct CroppedCover: View {
 /// A cover with no sharp photo on the device: a calm surface in the photo's own colours (four
 /// colours from its small preview, mixed into the card), or a soft accent tint without them.
 /// Never the blurry picture itself, never an empty grey (test case 6 of the report).
-private struct CoverPlaceholder: View {
+struct CoverPlaceholder: View {
     let colors: [Color]
     var symbol: String?
 
@@ -253,7 +253,7 @@ private struct CoverPlaceholder: View {
 
 /// "Vorschau ausgeblendet" on a neutral ground: personal content is never shown as a cover
 /// (design rule 9). The words give way to the symbol alone where the cover is too small for them.
-private struct HiddenCoverPreview: View {
+struct HiddenCoverPreview: View {
     var body: some View {
         ZStack {
             Color(uiColor: .tertiarySystemFill)

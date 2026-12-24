@@ -39,9 +39,12 @@ extension WorldMapUITests {
             XCTFail("The big trip's photo is no button (startPage.hero.open)")
             return
         }
-        // The name's middle: its line stands over the facts, with a film over its button too (62 pt).
-        let up: CGFloat = 57 + (filmButton.exists ? 62 : 0)
-        photo.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 60, dy: -up)).tap()
+        // The name stands right over the film's button, or over the arrow at the same height: 14 pt between them, and half of the
+        // name's line (A204). Without a film the photo's lower edge tells it: the sheet lies 32 pt over it, the arrow 24 pt over the
+        // sheet and is 50 pt high.
+        let name: CGFloat = 14 + 32
+        let top = filmButton.exists ? photo.frame.maxY - filmButton.frame.minY : 32 + 24 + 50
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 60, dy: -(top + name))).tap()
         guard UITestWait.appears(page("proposal.tripLine"), "the trip's page after a tap on its name on the photo", timeout: 15) else { return }
         shot("s3-start-hero-opened")
         app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap()

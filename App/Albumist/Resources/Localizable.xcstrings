@@ -8977,6 +8977,28 @@
         }
       }
     },
+    "neueste Reise %@" : {
+      "comment" : "VoiceOver, on the start page's tile Weltkugel: the newest trip's place and month",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "latest trip %@"
+          }
+        }
+      }
+    },
+    "neuester Stempel %@" : {
+      "comment" : "VoiceOver, on the start page's tile Reisepass: the country of the newest stamp",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "latest stamp %@"
+          }
+        }
+      }
+    },
     "seit %@" : {
       "localizations" : {
         "en" : {
@@ -18387,6 +18409,36 @@
         }
       }
     },
+    "Der Film lädt noch …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The movie is still loading …"
+          }
+        }
+      }
+    },
+    "Heute vor %@ Jahren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ years ago today"
+          }
+        }
+      }
+    },
+    "Heute vor einem Jahr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One year ago today"
+          }
+        }
+      }
+    },
     "Heute" : {
       "localizations" : {
         "en" : {
@@ -19218,6 +19270,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mountains in the trip movie: free elevation data from many countries, collected by Tilezen."
+          }
+        }
+      }
+    },
+    "Ton im Reisefilm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound in the Trip Movie"
+          }
+        }
+      }
+    },
+    "Geräusche vom Ort und leise Musik. Ist dein iPhone stumm, bleibt es auch der Film." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sounds of the place and quiet music. If your iPhone is silenced, so is the movie."
+          }
+        }
+      }
+    },
+    "Musik im Reisefilm: Josh Woodward. Geräusche von Freesound." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music in the trip movie: Josh Woodward. Sounds from Freesound."
+          }
+        }
+      }
+    },
+    "Musik und Geräusche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music and Sounds"
           }
         }
       }

@@ -12,8 +12,8 @@ final class TravelBookRenderer {
     var pictures: [TravelBookPicture: any MTLTexture] = [:]
     /// The country: its colours, its heights, the line, and the finer pictures of the first place.
     var ground, relief, way, near: (any MTLTexture)?
-    /// The cover's words, and the film's last picture.
-    var title, film: (any MTLTexture)?
+    /// The cover's words and its photo, and the film's last picture.
+    var title, cover, film: (any MTLTexture)?
     let pace = TravelBookPace()
 
     let machine: TravelBookMachine
@@ -54,6 +54,18 @@ final class TravelBookRenderer {
         return isMade
     }
 
+    /// Draws a picture nobody sees, as large as the canvas: the first one that is seen then needs no more than any other. False when it failed.
+    func warm(_ frame: TravelBookFrame, width: Int, height: Int) async -> Bool {
+        let asked = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: max(width, 1), height: max(height, 1), mipmapped: false)
+        (asked.usage, asked.storageMode) = (.renderTarget, .private)
+        guard let texture = machine.device.makeTexture(descriptor: asked), let commands = machine.queue.makeCommandBuffer(),
+              encode(frame, into: texture, commands) else { return false }
+        return await withCheckedContinuation { continuation in
+            commands.addCompletedHandler { @Sendable done in continuation.resume(returning: done.status == .completed) }
+            commands.commit()
+        }
+    }
+
     #if DEBUG
     /// One picture into memory: what Metal puts on the screen cannot be read back in the simulator.
     func pictureForTesting(_ frame: TravelBookFrame, width: Int, height: Int) -> CGImage? {
@@ -64,7 +76,7 @@ final class TravelBookRenderer {
         commands.commit()
         commands.waitUntilCompleted()
         let info = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
-        guard commands.status == .completed, let space = CGColorSpace(name: CGColorSpace.sRGB),
+        guard commands.status == .completed, let space = CGColorSpace(name: CGColorSpace.displayP3),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space, bitmapInfo: info),
               let bytes = context.data else { return nil }
         texture.getBytes(bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
@@ -181,6 +193,7 @@ final class TravelBookRenderer {
                                          way ?? machine.none, relief ?? machine.none, machine.blank, film ?? machine.blank]
         for (index, texture) in read.enumerated() { encoder.setFragmentTexture(texture, index: index) }
         encoder.setFragmentTexture(near ?? machine.noStack, index: 10)
+        encoder.setFragmentTexture(cover ?? machine.blank, index: 12)
         encoder.setVertexTexture(relief ?? machine.none, index: 7)
     }
 

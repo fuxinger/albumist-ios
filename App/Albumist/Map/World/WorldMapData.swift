@@ -115,7 +115,7 @@ final class WorldMapData {
         }
         return TravelBookSource(trip: told(trip, alike: lookedPhotos(trip).alike),
                                 others: (summary?.trips ?? []).filter { $0.id != trip.id }.map { told($0) }, when: WorldMapText.when(trip.geometry),
-                                place: trip.geometry.places.max { $0.photoCount < $1.photoCount }?.coordinate)
+                                place: trip.geometry.places.max { $0.photoCount < $1.photoCount }?.coordinate, cover: cover(trip))
     }
 
     /// Before the trip's film starts: from then on `lookedPhotos` leaves out what shows the same as a better photo of the film (E30-117),

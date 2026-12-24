@@ -35,6 +35,7 @@ struct BrightPhotoSourceTests {
     @Test func brightPicturesOnlyWherePhotosShow() throws {
         let used = Set(try Self.appCode().filter { !$0.path.hasPrefix(Self.folder) && $0.code.contains("BrightCopy(") }.map(\.path))
         #expect(used == ["App/Albumist/Views/AssetThumbnail.swift", "App/Albumist/DesignSystem/CoverPhoto.swift",
+                         "App/Albumist/Views/Start/Stage/TravelStagePhotoView.swift",
                          "App/Albumist/Views/PhotoViewer/ZoomablePhoto.swift", "App/Albumist/Views/Menus/PhotoMenuItems.swift"])
     }
 
@@ -106,7 +107,7 @@ struct BrightPhotoSourceTests {
         for (path, place) in [
             ("App/Albumist/Views/ProposalViews.swift", ".environment(\\.photoPlace, .pageCover)"),
             ("App/Albumist/Map/World/PhotoStoryView.swift", ".environment(\\.photoPlace, .underWords)"),
-            ("App/Albumist/Views/Start/TravelHeroCard.swift", ".environment(\\.photoPlace, .underWords)"),
+            ("App/Albumist/Views/Start/Stage/TravelStagePhotoView.swift", "place: .underWords, isWanted: stage.run == nil && !isAway)"),
             ("App/Albumist/Map/Earth/EarthCards.swift", ".environment(\\.photoPlace, showsWords ? .underWords : nil)"),
             ("App/Albumist/Views/PhotoGrid/PhotoGrid.swift", ".environment(\\.photoPlace, selecting ? .covered : nil)"),
             ("App/Albumist/Map/World/WorldMapSheet.swift", "photoPlace, offset == shown.count - 1 && ids.count > shown.count ? .covered : nil)"),
@@ -126,6 +127,10 @@ struct BrightPhotoSourceTests {
     @Test func darkeningsStandUpToTheLight() throws {
         let veil = try Self.code("App/Albumist/Views/Start/TravelHeroVeil.swift")
         #expect(veil.contains("PhotoLightNow.shared.light(at: .underWords, contrast: contrast)") && veil.contains(".black.opacity(light.veil($0.opacity))"))
+        // The start page's stage works its shade out from the photo, and with its light once that is there.
+        let stage = try Self.code("App/Albumist/Views/Start/Stage/TravelStagePhotoView.swift")
+        #expect(stage.contains("TravelStageShade(photo.look, words: words, increased: increased, light: stage.light(of: photo))"))
+        #expect(stage.contains("let isAway = flight.isPressed || flight.isBusy"), "the film begins with the ordinary picture")
         let story = try #require(AppSource.body(of: "private struct PhotoStoryVeil: View", in: try Self.code("App/Albumist/Map/World/PhotoStoryView.swift")))
         #expect(story.contains("let dark = light.veil(words), darkest = light.veil(edge)"))
         let strengths = story[(try #require(story.range(of: "VStack("))).lowerBound...]

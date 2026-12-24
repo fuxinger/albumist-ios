@@ -193,7 +193,7 @@ struct FirstAnalysisMomentSourceTests {
         #expect(moment.upperBound < finished.lowerBound, "the moment is not above the card")
         #expect(card.components(separatedBy: "FirstAnalysisMomentHeader(").count - 1 == 1, "\(card)")
         // Besides, only a moment cut short, above "Analyse fertig" once more (verification review V12).
-        let page = try Self.body(["struct OverviewView", "var body: some View"], in: overview)
+        let page = try Self.body(["struct StartTopCards", "var body: some View"], in: overview)
         #expect(overview.components(separatedBy: "FirstAnalysisMomentHeader(").count - 1 == 2, "shown from another place too")
         let again = try #require(page.range(of: "} else if firstFinishAgain {"), "\(page)")
         let header = try #require(page.range(of: "FirstAnalysisMomentHeader(again: true)"))
@@ -263,7 +263,7 @@ struct FirstAnalysisMomentSourceTests {
         // Once the run that replaced its card is over, that card comes back for the moment cut short (only then, never for
         // one due for the first time), and goes with it: nothing else of the analysis stays on the start page (E30-134).
         let overview = try Self.code(Self.overview)
-        let again = try Self.body(["struct OverviewView", "private var firstFinishAgain: Bool"], in: overview)
+        let again = try Self.body(["struct StartTopCards", "private var firstFinishAgain: Bool"], in: overview)
         #expect(again.contains("guard model.analysisCard == nil else { return false }"), "\(again)")
         #expect(again.contains("return moment.playing || (moment.cutShort && moment.isDue(at: .now))"), "\(again)")
         let raw = try AppSource.read(Self.overview)

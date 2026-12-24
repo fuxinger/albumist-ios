@@ -29,6 +29,8 @@ struct TripFlightView: View {
     @State private var titlesTop: CGFloat?
     /// The album that opens the film (A185).
     @State private var album = TravelBookBeginning()
+    /// The film's sound (E30-146).
+    @State private var sound = FilmSoundPlayer()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
@@ -36,9 +38,9 @@ struct TripFlightView: View {
 
     var body: some View {
         ZStack {
-            FilmStyle.cover.ignoresSafeArea()
+            FilmStyle.cover.opacity(request.stage?.isLeaving == true ? 0 : 1).ignoresSafeArea()
             if let player {
-                FilmStage(player: player, onClose: close, onAgain: again)
+                FilmStage(player: player, onClose: close, onAgain: again, stage: request.stage)
                     .filmHoldToInspect(
                         enabled: scenePhase == .active && player.flight.edition == .journey
                             && !player.isFinished && player.endButtons < 0.5,
@@ -63,11 +65,13 @@ struct TripFlightView: View {
                player?.flight.opensOnPhoto ?? true {
                 FilmColdOpenLayer(player: player)
             }
-            let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
+            TravelBookStillLayer(stage: request.stage)
+            let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close, sound: sound)
             if (player?.flight.edition ?? edition) == .journey {
                 controls
                     .opacity(holdingInspect ? 0.18 : 1.0)
                     .animation(.easeOut(duration: 0.2), value: holdingInspect)
+                    .modifier(TravelBookStageButtons(stage: request.stage))
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             } else {
                 controls
@@ -80,30 +84,18 @@ struct TripFlightView: View {
                     .accessibilityHidden(true)
             }
         }
-        .background {
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear {
-                        screen = proxy.size
-                        screenTop = proxy.frame(in: .global).minY
-                    }
-                    .onChange(of: proxy.size) {
-                        screen = proxy.size
-                        screenTop = proxy.frame(in: .global).minY
-                    }
-            }
-            .ignoresSafeArea()
-        }
+        .background { FilmScreenReader(size: $screen, top: $screenTop).ignoresSafeArea() }
         // The film is always on the dark satellite map: its buttons and cards are dark too. Like a film in Photos it
         // takes the whole screen: no status bar, and the home indicator fades after a moment.
         .environment(\.colorScheme, .dark)
-        .statusBarHidden()
+        // From the start page's stage it lies over the page unseen until the album goes over into it (A204).
+        .modifier(TravelBookStageScreen(stage: request.stage, close: close))
         .persistentSystemOverlays(.hidden)
         .task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }
         .task(id: watching) { await watch(watching) }
-        // The next time the trip's film begins with the short album.
+        // The next time the trip's film begins with the short album, unless this one was closed before it was over.
         .onChange(of: album.hasPlayed) { _, begins in
-            if begins, let trip = request.tripID { TravelBookSeen.insert(trip) }
+            if begins, !closing, let trip = request.tripID { TravelBookSeen.insert(trip) }
         }
         .onChange(of: titlesTop) { _, top in
             player?.lineup.liveTitlesTop = top.map { Double($0 - screenTop) }
@@ -116,6 +108,8 @@ struct TripFlightView: View {
         }
         // The first film played, whichever trip and wherever, ends the start page's film offer (A92).
         .onAppear { FilmOfferStore.shared.filmPlayed() }
+        .onAppear { sound.begin(request, album: album) { standStill() } }
+        .onDisappear { sound.end() }
         .onDisappear {
             player?.stop()
             album.close()
@@ -139,6 +133,7 @@ struct TripFlightView: View {
 
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
+        await request.stage?.stood()
         let titleSince = CACurrentMediaTime()
         openAlbum()
         let resolved = request.resolvedProfile(reduceMotion: reduceMotion)
@@ -218,6 +213,7 @@ struct TripFlightView: View {
         if let anchors = plan?.solarAnchors, !anchors.isEmpty {
             made.map.solarTimeline = FilmSolarTimeline(anchors: anchors)
         }
+        sound.join(made)
         player = made
         begin(made)
     }
@@ -277,19 +273,10 @@ struct TripFlightView: View {
         }
     }
 
-    private func close() {
-        closing = true
-        player?.map.keepMapWarm = false
-        player?.stop()
-        album.close()
-        FilmWarmMapPool.shared.purge()
-        FilmSnapshotGround.shared.clear()
-        onClose()
-    }
-
     /// The whole film once more, as at the first time, with the whole album (E30-147).
     private func again() {
         if let trip = request.tripID { TravelBookSeen.forget(trip) }
+        sound.end()
         player?.map.keepMapWarm = true
         player?.stop()
         album.close()
@@ -297,8 +284,47 @@ struct TripFlightView: View {
     }
 }
 
+extension TripFlightView {
+    /// A call, or headphones pulled out: the film waits until the user lets it go on.
+    private func standStill() {
+        if let player { player.pause() } else if pausedEarly == nil { pauseEarly() }
+    }
+
+    private func close() {
+        closing = true
+        sound.end()
+        // Back to the start page's stage first; this comes again once the page lies there.
+        if let stage = request.stage, !stage.isClosed { return stage.close(player, book: album.book) { close() } }
+        player?.map.keepMapWarm = false
+        player?.stop()
+        album.close()
+        FilmWarmMapPool.shared.purge()
+        FilmSnapshotGround.shared.clear()
+        onClose()
+    }
+}
+
 /// What the film is worked out for: the screen's size, and where the closing titles' band begins (Fable's idea 9).
 private struct FilmScreen: Equatable {
     var size: CGSize
     var titles: CGFloat?
+}
+
+/// How large the film's screen is, and where it begins.
+private struct FilmScreenReader: View {
+    @Binding var size: CGSize
+    @Binding var top: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onAppear { read(proxy) }
+                .onChange(of: proxy.size) { read(proxy) }
+        }
+    }
+
+    private func read(_ proxy: GeometryProxy) {
+        size = proxy.size
+        top = proxy.frame(in: .global).minY
+    }
 }

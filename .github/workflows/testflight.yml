@@ -67,7 +67,8 @@ run-name: >-
 # Either way the upload follows the gates, without a click (the owner's decision of 19.11.2026):
 # the upload job runs only from main and only when every gate below is green, in the GitHub
 # environment "testflight-upload", which only the branch main may use, and the four App Store
-# Connect secrets are environment secrets there, so only that job can read them
+# Connect secrets are environment secrets there, so only that job and its twin release-again
+# (the second request for its Mac, A209, the same steps) can read them
 # (docs/launch/FREIGABE_EINRICHTEN.md). No other job of any workflow names them
 # (.github/scripts/tests/test_workflows.py).
 #
@@ -844,8 +845,8 @@ jobs:
     # starts when every gate above is green, in the environment testflight-upload, which only
     # the branch main may use (job check made sure it exists with that rule, so this job never
     # creates an environment without it), and only there gets its secrets (the four App Store
-    # Connect secrets are environment secrets, docs/launch/FREIGABE_EINRICHTEN.md). The only job
-    # of any workflow that names this environment or these secrets (test_workflows.py).
+    # Connect secrets are environment secrets, docs/launch/FREIGABE_EINRICHTEN.md). With its twin
+    # release-again (A209) the only job of any workflow that names this environment or these secrets (test_workflows.py).
     environment: testflight-upload
     runs-on: xcode-27
     # Archive ~10-20 min, export and upload ~3-5 min, "Was testen" mostly a few minutes (at most 20).
@@ -856,9 +857,10 @@ jobs:
       contents: read
       actions: read
       checks: read
-    # For the tag message: the attempt that uploaded, and what failed before it.
+    # For the tag message: the attempt that uploaded, and what failed before it. Empty from a Mac that did not
+    # upload (A209): the tag asks for `attempt`, so a job that only ended green is no upload.
     outputs:
-      attempt: ${{ github.run_attempt }}
+      attempt: ${{ steps.upload.outcome == 'success' && github.run_attempt || '' }}
       earlier: ${{ steps.earlier.outputs.text }}
     # The App Store Connect key reaches this job's steps only after the archive is built: its
     # ids are in the environment of the upload step and of "Was testen", the private key is
@@ -867,7 +869,8 @@ jobs:
     # never have them, but unlike the two Mac jobs before 17.11. they run on the same machine as
     # the export. The team id (not secret) is only in the archive and upload steps. The first
     # step only learns whether the four secrets are set, never their values.
-    steps:
+    # A209: release-again runs the same steps. The first Mac of the two takes the upload; every later step asks for that.
+    steps: &upload-steps
       - name: App Store Connect secrets present
         # First, so a missing secret stops the job before the archive. An
         # expression that yields true or false: no secret value is in this step.
@@ -881,7 +884,16 @@ jobs:
         with:
           # Nothing here pushes; no token stays in .git/config next to the build.
           persist-credentials: false
+      - name: Upload taken by this Mac
+        # A209: of the two requests the Mac that began first in this attempt has the upload (GitHub's own list of the jobs);
+        # the other one does nothing more and ends green. Red when GitHub does not say, or when a Mac of this run uploaded
+        # already. Named "Upload ...": machinery for earlier_attempts.py, no test and no archive yet.
+        id: take
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/upload_mac.py mine
       - name: Not uploaded by this run yet
+        if: ${{ steps.take.outputs.mine == 'true' }}
         # As in the first job, for a re-run of this job alone: the tag build-<run number> means
         # this run uploaded its build already; stop before the archive.
         env:
@@ -895,7 +907,7 @@ jobs:
         # gate of an earlier attempt counted as reported only (start a new run then). If the API
         # does not answer, this step fails; re-run this job then.
         id: earlier
-        if: github.run_attempt != '1'
+        if: ${{ steps.take.outputs.mine == 'true' && github.run_attempt != '1' }}
         env:
           GH_TOKEN: ${{ github.token }}
           ATTEMPT: ${{ github.run_attempt }}
@@ -910,10 +922,12 @@ jobs:
           done
           python3 .github/scripts/earlier_attempts.py --attempt "$ATTEMPT" "${answers[@]}"
       - name: Select pinned Xcode
+        if: ${{ steps.take.outputs.mine == 'true' }}
         # The pinned release Xcode (.github/toolchain.json), never a beta: App Store Connect
         # refuses beta builds.
         run: python3 .github/scripts/toolchain.py xcode
       - name: Paths
+        if: ${{ steps.take.outputs.mine == 'true' }}
         run: |
           {
             echo "ARCHIVE=$RUNNER_TEMP/Albumist.xcarchive"
@@ -921,11 +935,13 @@ jobs:
             echo "EXPORT_OPTIONS=$RUNNER_TEMP/ExportOptions.plist"
           } >> "$GITHUB_ENV"
       - name: Install XcodeGen
+        if: ${{ steps.take.outputs.mine == 'true' }}
         # The pinned version (.github/toolchain.json), checked against its sha256. Its own step:
         # a failed download is machinery for "Re-run failed jobs" (earlier_attempts.py); a
         # failed project generation is not.
         run: python3 .github/scripts/toolchain.py xcodegen
       - name: Generate Xcode project
+        if: ${{ steps.take.outputs.mine == 'true' }}
         run: cd App && xcodegen generate
       # The archive is built unsigned: automatic signing would want a development profile,
       # and Apple only makes one when an iPhone is registered to the team. The export below
@@ -934,6 +950,7 @@ jobs:
       # archive because the export has only been proven with it (a team id is not secret).
       # The build number is this workflow's run number: it only grows (build 27 was run 27).
       - name: Archive (unsigned; signed for the App Store during export)
+        if: ${{ steps.take.outputs.mine == 'true' }}
         env:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
@@ -955,23 +972,33 @@ jobs:
           grep -E "error:|\*\* ARCHIVE" ../archive-log.txt | head -80
           exit $status
       - name: Archive of the tested commit
+        if: ${{ steps.take.outputs.mine == 'true' }}
         # The checkout is this run's commit, and the app's own Info.plist says so too: it names
         # the commit (AlbumistCommit), this run's build number (CFBundleVersion) and the build of
         # the pinned Xcode (DTXcodeBuild), see .github/scripts/archive_check.py.
         run: |
           [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || { echo "::error::checkout is not $GITHUB_SHA"; exit 1; }
           python3 .github/scripts/archive_check.py "$ARCHIVE" --sha "$GITHUB_SHA" --build "${{ github.run_number }}" --pinned-xcode
+      - name: Upload still with this Mac
+        # The same question once more, minutes later and before the last gates and the key: two Macs that began in the same seconds may each have
+        # been alone in GitHub's list at first. Now both stand in it, and the order is the same for both.
+        id: still
+        if: ${{ steps.take.outputs.mine == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/upload_mac.py mine
       - name: Core tests of this app again right before the upload
         # A189: they did not run in this run (job check, step "Core tests of this app before"), so their green with the load
         # test in CI on main, CI of the pull request just merged (A190) or an earlier TestFlight run must be there now. When
         # only CI on main can still bring it, this waits for that, 12 minutes at most. A red of theirs that ended meanwhile, in
         # a UI run too, stops the upload, as an answer that does not come. When they ran in this run, that result counted and nothing is asked again.
-        if: ${{ needs.check.outputs.light == 'true' && needs.check.outputs.core_green != '' }}
+        if: ${{ steps.still.outputs.mine == 'true' && needs.check.outputs.light == 'true' && needs.check.outputs.core_green != '' }}
         timeout-minutes: 16
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/owner_gate.py linux --last
       - name: UI gate again right before the upload
+        if: ${{ steps.still.outputs.mine == 'true' }}
         # Z128 (audit C-FND06-05): the job UI gate decides before this job waits for a Mac and archives. Build 65
         # (7.12.2026, run 47719549258) uploaded nine minutes after its gate while another run of the same key, the
         # clock's stress pass 47723915218, still ran; a red there would have come too late. The gate's own lines again,
@@ -1008,6 +1035,7 @@ jobs:
             fi
           fi
       - name: App Store Connect key
+        if: ${{ steps.still.outputs.mine == 'true' }}
         env:
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
@@ -1015,6 +1043,8 @@ jobs:
           printf '%s\n' "$KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
       - name: Upload to TestFlight
+        id: upload
+        if: ${{ steps.still.outputs.mine == 'true' }}
         env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -1049,6 +1079,7 @@ jobs:
           [ $status -eq 0 ] && echo "### TestFlight build ${{ github.run_number }} uploaded (${GITHUB_SHA:0:7})" >> "$GITHUB_STEP_SUMMARY"
           exit $status
       - name: Set "Was testen" for this build
+        if: ${{ steps.still.outputs.mine == 'true' }}
         # From docs/TESTFLIGHT_NOTES.md, once App Store Connect knows the build (usually a few
         # minutes after the upload, before Apple has processed it). Here and not in a Linux job
         # of its own, because only this job gets the key. At most 20 min
@@ -1071,6 +1102,89 @@ jobs:
         if: always()
         run: if [ -n "${KEY_PATH:-}" ]; then rm -rf "$(dirname "$KEY_PATH")"; fi
 
+  release-more:
+    # A209 (24.12.2026; Fuchs: "wir müssen den Github mac Runner Algorithmus knacken"): GitHub looks for a free Mac at once,
+    # after 5 and after 10 minutes, and gives up after 15 (1,076 requests since 1.12.2026). A second request 2.5 minutes after
+    # the first one looks between them: every 2.5 instead of every 5 minutes (docs/TESTFLIGHT.md, "Zweite Anfrage für das
+    # Hochladen"). Asked only while the first one has no Mac.
+    name: Upload Mac (asked for once more after 2.5 minutes)
+    needs: [check, tests, ui, ui-fast, stress, release-smoke, ui-gate, tsan]
+    # As the job release: no gate green, no second Mac (test_workflows.py compares the three conditions).
+    if: >-
+      ${{ !cancelled() && needs.check.outputs.ready == 'true' && needs.ui-gate.result == 'success'
+      && ((needs.check.result == 'success' && needs.check.outputs.gate == 'owner')
+      || (needs.tests.result == 'success'
+      && ((needs.check.outputs.gate != 'fast' && (needs.ui.result == 'success' || needs.ui.result == 'failure')
+      && (needs.stress.result == 'success' || (needs.check.outputs.light == 'true' && needs.stress.result == 'skipped')))
+      || (needs.check.outputs.gate == 'fast' && (needs.ui-fast.result == 'success' || needs.ui-fast.result == 'failure')))
+      && (needs.tsan.result == 'success' || (needs.check.outputs.light == 'true' && needs.tsan.result == 'skipped'))
+      && (needs.release-smoke.result == 'success'
+      || (needs.check.outputs.light == 'true' && needs.release-smoke.result == 'skipped')))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      again: ${{ steps.more.outputs.again }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Upload has a Mac
+        id: more
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/upload_mac.py more
+
+  release-again:
+    name: Archive and upload to TestFlight (asked for once more)
+    needs: [check, tests, ui, ui-fast, stress, release-smoke, ui-gate, tsan, release-more]
+    if: >-
+      ${{ !cancelled() && needs.release-more.outputs.again == 'true' && needs.check.outputs.ready == 'true' && needs.ui-gate.result == 'success'
+      && ((needs.check.result == 'success' && needs.check.outputs.gate == 'owner')
+      || (needs.tests.result == 'success'
+      && ((needs.check.outputs.gate != 'fast' && (needs.ui.result == 'success' || needs.ui.result == 'failure')
+      && (needs.stress.result == 'success' || (needs.check.outputs.light == 'true' && needs.stress.result == 'skipped')))
+      || (needs.check.outputs.gate == 'fast' && (needs.ui-fast.result == 'success' || needs.ui-fast.result == 'failure')))
+      && (needs.tsan.result == 'success' || (needs.check.outputs.light == 'true' && needs.tsan.result == 'skipped'))
+      && (needs.release-smoke.result == 'success'
+      || (needs.check.outputs.light == 'true' && needs.release-smoke.result == 'skipped')))) }}
+    environment: testflight-upload
+    runs-on: xcode-27
+    timeout-minutes: 85
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    outputs:
+      attempt: ${{ steps.upload.outcome == 'success' && github.run_attempt || '' }}
+      earlier: ${{ steps.earlier.outputs.text }}
+    steps: *upload-steps
+
+  uploaded:
+    # A209: of the two requests above one uploads and the other one ends green without doing anything. If both end so, or if
+    # GitHub skips them although every gate is green, nothing here would be red and nobody would notice that the build is
+    # missing. A red, a cancelled or a missing Mac is red already and says why: then this job has nothing to add (the UI flow is
+    # not asked: its red can be one that is only reported, and the UI gate judged it). The step is named "Upload ...", so a
+    # restart after it is no restart after a red test (earlier_attempts.py).
+    name: Upload missing (every gate green, no build uploaded)
+    needs: [check, tests, stress, release-smoke, tsan, ui-gate, release, release-more, release-again]
+    if: >-
+      ${{ !cancelled() && needs.check.outputs.ready == 'true' && needs.ui-gate.result == 'success'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && needs.release.outputs.attempt == '' && needs.release-again.outputs.attempt == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Upload made by neither Mac
+        run: |
+          echo "::error title=Upload::Every gate is green, but neither Mac uploaded the build. Re-run the job \"UI gate\": both ask for a Mac again."
+          exit 1
+
   tag:
     # Every uploaded build has an annotated git tag build-<number> on exactly the commit it was
     # built from, so "which code is TestFlight build 41?" is `git show build-41`; its message
@@ -1078,10 +1192,13 @@ jobs:
     # that may write to the repository, and it can only create a tag: an existing tag is left
     # alone when it is on the same commit (a re-run) and fails the job otherwise.
     name: Tag the TestFlight build
-    needs: [check, release, ui-gate]
+    needs: [check, release, release-again, ui-gate]
     # always(), not the default success(): an uploaded build gets its tag even when the run is
-    # cancelled after the upload.
-    if: ${{ always() && needs.release.result == 'success' }}
+    # cancelled after the upload. A209: green and with its attempt is the Mac that uploaded; the other one had nothing to do
+    # (green without an attempt), never came (cancelled) or was not asked for (skipped).
+    if: >-
+      ${{ always() && ((needs.release.result == 'success' && needs.release.outputs.attempt != '')
+      || (needs.release-again.result == 'success' && needs.release-again.outputs.attempt != '')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1093,8 +1210,8 @@ jobs:
           TAG: build-${{ github.run_number }}
           # The attempt whose upload job uploaded (a re-run of this job alone keeps it) and,
           # from attempt 2 on, what failed before it (earlier_attempts.py).
-          ATTEMPT: ${{ needs.release.outputs.attempt }}
-          EARLIER: ${{ needs.release.outputs.earlier }}
+          ATTEMPT: ${{ needs.release.outputs.attempt || needs.release-again.outputs.attempt }}
+          EARLIER: ${{ needs.release.outputs.earlier || needs.release-again.outputs.earlier }}
           # Which UI groups ran in this run and which green results were reused (ui_evidence.py).
           UI_GATE: ${{ needs.ui-gate.outputs.text }}
           GATE: ${{ needs.check.outputs.gate }}

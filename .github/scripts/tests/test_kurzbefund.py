@@ -378,7 +378,7 @@ class WiringTests(unittest.TestCase):
     # ui_evidence.py judges these jobs by their logs (results: red_in_log, reported_only): quiet.
     EVIDENCE = {("ui.yml", "ui"), ("ui.yml", "ui-late"), ("ui.yml", "ui-replace"), ("ui.yml", "kept"),
                 ("ui-stress.yml", "stress")}
-    LEFT_OUT = {("testflight.yml", "release"), ("ci.yml", "simulator")}
+    LEFT_OUT = {("testflight.yml", "release"), ("testflight.yml", "release-again"), ("ci.yml", "simulator")}
 
     @staticmethod
     def jobs(workflow: str) -> dict:

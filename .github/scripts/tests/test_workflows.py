@@ -173,10 +173,11 @@ class UploadApprovalTests(unittest.TestCase):
         if yaml is not None:
             self.assertEqual(yaml.safe_load(text)["jobs"]["release"]["environment"], upload_approval.ENVIRONMENT)
         # No other job of any workflow names this environment: no second door to its secrets
-        # (pages.yml has its own, github-pages).
+        # (pages.yml has its own, github-pages). release-again is the upload job on a second Mac, the same steps behind
+        # the same gates (A209; test_upload_mac.py).
         for path in WORKFLOWS:
             for job, block in job_blocks(read(path)).items():
-                if (os.path.basename(path), job) != ("testflight.yml", "release"):
+                if (os.path.basename(path), job) not in (("testflight.yml", "release"), ("testflight.yml", "release-again")):
                     with self.subTest(workflow=os.path.basename(path), job=job):
                         self.assertNotIn(upload_approval.ENVIRONMENT, block)
 
@@ -197,6 +198,13 @@ class UploadApprovalTests(unittest.TestCase):
             users += [(name, job, sorted(set(APPLE_SECRET.findall(block)))) for job, block in blocks.items()
                       if APPLE_SECRET.search(block)]
         self.assertEqual(users, [("testflight.yml", "release", sorted(APPLE_SECRETS))])
+        # YAML aliases bring steps into a job that its text does not show: the jobs as GitHub reads them. release-again runs
+        # the upload job's own steps (A209).
+        if yaml is not None:
+            for path in WORKFLOWS:
+                for job, spec in yaml.safe_load(read(path))["jobs"].items():
+                    if APPLE_SECRET.search(json.dumps(spec)):
+                        self.assertIn((os.path.basename(path), job), [("testflight.yml", "release"), ("testflight.yml", "release-again")])
         # The jobs before the upload need none: the first one checks the environment instead.
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         self.assertIn("run: python3 .github/scripts/upload_approval.py check", job_blocks(text)["check"])
@@ -3350,8 +3358,10 @@ class UploadGateAgainTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         self.assertEqual(order[1] + 1, order[2])  # nothing between it and the key, and the key's step before the upload
         self.assertEqual(order[2] + 1, order[3])
-        # No condition and no continue-on-error: a red or a failure stops the job before the key is on disk.
-        self.assertEqual(steps[order[1]][1], "")
+        # No condition but that the upload is this Mac's (A209; the gate, the key and the upload ask for the same), and no
+        # continue-on-error: a red or a failure stops the job before the key is on disk.
+        self.assertEqual({steps[n][1] for n in order}, {"${{ steps.take.outputs.mine == 'true' }}", "${{ steps.still.outputs.mine == 'true' }}"})
+        self.assertEqual({steps[n][1] for n in order[1:]}, {"${{ steps.still.outputs.mine == 'true' }}"})
         own = self.text.split(f"      - name: {self.AGAIN}\n", 1)[1].split("\n      - name: ", 1)[0]
         own_code = "\n".join(strip_comment(line) for line in own.splitlines())
         self.assertNotIn("continue-on-error", own_code)

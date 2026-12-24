@@ -45,6 +45,7 @@
   den Fotos dieses Ortes auf, und er bleibt darüber groß im Bild. Ein Tipp mit zwei Fingern geht einen Schritt zurück. Ohne Internet
   oder mit ausgeschaltetem „Orte online genauer bestimmen“ bleibt die Kugel, so nah wie bisher, und sagt warum. Der Kompass hat eine
   schlanke Nadel mit „N“.
+- 24.12. Ein Wächter meldet nachts neuen unbenutzten Code (A179, `docs/TESTFLIGHT.md`, „Unbenutzter Code“).
 - 23.12. Aufgeräumt (A179, Fuchs: „Passt“ zur Liste): Teile, die nichts mehr benutzte, sind weg, darunter die alte Vorstufe von
   „Reise abspielen“, die alte Länderzählung neben der neuen, Reste im Film und 53 Texte. An der App ändert sich nichts. Die
   Regeln der alten Länderzählung prüfen die Tests jetzt an der Zählung, die die App benutzt.

@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics // `CGRect.minX` on Apple platforms (as in `UndoNote`)
-#endif
 
 /// The start page's stage (A204, Fuchs 23.12.2026: „So bauen“, E30-142): the big trip's photo from edge to edge under the clock,
 /// its words and one button on it, and the rest of the page as a sheet with round corners over its foot. Its measures and how it
@@ -18,10 +15,6 @@ public enum TravelStage {
     /// A length as the page measures it, to a sixth of a point: every pixel of both kinds of screen, two or three to a point. A layout pass
     /// that differs in the last digit (402.00000000000006 for 402, UI run 51527758400) is the same screen: no photo is looked for anew.
     public static func measured(_ length: Double) -> Double { (length * 6).rounded() / 6 }
-
-    public static func measured(_ frame: CGRect) -> CGRect {
-        CGRect(x: measured(frame.minX), y: measured(frame.minY), width: measured(frame.width), height: measured(frame.height))
-    }
 
     /// How high the photo stands on a screen of this height: 502 on an iPhone 18 Pro (874), 412 on an iPhone SE (667), so the
     /// names under "Deine Reisen" stand clear above the tab bar on both; the others between and beyond by their height.

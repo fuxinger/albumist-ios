@@ -25,9 +25,8 @@ extension Trait where Self == ConditionTrait {
 /// that photos of repeated weekends were in no album (BEFUNDE Z330), because every trip there stays at one point.
 ///
 /// On each library: every planned trip is found (K1), the rules F1, F3, F4, F7 and F12 after the first analysis and again
-/// after the night's refinement with every town known (F1n …), F5 for a second analysis, F2, F13 and K3 (every trip is there
-/// right after its last photo) for the trip detection, and the names (`LibraryKindTests+Names`). A red library is made smaller
-/// while the same rule stays red.
+/// after the night's refinement with every town known (F1n …), F5 for a second analysis, F2 and F13 for the trip
+/// detection, and the names (`LibraryKindTests+Names`). A red library is made smaller while the same rule stays red.
 ///
 /// Every run checks one library per kind; campaigns check more (`ALBUMIST_KINDS=route,weekends`,
 /// `ALBUMIST_KINDS_FIRST_SEED=1000 ALBUMIST_KINDS_SEEDS=200`). A suite of its own on purpose: the campaigns pick
@@ -89,7 +88,7 @@ struct LibraryKindTests {
 
     /// The first rule the library breaks, or nil; `only`: just this rule (a library made smaller must break the same one).
     static func broken(_ library: Library, in scene: Scene, only rule: String? = nil) async throws -> Violation? {
-        if rule == nil || ["F2", "F13a", "F13b", "F13c", "K3"].contains(rule) {
+        if rule == nil || ["F2", "F13a", "F13b", "F13c"].contains(rule) {
             if let found = try brokenByTheDetection(library, in: scene, only: rule) { return found }
             if rule != nil { return nil }
         }
@@ -136,7 +135,7 @@ struct LibraryKindTests {
             ("F2", { try LibraryRuleTests.hoursLater(library, seed: seed, unsettled: scene.unsettled) }),
             ("F13a", { try LibraryRuleTests.turnedWorld(away, seed: seed, unsettled: scene.unsettled) }),
             ("F13b", { try LibraryRuleTests.otherLibrary(library, seed: seed, unsettled: scene.unsettled, home: scene.homePlace) }),
-            ("F13c", { try LibraryRuleTests.anyOrder(library, seed: seed) }), ("K3", { everyTripIsThereAtItsEnd(library, in: scene) }),
+            ("F13c", { try LibraryRuleTests.anyOrder(library, seed: seed) }),
         ]
         for (name, check) in checks where rule == nil || rule == name {
             if let text = try check() { return Violation(rule: name, text: text) }

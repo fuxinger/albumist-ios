@@ -21,14 +21,17 @@ struct TripsOnTheWayCasesTests {
     /// Days that are not as expected yet, with their finding and the clocks. Once fixed, the test turns red here ("known issue was not
     /// recorded"): the fix takes the entry out.
     static let open: [String: (finding: String, clocks: [Int])] = [
-        // The library begins at the holiday town (`conflict`): both trips come with the first photo at home.
-        "Z466-08 2025-06-21": ("Z466", clocks), "Z466-09 2025-04-23": ("Z466", clocks),
+        // The last trip, in a town of an earlier holiday, comes only with the first photo at home (Z466, docs/KNOWN_LIMITATIONS.md).
+        "Z466-01 2025-09-16": ("Z466", clocks), "Z466-01 2025-09-17": ("Z466", clocks), "Z466-07 2025-08-27": ("Z466", clocks),
+        "Z466-07 2025-09-02": ("Z466", clocks), "Z466-07 2025-09-03": ("Z466", clocks), "Z466-08 2025-06-21": ("Z466", clocks),
+        "Z466-09 2025-04-23": ("Z466", clocks), "Z466-10 2025-09-06": ("Z466", clocks), "Z466-13 2025-08-23": ("Z466", clocks),
+        "Z466-13 2025-08-24": ("Z466", clocks), "Z466-14 2025-06-08": ("Z466", [11]), "Z466-14 2025-07-06": ("Z466", [0, 5, 17]),
+        "Z466-14 2025-07-07": ("Z466", [0, 5, 17]), "Z466-17 2025-08-27": ("Z466", [11]), "Z466-17 2025-08-28": ("Z466", [11]),
+        // A holiday in the town the user moved to later is gone once they live there.
         "Z466-10 2025-10-02": ("Z283", clocks), "Z466-10 2025-11-22": ("Z283", clocks),
-        "Z466-13 2025-06-14": ("Z534", clocks),
-        // Four days in the holiday home every month: on this clock 20 days at home between two visits, not 21 (`cameBackEveryTime`).
-        "Z466-14 2025-06-08": ("Z466", [11]),
-        "Z497-05 2025-08-12": ("Z534", clocks), "Z497-05 2025-09-06": ("Z534", clocks), "Z497-05 2025-09-13": ("Z534", clocks),
-        "Z497-06 2025-07-15": ("Z534", clocks),
+        // The old town is still called home after a move.
+        "Z466-13 2025-06-14": ("Z534", clocks), "Z497-05 2025-08-12": ("Z534", clocks), "Z497-05 2025-09-06": ("Z534", clocks),
+        "Z497-05 2025-09-13": ("Z534", clocks), "Z497-06 2025-07-15": ("Z534", clocks),
     ]
     /// Hours added to every photo: where midnight falls must not decide.
     static let clocks = [0, 5, 11, 17]

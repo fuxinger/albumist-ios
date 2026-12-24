@@ -741,7 +741,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Kontrastprüfung hängt zweimal, die drei anderen Prüfarten werden fertig (Koordinator 27.11.) | genau einmal nur die Kontrastprüfung, nachdem die App im Hintergrund war und zurückkam (derselbe Bildschirm), `UI_FLAKY_RETRY` (`AccessibilityUITests.contrastHangRetry`); hängt sie wieder: echter Befund. Wird sie fertig und findet etwas: nie wiederholt | Log, Zusammenfassung | ja, in der Tageskennzahl ausgewiesen |
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
 | Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal); seit 22.12.2026 (Bau-Strang nach E30-63, mit Zweitprüfung): die Zeile der Analyse (seit 23.12.2026 oben in den Einstellungen, E30-134) verschwand genau beim Tipp, weil die Nachprüfung der App begann (Z305: nur wenn sie binnen 3 s nach dem Tipp weg ist, noch ein Tipp, sobald sie wieder da ist), Tipp neben ein Popover ohne Wirkung nach 5 s (Z314: noch einer, nur solange Popover und freie Fläche unverändert dastehen); seit 23.12.2026 (Fragen-Strang nach E30-63, Z492): die Frage „Alles rückgängig machen?“ in Gerätetest 07 kam später als 8 s nach dem Tipp (nur länger gewartet, höchstens 30 s, kein zweiter Tipp) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
-| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30; sechs statt zwei Neustarts seit 22.12., E30-113) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur in dem Versuch, in dem die Gruppen zum ersten Mal starten, eine Welle, genau der Eintrag des Plans); behält der Lauf seine Macs (A186, 23.12.2026), statt dessen eine zweite Anfrage je Mac, der nach 6 Minuten nicht da ist (`mac-1-again`, `mac-2-again`, nur in Versuch 1, zählt als ein Neustart); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, Härtetest, seit 22.12.2026 auch Mac-Probe, CodeQL und Code checks, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 6 Neustarts je Lauf, sofort (E30-113, Fuchs 22.12.2026; vorher 2), `ui-requeue.yml`, für Läufe des Taktgebers dieser selbst; ein Ersatz zählt als einer davon. Nur Jobs, die keinen Schritt liefen, nie ein roter Test, nie ein überholter Stand (ein neuerer Lauf desselben Ablaufs; bei einem Pull Request auch ein neuerer Commit) | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
+| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30; sechs statt zwei Neustarts seit 22.12., E30-113) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur in dem Versuch, in dem die Gruppen zum ersten Mal starten, eine Welle, genau der Eintrag des Plans); behält der Lauf seine Macs (A186, 23.12.2026), statt dessen eine zweite Anfrage je Mac, der nach 6 Minuten nicht da ist (`mac-1-again`, `mac-2-again`, nur in Versuch 1, zählt als ein Neustart); das Hochladen (A209, 24.12.2026) fragt in jedem Versuch nach 2,5 Minuten ein zweites Mal (`release-again`), ein Neustart beginnt dort mit dem UI-Tor; alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, Härtetest, seit 22.12.2026 auch Mac-Probe, CodeQL und Code checks, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 6 Neustarts je Lauf, sofort (E30-113, Fuchs 22.12.2026; vorher 2), `ui-requeue.yml`, für Läufe des Taktgebers dieser selbst; ein Ersatz zählt als einer davon. Nur Jobs, die keinen Schritt liefen, nie ein roter Test, nie ein überholter Stand (ein neuerer Lauf desselben Ablaufs; bei einem Pull Request auch ein neuerer Commit) | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
 | Nachtlauf wich einem PR-Lauf (E30-22, Fuchs 2.12.2026) | Neustart im Fenster des Termins, höchstens 2-mal, `CONDUCTOR_DISPATCH … restart: run N was cancelled (k of 2)`; ein Rot vor dem Abbruch bleibt rot (`CONDUCTOR_NIGHT_RED`) | Lauf des Taktgebers | ja, im Log des Taktgebers |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
@@ -1130,6 +1130,8 @@ Gemessen an allen 2.190 Anfragen vom 13.11. bis 23.12.2026, bei denen nicht unse
 - Knappheit kommt in Phasen von mehreren Stunden, vor allem werktags zwischen 13 und 22 Uhr deutscher Zeit. Von 4 bis 10 Uhr und am Wochenende gibt es
   fast immer Macs. An Knappheitstagen ging jede zweite Anfrage sofort durch.
 - Nie im Minutentakt neu anfragen: GitHubs Bedingungen für Actions verbieten eine Last ohne Verhältnis zum Nutzen, bis zur Sperre des Kontos.
+- Es ist ein Losverfahren: Fand ein Blick nichts, findet einer in den nächsten 10 Sekunden in 3 bis 9 von 100 Fällen einen Mac, einer 1,5 bis 2,5 Minuten
+  später in 21, einer 3,5 bis 5 Minuten später in 28 (1.076 Anfragen vom 1. bis 23.12.2026). Eine zweite Anfrage gehört also zwischen die Blicke der ersten.
 
 `.github/scripts/mac_waits.py` spielt damit durch, wie ein kurzer Lauf (A184) am besten zu seinen Macs kommt. Es lernt die Phasen aus der Aufzeichnung
 (`tests/fixtures/mac_waits.json`, nur Zeiten) und fragt GitHub dafür nichts. An 213 echten Startzeiten aus Knappheitstagen:
@@ -1147,6 +1149,44 @@ ihr Abstand ist darum verlässlicher als die einzelne Zahl. Kein Ablauf nutzt da
 - Vor jeder Änderung, wie ein Lauf seine Macs anfragt: `mac_waits.py best`. Der Test `test_it_is_the_best_plan_we_may_use` wird rot, sobald ein anderer Plan besser ist.
 - Für den Morgenbericht: `mac_waits.py day 1`. Der Film steht dort in einer eigenen Zeile.
 - Neue Zeiten dazu: `mac_waits.py record <von> <bis> <Datei> <alte Aufzeichnung>`; es lernt die Phasen gleich neu.
+
+### Zweite Anfrage für das Hochladen (A209, Fuchs 24.12.2026, 00:41: „wir müssen den Github mac Runner Algorithmus knacken“)
+
+Der Hochlade-Job (`release`) wartete an 18 Builds seit 16.12.2026 im Mittel 11 Minuten auf seinen Mac, bis zu 72. Seitdem fragt der TestFlight-Lauf
+2,5 Minuten nach der ersten Anfrage ein zweites Mal (`release-more`, `upload_mac.py`; `release-again`), wenn die erste noch keinen Mac hat. GitHub sieht so
+alle 2,5 statt alle 5 Minuten nach; gerechnet mit 19 % je Blick sind das nach 15 Minuten 72 statt 47 % (etwas zu günstig, die Blicke hängen zusammen).
+
+- Beide Jobs haben dieselben Schritte (YAML-Alias), dieselben Tore und dieselbe Umgebung. Es lädt immer nur einer hoch: der Mac, der in diesem
+  Versuch zuerst begonnen hat (`upload_mac.py mine`, aus GitHubs Liste der Jobs; in derselben Sekunde die erste Anfrage). Gefragt wird vor dem Archiv und noch
+  einmal danach, vor den letzten Toren und dem Schlüssel. Der andere endet nach Sekunden, grün. Ohne Antwort von GitHub ist der Schritt rot, nie wird auf Verdacht hochgeladen.
+- Ein rotes Archiv holt der andere Mac nicht nach, und hat ein Mac dieses Laufs schon hochgeladen (in irgendeinem Versuch), hält der Schritt auf.
+- Ein Artefaktname taugt als Sperre nicht: GitHub nimmt denselben Namen in einem Lauf zweimal an (Nachweis 24.12.2026, gefunden in der Zweitprüfung).
+- Die Versions-Markierung folgt dem Mac, der hochgeladen hat (`tag`).
+- Lädt keiner der beiden hoch, obwohl alle Tore grün sind und nichts anderes rot ist, wird der Job „Upload missing“ (`uploaded`) rot. Ohne ihn
+  sähe so ein Lauf grün aus. Dann den Job „UI gate“ neu starten.
+- Kommt der eine nie zu einem Mac, während der andere hochlädt, sieht der Lauf bei GitHub rot aus, obwohl der Build oben ist. Er wird nicht neu gestartet;
+  es gilt der grüne Schritt „Upload to TestFlight“ samt Markierung `build-<Nummer>`. Die Kennzahl zählt ihn als grün. Fehlte nur dem Job mit der Markierung
+  ein Runner, startet `ui-requeue.yml` nur ihn neu.
+- Der Taktgeber bricht für die überzählige Anfrage keinen Nachtlauf ab, sobald einer der zwei seinen Mac hat. Die Schlange der vollen Läufe (`mac_queue.py`)
+  zählt sie noch als Warten, höchstens 12 Minuten länger (Befund Z527).
+- Bekommen beide keinen, startet `ui-requeue.yml` den Lauf ab dem UI-Tor neu (`actions/jobs/<id>/rerun`), damit der Abstand der zwei Anfragen bleibt.
+  „Re-run failed jobs“ ließe die Wartezeit dazwischen aus. Höchstens 6-mal wie bisher.
+
+### Unsere fünf Mac-Plätze (A211, Befund Z528, 24.12.2026; Fuchs: „Der Github mac Runner Algorithmus ist noch nciht zu Ende geknackt“)
+
+Gemessen an 420 Anfragen vom 22. bis 24.12.2026: GitHub zählt auch eine WARTENDE Anfrage als einen der fünf Macs des Kontos. Unter fünf unterwegs
+bekommt jede zweite Anfrage binnen 11,5 Minuten einen Mac; von 121 Anfragen mit fünf und mehr vor sich bekamen ihn 4 sofort, und für die anderen beginnen
+GitHubs 15 Minuten nicht einmal. 74 von 194 Anfragen eines Builds, eines vollen Laufs oder von CI standen so hinter fünf eigenen, 64 davon nur wegen
+Läufen, die warten können: in 62 Fällen war ein kurzer Mac-Lauf unter den fünf, in 44 der Stresslauf, in 16 die Nachtprüfung.
+
+- **Wer warten kann, fragt erst, wenn Platz ist** (`mac_places.py`): Kein Build und kein voller Lauf wartet auf einen Mac, und mit den eigenen Macs sind
+  höchstens fünf unterwegs, wartende mitgezählt. Für das Hochladen eines laufenden Builds bleibt ein Platz frei.
+- **Kurze Mac-Läufe** (`mac-proof.yml`): Der Linux-Job „Mac place“ wartet davor, der Reihe nach, der ältere zuerst. Nach höchstens drei Stunden geht es
+  ohne Platz weiter, mit Warnung. Er wird nie rot. Niemand muss mehr von Hand auf einen Build achten.
+- **Nachtläufe** (`conductor.py`, `Slot.macs`): `CONDUCTOR_HOLD … (A211)`, bis die Macs des Laufs in die fünf passen, spätestens 30 Minuten vor dem Ende
+  seines Fensters startet er trotzdem. Wartet danach ein Build oder ein Pull Request drei Minuten auf einen Mac, weicht er wie bisher (E30-22, E30-121).
+- **Noch nicht dabei:** die zweite Anfrage der vollen Läufe nach 6 Minuten (`ui.yml`; jede Änderung dort startet alle UI-Gruppen neu) und Modelltests aus
+  dem Research-Repo.
 
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
@@ -1528,6 +1568,21 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
   Apples eigenem StoreKitTest; die zählt der Wächter nicht (Befunde-Liste, Z116).
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
+
+## Unbenutzter Code: Wächter A179 (23.12.2026)
+
+Beim Aufräumen (A179, Fuchs 23.12.2026: „Passt“) lagen Teile im Code, die nichts mehr benutzte, manche seit Wochen, obwohl
+Periphery sie jede Nacht nannte: Der Bericht machte nie rot. Seitdem scheitert der Ablauf „Code checks“ bei neuem.
+
+- **Wo:** `code-checks.yml`, nachts um 23:30 UTC auf `main` (nur nach einer Änderung), von Hand und in einem Pull Request, der
+  den Wächter selbst ändert. Kein Merge wartet darauf; er steht wie jeder Nachtlauf in der Kennzahl und im Morgenbericht.
+- **Bekannt** ist, was in `.github/periphery-baseline.json` steht: je Datei die Deklaration und wie oft. Ohne Zeilennummer,
+  Verschieben ändert also nichts. Darin stehen Teile, deren Nutzung Periphery nicht sieht (Kurzbefehle, Vorschauen, nur vom
+  Kern-Test auf Linux benutzt), und kleine Reste.
+- **Was rot macht:** nur ein Fund „unused“ über die Liste hinaus (`PERIPHERY_NEW` im Log, Hinweis an der Zeile). Nur
+  geschriebene Werte und unnötiges `public` werden gezählt, nie rot.
+- **Dann:** den Code entfernen, oder ihn eintragen, wenn er doch benutzt wird. Die passende Liste des Laufs liegt als
+  `baseline.json` im Artefakt „periphery“; verschwundene Einträge nennt das Log als `PERIPHERY_GONE`.
 
 ## Hänger-Tor: rot ab 10 Sekunden (A110, S-27, 10.12.2026)
 

@@ -31,6 +31,8 @@ enum CoverLoader {
         /// What the diagnostic report counts (`CoverStats`); nil while Photos did not answer
         /// for a photo: nothing is known then, and the cover asks again.
         var counted: CoverStats.Outcome?
+        /// Which of the ids the sharp photo is, for its own light (`BrightCopy`).
+        var photo: AssetID?
 
         /// What the card is told; nil while nothing is known.
         var outcome: CoverOutcome? {
@@ -64,7 +66,7 @@ enum CoverLoader {
                 if ThumbnailRequest.isSharp(image, for: request.pixels) {
                     let crop = Self.focus(imageSize: image.size, screenshot: screenshot, target: request.pixels)
                     choices.note(id, of: request.ids, width: request.pixels.width)
-                    return Loaded(ids: request.ids, shown: .photo(image, focus: crop), counted: index == 0 ? .sharp : .sharpLater)
+                    return Loaded(ids: request.ids, shown: .photo(image, focus: crop), counted: index == 0 ? .sharp : .sharpLater, photo: id)
                 }
                 if blurry == nil { blurry = image }
             case .missing:

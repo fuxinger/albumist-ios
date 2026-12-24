@@ -1,0 +1,557 @@
+{
+  "unused": {
+    "App/Albumist/App/Shortcuts.swift": {
+      "var.static description": 4
+    },
+    "App/Albumist/DesignSystem/CardBadge.swift": {
+      "module AlbumistCore": 1
+    },
+    "App/Albumist/DesignSystem/CardTextLayout.swift": {
+      "module AlbumistCore": 1
+    },
+    "App/Albumist/DesignSystem/Theme.swift": {
+      "function.method.instance wideNumber(_:weight:)": 1
+    },
+    "App/Albumist/Map/Earth/EarthGeography.swift": {
+      "module AlbumistWorldMap": 1
+    },
+    "App/Albumist/Map/World/Film/Book/TravelBookClip.swift": {
+      "module AlbumistMap": 1
+    },
+    "App/Albumist/Map/World/Film/Book/TravelBookPlayer.swift": {
+      "function.method.instance pictureForTesting(at:width:height:)": 1,
+      "var.instance countryForTesting": 1,
+      "var.instance isLoadedForTesting": 1
+    },
+    "App/Albumist/Map/World/Film/Book/TravelBookPress.swift": {
+      "module AlbumistMap": 1
+    },
+    "App/Albumist/Map/World/Film/Book/TravelBookRenderer.swift": {
+      "function.method.instance pictureForTesting(_:width:height:)": 1
+    },
+    "App/Albumist/Map/World/Film/FilmLightMetal.swift": {
+      "module AlbumistMap": 1
+    },
+    "App/Albumist/Map/World/Film/FilmMap+Light.swift": {
+      "var.parameter camera": 1,
+      "var.parameter now": 1,
+      "var.parameter offset": 1,
+      "var.parameter time": 1
+    },
+    "App/Albumist/Platform/DemoLibraryPlan.swift": {
+      "var.instance date": 1
+    },
+    "App/Albumist/Views/Albums/AlbumRowsCard.swift": {
+      "module AlbumistEngine": 1
+    },
+    "App/Albumist/Views/Albums/SimilarAlbumsView.swift": {
+      "module AlbumistEngine": 1
+    },
+    "App/Albumist/Views/AnalysisProgressCard.swift": {
+      "var.parameter step": 1
+    },
+    "App/Albumist/Views/OverviewView.swift": {
+      "var.instance navigator": 1
+    },
+    "App/Albumist/Views/Passport/PassportMomentView.swift": {
+      "var.instance scheme": 1,
+      "var.parameter layout": 1
+    },
+    "App/Albumist/Views/Passport/PassportShareView.swift": {
+      "var.instance typeSize": 1
+    },
+    "App/Albumist/Views/PlanReceiptView.swift": {
+      "var.parameter inventory": 1
+    },
+    "App/Albumist/Views/SelfCheck/SelfCheckView.swift": {
+      "var.instance showsTopics": 1
+    },
+    "App/Albumist/Views/SettingsView.swift": {
+      "var.instance rowUndo": 1,
+      "var.instance statusSheet": 1
+    },
+    "App/Albumist/Views/Start/StartPageCards.swift": {
+      "module AlbumistEngine": 1
+    },
+    "App/Albumist/Views/Start/StartSectionHeader.swift": {
+      "module AlbumistCore": 1
+    },
+    "App/Albumist/Views/Start/StartSections.swift": {
+      "module AlbumistEngine": 1
+    },
+    "App/Albumist/Views/Start/StartTripCard.swift": {
+      "module AlbumistEngine": 1
+    },
+    "App/Albumist/Views/Start/TravelHeroCard.swift": {
+      "module AlbumistMap": 1
+    },
+    "App/AlbumistTests/DialogOnThePageProbe.swift": {
+      "var.instance first": 1,
+      "var.instance second": 1,
+      "var.instance third": 1
+    },
+    "App/AlbumistTests/EarthPictureTests.swift": {
+      "var.parameter model": 1
+    },
+    "App/AlbumistTests/PassportFixture.swift": {
+      "module AlbumistEngine": 1
+    },
+    "App/AlbumistTests/ScreenImageTests.swift": {
+      "module AlbumistEngine": 1
+    },
+    "App/AlbumistTests/ScreenRendering.swift": {
+      "module AlbumistEngine": 1
+    },
+    "Sources/AlbumistCore/Analysis/AnalysisContracts.swift": {
+      "function.constructor init(kind:observation:)": 1
+    },
+    "Sources/AlbumistCore/Analysis/ContentClassifiers.swift": {
+      "var.instance allowsAutomaticAssignment": 1
+    },
+    "Sources/AlbumistCore/Design/PhotoTint.swift": {
+      "function.method.static check(_:)": 1,
+      "var.static groundDark": 1,
+      "var.static groundLight": 1,
+      "var.static labelDark": 1,
+      "var.static labelLight": 1
+    },
+    "Sources/AlbumistCore/Diagnostics/GeometryTransformCycles.swift": {
+      "function.method.instance cycles(at:)": 1
+    },
+    "Sources/AlbumistCore/Domain/Collections.swift": {
+      "function.method.instance folder(atPath:)": 1
+    },
+    "Sources/AlbumistCore/Domain/FactsByID.swift": {
+      "var.instance count": 1
+    },
+    "Sources/AlbumistCore/Domain/FilmOffer.swift": {
+      "var.instance isShowing": 1
+    },
+    "Sources/AlbumistCore/Domain/Organization.swift": {
+      "var.instance isSensitive": 1
+    },
+    "Sources/AlbumistCore/Domain/StartPage.swift": {
+      "var.instance moreAlbums": 1,
+      "var.instance showsStarterSet": 1
+    },
+    "Sources/AlbumistCore/Domain/VideoPlayback.swift": {
+      "enum Session": 1,
+      "var.instance isRunning": 1,
+      "var.instance session": 1
+    },
+    "Sources/AlbumistCore/Execution/ChangeExecutor.swift": {
+      "var.instance appliedAssets": 1
+    },
+    "Sources/AlbumistCore/Geo/AirportTable.swift": {
+      "var.static source": 1
+    },
+    "Sources/AlbumistCore/Library/GridGeometry.swift": {
+      "var.static zero": 1
+    },
+    "Sources/AlbumistCore/Library/PhotoGridGestures.swift": {
+      "function.method.instance selection(from:)": 1,
+      "var.instance count": 1
+    },
+    "Sources/AlbumistCore/Memory/RecentRecords.swift": {
+      "var.instance count": 1
+    },
+    "Sources/AlbumistCore/Naming/Naming.swift": {
+      "var.static placeOnly": 1,
+      "var.static tripMonth": 1,
+      "var.static tripWithCountry": 1,
+      "var.static tripYearFirst": 1
+    },
+    "Sources/AlbumistCore/Places/Continent.swift": {
+      "var.static allCountryCodes": 1
+    },
+    "Sources/AlbumistCore/Places/CountryOutline.swift": {
+      "function.method.static silhouette(of:in:)": 1
+    },
+    "Sources/AlbumistCore/Places/HomeCandidates.swift": {
+      "var.instance name": 1
+    },
+    "Sources/AlbumistCore/Places/LocatorWindow.swift": {
+      "function.method.instance point(_:side:)": 1
+    },
+    "Sources/AlbumistCore/Places/OfflineWorldMap.swift": {
+      "function.method.instance renamed(_:to:)": 1,
+      "var.instance countryCount": 1
+    },
+    "Sources/AlbumistCore/Places/PlaceResolution.swift": {
+      "function.method.instance count(at:_:)": 1
+    },
+    "Sources/AlbumistCore/Places/TravelAtlas.swift": {
+      "var.instance continents": 1,
+      "var.instance firstTrip": 1,
+      "var.instance isEmpty": 1,
+      "var.instance longestTrip": 1
+    },
+    "Sources/AlbumistCore/Planning/ChangePlan.swift": {
+      "var.instance appliedSummary": 1
+    },
+    "Sources/AlbumistCore/Planning/FilmWatchClock.swift": {
+      "var.instance isPlaying": 1
+    },
+    "Sources/AlbumistCore/Planning/FreeAlbumLedger.swift": {
+      "var.instance count": 1
+    },
+    "Sources/AlbumistCore/Planning/FreeFilms.swift": {
+      "function.method.static offer(_:in:ledger:device:purchase:)": 1,
+      "var.instance plays": 1
+    },
+    "Sources/AlbumistCore/Planning/PlanCovers.swift": {
+      "var.instance isEmpty": 1
+    },
+    "Sources/AlbumistCore/Planning/PreviewButtonWord.swift": {
+      "function.constructor init(_:)": 1
+    },
+    "Sources/AlbumistCore/Planning/ResultCoverPrefetch.swift": {
+      "var.instance sharp": 1
+    },
+    "Sources/AlbumistCore/Planning/ResultCoverStack.swift": {
+      "function.method.static settleTime(count:calm:)": 1,
+      "var.instance isEmpty": 1
+    },
+    "Sources/AlbumistCore/Planning/ResultHeadline.swift": {
+      "function.constructor init(plan:inventory:albumistAlbums:)": 1
+    },
+    "Sources/AlbumistCore/Proposals/OrganizationSettings.swift": {
+      "enum Preset": 1,
+      "function.method.instance apply(_:)": 1,
+      "function.method.instance set(levels:)": 1,
+      "var.instance includeUncertain": 1,
+      "var.static default": 1
+    },
+    "Sources/AlbumistCore/Proposals/PhotoMenu.swift": {
+      "var.instance aspectRatio": 1,
+      "var.instance isEmpty": 1
+    },
+    "Sources/AlbumistCore/Proposals/ProposalDetailText.swift": {
+      "function.method.static group(_:facts:fallback:words:)": 1
+    },
+    "Sources/AlbumistCore/Proposals/ProposalEngine.swift": {
+      "function.method.instance proposals(for:overrides:)": 1
+    },
+    "Sources/AlbumistCore/Proposals/ProposalWords.swift": {
+      "var.static english": 1
+    },
+    "Sources/AlbumistCore/Proposals/SuggestionMenu.swift": {
+      "function.method.instance isEnabled(_:)": 1,
+      "var.instance isEmpty": 1,
+      "var.instance items": 1
+    },
+    "Sources/AlbumistCore/Rules/RuleEngine.swift": {
+      "enum ChangeKind": 1,
+      "enum RuleCondition": 1,
+      "enum RulePredicate": 1,
+      "enum RuleTarget": 1,
+      "enum Verdict": 1,
+      "function.constructor init(id:version:name:area:condition:excludedAssets:target:automationMode:priority:isEnabled:updatedAt:)": 1,
+      "function.method.instance effectiveMode(area:album:rule:)": 1,
+      "function.method.instance verdict(for:area:reliability:isSensitive:hasConflict:rule:)": 1,
+      "var.instance automationMode": 1,
+      "var.instance condition": 1,
+      "var.instance excludedAssets": 1,
+      "var.instance isEnabled": 1,
+      "var.instance target": 1,
+      "var.instance updatedAt": 1,
+      "var.instance version": 1
+    },
+    "Sources/AlbumistCore/Search/QueryParser.swift": {
+      "var.parameter allowLibraryAlbums": 1,
+      "var.parameter typed": 1
+    },
+    "Sources/AlbumistCore/Search/SearchText.swift": {
+      "function.method.instance insert(range:)": 1
+    },
+    "Sources/AlbumistCore/SelfCheck/SelfCheckFindings.swift": {
+      "function.method.instance merge(_:)": 1
+    },
+    "Sources/AlbumistCore/SelfCheck/SelfCheckRecord.swift": {
+      "function.method.instance found(_:)": 1
+    },
+    "Sources/AlbumistCore/Similarity/Similarity.swift": {
+      "function.constructor init(id:assetID:embedding:quality:)": 1
+    },
+    "Sources/AlbumistCore/Status/AlbumTabSections.swift": {
+      "var.instance fromAlbumist": 1
+    },
+    "Sources/AlbumistCore/Status/OrganizationStatusResolver.swift": {
+      "var.instance fullyShare": 1
+    },
+    "Sources/AlbumistCore/Time/Chronology.swift": {
+      "function.constructor init(id:title:start:end:)": 1,
+      "function.method.instance group(_:levels:)": 1
+    },
+    "Sources/AlbumistCore/Time/CountryTimeZoneTable.swift": {
+      "var.static databaseVersion": 1
+    },
+    "Sources/AlbumistCore/Time/CountryTimeZones.swift": {
+      "var.static allZones": 1
+    },
+    "Sources/AlbumistCore/Trips/Home.swift": {
+      "var.instance isEmpty": 1
+    },
+    "Sources/AlbumistCore/Trips/RecurringPlaces+Destinations.swift": {
+      "function.method.static mainPlace(of:calendar:radius:)": 1
+    },
+    "Sources/AlbumistCore/Trips/RecurringPlaces.swift": {
+      "var.parameter kind": 1
+    },
+    "Sources/AlbumistCore/Trips/TripDetector.swift": {
+      "function.method.instance analyse(in:corrections:places:home:excludeFromInference:progress:)": 1,
+      "function.method.instance detect(in:corrections:places:home:excludeFromInference:)": 1,
+      "function.method.instance detectedHome(in:corrections:places:progress:)": 1
+    },
+    "Sources/AlbumistCore/Trips/TripWorkshop.swift": {
+      "var.parameter call": 1
+    },
+    "Sources/AlbumistEngine/AnalysisDisplay.swift": {
+      "var.instance countdown": 1,
+      "var.instance position": 1
+    },
+    "Sources/AlbumistEngine/AnalysisPipeline.swift": {
+      "function.method.instance currentFacts()": 1,
+      "function.method.instance forgetRecentOnlineLookups()": 1,
+      "function.method.instance pause()": 1,
+      "function.method.instance setAfterPendingCheck(_:)": 1,
+      "function.method.instance setEarlyProbe(_:)": 1,
+      "function.method.instance setHomeSettings(_:)": 1,
+      "function.method.instance setOffActorProbe(_:)": 1,
+      "function.method.instance setStopPointProbe(_:)": 1,
+      "function.method.instance setZoneProbe(_:)": 1,
+      "function.method.static overall(stage:completed:total:)": 1,
+      "var.instance share": 1
+    },
+    "Sources/AlbumistEngine/DerivedLibrary.swift": {
+      "function.method.instance derivedLibrary(snapshot:settings:managed:scope:ownAlbums:)": 1,
+      "var.static nothing": 1
+    },
+    "Sources/AlbumistEngine/IgnoreChange.swift": {
+      "var.instance pending": 1
+    },
+    "Sources/AlbumistEngine/LibraryStatus.swift": {
+      "function.method.static compute(facts:snapshot:settings:overrides:contentAnalyzed:organizedByAlbumist:calendar:)": 1,
+      "function.method.static computeWithReasons(facts:snapshot:settings:overrides:contentAnalyzed:organizedByAlbumist:calendar:)": 1,
+      "function.method.static computeWithReasons(facts:snapshot:settings:overrides:contentAnalyzed:organizedByAlbumist:calendar:suggestionReads:)": 1
+    },
+    "Sources/AlbumistEngine/SelfCheck/SelfCheck.swift": {
+      "var.static afterRun": 1
+    },
+    "Sources/AlbumistEngine/SortedCountCard.swift": {
+      "var.instance isEmpty": 1,
+      "var.instance isTravel": 1
+    },
+    "Sources/AlbumistMap/AirborneFilter.swift": {
+      "function.method.static airborne(_:altitudes:)": 1
+    },
+    "Sources/AlbumistMap/CityDayFilm.swift": {
+      "function.method.instance contains(_:)": 1
+    },
+    "Sources/AlbumistMap/EarthColours.swift": {
+      "function.method.instance finish()": 1
+    },
+    "Sources/AlbumistMap/EarthCountries.swift": {
+      "var.static nobody": 1
+    },
+    "Sources/AlbumistMap/EarthGrip.swift": {
+      "var.instance turns": 1
+    },
+    "Sources/AlbumistMap/EarthMotion.swift": {
+      "var.instance isFlying": 1
+    },
+    "Sources/AlbumistMap/EarthShow.swift": {
+      "var.instance isOver": 1,
+      "var.instance seconds": 1
+    },
+    "Sources/AlbumistMap/FilmFacts.swift": {
+      "function.method.static busiestDay(of:)": 1
+    },
+    "Sources/AlbumistMap/FilmGroundCover.swift": {
+      "module AlbumistCore": 1
+    },
+    "Sources/AlbumistMap/FilmGroundPictures.swift": {
+      "module AlbumistCore": 1
+    },
+    "Sources/AlbumistMap/FilmPass.swift": {
+      "function.method.static place(origin:left:screen:words:top:bottomClearance:)": 1,
+      "var.static aspect": 1,
+      "var.static gap": 1,
+      "var.static margin": 1,
+      "var.static overPlace": 1,
+      "var.static widthShare": 1
+    },
+    "Sources/AlbumistMap/FilmPhotoDepth.swift": {
+      "var.instance isActive": 1,
+      "var.static maxPointOffset": 1
+    },
+    "Sources/AlbumistMap/FilmPhotoFraming.swift": {
+      "function.constructor init(_:)": 1,
+      "var.instance rect": 1,
+      "var.parameter salientBoxes": 1
+    },
+    "Sources/AlbumistMap/FilmSkyCut.swift": {
+      "var.parameter height": 1
+    },
+    "Sources/AlbumistMap/FilmSolar.swift": {
+      "enum Phase": 1,
+      "var.instance phase": 1
+    },
+    "Sources/AlbumistMap/FilmSwing.swift": {
+      "function.method.instance place(_:_:near:)": 1
+    },
+    "Sources/AlbumistMap/FlightTrack+Judging.swift": {
+      "function.method.instance inFlight(high:aloft:)": 1
+    },
+    "Sources/AlbumistMap/FlightTrack+Neighbours.swift": {
+      "module AlbumistCore": 1
+    },
+    "Sources/AlbumistMap/GlobeVector.swift": {
+      "function.operator.prefix -(_:)": 1,
+      "var.instance isFinite": 1,
+      "var.instance normalized": 1
+    },
+    "Sources/AlbumistMap/MapArcs.swift": {
+      "function.method.static leads(_:before:)": 1
+    },
+    "Sources/AlbumistMap/MapBasics.swift": {
+      "enum MapDistance": 1,
+      "enum MapShare": 1,
+      "function.method.instance isSmall(_:)": 1,
+      "function.method.instance shareOrigin(countryCode:)": 1
+    },
+    "Sources/AlbumistMap/MapModel+Pins.swift": {
+      "struct MapViewport": 1,
+      "var.instance weight": 1
+    },
+    "Sources/AlbumistMap/MapModel+Share.swift": {
+      "function.constructor init(from:to:weight:)": 1,
+      "struct SharePassport": 1,
+      "struct SharePhoto": 1,
+      "struct SharePostcard": 1,
+      "struct ShareWorld": 1,
+      "struct ShareYear": 1,
+      "var.instance weight": 1
+    },
+    "Sources/AlbumistMap/MapModel+World.swift": {
+      "var.static smallCountrySquareKilometers": 1
+    },
+    "Sources/AlbumistMap/MapModel.swift": {
+      "function.constructor init(_:place:fallback:)": 1,
+      "var.instance routeCoordinates": 1
+    },
+    "Sources/AlbumistMap/MapShareBuilder.swift": {
+      "enum ShareBuilding": 1,
+      "extension.enum MapShare": 1
+    },
+    "Sources/AlbumistMap/MapSummaryBuilder.swift": {
+      "function.method.static build(_:previous:)": 1
+    },
+    "Sources/AlbumistMap/PinGrouping.swift": {
+      "enum PinGrouping": 1,
+      "function.method.static visible(_:in:limit:spacingPoints:)": 1
+    },
+    "Sources/AlbumistMap/TravelBookFarewell.swift": {
+      "var.parameter height": 1,
+      "var.parameter width": 1
+    },
+    "Sources/AlbumistMap/TravelBookSheet.swift": {
+      "function.constructor init(middleX:middleY:scale:)": 1
+    },
+    "Sources/AlbumistMap/TravelCount.swift": {
+      "function.method.instance countries(ofTrip:)": 1
+    },
+    "Sources/AlbumistMap/TripFlight+Plan.swift": {
+      "var.parameter lens": 2
+    },
+    "Sources/AlbumistMap/TripFlight+Turn.swift": {
+      "var.instance fastest": 1
+    },
+    "Sources/AlbumistMap/TripGeometryBuilder+LocalDays.swift": {
+      "module AlbumistCore": 1
+    },
+    "Sources/AlbumistMap/TripGeometryBuilder+UnitVector.swift": {
+      "var.instance coordinate": 1
+    },
+    "Sources/AlbumistMap/TripPhotos.swift": {
+      "function.method.static collect(geometry:facts:looks:)": 1
+    },
+    "Sources/AlbumistMap/WorldRegions.swift": {
+      "var.instance continent": 1
+    },
+    "Sources/AlbumistStore/AlbumistStore.swift": {
+      "function.method.instance asset(_:)": 1,
+      "function.method.instance awaitsFinalization(_:)": 1,
+      "function.method.instance ignoredAssets()": 1,
+      "function.method.instance labelsVersions()": 1,
+      "function.method.instance progress(stage:)": 1,
+      "function.method.instance rawResult(kind:asset:)": 1,
+      "function.method.instance recognizedText(for:)": 1,
+      "function.method.instance ruleHistory(_:)": 1,
+      "function.method.instance saveRule(_:)": 1,
+      "function.method.instance searchText(_:limit:)": 1,
+      "function.method.instance setProgress(stage:cursor:version:completed:)": 1,
+      "struct StageProgress": 1,
+      "var.instance schemaVersion": 1,
+      "var.instance securesDeletes": 1
+    },
+    "Sources/AlbumistStore/SQLiteDatabase.swift": {
+      "var.instance changes": 1,
+      "var.instance securesDeletes": 1
+    },
+    "Sources/AlbumistStore/SafetyBackup.swift": {
+      "function.method.instance restore(_:includingLibraryState:)": 1,
+      "function.method.instance restoreLibraryState(_:)": 1,
+      "function.method.instance safetyBackup(now:)": 1
+    },
+    "Sources/AlbumistStore/UnreadableValues.swift": {
+      "var.parameter type": 2
+    },
+    "Sources/AlbumistTestSupport/AppSource.swift": {
+      "enum AppSource": 1
+    },
+    "Sources/AlbumistTestSupport/Fakes.swift": {
+      "class ManualTime": 1,
+      "class MemoryPlaceCache": 1,
+      "class ResultCollector": 1,
+      "function.method.instance expireHistory()": 1,
+      "function.method.instance set(access:)": 1,
+      "function.method.instance set(accessDuringNextWholeRead:)": 1,
+      "function.method.instance set(arrivingDuringWholeRead:)": 1,
+      "function.method.instance set(changesFail:)": 1,
+      "function.method.instance set(changesThrow:)": 1,
+      "function.method.instance set(hidden:)": 1,
+      "function.method.instance set(inventory:)": 1,
+      "function.method.instance set(missingFromFetchByID:)": 1,
+      "function.method.instance set(onChangedRead:)": 1,
+      "function.method.instance set(onWholeReadProgress:)": 1,
+      "function.method.instance set(pauseAfterChecks:wifi:)": 1,
+      "function.method.instance set(selection:)": 1,
+      "struct ChangesUnanswered": 1
+    },
+    "Sources/AlbumistTestSupport/Fixtures.swift": {
+      "var.static florence": 1,
+      "var.static lakeVillage": 1,
+      "var.static munichWork": 1,
+      "var.static naples": 1,
+      "var.static sydney": 1
+    },
+    "Sources/AlbumistTestSupport/InMemoryAlbumMemory.swift": {
+      "class InMemoryAlbumMemory": 1
+    },
+    "Sources/AlbumistTestSupport/InMemoryPhotoLibrary.swift": {
+      "enumelement silentlyIgnored": 1,
+      "function.method.instance setBlankInventoryReads(_:skipping:)": 1,
+      "function.method.instance setDeletionBehavior(_:times:)": 1,
+      "function.method.instance setFailAfterWrites(_:afterApplying:)": 1,
+      "function.method.instance setFailingCollectionReads(_:)": 1,
+      "function.method.instance setWriteAllowed(_:)": 1,
+      "function.method.instance userDeletesAssets(_:)": 1,
+      "function.method.instance userEdit(_:)": 1,
+      "var.instance latest": 1
+    },
+    "Sources/AlbumistTestSupport/TimingLimit.swift": {
+      "enum TimingLimit": 1
+    }
+  }
+}

@@ -795,6 +795,7 @@ struct ProposalDetailView: View {
                 }
             }
         }
+        .readsSuggestion(model)
         .onAppear {
             // A name given before is where the field starts. A name typed here stays while
             // another screen was on top (a photo, the preview): it was wiped on the way back.
@@ -858,6 +859,7 @@ struct ProposalDetailView: View {
         // Its calm colour, once a sharp photo shows: never of "Vorschau ausgeblendet" or the
         // placeholder.
         .coverTint(of: ids, aspectRatio: ratio, sharp: coverIsPhoto, hidden: card.hidesPreview, into: $tint) // Design W3 H13: photo tint
+        .environment(\.photoPlace, .pageCover)
         .overlay { coverPlay }
         .accessibilityHidden(true)
         // The cover starts under the bar, which keeps the system's look: over a bright photo the clock and the buttons were

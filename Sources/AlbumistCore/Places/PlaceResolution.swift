@@ -93,6 +93,14 @@ public final class RequestLog: Sendable {
         }
     }
 
+    /// How long until `slots` requests are free in the window; zero when they are.
+    public func wait(for slots: Int, at now: Duration, _ throttle: RequestThrottle) -> Duration {
+        times.withLock { times in
+            let used = times.filter { now - $0 < throttle.window }, over = used.count - (throttle.maxRequests - slots)
+            return over > 0 ? throttle.window - (now - used[over - 1]) : .zero
+        }
+    }
+
     /// Requests made within the window before `now`.
     public func count(at now: Duration, _ throttle: RequestThrottle) -> Int {
         times.withLock { times in times.filter { now - $0 < throttle.window }.count }
@@ -169,6 +177,7 @@ public actor PlaceResolutionService {
     private let time: TimeSource
     private let now: @Sendable () -> Date
     private let requestLog: RequestLog
+    private let lookup: LookupInTime
     /// Told how long a wait for the geocoder still takes, and `nil` when it is over (see `resolve`).
     private var onWait: (@Sendable (Duration?) async -> Void)?
     /// Longest single sleep between two checks of `shouldStop`: Pause, heat or the end of the
@@ -188,7 +197,15 @@ public actor PlaceResolutionService {
         requestLog: RequestLog = RequestLog(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.init(map: map, geocoder: geocoder, cache: cache, policy: policy, throttle: throttle, time: time, requestLog: requestLog,
+                  lookup: LookupInTime(), now: now)
+    }
+
+    init(map: OfflineWorldMap?, geocoder: (any ReverseGeocoding)?, cache: any PlaceCaching, policy: PlaceResolutionPolicy,
+         throttle: RequestThrottle = .apple, time: TimeSource = .live(), requestLog: RequestLog = RequestLog(), lookup: LookupInTime,
+         now: @escaping @Sendable () -> Date = { Date() }) {
         self.requestLog = requestLog
+        self.lookup = lookup
         self.map = map
         self.geocoder = geocoder
         self.cache = cache
@@ -220,9 +237,13 @@ public actor PlaceResolutionService {
     ///
     /// `askingAnew`: raster cells asked for although they have an answer, which counts until the new one is there; the requests
     /// of the photos that have it are marked (`Request.isAskedAnew`).
+    ///
+    /// `first`: raster cells asked for before all others, in this order, while photos in them wait for a town: where the user
+    /// lives (Z508). One lookup there names most of the photos, "Dein Zuhause" and the question about it.
     public func resolve(
         _ requests: [Request],
         refining: Bool = false,
+        first: [GeoCell] = [],
         askingAnew anew: Set<GeoCell> = [],
         maxOnlineRequests: Int? = nil,
         mayWait: Bool = true,
@@ -309,17 +330,11 @@ public actor PlaceResolutionService {
         await progress?(processed)
         await checked?(requests.count)
 
-        // One online request per raster cell, highest priority and biggest cells first; those with an answer already last.
+        // One online request per raster cell, in the order of `CellRank`.
         let cellMeters = policy.cellMeters(refining: refining)
         let groups = Dictionary(grouping: needsOnline + settled) { GeoCell($0.coordinate, sizeMeters: cellMeters) }
-            .sorted { a, b in
-                let waitsA = !a.value.allSatisfy(\.isAskedAnew), waitsB = !b.value.allSatisfy(\.isAskedAnew)
-                if waitsA != waitsB { return waitsA }
-                let pa = a.value.map(\.priority).max() ?? 0, pb = b.value.map(\.priority).max() ?? 0
-                if pa != pb { return pa > pb }
-                if a.value.count != b.value.count { return a.value.count > b.value.count }
-                return a.key.description < b.key.description
-            }
+            .map { (cell: $0.key, members: $0.value, rank: CellRank($0.key, $0.value, first: first)) }
+            .sorted { $0.rank < $1.rank }
 
         var onlineDisabled = !policy.onlineAllowed || geocoder == nil
         // The user switched the online lookup off (not offline, refused or paused).
@@ -328,7 +343,7 @@ public actor PlaceResolutionService {
         func hasNoCountry(_ member: Request) -> Bool {
             !member.hasTown && !member.hasCountry && !savedFromMap.contains(member.assetID)
         }
-        for (cell, members) in groups {
+        for (cell, members, _) in groups {
             let pendingBefore = outcome.pendingOnline.count
             let open = members.filter { !$0.isAskedAnew }
             if Task.isCancelled { outcome.pendingOnline.formUnion(open.map(\.assetID)); outcome.reachedAll = false; continue }
@@ -436,6 +451,33 @@ public actor PlaceResolutionService {
             }
         }
         return outcome
+    }
+
+    /// Which raster cell is asked for first (Z508): the cells named first (`first`), then those with photos that have no town
+    /// at all, by priority (trips, frequent places, the rest) and by how many photos wait, then those only asked for a finer
+    /// town (the night), and last those that have an answer already (`Request.isAskedAnew`). Before, the finer towns of the
+    /// trips came before photos without any: a night iOS ended early left the user's home named after its region.
+    struct CellRank: Comparable {
+        /// The place in `first`, for a cell with photos without a town.
+        var place: Int
+        var group: Int
+        var priority: Int
+        var photos: Int
+        var name: String
+
+        init(_ cell: GeoCell, _ members: [Request], first: [GeoCell]) {
+            let open = members.filter { !$0.isAskedAnew }, townless = open.filter { !$0.hasTown }
+            let waiting = townless.isEmpty ? (open.isEmpty ? members : open) : townless
+            place = townless.isEmpty ? .max : first.firstIndex(of: cell) ?? .max
+            group = open.isEmpty ? 2 : (townless.isEmpty ? 1 : 0)
+            priority = waiting.map(\.priority).max() ?? 0
+            photos = waiting.count
+            name = cell.description
+        }
+
+        static func < (a: Self, b: Self) -> Bool {
+            (a.place, a.group, -a.priority, -a.photos, a.name) < (b.place, b.group, -b.priority, -b.photos, b.name)
+        }
     }
 
     // MARK: Decisions
@@ -557,8 +599,14 @@ public actor PlaceResolutionService {
             case .switchedOff: return .switchedOff
             case .full: return .noSlot
             }
+            let answer: Result<PlaceComponents?, any Error>
+            switch await lookup.ask(geocoder, coordinate, in: policy.townLanguage, shouldStop: shouldStop) {
+            case .answered(let result): answer = result
+            case .stopped: return .stopped
+            case .silent: return .offline
+            }
             do {
-                return .found(try await geocoder.reverseGeocode(coordinate, in: policy.townLanguage))
+                return .found(try answer.get())
             } catch let error as GeocodingError {
                 switch error {
                 case .rateLimited(let retryAfter):

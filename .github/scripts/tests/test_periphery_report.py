@@ -71,6 +71,86 @@ class ReportTests(unittest.TestCase):
         self.assertIn("| 5 more (PERIPHERY_FINDING lines in the log, artifact \"periphery\") | | |", periphery_report.summary(findings, listed=40))
 
 
+# Real findings of the nightly run on main 9e302ad1 (21.12.2026, run 50928186445), as its log prints them.
+REAL = """\
+App/Albumist/App/Shortcuts.swift:30 | var.static description | unused
+App/Albumist/App/Shortcuts.swift:48 | var.static description | unused
+App/Albumist/DesignSystem/CardBadge.swift:2 | module AlbumistCore | unused
+App/Albumist/DesignSystem/Theme.swift:464 | struct StatusBadge | unused
+App/Albumist/Map/World/Film/FilmLight.swift:16 | var.static clearFade | unused
+"""
+
+
+def real_findings(extra=()):
+    rows = [line.split(" | ") for line in REAL.splitlines()]
+    return [finding(what.split(" ", 1)[1], f"{where}:5", what.split(" ", 1)[0], (hint,)) for where, what, hint in rows] + list(extra)
+
+
+class NewUnusedCodeTests(unittest.TestCase):
+    """A179: unused code beyond the baseline fails the check; what was known before does not."""
+
+    def run_main(self, findings, baseline=None, text=None):
+        with tempfile.TemporaryDirectory() as folder:
+            path, known, written = (os.path.join(folder, name) for name in ("findings.json", "baseline.json", "written.json"))
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(findings, f)
+            if baseline is not None or text is not None:
+                with open(known, "w", encoding="utf-8") as f:
+                    f.write(text if text is not None else json.dumps({"unused": baseline}))
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = periphery_report.main(["--status", "0", "--baseline", known, "--write-baseline", written, path])
+            self.assertEqual(os.path.exists(written), baseline is not None)
+            return code, out.getvalue(), err.getvalue(), json.load(open(written, encoding="utf-8")) if baseline is not None else None
+
+    def test_the_known_ones_pass_also_on_other_lines(self):
+        known = periphery_report.unused(real_findings())
+        self.assertEqual(known["App/Albumist/App/Shortcuts.swift"], {"var.static description": 2})
+        moved = [dict(f, location=f["location"].replace(".swift:", ".swift:1")) for f in real_findings()]
+        code, out, err, written = self.run_main(moved, known)
+        self.assertEqual(code, 0)
+        self.assertIn("**0 new** unused", out)
+        self.assertNotIn("PERIPHERY_NEW", err)
+        self.assertNotIn("PERIPHERY_GONE", err)
+        self.assertEqual(written, {"unused": known})
+
+    def test_new_unused_code_fails_and_is_named(self):
+        known = periphery_report.unused(real_findings())
+        new = [finding("neverCalled(_:)", "Sources/AlbumistCore/B.swift:7:5"),
+               finding("description", "App/Albumist/App/Shortcuts.swift:90:5", "var.static")]
+        code, out, err, _ = self.run_main(real_findings(new), known)
+        self.assertEqual(code, 1)
+        self.assertIn("**2 new** unused", out)
+        self.assertIn("PERIPHERY_NEW Sources/AlbumistCore/B.swift:7 | function.method.instance neverCalled(_:)", err)
+        # A third one of a declaration counted twice is new too.
+        self.assertIn("PERIPHERY_NEW App/Albumist/App/Shortcuts.swift:90 | var.static description", err)
+        self.assertIn("::error file=Sources/AlbumistCore/B.swift,line=7,title=New unused code::", err)
+
+    def test_other_kinds_of_finding_never_fail(self):
+        others = [finding("count", "Sources/AlbumistCore/B.swift:3:9", "var.instance", ("assignOnlyProperty",)),
+                  finding("make()", "Sources/AlbumistCore/B.swift:9:9", hints=("redundantPublicAccessibility",))]
+        self.assertEqual(self.run_main(real_findings(others), periphery_report.unused(real_findings()))[0], 0)
+
+    def test_removed_code_is_named_and_passes(self):
+        code, out, err, written = self.run_main(real_findings()[:3], periphery_report.unused(real_findings()))
+        self.assertEqual(code, 0)
+        self.assertIn("PERIPHERY_GONE App/Albumist/DesignSystem/Theme.swift | struct StatusBadge", err)
+        self.assertIn("2 entries of the baseline are gone", out)
+        self.assertNotIn("App/Albumist/DesignSystem/Theme.swift", written["unused"])
+
+    def test_a_baseline_that_cannot_be_read_fails(self):
+        for text in (None, "", "[]", "{}", '{"unused": {"A.swift": {"struct A": 0}}}', '{"unused": {"A.swift": 1}}'):
+            code, _, err, _ = self.run_main(real_findings(), text=text)
+            self.assertEqual(code, 1, text)
+            self.assertIn("cannot be read", err, text)
+
+    def test_the_baseline_in_the_repository(self):
+        with open(os.path.join(ROOT, ".github", "periphery-baseline.json"), encoding="utf-8") as f:
+            known = json.load(f)["unused"]
+        self.assertGreater(len(known), 5)
+        self.assertTrue(all(count > 0 for names in known.values() for count in names.values()))
+
+
 class PinTests(unittest.TestCase):
     def test_pinned_in_the_lint_file(self):
         pin = toolchain.lint_pins()["periphery"]
@@ -104,6 +184,7 @@ class WorkflowTests(unittest.TestCase):
         # runs "bash -e" without pipefail).
         self.assertIn("| tee -a \"$GITHUB_STEP_SUMMARY\"", text)
         self.assertIn("set -o pipefail", text)
+        self.assertIn("--baseline .github/periphery-baseline.json", text)
 
 
 if __name__ == "__main__":

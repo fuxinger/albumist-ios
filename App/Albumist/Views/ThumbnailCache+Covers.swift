@@ -9,8 +9,7 @@ extension ThumbnailCache {
     @discardableResult
     func keepCover(_ image: UIImage, screenshot: Bool, for id: AssetID, pixels: CGSize) -> Bool {
         guard ThumbnailRequest.isSharp(image, for: pixels) else { return false }
-        let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
-        covers.setObject(CachedCover(image: image, screenshot: screenshot), forKey: Self.coverKey(id, pixels), cost: cost)
+        covers.setObject(CachedCover(image: image, screenshot: screenshot), forKey: Self.coverKey(id, pixels), cost: image.bytesInMemory)
         return true
     }
 
@@ -43,5 +42,14 @@ final class CachedCover {
     init(image: UIImage, screenshot: Bool) {
         self.image = image
         self.screenshot = screenshot
+    }
+}
+
+extension UIImage {
+    /// What the picture takes in memory. Read from the picture, never guessed as four bytes a pixel: Photos hands a photo
+    /// that is HDR by itself out with eight (Mac proof of 23.12.2026), and the stores would hold twice their limit.
+    var bytesInMemory: Int {
+        guard let cgImage else { return Int(size.width * scale * size.height * scale) * 4 }
+        return cgImage.bytesPerRow * cgImage.height
     }
 }

@@ -161,6 +161,40 @@ struct AppModelUndoNoteTests {
         #expect(model.changeNote == nil)
     }
 
+    /// "Hessen" got the name of its town while the note is on screen (Z508): the choice is the town's now, and "Rückgängig" takes back
+    /// both what is stored of it and what is still stored of "Hessen" (check of 24.12.2026, M2).
+    @Test func undoFollowsThePlaceToItsTown() async throws {
+        let dir = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (model, store) = try makeModel(in: dir)
+        let (hessen, fulda) = (suggestion("hessen"), suggestion("fulda")), renamed = [RenamedPlace(before: hessen.id, now: fulda.id)]
+        func show(_ proposal: AlbumProposal) {
+            model.snapshot = ProposalSnapshot(generatedAt: .now, scope: .all, proposals: [proposal], matches: [:])
+        }
+        show(hessen)
+        model.suggestedName("Bei Oma", for: hessen)
+        show(fulda)
+        model.goOn(with: renamed)
+        #expect(model.userTitles[fulda.id] == "Bei Oma")
+        await model.undoChangeNote(try #require(model.changeNote))
+        #expect(model.userTitles[fulda.id]?.isEmpty != false && model.changeNote == nil)
+
+        show(hessen)
+        model.notNow(hessen, says: false)
+        let drawn = try #require(model.changeNote)
+        try await eventually("the stored rejection") { try await rejections(store).contains(hessen.id) }
+        // As the analysis stores it.
+        try await store.addOverride(UserOverride(scope: .source(fulda.id), decision: .rejectProposal))
+        show(fulda)
+        model.goOn(with: renamed)
+        #expect(model.decisions[fulda.id] == .reject && model.changeNote?.id == drawn.id)
+        await model.undoChangeNote(drawn)
+        #expect(model.decisions[fulda.id] == nil && model.decisions[hessen.id] == nil)
+        #expect(try await rejections(store).isEmpty)
+        #expect(model.changeNote == nil)
+        try await eventually("the analysis the undo may start") { !model.analysis.isRunning }
+    }
+
     /// The app's alert (a "Rückgängig" that could not run) is up: its "OK" is no tap elsewhere, so no note counts as shown.
     @Test func theAlertsOKEndsNoNote() {
         let model = AppModel()

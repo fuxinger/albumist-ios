@@ -108,7 +108,7 @@ struct UndoNotesSourceTests {
         let reopen = Self.squeezed(try #require(AppSource.body(of: "func reopenAfterNotNow(", in: model)))
         let waits = "guard!runNeeded(toShow:proposal,runs:runs)||(!executionClaimed&&!execution.isRunning)else{message=.busyreturnfalse}"
         let plan = try #require(reopen.range(of: waits), "\(reopen)")
-        let lift = try #require(reopen.range(of: "tryawaitliftRejection(of:[proposal.id])"))
+        let lift = try #require(reopen.range(of: "tryawaitliftRejection(of:earlier.union([proposal.id]))"))
         let chosen = try #require(reopen.range(of: "guarddecisions[proposal.id]==.rejectelse{returntrue}decisions[proposal.id]=before"),
                                   "a choice made during the lift is overwritten: \(reopen)")
         #expect(plan.lowerBound < lift.lowerBound && lift.lowerBound < chosen.lowerBound, "\(reopen)")

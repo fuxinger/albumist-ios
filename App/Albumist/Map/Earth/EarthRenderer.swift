@@ -14,8 +14,10 @@ final class EarthRenderer: NSObject {
         var right, up, back: SIMD4<Float>
         var size, middle: SIMD2<Float>
         var radius, scale, dark, contrast, appear: Float
+        /// 1: the globe on the start page's tile (`EarthStill`).
+        var small: Float = 0
         /// To the end of a row of four.
-        var unused0: Float = 0, unused1: Float = 0, unused2: Float = 0
+        var unused1: Float = 0, unused2: Float = 0
     }
 
     /// `EarthInk` in the shader.
@@ -25,7 +27,7 @@ final class EarthRenderer: NSObject {
     }
 
     /// The numbers of the mask: one for each value of a byte.
-    static let countries = 256
+    nonisolated static let countries = 256
     static let picturesInFlight = 3
     static let appearSeconds = 0.35
 
@@ -212,37 +214,15 @@ final class EarthRenderer: NSObject {
     #if DEBUG
     /// AlbumistTests only: the earth as it stands now, drawn into memory. What Metal puts on the screen cannot be read back there.
     func pictureForTesting(size: CGSize, scale: Double) -> CGImage? {
-        guard let device, let queue, let pipeline, let textures, !inks.isEmpty else { return nil }
-        let width = Int(size.width * scale), height = Int(size.height * scale)
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
-        descriptor.usage = .renderTarget
-        descriptor.storageMode = .shared
-        let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = device.makeTexture(descriptor: descriptor)
-        pass.colorAttachments[0].loadAction = .clear
-        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-        pass.colorAttachments[0].storeAction = .store
-        guard let target = pass.colorAttachments[0].texture, let commands = queue.makeCommandBuffer(),
-              let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return nil }
-        encode(uniforms(size: size, scale: scale, appear: 1), pipeline, textures, with: encoder)
-        commands.commit()
-        commands.waitUntilCompleted()
-        let info = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
-        guard commands.status == .completed,
-              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: info),
-              let bytes = context.data else { return nil }
-        target.getBytes(bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
-        return context.makeImage()
+        guard let queue, let pipeline, let textures, !inks.isEmpty else { return nil }
+        return EarthStill.picture(width: Int(size.width * scale), height: Int(size.height * scale), queue: queue) {
+            encode(uniforms(size: size, scale: scale, appear: 1), pipeline, textures, with: $0)
+        }
     }
     #endif
 
     private func uniforms(size: CGSize, scale: Double, appear: Double) -> Uniforms {
-        let camera = model.view, axes = camera.axes
-        func four(_ v: GlobeVector) -> SIMD4<Float> { SIMD4(Float(v.x), Float(v.y), Float(v.z), 0) }
-        return Uniforms(right: four(axes.right), up: four(axes.up), back: four(axes.back), size: SIMD2(Float(size.width), Float(size.height)),
-                        middle: SIMD2(Float(camera.centre.x), Float(camera.centre.y)), radius: Float(camera.radius), scale: Float(scale),
-                        dark: isDark ? 1 : 0, contrast: highContrast ? 1 : 0, appear: Float(appear))
+        Uniforms(model.view, size: size, scale: scale, isDark: isDark, highContrast: highContrast, appear: appear)
     }
 
     private func fill(_ buffer: any MTLBuffer) {
@@ -258,6 +238,16 @@ final class EarthRenderer: NSObject {
         }
         if let front = model.front, let number = EarthCountries.numbers[front] { table[number].level.y = 1 }
         if let tapped = model.tappedCode, let number = EarthCountries.numbers[tapped] { table[number].level.y = 2 }
+    }
+}
+
+extension EarthRenderer.Uniforms {
+    init(_ camera: EarthView, size: CGSize, scale: Double, isDark: Bool, highContrast: Bool, appear: Double = 1, small: Bool = false) {
+        func four(_ v: GlobeVector) -> SIMD4<Float> { SIMD4(Float(v.x), Float(v.y), Float(v.z), 0) }
+        let axes = camera.axes
+        self.init(right: four(axes.right), up: four(axes.up), back: four(axes.back), size: SIMD2(Float(size.width), Float(size.height)),
+                  middle: SIMD2(Float(camera.centre.x), Float(camera.centre.y)), radius: Float(camera.radius), scale: Float(scale),
+                  dark: isDark ? 1 : 0, contrast: highContrast ? 1 : 0, appear: Float(appear), small: small ? 1 : 0)
     }
 }
 

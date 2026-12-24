@@ -35,20 +35,25 @@ enum EarthImages {
     @concurrent
     static func loaded(_ box: EarthDevice) async -> Result<EarthTextures, EarthLoadError> { load(box) }
 
-    static func load(_ box: EarthDevice) -> Result<EarthTextures, EarthLoadError> {
+    /// `width`: smaller pictures, for a small earth (`EarthStill`): the whole ones take about 170 MB.
+    static func load(_ box: EarthDevice, width: Int? = nil) -> Result<EarthTextures, EarthLoadError> {
         let device = box.device
         do {
             guard let queue = device.makeCommandQueue(), let commands = queue.makeCommandBuffer() else { throw EarthLoadError(message: "Metal queue") }
-            let day = try MTKTextureLoader(device: device).newTexture(URL: url("EarthBlueMarble-5400", "jpg"), options: [
+            let options: [MTKTextureLoader.Option: Any] = [
                 .SRGB: NSNumber(value: false),
                 .generateMipmaps: NSNumber(value: true),
                 .textureUsage: NSNumber(value: MTLTextureUsage.shaderRead.rawValue),
                 .textureStorageMode: NSNumber(value: MTLStorageMode.private.rawValue),
-            ])
+            ]
+            let loader = MTKTextureLoader(device: device), file = try url("EarthBlueMarble-5400", "jpg")
+            let day = if let width { try loader.newTexture(cgImage: smaller(file, width: width), options: options) } else {
+                try loader.newTexture(URL: file, options: options)
+            }
             try goOn()
-            let detail = try channels(of: "EarthDetail", "jpg", smooth: [true, true, true], device: device)
+            let detail = try channels(of: "EarthDetail", "jpg", smooth: [true, true, true], width: width, device: device)
             try goOn()
-            let mask = try channels(of: "EarthMask", "png", smooth: [true, false, true], device: device)
+            let mask = try channels(of: "EarthMask", "png", smooth: [true, false, true], width: width, device: device)
             try goOn()
             guard let blit = commands.makeBlitCommandEncoder() else { throw EarthLoadError(message: "Metal blit") }
             for texture in detail + mask {
@@ -78,15 +83,28 @@ enum EarthImages {
         return url
     }
 
+    /// A photo of the earth at a smaller size, read as such: never whole in memory.
+    private static func smaller(_ file: URL, width: Int) throws -> CGImage {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                                                          kCGImageSourceThumbnailMaxPixelSize: width] as CFDictionary) else {
+            throw EarthLoadError(message: file.lastPathComponent)
+        }
+        return image
+    }
+
     /// Red, green and blue of a picture as a texture each; `smooth`: with smaller sizes of itself for the whole earth. The country's
     /// number has none: between two numbers there is no third.
-    private static func channels(of name: String, _ type: String, smooth: [Bool], device: any MTLDevice) throws -> [any MTLTexture] {
+    private static func channels(of name: String, _ type: String, smooth: [Bool], width smaller: Int?,
+                                 device: any MTLDevice) throws -> [any MTLTexture] {
         let file = try url(name, type)
         guard let source = CGImageSourceCreateWithURL(file as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary) else {
             throw EarthLoadError(message: "\(name).\(type)")
         }
-        let width = image.width, height = image.height, space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpaceCreateDeviceRGB()
+        // Drawn smaller without blending, below: the countries' numbers stay numbers.
+        let width = min(smaller ?? image.width, image.width), height = image.height * width / image.width
+        let space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpaceCreateDeviceRGB()
         // Four bytes a point: red, green, blue and one unused.
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue), let data = context.data else {

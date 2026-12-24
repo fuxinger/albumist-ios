@@ -9457,6 +9457,28 @@
         }
       }
     },
+    "neueste Reise %@" : {
+      "comment" : "VoiceOver, on the start page's tile Weltkugel: the newest trip's place and month",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "latest trip %@"
+          }
+        }
+      }
+    },
+    "neuester Stempel %@" : {
+      "comment" : "VoiceOver, on the start page's tile Reisepass: the country of the newest stamp",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "latest stamp %@"
+          }
+        }
+      }
+    },
     "seit %@" : {
       "localizations" : {
         "en" : {

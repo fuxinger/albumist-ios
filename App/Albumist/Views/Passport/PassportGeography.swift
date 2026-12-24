@@ -20,16 +20,11 @@ final class PassportGeography {
         var visited: [String: Path]
     }
 
-    /// A globe, around its middle: on the overview, and larger on the start page's tile.
+    /// The overview's globe, around its middle.
     struct Globe: Sendable {
         var land: Path
         var visited: Path
         var graticule: Path
-        /// The middles of the visited lands in front, by code, and of the home country: never the home itself.
-        var places: [String: CGPoint]
-        var home: CGPoint?
-        /// From home to those lands.
-        var ways: Path
     }
 
     /// What one loading made.
@@ -75,13 +70,19 @@ final class PassportGeography {
         outlines.merge(made.outlines) { _, new in new }
     }
 
-    static func globeKey(_ countries: [String], home: String?, radius: Double = PassportGlobeView.radius) -> String {
-        countries.joined(separator: ",") + "|\(home ?? "")|\(radius)"
+    /// The middle of a country's land, all that is ever shown of a home; nil before the map is there.
+    func middle(of code: String) -> GeoCoordinate? {
+        guard let world else { return nil }
+        return (world.map.lands[code]?.middle).flatMap { world.map.projection.place(at: $0) }
+    }
+
+    static func globeKey(_ countries: [String], home: String?) -> String {
+        countries.joined(separator: ",") + "|\(home ?? "")"
     }
 
     /// Kept, so a picture to share has it at once; nothing before the map is there.
-    func makeGlobe(over countries: [String], home: String?, radius: Double = PassportGlobeView.radius) async {
-        let key = Self.globeKey(countries, home: home, radius: radius)
+    func makeGlobe(over countries: [String], home: String?) async {
+        let key = Self.globeKey(countries, home: home), radius = PassportGlobeView.radius
         guard globes[key] == nil, let world else { return }
         globes[key] = await Task.detached(priority: .userInitiated) { Self.globe(world, countries: countries, home: home, radius: radius) }.value
     }
@@ -99,17 +100,7 @@ final class PassportGeography {
         }
         var graticule = Path()
         for line in globe.graticule { graticule.addLines(line.map { CGPoint(x: $0.x, y: $0.y) }) }
-        let start = home.flatMap(middle)
-        var places: [String: CGPoint] = [:], ways = Path()
-        for code in countries {
-            guard let place = middle(code) else { continue }
-            let (point, isInFront) = globe.point(place)
-            if isInFront { places[code] = CGPoint(x: point.x, y: point.y) }
-            if let start { ways.addLines(globe.arc(from: start, to: place).map { CGPoint(x: $0.x, y: $0.y) }) }
-        }
-        let homePoint = start.map(globe.point).flatMap { $0.isInFront ? CGPoint(x: $0.point.x, y: $0.point.y) : nil }
-        return Globe(land: path(lands.flatMap { globe.rings($0.rings) }), visited: visited, graticule: graticule, places: places, home: homePoint,
-                     ways: ways)
+        return Globe(land: path(lands.flatMap { globe.rings($0.rings) }), visited: visited, graticule: graticule)
     }
 
     nonisolated private static func world(of map: OfflineWorldMap) -> World {

@@ -89,7 +89,8 @@ struct PhotoTiltSourceTests {
     /// In the first analysis it gives way: one depth at a time, none after the show stuttered or iOS warned about memory.
     @Test func inTheJourneyTheAnalysisComesFirst() throws {
         let tilt = try Self.code("App/Albumist/Model/JourneyTilt.swift")
-        for rule in ["guard working == nil", "prefix(2)", "if pace.stutters(since: before), !staysOn { return leaveOut() }",
+        for rule in ["guard working == nil", "prefix(2)", "if pace.stutters(since: before), !staysOn { return leaveOut(",
+                     "if watch.stutters(pace, while: reader.isAway), !staysOn { return leaveOut(",
                      "var staysOn = false", "guard PhotoTiltReader.isAllowed, let journey, let clock, !clock.isLanding"] {
             #expect(tilt.contains(rule), "\(rule)")
         }

@@ -64,4 +64,29 @@ struct JourneyLeanTests {
         for _ in 0..<60 { now.count(1 / 60.0, flying: true) }
         #expect(!now.stutters(since: before))
     }
+
+    @Test("While the photo moves the show is watched two seconds at a time; what stuttered while it stood still does not count")
+    func watched() {
+        /// After how many pictures it is seen, each `late` th of them late from `from` on; the photo moves from `moves` on.
+        func seen(late: Int, from: Int = 0, moves: Int = 0, of count: Int = 1_200) -> Int? {
+            var watch = JourneyPace.Watch(), pace = JourneyPace()
+            for picture in 0..<count {
+                pace.count(picture >= from && picture % late == 0 ? 1 / 20.0 : 1 / 60.0, flying: true)
+                if watch.stutters(pace, while: picture >= moves) { return picture }
+            }
+            return nil
+        }
+        #expect(seen(late: 1_201) == nil && seen(late: 40) == nil)
+        // A simulator's pace: every third picture late. Seen within half a second, also after a long calm while.
+        #expect(seen(late: 3).map { $0 < 30 } == true)
+        #expect(seen(late: 3, from: 900).map { $0 - 900 < 90 } == true, "\(String(describing: seen(late: 3, from: 900)))")
+        #expect(seen(late: 3, moves: 600).map { $0 >= 600 } == true)
+        // Bad only while the photo stood still.
+        var watch = JourneyPace.Watch(), pace = JourneyPace()
+        for picture in 0..<600 {
+            pace.count(picture < 300 ? 1 / 20.0 : 1 / 60.0, flying: true)
+            let stutters = watch.stutters(pace, while: picture >= 300)
+            #expect(!stutters, "\(picture)")
+        }
+    }
 }

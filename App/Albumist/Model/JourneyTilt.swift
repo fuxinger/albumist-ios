@@ -6,8 +6,8 @@ import AlbumistMap
 /// The year's front photo in „Deine Zeitreise“ answers a tilt of the iPhone, as the start page's does (A220, E30-155). The depths are worked
 /// out one after the other while the show flies, the year in front first, then the next: never more than these two are held.
 ///
-/// The first analysis works at the same time and comes first: once the show stutters while a depth is worked out, no more of them are, and
-/// the diagnostic report says so (`leftOut`).
+/// The first analysis works at the same time and comes first: once the show stutters while a depth is worked out or while the photo moves, it
+/// does without for the rest of the show, and the diagnostic report says so (`leftOut`).
 @MainActor @Observable
 final class JourneyTilt {
     let reader = PhotoTiltReader()
@@ -25,6 +25,7 @@ final class JourneyTilt {
     @ObservationIgnored private var isRunning = false
     /// How the show is drawn, as it said last.
     @ObservationIgnored private var pace = JourneyPace()
+    @ObservationIgnored private var watch = JourneyPace.Watch()
 
     /// The photo with its depth, while it may be looked around.
     func photo(_ id: AssetID) -> TiltedPhoto? { photos[id].flatMap { $0.isDull ? nil : $0 } }
@@ -40,6 +41,7 @@ final class JourneyTilt {
             if !reader.isAway, !photos.isEmpty { photos = [:] }
             return
         }
+        if watch.stutters(pace, while: reader.isAway), !staysOn { return leaveOut("while it moved") }
         var next = lean
         next.advance(by: seconds, shining: clock.shining)
         if next != lean { lean = next }
@@ -68,7 +70,7 @@ final class JourneyTilt {
             guard let self, !Task.isCancelled else { return }
             working = nil
             reader.found(answer)
-            if pace.stutters(since: before), !staysOn { return leaveOut() }
+            if pace.stutters(since: before), !staysOn { return leaveOut("while a depth was worked out") }
             guard case .depth(let depth, _) = answer else { return }
             let photo = TiltedPhoto(depth, place: .journey)
             if let bright, bright.id == id { await photo.shines(bright.light) }
@@ -96,9 +98,11 @@ final class JourneyTilt {
     }
 
     /// The show stutters: the photo in front comes to rest, and the others fly as before.
-    private func leaveOut() {
-        leftOut = "the show stuttered"
+    private func leaveOut(_ when: String) {
+        working?.cancel()
+        (working, leftOut) = (nil, "the show stuttered \(when)")
         reader.finish()
+        Task { await FilmSwingMaker.shared.rest() }
     }
 
     /// The show does not run: another app, a call.

@@ -36,11 +36,15 @@ struct PhotoTiltAppTests {
             return SIMD3(values[at], values[at + 1], values[at + 2])
         }
 
-        /// Where the red house's middle is, over the rows of its upper half.
+        /// Where the red house's middle is, over the rows of its upper half; how red a point is between the sky (0.66) and it (1.20) tells
+        /// its share.
         var house: Double {
             var sum = 0.0, all = 0.0
             for y in 80..<140 {
-                for x in 0..<width where self[x, y].x > self[x, y].z { (sum, all) = (sum + Double(x) + 0.5, all + 1) }
+                for x in 0..<width {
+                    let share = min(max((Double(self[x, y].x) - 0.66) / 0.54, 0), 1)
+                    (sum, all) = (sum + share * (Double(x) + 0.5), all + share)
+                }
             }
             return sum / max(all, 1)
         }
@@ -90,13 +94,15 @@ struct PhotoTiltAppTests {
         #expect(await PhotoLightTexture.made(of: scene.image, level: .full, on: pipeline.device) == nil, "an ordinary photo has no light of its own")
     }
 
-    /// As the start page and the time journey draw it: the whole photo as one layer.
+    /// As the start page and the time journey draw it: the whole photo as one layer. Its `foot` is the house's left edge: a little less near
+    /// than the house itself, for the depth goes softly over into what lies behind.
     private static func depth(of scene: FilmSwingAppTests.Scene, light: PhotoLightTexture? = nil) throws -> PhotoDepth {
         let pipeline = try #require(FilmSwingPipeline.shared), layers = try #require(FilmSwingLayers(whole: scene.photo, depth: scene.depth, point: 1))
         var textures = try #require(FilmSwingTextures(layers, photo: scene.image, on: pipeline.device, colors: PhotoDepth.colors))
         textures.light = light
+        let edge = layers.near(in: PhotoPair.Rect(x: 0.3, y: 0.4, width: 0.005, height: 0.2))
         return PhotoDepth(swing: try #require(FilmSwing(stage: layers, depth: scene.depth)), textures: textures,
-                          window: PhotoPair.Rect(x: 0, y: 0, width: 1, height: 1), foot: 0.5)
+                          window: PhotoPair.Rect(x: 0, y: 0, width: 1, height: 1), foot: edge)
     }
 
     @Test("While it answers it is drawn in that light, point for point at rest, and its house goes as far as the core says")
@@ -108,7 +114,7 @@ struct PhotoTiltAppTests {
         let plain = try Self.drawn(photo.textures, swing, .rest, light: 0)
         #expect(still.apart(from: own) < 0.004, "at rest it is not the light: \(still.apart(from: own))")
         #expect((plain.values.max() ?? 2) <= 1.001, "without its light it is an ordinary photo")
-        let pose = swing.answers(FilmSwing.Pose(x: -PhotoTilt.most, y: 0, z: 0)), wanted = swing.goes(0.9, at: pose) * Double(FilmSwingAppTests.width)
+        let pose = swing.answers(FilmSwing.Pose(x: -PhotoTilt.most, y: 0, z: 0)), wanted = swing.goes(photo.foot, at: pose) * Double(FilmSwingAppTests.width)
         let moved = try Self.drawn(photo.textures, swing, pose, light: 1), went = moved.house - still.house
         print("TILT_FACT light: at rest \(still.apart(from: own)) apart, tilted the house went \(went) of \(wanted), its red \(moved[75, 150].x), "
             + "darkest \(own.darkest) at rest, \(moved.darkest) tilted, \(plain.darkest) without it")

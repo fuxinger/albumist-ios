@@ -1579,8 +1579,10 @@ Periphery sie jede Nacht nannte: Der Bericht machte nie rot. Seitdem scheitert d
 - **Bekannt** ist, was in `.github/periphery-baseline.json` steht: je Datei die Deklaration und wie oft. Ohne Zeilennummer,
   Verschieben ändert also nichts. Darin stehen Teile, deren Nutzung Periphery nicht sieht (Kurzbefehle, Vorschauen, nur vom
   Kern-Test auf Linux benutzt), und kleine Reste.
-- **Was rot macht:** nur ein Fund „unused“ über die Liste hinaus (`PERIPHERY_NEW` im Log, Hinweis an der Zeile). Nur
-  geschriebene Werte und unnötiges `public` werden gezählt, nie rot.
+- **Was rot macht:** nur ein Fund „unused“ im Code der App oder des Kerns über die Liste hinaus (`PERIPHERY_NEW` im Log,
+  Hinweis an der Zeile). Gezählt, aber nie rot: nur geschriebene Werte, unnötiges `public`, Parameter, Importe und der Code
+  der Tests. Im ersten Lauf (24.12.2026, 51527898825) waren alle fünf neuen Funde von dieser Art, keiner war toter Code.
+- **Nur für Tests gebaut:** Heißt der Teil „…ForTesting“ oder sagt sein Kommentar „for the tests“, wird er nie rot.
 - **Dann:** den Code entfernen, oder ihn eintragen, wenn er doch benutzt wird. Die passende Liste des Laufs liegt als
   `baseline.json` im Artefakt „periphery“; verschwundene Einträge nennt das Log als `PERIPHERY_GONE`.
 

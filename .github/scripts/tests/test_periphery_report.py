@@ -131,6 +131,47 @@ class NewUnusedCodeTests(unittest.TestCase):
                   finding("make()", "Sources/AlbumistCore/B.swift:9:9", hints=("redundantPublicAccessibility",))]
         self.assertEqual(self.run_main(real_findings(others), periphery_report.unused(real_findings()))[0], 0)
 
+    def test_what_is_no_dead_code_of_the_app_never_fails(self):
+        # The five new findings of the check's first run on a Mac (24.12.2026, run 51527898825): none was dead code.
+        rows = [("tap", "App/Albumist/Map/Earth/EarthSurface.swift:145:42", "var.parameter"),
+                ("AlbumistWorldMap", "App/AlbumistTests/EarthMapTests.swift:6:1", "module"),
+                ("AlbumistMap", "App/Albumist/Views/Start/TravelHeroCard.swift:4:1", "module"),
+                ("link", "App/AlbumistTests/FilmProof/EarthMapProofStage.swift:176:30", "var.parameter"),
+                ("first", "App/AlbumistTests/DialogOnThePageProbe.swift:20:9", "var.instance"),
+                ("tapOpen()", "App/AlbumistUITests/FlowTests.swift:20:9", "function.method.instance"),
+                ("pictureForTesting(at:width:height:)", "App/Albumist/Map/World/Film/Book/TravelBookPlayer.swift:90:10", "function.method.instance")]
+        code, _, err, written = self.run_main(real_findings(finding(*row) for row in rows), periphery_report.unused(real_findings()))
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("PERIPHERY_NEW", err)
+        self.assertEqual(err.count("PERIPHERY_FINDING "), len(REAL.splitlines()) + len(rows))
+        self.assertEqual(written["unused"], periphery_report.unused(real_findings()))
+
+    def test_code_marked_as_made_for_the_tests_never_fails(self):
+        source = """\
+actor TakeTurns {
+    /// How many wait for their turn (for the tests).
+    var waitingCount: Int { waiting.count }
+
+    /// How many were turned away; for the
+    /// UI tests.
+    @MainActor
+    var turnedAway = 0
+    var plain = 1 // only in tests
+
+    // A new test for this would be good.
+    var forgotten = 0
+}
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "TakeTurns.swift")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(source)
+            found = [finding(name, f"{path}:{line}:9", "var.instance")
+                     for name, line in (("waitingCount", 3), ("turnedAway", 8), ("plain", 9), ("forgotten", 12))]
+            self.assertEqual([f["name"] for f in found if periphery_report.fails(f)], ["forgotten"])
+        # A file or line that is not there proves nothing: the finding counts.
+        self.assertTrue(all(periphery_report.fails(f) for f in found))
+
     def test_removed_code_is_named_and_passes(self):
         code, out, err, written = self.run_main(real_findings()[:3], periphery_report.unused(real_findings()))
         self.assertEqual(code, 0)

@@ -8,7 +8,9 @@ than 0, or a JSON report that cannot be read. With `--baseline` it also fails on
 23.12.2026: „Passt“): a finding "unused" beyond those counted in the baseline by file and declaration, without line
 numbers, so moving code changes nothing. Each is an annotation and a `PERIPHERY_NEW` line: remove the code, or add
 it to the baseline when Periphery cannot see its use. The other kinds of finding (only assigned, needlessly public)
-are reported and never fail. Baseline entries that are gone are named, so the list shrinks (`PERIPHERY_GONE`).
+are reported and never fail, and neither do parameters, imports, the tests' own code and what is marked as made for
+the tests (`fails`): in the first night all five new findings were of these kinds, and none was dead code. Baseline
+entries that are gone are named, so the list shrinks (`PERIPHERY_GONE`).
 
 The summary counts the findings by kind of finding ("unused", "assignOnlyProperty", ...), by
 declaration kind and by folder, and lists the first ones with their place. Every finding also goes into
@@ -20,6 +22,7 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import re
 import sys
 
 from swiftlint_report import folder
@@ -36,23 +39,54 @@ def declaration(finding: dict) -> str:
     return f"{finding.get('kind', '?')} {finding.get('name', '?')}"
 
 
+# An unused parameter is mostly one that a signature asks for (`@objc`, a delegate), an unused import costs nothing.
+HARMLESS_KINDS = ("var.parameter", "module")
+TEST_FOLDERS = ("App/AlbumistTests/", "App/AlbumistUITests/")
+FOR_TESTS = re.compile(r"\b(for|only in) (the )?(\w+ )?test(s|ing)\b", re.IGNORECASE)
+
+
+def for_tests(finding: dict) -> bool:
+    """Whether the code says it is there for the tests: "…ForTesting" in its name, or "for the tests" in the comment at its
+    line or right above it. Periphery sees only the app's scheme, not the core tests on Linux."""
+    if "ForTest" in str(finding.get("name", "")):
+        return True
+    path, _, line = place(finding).rpartition(":")
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+        at = int(line) - 1
+        comment = [lines[at].partition("//")[2]]
+    except (OSError, ValueError, IndexError):
+        return False
+    while at > 0 and lines[at - 1].strip().startswith(("//", "@")):
+        at -= 1
+        comment.insert(0, lines[at].strip().lstrip("/ "))
+    return bool(FOR_TESTS.search(" ".join(comment)))
+
+
+def fails(finding: dict) -> bool:
+    """Whether a finding is dead code of the app or its core, so a new one makes the check red."""
+    return ("unused" in (finding.get("hints") or []) and finding.get("kind") not in HARMLESS_KINDS
+            and not place(finding).startswith(TEST_FOLDERS) and not for_tests(finding))
+
+
 def unused(findings: list[dict]) -> dict[str, dict[str, int]]:
-    """The findings "unused", counted by file and declaration: what the baseline holds."""
+    """The findings that would fail, counted by file and declaration: what the baseline holds."""
     counts: dict[str, dict[str, int]] = {}
     for f in sorted(findings, key=lambda f: (place(f).rsplit(":", 1)[0], declaration(f))):
-        if "unused" in (f.get("hints") or []):
+        if fails(f):
             of_file = counts.setdefault(place(f).rsplit(":", 1)[0], {})
             of_file[declaration(f)] = of_file.get(declaration(f), 0) + 1
     return counts
 
 
 def compared(findings: list[dict], known: dict[str, dict[str, int]]) -> tuple[list[dict], list[str]]:
-    """The findings "unused" beyond the baseline (the last ones of a declaration counted there), and the entries of the
+    """The findings that fail beyond the baseline (the last ones of a declaration counted there), and the entries of the
     baseline that Periphery no longer finds."""
     left = {(path, name): count for path, names in known.items() for name, count in names.items()}
     new = []
     for f in sorted(findings, key=place):
-        if "unused" not in (f.get("hints") or []):
+        if not fails(f):
             continue
         key = (place(f).rsplit(":", 1)[0], declaration(f))
         if left.get(key, 0) > 0:

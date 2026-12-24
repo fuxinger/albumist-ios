@@ -118,7 +118,12 @@ struct StartTableSourceTests {
             }
             #expect(code.contains(".navigationTransition(.zoom(sourceID: Self.zoomSource, in: zoom))"), "\(page): iOS' own way when there is none")
         }
-        #expect(earth.contains("Task.sleep(for: .seconds(3))") && earth.contains("earth.arrive()"))
+        #expect(earth.contains("Task.sleep(for: .seconds(3))") && earth.contains("earth.stopWaiting()") && !earth.contains("earth.arrive()"))
+        // Whoever closes the page within these seconds is not thrown back into it.
+        let way = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthModel+Way.swift"))
+        #expect(try #require(AppSource.body(of: "func stopWaiting()", in: way)).contains("if way?.goesBack == false { arrive() }"))
+        let watch = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportWay.swift"))
+        #expect(try #require(AppSource.body(of: "func watch(", in: watch)).contains("if !Task.isCancelled, done == nil { arrive(turner) }"))
         #expect(passport.contains(".task { await way.watch(turner) }") && passport.contains(".allowsHitTesting(way.isOpen)"))
         let stage = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthStage.swift"))
         #expect(stage.contains(".allowsHitTesting(earth.opening == nil)"))

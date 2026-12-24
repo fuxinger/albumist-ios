@@ -59,7 +59,14 @@ private enum TileOpeningProbe {
                 let name = "\(tile.rawValue) \(look) \(turn)"
                 try await tap(tile.id, "\(name) opens", in: window) { object(tile.close, in: window) != nil }
                 if tile == .passport { try await turnPage(in: window) }
-                try await tap(tile.close, "\(name) closes", in: window) { pushedTop(in: window) == nil }
+                var isGoing = false
+                try await tap(tile.close, "\(name) closes", in: window) {
+                    // Once it is on its way back it never stands open again.
+                    let stands = object(tile.close, in: window) != nil
+                    if isGoing, stands { Issue.record("\(name): the page stood open again while it closed") }
+                    isGoing = !stands
+                    return pushedTop(in: window) == nil
+                }
             }
         }
     }

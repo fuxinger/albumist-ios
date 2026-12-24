@@ -117,7 +117,7 @@ extension ScreenImageTests {
 
     /// A landscape as the trip's photo on the stage, in the size the stage asks for: the simulator's library is empty.
     static func keepStagePhoto(_ id: AssetID, width: CGFloat) {
-        let format = UIGraphicsImageRendererFormat(), size = CGSize(width: 1_728, height: 1_152)
+        let format = UIGraphicsImageRendererFormat(), size = CGSize(width: 1_860, height: 1_240)
         format.scale = 1
         let photo = UIGraphicsImageRenderer(size: size, format: format).image { _ in
             AtlasRenderingTests.sampleCover().draw(in: CGRect(origin: .zero, size: size))

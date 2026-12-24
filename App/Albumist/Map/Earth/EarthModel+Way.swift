@@ -77,6 +77,12 @@ extension EarthModel {
         return true
     }
 
+    /// A picture that never comes keeps no one waiting. A globe that is already going back goes on: closed about three seconds after the tap,
+    /// the page stood open again for a moment (Mac run 51508660933).
+    func stopWaiting() {
+        if way?.goesBack == false { arrive() }
+    }
+
     /// The page lies open: at the end of the way, or at once when the earth cannot be drawn.
     func arrive() {
         guard let now = way else { return }

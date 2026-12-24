@@ -130,10 +130,9 @@ struct EarthScreen: View {
         .onAppear(perform: appeared)
         .onChange(of: film != nil || map != nil) { _, isCovered in earth.isCovered = isCovered }
         .task {
-            // A picture that never comes keeps no one waiting.
             guard earth.opening != nil else { return }
             try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled { earth.arrive() }
+            if !Task.isCancelled { earth.stopWaiting() }
         }
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
         .task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init))) { await load() }

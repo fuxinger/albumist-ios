@@ -22,6 +22,7 @@ struct AlbumistApp: App {
         NotificationRouter.register()
         // MetricKit's daily numbers and hang reports, for the diagnostic report.
         EnergyMetricsSubscriber.start()
+        AppStateReporter.shared.start()
         // Apple Intelligence's availability, asked off the main thread (views read it in `body`).
         SmartAssistant.watchAvailability()
         // UI runs only: says in the log when the main thread or the whole app stood still.
@@ -64,6 +65,7 @@ struct AlbumistApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     ContinuedAnalysis.sceneChanged(onScreen: phase == .active)
                     model.sceneChanged(onScreen: phase == .active)
+                    AppStateReporter.shared.app(isInBackground: phase == .background)
                     // Back on screen: an analysis that iOS ended goes on by itself, a running
                     // one asks for background time again.
                     if phase == .active {

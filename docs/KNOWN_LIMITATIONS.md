@@ -540,6 +540,10 @@
   höchstens 15 s vor; was dann noch fehlt, kommt während des Films, und wo ein Bild nicht rechtzeitig da ist, zeigt er
   das nächstbeste oder Apples Karte. Lange Reisen brauchen bis zu 138 Bilder (200 Zufallsreisen, 22.12.2026; meist
   rund 60).
+- Dass iOS die App wegen Speicher beendet hat, steht im Diagnosebericht erst ab iOS 27 mit dem, was sie gerade tat (A214), und nur,
+  wenn Albumist selbst über seine Grenze kam. Braucht eine andere App den Speicher und iOS beendet Albumist deshalb im Hintergrund,
+  zählt es nur die Tageszahl („memory pressure“). iOS liefert die Meldung nach eigenem Zeitplan, nicht für jeden Fall und nie auf
+  einem Simulator: Ob sie ankommt, zeigt erst ein iPhone.
 - Apples Satellitenkarte ist aus Luftaufnahmen verschiedener Tage und Jahreszeiten zusammengesetzt. Den blassen Schleier
   und die Naht nimmt der Film nur im Flug weg, wo seine eigenen Bilder des Bodens liegen. An den Orten zeigt Apples
   Karte sich selbst, mit ihrem Schleier und ihrer Naht. Die Schärfe der Aufnahmen bleibt verschieden: Rund um Siena ist

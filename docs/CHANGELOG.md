@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Der Diagnosebericht sagt, ob iOS Albumist beendet hat, weil es zu viel Speicher brauchte, und was die App gerade tat:
+  Film, Analyse, Startseite oder ein anderer Tab, im Hintergrund (A214, E30-150). Dazu Hänger und Abstürze mit demselben Wort. Ab
+  iOS 27; nur feste Wörter, nichts über deine Fotos, und verschickt wird nichts.
 - 24.12. „Nochmal“ am Ende eines Reise-Films spielt wieder alles, mit dem ganzen Album (E30-147, Fuchs: „Wie spiele ich nochmal das
   volle Reise Video“). Bisher kam ab dem zweiten Mal immer die kurze Fassung. „Film abspielen“ beginnt bei einer schon gesehenen
   Reise weiter kurz.

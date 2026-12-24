@@ -116,6 +116,8 @@ struct TripFlightView: View {
         }
         // The first film played, whichever trip and wherever, ends the start page's film offer (A92).
         .onAppear { FilmOfferStore.shared.filmPlayed() }
+        .onAppear { AppStateReporter.shared.film(appears: true) }
+        .onDisappear { AppStateReporter.shared.film(appears: false) }
         .onDisappear {
             player?.stop()
             album.close()

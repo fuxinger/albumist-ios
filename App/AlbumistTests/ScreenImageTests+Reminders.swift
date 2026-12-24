@@ -13,8 +13,10 @@ extension ScreenImageTests {
     /// The question on the start page, and what the card says after "Ja, erinnern", with and without iOS's permission.
     @Test(arguments: ScreenVariant.forThisRun)
     func theQuestionAboutRemindersIsWhole(_ variant: ScreenVariant) async throws {
+        // Without its full stop: what ends in one is read as the beginning of an identifier (`ScreenTree.shows`).
+        let promise = String(String(localized: "Albumist erinnert dich an deine Reisen.").dropLast())
         for (name, card, expected) in [("question", AppModel.ReminderCard.question, ["reminders.yes", "reminders.no"]),
-                                       ("promised", .answered(.promised), [String(localized: "Albumist erinnert dich an deine Reisen.")]),
+                                       ("promised", .answered(.promised), [promise]),
                                        ("denied", .answered(.denied), ["reminders.openSettings"])] {
             try await drawReminders("screen-reminders-\(name)", variant, expected, ScreenFixture.model()) {
                 ScrollView {

@@ -122,11 +122,21 @@ private enum ArrivalProbe {
         let isDrawn = await until(8) { object(id, in: window) != nil }
         let known = ScreenTree.objects(in: window).map { ScreenTree.identifier(of: $0) }.filter { !$0.isEmpty }
         try #require(isDrawn, "no \(id) among \(known)")
-        // In a bar the button and what is round it say the same identifier; one of them takes the tap.
-        let isTaken = ScreenTree.objects(in: window).reversed().contains { ScreenTree.identifier(of: $0) == id && $0.accessibilityActivate() }
+        let isTaken = object(id, in: window)?.accessibilityActivate() == true || press(id, in: window)
         #expect(isTaken, "\(id) took no tap")
         let isOpen = await until(8, isDone)
         try #require(isOpen, "\(id) opened nothing")
+    }
+
+    /// A button of the photo viewer's bar is one of UIKit's own, which leaves VoiceOver's tap to a touch in its middle.
+    private static func press(_ id: String, in window: UIWindow) -> Bool {
+        guard let place = object(id, in: window)?.accessibilityFrame else { return false }
+        let middle = CGPoint(x: place.midX, y: place.midY)
+        let under = ScreenTree.views(in: window, of: UIControl.self).filter { $0.convert($0.bounds, to: nil).contains(middle) }
+        guard let button = under.min(by: { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }) else { return false }
+        print("SCREEN_FACT arrival: \(id) pressed as \(type(of: button))")
+        button.sendActions(for: .touchUpInside)
+        return true
     }
 
     /// One screen further down, until the thing is there.
@@ -196,10 +206,18 @@ private enum ArrivalProbe {
         }
         #expect(wanted.count >= 3, "planned \(wanted.count)")
         let live = TripReminderNotifications()
-        let said = await Self.whatIOSSays(of: try #require(wanted.first))
+        // On 24.12.2026 (run 51545423476) iOS said "provisional" and still took no notification at all from the test's app ("Source is not
+        // authorized"), a plain one no more than a reminder. So that is asked first, for a while; without it nothing is proven here.
+        var said = await Self.whatIOSSays(of: try #require(wanted.first))
+        for _ in 0..<10 where !said.takesAny {
+            try? await Task.sleep(for: .seconds(1))
+            said = await Self.whatIOSSays(of: wanted[0])
+        }
         print("SCREEN_FACT reminders: \(said.words)")
-        // The run on 24.12.2026 (51531157238) had none afterwards: whether iOS takes any at all from a test's app is asked first.
-        guard said.takesAny else { return }
+        guard said.takesAny else {
+            print("SCREEN_FACT reminders: NOT PROVEN, iOS takes no notification from this app")
+            return
+        }
         let has = await TripReminderUpkeep.bring(wanted, to: live)
         #expect(has == wanted, "iOS took \(has.count) of \(wanted.count)")
         let days = await Self.days()

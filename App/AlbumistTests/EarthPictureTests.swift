@@ -200,6 +200,24 @@ struct EarthPictureTests {
         }
     }
 
+    /// The smaller pictures have the colours of the whole ones: a desert is sand and a forest green. Out of the tile the countries were violet for
+    /// half a second until the whole pictures came (Mac run 51514843320).
+    @Test func theSmallerDayHasItsColours() async throws {
+        let box = EarthDevice(device: try #require(MTLCreateSystemDefaultDevice()))
+        let day = try await EarthImages.loaded(box, width: EarthStill.width).get().day
+        #expect(day.width == EarthStill.width && day.mipmapLevelCount > 1)
+        func colour(_ latitude: Double, _ longitude: Double) -> SIMD3<Double> {
+            var bytes = [UInt8](repeating: 0, count: 4)
+            let column = Int((longitude + 180) / 360 * Double(day.width)), row = Int((90 - latitude) / 180 * Double(day.height))
+            day.getBytes(&bytes, bytesPerRow: 4, from: MTLRegionMake2D(column, row, 1, 1), mipmapLevel: 0)
+            return SIMD3(Double(bytes[0]), Double(bytes[1]), Double(bytes[2])) / 255
+        }
+        let sahara = colour(23, 3), amazon = colour(-5, -65)
+        print("EARTH_FACT smaller day: Sahara \(sahara) Amazon \(amazon)")
+        #expect(sahara.x > sahara.y && sahara.y > sahara.z + 0.1, "the desert is not sand: \(sahara)")
+        #expect(amazon.y > amazon.x && amazon.y > amazon.z, "the forest is not green: \(amazon)")
+    }
+
     /// How long one picture takes here; on an iPhone the diagnostics say it.
     @Test func aPictureIsDrawnInTime() async throws {
         let (model, renderer) = try await Self.open()

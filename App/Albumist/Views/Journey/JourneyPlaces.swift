@@ -14,24 +14,52 @@ struct JourneyOverTheApp: ViewModifier {
     }
 }
 
-/// Where the last photo of the journey lands: on the photo of the first trip found (`TimeJourneyShow.firstCard`).
+/// Where the last photo of the journey lands: on the photo of the first trip found (`TimeJourneyShow.firstCard`). On the whole shelf
+/// (`CardShelf`), whose first card stands at its left margin: a card in it measured itself only on the second shelf of the app, never on the
+/// first one, which is the one every new user sees (Mac run 51539492875).
 struct JourneyLandingPlace: ViewModifier {
-    /// The first card of the shelf.
-    var isFirst: Bool
-    /// Width by height of its photo, which lies at the card's upper edge.
+    /// The shelf „Schon gefunden“ of the first analysis.
+    var isOn: Bool
+    /// The card's share of the shelf, and width by height of its photo, which lies at the card's upper edge.
+    var share: CGFloat
     var aspect: CGFloat
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var place = Place()
+
+    /// What the shelf measured last: no view draws anew for it while the page scrolls.
+    private final class Place { var photo: CGRect? }
+
+    func body(content: Content) -> some View {
+        let share = share, aspect = aspect, isLargest = typeSize.isAccessibilitySize, margin = Theme.Spacing.l
+        content
+            .onGeometryChange(for: CGRect.self) { space in
+                let shelf = space.frame(in: .global)
+                let width = isLargest ? shelf.width - 2 * margin : CardShelfMetrics.cardWidth(shelf: shelf.width, margin: margin, share: share)
+                return CGRect(x: shelf.minX + margin, y: shelf.minY, width: width, height: width / aspect)
+            } action: { photo in
+                place.photo = photo
+                tell()
+            }
+            // The next run may bring the journey over a page that stands there already, and the analysis may end under it.
+            .onChange(of: model.timeJourney?.id) { tell() }
+            .onChange(of: isOn) { tell() }
+            .onDisappear { model.timeJourney?.firstCard(nil, on: ObjectIdentifier(place)) }
+    }
+
+    private func tell() { model.timeJourney?.firstCard(isOn ? place.photo : nil, on: ObjectIdentifier(place)) }
+}
+
+/// Only for one Mac proof: what the card itself says (see above).
+struct JourneyCardNote: ViewModifier {
+    var isFirst: Bool
     @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
-        let isFirst = isFirst, aspect = aspect
-        content
-            .onGeometryChange(for: CGRect?.self) { space in
-                guard isFirst else { return nil }
-                let card = space.frame(in: .global)
-                return CGRect(x: card.minX, y: card.minY, width: card.width, height: card.width / aspect)
-            } action: { photo in
-                if let photo { model.timeJourney?.firstCard = photo }
-            }
+        let isFirst = isFirst
+        content.onGeometryChange(for: CGRect?.self) { isFirst ? $0.frame(in: .global) : nil } action: { card in
+            model.timeJourney?.cardNotes.append("\(card.map { "\($0)" } ?? "not first")")
+        }
     }
 }
 

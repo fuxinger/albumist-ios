@@ -180,9 +180,20 @@ struct TimeJourneyTests {
         let show = Self.show()
         show.report(read: 5_000, of: 5_000)
         show.request.onNews(Self.news(Self.journey(years: [2018, 2019, 2022])))
-        show.firstCard = card
+        show.firstCard(card, on: ObjectIdentifier(show))
         await Self.play(show, seconds: 90) { $0.moment.clock?.isLanding == true }
         #expect(show.landsOn == (lands && !show.isStill ? card : nil))
+    }
+
+    /// The page draws the shelf anew: the one that goes does not take away what the new one said.
+    @Test func aShelfTakesOnlyItsOwnWordBack() {
+        let show = Self.show(), (old, new) = (NSObject(), NSObject()), card = CGRect(x: 16, y: 500, width: 240, height: 180)
+        show.firstCard(CGRect(x: 16, y: 400, width: 240, height: 180), on: ObjectIdentifier(old))
+        show.firstCard(card, on: ObjectIdentifier(new))
+        show.firstCard(nil, on: ObjectIdentifier(old))
+        #expect(show.firstCard == card)
+        show.firstCard(nil, on: ObjectIdentifier(new))
+        #expect(show.firstCard == nil)
     }
 
     @Test func thePhotosLookedAtOnlyRise() {

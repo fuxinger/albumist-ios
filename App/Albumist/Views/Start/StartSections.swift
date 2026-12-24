@@ -321,12 +321,13 @@ extension StartSections {
                 ForEach(shown) { proposal in
                     if shelf.finding {
                         foundTrip(proposal)
-                            .modifier(JourneyLandingPlace(isFirst: proposal.id == shown.first?.id, aspect: Self.tripAspect))
+                            .modifier(JourneyCardNote(isFirst: proposal.id == shown.first?.id))
                     } else {
                         trip(proposal, made: page.made.contains(proposal.id) || shelf.done.contains(proposal.id), country: countries[proposal.id])
                     }
                 }
             }
+            .modifier(JourneyLandingPlace(isOn: shelf.finding && !shown.isEmpty, share: Self.tripShare, aspect: Self.tripAspect))
             if !shelf.finding { offlineNote }
         }
         .accessibilityElement(children: .contain)

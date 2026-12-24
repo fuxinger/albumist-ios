@@ -55,8 +55,14 @@ private enum TimeJourneyProbe {
 
         let window = UIWindow(windowScene: scene)
         window.overrideUserInterfaceStyle = isDark ? .dark : .light
-        try showFound(in: model, width: window.bounds.width)
-        model.timeJourney = show
+        try showFound(in: model, width: window.bounds.width, scale: scene.traitCollection.displayScale)
+        // As on a new iPhone: no shelf was ever drawn before this one, and the journey is on its way.
+        CardShelfMetrics.lastShelfWidth = 0
+        let store = TimeJourneyStore.shared
+        TimeJourneyStore.shared = TimeJourneyStore(defaults: try #require(UserDefaults(suiteName: folder.lastPathComponent)), isAllowed: false)
+        TimeJourneyStore.shared.becomes(.shown)
+        // Light: as on a new iPhone, the journey first and the shelf under it. Dark: as after a Pause, over a page that stands there already.
+        if !isDark { model.timeJourney = show }
         window.rootViewController = UIHostingController(rootView: ScreenTabs(selected: 0) { OverviewView() }.modifier(JourneyOverTheApp())
             .environment(model).environment(Purchases.shared))
         window.makeKeyAndVisible()
@@ -64,16 +70,16 @@ private enum TimeJourneyProbe {
             model.timeJourney = nil
             window.isHidden = true
             window.rootViewController = nil
+            TimeJourneyStore.shared = store
+            UserDefaults.standard.removePersistentDomain(forName: folder.lastPathComponent)
             try? FileManager.default.removeItem(at: folder)
         }
 
-        // The library is read in about six seconds, then the first photos are looked at.
-        let all = perYear.values.reduce(0, +)
-        for part in 1...60 {
-            show.report(read: all * part / 60, of: all)
-            try await Task.sleep(for: .milliseconds(100))
+        if isDark {
+            try await Task.sleep(for: .seconds(1.5))
+            model.timeJourney = show
         }
-        show.request.onNews(JourneyNews(journey: TimeJourney(stops: stops), isOver: true, photosPerYear: perYear, looked: 240))
+        try await reads(show, stops: stops)
         #expect(await until(15) { show.moment.clock != nil }, "\(look): the flight did not begin")
         var looked = 240
         let isOver = await until(60) {
@@ -84,8 +90,19 @@ private enum TimeJourneyProbe {
         #expect(isOver, "\(look): the show did not end")
         #expect(show.layout?.top == window.safeAreaInsets.top && window.safeAreaInsets.top > 0, "\(look): it stands under the clock")
         #expect(show.landsOn != nil, "\(look): it did not find the first trip's card at \(String(describing: show.firstCard))")
-        print("SCREEN_FACT journey \(look): \(show.pace.line), still \(show.isStill), landed on \(String(describing: show.landsOn))")
+        print("SCREEN_FACT journey \(look): \(show.pace.line), still \(show.isStill), landed on \(String(describing: show.landsOn))"
+              + ", card \(String(describing: show.firstCard)), said by itself \(show.cardNotes)")
         try? await Task.sleep(for: .seconds(2))
+    }
+
+    /// The library is read in about six seconds, then the first photos are looked at.
+    private static func reads(_ show: TimeJourneyShow, stops: [TimeJourney.Stop]) async throws {
+        let all = perYear.values.reduce(0, +)
+        for part in 1...60 {
+            show.report(read: all * part / 60, of: all)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        show.request.onNews(JourneyNews(journey: TimeJourney(stops: stops), isOver: true, photosPerYear: perYear, looked: 240))
     }
 
     /// The years with their photos.
@@ -103,16 +120,22 @@ private enum TimeJourneyProbe {
     }
 
     /// The page as the show finds it: the first analysis runs, and „Schon gefunden“ shows the trips so far, each with a photo.
-    private static func showFound(in model: AppModel, width: CGFloat) throws {
+    private static func showFound(in model: AppModel, width: CGFloat, scale: CGFloat) throws {
         model.analysis.lastReport = nil
         model.analysis.isRunning = true
         (model.analysis.stage, model.analysis.completed, model.analysis.total) = (.content, 240, 14_776)
         model.analysisCounts = AppModel.AnalysisCounts(photos: 14_776, analyzed: 240)
         model.updateCard()
         // In the card's own size (`CardShelf`, `CoverPhoto`): the simulator's library is empty.
-        let card = CardShelfMetrics.cardWidth(shelf: width, margin: Theme.Spacing.l, share: 0.72), scale = UITraitCollection.current.displayScale
+        let card = CardShelfMetrics.cardWidth(shelf: width, margin: Theme.Spacing.l, share: 0.72)
         let pixels = CGSize(width: card * scale, height: (card * 3 / 4).rounded(.up) * scale)
-        let photos = try ["florenz", "lissabon-tram", "kopenhagen", "siena"].map { try #require(FilmProofTests.photo(named: $0)) }
+        // No larger than the card needs: the cache keeps few large ones, and the second round had none.
+        let photos = try ["florenz", "lissabon-tram", "kopenhagen", "siena"].map { name in
+            let photo = try #require(FilmProofTests.photo(named: name)), part = max(pixels.width / photo.size.width, pixels.height / photo.size.height)
+            let size = CGSize(width: photo.size.width * part, height: photo.size.height * part), format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            return UIGraphicsImageRenderer(size: size, format: format).image { _ in photo.draw(in: CGRect(origin: .zero, size: size)) }
+        }
         for (trip, photo) in zip(model.proposals.filter { $0.kind == .trip }, photos) {
             for id in model.proposalCoverIDs(for: trip).prefix(2) { ThumbnailCache.shared.keepCover(photo, screenshot: false, for: id, pixels: pixels) }
         }

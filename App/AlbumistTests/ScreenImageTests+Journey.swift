@@ -41,7 +41,7 @@ extension ScreenImageTests {
         for moment in JourneyMoment.allCases {
             let show = TimeJourneyShow(.firstAnalysis, pictures: JourneyPictures(source: { TimeJourneyTests.picture($0, $1) }), runsByItself: false)
             show.report(read: moment == .reading ? 9_300 : 14_776, of: 14_776)
-            show.firstCard = CGRect(x: 16, y: variant.top + 250, width: 240, height: 180)
+            show.firstCard(CGRect(x: 16, y: variant.top + 250, width: 240, height: 180), on: ObjectIdentifier(show))
             let page = ZStack {
                 Theme.background.ignoresSafeArea()
                 TimeJourneyView(show: show)
@@ -57,10 +57,11 @@ extension ScreenImageTests {
             ScreenRendering.emit("screen-\(name)-\(variant.name)", shown)
             let elements = shown.elements()
             #expect(ScreenTree.shows(elements, moment.expected), "\(name) \(variant.name): none of \(moment.expected) read back")
-            // It covers the whole screen and knows what the clock and the home bar take of it.
-            let layout = try #require(show.layout)
-            #expect(layout.height == variant.height && layout.top == variant.top && layout.bottom == variant.bottom,
-                    "\(name) \(variant.name): \(layout.height) high, \(layout.top) above, \(layout.bottom) below")
+            // It covers the whole screen and knows what the clock and the home bar take of it. (On the large simulator that is its own clock,
+            // also in a window as large as the small iPhone's: Mac run 51539492875.)
+            let layout = try #require(show.layout), safe = try #require(shown.window.rootViewController?.view.safeAreaInsets)
+            #expect(layout.height == variant.height && layout.top == safe.top && layout.top > 0 && layout.bottom == safe.bottom,
+                    "\(name) \(variant.name): \(layout.height) high, \(layout.top) above, \(layout.bottom) below, not \(safe)")
             // On its way to the start page everything fades: nothing of it is read any more. Until then the way out is there.
             guard moment != .landing else { continue }
             #expect(elements.contains { $0.identifier == "journey.leave" }, "\(name) \(variant.name): no way out")

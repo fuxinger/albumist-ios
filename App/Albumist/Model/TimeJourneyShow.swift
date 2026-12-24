@@ -58,7 +58,9 @@ final class TimeJourneyShow: Identifiable {
     let pictures: JourneyPictures
 
     /// Where the photo of the first trip's card is on the start page, in the window's measures.
-    @ObservationIgnored var firstCard: CGRect?
+    @ObservationIgnored private(set) var firstCard: CGRect?
+    @ObservationIgnored private var shelf: ObjectIdentifier?
+    @ObservationIgnored var cardNotes: [String] = []
     /// The same as the landing began; nil when there was none to land on.
     @ObservationIgnored private(set) var landsOn: CGRect?
     /// Told once: the flight begins, the show is over.
@@ -110,6 +112,12 @@ final class TimeJourneyShow: Identifiable {
     func report(looked: Int) { if looked > self.looked { self.looked = looked } }
 
     // MARK: On the screen
+
+    /// Where the first trip's photo is, as its shelf says; nil: not there any more. A shelf that goes takes only its own word back.
+    func firstCard(_ photo: CGRect?, on shelf: ObjectIdentifier) {
+        guard photo != nil || shelf == self.shelf else { return }
+        (firstCard, self.shelf) = (photo, photo == nil ? nil : shelf)
+    }
 
     /// The page is there, or its room changed.
     func stands(in layout: JourneyLayout) {

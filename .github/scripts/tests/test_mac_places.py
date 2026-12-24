@@ -154,8 +154,9 @@ class ProofWorkflowTests(unittest.TestCase):
             self.assertTrue(jobs[name]["if"].startswith("${{ !cancelled() && "))
 
     def test_the_night_asks_for_as_many_as_it_has(self):
-        # The Mac jobs a night run starts with; ui.yml's groups are counted by its plan (four at once).
-        for name, need in (("codeql.yml", 1), ("ui-stress.yml", 1), ("code-checks.yml", 1), (NIGHT, 4), (UI, mac_queue.GROUPS_AT_ONCE)):
+        # The Mac jobs a night run starts with. The UI night run asks for more than all five after its build (24.12.2026, run
+        # 51490472958: seven beside Build 116, which had no Mac until that run was stopped).
+        for name, need in (("codeql.yml", 1), ("ui-stress.yml", 1), ("code-checks.yml", 1), (NIGHT, 4), (UI, mac_queue.MACS)):
             self.assertEqual({slot.macs for slot in conductor.TIMETABLE if slot.workflow == name}, {need}, name)
 
 

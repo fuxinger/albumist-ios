@@ -188,7 +188,7 @@ TIMETABLE = (
     # 01:30 UTC: CodeQL Swift (codeql.yml).
     Slot("codeql.yml", "01:30", unchanged=True),
     # 02:10 UTC: the UI night run, large library (ui.yml with night, the same run as its schedule).
-    Slot("ui.yml", "02:10", inputs=(("night", "true"),), macs=4, unchanged=True),
+    Slot("ui.yml", "02:10", inputs=(("night", "true"),), macs=mac_places.MACS, unchanged=True),
     # 03:30 UTC = 04:30 in Berlin in winter: the daily TestFlight build (daily-build.yml decides
     # whether there is something new). Its window is longer: until 09:30 UTC the build is still
     # there in the morning.

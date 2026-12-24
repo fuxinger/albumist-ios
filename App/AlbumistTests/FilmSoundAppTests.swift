@@ -8,6 +8,13 @@ import Testing
 /// a voice from the sound of a place. Nothing is played aloud: the engine renders into memory.
 @Suite("Trip film: its sound with Apple's engine")
 struct FilmSoundAppTests {
+    /// Which of these tests takes how long on the Mac: 99 s together in their first run (51497256788), more than the sound itself explains.
+    private func timed<Result>(_ name: String, _ work: () throws -> Result) rethrows -> Result {
+        let begun = ContinuousClock.now
+        defer { print("FILM_SOUND_TIME \(name) \(begun.duration(to: .now))") }
+        return try work()
+    }
+
     @Test("Every recording opens as the engine wants it, as long as it was made")
     func files() throws {
         for sound in FilmSound.allCases {
@@ -53,7 +60,7 @@ struct FilmSoundAppTests {
         try board.run()
         board.volume = 1
         try board.begin(0, bed: FilmSoundFiles.bed(.waves), from: 18, volume: 1, pan: 0)
-        let bed = try Self.render(board.engine, 5)
+        let bed = try timed("bed played") { try Self.render(board.engine, 5) }
         // Its file at -26 dB, the limiter's gain, the output's peak; loops after 2 s.
         let wanted = FilmSound.level + FilmSoundMix.gain + FilmSoundMix.peak, all = Self.loudness(bed[0][24_000...])
         #expect(abs(all - wanted) < 4, "\(all) dB instead of \(wanted)")
@@ -73,21 +80,21 @@ struct FilmSoundAppTests {
     @Test("The music goes on over a cut, and stands with the first quiet bars where they belong")
     func music() throws {
         let board = try Self.board()
-        var tape = try FilmSoundFiles.music()
+        var tape = try timed("music file") { try FilmSoundFiles.music() }
         try board.run()
         (board.volume, tape.rate) = (1, 1)
         board.set(music: 1)
         tape.order(.init(after: 0, at: nil, to: FilmTune.time(FilmTune.entrance), fadeOut: 0, fadeIn: 0))
         tape.order(.init(after: 1.5, at: FilmTune.time(1), to: FilmTune.time(FilmTune.ending), fadeOut: 0.02, fadeIn: 0.005))
-        for _ in 0..<150 { #expect(board.add(&tape, 1_024) {}) }
-        let heard = try Self.render(board.engine, 3)[0]
+        timed("music cut") { for _ in 0..<150 { #expect(board.add(&tape, 1_024) {}) } }
+        let heard = try timed("music played") { try Self.render(board.engine, 3)[0] }
         for from in stride(from: 4_800, to: heard.count - 4_800, by: 4_800) { #expect(Self.loudness(heard[from..<(from + 4_800)]) > -45) }
         board.stop()
     }
 
     @Test("Apple's Sound Analysis knows every name the film listens for: a voice under another name would be played")
     func names() throws {
-        let known = Set(try SNClassifySoundRequest(classifierIdentifier: .version1).knownClassifications)
+        let known = Set(try timed("names") { try SNClassifySoundRequest(classifierIdentifier: .version1).knownClassifications })
         let asked = FilmOwnSound.voices.union(FilmOwnSound.music).union(FilmOwnSound.microphoneWind).union(FilmOwnSound.disturbing)
         #expect(asked.subtracting(known).isEmpty, "\(asked.subtracting(known).sorted())")
         // What a mouth does and the film does not know of yet.
@@ -103,7 +110,9 @@ struct FilmSoundAppTests {
         try file.read(into: buffer, frameCount: 6 * 48_000)
         let data = try #require(buffer.floatChannelData)
         let samples = Array(UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)))
+        let begun = ContinuousClock.now
         let heard = await FilmSoundListener.heard(in: samples).sorted { $0.start < $1.start }
+        print("FILM_SOUND_TIME 6 s heard \(begun.duration(to: .now))")
         #expect(heard.count >= 10 && abs((heard.first?.start ?? 1)) < 0.05, "\(heard.map(\.start))")
         for (one, next) in zip(heard, heard.dropFirst()) { #expect(next.start <= one.start + one.seconds + 0.01) }
         let windows = FilmOwnSound.windows(of: samples, pace: 48_000, heard: heard)

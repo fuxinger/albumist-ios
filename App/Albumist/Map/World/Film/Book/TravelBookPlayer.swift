@@ -217,17 +217,10 @@ final class TravelBookPlayer {
     func skip() { clock.skip() }
 
     /// Whether an album can play now: today's beginning and end (`FilmOpening.signature`, `FilmEnding.lightRun`) stay for an iPhone that is
-    /// hot, saves its battery or has little memory left; this names what is in the way, for the diagnostics report.
+    /// hot or has little memory left; this names what is in the way, for the diagnostics report.
     static var obstacle: String? {
-        let process = ProcessInfo.processInfo
-        if process.isLowPowerModeEnabled { return "low power" }
-        guard process.thermalState == .nominal || process.thermalState == .fair else { return "warm" }
-        // 0: the system does not say (the simulator).
-        let left = os_proc_available_memory()
-        return left == 0 || left > leastMemory ? nil : "memory"
+        FilmPower.albumObstacle(heat: ProcessInfo.processInfo.thermalState.rawValue, left: Int(os_proc_available_memory()))
     }
-
-    private static let leastMemory = 700 * 1_048_576
 
     /// Waits until no page moves: what takes the main thread for a moment (Apple's map comes to life) is not seen then.
     func calm() async {

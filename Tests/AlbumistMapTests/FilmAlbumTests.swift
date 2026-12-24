@@ -171,7 +171,7 @@ struct FilmAlbumTests {
         book.ending = "late"
         #expect(book.line.hasSuffix("at the end none (late)"))
         book = TravelBookMeasurement()
-        book.problem = "low power"
-        #expect(book.line == "map film album: none (low power); at the end -")
+        book.problem = "warm"
+        #expect(book.line == "map film album: none (warm); at the end -")
     }
 }

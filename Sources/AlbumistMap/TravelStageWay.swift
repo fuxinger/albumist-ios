@@ -49,7 +49,7 @@ public struct TravelStageWay: Hashable, Sendable {
         public var opacity: Double
     }
 
-    /// Nothing travels: the film's screen fades in and out over the page (Reduce Motion, low power, heat, little memory, the largest type).
+    /// Nothing travels: the film's screen fades in and out over the page (Reduce Motion, heat, little memory, the largest type).
     public let isCalm: Bool
     public private(set) var phase = Phase.rest
     /// Since the phase began.

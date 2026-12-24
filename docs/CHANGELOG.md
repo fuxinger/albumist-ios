@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Reise-Film im Stromsparmodus (Z570, Fuchs mit Build 119 bei 15 % Akku: „Hä? Ich sehe einen alte Film Version?“): Bisher fehlten
+  dort das Album am Anfang und Ende und der Foto-Schwenk. Jetzt läuft auch dann der ganze Film; nur bei Hitze oder knappem Speicher
+  bleibt er einfacher.
 - 24.12. Reise-Film, Fuchs' Befunde nach Build 117 (Z557 bis Z559: „Es waren auch noch graue Flächen drin und die gelbe liene ist manchmal
   gesprungen. Kurze Reisen sehen auf der Übersicht am Anfang komisch aus weil die Punkte fest aufeinander liegen“): Die gelbe Linie kommt
   jetzt im selben Bild auf den Bildschirm wie der Boden, auf dem sie liegt; bei Hängern kam sie ein Bild früher oder später an. Der Wechsel

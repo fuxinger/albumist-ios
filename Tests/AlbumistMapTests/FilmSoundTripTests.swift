@@ -109,7 +109,7 @@ struct FilmSoundTripTests {
     @Test("The album's and the sound's lines are still there after the app was closed")
     func stored() throws {
         var film = FilmMeasurement(stops: 6, calm: false, length: 90)
-        film.book = TravelBookMeasurement(problem: "low power")
+        film.book = TravelBookMeasurement(problem: "warm")
         var sound = FilmSoundMeasurement()
         (sound.ready, sound.sounds, sound.cuts, sound.stops, sound.withRecordings) = (0.31, 84, 6, 6, 3)
         (sound.listened, sound.own, sound.late, sound.listening, sound.refused) = (7, 2, 1, 3.44, ["voice": 12, "wind": 3])

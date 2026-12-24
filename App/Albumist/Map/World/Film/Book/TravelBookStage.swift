@@ -45,6 +45,11 @@ final class TravelBookStage {
     @ObservationIgnored var stillStands: @MainActor () -> Bool = { true }
     @ObservationIgnored private(set) var measurement: TravelStageMeasurement
 
+    #if DEBUG
+    /// The film box presses ✕ and „Fertig“ (`FilmBoxStage`).
+    @ObservationIgnored var closeForTesting: (@MainActor () -> Void)?
+    #endif
+
     @ObservationIgnored private var way: TravelStageWay
     @ObservationIgnored private weak var screen: UIView?
     @ObservationIgnored private var table: UIView?

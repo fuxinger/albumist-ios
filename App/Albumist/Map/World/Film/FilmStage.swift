@@ -34,14 +34,12 @@ struct FilmStage: View {
                 FilmVeil(player: player)
             }
             FilmBackdropLayer(player: player)
-                .opacity(isLeaving ? 0 : 1)
             if journey {
                 FilmFinalPhotoLayer(player: player)
                 FilmNameScrim(player: player)
                     .ignoresSafeArea()
             }
             FilmPhotoLayer(player: player)
-                .opacity(isLeaving ? 0 : 1)
                 .ignoresSafeArea()
             if journey {
                 FilmStopFanLayer(player: player)
@@ -62,6 +60,7 @@ struct FilmStage: View {
             FilmClosingTitles(player: player, onClose: onClose, onAgain: onAgain)
                 .modifier(TravelBookStageTitles(stage: stage))
         }
+        .environment(\.filmIsLeaving, isLeaving)
     }
 }
 
@@ -90,11 +89,12 @@ private struct FilmLightLayer: UIViewRepresentable {
 /// on 60-Hz `photo.scale` ticks.
 private struct FilmBackdropLayer: View {
     let player: FilmPlayer
+    @Environment(\.filmIsLeaving) private var isLeaving
 
     var body: some View {
         let usesOrbitFan = player.activePhotoStop.map { player.usesOrbitFan(for: $0) } ?? false
         let dim = usesOrbitFan ? 0 : player.motion.mapDim
-        if dim > 0 {
+        if dim > 0, !isLeaving {
             let image = player.activePhotoStop.flatMap { player.pictures.soft[$0] }
             Color.black
                 .overlay {

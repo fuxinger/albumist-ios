@@ -23,6 +23,8 @@ enum FilmBoxStage {
         try await way("long slow", .long, speed: 0.25, from: 100, on: place)
         try await way("long", .long, speed: 1, from: 115, on: place)
         try await way("short", .short, speed: 1, from: 130, on: place)
+        strip.removeFromSuperview()
+        try await FilmBoxStageWay.run(cut: cut, size: size, scale: scale, window: window)
         window.isHidden = true
     }
 

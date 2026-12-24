@@ -110,6 +110,8 @@ struct TravelBookScreenFinder: UIViewRepresentable {
 /// The film's screen for its stage: found as soon as it is there, and nothing stays halfway when the app leaves it.
 struct TravelBookStageScreen: ViewModifier {
     let stage: TravelBookStage?
+    /// ✕ and „Fertig“.
+    let close: @MainActor () -> Void
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
@@ -117,6 +119,9 @@ struct TravelBookStageScreen: ViewModifier {
             .background { if let stage { TravelBookScreenFinder(stage: stage) } }
             .statusBarHidden(stage?.showsStatusBar != true)
             .onChange(of: scenePhase) { if scenePhase != .active { stage?.settle() } }
+            #if DEBUG
+            .onAppear { stage?.closeForTesting = close }
+            #endif
     }
 }
 
@@ -132,4 +137,55 @@ struct TravelBookStageTitles: ViewModifier {
     let stage: TravelBookStage?
 
     func body(content: Content) -> some View { content.opacity(stage?.titles ?? 1) }
+}
+
+extension EnvironmentValues {
+    /// Of the film's screen only the closing titles are left (`TravelBookStage.isLeaving`): what lies under its last picture is gone.
+    @Entry var filmIsLeaving = false
+}
+
+// MARK: - On the page
+
+/// The place for an album's canvas on the start page: the whole screen, from its upper edge.
+struct TravelBookSlotView: View {
+    let host: TravelBookCanvasHost
+
+    var body: some View {
+        Slot(host: host)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private struct Slot: UIViewRepresentable {
+        let host: TravelBookCanvasHost
+
+        func makeUIView(context: Context) -> TravelBookCanvasHost { host }
+
+        func updateUIView(_ view: TravelBookCanvasHost, context: Context) {}
+    }
+}
+
+/// The photo on its way from the closing row back into the stage, over that place.
+struct TravelBookGrowingView: View {
+    let stage: TravelBookStage?
+
+    var body: some View {
+        Color.clear
+            .overlay(alignment: .topLeading) {
+                if let growing = stage?.growing {
+                    let place = growing.place
+                    Image(decorative: growing.picture, scale: 1)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: place.width, height: place.height)
+                        .clipShape(.rect(cornerRadius: place.corner))
+                        .opacity(growing.opacity)
+                        .offset(x: place.x - place.width / 2, y: place.y - place.height / 2)
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
 }

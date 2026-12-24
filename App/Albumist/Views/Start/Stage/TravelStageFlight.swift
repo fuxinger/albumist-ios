@@ -118,16 +118,15 @@ final class TravelStageFlight {
             try? await Task.sleep(for: Self.saysLoadingAfter)
             if !Task.isCancelled, isPressed { isLoading = true }
         }
-        func ended() {
-            says.cancel()
-            (isPressed, isLoading) = (false, false)
-        }
-        model.travel.films.start({ await model.travel.film(trip, in: model) }, purchases: purchases, otherwise: ended, play: { request in
+        var admitted: FilmRequest?
+        func answered() {
             Task {
-                await self.begin(request, model, tapped: tapped)
-                ended()
+                if let admitted { await begin(admitted, model, tapped: tapped) }
+                says.cancel()
+                (isPressed, isLoading) = (false, false)
             }
-        })
+        }
+        model.travel.films.start({ await model.travel.film(trip, in: model) }, purchases: purchases, answered: answered, play: { admitted = $0 })
     }
 
     /// The film may play: from the photo, where nothing is in the way; else as from everywhere, or softly faded in.
@@ -203,44 +202,14 @@ final class TravelStageFlight {
 struct TravelStageSlotView: View {
     let flight: TravelStageFlight
 
-    var body: some View {
-        Slot(host: flight.slot)
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
-    private struct Slot: UIViewRepresentable {
-        let host: TravelBookCanvasHost
-
-        func makeUIView(context: Context) -> TravelBookCanvasHost { host }
-
-        func updateUIView(_ view: TravelBookCanvasHost, context: Context) {}
-    }
+    var body: some View { TravelBookSlotView(host: flight.slot) }
 }
 
 /// The photo that grows back out of the film's closing row, over the slot and under the words and the sheet; as large as the screen.
 struct TravelStageGrowthView: View {
     let flight: TravelStageFlight
 
-    var body: some View {
-        Color.clear
-            .overlay(alignment: .topLeading) {
-                if let growing = flight.stage?.growing {
-                    let place = growing.place
-                    Image(decorative: growing.picture, scale: 1)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: place.width, height: place.height)
-                        .clipShape(.rect(cornerRadius: place.corner))
-                        .opacity(growing.opacity)
-                        .offset(x: place.x - place.width / 2, y: place.y - place.height / 2)
-                }
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
+    var body: some View { TravelBookGrowingView(stage: flight.stage) }
 }
 
 extension View {

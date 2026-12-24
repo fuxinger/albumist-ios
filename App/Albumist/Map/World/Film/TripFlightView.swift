@@ -66,9 +66,9 @@ struct TripFlightView: View {
             let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
             if (player?.flight.edition ?? edition) == .journey {
                 controls
-                    .modifier(TravelBookStageButtons(stage: request.stage))
                     .opacity(holdingInspect ? 0.18 : 1.0)
                     .animation(.easeOut(duration: 0.2), value: holdingInspect)
+                    .modifier(TravelBookStageButtons(stage: request.stage))
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             } else {
                 controls
@@ -99,13 +99,13 @@ struct TripFlightView: View {
         // takes the whole screen: no status bar, and the home indicator fades after a moment.
         .environment(\.colorScheme, .dark)
         // From the start page's stage it lies over the page unseen until the album goes over into it (A204).
-        .modifier(TravelBookStageScreen(stage: request.stage))
+        .modifier(TravelBookStageScreen(stage: request.stage, close: close))
         .persistentSystemOverlays(.hidden)
         .task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }
         .task(id: watching) { await watch(watching) }
-        // The next time the trip's film begins with the short album.
+        // The next time the trip's film begins with the short album, unless this one was closed before it was over.
         .onChange(of: album.hasPlayed) { _, begins in
-            if begins, let trip = request.tripID { TravelBookSeen.insert(trip) }
+            if begins, !closing, let trip = request.tripID { TravelBookSeen.insert(trip) }
         }
         .onChange(of: titlesTop) { _, top in
             player?.lineup.liveTitlesTop = top.map { Double($0 - screenTop) }

@@ -342,6 +342,14 @@ extension TravelBookPlayer {
         link?.isPaused = false
     }
 
+    /// Without motion: the closed album as it lies there before it opens, one picture, and nothing of it moves. False: not yet.
+    func stand() -> Bool {
+        let size = canvas.bounds.size, score = clock.score
+        guard preparedIn != nil, !isOver, let renderer, canvas.window != nil, size.width > 0, size.height > 0 else { return false }
+        renderer.show(opening.frame(at: score.opens.lowerBound, clock: clock, aspect: size.width / size.height), on: canvas.metal)
+        return true
+    }
+
     /// The photo on the cover is seen just now.
     var showsCover: Bool { cover != nil && !isOver && clock.skipped == nil && clock.score.showsCover(at: clock.time) }
 }

@@ -63,6 +63,7 @@ struct TripFlightView: View {
                player?.flight.opensOnPhoto ?? true {
                 FilmColdOpenLayer(player: player)
             }
+            TravelBookStillLayer(stage: request.stage)
             let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
             if (player?.flight.edition ?? edition) == .journey {
                 controls
@@ -141,6 +142,7 @@ struct TripFlightView: View {
 
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
+        await request.stage?.stood()
         let titleSince = CACurrentMediaTime()
         openAlbum()
         let resolved = request.resolvedProfile(reduceMotion: reduceMotion)

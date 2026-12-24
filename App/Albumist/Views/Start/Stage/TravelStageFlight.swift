@@ -41,8 +41,8 @@ final class TravelStageFlight {
     private(set) var screen = CGSize.zero
     /// The album's place on the page.
     @ObservationIgnored fileprivate let slot = TravelBookCanvasHost()
-    /// Puts the film's screen over the page, with or without the system's motion. The page's modifier gives it.
-    @ObservationIgnored fileprivate var present: (@MainActor (FilmRequest, _ isAnimated: Bool) -> Void)?
+    /// Puts the film's screen over the page or takes it away (nil), with or without the system's motion. The page's modifier gives it.
+    @ObservationIgnored fileprivate var present: (@MainActor (FilmRequest?, _ isAnimated: Bool) -> Void)?
     /// What the person has set against a motion (Reduce Motion, the largest type).
     @ObservationIgnored fileprivate var setting: String?
     @ObservationIgnored private var ready: Ready?
@@ -52,6 +52,8 @@ final class TravelStageFlight {
         let photo: TravelStagePhoto
         let trip: AlbumistID
         let version: TravelBookScore.Version
+        /// The analysis its photos come from: none of a photo that is gone since.
+        let map: ObjectIdentifier
         let book: TravelBookPlayer
         var megabytes: Int?
     }
@@ -75,15 +77,21 @@ final class TravelStageFlight {
         return screen.width < screen.height ? TravelBookPlayer.obstacle : "landscape"
     }
 
+    /// The album is wanted behind the photo: to fly, or without motion to lie there for a moment with the photo on it.
+    private var isUseful: Bool { obstacle.map { ["Reduce Motion", "low power"].contains($0) } ?? true }
+
     // MARK: The album behind the photo
 
     /// Makes the album ready for what stands on the stage. Nothing of it is seen.
     func prepare(_ model: AppModel) async {
-        guard stage == nil, let photo, let trip, screen.width > 0, screen.height > 0, obstacle == nil else { return release() }
+        guard stage == nil, let photo, let trip, screen.width > 0, screen.height > 0, isUseful else { return release() }
         let version: TravelBookScore.Version = TravelBookSeen.contains(trip) ? .short : .long
-        if let ready, ready.photo == photo, ready.trip == trip, ready.version == version, !ready.book.isOver { return }
+        let map = model.travel.map
+        if let ready, ready.photo == photo, ready.trip == trip, ready.version == version, ready.map == map.map(ObjectIdentifier.init), !ready.book.isOver {
+            return
+        }
         release()
-        guard let map = model.travel.map, let told = map.trip(trip), map.film(told).kind == .film else { return }
+        guard let map, let told = map.trip(trip), map.film(told).kind == .film else { return }
         await map.leaveOutAlike(told)
         guard let source = map.book(told), var asked = await source.request(), !Task.isCancelled, stage == nil, ready == nil else { return }
         asked.cover = photo.picture
@@ -91,7 +99,7 @@ final class TravelStageFlight {
         let book = TravelBookPlayer(asked, version: version, stage: .init(width: Double(screen.width), height: Double(screen.height)))
         // On the page from the start: there it knows how sharp the screen is.
         slot.take(book.canvas)
-        ready = Ready(photo: photo, trip: trip, version: version, book: book)
+        ready = Ready(photo: photo, trip: trip, version: version, map: ObjectIdentifier(map), book: book)
         await book.prepare()
         guard ready?.book === book else { return book.close() }
         if Task.isCancelled || book.isOver { return stage == nil ? release() : () }
@@ -146,13 +154,15 @@ final class TravelStageFlight {
             while !isAtRest, CACurrentMediaTime() - since < Self.longestRest { try? await Task.sleep(for: .milliseconds(16)) }
             if book != nil, !isAtRest || !slot.fillsScreen || self.photo != photo { (book, measured.problem) = (nil, "place") }
         }
+        // Never waited for: without motion it lies there only if it was ready.
+        let still = book == nil && isUseful && measured.problem == obstacle && ready?.photo == photo && ready?.book.preparedIn != nil ? ready?.book : nil
         // Something else came over the page meanwhile, or it is left: no film out of nowhere.
         guard let window = slot.window, window.rootViewController?.presentedViewController == nil else { return }
         measured.waited = isLoading
         let made = TravelBookStage(photo: photo.id, cover: photo.picture, size: .init(width: Double(screen.width), height: Double(screen.height)),
-                                   slot: slot, book: book, tapped: tapped, measurement: measured)
+                                   slot: slot, book: book, still: still, tapped: tapped, measurement: measured)
         made.stillStands = { [weak self] in self?.photo == photo }
-        if book == nil { release() }
+        if book == nil, still == nil { release() }
         (ready, stage) = (nil, made)
         var request = request
         request.stage = made
@@ -160,7 +170,9 @@ final class TravelStageFlight {
         // The film's screen did not come: the page stays as it is.
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
-            if self?.stage === made, !made.isOpen { self?.ended() }
+            guard self?.stage === made, !made.isOpen else { return }
+            present(nil, false)
+            self?.ended()
         }
     }
 
@@ -168,6 +180,9 @@ final class TravelStageFlight {
     private func album(_ photo: TravelStagePhoto, _ request: FilmRequest, _ model: AppModel, tapped: Double) async
         -> (TravelBookPlayer?, TravelStageMeasurement) {
         var measured = TravelStageMeasurement()
+        // After a new analysis the one that is ready is none (`prepare` makes it anew).
+        let isOld = ready.map { $0.map != model.travel.map.map(ObjectIdentifier.init) } ?? false
+        if isOld { release() }
         if ready?.book.preparedIn == nil {
             // The page's own `prepare` may be on it already: then this one returns at once.
             var isAsked = false
@@ -236,14 +251,14 @@ private struct TravelStageFilm: ViewModifier {
         var photo: TravelStagePhoto?
         var trip: AlbumistID?
         var screen: CGSize
-        var hasMap: Bool
+        var map: ObjectIdentifier?
         var isWanted: Bool
     }
 
     private var wanted: Wanted {
         let isLocked = purchases.filmBadge(flight.trip.flatMap { model.travel.freeFilm($0) }).isLocked
-        return Wanted(photo: flight.photo, trip: flight.trip, screen: flight.screen, hasMap: model.travel.map != nil,
-                      isWanted: isOnPage && scenePhase == .active && flight.stage == nil && film == nil && !isLocked && setting == nil)
+        return Wanted(photo: flight.photo, trip: flight.trip, screen: flight.screen, map: model.travel.map.map(ObjectIdentifier.init),
+                      isWanted: isOnPage && scenePhase == .active && flight.stage == nil && film == nil && !isLocked && !typeSize.isAccessibilitySize)
     }
 
     private var setting: String? {

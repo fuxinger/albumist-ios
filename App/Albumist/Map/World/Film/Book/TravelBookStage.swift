@@ -32,6 +32,8 @@ final class TravelBookStage {
     private(set) var isLeaving = false
     /// The page lies there again as before the tap.
     private(set) var isClosed = false
+    /// Without motion: how much is seen of the closed album that lies there for a moment before the film begins (`still`).
+    private(set) var standing = 0.0
 
     @ObservationIgnored let photo: AssetID
     @ObservationIgnored let cover: CGImage
@@ -41,6 +43,9 @@ final class TravelBookStage {
     /// The page's place for it.
     @ObservationIgnored private let slot: TravelBookCanvasHost
     @ObservationIgnored private let book: TravelBookPlayer?
+    /// The album that only lies there (Reduce Motion, low power).
+    @ObservationIgnored private(set) var still: TravelBookPlayer?
+    @ObservationIgnored private var stoodFor = 0.0
     /// The page still has this photo on its stage: a new analysis meanwhile may have chosen another trip.
     @ObservationIgnored var stillStands: @MainActor () -> Bool = { true }
     @ObservationIgnored private(set) var measurement: TravelStageMeasurement
@@ -67,11 +72,14 @@ final class TravelBookStage {
     @ObservationIgnored private let tapped: Double
     @ObservationIgnored private var backSince: Double?
 
-    /// `book`: the album, ready behind the photo; nil: the film's screen only fades in over the page (`measurement.problem` says why).
-    init(photo: AssetID, cover: CGImage, size: TravelBookCover.Stage, slot: TravelBookCanvasHost, book: TravelBookPlayer?, tapped: Double,
-         measurement: TravelStageMeasurement) {
+    /// `book`: the album, ready behind the photo; nil: the film's screen only fades in over the page (`measurement.problem` says why), with
+    /// `still`, if there is one, lying there first.
+    init(photo: AssetID, cover: CGImage, size: TravelBookCover.Stage, slot: TravelBookCanvasHost, book: TravelBookPlayer?,
+         still: TravelBookPlayer? = nil, tapped: Double, measurement: TravelStageMeasurement) {
         (self.photo, self.cover, self.size, self.slot, self.book, self.tapped) = (photo, cover, size, slot, book, tapped)
         self.measurement = measurement
+        self.still = still
+        standing = still == nil ? 0 : 1
         way = TravelStageWay(isCalm: book == nil)
         self.measurement.version = book.map { $0.clock.score.version == .long ? "long" : "short" }
     }
@@ -134,6 +142,7 @@ final class TravelBookStage {
             let isBack = finished != nil
             if gap > 0, !way.isStill || isBack { measurement.picture(after: gap, period: link.duration, isBack: isBack) }
             way.advance(by: gap)
+            stand(gap)
         } else {
             guard begins() else { return }
         }
@@ -150,6 +159,10 @@ final class TravelBookStage {
                 return start()
             }
             guard book.isShown else { return false }
+        } else if let still {
+            waits += 1
+            // Its picture is there with the first one of the film's screen; if not, the film begins without it.
+            guard still.stand() || waits > 60 else { return false }
         }
         return start()
     }
@@ -177,21 +190,21 @@ final class TravelBookStage {
         case .film where !way.isCalm: hasGoneOver ? 1 : 0
         default: parts.film
         }
-        still { screen?.alpha = seen }
+        inOnePicture { screen?.alpha = seen }
         colour(parts.table)
         if let growth = parts.growth, let from {
             let photo = TravelBookCover.Photo(columns: cover.width)
             growing = Growing(picture: cover, place: TravelStageWay.place(growth.share, from: from, photo: photo, width: size.width), opacity: growth.opacity)
         }
         if way.phase == .rest, finished != nil { return arrive() }
-        if way.isStill, hasGoneOver, !isLeaving { rest() }
+        if way.isStill, hasGoneOver, !isLeaving, still == nil { rest() }
     }
 
     private func set<Value: Equatable>(_ path: ReferenceWritableKeyPath<TravelBookStage, Value>, _ value: Value) {
         if self[keyPath: path] != value { self[keyPath: path] = value }
     }
 
-    private func still(_ change: () -> Void) {
+    private func inOnePicture(_ change: () -> Void) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         change()
@@ -210,7 +223,7 @@ final class TravelBookStage {
             if waits > 240 { hasGoneOver = true }
             return
         }
-        still {
+        inOnePicture {
             host.take(book.canvas)
             screen?.alpha = 1
         }
@@ -229,7 +242,7 @@ final class TravelBookStage {
         let ending = player?.isInAlbum == true ? player?.farewell : nil
         if !way.isCalm, let playing, playing === book, playing.canTurnBack, ending == nil, stillStands() {
             measurement.back = "turned"
-            still {
+            inOnePicture {
                 slot.take(playing.canvas)
                 screen?.alpha = 0
             }
@@ -274,7 +287,7 @@ final class TravelBookStage {
             screen.addSubview(over)
             table = over
         }
-        still { over.alpha = share }
+        inOnePicture { over.alpha = share }
     }
 
     /// The page is as before the tap. The album has to lie on the stage again, too.
@@ -291,15 +304,19 @@ final class TravelBookStage {
         rest()
         way.reset()
         slot.empty()
+        still?.close()
+        still = nil
         (words, sheet, hidesBars, growing) = (1, 0, false, nil)
         if !isClosed { isClosed = true }
         if let backSince { measurement.backSeconds = CACurrentMediaTime() - backSince }
         farewell = nil
         WorldMapDiagnostics.store(stage: measurement)
     }
+}
 
-    // MARK: Whatever comes in between
+// MARK: - Whatever comes in between
 
+extension TravelBookStage {
     /// The app leaves the screen: nothing stays halfway. On the way in the film has the screen at once, on the way back the page.
     func settle() {
         guard hasOpened, !isClosed else { return }
@@ -315,6 +332,28 @@ final class TravelBookStage {
         finished = nil
         if measurement.back == nil { measurement.back = "gone" }
         leaveNothing()
+    }
+}
+
+// MARK: - Without motion
+
+extension TravelBookStage {
+    /// The still album lies there for the draft's 1.9 s, then it fades out over the film's beginning.
+    private func stand(_ gap: Double) {
+        guard let still, way.phase == .film else { return }
+        // After a hitch it goes on where it was, as the way does.
+        stoodFor += min(gap, 1.0 / 15)
+        set(\.standing, max(1 - max(stoodFor - Self.stands, 0) / 0.35, 0))
+        guard standing == 0 else { return }
+        still.close()
+        self.still = nil
+    }
+
+    private static let stands = 1.9
+
+    /// Returns once the still album goes: the film's own beginning waits for it.
+    func stood() async {
+        while standing == 1, !isClosed, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(30)) }
     }
 }
 

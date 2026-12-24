@@ -28,6 +28,24 @@ struct TravelBookOpeningLayer: View {
     }
 }
 
+/// Without motion the closed album lies there first, with the start page's photo on it (A204).
+struct TravelBookStillLayer: View {
+    let stage: TravelBookStage?
+
+    var body: some View {
+        if let stage, let still = stage.still {
+            ZStack {
+                FilmStyle.cover
+                TravelBookCanvasView(canvas: still.canvas)
+            }
+            .ignoresSafeArea()
+            .opacity(stage.standing)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
 /// The album that closes it, under the closing titles. It fades in over the last picture, which it shows itself first. A tap goes straight to
 /// name, numbers and buttons.
 struct TravelBookFarewellLayer: View {

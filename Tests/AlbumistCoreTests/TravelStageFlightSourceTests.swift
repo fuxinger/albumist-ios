@@ -42,12 +42,14 @@ struct TravelStageFlightSourceTests {
         let begin = try #require(AppSource.body(of: "private func begin(_ request: FilmRequest, _ model: AppModel, tapped: Double) async",
                                                 in: try Self.code(Self.flight)))
         #expect(Self.inOrder(["await album(photo, request, model, tapped: tapped)", "await toTop?()", "while !isAtRest,", "!slot.fillsScreen",
-                              "presentedViewController == nil else { return }", "let made = TravelBookStage(", "request.stage = made", "present(request, false)"],
+                              "presentedViewController == nil else { return }", "let made = TravelBookStage(", "request.stage = made",
+                              "present(request, false)"],
                              in: begin))
         // Reduce Motion, low power, heat and little memory: no album, the screen fades in, and the report says why.
         #expect(begin.contains("TravelStageMeasurement(problem: request.book == nil ?") && begin.contains(": obstacle), book: TravelBookPlayer?"))
         #expect(begin.contains("made.stillStands = { [weak self] in self?.photo == photo }"))
-        #expect(begin.contains("if self?.stage === made, !made.isOpen { self?.ended() }"))
+        // The film's screen did not come: the page stays, and answers.
+        #expect(Self.inOrder(["guard self?.stage === made, !made.isOpen else { return }", "present(nil, false)", "self?.ended()"], in: begin))
     }
 
     /// What the system would move by itself is what tore the draft's end: the old last picture came once more.
@@ -70,9 +72,10 @@ struct TravelStageFlightSourceTests {
         let flight = try Self.code(Self.flight)
         #expect(!stage.contains("TravelBookCanvas(") && !flight.contains("TravelBookCanvas("))
         let over = try #require(AppSource.body(of: "private func goOver()", in: stage)).filter { !$0.isWhitespace }
-        #expect(over.contains("still{host.take(book.canvas)screen?.alpha=1}hasGoneOver=true"))
-        let close = try #require(AppSource.body(of: "func close(_ player: FilmPlayer?, book playing: TravelBookPlayer?,", in: stage)).filter { !$0.isWhitespace }
-        #expect(close.contains("still{slot.take(playing.canvas)screen?.alpha=0}"))
+        #expect(over.contains("inOnePicture{host.take(book.canvas)screen?.alpha=1}hasGoneOver=true"))
+        let close = try #require(AppSource.body(of: "func close(_ player: FilmPlayer?, book playing: TravelBookPlayer?,", in: stage))
+            .filter { !$0.isWhitespace }
+        #expect(close.contains("inOnePicture{slot.take(playing.canvas)screen?.alpha=0}"))
         #expect(close.contains("way.turnBack(way:playing.clock.score.way(playing.clock.time)??0)playing.turnBack()"))
         let host = try Self.code(Self.book + "TravelBookCanvasHost.swift")
         #expect(host.contains("if let stage, stage.keeps(canvas) { stage.host = host } else { host.take(canvas) }"))
@@ -103,10 +106,23 @@ struct TravelStageFlightSourceTests {
         let host = try Self.code(Self.book + "TravelBookCanvasHost.swift"), flight = try Self.code(Self.flight)
         #expect(host.contains(".onChange(of: scenePhase) { if scenePhase != .active { stage?.settle() } }"))
         #expect(flight.contains("UIApplication.didReceiveMemoryWarningNotification)) { _ in flight.release() }"))
-        #expect(flight.contains("isWanted: isOnPage && scenePhase == .active && flight.stage == nil && film == nil && !isLocked && setting == nil)"))
+        #expect(flight.contains("isWanted: isOnPage && scenePhase == .active && flight.stage == nil && film == nil && !isLocked"))
         #expect(flight.contains("guard wanted.isWanted else { return flight.release() }"))
         let release = try #require(AppSource.body(of: "func release()", in: flight))
         #expect(Self.inOrder(["guard stage == nil, let ready else { return }", "ready.book.close()", "slot.empty()"], in: release))
+    }
+
+    /// The accepted draft: „Weiche Blende auf das stehende Album mit dem Foto (1,9 s)“, and nothing travels.
+    @Test("Without motion the closed album lies there for 1.9 s if it was ready, then the film begins as it does today")
+    func calm() throws {
+        let stage = try Self.code(Self.book + "TravelBookStage.swift"), flight = try Self.code(Self.flight)
+        #expect(stage.contains("private static let stands = 1.9") && stage.contains("way = TravelStageWay(isCalm: book == nil)"))
+        #expect(flight.contains("let still = book == nil && isUseful && measured.problem == obstacle && ready?.photo == photo"))
+        let film = try Self.code("App/Albumist/Map/World/Film/TripFlightView.swift")
+        let prepare = try #require(AppSource.body(of: "private func prepare() async", in: film))
+        #expect(Self.inOrder(["await request.stage?.stood()", "let titleSince = CACurrentMediaTime()"], in: prepare), "its title card begins only then")
+        // Over the title card and under the buttons.
+        #expect(Self.inOrder(["FilmTitleCard(", "TravelBookStillLayer(stage: request.stage)", "let controls = FilmControls("], in: film))
     }
 
     @Test("The start page's photo lies in the middle of the closing row; films from elsewhere have the trip's photo on the cover")

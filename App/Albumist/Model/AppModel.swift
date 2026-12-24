@@ -3301,8 +3301,10 @@ final class AppModel {
     func goOn(with renamed: [RenamedPlace]) {
         var stored = storedDecisions(decisions), titles = userTitles
         for place in renamed {
+            let was = stored[place.before]
             place.goOn(decisions: &stored, titles: &titles)
             if let decision = stored[place.now], (decisions[place.now] ?? .undecided) == .undecided { decisions[place.now] = decision }
+            if was != nil, stored[place.before] == nil { decisions[place.before] = nil }
         }
         choicesMade += 1
         persistDecisions()

@@ -76,9 +76,9 @@ struct DecidedPlacesRunTests {
         return library.assets
     }
 
-    static func towns() -> NearestTown {
+    static func towns(_ name: String = "Fulda") -> NearestTown {
         NearestTown([(Sooner.home, PlaceComponents(isoCountryCode: "IT", country: "Italien", administrativeArea: "Latium", locality: "Rom"))]
-            + family.map { ($0, PlaceComponents(isoCountryCode: "DE", country: "Deutschland", administrativeArea: "Hessen", locality: "Fulda")) })
+            + family.map { ($0, PlaceComponents(isoCountryCode: "DE", country: "Deutschland", administrativeArea: "Hessen", locality: name)) })
     }
 
     /// After a first run without a town: the visits are "Hessen".
@@ -158,7 +158,7 @@ struct DecidedPlacesRunTests {
         }
         _ = try await s.pipeline.resuggest(always: true, onlyTowns: true)
         let town = try #require(try await Self.latest(s).proposals.first { $0.title == "Fulda" && $0.kind != .trip })
-        #expect(try await Self.decisions(s) == [region.id: made, AlbumistID("other"): .reject, town.id: made])
+        #expect(try await Self.decisions(s) == [AlbumistID("other"): .reject, town.id: made])
     }
 
     /// Paused by the user opening a suggestion: nothing is stored, and the next time it is made whole.
@@ -307,6 +307,43 @@ extension DecidedPlacesRunTests {
             case .chosen: try await store.value([AlbumistID: ProposalDecision].self, forKey: AnalysisPipeline.Key.decisions)?[place.id] == made
             case .named: try await store.value([AlbumistID: String].self, forKey: AnalysisPipeline.Key.titles)?[place.id] == "Familie"
             }
+        }
+    }
+}
+
+extension DecidedPlacesRunTests {
+    /// The country has the same photos and is kept back: what was said goes to the town the user sees, whichever of the two comes first
+    /// in the order of the IDs, and to nothing else.
+    @Test(arguments: ["Fulda", "Elternort", "Kassel", "Marburg", "Gießen", "Hanau"], [Said.notNow, .chosen, .named])
+    func neverGoesToTheCountryKeptBack(_ name: String, _ said: Said) async throws {
+        let geocoder = Self.towns(name), (s, region) = try await Self.region(geocoder)
+        try await said.say(of: region, in: s.store)
+        _ = try await s.pipeline.resuggest(always: true)
+        geocoder.limit.withLock { $0 = nil }
+        await Self.catchUp(s)
+        let now = try await Self.latest(s), town = try #require((now.proposals + now.dismissed).first { $0.title == name && $0.kind != .trip })
+        #expect(now.withheld.contains { $0.assetIDs == town.assetIDs }, "the country is kept back")
+        #expect(now.dismissed.contains { $0.id == town.id } == said.isDismissed)
+        #expect(try await said.isSaid(of: town, in: s.store))
+        #expect(try await s.pipeline.suggestionsWithADecision() == (said == .notNow ? [region.id, town.id] : [town.id]))
+    }
+
+    /// Rebuilt while no town answers: the choice goes back to the region with the photos, and to the town again.
+    @Test func aRebuiltAnalysisKeepsTheChoice() async throws {
+        let geocoder = Self.towns(), (s, region) = try await Self.region(geocoder)
+        try await Said.chosen.say(of: region, in: s.store)
+        geocoder.limit.withLock { $0 = nil }
+        await Self.catchUp(s)
+        let moved = try await Self.decisions(s)
+        #expect(moved.count == 1 && moved[region.id] == nil)
+        geocoder.limit.withLock { $0 = 0 }
+        try await s.pipeline.resetAnalysis()
+        for limit in [0, nil] {
+            geocoder.limit.withLock { $0 = limit }
+            _ = try await s.pipeline.run()
+            if limit == nil { await Self.catchUp(s) }
+            let decisions = try await Self.decisions(s), chosen = try await Self.latest(s).proposals.filter { decisions[$0.id] == Self.made }
+            #expect(chosen.map(\.assetIDs) == [region.assetIDs] && decisions.count == 1, "\(chosen.map(\.title))")
         }
     }
 }

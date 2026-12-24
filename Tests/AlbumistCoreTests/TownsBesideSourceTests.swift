@@ -77,6 +77,8 @@ struct TownsBesideSourceTests {
         let goOn = try Self.part(model, from: "func goOn(with renamed: [RenamedPlace])", to: "private func persistDecisions()")
         #expect(goOn.contains("var stored = storedDecisions(decisions)") && goOn.contains("persistDecisions()"))
         #expect(goOn.contains("forKey: Key.titles"))
+        // The old one is no longer chosen, but a pick only an open preview shows stays.
+        #expect(goOn.contains("if was != nil, stored[place.before] == nil { decisions[place.before] = nil }"))
     }
 
     /// A home chosen by its region is called by its town also when the photos there had it before (check of 23.12.2026, M1).

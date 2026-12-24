@@ -72,6 +72,29 @@ struct DecidedPlacesTests {
         #expect(Self.said(places.successors(among: [two, one], decided: Self.ids("a", "b"), first: Self.ids())) == ["a": "Fulda", "b": "Eisenach"])
     }
 
+    /// "Nicht jetzt" of "Hessen" is Fulda's now, and still stored of "Hessen" too. The next journey there begins as "Hessen" with other
+    /// photos: nobody said no to Kassel. Fulda itself goes on under another name; and set back, "Hessen" is like any other.
+    @Test func goneOnItIsNotSaidOfTheNextPhotos() throws {
+        var places = DecidedPlaces()
+        let both = Self.ids("Hessen", "Fulda"), town = Self.place("Fulda", Self.photos(0..<100))
+        places.note([Self.place("Hessen", Self.photos(0..<100))], decided: [Self.region], library: Self.everything)
+        places.goOn(Self.region, as: town)
+        #expect(Set(places.photos.keys) == [Self.town] && places.goneOn == [Self.region])
+        #expect(try JSONDecoder().decode(DecidedPlaces.self, from: JSONEncoder().encode(places)) == places)
+        let next = Self.place("Hessen", Self.photos(300..<350)), kassel = Self.place("Kassel", Self.photos(300..<350))
+        places.note([town, next], decided: both, library: Self.everything)
+        #expect(places.successors(among: [town, kassel], decided: both, first: []).isEmpty)
+        let often = Self.place("Oft", Self.photos(0..<98), .frequentPlace)
+        #expect(Self.said(places.successors(among: [often, kassel], decided: both, first: [])) == ["Fulda": "Oft"])
+        // Set back, then decided anew.
+        places.note([town, next], decided: [Self.town], library: Self.everything)
+        #expect(places.goneOn.isEmpty)
+        places.note([town, next], decided: both, library: Self.everything)
+        #expect(Self.said(places.successors(among: [town, kassel], decided: both, first: [])) == ["Hessen": "Kassel"])
+        places.note([], decided: [], library: Self.everything)
+        #expect(places.isEmpty)
+    }
+
     @Test func onlyWhatIsDecidedAndStillThereIsKept() throws {
         var places = DecidedPlaces()
         let region = Self.place("Hessen", Self.photos(0..<100))
@@ -97,11 +120,11 @@ struct DecidedPlacesTests {
             return (decisions, titles)
         }
         let made = ProposalDecision.createNew(title: nil, folderPath: nil)
-        #expect(after([region: made], [region: "Familie"]) == ([region: made, town: made], [region: "Familie", town: "Familie"]))
-        #expect(after([region: .reject, town: .undecided], [:]).0[town] == .reject)
+        #expect(after([region: made], [region: "Familie"]) == ([town: made], [town: "Familie"]))
+        #expect(after([region: .reject, town: .undecided], [:]).0 == [town: .reject])
         // What the user said of the new one itself, and "Ergänzen", which is about one album of theirs.
         #expect(after([region: .reject, town: made], [region: "a", town: "b"]) == ([region: .reject, town: made], [region: "a", town: "b"]))
-        #expect(after([region: .extendExisting("album")], [:]).0[town] == nil)
+        #expect(after([region: .extendExisting("album")], [:]).0 == [region: .extendExisting("album")])
     }
 
     @Test func whatIsStoredBesideTheDecisionsGoesOn() {

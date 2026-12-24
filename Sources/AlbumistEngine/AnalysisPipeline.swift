@@ -2857,7 +2857,7 @@ public actor AnalysisPipeline {
             Key.proposals: snapshot, Key.heldSuggestions: held, Key.suggestionsLanguage: engine.settings.titleLanguage,
         ]
         var removing: Set<String> = []
-        if goingOn.places.photos.isEmpty { removing.insert(Key.decidedPlaces) } else { values[Key.decidedPlaces] = goingOn.places }
+        if goingOn.places.isEmpty { removing.insert(Key.decidedPlaces) } else { values[Key.decidedPlaces] = goingOn.places }
         if let pending {
             let heldIDs = Set(held.map(\.id))
             let notice = try await homeChangeNotice()?.followed(by: snapshot, held: heldIDs, date: now())

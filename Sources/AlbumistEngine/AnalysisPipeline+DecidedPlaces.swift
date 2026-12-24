@@ -32,16 +32,20 @@ extension AnalysisPipeline {
         result.places.note(before, decided: decided, library: library)
         guard !result.places.photos.isEmpty else { return result }
         let chosen = Set(result.decisions.filter { $0.value.isAccepted }.keys)
-        // The choice of an album of the user's ("Ergänzen") is of that suggestion: it is held as it was instead.
-        let staying = Set(result.decisions.filter { $0.value.isAccepted && !RenamedPlace.goesOn($0.value) }.keys)
+        // Held as it was instead: the choice of an album of the user's ("Ergänzen") is of that suggestion, and one kept back now is
+        // still made with its own photos.
+        let keptBack = Set(suggestions.withheld.map(\.id)), shown = suggestions.open + suggestions.dismissed
+        var mayGoOn = result.places
+        for (id, decision) in result.decisions where decision.isAccepted && (!RenamedPlace.goesOn(decision) || keptBack.contains(id)) {
+            mayGoOn.forget(id)
+        }
         let taken = try await store.managedAlbums().reduce(into: decided) { $0.formUnion($1.allSourceIDs) }
-        let next = result.places.successors(among: suggestions.open + suggestions.dismissed + suggestions.withheld, decided: taken, first: chosen)
-        result.renamed = next.filter { !staying.contains($0.key) }.map { RenamedPlace(before: $0.key, now: $0.value) }
+        result.renamed = mayGoOn.successors(among: shown, decided: taken, first: chosen).map { RenamedPlace(before: $0.key, now: $0.value) }
             .sorted { $0.before.rawValue < $1.before.rawValue }
         guard !result.renamed.isEmpty else { return result }
         var overrides = try await store.overrides(), noTitles: [AlbumistID: String] = [:]
         for place in result.renamed {
-            result.places.forget(place.before)
+            if let now = shown.first(where: { $0.id == place.now }) { result.places.goOn(place.before, as: now) }
             place.goOn(decisions: &result.decisions, titles: &noTitles)
             let more = place.goOn(overrides)
             overrides += more

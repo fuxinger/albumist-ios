@@ -4,18 +4,17 @@ import SwiftUI
 import AlbumistCore
 import AlbumistEngine
 
-/// The start page "Reisen" (draft 1 of A95 with the film offer A92, Fuchs 4.12.2026; before it "Vorschläge", design
+/// The start page "Reisen" (the big trip as its stage since A204, E30-142; draft 1 of A95 with the film offer A92, Fuchs 4.12.2026; before it "Vorschläge", design
 /// wave 1, drafts E1, E6, E7; overview draft B of 19.11.): what needs the user first (an interrupted plan, a restore,
-/// limited access, the analysis while it runs with "Bescheid sagen, wenn fertig" …), then the trips and "Alben in Fotos"
-/// (`StartSections`, decided in `StartPage`; Entwurf A „Plakat“, E30-100).
+/// limited access, the analysis while it runs with "Bescheid sagen, wenn fertig" …; `StartTopCards`), then the trips and "Alben in Fotos"
+/// (`StartSections`, decided in `StartPage`; Entwurf A „Plakat“, E30-100). With a big trip its photo comes first, from edge to edge under
+/// the clock, and all the rest lies on a sheet over it (`TravelStagePage`).
 ///
 /// How much is sorted and the analysis once it is done are the first section of the settings (`LibraryStatusSection`): on
 /// this page they only took room (E30-134, Fuchs 23.12.2026). The analysis is here while it works or needs the user
 /// (`AnalysisPlace`), and goes by itself afterwards.
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false
     /// The sheet "Analyse" behind "Analyse fertig".
@@ -23,6 +22,9 @@ struct OverviewView: View {
     /// The film of a trip, played from the big trip or a trip's "▶" (A92). Presented here, not from the card: the card goes
     /// away for a moment while a run counts the trips again, and would take the film with it.
     @State private var film: FilmRequest?
+    /// The page's stage and the way from it into the film (A204), kept by the page: the stage goes away while a run counts the trips again.
+    @State private var stage = TravelStageState()
+    @State private var flight = TravelStageFlight()
     @State private var notifications = FinishNotificationAsk.shared
     /// Design W2 H7: what a suggestion card's long press opens, kept by the page, made when the
     /// page is made, not at each of its drawings (`suggestionMenuFlows(_:)`; review C2, N2).
@@ -43,53 +45,16 @@ struct OverviewView: View {
         let empty = EmptyLibraryCard.state(for: model)
         let place = model.analysisPlace
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                StackIfAny(spacing: Theme.Spacing.m, margin: Theme.Spacing.l) {
-                    if let interrupted = model.interruptedPlan {
-                        InterruptedPlanCard(plan: interrupted)
-                    }
-                    if let restore = model.restoredFromBackup {
-                        RestoredFromBackupCard(restore: restore)
-                    }
-                    // After the first analysis: "Dein Zuhause?", then the places the user keeps coming back
-                    // to (A154). Its own view: it reads the facts to name the home.
-                    HomeQuestionSlot()
-                    if model.recheckedSuggestions > 0 {
-                        RecheckedSuggestionsCard(count: model.recheckedSuggestions)
-                    }
-                    if let notice = model.homeChangeNotice {
-                        HomeChangeCard(notice: notice)
-                    }
-                    if model.access == .limited { LimitedAccessCard() }
-                    if let empty {
-                        EmptyLibraryCard(state: empty)
-                        // Only with something to say: the card says it all for an empty library (D-19).
-                        if place != .settingsOnly || trialNoteShows(empty: empty) {
-                            RingCardFrame { analysisRows(empty: empty, withAnalysis: place != .settingsOnly) }
-                        }
-                    } else if place == .startTop {
-                        // The analysis while it runs, waits or was stopped: on top, with "Bescheid sagen".
-                        RingCardFrame {
-                            analysisCard
-                            finishRow
-                        }
-                    } else if firstFinishAgain {
-                        // The first 100 % cut short by a run that replaced "Analyse fertig" (V12): that card once more.
-                        RingCardFrame {
-                            FirstAnalysisMomentHeader(again: true) // Design W3 H13: the first 100 %
-                            AnalysisFinishedView { showAnalysis = true }
-                        }
-                    }
-                }
-                // The cards read plain values from here: the analysis' many changes redraw its
-                // card, not every suggestion.
-                StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
-                              rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
-                              travel: model.travel, playFilm: { film = $0 }, showsNote: noteShows(place), note: {
-                    // At the end of "Alben in Fotos": the analysis while it goes on quietly, and the trial year.
-                    RingCardFrame { analysisRows(empty: nil, withAnalysis: place == .startEnd) }
-                })
-                .accessibilityElement(children: .contain)
+            // The cards read plain values from here: the analysis' many changes redraw its
+            // card, not every suggestion.
+            StartSections(libraryHint: empty != nil, analysedOnce: model.analysedOnce, showsMosaic: model.showsScanShow,
+                          rebuilding: model.suggestionsRebuilding, analysing: model.analysisMayBringSuggestions,
+                          travel: model.travel, stage: stage, flight: flight, playFilm: { film = $0 }, showsNote: noteShows(place), note: {
+                // At the end of "Alben in Fotos": the analysis while it goes on quietly, and the trial year.
+                RingCardFrame { StartAnalysisRows(empty: nil, withAnalysis: place == .startEnd, showAnalysis: $showAnalysis) }
+            }, top: {
+                StartTopCards(empty: empty, place: place, showAnalysis: $showAnalysis)
+            }, foot: {
                 #if targetEnvironment(simulator)
                 // A tool of the simulator, never on an iPhone: the UI runs seed their library with it. Not in the screen
                 // images (the unit tests' host), which show the start page as an iPhone has it; a review of them took
@@ -99,9 +64,8 @@ struct OverviewView: View {
                         .padding(.horizontal, Theme.Spacing.l)
                 }
                 #endif
-            }
-            .padding(.top, Theme.Spacing.s)
-            .padding(.bottom, Theme.Spacing.xl)
+            })
+            .accessibilityElement(children: .contain)
         }
         // On the scroll view itself, before the sheets of a card's long press below: no scroll in
         // "Anpassen" or the trip workshop can reach it.
@@ -112,16 +76,8 @@ struct OverviewView: View {
         .suggestionMenuFlows(menuFlows)
         .background(Theme.background)
         .navigationTitle("Reisen")
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showSettings = true } label: {
-                    Image(systemName: "gearshape")
-                }
-                .accessibilityLabel("Einstellungen")
-                .accessibilityIdentifier("overview.settings")
-            }
-        }
+        // The bar with the gear, clear over the stage's photo.
+        .modifier(TravelStagePage(stage: stage, flight: flight) { showSettings = true })
         .background(alignment: .topLeading) { AnalysisAtRestMarker() }
         .sheet(isPresented: $showSettings) {
             NavigationRoot { SettingsView() }
@@ -131,10 +87,8 @@ struct OverviewView: View {
             AnalysisSummarySheet()
                 .sheetSize(.short)
         }
-        // A trip's film over the whole screen, as from the map's sheet; "Nochmal" plays it again.
-        .fullScreenCover(item: $film) { request in
-            StartFilm(request: request, again: { model.travel.film($0, home: model.homes) }, onClose: { film = nil })
-        }
+        // A trip's film over the whole screen, from the stage without a cut (A204); "Nochmal" plays it again.
+        .travelStageFilm(flight, film: $film, again: { model.travel.film($0, home: model.homes) })
         // Which trips play as a film and their favourites: once the first analysis went through, again when the
         // suggestions are made anew or the switch for the map changes.
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
@@ -149,8 +103,86 @@ struct OverviewView: View {
         .onDisappear { model.startPageLeft() }
         .refreshable { await model.refreshDerived() }
         // "Dein Reisepass ist da", "Neues Land!" (E30-109).
-        .modifier(PassportMomentGate(isFree: !showSettings && !showAnalysis && film == nil, playFilm: { film = $0 }))
+        .modifier(PassportMomentGate(isFree: !showSettings && !showAnalysis && film == nil && !flight.isBusy, playFilm: { film = $0 }))
     }
+
+    /// The card at the end of "Alben in Fotos" has a row to show.
+    private func noteShows(_ place: AnalysisPlace) -> Bool {
+        place == .startEnd || StartAnalysisRows.trialNoteShows(empty: nil, scope: model.analysisScope)
+    }
+}
+
+/// What needs the user first on the start page, above everything else: an interrupted plan, a restore, the question about the home,
+/// limited access, an empty library, the analysis while it runs, waits or was stopped. With a stage it stands first on its sheet (A204).
+struct StartTopCards: View {
+    /// Nothing to sort or suggest, and why (`EmptyLibraryCard.state`).
+    var empty: EmptyLibraryState?
+    var place: AnalysisPlace
+    /// The sheet "Analyse" behind "Analyse fertig".
+    @Binding var showAnalysis: Bool
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        StackIfAny(spacing: Theme.Spacing.m, margin: Theme.Spacing.l) {
+            if let interrupted = model.interruptedPlan {
+                InterruptedPlanCard(plan: interrupted)
+            }
+            if let restore = model.restoredFromBackup {
+                RestoredFromBackupCard(restore: restore)
+            }
+            // After the first analysis: "Dein Zuhause?", then the places the user keeps coming back
+            // to (A154). Its own view: it reads the facts to name the home.
+            HomeQuestionSlot()
+            if model.recheckedSuggestions > 0 {
+                RecheckedSuggestionsCard(count: model.recheckedSuggestions)
+            }
+            if let notice = model.homeChangeNotice {
+                HomeChangeCard(notice: notice)
+            }
+            if model.access == .limited { LimitedAccessCard() }
+            if let empty {
+                EmptyLibraryCard(state: empty)
+                // Only with something to say: the card says it all for an empty library (D-19).
+                if place != .settingsOnly || StartAnalysisRows.trialNoteShows(empty: empty, scope: model.analysisScope) {
+                    RingCardFrame { StartAnalysisRows(empty: empty, withAnalysis: place != .settingsOnly, showAnalysis: $showAnalysis) }
+                }
+            } else if place == .startTop {
+                // The analysis while it runs, waits or was stopped: on top, with "Bescheid sagen".
+                RingCardFrame { StartAnalysisRows(empty: nil, withAnalysis: true, withTrial: false, showAnalysis: $showAnalysis) }
+            } else if firstFinishAgain {
+                // The first 100 % cut short by a run that replaced "Analyse fertig" (V12): that card once more.
+                RingCardFrame {
+                    FirstAnalysisMomentHeader(again: true) // Design W3 H13: the first 100 %
+                    AnalysisFinishedView { showAnalysis = true }
+                }
+            }
+        }
+    }
+
+    /// The first 100 % was cut short by a run that replaced "Analyse fertig", and that run is over: it plays once more
+    /// (`FirstAnalysisMoment.cutShort`, verification review V12), then its card goes.
+    private var firstFinishAgain: Bool {
+        guard model.analysisCard == nil else { return false }
+        let moment = FirstAnalysisMomentStore.shared.moment
+        return moment.playing || (moment.cutShort && moment.isDue(at: .now))
+    }
+}
+
+/// The rows of the start page's cards for the analysis: above everything while it runs, at the page's end while it goes on quietly.
+struct StartAnalysisRows: View {
+    var empty: EmptyLibraryState?
+    /// The analysis itself, not only the trial year.
+    var withAnalysis: Bool
+    /// The trial year under it: not above everything, where it stands at the page's end.
+    var withTrial = true
+    /// The sheet "Analyse" behind "Analyse fertig".
+    @Binding var showAnalysis: Bool
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Asked by the page (`OverviewView`), so it is known before the card comes.
+    @State private var notifications = FinishNotificationAsk.shared
+
+    var body: some View { analysisRows(empty: empty, withAnalysis: withAnalysis) }
 
     /// The rows of a card for the analysis (`withAnalysis`), "Bescheid sagen, wenn fertig" while it may be asked (3B), and
     /// the trial year, unless the card of an empty trial year above already says it and offers the whole library
@@ -161,7 +193,7 @@ struct OverviewView: View {
             analysisCard
             finishRow
         }
-        if case .year(let year) = model.analysisScope, trialNoteShows(empty: empty) {
+        if withTrial, case .year(let year) = model.analysisScope, Self.trialNoteShows(empty: empty, scope: model.analysisScope) {
             if withAnalysis { RingCardSeparator() }
             trialNote(year)
         }
@@ -169,22 +201,9 @@ struct OverviewView: View {
 
     /// The note of the trial year under the analysis: with a trial year, unless the card of an empty trial year
     /// above says it and offers the whole library.
-    private func trialNoteShows(empty: EmptyLibraryState?) -> Bool {
-        guard case .year = model.analysisScope else { return false }
+    static func trialNoteShows(empty: EmptyLibraryState?, scope: OrganizationScope) -> Bool {
+        guard case .year = scope else { return false }
         return empty?.offersAllYears != true
-    }
-
-    /// The card at the end of "Alben in Fotos" has a row to show.
-    private func noteShows(_ place: AnalysisPlace) -> Bool {
-        place == .startEnd || trialNoteShows(empty: nil)
-    }
-
-    /// The first 100 % was cut short by a run that replaced "Analyse fertig", and that run is over: it plays once more
-    /// (`FirstAnalysisMoment.cutShort`, verification review V12), then its card goes.
-    private var firstFinishAgain: Bool {
-        guard model.analysisCard == nil else { return false }
-        let moment = FirstAnalysisMomentStore.shared.moment
-        return moment.playing || (moment.cutShort && moment.isDue(at: .now))
     }
 
     /// "Bescheid sagen, wenn fertig" under the analysis while it may be asked (3B). Known only once iOS answered

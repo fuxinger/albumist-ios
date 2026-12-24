@@ -81,13 +81,14 @@ public struct TravelHero: Hashable, Sendable {
         return candidates.max { newer($1, than: $0) }.map { TravelHero(trip: $0.id, reason: .newest) }
     }
 
-    /// One stop of the dark veil over the big trip's photo: how dark, and where, as a fraction of the card's height.
+    /// One stop of the dark veil over the photo of a trip's card on the map (`EarthCards`; over the start page's big trip until its stage,
+    /// A204): how dark, and where, as a fraction of the card's height.
     public struct VeilStop: Hashable, Sendable {
         public var opacity: Double
         public var location: Double
     }
 
-    /// The veil over the big trip's photo (draft 1 of A95) for words whose first line begins at `wordsTop` (a fraction of
+    /// The veil over the photo (draft 1 of A95) for words whose first line begins at `wordsTop` (a fraction of
     /// the card's height from its top, without the words' padding): at full strength from that line on, since it is the
     /// small golden line of the time (4.5:1 on a white photo; the veil reached its strength only a sixth of the card below,
     /// and the line read 2.3 to 4:1: second check 22.12.2026, M9), clear down to `veilRise` of the card above it, a
@@ -104,15 +105,6 @@ public struct TravelHero: Hashable, Sendable {
 
     /// How far above the words the veil begins, as a fraction of the card's height.
     static let veilRise = 0.3
-
-    /// The shape of the big trip's photo (its width by its height): 4:3 (D-16), higher where the words on it need more, which
-    /// is at large text on a small iPhone. `words`: their height with their padding, 0 before they are measured. Nothing
-    /// stands over them any more: "Neueste Reise", which the golden line ran into (second check 22.12.2026, M8), is a part of
-    /// that line since 23.12.2026 (E30-137).
-    public static func posterAspect(width: Double, words: Double) -> Double {
-        guard width.isFinite, width > 0, words.isFinite else { return 4.0 / 3.0 }
-        return width / max(width * 3 / 4, words)
-    }
 
     /// `a` ranks below `b`: fewer of `count`, else the older one (ties: the smaller id).
     private static func before(_ a: Candidate, _ b: Candidate, by count: KeyPath<Candidate, Int>) -> Bool {

@@ -25,9 +25,14 @@ struct HomeQuestionSourceTests {
         let slot = try #require(overview.range(of: "HomeQuestionSlot()"))
         let restored = try #require(overview.range(of: "RestoredFromBackupCard(restore: restore)"))
         let rechecked = try #require(overview.range(of: "RecheckedSuggestionsCard(count:"))
-        let sections = try #require(overview.range(of: "StartSections("))
         #expect(restored.upperBound < slot.lowerBound && slot.upperBound < rechecked.lowerBound)
-        #expect(slot.upperBound < sections.lowerBound)
+        // `StartTopCards`, which the page draws before everything else but the big trip's photo (A204): first on the sheet.
+        let top = try #require(AppSource.body(of: ["struct StartTopCards", "var body: some View"], in: overview))
+        #expect(top.contains("HomeQuestionSlot()"))
+        let page = try Self.code("App/Albumist/Views/Start/StartSections.swift")
+        let body = try #require(AppSource.body(of: ["struct StartSections", "var body: some View"], in: page))
+        let drawn = try #require(body.firstRange(of: /\n +top\n/)), sections = try #require(body.range(of: "ForEach(trips)"))
+        #expect(drawn.upperBound < sections.lowerBound)
         #expect(overview.components(separatedBy: "HomeQuestionSlot()").count == 2)
     }
 

@@ -68,6 +68,8 @@ NOT_FILLED = {
     "RingCardRowButtonStyle": "a row of the ring card, grey only while it is held",
     "EarthToolStyle": "a clear glass capsule with the accent as text, over the cards of the globe",
     "PressReportingButtonStyle": "plain; it says when the card is held",
+    "TravelStageButtonStyle": "the label alone, a little smaller while held: white on the stage's photo, no accent",
+    "TravelStagePhotoStyle": "the label alone, the photo that opens the trip; it says when it is held",
     ".plain": "the label alone",
     "PlainButtonStyle": "the label alone",
     ".borderless": "the label in the accent colour",
@@ -151,7 +153,7 @@ TAKE_TURNS = {
            r"onAgain: \{\}, onBand: \{ titlesTop = \$0 \}\)\s*\.opacity\(0\)\s*\.allowsHitTesting\(false\)\s*"
            r"\.accessibilityHidden\(true\)")]),
     ],
-    "OverviewView": [
+    "StartTopCards": [
         ({"InterruptedPlanCard.body", "EmptyLibraryCard.body"},
          "\"Mit Beispielfotos ausprobieren\" is not offered beside an interrupted plan: its way out is "
          "the page's filled button then, and nothing new runs before it is settled (PlanGate)",

@@ -19037,6 +19037,36 @@
         }
       }
     },
+    "Der Film lädt noch …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The movie is still loading …"
+          }
+        }
+      }
+    },
+    "Heute vor %@ Jahren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ years ago today"
+          }
+        }
+      }
+    },
+    "Heute vor einem Jahr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One year ago today"
+          }
+        }
+      }
+    },
     "Heute" : {
       "localizations" : {
         "en" : {

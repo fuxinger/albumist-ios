@@ -54,16 +54,17 @@ struct JourneyReferenceTests {
         let reader: InMemoryLibraryReader
         let analyzer = JourneyAnalyzer()
         let conditions = FakeConditions(pauseAfterChecks: nil)
+        let clock = Locked(Fixture.date("2026-03-01 08:00"))
         let pipeline: AnalysisPipeline
 
         init(_ assets: [AssetSnapshot], settings: OrganizationSettings = World.settings) throws {
             let store = try AlbumistStore(url: nil)
-            let clock = Fixture.date("2026-03-01 08:00")
+            let clock = clock
             self.store = store
             reader = InMemoryLibraryReader(assets: assets)
             pipeline = AnalysisPipeline(store: store, reader: reader, analyzer: analyzer, geocoder: FakeGeocoder(), map: DecisionLifecycleTests.map,
                                         conditions: conditions, settings: settings, calendar: Fixture.calendar, time: ManualTime().source,
-                                        now: { clock })
+                                        now: { clock.withLock { $0 } })
         }
 
         static var settings: OrganizationSettings {

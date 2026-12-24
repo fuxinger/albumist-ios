@@ -1,0 +1,98 @@
+import QuartzCore
+import SwiftUI
+import Testing
+import UIKit
+import AlbumistCore
+import AlbumistEngine
+import AlbumistMap
+@testable import Albumist
+
+/// „Deine Zeitreise“ (A195, E30-143) as it runs over the start page, in the app's own tabs on the simulator's own screen: for the recording
+/// of the Mac proof (mode film), so Fuchs sees the lights move. It says how evenly the pictures came (`SCREEN_FACT journey …`) and fails when
+/// the show does not begin, does not end or does not find the card it lands on. The photos are the free ones of the film's proof
+/// (`FilmProof/FOTOS.md`), the years and countries made up.
+///
+/// One of the picture tests, so that it never has the screen together with them.
+extension ScreenImageTests {
+    @Test(.enabled(if: FilmProofGate.isOn), arguments: [false, true])
+    func theJourneyRunsOverTheStartPage(isDark: Bool) async throws { try await TimeJourneyProbe.play(isDark: isDark) }
+}
+
+@MainActor
+private enum TimeJourneyProbe {
+    private static let years: [(year: Int, place: TimeJourney.Place, photos: [String])] = [
+        (2016, .init(german: "Dänemark", english: "Denmark"), ["kopenhagen", "siena", "lissabon-bica"]),
+        (2018, .init(german: "Italien", english: "Italy"), ["siena-dom", "montepulciano", "pienza", "montalcino", "asciano"]),
+        (2019, .init(german: "Frankreich", english: "France"), ["paris", "florenz", "lissabon-gasse"]),
+        (2022, .init(german: "Portugal", english: "Portugal"), ["lissabon-morgen", "lissabon-tram", "lissabon-abend", "lissabon-balkon"]),
+        (2025, .init(german: "Italien", english: "Italy"), ["san-quirico-zypressen", "san-gimignano", "florenz-ponte-vecchio", "monticchiello"]),
+    ]
+    /// Photos a year, as a library of 14,776 may have them.
+    private static let perYear = [2014: 310, 2015: 620, 2016: 1_180, 2017: 890, 2018: 1_730, 2019: 2_050, 2020: 960, 2021: 1_240, 2022: 1_910,
+                                  2023: 1_400, 2024: 1_120, 2025: 1_366]
+
+    static func play(isDark: Bool) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("time-journey-\(UUID().uuidString)", isDirectory: true)
+        let model = try PassportFixture.modelWithMap(in: folder), look = isDark ? "dark" : "light"
+        var images: [AssetID: UIImage] = [:]
+        let stops = try years.map { stop in
+            let photos = try stop.photos.enumerated().map { number, name in
+                let image = try #require(FilmProofTests.photo(named: name), "no photo \(name)"), id = AssetID("journey-\(stop.year)-\(number)")
+                images[id] = image
+                return TimeJourney.Photo(id: id, aspect: image.size.width / image.size.height)
+            }
+            return TimeJourney.Stop(year: stop.year, places: [stop.place], photos: photos)
+        }
+        let show = TimeJourneyShow(.firstAnalysis, pictures: JourneyPictures(source: { [images] id, _ in
+            images[id].map { .image($0, screenshot: false) } ?? .missing
+        }))
+        var ended = false
+        show.onEnd = {
+            ended = true
+            model.timeJourney = nil
+        }
+
+        let window = UIWindow(windowScene: scene)
+        window.overrideUserInterfaceStyle = isDark ? .dark : .light
+        ScreenImageTests.keepPhotos(for: model, width: window.bounds.width - 2 * Theme.Spacing.l)
+        model.timeJourney = show
+        window.rootViewController = UIHostingController(rootView: ScreenTabs(selected: 0) { OverviewView() }.modifier(JourneyOverTheApp())
+            .environment(model).environment(Purchases.shared))
+        window.makeKeyAndVisible()
+        defer {
+            model.timeJourney = nil
+            window.isHidden = true
+            window.rootViewController = nil
+            try? FileManager.default.removeItem(at: folder)
+        }
+
+        // The library is read in about six seconds, then the first photos are looked at.
+        let all = perYear.values.reduce(0, +)
+        for part in 1...60 {
+            show.report(read: all * part / 60, of: all)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        show.request.onNews(JourneyNews(journey: TimeJourney(stops: stops), isOver: true, photosPerYear: perYear, looked: 240))
+        #expect(await until(15) { show.moment.clock != nil }, "\(look): the flight did not begin")
+        var looked = 240
+        let isOver = await until(60) {
+            looked += 1
+            show.report(looked: looked)
+            return ended
+        }
+        #expect(isOver, "\(look): the show did not end")
+        #expect(show.landsOn != nil, "\(look): it did not find the first trip's card at \(String(describing: show.firstCard))")
+        print("SCREEN_FACT journey \(look): \(show.pace.line), still \(show.isStill), landed on \(String(describing: show.landsOn))")
+        try? await Task.sleep(for: .seconds(2))
+    }
+
+    private static func until(_ seconds: Double, _ condition: () -> Bool) async -> Bool {
+        let end = CACurrentMediaTime() + seconds
+        while CACurrentMediaTime() < end {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return condition()
+    }
+}

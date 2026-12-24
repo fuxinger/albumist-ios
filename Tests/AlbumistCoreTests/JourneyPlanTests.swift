@@ -37,7 +37,7 @@ struct JourneyPlanTests {
                               maxDistanceFromHomeMeters: distance ?? GeoMath.distance(place, JourneyPlanTests.home), distinctStops: 1, kind: kind))
         }
 
-        func plan(home: GeoCoordinate? = JourneyPlanTests.home, asked: [GeoCoordinate] = [], now: String = "2026-12-24") -> JourneyPlan {
+        func plan(home: @escaping (Date) -> JourneyPlan.Home = { _ in .place(JourneyPlanTests.home) }, asked: [GeoCoordinate] = [], now: String = "2026-12-24") -> JourneyPlan {
             JourneyPlan(assets: assets, trips: trips, home: home, asked: asked, calendar: Fixture.calendar, now: Fixture.date(now),
                         lookup: { JourneyPlanTests.map.lookup($0) })
         }
@@ -66,8 +66,35 @@ struct JourneyPlanTests {
         world.stay(Self.hamburg, "2018-05-01", "2018-05-05")
         world.stay(Self.paris, "2019-05-01", "2019-05-01", kind: .dayTrip)
         #expect(world.plan().years.map(\.year) == [2017, 2018, 2019])
-        // Without a home only what is far away.
-        #expect(world.plan(home: nil).years.map(\.year) == [2018, 2019])
+        // Before the home that was found (a move) only what was far away from where they lived then.
+        #expect(world.plan(home: { _ in .unknown }).years.map(\.year) == [2018, 2019])
+        // „Kein Zuhause“: the user said that every trip counts.
+        #expect(world.plan(home: { _ in .none }).years.map(\.year) == [2015, 2016, 2017, 2018, 2019])
+    }
+
+    /// No home was found: the detection calls every stay far away (`Trip.maxDistanceFromHomeMeters`), also days in one's own town
+    /// (check of A195, M2).
+    @Test func withoutAHomeNoTripIsSure() {
+        var world = World()
+        world.stay(Self.home, "2018-05-01", "2018-05-02", distance: .greatestFiniteMagnitude)
+        world.stay(Self.paris, "2019-05-01", "2019-05-05", distance: .greatestFiniteMagnitude)
+        #expect(world.plan(home: { _ in .unknown }).years.isEmpty)
+        #expect(world.plan(home: { _ in .none }).years.map(\.year) == [2018, 2019])
+    }
+
+    /// Home was in Paris until 2018: days near there are no journey, though it is another country today, and what was abroad then is
+    /// (check of A195, M3).
+    @Test func theHomeOfThatTimeDecides() {
+        var world = World()
+        let chartres = GeoCoordinate(latitude: 48.4439, longitude: 1.4890)
+        world.stay(chartres, "2016-05-01", "2016-05-03", distance: 78_000)
+        world.stay(Self.hamburg, "2017-05-01", "2017-05-03", distance: 745_000)
+        world.stay(Self.paris, "2019-05-01", "2019-05-03")
+        let moved = Fixture.date("2018-01-01")
+        let plan = world.plan(home: { $0 < moved ? .place(Self.paris) : .place(Self.home) })
+        #expect(plan.years.map(\.year) == [2017, 2019])
+        // Then a country abroad, today a part of one's own.
+        #expect(plan.years.map { $0.places.map(\.german) } == [["Deutschland"], ["Frankreich"]])
     }
 
     /// „Bist du hier öfter?“ is still open for a place: it may be a second home.

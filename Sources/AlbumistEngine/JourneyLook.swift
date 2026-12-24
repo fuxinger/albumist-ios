@@ -7,6 +7,8 @@ public struct JourneyRequest: Sendable {
     /// Whether the iPhone has the photo sharp enough to show it large; nothing is loaded from iCloud („Kein Laden aus iCloud; liegt
     /// ein Foto nicht scharf vor, ein anderes“). Asked only of photos that may be shown.
     public var isSharp: @Sendable (AssetSnapshot) async -> Bool
+    /// How long Photos may take to say so. Without an answer the search ends, and the analysis goes on.
+    public var answersWithin: Duration = .seconds(5)
     /// Told what is found, from any thread, in order.
     public var onNews: @Sendable (JourneyNews) -> Void
 
@@ -63,7 +65,8 @@ public struct JourneyReport: Sendable, Hashable, Codable {
 struct LookAhead: Sendable {
     /// One look at a photo.
     enum Look: Sendable {
-        case read(ContentAnalysis, isNew: Bool, shows: Bool, isSharp: Bool)
+        /// `isSharp` nil: Photos did not say, or a Pause came first.
+        case read(ContentAnalysis, isNew: Bool, shows: Bool, isSharp: Bool?)
         case failed(isAnalyzer: Bool, stops: Bool)
     }
 
@@ -92,9 +95,12 @@ struct LookAhead: Sendable {
         case .read(let result, let isNew, let shows, let isSharp):
             failures = 0
             if isNew { unsaved.append((photo.id, result)) }
-            if shows { report.shown += 1 }
-            if shows, !isSharp { report.onlyInCloud += 1 }
-            return shows && isSharp ? JourneyScenery.rank(result, of: photo) : nil
+            guard shows else { return nil }
+            report.shown += 1
+            // What was read stays read; no further photo is begun.
+            guard let isSharp else { ended = true; return nil }
+            if !isSharp { report.onlyInCloud += 1 }
+            return isSharp ? JourneyScenery.rank(result, of: photo) : nil
         case .failed(let isAnalyzer, let stops):
             // Stopped, or Photos does not answer: no further photo, and the image step says so. Vision failing for several photos
             // in a row would fail for every further one.
@@ -135,7 +141,8 @@ extension AnalysisPipeline {
     /// iCloud, an error, a Pause, Photos not answering, a hot iPhone) leaves the photo as it was: the image step comes to it in its
     /// own order and treats and counts it as always.
     func lookAhead(_ wanted: JourneyRequest?, all: [AssetSnapshot], trips: [Trip], labels: Int?, before: Int) async -> JourneyReport? {
-        guard let wanted, map != nil, let control = activeControl else { return nil }
+        guard let wanted else { return nil }
+        guard map != nil, let control = activeControl else { wanted.onNews(.none); return nil }
         var ahead = LookAhead(before: before, start: time.elapsed(), wanted: wanted)
         await search(&ahead, all: all, trips: trips, labels: labels, control: control)
         ahead.report.seconds = (time.elapsed() - ahead.start).inSeconds
@@ -194,8 +201,10 @@ extension AnalysisPipeline {
                         continue
                     }
                     inFlight += 1
-                    group.addTask { [analyzer, isSharp = ahead.wanted.isSharp] in
-                        (photo, await Self.look(at: photo, known: earlier, isSharp: isSharp) {
+                    group.addTask { [analyzer, wanted = ahead.wanted] in
+                        (photo, await Self.look(at: photo, known: earlier, isSharp: { photo in
+                            await Self.isSharp(photo, wanted, control: control)
+                        }) {
                             guard let control else { throw CancellationError() }
                             return try await control.cancellingOnPause { try await analyzer.analyzeContent(photo, request: request) }
                         })
@@ -214,16 +223,22 @@ extension AnalysisPipeline {
     }
 
     /// One photo: what is known of it, or what `read` finds.
-    private static func look(at photo: AssetSnapshot, known: ContentAnalysis?, isSharp: @Sendable (AssetSnapshot) async -> Bool,
+    private static func look(at photo: AssetSnapshot, known: ContentAnalysis?, isSharp: @Sendable (AssetSnapshot) async -> Bool?,
                              read: @Sendable () async throws -> ContentAnalysis) async -> LookAhead.Look {
         do {
             let result = if let known { known } else { try await read() }
             let shows = JourneyScenery.shows(result, of: photo)
-            let sharp = shows ? await isSharp(photo) : false
+            let sharp = shows ? await isSharp(photo) : nil
             return .read(result, isNew: known == nil, shows: shows, isSharp: sharp)
         } catch {
             return .failed(isAnalyzer: !(error is AnalysisError), stops: error is PhotosNotResponding || error is CancellationError)
         }
+    }
+
+    /// Asks Photos, which may never answer: the run waits for the search, so a Pause ends the question like a look, and so does its limit.
+    private static func isSharp(_ photo: AssetSnapshot, _ wanted: JourneyRequest, control: AnalysisRunControl?) async -> Bool? {
+        guard let control else { return await answer(within: wanted.answersWithin) { await wanted.isSharp(photo) } }
+        return try? await control.cancellingOnPause { await answer(within: wanted.answersWithin) { await wanted.isSharp(photo) } }
     }
 
     /// Stores what is read as the image step does (`saveResults`): the results and their marks in one write.
@@ -274,10 +289,15 @@ extension AnalysisPipeline {
         let settings = try await homeSettings(), detected = try await detectedHome()
         let asked = try await recurringPlaceReport()?.candidates.map(\.center) ?? []
         let calendar = try await homeCalendar(), date = now()
-        let home: GeoCoordinate? = switch settings.home(at: date) {
-        case .chosen(let place): place.center
-        case .none: nil
-        case .detected: detected?.center
+        // Where the user lived then: what is another country today was home before a move. Before Albumist knows of a home there is none.
+        let home: @Sendable (Date) -> JourneyPlan.Home = { date in
+            switch settings.home(at: date) {
+            case .chosen(let place): return .place(place.center)
+            case .none: return .none
+            case .detected:
+                guard let detected, detected.since.map({ $0 <= date }) ?? true else { return .unknown }
+                return .place(detected.center)
+            }
         }
         return await offActor {
             let plan = JourneyPlan(assets: all, trips: trips, home: home, asked: asked, calendar: calendar, now: date, lookup: { map.lookup($0) })

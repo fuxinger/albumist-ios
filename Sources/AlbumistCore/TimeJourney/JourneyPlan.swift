@@ -21,8 +21,19 @@ public struct JourneyPlan: Sendable {
     /// What a photo's country is asked of (`OfflineWorldMap.lookup`).
     public typealias Lookup = (GeoCoordinate) -> OfflineWorldMap.Match
 
+    /// Where the user lived at a time.
+    public enum Home: Sendable, Hashable {
+        case place(GeoCoordinate)
+        /// They said that they have none („Kein Zuhause“): every trip counts.
+        case none
+        /// Not found, or before the move to the one that was found.
+        case unknown
+    }
+
     /// So far from home a trip is one in any country.
     static let farAway: Double = 200_000
+    /// Farther than any place on Earth: the trip detection knew no home and measured nothing (`Trip.maxDistanceFromHomeMeters`).
+    static let unmeasured: Double = 30_000_000
     /// A day abroad counts from here on: across the border and back is no journey.
     static let dayTripAway: Double = 100_000
     /// Photos this near a place Albumist asks about („Bist du hier öfter?“) are left out: it may be a second home.
@@ -35,18 +46,24 @@ public struct JourneyPlan: Sendable {
     /// Photos closer together in time than this are one moment.
     static let moment: TimeInterval = 20 * 60
 
-    /// `home`: where the user lives (chosen, or found by the trip detection); without one only trips far away count, by the
-    /// distance the detection measured. `asked`: the places with an open „Bist du hier öfter?“.
-    public init(assets: [AssetSnapshot], trips: [Trip], home: GeoCoordinate?, asked: [GeoCoordinate], calendar: Calendar, now: Date,
+    /// `home`: where the user lived then (chosen, or found by the trip detection); where it is not known only trips far away count, by
+    /// the distance the detection measured. `asked`: the places with an open „Bist du hier öfter?“.
+    public init(assets: [AssetSnapshot], trips: [Trip], home: (Date) -> Home, asked: [GeoCoordinate], calendar: Calendar, now: Date,
                 lookup: Lookup) {
-        let homeMatch = home.map(lookup)
-        let homeCountry = homeMatch.flatMap { $0.countryIsCertain ? $0.country : nil }
+        var countries: [GeoCoordinate: OfflineWorldMap.Region?] = [:]
+        func homeCountry(_ home: Home) -> OfflineWorldMap.Region? {
+            guard case .place(let at) = home else { return nil }
+            if let known = countries[at] { return known }
+            let match = lookup(at), country = match.countryIsCertain ? match.country : nil
+            countries[at] = .some(country)
+            return country
+        }
         var byID: [AssetID: AssetSnapshot] = [:]
         let members = Set(trips.flatMap(\.geotaggedAssetIDs))
         for asset in assets where members.contains(asset.id) && Self.mayBeShown(asset) { byID[asset.id] = asset }
 
         // The photos of the sure trips by the year of the clock there.
-        var photos: [Int: [AssetSnapshot]] = [:]
+        var photos: [Int: [AssetSnapshot]] = [:], homeCountries: [AssetID: OfflineWorldMap.Region] = [:]
         var finder = TimeZoneFinder()
         for trip in trips {
             let there = trip.geotaggedAssetIDs.compactMap { byID[$0] }.filter { asset in
@@ -55,13 +72,15 @@ public struct JourneyPlan: Sendable {
             }
             guard let middle = there.min(by: { Self.distance($0, trip.centroid) < Self.distance($1, trip.centroid) })?.usableLocation else { continue }
             let match = lookup(middle)
-            guard Self.isSure(trip, at: match, homeCountry: homeCountry) else { continue }
+            let then = home(trip.start), country = homeCountry(then)
+            guard Self.isSure(trip, at: match, home: then, homeCountry: country) else { continue }
             let zone = finder.zone(of: match.components(language: .german), at: middle) ?? calendar.timeZone
             var clock = calendar
             clock.timeZone = zone
             for asset in there {
                 guard let date = asset.creationDate, date <= now else { continue }
                 photos[clock.component(.year, from: date), default: []].append(asset)
+                homeCountries[asset.id] = country
             }
         }
 
@@ -71,14 +90,14 @@ public struct JourneyPlan: Sendable {
             let between = kept.dropFirst().dropLast().sorted { (photos[$0]!.count, $0) > (photos[$1]!.count, $1) }
             kept = ([first, last] + between.prefix(TimeJourney.maximumStops - 2)).sorted()
         }
-        years = kept.compactMap { Self.year($0, photos: photos[$0] ?? [], homeCountry: homeCountry, lookup: lookup) }
+        years = kept.compactMap { Self.year($0, photos: photos[$0] ?? [], homeCountries: homeCountries, lookup: lookup) }
     }
 
     /// The year with the names of its places and the photos to look at; nil when no place of it is sure.
-    private static func year(_ year: Int, photos: [AssetSnapshot], homeCountry: OfflineWorldMap.Region?, lookup: Lookup) -> Year? {
+    private static func year(_ year: Int, photos: [AssetSnapshot], homeCountries: [AssetID: OfflineWorldMap.Region], lookup: Lookup) -> Year? {
         // Twice as many as are looked at, for those whose place is not sure or not named.
         let sample = order(photos).prefix(2 * candidatesPerYear).compactMap { asset -> (AssetSnapshot, OfflineWorldMap.Region)? in
-            guard let at = asset.usableLocation, let place = place(lookup(at), homeCountry: homeCountry) else { return nil }
+            guard let at = asset.usableLocation, let place = place(lookup(at), homeCountry: homeCountries[asset.id]) else { return nil }
             return (asset, place)
         }
         var counts: [OfflineWorldMap.Region: (count: Int, first: Date)] = [:]
@@ -112,7 +131,10 @@ public struct JourneyPlan: Sendable {
         asset.usableLocation.map { GeoMath.distance($0, to) } ?? .greatestFiniteMagnitude
     }
 
-    static func isSure(_ trip: Trip, at match: OfflineWorldMap.Match, homeCountry: OfflineWorldMap.Region?) -> Bool {
+    static func isSure(_ trip: Trip, at match: OfflineWorldMap.Match, home: Home, homeCountry: OfflineWorldMap.Region?) -> Bool {
+        if home == .none { return true }
+        // Without any home days in one's own town look like a trip too.
+        guard trip.maxDistanceFromHomeMeters < unmeasured else { return false }
         if trip.maxDistanceFromHomeMeters >= farAway { return true }
         guard let homeCountry, match.countryIsCertain, let country = match.country, country != homeCountry else { return false }
         return trip.kind != .dayTrip || trip.maxDistanceFromHomeMeters >= dayTripAway

@@ -7,7 +7,7 @@ import AlbumistTestSupport
 @Suite("Journey: search and choice of the photos")
 struct JourneySearchTests {
     static func plan(_ perYear: [Int: Int]) -> JourneyPlan {
-        var plan = JourneyPlan(assets: [], trips: [], home: nil, asked: [], calendar: Fixture.calendar, now: Fixture.date("2026-12-24"),
+        var plan = JourneyPlan(assets: [], trips: [], home: { _ in .unknown }, asked: [], calendar: Fixture.calendar, now: Fixture.date("2026-12-24"),
                                lookup: { _ in fatalError("no photo, no lookup") })
         plan.years = perYear.sorted { $0.key < $1.key }.map { year, count in
             .init(year: year, places: [.init(german: "Italien", english: "Italy")], candidates: (0..<count).map { n in

@@ -43,10 +43,12 @@ final class JourneyPictures {
         return CGSize(width: (frontPixels.upright.width * 0.8).rounded(), height: (frontPixels.upright.height * 0.8).rounded())
     }
 
-    /// Whether the iPhone has the photo large enough for the front; it is kept for the flight then.
+    /// Whether the iPhone has the photo large enough for the front; it is kept for the flight then. One from „Ausgeblendet“ never is, also
+    /// where the analysis includes them: the journey comes by itself, and somebody may look over the user's shoulder.
     static func isSharp(_ photo: AssetSnapshot, pixels: (upright: CGSize, wide: CGSize)) async -> Bool {
         let isWide = Double(photo.pixelWidth) > 1.02 * Double(photo.pixelHeight), size = isWide ? pixels.wide : pixels.upright
-        guard case .image(let image, _) = await ThumbnailCache.shared.cover(for: photo.id, pixels: size) else { return false }
+        guard await ThumbnailCache.shared.isInSight(photo.id),
+              case .image(let image, _) = await ThumbnailCache.shared.cover(for: photo.id, pixels: size) else { return false }
         return ThumbnailRequest.isSharp(image, for: size)
     }
 
@@ -75,7 +77,8 @@ final class JourneyPictures {
         guard images[photo.id] == nil, loading[photo.id] == nil else { return }
         let pixels = Self.pixels(number, isWide: photo.isWide)
         loading[photo.id] = Task {
-            let found = await source(photo.id, pixels)
+            // Photos may never answer: the flight does not wait for it then (`isLoading`).
+            let found = await answer(within: .seconds(5)) { [source] in await source(photo.id, pixels) }
             guard !Task.isCancelled else { return }
             loading[photo.id] = nil
             // Deleted meanwhile, or Photos is busy: the year goes on without it.

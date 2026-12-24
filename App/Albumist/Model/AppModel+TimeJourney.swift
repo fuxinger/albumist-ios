@@ -82,7 +82,12 @@ extension AppModel {
         guard let timeJourney, timeJourney.occasion == .firstAnalysis else { return }
         journeyReport = report?.journey
         timeJourney.stop()
-        if report?.isComplete == true, let total = timeJourney.total { timeJourney.report(looked: total) }
+    }
+
+    /// The overview shows the run's end: the same number in the show, also where a photo could not be read.
+    func journeyRunSettled() {
+        guard let timeJourney, timeJourney.occasion == .firstAnalysis else { return }
+        timeJourney.report(looked: analysisCounts.analyzed)
     }
 
     private func keepJourneyLine(of show: TimeJourneyShow) {

@@ -1786,6 +1786,7 @@ final class AppModel {
             }
             // The overview is refreshed after this end: the card shows the analysis as it is now (Z181).
             runEndSettled(generation)
+            journeyRunSettled()
             selfCheck.look(afterRun: end.report, isNewest: analysisGeneration == generation, pipeline: pipeline)
             BackgroundWork.scheduleRefinement()
             if end.isFinished { retry.reset() }

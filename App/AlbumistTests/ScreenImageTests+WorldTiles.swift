@@ -60,8 +60,42 @@ extension ScreenImageTests {
         }
     }
 
+    /// After a new trip the tile keeps the globe from before, also over a new start of the app, turns to the new one once, and that is kept.
+    /// When the newest trip is taken out again, nothing turns.
+    @Test func theGlobeTurnsOnceToANewTrip() async throws {
+        let germany = GeoCoordinate(latitude: 51.2, longitude: 10.4), rome = GeoCoordinate(latitude: 41.9, longitude: 12.5)
+        let iceland = GeoCoordinate(latitude: 64.1, longitude: -21.9), store = TileGlobeStore()
+        store.forget()
+        defer { store.forget() }
+        func show(_ trips: [(id: String, place: GeoCoordinate)], _ countries: [String]) async {
+            let globe = TileGlobe(home: germany, trips: trips.map(\.place)), ids = trips.reversed().map(\.id)
+            let order = EarthStill.Order(middle: globe.middle, countries: countries, isDark: false, highContrast: false, radius: 64, scale: 2)
+            await store.show(globe, of: trips.first.map { AlbumistID($0.id) }, for: (ids + ["DE"] + countries).joined(separator: "|"), order,
+                             turns: true)
+        }
+        await show([("rom", rome)], ["IT"])
+        #expect(store.shown?.trip?.rawValue == "rom" && store.next == nil)
+        await show([("island", iceland), ("rom", rome)], ["IS", "IT"])
+        #expect(store.shown?.trip?.rawValue == "rom" && store.next?.trip?.rawValue == "island")
+        let later = TileGlobeStore(), mark = try #require(store.next).mark
+        await later.showKept(for: mark, isDark: false)
+        #expect(later.shown?.trip?.rawValue == "rom" && later.next?.trip?.rawValue == "island", "after a new start")
+        await store.turn()
+        print("EARTH_FACT \(EarthDiagnostics.lines().last ?? "nothing said of the turn")")
+        #expect(store.shown?.trip?.rawValue == "island" && store.next == nil && store.turning == nil)
+        var kept = TileGlobeStore()
+        for _ in 0..<40 where kept.shown == nil || kept.next != nil {
+            try await Task.sleep(for: .milliseconds(50))
+            kept = TileGlobeStore()
+            await kept.showKept(for: mark, isDark: false)
+        }
+        #expect(kept.shown?.trip?.rawValue == "island" && kept.next == nil, "the turn is kept as done")
+        await show([("rom", rome)], ["IT"])
+        #expect(store.shown?.trip?.rawValue == "rom" && store.next == nil, "the trip before is the newest again")
+    }
+
     /// A landscape for every photo the prints can ask for, in their sizes: the simulator's library is empty.
-    private static func keepPhotos(for model: AppModel, width: CGFloat) {
+    static func keepPhotos(for model: AppModel, width: CGFloat) {
         let photo = AtlasRenderingTests.sampleCover(), photos = Set(model.proposals.flatMap { model.proposalCoverIDs(for: $0) })
         for (globe, wide) in [(true, false), (true, true), (false, false), (false, true)] {
             let picture = TileTable.Picture(globe: globe, wide: wide)

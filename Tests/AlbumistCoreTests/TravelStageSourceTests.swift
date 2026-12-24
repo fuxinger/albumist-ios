@@ -37,10 +37,12 @@ struct TravelStageSourceTests {
     /// It moves at most once a day, on the page in front, and never with Reduce Motion, in Low Power Mode, on a warm iPhone or in a test's
     /// pictures; it stops when the page or the app goes, and settles at a touch, a scroll and the tap on the button.
     @Test func itMovesOnceADayAndNeverAgainstTheUser() throws {
-        let day = try Self.body(["enum TravelStageDay", "static var isDue: Bool"], "TravelStageState")
+        let due = try Self.body(["enum TravelStageDay", "static var isDue: Bool"], "TravelStageState")
+        #expect(due.contains("isCalm && TravelStage.moves(last:"), "\(due)")
+        let calm = try Self.body(["enum TravelStageDay", "static var isCalm: Bool"], "TravelStageState")
         for rule in ["!UITestSupport.isRunning", "!Purchases.hostsUnitTests", "!ProcessInfo.processInfo.isLowPowerModeEnabled",
-                     "ProcessInfo.ThermalState.serious.rawValue", "TravelStage.moves(last:"] {
-            #expect(day.contains(rule), "\(rule): \(day)")
+                     "ProcessInfo.ThermalState.serious.rawValue"] {
+            #expect(calm.contains(rule), "\(rule): \(calm)")
         }
         let may = try Self.body(["struct TravelStageView: View", "private var mayMove: Bool"], "TravelStageView")
         for rule in ["!reduceMotion", "!typeSize.isAccessibilitySize", "scenePhase != .background", "model.isOnScreen",
@@ -126,7 +128,7 @@ struct TravelStageSourceTests {
 
     /// VoiceOver: the trip, then its film, in one group; the photo, the shade and the words by themselves say nothing.
     @Test func voiceOverHearsTheTripThenItsFilm() throws {
-        let code = try Self.code("TravelStageView")
+        let code = try Self.code("TravelStageView") + Self.code("TravelStageLargeWords")
         for name in ["startPage.hero", "startPage.hero.open", "startPage.hero.play", "startPage.hero.look"] {
             #expect(code.components(separatedBy: ".accessibilityIdentifier(\"\(name)\")").count == 2, "\(name)")
         }

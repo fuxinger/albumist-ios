@@ -38,8 +38,8 @@ extension ContrastAndAccessibilitySourceTests {
         let stacked = /if\s+typeSize\.isAccessibilitySize\s*\{\s*VStack\(alignment: alignment, spacing: Theme\.Spacing\.xs\)\s*\{/
         #expect(label.contains(stacked) && label.contains(/configuration\.icon\s+configuration\.title\s*\}/), "\(label)")
         #expect(label.contains("Label(configuration)"), "\(label)")
-        let hero = try Self.code("App/Albumist/Views/Start/Stage/TravelStageView.swift", keepStrings: true)
-        let play = try Self.body(["private struct TravelStageLargeWords", "private var mainButton: some View"], in: hero)
+        let hero = try Self.code("App/Albumist/Views/Start/Stage/TravelStageLargeWords.swift", keepStrings: true)
+        let play = try Self.body(["struct TravelStageLargeWords", "private var mainButton: some View"], in: hero)
         #expect(play.contains("icon: { FilmPlayGlyph(locked: locked) }.labelStyle(WholeWordsLabelStyle())"), "\(play)")
         let sheet = try Self.code("App/Albumist/Map/World/WorldMapSheet.swift", keepStrings: true)
         let list = try #require(sheet.firstRange(of: "Label(\"Alle Länder als Liste\""))

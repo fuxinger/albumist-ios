@@ -33,7 +33,7 @@ struct EarthDevice: @unchecked Sendable {
 enum EarthImages {
     /// `load` off the main thread, as a part of the task that asks.
     @concurrent
-    static func loaded(_ box: EarthDevice) async -> Result<EarthTextures, EarthLoadError> { load(box) }
+    static func loaded(_ box: EarthDevice, width: Int? = nil) async -> Result<EarthTextures, EarthLoadError> { load(box, width: width) }
 
     /// `width`: smaller pictures, for a small earth (`EarthStill`): the whole ones take about 170 MB.
     static func load(_ box: EarthDevice, width: Int? = nil) -> Result<EarthTextures, EarthLoadError> {

@@ -12,9 +12,20 @@ struct StartWorldTile: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var zoom
     @State private var moment = PassportMomentStore.shared
+    @State private var places = Places()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
 
     /// Where the start page scrolls to while a new country is stamped (`PassportMomentGate`).
     static let place = "startPage.world"
+
+    /// Where the tiles' pictures are on the screen. A plain reference: scrolling draws nothing again.
+    private final class Places {
+        var globe = CGRect.zero
+        var pass = CGRect.zero
+        /// A tile was tapped and its page is about to come.
+        var isOpening = false
+    }
 
     var body: some View {
         let passport = Passport(count: model.travelCount)
@@ -46,16 +57,23 @@ struct StartWorldTile: View {
         let all = passport.overview(), countries = moment.countBefore ?? passport.countries.count
         let hasGlobe = model.settings.privacy.allowOnlineGeocoding, isPassWide = isLargest || !hasGlobe
         let trips = Trips(model: model), photos = trips.photos(isLargest && hasGlobe ? 5 : 3), stamped = passport.countries.last
+        // At the largest text the tiles stand under one another, each with photos of its own.
+        let passPhotos = isLargest && hasGlobe ? Array(photos.dropFirst(2)) : photos
         return layout {
             if model.settings.privacy.allowOnlineGeocoding {
                 WorldTile(title: Text("Weltkugel"), hint: Text("Öffnet die Weltkugel"),
                           numbers: [String(localized: "\(all.tripCount) Reisen"),
                                     all.townCount > 0 ? String(localized: "\(all.townCount) \(all.townCount.formatted()) Orte") : nil],
                           latest: trips.newest.map { String(localized: "neueste Reise \($0)") },
-                          action: { Navigator.push(.world(WorldEntry(zoom: zoom)), on: navigator) }, picture: {
+                          action: {
+                              // On its way to a new trip: it is there at once, and opens from there.
+                              if TileGlobeStore.shared.turning != nil { TileGlobeStore.shared.arrive() }
+                              open({ .world(WorldEntry(zoom: zoom, still: $0)) }, still: { globeStill(isWide: isLargest) })
+                          }, picture: {
                     StartTable(drawing: .globe, isWide: isLargest, photos: photos) { scale in
                         StartGlobe(count: model.travelCount, isWide: isLargest, scale: scale, cover: { trips.photos(of: $0).first })
                     }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { places.globe = $0 }
                 })
                 .matchedTransitionSource(id: EarthScreen.zoomSource, in: zoom)
                 .accessibilityIdentifier("startPage.map")
@@ -65,20 +83,44 @@ struct StartWorldTile: View {
                           : [String(localized: "\(countries) Länder"), all.sinceYear.map { String(localized: "seit \(String($0))") }],
                       latest: moment.countBefore == nil
                           ? stamped.map { String(localized: "neuester Stempel \(PassportStyle.countryName($0.code))") } : nil,
-                      action: { Navigator.push(.passport(PassportEntry(zoom: zoom)), on: navigator) }, picture: {
+                      action: {
+                          open({ .passport(PassportEntry(zoom: zoom, still: $0)) }, still: {
+                              moment.countBefore == nil ? TileStill(ofPassport: places.pass, isWide: isPassWide, photos: passPhotos) : nil
+                          })
+                      }, picture: {
                 // On its way the passport is away: the moment's own book lands here, and the passport lies there at once.
                 StartTable(drawing: moment.countBefore != nil ? .passGone : stamped == nil ? .passEmpty : .pass, isWide: isPassWide,
-                           // At the largest text the tiles stand under one another, each with photos of its own.
-                           photos: isLargest && hasGlobe ? Array(photos.dropFirst(2)) : photos) { scale in
+                           photos: passPhotos) { scale in
                     if let stamped, moment.countBefore == nil {
                         TableStamp(country: stamped, isWide: isPassWide, scale: scale)
                     }
                 }
                 .animation(nil, value: moment.countBefore)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { moment.tile = PassportLanding(on: $0, wide: isPassWide) }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                    places.pass = $0
+                    moment.tile = PassportLanding(on: $0, wide: isPassWide)
+                }
             })
             .matchedTransitionSource(id: PassportView.zoomSource, in: zoom)
             .accessibilityIdentifier("startPage.passport")
+        }
+    }
+
+    private func globeStill(isWide: Bool) -> TileStill? {
+        guard let shown = TileGlobeStore.shared.shown, shown.order.isDark == (scheme == .dark) else { return nil }
+        return TileStill(of: places.globe, isWide: isWide, globe: shown.globe)
+    }
+
+    /// Opens a page out of its tile (`TileOpening`); with Reduce Motion, or when the tile stands half under a bar, as iOS opens one.
+    private func open(_ screen: @escaping (TileStill?) -> AppScreen, still: @escaping () -> TileStill?) {
+        guard !reduceMotion, let navigator else { return Navigator.push(screen(nil), on: navigator) }
+        guard !places.isOpening else { return }
+        places.isOpening = true
+        Task {
+            // Until the tile no longer looks pressed: what opens is a picture of it.
+            try? await Task.sleep(for: .milliseconds(35))
+            places.isOpening = false
+            if let still = still() { navigator.still { $0.push(screen(still)) } } else { navigator.push(screen(nil)) }
         }
     }
 

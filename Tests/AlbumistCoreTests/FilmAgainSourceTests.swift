@@ -18,7 +18,7 @@ struct FilmAgainSourceTests {
         #expect(forgets.lowerBound < next.lowerBound)
         // Only "Nochmal": closing the film keeps the short one for the next time.
         #expect(view.components(separatedBy: "TravelBookSeen.forget").count == 2)
-        #expect(view.contains("onAgain: again)"))
+        #expect(view.contains("onAgain: again, stage: request.stage)"))
     }
 
     @Test func aTripSeenBeginsShortAndAForgottenOneLong() throws {

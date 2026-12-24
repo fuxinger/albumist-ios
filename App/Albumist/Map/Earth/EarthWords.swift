@@ -76,7 +76,7 @@ enum EarthWords {
 /// The globe's lines in the diagnostic report: how long its pictures took and how much memory, or why it could not be drawn. No place, no
 /// country.
 enum EarthDiagnostics {
-    private static let key = "world.earth.last", tileKey = "world.earth.tile"
+    private static let key = "world.earth.last", tileKey = "world.earth.tile", turnKey = "world.earth.tileTurn"
 
     static func store(loadMilliseconds: Int, megabytes: Int) {
         UserDefaults.standard.set("geladen in \(loadMilliseconds) ms, \(megabytes) MB Bilder", forKey: key)
@@ -95,8 +95,13 @@ enum EarthDiagnostics {
         UserDefaults.standard.set("nicht gezeichnet: \(tileProblem.prefix(300))", forKey: tileKey)
     }
 
+    /// The tile's one turn to a new trip (`EarthStill.turn`): how evenly its pictures came.
+    static func store(_ turned: EarthStill.Turned) {
+        UserDefaults.standard.set("\(turned.pictures) Bilder, das längste stand \(turned.longest) ms", forKey: turnKey)
+    }
+
     static func lines() -> [String] {
-        [("Weltkugel", key), ("Weltkugel auf der Kachel", tileKey)].compactMap { name, key in
+        [("Weltkugel", key), ("Weltkugel auf der Kachel", tileKey), ("Letzte Drehung zur neuen Reise", turnKey)].compactMap { name, key in
             UserDefaults.standard.string(forKey: key).map { "\(name): \($0)" }
         }
     }

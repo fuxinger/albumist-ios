@@ -14,7 +14,7 @@ final class EarthRenderer: NSObject {
         var right, up, back: SIMD4<Float>
         var size, middle: SIMD2<Float>
         var radius, scale, dark, contrast, appear: Float
-        /// 1: the globe on the start page's tile (`EarthStill`).
+        /// 1: in the colours of the start page's tile (`EarthStill`), 0: in the opened globe's; between them on the way (`TileOpening`).
         var small: Float = 0
         /// To the end of a row of four.
         var unused1: Float = 0, unused2: Float = 0
@@ -106,8 +106,14 @@ final class EarthRenderer: NSObject {
         loading?.cancel()
         loading = Task { [weak self] in
             // Off the main thread as parts of this task, so they end with it.
-            async let drawn = EarthImages.loaded(box)
             async let built = Self.built(box)
+            // Out of its tile the earth is small at first: smaller pictures are there sooner, and the whole ones take their place.
+            if self?.model.way != nil, case .success(let first) = await EarthImages.loaded(box, width: EarthStill.width),
+               case .success(let pipeline) = await built, let self, !isStopped, !Task.isCancelled {
+                (self.textures, self.pipeline) = (first, pipeline.state)
+                needsPicture()
+            }
+            async let drawn = EarthImages.loaded(box)
             let (textures, pipeline) = await (drawn, built)
             guard let self, !isStopped, !Task.isCancelled else { return }
             loading = nil
@@ -175,6 +181,7 @@ final class EarthRenderer: NSObject {
             appear = min(1, appear + step / Self.appearSeconds)
             moves = true
         }
+        model.appear = appear
         let isShown = !isReady || encode(in: view)
         misses = isShown ? 0 : misses + 1
         // Never rest on a picture that did not reach the screen (no drawable free), and never try for ever.
@@ -222,7 +229,7 @@ final class EarthRenderer: NSObject {
     #endif
 
     private func uniforms(size: CGSize, scale: Double, appear: Double) -> Uniforms {
-        Uniforms(model.view, size: size, scale: scale, isDark: isDark, highContrast: highContrast, appear: appear)
+        Uniforms(model.view, size: size, scale: scale, isDark: isDark, highContrast: highContrast, appear: appear, small: model.opening?.step.small ?? 0)
     }
 
     private func fill(_ buffer: any MTLBuffer) {
@@ -242,12 +249,12 @@ final class EarthRenderer: NSObject {
 }
 
 extension EarthRenderer.Uniforms {
-    init(_ camera: EarthView, size: CGSize, scale: Double, isDark: Bool, highContrast: Bool, appear: Double = 1, small: Bool = false) {
+    init(_ camera: EarthView, size: CGSize, scale: Double, isDark: Bool, highContrast: Bool, appear: Double = 1, small: Double = 0) {
         func four(_ v: GlobeVector) -> SIMD4<Float> { SIMD4(Float(v.x), Float(v.y), Float(v.z), 0) }
         let axes = camera.axes
         self.init(right: four(axes.right), up: four(axes.up), back: four(axes.back), size: SIMD2(Float(size.width), Float(size.height)),
                   middle: SIMD2(Float(camera.centre.x), Float(camera.centre.y)), radius: Float(camera.radius), scale: Float(scale),
-                  dark: isDark ? 1 : 0, contrast: highContrast ? 1 : 0, appear: Float(appear), small: small ? 1 : 0)
+                  dark: isDark ? 1 : 0, contrast: highContrast ? 1 : 0, appear: Float(appear), small: Float(small))
     }
 }
 

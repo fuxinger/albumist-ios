@@ -275,6 +275,18 @@ struct TripFlightView: View {
         }
     }
 
+    /// The whole film once more, as at the first time, with the whole album (E30-147).
+    private func again() {
+        if let trip = request.tripID { TravelBookSeen.forget(trip) }
+        sound.end()
+        player?.map.keepMapWarm = true
+        player?.stop()
+        album.close()
+        onAgain()
+    }
+}
+
+extension TripFlightView {
     /// A call, or headphones pulled out: the film waits until the user lets it go on.
     private func standStill() {
         if let player { player.pause() } else if pausedEarly == nil { pauseEarly() }
@@ -291,16 +303,6 @@ struct TripFlightView: View {
         FilmWarmMapPool.shared.purge()
         FilmSnapshotGround.shared.clear()
         onClose()
-    }
-
-    /// The whole film once more, as at the first time, with the whole album (E30-147).
-    private func again() {
-        if let trip = request.tripID { TravelBookSeen.forget(trip) }
-        sound.end()
-        player?.map.keepMapWarm = true
-        player?.stop()
-        album.close()
-        onAgain()
     }
 }
 

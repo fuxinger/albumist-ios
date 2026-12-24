@@ -35,6 +35,11 @@ struct StartTableSourceTests {
             known.insert("TablePass\(wide)Stamp")
         }
         #expect(try files("TableGlobeLight").count == 1)
+        // The passport's cover alone, for the book taken from the table.
+        for name in ["PassportCoverDe", "PassportCoverEn"] {
+            #expect(try files(name).count == 2, "\(name)")
+            known.insert(name)
+        }
         let sets = try FileManager.default.contentsOfDirectory(atPath: Self.catalog.path).filter { $0.hasSuffix(".imageset") }
         #expect(Set(sets.map { String($0.dropLast(".imageset".count)) }) == known, "a picture nobody shows, or one that is missing")
         let view = try AppSource.read("App/Albumist/Views/Start/Tile/StartTable.swift")
@@ -45,12 +50,12 @@ struct StartTableSourceTests {
         }
     }
 
-    /// The table takes its place in the download: 2.2 MB on 24.12.2026.
+    /// The table takes its place in the download: 3.0 MB on 24.12.2026, 0.8 of it the cover alone.
     @Test func thePicturesStaySmall() throws {
         let files = try #require(FileManager.default.enumerator(at: Self.catalog, includingPropertiesForKeys: [.fileSizeKey]))
         var bytes = 0
         for case let file as URL in files { bytes += try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0 }
-        #expect((1_000_000...2_500_000).contains(bytes), "\(bytes)")
+        #expect((1_000_000...3_200_000).contains(bytes), "\(bytes)")
     }
 
     /// The photos on the table are those of the trips' cards: without the ones taken out, documents and suggestions put aside (Z350), and the
@@ -73,8 +78,44 @@ struct StartTableSourceTests {
             for heavy in ["EarthRenderer", "EarthSurface", "EarthImages", "MTKView"] { #expect(!code.contains(heavy), "\(path): \(heavy)") }
         }
         let still = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthStill.swift"))
-        #expect(still.contains("EarthImages.load(box, width: width)") && still.contains("private static let width = 2_048"))
+        #expect(still.contains("EarthImages.load(box, width: EarthStill.width)") && still.contains("static let width = 2_048"))
         #expect(!still.contains("static var"))
+    }
+
+    /// The globe and the passport come out of their tiles and go back (`TileOpening`) only where nothing speaks against it: never with Reduce
+    /// Motion, never into a start page that looks different by now. A way that never ends lets no one wait, and what stands on the opened page
+    /// comes once the thing has its place there.
+    @Test func thePagesOpenOutOfTheirTilesOnlyWhenTheyMay() throws {
+        let tile = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartWorldTile.swift"))
+        #expect(try #require(AppSource.body(of: "private func open(", in: tile)).contains("guard !reduceMotion, let navigator else {"))
+        let still = AppSource.code(try AppSource.read("App/Albumist/Views/Start/Tile/TileStill.swift"))
+        #expect(still.contains("guard opening.isInSight(top: insets.top + Self.bar, bottom: Self.tabBar),"))
+        let earth = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift"))
+        let passport = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportView.swift"))
+        for (page, code) in [("globe", earth), ("passport", passport)] {
+            let close = try #require(AppSource.body(of: "private func close()", in: code), "\(page)")
+            for part in ["still.isCurrent", "!reduceMotion", "return dismiss()", "$0.pop(ifStill: mark)"] { #expect(close.contains(part), "\(page): \(part)") }
+            #expect(code.contains(".navigationTransition(.zoom(sourceID: Self.zoomSource, in: zoom))"), "\(page): iOS' own way when there is none")
+        }
+        #expect(earth.contains("Task.sleep(for: .seconds(3))") && earth.contains("earth.arrive()"))
+        #expect(passport.contains(".task { await way.watch(turner) }") && passport.contains(".allowsHitTesting(way.isOpen)"))
+        let stage = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthStage.swift"))
+        #expect(stage.contains(".allowsHitTesting(earth.opening == nil)"))
+        #expect(stage.components(separatedBy: ".modifier(EarthArrives(earth: earth))").count == 4)
+    }
+
+    /// Nothing on the table moves by itself but the globe once, to a new trip: only where one sees it, never with Reduce Motion, in UI runs or
+    /// while the first analysis finds one trip after the other.
+    @Test func theGlobeTurnsOnlyWhereItIsSeen() throws {
+        let globe = AppSource.code(try AppSource.read("App/Albumist/Views/Start/Tile/StartGlobe.swift"))
+        #expect(globe.contains("turns: !reduceMotion && model.analysedOnce && TravelStageDay.isCalm)"))
+        #expect(globe.contains(".onScrollVisibilityChange(threshold: 0.6) { isInSight = $0 }"))
+        #expect(globe.contains("if reduceMotion { store.arrive() } else { await store.turn() }"))
+        let now = try #require(AppSource.body(of: "private var turnsNow: Bool", in: globe))
+        for rule in ["store.next != nil", "isInSight", "model.isOnScreen", "$0.showing && $0.path.isEmpty"] { #expect(now.contains(rule), "\(rule): \(now)") }
+        #expect(!globe.contains("TimelineView") && !globe.contains("repeatForever"))
+        let shader = try AppSource.read("App/Albumist/Map/Earth/EarthShader.swift")
+        #expect(shader.contains("inks[here].level.x > 0.0 ? 1.0 : 0.0"), "a country whose colour only comes has its place from the start")
     }
 
     /// The shader reads the numbers in the order Swift writes them.

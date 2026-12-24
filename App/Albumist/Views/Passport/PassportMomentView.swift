@@ -187,8 +187,7 @@ private struct PassportMomentBook: View {
                 .shadow(color: .black.opacity(0.34), radius: 28, x: 8, y: 24)
             PassportPageView(page: show.country.map { .country($0.code) } ?? .stamps(0), passport: passport, isShared: show.country == nil)
                 .clipShape(PassportBookShape.page)
-            // The window in the cover shows the new country once its stamp is dry.
-            PassportCover(newest: newest, since: passport.overview().sinceYear)
+            PassportCover()
                 .frame(width: page.width, height: page.height)
                 .clipShape(shape)
                 .modifier(LeafTurn(angle: show.cover, size: page, isDark: scheme == .dark,
@@ -196,11 +195,6 @@ private struct PassportMomentBook: View {
         }
         .frame(width: page.width, height: page.height)
         .environment(\.passportPrinting, show.printing)
-    }
-
-    private var newest: Passport.Country? {
-        guard let country = show.country, show.printing.stamp(country.code) != .dry else { return show.passport.countries.last }
-        return show.passport.countries.last { $0.code != country.code }
     }
 }
 

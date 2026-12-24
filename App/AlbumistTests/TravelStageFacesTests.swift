@@ -38,7 +38,9 @@ struct TravelStageFacesTests {
                 let photo = Self.photo(Double(index) / Double(asked))
                 group.addTask(priority: .userInitiated) { await TravelStageFaces.found(in: photo) != nil }
             }
-            return await group.reduce(into: 0) { $0 += $1 ? 1 : 0 }
+            var answers = 0
+            for await isAnswered in group where isAnswered { answers += 1 }
+            return answers
         }
         let took = ContinuousClock.now - start
         clock.cancel()

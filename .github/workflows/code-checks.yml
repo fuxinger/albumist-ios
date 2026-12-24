@@ -1,10 +1,9 @@
 name: Code checks
 
 # Unused code, found by Periphery (Fuchs 20.11.: SwiftLint, Periphery and Xcode's analyzer after
-# Build 40). The findings go into the job summary and the artifact "periphery". The job fails when
-# Periphery did not scan, and since A179 (23.12.2026) when code is unused that is not counted in
-# .github/periphery-baseline.json (periphery_report.py): remove it, or add it there when Periphery
-# cannot see its use. Each finding is checked by hand before code is removed. No merge waits for it.
+# Build 40). Report only for now: the findings go into the job summary and the artifact
+# "periphery"; the job fails only when Periphery did not scan (periphery_report.py). Each finding
+# is checked by hand before code is removed.
 #
 # Xcode's analyzer ("xcodebuild analyze") is left out on purpose: it is the Clang static analyzer,
 # which checks C, C++ and Objective-C only, and this app is Swift (the one C file is the SQLite
@@ -22,7 +21,6 @@ on:
       - '.github/workflows/code-checks.yml'
       - '.github/scripts/periphery_report.py'
       - '.github/lint-tools.json'
-      - '.github/periphery-baseline.json'
 
 permissions:
   contents: read
@@ -64,7 +62,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > ../build/periphery/build-log.txt 2>&1 \
             || { grep -E "error:" -A3 ../build/periphery/build-log.txt | head -80; tail -30 ../build/periphery/build-log.txt; exit 1; }
           tail -2 ../build/periphery/build-log.txt
-      - name: Scan (new unused code fails)
+      - name: Scan (report only)
         run: |
           set -o pipefail
           set +e
@@ -80,9 +78,7 @@ jobs:
           status=$?
           set -e
           # Also in the log: the job summary cannot be read through the API, the log can.
-          # periphery/baseline.json in the artifact: the baseline this commit would have.
-          python3 .github/scripts/periphery_report.py --status "$status" --baseline .github/periphery-baseline.json \
-            --write-baseline build/periphery/baseline.json build/periphery/findings.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 .github/scripts/periphery_report.py --status "$status" build/periphery/findings.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

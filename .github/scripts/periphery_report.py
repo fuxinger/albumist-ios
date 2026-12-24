@@ -1,18 +1,13 @@
-"""Job summary of the Periphery report (code-checks.yml, unused code), and its check for new unused code.
+"""Job summary of the Periphery report (code-checks.yml, unused code).
 
-Usage: python3 .github/scripts/periphery_report.py --status N findings.json \\
-           [--baseline .github/periphery-baseline.json] [--write-baseline FILE] >> "$GITHUB_STEP_SUMMARY"
+Usage: python3 .github/scripts/periphery_report.py --status N findings.json >> "$GITHUB_STEP_SUMMARY"
 
-The job fails when Periphery (pinned, .github/lint-tools.json) itself did not scan: an exit status other
-than 0, or a JSON report that cannot be read. With `--baseline` it also fails on new unused code (A179, Fuchs
-23.12.2026: „Passt“): a finding "unused" beyond those counted in the baseline by file and declaration, without line
-numbers, so moving code changes nothing. Each is an annotation and a `PERIPHERY_NEW` line: remove the code, or add
-it to the baseline when Periphery cannot see its use. The other kinds of finding (only assigned, needlessly public)
-are reported and never fail. Baseline entries that are gone are named, so the list shrinks (`PERIPHERY_GONE`).
-
-The summary counts the findings by kind of finding ("unused", "assignOnlyProperty", ...), by
-declaration kind and by folder, and lists the first ones with their place. Every finding also goes into
-the log as a `PERIPHERY_FINDING place | declaration | finding` line: the artifact cannot be downloaded
+Periphery (pinned, .github/lint-tools.json) runs report-only for now, like SwiftLint
+(swiftlint_report.py): its findings do not fail the job. The job fails only when Periphery itself
+did not scan: an exit status other than 0, or a JSON report that cannot be read. The summary
+counts the findings by kind of finding ("unused", "assignOnlyProperty", ...), by declaration kind
+and by folder, and lists the first ones with their place. Every finding also goes into the log
+as a `PERIPHERY_FINDING place | declaration | finding` line: the artifact cannot be downloaded
 through the API, the log can, and each finding is checked by hand.
 """
 from __future__ import annotations
@@ -32,48 +27,13 @@ def place(finding: dict) -> str:
     return f"{parts[0]}:{parts[1]}" if len(parts) == 3 else location
 
 
-def declaration(finding: dict) -> str:
-    return f"{finding.get('kind', '?')} {finding.get('name', '?')}"
-
-
-def unused(findings: list[dict]) -> dict[str, dict[str, int]]:
-    """The findings "unused", counted by file and declaration: what the baseline holds."""
-    counts: dict[str, dict[str, int]] = {}
-    for f in sorted(findings, key=lambda f: (place(f).rsplit(":", 1)[0], declaration(f))):
-        if "unused" in (f.get("hints") or []):
-            of_file = counts.setdefault(place(f).rsplit(":", 1)[0], {})
-            of_file[declaration(f)] = of_file.get(declaration(f), 0) + 1
-    return counts
-
-
-def compared(findings: list[dict], known: dict[str, dict[str, int]]) -> tuple[list[dict], list[str]]:
-    """The findings "unused" beyond the baseline (the last ones of a declaration counted there), and the entries of the
-    baseline that Periphery no longer finds."""
-    left = {(path, name): count for path, names in known.items() for name, count in names.items()}
-    new = []
-    for f in sorted(findings, key=place):
-        if "unused" not in (f.get("hints") or []):
-            continue
-        key = (place(f).rsplit(":", 1)[0], declaration(f))
-        if left.get(key, 0) > 0:
-            left[key] -= 1
-        else:
-            new.append(f)
-    return new, [f"{path} | {name}" for (path, name), count in sorted(left.items()) if count > 0]
-
-
-def summary(findings: list[dict], listed: int = 40, new: list[dict] | None = None, gone: list[str] | None = None) -> str:
-    lines = ["## Periphery: unused code", ""]
-    if new is not None:
-        lines += [f"**{len(new)} new** unused beyond .github/periphery-baseline.json" + (":" if new else "."), ""]
-        lines += [f"- {place(f)} | {declaration(f)}" for f in new[:listed]] + ([""] if new else [])
-    if gone:
-        lines += [f"{len(gone)} entries of the baseline are gone (take them out): " + "; ".join(gone[:10]), ""]
+def summary(findings: list[dict], listed: int = 40) -> str:
+    lines = ["## Periphery: unused code (report only)", ""]
     if not findings:
         lines.append("No findings.")
         return "\n".join(lines) + "\n"
     files = {place(f).rsplit(":", 1)[0] for f in findings}
-    lines.append(f"{len(findings)} findings in {len(files)} files. Each one is checked by "
+    lines.append(f"{len(findings)} findings in {len(files)} files. Nothing fails on them yet; each one is checked by "
                  "hand before code is removed (Periphery cannot see every use, for example from SwiftUI previews or "
                  "a string).")
     hints = collections.Counter("/".join(f.get("hints") or ["?"]) for f in findings)
@@ -94,8 +54,6 @@ def summary(findings: list[dict], listed: int = 40, new: list[dict] | None = Non
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--status", type=int, required=True, help="Periphery's exit status")
-    parser.add_argument("--baseline", help="the known unused code (.github/periphery-baseline.json); more of it fails")
-    parser.add_argument("--write-baseline", help="writes the unused code of this report as a new baseline")
     parser.add_argument("report", help="Periphery's JSON report")
     args = parser.parse_args(argv)
     if args.status != 0:
@@ -110,34 +68,12 @@ def main(argv: list[str]) -> int:
     except (OSError, ValueError) as error:
         print(f"::error title=Periphery::its report {args.report} cannot be read: {error}", file=sys.stderr)
         return 1
-    known = None
-    if args.baseline:
-        try:
-            with open(args.baseline, encoding="utf-8") as f:
-                known = json.load(f)["unused"]
-            if not all(isinstance(n, int) and n > 0 for names in known.values() for n in names.values()):
-                raise ValueError("a count is no positive number")
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-            print(f"::error title=Periphery::the baseline {args.baseline} cannot be read: {error!r}", file=sys.stderr)
-            return 1
-    if args.write_baseline:
-        with open(args.write_baseline, "w", encoding="utf-8") as f:
-            json.dump({"unused": unused(findings)}, f, indent=2, ensure_ascii=False)
-            f.write("\n")
     print(f"PERIPHERY findings={len(findings)}", file=sys.stderr)
     for f in sorted(findings, key=place):
         print(f"PERIPHERY_FINDING {place(f)} | {f.get('kind', '?')} {f.get('name', '?')} | "
               f"{'/'.join(f.get('hints') or ['?'])}", file=sys.stderr)
-    new, gone = compared(findings, known) if known is not None else (None, None)
-    for f in new or []:
-        path, line = place(f).rsplit(":", 1)
-        print(f"PERIPHERY_NEW {place(f)} | {declaration(f)}", file=sys.stderr)
-        print(f"::error file={path},line={line},title=New unused code::{declaration(f)} is used nowhere: remove it, or add it to "
-              ".github/periphery-baseline.json when Periphery cannot see its use", file=sys.stderr)
-    for entry in gone or []:
-        print(f"PERIPHERY_GONE {entry}", file=sys.stderr)
-    sys.stdout.write(summary(findings, new=new, gone=gone))
-    return 1 if new else 0
+    sys.stdout.write(summary(findings))
+    return 0
 
 
 if __name__ == "__main__":

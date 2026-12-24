@@ -2,6 +2,11 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Reisen und Filme mit Siri (A217, E30-151, Fuchs: „Ja“): „Spiel meinen Film aus Italien in Albumist“, „Spiel meinen letzten
+  Film …“, „Zeig meine Reise nach …“ und „Zeig meine letzte Reise …“, auf Deutsch und Englisch, auch als Kurzbefehl. Passen mehrere
+  Reisen, fragt Siri, welche du meinst; gibt es keine oder keinen Film, sagt sie es in einem Satz. Sie fragt auch, bevor ein Film
+  einer deiner kostenlosen wird. Die Suche des iPhones findet jetzt deine Reisen, mit ihrem Namen, ihrer Zeit und der Zahl ihrer
+  Fotos; ein Tipp öffnet sie. Das bleibt auf dem iPhone, Fotos bekommt Siri keine, und es braucht ein entsperrtes iPhone.
 - 24.12. Der Diagnosebericht sagt, ob iOS Albumist beendet hat, weil es zu viel Speicher brauchte, und was die App gerade tat:
   Film, Analyse, Startseite oder ein anderer Tab, im Hintergrund (A214, E30-150). Dazu Hänger und Abstürze mit demselben Wort. Ab
   iOS 27; nur feste Wörter, nichts über deine Fotos, und verschickt wird nichts.

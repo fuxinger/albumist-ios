@@ -86,7 +86,7 @@ Ein Höhepunkt ist „Deine Welt“: eine Karte mit allen Orten, an denen man fo
 
 Dazu kommt der Reisepass: ein Heft zum Blättern mit einem Stempel für jedes Land, in dem man auf Reisen war, einer Seite je Land und einer Weltkarte. Jede Seite lässt sich als Bild teilen, ohne Ortsnamen und ohne Fotos.
 
-Albumist fügt sich in iOS ein. Große Mediatheken analysiert die App auch im Hintergrund weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Per Siri-Kurzbefehl sucht die App nach neuen Fotos, und über Spotlight öffnet man Länder und offene Vorschläge direkt in der App. Albumist unterstützt VoiceOver, „Größerer Text“, den Dunkelmodus und „Bewegung reduzieren“.
+Albumist fügt sich in iOS ein. Große Mediatheken analysiert die App auch im Hintergrund weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Siri spielt den Film einer Reise oder sucht nach neuen Fotos, und über Spotlight öffnet man Reisen, Länder und offene Vorschläge direkt in der App. Albumist unterstützt VoiceOver, „Größerer Text“, den Dunkelmodus und „Bewegung reduzieren“.
 
 **Preis und Verfügbarkeit**
 
@@ -131,7 +131,7 @@ One highlight is “Your World,” a map of every place where the user has taken
 
 There’s also the Passport, a booklet to leaf through with a stamp for every country visited, a page for each, and a world map. Any page can be shared as an image, without place names or photos.
 
-Albumist fits right into iOS. It keeps analyzing large libraries in the background and shows its progress on the Lock Screen. A Siri shortcut checks for new photos, and Spotlight opens countries and pending suggestions right in the app. The app supports VoiceOver, Larger Text, Dark Mode, and Reduce Motion.
+Albumist fits right into iOS. It keeps analyzing large libraries in the background and shows its progress on the Lock Screen. Siri plays the movie of a trip or checks for new photos, and Spotlight opens trips, countries, and pending suggestions right in the app. The app supports VoiceOver, Larger Text, Dark Mode, and Reduce Motion.
 
 **Pricing and availability**
 

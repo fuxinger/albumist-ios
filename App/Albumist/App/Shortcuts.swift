@@ -74,7 +74,59 @@ struct OpenCountryIntent: OpenIntent {
 }
 
 struct AlbumistShortcuts: AppShortcutsProvider {
+    /// The trips first: Albumist is a travel app. Ten are the most iOS takes. A trip's name is in none of the phrases, only the country, which
+    /// was there before: what iOS makes of the words in phrases Apple says less clearly than of the search's index (`docs/PRIVACY.md`).
     static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: PlayCountryFilmIntent(),
+            phrases: [
+                "Spiel meinen Film aus \(\.$country) in \(.applicationName)",
+                "Spiel meinen \(.applicationName) Film aus \(\.$country)",
+                "Zeig meinen Film aus \(\.$country) in \(.applicationName)"
+            ],
+            shortTitle: "Film aus einem Land",
+            systemImageName: "play.rectangle"
+        )
+        AppShortcut(
+            intent: PlayLatestFilmIntent(),
+            phrases: [
+                "Spiel meinen letzten Film in \(.applicationName)",
+                "Spiel meinen letzten \(.applicationName) Film",
+                "Zeig den Film meiner letzten Reise in \(.applicationName)"
+            ],
+            shortTitle: "Neuester Film",
+            systemImageName: "play.circle"
+        )
+        AppShortcut(
+            intent: PlayTripFilmIntent(),
+            phrases: [
+                "Spiel einen Reisefilm in \(.applicationName)",
+                "Spiel einen \(.applicationName) Film",
+                "Zeig einen Reisefilm in \(.applicationName)"
+            ],
+            shortTitle: "Reisefilm",
+            systemImageName: "film"
+        )
+        AppShortcut(
+            intent: ShowCountryTripIntent(),
+            phrases: [
+                "Zeig meine Reise nach \(\.$country) in \(.applicationName)",
+                "Zeig meine Reise in \(\.$country) in \(.applicationName)",
+                "Öffne meine Reise nach \(\.$country) in \(.applicationName)"
+            ],
+            shortTitle: "Reise in ein Land",
+            systemImageName: "suitcase"
+        )
+        AppShortcut(
+            intent: ShowLatestTripIntent(),
+            phrases: [
+                "Zeig meine letzte Reise in \(.applicationName)",
+                "Öffne meine letzte Reise in \(.applicationName)",
+                "Meine letzte Reise in \(.applicationName)"
+            ],
+            shortTitle: "Letzte Reise",
+            systemImageName: "clock.arrow.circlepath"
+        )
         AppShortcut(
             intent: SortNewPhotosIntent(),
             phrases: [

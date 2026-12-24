@@ -92,7 +92,8 @@ mit wie viel Speicher (nur Zahlen, A195), die Kennungen
 der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), ob Filme Ton haben, der Stand der Frage
 nach dem Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen), für die Erinnerungen an
 Reisen, an welchen Tagen iOS zuletzt eine bekam, ob schon ein Film lief und welche Reise du auf der Mitteilung abgewählt hast
-(Kennung und erster Tag, bis es in den Einstellungen steht), und
+(Kennung und erster Tag, bis es in den Einstellungen steht), wie oft Siri, ein Kurzbefehl oder die iPhone-Suche eine Reise oder einen
+Film geöffnet hat (nur Zahlen), und
 ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, für den Reisepass, welche Länder schon gestempelt gezeigt wurden (nur
 ihre Länderkürzel, damit „Neues Land!“ einmal kommt) und welche Hinweise du schon befolgt hast, für die Weltkugel, welche Länder ihre Farbe
 schon bekommen haben (auch nur ihre Länderkürzel), und wie lange ihre Bilder zum Laden brauchten, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
@@ -123,8 +124,22 @@ diesem iPhone lesbar, nie im iCloud-Schlüsselbund und auch nicht mit einem Back
 Albumist rückgängig macht, verschwindet auch dort; Einträge zu Alben, die Fotos nicht mehr zeigt, bleiben liegen,
 weil ein Album auch nur eine Weile fehlen kann.
 Für Spotlight und Siri legt Albumist im lokalen Spotlight-Index des iPhones nur Ländernamen mit
-Fotoanzahl und die Titel offener Vorschläge ab (kein erkannter Text, keine Bilder, keine
-Koordinaten). Der Index wird nach jeder Analyse ersetzt und ist nach „Analyse neu aufbauen“ leer.
+Fotoanzahl, die Titel offener Vorschläge und deine Reisen ab (A217, E30-151): je Reise ihren Namen, ihre Zeit („Juli 2025“), die
+Zahl ihrer Fotos und die Namen ihrer Länder. Kein erkannter Text, keine Bilder, keine Städte außer in einem Namen, keine
+Koordinaten. Der Index wird nach jeder Analyse und jedem neuen Namen ersetzt und ist nach „Analyse neu aufbauen“ leer.
+Er bleibt auf dem iPhone; Apple: „The indexes you create using Core Spotlight remain on device, and are private to the owner of
+the device. Devices don’t share indexed data with Apple, or synchronize that data with the person’s other devices.“
+(https://developer.apple.com/documentation/corespotlight, gelesen 24.12.2026).
+
+### Siri
+„Spiel meinen Film aus Italien in Albumist“ (A217): Den gesprochenen Satz versteht Siri, nach Apples Regeln für Siri. Welche Reise
+gemeint ist, sucht Albumist auf dem iPhone heraus; Siri bekommt dafür nur Name, Zeit und Fotozahl der Reisen, zwischen denen sie
+fragt. Bilder bekommt sie nie, und alles davon braucht ein entsperrtes iPhone. In den Sätzen, die Albumist bei iOS anmeldet, stehen
+nur Ländernamen, nie der Name einer Reise. Albumist bietet seine Reisen keinem Modell auf einem Server an: Es folgt keinem von
+Apples Schemata für Siri AI (dort dürfen Apps aus dem App Store nur Inhalte nach diesen Schemata zeigen,
+https://developer.apple.com/documentation/appintents/siri-ai-developer-preview, gelesen 24.12.2026) und gibt nichts zum Teilen
+heraus; `TripVoiceSourceTests` hält das fest. Ändert Apple das, wird es neu geprüft, spätestens vor dem App Store.
+Der Zähler dazu (`tripVoice.use`) steht oben bei `UserDefaults` und in der Diagnose, die du selbst schickst.
 
 ### Datensparsamkeit beim erkannten Text
 Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassung
@@ -308,6 +323,8 @@ selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gib
 - **Kurzbefehl „Offene Vorschläge“** (auch über Siri): gibt die Titel und Fotozahlen der offenen
   Vorschläge an die App Kurzbefehle weiter, ohne dass Albumist sich öffnet; von dort gehen sie
   dorthin, wohin dein Kurzbefehl sie schickt.
+- **Kurzbefehle für Reisen und Filme** (auch über Siri): In der App Kurzbefehle wählst du eine Reise nach Name, Zeit und Fotozahl
+  aus. Sie öffnen die Reise oder ihren Film in Albumist und geben nichts weiter.
 - **Diagnose:** siehe „Sicherheitsprüfung“ unten; du siehst den Text vor dem Senden.
 
 ## Sicherheitsprüfung (14.11.2026)

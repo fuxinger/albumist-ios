@@ -221,7 +221,8 @@ public struct TripReminderNotice: Hashable, Sendable {
     }
 }
 
-/// Which trip a reminder is of: its id, and the day it began for the case that the id is another one by now.
+/// Which trip a reminder, a shortcut or a hit in the iPhone's search is of: its id, and the day it began for the case that the id is another
+/// one by now.
 public struct TripReminderTarget: Hashable, Sendable {
     public var trip: AlbumistID
     public var firstDay: Int
@@ -238,6 +239,15 @@ public struct TripReminderTarget: Hashable, Sendable {
     public init?(userInfo: [String: String]) {
         guard let trip = userInfo[Self.tripKey], !trip.isEmpty, let day = userInfo[Self.dayKey].flatMap(Int.init) else { return nil }
         self.init(trip: AlbumistID(trip), firstDay: day)
+    }
+
+    /// The id of a trip in Shortcuts and in the iPhone's search (`TripEntity`): a shortcut made once finds the trip also when a new
+    /// analysis gave it another id.
+    public var text: String { "\(trip.rawValue)@\(firstDay)" }
+
+    public init?(text: String) {
+        guard let at = text.lastIndex(of: "@"), at > text.startIndex, let day = Int(text[text.index(after: at)...]) else { return nil }
+        self.init(trip: AlbumistID(String(text[..<at])), firstDay: day)
     }
 
     /// The trip it leads to now, nil when it is gone. After a split the id may stay with the part that began later: the part that began on

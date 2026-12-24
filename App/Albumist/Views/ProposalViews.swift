@@ -842,6 +842,8 @@ struct ProposalDetailView: View {
             if isTrip { await model.travel.load(model, for: model.startTravelKey) }
         }
         .modifier(TripPageFilm(playing: $playing))
+        // "Spiel meinen Film aus Italien" (A217).
+        .modifier(FilmAtArrival(trip: proposal.id, playing: $playing))
         .modifier(ZoomedFromCard(source: proposal.id, namespace: zoom))
     }
 

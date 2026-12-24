@@ -40,6 +40,9 @@ public enum TripTime {
         return (ending.name, ending.namesDays ? ending.time : words(from: first, to: last, title: ending.name, locale: locale))
     }
 
+    /// "Oktober".
+    static func month(_ day: LocalDay, locale: Locale) -> String { text(day, withYear: false, locale) }
+
     private static func text(_ day: LocalDay, withYear: Bool, _ locale: Locale) -> String {
         var calendar = Calendar(identifier: .gregorian)
         let utc = TimeZone(secondsFromGMT: 0) ?? .current

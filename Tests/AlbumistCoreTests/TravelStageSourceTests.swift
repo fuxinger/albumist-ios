@@ -43,12 +43,13 @@ struct TravelStageSourceTests {
             #expect(day.contains(rule), "\(rule): \(day)")
         }
         let may = try Self.body(["struct TravelStageView: View", "private var mayMove: Bool"], "TravelStageView")
-        for rule in ["!reduceMotion", "!typeSize.isAccessibilitySize", "scenePhase == .active", "model.isOnScreen", "$0.showing && $0.path.isEmpty",
-                     "TravelStageDay.isDue"] {
+        for rule in ["!reduceMotion", "!typeSize.isAccessibilitySize", "scenePhase != .background", "model.isOnScreen",
+                     "!flight.isBusy", "$0.showing && $0.path.isEmpty", "TravelStageDay.isDue"] {
             #expect(may.contains(rule), "\(rule): \(may)")
         }
         let view = try Self.body(["struct TravelStageView: View", "var body: some View"], "TravelStageView")
         #expect(view.contains(".onDisappear { stage.stop() }") && view.contains("if phase != .active { stage.stop() }"), "\(view)")
+        #expect(view.contains("if scenePhase == .active, mayMove { await stage.movesAgain("), "a new day begins only with a launch: \(view)")
         #expect(view.contains("if reduced { stage.stop() }"), "\(view)")
         #expect(view.contains(".onChange(of: stage.run == nil, initial: true) { _, rests in flight.isAtRest = rests }"), "\(view)")
         #expect(try Self.body(["private func tapped()"], "TravelStageView").contains("stage.settle(within: 0.24)"))
@@ -56,7 +57,7 @@ struct TravelStageSourceTests {
         // Nothing runs at rest.
         let show = try Self.body(["struct TravelStageShowView: View", "var body: some View"], "TravelStageShowView")
         #expect(show.hasPrefixIgnoringSpace("if let run = stage.run {") && show.contains("TimelineView(.animation)"), "\(show)")
-        let begin = try Self.body(["private func begin()"], "TravelStageState")
+        let begin = try Self.body(["private func begin(comesIn: Bool)"], "TravelStageState")
         #expect(begin.contains("TravelStageDay.moved()"), "\(begin)")
         // A run of the UI tests begins as on a new day.
         let store = AppSource.code(try AppSource.read("App/Albumist/Model/FilmOfferStore.swift"))
@@ -101,6 +102,7 @@ struct TravelStageSourceTests {
         #expect(try Self.body(["private struct TravelStageSheetWay"], "TravelStagePage").contains("content.offset(y: flight.sheet * distance)"))
         #expect(try Self.body(["private struct TravelStageFollows"], "TravelStageView").contains(".opacity(flight.words)"))
         let bars = try Self.body(["private struct TravelStageBars"], "TravelStagePage")
+        #expect(bars.contains(".allowsHitTesting(!flight.isBusy)"), "\(bars)")
         #expect(bars.contains(".toolbarVisibility(flight.hidesBars ? .hidden : .automatic, for: .tabBar)"), "\(bars)")
         // The scrolling is drawn by the system; the state hears only when one of its answers changes.
         let scrolled = try Self.body(["func scrolled("], "TravelStageState")
@@ -117,6 +119,9 @@ struct TravelStageSourceTests {
             #expect(place.lowerBound >= last, "\(part) lies too deep")
             last = place.upperBound
         }
+        // A film begins only where the album's place is on the page: also at the largest text sizes, where it only fades in.
+        let view = try Self.body(["struct TravelStageView: View", "var body: some View"], "TravelStageView")
+        #expect(view.contains("TravelStageSlotView(flight: flight)") && view.contains("Standing(photo: stage.title, trip: hero.trip"), "\(view)")
     }
 
     /// VoiceOver: the trip, then its film, in one group; the photo, the shade and the words by themselves say nothing.

@@ -47,7 +47,7 @@ private struct TravelStageScroll: ViewModifier {
             } action: { room in
                 GeometryCycleWatch.note("TravelStageScroll.room", room)
                 if stage.screen != room.screen { stage.screen = room.screen }
-                if stage.bar != room.bar { stage.bar = room.bar }
+                if stage.bar != room.bar, room.bar > 0 { stage.bar = room.bar }
             }
             .onAppear {
                 flight.toTop = { [stage] in
@@ -68,6 +68,8 @@ private struct TravelStageBars: ViewModifier {
     func body(content: Content) -> some View {
         let isOnPhoto = stage.isShown && !stage.showsBar, isDark = stage.signs.isDark && !stage.isMoving
         content
+            // From the tap on "Film abspielen" until the page lies there again nothing else on it answers.
+            .allowsHitTesting(!flight.isBusy)
             .navigationBarTitleDisplayMode(stage.isShown ? .inline : .large)
             .toolbar {
                 if stage.isShown {
@@ -82,7 +84,7 @@ private struct TravelStageBars: ViewModifier {
                 }
                 if !flight.hidesBars {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: openSettings) { Image(systemName: "gearshape") }
+                        Button { if !flight.isBusy { openSettings() } } label: { Image(systemName: "gearshape") }
                             .accessibilityLabel("Einstellungen")
                             .accessibilityIdentifier("overview.settings")
                     }

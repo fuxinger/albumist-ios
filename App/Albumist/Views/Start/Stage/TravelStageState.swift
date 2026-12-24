@@ -12,12 +12,17 @@ struct TravelStageRun: Equatable {
     }
     var show: TravelStageShow
     var began: Date
+    /// The title photo was seen already (Albumist came back on a new day): the show comes in over it, else it is there at once.
+    var comesIn = false
     var settling: Settling?
 
     func moment(at now: Date) -> TravelStageShow.Moment {
         if let settling { return TravelStageShow.settled(from: settling.from, share: now.timeIntervalSince(settling.began) / settling.length) }
         return show.moment(at: now.timeIntervalSince(began))
     }
+
+    /// How much of the show is there.
+    func presence(at now: Date) -> Double { comesIn ? min(max(now.timeIntervalSince(began) / 0.5, 0), 1) : 1 }
 
     var ends: Date { settling.map { $0.began.addingTimeInterval($0.length) } ?? began.addingTimeInterval(show.length) }
 }
@@ -105,7 +110,7 @@ final class TravelStageState {
                 let more = moves ? await others(than: photo, of: wanted) : []
                 guard !Task.isCancelled else { return }
                 takes([photo] + more, ground: nil, for: wanted)
-                if moves { begin() }
+                if moves { begin(comesIn: false) }
                 return
             case .none(let colors): return takes([], ground: colors, for: wanted)
             case .silent:
@@ -113,6 +118,16 @@ final class TravelStageState {
                 try? await Task.sleep(for: wait)
             }
         }
+    }
+
+    /// Albumist came back on a new day with the photo still there: it moves once more. A photo that is just being found is waited for.
+    func movesAgain(_ wanted: Wanted) async {
+        for _ in 0..<40 where wanted != made { try? await Task.sleep(for: .milliseconds(50)) }
+        guard !Task.isCancelled, run == nil, wanted == made, isAtTop, let title else { return }
+        let more = await others(than: title, of: wanted)
+        guard !Task.isCancelled, run == nil, wanted == made, isAtTop, title == self.title else { return }
+        photos = [title] + more
+        begin(comesIn: true)
     }
 
     /// Another trip, or a photo the user took out of it: never the old photo beside the new words.
@@ -141,8 +156,8 @@ final class TravelStageState {
 
     // MARK: The moving seconds
 
-    private func begin() {
-        let run = TravelStageRun(show: TravelStageShow(photos: photos.count), began: .now)
+    private func begin(comesIn: Bool) {
+        let run = TravelStageRun(show: TravelStageShow(photos: photos.count), began: .now, comesIn: comesIn)
         self.run = run
         main = run.show.first
         TravelStageDay.moved()

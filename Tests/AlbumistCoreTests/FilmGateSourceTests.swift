@@ -51,8 +51,9 @@ struct FilmGateSourceTests {
         #expect(AppSource.code(sections).contains(".filmGate(travel.films, play: playFilm)"))
         // `playFilm` is handed only to the gate, never called on its own.
         #expect(AppSource.calls(of: "playFilm(", in: sections).isEmpty)
-        // Both the hero card and the shelf's "▶" call `play(_:)`.
-        #expect(AppSource.calls(of: "play(", in: sections).filter { $0 == "hero.trip" || $0 == "proposal.id" }.count == 2)
+        // The shelf's "▶" calls `play(_:)`, the stage's button the way into the film, which asks the same gate (`TravelStageFlight.play`).
+        let plays = ["hero.trip, model: model, purchases: purchases", "proposal.id"]
+        #expect(AppSource.calls(of: "play(", in: sections) == plays)
 
         let travel = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
         let again = AppSource.code(try #require(AppSource.body(of: "private func playAgain()", in: travel)))
@@ -97,9 +98,6 @@ struct FilmGateSourceTests {
         #expect(overview.components(separatedBy: "$film").count == 2)
         #expect(overview.contains(".travelStageFilm(flight, film: $film, again: { model.travel.film($0, home: model.homes) })"))
         #expect(!overview.contains("fullScreenCover("), "the film shown past the stage's way")
-        // The stage's own button asks the same gate: it names only the trip (`TravelStageFlight.play`).
-        let sections = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSections.swift"))
-        #expect(sections.contains("onPlay: { flight.play(hero.trip, model: model, purchases: purchases) })"))
         let travel = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
         let film = AppSource.code(try #require(AppSource.body(of: "struct StartFilm", in: travel)))
         #expect(try Self.assignments(to: "request", in: film) == ["$0", "$0"])

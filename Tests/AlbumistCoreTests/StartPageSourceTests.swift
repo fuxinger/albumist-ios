@@ -368,7 +368,9 @@ extension StartPageSourceTests {
         let travel = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTravel.swift"))
         #expect(!travel.contains("FilmOfferStore"), "the trips' facts begin the offer again")
         let page = try Self.startBody()
-        #expect(AppSource.calls(of: ".modifier(", in: page) == ["FilmOfferSeen(page: page)"], "the page does not tell what it shows")
+        #expect(AppSource.calls(of: ".modifier(", in: page)
+                == ["TravelStageSheet(stage: stage, flight: flight, isOn: hero != nil && !typeSize.isAccessibilitySize)", "FilmOfferSeen(page: page)"],
+                "the page does not tell what it shows")
         let file = try AppSource.read("App/Albumist/Views/Start/FilmOfferSeen.swift")
         let seen = AppSource.code(try #require(AppSource.body(of: "struct FilmOfferSeen: ViewModifier", in: file)))
         #expect(!seen.contains("@State"), "the page keeps its own appear state again")

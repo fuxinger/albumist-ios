@@ -46,6 +46,7 @@ struct TravelStageShowView: View {
                         }
                     }
                 }
+                .opacity(run.presence(at: timeline.date))
                 .onChange(of: moment.main) { _, main in stage.main = main }
             }
             .frame(width: size.width, height: size.height)

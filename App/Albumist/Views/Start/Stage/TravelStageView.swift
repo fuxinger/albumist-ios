@@ -41,6 +41,8 @@ struct TravelStageView: View {
             if largest {
                 VStack(alignment: .leading, spacing: 0) {
                     opening { TravelStagePhotoView(stage: stage, flight: flight, height: height, hidesPreview: hidesPreview, words: nil) }
+                        // Empty at these sizes, where the film fades in: only by its place the way knows that the page is there.
+                        .overlay(alignment: .topLeading) { TravelStageSlotView(flight: flight).frame(width: stage.width, height: stage.screen.height) }
                         .overlay(alignment: .top) { TravelStageVeil(stage: stage, flight: flight) }
                     TravelStageLargeWords(hero: hero, title: title, words: words, plays: plays, locked: badge.isLocked, flight: flight,
                                           onOpen: onOpen, onPlay: tapped)
@@ -54,12 +56,14 @@ struct TravelStageView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("startPage.hero")
         .task(id: wanted(height: height)) { await stage.load(wanted(height: height), moves: mayMove) }
-        .onChange(of: Standing(photo: largest ? nil : stage.title, trip: hero.trip, screen: stage.screen), initial: true) { _, now in
+        .onChange(of: Standing(photo: stage.title, trip: hero.trip, screen: stage.screen), initial: true) { _, now in
             flight.stands(now.photo, trip: now.trip, screen: now.screen)
         }
         .onChange(of: stage.run == nil, initial: true) { _, rests in flight.isAtRest = rests }
         .onChange(of: reduceMotion) { _, reduced in if reduced { stage.stop() } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { stage.stop() } }
+        // Back in Albumist or on the page on a day on which it has not moved yet: the photo is there already.
+        .task(id: scenePhase) { if scenePhase == .active, mayMove { await stage.movesAgain(wanted(height: height)) } }
         .onDisappear { stage.stop() }
     }
 
@@ -71,8 +75,9 @@ struct TravelStageView: View {
     }
 
     /// The photo moves only once a day, on the page in front, and never with Reduce Motion or at the largest text sizes, where it is low.
+    /// At a launch the scene is not active yet when the page asks.
     private var mayMove: Bool {
-        !reduceMotion && !typeSize.isAccessibilitySize && scenePhase == .active && model.isOnScreen
+        !reduceMotion && !typeSize.isAccessibilitySize && scenePhase != .background && model.isOnScreen && !flight.isBusy
             && (navigator.map { $0.showing && $0.path.isEmpty } ?? true) && TravelStageDay.isDue
     }
 

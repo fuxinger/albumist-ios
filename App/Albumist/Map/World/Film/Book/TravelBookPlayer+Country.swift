@@ -75,7 +75,7 @@ extension TravelBookPlayer {
         let nameless = await Self.country(made, ground: colours?.ground, words: nil, photos: photos)
         guard !Task.isCancelled else { return }
         land = Land(machine: machine, sheet: parts.sheet, country: nameless, relief: field.relief, way: field.way, ground: colours?.texture,
-                    prints: parts.photos?.sheet.texture)
+                    prints: parts.photos?.sheet.texture, cover: cover)
         show(country, field: field, colours: colours, words: parts.words, photos: parts.photos?.sheet)
     }
 

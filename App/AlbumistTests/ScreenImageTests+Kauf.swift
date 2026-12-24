@@ -25,7 +25,7 @@ extension ScreenImageTests {
         let heroes = variant.largestNormal || variant.name.hasSuffix("-light-375") ? PurchaseHero.allCases : [.first, .locked]
         for hero in heroes {
             let purchases = try Self.purchases(filmsUsed: hero.filmsUsed)
-            let view = Self.heroView(hero, english: variant.english, proposal: proposal).environment(purchases)
+            let view = Self.heroView(hero, variant, proposal: proposal, purchases: purchases).environment(purchases)
             let shown = try await ScreenRendering.render(view, variant, height: Self.heroPageHeight, model: model,
                                                          expecting: ["startPage.hero.play"])
             defer { shown.close() }
@@ -113,23 +113,30 @@ extension ScreenImageTests {
         return purchases
     }
 
-    /// The start page's big trip as `StartSections` draws it, at the top of the page, with a long name.
-    private static func heroView(_ hero: PurchaseHero, english: Bool, proposal: AlbumProposal) -> some View {
+    /// The start page's big trip as `StartSections` draws it (A204): the stage from the screen's upper edge on, over its foot the sheet with
+    /// the free films' line, with a long name.
+    private static func heroView(_ hero: PurchaseHero, _ variant: ScreenVariant, proposal: AlbumProposal, purchases: Purchases) -> some View {
+        let english = variant.english, largest = variant.typeSize.isAccessibilitySize
+        let stage = TravelStageState(), flight = TravelStageFlight()
+        stage.screen = CGSize(width: variant.width, height: variant.height)
+        stage.shows(true)
         let title = english ? "Dolomites and Lake Garda" : "Dolomiten und Gardasee"
         let when = english ? "July 2025" : "Juli 2025"
         let words = TripWords(name: title, when: when, whenBesideTitle: when, days: english ? "12 days" : "12 Tage",
                               places: english ? "9 places" : "9 Orte", photos: english ? "214 photos" : "214 Fotos")
         let trip = FilmTrip(id: proposal.id, assets: ScreenFixture.photoIDs(trip: 0))
+        let badge = purchases.filmBadge(FreeFilm(trip: trip, trips: FilmTrips([trip])), offer: hero.reason.isOffer)
         return VStack(spacing: 0) {
-            TravelHeroCard(hero: TravelHero(trip: proposal.id, reason: hero.reason), title: title, words: words,
-                           covers: [], hidesPreview: false, plays: true, free: FreeFilm(trip: trip, trips: FilmTrips([trip])),
-                           onOpen: {}, onPlay: {})
-                .padding(.horizontal, Theme.Spacing.l)
-                .padding(.top, Theme.Spacing.m)
-            Spacer(minLength: 0)
+            TravelStageView(hero: TravelHero(trip: proposal.id, reason: hero.reason), title: title, words: words,
+                            covers: [], hidesPreview: false, plays: true, badge: badge, stage: stage, flight: flight,
+                            onOpen: {}, onPlay: {})
+            StartFreeFilmsLine(badge: badge)
+                .padding(.vertical, Theme.Spacing.xl)
+                .modifier(TravelStageSheet(stage: stage, flight: flight, isOn: !largest))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Theme.background)
+        .ignoresSafeArea()
     }
 }
 

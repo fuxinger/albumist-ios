@@ -13,6 +13,8 @@ final class TravelBookBeginning {
     private var hasNone = false
     /// For the diagnostics report: why.
     @ObservationIgnored private var why: String?
+    /// The film began on the start page's stage (A204).
+    @ObservationIgnored private var stage: TravelBookStage?
     /// Paused with the button before the film's player is there; it may come before the album itself.
     @ObservationIgnored var isPaused = false { didSet { if isPaused { book?.pause() } else { book?.resume() } } }
     #if DEBUG
@@ -36,6 +38,8 @@ final class TravelBookBeginning {
     func open(_ request: FilmRequest, calm: Bool, isPaused: Bool) {
         guard task == nil, !hasNone else { return }
         self.isPaused = isPaused
+        stage = request.stage
+        if let begun = request.stage?.begun() { return goOn(with: begun) }
         if let obstacle = Self.obstacle(request, calm: calm) {
             (hasNone, why) = (true, obstacle)
             return
@@ -43,21 +47,36 @@ final class TravelBookBeginning {
         guard let source = request.book else { return }
         let isSeen = request.tripID.map(TravelBookSeen.contains) ?? false
         task = Task {
-            guard let asked = await source.request(), !Task.isCancelled else {
+            guard var asked = await source.request(), !Task.isCancelled else {
                 (hasNone, why) = (true, "no photo")
                 return nil
             }
+            // The photo on its cover: the start page's as it stands there, elsewhere the trip's own.
+            if asked.cover == nil { asked.cover = if let stage { stage.cover } else { await asked.titlePicture() } }
+            guard !Task.isCancelled else { return nil }
             let made = TravelBookPlayer(asked, version: isSeen ? .short : .long)
-            #if DEBUG
-            made.log = log
-            // The album's time stands in the recording before the film's own.
-            made.onFrame = { [weak made, onFrame] in if made?.isAtCut == false { onFrame?($0 - 60) } }
-            #endif
+            tell(made)
             book = made
             made.start()
             if self.isPaused { made.pause() }
             return made
         }
+    }
+
+    /// It plays on the start page already and comes over from there; the film is worked out behind it as behind every album.
+    private func goOn(with begun: TravelBookPlayer) {
+        tell(begun)
+        book = begun
+        task = Task { begun }
+        if isPaused { begun.pause() }
+    }
+
+    /// The Mac proof's log; the album's time stands in its recording before the film's own.
+    private func tell(_ made: TravelBookPlayer) {
+        #if DEBUG
+        made.log = log
+        made.onFrame = { [weak made, onFrame] in if made?.isAtCut == false { onFrame?($0 - 60) } }
+        #endif
     }
 
     /// The album once its first picture is there; nil: there is none.
@@ -73,7 +92,12 @@ final class TravelBookBeginning {
             film.measurement.book = TravelBookMeasurement(problem: why)
         } else if let book {
             film.book = book
-            film.farewell = TravelBookFarewellPlayer(book: book, film: film, titlesTop: titlesTop)
+            let farewell = TravelBookFarewellPlayer(book: book, film: film, titlesTop: titlesTop)
+            farewell.title = stage.map { stage in
+                TravelBookFarewellPlayer.Title(photo: stage.photo, picture: stage.cover, own: { [weak film] in film?.pictures.closingPhoto(of: $0) },
+                                               more: film.pictures.ids)
+            }
+            film.farewell = farewell
         }
     }
 

@@ -38,8 +38,10 @@ struct TravelBookPress: @unchecked Sendable {
     }
 
     /// A drawing `width` by `height` points large, from its upper left corner down, with smaller sizes of itself.
-    func drawn(_ width: Int, _ height: Int, isColour: Bool = true, _ draw: (CGContext) -> Void) throws -> any MTLTexture {
-        try finished([try canvas(width, height, draw)], width, height, isColour: isColour, isStack: false)
+    /// `colours`: whose colours its numbers mean.
+    func drawn(_ width: Int, _ height: Int, isColour: Bool = true, colours: CFString = CGColorSpace.sRGB,
+               _ draw: (CGContext) -> Void) throws -> any MTLTexture {
+        try finished([try canvas(width, height, colours, draw)], width, height, isColour: isColour, isStack: false)
     }
 
     /// Several pictures of one size, one behind the other; none: an empty one.
@@ -59,9 +61,9 @@ struct TravelBookPress: @unchecked Sendable {
         context.restoreGState()
     }
 
-    private func canvas(_ width: Int, _ height: Int, _ draw: (CGContext) -> Void) throws -> CGContext {
+    private func canvas(_ width: Int, _ height: Int, _ colours: CFString = CGColorSpace.sRGB, _ draw: (CGContext) -> Void) throws -> CGContext {
         let info = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+        guard let space = CGColorSpace(name: colours),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space, bitmapInfo: info)
         else { throw TravelBookError(message: "sheet") }
         context.interpolationQuality = .high

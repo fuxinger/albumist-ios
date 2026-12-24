@@ -13,6 +13,10 @@ public extension TravelBookShader {
     #define WITH thread const Kit &kit
     #define V (*kit.v)
     #define HOLD(name, uv) kit.name.sample(edgewise, uv)
+    #define WIDE(colour) widened(colour)
+    static float3 widened(float3 c) {
+        return float3(0.8224620 * c.x + 0.1775380 * c.y, 0.0331942 * c.x + 0.9668058 * c.y, 0.0170826 * c.x + 0.0723974 * c.y + 0.9105199 * c.z);
+    }
 
     """
 
@@ -107,7 +111,7 @@ public extension TravelBookShader {
     }
 
     float3 onScreen(float3 light) {
-        float3 colour = 1.0 - exp(-light);
+        float3 colour = WIDE(1.0 - exp(-light));
         return mix(colour * 12.92, 1.055 * pow(max(colour, float3(0.0)), float3(1.0 / 2.4)) - 0.055, step(float3(0.0031308), colour));
     }
 
@@ -122,7 +126,7 @@ public extension TravelBookShader {
         }
         if (V.clouds.x > 0.0) {
             float4 above = HOLD(sky, uv);
-            made = made * (1.0 - above.w) + above;
+            made = made * (1.0 - above.w) + float4(WIDE(above.xyz), above.w);
         }
         float grain = fract(sin(dot(point + V.tone.w, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
         made.xyz += grain * 0.012 * max(V.tone.x, 0.3) * made.w;

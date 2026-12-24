@@ -186,7 +186,7 @@ jobs:
           cd ..
           # The log is public: Apple's camera values stay in the encrypted marks of mode film only (decision 12, 4.12.2026).
           grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" \
-            | sed -E 's/ apple=[^ ]*//g' | head -900
+            | sed -E 's/ apple=[^ ]*//g' | head -3000
           if [ "$status" != 0 ]; then
             # A test host that crashed or hung reports no ✘ line of its own: what it said last.
             grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
@@ -489,6 +489,15 @@ jobs:
           # The log is public: Apple's camera values stay in the encrypted marks only (decision 12, 4.12.2026).
           grep -E "STATION_PROOF|FILM_|error" film-log.txt | grep -v "STATION_PROOF state" | sed -E 's/ apple=[^ ]*//g' | head -300
           grep -q "FILM_BOX end failures=0" film-log.txt || { tail -40 film-log.txt | sed -E 's/ apple=[^ ]*//g'; exit 1; }
+      # The way back from the album to the start page, picture by picture (A204): nothing may jump back once the page lies there. It
+      # fails too when a picture cannot be read or a way is missing.
+      - name: Compare the pictures of the way back
+        if: ${{ !cancelled() && inputs.only_testing == 'stage' }}
+        timeout-minutes: 6
+        run: |
+          xcrun --sdk macosx swiftc -O .github/film-box/Einzelbilder.swift -o "$RUNNER_TEMP/einzelbilder"
+          "$RUNNER_TEMP/einzelbilder" station.mov > frames.txt
+          python3 .github/scripts/stage_frames.py frames.txt
       - name: Encrypt the recording and the marks
         if: always()
         run: |

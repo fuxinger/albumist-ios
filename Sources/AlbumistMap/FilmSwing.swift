@@ -67,7 +67,12 @@ public struct FilmSwing: Hashable, Sendable {
 
     /// `time`: seconds since the photo came. `strength`: how much of the swing there is, 0 is the photo as it was taken.
     public func pose(_ time: Double, strength: Double = 1) -> Pose {
-        let side = -cos(.pi * max(time, 0) / Self.seconds), much = min(max(strength, 0), 1)
+        pose(side: -cos(.pi * max(time, 0) / Self.seconds), strength: strength)
+    }
+
+    /// The camera stands at `side` of its way, -1 (as far left as it goes) to 1.
+    public func pose(side: Double, strength: Double) -> Pose {
+        let much = min(max(strength, 0), 1)
         return Pose(x: aside * side * much, y: up * side * much, z: Self.ahead * (1 + side) / 2 * much)
     }
 

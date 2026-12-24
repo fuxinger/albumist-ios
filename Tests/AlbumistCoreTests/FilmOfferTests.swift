@@ -129,8 +129,8 @@ struct FilmOfferTests {
         #expect(TravelHero.choose(same, offering: false) == TravelHero.choose(same.reversed(), offering: false))
     }
 
-    /// Nothing moves under the finger: the big trip of this visit stays while it is a candidate of the same kind; once
-    /// the offer is over the newest trip takes its place, and a trip that went is replaced.
+    /// Nothing moves under the finger: the big trip of this visit stays while it is a candidate, also once the offer is over;
+    /// a trip that went is replaced, and the offer takes another one's place when it begins.
     @Test func theBigTripOfTheVisitStays() {
         let island = Self.trip("island", daysAgo: 100, favorites: 12)
         let kyoto = Self.trip("kyoto", daysAgo: 10, favorites: 2)
@@ -138,8 +138,9 @@ struct FilmOfferTests {
         // A trip with more favourites found meanwhile: the offer keeps its trip.
         let more = Self.trip("neu", daysAgo: 5, favorites: 40)
         #expect(TravelHero.choose([island, kyoto, more], offering: true, keeping: offer) == offer)
-        // Over: the newest trip.
-        #expect(TravelHero.choose([island, kyoto, more], offering: false, keeping: offer) == TravelHero(trip: more.id, reason: .newest))
+        // Over, for its film was played: its photo is where the film comes back to (A204); the next visit has the newest trip.
+        #expect(TravelHero.choose([island, kyoto, more], offering: false, keeping: offer) == offer)
+        #expect(TravelHero.choose([island, kyoto, more], offering: false) == TravelHero(trip: more.id, reason: .newest))
         // The newest trip of the visit stays when a newer one is found.
         let newest = TravelHero(trip: kyoto.id, reason: .newest)
         #expect(TravelHero.choose([island, kyoto, more], offering: false, keeping: newest) == newest)

@@ -1,0 +1,173 @@
+import SwiftUI
+import AlbumistCore
+import AlbumistMap
+
+/// The stage's photo: the title photo at rest, over it the seconds in which it moves (`TravelStageShowView`), and behind the words the same
+/// photo a little out of focus. It goes along with the page more slowly than the sheet, and grows from its upper edge when the page is pulled
+/// down, so nothing opens over it. Until a photo is there, and where none is sharp on this iPhone, a calm ground in the page's colours, never black.
+struct TravelStagePhotoView: View {
+    let stage: TravelStageState
+    let flight: TravelStageFlight
+    /// The stage's height; the photo is a little higher and goes on under the sheet.
+    var height: Double
+    var hidesPreview: Bool
+    /// Nil where no words stand on it.
+    var words: TravelStageShade.Words?
+
+    var body: some View {
+        // Words under the photo, not on it: nothing of it goes on under them, also not while the page is scrolled.
+        let width = stage.width, isLow = words == nil, whole = isLow ? height : stage.photoHeight
+        ZStack(alignment: .top) {
+            if hidesPreview {
+                HiddenCoverPreview()
+            } else {
+                CoverPlaceholder(colors: stage.ground ?? [], symbol: stage.ground == nil ? nil : OrganizationArea.trips.symbol)
+            }
+            if let title = stage.title, !hidesPreview {
+                Image(decorative: title.picture, scale: 1)
+                    .resizable()
+                    .accessibilityIgnoresInvertColors()
+                    .frame(width: width, height: stage.photoHeight)
+                    .transition(.opacity)
+                    .id(title.id)
+                TravelStageShowView(stage: stage, size: CGSize(width: width, height: stage.photoHeight))
+                if let words {
+                    TravelStageSoftView(stage: stage, words: words)
+                        .modifier(TravelStageSoftFollows(flight: flight))
+                }
+            }
+        }
+        .animation(CoverPhoto.fade, value: stage.title?.id)
+        .frame(width: width, height: whole, alignment: .top)
+        .clipped()
+        .visualEffect { [height] content, proxy in
+            let way = -proxy.frame(in: .global).minY, now = TravelStage.scrolled(way, stage: height)
+            return content
+                .scaleEffect(now.photoGrows, anchor: .top)
+                .offset(y: way <= 0 ? way : isLow ? 0 : way - now.photoUp)
+        }
+        // Under the sheet the photo goes on; the page's own measure is the stage.
+        .frame(width: width, height: height, alignment: .top)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct TravelStageSoftFollows: ViewModifier {
+    let flight: TravelStageFlight
+    func body(content: Content) -> some View { content.opacity(flight.words) }
+}
+
+/// The photo behind the words, out of focus: fine things there do not run through the letters.
+private struct TravelStageSoftView: View {
+    let stage: TravelStageState
+    var words: TravelStageShade.Words
+
+    var body: some View {
+        let height = stage.photoHeight, from = max(words.top - 60, 0) / height, to = min((words.top + 60) / height, 1)
+        ZStack {
+            ForEach(Array(stage.photos.enumerated()), id: \.element.id) { index, photo in
+                if let soft = photo.soft {
+                    Image(decorative: soft, scale: 1)
+                        .resizable()
+                        .interpolation(.high)
+                        .accessibilityIgnoresInvertColors()
+                        .modifier(TravelStageSeen(isSeen: index == stage.main))
+                }
+            }
+        }
+        .frame(width: stage.width, height: height)
+        .mask {
+            LinearGradient(stops: [.init(color: .clear, location: from), .init(color: .black.opacity(0.6), location: to)], startPoint: .top, endPoint: .bottom)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The dark ground under the words, from the photo that is seen now.
+struct TravelStageShadeView: View {
+    let stage: TravelStageState
+    var words: TravelStageShade.Words
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let increased = contrast == .increased
+        ZStack {
+            if stage.photos.isEmpty, let look = TravelStageShade.Look.calm(dark: scheme == .dark) {
+                layer(TravelStageShade(look, words: words, increased: increased))
+            }
+            ForEach(Array(stage.photos.enumerated()), id: \.element.id) { index, photo in
+                layer(TravelStageShade(photo.look, words: words, increased: increased))
+                    .modifier(TravelStageSeen(isSeen: index == stage.main))
+            }
+        }
+        .frame(width: words.width, height: words.height)
+        .accessibilityHidden(true)
+    }
+
+    private func layer(_ shade: TravelStageShade) -> some View {
+        let tint = Color(.sRGB, red: shade.tint.x, green: shade.tint.y, blue: shade.tint.z)
+        let stops = shade.stops.map { Gradient.Stop(color: tint.opacity($0.opacity), location: $0.location) }
+        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+    }
+}
+
+extension TravelStageShade.Look {
+    /// The calm ground without a photo, as light as it can be: white words get the shade they need there too.
+    static func calm(dark: Bool) -> Self? { Self(columns: 2, rows: 2, bytes: [UInt8](repeating: dark ? 60 : 245, count: 16)) }
+}
+
+/// Tells the page whether the clock and the gear are black or white on the photo that is seen now, and how strong their veil is
+/// (`TravelStageShade`).
+struct TravelStageSignsReader: View {
+    let stage: TravelStageState
+    var height: Double
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let look = stage.photos.indices.contains(stage.main) ? stage.photos[stage.main].look : TravelStageShade.Look.calm(dark: scheme == .dark)
+        // Only the sky counts here, not where the words stand.
+        let words = TravelStageShade.Words(width: stage.width, height: height, top: 0, lineFoot: 0, lineEnd: 0, nameFoot: 0, nameEnd: 0)
+        let shade = look.map { TravelStageShade($0, words: words, increased: contrast == .increased) }
+        Color.clear
+            .onChange(of: shade.map { TravelStageState.Signs(isDark: $0.hasDarkSigns, veil: $0.veil) }, initial: true) { _, signs in
+                if let signs { stage.signs = signs }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The next photo's ground comes in over the last one's, which goes only then: between the two the words never lose theirs.
+private struct TravelStageSeen: ViewModifier {
+    var isSeen: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isSeen ? 1 : 0)
+            .animation(isSeen ? .easeOut(duration: 0.3) : .easeOut(duration: 0.3).delay(0.3), value: isSeen)
+    }
+}
+
+/// The veil under the clock, the signs beside it and the gear: light under black signs, dark under white ones, only as strong as the photo
+/// needs it. While words and photos pass under the clock it is dark, whatever the photo is like. It stands with the screen, not with the page.
+struct TravelStageVeil: View {
+    let stage: TravelStageState
+    let flight: TravelStageFlight
+
+    var body: some View {
+        let isDark = stage.signs.isDark && !stage.isMoving, strength = stage.isMoving ? max(stage.signs.veil, 0.55) : stage.signs.veil
+        let ground = isDark ? Color.white : Color.black
+        LinearGradient(stops: [.init(color: ground.opacity(strength), location: 0), .init(color: ground.opacity(0.7 * strength), location: 0.45),
+                               .init(color: ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+            .frame(width: stage.width, height: 116)
+            .opacity(stage.showsBar || flight.hidesBars ? 0 : 1)
+            .animation(.easeOut(duration: 0.3), value: stage.isMoving)
+            .animation(.easeOut(duration: 0.3), value: stage.signs)
+            .animation(.easeOut(duration: 0.3), value: stage.showsBar)
+            .visualEffect { content, proxy in content.offset(y: -proxy.frame(in: .global).minY) }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}

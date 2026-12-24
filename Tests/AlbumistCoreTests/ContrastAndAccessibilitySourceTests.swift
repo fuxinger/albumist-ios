@@ -133,16 +133,16 @@ struct ContrastAndAccessibilitySourceTests {
     // MARK: D-22 The big trip's badge
 
     /// "Neueste Reise" is no badge any more but a part of the small line over the place (E30-137): no ground of its own that
-    /// its letters could leave (D-22: "D" black on the dark card, 1.3:1), one line that is written smaller or stands over the
-    /// time where both do not fit, never cut. At the accessibility sizes, where the name and the button come first (Entwurf A,
-    /// E30-100), only VoiceOver hears it, as the photo's value.
+    /// its letters could leave (D-22: "D" black on the dark card, 1.3:1), one line that is written smaller where it does not fit; the
+    /// stage's shade is worked out for it from the photo (`TravelStageShade`, A204). At the accessibility sizes it stands under the
+    /// photo on the page's own ground.
     @Test func theBigTripsNewestHasNoGroundOfItsOwn() throws {
-        let hero = try Self.code("App/Albumist/Views/Start/TravelHeroCard.swift")
-        let line = try Self.body(["struct TravelHeroCard", "private var newestAndWhen: some View"], in: hero)
-        #expect(!line.contains(".background(") && !line.contains("Color.white") && !line.contains("Color.black"), "\(line)")
-        #expect(line.contains("ViewThatFits(in: .horizontal)") && line.contains(".minimumScaleFactor(0.8)"), "\(line)")
-        let large = try Self.body(["struct TravelHeroCard", "private func largestText("], in: hero)
-        #expect(!large.contains("newest"), "\(large)")
+        let hero = try Self.code("App/Albumist/Views/Start/Stage/TravelStageView.swift")
+        let words = try Self.body(["struct TravelStageWords", "var body: some View"], in: hero)
+        #expect(!words.contains(".background(") && !words.contains("Color.black"), "\(words)")
+        #expect(words.contains(".lineLimit(1)") && words.contains(".minimumScaleFactor(0.7)"), "\(words)")
+        let large = try Self.body(["private struct TravelStageLargeWords", "var body: some View"], in: hero)
+        #expect(large.contains(".foregroundStyle(.noteText)") && !large.contains("Color.white") && !large.contains(".overlay"), "\(large)")
     }
 
     // MARK: D-42 The sorting show on the small iPhone

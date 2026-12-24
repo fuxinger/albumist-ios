@@ -25,6 +25,8 @@ public struct TravelBookFarewell: Sendable {
     public var big: [Double]
     public var evening: Double?
     public var landings: [Landing]
+    /// The photo on the album's cover, as in the opening (`TravelBookOpening.photo`).
+    public var photo: TravelBookCover.Photo?
     /// The screen, and where the closing titles begin on it.
     public let width: Double
     public let height: Double
@@ -115,6 +117,7 @@ public struct TravelBookFarewell: Sendable {
         values.way = SIMD4(1.02, 1, 0, Float(1 - clear))
         values.place = SIMD4(0, 0, 0, 1)
         values.tear = SIMD4(Float(max(time - Self.breaks, 0)), Float(TravelBook.mix(-700, 800, TravelBook.smooth(6.15, 7.35, time))), Float(fold), 0)
+        values.cover = TravelBookCover.look(photo)
         values.dust.w = Float(TravelBook.smooth(10.6, 12.2, time) * 0.42)
         values.film = start.projection(aspect: aspect)
         values.rim = SIMD4(time < 2.6 ? 1 : 0, Float(TravelBook.mix(780, -60, TravelBook.smooth(0.3, 2, time))), Float(clear), 0)
@@ -324,15 +327,15 @@ extension TravelBookFarewell {
 
     private func returning(at time: Double, eye: Eye) -> [TravelBookDraw] {
         landings.enumerated().compactMap { index, landing in
-            let starts = Self.returns + Double(index) * 0.24, u = min(max((time - starts) / 1.75, 0), 1), r = backs[index]
+            let starts = Self.returns(index), u = Self.returned(index, at: time), r = backs[index]
             guard time > starts else { return nil }
             // Everything here is in points of the screen, from its middle.
             let point = height / 2 / tan(21 * .pi / 180), from = Self.swarm(starts - 0.4) - eye.at, deep = max(from.dot(eye.ahead), 1)
             let away = (x: from.dot(eye.right) / deep * point + r.x * 60 - 30, y: from.dot(eye.up) / deep * point + r.y * 40 - 20)
-            let to = (x: landing.x - width / 2, y: height / 2 - landing.y), lands = 1 - pow(1 - u, 3.2), arc = sin(u * .pi) * (1 - u * 0.4), loose = 1 - lands
-            let size = TravelBook.mix(0.09, 1, pow(lands, 1.6)) * (1 + 0.05 * sin(min(max((u - 0.62) / 0.38, 0), 1) * .pi))
-            let x = TravelBook.mix(away.x, to.x, lands) + arc * (Double(index) - Double(landings.count - 1) / 2) * 16
-            let y = TravelBook.mix(away.y, to.y, lands) + arc * 46
+            let to = (x: landing.x - width / 2, y: height / 2 - landing.y), lands = Self.lands(u), arc = Self.arc(u), loose = 1 - lands
+            let size = Self.size(u)
+            let aside = beside(index, arc)
+            let x = TravelBook.mix(away.x, to.x, lands) + aside.x, y = TravelBook.mix(away.y, to.y, lands) + aside.y
             let far = 300.0, scale = far / point, place = eye.at + eye.ahead * far + eye.right * (x * scale) + eye.up * (y * scale)
             let sways = TravelBookTurn(x: sin(time * 5 + r.z * 6) * 0.8 * loose, y: sin(time * 4 + r.x * 6) * 1.1 * loose,
                                        z: (r.y - 0.5) * 1.6 * loose + sin(u * 9) * 0.05 * loose)
@@ -342,6 +345,31 @@ extension TravelBookFarewell {
                                       part: SIMD4(Float(wide), Float(tall), Float(landing.width), Float(landing.height)))
             return TravelBookDraw(.shape(.picture), [item], picture: .returned(index), casts: false)
         }
+    }
+
+    /// The closed album lies there, with the photo on its cover, until its pieces are gone.
+    public func showsCover(at time: Double) -> Bool { photo != nil && (Self.closes.lowerBound + 0.8..<Self.breaks + 1.4).contains(time) }
+
+    /// When the photo `index` of the row comes back, and how far it is (0 ... 1).
+    static func returns(_ index: Int) -> Double { returns + Double(index) * 0.24 }
+    static func returned(_ index: Int, at time: Double) -> Double { min(max((time - returns(index)) / 1.75, 0), 1) }
+    private static func lands(_ u: Double) -> Double { 1 - pow(1 - u, 3.2) }
+    private static func arc(_ u: Double) -> Double { sin(u * .pi) * (1 - u * 0.4) }
+    private static func size(_ u: Double) -> Double {
+        TravelBook.mix(0.09, 1, pow(lands(u), 1.6)) * (1 + 0.05 * sin(min(max((u - 0.62) / 0.38, 0), 1) * .pi))
+    }
+    /// On its way it swings aside and up, in points of the screen, up counted upwards.
+    private func beside(_ index: Int, _ arc: Double) -> (x: Double, y: Double) { (arc * (Double(index) - Double(landings.count - 1) / 2) * 16, arc * 46) }
+
+    /// How round the corners of the photos in the row are (`TravelBookShader`, `over`).
+    public static let corner = 6.0
+
+    /// Where the photo `index` of the row lies on the screen once it all but stands there (it no longer turns); nil: it still flies.
+    public func print(_ index: Int, at time: Double) -> Landing? {
+        guard landings.indices.contains(index) else { return nil }
+        let u = Self.returned(index, at: time), landing = landings[index], size = Self.size(u), aside = beside(index, Self.arc(u))
+        guard u >= 0.88 else { return nil }
+        return Landing(x: landing.x + aside.x, y: landing.y - aside.y, width: landing.width * size, height: landing.height * size)
     }
 
     // MARK: Looking

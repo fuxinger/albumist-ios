@@ -96,16 +96,18 @@ struct StatusRowsSourceTests {
         }
         let body = try #require(AppSource.body(of: ["struct OverviewView", "var body: some View"], in: page))
         #expect(body.contains("let place = model.analysisPlace"))
-        #expect(body.contains("} else if place == .startTop {"))
+        let top = try #require(AppSource.body(of: ["struct StartTopCards", "var body: some View"], in: page))
+        #expect(body.contains("StartTopCards(empty: empty, place: place, showAnalysis: $showAnalysis)"))
+        #expect(top.contains("} else if place == .startTop {"))
         #expect(body.contains("showsNote: noteShows(place), note: {"))
-        #expect(body.contains("RingCardFrame { analysisRows(empty: nil, withAnalysis: place == .startEnd) }"))
+        #expect(body.contains("RingCardFrame { StartAnalysisRows(empty: nil, withAnalysis: place == .startEnd, showAnalysis: $showAnalysis) }"))
         let shows = try #require(AppSource.body(of: "private func noteShows(", in: page))
-        #expect(shows.contains("place == .startEnd || trialNoteShows(empty: nil)"), "\(shows)")
+        #expect(shows.contains("place == .startEnd || StartAnalysisRows.trialNoteShows(empty: nil, scope: model.analysisScope)"), "\(shows)")
         // A line only between two rows.
         let rows = try #require(AppSource.body(of: "private func analysisRows(", in: page))
         #expect(rows.contains("if withAnalysis { RingCardSeparator() }"), "\(rows)")
         // The empty library's card says it all: no frame below it with nothing in it (D-19).
-        #expect(body.contains("if place != .settingsOnly || trialNoteShows(empty: empty) {"))
+        #expect(top.contains("if place != .settingsOnly || StartAnalysisRows.trialNoteShows(empty: empty, scope: model.analysisScope) {"))
     }
 
     /// "Analyse fertig" goes by itself once it was seen and the user goes on; one nobody saw waits for the next visit.

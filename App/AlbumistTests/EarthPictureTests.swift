@@ -166,6 +166,27 @@ struct EarthPictureTests {
         #expect(model.colours.codes == all, "after the story other countries have their colour than before")
     }
 
+    /// The small earth of the start page's tile (A197): the visited countries are coloured, the others are not, nothing stands around it, and
+    /// the pictures it is drawn with are much smaller than the globe's.
+    @Test func theTilesEarthIsDrawnOnce() async throws {
+        let umbria = GeoCoordinate(latitude: 43.0, longitude: 12.5), poland = GeoCoordinate(latitude: 52.0, longitude: 19.4)
+        for (isDark, highContrast) in [(false, false), (true, false), (false, true), (true, true)] {
+            let order = EarthStill.Order(middle: GeoCoordinate(latitude: 46, longitude: 8), countries: ["FR", "IT"], isDark: isDark,
+                                         highContrast: highContrast, radius: 64, scale: 3)
+            let drawn = try await EarthStill.drawn(order).get(), name = "tile-\(isDark ? "dark" : "light")\(highContrast ? "-contrast" : "")"
+            print("EARTH_FACT \(name) \(drawn.milliseconds) ms, \(drawn.megabytes) MB")
+            AtlasRenderingTests.emit("earth-\(name)", UIImage(cgImage: drawn.image).jpegData(compressionQuality: 0.8))
+            let picture = try #require(Picture(drawn.image)), side = 2 * (order.radius + EarthStill.margin)
+            #expect(picture.width == 390 && picture.height == 390 && drawn.megabytes < 40)
+            #expect(picture.bytes[3] == 0, "\(name): something stands around the earth")
+            let earth = EarthView(middle: order.middle, radius: order.radius, centre: EarthView.Point(x: side / 2, y: side / 2))
+            let visited = picture.colour(at: earth.point(of: umbria).point, scale: 3), other = picture.colour(at: earth.point(of: poland).point, scale: 3)
+            let apart = max(abs(visited.x - other.x), abs(visited.y - other.y), abs(visited.z - other.z))
+            print("EARTH_FACT \(name) visited \(visited) other \(other)")
+            #expect(apart > 0.08, "\(name): a visited country looks like the others")
+        }
+    }
+
     /// How long one picture takes here; on an iPhone the diagnostics say it.
     @Test func aPictureIsDrawnInTime() async throws {
         let (model, renderer) = try await Self.open()

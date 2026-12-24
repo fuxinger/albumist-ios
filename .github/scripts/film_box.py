@@ -24,6 +24,7 @@ FILM = APP + "Map/World/Film"
 WHOLE = [APP + "Map/World/FilmTexts.swift", APP + "Map/World/WorldMapDiagnostics.swift", APP + "Resources/Localizable.xcstrings",
          ".github/film-box/FilmBoxApp.swift", ".github/film-box/FilmBoxBook.swift", ".github/film-box/FilmBoxFilms.swift",
          ".github/film-box/FilmBoxLook.swift", ".github/film-box/FilmBoxRoads.swift",
+         ".github/film-box/FilmBoxStage.swift", ".github/film-box/FilmBoxStageWay.swift",
          ".github/film-box/FilmBoxStandIns.swift"]
 # In the film's folder, but tied to the purchase and the app's screens: only its PIECES.
 LEFT_OUT = ["FilmStart.swift"]

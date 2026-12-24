@@ -36,9 +36,9 @@ struct TripFlightView: View {
 
     var body: some View {
         ZStack {
-            FilmStyle.cover.ignoresSafeArea()
+            FilmStyle.cover.opacity(request.stage?.isLeaving == true ? 0 : 1).ignoresSafeArea()
             if let player {
-                FilmStage(player: player, onClose: close, onAgain: again)
+                FilmStage(player: player, onClose: close, onAgain: again, stage: request.stage)
                     .filmHoldToInspect(
                         enabled: scenePhase == .active && player.flight.edition == .journey
                             && !player.isFinished && player.endButtons < 0.5,
@@ -63,11 +63,13 @@ struct TripFlightView: View {
                player?.flight.opensOnPhoto ?? true {
                 FilmColdOpenLayer(player: player)
             }
+            TravelBookStillLayer(stage: request.stage)
             let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
             if (player?.flight.edition ?? edition) == .journey {
                 controls
                     .opacity(holdingInspect ? 0.18 : 1.0)
                     .animation(.easeOut(duration: 0.2), value: holdingInspect)
+                    .modifier(TravelBookStageButtons(stage: request.stage))
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             } else {
                 controls
@@ -97,13 +99,14 @@ struct TripFlightView: View {
         // The film is always on the dark satellite map: its buttons and cards are dark too. Like a film in Photos it
         // takes the whole screen: no status bar, and the home indicator fades after a moment.
         .environment(\.colorScheme, .dark)
-        .statusBarHidden()
+        // From the start page's stage it lies over the page unseen until the album goes over into it (A204).
+        .modifier(TravelBookStageScreen(stage: request.stage, close: close))
         .persistentSystemOverlays(.hidden)
         .task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }
         .task(id: watching) { await watch(watching) }
-        // The next time the trip's film begins with the short album.
+        // The next time the trip's film begins with the short album, unless this one was closed before it was over.
         .onChange(of: album.hasPlayed) { _, begins in
-            if begins, let trip = request.tripID { TravelBookSeen.insert(trip) }
+            if begins, !closing, let trip = request.tripID { TravelBookSeen.insert(trip) }
         }
         .onChange(of: titlesTop) { _, top in
             player?.lineup.liveTitlesTop = top.map { Double($0 - screenTop) }
@@ -139,6 +142,7 @@ struct TripFlightView: View {
 
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
+        await request.stage?.stood()
         let titleSince = CACurrentMediaTime()
         openAlbum()
         let resolved = request.resolvedProfile(reduceMotion: reduceMotion)
@@ -279,6 +283,8 @@ struct TripFlightView: View {
 
     private func close() {
         closing = true
+        // Back to the start page's stage first; this comes again once the page lies there.
+        if let stage = request.stage, !stage.isClosed { return stage.close(player, book: album.book) { close() } }
         player?.map.keepMapWarm = false
         player?.stop()
         album.close()

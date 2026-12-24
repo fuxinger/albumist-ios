@@ -135,10 +135,14 @@ struct LaunchTextsTests {
         #expect(!(try Self.flat("website/pages/en/index.html")).contains("changed or copied"))
     }
 
-    /// The sentence on the map images, as the website and the app say it: "die Ausschnitte", since the trip film loads the
+    /// The sentence on the map images, as the website says it: "die Ausschnitte", since the trip film loads the
     /// next flight's areas a little earlier (second check of the film 2.12.2026, K7).
     static let mapImagesDE = "Die Karte „Deine Welt“ lädt ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigt."
     static let mapImagesEN = "The “Your World” map loads its map images from Apple, only for the areas it shows."
+
+    /// As the app says it since E30-133: the globe loads them too, by itself and a moment before they are seen (critique 24.12.2026, M12).
+    static let appMapImagesDE = "Weltkugel, Karte und Reise-Filme laden Kartenbilder von Apple, nur für die Gegend, die du ansiehst oder gleich siehst."
+    static let appMapImagesEN = "The globe, the map, and trip movies load map images from Apple, only for the area you’re looking at or about to see."
 
     /// R-04: the website's privacy policy names the map images from Apple, as PRIVACY.md does,
     /// and that the map follows the place-name switch.
@@ -165,12 +169,12 @@ struct LaunchTextsTests {
     /// them off; in both languages.
     @Test func theAppNamesTheMapImages() throws {
         let settings = try Self.flat("App/Albumist/Views/SettingsView.swift")
-        #expect(settings.components(separatedBy: Self.mapImagesDE).count - 1 == 2, "the footer's sentence and the privacy page")
+        #expect(settings.components(separatedBy: Self.appMapImagesDE).count - 1 == 2, "the footer's sentence and the privacy page")
         // The privacy page's text over three lines of code (SwiftLint's line_length): the catalog's
         // key is the joined text (`check_strings.py` finds every text of the app there).
         let catalog = try Self.flat("App/Albumist/Resources/Localizable.xcstrings")
-        #expect(catalog.contains(Self.mapImagesDE + " Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto,"
-                                 + " einen Namen oder eine Stecknadel. Auch die Karte schaltest du unter „Orte online genauer bestimmen“ aus."))
-        #expect(catalog.components(separatedBy: Self.mapImagesEN).count - 1 == 2, "the English of both")
+        #expect(catalog.contains(Self.appMapImagesDE + " Apple sieht dabei die Gegend und die IP-Adresse deines Geräts, nie ein Foto,"
+                                 + " einen Namen oder eine Stecknadel. Auch das schaltest du unter „Orte online genauer bestimmen“ aus."))
+        #expect(catalog.components(separatedBy: Self.appMapImagesEN).count - 1 == 2, "the English of both")
     }
 }

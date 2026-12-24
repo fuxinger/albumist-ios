@@ -14,7 +14,7 @@ struct EarthCompass: View {
                         .rotationEffect(.degrees(-earth.heading))
                         .frame(width: 44, height: 44)
                         .contentShape(.circle)
-                        .glassEffect(.regular.interactive(), in: .circle)
+                        .modifier(EarthGlass(isInteractive: true, shape: .circle, isOverMap: earth.landing > 0))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Norden nach oben drehen"))
@@ -26,12 +26,27 @@ struct EarthCompass: View {
         .animation(.easeOut(duration: 0.2), value: isTurned)
     }
 
-    /// The needle of a compass, its red half to the north.
+    /// The needle of a compass, its red half to the north, where the letter stands on every compass.
     private var needle: some View {
         VStack(spacing: 1) {
-            Image(systemName: "arrowtriangle.up.fill").foregroundStyle(EarthStyle.north)
-            Image(systemName: "arrowtriangle.down.fill").foregroundStyle(EarthStyle.note)
+            Text(verbatim: "N").font(.system(size: 10, weight: .bold)).foregroundStyle(EarthStyle.north)
+            VStack(spacing: 0) {
+                EarthNeedle().fill(EarthStyle.north)
+                EarthNeedle().rotation(.degrees(180)).fill(EarthStyle.note)
+            }
+            .frame(width: 8, height: 24)
         }
-        .font(.system(size: 13))
+    }
+}
+
+/// Half a compass needle: slim, its point up.
+private struct EarthNeedle: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+        }
     }
 }

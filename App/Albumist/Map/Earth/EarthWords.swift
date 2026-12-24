@@ -20,6 +20,16 @@ enum EarthWords {
         return [String(localized: "Weltkugel."), content.isEmpty ? nil : coloured, content.isEmpty ? nil : home].compactMap { $0 }.joined(separator: " ")
     }
 
+    /// Down on Apple's map, whose countries have no colour of their own: which trip is in the middle.
+    static func map(_ trip: String?) -> String {
+        trip.map { String(localized: "Karte. In der Mitte: \($0).") } ?? String(localized: "Karte")
+    }
+
+    /// „Oktober 2024 · 6 Tage · 16 Fotos“: over several lines a dot ends one and never begins the next.
+    static func line(_ card: PassportTrip?, of trip: EarthContent.Trip) -> String {
+        (card?.line ?? String(trip.year)).replacingOccurrences(of: " · ", with: "\u{00A0}· ")
+    }
+
     /// What a tap on the earth found.
     struct Land {
         var name: String
@@ -77,9 +87,20 @@ enum EarthWords {
 /// country.
 enum EarthDiagnostics {
     private static let key = "world.earth.last"
+    private static let mapKey = "world.earth.map", passageKey = "world.earth.passage"
 
     static func store(loadMilliseconds: Int, megabytes: Int) {
         UserDefaults.standard.set("geladen in \(loadMilliseconds) ms, \(megabytes) MB Bilder", forKey: key)
+    }
+
+    /// Apple's map over the globe: how long it took until it could be seen.
+    static func store(mapMilliseconds: Int) {
+        UserDefaults.standard.set("Apples Karte nach \(mapMilliseconds) ms", forKey: mapKey)
+    }
+
+    /// The longest wait between two pictures on the last way from the globe to the map.
+    static func store(passageMilliseconds: Int) {
+        UserDefaults.standard.set("Übergang, längste Pause \(passageMilliseconds) ms", forKey: passageKey)
     }
 
     static func store(problem: String) {
@@ -87,6 +108,7 @@ enum EarthDiagnostics {
     }
 
     static func lines() -> [String] {
-        UserDefaults.standard.string(forKey: key).map { ["Weltkugel: \($0)"] } ?? []
+        let known = [key, mapKey, passageKey].compactMap { UserDefaults.standard.string(forKey: $0) }
+        return known.isEmpty ? [] : ["Weltkugel: \(known.joined(separator: ", "))"]
     }
 }

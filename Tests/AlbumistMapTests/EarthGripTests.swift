@@ -70,7 +70,7 @@ struct EarthGripTests {
             var grip = EarthGrip(motion, at: start)
             for step in 1...60 {
                 let t = Double(step) / 60, finger = Point(x: start.x + 70 * t * side, y: start.y - 50 * t)
-                grip.move(scale: 1 + 0.9 * t, rotation: side * 1.4 * t)
+                grip.move(scale: 1 + 0.9 * t, rotation: side * 1.4 * t, on: motion)
                 let before = motion.view
                 motion.hold(grip, at: finger)
                 let seen = motion.view.point(of: under)
@@ -89,7 +89,7 @@ struct EarthGripTests {
     /// Fingers that turn clockwise turn the earth clockwise: north goes to the right.
     @Test func theEarthTurnsWithTheFingers() {
         var motion = Self.motion(EarthViewTests.rome, radius: Self.frame.near), grip = EarthGrip(motion, at: .init(x: 201, y: 364))
-        grip.move(scale: 1, rotation: Self.radians(40))
+        grip.move(scale: 1, rotation: Self.radians(40), on: motion)
         motion.hold(grip, at: .init(x: 201, y: 364))
         let rome = motion.view.point(of: EarthViewTests.rome).point, north = motion.view.point(of: .init(latitude: 46, longitude: 12.5)).point
         #expect(grip.turns && motion.aim.heading == -28 && north.x > rome.x + 10 && north.y < rome.y)
@@ -100,7 +100,7 @@ struct EarthGripTests {
         var motion = Self.motion(EarthViewTests.rome, radius: Self.frame.near), grip = EarthGrip(motion, at: .init(x: 150, y: 400)), last = 0.0
         for step in 0...40 {
             let turned = Double(step) * 0.5
-            grip.move(scale: 1 + Double(step) / 100, rotation: Self.radians(turned))
+            grip.move(scale: 1 + Double(step) / 100, rotation: Self.radians(turned), on: motion)
             motion.hold(grip, at: .init(x: 150, y: 400))
             #expect(turned <= EarthGrip.threshold ? motion.aim.heading == 0 && !grip.turns : grip.turns)
             #expect(abs(motion.aim.heading - last) <= 0.5 + 1e-9)
@@ -113,14 +113,14 @@ struct EarthGripTests {
     @Test func theFingersMayTurnAllTheWayRound() {
         var motion = Self.motion(EarthViewTests.rome, radius: Self.frame.near), grip = EarthGrip(motion, at: .init(x: 201, y: 364)), last = 0.0
         for degrees in stride(from: 0.0, through: 400, by: 5) {
-            grip.move(scale: 1, rotation: Self.radians(degrees > 180 ? degrees - 360 : degrees))
+            grip.move(scale: 1, rotation: Self.radians(degrees > 180 ? degrees - 360 : degrees), on: motion)
             motion.hold(grip, at: .init(x: 201, y: 364))
             #expect(abs(EarthView.wrapped(motion.aim.heading - last)) <= 5 + 1e-6, "\(degrees)")
             last = motion.aim.heading
         }
         #expect(abs(EarthView.wrapped(last + 400 - EarthGrip.threshold)) < 1e-6)
-        grip.move(scale: .nan, rotation: .infinity)
-        grip.move(scale: 0, rotation: Self.radians(40))
+        grip.move(scale: .nan, rotation: .infinity, on: motion)
+        grip.move(scale: 0, rotation: Self.radians(40), on: motion)
         motion.hold(grip, at: .init(x: 201, y: 364))
         #expect(motion.aim.radius == Self.frame.near && motion.aim.middle.latitude.isFinite)
     }
@@ -129,12 +129,12 @@ struct EarthGripTests {
     @Test func theWholeEarthStaysABallInTheMiddle() {
         for finger in [Point(x: 120, y: 300), Point(x: 5, y: 120)] {
             var motion = Self.motion(EarthViewTests.rome, radius: Self.frame.near), grip = EarthGrip(motion, at: finger)
-            grip.move(scale: 0.1, rotation: 0)
+            grip.move(scale: 0.1, rotation: 0, on: motion)
             motion.hold(grip, at: finger)
             #expect(motion.aim.radius == Self.frame.smallest && motion.showsAll && motion.aim.middle.isNear(EarthViewTests.rome, degrees: 1e-6))
             motion = Self.motion(EarthViewTests.rome, radius: Self.frame.whole)
             grip = EarthGrip(motion, at: finger)
-            grip.move(scale: 1, rotation: Self.radians(-60))
+            grip.move(scale: 1, rotation: Self.radians(-60), on: motion)
             motion.hold(grip, at: .init(x: finger.x + 30, y: finger.y))
             #expect(motion.aim.heading == 48 && !motion.aim.middle.isNear(EarthViewTests.rome, degrees: 3))
         }
@@ -142,7 +142,7 @@ struct EarthGripTests {
 
     @Test func theSizesHaveTheirEnds() {
         var motion = Self.motion(EarthViewTests.rome, radius: Self.frame.near), grip = EarthGrip(motion, at: .init(x: 201, y: 364))
-        grip.move(scale: 100, rotation: 0)
+        grip.move(scale: 100, rotation: 0, on: motion)
         motion.hold(grip, at: .init(x: 201, y: 364))
         #expect(motion.aim.radius == Self.frame.closest && motion.isClosest)
         // What the fingers can no longer reach stays as near as it goes, and never a place without numbers.

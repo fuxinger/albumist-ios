@@ -1188,6 +1188,17 @@ Läufen, die warten können: in 62 Fällen war ein kurzer Mac-Lauf unter den fü
 - **Noch nicht dabei:** die zweite Anfrage der vollen Läufe nach 6 Minuten (`ui.yml`; jede Änderung dort startet alle UI-Gruppen neu) und Modelltests aus
   dem Research-Repo.
 
+### Mehrere Pull Requests, ein Ergebnis für den Build (24.12.2026)
+
+So kamen #233 und #242 für Build 117 in einem Zug nach main, und der Build brauchte nur noch den Mac zum Hochladen (28 Minuten vom Start bis TestFlight):
+
+1. Der letzte PR der Reihe nimmt main und den fertigen Kopf jedes PRs davor in seinen Zweig, löst die Konflikte und prüft auf Linux.
+2. Alle gehen auf „Ready“. Der volle Lauf des letzten prüft den gemeinsamen Stand. Am Kopf eines enthaltenen PRs ändert sich danach nichts mehr; sonst
+   holt der letzte ihn neu herein und läuft noch einmal.
+3. Zusammengeführt wird der Reihe nach, jeder mit eigenem grünem „UI verdict (full)“, der letzte ohne neuen Commit. `git rev-parse origin/main^{tree}`
+   ist dann gleich dem Baum des geprüften Kopfes.
+4. `ui_evidence.py plan` nennt beide Gruppen „reuse“: Der kleine TestFlight-Lauf übernimmt das Ergebnis.
+
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
 Gemessen vom 27.11. bis 1.12.2026 (rund 4 Tage, an den echten Läufen; Skript und Zahlen im Pull Request): Der
@@ -1568,6 +1579,24 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
   Apples eigenem StoreKitTest; die zählt der Wächter nicht (Befunde-Liste, Z116).
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
+
+## Unbenutzter Code: Wächter A179 (23.12.2026)
+
+Beim Aufräumen (A179, Fuchs 23.12.2026: „Passt“) lagen Teile im Code, die nichts mehr benutzte, manche seit Wochen, obwohl
+Periphery sie jede Nacht nannte: Der Bericht machte nie rot. Seitdem scheitert der Ablauf „Code checks“ bei neuem.
+
+- **Wo:** `code-checks.yml`, nachts um 23:30 UTC auf `main` (nur nach einer Änderung), von Hand und in einem Pull Request, der
+  den Wächter selbst ändert. Kein Merge wartet darauf; er steht wie jeder Nachtlauf in der Kennzahl und im Morgenbericht.
+- **Bekannt** ist, was in `.github/periphery-baseline.json` steht: je Datei die Deklaration und wie oft. Ohne Zeilennummer,
+  Verschieben ändert also nichts. Darin stehen Teile, deren Nutzung Periphery nicht sieht (Kurzbefehle, Vorschauen, nur vom
+  Kern-Test auf Linux benutzt), und kleine Reste.
+- **Was rot macht:** nur ein Fund „unused“ im Code der App oder des Kerns über die Liste hinaus (`PERIPHERY_NEW` im Log,
+  Hinweis an der Zeile). Gezählt, aber nie rot: nur geschriebene Werte, unnötiges `public`, Parameter, Importe, der Code
+  der Tests und Werte, die als Bindung (`$name`) benutzt sind. Im ersten Lauf (24.12.2026, 51527898825) waren alle fünf
+  neuen Funde von dieser Art, keiner war toter Code.
+- **Nur für Tests gebaut:** Heißt der Teil „…ForTesting“ oder sagt sein Kommentar „for the tests“, wird er nie rot.
+- **Dann:** den Code entfernen, oder ihn eintragen, wenn er doch benutzt wird. Die passende Liste des Laufs liegt als
+  `baseline.json` im Artefakt „periphery“; verschwundene Einträge nennt das Log als `PERIPHERY_GONE`.
 
 ## Hänger-Tor: rot ab 10 Sekunden (A110, S-27, 10.12.2026)
 

@@ -33,10 +33,7 @@ import UIKit
 ///   broken mid-word, review P3-11, `checkCountryRows`), and the folder label in the
 ///   settings cut on one line at any size (P3-17, `checkFullyShown`)
 /// - "Zum Ergebnis" off screen or behind the tab bar while the sorting show runs
-///   (P3-18, `expectSkipInReach`), and the mosaic's "+N" cut even at half its size where the
-///   tree lists it (P3-18, `reportMoreCount`; inside its button it is most likely not listed,
-///   then it is only reported; since design wave 1 the suggestion's page shows its photos by
-///   day without a mosaic, and the walk only reports that it found none)
+///   (P3-18, `expectSkipInReach`))
 ///
 /// Also failing: an audit that does not complete in two attempts ("Audit failed to complete in
 /// time", each attempt printed as `A11Y_AUDIT_ERROR`): the screen would otherwise pass unchecked.
@@ -149,10 +146,6 @@ final class AccessibilityUITests: XCTestCase {
         var sortingShow: String
         /// The receipt's share button, there once the receipt is loaded (PlanReceiptView).
         var shareReceipt: String
-        /// A pattern: the button around a suggestion's mosaic, with the number of its photos.
-        /// The suggestion's page has no mosaic since wave 1 (photos by day): `reportMoreCount`
-        /// then says so and checks nothing.
-        var allPhotos: String
 
         static let german = Words(startTab: UITestScreens.Tabs.german.suggestions, unsortedTab: "Unsortiert", albumsTab: "Alben",
                                   settings: "Einstellungen", done: "Fertig", planTitle: "Vorschau",
@@ -160,14 +153,14 @@ final class AccessibilityUITests: XCTestCase {
                                   receiptTitle: "Änderungen", historyTitle: "Verlauf und Rückgängig",
                                   folderLabel: "Ordner für neue Alben", planLoading: "Plan wird erstellt",
                                   photoLoading: "Foto wird geladen", sortingShow: "Fotos werden einsortiert",
-                                  shareReceipt: "Liste teilen", allPhotos: "(Alle )?[0-9.]+ Fotos? ansehen")
+                                  shareReceipt: "Liste teilen")
         static let english = Words(startTab: UITestScreens.Tabs.english.suggestions, unsortedTab: "Unsorted", albumsTab: "Albums",
                                    settings: "Settings", done: "Done", planTitle: "Preview",
                                    undo: "Undo", sharePreview: "Preview of the share image", searchQuery: "Rome", country: "Italy",
                                    receiptTitle: "Changes", historyTitle: "History and Undo",
                                    folderLabel: "Folder for New Albums", planLoading: "Creating plan",
                                    photoLoading: "Loading photo", sortingShow: "Sorting photos",
-                                   shareReceipt: "Share List", allPhotos: "See (All )?[0-9,]+ Photos?")
+                                   shareReceipt: "Share List")
     }
 
     // MARK: Tests
@@ -320,7 +313,6 @@ final class AccessibilityUITests: XCTestCase {
                 print(detailShown ? "UI_STEP_OK \(tag) suggestion opened" : "UI_STEP_MISSING \(tag) suggestion opened")
                 XCTAssertTrue(detailShown, "Not opened: \(tag) suggestion (the tap landed elsewhere)")
                 check("\(tag) suggestion detail", english: english)
-                reportMoreCount("\(tag) suggestion detail", w)
                 if !short {
                     scrollUp("\(tag) suggestion detail lower", swipes: 1)
                     check("\(tag) suggestion detail lower", english: english)
@@ -1500,49 +1492,6 @@ final class AccessibilityUITests: XCTestCase {
         } else {
             print("A11Y_FAIL \(screen) | label cut | label '\(text)' | \(Int(frame.width))x\(Int(frame.height)), needs \(Int(needed)) pt on one line")
             XCTFail("\(screen): the label '\(text)' is cut: \(Int(frame.width)) pt wide on one line, it needs \(Int(needed)) pt")
-        }
-    }
-
-    /// What the walk can read of the mosaic's "+N" (review P3-18, `ui-a11y-xxxl-suggestion-
-    /// detail`: "+…" instead of "+24" at the largest text). The count sits inside the mosaic's
-    /// button, which VoiceOver reads by its own label ("Alle 31 Fotos ansehen") and which
-    /// XCUITest most likely shows as one element without the count: then this only reports the
-    /// button (`UI_FACT`); the fix is held by `LargestTextFitTests` and seen in the screenshot.
-    /// Where the tree does list the count among the button's texts (never the button itself,
-    /// whose own label a hoisted identifier could carry), it fails on conservative evidence
-    /// only: its width does not hold the whole count even at half the size its one line's height
-    /// shows, the smallest it may shrink to (`minimumScaleFactor(0.5)`).
-    private func reportMoreCount(_ screen: String, _ w: Words) {
-        let grid = app.buttons.matching(NSPredicate(format: "label MATCHES %@", w.allPhotos)).firstMatch
-        guard let button = try? grid.snapshot() else {
-            print("UI_FACT \(screen) \"+N\": no mosaic button found")
-            return
-        }
-        // One snapshot of the button: the count, if the tree lists it as a text inside it.
-        var count: (label: String, frame: CGRect)?
-        var stack = Array(button.children.reversed())
-        while let node = stack.popLast() {
-            if node.elementType == .staticText, node.identifier == "thumbnails.more" || node.label.hasPrefix("+") {
-                count = (node.label, node.frame)
-                break
-            }
-            stack.append(contentsOf: node.children.reversed())
-        }
-        guard let count, count.frame.height >= 1 else {
-            print("UI_FACT \(screen) \"+N\": button '\(button.label)' \(button.frame), the count is not in the tree (see the screenshot)")
-            return
-        }
-        let unit = UIFont.systemFont(ofSize: 100, weight: .semibold)
-        let size = count.frame.height / unit.lineHeight * 100
-        let smallest = size * 0.5
-        let needed = (count.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: smallest, weight: .semibold)]).width
-        let facts = "button '\(button.label)', count '\(count.label)' \(Int(count.frame.width))x\(Int(count.frame.height)), "
-            + "needs \(Int(needed)) pt at \(Int(smallest)) pt (half of \(Int(size)) pt)"
-        if count.frame.width + 3 >= needed {
-            print("UI_FACT \(screen) \"+N\": \(facts): not cut")
-        } else {
-            print("A11Y_FAIL \(screen) | count cut | \(facts)")
-            XCTFail("\(screen): the mosaic's \"\(count.label)\" is cut: \(facts)")
         }
     }
 

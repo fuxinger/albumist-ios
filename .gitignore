@@ -7,3 +7,4 @@ App/Albumist.xcodeproj/
 .DS_Store
 __pycache__/
 .claude/worktrees/
+/build/

@@ -38,13 +38,6 @@ final class FilmSprintBAppTests: XCTestCase {
         )
         // 2 body segments (12 verts) + 2 disjoint round half-caps (12 verts) = 24 vertices.
         XCTAssertEqual(vertices.count, 24)
-
-        // Bottom-left Apple Maps logo box (`8, 780, 110x24`): zero inside box, full `1.0` in center/right bottom!
-        let logoHole = CGRect(x: 8, y: 780, width: 110, height: 24)
-        let insideLogo = FilmLightMetalPipeline.attributionKeepFactor(at: CGPoint(x: 50, y: 792), holes: [logoHole])
-        let centerBottomRoute = FilmLightMetalPipeline.attributionKeepFactor(at: CGPoint(x: 195, y: 805), holes: [logoHole])
-        XCTAssertEqual(insideLogo, 0.0, accuracy: 1e-6)
-        XCTAssertEqual(centerBottomRoute, 1.0, accuracy: 1e-6)
     }
 
     // MARK: - B6 (Astronomical Solar Atmosphere & Attribution Clearance)

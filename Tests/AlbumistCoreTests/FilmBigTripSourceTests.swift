@@ -68,8 +68,7 @@ extension WorldMapFilmSourceTests {
         let light = AppSource.code(try AppSource.read(Self.film + "FilmLight.swift"))
         // Sprint B: the light is drawn with Metal (`FilmLight`); the dots are kept from the last frame that had them and
         // drawn solid and fading, as strongly as their leg.
-        let shown = try #require(AppSource.body(of: "func show(dots shown: FilmLightDots)", in: light))
-        #expect(shown.contains("cachedDots = shown"))
+        #expect(light.contains("if dots != nil { cachedDots = activeDots }"))
         #expect(light.contains("let activeDots = dots ?? cachedDots") && light.contains("for pt in activeDots.solid {"))
         #expect(light.contains("if !activeDots.fading.isEmpty, activeDots.fadingOpacity > 0.001 {") && light.contains("for pt in activeDots.fading {"))
         // On the light drawn map as the line's dark core, so they read there as it does.

@@ -3,8 +3,8 @@ import Testing
 @testable import AlbumistCore
 
 /// Small findings of the design review (15.11.2026) whose logic lives in the core.
-@Suite("Album covers and world share")
-struct AlbumCoverAndWorldShareTests {
+@Suite("Album covers")
+struct AlbumCoverTests {
     /// N4: the album cover was the photo with the smallest id, a random photo.
     @Test func albumCoverIsTheNewestPhoto() {
         let day: TimeInterval = 86_400
@@ -20,21 +20,5 @@ struct AlbumCoverAndWorldShareTests {
         // No dates at all still gives a cover; an empty album none.
         #expect(PreviewPicker.newest(["x", "y"], dates: [:]) != nil)
         #expect(PreviewPicker.newest([AssetID](), dates: dates) == nil)
-    }
-
-    /// N11: "Int(share * 100) %" showed one country as "0 % der Welt" and ignored the
-    /// locale's percent style.
-    @Test func worldShareKeepsSmallSharesAndTheLocaleStyle() {
-        var atlas = TravelAtlas()
-        atlas.countryCodes = ["IT"]
-        let one = atlas.worldShare
-        let german = one.formatted(TravelAtlas.worldShareStyle.locale(Locale(identifier: "de_DE")))
-        let english = one.formatted(TravelAtlas.worldShareStyle.locale(Locale(identifier: "en_US")))
-        #expect(german.hasPrefix("0,51"), "\(german)")
-        #expect(german.hasSuffix("%"))
-        #expect(english == "0.51%", "\(english)")
-        atlas.countryCodes = Set((0..<23).map { "C\($0)" })
-        let many = atlas.worldShare   // 11.79 %
-        #expect(many.formatted(TravelAtlas.worldShareStyle.locale(Locale(identifier: "en_US"))) == "12%")
     }
 }

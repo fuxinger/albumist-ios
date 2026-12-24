@@ -50,7 +50,7 @@ public struct ContinentTally: Hashable, Sendable, Codable {
     }
 }
 
-/// A visited country (at least `MapSummary.minimumPhotosPerCountry` photos there, photos in
+/// A visited country (`TravelCount.Country`: at least `TravelCount.Rules.minimumPhotos` photos on one trip, photos in
 /// flight left out; disputed areas are no country, decision 18.11.2026).
 public struct MapCountry: Hashable, Sendable, Codable, Identifiable {
     /// ISO 3166-1 alpha-2.
@@ -58,7 +58,7 @@ public struct MapCountry: Hashable, Sendable, Codable, Identifiable {
     /// The first photo there.
     public var firstVisit: Date
     /// The Gregorian year of `firstVisit` on the clock where that photo was taken
-    /// (`MapCountries.compute`): the year the time travel, the numbers and the passport stamp all
+    /// (`TravelCount.Visit`): the year the time travel, the numbers and the passport stamp all
     /// give it, so they never disagree in the hours around New Year.
     public var firstVisitYear: Int
     public var photoCount: Int
@@ -274,22 +274,5 @@ public struct MapYear: Hashable, Sendable, Codable {
         self.daysAway = daysAway
         self.photoCount = photoCount
         self.metersTraveled = metersTraveled
-    }
-}
-
-/// "Neues Land! Großbritannien ist dein 14. Land." (moment 7).
-public struct NewCountryEvent: Hashable, Sendable, Codable {
-    public var code: String
-    /// Its place in the order of first visits, from 1.
-    public var ordinal: Int
-    public var firstVisit: Date
-    /// The trip of the first visit, if it was on a trip.
-    public var tripID: AlbumistID?
-
-    public init(code: String, ordinal: Int, firstVisit: Date, tripID: AlbumistID?) {
-        self.code = code
-        self.ordinal = ordinal
-        self.firstVisit = firstVisit
-        self.tripID = tripID
     }
 }

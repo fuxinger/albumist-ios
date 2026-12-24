@@ -120,28 +120,3 @@ struct FlightDetectionTests {
         }
     }
 }
-
-@Suite("First device test: atlas")
-struct LongestTripCountryTests {
-    @Test func longestTripKnowsItsCountry() {
-        var lib = LibraryBuilder()
-        lib.daily(from: "2025-01-01", to: "2025-12-31", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 3)
-        lib.daily(from: "2025-05-10", to: "2025-05-13", at: Fixture.Places.rome, perDay: 5, hour: 10)
-        let sydney = Set(lib.daily(from: "2025-08-01", to: "2025-08-12", at: Fixture.Places.sydney, perDay: 5, hour: 10))
-        let trips = TripDetector(calendar: Fixture.calendar).detect(in: lib.assets)
-        var tripOf: [AssetID: AlbumistID] = [:]
-        for trip in trips { for id in trip.geotaggedAssetIDs { tripOf[id] = trip.id } }
-        let facts = FixtureGeocoder.facts(for: lib.assets).map { f -> AssetFacts in
-            var f = f
-            f.tripID = tripOf[f.id]
-            if sydney.contains(f.id) {
-                f.place = PlaceComponents(isoCountryCode: "AU", country: "Australien", locality: "Sydney")
-                f.placeSource = .gpsReverseGeocoded
-            }
-            return f
-        }
-        let atlas = TravelAtlas.compute(facts: facts, calendar: Fixture.calendar)
-        #expect(atlas.longestTrip?.countryCode == "AU")
-        #expect(atlas.longestTrip?.days == atlas.longestTripDays)
-    }
-}

@@ -173,8 +173,7 @@ final class FilmMap: NSObject {
         lastAttributionInsets = view.safeAreaInsets
         let found = attributionSubframes()
         if !found.isEmpty { attributionResolvedFromSubviews = true }
-        let boxes = found.isEmpty ? fallbackAttributionFrames() : found
-        light.keepClear(of: boxes.map { light.convert($0, from: view) })
+        light.keepClear(of: attributionFrames(found).map { light.convert($0, from: view) })
     }
 
     private func showToday(_ frame: FilmFrame, camera: FilmCamera, ground: FilmGroundLine) {

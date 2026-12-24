@@ -30,9 +30,9 @@ extension FilmMap {
         return [left, right]
     }
 
-    func attributionFrames() -> [CGRect] {
-        let found = attributionSubframes()
-        return found.isEmpty ? fallbackAttributionFrames() : found
+    /// What the light line keeps clear of: `found` (`attributionSubframes`), else the fallback strip at the bottom.
+    func attributionFrames(_ found: [CGRect]) -> [CGRect] {
+        found.isEmpty ? fallbackAttributionFrames() : found
     }
 
     func showLight(_ frame: FilmFrame, camera: FilmCamera, time: Double, now: Double) {

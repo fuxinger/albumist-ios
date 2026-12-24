@@ -1,4 +1,3 @@
-import QuartzCore
 import SwiftUI
 import UIKit
 import AlbumistCore
@@ -15,8 +14,7 @@ final class TravelStageTilt {
     /// The photo that may be looked around. The page is told of it only because it asks this first (`photo(_:)`), never after `known`.
     private var shown: (photo: TravelStagePhoto, tilted: TiltedPhoto)?
     private var tilted: TiltedPhoto? { shown?.tilted }
-    /// The photo in its own light as it lies over the page at rest (`BrightCopy`), and since when.
-    @ObservationIgnored private var bright: (picture: UIImage, since: CFTimeInterval)?
+    @ObservationIgnored private var bright: ShownLight?
     /// The photo whose depth is known: there, or not to be had.
     @ObservationIgnored private var known: TravelStagePhoto?
 
@@ -60,13 +58,13 @@ final class TravelStageTilt {
     /// The photo shows in its own light (`picture`), or no longer.
     func shines(_ picture: UIImage?) {
         guard picture !== bright?.picture else { return }
-        bright = picture.map { ($0, CACurrentMediaTime()) }
+        bright = picture.map { ShownLight(picture: $0) }
         Task { await lights() }
     }
 
     private func lights() async {
         guard let tilted else { return }
-        await tilted.shines(bright?.picture, since: bright?.since ?? CACurrentMediaTime())
+        await tilted.shines(bright)
         if tilted.isBright { reader.shines() }
     }
 

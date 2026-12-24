@@ -124,13 +124,13 @@ struct PhotoTiltAppTests {
     func theLightIsNeverLate() async throws {
         let scene = try FilmSwingAppTests.scene(), bright = try Self.bright(scene.image, times: 3), depth = try Self.depth(of: scene)
         let photo = TiltedPhoto(depth, place: .journey)
-        await photo.shines(bright, since: CACurrentMediaTime() - 5)
+        await photo.shines(ShownLight(picture: bright, since: CACurrentMediaTime() - 5))
         #expect(photo.light == 1 && photo.isBright && !photo.isDull)
         await photo.shines(nil)
         #expect(photo.light > 0.5 && photo.isBright, "it goes at one blow: \(photo.light)")
         #expect(await Self.until(20) { photo.light == 0 && !photo.isBright })
-        let opens = TiltedPhoto(depth, place: .journey), now = CACurrentMediaTime()
-        await opens.shines(bright, since: now + 5)
+        let opens = TiltedPhoto(depth, place: .journey)
+        await opens.shines(ShownLight(picture: bright, since: CACurrentMediaTime() + 5))
         #expect(opens.light == 0 && opens.isBright, "it is there before the light under it: \(opens.light)")
     }
 
@@ -155,8 +155,11 @@ struct PhotoTiltAppTests {
 
     private final class Told: @unchecked Sendable { var isTold = false }
 
-    // MARK: The pages
+}
 
+// MARK: The pages
+
+extension PhotoTiltAppTests {
     /// Holds the iPhone still, or tilts it 12 degrees to the right and back in three seconds, a third of that upwards, then rests a second.
     @MainActor
     private final class Hand {

@@ -1,5 +1,4 @@
 import Observation
-import QuartzCore
 import UIKit
 import AlbumistCore
 import AlbumistMap
@@ -17,8 +16,8 @@ final class JourneyTilt {
     private var photos: [AssetID: TiltedPhoto] = [:]
     @ObservationIgnored private var known: Set<AssetID> = []
     @ObservationIgnored private var working: Task<Void, Never>?
-    /// The front photo's own light as it shows (`BrightCopy`), and since when.
-    @ObservationIgnored private var bright: (id: AssetID, picture: UIImage, since: CFTimeInterval)?
+    /// The front photo's own light.
+    @ObservationIgnored private var bright: (id: AssetID, light: ShownLight)?
     /// Why there are no more depths in this show.
     @ObservationIgnored private(set) var leftOut: String?
     /// The Mac's proof: a simulator always stutters, and there the photo is looked at all the same.
@@ -72,7 +71,7 @@ final class JourneyTilt {
             if pace.stutters(since: before), !staysOn { return leaveOut() }
             guard case .depth(let depth, _) = answer else { return }
             let photo = TiltedPhoto(depth, place: .journey)
-            if let bright, bright.id == id { await photo.shines(bright.picture, since: bright.since) }
+            if let bright, bright.id == id { await photo.shines(bright.light) }
             if photo.isBright { reader.shines() }
             photos[id] = photo
         }
@@ -87,11 +86,11 @@ final class JourneyTilt {
 
     /// The front photo shows in its own light, or no longer (nil).
     func shines(_ picture: UIImage?, of id: AssetID) {
-        let now = CACurrentMediaTime()
-        if let picture { bright = (id, picture, now) } else if bright?.id == id { bright = nil }
+        let light = picture.map { ShownLight(picture: $0) }
+        if let light { bright = (id, light) } else if bright?.id == id { bright = nil }
         guard let photo = photos[id] else { return }
         Task {
-            await photo.shines(picture, since: now)
+            await photo.shines(light)
             if photo.isBright { reader.shines() }
         }
     }

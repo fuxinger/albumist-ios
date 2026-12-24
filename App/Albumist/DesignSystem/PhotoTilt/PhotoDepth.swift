@@ -57,6 +57,12 @@ struct PhotoDepth: @unchecked Sendable {
     }
 }
 
+/// A photo's own light as it shows over it at rest (`BrightCopy`), and since when.
+struct ShownLight {
+    let picture: UIImage
+    var since: CFTimeInterval = CACurrentMediaTime()
+}
+
 /// A photo that may be looked around, and its own light (HDR): while it answers a tilt it is as bright as it lay there before (`BrightCopy`).
 @MainActor @Observable
 final class TiltedPhoto {
@@ -73,21 +79,22 @@ final class TiltedPhoto {
 
     init(_ depth: PhotoDepth, place: PhotoPlace) { (self.depth, level) = (depth, .most(at: place)) }
 
-    /// It shows in its own light, `picture`, since then (`CACurrentMediaTime`), or no longer (nil). Returns once that can be drawn.
-    func shines(_ picture: UIImage?, since: CFTimeInterval = CACurrentMediaTime()) async {
-        guard picture !== bright else { return }
-        bright = picture
-        guard let picture else {
+    /// It shows in its own light, or no longer (nil). Returns once that can be drawn.
+    func shines(_ shown: ShownLight?) async {
+        guard shown?.picture !== bright else { return }
+        bright = shown?.picture
+        guard let shown else {
             isDull = false
-            return fade(to: 0, since: since)
+            return fade(to: 0, since: CACurrentMediaTime())
         }
+        let picture = shown.picture
         guard let device = FilmSwingPipeline.shared?.device else { return }
         let made = await PhotoLightTexture.made(of: picture, level: level, on: device)
         guard bright === picture else { return }
         isDull = made == nil
         guard let made else { return }
         depth.textures.light = made
-        fade(to: 1, since: since)
+        fade(to: 1, since: shown.since)
     }
 
     /// In step with the light under it, which opens up and goes in this time (`BrightCopy.fade`): one that has long been there is there at

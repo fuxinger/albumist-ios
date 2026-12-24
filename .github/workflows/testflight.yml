@@ -1164,6 +1164,27 @@ jobs:
       earlier: ${{ steps.earlier.outputs.text }}
     steps: *upload-steps
 
+  uploaded:
+    # A209: of the two requests above one uploads and the other one ends green without doing anything. If both end so, or if
+    # GitHub skips them although every gate is green, nothing here would be red and nobody would notice that the build is
+    # missing. A red, a cancelled or a missing Mac is red already and says why: then this job has nothing to add (the UI flow is
+    # not asked: its red can be one that is only reported, and the UI gate judged it). The step is named "Upload ...", so a
+    # restart after it is no restart after a red test (earlier_attempts.py).
+    name: Upload missing (every gate green, no build uploaded)
+    needs: [check, tests, stress, release-smoke, tsan, ui-gate, release, release-more, release-again]
+    if: >-
+      ${{ !cancelled() && needs.check.outputs.ready == 'true' && needs.ui-gate.result == 'success'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && needs.release.outputs.attempt == '' && needs.release-again.outputs.attempt == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Upload made by neither Mac
+        run: |
+          echo "::error title=Upload::Every gate is green, but neither Mac uploaded the build. Re-run the job \"UI gate\": both ask for a Mac again."
+          exit 1
+
   tag:
     # Every uploaded build has an annotated git tag build-<number> on exactly the commit it was
     # built from, so "which code is TestFlight build 41?" is `git show build-41`; its message

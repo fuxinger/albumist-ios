@@ -179,7 +179,7 @@ def judge(read: list[tuple[dict, list[dict]]]) -> dict:
         for attempt in sorted(attempts):
             result = state(run, attempt, attempts[attempt])
             if result == "failure" and upload_mac.only_the_other_mac_missing(
-                    [j for j in attempts[attempt] if not summing(j) and flaky_history.outcome(j) not in (None, "green")], attempts[attempt]):
+                    [j for j in attempts[attempt] if flaky_history.outcome(j) not in (None, "green")], attempts[attempt]):
                 result = "success"  # A209: uploaded; the second request got no Mac and none was needed
             if result in ("success", "failure"):
                 finished += 1

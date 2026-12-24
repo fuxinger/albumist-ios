@@ -1162,6 +1162,8 @@ alle 2,5 statt alle 5 Minuten nach; gerechnet mit 19 % je Blick sind das nach 15
 - Ein rotes Archiv holt der andere Mac nicht nach, und hat ein Mac dieses Laufs schon hochgeladen (in irgendeinem Versuch), hält der Schritt auf.
 - Ein Artefaktname taugt als Sperre nicht: GitHub nimmt denselben Namen in einem Lauf zweimal an (Nachweis 24.12.2026, gefunden in der Zweitprüfung).
 - Die Versions-Markierung folgt dem Mac, der hochgeladen hat (`tag`).
+- Lädt keiner der beiden hoch, obwohl alle Tore grün sind und nichts anderes rot ist, wird der Job „Upload missing“ (`uploaded`) rot. Ohne ihn
+  sähe so ein Lauf grün aus. Dann den Job „UI gate“ neu starten.
 - Kommt der eine nie zu einem Mac, während der andere hochlädt, sieht der Lauf bei GitHub rot aus, obwohl der Build oben ist. Er wird nicht neu gestartet;
   es gilt der grüne Schritt „Upload to TestFlight“ samt Markierung `build-<Nummer>`. Die Kennzahl zählt ihn als grün. Fehlte nur dem Job mit der Markierung
   ein Runner, startet `ui-requeue.yml` nur ihn neu.

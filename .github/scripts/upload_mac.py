@@ -62,9 +62,10 @@ def more(read_jobs, sleep=time.sleep, now=lambda: dt.datetime.now(dt.timezone.ut
 
 def has_mac(job: dict) -> bool:
     """Whether this job asks for the upload's Mac and got one in its attempt. A job that waits or was given up has the runner 0
-    (and a started_at all the same); a result taken over from an earlier attempt began before GitHub listed it in this one."""
+    (and a started_at all the same: never a Mac, whatever its runner says); a result taken over from an earlier attempt began before GitHub listed it in this one."""
     return (job.get("name") in JOBS and bool(job.get("runner_id"))
-            and (job.get("status") == "in_progress" or (job.get("started_at") or "") >= (job.get("created_at") or "")))
+            and (job.get("status") == "in_progress"
+                 or (job.get("status") == "completed" and (job.get("started_at") or "") >= (job.get("created_at") or ""))))
 
 
 def holder(jobs: list[dict]) -> str | None:

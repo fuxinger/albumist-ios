@@ -11,6 +11,7 @@ import datetime as dt
 import io
 import json
 import os
+import re
 import sys
 import unittest
 from unittest import mock
@@ -140,8 +141,43 @@ class WorkflowTests(unittest.TestCase):
 
     def test_a_restart_after_a_red_there_hides_nothing(self):
         # Before the archive, and named like the other steps that only move files (earlier_attempts.MACHINERY_PREFIXES).
-        for name in ("Upload has a Mac", "Upload taken by this Mac", "Upload still with this Mac"):
+        for name in ("Upload has a Mac", "Upload taken by this Mac", "Upload still with this Mac", "Upload made by neither Mac"):
             self.assertTrue(earlier_attempts.is_machinery(name), name)
+
+    def test_a_run_that_uploaded_nothing_is_never_green(self):
+        job = JOBS["uploaded"]
+        self.assertEqual(set(JOBS["release-again"]["needs"]) - set(job["needs"]), {"ui", "ui-fast"})
+        self.assertEqual([s["name"] for s in job["steps"]], ["Upload made by neither Mac"])
+        self.assertTrue(job["steps"][0]["run"].rstrip().endswith("exit 1"))
+        rule = job_field(TEXT, "uploaded", "if")[4:-3].replace("!cancelled()", "true")
+
+        def red(ready="true", gate="success", first=("success", ""), second=("skipped", ""), **others):
+            results = {**dict.fromkeys(("check", "tests", "stress", "release-smoke", "tsan", "release-more"), "success"),
+                       "ui-gate": gate, "release": first[0], "release-again": second[0], **others}
+            needs = {name: {"result": result, "outputs": {}} for name, result in results.items()}
+            needs["check"]["outputs"] = {"ready": ready}
+            needs["release"]["outputs"], needs["release-again"]["outputs"] = {"attempt": first[1]}, {"attempt": second[1]}
+            seen = re.sub(r"contains\(needs\.\*\.result, '(\w+)'\)", lambda m: str(m[1] in results.values()).lower(), rule)
+            self.assertNotIn("contains", seen)
+            return bool(gh_expr(seen, {"needs": needs}))
+
+        # Both ended green and left it to the other one; nobody was asked; GitHub skipped both although the gates are green.
+        self.assertTrue(red(second=("success", "")))
+        self.assertTrue(red())
+        self.assertTrue(red(first=("skipped", ""), **{"release-more": "skipped", "stress": "skipped", "release-smoke": "skipped",
+                                                      "tsan": "skipped"}))
+        # Uploaded by either one, also when the other one never got its Mac.
+        for first, second in ((("success", "1"), ("skipped", "")), (("success", ""), ("success", "2")), (("cancelled", ""), ("success", "1")),
+                              (("success", "1"), ("cancelled", ""))):
+            self.assertFalse(red(first=first, second=second))
+        # Red, cancelled or without a Mac: the run is red already, and a restart must find only that job.
+        for first, second in ((("failure", ""), ("success", "")), (("cancelled", ""), ("cancelled", "")), (("success", ""), ("failure", ""))):
+            self.assertFalse(red(first=first, second=second))
+        # Nothing to upload, or a gate that is not green.
+        self.assertFalse(red(ready=""))
+        self.assertFalse(red(gate="failure", first=("skipped", "")))
+        self.assertFalse(red(gate="skipped", first=("skipped", "")))
+        self.assertFalse(red(first=("skipped", ""), tsan="failure"))
 
 
 PROBE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "upload-mac", "probe.json")
@@ -191,8 +227,9 @@ class MineTests(unittest.TestCase):
 
     def test_a_job_without_a_mac_holds_nothing(self):
         # GitHub fills started_at of a waiting job too (build 114).
-        for status, conclusion in (("queued", None), ("completed", "cancelled")):
-            jobs = [self.job(upload_mac.FIRST, "2026-12-24T00:10:00Z", status, 0, conclusion=conclusion),
+        # Should it ever name a runner while the job still waits: both would leave the upload to the other one (round 2).
+        for status, conclusion, runner in (("queued", None, 0), ("completed", "cancelled", 0), ("queued", None, 7), ("waiting", None, 7)):
+            jobs = [self.job(upload_mac.FIRST, "2026-12-24T00:10:00Z", status, runner, conclusion=conclusion),
                     self.job(upload_mac.SECOND, "2026-12-24T00:16:00Z")]
             self.assertTrue(self.mine([jobs], upload_mac.SECOND)[0])
 
@@ -233,7 +270,7 @@ class MineTests(unittest.TestCase):
                                        self.job(upload_mac.SECOND, "2026-12-24T00:10:30Z")], 0, "mine=false")):
             ask = mock.Mock(side_effect=answer) if isinstance(answer, Exception) else mock.Mock(return_value=answer)
             with self.subTest(line=line), mock.patch.dict(os.environ, env), mock.patch.object(upload_mac.mac_keep, "jobs_of", ask), \
-                    mock.patch("time.sleep"), mock.patch.object(upload_mac.mine, "__defaults__", (6, 10, lambda _: None)), \
+                    mock.patch.object(upload_mac.mac_keep.again, "__defaults__", (5, 15, lambda _: None)), mock.patch.object(upload_mac.mine, "__defaults__", (6, 10, lambda _: None)), \
                     contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(upload_mac.main(["mine"]), status)
                 self.assertIn(line, out.getvalue())
@@ -281,6 +318,13 @@ class ReadersTests(unittest.TestCase):
                                    (self.UP, self.RED, 1)):
             with self.subTest(first=first, second=second):
                 self.assertEqual(kennzahl.judge([(run, self.jobs(first, second))])["red"], red)
+        # A red that only sums up or tags stays red, with and without the request that was not needed (second review, round 2).
+        for name in ("Tag the TestFlight build", "UI flow / UI verdict"):
+            for conclusion, runner in (("failure", 9), ("cancelled", 0)):
+                other = dict(self.jobs(self.UP, self.UP)[0], name=name, conclusion=conclusion, runner_id=runner, steps=[])
+                for jobs in (self.jobs(self.UP, self.LOST) + [other], self.jobs(self.UP, self.UP)[:1] + [other]):
+                    with self.subTest(name=name, runner=runner, jobs=len(jobs)):
+                        self.assertEqual(kennzahl.judge([(run, jobs)])["red"], 1)
 
     def test_the_newest_testflight_run_says_so(self):
         for tags, said in (([{"ref": "refs/tags/build-115"}], "failure (build uploaded)"), ([], "failure")):

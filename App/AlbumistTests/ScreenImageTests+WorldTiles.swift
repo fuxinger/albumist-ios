@@ -42,8 +42,8 @@ extension ScreenImageTests {
         for state in TilesState.allCases {
             let name = "world-tiles-\(state.rawValue)", model = state.model()
             TileGlobeStore.shared.setForTesting(nil)
-            Self.keepPhotos(for: model, width: variant.width - 2 * Theme.Spacing.screen)
-            let tiles = ScrollView { StartWorldTile().padding(Theme.Spacing.screen) }.background(Theme.background)
+            Self.keepPhotos(for: model, width: variant.width - 2 * Theme.Spacing.l)
+            let tiles = ScrollView { StartWorldTile().padding(Theme.Spacing.l) }.background(Theme.background)
             let shown = try await ScreenRendering.render(AnyView(tiles), variant, model: model, expecting: state.expected)
             defer { shown.close() }
             if state.hasGlobe, TileGlobeStore.shared.shown == nil {

@@ -60,7 +60,7 @@ extension LibraryKindTests {
         if night, let town = mainTown(spots), !trip.title.contains(town) {
             return "is not named after \(town), where most of its \(spots.count) photos were taken"
         }
-        let folders = countriesWithMost(spots)
+        let folders = countriesWithMost(spots, night: night)
         if !folders.isEmpty, !folders.contains(where: { countryNames($0).contains(trip.folderPath.last ?? "") }) {
             return "is not in the folder of the country with most of its \(spots.count) photos (\(folders.sorted()))"
         }
@@ -69,11 +69,16 @@ extension LibraryKindTests {
 
     /// The countries that may hold the most photos, one in twenty apart. Where the map is certain of the country, a photo is in
     /// the one the place search names; near a border, where the map draws coarser and the app names a field of up to a few
-    /// kilometres after one of its photos, in either.
-    static func countriesWithMost(_ spots: [Spot]) -> Set<String> {
+    /// kilometres after one of its photos, in either. Until the night has looked up every place, so are photos the map is certain
+    /// of, next to others across the border: Kreuzlingen under the name of Konstanz (Z467).
+    static func countriesWithMost(_ spots: [Spot], night: Bool) -> Set<String> {
         var sure: [String: Int] = [:], possible: [String: Int] = [:]
         for spot in spots {
-            let names = [spot.name, spot.map].compactMap { $0?.isoCountryCode }, codes = Set(spot.mapIsCertain ? Array(names.prefix(1)) : names)
+            let names = [spot.name, spot.map].compactMap { $0?.isoCountryCode }
+            var codes = Set(spot.mapIsCertain ? Array(names.prefix(1)) : names)
+            if !night {
+                codes.formUnion(spots.filter { GeoMath.distance($0.place, spot.place) <= 10_000 }.compactMap { $0.name?.isoCountryCode })
+            }
             for code in codes { possible[code, default: 0] += 1 }
             if codes.count == 1, let code = codes.first { sure[code, default: 0] += 1 }
         }

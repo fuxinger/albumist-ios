@@ -877,6 +877,9 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 24.12. Bildschirmfotos und Dokumente, deren Text iOS nicht lesen kann, halten die Analyse nicht mehr an (Z538). Lagen fünf davon
+  nebeneinander, hielt Albumist die Texterkennung für kaputt und hörte in jedem Lauf dort auf: Neue Fotos brachten keine Vorschläge
+  mehr. Jetzt prüft es an einem schon gelesenen Bild nach, versucht die fünf noch zweimal und macht dann ohne sie weiter.
 - 23.12. Fotos, die du aus einer Reise herausnimmst, fehlen jetzt auch auf der Karte und im Film dieser Reise, im Album um den Film und
   bei ihren Favoriten (Z350, Teil von A201, E30-136). Bisher zählte nur die Seite der Reise richtig. Tage, Orte und Fotozahl sind
   überall gleich; „Rückgängig“ stellt alles wieder her. Länder und Städte bleiben im Reisepass, denn du warst dort; erst wenn

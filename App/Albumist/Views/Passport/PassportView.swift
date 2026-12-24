@@ -56,6 +56,8 @@ struct PassportScreen: View {
     var passport: Passport
     @State private var turner: PassportTurner
     @State private var way: PassportWay
+    /// It lies on the table again and is about to go (`Navigator.leave`).
+    @State private var showsTabBar = false
     /// The overview and the map show this year; nil: all.
     @State private var year: Int?
     /// „Welt“ or „Europa“ as tapped; nil: as the countries lie (`Passport.opensOnEurope`).
@@ -126,7 +128,7 @@ struct PassportScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .accessibilityAction(.escape) { close() } // the hidden back button had it
-        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbarVisibility(showsTabBar ? .automatic : .hidden, for: .tabBar)
         .toolbar { bar }
         .sheet(item: $sheet) { sheet in
             PassportSheetView(sheet: sheet, passport: passport, year: $year, page: settled, act: act)
@@ -189,7 +191,7 @@ struct PassportScreen: View {
                 withAnimation(.snappy(duration: 0.25)) { scroll.scrollTo(edge: .top) }
                 try? await Task.sleep(for: .milliseconds(270))
             }
-            await way.goBack(turner) { navigator.still { $0.pop(ifStill: mark) } }
+            await way.goBack(turner) { Task { await navigator.leave(ifStill: mark) { showsTabBar = true } } }
         }
     }
 

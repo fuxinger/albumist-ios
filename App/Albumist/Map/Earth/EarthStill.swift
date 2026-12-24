@@ -75,11 +75,12 @@ enum EarthStill {
     }
 }
 
-/// What the small earth is drawn with: the shader and the smaller pictures of the earth, let go of together with this.
-struct EarthBrush {
+/// What the small earth is drawn with: the shader and the smaller pictures of the earth, let go of together with this. One task after the
+/// other has it, never two at once.
+struct EarthBrush: @unchecked Sendable {
     let textures: EarthTextures
+    let pipeline: any MTLRenderPipelineState
     private let queue: any MTLCommandQueue
-    private let pipeline: any MTLRenderPipelineState
     private let inks: any MTLBuffer
 
     static func make() -> Result<EarthBrush, EarthLoadError> {
@@ -90,7 +91,7 @@ struct EarthBrush {
         let box = EarthDevice(device: device)
         switch (EarthImages.load(box, width: EarthStill.width), EarthRenderer.pipeline(box)) {
         case (.success(let textures), .success(let built)):
-            return .success(EarthBrush(textures: textures, queue: queue, pipeline: built.state, inks: inks))
+            return .success(EarthBrush(textures: textures, pipeline: built.state, queue: queue, inks: inks))
         case (.failure(let error), _), (_, .failure(let error)): return .failure(error)
         }
     }

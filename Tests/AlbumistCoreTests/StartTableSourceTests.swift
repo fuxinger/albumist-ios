@@ -80,6 +80,25 @@ struct StartTableSourceTests {
         let still = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthStill.swift"))
         #expect(still.contains("EarthImages.load(box, width: EarthStill.width)") && still.contains("static let width = 2_048"))
         #expect(!still.contains("static var"))
+        // Made ready before a tap it is the smaller pictures only, given away once and let go of when the app is left or memory is short.
+        let ahead = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthAhead.swift"))
+        #expect(ahead.contains("EarthBrush.make()") && !ahead.contains("EarthImages") && ahead.contains("didReceiveMemoryWarningNotification"))
+        #expect(try #require(AppSource.body(of: "func given()", in: ahead)).contains("making = nil"))
+        let globe = AppSource.code(try AppSource.read("App/Albumist/Views/Start/Tile/StartGlobe.swift"))
+        #expect(globe.contains("if !isOnScreen { EarthAhead.shared.letGo() }"))
+        #expect(globe.contains("guard opensSoon, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }"))
+        let soon = try #require(AppSource.body(of: "private var opensSoon: Bool", in: globe))
+        #expect(soon.contains("isSeen") && soon.contains("!reduceMotion"), "\(soon)")
+    }
+
+    /// The tile's picture of the globe gives way to the drawn earth, so the way out of the tile begins only once that can be drawn: begun
+    /// before, one saw the continents twice (Mac run 51505465372).
+    @Test func theGlobeGrowsOnlyOnceItIsDrawn() throws {
+        let way = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthModel+Way.swift"))
+        #expect(try #require(AppSource.body(of: "func goOn(by seconds: Double)", in: way))
+            .contains("now.part > 0 || now.waited >= Way.patience || isOpen && appear > 0 && now.room == motion.frame"))
+        let load = try #require(AppSource.body(of: "func load()", in: AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthRenderer.swift"))))
+        #expect(load.contains("model.way != nil, let first = await EarthAhead.shared.given()"))
     }
 
     /// The globe and the passport come out of their tiles and go back (`TileOpening`) only where nothing speaks against it: never with Reduce
@@ -94,7 +113,9 @@ struct StartTableSourceTests {
         let passport = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportView.swift"))
         for (page, code) in [("globe", earth), ("passport", passport)] {
             let close = try #require(AppSource.body(of: "private func close()", in: code), "\(page)")
-            for part in ["still.isCurrent", "!reduceMotion", "return dismiss()", "$0.pop(ifStill: mark)"] { #expect(close.contains(part), "\(page): \(part)") }
+            for part in ["still.isCurrent", "!reduceMotion", "return dismiss()", "navigator.leave(ifStill: mark) { showsTabBar = true }"] {
+                #expect(close.contains(part), "\(page): \(part)")
+            }
             #expect(code.contains(".navigationTransition(.zoom(sourceID: Self.zoomSource, in: zoom))"), "\(page): iOS' own way when there is none")
         }
         #expect(earth.contains("Task.sleep(for: .seconds(3))") && earth.contains("earth.arrive()"))
@@ -111,8 +132,9 @@ struct StartTableSourceTests {
         #expect(globe.contains("turns: !reduceMotion && model.analysedOnce && TravelStageDay.isCalm)"))
         #expect(globe.contains(".onScrollVisibilityChange(threshold: 0.6) { isInSight = $0 }"))
         #expect(globe.contains("if reduceMotion { store.arrive() } else { await store.turn() }"))
-        let now = try #require(AppSource.body(of: "private var turnsNow: Bool", in: globe))
-        for rule in ["store.next != nil", "isInSight", "model.isOnScreen", "$0.showing && $0.path.isEmpty"] { #expect(now.contains(rule), "\(rule): \(now)") }
+        #expect(try #require(AppSource.body(of: "private var turnsNow: Bool", in: globe)).contains("store.next != nil && isSeen"))
+        let seen = try #require(AppSource.body(of: "private var isSeen: Bool", in: globe))
+        for rule in ["isInSight", "model.isOnScreen", "$0.showing && $0.path.isEmpty"] { #expect(seen.contains(rule), "\(rule): \(seen)") }
         #expect(!globe.contains("TimelineView") && !globe.contains("repeatForever"))
         let shader = try AppSource.read("App/Albumist/Map/Earth/EarthShader.swift")
         #expect(shader.contains("inks[here].level.x > 0.0 ? 1.0 : 0.0"), "a country whose colour only comes has its place from the start")

@@ -59,6 +59,13 @@ struct StartGlobe: View {
         }
         .task(id: wanted) { await draw(wanted) }
         .onScrollVisibilityChange(threshold: 0.6) { isInSight = $0 }
+        .task(id: opensSoon) {
+            guard opensSoon, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+            // Not while the page only scrolls by.
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { EarthAhead.shared.prepare() }
+        }
+        .onChange(of: model.isOnScreen) { _, isOnScreen in if !isOnScreen { EarthAhead.shared.letGo() } }
         .task(id: turnsNow) {
             guard turnsNow else { return }
             // A moment to see where it stands.
@@ -68,10 +75,14 @@ struct StartGlobe: View {
         }
     }
 
-    /// A new trip's globe waits, and the tile is what one looks at: on the page in front, in the app in front.
-    private var turnsNow: Bool {
-        store.next != nil && isInSight && model.isOnScreen && (navigator.map { $0.showing && $0.path.isEmpty } ?? true)
-    }
+    /// The tile is what one looks at: on the page in front, in the app in front.
+    private var isSeen: Bool { isInSight && model.isOnScreen && (navigator.map { $0.showing && $0.path.isEmpty } ?? true) }
+
+    /// A new trip's globe waits.
+    private var turnsNow: Bool { store.next != nil && isSeen }
+
+    /// A tap would open the globe out of the tile: what it is drawn with is made ready (`EarthAhead`).
+    private var opensSoon: Bool { store.shown != nil && store.next == nil && isSeen && !reduceMotion }
 
     private var wanted: Wanted {
         let trips = count.trips.suffix(Self.mostTrips).map(\.id.rawValue)

@@ -184,6 +184,15 @@ extension Navigator {
         path.removeLast()
     }
 
+    /// The page lies on the start page's tile again and goes. `showBar`: it has the tab bar again first. Coming only with the start page it was
+    /// missing for a picture or two (Mac run 51505465372).
+    func leave(ifStill mark: Mark, showBar: @MainActor () -> Void) async {
+        guard self.mark == mark else { return }
+        still { _ in showBar() }
+        try? await Task.sleep(for: .milliseconds(50))
+        still { $0.pop(ifStill: mark) }
+    }
+
     /// Changes the path without a motion of iOS: the page brings its own.
     func still(_ change: (Navigator) -> Void) {
         var transaction = Transaction(animation: nil)

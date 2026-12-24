@@ -25,6 +25,8 @@ struct EarthScreen: View {
     @State private var earth: EarthModel
     @State private var cards: [PassportTrip] = []
     @State private var isLoaded = false
+    /// It lies on its tile again and is about to go (`Navigator.leave`).
+    @State private var showsTabBar = false
     @State private var footHeight: CGFloat = 0
     @State private var map: MapRequest?
     /// „Alle Länder als Liste“ of Apple's map: the passport opens once the map is gone.
@@ -103,7 +105,7 @@ struct EarthScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbarVisibility(showsTabBar ? .automatic : .hidden, for: .tabBar)
         .toolbar { bar }
         .accessibilityAction(.escape) { if earth.telling != nil { earth.skip() } else { close() } }
         .filmGate(films) { film = $0 }
@@ -335,11 +337,11 @@ extension EarthScreen {
     private func close() {
         guard let still, let place = still.earth, still.isCurrent, !reduceMotion, earth.isOpen, earth.opening == nil, earth.problem == nil,
               let navigator else { return dismiss() }
-        let mark = navigator.mark, leave: @MainActor () -> Void = { navigator.still { $0.pop(ifStill: mark) } }
-        earth.goBack(still.opening, to: place, done: leave)
+        let mark = navigator.mark
+        earth.goBack(still.opening, to: place) { Task { await navigator.leave(ifStill: mark) { showsTabBar = true } } }
         Task {
             try? await Task.sleep(for: .seconds(2))
-            leave()
+            await navigator.leave(ifStill: mark) { showsTabBar = true }
         }
     }
 

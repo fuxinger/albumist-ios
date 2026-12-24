@@ -10,12 +10,13 @@ extension EarthModel {
         var from: EarthView
         var part = 0.0
         var goesBack = false
-        /// How long the tile already waits for the page to know where the earth will stand, and where that was at the last picture.
+        /// How long the tile already waits until the earth can be drawn and the page knows where it will stand, and where that was at the last
+        /// picture. Begun before, the tile's picture would grow without the earth and not lie over it any more when it comes.
         var waited = 0.0
         var room: EarthFrame?
         var done: @MainActor () -> Void
         /// No tap waits longer.
-        static let patience = 0.6
+        static let patience = 0.9
     }
 
     /// What is seen of it now.
@@ -26,7 +27,8 @@ extension EarthModel {
 
         init(_ way: Way, to place: EarthView, appear: Double) {
             step = way.opening.globe(way.part, from: way.from, to: place)
-            cover = 1 - min(appear, max(0, min(1, (TileOpening.smooth(way.part) - 0.03) / 0.3)))
+            // Gone before the earth has turned much under it.
+            cover = 1 - min(appear, max(0, min(1, (TileOpening.smooth(way.part) - 0.02) / 0.18)))
         }
     }
 
@@ -55,7 +57,7 @@ extension EarthModel {
         guard var now = way else { return false }
         if now.goesBack {
             now.part -= seconds / (TileOpening.globeSeconds * TileOpening.back)
-        } else if now.part > 0 || now.waited >= Way.patience || isOpen && now.room == motion.frame {
+        } else if now.part > 0 || now.waited >= Way.patience || isOpen && appear > 0 && now.room == motion.frame {
             now.part += seconds / TileOpening.globeSeconds
         } else {
             now.waited += seconds

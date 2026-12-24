@@ -105,14 +105,11 @@ final class EarthRenderer: NSObject {
         let box = EarthDevice(device: device), began = CACurrentMediaTime()
         loading?.cancel()
         loading = Task { [weak self] in
-            // Off the main thread as parts of this task, so they end with it.
-            async let built = Self.built(box)
             // Out of its tile the earth is small at first: smaller pictures are there sooner, and the whole ones take their place.
-            if self?.model.way != nil, case .success(let first) = await EarthImages.loaded(box, width: EarthStill.width),
-               case .success(let pipeline) = await built, let self, !isStopped, !Task.isCancelled {
-                (self.textures, self.pipeline) = (first, pipeline.state)
-                needsPicture()
-            }
+            if self?.model.way != nil, let first = await EarthAhead.shared.given(), let self, !isStopped, !Task.isCancelled { begin(with: first) }
+            // Off the main thread as parts of this task, so they end with it.
+            let ready = self?.pipeline.map { Pipeline(state: $0) }
+            async let built = Self.built(box, ready: ready)
             async let drawn = EarthImages.loaded(box)
             let (textures, pipeline) = await (drawn, built)
             guard let self, !isStopped, !Task.isCancelled else { return }
@@ -128,6 +125,13 @@ final class EarthRenderer: NSObject {
         }
     }
 
+    /// The way out of the tile: the tile's own picture lies over the earth until it is drawn, so before the first step it is there at once.
+    private func begin(with brush: EarthBrush) {
+        (textures, pipeline) = (brush.textures, brush.pipeline)
+        if model.way?.part == 0 { appear = 1 }
+        needsPicture()
+    }
+
     /// About 170 MB lie under the film, Apple's map or another page: they come again when the earth is in sight (`needsPicture`).
     private func memoryIsShort() {
         guard model.isCovered || view?.window == nil, textures != nil else { return }
@@ -139,7 +143,9 @@ final class EarthRenderer: NSObject {
     }
 
     @concurrent
-    nonisolated static func built(_ box: EarthDevice) async -> Result<Pipeline, EarthLoadError> { pipeline(box) }
+    nonisolated private static func built(_ box: EarthDevice, ready: Pipeline?) async -> Result<Pipeline, EarthLoadError> {
+        ready.map { .success($0) } ?? pipeline(box)
+    }
 
     nonisolated static func pipeline(_ box: EarthDevice) -> Result<Pipeline, EarthLoadError> {
         do {

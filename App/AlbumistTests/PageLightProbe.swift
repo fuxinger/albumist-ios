@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Photos
 import QuartzCore
@@ -10,8 +11,8 @@ import AlbumistCore
 
 /// The dark mode (E30-148) on the simulator's own screen with free photos in Photos: every page with a large photo while it scrolls, and
 /// the other main pages. For the recording of the Mac proof (mode film), because no picture taken in the app shows the system's bars and
-/// their edge as they are. It says what colour lies under the bar at each stop and how evenly the pictures came (`SCREEN_FACT light …`),
-/// and fails only when a page does not draw.
+/// their edge as they are. It says what colour lies under the bar at each stop, how evenly the pictures came and where the main thread
+/// stood when a page kept it for a second or more (`SCREEN_FACT light …`), and fails only when a page does not draw.
 ///
 /// One of the picture tests, so that it never has the screen together with them.
 extension ScreenImageTests {
@@ -64,7 +65,9 @@ private enum PageLightProbe {
     }
 
     static func pages() async throws {
-        let model = ScreenFixture.model(ids: try await putIntoPhotos())
+        let model = ScreenFixture.model(ids: try await putIntoPhotos()), stands = StandstillWatch()
+        stands.start()
+        defer { stands.stop() }
         for index in [0, 1, 2, 3] { try await show(.trip(index), model, isDark: true) }
         for page in [Page.start, .country, .unsorted, .suggestions, .settings] { try await show(page, model, isDark: true) }
         for page in [Page.trip(0), .start] { try await show(page, model, isDark: false) }
@@ -201,6 +204,41 @@ private enum PageLightProbe {
         var told: String {
             let ms = gaps.map { Int(($0 * 1_000).rounded()) }
             return "\(ms.count) pictures, longest \(ms.max() ?? 0) ms, over 34 ms: \(ms.filter { $0 > 34 })"
+        }
+    }
+
+    /// Where the main thread stands when it does not answer: its frames after 1, 3 and 5 seconds. In the second run of this probe
+    /// (24.12.2026) the start page came only 8 seconds after it was opened, and nothing said why.
+    private final class StandstillWatch: @unchecked Sendable {
+        private let lock = NSLock()
+        private var answered = Date(), isOver = false
+
+        @MainActor
+        func start() {
+            MainThreadWatch.shared.mainPort = mach_thread_self()
+            let thread = Thread { [self] in watch() }
+            thread.name = "Page light standstill watch"
+            thread.start()
+        }
+
+        func stop() { lock.withLock { isOver = true } }
+
+        private func watch() {
+            var told = 0
+            while !lock.withLock({ isOver }) {
+                DispatchQueue.main.async { [self] in lock.withLock { answered = Date() } }
+                Thread.sleep(forTimeInterval: 0.1)
+                let waited = Date().timeIntervalSince(lock.withLock { answered })
+                guard waited >= 1 else {
+                    told = 0
+                    continue
+                }
+                guard told < 3, waited >= [1, 3, 5][told] else { continue }
+                told += 1
+                let main = MainThreadWatch.shared.readThreads().first(where: \.isMain)?.addresses ?? []
+                let frames = main.enumerated().map { MainThreadWatch.symbol($0.element, isReturnAddress: $0.offset > 0) }
+                print("SCREEN_FACT light standstill \(String(format: "%.1f", waited)) s: \(frames.joined(separator: " | "))")
+            }
         }
     }
 }

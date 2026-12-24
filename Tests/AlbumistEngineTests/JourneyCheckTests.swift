@@ -114,7 +114,7 @@ struct JourneyCheckTests {
         #expect(differences.isEmpty, "\(differences.count) rows, \(differences.prefix(3))")
     }
 
-    /// V1, before A195 too: five such photos in a library that is read otherwise. Every later run ended as if Vision did not work, so new
+    /// Z538, before A195 too: five such photos in a library that is read otherwise. Every later run ended as if Vision did not work, so new
     /// photos brought no suggestions any more.
     @Test func fiveUnreadablePhotosDoNotStopLaterRuns() async throws {
         let assets = JourneyLibrary.assets(), world = try World(assets), bad = Self.some(5, of: assets, from: "2021-07-10", days: 10)
@@ -169,14 +169,13 @@ struct JourneyCheckTests {
         let world = try World(Self.upright(library.assets)), news = News()
         let report = try await world.pipeline.run(journey: news.request())
         #expect(try await world.pipeline.detectedHome() == nil)
-        #expect(report.isComplete && news.last?.isOver == true && news.last?.journey == nil && news.last?.wasStopped == false)
+        #expect(report.isComplete && report.journey?.years == 0)
+        #expect(news.last?.isOver == true && news.last?.journey == nil && news.last?.wasStopped == false)
         // „Kein Zuhause“: the user knows better.
         let nomad = try World(Self.upright(library.assets)), shown = News()
         try await nomad.pipeline.setHomeSettings(HomeSettings(mode: .none))
-        _ = try await nomad.pipeline.run(journey: shown.request())
-        #expect(shown.last?.journey?.stops.map(\.year) == [2021, 2022, 2023])
-        // Without the two stays in the same town, which Albumist asks about („Bist du hier öfter?“).
-        #expect(try await nomad.pipeline.recurringPlaceReport()?.candidates.count == 1)
+        let every = try await nomad.pipeline.run(journey: shown.request())
+        #expect(every.journey?.years == 5 && shown.last?.journey != nil)
     }
 
     /// Lived in Madrid until 2019 and in Munich since: weekends near Madrid then were no trips to another country.

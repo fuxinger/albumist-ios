@@ -37,7 +37,8 @@ struct JourneyPlanTests {
                               maxDistanceFromHomeMeters: distance ?? GeoMath.distance(place, JourneyPlanTests.home), distinctStops: 1, kind: kind))
         }
 
-        func plan(home: @escaping (Date) -> JourneyPlan.Home = { _ in .place(JourneyPlanTests.home) }, asked: [GeoCoordinate] = [], now: String = "2026-12-24") -> JourneyPlan {
+        func plan(home: (Date) -> JourneyPlan.Home = { _ in .place(JourneyPlanTests.home) }, asked: [GeoCoordinate] = [],
+                  now: String = "2026-12-24") -> JourneyPlan {
             JourneyPlan(assets: assets, trips: trips, home: home, asked: asked, calendar: Fixture.calendar, now: Fixture.date(now),
                         lookup: { JourneyPlanTests.map.lookup($0) })
         }

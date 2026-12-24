@@ -20,12 +20,20 @@ extension ScreenImageTests {
 
 @MainActor
 private enum TimeJourneyProbe {
-    private static let years: [(year: Int, place: TimeJourney.Place, photos: [String])] = [
-        (2016, .init(german: "Dänemark", english: "Denmark"), ["kopenhagen", "siena", "lissabon-bica"]),
-        (2018, .init(german: "Italien", english: "Italy"), ["siena-dom", "montepulciano", "pienza", "montalcino", "asciano"]),
-        (2019, .init(german: "Frankreich", english: "France"), ["paris", "florenz", "lissabon-gasse"]),
-        (2022, .init(german: "Portugal", english: "Portugal"), ["lissabon-morgen", "lissabon-tram", "lissabon-abend", "lissabon-balkon"]),
-        (2025, .init(german: "Italien", english: "Italy"), ["san-quirico-zypressen", "san-gimignano", "florenz-ponte-vecchio", "monticchiello"]),
+    private struct Year {
+        var year: Int
+        var place: TimeJourney.Place
+        var photos: [String]
+    }
+
+    private static let italy = TimeJourney.Place(german: "Italien", english: "Italy")
+    private static let years = [
+        Year(year: 2016, place: .init(german: "Dänemark", english: "Denmark"), photos: ["kopenhagen", "siena", "lissabon-bica"]),
+        Year(year: 2018, place: italy, photos: ["siena-dom", "montepulciano", "pienza", "montalcino", "asciano"]),
+        Year(year: 2019, place: .init(german: "Frankreich", english: "France"), photos: ["paris", "florenz", "lissabon-gasse"]),
+        Year(year: 2022, place: .init(german: "Portugal", english: "Portugal"),
+             photos: ["lissabon-morgen", "lissabon-tram", "lissabon-abend", "lissabon-balkon"]),
+        Year(year: 2025, place: italy, photos: ["san-quirico-zypressen", "san-gimignano", "florenz-ponte-vecchio", "monticchiello"]),
     ]
     /// Photos a year, as a library of 14,776 may have them.
     private static let perYear = [2014: 310, 2015: 620, 2016: 1_180, 2017: 890, 2018: 1_730, 2019: 2_050, 2020: 960, 2021: 1_240, 2022: 1_910,

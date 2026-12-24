@@ -1884,7 +1884,8 @@ public actor AnalysisPipeline {
     /// The analyzer failed on photos in a row: does it fail on every photo, or are these the problem? It looks once more at one it has
     /// read before, `last` or one of an earlier run. Before (check of A195, M1): once the good photos of a library were read, five
     /// unreadable ones were left in a row, and every run from then on ended as if Vision did not work, without new suggestions.
-    private func stillReads(_ last: AssetSnapshot?, of all: [AssetSnapshot], request: ContentAnalysisRequest, control: AnalysisRunControl) async throws -> Bool {
+    private func stillReads(_ last: AssetSnapshot?, of all: [AssetSnapshot], request: ContentAnalysisRequest,
+                            control: AnalysisRunControl) async throws -> Bool {
         let tries = 3
         var known = last.map { [$0] } ?? []
         var rest = all[...]

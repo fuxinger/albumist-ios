@@ -566,11 +566,13 @@
 ## Deine Zeitreise (A195, E30-143)
 
 - Sie braucht drei Jahre mit einer sicheren Reise und zwölf Fotos, die sie zeigen darf. Sicher heißt: im Ausland oder mehr als 200 km
-  von zu Hause; Orte, zu denen Albumist noch fragt („Bist du hier öfter?“), bleiben weg. Sonst kommt gleich die Startseite.
+  von zu Hause, gemessen am Zuhause von damals; Orte, zu denen Albumist noch fragt („Bist du hier öfter?“), bleiben weg. Sonst kommt
+  gleich die Startseite. Kennt Albumist kein Zuhause (kaum Fotos aus dem Alltag), gibt es keine Zeitreise, außer du sagst „Kein Zuhause“.
 - Gezeigt wird nur, was die Bilderkennung sicher als Landschaft oder Bauwerk erkennt, ohne Menschen. An 998 freien Reisefotos bestanden
   15 %; auf 4 davon waren Menschen klein im Hintergrund. Je Jahr werden höchstens 48 Fotos angesehen, ein Jahr nur mit Fotos von
   Menschen fehlt also.
-- Fotos, die nur in iCloud liegen, fehlen. Mit „iPhone-Speicher optimieren“ können das viele sein.
+- Fotos, die nur in iCloud liegen, fehlen. Mit „iPhone-Speicher optimieren“ können das viele sein. Ausgeblendete Fotos kommen nie vor.
+- Antwortet die Fotos-App fünf Sekunden lang nicht, endet die Suche. Die Analyse geht weiter, und der nächste Lauf versucht es neu.
 - Sind „Themen“ und „Dokumente“ ausgeschaltet, sagt nichts, was ein Foto zeigt: Dann gibt es keine Zeitreise.
 - Bei Hitze oder fast leerem Akku wartet sie auf den nächsten Lauf der ersten Analyse.
 - „Zeitreise ansehen“ stellt sie neu aus dem zusammen, was die Analyse gespeichert hat: Neue oder gelöschte Fotos und ein anderes

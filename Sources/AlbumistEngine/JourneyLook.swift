@@ -202,9 +202,7 @@ extension AnalysisPipeline {
                     }
                     inFlight += 1
                     group.addTask { [analyzer, wanted = ahead.wanted] in
-                        (photo, await Self.look(at: photo, known: earlier, isSharp: { photo in
-                            await Self.isSharp(photo, wanted, control: control)
-                        }) {
+                        (photo, await Self.look(at: photo, known: earlier, wanted: wanted, control: control) {
                             guard let control else { throw CancellationError() }
                             return try await control.cancellingOnPause { try await analyzer.analyzeContent(photo, request: request) }
                         })
@@ -223,12 +221,12 @@ extension AnalysisPipeline {
     }
 
     /// One photo: what is known of it, or what `read` finds.
-    private static func look(at photo: AssetSnapshot, known: ContentAnalysis?, isSharp: @Sendable (AssetSnapshot) async -> Bool?,
+    private static func look(at photo: AssetSnapshot, known: ContentAnalysis?, wanted: JourneyRequest, control: AnalysisRunControl?,
                              read: @Sendable () async throws -> ContentAnalysis) async -> LookAhead.Look {
         do {
             let result = if let known { known } else { try await read() }
             let shows = JourneyScenery.shows(result, of: photo)
-            let sharp = shows ? await isSharp(photo) : nil
+            let sharp = shows ? await isSharp(photo, wanted, control: control) : nil
             return .read(result, isNew: known == nil, shows: shows, isSharp: sharp)
         } catch {
             return .failed(isAnalyzer: !(error is AnalysisError), stops: error is PhotosNotResponding || error is CancellationError)

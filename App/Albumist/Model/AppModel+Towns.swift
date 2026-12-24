@@ -10,6 +10,8 @@ final class TownsBeside {
     @ObservationIgnored fileprivate var control: AnalysisRunControl?
     /// Towns came that no suggestion was made with yet.
     @ObservationIgnored fileprivate var untold = false
+    /// The new names the app has followed (`followRenamedPlaces`): two refreshes may bring the same.
+    @ObservationIgnored fileprivate var followed: Set<UUID> = []
     /// Screens on which the user reads a suggestion or a preview: nothing is renamed under them.
     @ObservationIgnored fileprivate var readers = 0
     /// The suggestions are being made again with the towns: given up when the user opens one or makes an album meanwhile.
@@ -35,7 +37,10 @@ extension AppModel {
             let left = await TownCatchUp(pipeline).run(control: control, untold: untold, counted: { [weak self] in await self?.countsOpenTowns($0) },
                                                        tell: { [weak self] in await self?.tellOfTowns() ?? false })
             if left { towns.untold = true }
-            if towns.control === control { towns.control = nil }
+            guard towns.control === control else { return }
+            towns.control = nil
+            // Owed since its last word (`followRenamedPlaces`).
+            if towns.untold, !left { askForOpenTowns() }
         }
     }
 
@@ -82,11 +87,18 @@ extension AppModel {
     /// An album or a plan is about to be made from the suggestions as they are.
     func keepSuggestions() { towns.telling?.pause() }
 
-    /// A place's suggestion has its town's name now and is another one with it (`DecidedPlaces`): what the user decided about it
-    /// goes on here as it did in the analysis.
-    func followRenamedPlaces() async {
-        guard let renamed = await pipeline?.takeRenamedPlaces(), !renamed.isEmpty else { return }
-        goOn(with: renamed)
+    /// The suggestions on screen are the new ones from this moment. A place's suggestion with its town's name is another one now
+    /// (`DecidedPlaces`): what the user decided about it goes on here as it does in the analysis, also what was tapped until now. Was
+    /// it something the new suggestions were made without, they are made once more.
+    func followRenamedPlaces(_ sets: [RenamedPlaces]) {
+        let new = sets.filter { towns.followed.insert($0.id).inserted }
+        guard !new.isEmpty else { return }
+        goOn(with: new.flatMap(\.places))
+        Task {
+            guard (try? await pipeline?.areShown(new)) == true else { return }
+            towns.untold = true
+            askForOpenTowns()
+        }
     }
 
     // MARK: Dein Zuhause

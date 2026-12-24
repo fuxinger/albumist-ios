@@ -1216,10 +1216,12 @@ public actor AlbumistStore: PlanJournal {
     }
 
     /// Several values in one transaction: a crash or an error leaves all of them or none.
-    /// `removing`: keys deleted in the same transaction. `afterEach` (tests only) runs inside
+    /// `removing`: keys deleted in the same transaction. `adding` and `lifting`: overrides stored and removed with them.
+    /// `afterEach` (tests only) runs inside
     /// the transaction after each value, in key order; throwing there rolls everything back,
     /// like the app being ended half way.
     public func setValues(_ values: [String: any Encodable & Sendable], removing: Set<String> = [],
+                          adding: [UserOverride] = [], lifting: Set<AlbumistID> = [],
                           afterEach: (@Sendable (String) throws -> Void)? = nil) throws {
         try db.durably {
             try db.transaction {
@@ -1230,6 +1232,8 @@ public actor AlbumistStore: PlanJournal {
                 for key in removing.sorted() where values[key] == nil {
                     try db.execute("DELETE FROM settings WHERE key = ?", [.text(key)])
                 }
+                for override in adding { try insertOverride(override) }
+                for id in lifting { try removeOverride(id) }
             }
         }
     }

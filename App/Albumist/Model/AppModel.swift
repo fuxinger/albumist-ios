@@ -493,11 +493,13 @@ final class AppModel {
     /// "Rückgängig" after "Aus Vorschlag entfernen" (A159 point 7): exactly these photos are in the suggestion again;
     /// every other photo taken out before stays out, and nothing else changes. In one write, like taking them out. False:
     /// the store failed, nothing changed, and the app says so.
-    func putBack(_ assets: Set<AssetID>, into proposal: AlbumProposal) async -> Bool {
+    /// `earlier`: the IDs the suggestion had since (`ChangeNote.earlier`).
+    func putBack(_ assets: Set<AssetID>, into proposal: AlbumProposal, earlier: Set<AlbumistID> = []) async -> Bool {
         guard !assets.isEmpty else { return true }
         guard let store else { return false }
         do {
-            let taken = DerivedLibrary.takenOut(assets, of: proposal.id, in: try await store.overrides())
+            let overrides = try await store.overrides()
+            let taken = earlier.union([proposal.id]).flatMap { DerivedLibrary.takenOut(assets, of: $0, in: overrides) }
             try await store.changeOverrides(removing: taken)
         } catch {
             message = .failure(error.localizedDescription)
@@ -2542,7 +2544,7 @@ final class AppModel {
                 })
             let refreshed = try await pipeline.derivedRefresh(settings: settings, managed: managed, scope: scope,
                                                               historyLimit: historyLimit, once: once, shown: shownFacts)
-            await followRenamedPlaces()
+            let renamed = await pipeline.renamedPlaces(shownIn: refreshed.snapshot?.generatedAt)
             // A newer call showed its result meanwhile, or the part of the library changed: this
             // result is older than what is shown (review of 9f0bc40). Noted at once, so an older
             // call that ends later sees it.
@@ -2559,6 +2561,7 @@ final class AppModel {
             // comes in between.
             let snapshot = refreshed.snapshot, derived = refreshed.library
             MainThreadWatch.shared.section("refresh: snapshot") { self.snapshot = snapshot }
+            followRenamedPlaces(renamed)
             recheckedSuggestions = refreshed.rechecked
             recurringPlaceReport = refreshed.recurringReport
             detectedHome = refreshed.detectedHome
@@ -2795,7 +2798,9 @@ final class AppModel {
     /// "Rückgängig" after "Nicht jetzt" (A159 point 15): the suggestion is open again as it was stored before, its stored
     /// rejection lifted first. Nothing to do when it was set aside already before, or chosen otherwise since. False: not
     /// now (a plan writes albums) or the store failed; the suggestion stays set aside, and the app says why.
-    func reopenAfterNotNow(_ proposal: AlbumProposal, before: ProposalDecision?, runs: UndoNote.NotNowRuns) async -> Bool {
+    /// `earlier`: the IDs the suggestion had since (`ChangeNote.earlier`).
+    func reopenAfterNotNow(_ proposal: AlbumProposal, before: ProposalDecision?, runs: UndoNote.NotNowRuns,
+                           earlier: Set<AlbumistID> = []) async -> Bool {
         guard decisions[proposal.id] == .reject, before != .reject else { return true }
         // Brought back by an analysis, and none starts next to a plan that writes albums (`runMayStartNow`): not now, said,
         // and the note stays for another try (Fable review of A159 D1, M2: it started one while a plan ran).
@@ -2804,7 +2809,7 @@ final class AppModel {
             return false
         }
         do {
-            try await liftRejection(of: [proposal.id])
+            try await liftRejection(of: earlier.union([proposal.id]))
         } catch {
             message = .failure(error.localizedDescription)
             return false
@@ -3296,9 +3301,15 @@ final class AppModel {
         }
     }
 
-    /// What the user decided about these suggestions, and named them, is said of the ones they are now (`followRenamedPlaces`). Not a
-    /// pick only an open preview shows.
+    /// What the user decided about these suggestions, and named them, is said of the ones they are now (`followRenamedPlaces`), and
+    /// the note on screen takes back that. Not a pick only an open preview shows.
     func goOn(with renamed: [RenamedPlace]) {
+        if changeNote != nil {
+            let shown = proposals + (snapshot?.dismissed ?? [])
+            for place in renamed {
+                if let now = shown.first(where: { $0.id == place.now }) { changeNote?.goOn(place, as: now) }
+            }
+        }
         var stored = storedDecisions(decisions), titles = userTitles
         for place in renamed {
             let was = stored[place.before]

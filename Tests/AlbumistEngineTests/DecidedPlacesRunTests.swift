@@ -116,14 +116,16 @@ struct DecidedPlacesRunTests {
         #expect((now.proposals + now.dismissed).filter { $0.assetIDs == region.assetIDs }.count == 1, "once")
         #expect(now.dismissed.contains { $0.id == town.id } == said.isDismissed)
         #expect(try await said.isSaid(of: town, in: s.store))
-        // Told to the app once.
-        #expect(await s.pipeline.takeRenamedPlaces() == [RenamedPlace(before: region.id, now: town.id)])
-        #expect(await s.pipeline.takeRenamedPlaces().isEmpty)
+        // The app is told until it shows them.
+        let told = await s.pipeline.renamedPlaces(shownIn: now.generatedAt)
+        #expect(told.flatMap(\.places).filter { $0.before == region.id } == [RenamedPlace(before: region.id, now: town.id)])
+        #expect(try await !s.pipeline.areShown(told), "made with all of it")
+        #expect(await s.pipeline.renamedPlaces(shownIn: now.generatedAt).isEmpty)
         // A run later it is the same.
         _ = try await s.pipeline.run()
         let later = try await Self.latest(s)
         #expect(Set(later.proposals.map(\.id)) == Set(now.proposals.map(\.id)) && Set(later.dismissed.map(\.id)) == Set(now.dismissed.map(\.id)))
-        #expect(await s.pipeline.takeRenamedPlaces().isEmpty)
+        #expect(await s.pipeline.renamedPlaces(shownIn: later.generatedAt).isEmpty)
     }
 
     /// Taken back by the user, it is open and stays so; a rebuilt analysis still knows what was said of "Hessen".
@@ -136,6 +138,7 @@ struct DecidedPlacesRunTests {
         _ = try await s.pipeline.run()
         let town = try #require(try await Self.latest(s).dismissed.first { $0.title == "Fulda" })
         #expect(town.assetIDs == region.assetIDs)
+        #expect(try await !s.pipeline.areShown(await s.pipeline.renamedPlaces(shownIn: try await Self.latest(s).generatedAt)))
         let lifted = try await s.store.overrides().filter { $0.scope == .source(town.id) }.map(\.id)
         #expect(lifted.count == 1)
         try await s.store.changeOverrides(removing: lifted)
@@ -174,7 +177,7 @@ struct DecidedPlacesRunTests {
         await s.pipeline.setOffActorProbe(nil)
         #expect(try await Self.latest(s).generatedAt == before)
         #expect(try await s.store.overrides().count == 1)
-        #expect(await s.pipeline.takeRenamedPlaces().isEmpty)
+        #expect(await s.pipeline.renamedPlaces(shownIn: before).isEmpty)
         _ = try await s.pipeline.resuggest(always: true, onlyTowns: true)
         #expect(try await Self.latest(s).dismissed.contains { $0.title == "Fulda" && $0.assetIDs == region.assetIDs })
     }

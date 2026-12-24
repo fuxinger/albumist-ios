@@ -59,7 +59,9 @@ public struct DecidedPlaces: Hashable, Sendable, Codable {
         for id in photos.keys.sorted(by: { (first.contains($0) ? 0 : 1, $0.rawValue) < (first.contains($1) ? 0 : 1, $1.rawValue) }) {
             guard let its = photos[id] else { continue }
             if let now = byID[id], now.assetIDs.intersection(its.last).count * 2 >= its.last.count { continue }
-            let same = places.filter { !taken.contains($0.id) && (Self.almostSame($0.assetIDs, its.ever) || Self.almostSame($0.assetIDs, its.last)) }
+            // Those it had last count while they are most of it: what is left of a country after its large towns is not the country.
+            let last = its.last.count * 2 >= its.ever.count ? its.last : its.ever
+            let same = places.filter { !taken.contains($0.id) && (Self.almostSame($0.assetIDs, its.ever) || Self.almostSame($0.assetIDs, last)) }
             // The most of its photos; the same for every order of the suggestions.
             guard let next = same.max(by: {
                 let (a, b) = ($0.assetIDs.intersection(its.ever).count, $1.assetIDs.intersection(its.ever).count)
@@ -79,61 +81,10 @@ public struct DecidedPlaces: Hashable, Sendable, Codable {
     }
 
     /// Of a town, a region, a lake, the visits to one, or a place the user is often at. A trip is known by its photos.
-    private static func isOfAPlace(_ p: AlbumProposal) -> Bool {
+    public static func isOfAPlace(_ p: AlbumProposal) -> Bool {
         switch p.kind {
         case .placeCollection, .frequentPlace: true
         default: false
         }
-    }
-}
-
-/// A suggestion the user decided on and the one it became (`DecidedPlaces.successors`).
-public struct RenamedPlace: Hashable, Sendable {
-    public var before: AlbumistID
-    public var now: AlbumistID
-
-    public init(before: AlbumistID, now: AlbumistID) { (self.before, self.now) = (before, now) }
-
-    /// The decision and the user's own name go on. What the user did to an album of its own ("Ergänzen", "Behalten") stays
-    /// with the suggestion it was said of; and what was decided about the new one meanwhile is not touched. A choice and a name are
-    /// no longer the old one's: the next photos under that name were not chosen.
-    public func goOn(decisions: inout [AlbumistID: ProposalDecision], titles: inout [AlbumistID: String]) {
-        if let decision = decisions[before], Self.goesOn(decision), (decisions[now] ?? .undecided) == .undecided {
-            decisions[now] = decision
-            decisions[before] = nil
-        }
-        if let title = titles[before], titles[now] == nil {
-            titles[now] = title
-            titles[before] = nil
-        }
-    }
-
-    public static func goesOn(_ decision: ProposalDecision) -> Bool {
-        switch decision {
-        case .reject, .createNew: true
-        default: false
-        }
-    }
-
-    /// The same for what is stored beside the decisions: "Nicht jetzt", an album deleted in Photos, photos taken out, an album
-    /// that does not fit.
-    public func goOn(_ overrides: [UserOverride]) -> [UserOverride] {
-        let there = Set(overrides.map { Said(scope: $0.scope, decision: $0.decision) })
-        return overrides.compactMap { override -> UserOverride? in
-            let scope: UserOverride.Scope
-            switch override.scope {
-            case .source(before): scope = .source(now)
-            case .assetInSource(let photo, before): scope = .assetInSource(photo, now)
-            case .albumForSource(let album, before): scope = .albumForSource(album, now)
-            default: return nil
-            }
-            guard !there.contains(Said(scope: scope, decision: override.decision)) else { return nil }
-            return UserOverride(scope: scope, decision: override.decision, ruleID: override.ruleID, createdAt: override.createdAt)
-        }
-    }
-
-    private struct Said: Hashable {
-        var scope: UserOverride.Scope
-        var decision: UserOverride.Decision
     }
 }

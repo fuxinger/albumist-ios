@@ -420,8 +420,8 @@ public actor AnalysisPipeline {
     /// Bumped whenever the albums changed outside a run (a plan was applied): a run that
     /// computed its matches before that matches again before it saves them.
     private var albumGeneration = 0
-    /// Not told to the app yet (`takeRenamedPlaces`).
-    var renamedPlaces: [RenamedPlace] = []
+    /// The sets of suggestions with places of another name that the app has not shown yet (`areShown`), the latest last.
+    var renamedPlaces: [RenamedPlaces] = []
     /// Bumped whenever "Dein Zuhause" or the places the user is often at changed (after the
     /// change is stored): a run that detected its trips before that detects them again before it
     /// makes suggestions, so its suggestions never undo the change; and suggestions made from the
@@ -2735,6 +2735,7 @@ public actor AnalysisPipeline {
         // more of the suggestions is made, and nothing is saved (`CancellationError`).
         let stop = WorkStop(control: control, whenCancelled: abandonable)
         func checkStop() throws { if stop.now { throw CancellationError() } }
+        try await followRenamedPlaces()
         let pending = try await pendingHomeChange()
         // The albums are read again: a plan applied while this run was busy (minutes or hours
         // on a large library) created albums the matching must see, or it would suggest them
@@ -2795,7 +2796,7 @@ public actor AnalysisPipeline {
         let decisions = goingOn.decisions
         // Chosen before a change in "Dein Zuhause", or before the towns came: stays as the user chose
         // it, in this and every later run, until it is created or deselected.
-        var held = try await toBeHeld(goingOn, since: pending, onlyTownsSince: onlyTowns ? previous : nil, new: suggestions)
+        var held = try await toBeHeld(goingOn, since: pending, onlyTowns: onlyTowns, since: previous, new: suggestions)
         held = HeldSuggestions.apply(held, decisions: decisions, library: everyPhoto, inView: inView, to: &suggestions)
         // A country or town held as chosen (chosen before a change in "Dein Zuhause", not made
         // yet) is shown as chosen, never kept back as well: one suggestion, one match (E30-23).
@@ -2872,9 +2873,8 @@ public actor AnalysisPipeline {
         // set of a run paused meanwhile.
         stopPointProbe?(.suggestionsBeforeSaving)
         try checkStop()
-        try await store(goingOn)
         proposalsGeneration += 1
-        try await store.setValues(values, removing: removing)
+        try await save(values, removing: removing, goingOn: goingOn, madeAt: snapshot.generatedAt)
         return snapshot
     }
 

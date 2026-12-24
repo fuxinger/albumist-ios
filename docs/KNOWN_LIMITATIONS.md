@@ -47,6 +47,9 @@
   dieselben sind (`DecidedPlaces`, 23.12.2026). Zerfällt „Hessen“ in zwei Städte, sind beide neue, offene Vorschläge; war
   „Hessen“ ausgewählt, bleibt es mit seinen Fotos ausgewählt. Hat Albumist für „Hessen“ schon ein Album angelegt, bleibt das
   Album, wie es ist, und „Fulda“ wird als eigener Vorschlag angeboten (seit E30-116 so, Prüfung vom 23.12.2026, K5).
+  Was der Nutzer antippt oder zurücknimmt, während die neuen Vorschläge entstehen, geht ebenso mit (`RenamedPlaces`, 24.12.2026).
+  Grenzen: Wählt er „Hessen“ genau in den Sekunden aus, in denen es in zwei Städte zerfällt, sieht er danach die beiden offen.
+  Kommen neue Fotos und Städte mit demselben Lauf, wächst ein ausgewählter Ort um die neuen Fotos wie jeder andere.
 - Liegt ein gewähltes Zuhause zwischen zwei Städten, heißt es nachträglich nach der, deren Name zuerst kommt, und wird danach
   nicht mehr umbenannt (K1). Ändern lässt es sich unter „Dein Zuhause“.
 - „Dein Zuhause“ und die Wahl eines Ortes fragen beim Öffnen nur das Feld mit den meisten Fotos um den Ort, die Wahl für

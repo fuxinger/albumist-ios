@@ -112,33 +112,17 @@ struct DecidedPlacesTests {
         #expect(places.photos.isEmpty)
     }
 
-    @Test func theDecisionAndTheNameGoOn() {
-        let place = RenamedPlace(before: Self.region, now: Self.town), (region, town) = (Self.region, Self.town)
-        func after(_ decisions: [AlbumistID: ProposalDecision], _ titles: [AlbumistID: String]) -> ([AlbumistID: ProposalDecision], [AlbumistID: String]) {
-            var (decisions, titles) = (decisions, titles)
-            place.goOn(decisions: &decisions, titles: &titles)
-            return (decisions, titles)
-        }
-        let made = ProposalDecision.createNew(title: nil, folderPath: nil)
-        #expect(after([region: made], [region: "Familie"]) == ([town: made], [town: "Familie"]))
-        #expect(after([region: .reject, town: .undecided], [:]).0 == [town: .reject])
-        // What the user said of the new one itself, and "Ergänzen", which is about one album of theirs.
-        #expect(after([region: .reject, town: made], [region: "a", town: "b"]) == ([region: .reject, town: made], [region: "a", town: "b"]))
-        #expect(after([region: .extendExisting("album")], [:]).0 == [region: .extendExisting("album")])
-    }
-
-    @Test func whatIsStoredBesideTheDecisionsGoesOn() {
-        let place = RenamedPlace(before: Self.region, now: Self.town), (region, town) = (Self.region, Self.town)
-        let photo = AssetID("p1"), album = CollectionID("album")
-        let said = [
-            UserOverride(scope: .source(region), decision: .rejectProposal), UserOverride(scope: .source(region), decision: .doNotRecreateAlbum),
-            UserOverride(scope: .assetInSource(photo, region), decision: .neverAdd),
-            UserOverride(scope: .albumForSource(album, region), decision: .notMatchingAlbum),
-            UserOverride(scope: .source(AlbumistID("Rom")), decision: .rejectProposal), UserOverride(scope: .asset(photo), decision: .ignoreAsset),
-        ]
-        let more = place.goOn(said), all = OverrideSet(more)
-        #expect(more.count == 4 && Set(more.map(\.id)).isDisjoint(with: said.map(\.id)))
-        #expect(all.isRejected(town) && all.mustNotRecreate(town) && all.isRejectedMatch(album, for: town) && !all.mayAdd(photo, toSource: town))
-        #expect(place.goOn(said + more).isEmpty, "each only once")
+    /// "Deutschland" loses its towns one after the other: the last of them, a quarter of its photos, is not what the user said no to.
+    @Test func whatIsLeftAtTheEndIsNotTheWhole() {
+        var places = DecidedPlaces()
+        let country = AlbumistID("Deutschland")
+        func rest(_ range: Range<Int>) -> AlbumProposal { Self.place("Deutschland", Self.photos(range)) }
+        for left in [rest(0..<900), rest(400..<900), rest(650..<900)] { places.note([left], decided: [country], library: Self.everything) }
+        let last = Self.place("Kassel", Self.photos(650..<890))
+        #expect(places.successors(among: [last], decided: [country], first: []).isEmpty)
+        // More than half of it is.
+        places = DecidedPlaces()
+        for left in [rest(0..<900), rest(300..<900)] { places.note([left], decided: [country], library: Self.everything) }
+        #expect(Self.said(places.successors(among: [Self.place("Kassel", Self.photos(300..<890))], decided: [country], first: [])) == ["Deutschland": "Kassel"])
     }
 }

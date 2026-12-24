@@ -10,11 +10,16 @@ extension VisionAnalyzer {
         guard let image = try await ImageLoader.image(for: asset.id, quality: .storedPreview, allowNetwork: false) else {
             throw AnalysisError.unreadable
         }
-        guard max(image.cgImage.width, image.cgImage.height) >= Self.smallestReadablePreview else {
+        return try await Self.showsNoText(image)
+    }
+
+    /// Whether nothing is written on the preview and no code is on it.
+    static func showsNoText(_ image: LoadedImage) async throws -> Bool {
+        guard max(image.cgImage.width, image.cgImage.height) >= smallestReadablePreview else {
             ImageLoadStats.note("stored preview too small")
             throw AnalysisError.unreadable
         }
-        guard try await Self.textRequest().perform(on: image.cgImage, orientation: image.orientation).isEmpty else { return false }
+        guard try await textRequest().perform(on: image.cgImage, orientation: image.orientation).isEmpty else { return false }
         let codes = try? await DetectBarcodesRequest().perform(on: image.cgImage, orientation: image.orientation)
         // Stopped meanwhile: no answer, the photo is looked at again. A check that failed is one: something may stand there.
         try Task.checkCancellation()

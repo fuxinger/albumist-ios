@@ -60,15 +60,6 @@ extension ScreenImageTests {
     #if DEBUG && targetEnvironment(simulator)
     // MARK: Photos in Photos (the Mac proof only: its mode film gives the app photo access)
 
-    /// What the look at the small preview says; Photos makes the preview of a new photo some time after the photo.
-    private static func look(_ asset: AssetSnapshot, until end: Date) async -> Bool? {
-        while true {
-            if let answer = try? await VisionAnalyzer().previewShowsNoText(asset) { return answer }
-            guard Date() < end else { return nil }
-            try? await Task.sleep(for: .seconds(2))
-        }
-    }
-
     /// The simulator's demo library as the UI tests write it (`DemoLibrary.seed`): its photos of trips and its papers.
     private static func demoPhotos() async throws -> (scenes: [AssetSnapshot], papers: [AssetSnapshot]) {
         await DemoLibrary.shared.seed(then: AppModel())
@@ -85,6 +76,10 @@ extension ScreenImageTests {
         return (scenes, papers)
     }
 
+    private static func answer(_ look: () async throws -> Bool) async -> String {
+        do { return try await look() ? "no text" : "text" } catch { return "no answer" }
+    }
+
     @Test(.enabled(if: FilmProofGate.isOn), .timeLimit(.minutes(12)))
     func theSecondLookAndTheCoverWithPhotos() async throws {
         try #require(PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized, "Mode film of mac-proof.yml gives the photo access")
@@ -93,18 +88,26 @@ extension ScreenImageTests {
         print("A183_DEMO scenes=\(demo.scenes.count) looked_at=\(scenes.count) papers=\(papers.count)")
         try #require(!scenes.isEmpty && !papers.isEmpty)
 
-        // The look: a paper is never taken for a photo without text, whatever Photos hands over.
-        let end = Date().addingTimeInterval(120)
+        // The simulator's Photos has no small preview of photos it has just been given (run 51597465905: none within two minutes;
+        // an iPhone has them): the look says so and never "no text". The same size made from the original is read.
         var answers: [String: Int] = [:]
         for (kind, assets) in [("scene", scenes), ("paper", papers)] {
             for asset in assets {
-                let answer = await Self.look(asset, until: end).map { $0 ? "no text" : "text" } ?? "no preview"
-                answers["\(kind) \(answer)", default: 0] += 1
+                let stored = await Self.answer { try await VisionAnalyzer().previewShowsNoText(asset) }
+                let made = await Self.answer {
+                    guard let image = try await ImageLoader.image(for: asset.id, quality: .localPreview, allowNetwork: false) else {
+                        throw AnalysisError.unreadable
+                    }
+                    return try await VisionAnalyzer.showsNoText(image)
+                }
+                answers["\(kind) stored: \(stored)", default: 0] += 1
+                answers["\(kind) made: \(made)", default: 0] += 1
             }
         }
-        print("A183_LOOK \(answers.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")); \(ImageLoadStats.summary)")
-        #expect(answers["paper no text"] == nil)
-        #expect(answers["scene no text"] != nil, "no scene was found to be without text: the second look brings nothing back")
+        print("A183_LOOK \(answers.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
+        print("A183_LOADS \(ImageLoadStats.summary)")
+        #expect(answers["paper stored: no text"] == nil && answers["paper made: text"] == papers.count)
+        #expect(answers["scene made: no text"] == scenes.count)
 
         // One analysis with Vision over them, and the list with a cover from Photos.
         let store = try AlbumistStore(url: nil), photos = scenes + papers

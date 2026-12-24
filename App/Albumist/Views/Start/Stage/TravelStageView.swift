@@ -226,7 +226,7 @@ struct TravelStageWords: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .onGeometryChange(for: CGRect.self) {
-                        GeometryCycleWatch.noteTransform("TravelStageWords.line", $0.frame(in: .named(Self.space)))
+                        GeometryCycleWatch.noteTransform("TravelStageWords.line", TravelStage.measured($0.frame(in: .named(Self.space))))
                     } action: {
                         GeometryCycleWatch.note("TravelStageWords.line", $0)
                         self.line = $0
@@ -239,7 +239,7 @@ struct TravelStageWords: View {
                 .minimumScaleFactor(0.6)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGRect.self) {
-                    GeometryCycleWatch.noteTransform("TravelStageWords.name", $0.frame(in: .named(Self.space)))
+                    GeometryCycleWatch.noteTransform("TravelStageWords.name", TravelStage.measured($0.frame(in: .named(Self.space))))
                 } action: {
                     GeometryCycleWatch.note("TravelStageWords.name", $0)
                     self.name = $0

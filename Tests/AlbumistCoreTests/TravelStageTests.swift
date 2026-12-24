@@ -31,6 +31,24 @@ struct TravelStageTests {
         #expect(TravelStage.nameSize(screen: 402).largest == 60 && TravelStage.nameSize(screen: 375).largest == 54)
     }
 
+    /// Each new size asks for the photos anew: the last digit of a layout pass is none (UI run 51527758400).
+    @Test("The same screen is the same however it was added up, on every pixel of both kinds of screen")
+    func measuredWithoutNoise() {
+        for (noisy, clean) in [(402.00000000000006, 402.0), (874, 874), (116.00000000000001, 116), (66.00000000000001, 66)] {
+            #expect(TravelStage.measured(noisy) == clean)
+        }
+        for scale in [2.0, 3] {
+            for pixel in 0..<2700 {
+                let length = Double(pixel) / scale
+                #expect(abs(TravelStage.measured(length) - length) < 1e-9)
+                #expect(TravelStage.measured(length.nextUp) == TravelStage.measured(length.nextDown), "\(pixel) at \(scale)")
+            }
+        }
+        let one = CGRect(x: 20, y: 310.3333333333333, width: 159, height: 71.66666666666669)
+        let other = CGRect(x: 20, y: 310.33333333333337, width: 159, height: 71.66666666666663)
+        #expect(one != other && TravelStage.measured(one) == TravelStage.measured(other))
+    }
+
     @Test("Scrolled, the photo goes along more slowly, the words go before the clock, then the page has its title")
     func scrolling() {
         let rest = TravelStage.scrolled(0, stage: 502)

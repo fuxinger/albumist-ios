@@ -32,9 +32,52 @@ public enum TripAnniversary {
         return years(since: days.lowerBound, today: today)
     }
 
+    /// The trip that began on `first` is a full year old or more since today or the last few days (`recentDays`): its page says so
+    /// ("Heute vor einem Jahr ging es los", "Vor einem Jahr ging es los"), as a reminder is often read the day after.
+    public static func recent(since first: Int, today: Int) -> (years: Int, isToday: Bool)? {
+        for back in 0..<recentDays {
+            if let years = years(since: first, today: today - back) { return (years, back == 0) }
+        }
+        return nil
+    }
+
+    static let recentDays = 7
+
+    /// The anniversaries of many trips over many years, without asking the calendar for each.
+    struct Years {
+        /// The day before each month of a year begins, and of the next January.
+        private var months: [Int: [Int]] = [:]
+
+        /// Every anniversary of a trip that began on `first`, up to the day `end`, with its full years.
+        mutating func anniversaries(of first: Int, through end: Int) -> [(day: Int, years: Int)] {
+            let began = TripAnniversary.date(first)
+            guard end > first, let year = began.year, let month = began.month, let day = began.day else { return [] }
+            var found: [(day: Int, years: Int)] = []
+            var years = 1
+            while true {
+                let starts = self.starts(of: year + years)
+                // 29 February in a year without one: the 28th.
+                let on = starts[month - 1] + min(day, starts[month] - starts[month - 1])
+                guard on <= end else { return found }
+                found.append((on, years))
+                years += 1
+            }
+        }
+
+        private mutating func starts(of year: Int) -> [Int] {
+            if let known = months[year] { return known }
+            let before = (0...12).map { index in
+                let first = DateComponents(year: year + index / 12, month: index % 12 + 1, day: 1)
+                return calendar.date(from: first).map(LocalTime.day).map { $0 - 1 } ?? .max / 2
+            }
+            months[year] = before
+            return before
+        }
+    }
+
     private static let calendar = LocalTime.wallCalendar(Calendar(identifier: .gregorian))
 
-    private static func date(_ day: Int) -> DateComponents {
+    static func date(_ day: Int) -> DateComponents {
         calendar.dateComponents([.year, .month, .day], from: Date(timeIntervalSinceReferenceDate: Double(day) * 86_400))
     }
 }

@@ -29,6 +29,8 @@ struct LiveCommand: Equatable {
 struct LivePhotoPlayer: UIViewRepresentable {
     var livePhoto: PHLivePhoto
     var command: LiveCommand
+    /// The motion began (true) or ended (false): the photo's own light steps back meanwhile (`PhotoOpening`).
+    var onMotion: (Bool) -> Void = { _ in }
 
     /// A new view follows only the commands given after it was made.
     func makeCoordinator() -> Coordinator { Coordinator(followed: command.serial) }
@@ -49,6 +51,7 @@ struct LivePhotoPlayer: UIViewRepresentable {
 
     func updateUIView(_ view: PHLivePhotoView, context: Context) {
         if view.livePhoto !== livePhoto { view.livePhoto = livePhoto }
+        context.coordinator.onMotion = onMotion
         context.coordinator.follow(command)
     }
 
@@ -65,6 +68,7 @@ struct LivePhotoPlayer: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, PHLivePhotoViewDelegate {
         weak var view: PHLivePhotoView?
+        var onMotion: (Bool) -> Void = { _ in }
         private var followed: Int
 
         init(followed: Int) {
@@ -110,7 +114,13 @@ struct LivePhotoPlayer: UIViewRepresentable {
         }
 
         private func show(playing: Bool) {
-            view?.alpha = playing ? 1 : 0
+            onMotion(playing)
+            guard PhotoLightNow.shared.light(at: .photoView, contrast: .standard) > .standard else {
+                view?.alpha = playing ? 1 : 0
+                return
+            }
+            // The motion is an ordinary picture and the still under it may be brighter: from one to the other softly (A194).
+            UIView.animate(withDuration: 0.25) { self.view?.alpha = playing ? 1 : 0 }
         }
     }
 }

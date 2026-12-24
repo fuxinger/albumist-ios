@@ -28,7 +28,10 @@ enum Theme {
     /// The dark glass of small signs over photos, one strength each (Z342: six before, 0.25 to 0.62).
     enum OnPhoto {
         /// Under "▶", "X" and the ring that turns: white on it reads 4.5:1 and more on a white photo.
-        static let circle = Color.black.opacity(0.62)
+        static let circle = Color.black.opacity(circleStrength)
+        /// The same under a sign on a photo that shows its own light (`PhotoLight.veil`, A194).
+        static func circle(on light: PhotoLight) -> Color { Color.black.opacity(light.veil(circleStrength)) }
+        private static let circleStrength = 0.62
         /// In the empty ring of a photo or card to tick.
         static let tick = Color.black.opacity(0.3)
         /// Over the last photo of a preview, under its "+24".

@@ -30,6 +30,7 @@ struct AssetThumbnail: View {
     /// How long the photo `loadedID` is when it is a video.
     @State private var video: VideoDuration?
     @Environment(\.thumbnailShowsVideoLength) private var showsVideoLength
+    @Environment(\.photoPlace) private var photoPlace
 
     /// What the app's words are in ("Video, 15 Sekunden"), as the photo view's title has them.
     private static let words = ProposalWords(localization: Bundle.main.preferredLocalizations.first,
@@ -63,6 +64,15 @@ struct AssetThumbnail: View {
                 if let image, loadedID == id {
                     Image(uiImage: image).resizable().accessibilityIgnoresInvertColors().scaledToFill()
                         .transition(.opacity)
+                }
+            }
+            // The photo's own light on an HDR screen (A194); a video's still has none.
+            .overlay(alignment: anchor) {
+                if let image, loadedID == id, video == nil {
+                    BrightCopy(id: id, ordinary: image, size: CGSize(width: side, height: side),
+                               place: photoPlace ?? .thumbnail(side: Double(side)), alignment: anchor) { bright in
+                        Image(uiImage: bright).resizable().accessibilityIgnoresInvertColors().scaledToFill()
+                    }
                 }
             }
             .overlay(alignment: .bottomLeading) {

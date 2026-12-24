@@ -41,34 +41,13 @@ enum EarthStill {
     @concurrent
     static func drawn(_ order: Order) async -> Result<Drawn, EarthLoadError> {
         let clock = ContinuousClock(), began = clock.now
-        guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-              let inks = device.makeBuffer(length: MemoryLayout<EarthRenderer.Ink>.stride * EarthRenderer.countries, options: .storageModeShared) else {
-            return .failure(EarthLoadError(message: "Metal"))
+        switch EarthBrush.make() {
+        case .failure(let error): return .failure(error)
+        case .success(let brush):
+            guard !Task.isCancelled else { return .failure(EarthLoadError(message: "closed")) }
+            guard let image = brush.picture(order) else { return .failure(EarthLoadError(message: "Metal picture")) }
+            return .success(Drawn(image: image, milliseconds: Int((clock.now - began) / .milliseconds(1)), megabytes: brush.textures.megabytes))
         }
-        let box = EarthDevice(device: device)
-        let textures: EarthTextures, pipeline: any MTLRenderPipelineState
-        switch (EarthImages.load(box, width: width), EarthRenderer.pipeline(box)) {
-        case (.success(let loaded), .success(let built)): (textures, pipeline) = (loaded, built.state)
-        case (.failure(let error), _), (_, .failure(let error)): return .failure(error)
-        }
-        guard !Task.isCancelled else { return .failure(EarthLoadError(message: "closed")) }
-        let table = inks.contents().bindMemory(to: EarthRenderer.Ink.self, capacity: EarthRenderer.countries)
-        for number in 0..<EarthRenderer.countries { table[number] = EarthRenderer.Ink() }
-        for code in order.countries { if let number = EarthCountries.numbers[code] { table[number].level.x = 1 } }
-        let side = 2 * (order.radius + margin), pixels = Int((side * order.scale).rounded(.up))
-        let camera = EarthView(middle: order.middle, radius: order.radius, centre: EarthView.Point(x: side / 2, y: side / 2))
-        var uniforms = EarthRenderer.Uniforms(camera, size: CGSize(width: side, height: side), scale: order.scale, isDark: order.isDark,
-                                              highContrast: order.highContrast, small: 1)
-        let image = picture(width: pixels, height: pixels, queue: queue) { encoder in
-            encoder.setRenderPipelineState(pipeline)
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<EarthRenderer.Uniforms>.stride, index: 0)
-            encoder.setFragmentBuffer(inks, offset: 0, index: 1)
-            encoder.setFragmentTextures(textures.all, range: 0..<textures.all.count)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            encoder.endEncoding()
-        }
-        guard let image else { return .failure(EarthLoadError(message: "Metal picture")) }
-        return .success(Drawn(image: image, milliseconds: Int((clock.now - began) / .milliseconds(1)), megabytes: textures.megabytes))
     }
 
     /// What `encode` draws, in memory instead of on the screen, and read back. `encode` ends its encoding itself.
@@ -93,5 +72,47 @@ enum EarthStill {
               let bytes = context.data else { return nil }
         target.getBytes(bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
         return context.makeImage()
+    }
+}
+
+/// What the small earth is drawn with: the shader and the smaller pictures of the earth, let go of together with this.
+struct EarthBrush {
+    let textures: EarthTextures
+    private let queue: any MTLCommandQueue
+    private let pipeline: any MTLRenderPipelineState
+    private let inks: any MTLBuffer
+
+    static func make() -> Result<EarthBrush, EarthLoadError> {
+        guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
+              let inks = device.makeBuffer(length: MemoryLayout<EarthRenderer.Ink>.stride * EarthRenderer.countries, options: .storageModeShared) else {
+            return .failure(EarthLoadError(message: "Metal"))
+        }
+        let box = EarthDevice(device: device)
+        switch (EarthImages.load(box, width: EarthStill.width), EarthRenderer.pipeline(box)) {
+        case (.success(let textures), .success(let built)):
+            return .success(EarthBrush(textures: textures, queue: queue, pipeline: built.state, inks: inks))
+        case (.failure(let error), _), (_, .failure(let error)): return .failure(error)
+        }
+    }
+
+    /// `fresh`: the countries whose colour only comes, `strength` 0…1 of it.
+    func picture(_ order: EarthStill.Order, fresh: Set<String> = [], strength: Double = 1) -> CGImage? {
+        let table = inks.contents().bindMemory(to: EarthRenderer.Ink.self, capacity: EarthRenderer.countries)
+        for number in 0..<EarthRenderer.countries { table[number] = EarthRenderer.Ink() }
+        for code in order.countries {
+            if let number = EarthCountries.numbers[code] { table[number].level.x = fresh.contains(code) ? Float(strength) : 1 }
+        }
+        let side = 2 * (order.radius + EarthStill.margin), pixels = Int((side * order.scale).rounded(.up))
+        let camera = EarthView(middle: order.middle, radius: order.radius, centre: EarthView.Point(x: side / 2, y: side / 2))
+        var uniforms = EarthRenderer.Uniforms(camera, size: CGSize(width: side, height: side), scale: order.scale, isDark: order.isDark,
+                                              highContrast: order.highContrast, small: 1)
+        return EarthStill.picture(width: pixels, height: pixels, queue: queue) { encoder in
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<EarthRenderer.Uniforms>.stride, index: 0)
+            encoder.setFragmentBuffer(inks, offset: 0, index: 1)
+            encoder.setFragmentTextures(textures.all, range: 0..<textures.all.count)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            encoder.endEncoding()
+        }
     }
 }

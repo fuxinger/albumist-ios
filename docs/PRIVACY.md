@@ -92,7 +92,8 @@ schon bekommen haben (auch nur ihre Länderkürzel), und wie lange ihre Bilder z
 Film und welche Karte, nur zwei Wörter, E30-42).
 Die kleine Weltkugel der Startseite zeichnet das iPhone einmal und legt das Bild in seinen Cache-Ordner (je eine Datei für hell und dunkel,
 A197, E30-145), damit die Kachel beim nächsten Start sofort da ist: ein Bild der Erde mit den besuchten Ländern, dazu die Kennungen der
-Reisen, ihre Orte und die Mitte des Heimatlandes, nie das Zuhause selbst und kein Foto. Die Dateien haben denselben Dateischutz wie die
+Reisen, ihre Orte und die Mitte des Heimatlandes, nie das Zuhause selbst und kein Foto; nach einer neuen Reise bis zu ihrer Drehung
+auch das Bild davor. Die Dateien haben denselben Dateischutz wie die
 Datenbank, sind kein Teil eines Backups, und „Analyse neu aufbauen“ löscht sie.
 Die verbrauchten Gratis-Alben (je Album seine Kennung in Fotos und die Kennungen der Pläne, die es angelegt
 oder ergänzt haben; aus älteren Versionen je Plan eine Kennung und eine Zahl) und die gespielten Gratis-Filme

@@ -65,7 +65,11 @@ struct StartWorldTile: View {
                           numbers: [String(localized: "\(all.tripCount) Reisen"),
                                     all.townCount > 0 ? String(localized: "\(all.townCount) \(all.townCount.formatted()) Orte") : nil],
                           latest: trips.newest.map { String(localized: "neueste Reise \($0)") },
-                          action: { open({ .world(WorldEntry(zoom: zoom, still: $0)) }, still: { globeStill(isWide: isLargest) }) }, picture: {
+                          action: {
+                              // On its way to a new trip: it is there at once, and opens from there.
+                              if TileGlobeStore.shared.turning != nil { TileGlobeStore.shared.arrive() }
+                              open({ .world(WorldEntry(zoom: zoom, still: $0)) }, still: { globeStill(isWide: isLargest) })
+                          }, picture: {
                     StartTable(drawing: .globe, isWide: isLargest, photos: photos) { scale in
                         StartGlobe(count: model.travelCount, isWide: isLargest, scale: scale, cover: { trips.photos(of: $0).first })
                     }

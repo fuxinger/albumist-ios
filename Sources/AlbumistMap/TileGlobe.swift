@@ -79,6 +79,9 @@ public struct TileGlobe: Hashable, Sendable, Codable {
         /// The trip's place, and the middle of its photo over it.
         public var foot: Point?
         public var head: Point?
+        /// While the globe turns to a new trip (`TileGlobe.drawing(turning:)`): how much of all this is seen, and how large its photo is.
+        public var opacity = 1.0
+        public var grown = 1.0
     }
 
     /// The earth on its picture, the eye over `middle`.
@@ -87,8 +90,10 @@ public struct TileGlobe: Hashable, Sendable, Codable {
         return EarthView(middle: middle, radius: globe.radius, centre: globe.middle)
     }
 
-    public func drawing(wide: Bool) -> Drawing {
-        let view = view(wide: wide)
+    public func drawing(wide: Bool) -> Drawing { drawing(on: view(wide: wide), wide: wide, leaning: nil) }
+
+    /// `leaning`: from the trip's place to its photo; nil: where it stands best.
+    func drawing(on view: EarthView, wide: Bool, leaning: Point?) -> Drawing {
         var drawing = Drawing()
         if hasWay, let home, let trip {
             drawing.way = Self.way(from: home, to: trip, on: view)
@@ -96,7 +101,8 @@ public struct TileGlobe: Hashable, Sendable, Codable {
             if front > 0.05 { drawing.home = point }
         }
         guard let trip else { return drawing }
-        let foot = view.point(of: trip).point, head = head(over: foot, on: view, wide: wide)
+        let foot = view.point(of: trip).point
+        let head = leaning.map { Point(x: foot.x + $0.x, y: foot.y + $0.y) } ?? head(over: foot, on: view, wide: wide)
         (drawing.foot, drawing.head) = (foot, head)
         for place in earlier {
             let (point, front) = view.point(of: place)

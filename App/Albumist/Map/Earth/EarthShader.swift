@@ -34,7 +34,7 @@ enum EarthShader {
 
     struct EarthInk {
         float4 start;      // xyz: where the colour starts; w: how far it has come (radians), 9 for the whole country
-        float4 level;      // x: coloured (0 or 1); y: 1 the country of the trip in front, 2 the one just tapped
+        float4 level;      // x: coloured (0 to 1); y: 1 the country of the trip in front, 2 the one just tapped
     };
 
     struct EarthOut {
@@ -111,7 +111,7 @@ enum EarthShader {
             int2 offset = int2(k & 1, k >> 1), cell = int2(corner) + offset;
             uint here = uint(country.read(uint2((cell.x + cells.x) % cells.x, clamp(cell.y, 0, cells.y - 1))).r * 255.0 + 0.5);
             float weight = (offset.x == 1 ? part.x : 1.0 - part.x) * (offset.y == 1 ? part.y : 1.0 - part.y);
-            float coloured = inks[here].level.x > 0.5 ? 1.0 : 0.0;
+            float coloured = inks[here].level.x > 0.0 ? 1.0 : 0.0;
             share += weight * coloured;
             if (weight + coloured * 2.0 > most) { most = weight + coloured * 2.0; id = here; }
         }

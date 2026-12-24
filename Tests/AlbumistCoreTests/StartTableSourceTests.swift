@@ -78,7 +78,7 @@ struct StartTableSourceTests {
             for heavy in ["EarthRenderer", "EarthSurface", "EarthImages", "MTKView"] { #expect(!code.contains(heavy), "\(path): \(heavy)") }
         }
         let still = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthStill.swift"))
-        #expect(still.contains("EarthImages.load(box, width: width)") && still.contains("static let width = 2_048"))
+        #expect(still.contains("EarthImages.load(box, width: EarthStill.width)") && still.contains("static let width = 2_048"))
         #expect(!still.contains("static var"))
     }
 
@@ -102,6 +102,20 @@ struct StartTableSourceTests {
         let stage = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthStage.swift"))
         #expect(stage.contains(".allowsHitTesting(earth.opening == nil)"))
         #expect(stage.components(separatedBy: ".modifier(EarthArrives(earth: earth))").count == 4)
+    }
+
+    /// Nothing on the table moves by itself but the globe once, to a new trip: only where one sees it, never with Reduce Motion, in UI runs or
+    /// while the first analysis finds one trip after the other.
+    @Test func theGlobeTurnsOnlyWhereItIsSeen() throws {
+        let globe = AppSource.code(try AppSource.read("App/Albumist/Views/Start/Tile/StartGlobe.swift"))
+        #expect(globe.contains("turns: !reduceMotion && model.analysedOnce && TravelStageDay.isCalm)"))
+        #expect(globe.contains(".onScrollVisibilityChange(threshold: 0.6) { isInSight = $0 }"))
+        #expect(globe.contains("if reduceMotion { store.arrive() } else { await store.turn() }"))
+        let now = try #require(AppSource.body(of: "private var turnsNow: Bool", in: globe))
+        for rule in ["store.next != nil", "isInSight", "model.isOnScreen", "$0.showing && $0.path.isEmpty"] { #expect(now.contains(rule), "\(rule): \(now)") }
+        #expect(!globe.contains("TimelineView") && !globe.contains("repeatForever"))
+        let shader = try AppSource.read("App/Albumist/Map/Earth/EarthShader.swift")
+        #expect(shader.contains("inks[here].level.x > 0.0 ? 1.0 : 0.0"), "a country whose colour only comes has its place from the start")
     }
 
     /// The shader reads the numbers in the order Swift writes them.

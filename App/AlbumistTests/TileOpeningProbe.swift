@@ -41,6 +41,7 @@ struct TileOpeningProbe {
         let hasGlobe = await Self.until(20) { TileGlobeStore.shared.shown != nil }
         #expect(hasGlobe, "\(look): no earth on the tile")
         try? await Task.sleep(for: .seconds(1.5))
+        try await Self.watchTheTurn(look)
         for tile in Tile.allCases {
             // Twice: the second time the earth's pictures and the book's pages are there sooner, and it opens where it was left.
             for turn in 1...2 {
@@ -50,6 +51,23 @@ struct TileOpeningProbe {
                 try await Self.tap(tile.close, "\(name) closes", in: window) { Self.object(tile.close, in: window) == nil }
             }
         }
+    }
+
+    /// The globe's one turn to a new trip: the tile gets the globe of the trip before and has to turn by itself, because it is in sight.
+    private static func watchTheTurn(_ look: String) async throws {
+        let store = TileGlobeStore.shared, now = try #require(store.shown), frames = FrameWatch()
+        var before = now
+        before.globe = TileGlobe(home: now.globe.home, trips: now.globe.earlier)
+        before.order.middle = before.globe.middle
+        before.mark = "before"
+        before.image = UIImage(cgImage: try await EarthStill.drawn(before.order).get().image, scale: before.order.scale, orientation: .up)
+        store.setForTesting(before, next: now)
+        frames.start()
+        let isThere = await until(8) { store.next == nil }
+        frames.stop()
+        #expect(isThere && store.shown?.mark == now.mark, "\(look): the globe did not turn to the new trip")
+        print("SCREEN_FACT turn \(look): \(frames.told); \(EarthDiagnostics.lines().last ?? "nothing said")")
+        try? await Task.sleep(for: .seconds(1.5))
     }
 
     /// Taps, and watches the pictures until what is to come is there and has come to rest.

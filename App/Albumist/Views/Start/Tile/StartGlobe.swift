@@ -4,8 +4,8 @@ import AlbumistCore
 import AlbumistMap
 
 /// The globe on its tile (A197, E30-145): the drawn earth (`TileGlobeStore`) in the light of the table, and over it the way from home to the
-/// newest trip, that trip's photo on a needle and golden points for the trips before (`TileGlobe`). It stands still. Until the earth is
-/// drawn the table's own white globe is seen.
+/// newest trip, that trip's photo on a needle and golden points for the trips before (`TileGlobe`). It stands still, but for one turn to a
+/// new trip once it is in sight. Until the earth is drawn the table's own white globe is seen.
 struct StartGlobe: View {
     /// The one count's trips.
     var count: TravelCount
@@ -15,11 +15,15 @@ struct StartGlobe: View {
     /// The photo a trip shows now; nil for one without a photo to show.
     var cover: (AlbumistID) -> AssetID?
     @Environment(AppModel.self) private var model
+    @Environment(Navigator.self) private var navigator: Navigator?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.displayScale) private var displayScale
     @State private var store = TileGlobeStore.shared
     @State private var geography = PassportGeography.shared
+    /// Most of the globe is on the screen, as far as the page is scrolled.
+    @State private var isInSight = false
 
     /// More points than this would only hide one another.
     private static let mostTrips = 60
@@ -41,7 +45,9 @@ struct StartGlobe: View {
         let middle = CGPoint(x: place.middle.x * scale, y: place.middle.y * scale), radius = place.radius * scale
         ZStack(alignment: .topLeading) {
             if isDark { Self.glow(radius: radius, scale: scale).position(middle) }
-            if let shown = store.shown, shown.order.isDark == isDark {
+            if let turn = store.turning, let shown = store.shown, let next = store.next, next.order.isDark == isDark {
+                TileTurning(turn: turn, before: shown, next: next, isWide: isWide, scale: scale, cover: cover)
+            } else if let shown = store.shown, shown.order.isDark == isDark {
                 TileEarth(image: shown.image, radius: radius, scale: scale)
                     .position(middle)
                     .id(ObjectIdentifier(shown.image))
@@ -50,6 +56,19 @@ struct StartGlobe: View {
             }
         }
         .task(id: wanted) { await draw(wanted) }
+        .onScrollVisibilityChange(threshold: 0.6) { isInSight = $0 }
+        .task(id: turnsNow) {
+            guard turnsNow else { return }
+            // A moment to see where it stands.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            if reduceMotion { store.arrive() } else { await store.turn() }
+        }
+    }
+
+    /// A new trip's globe waits, and the tile is what one looks at: on the page in front, in the app in front.
+    private var turnsNow: Bool {
+        store.next != nil && isInSight && model.isOnScreen && (navigator.map { $0.showing && $0.path.isEmpty } ?? true)
     }
 
     private var wanted: Wanted {
@@ -67,7 +86,7 @@ struct StartGlobe: View {
             // The map with the trips' places is still made: what was drawn for the same trips is right until then. Without one the middles
             // of the countries stand in when it takes long.
             await store.showKept(for: wanted.mark, isDark: wanted.isDark)
-            if store.shown?.mark == wanted.mark, store.shown?.order.isDark == wanted.isDark { return }
+            if store.isThere(wanted.mark, isDark: wanted.isDark) { return }
             try? await Task.sleep(for: .seconds(4))
             guard !Task.isCancelled else { return }
         }
@@ -81,9 +100,11 @@ struct StartGlobe: View {
         let globe = TileGlobe(home: count.homeCountry.flatMap { geography.middle(of: $0) }, trips: trips.map(\.place))
         // Hundredths: the same size on every pass.
         let radius = (TileTable.globe(wide: isWide).radius * scale * 100).rounded() / 100
-        await store.show(globe, of: trips.first?.id, for: wanted.mark,
-                         EarthStill.Order(middle: globe.middle, countries: codes, isDark: wanted.isDark, highContrast: wanted.highContrast,
-                                          radius: radius, scale: Double(displayScale)))
+        let order = EarthStill.Order(middle: globe.middle, countries: codes, isDark: wanted.isDark, highContrast: wanted.highContrast,
+                                     radius: radius, scale: Double(displayScale))
+        // The first analysis finds one trip after the other: nothing turns before it is through.
+        await store.show(globe, of: trips.first?.id, for: wanted.mark, order,
+                         turns: !reduceMotion && model.analysedOnce && TravelStageDay.isCalm)
     }
 
     /// In the evening the globe is a lamp: its light lies on the table around it.
@@ -95,6 +116,23 @@ struct StartGlobe: View {
         }
         return Circle().fill(RadialGradient(stops: stops, center: .center, startRadius: 0, endRadius: reach))
             .frame(width: reach * 2, height: reach * 2)
+    }
+}
+
+/// The globe on its way to the new trip (`TileGlobeStore.turn`): only this follows each picture.
+private struct TileTurning: View {
+    var turn: TileGlobeStore.Turn
+    var before: TileGlobeStore.Shown
+    var next: TileGlobeStore.Shown
+    var isWide: Bool
+    var scale: Double
+    var cover: (AlbumistID) -> AssetID?
+
+    var body: some View {
+        let place = TileTable.globe(wide: isWide), trip = TileGlobe.isBefore(turn.part) ? before.trip : next.trip
+        TileEarth(image: turn.image, radius: place.radius * scale, scale: scale)
+            .position(CGPoint(x: place.middle.x * scale, y: place.middle.y * scale))
+        TileGlobeSigns(drawing: next.globe.drawing(turning: turn.part, from: before.globe, wide: isWide), photo: trip.flatMap(cover), scale: scale)
     }
 }
 
@@ -142,9 +180,12 @@ private struct TileGlobeSigns: View {
                     .background(Self.paper, in: Circle())
                     .compositingGroup()
                     .shadow(color: .black.opacity(0.42), radius: 2.5, x: 1.6, y: 2.4)
+                    // Never nothing at all: such a picture could not be laid out.
+                    .scaleEffect(max(0.01, drawing.grown))
                     .position(point(head))
             }
         }
+        .opacity(drawing.opacity)
     }
 
     private func point(_ point: EarthView.Point) -> CGPoint { CGPoint(x: point.x * scale, y: point.y * scale) }
@@ -154,9 +195,9 @@ private struct TileGlobeSigns: View {
         let way = Path { path in path.addLines(drawing.way.map { point($0) }) }
         stroke(way, in: context)
         if let home = drawing.home { dot(at: home, radius: 2.1, in: context) }
-        guard let foot = drawing.foot, let head = drawing.head else { return }
+        guard drawing.grown > 0, let foot = drawing.foot, let head = drawing.head else { return }
         guard photo != nil else {
-            return stroke(Path(ellipseIn: circle(at: foot, radius: 5)), in: context)
+            return stroke(Path(ellipseIn: circle(at: foot, radius: 5 * drawing.grown)), in: context)
         }
         let line = StrokeStyle(lineWidth: 1.6 * scale, lineCap: .round), from = point(foot), to = point(head)
         var shadow = Path(), needle = Path()

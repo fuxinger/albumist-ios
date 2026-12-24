@@ -231,13 +231,15 @@ enum TravelStageDay {
 
     private static var today: Int { LocalTime.day(LocalTime.wallClock(.now, in: .current)) }
 
-    /// It may move now. Never in UI runs and the unit tests' host, whose pictures would show it halfway, and never where the iPhone
-    /// saves power or is warm.
-    static var isDue: Bool {
-        guard !UITestSupport.isRunning, !Purchases.hostsUnitTests, !ProcessInfo.processInfo.isLowPowerModeEnabled,
-              ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else { return false }
-        return TravelStage.moves(last: UserDefaults.standard.object(forKey: key) as? Int, today: today)
+    /// Something on the start page may move by itself. Never in UI runs and the unit tests' host, whose pictures would show it halfway, and
+    /// never where the iPhone saves power or is warm.
+    static var isCalm: Bool {
+        !UITestSupport.isRunning && !Purchases.hostsUnitTests && !ProcessInfo.processInfo.isLowPowerModeEnabled
+            && ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
     }
+
+    /// The stage may move now.
+    static var isDue: Bool { isCalm && TravelStage.moves(last: UserDefaults.standard.object(forKey: key) as? Int, today: today) }
 
     static func moved() { UserDefaults.standard.set(today, forKey: key) }
 }

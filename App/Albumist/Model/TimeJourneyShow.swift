@@ -188,8 +188,8 @@ final class TimeJourneyShow: Identifiable {
         // Measured when a photo's light is asked for and when it goes: with it the show holds the most.
         if next.clock?.shining != moment.clock?.shining { pace.holds(megabytes: FilmMemory.megabytes()) }
         moment = next
-        tilt.step(seconds, journey, next.clock, pictures: pictures, pace: pace,
-                  isOn: !isStill && !isShortOfMemory && !isLeaving && !PhotoLightNow.shared.hot)
+        let mayTilt = !isStill && !isShortOfMemory && !isLeaving && !PhotoLightNow.shared.hot
+        tilt.step(seconds, journey, mayTilt ? next.clock : nil, pictures: pictures, pace: pace)
         // Like a video: the iPhone does not lock itself while it plays, nor while the user waits for it; at most three minutes of that.
         keepsAwake = next.clock.map { !$0.isHeld } ?? (next.seconds < 180)
         if let journey, let clock = next.clock {

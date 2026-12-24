@@ -23,7 +23,7 @@ struct PhotoDepth: @unchecked Sendable {
     }
 
     /// What a photo with depth is drawn in: the photos' own colours, wider than sRGB.
-    nonisolated static let colors = CGColorSpace.displayP3
+    nonisolated static var colors: CFString { CGColorSpace.displayP3 }
 
     /// Flat stays a photo that does not stand upright, has people in it, or whose depth does not carry (`FilmSwing.carries`, the film's own
     /// rule). Off the main thread. `window`: the part of it that is shown, `width` points wide on the screen.

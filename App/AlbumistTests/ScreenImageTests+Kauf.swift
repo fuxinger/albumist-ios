@@ -122,9 +122,9 @@ extension ScreenImageTests {
         let photo = UIGraphicsImageRenderer(size: size, format: format).image { _ in
             AtlasRenderingTests.sampleCover().draw(in: CGRect(origin: .zero, size: size))
         }
-        let cut = TravelBookCover.Photo(columns: Int((width * max(UITraitCollection.current.displayScale, 1)).rounded()))
-        let isKept = ThumbnailCache.shared.keepCover(photo, screenshot: false, for: id, pixels: CGSize(width: cut.columns, height: cut.rows))
-        #expect(isKept, "the landscape is not sharp enough for \(cut)")
+        let stage = TravelStageLoader.Size(columns: Int((width * max(UITraitCollection.current.displayScale, 1)).rounded()), foot: 1, words: 1)
+        let isKept = ThumbnailCache.shared.keepCover(photo, screenshot: false, for: id, pixels: stage.pixels)
+        #expect(isKept, "the landscape is not sharp enough for \(stage.pixels)")
     }
 
     /// The start page's big trip as `StartSections` draws it (A204): the stage from the screen's upper edge on, over its foot the sheet with

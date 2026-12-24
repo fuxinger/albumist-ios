@@ -39,7 +39,7 @@ struct FilmSwingTextures: @unchecked Sendable {
             return made
         }
         guard let own = texture(.rgba8Unorm, 4, layers.own), let ground = texture(.rgba8Unorm, 4, layers.ground),
-              let depths = texture(.rg16Unorm, 4, layers.depths), 
+              let depths = texture(.rg16Unorm, 4, layers.depths),
               let photo = FilmDepthMetalPipeline.shared?.makeColorTexture(from: image, colors: colors) else { return nil }
         self.photo = photo
         self.own = own

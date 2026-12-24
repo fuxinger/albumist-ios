@@ -55,8 +55,13 @@ enum TravelStageLoader {
 
         /// What is asked of Photos: the cut's own size, and the border around it.
         var pixels: CGSize {
-            let cut = TravelBookCover.Photo(columns: columns), closer = TravelStageLoader.closer
-            return CGSize(width: (CGFloat(cut.columns) * closer).rounded(.up), height: (CGFloat(cut.rows) * closer).rounded(.up))
+            let closer = TravelStageLoader.closer
+            return CGSize(width: (cut.width * closer).rounded(.up), height: (cut.height * closer).rounded(.up))
+        }
+        /// A photo sharp enough for the cut stays the trip's, also where its border makes it a little softer.
+        var cut: CGSize {
+            let cut = TravelBookCover.Photo(columns: columns)
+            return CGSize(width: cut.columns, height: cut.rows)
         }
     }
 
@@ -80,7 +85,7 @@ enum TravelStageLoader {
 
     @MainActor
     private static func look(for id: AssetID, size: Size) async -> Found {
-        let loaded = await CoverLoader.load(CoverLoader.Request(ids: [id], pixels: size.pixels))
+        let loaded = await CoverLoader.load(CoverLoader.Request(ids: [id], pixels: size.pixels, least: size.cut))
         switch loaded.shown {
         case .photo(let image, let focus):
             guard let made = await cut(image, id: id, focus: focus, size: size) else { return Task.isCancelled ? .silent : .blurry([]) }

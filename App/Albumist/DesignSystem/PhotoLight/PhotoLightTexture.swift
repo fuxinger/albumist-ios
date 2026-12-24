@@ -15,7 +15,7 @@ struct PhotoLightTexture: @unchecked Sendable {
 
     /// Numbers over 1 are brighter than white.
     nonisolated static let format = MTLPixelFormat.rgba16Float
-    nonisolated static let colors = CGColorSpace.extendedDisplayP3
+    nonisolated static var colors: CFString { CGColorSpace.extendedDisplayP3 }
     /// A picture that does not say how bright it is meant: as bright as a photo in PQ is taken to be, 1,000 nits over a white of 203.
     private nonisolated static let usualHeadroom = 1_000 / 203.0
 

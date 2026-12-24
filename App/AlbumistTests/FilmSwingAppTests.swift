@@ -9,18 +9,19 @@ import UIKit
 /// depth model lies in the app and answers. Taking a whole photo apart is left to the Mac proof: built for tests it takes minutes.
 @Suite("Trip film: the photo's swing in the app")
 struct FilmSwingAppTests {
-    private static let width = 150, height = 210, house = 45..<105, roof = 60
+    static let width = 150, height = 210
+    private static let house = 45..<105, roof = 60
 
     private static func isHouse(_ x: Int, _ y: Int) -> Bool { house.contains(x) && y >= roof }
 
-    private struct Scene {
+    struct Scene {
         let photo: FilmPixels
         let image: UIImage
         let depth: [Float]
     }
 
     /// A red house before a blue sky.
-    private static func scene() throws -> Scene {
+    static func scene() throws -> Scene {
         var bytes: [UInt8] = [], depth: [Float] = []
         for y in 0..<height {
             for x in 0..<width {

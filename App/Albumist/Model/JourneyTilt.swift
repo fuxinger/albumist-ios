@@ -19,6 +19,8 @@ final class JourneyTilt {
     @ObservationIgnored private var bright: (id: AssetID, picture: UIImage)?
     /// Why there are no more depths in this show.
     @ObservationIgnored private(set) var leftOut: String?
+    /// The Mac's proof: a simulator always stutters, and there the photo is looked at all the same.
+    @ObservationIgnored var staysOn = false
     @ObservationIgnored private var isRunning = false
     /// How the show is drawn, as it said last.
     @ObservationIgnored private var pace = JourneyPace()
@@ -26,9 +28,9 @@ final class JourneyTilt {
     /// The photo with its depth, while it may be looked around.
     func photo(_ id: AssetID) -> TiltedPhoto? { photos[id].flatMap { $0.isDull ? nil : $0 } }
 
-    /// One picture of the show further. `isOn`: it flies, and neither the user nor the iPhone's heat stands against it.
-    func step(_ seconds: Double, _ journey: TimeJourney?, _ clock: JourneyClock?, pictures: JourneyPictures, pace: JourneyPace, isOn: Bool) {
-        guard isOn, PhotoTiltReader.isAllowed, let journey, let clock, !clock.isLanding else {
+    /// One picture of the show further. `clock`: nil while it does not fly yet, or where the user or the iPhone's heat stands against it.
+    func step(_ seconds: Double, _ journey: TimeJourney?, _ clock: JourneyClock?, pictures: JourneyPictures, pace: JourneyPace) {
+        guard PhotoTiltReader.isAllowed, let journey, let clock, !clock.isLanding else {
             if isRunning || working != nil || !photos.isEmpty { end() }
             return
         }
@@ -65,7 +67,7 @@ final class JourneyTilt {
             guard let self, !Task.isCancelled else { return }
             working = nil
             reader.found(answer)
-            if pace.stutters(since: before) { return leaveOut() }
+            if pace.stutters(since: before), !staysOn { return leaveOut() }
             guard case .depth(let depth, _) = answer else { return }
             let photo = TiltedPhoto(depth, place: .journey)
             if let bright, bright.id == id { await photo.shines(bright.picture) }

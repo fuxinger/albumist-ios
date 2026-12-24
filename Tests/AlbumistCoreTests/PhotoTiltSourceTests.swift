@@ -44,7 +44,8 @@ struct PhotoTiltSourceTests {
         let view = try Self.code(Self.stage + "TravelStageView.swift")
         #expect(view.contains("mayMove: isInFront && scenePhase == .active && model.timeJourney == nil"))
         let settle = try #require(AppSource.body(of: "func settle(within", in: try Self.code(Self.stage + "TravelStageState.swift")))
-        #expect(settle.hasPrefixIgnoringSpace("tilt.reader.rest()"), "a touch does not let it rest while no show runs: \(settle)")
+        let first = settle.drop { $0.isWhitespace || $0 == "{" }
+        #expect(first.hasPrefix("tilt.reader.rest()"), "a touch does not let it rest while no show runs: \(settle)")
     }
 
     /// The photo keeps the light it lay there with (HDR, E30-140): the drawn one is just as bright, or it does not answer at all.
@@ -65,7 +66,8 @@ struct PhotoTiltSourceTests {
 
     /// At rest nothing is drawn, and the values that change with every picture are read only by small views.
     @Test func atRestNothingIsDrawn() throws {
-        let picture = try #require(AppSource.body(of: ["struct PhotoTiltPicture: View", "var body: some View"], in: try Self.code(Self.folder + "PhotoDepth.swift")))
+        let code = try Self.code(Self.folder + "PhotoDepth.swift")
+        let picture = try #require(AppSource.body(of: ["struct PhotoTiltPicture: View", "var body: some View"], in: code))
         #expect(picture.contains("guard pose != .rest else { return }"), "\(picture)")
         for path in ["App/Albumist/Views/OverviewView.swift", "App/Albumist/Views/Start/StartSections.swift", Self.stage + "TravelStageView.swift",
                      Self.stage + "TravelStagePage.swift"] {
@@ -76,11 +78,13 @@ struct PhotoTiltSourceTests {
     /// In the first analysis it gives way: one depth at a time, none after the show stuttered or iOS warned about memory.
     @Test func inTheJourneyTheAnalysisComesFirst() throws {
         let tilt = try Self.code("App/Albumist/Model/JourneyTilt.swift")
-        for rule in ["guard working == nil", "prefix(2)", "if pace.stutters(since: before) { return leaveOut() }", "guard isOn, PhotoTiltReader.isAllowed"] {
+        for rule in ["guard working == nil", "prefix(2)", "if pace.stutters(since: before), !staysOn { return leaveOut() }",
+                     "var staysOn = false", "guard PhotoTiltReader.isAllowed, let journey, let clock, !clock.isLanding"] {
             #expect(tilt.contains(rule), "\(rule)")
         }
+        #expect(!tilt.contains("staysOn = true"), "only the Mac's proof lets it go on")
         let show = try Self.code("App/Albumist/Model/TimeJourneyShow.swift")
-        #expect(show.contains("isOn: !isStill && !isShortOfMemory && !isLeaving && !PhotoLightNow.shared.hot"))
+        #expect(show.contains("mayTilt = !isStill && !isShortOfMemory && !isLeaving && !PhotoLightNow.shared.hot"))
         #expect(try Self.code("App/Albumist/Model/AppModel+TimeJourney.swift").contains("show.tilt.line"), "the report does not say how it went")
     }
 }

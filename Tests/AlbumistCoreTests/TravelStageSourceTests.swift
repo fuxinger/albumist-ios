@@ -21,7 +21,7 @@ struct TravelStageSourceTests {
         let made = try #require(AppSource.body(of: "private func stageView(", in: sections))
         #expect(made.contains("covers: text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal), hidesPreview: text.hidesPreview"), "\(made)")
         let loader = try Self.code("TravelStagePhoto")
-        #expect(loader.components(separatedBy: "CoverLoader.load(CoverLoader.Request(ids: [id], pixels: size.pixels))").count == 2)
+        #expect(loader.components(separatedBy: "CoverLoader.load(CoverLoader.Request(ids: [id], pixels: size.pixels, least: size.cut))").count == 2)
         #expect(!loader.contains("PHImageManager") && !loader.contains("isNetworkAccessAllowed"), "asked past the covers' loader")
         #expect(loader.contains("TravelStageCrop(") && loader.contains("TravelBookCut.made(image, columns: size.columns"), "not the album's own cut")
         let load = try Self.body(["func load("], "TravelStageState")

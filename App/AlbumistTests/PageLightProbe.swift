@@ -22,11 +22,14 @@ extension ScreenImageTests {
 @MainActor
 private enum PageLightProbe {
     /// The free photos (`FilmProof/FOTOS.md`), one line per trip of the fixture: evening light, white marble, painted houses, green hills.
+    /// Two trips show theirs twice, so their pages are long enough for the large photo to leave them.
     private static let photos = [
-        ["florenz", "florenz-ponte-vecchio", "siena", "siena-dom", "san-gimignano", "castellina"],
+        ["florenz", "florenz-ponte-vecchio", "siena", "siena-dom", "san-gimignano", "castellina",
+         "florenz", "florenz-ponte-vecchio", "siena", "siena-dom", "san-gimignano", "castellina"],
         ["lissabon-abend", "lissabon-balkon", "lissabon-bica", "lissabon-gasse", "lissabon-morgen", "lissabon-tram"],
         ["kopenhagen", "paris"],
-        ["montalcino", "pienza", "monticchiello", "san-quirico", "san-quirico-zypressen", "montepulciano"],
+        ["montalcino", "pienza", "monticchiello", "san-quirico", "san-quirico-zypressen", "montepulciano",
+         "montalcino", "pienza", "monticchiello", "san-quirico", "san-quirico-zypressen", "montepulciano"],
     ]
 
     private enum Page {
@@ -88,7 +91,10 @@ private enum PageLightProbe {
                                    "\(name): nothing that scrolls")
         let top = -scrolls.adjustedContentInset.top, bar = window.safeAreaInsets.top + 22
         let way = min(560, max(0, scrolls.contentSize.height + scrolls.adjustedContentInset.bottom - scrolls.bounds.height - top))
-        guard way > 40 else { return }
+        guard way > 10 else {
+            try? await Task.sleep(for: .seconds(1.5))
+            return
+        }
         for part in [0.25, 0.5, 0.75, 1] {
             await scroll(scrolls, to: top + way * part, in: 0.9)
             mark("\(name) at \(Int(way * part)), under the bar \(colour(in: window, at: bar))")
@@ -144,8 +150,8 @@ private enum PageLightProbe {
     private static func putIntoPhotos() async throws -> [[AssetID]] {
         let first = Date(timeIntervalSince1970: 1_500_000_000), names = photos.flatMap(\.self)
         let items = try names.enumerated().map { index, name in
-            let photo = try #require(FilmProofTests.photo(named: name)?.jpegData(compressionQuality: 0.95), "\(name).jpg is not in the test bundle")
-            return DemoLibrary.Item(data: photo, type: .jpeg, name: "\(name).jpg", date: first.addingTimeInterval(Double(index) * 60), location: nil)
+            let photo = try #require(FilmProofTests.photo(named: name), "\(name).jpg is not in the test bundle")
+            return DemoLibrary.Item(data: large(photo), type: .jpeg, name: "\(name).jpg", date: first.addingTimeInterval(Double(index) * 60), location: nil)
         }
         try await DemoLibrary.save(items)
         var ids: [Int: AssetID] = [:]
@@ -159,6 +165,17 @@ private enum PageLightProbe {
                 defer { next += 1 }
                 return try #require(ids[next], "\(name).jpg did not come back out of Photos")
             }
+        }
+    }
+
+    /// As large as an iPhone's photo has to be for a page's large cover: at 900 pixels it is taken for a small preview and not shown (first run
+    /// of this probe, 24.12.2026).
+    private static func large(_ photo: UIImage) -> Data {
+        let grown = 2_400 / max(photo.size.width, photo.size.height), format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: (photo.size.width * grown).rounded(), height: (photo.size.height * grown).rounded())
+        return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.85) { _ in
+            photo.draw(in: CGRect(origin: .zero, size: size))
         }
     }
 

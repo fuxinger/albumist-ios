@@ -961,6 +961,8 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 24.12. Zwei Städte mit gleichem Namen stehen im Namen einer Reise nur noch einmal: „Victoria & Seattle“ statt „Victoria, Victoria &
+  Seattle“, ebenso in der Begründung (Z535). Fotos und Alben ändern sich dadurch nicht.
 - 24.12. „Reise abspielen“ und die Foto-Geschichte warten höchstens eine Sekunde auf den Vergleich fast gleicher Fotos, auch beim ersten
   Mal nach dem Start der App (A180, E30-117, Befund Z537). Im Simulator waren es da bis zu 2,5 Sekunden. Was nach der Sekunde fertig
   wird, geht nicht mehr verloren und gilt beim nächsten Abspielen. Der Diagnosebericht nennt jetzt auch, wie ähnlich sich die

@@ -34,7 +34,8 @@ struct EarthTripSheetSourceTests {
         let card = AppSource.code(try #require(AppSource.body(of: "private func unfolded(_ trip: EarthContent.Trip) -> some View", in: screen)))
         #expect(card.contains("onPage = { leaveCard { openPage(proposal) } }"))
         // Apple's map only with the switch on, and only for a trip without a page.
-        #expect(card.contains("} else if model.settings.privacy.allowOnlineGeocoding {") && card.contains("onMap = { leaveCard { show(.trip(trip.id)) } }"))
+        #expect(card.contains("} else if model.settings.privacy.allowOnlineGeocoding, earth.landing < 1 {"))
+        #expect(card.contains("onMap = { leaveCard { show(.trip(trip.id)) } }"))
         // The film and a photo open over the card, which stands there again after them.
         let sheet = try Self.sheet()
         #expect(sheet.contains(".modifier(TripPageFilm(playing: $playing, onCover: onCover))") && sheet.contains(".fullScreenCover(item: $viewing)"))
@@ -64,7 +65,10 @@ struct EarthTripSheetSourceTests {
     /// The numbers on the card are those of what it shows: its places are the ones „3 Orte“ counts, its photos those of the trip's page.
     @Test func itsPlacesAndPhotosAreTheOnesItsLineCounts() throws {
         let sheet = try Self.sheet()
-        #expect(sheet.contains("(model.travel.places[trip.id] ?? []).map { .init(name: WorldMapText.placeName(map, $0.mainPlaceIndex)"))
+        #expect(sheet.contains("return (model.travel.places[trip.id] ?? []).map {"))
+        #expect(sheet.contains(".init(name: WorldMapText.placeName(map, $0.mainPlaceIndex), main: $0.mainPlaceIndex, indices: $0.placeIndices)"))
+        // A tapped photo narrows a trip of several places alone: of one place the photos without a location would be left out, with no way back.
+        #expect(sheet.contains("if let chosen, places.count > 1 { place = places.firstIndex { $0.indices.contains(chosen) } }"))
         #expect(sheet.contains("return model.members(of: proposal)"))
         let words = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TripWords.swift"))
         #expect(words.contains("let count = places[proposal.id]?.count ?? 0"))

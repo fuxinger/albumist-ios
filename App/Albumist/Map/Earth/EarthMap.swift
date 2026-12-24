@@ -25,6 +25,8 @@ final class EarthMap: NSObject {
     /// What the map was last told to show.
     private var shown: FilmCamera?
     private var shownFrame: EarthFrame?
+    /// The photos on the map can be seen (`showsPins(_:)`).
+    private var showsPins = false
     private var followedAt = 0.0
     private var openedAt = 0.0
     /// Waits until the earth has rested for a moment before the map is made: that takes a few pictures' time.
@@ -62,7 +64,7 @@ final class EarthMap: NSObject {
         waiting?.cancel()
         waiting = nil
         guard isAllowed, view == nil, container.bounds.width > 0 else { return }
-        let map = MKMapView(frame: container.bounds)
+        let map = EarthMapView(frame: container.bounds)
         // Flat as the globe has rolled out by then (`EarthFrame.flat`). With mountains it might be a globe of its own from far away, and their
         // coarse shapes lay torn over the coasts (Mac proof 51449028313).
         let look = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
@@ -86,7 +88,7 @@ final class EarthMap: NSObject {
         view?.delegate = nil
         view?.removeFromSuperview()
         view = nil
-        (pins, house, shown, shownFrame) = ([:], nil, nil, nil)
+        (pins, house, shown, shownFrame, showsPins) = ([:], nil, nil, nil, false)
         model.mapChanged(isThere: false, atOnce: atOnce)
         container.alpha = 0
     }
@@ -105,11 +107,22 @@ final class EarthMap: NSObject {
         let now = CACurrentMediaTime(), isSeen = model.landing > 0
         guard isSeen || aim.radius >= frame.near * 0.98 && (rests || now - followedAt > 0.2) else {
             if container.alpha != 0 { container.alpha = 0 }
+            showPins(false)
             return
         }
         followedAt = now
         show()
+        // The photos over the earth (`EarthStage`) lead through the change: the map's take over in the picture in which only the map is left,
+        // and on the way back they stay one picture longer, for SwiftUI's come with the next.
+        let wasLast = container.alpha == 1
         if container.alpha != model.landing { container.alpha = model.landing }
+        showPins(model.landing == 1 || wasLast)
+    }
+
+    private func showPins(_ shows: Bool) {
+        guard shows != showsPins, let view else { return }
+        showsPins = shows
+        for pin in Array(pins.values) + [house].compactMap({ $0 }) { (view.view(for: pin) as? EarthMapPinView)?.isSeen = shows }
     }
 
     private func openSoon() {
@@ -149,6 +162,7 @@ final class EarthMap: NSObject {
         for (id, pin) in wanted {
             let look = EarthMapPin.Look(pin: pin, cover: covers[pin.trip].map { pin.cover ?? $0 })
             if let known = pins[id] {
+                known.stand(at: pin.coordinate)
                 if known.look != look {
                     known.look = look
                     (view.view(for: known) as? EarthMapPinView)?.show(known)
@@ -177,10 +191,13 @@ final class EarthMap: NSObject {
         return view.hitTest(point, with: event)
     }
 
-    /// Measured: Apple's name from the margin on, then the link, 10 points high and up to 198 points from the left, 11 over the edge.
+    /// Measured: Apple's name from the margin on, then the link, 10 points high and from 96 to 198 points from the left, 11 over the edge.
     static func legalRoom(in frame: EarthFrame) -> CGRect {
         CGRect(x: Theme.Spacing.l, y: frame.bottom - 30, width: 210 - Theme.Spacing.l, height: 30)
     }
+
+    /// Round the link's beginning, for VoiceOver, whose tap lands in the middle: on the word in every language, however short.
+    static func linkRoom(in frame: EarthFrame) -> CGRect { CGRect(x: 88, y: frame.bottom - 32, width: 44, height: 32) }
 }
 
 extension EarthMap: @preconcurrency MKMapViewDelegate {
@@ -202,8 +219,15 @@ extension EarthMap: @preconcurrency MKMapViewDelegate {
             ?? EarthMapPinView(annotation: pin, reuseIdentifier: EarthMapPinView.reuse)
         view.annotation = pin
         view.show(pin)
+        view.isSeen = showsPins
         return view
     }
+}
+
+/// Apple's map blurs itself above its safe area, sharply cut off right across the screen where the title ends (critique 24.12.2026, M3). Under
+/// the title lies the globe's own veil, which runs out softly, and what the map needs to keep free it is told (`layoutMargins`).
+private final class EarthMapView: MKMapView {
+    override var safeAreaInsets: UIEdgeInsets { .zero }
 }
 
 /// A photo or the house on the map: MapKit moves it with the ground, so it never slides over it.
@@ -222,11 +246,20 @@ final class EarthMapPin: NSObject, MKAnnotation {
 
     /// nil: the house.
     var look: Look?
-    let place: GeoCoordinate
-    let coordinate: CLLocationCoordinate2D
+    private(set) var place: GeoCoordinate
+    /// The map moves the photo with it.
+    @objc dynamic private(set) var coordinate: CLLocationCoordinate2D
 
     init(_ look: Look?, at place: GeoCoordinate) {
         self.look = look
+        self.place = place
+        coordinate = place.clCoordinate
+        super.init()
+    }
+
+    /// From far a trip's photo stands at its place, near where it was taken.
+    func stand(at place: GeoCoordinate) {
+        guard place != self.place else { return }
         self.place = place
         coordinate = place.clCoordinate
     }
@@ -236,6 +269,7 @@ final class EarthMapPin: NSObject, MKAnnotation {
 private final class EarthMapPinView: MKAnnotationView {
     static let reuse = "earth.pin"
     private var content: (UIView & UIContentView)?
+    var isSeen = false { didSet { content?.isHidden = !isSeen } }
 
     func show(_ pin: EarthMapPin) {
         let look = pin.look, side = look.map { ($0.pin.lift + $0.pin.side / 2 + 8) * 2 } ?? 60
@@ -256,6 +290,7 @@ private final class EarthMapPinView: MKAnnotationView {
             let new = shown.makeContentView()
             new.backgroundColor = .clear
             addSubview(new)
+            new.isHidden = !isSeen
             content = new
         }
         content?.frame = bounds

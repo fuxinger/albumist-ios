@@ -18,13 +18,17 @@ struct EarthStage: View {
                 .opacity(earth.isFaded ? 0 : 1)
                 // One element for the whole earth: which countries have their colour. The trips are the cards.
                 .accessibilityElement()
-                .accessibilityLabel(Text(verbatim: EarthWords.earth(earth.content, year: earth.year)))
+                .accessibilityLabel(Text(verbatim: earth.landing == 1 ? EarthWords.map(earth.trip(earth.current)?.title)
+                    : EarthWords.earth(earth.content, year: earth.year)))
                 .accessibilityAddTraits(.isImage)
+                .accessibilityZoomAction { earth.step(nearer: $0.direction == .zoomIn) }
                 .accessibilityIdentifier("world.earth")
-            // Over the map they are its own (`EarthMapPin`), at the same places.
+            // Down on the map they are its own (`EarthMapPin`), at the same places. Until only the map is left they cover fully: two layers
+            // half seen would together let the ground through (critique 24.12.2026, M5).
             EarthPinsLayer(earth: earth, covers: covers)
-                .opacity(earth.isFaded ? 0 : 1 - earth.landing)
+                .opacity(earth.isFaded || earth.landing == 1 ? 0 : 1)
             EarthVeil(earth: earth)
+            if earth.landing == 1, !earth.isUnfolded { EarthLegalLink(earth: earth) }
         }
         .environment(\.layoutDirection, .leftToRight)
     }
@@ -92,6 +96,24 @@ private struct EarthVeil: View {
     }
 }
 
+/// Apple's legal link on its map (`EarthMap.legalLink`) for VoiceOver, which knows the earth and the map as one picture: its tap is one in the
+/// middle of this, and goes through to the link.
+private struct EarthLegalLink: View {
+    var earth: EarthModel
+
+    var body: some View {
+        let room = EarthMap.linkRoom(in: earth.motion.frame)
+        Color.clear
+            .frame(width: room.width, height: room.height)
+            .accessibilityElement()
+            .accessibilityLabel(Text("Rechtliche Informationen zu Apples Karte"))
+            .accessibilityAddTraits(.isLink)
+            .accessibilityIdentifier("world.legal")
+            .allowsHitTesting(false)
+            .position(x: room.midX, y: room.midY)
+    }
+}
+
 /// The trips' photos over their places, the house and the dots of small countries. A finger goes through them to the earth, which knows
 /// where they are (`EarthModel.tap`); VoiceOver reads the trips from the cards.
 private struct EarthPinsLayer: View {
@@ -156,7 +178,7 @@ struct EarthPinView: View {
                 .clipShape(Circle())
                 .overlay { Circle().stroke(.white, lineWidth: pin.isCurrent ? 3 : 2.5) }
                 .shadow(color: .black.opacity(0.36), radius: pin.isCurrent ? 9 : 5, y: pin.isCurrent ? 6 : 3)
-                .overlay(alignment: .topTrailing) { if pin.trips.count > 1 { number } }
+                .overlay(alignment: .topTrailing) { if pin.count > 1 { number } }
                 .offset(y: -pin.lift)
         }
         .animation(.snappy(duration: 0.28), value: pin.isCurrent)
@@ -175,7 +197,7 @@ struct EarthPinView: View {
     }
 
     private var number: some View {
-        Text(verbatim: pin.trips.count.formatted())
+        Text(verbatim: pin.count.formatted())
             .font(.system(size: 12, weight: .bold)).monospacedDigit()
             .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 5)

@@ -11,6 +11,9 @@ extension EarthFrame {
     public var town: Double { radius(across: 40_000) }
     /// Nearer than this the places of a trip stand for themselves, farther one photo stands for the trip.
     public var places: Double { radius(across: MapPins.tripWidthMeters) }
+    /// As near as a tap goes to bring photos apart that stand for several: two trips to one town, whose middles a tap would else have followed
+    /// down into any side street between them (critique 24.12.2026, M2). The places of one trip are farther apart than that.
+    public var apart: Double { radius(across: 20_000) }
     /// The nearest: a stretch of a street.
     public var street: Double { radius(across: 250) }
 

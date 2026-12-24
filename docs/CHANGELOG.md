@@ -16,8 +16,10 @@
   Bildschirm eckig ist, bleibt die Rundung wie bisher.
 - 23.12. Weltkugel (A196, E30-133, Fuchs: „Mann muss viel weiter rein zoomen können“): Beim Vergrößern geht die Kugel ohne Sprung in
   Apples Karte über, bis auf die Straße, und beim Verkleinern wieder zurück. Beide zeigen dabei dieselbe Stelle, gleich groß und
-  gleich gedreht. Aus der Nähe hat jeder Ort einer Reise sein eigenes Foto; ein Tipp darauf klappt die Karte mit den Fotos dieses
-  Ortes auf. Ohne Internet oder mit ausgeschaltetem „Orte online genauer bestimmen“ bleibt die Kugel, so nah wie bisher.
+  gleich gedreht. Aus der Nähe hat jeder Ort einer Reise sein eigenes Foto, dort, wo es entstand; ein Tipp darauf klappt die Karte mit
+  den Fotos dieses Ortes auf, und er bleibt darüber groß im Bild. Ein Tipp mit zwei Fingern geht einen Schritt zurück. Ohne Internet
+  oder mit ausgeschaltetem „Orte online genauer bestimmen“ bleibt die Kugel, so nah wie bisher, und sagt warum. Der Kompass hat eine
+  schlanke Nadel mit „N“.
 - 23.12. Weltkugel (A196, E30-133, Fuchs: „Wenn man unten auf das Album klickt sollte es sich nach oben ausklappen. Die Erde kann man
   mit zwei Finger nicht drehen“): Ein Tipp auf die Karte einer Reise klappt sie nach oben auf, mit „Film abspielen“, ihren Orten und
   allen Fotos; ein Ort zeigt nur seine Fotos. Die Erde bleibt darüber zu sehen und lässt sich weiter drehen, ein Tipp auf ein

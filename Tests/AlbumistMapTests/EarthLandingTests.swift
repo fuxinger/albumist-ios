@@ -133,6 +133,23 @@ struct EarthLandingTests {
         #expect(landing == 0 && abs(motion.aim.radius / frame.near - 1) < 1e-9)
     }
 
+    /// A tap with two fingers: step by step from the street back to the whole earth (critique 24.12.2026, M10), never between globe and map,
+    /// turned only where Apple's map can be.
+    @Test(arguments: screens)
+    func oneStepBackAfterTheOther(_ frame: EarthFrame) {
+        var motion = Self.motion(EarthViewTests.rome, radius: frame.street, in: frame), steps = 0
+        motion.jump(to: .init(middle: EarthViewTests.rome, radius: frame.street, heading: 40))
+        while motion.aim.radius > frame.whole, steps < 40 {
+            let from = motion.aim
+            motion.jump(to: motion.oneStepBack)
+            steps += 1
+            #expect(motion.aim.radius < from.radius && motion.aim.radius >= frame.whole && motion.aim.middle == from.middle)
+            #expect(motion.landing == 0 || motion.landing == 1)
+            #expect(motion.aim.heading == (motion.aim.radius > frame.turns * 1.7 ? 40 : 0) || motion.aim.radius > frame.turns, "\(steps)")
+        }
+        #expect(motion.aim.radius == frame.whole && motion.oneStepBack == motion.aim && (10...20).contains(steps))
+    }
+
     /// Without the map (switch off, offline) the earth stays as near as its picture is sharp, as before.
     @Test func withoutTheMapItEndsWhereItEnded() {
         var motion = Self.motion(EarthViewTests.rome, radius: Self.frame.near, lands: false), grip = EarthGrip(motion, at: .init(x: 201, y: 364))

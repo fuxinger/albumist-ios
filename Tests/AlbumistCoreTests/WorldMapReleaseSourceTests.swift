@@ -113,7 +113,7 @@ struct WorldMapReleaseSourceTests {
         // Again for every new count, and what an earlier one still loads is dropped wherever it waited.
         #expect(AppSource.code(screen).contains(
             ".task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init))) { await load() }"))
-        #expect(load.contains("guard let (content, trips) = await content(), !Task.isCancelled else { return }"))
+        #expect(load.contains("guard let (counted, trips) = await content(), !Task.isCancelled else { return }"))
         #expect(load.contains("guard !Task.isCancelled, let geography else { return }"))
         #expect(load.components(separatedBy: "await ").count == 3, "a new wait needs its own look at the cancellation")
         // The count is read once, together with its trips, before anything waits.

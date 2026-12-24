@@ -30,11 +30,11 @@ struct EarthContentTests {
         }
     }
 
-    /// The places are those of the map, by their place in it; a trip to one place needs none, its own photo stands there.
+    /// The places are those of the map, by their place in it, one of them the trip's own.
     @Test func aTripKnowsItsPlacesOnTheMap() throws {
         for trip in Self.content.trips {
             let geometry = try #require(MapSummaryTests.summary.trips.first { $0.id == trip.id }).geometry
-            #expect(trip.places.isEmpty == (geometry.places.count < 2) && trip.places.filter(\.isMain).count == (trip.places.isEmpty ? 0 : 1))
+            #expect(trip.places.isEmpty == geometry.places.isEmpty && trip.places.filter(\.isMain).count == (trip.places.isEmpty ? 0 : 1))
             for place in trip.places {
                 #expect(place.coordinate == geometry.places[place.index].coordinate && place.cover == geometry.places[place.index].coverCandidates.first)
                 #expect(!place.isMain || place.coordinate == trip.place)
@@ -221,10 +221,12 @@ struct EarthPinsTests {
     @Test func nearEachPlaceOfATripHasItsPhoto() throws {
         let far = Self.near(Self.italy.place, radius: Self.frame.places * 0.99)
         #expect(far.pins.map(\.id) == [.init(trip: Self.italy.id)] && far.pins[0].place == nil && far.pins[0].cover == nil && far.pins[0].apart == nil)
+        #expect(far.pins[0].count == 1)
         // The trip's own photo stays where it was when the others come.
         let rome = Self.near(Self.italy.place, radius: Self.frame.places * 1.01)
-        #expect(rome.pins.first?.id == far.pins[0].id && rome.pins.first?.place == 1 && rome.pins.first?.isCurrent == true && rome.pins.first?.cover == nil)
-        #expect(rome.pins.first?.trips == [Self.italy.id])
+        #expect(rome.pins.first?.id == far.pins[0].id && rome.pins.first?.place == 1 && rome.pins.first?.isCurrent == true)
+        // Its number says that more lies under it: a tap goes nearer, on one without a number it unfolds the card (critique 24.12.2026, M4).
+        #expect(rome.pins.first?.trips == [Self.italy.id] && rome.pins.first?.count == 2 && rome.pins.first?.cover == AssetID("rom"))
         let tuscany = Self.near(.init(latitude: 43.55, longitude: 11.3), radius: Self.frame.places * 2)
         #expect(tuscany.pins.map(\.place) == [0, 2] && tuscany.pins.map(\.cover) == [AssetID("florenz"), AssetID("siena")])
         #expect(tuscany.pins.allSatisfy { !$0.isCurrent && $0.side == EarthPins.Sizes.large.other && $0.trips == [Self.italy.id] })
@@ -233,6 +235,84 @@ struct EarthPinsTests {
         #expect(Self.near(Self.italy.place, radius: together * 1.2).pins.count == 2 && Self.near(Self.italy.place, radius: together * 0.8).pins.count == 1)
         // Home is only roughly known: it never stands in a street.
         #expect(Self.near(.init(latitude: 51, longitude: 10), radius: Self.frame.near).home != nil && tuscany.home == nil)
+    }
+
+    /// The tapped place has the large photo while its card is unfolded (critique 24.12.2026, S1), and stands for those it would cover.
+    @Test func theChosenPlaceIsTheLargeOne() throws {
+        let place = GeoCoordinate(latitude: 43.55, longitude: 11.3)
+        func pins(_ chosen: Int?, radius: Double = Self.frame.places * 2) -> EarthPins {
+            EarthPins(trips: Self.trips + [Self.italy], current: Self.italy.id, chosen: chosen, home: nil, view: Self.frame.view(of: place, radius: radius),
+                      frame: Self.frame, sizes: .large)
+        }
+        for chosen in [0, 2] {
+            let seen = pins(chosen).pins
+            #expect(seen.first?.place == chosen && seen.filter(\.isCurrent).map(\.place) == [chosen] && seen.first?.side == 56, "\(chosen)")
+        }
+        #expect(!pins(nil).pins.contains(where: \.isCurrent) && !pins(9).pins.contains(where: \.isCurrent), "a place that is not there")
+        #expect(pins(2, radius: Self.frame.places * 0.9).pins.allSatisfy { !$0.isCurrent || $0.place == nil }, "from far the trip stands for its places")
+    }
+
+    /// On the map a photo moves out of the picture with its ground, on the globe it goes where the title and the buttons begin.
+    @Test func onTheMapAPhotoSlidesOut() {
+        let frame = Self.frame, place = GeoCoordinate(latitude: 43, longitude: 11), alone = [Self.trip("Hier", 43, 11)]
+        func isThere(_ radius: Double, x: Double, y: Double) -> (Bool, shown: Bool) {
+            var view = frame.view(of: place, radius: radius)
+            view.centre = .init(x: x, y: y)
+            let pin = EarthPins(trips: alone, current: alone[0].id, home: nil, view: view, frame: frame, sizes: .large).pins.first
+            return (pin != nil, pin.map(frame.shows) ?? false)
+        }
+        for radius in [frame.near, frame.town] {
+            #expect(isThere(radius, x: 200, y: 400) == (true, true))
+            #expect(isThere(radius, x: 5, y: 400) == (radius == frame.town, false) && isThere(radius, x: 390, y: 400).shown == false)
+            #expect(isThere(radius, x: 200, y: 180) == (radius == frame.town, false) && isThere(radius, x: 200, y: 640) == (radius == frame.town, false))
+            #expect(isThere(radius, x: -40, y: 400) == (false, false) && isThere(radius, x: 200, y: 950) == (false, false))
+        }
+    }
+
+    /// The card of the trip under the fingers stays: a chosen trip stands a little below the middle, and a zoom over Rome showed Florence's
+    /// (critique 24.12.2026, M1). Of two trips to one town it is the chosen one's at every size.
+    @Test(arguments: EarthFrameTests.screens)
+    func aZoomLeavesTheCardItsTrip(_ frame: EarthFrame) {
+        let rome = Self.trip("Rom", 41.9, 12.48), florence = Self.trip("Florenz", 43.77, 11.25), again = Self.trip("Rom 2", 41.9027, 12.48)
+        for (current, trips) in [(rome, [florence, rome]), (florence, [rome, florence]), (rome, [again, rome]), (again, [rome, again])] {
+            for zoom in [0.8, 1, 1.1, 1.6, 3, 40, 900, 5_000] {
+                let from = frame.trip(at: current.place), foot = EarthView.Point(x: frame.width / 2, y: frame.middleY + 26)
+                // As two fingers on its photo do it: the place stays under them.
+                var aim = from
+                aim.radius *= zoom
+                for _ in 0..<8 {
+                    let (point, _) = frame.view(of: aim.middle, radius: aim.radius).point(of: current.place)
+                    aim.middle = EarthView(middle: aim.middle, radius: aim.radius).turned(byX: foot.x - point.x, y: foot.y - point.y).middle
+                }
+                // Its place where a chosen one stands, and right in the middle.
+                for aim in [aim, .init(middle: current.place, radius: aim.radius)] {
+                    #expect(frame.nearest(trips, current: current.id, at: aim) == current.id, "\(current.title) \(zoom)")
+                }
+            }
+        }
+        // Pulled over to the other, its card comes, once both have a photo of their own.
+        #expect(frame.nearest([rome, florence], current: rome.id, at: frame.trip(at: florence.place, radius: frame.landed)) == florence.id)
+        #expect(frame.nearest([rome, florence], current: nil, at: frame.trip(at: florence.place)) == florence.id)
+        // Behind the earth there is none, and nothing changes.
+        #expect(frame.nearest([rome], current: nil, at: .init(middle: .init(latitude: -41.9, longitude: -167.5), radius: frame.near)) == nil)
+    }
+
+    /// Near, a photo stands where it was taken; one taken elsewhere on the trip leaves the street to the place's own.
+    @Test func aPhotoStandsWhereItWasTaken() throws {
+        let taken = [AssetID("rom"): (41.91, 12.49), AssetID("florenz"): (43.78, 11.26), AssetID("siena"): (45, 9), AssetID("schön"): (41.89, 12.51),
+                      AssetID("fern"): (43.77, 11.25)].mapValues { GeoCoordinate(latitude: $0.0, longitude: $0.1) }
+        var content = EarthContent()
+        content.trips = [Self.italy]
+        func places(_ cover: String?) throws -> [Int: EarthContent.Place] {
+            let covers = cover.map { [Self.italy.id: AssetID($0)] } ?? [:]
+            let trip = try #require(content.standing(covers) { taken[$0] }.trips.first)
+            #expect(trip.place == Self.italy.place)
+            return Dictionary(uniqueKeysWithValues: trip.places.map { ($0.index, $0) })
+        }
+        let pretty = try places("schön"), far = try places("fern"), none = try places(nil)
+        #expect(pretty[1]?.cover == AssetID("schön") && pretty[1]?.coordinate == taken["schön"])
+        #expect(far[1]?.cover == AssetID("rom") && far[1]?.coordinate == taken["rom"] && none == far)
+        #expect(far[0]?.coordinate == taken["florenz"] && far[2]?.coordinate == Self.italy.places[2].coordinate, "Siena's was taken somewhere else")
     }
 
     /// Two trips to the same place never stand apart: nothing to go nearer for.

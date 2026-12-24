@@ -101,7 +101,7 @@ struct EarthModelTests {
         #expect(model.isUnfolded && model.current == first.id)
         let moves = try await Self.moves(model)
         #expect(calm ? moves == 0 : moves > 10)
-        #expect(model.motion.frame == whole.unfolded && model.pins.pins.first?.trip == first.id)
+        #expect(model.motion.frame == whole.unfolded() && model.pins.pins.first?.trip == first.id)
         let photo = try #require(model.pins.pins.first)
         #expect(photo.y - photo.lift - photo.side / 2 > whole.top && photo.y < whole.height / 2)
         // Pulled along, the earth leaves the card its trip; a photo on it shows the other one's.
@@ -115,10 +115,21 @@ struct EarthModelTests {
         }
         // A larger text while it is unfolded: its room stays above the card.
         model.layout(EarthFrame(width: 402, height: 874, top: 112, bottom: 580), sizes: .large)
-        #expect(model.motion.frame.bottom == 437)
+        #expect(model.motion.frame.bottom == 415)
+        // The card says where it really stands, once; pulled along by a finger it does not take the earth with it.
+        model.cardStands(at: 90)
+        model.cardStands(at: 421)
+        model.cardStands(at: 380)
+        _ = try await Self.moves(model)
+        #expect(model.motion.frame.bottom == 421)
         #expect(model.tap(atX: 30, y: 420) == nil && !model.isUnfolded && model.tapped == nil)
         _ = try await Self.moves(model)
         #expect(model.motion.frame.bottom == 580)
+        model.unfold(first.id)
+        _ = try await Self.moves(model)
+        #expect(model.motion.frame.bottom == 421, "the next one opens as the last one stood")
+        model.fold()
+        _ = try await Self.moves(model)
     }
 
     /// An analysis takes the trip away whose card is unfolded: the card goes with it.

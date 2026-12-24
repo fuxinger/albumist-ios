@@ -46,7 +46,8 @@ final class EarthModel {
     private(set) var dots: [EarthView.Point] = []
     private(set) var showsAll = true
     private(set) var showsPhotos = false
-    private(set) var isClosest = false
+    /// As near as the earth's own picture goes, and Apple's map is not there (`EarthLimitWords`).
+    private(set) var isAtEnd = false
     /// The compass direction at the top, in degrees; 0 while north is up, and then there is no compass.
     private(set) var heading = 0.0
     /// Land runs under the title, which ends at `titleBottom`.
@@ -72,7 +73,10 @@ final class EarthModel {
     private static let firstRoom = EarthFrame(width: 402, height: 874, top: 112, bottom: 600)
     @ObservationIgnored var colours = EarthColours()
     @ObservationIgnored var show: EarthShow?
-    @ObservationIgnored private var sizes = EarthPins.Sizes.large
+    @ObservationIgnored private(set) var sizes = EarthPins.Sizes.large
+    /// Where an unfolded card begins, as the last one did, and whether the one that is unfolded now has said so (`noteCard`).
+    @ObservationIgnored private var cardTop: Double?
+    @ObservationIgnored private var isCardKnown = false
     @ObservationIgnored private(set) var shapes: [AtlasShape] = []
     /// By code: half its width, and how far its land reaches from where its colour starts.
     @ObservationIgnored var halfWidths: [String: Double] = [:]
@@ -83,6 +87,7 @@ final class EarthModel {
     /// Two fingers hold the earth, and where.
     @ObservationIgnored var grip: EarthGrip?
     @ObservationIgnored var gripPoint = EarthView.Point(x: 0, y: 0)
+    @ObservationIgnored private var longestGap = 0.0
     /// The last hold went down to the ground.
     @ObservationIgnored var wentDown = false
     /// Apple's map is drawn and may come over the earth (`EarthMap`).
@@ -154,6 +159,7 @@ final class EarthModel {
     func layout(_ frame: EarthFrame, sizes: EarthPins.Sizes) {
         guard frame != room || sizes != self.sizes, frame.width > 0, frame.bottom > frame.top + 80 else { return }
         let atRest = !motion.isMoving, wasAll = motion.showsAll
+        if frame.height != room.height { cardTop = nil }
         room = frame
         motion.fit(free)
         self.sizes = sizes
@@ -206,6 +212,17 @@ final class EarthModel {
         return moves || runs || show != nil
     }
 
+    /// A picture came `gap` seconds after the one before: the longest wait between globe and map is what a finger feels there, and only an
+    /// iPhone can say it (`EarthDiagnostics`).
+    func drew(after gap: Double) {
+        if motion.landing > 0, motion.landing < 1 {
+            longestGap = max(longestGap, gap)
+        } else if longestGap > 0 {
+            if motion.landing == 1 { EarthDiagnostics.store(passageMilliseconds: Int(max(longestGap, gap) * 1_000)) }
+            longestGap = 0
+        }
+    }
+
     // MARK: Apple's map
 
     /// The map can be seen now, or no longer: not allowed any more it goes at once, offline once the earth is back.
@@ -245,13 +262,12 @@ final class EarthModel {
         change(\.showsAll, to: motion.showsAll)
         change(\.showsPhotos, to: motion.showsPhotos)
         change(\.landing, to: isDrawn() || motion.landing == 0 ? motion.landing : 1)
-        // Where the map comes over the earth nobody has to open it.
-        change(\.isClosest, to: motion.isClosest && !motion.lands && telling == nil)
+        change(\.isAtEnd, to: motion.isClosest && !motion.lands && !hasMap && telling == nil && problem == nil)
         change(\.heading, to: telling == nil ? motion.aim.heading : 0)
         change(\.isVeiled, to: view.radius > frame.width * 1.24)
         // Without the earth (`problem`) nothing stands in an empty sky; the cards and the lists are there all the same.
         change(\.pins, to: telling == nil && problem == nil
-            ? EarthPins(trips: trips, current: current, home: content.home, view: view, frame: frame, sizes: sizes) : EarthPins())
+            ? EarthPins(trips: trips, current: current, chosen: chosenPlace, home: content.home, view: view, frame: frame, sizes: sizes) : EarthPins())
         change(\.dots, to: content.story.visits.compactMap { visit in
             let isSmall = EarthCountries.withoutPixel.contains(visit.code) || (halfWidths[visit.code] ?? 1) * view.radius < 7
             guard isSmall, problem == nil, colours.codes.contains(visit.code) else { return nil }
@@ -269,10 +285,21 @@ final class EarthModel {
     // MARK: Moving
 
     /// The earth's room now: less while a card is unfolded.
-    private var free: EarthFrame { isUnfolded ? room.unfolded : room }
+    var free: EarthFrame { isUnfolded ? room.unfolded(card: cardTop) : room }
+
+    /// The unfolded card begins at `top`; whether that is news. Only once for each: pulled up or down by a finger it does not take the earth
+    /// along, and one as high as the screen (the large text sizes) leaves the earth nothing anyway.
+    func noteCard(at top: Double) -> Bool {
+        guard !isCardKnown, top > room.height * 0.4, top < room.height * 0.6 else { return false }
+        isCardKnown = true
+        let before = free.bottom
+        cardTop = top
+        return abs(free.bottom - before) >= 1
+    }
 
     /// The card unfolded or folded up: the earth glides with it, with Reduce Motion it fades to its new place.
     func makeRoom() {
+        if !isUnfolded { isCardKnown = false }
         if calm { fade { _ in } } else { motion.fit(free, seconds: 0.45) }
         needsPicture()
     }

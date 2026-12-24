@@ -57,7 +57,8 @@ final class EarthMetalView: MTKView {
     }
 }
 
-/// One finger pulls the earth round, two make it larger and turn it, a tap asks for a trip or a country, two taps bring it nearer.
+/// One finger pulls the earth round, two make it larger and turn it, a tap asks for a trip or a country, two taps bring it nearer, a tap with
+/// two fingers takes it one step back.
 @MainActor
 final class EarthFingers: NSObject {
     private let model: EarthModel
@@ -85,7 +86,9 @@ final class EarthFingers: NSObject {
         twice.numberOfTapsRequired = 2
         let once = UITapGestureRecognizer(target: self, action: #selector(tap(_:)))
         once.require(toFail: twice)
-        for recognizer in [pan, pinch, rotation, twice, once] {
+        let back = UITapGestureRecognizer(target: self, action: #selector(tapWithTwo(_:)))
+        back.numberOfTouchesRequired = 2
+        for recognizer in [pan, pinch, rotation, twice, once, back] {
             recognizer.delegate = self
             view.addGestureRecognizer(recognizer)
         }
@@ -138,6 +141,8 @@ final class EarthFingers: NSObject {
         let point = tap.location(in: view)
         model.doubleTap(atX: point.x, y: point.y)
     }
+
+    @objc private func tapWithTwo(_ tap: UITapGestureRecognizer) { model.step(nearer: false) }
 }
 
 extension EarthFingers: @preconcurrency UIGestureRecognizerDelegate {

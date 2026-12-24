@@ -59,6 +59,9 @@ struct EarthScreen: View {
                     if let land = earth.tapped, earth.telling == nil {
                         EarthLandWords(land: land, onOpen: openCountry)
                             .transition(.opacity)
+                    } else if earth.isAtEnd, !earth.isUnfolded {
+                        EarthLimitWords(allowsMap: model.settings.privacy.allowOnlineGeocoding)
+                            .transition(.opacity)
                     }
                     foot(width: size.width)
                         .onGeometryChange(for: CGFloat.self) {
@@ -87,6 +90,7 @@ struct EarthScreen: View {
             .animation(.easeInOut(duration: 0.3), value: earth.telling == nil)
             .animation(.easeInOut(duration: 0.3), value: earth.isUnfolded)
             .animation(.easeOut(duration: 0.18), value: earth.tapped)
+            .animation(.easeOut(duration: 0.18), value: earth.isAtEnd)
             .onChange(of: Room(size: size, top: insets.top, bottom: insets.bottom, foot: footHeight), initial: true) { _, room in room.lay(earth) }
         }
         .navigationTitle("Weltkugel")
@@ -105,6 +109,13 @@ struct EarthScreen: View {
                 unfolded(trip)
                     .id(trip.id)
                     .sheetSize(.short)
+                    // Where it stands: the earth has the room above it.
+                    .onGeometryChange(for: CGFloat.self) {
+                        GeometryCycleWatch.noteTransform("EarthScreen.card", $0.frame(in: .global).minY)
+                    } action: { top in
+                        GeometryCycleWatch.note("EarthScreen.card", top)
+                        earth.cardStands(at: top)
+                    }
                     // The earth above it moves on under a finger; for VoiceOver the card is all there is until it is folded up.
                     .presentationBackgroundInteraction(voiceOver ? .disabled : .enabled(upThrough: .medium))
             }
@@ -153,8 +164,10 @@ struct EarthScreen: View {
     }
 
     private func load() async {
-        guard let (content, trips) = await content(), !Task.isCancelled else { return }
+        guard let (counted, trips) = await content(), !Task.isCancelled else { return }
         cards = PassportTrip.make(trips.reversed(), model: model)
+        // Near, on the map, each photo stands where it was taken.
+        let facts = model.factsByID, content = counted.standing(covers) { facts[$0]?.asset.location }
         // The trips first; the shapes of the countries take longer.
         earth.show(content, geography: nil)
         isLoaded = true
@@ -198,17 +211,10 @@ struct EarthScreen: View {
         // With "Orte online genauer bestimmen" off there is no map of Apple's (`show`).
         if !earth.content.isEmpty, earth.telling == nil, model.settings.privacy.allowOnlineGeocoding {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { leaveCard(openMap) } label: {
-                    // As near as the earth goes the button says that the map shows more. Its words alone: a `Label` in a
-                    // bar shows only its symbol (`ToolbarWordTests`).
-                    if earth.isClosest {
-                        Text("Karte öffnen")
-                    } else {
-                        Image(systemName: "map")
-                    }
-                }
-                .accessibilityLabel(Text("Karte öffnen, mit allen Orten"))
-                .accessibilityIdentifier("world.map")
+                // Down on the map it is one already: what the other has besides are the lists of all places.
+                Button { leaveCard(openMap) } label: { Image(systemName: earth.landing == 1 ? "list.bullet" : "map") }
+                    .accessibilityLabel(earth.landing == 1 ? Text("Alle Orte") : Text("Karte öffnen, mit allen Orten"))
+                    .accessibilityIdentifier("world.map")
             }
         }
     }
@@ -290,11 +296,12 @@ extension EarthScreen {
         var onPage: (@MainActor () -> Void)?, onMap: (@MainActor () -> Void)?
         if let proposal = model.proposals.first(where: { $0.id == trip.id }) {
             onPage = { leaveCard { openPage(proposal) } }
-        } else if model.settings.privacy.allowOnlineGeocoding {
+        } else if model.settings.privacy.allowOnlineGeocoding, earth.landing < 1 {
+            // With the map in sight above the card there is nothing to open.
             onMap = { leaveCard { show(.trip(trip.id)) } }
         }
         return EarthTripSheet(trip: trip, card: cards.first { $0.id == trip.id }, onPage: onPage, onMap: onMap,
-                              chosen: earth.chosenPlace, onClose: { earth.fold() }, onCover: { earth.isCovered = $0 })
+                              chosen: earth.chosenPlace, onPlace: { earth.showPlace($0) }, onClose: { earth.fold() }, onCover: { earth.isCovered = $0 })
     }
 
     private func openPage(_ proposal: AlbumProposal) {

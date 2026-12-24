@@ -14,6 +14,8 @@ struct EarthTripSheet: View {
     var onMap: (@MainActor () -> Void)?
     /// The place whose photo on the map was tapped, into `TripGeometry.places`.
     var chosen: Int?
+    /// The photos of one place alone are shown (its main one there), or all of them again.
+    var onPlace: @MainActor (Int?) -> Void = { _ in }
     var onClose: @MainActor () -> Void
     /// The film or a photo covers the globe, or is gone again.
     var onCover: (Bool) -> Void
@@ -59,7 +61,8 @@ struct EarthTripSheet: View {
         .onChange(of: viewing != nil) { _, shows in onCover(shows) }
         .onAppear { photos = allPhotos }
         .onChange(of: chosen, initial: true) { _, chosen in
-            if let chosen { place = places.firstIndex { $0.indices.contains(chosen) } }
+            // A trip to one place has no choice, and shows all its photos.
+            if let chosen, places.count > 1 { place = places.firstIndex { $0.indices.contains(chosen) } }
         }
     }
 
@@ -151,23 +154,26 @@ struct EarthTripSheet: View {
     /// A place of the trip as its film counts it: „3 Orte“ are these three.
     struct Place {
         var name: String
-        /// Into `TripGeometry.places`.
+        /// Into `TripGeometry.places`, as `indices`.
+        var main: Int
         var indices: [Int]
     }
 
     /// None before the map's data is there, or without it: then the line on the card names no number of places either.
     private var places: [Place] {
         guard let map = model.travel.map?.trip(trip.id) else { return [] }
-        return (model.travel.places[trip.id] ?? []).map { .init(name: WorldMapText.placeName(map, $0.mainPlaceIndex), indices: $0.placeIndices) }
+        return (model.travel.places[trip.id] ?? []).map {
+            .init(name: WorldMapText.placeName(map, $0.mainPlaceIndex), main: $0.mainPlaceIndex, indices: $0.placeIndices)
+        }
     }
 
     /// The places in the trip's order; a tap shows the photos of one alone.
     private func chips(_ places: [Place]) -> some View {
         ScrollView(.horizontal) {
             HStack(spacing: Theme.Spacing.s) {
-                chip(Text("Alle"), isOn: place == nil) { place = nil }
+                chip(Text("Alle"), isOn: place == nil) { show(nil, of: places) }
                 ForEach(places.indices, id: \.self) { index in
-                    chip(Text(verbatim: places[index].name), isOn: place == index) { place = place == index ? nil : index }
+                    chip(Text(verbatim: places[index].name), isOn: place == index) { show(place == index ? nil : index, of: places) }
                 }
             }
             .padding(.horizontal, Theme.Spacing.l)
@@ -176,6 +182,11 @@ struct EarthTripSheet: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Nach Ort filtern"))
         .accessibilityIdentifier("world.sheet.places")
+    }
+
+    private func show(_ index: Int?, of places: [Place]) {
+        place = index
+        onPlace(index.map { places[$0].main })
     }
 
     private func chip(_ name: Text, isOn: Bool, action: @escaping () -> Void) -> some View {

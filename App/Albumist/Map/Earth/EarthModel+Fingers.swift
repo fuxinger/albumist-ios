@@ -32,6 +32,16 @@ extension EarthModel {
         return motion.landing == 0 ? frame.near : max(frame.landed, min(motion.aim.radius, frame.town))
     }
 
+    /// A finger chose trip `id`, or a place of it, whose card unfolds now: its card comes up below, the map does not have to move for it.
+    private func choose(_ id: AlbumistID, place: Int?) {
+        if id != current {
+            choose(id)
+            rowTarget = RowTarget(trip: id, isAnimated: true)
+        }
+        (chosenPlace, tapped) = (place, nil)
+        needsPicture()
+    }
+
     private func choose(_ id: AlbumistID) {
         guard current != id else { return }
         current = id
@@ -54,9 +64,37 @@ extension EarthModel {
         guard telling == nil, !isUnfolded, trips.contains(where: { $0.id == id }) else { return }
         isUnfolded = true
         makeRoom()
-        // On the map the trip already in sight stays where it is.
-        if id == current, motion.landing == 1, pins.pins.contains(where: { $0.trips.contains(id) }) { return }
-        select(id, radius: motion.landing == 1 ? nil : motion.aim.radius)
+        if id == current, motion.landing == 1 { keepInSight() } else { select(id, radius: motion.landing == 1 ? nil : motion.aim.radius) }
+    }
+
+    /// The unfolded card begins at the height `top`: known once it stands there. What was chosen stays in sight above it.
+    func cardStands(at top: Double) {
+        guard isUnfolded, noteCard(at: top) else { return }
+        // A fade on its way takes the new room along.
+        if !isFaded { makeRoom() }
+        if motion.landing == 1 { keepInSight() }
+    }
+
+    /// One place of the trip alone was asked for on its card, or all of them again: on the map its photo is the large one, and in sight.
+    func showPlace(_ place: Int?) {
+        guard isUnfolded, place != chosenPlace else { return }
+        chosenPlace = place
+        if motion.landing == 1 { keepInSight() }
+        needsPicture()
+    }
+
+    /// On the map the chosen trip or its tapped place stands free above the unfolded card. In sight there it stays where it is, else the map
+    /// glides to it as near as it was: the room is smaller than before, so what a finger just met would else lie under the card (critique
+    /// 24.12.2026, S1: of all heights a photo can stand at in 37 % on an iPhone 18 Pro).
+    private func keepInSight() {
+        guard isUnfolded, let trip = trip(current) else { return }
+        let frame = free, aim = motion.goal
+        let seen = EarthPins(trips: trips, current: current, chosen: chosenPlace, home: nil,
+                             view: frame.view(of: aim.middle, radius: aim.radius, heading: aim.heading), frame: frame, sizes: sizes)
+        // Without a place any photo of the trip will do.
+        guard !seen.pins.contains(where: { frame.shows($0) && ($0.isCurrent || chosenPlace == nil && $0.trips.contains(trip.id)) }) else { return }
+        let place = trip.places.first { chosenPlace == nil ? $0.isMain : $0.index == chosenPlace }?.coordinate ?? trip.place
+        go(to: frame.trip(at: place, radius: chosenPlace == nil ? nearness : aim.radius, heading: aim.heading))
     }
 
     func fold() {
@@ -99,8 +137,7 @@ extension EarthModel {
     func letGo(x: Double, y: Double) {
         guard telling == nil else { return }
         let limit = 2_600.0
-        if !motion.comeBack(calm: calm, down: wentDown), !calm { motion.coast(x: min(limit, max(-limit, x)), y: min(limit, max(-limit, y))) }
-        settle()
+        if !comeBack(), !calm { motion.coast(x: min(limit, max(-limit, x)), y: min(limit, max(-limit, y))) }
         needsPicture()
     }
 
@@ -124,9 +161,19 @@ extension EarthModel {
     func endGrip() {
         guard let last = grip else { return }
         (grip, wentDown) = (nil, last.isDown)
-        motion.comeBack(calm: calm, down: wentDown)
-        settle()
+        comeBack()
         needsPicture()
+    }
+
+    /// The fingers are up: the earth goes where it can rest (`EarthMotion.comeBack`), and the cards show the trip there. With Reduce Motion a
+    /// step anybody would see, from between globe and map to one of them, fades.
+    @discardableResult
+    private func comeBack() -> Bool {
+        let rest = motion.rest(down: wentDown)
+        settle(at: rest)
+        guard calm, abs(log(rest.radius / motion.aim.radius)) > 0.1 else { return motion.comeBack(calm: calm, down: wentDown) }
+        go(to: rest)
+        return true
     }
 
     /// The compass: north is up again, the earth stays where it is.
@@ -134,23 +181,18 @@ extension EarthModel {
         go(to: .init(middle: motion.aim.middle, radius: motion.aim.radius), seconds: 0.4)
     }
 
-    /// After a turn by hand the trip nearest to the middle comes up in the cards; the earth stays where the finger left it. An unfolded
-    /// card stays the one the user opened.
-    private func settle() {
-        guard !isUnfolded, motion.aim.radius > motion.frame.whole * 1.2 else { return }
-        let middle = GlobeVector(motion.aim.middle)
-        let isNear = motion.aim.radius > motion.frame.places
-        let nearest = trips.map { trip in
-            let places = isNear && !trip.places.isEmpty ? trip.places.map(\.coordinate) : [trip.place]
-            return (id: trip.id, away: places.map { middle.angle(to: GlobeVector($0)) }.min() ?? .infinity)
-        }.min { $0.away < $1.away }
-        guard let nearest, nearest.away < 1.1, nearest.id != current else { return }
-        current = nearest.id
-        rowTarget = RowTarget(trip: nearest.id, isAnimated: true)
+    /// After a turn by hand the trip nearest to where a chosen one stands comes up in the cards (`EarthFrame.nearest`); the earth stays where
+    /// the finger left it. An unfolded card stays the one the user opened.
+    private func settle(at aim: EarthFrame.Aim) {
+        guard !isUnfolded, aim.radius > motion.frame.whole * 1.2 else { return }
+        guard let nearest = motion.frame.nearest(trips, current: current, at: aim), nearest != current else { return }
+        current = nearest
+        rowTarget = RowTarget(trip: nearest, isAnimated: true)
     }
 
-    /// A tap on the earth: a photo, else the country there. A tap on the photo in the middle unfolds its card; over an unfolded one a tap
-    /// on another photo changes to its trip, and beside the photos the card folds up, as on Apple's maps.
+    /// A tap on the earth: a photo, else the country there. A tap on the photo in the middle unfolds its card, on the map one on any photo
+    /// that stands for itself; over an unfolded one a tap on another photo changes to its trip, and beside the photos the card folds up, as
+    /// on Apple's maps.
     func tap(atX x: Double, y: Double) -> AlbumistID? {
         // The same tap ended the story: it asks for nothing more.
         guard telling == nil, !endsStory else { return nil }
@@ -169,18 +211,19 @@ extension EarthModel {
     }
 
     /// Several trips under one photo: nearer first; as near as it goes, each tap brings the next one. With the map they come as near as they
-    /// need to stand apart, and what never does (two trips to the same hotel) changes with each tap at once.
+    /// need to stand apart, and what does not in a town (`EarthFrame.apart`) changes with each tap at once.
     private func tap(_ pin: EarthPins.Pin) -> AlbumistID? {
         let isOver = motion.lands
-        if let apart = pin.apart, !isOver || apart * 1.2 < motion.nearest {
+        if let apart = pin.apart, !isOver || apart * 1.2 < motion.frame.apart {
             guard !isOver, motion.isClosest else {
                 select(pin.trip, radius: isOver ? apart * 1.2 : motion.nearest, at: pin.coordinate)
                 return nil
             }
         }
         guard pin.trips.count > 1 else {
-            if pin.trip == current {
-                chosenPlace = pin.place
+            if pin.trip == current || motion.landing == 1 {
+                choose(pin.trip, place: pin.place)
+                keepInSight()
                 return pin.trip
             }
             select(pin.trip, radius: motion.aim.radius, at: pin.coordinate)
@@ -195,6 +238,12 @@ extension EarthModel {
         guard telling == nil, let place = motion.view.place(at: .init(x: x, y: y)) else { return }
         let radius = motion.frame.settled(min(motion.nearest, motion.aim.radius * 2), down: motion.lands), most = motion.landing > 0 ? 80.0 : 70
         go(to: .init(middle: GeoCoordinate(latitude: min(most, max(-most, place.latitude)), longitude: place.longitude), radius: radius), seconds: 0.45)
+    }
+
+    /// Two fingers tap: one step back out, as on Apple's maps; also VoiceOver's way to zoom, both ways.
+    func step(nearer: Bool) {
+        guard telling == nil else { return }
+        if nearer { doubleTap(atX: motion.frame.width / 2, y: motion.frame.middleY) } else { go(to: motion.oneStepBack, seconds: 0.45) }
     }
 
     func showWhole() {

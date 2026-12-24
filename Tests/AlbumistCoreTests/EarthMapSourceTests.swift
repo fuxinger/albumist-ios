@@ -19,15 +19,17 @@ struct EarthMapSourceTests {
         }
         let source = try Self.map(), code = AppSource.code(source)
         let open = AppSource.code(try #require(AppSource.body(of: "private func open()", in: source)))
-        let asked = try #require(open.range(of: "guard isAllowed, view == nil")), made = try #require(open.range(of: "MKMapView("))
-        #expect(asked.upperBound < made.lowerBound && code.components(separatedBy: "MKMapView(").count == 2)
+        let asked = try #require(open.range(of: "guard isAllowed, view == nil")), made = try #require(open.range(of: "EarthMapView("))
+        #expect(asked.upperBound < made.lowerBound && code.components(separatedBy: "EarthMapView(").count == 2 && !code.contains("MKMapView("))
         #expect(code.contains("var isAllowed = false { didSet { if isAllowed != oldValue { isAllowed ? model.needsPicture() : close(atOnce: true) } } }"))
         let surface = AppSource.code(try AppSource.read("\(Self.folder)/EarthSurface.swift"))
         #expect(surface.contains("fingers.map.isAllowed = allowsMap") && surface.components(separatedBy: "isAllowed").count == 2)
         let stage = AppSource.code(try AppSource.read("\(Self.folder)/EarthStage.swift"))
         #expect(stage.contains("EarthSurface(model: earth, allowsMap: allowsMap,") && stage.contains("var allowsMap = false"))
         let screen = AppSource.code(try AppSource.read("\(Self.folder)/EarthScreen.swift"))
-        #expect(screen.contains("allowsMap: model.settings.privacy.allowOnlineGeocoding,") && screen.components(separatedBy: "allowsMap").count == 2)
+        #expect(screen.contains("allowsMap: model.settings.privacy.allowOnlineGeocoding, onTrip") && screen.components(separatedBy: "allowsMap").count == 3)
+        // As near as the earth goes without the map, words say why, by the same switch.
+        #expect(screen.contains("EarthLimitWords(allowsMap: model.settings.privacy.allowOnlineGeocoding)"))
         // Off, the map itself goes, not only its picture, and the page takes it along when it closes.
         let close = AppSource.code(try #require(AppSource.body(of: "private func close(atOnce: Bool)", in: source)))
         #expect(close.contains("view?.removeFromSuperview()") && close.contains("view = nil"))
@@ -71,6 +73,41 @@ struct EarthMapSourceTests {
         let link = AppSource.code(try #require(AppSource.body(of: "func legalLink(at point: CGPoint, with event: UIEvent?) -> UIView?", in: try Self.map())))
         #expect(link.contains("model.landing == 1, Self.legalRoom(in: model.motion.frame).contains(point)"))
         #expect(link.contains("return view.hitTest(point, with: event)"))
+    }
+
+    /// From the globe to the map nothing blinks or pales (critique 24.12.2026, M3 and M5): the globe's photos cover fully until only the map is
+    /// left, and the map's come in that picture; the map has no safe area, whose blur ended in a hard line right across the screen.
+    @Test func thePhotosLeadThroughTheChange() throws {
+        let stage = AppSource.code(try AppSource.read("\(Self.folder)/EarthStage.swift")), source = try Self.map(), code = AppSource.code(source)
+        #expect(stage.contains(".opacity(earth.isFaded || earth.landing == 1 ? 0 : 1)") && !stage.contains("1 - earth.landing"))
+        let follow = AppSource.code(try #require(AppSource.body(of: "private func follow(rests: Bool)", in: source)))
+        #expect(follow.contains("showPins(model.landing == 1 || wasLast)") && follow.contains("showPins(false)"))
+        #expect(code.contains("view.isSeen = showsPins") && code.contains("content?.isHidden = !isSeen"))
+        let map = AppSource.code(try #require(AppSource.body(of: "private final class EarthMapView: MKMapView", in: source)))
+        #expect(map.contains("override var safeAreaInsets: UIEdgeInsets { .zero }"))
+    }
+
+    /// Over Apple's map by night clear glass takes the grey of the houses, and light words on it had 2.2 : 1 (critique 24.12.2026, S2): whatever
+    /// stands over the map has the tinted one. The words over the globe alone (`EarthLandWords`, `EarthLimitWords`) are never there with it.
+    @Test func theButtonsCanBeReadOverTheMap() throws {
+        let source = try AppSource.read("\(Self.folder)/EarthTools.swift")
+        for part in ["struct EarthTools: View", "private struct EarthToolLook: ViewModifier"] {
+            let code = AppSource.code(try #require(AppSource.body(of: part, in: source)))
+            #expect(!code.contains(".glassEffect(") && code.contains("EarthGlass(isInteractive:") && code.contains("isOverMap: isOverMap"), "\(part)")
+        }
+        #expect(AppSource.code(source).contains("isOverMap && scheme == .dark ? Glass.regular.tint(EarthStyle.veilByNight.opacity(0.6)) : .regular"))
+        let compass = AppSource.code(try AppSource.read("\(Self.folder)/EarthCompass.swift"))
+        #expect(!compass.contains(".glassEffect(") && compass.contains("isOverMap: earth.landing > 0"))
+    }
+
+    /// VoiceOver zooms too, and finds Apple's link (critique 24.12.2026, M11).
+    @Test func voiceOverZoomsAndFindsTheLink() throws {
+        let source = try AppSource.read("\(Self.folder)/EarthStage.swift"), stage = AppSource.code(source)
+        #expect(stage.contains(".accessibilityZoomAction { earth.step(nearer: $0.direction == .zoomIn) }"))
+        #expect(stage.contains("if earth.landing == 1, !earth.isUnfolded { EarthLegalLink(earth: earth) }"))
+        let link = AppSource.code(try #require(AppSource.body(of: "private struct EarthLegalLink: View", in: source)))
+        #expect(link.contains("EarthMap.linkRoom(in: earth.motion.frame)") && link.contains(".accessibilityAddTraits(.isLink)"))
+        #expect(link.contains(".allowsHitTesting(false)"), "the tap goes through to the map")
     }
 
     /// The globe rolls out as flat as Apple's map is, so that must be the flat one, and the earth's picture must know how flat it is: its

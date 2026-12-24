@@ -26,12 +26,17 @@ struct EarthMapProofTests {
         try await theFingersGoDownAndBack(stage)
         try await thePlacesOpenTheCard(stage)
         try await standsStill(stage, "dark", dark: true)
+        try await theRestCanBeRead(stage)
         // The switch off: the earth stands there at once, and the map is gone.
         stage.app.settings.privacy.allowOnlineGeocoding = false
         try await stage.wait(1)
         #expect(stage.map == nil && stage.earth.landing == 0 && !stage.earth.hasMap)
         stage.mark("switch off: map \(stage.map == nil ? "gone" : "there") landing=\(stage.earth.landing)")
-        try await stage.wait(1)
+        stage.earth.motion.jump(to: stage.earth.motion.frame.trip(at: Self.florence, radius: stage.earth.motion.frame.closest))
+        stage.earth.needsPicture()
+        stage.mark("still words, switch off")
+        try await stage.wait(2)
+        #expect(stage.earth.isAtEnd)
     }
 
     /// The map is made and drawn under the globe, before anybody goes nearer.
@@ -74,7 +79,9 @@ struct EarthMapProofTests {
 
     /// The recording's part: a trip from near, down to the street in one hold, turned there, and all the way back.
     private func theFingersGoDownAndBack(_ stage: EarthMapProofStage) async throws {
-        let earth = stage.earth, frame = earth.motion.frame, finger = EarthView.Point(x: frame.width * 0.45, y: frame.middleY + 30)
+        let earth = stage.earth, frame = earth.motion.frame, home = frame.trip(at: Self.florence)
+        // Two fingers on the photo's foot: they go down to the town, not beside it into the sea.
+        let finger = frame.view(of: home.middle, radius: home.radius).point(of: Self.florence).point
         earth.motion.jump(to: frame.trip(at: Self.florence))
         earth.needsPicture()
         try await stage.wait(2)
@@ -82,7 +89,7 @@ struct EarthMapProofTests {
             earth.motion.jump(to: frame.trip(at: Self.florence, radius: frame.closest * pow(frame.landed / frame.closest, share)))
             earth.needsPicture()
             stage.mark("still landing=\(earth.motion.landing)")
-            try await stage.wait(1.2)
+            try await stage.wait(2.6)
         }
         earth.motion.jump(to: frame.trip(at: Self.florence))
         earth.needsPicture()
@@ -106,10 +113,15 @@ struct EarthMapProofTests {
         earth.select(trip.id, radius: frame.radius(across: 120_000))
         try await stage.wait(3)
         stage.markPins()
-        let pin = try #require(earth.pins.pins.first { $0.place != nil && !$0.isCurrent })
+        // The lower one: the card would come up over it.
+        let pin = try #require(earth.pins.pins.filter { $0.trip == trip.id }.max { $0.y < $1.y })
+        stage.mark("tap place=\(pin.place ?? -1) foot=\(Int(pin.y)) current=\(pin.isCurrent)")
         if let id = earth.tap(atX: pin.x, y: pin.y - pin.lift) { earth.unfold(id) }
-        try await stage.wait(2.5)
+        try await stage.wait(3.5)
+        let large = try #require(earth.pins.pins.first { $0.isCurrent })
+        stage.mark("still card from=\(Int(earth.motion.frame.bottom)) estimated=\(Int(earth.motion.frame.unfolded().bottom)) foot=\(Int(large.y))")
         #expect(earth.isUnfolded && earth.chosenPlace == pin.place && earth.landing == 1)
+        #expect(large.place == pin.place && earth.motion.frame.shows(large), "the tapped place is out of sight")
         earth.fold()
         try await stage.wait(1.5)
         stage.mark("flight to another trip")
@@ -126,7 +138,28 @@ struct EarthMapProofTests {
             earth.motion.jump(to: frame.trip(at: Self.florence, radius: radius))
             earth.needsPicture()
             stage.mark("still \(name) wide=\(Int(frame.meters(radius))) m landing=\(earth.motion.landing)")
-            try await stage.wait(1.6)
+            try await stage.wait(2.6)
         }
+    }
+
+    /// The buttons over the map at the largest text and with more contrast, and the words while the map is still on its way.
+    private func theRestCanBeRead(_ stage: EarthMapProofStage) async throws {
+        let earth = stage.earth
+        for (name, size, contrast) in [("largest", UIContentSizeCategory.accessibilityExtraExtraExtraLarge, UIAccessibilityContrast.normal),
+                                       ("contrast", .large, .high)] {
+            stage.window.traitOverrides.preferredContentSizeCategory = size
+            stage.window.traitOverrides.accessibilityContrast = contrast
+            try await stage.wait(1)
+            earth.motion.jump(to: earth.motion.frame.trip(at: Self.florence, radius: earth.motion.frame.street * 2))
+            earth.needsPicture()
+            stage.mark("still \(name), dark, on a street")
+            try await stage.wait(2.6)
+        }
+        stage.window.traitOverrides.accessibilityContrast = .normal
+        earth.mapChanged(isThere: false, atOnce: true)
+        earth.motion.jump(to: earth.motion.frame.trip(at: Self.florence, radius: earth.motion.frame.closest))
+        earth.needsPicture()
+        stage.mark("still words, map on its way: \(earth.isAtEnd)")
+        try await stage.wait(2)
     }
 }

@@ -40,10 +40,11 @@ public struct EarthFrame: Hashable, Sendable {
         return safe > 2 * margin ? safe : margin
     }
 
-    /// The room while a trip's card is unfolded (E30-133): it covers the lower half of the screen, the earth stands above it.
-    public var unfolded: EarthFrame {
+    /// The room while a trip's card is unfolded (E30-133): it covers the lower half of the screen, the earth stands above it. `card`: where
+    /// it begins; until that is known a little above the middle, as the system lays a sheet of half the height (measured: 415 of 874).
+    public func unfolded(card: Double? = nil) -> EarthFrame {
         var frame = self
-        frame.bottom = min(bottom, height / 2)
+        frame.bottom = min(bottom, card ?? (height * 0.475).rounded())
         return frame
     }
 
@@ -98,10 +99,33 @@ public struct EarthFrame: Hashable, Sendable {
         return Aim(middle: GeoCoordinate(latitude: min(62, max(-55, middle.latitude)), longitude: middle.longitude), radius: radius)
     }
 
-    /// One trip: its photo stands in the middle, its place a little lower. `radius`: how near, else as its card shows it.
-    public func trip(at place: GeoCoordinate, radius: Double? = nil) -> Aim {
-        let radius = radius ?? near
-        return Aim(middle: GeoCoordinate(latitude: min(80, max(-80, place.latitude + 26 / radius * 180 / .pi)), longitude: place.longitude), radius: radius)
+    /// One trip: its photo stands in the middle, its place a little lower (`lowered`). `radius`: how near, else as its card shows it;
+    /// `heading`: what is up.
+    public func trip(at place: GeoCoordinate, radius: Double? = nil, heading: Double = 0) -> Aim {
+        let radius = radius ?? near, up = Self.lowered / radius * 180 / .pi, turn = heading * .pi / 180
+        let latitude = min(80, max(-80, place.latitude + up * cos(turn)))
+        let longitude = heading == 0 ? place.longitude : EarthView.wrapped(place.longitude + up * sin(turn) / cos(latitude * .pi / 180))
+        return Aim(middle: GeoCoordinate(latitude: latitude, longitude: longitude), radius: radius, heading: heading)
+    }
+
+    /// How far below the middle of the room the place of a chosen trip stands.
+    static let lowered = 26.0
+
+    /// Which trip the cards show once the earth rests at `aim`: `current` as long as its photo stands about as near to where a chosen one does
+    /// as the nearest, else the nearest; nil when there is none in front. Without that a small zoom over Rome showed the card of Florence, for
+    /// the middle of the picture lies north of a chosen place, and of two trips to one town the other one's (critique 24.12.2026, M1).
+    public func nearest(_ trips: [EarthContent.Trip], current: AlbumistID?, at aim: Aim) -> AlbumistID? {
+        let view = view(of: aim.middle, radius: aim.radius, heading: aim.heading), isNear = aim.radius > places
+        let ways = trips.compactMap { trip -> (id: AlbumistID, away: Double)? in
+            let spots = isNear && !trip.places.isEmpty ? trip.places.map(\.coordinate) : [trip.place]
+            return spots.compactMap { spot -> Double? in
+                let (point, front) = view.point(of: spot)
+                return front > 0.45 ? hypot(point.x - width / 2, point.y - middleY - Self.lowered) : nil
+            }.min().map { (trip.id, $0) }
+        }
+        guard let nearest = ways.min(by: { $0.away < $1.away }) else { return nil }
+        if let own = ways.first(where: { $0.id == current }), own.away <= nearest.away + 44 { return own.id }
+        return nearest.id
     }
 
     /// The whole earth, over the middle of the countries.

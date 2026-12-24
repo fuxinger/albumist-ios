@@ -173,11 +173,12 @@ final class EarthRenderer: NSObject {
     }
 
     private func draw(_ view: MTKView) {
-        let now = CACurrentMediaTime(), step = last.map { min(0.1, max(0, now - $0)) } ?? 0
+        let now = CACurrentMediaTime(), before = last, step = before.map { min(0.1, max(0, now - $0)) } ?? 0
         last = now
         loadAgain()
         let isReady = pipeline != nil && textures != nil
         var moves = model.advance(by: step)
+        if let before { model.drew(after: now - before) }
         if isReady, appear < 1 {
             appear = min(1, appear + step / Self.appearSeconds)
             moves = true

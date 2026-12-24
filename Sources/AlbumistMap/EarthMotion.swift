@@ -45,6 +45,8 @@ public struct EarthMotion: Hashable, Sendable {
 
     public var isMoving: Bool { way != .still || glide != nil }
     public var isFlying: Bool { if case .flight = way { true } else { false } }
+    /// Where it stands once a flight has ended.
+    public var goal: Aim { if case .flight(let flight) = way { flight.to } else { aim } }
     /// The camera as drawn.
     public var view: EarthView { frame.view(of: aim.middle, radius: aim.radius, heading: aim.heading) }
 
@@ -110,11 +112,22 @@ public struct EarthMotion: Hashable, Sendable {
     /// back, and one turned by hardly anything stands north up again, at once with Reduce Motion (`calm`). Whether there was anything to do.
     @discardableResult
     public mutating func comeBack(calm: Bool = false, down: Bool = false) -> Bool {
-        let radius = min(nearest, frame.settled(max(aim.radius, frame.whole), down: down && lands))
-        let rest = Aim(middle: aim.middle, radius: radius, heading: abs(aim.heading) < Self.nearlyNorth ? 0 : aim.heading)
+        let rest = rest(down: down)
         guard rest != aim else { return false }
         fly(to: rest, seconds: calm ? 0 : 0.25, rise: 0)
         return true
+    }
+
+    /// Where the earth comes to rest once the fingers let go now (`comeBack`).
+    public func rest(down: Bool = false) -> Aim {
+        let radius = min(nearest, frame.settled(max(aim.radius, frame.whole), down: down && lands))
+        return Aim(middle: aim.middle, radius: radius, heading: abs(aim.heading) < Self.nearlyNorth ? 0 : aim.heading)
+    }
+
+    /// Half as near, never between globe and map; turned as it is as long as the map there can be.
+    public var oneStepBack: Aim {
+        let radius = frame.settled(max(frame.whole, aim.radius / 2), down: false)
+        return Aim(middle: aim.middle, radius: radius, heading: turning(radius) == 1 ? aim.heading : 0)
     }
 
     public mutating func halt() { way = .still }

@@ -35,7 +35,7 @@ enum EarthStill {
     /// So much stands free around the earth, in points.
     static let margin = 1.0
     /// The width of the earth's pictures: at three pixels a point a tile shows about 1,200 pixels around the earth.
-    private static let width = 2_048
+    static let width = 2_048
 
     /// Off the main thread; ends early when the task that asks is cancelled.
     @concurrent
@@ -58,7 +58,7 @@ enum EarthStill {
         let side = 2 * (order.radius + margin), pixels = Int((side * order.scale).rounded(.up))
         let camera = EarthView(middle: order.middle, radius: order.radius, centre: EarthView.Point(x: side / 2, y: side / 2))
         var uniforms = EarthRenderer.Uniforms(camera, size: CGSize(width: side, height: side), scale: order.scale, isDark: order.isDark,
-                                              highContrast: order.highContrast, small: true)
+                                              highContrast: order.highContrast, small: 1)
         let image = picture(width: pixels, height: pixels, queue: queue) { encoder in
             encoder.setRenderPipelineState(pipeline)
             encoder.setFragmentBytes(&uniforms, length: MemoryLayout<EarthRenderer.Uniforms>.stride, index: 0)

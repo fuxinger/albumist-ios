@@ -126,7 +126,7 @@ struct TravelStageSourceTests {
 
     /// VoiceOver: the trip, then its film, in one group; the photo, the shade and the words by themselves say nothing.
     @Test func voiceOverHearsTheTripThenItsFilm() throws {
-        let code = try Self.code("TravelStageView")
+        let code = try Self.code("TravelStageView") + Self.code("TravelStageLargeWords")
         for name in ["startPage.hero", "startPage.hero.open", "startPage.hero.play", "startPage.hero.look"] {
             #expect(code.components(separatedBy: ".accessibilityIdentifier(\"\(name)\")").count == 2, "\(name)")
         }

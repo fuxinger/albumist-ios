@@ -141,7 +141,8 @@ struct ContrastAndAccessibilitySourceTests {
         let words = try Self.body(["struct TravelStageWords", "var body: some View"], in: hero)
         #expect(!words.contains(".background(") && !words.contains("Color.black"), "\(words)")
         #expect(words.contains(".lineLimit(1)") && words.contains(".minimumScaleFactor(0.7)"), "\(words)")
-        let large = try Self.body(["private struct TravelStageLargeWords", "var body: some View"], in: hero)
+        let large = try Self.body(["struct TravelStageLargeWords", "var body: some View"],
+                                  in: Self.code("App/Albumist/Views/Start/Stage/TravelStageLargeWords.swift"))
         #expect(large.contains(".foregroundStyle(.noteText)") && !large.contains("Color.white") && !large.contains(".overlay"), "\(large)")
     }
 

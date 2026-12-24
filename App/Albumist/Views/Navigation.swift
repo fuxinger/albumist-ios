@@ -92,8 +92,8 @@ enum AppScreen: Hashable {
         case .plan(let selection), .starterPlan(let selection): PlanReviewView(selection: selection)
         case .prebuiltPlan(let token): PlanReviewView(prebuilt: token.plan)
         case .receipt(let token): PlanReceiptView(plan: token.plan)
-        case .passport(let entry): PassportView(country: entry.country, listsCountries: entry.listsCountries, zoom: entry.zoom)
-        case .world(let entry): EarthScreen(zoom: entry.zoom)
+        case .passport(let entry): PassportView(country: entry.country, listsCountries: entry.listsCountries, zoom: entry.zoom, still: entry.still)
+        case .world(let entry): EarthScreen(zoom: entry.zoom, still: entry.still)
         case .passportPlace(let country, let place): PassportPlaceView(country: country, place: place)
         case .country(let code): CountryPhotosView(code: code)
         case .route(let route): RouteDestination(route: route)
@@ -139,6 +139,7 @@ struct PassportEntry: Hashable {
     var listsCountries = false
     /// The start page's tile the passport comes out of and goes back into; not part of which screen it is.
     var zoom: Namespace.ID?
+    var still: TileStill?
 
     static func == (a: PassportEntry, b: PassportEntry) -> Bool { a.country == b.country && a.listsCountries == b.listsCountries }
     func hash(into hasher: inout Hasher) { hasher.combine(country) }
@@ -148,6 +149,7 @@ struct PassportEntry: Hashable {
 struct WorldEntry: Hashable {
     /// The start page's tile it comes out of and goes back into; not part of which screen it is.
     var zoom: Namespace.ID?
+    var still: TileStill?
 
     static func == (a: WorldEntry, b: WorldEntry) -> Bool { true }
     func hash(into hasher: inout Hasher) {}

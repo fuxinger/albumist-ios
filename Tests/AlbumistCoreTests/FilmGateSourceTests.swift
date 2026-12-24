@@ -153,7 +153,7 @@ struct FilmGateSourceTests {
         #expect(badge.contains("FilmGate.badge(free.trip, in: free.trips, ledger: films, device: device, purchase: purchaseState, offer: offer)"))
         let travel = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTravel.swift"))
         #expect(travel.contains("let locked = purchases.filmBadge(free).isLocked"))
-        let hero = AppSource.code(try AppSource.read("App/Albumist/Views/Start/Stage/TravelStageView.swift"), keepStrings: true)
+        let hero = try StartPageSourceTests.stage()
         #expect(hero.components(separatedBy: "icon: { FilmPlayGlyph(locked: locked) }").count == 3, "on the photo and under it")
         #expect(hero.components(separatedBy: "locked: badge.isLocked").count == 3)
         #expect(hero.contains("locked ? Text(\"\\(title) als Film abspielen, mit der Vollversion\") : Text(\"\\(title) als Film abspielen\")"))

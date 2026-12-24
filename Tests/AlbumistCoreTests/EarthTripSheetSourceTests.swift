@@ -14,7 +14,7 @@ struct EarthTripSheetSourceTests {
     /// to the middle first.
     @Test func theCardAndItsPhotoUnfoldIt() throws {
         let screen = try Self.screen(), code = AppSource.code(screen)
-        #expect(code.contains("EarthStage(earth: earth, covers: covers, onTrip: open)"))
+        #expect(code.contains("EarthStage(earth: earth, still: still, covers: covers, onTrip: open)"))
         #expect(code.contains("EarthCards(earth: earth, cards: cards, width: width, travel: model.travel, onOpen: open, onPlay: play)"))
         #expect(code.contains("private func open(_ id: AlbumistID) { earth.unfold(id) }"))
         let cards = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthCards.swift"))
@@ -29,7 +29,7 @@ struct EarthTripSheetSourceTests {
         let cleared = try #require(folded.range(of: "afterCard = nil")), called = try #require(folded.range(of: "next?()"))
         #expect(cleared.upperBound < called.lowerBound)
         let bar = AppSource.code(try #require(AppSource.body(of: "private var bar: some ToolbarContent", in: screen)))
-        #expect(bar.contains("Button { leaveCard { dismiss() } }") && bar.contains("Button { leaveCard(openMap) }"))
+        #expect(bar.contains("Button { leaveCard(close) }") && bar.contains("Button { leaveCard(openMap) }"))
         #expect(!bar.contains("Button { dismiss() }"))
         let card = AppSource.code(try #require(AppSource.body(of: "private func unfolded(_ trip: EarthContent.Trip) -> some View", in: screen)))
         #expect(card.contains("onPage = { leaveCard { openPage(proposal) } }"))

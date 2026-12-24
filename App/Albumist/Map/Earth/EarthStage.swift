@@ -5,15 +5,26 @@ import AlbumistMap
 /// The earth with its sky, its shadow on the paper and the trips' photos over their places.
 struct EarthStage: View {
     var earth: EarthModel
+    /// The start page's tile it comes out of and goes back into (A197).
+    var still: TileStill?
     var covers: [AlbumistID: AssetID]
     var onTrip: (AlbumistID) -> Void
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            EarthSky()
+            if let opening = earth.opening, let still {
+                TileOpeningGround(still: still, picture: opening.step.picture, window: opening.step.window, opacity: opening.step.ground) {
+                } ground: {
+                    EarthSky()
+                }
+            } else {
+                EarthSky()
+            }
             EarthGround(earth: earth)
+                .modifier(EarthArrives(earth: earth))
             EarthSurface(model: earth, onTrip: onTrip)
                 .opacity(earth.isFaded ? 0 : 1)
+                .allowsHitTesting(earth.opening == nil)
                 // One element for the whole earth: which countries have their colour. The trips are the cards.
                 .accessibilityElement()
                 .accessibilityLabel(Text(verbatim: EarthWords.earth(earth.content, year: earth.year)))
@@ -21,9 +32,47 @@ struct EarthStage: View {
                 .accessibilityIdentifier("world.earth")
             EarthPinsLayer(earth: earth, covers: covers)
                 .opacity(earth.isFaded ? 0 : 1)
+                .modifier(EarthArrives(earth: earth))
             EarthVeil(earth: earth)
+                .modifier(EarthArrives(earth: earth))
+            if let opening = earth.opening, let still { EarthTileCover(still: still, opening: opening) }
         }
         .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// What only stands on the opened page: it comes once the globe has its place there, and goes before it leaves.
+struct EarthArrives: ViewModifier {
+    var earth: EarthModel
+
+    func body(content: Content) -> some View {
+        let isThere = earth.opening == nil
+        content
+            .opacity(isThere ? 1 : 0)
+            .animation(.easeOut(duration: isThere ? 0.3 : 0.12), value: isThere)
+    }
+}
+
+/// The globe as it lies on the tile, with its light, the way and the photo on its needle, over the drawn earth.
+private struct EarthTileCover: View {
+    var still: TileStill
+    var opening: EarthModel.Opening
+
+    var body: some View {
+        let tile = still.opening.tile
+        TileStillView(still: still.cover)
+            .mask(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    ForEach(still.globe.indices, id: \.self) { number in
+                        let circle = still.globe[number]
+                        Circle().frame(width: circle.width, height: circle.height).offset(x: circle.minX, y: circle.minY)
+                    }
+                }
+            }
+            .modifier(TileGrown(tile: tile, picture: opening.step.picture))
+            .opacity(opening.cover)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

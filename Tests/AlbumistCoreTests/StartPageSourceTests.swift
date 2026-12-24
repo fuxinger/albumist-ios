@@ -20,7 +20,9 @@ struct StartPageSourceTests {
 
     /// The code of the big trip on its stage (`TravelStageView`, A204), its comments blanked.
     static func stage() throws -> String {
-        AppSource.code(try AppSource.read("App/Albumist/Views/Start/Stage/TravelStageView.swift"), keepStrings: true)
+        try ["TravelStageView", "TravelStageLargeWords"].map {
+            AppSource.code(try AppSource.read("App/Albumist/Views/Start/Stage/\($0).swift"), keepStrings: true)
+        }.joined(separator: "\n")
     }
 
     /// The body of `StartSections`, its comments blanked.
@@ -222,7 +224,7 @@ struct StartPageSourceTests {
         #expect(!arrow.contains("Button("), "\(arrow)")
         let opens = try #require(AppSource.body(of: "private func opening(", in: hero))
         #expect(opens.contains("onOpen()") && opens.contains("startPage.hero.open"), "\(opens)")
-        let large = try #require(AppSource.body(of: ["private struct TravelStageLargeWords", "private var mainButton: some View"], in: hero))
+        let large = try #require(AppSource.body(of: ["struct TravelStageLargeWords: View", "private var mainButton: some View"], in: hero))
         #expect(large.contains("if plays {") && large.contains("} else {"), "\(large)")
         #expect(large.contains("\"Film abspielen\"") && large.contains("action: onPlay"), "\(large)")
         #expect(large.contains("\"Reise ansehen\"") && large.contains("action: onOpen") && large.contains("startPage.hero.look"), "\(large)")

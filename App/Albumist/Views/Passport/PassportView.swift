@@ -9,6 +9,8 @@ struct PassportView: View {
     var country: String?
     var listsCountries = false
     var zoom: Namespace.ID?
+    /// The start page's tile the passport is taken from and goes back into (A197, E30-145); nil: iOS' own way.
+    var still: TileStill?
     static let zoomSource = "passport"
 
     var body: some View {
@@ -29,7 +31,7 @@ struct PassportView: View {
                 .navigationBarTitleDisplayMode(.inline)
         } else {
             PassportScreen(passport: passport, opensAt: listsCountries ? .overview : country.map(Passport.Page.country),
-                           lists: listsCountries ? .countries : nil)
+                           lists: listsCountries ? .countries : nil, still: still)
         }
     }
 }
@@ -39,38 +41,6 @@ struct PassportView: View {
 enum PassportVisit {
     static var wasOpened = false
     static var lastPage: Passport.Page?
-}
-
-/// A list or a question over the passport.
-enum PassportSheet: Identifiable, Equatable {
-    case countries, continents, places, trips, home, transfers, transfer(String), share
-
-    /// The list a tap asks for; nil: the tap leads to a page or out of the passport.
-    init?(_ action: PassportAction) {
-        switch action {
-        case .countries: self = .countries
-        case .continents: self = .continents
-        case .places: self = .places
-        case .trips: self = .trips
-        case .home: self = .home
-        case .transfers: self = .transfers
-        case .transfer(let code): self = .transfer(code)
-        case .country, .map, .world, .trip, .photos: return nil
-        }
-    }
-
-    var id: String {
-        switch self {
-        case .countries: "countries"
-        case .continents: "continents"
-        case .places: "places"
-        case .trips: "trips"
-        case .home: "home"
-        case .transfers: "transfers"
-        case .transfer(let code): "transfer.\(code)"
-        case .share: "share"
-        }
-    }
 }
 
 /// How far the page is scrolled. A plain reference: scrolling draws nothing again.
@@ -85,6 +55,7 @@ struct PassportScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var passport: Passport
     @State private var turner: PassportTurner
+    @State private var way: PassportWay
     /// The overview and the map show this year; nil: all.
     @State private var year: Int?
     /// „Welt“ or „Europa“ as tapped; nil: as the countries lie (`Passport.opensOnEurope`).
@@ -105,13 +76,18 @@ struct PassportScreen: View {
     @AppStorage("passport.lightUsed") private var lightUsed = false
     @AppStorage("passport.stampTapped") private var stampTapped = false
 
-    init(passport: Passport, opensAt asked: Passport.Page? = nil, lists: PassportSheet? = nil) {
+    init(passport: Passport, opensAt asked: Passport.Page? = nil, lists: PassportSheet? = nil, still: TileStill? = nil) {
         self.passport = passport
+        let way = PassportWay(still)
+        _way = State(initialValue: way)
         _sheet = State(initialValue: lists)
         func position(_ page: Passport.Page?) -> Int? { page.flatMap { passport.pages.firstIndex(of: $0) }.map { $0 + 1 } }
         let start = position(asked) ?? position(PassportVisit.lastPage)
-            ?? (PassportVisit.wasOpened || UIAccessibility.isReduceMotionEnabled ? 1 : 0)
-        _turner = State(initialValue: PassportTurner(position: start, last: passport.pages.count))
+            ?? (PassportVisit.wasOpened || !way.isOpen || UIAccessibility.isReduceMotionEnabled ? 1 : 0)
+        let turner = PassportTurner(position: start, last: passport.pages.count)
+        // Taken from the table it is closed, and its cover turns over on the way.
+        if !way.isOpen { turner.lid = 0 }
+        _turner = State(initialValue: turner)
     }
 
     private var pages: [Passport.Page] { passport.pages }
@@ -124,27 +100,32 @@ struct PassportScreen: View {
         ScrollView {
             VStack(spacing: 0) {
                 book
-                PassportPager(turner: turner, title: PassportWords.title(page(at: turner.position))) { trail.clear() }
-                controls
-                if typeSize.isAccessibilitySize {
-                    PassportPageRows(page: settled, passport: passport, year: year, act: act)
-                        .padding(.horizontal, Theme.Spacing.l)
+                Group {
+                    PassportPager(turner: turner, title: PassportWords.title(page(at: turner.position))) { trail.clear() }
+                    controls
+                    if typeSize.isAccessibilitySize {
+                        PassportPageRows(page: settled, passport: passport, year: year, act: act)
+                            .padding(.horizontal, Theme.Spacing.l)
+                    }
+                    more
                 }
-                more
+                .opacity(way.isOpen ? 1 : 0)
+                .animation(.easeOut(duration: way.isOpen ? 0.25 : 0.12), value: way.isOpen)
             }
             .padding(.bottom, Theme.Spacing.xl)
         }
+        .allowsHitTesting(way.isOpen)
         .scrollPosition($scroll)
         .onScrollGeometryChange(for: Double.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, y in
             offset.y = y
             if (y > 330) != isDown { isDown = y > 330 }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .background { desk }
+        .background { PassportDesk(way: way) }
         .navigationTitle(barTitle)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
-        .accessibilityAction(.escape) { dismiss() } // the hidden back button had it
+        .accessibilityAction(.escape) { close() } // the hidden back button had it
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar { bar }
         .sheet(item: $sheet) { sheet in
@@ -160,6 +141,7 @@ struct PassportScreen: View {
         }
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
         .task { await openCover() }
+        .task { await way.watch(turner) }
         .onChange(of: turner.settled) { landed() }
         .onChange(of: passport.pages) { old, new in follow(old, new) }
     }
@@ -167,6 +149,7 @@ struct PassportScreen: View {
     // MARK: The book
 
     /// The book as large as the iPhone allows: 0.96 on the small one, 1.09 on the largest.
+    private static let bookOffset = CGSize(width: -2.5, height: 8)
     private var scale: CGFloat {
         let across = width > 0 ? width : 402
         return min(1.1, across < 402 ? 1 - (402 - across) / 675 : 1 + (across - 402) / 402)
@@ -175,20 +158,19 @@ struct PassportScreen: View {
     private var book: some View {
         PassportBook(turner: turner, tapTurns: settled != .map, onTurn: { trail.clear() },
                      label: { position in Text("Seite \(position) von \(pages.count): \(PassportWords.title(page(at: position)))") },
-                     cover: PassportCover(newest: passport.countries.last, since: passport.overview().sinceYear),
                      page: { position in
             PassportPageView(page: page(at: position), number: position, passport: passport, year: year, showsEurope: showsEurope,
                              isCovered: turner.settled == 0, showsLightHint: !lightUsed, onLight: { lightUsed = true }, act: act)
         })
         .scaleEffect(scale, anchor: .top)
         .frame(height: 504 * scale, alignment: .top)
-        .offset(x: -2.5, y: 8)
+        .offset(x: Self.bookOffset.width, y: Self.bookOffset.height)
         .frame(maxWidth: .infinity)
-    }
-
-    private var desk: some View {
-        EllipticalGradient(colors: [PassportStyle.deskCentre, PassportStyle.deskEdge], center: UnitPoint(x: 0.5, y: 0.38), endRadiusFraction: 0.9)
-            .ignoresSafeArea()
+        .modifier(PassportFlight(way: way, turner: turner, cover: { width in
+            let cover = PassportBookShape.cover
+            return CGRect(x: (width - PassportStyle.page.width * scale) / 2 + Self.bookOffset.width, y: Self.bookOffset.height + cover.minY * scale,
+                          width: cover.width * scale, height: cover.height * scale)
+        }))
     }
 
     /// The first time the closed passport is seen, then it opens by itself.
@@ -199,9 +181,24 @@ struct PassportScreen: View {
         turner.turn(to: 1)
     }
 
+    /// Back onto the table, while the start page still looks as it did; otherwise as iOS closes a page.
+    private func close() {
+        guard let still = way.still, still.isCurrent, !reduceMotion, way.isOpen, turner.lifted == nil, turner.position > 0,
+              let navigator else { return dismiss() }
+        let mark = navigator.mark
+        Task {
+            if offset.y > 1 {
+                withAnimation(.snappy(duration: 0.25)) { scroll.scrollTo(edge: .top) }
+                try? await Task.sleep(for: .milliseconds(270))
+            }
+            await way.goBack(turner) { navigator.still { $0.pop(ifStill: mark) } }
+        }
+    }
+
     // MARK: The bar
 
     private var barTitle: Text {
+        guard way.isOpen else { return Text(verbatim: "") }
         if isDown, case .country(let code) = settled { return Text(verbatim: PassportStyle.countryName(code)) }
         // Beside "‹ Übersicht" there is no room for it (it was cut to "Reisepa…", Mac run 51079186577).
         return trail.last == nil ? Text("Reisepass") : Text(verbatim: "")
@@ -209,12 +206,14 @@ struct PassportScreen: View {
 
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button { dismiss() } label: { Image(systemName: "xmark") }
-                .accessibilityLabel(Text("Reisepass schließen"))
-                .accessibilityIdentifier("passport.close")
+        if way.isOpen {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: close) { Image(systemName: "xmark") }
+                    .accessibilityLabel(Text("Reisepass schließen"))
+                    .accessibilityIdentifier("passport.close")
+            }
         }
-        if let last = trail.last {
+        if way.isOpen, let last = trail.last {
             ToolbarSpacer(.fixed, placement: .topBarLeading)
             ToolbarItem(placement: .topBarLeading) {
                 Button(action: goBack) {
@@ -229,19 +228,24 @@ struct PassportScreen: View {
                 .accessibilityIdentifier("passport.back")
             }
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { sheet = .countries } label: { Image(systemName: "list.bullet") }
-                .accessibilityLabel(Text("Alle Länder"))
-                .accessibilityIdentifier("passport.countries")
-            Button { sheet = .share } label: { Image(systemName: "square.and.arrow.up") }
-                .accessibilityLabel(Text("Teilen"))
-                .disabled(passport.countries.isEmpty)
-                .accessibilityIdentifier("passport.share")
+        if way.isOpen {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { sheet = .countries } label: { Image(systemName: "list.bullet") }
+                    .accessibilityLabel(Text("Alle Länder"))
+                    .accessibilityIdentifier("passport.countries")
+                Button { sheet = .share } label: { Image(systemName: "square.and.arrow.up") }
+                    .accessibilityLabel(Text("Teilen"))
+                    .disabled(passport.countries.isEmpty)
+                    .accessibilityIdentifier("passport.share")
+            }
         }
     }
 
-    // MARK: Under the book
+}
 
+// MARK: Under the book and what a tap does
+
+extension PassportScreen {
     @ViewBuilder
     private var controls: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Spacing.s)) : AnyLayout(HStackLayout(spacing: 10))

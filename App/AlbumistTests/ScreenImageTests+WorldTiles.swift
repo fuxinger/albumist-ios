@@ -61,7 +61,7 @@ extension ScreenImageTests {
     }
 
     /// A landscape for every photo the prints can ask for, in their sizes: the simulator's library is empty.
-    private static func keepPhotos(for model: AppModel, width: CGFloat) {
+    static func keepPhotos(for model: AppModel, width: CGFloat) {
         let photo = AtlasRenderingTests.sampleCover(), photos = Set(model.proposals.flatMap { model.proposalCoverIDs(for: $0) })
         for (globe, wide) in [(true, false), (true, true), (false, false), (false, true)] {
             let picture = TileTable.Picture(globe: globe, wide: wide)

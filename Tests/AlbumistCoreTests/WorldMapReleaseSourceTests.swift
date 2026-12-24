@@ -30,7 +30,11 @@ struct WorldMapReleaseSourceTests {
         let tile = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartWorldTile.swift"), keepStrings: true)
         #expect(tile.contains("Text(\"Deine Welt\")"))
         #expect(tile.contains("WorldTile(title: Text(\"Weltkugel\"), hint: Text(\"Öffnet die Weltkugel\")"))
-        #expect(tile.contains("Navigator.push(.world(WorldEntry(zoom: zoom)), on: navigator)"))
+        // Out of the tile, or as iOS opens a page: both push the globe onto the page's stack (`TileOpening`).
+        #expect(tile.contains("open({ .world(WorldEntry(zoom: zoom, still: $0)) }"))
+        let opens = try #require(AppSource.body(of: "private func open(", in: tile))
+        #expect(opens.contains("return Navigator.push(screen(nil), on: navigator)"))
+        #expect(opens.contains("navigator.still { $0.push(screen(still)) } } else { navigator.push(screen(nil)) }"))
         // With the switch off only the passport stands there, whose map is on the iPhone.
         let map = try #require(AppSource.body(of: "if model.settings.privacy.allowOnlineGeocoding", in: tile))
         #expect(map.contains("\"startPage.map\"") && !map.contains("\"startPage.passport\"") && tile.contains("\"startPage.passport\""))
@@ -89,7 +93,7 @@ struct WorldMapReleaseSourceTests {
         let shown = try #require(film.range(of: "if isAllowed {")), flight = try #require(film.range(of: "TripFlightView("))
         #expect(shown.upperBound < flight.lowerBound && film.components(separatedBy: "TripFlightView(").count == 2)
         let bar = try #require(AppSource.body(of: "private var bar: some ToolbarContent", in: source))
-        #expect(bar.contains("if !earth.content.isEmpty, earth.telling == nil, model.settings.privacy.allowOnlineGeocoding {"))
+        #expect(bar.contains("if !earth.content.isEmpty, earth.telling == nil, earth.opening == nil, model.settings.privacy.allowOnlineGeocoding {"))
         #expect(AppSource.code(bar, keepStrings: true).contains("\"world.map\"") && code.components(separatedBy: "\"world.map\"").count == 2)
 
         let privacy = try AppSource.read("docs/PRIVACY.md")
